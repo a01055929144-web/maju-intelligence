@@ -166,6 +166,7 @@ do $$ begin assert to_regprocedure('public.remove_cancelled_order_sale_draft()')
 \set ON_ERROR_STOP on
 do $$ begin assert to_regprocedure('public.remove_cancelled_order_sale_draft()') is not null; end $$;
 -- Fixture cleanup only; down itself must never delete data.
+drop trigger cx62_refuse_delete on business_documents;
 delete from business_document_lines;
 delete from business_documents where status='draft';
 \ir 2026-11-29-CX-62-cancel-prerequisite.down.sql
