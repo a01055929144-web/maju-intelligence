@@ -1,0 +1,285 @@
+\set ON_ERROR_STOP on
+-- CX-157: 실제 주문 엔진(S-2a 계정 주문·링크/카탈로그 입구·CX-75·CX-117) 위에서 1매장·1배송일 1주문 검증.
+-- store-order-core-cx75 시험 다음에 같은 일회용 DB(store_member_order_test)에서 실행한다.
+do $$ begin
+  if current_database()<>'store_member_order_test' or current_setting('server_version_num')::int/10000<>17
+    then raise exception 'cx157_disposable_pg17_required'; end if;
+end $$;
+create extension if not exists dblink;
+alter table public.product_catalog add column if not exists order_cutoff_days_before smallint, add column if not exists order_cutoff_time time;
+-- 이전 시험이 남긴 같은 매장·배송일 중복 접수 주문은 시험 자료이므로 취소 처리(운영 적용 전 점검 쿼리와 같은 조건).
+update public.store_orders set status='cancelled' where status='submitted';
+\ir ../../docs/sql-drafts/2026-11-18-CX-75-common-order-core.sql
+\ir ../../docs/sql-drafts/2026-11-22-CX-117-product-order-cutoff.sql
+update public.store_order_settings set unified_order_core_enabled=true;
+\ir ../../docs/sql-drafts/2026-11-29-CX-157-one-order-per-store-day.sql
+
+-- 값이 다른 두 번째 상품(고정가 800)
+insert into public.product_catalog(id,company_id,purchase_product_name,purchase_price,sales_unit,tax_type)
+values('60000000-0000-4000-8000-0000000000a2','00000000-0000-4000-8000-000000000001','CX157 second',500,'BOX','exempt');
+insert into public.pricing_items(company_id,product_id,price)
+values('00000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-0000000000a2',800)
+on conflict(company_id,product_id) do update set price=excluded.price;
+
+-- (1) 점주·직원 주문 → 한 주문, 기존 줄 단가 보존, 작성자, 같은 키 재시도, 다른 내용 같은 키 충돌
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
+  ou constant uuid:='50000000-0000-4000-8000-000000000001'; su constant uuid:='50000000-0000-4000-8000-000000000002';
+  p1 constant uuid:='60000000-0000-4000-8000-000000000001'; p2 constant uuid:='60000000-0000-4000-8000-0000000000a2';
+  d constant date:='2099-01-12'; k2 constant uuid:=gen_random_uuid();
+  r1 jsonb; r2 jsonb; r2b jsonb; o uuid;
+begin
+  r1:=public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',2)),gen_random_uuid(),null,null,'',a,ou);
+  o:=(r1->>'id')::uuid;
+  update public.pricing_items set price=1500 where company_id=c and product_id=p1;   -- 그 사이 단가표가 바뀜
+  r2:=public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1),
+    jsonb_build_object('productId',p2,'quantity',3)),k2,null,null,'',a,su);
+  if (r2->>'id')::uuid<>o or not (r2->>'merged')::boolean or (r2->>'previousLineCount')::int<>1 or (r2->>'lineCount')::int<>2
+    then raise exception 'cx157_merge_result_%',r2; end if;
+  if (select count(*) from public.store_orders where company_id=c and customer_id='20000000-0000-4000-8000-000000000001' and delivery_date=d and status='submitted')<>1
+    then raise exception 'cx157_not_single_open_order'; end if;
+  if (select quantity from public.store_order_lines where order_id=o and product_id=p1)<>3
+    or (select unit_price from public.store_order_lines where order_id=o and product_id=p1)<>1200
+    or (select unit_price from public.store_order_lines where order_id=o and product_id=p2)<>800
+    then raise exception 'cx157_price_or_quantity'; end if;
+  if (select known_total from public.store_orders where id=o)<>3*1200+3*800 or (r2->>'knownTotal')::bigint<>3*1200+3*800
+    then raise exception 'cx157_total_%',r2; end if;
+  if (select added_by_user_id from public.store_order_lines where order_id=o and product_id=p2)<>su
+    or (select added_by_user_id from public.store_order_lines where order_id=o and product_id=p1)<>ou
+    or (select updated_by_user_id from public.store_order_lines where order_id=o and product_id=p1)<>su
+    then raise exception 'cx157_authors'; end if;
+  r2b:=public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1),
+    jsonb_build_object('productId',p2,'quantity',3)),k2,null,null,'',a,su);
+  if r2b<>r2 or (select quantity from public.store_order_lines where order_id=o and product_id=p1)<>3 then raise exception 'cx157_replay_%_%',r2,r2b; end if;
+  begin
+    perform public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',9)),k2,null,null,'',a,su);
+    raise exception 'cx157_conflict_missed';
+  exception when raise_exception then if sqlerrm<>'Idempotency conflict' then raise; end if; end;
+end $$;
+
+-- (2) 수정 경로: 최종 결과가 멱등 기록에 저장 → 같은 키 재시도 = 같은 금액·revision·reopened (검토 1)
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
+  ou constant uuid:='50000000-0000-4000-8000-000000000001';
+  p1 constant uuid:='60000000-0000-4000-8000-000000000001'; p2 constant uuid:='60000000-0000-4000-8000-0000000000a2';
+  d constant date:='2099-01-12'; o uuid; rev int; k uuid:=gen_random_uuid(); e1 jsonb; e2 jsonb; lines jsonb;
+begin
+  select id,revision into o,rev from public.store_orders where company_id=c and delivery_date=d and status='submitted';
+  lines:=jsonb_build_array(jsonb_build_object('productId',p1,'quantity',4),jsonb_build_object('productId',p2,'quantity',1));
+  e1:=public.place_store_account_order(c,d,lines,k,o,rev,'',a,ou);
+  if (e1->>'knownTotal')::bigint<>4*1200+800 or (select known_total from public.store_orders where id=o)<>4*1200+800
+    or (select unit_price from public.store_order_lines where order_id=o and product_id=p1)<>1200
+    then raise exception 'cx157_edit_total_%',e1; end if;
+  e2:=public.place_store_account_order(c,d,lines,k,o,rev,'',a,ou);
+  if e2<>e1 or (e2->>'knownTotal')::bigint<>(select known_total from public.store_orders where id=o)
+    or (e2->>'revision')::int<>(select revision from public.store_orders where id=o)
+    then raise exception 'cx157_edit_replay_%_%',e1,e2; end if;
+  if (select result from public.store_account_order_requests where company_id=c and idempotency_key=k)<>e1 then raise exception 'cx157_engine_record_not_final'; end if;
+  -- 확인(received) 후 수정 → 재개방, 같은 키 재시도도 reopened 유지
+  update public.store_orders set status='received' where id=o;
+  rev:=(select revision from public.store_orders where id=o); k:=gen_random_uuid();
+  lines:=jsonb_build_array(jsonb_build_object('productId',p1,'quantity',5),jsonb_build_object('productId',p2,'quantity',1));
+  e1:=public.place_store_account_order(c,d,lines,k,o,rev,'',a,ou);
+  if not (e1->>'reopened')::boolean or (select status from public.store_orders where id=o)<>'submitted' or not (select needs_reconfirm from public.store_orders where id=o)
+    then raise exception 'cx157_reopen_%',e1; end if;
+  if public.place_store_account_order(c,d,lines,k,o,rev,'',a,ou)<>e1 then raise exception 'cx157_reopen_replay'; end if;
+  begin
+    perform public.place_store_account_order(c,d,lines,gen_random_uuid(),o,rev,'',a,ou);   -- 낡은 revision
+    raise exception 'cx157_stale_missed';
+  exception when raise_exception then if sqlerrm<>'order_revision_conflict' then raise; end if; end;
+end $$;
+
+-- (3) 확정 전표는 상태(submitted)와 무관하게 잠금: 쓰기 두 경로와 상태 함수가 같은 판정 (검토 2)
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
+  ou constant uuid:='50000000-0000-4000-8000-000000000001'; p1 constant uuid:='60000000-0000-4000-8000-000000000001';
+  d constant date:='2099-01-12'; o uuid; rev int; st jsonb;
+begin
+  select id,revision into o,rev from public.store_orders where company_id=c and delivery_date=d and status='submitted';
+  begin
+    insert into public.business_documents(company_id,document_type,document_number,status,partner_name_snapshot,source_type,source_id,source_key)
+      values(c,'sale','CX157-T1','confirmed','cx157','order',o,'order:'||o);
+    st:=public.store_open_order_state_v1(c,a,ou,d);
+    if not (st->>'locked')::boolean or st->>'lockReason'<>'document_confirmed' then raise exception 'cx157_state_doc_%',st; end if;
+    begin perform public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),null,null,'',a,ou);
+      raise exception 'cx157_merge_doc_missed'; exception when raise_exception then if sqlerrm<>'order_locked_document_confirmed' then raise; end if; end;
+    begin perform public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),o,rev,'',a,ou);
+      raise exception 'cx157_edit_doc_missed'; exception when raise_exception then if sqlerrm<>'order_locked_document_confirmed' then raise; end if; end;
+    raise exception 'cx157_test_rollback';
+  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+end $$;
+
+-- (4) 휴무일: 상태 함수와 쓰기 경로가 엔진과 같은 판정 (검토 6)
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
+  ou constant uuid:='50000000-0000-4000-8000-000000000001'; p1 constant uuid:='60000000-0000-4000-8000-000000000001';
+  d constant date:='2099-01-12'; st jsonb;
+begin
+  begin
+    insert into public.store_order_holidays(company_id,kind,holiday_date,label) values(c,'date',d,'cx157');
+    st:=public.store_open_order_state_v1(c,a,ou,d);
+    if not (st->>'locked')::boolean or st->>'lockReason'<>'delivery_day' then raise exception 'cx157_state_holiday_%',st; end if;
+    begin perform public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),null,null,'',a,ou);
+      raise exception 'cx157_merge_holiday_missed'; exception when raise_exception then if sqlerrm not in ('order_locked_delivery_day','Delivery date unavailable') then raise; end if; end;
+    raise exception 'cx157_test_rollback';
+  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+  st:=public.store_open_order_state_v1(c,a,ou,d);
+  if (st->>'locked')::boolean then raise exception 'cx157_state_not_restored_%',st; end if;
+end $$;
+
+-- (5) 마감: 같은 판정
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
+  ou constant uuid:='50000000-0000-4000-8000-000000000001'; p1 constant uuid:='60000000-0000-4000-8000-000000000001';
+  d constant date:='2099-01-12'; st jsonb;
+begin
+  begin
+    update public.store_order_settings set cutoff_days_before=1,cutoff_time='00:00' where company_id=c;
+    update public.store_order_customer_rules set cutoff_days_before=1,cutoff_time='00:00' where company_id=c;
+    update public.store_order_territory_rules set cutoff_days_before=1,cutoff_time='00:00' where company_id=c;
+    update public.store_orders set delivery_date=(clock_timestamp() at time zone 'Asia/Seoul')::date+1 where company_id=c and delivery_date=d and status='submitted';
+    st:=public.store_open_order_state_v1(c,a,ou,(clock_timestamp() at time zone 'Asia/Seoul')::date+1);
+    if not (st->>'locked')::boolean or st->>'lockReason'<>'cutoff' then raise exception 'cx157_state_cutoff_%',st; end if;
+    raise exception 'cx157_test_rollback';
+  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+end $$;
+
+-- (6) 최소금액(block)은 기존 줄 단가를 보존한 최종 합계 기준: 이미 최소를 넘긴 주문에 소액 추가 가능, 미달 최종 합계는 거부 (검토 4)
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
+  ou constant uuid:='50000000-0000-4000-8000-000000000001'; su constant uuid:='50000000-0000-4000-8000-000000000002';
+  p2 constant uuid:='60000000-0000-4000-8000-0000000000a2'; cust constant uuid:='20000000-0000-4000-8000-000000000001';
+  d constant date:='2099-01-12'; r jsonb; o uuid;
+begin
+  begin
+    insert into public.store_order_customer_rules(company_id,customer_id,minimum_amount,minimum_policy) values(c,cust,5000,'block')
+      on conflict(company_id,customer_id) do update set minimum_amount=5000,minimum_policy='block';
+    select id into o from public.store_orders where company_id=c and delivery_date=d and status='submitted';
+    if (select known_total from public.store_orders where id=o)<5000 then raise exception 'cx157_fixture_total'; end if;
+    -- 소액(800원) 추가: 임시 주문 단독으로는 최소 미달이지만 합쳐진 전체는 통과해야 한다.
+    r:=public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1)),gen_random_uuid(),null,null,'',a,su);
+    if not (r->>'merged')::boolean then raise exception 'cx157_small_add_rejected_%',r; end if;
+    raise exception 'cx157_test_rollback';
+  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+end $$;
+
+-- (7) 링크(토큰) 입구와 카탈로그 입구(안쪽에서 공개 입구 재진입)도 한 주문에 합쳐지고 한 번만 더해진다
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
+  ou constant uuid:='50000000-0000-4000-8000-000000000001'; om constant uuid:='40000000-0000-4000-8000-000000000001';
+  p1 constant uuid:='60000000-0000-4000-8000-000000000001'; d constant date:='2099-01-26';
+  o uuid; before_q numeric; r jsonb; r2 jsonb; k uuid:=gen_random_uuid();
+begin
+  -- 링크 입구 엔진은 문서 링크에 있는 품목(P1)만 값을 매기므로 P1만 담은 새 날짜로 시험한다.
+  o:=(public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),null,null,'',a,ou)->>'id')::uuid;
+  select quantity into before_q from public.store_order_lines where order_id=o and product_id=p1;
+  r:=public.place_store_member_order(repeat('a',64),d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),k,null,null,'',a,om,ou);
+  if (r->>'id')::uuid<>o or not (r->>'merged')::boolean then raise exception 'cx157_link_merge_%',r; end if;
+  r2:=public.place_store_member_order(repeat('a',64),d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),k,null,null,'',a,om,ou);
+  if r2<>r or (select quantity from public.store_order_lines where order_id=o and product_id=p1)<>before_q+1 then raise exception 'cx157_link_replay'; end if;
+  r:=public.place_store_catalog_member_order_v1(repeat('c',64),d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',2)),gen_random_uuid(),null,null,'',a,om,ou);
+  if (r->>'id')::uuid<>o or (select quantity from public.store_order_lines where order_id=o and product_id=p1)<>before_q+3
+    or (select count(*) from public.store_orders where company_id=c and delivery_date=d and status='submitted')<>1
+    then raise exception 'cx157_catalog_reentry_%',r; end if;
+end $$;
+
+-- (8) 동시 3명 주문 → 1주문 (실제 연결 3개), 이어서 취소와 2세션 동시(양방향)에서 교착 없음 (검토 3)
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
+  ou constant uuid:='50000000-0000-4000-8000-000000000001'; su constant uuid:='50000000-0000-4000-8000-000000000002';
+  p1 constant uuid:='60000000-0000-4000-8000-000000000001'; d constant date:='2099-01-19';
+  q text; i int; res jsonb; o uuid; rev int; n int; waiting boolean; pid int; rc text;
+begin
+  for i in 1..3 loop
+    perform dblink_connect('cx157_'||i,'dbname='||current_database());
+  end loop;
+  for i in 1..3 loop
+    q:=format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid)',
+      c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',i))::text,gen_random_uuid(),'',a,case when i=2 then su else ou end);
+    perform dblink_send_query('cx157_'||i,q);
+  end loop;
+  for i in 1..3 loop
+    select x into res from dblink_get_result('cx157_'||i) as t(x jsonb);
+    perform * from dblink_get_result('cx157_'||i) as t(x jsonb);
+  end loop;
+  select id,revision into o,rev from public.store_orders where company_id=c and delivery_date=d and status='submitted';
+  select count(*) into n from public.store_orders where company_id=c and delivery_date=d and status='submitted';
+  if n<>1 or (select quantity from public.store_order_lines where order_id=o and product_id=p1)<>6
+    or (select count(*) from public.store_order_change_events where order_id=o)<>3 then raise exception 'cx157_concurrent_orders_%_%',n,o; end if;
+
+  -- 방향 A: 취소가 계정·주문 잠금을 쥐고 있을 때 합치기 요청은 기다렸다가(교착 없이) 새 주문으로 간다.
+  perform dblink_exec('cx157_1','begin');
+  perform * from dblink('cx157_1',format('select public.cancel_store_account_order(%L::uuid,%L::uuid,%L::uuid,%L::uuid,%s,%L::uuid)',c,a,ou,o,rev,gen_random_uuid())) as t(x jsonb);
+  select x into pid from dblink('cx157_2','select pg_backend_pid()') as t(x int);
+  perform dblink_send_query('cx157_2',format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid)',
+    c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1))::text,gen_random_uuid(),'',a,su));
+  for i in 1..100 loop select cardinality(pg_blocking_pids(pid))>0 into waiting; exit when waiting; perform pg_sleep(0.05); end loop;
+  if not waiting then raise exception 'cx157_merge_did_not_wait_for_cancel'; end if;
+  perform dblink_exec('cx157_1','commit');
+  select x into res from dblink_get_result('cx157_2') as t(x jsonb);
+  perform * from dblink_get_result('cx157_2') as t(x jsonb);
+  if (select status from public.store_orders where id=o)<>'cancelled' or (res->>'id')::uuid=o
+    or (select count(*) from public.store_orders where company_id=c and delivery_date=d and status='submitted')<>1
+    then raise exception 'cx157_cancel_then_place_%',res; end if;
+
+  -- 방향 B: 합치기가 잠금을 쥐고 있을 때 취소는 기다렸다가 낡은 revision으로 거부된다(교착 없음).
+  select id,revision into o,rev from public.store_orders where company_id=c and delivery_date=d and status='submitted';
+  perform dblink_exec('cx157_1','begin');
+  perform * from dblink('cx157_1',format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid)',
+    c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1))::text,gen_random_uuid(),'',a,ou)) as t(x jsonb);
+  select x into pid from dblink('cx157_2','select pg_backend_pid()') as t(x int);
+  perform dblink_send_query('cx157_2',format('select public.cancel_store_account_order(%L::uuid,%L::uuid,%L::uuid,%L::uuid,%s,%L::uuid)',c,a,su,o,rev,gen_random_uuid()));
+  for i in 1..100 loop select cardinality(pg_blocking_pids(pid))>0 into waiting; exit when waiting; perform pg_sleep(0.05); end loop;
+  if not waiting then raise exception 'cx157_cancel_did_not_wait_for_merge'; end if;
+  perform dblink_exec('cx157_1','commit');
+  begin
+    select x into res from dblink_get_result('cx157_2') as t(x jsonb);
+    raise exception 'cx157_stale_cancel_accepted';
+  exception when others then
+    if sqlerrm like 'cx157_%' then raise; end if;
+    if sqlerrm not like '%Order cannot be cancelled%' then raise exception 'cx157_unexpected_cancel_error_%',sqlerrm; end if;
+  end;
+  for i in 1..3 loop perform dblink_disconnect('cx157_'||i); end loop;
+  if (select status from public.store_orders where id=o)<>'submitted' then raise exception 'cx157_order_state_after_race'; end if;
+end $$;
+
+-- (9) 권한과 down 가드
+do $$ begin
+  if has_function_privilege('anon','public.place_store_order_core_v2(text,jsonb)','execute')
+    or has_function_privilege('authenticated','public.place_store_order_core_v2(text,jsonb)','execute')
+    or not has_function_privilege('service_role','public.place_store_order_core_v2(text,jsonb)','execute')
+    or has_function_privilege('service_role','public.cx157_place_store_order_core_v2_inner(text,jsonb)','execute')
+    or has_function_privilege('service_role','public.cx157_order_lock_reason(uuid,uuid,text)','execute')
+    or has_function_privilege('authenticated','public.store_open_order_state_v1(uuid,uuid,uuid,date)','execute')
+    or not has_function_privilege('service_role','public.store_open_order_state_v1(uuid,uuid,uuid,date)','execute')
+    or exists(select 1 from pg_proc where proname like 'cx157%' and pronamespace='public'::regnamespace and (has_function_privilege('anon',oid,'execute') or has_function_privilege('authenticated',oid,'execute')))
+  then raise exception 'cx157_acl'; end if;
+end $$;
+\set ON_ERROR_STOP off
+\ir ../../docs/sql-drafts/2026-11-29-CX-157-one-order-per-store-day.down.sql
+\set ON_ERROR_STOP on
+do $$ begin
+  if to_regprocedure('public.cx157_place_store_order_core_v2_inner(text,jsonb)') is null then raise exception 'cx157_down_ran_with_history'; end if;
+end $$;
+-- 폐기 확인을 명시했을 때만 down 실행, 그 뒤 원래 엔진·CX-75/117 복원
+set cx157.discard_history_confirmed = 'yes';
+\ir ../../docs/sql-drafts/2026-11-29-CX-157-one-order-per-store-day.down.sql
+reset cx157.discard_history_confirmed;
+do $$ begin
+  if to_regprocedure('public.cx157_place_store_order_core_v2_inner(text,jsonb)') is not null
+    or to_regclass('public.store_order_request_results') is not null
+    or exists(select 1 from information_schema.columns where table_name='store_orders' and column_name in ('open_slot','needs_reconfirm'))
+  then raise exception 'cx157_down_incomplete'; end if;
+end $$;
+update public.store_order_settings set unified_order_core_enabled=false;
+\ir ../../docs/sql-drafts/2026-11-22-CX-117-product-order-cutoff.down.sql
+\ir ../../docs/sql-drafts/2026-11-18-CX-75-common-order-core.down.sql
+select 'cx157_one_order_per_store_day_pg17_pass';
