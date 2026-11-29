@@ -21,6 +21,7 @@ do $$ begin
   if to_regprocedure('public.place_store_order_core_v2(text,jsonb)') is null
     or to_regprocedure('public.self_order_member(uuid,uuid,uuid)') is null
     or to_regclass('public.store_account_order_requests') is null
+    or to_regclass('public.store_order_requests') is null or to_regclass('public.storefront_links') is null
     or to_regclass('public.business_documents') is null
   then raise exception 'cx157_dependencies_required'; end if;
   if to_regprocedure('public.cx157_place_store_order_core_v2_inner(text,jsonb)') is not null
@@ -137,19 +138,35 @@ end $$;
 alter function public.place_store_order_core_v2(text, jsonb) rename to cx157_place_store_order_core_v2_inner;
 revoke all on function public.cx157_place_store_order_core_v2_inner(text, jsonb) from public, anon, authenticated, service_role;
 
+-- 안쪽 함수 호출 구간 표시: 카탈로그 입구는 안쪽에서 공개 입구를 다시 부르므로 두 번 합치지 않게 한다.
+create function public.cx157_call_inner(p_entry text, p_request jsonb) returns jsonb
+language plpgsql security invoker set search_path = '' as $$
+declare v_result jsonb;
+begin
+  perform pg_catalog.set_config('cx157.active', '1', true);
+  v_result := public.cx157_place_store_order_core_v2_inner(p_entry, p_request);
+  perform pg_catalog.set_config('cx157.active', '0', true);
+  return v_result;
+end $$;
+
 create function public.place_store_order_core_v2(p_entry text, p_request jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v_company uuid; v_account uuid; v_user uuid; v_customer uuid; v_member uuid; v_date date; v_key uuid;
-  v_order_id uuid; v_expected integer;
+  v_company uuid; v_account uuid; v_user uuid; v_customer uuid; v_member uuid; v_date date; v_key uuid; v_link uuid;
+  v_order_id uuid; v_expected integer; v_token boolean;
   v_open public.store_orders%rowtype; v_new public.store_orders%rowtype; v_line public.store_order_lines%rowtype;
   v_policy text; v_reopened boolean := false; v_result jsonb; v_final jsonb; v_old jsonb;
   v_prev_count integer; v_count integer; v_added integer; v_changed integer; v_removed integer; v_match uuid; v_memo text;
+  v_replay boolean;
 begin
-  -- 계정 주문(place_store_account_order) 밖의 입구: 열린 주문이 있으면 새로 만들지 않고 이어 담도록 거부.
-  if p_entry is distinct from 'place_store_account_order' then
-    if p_entry <> 'place_store_account_orders' and jsonb_typeof(p_request) = 'object' and p_request->>'p_order_id' is null
-      and p_request->>'p_delivery_date' is not null and p_request->>'p_token_hash' is not null then
+  -- 안쪽 호출 중 다시 들어온 요청, 일괄 입구, 모르는 입구는 그대로 안쪽 함수로.
+  if coalesce(pg_catalog.current_setting('cx157.active', true), '0') = '1' or jsonb_typeof(p_request) is distinct from 'object'
+    or p_entry = 'place_store_account_orders'
+  then return public.cx157_place_store_order_core_v2_inner(p_entry, p_request); end if;
+  v_token := p_entry in ('place_store_order','place_store_member_order','place_store_catalog_order_v1','place_store_catalog_member_order_v1');
+  if p_entry <> 'place_store_account_order' and not v_token then
+    -- 배송지 스냅샷 입구 등: 합치기는 아직 없다. 열린 주문이 있으면 새로 만들지 않고 이어 담도록 거부.
+    if p_request->>'p_order_id' is null and p_request->>'p_delivery_date' is not null and p_request->>'p_token_hash' is not null then
       select l.company_id, l.customer_id into v_company, v_customer
         from public.storefront_links l where l.token_hash = p_request->>'p_token_hash';
       if v_customer is not null and exists(select 1 from public.store_orders o where o.company_id = v_company
@@ -157,32 +174,44 @@ begin
         and o.status in ('submitted','received'))
       then raise exception 'open_order_exists'; end if;
     end if;
-    return public.cx157_place_store_order_core_v2_inner(p_entry, p_request);
+    return public.cx157_call_inner(p_entry, p_request);
   end if;
 
-  v_company := (p_request->>'p_company')::uuid; v_account := (p_request->>'p_store_account_id')::uuid;
-  v_user := (p_request->>'p_auth_user_id')::uuid; v_date := (p_request->>'p_delivery_date')::date;
-  v_key := (p_request->>'p_idempotency_key')::uuid; v_order_id := (p_request->>'p_order_id')::uuid;
-  v_expected := (p_request->>'p_expected_revision')::integer;
-  select a.customer_id into v_customer from public.store_accounts a where a.company_id = v_company and a.id = v_account;
-  v_member := public.self_order_member(v_company, v_account, v_user);
+  v_account := (p_request->>'p_store_account_id')::uuid; v_user := (p_request->>'p_auth_user_id')::uuid;
+  v_date := (p_request->>'p_delivery_date')::date; v_key := (p_request->>'p_idempotency_key')::uuid;
+  v_order_id := (p_request->>'p_order_id')::uuid; v_expected := (p_request->>'p_expected_revision')::integer;
+  if v_token then
+    select l.company_id, l.customer_id, l.id into v_company, v_customer, v_link
+      from public.storefront_links l where l.token_hash = p_request->>'p_token_hash';
+    v_member := (p_request->>'p_member_id')::uuid; -- 링크만으로 주문하면 null(작성자 미기록)
+  else
+    v_company := (p_request->>'p_company')::uuid;
+    select a.customer_id into v_customer from public.store_accounts a where a.company_id = v_company and a.id = v_account;
+    v_member := public.self_order_member(v_company, v_account, v_user);
+  end if;
   -- 대상·구성원이 확인되지 않으면 기존 엔진이 같은 오류를 낸다.
-  if v_customer is null or v_member is null or v_date is null or v_key is null
+  if v_customer is null or (not v_token and v_member is null) or v_date is null or v_key is null
     or jsonb_typeof(p_request->'p_lines') is distinct from 'array'
-  then return public.cx157_place_store_order_core_v2_inner(p_entry, p_request); end if;
+  then return public.cx157_call_inner(p_entry, p_request); end if;
 
   -- 같은 매장·배송일 주문을 한 줄로 세운다. 동시 주문은 여기서 순서대로 처리된다.
   perform pg_advisory_xact_lock(hashtextextended(v_company::text || ':' || v_customer::text || ':' || v_date::text, 157));
   -- 재시도: 처음 요청이 저장돼 있으면 엔진이 저장된 결과를 그대로 돌려준다(합쳐진 주문도 동일).
-  if exists(select 1 from public.store_account_order_requests r where r.company_id = v_company and r.idempotency_key = v_key)
-  then return public.cx157_place_store_order_core_v2_inner(p_entry, p_request); end if;
+  if v_token then
+    select exists(select 1 from public.store_order_requests r where r.company_id = v_company and r.link_id = v_link
+      and r.idempotency_key = v_key) into v_replay;
+  else
+    select exists(select 1 from public.store_account_order_requests r where r.company_id = v_company
+      and r.idempotency_key = v_key) into v_replay;
+  end if;
+  if v_replay then return public.cx157_call_inner(p_entry, p_request); end if;
   select coalesce((select s.reconfirm_policy from public.store_order_settings s where s.company_id = v_company), 'reopen') into v_policy;
 
   if v_order_id is not null then
     ---------------------------------------------------------------- 수정(전체 줄 교체) 경로
     select * into v_open from public.store_orders where company_id = v_company and id = v_order_id
       and customer_id = v_customer for update;
-    if not found then return public.cx157_place_store_order_core_v2_inner(p_entry, p_request); end if;
+    if not found then return public.cx157_call_inner(p_entry, p_request); end if;
     if v_open.revision is distinct from v_expected then raise exception 'order_revision_conflict'; end if;
     if v_date is distinct from v_open.delivery_date and exists(select 1 from public.store_orders o
       where o.company_id = v_company and o.customer_id = v_customer and o.delivery_date = v_date
@@ -198,7 +227,7 @@ begin
     end if;
     select coalesce(jsonb_agg(to_jsonb(l)), '[]') into v_old from public.store_order_lines l
       where l.company_id = v_company and l.order_id = v_open.id;
-    v_result := public.cx157_place_store_order_core_v2_inner(p_entry, p_request);
+    v_result := public.cx157_call_inner(p_entry, p_request);
     -- 이미 있던 줄은 단가·작성자를 되돌린다(새로 담는 줄만 이 시점 가격).
     update public.store_order_lines n set unit_price = o.unit_price, tax_type = o.tax_type,
         price_includes_tax = o.price_includes_tax, is_market_price = o.is_market_price,
@@ -234,7 +263,7 @@ begin
     and delivery_date = v_date and status in ('submitted','received')
     order by (status = 'submitted') desc, submitted_at desc limit 1 for update;
   if not found then
-    v_result := public.cx157_place_store_order_core_v2_inner(p_entry, p_request);
+    v_result := public.cx157_call_inner(p_entry, p_request);
     update public.store_order_lines set added_by_member_id = v_member, added_by_user_id = v_user
       where company_id = v_company and order_id = (v_result->>'id')::uuid;
     insert into public.store_order_change_events(company_id, order_id, kind, actor_member_id, actor_user_id, revision, detail)
@@ -244,7 +273,7 @@ begin
   end if;
 
   -- 열린 주문이 있다 → 합치기
-  if v_open.store_account_id is distinct from v_account then raise exception 'open_order_other_account'; end if;
+  if v_account is not null and v_open.store_account_id is not null and v_open.store_account_id <> v_account then raise exception 'open_order_other_account'; end if;
   if public.cx157_cutoff_passed(v_company, v_customer, v_date) then raise exception 'order_locked_cutoff'; end if;
   if v_open.status = 'received' then
     if v_policy = 'block' then raise exception 'order_locked_confirmed'; end if;
@@ -257,7 +286,7 @@ begin
   select count(*) into v_prev_count from public.store_order_lines where company_id = v_company and order_id = v_open.id;
 
   -- 새로 담는 줄은 기존 엔진이 검증·가격 계산(임시 주문). 기존 줄은 손대지 않는다.
-  v_result := public.cx157_place_store_order_core_v2_inner(p_entry, p_request);
+  v_result := public.cx157_call_inner(p_entry, p_request);
   for v_line in select * from public.store_order_lines where company_id = v_company and order_id = (v_result->>'id')::uuid loop
     select l.id into v_match from public.store_order_lines l where l.company_id = v_company and l.order_id = v_open.id
       and l.product_id = v_line.product_id and l.promotion_id is not distinct from v_line.promotion_id limit 1;
@@ -276,8 +305,13 @@ begin
   select count(*) into v_count from public.store_order_lines where company_id = v_company and order_id = v_open.id;
   if v_count > 100 then raise exception 'Invalid order request'; end if;
   -- 임시 주문은 요청 기록·알림을 합쳐진 주문으로 옮긴 뒤 지운다.
-  update public.store_account_order_requests set order_id = v_open.id
-    where company_id = v_company and idempotency_key = v_key;
+  if v_token then
+    update public.store_order_requests set order_id = v_open.id
+      where company_id = v_company and link_id = v_link and idempotency_key = v_key;
+  else
+    update public.store_account_order_requests set order_id = v_open.id
+      where company_id = v_company and idempotency_key = v_key;
+  end if;
   update public.company_notifications set order_id = v_open.id
     where company_id = v_company and order_id = (v_result->>'id')::uuid;
   select request_memo into v_memo from public.store_orders where company_id = v_company and id = (v_result->>'id')::uuid;
@@ -293,7 +327,11 @@ begin
     'marketPricePending', v_new.has_market_price, 'promotionNotApplied', coalesce(v_result->'promotionNotApplied', '0'::jsonb),
     'merged', true, 'previousLineCount', v_prev_count, 'lineCount', v_count,
     'previousOrderedByMemberId', v_open.ordered_by_member_id, 'reopened', v_reopened);
-  update public.store_account_order_requests set result = v_final where company_id = v_company and idempotency_key = v_key;
+  if v_token then
+    update public.store_order_requests set result = v_final where company_id = v_company and link_id = v_link and idempotency_key = v_key;
+  else
+    update public.store_account_order_requests set result = v_final where company_id = v_company and idempotency_key = v_key;
+  end if;
   insert into public.store_order_change_events(company_id, order_id, kind, actor_member_id, actor_user_id, revision, detail)
     values (v_company, v_new.id, case when v_reopened then 'reopened' else 'merged' end, v_member, v_user, v_new.revision,
       jsonb_build_object('previousLineCount', v_prev_count, 'lineCount', v_count));
@@ -302,7 +340,7 @@ end $$;
 
 revoke all on function public.place_store_order_core_v2(text, jsonb) from public, anon, authenticated;
 grant execute on function public.place_store_order_core_v2(text, jsonb) to service_role;
-revoke all on function public.cx157_order_rules(uuid, uuid), public.cx157_cutoff_passed(uuid, uuid, date),
+revoke all on function public.cx157_order_rules(uuid, uuid), public.cx157_cutoff_passed(uuid, uuid, date), public.cx157_call_inner(text, jsonb),
   public.cx157_recompute_order(uuid, uuid), public.store_orders_clear_reconfirm() from public, anon, authenticated, service_role;
 revoke all on function public.store_open_order_state_v1(uuid, uuid, uuid, date) from public, anon, authenticated;
 grant execute on function public.store_open_order_state_v1(uuid, uuid, uuid, date) to service_role;

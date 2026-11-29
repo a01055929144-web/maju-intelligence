@@ -9,6 +9,7 @@ alter function public.cx157_place_store_order_core_v2_inner(text, jsonb) rename 
 revoke all on function public.place_store_order_core_v2(text, jsonb) from public, anon, authenticated;
 grant execute on function public.place_store_order_core_v2(text, jsonb) to service_role;
 drop function public.store_open_order_state_v1(uuid, uuid, uuid, date);
+drop function public.cx157_call_inner(text, jsonb);
 drop function public.cx157_recompute_order(uuid, uuid);
 drop function public.cx157_cutoff_passed(uuid, uuid, date);
 drop function public.cx157_order_rules(uuid, uuid);

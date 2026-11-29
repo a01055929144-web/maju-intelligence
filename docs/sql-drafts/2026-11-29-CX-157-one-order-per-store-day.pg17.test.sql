@@ -35,20 +35,34 @@ create table public.store_account_order_requests(company_id uuid, idempotency_ke
   primary key(company_id, idempotency_key), foreign key (company_id, order_id) references public.store_orders(company_id,id));
 create table public.company_notifications(id uuid primary key default gen_random_uuid(), company_id uuid, order_id uuid,
   foreign key (company_id, order_id) references public.store_orders(company_id,id) on delete cascade);
+create table public.storefront_links(id uuid primary key default gen_random_uuid(), company_id uuid, customer_id uuid, token_hash text unique);
+create table public.store_order_requests(company_id uuid, link_id uuid, idempotency_key uuid, order_id uuid, result jsonb,
+  primary key(company_id, link_id, idempotency_key), foreign key (company_id, order_id) references public.store_orders(company_id,id));
 create table public.business_documents(id uuid primary key default gen_random_uuid(), company_id uuid, source_type text, source_key text, status text);
 -- 합성: 멤버 id = 사용자 id
 create function public.self_order_member(p_company uuid, p_account uuid, p_user uuid) returns uuid language sql as $f$ select p_user $f$;
 -- 주문 엔진 대역: 만들기 / 수정(줄 전체 교체, 단가는 2000으로 다시 계산) + 요청 기록 + 알림.
 create function public.place_store_order_core_v2(p_entry text, p_request jsonb) returns jsonb language plpgsql security definer set search_path='' as $f$
 declare o public.store_orders%rowtype; l jsonb; r jsonb; k uuid := (p_request->>'p_idempotency_key')::uuid; c uuid := (p_request->>'p_company')::uuid;
+  v_link uuid; v_cust uuid; v_acc uuid := (p_request->>'p_store_account_id')::uuid; v_mem uuid;
 begin
-  select result into r from public.store_account_order_requests where company_id=c and idempotency_key=k;
-  if found then return r; end if;
+  if p_entry = 'place_store_catalog_member_order_v1' then  -- 실제 카탈로그 입구처럼 안쪽에서 공개 입구를 다시 부른다
+    return public.place_store_order_core_v2('place_store_catalog_order_core_v1', p_request);
+  end if;
+  if p_request ? 'p_token_hash' then
+    select id, company_id, customer_id into v_link, c, v_cust from public.storefront_links where token_hash = p_request->>'p_token_hash';
+    v_mem := (p_request->>'p_member_id')::uuid;
+    select result into r from public.store_order_requests where company_id=c and link_id=v_link and idempotency_key=k;
+  else
+    select a.customer_id into v_cust from public.store_accounts a where a.id = v_acc;
+    v_mem := (p_request->>'p_auth_user_id')::uuid;
+    select result into r from public.store_account_order_requests where company_id=c and idempotency_key=k;
+  end if;
+  if r is not null then return r; end if;
   perform pg_sleep(0.3); -- 동시 호출 경합 창을 넓힌다
   if p_request->>'p_order_id' is null then
     insert into public.store_orders(company_id,customer_id,delivery_date,store_account_id,ordered_by_member_id)
-      select c,a.customer_id,(p_request->>'p_delivery_date')::date,a.id,(p_request->>'p_auth_user_id')::uuid
-      from public.store_accounts a where a.id=(p_request->>'p_store_account_id')::uuid returning * into o;
+      values (c, v_cust, (p_request->>'p_delivery_date')::date, v_acc, v_mem) returning * into o;
     insert into public.company_notifications(company_id,order_id) values (c,o.id);
   else
     select * into o from public.store_orders where id=(p_request->>'p_order_id')::uuid for update;
@@ -62,7 +76,8 @@ begin
         case when p_request->>'p_order_id' is null then (l->>'price')::bigint else 2000 end,'taxable',l->'memo'->>'text');
   end loop;
   r := jsonb_build_object('id',o.id,'revision',o.revision,'knownTotal',0,'marketPricePending',false,'promotionNotApplied',0);
-  insert into public.store_account_order_requests values (c,k,o.id,r);
+  if p_request ? 'p_token_hash' then insert into public.store_order_requests values (c,v_link,k,o.id,r);
+  else insert into public.store_account_order_requests values (c,k,o.id,r); end if;
   return r;
 end $f$;
 -- 공개 입구 대역(CX-75 래퍼와 같은 모양)
@@ -73,10 +88,18 @@ language sql security invoker set search_path='' as $f$
     'p_lines',p_lines,'p_idempotency_key',p_idempotency_key,'p_order_id',p_order_id,'p_expected_revision',p_expected_revision,
     'p_memo',p_memo,'p_store_account_id',p_store_account_id,'p_auth_user_id',p_auth_user_id)) $f$;
 grant execute on function public.place_store_account_order(uuid,date,jsonb,uuid,uuid,integer,text,uuid,uuid) to service_role;
+create function public.place_store_catalog_member_order_v1(p_token_hash text, p_delivery_date date, p_lines jsonb, p_idempotency_key uuid,
+  p_order_id uuid, p_expected_revision integer, p_memo text, p_store_account_id uuid, p_member_id uuid, p_auth_user_id uuid) returns jsonb
+language sql security invoker set search_path='' as $f$
+  select public.place_store_order_core_v2('place_store_catalog_member_order_v1', jsonb_build_object('p_token_hash',p_token_hash,'p_delivery_date',p_delivery_date,
+    'p_lines',p_lines,'p_idempotency_key',p_idempotency_key,'p_order_id',p_order_id,'p_expected_revision',p_expected_revision,
+    'p_memo',p_memo,'p_store_account_id',p_store_account_id,'p_member_id',p_member_id,'p_auth_user_id',p_auth_user_id)) $f$;
+grant execute on function public.place_store_catalog_member_order_v1(text,date,jsonb,uuid,uuid,integer,text,uuid,uuid,uuid) to service_role;
 grant usage on schema public to service_role;
 
 insert into public.store_order_settings values ('00000000-0000-4000-8000-000000000001',1,'22:00',0,'notice',0);
 insert into public.normalized_customers values ('00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',null);
+insert into public.storefront_links values ('60000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','tokenhash');
 insert into public.store_accounts values ('00000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001');
 
 \ir 2026-11-29-CX-157-one-order-per-store-day.sql
@@ -156,6 +179,32 @@ begin
     raise exception 'after_cutoff_accepted';
   exception when raise_exception then assert sqlerrm='order_locked_cutoff'; end;
   assert (public.store_open_order_state_v1(c,a,m1,d)->>'lockReason')='cutoff';
+end $$;
+reset role;
+
+-- 링크(토큰) 입구: 카탈로그 입구는 안쪽에서 공개 입구를 다시 부르지만 두 번 합치지 않는다.
+set role service_role;
+do $$
+declare
+  c constant uuid := '00000000-0000-4000-8000-000000000001'; a constant uuid := '20000000-0000-4000-8000-000000000001';
+  m1 constant uuid := '30000000-0000-4000-8000-000000000001'; m2 constant uuid := '30000000-0000-4000-8000-000000000002';
+  p1 constant uuid := '40000000-0000-4000-8000-000000000001'; p2 constant uuid := '40000000-0000-4000-8000-000000000002';
+  d date := current_date + 5; r jsonb; r2 jsonb; oid uuid;
+begin
+  update public.store_order_settings set cutoff_days_before = 1;
+  r := public.place_store_catalog_member_order_v1('tokenhash',d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',2,'price',1000)),
+    gen_random_uuid(),null,null,'',a,m1,m1);
+  oid := (r->>'id')::uuid;
+  r2 := public.place_store_catalog_member_order_v1('tokenhash',d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1,'price',8888),
+    jsonb_build_object('productId',p2,'quantity',1,'price',300)),'50000000-0000-4000-8000-000000000002',null,null,'',a,m2,m2);
+  assert (r2->>'id')::uuid = oid and (r2->>'merged')::boolean, 'token entry merged';
+  assert (select count(*) from public.store_orders where delivery_date = d) = 1, 'one order for the token day';
+  assert (select quantity from public.store_order_lines where order_id=oid and product_id=p1) = 3, 'merged once, not twice';
+  assert (select unit_price from public.store_order_lines where order_id=oid and product_id=p1) = 1000;
+  assert (select count(*) from public.store_order_change_events where order_id=oid) = 2, 'nested call logged once';
+  assert public.place_store_catalog_member_order_v1('tokenhash',d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1,'price',8888),
+    jsonb_build_object('productId',p2,'quantity',1,'price',300)),'50000000-0000-4000-8000-000000000002',null,null,'',a,m2,m2) = r2, 'token replay';
+  assert (select quantity from public.store_order_lines where order_id=oid and product_id=p1) = 3, 'replay did not merge again';
 end $$;
 reset role;
 
