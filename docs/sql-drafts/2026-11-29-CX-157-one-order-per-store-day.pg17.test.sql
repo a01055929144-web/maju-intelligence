@@ -110,8 +110,9 @@ begin
   assert (select updated_by_member_id from public.store_order_lines where order_id=oid and product_id=p1)=m2;
   assert (select added_by_member_id from public.store_order_lines where order_id=oid and product_id=p1)=m1;
   assert (select known_total from public.store_orders where id=oid) = (select sum(supply_amount + tax_amount) from public.store_order_lines where order_id=oid);
-  assert (select revision from public.store_orders where id=oid)=2 and (r2->>'revision')::int=2;
-  assert (select count(*) from public.company_notifications where order_id=oid)=2 and (select count(*) from public.store_order_change_events where order_id=oid)=2;
+  assert (select revision from public.store_orders where id=oid)=2 and (r2->>'revision')::int=2, 'revision after merge';
+  assert (select count(*) from public.company_notifications where order_id=oid)=2, 'notifications repointed';
+  assert (select count(*) from public.store_order_change_events where order_id=oid)=2, 'created + merged events';
   -- 3) 같은 키 재시도 → 같은 결과, 더 안 합쳐짐
   assert public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',3,'price',9999),
     jsonb_build_object('productId',p3,'quantity',1,'price',700)),'50000000-0000-4000-8000-000000000001',null,null,'',a,m2) = r2;
