@@ -21,6 +21,16 @@ type Order = {
   supplyAmount: number; taxAmount: number; justConfirmed?: boolean;
   draftReceipt?: boolean;
   orderDocument?: { status: "draft" | "confirmed"; number: string } | { status: "unlinked" };
+  /** CX-157: 열린 주문 한 줄 기능을 켠 회사만 내려온다. */
+  needsReconfirm?: boolean;
+  lineActivity?: Array<{ name: string; addedBy: string; addedAt: string | null; updatedBy?: string; updatedAt?: string | null }>;
+  history?: Array<{ kind: "created" | "merged" | "edited" | "reopened"; by: string; at: string; detail: { previousLineCount?: number; lineCount?: number; added?: number; changed?: number; removed?: number } }>;
+};
+const HISTORY_LABEL = { created: "주문 작성", merged: "기존 주문에 추가", edited: "주문 수정", reopened: "확인 뒤 추가(재확인 요청)" } as const;
+const historySummary = (event: NonNullable<Order["history"]>[number]) => {
+  const d = event.detail;
+  return (event.kind === "merged" || event.kind === "reopened") && d.lineCount !== undefined ? `${d.previousLineCount ?? 0}품목 → ${d.lineCount ?? 0}품목`
+    : event.kind === "created" ? "" : `추가 ${d.added ?? 0} · 수량 변경 ${d.changed ?? 0} · 삭제 ${d.removed ?? 0}`;
 };
 
 type Candidate = { customerId: string; name: string; address: string | null; reason: "business_number" | "name_address" };
@@ -210,7 +220,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
       { key: "revision", label: "수정 번호", defaultHidden: true, value: (row: Order) => row.revision },
     ] : []),
     { key: "memo", label: "요청사항", value: (row) => row.requestMemo, render: (row) => row.requestMemo || "-" },
-    { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}>{storeOrderStatusLabel(row.status)}</span> },
+    { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}>{storeOrderStatusLabel(row.status)}{row.needsReconfirm && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900" data-testid="reconfirm-badge">재확인 필요</span>}</span> },
     ...(orders?.some(row => row.orderDocument) ? [{
       key: "orderDocument", label: "매출 전표", value: (row: Order) => row.orderDocument?.status === "draft"
         ? `작성중 · ${row.orderDocument.number}` : row.orderDocument?.status === "confirmed"
@@ -284,7 +294,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
           <div><dt className="font-semibold">주문 번호</dt><dd className="break-all">{selectedOrder.id}</dd></div>
           <div><dt className="font-semibold">접수 시각</dt><dd>{kst(selectedOrder.submittedAt)}</dd></div>
           <div><dt className="font-semibold">배송일</dt><dd>{selectedOrder.deliveryDate || "확인 대기"}</dd></div>
-          <div><dt className="font-semibold">상태</dt><dd>{storeOrderStatusLabel(selectedOrder.status)}</dd></div>
+          <div><dt className="font-semibold">상태</dt><dd>{storeOrderStatusLabel(selectedOrder.status)}{selectedOrder.needsReconfirm && <span className="ml-1 font-bold text-amber-900">· 매장이 확인 뒤 품목을 추가했습니다. 다시 확인해 주세요.</span>}</dd></div>
           <div className="sm:col-span-2"><dt className="font-semibold">배송지</dt><dd>{selectedOrder.deliveryAddress || "미등록"}</dd></div>
           <div><dt className="font-semibold">적재 위치</dt><dd>{selectedOrder.loadingPosition || "미등록"}</dd></div>
           <div><dt className="font-semibold">연락처</dt><dd>{selectedOrder.recipientPhoneLast4 ? `끝 4자리 ${selectedOrder.recipientPhoneLast4}` : "미등록"}</dd></div>
@@ -296,6 +306,8 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
           {selectedOrder.lines.map((line, index) => <tr className="border-b" key={index}><td className="p-2">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}</td><td className="p-2">{line.quantity}{line.unit}</td><td className="p-2 text-right">{line.marketPrice || line.unitPrice === null ? "시가" : won(line.unitPrice)}</td><td className="p-2 text-right">{line.supply === null ? "-" : won(line.supply)}</td><td className="p-2 text-right">{line.tax === null ? "-" : won(line.tax)}</td><td className="p-2 text-right">{line.marketPrice || line.total === null ? "시가" : won(line.total)}</td></tr>)}
         </tbody></table></div>
         <dl className="ml-auto grid max-w-sm grid-cols-2 gap-2 rounded-lg border p-3"><dt>공급가</dt><dd className="text-right">{won(selectedOrder.supplyAmount)}</dd><dt>세액</dt><dd className="text-right">{won(selectedOrder.taxAmount)}</dd><dt className="font-bold">저장된 주문 합계</dt><dd className="text-right font-bold">{won(selectedOrder.knownTotal)}{selectedOrder.hasMarketPrice ? " + 시가" : ""}</dd></dl>
+        {selectedOrder.lineActivity?.length ? <div><h3 className="font-bold">품목별 작성자</h3><ul className="mt-1 list-disc pl-5" data-testid="line-authors">{selectedOrder.lineActivity.map((item, index) => <li key={index}>{item.name} · {item.addedBy}{item.addedAt ? ` ${kst(item.addedAt)} 추가` : ""}{item.updatedBy ? ` · ${item.updatedBy}${item.updatedAt ? ` ${kst(item.updatedAt)}` : ""} 수량 변경` : ""}</li>)}</ul></div> : null}
+        {selectedOrder.history?.length ? <div><h3 className="font-bold">변경 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="order-history">{selectedOrder.history.map((event, index) => <li key={index}>{HISTORY_LABEL[event.kind] ?? event.kind} · {event.by} · {kst(event.at)}{historySummary(event) ? ` · ${historySummary(event)}` : ""}</li>)}</ul></div> : null}
         <div><h3 className="font-bold">상태 이력</h3><ul className="mt-1 list-disc pl-5"><li>접수됨 · {kst(selectedOrder.submittedAt)}</li>{selectedOrder.status !== "submitted" ? <li>{storeOrderStatusLabel(selectedOrder.status)} · {kst(selectedOrder.updatedAt)}</li> : null}</ul></div>
         {selectedOrder.orderDocument ? <p><b>매출 전표</b> · {selectedOrder.orderDocument.status === "unlinked" ? "미연결" : `${selectedOrder.orderDocument.status === "draft" ? "작성중" : "확정"} · ${selectedOrder.orderDocument.number}`}</p> : null}
         {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={selectedOrder.id} /> : null}

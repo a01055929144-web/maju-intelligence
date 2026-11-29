@@ -69,6 +69,13 @@ describe("company pricing gates", () => {
     expect(isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", "company-b")).toBe(false);
   });
 
+  it("keeps one-order-per-day off until the CX-157 SQL is applied and a company is allowed", () => {
+    expect(isFeatureEnabled("STORE_ONE_ORDER_PER_DAY", "company-a")).toBe(false);
+    process.env.FEATURE_STORE_ONE_ORDER_PER_DAY_COMPANY_IDS = "company-a";
+    expect(isFeatureEnabled("STORE_ONE_ORDER_PER_DAY", "company-a")).toBe(true);
+    expect(isFeatureEnabled("STORE_ONE_ORDER_PER_DAY", "company-b")).toBe(false);
+  });
+
   it("keeps Stage D order IDs off until a company is explicitly allowed", () => {
     expect(isFeatureEnabled("STAGE_D_ORDER_IDS", "company-a")).toBe(false);
     process.env.FEATURE_STAGE_D_ORDER_IDS_COMPANY_IDS = "company-a";
