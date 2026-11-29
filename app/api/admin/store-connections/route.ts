@@ -18,7 +18,7 @@ function errorReply(error: unknown) {
   if (/store_link_user_unavailable/.test(message)) return reply(409, "카카오로 로그인한 적이 있는 활성 사용자만 연결할 수 있습니다.");
   if (/active_store_member_exists/.test(message)) return reply(409, "이미 이 매장에 연결된 사용자입니다.");
   if (/active_store_owner_exists/.test(message)) return reply(409, "점주가 이미 있습니다. 점주 교체를 확인해 주세요.");
-  if (/store_owner_activation_pending/.test(message)) return reply(409, "이미 만든 초대 링크가 유효합니다. 만료(30분) 후 다시 만들어 주세요.");
+  if (/store_owner_activation_pending/.test(message)) return reply(409, "이미 만든 초대 링크가 유효합니다. 만료 후 다시 만들어 주세요.");
   return reply(503, "처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 }
 
