@@ -13,15 +13,28 @@ do $$ begin
     or exists(select 1 from public.store_orders where needs_reconfirm))
   then raise exception 'cx157_down_refused_history_exists'; end if;
 end $$;
+-- 엔진 4곳의 최소금액 선검사 우회 표시를 원래 문장으로 되돌린다.
+do $unpatch$
+declare
+  v_name text; v_oid oid; v_def text;
+  v_dst constant text := $t$if v_policy = 'block' and coalesce(pg_catalog.current_setting('cx157.final_total_check', true), '') <> '1'$t$;
+  v_src constant text := $s$if v_policy = 'block'$s$;
+begin
+  foreach v_name in array array['cx75_place_store_order_impl','cx75_place_store_member_order_impl',
+    'cx75_place_store_catalog_order_core_v1_impl','cx75_place_store_account_order_impl'] loop
+    select p.oid into v_oid from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = v_name;
+    if v_oid is null then continue; end if;
+    v_def := pg_get_functiondef(v_oid);
+    if position(v_dst in v_def) > 0 then execute replace(v_def, v_dst, v_src); end if;
+  end loop;
+end $unpatch$;
 drop function public.place_store_order_core_v2(text, jsonb);
 alter function public.cx157_place_store_order_core_v2_inner(text, jsonb) rename to place_store_order_core_v2;
 revoke all on function public.place_store_order_core_v2(text, jsonb) from public, anon, authenticated;
 grant execute on function public.place_store_order_core_v2(text, jsonb) to service_role;
 drop function public.store_open_order_state_v1(uuid, uuid, uuid, date);
-drop function public.cx157_call_inner(text, jsonb);
+drop function public.cx157_call_inner(text, jsonb, boolean);
 drop function public.cx157_set_engine_result(boolean, uuid, uuid, uuid, uuid, jsonb);
-drop function public.cx157_block_on(uuid, uuid, jsonb);
-drop function public.cx157_block_off(uuid, uuid);
 drop function public.cx157_assert_final(uuid, uuid);
 drop function public.cx157_recompute_order(uuid, uuid);
 drop function public.cx157_order_lock_reason(uuid, uuid, text);

@@ -225,18 +225,23 @@ end $$;
 
 -- (6) 최소금액(block)은 기존 줄 단가를 보존한 "최종 합계"로 단 한 번 판정 (검토 4 재지적)
 -- 한 시나리오를 하위 트랜잭션에서 실행하고 되돌린 뒤 최종 합계를 돌려준다.
+create function public.zz_t157_rules_fp(p_company uuid) returns text language sql as $f$
+  select md5(coalesce((select string_agg(t::text || ':' || t.xmin::text, '|' order by t::text) from public.store_order_settings t where t.company_id=p_company),'')
+    || coalesce((select string_agg(t::text || ':' || t.xmin::text, '|' order by t::text) from public.store_order_customer_rules t where t.company_id=p_company),'')
+    || coalesce((select string_agg(t::text || ':' || t.xmin::text, '|' order by t::text) from public.store_order_territory_rules t where t.company_id=p_company),'')) $f$;
 create function public.zz_t157_min_case(p_mode text, p_p1_price bigint) returns bigint language plpgsql as $f$
 declare
   c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
   su constant uuid:='50000000-0000-4000-8000-000000000002'; cust constant uuid:='20000000-0000-4000-8000-000000000001';
   p1 constant uuid:='60000000-0000-4000-8000-000000000001'; p2 constant uuid:='60000000-0000-4000-8000-0000000000a2';
-  d constant date:='2099-01-12'; o uuid; rev int; total bigint; r jsonb;
+  d constant date:='2099-01-12'; o uuid; rev int; total bigint; r jsonb; fp text;
 begin
   begin
     insert into public.store_order_customer_rules(company_id,customer_id,minimum_amount,minimum_policy) values(c,cust,5000,'block')
       on conflict(company_id,customer_id) do update set minimum_amount=5000,minimum_policy='block';
     select id,revision into o,rev from public.store_orders where company_id=c and delivery_date=d and status='submitted';
     update public.pricing_items set price=p_p1_price where company_id=c and product_id=p1;   -- 기존 품목의 오늘 가격이 오르거나 내림
+    fp:=public.zz_t157_rules_fp(c);
     if p_mode='add' then
       r:=public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1)),gen_random_uuid(),null,null,'',a,su);
     elsif p_mode='edit' then
@@ -246,6 +251,7 @@ begin
       r:=public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1)),gen_random_uuid(),o,rev,'',a,su);
     end if;
     total:=(select known_total from public.store_orders where id=o);
+    if public.zz_t157_rules_fp(c)<>fp then raise exception 'cx157_rule_rows_touched'; end if;   -- 설정 테이블은 읽기만(행·xmin 불변)
     if (r->>'knownTotal')::bigint is distinct from total then raise exception 'cx157_min_json_total_%_%',r,total; end if;
     raise exception 'cx157_rb';
   exception when raise_exception then if sqlerrm<>'cx157_rb' then raise; end if; end;
@@ -254,7 +260,7 @@ end $f$;
 do $$
 declare
   c constant uuid:='00000000-0000-4000-8000-000000000001'; cust constant uuid:='20000000-0000-4000-8000-000000000001';
-  d constant date:='2099-01-12'; o uuid; rev int; st text; n_lines int; n_events int; n_ledger int; pol text; i int; k uuid:=gen_random_uuid();
+  d constant date:='2099-01-12'; o uuid; rev int; st text; n_lines int; n_events int; n_ledger int; pol text; i int; k uuid:=gen_random_uuid(); fp text;
   a constant uuid:='30000000-0000-4000-8000-000000000001'; su constant uuid:='50000000-0000-4000-8000-000000000002';
   p2 constant uuid:='60000000-0000-4000-8000-0000000000a2'; r jsonb;
 begin
@@ -273,12 +279,13 @@ begin
       insert into public.store_order_customer_rules(company_id,customer_id,minimum_amount,minimum_policy) values(c,cust,5000,'block')
         on conflict(company_id,customer_id) do update set minimum_amount=5000,minimum_policy='block';
       update public.pricing_items set price=case when i=1 then 1 else 3000 end where company_id=c and product_id='60000000-0000-4000-8000-000000000001';
+      fp:=public.zz_t157_rules_fp(c);
       begin
         perform public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1)),k,o,rev,'',a,su);
         raise exception 'cx157_below_min_accepted';
       exception when raise_exception then if sqlerrm<>'Minimum order not met' then raise; end if; end;
-      if (select minimum_policy from public.store_order_customer_rules where company_id=c and customer_id=cust)<>'block'
-        then raise exception 'cx157_block_policy_not_restored'; end if;
+      if public.zz_t157_rules_fp(c)<>fp then raise exception 'cx157_rule_rows_touched_on_reject'; end if;
+      if coalesce(current_setting('cx157.final_total_check', true),'0')='1' then raise exception 'cx157_flag_leaked_after_reject'; end if;
       if (select known_total from public.store_orders where id=o)<>6800 or (select revision from public.store_orders where id=o)<>rev
         or (select count(*) from public.store_order_lines where order_id=o)<>n_lines
         or (select count(*) from public.store_order_change_events where order_id=o)<>n_events
@@ -291,6 +298,39 @@ begin
   -- 시험이 끝난 뒤 규칙·단가가 새지 않았는지
   if (select unit_price from public.store_order_lines where order_id=o and product_id='60000000-0000-4000-8000-000000000001')<>1200 then raise exception 'cx157_price_leak'; end if;
 end $$;
+
+-- (6b) 주문 처리 중 설정 테이블 행을 잠그지 않는다: 주문(합치기)을 끝내지 않은 채 다른 연결이 설정·규칙 행을 NOWAIT로 잠글 수 있어야 한다
+create temporary table zz_t157_rule_backup as
+  select * from public.store_order_customer_rules where company_id='00000000-0000-4000-8000-000000000001' and customer_id='20000000-0000-4000-8000-000000000001';
+insert into public.store_order_customer_rules(company_id,customer_id,minimum_amount,minimum_policy)
+  values('00000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',1000,'block')
+  on conflict(company_id,customer_id) do update set minimum_amount=1000,minimum_policy='block';
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
+  su constant uuid:='50000000-0000-4000-8000-000000000002'; p2 constant uuid:='60000000-0000-4000-8000-0000000000a2';
+  d constant date:='2099-01-12'; r jsonb; fp text; locked int;
+begin
+  fp:=public.zz_t157_rules_fp(c);
+  perform dblink_connect('cx157_lock_a','dbname='||current_database());
+  perform dblink_connect('cx157_lock_b','dbname='||current_database());
+  perform dblink_exec('cx157_lock_a','begin');
+  select x into r from dblink('cx157_lock_a',format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid)',
+    c,d,jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1))::text,gen_random_uuid(),'',a,su)) as t(x jsonb);
+  if not (r->>'merged')::boolean then raise exception 'cx157_lock_case_not_merged_%',r; end if;
+  -- 주문 트랜잭션이 열려 있는 동안: 설정·규칙 행 잠금이 즉시 성공(대기·실패 없음)
+  select x into locked from dblink('cx157_lock_b','select count(*)::int from (
+      select 1 from public.store_order_settings where company_id='||quote_literal(c)||' for update nowait) s') as t(x int);
+  if locked<>1 then raise exception 'cx157_settings_row_not_lockable'; end if;
+  perform * from dblink('cx157_lock_b','select 1 from public.store_order_customer_rules where company_id='||quote_literal(c)||' for update nowait') as t(x int);
+  perform * from dblink('cx157_lock_b','select 1 from public.store_order_territory_rules where company_id='||quote_literal(c)||' for update nowait') as t(x int);
+  perform dblink_exec('cx157_lock_a','rollback');
+  perform dblink_disconnect('cx157_lock_a'); perform dblink_disconnect('cx157_lock_b');
+  if public.zz_t157_rules_fp(c)<>fp then raise exception 'cx157_rule_rows_changed_by_order'; end if;
+end $$;
+-- 시험이 바꾼 고객 규칙을 원래대로
+delete from public.store_order_customer_rules where company_id='00000000-0000-4000-8000-000000000001' and customer_id='20000000-0000-4000-8000-000000000001';
+insert into public.store_order_customer_rules select * from zz_t157_rule_backup;
 
 -- (7) 링크(토큰) 입구와 카탈로그 입구(안쪽에서 공개 입구 재진입)도 한 주문에 합쳐지고 한 번만 더해진다
 do $$
