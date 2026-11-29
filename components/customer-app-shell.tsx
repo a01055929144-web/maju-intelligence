@@ -40,6 +40,9 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
   const normalizedRole = normalizeWorkspaceRole(resolvedWorkspaceRole);
   const roleLabel = workspaceRoleLabels[normalizedRole];
   const compactMapHome = fullBleed && hidePageTitle;
+  const notificationScope = mode === "customer" && features.pricing && features.storeOrdering
+    && ["owner", "manager", "sales"].includes(normalizedRole) ? sidebarScope : "";
+  const newOrderCount = useNewOrderNotificationCount(notificationScope);
 
   useEffect(() => {
     if (mode !== "customer") return;
@@ -67,7 +70,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
   return (
     <main className={`maju-app-bg min-h-screen text-slate-950 ${fullBleed ? "xl:h-dvh xl:overflow-y-auto" : ""}`}>
       <div className={`flex min-h-screen flex-col ${fullBleed ? "xl:h-full" : ""} lg:flex-row`}>
-        <AppSidebar active={active} brand="MAJU" context="" groups={getCustomerNavigationGroups(showHoldModules, normalizedRole, features.pricing, features.storeOrdering)} homeHref="/dashboard" previewCompanyId={mode === "admin-preview" ? previewCompanyId : undefined} storageScope={sidebarScope} renderFooter={(collapsed) => (
+        <AppSidebar active={active} brand="MAJU" context="" groups={getCustomerNavigationGroups(showHoldModules, normalizedRole, features.pricing, features.storeOrdering, newOrderCount)} homeHref="/dashboard" previewCompanyId={mode === "admin-preview" ? previewCompanyId : undefined} storageScope={sidebarScope} renderFooter={(collapsed) => (
           <div className={collapsed ? "flex flex-col items-center gap-2" : "flex items-center justify-between gap-2"}>
             {/* 11/3: 회사명은 맨 아래 — 회사명 / 로그인한 사람 · 직책. 접었을 때는 로그아웃만. */}
             {!collapsed ? <div className="min-w-0"><p className="truncate text-sm font-bold text-white">{liveCompanyName || "회사"}</p><p className="truncate text-[11px] font-semibold text-white/60">{userName || "로그인 사용자"} · {roleLabel}</p></div> : null}
@@ -89,6 +92,40 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
       </div>
     </main>
   );
+}
+
+function useNewOrderNotificationCount(scope: string) {
+  const [value, setValue] = useState<{ scope: string; count: number | "unavailable" }>({ scope: "", count: 0 });
+  useEffect(() => {
+    if (!scope) return;
+    const controller = new AbortController();
+    let pending = false;
+    const load = async () => {
+      if (document.visibilityState === "hidden" || pending) return;
+      pending = true;
+      try {
+        const response = await fetch("/api/customer/order-notification-count", { cache: "no-store", signal: controller.signal });
+        const payload: { count?: unknown } | null = await response.json();
+        if (!response.ok || typeof payload?.count !== "number" || !Number.isInteger(payload.count) || payload.count < 0 || payload.count > 100) throw new Error("count_unavailable");
+        if (!controller.signal.aborted) setValue({ scope, count: payload.count });
+      } catch {
+        if (!controller.signal.aborted) setValue({ scope, count: "unavailable" });
+      } finally { pending = false; }
+    };
+    void load();
+    const refresh = () => { void load(); };
+    const timer = window.setInterval(refresh, 15_000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("company-notifications:reload", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort(); window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("company-notifications:reload", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [scope]);
+  return scope && value.scope === scope ? value.count : undefined;
 }
 
 function CustomerAccountActions({ compact = false, sidebar = false }: { readonly compact?: boolean; readonly sidebar?: boolean }) {
