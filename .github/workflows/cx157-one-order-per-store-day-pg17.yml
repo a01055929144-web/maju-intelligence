@@ -1,0 +1,52 @@
+name: CX-157 one order per store day PG17
+on:
+  pull_request:
+    paths:
+      - 'docs/sql-drafts/2026-11-29-CX-157-*'
+      - '.github/workflows/cx157-one-order-per-store-day-pg17.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pg17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Merge, lock, authorship, rollback
+        working-directory: docs/sql-drafts
+        run: |
+          createdb cx157_disposable_test
+          psql -X --dbname=cx157_disposable_test --set=ON_ERROR_STOP=1 --file=2026-11-29-CX-157-one-order-per-store-day.pg17.test.sql
+      - name: Two stores' members order at the same moment -> one order
+        working-directory: docs/sql-drafts
+        run: |
+          createdb cx157_race_test
+          # 시험 파일의 합성 스키마·엔진 대역 부분(첫 \ir 줄까지)만 쓴다.
+          sed -n '1,/^\\ir 2026-11-29-CX-157-one-order-per-store-day.sql/p' 2026-11-29-CX-157-one-order-per-store-day.pg17.test.sql | sed '$d' > /tmp/race_setup.sql
+          psql -X --dbname=cx157_race_test --set=ON_ERROR_STOP=1 --file=/tmp/race_setup.sql
+          psql -X --dbname=cx157_race_test --set=ON_ERROR_STOP=1 --file=2026-11-29-CX-157-one-order-per-store-day.sql
+          psql -X --dbname=cx157_race_test --set=ON_ERROR_STOP=1 -c "grant all on all tables in schema public to service_role"
+          call() { psql -X --dbname=cx157_race_test --set=ON_ERROR_STOP=1 -At -c "set role service_role; select public.place_store_account_order('00000000-0000-4000-8000-000000000001', current_date+3, jsonb_build_array(jsonb_build_object('productId','40000000-0000-4000-8000-00000000000$1','quantity',1,'price',1000)), gen_random_uuid(), null, null, '', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-00000000000$1')"; }
+          call 1 & call 2 & call 3 &
+          wait
+          psql -X --dbname=cx157_race_test --set=ON_ERROR_STOP=1 <<'SQL'
+          do $$ begin
+            assert (select count(*) from public.store_orders) = 1, 'concurrent orders must be one';
+            assert (select count(*) from public.store_order_lines) = 3, 'all three lines kept';
+            assert (select count(distinct added_by_member_id) from public.store_order_lines) = 3, 'each line has its author';
+          end $$;
+          select 'CX-157 concurrency checks passed' as result;
+          SQL
