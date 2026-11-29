@@ -19,8 +19,8 @@
 --     같은 키 재시도 = 같은 금액·revision·reopened. 다른 내용 같은 키 = 'Idempotency conflict'.
 --  2) 잠김 판정은 cx157_order_lock_reason 한 곳(상태·확정 전표(status 무관)·마감·배송 요일/휴무·확인 후 정책). 쓰기 두 경로와 상태 함수가 공유.
 --  3) 잠금 순서 = (advisory) → 링크 → 계정 → 주문. 기존 계정 엔진·취소(계정 → 주문)와 같다.
---  4) 합치기는 기존 줄을 포함한 "합쳐진 전체"를 엔진이 검증(최소금액·시세·수량 한도·행사 잔량·마감). 이어서 기존 줄 단가를 보존한 최종
---     합계로 최소금액(block)·금액 상한을 다시 확인한다. 행사 줄은 검증 동안 잠깐 예약에서 빼서(같은 트랜잭션) 이중 계산을 막는다.
+--  4) 합치기는 기존 줄을 포함한 "합쳐진 전체"를 엔진이 검증(시세·수량 한도·행사 잔량·마감). 최소금액(block)은 엔진의 오늘 가격 선검사를
+--     호출 동안만 끄고(cx157_block_off/on, 같은 트랜잭션) 기존 줄 단가를 보존한 최종 합계로 단 한 번 판정한다(cx157_assert_final). 금액 상한도 같은 곳. 행사 줄은 검증 동안 잠깐 예약에서 빼서(같은 트랜잭션) 이중 계산을 막는다.
 --  5) down은 이력(변경 이력·멱등 기록)이 있으면 거부(별도 폐기 확인 설정 필요).
 --  6) 상태 함수가 요일·휴무일까지 엔진과 같은 판정.
 begin;
@@ -183,6 +183,35 @@ begin
   if o.known_total > 9007199254740991 or o.known_total < 0 then raise exception 'Order amount too large'; end if;
 end $$;
 
+-- 엔진의 최소금액(block) 선검사는 "오늘 가격"의 합계로 판정한다. 기존 줄 단가를 보존하는 합치기·수정에서는 맞지 않으므로,
+-- 엔진을 부르는 동안만(같은 트랜잭션, 실패하면 함께 롤백) 해당 매장에 적용되는 block 규칙을 notice로 바꿔 두고
+-- 호출 뒤 되돌린다. 최소금액의 유일한 판정은 단가 보존 최종 합계(cx157_assert_final). 가격·권한·시세·행사·수량·마감 검증은 그대로 엔진이 한다.
+create function public.cx157_block_off(p_company uuid, p_customer uuid) returns jsonb
+language plpgsql security invoker set search_path = public, pg_temp as $$
+declare terr uuid; c boolean; t boolean; s boolean;
+begin
+  select n.delivery_territory_id into terr from public.normalized_customers n where n.company_id = p_company and n.id = p_customer;
+  with u as (update public.store_order_customer_rules set minimum_policy = 'notice'
+    where company_id = p_company and customer_id = p_customer and minimum_policy = 'block' returning 1) select exists(select 1 from u) into c;
+  with u as (update public.store_order_territory_rules set minimum_policy = 'notice'
+    where company_id = p_company and territory_id = terr and minimum_policy = 'block' returning 1) select exists(select 1 from u) into t;
+  with u as (update public.store_order_settings set minimum_policy = 'notice'
+    where company_id = p_company and minimum_policy = 'block' returning 1) select exists(select 1 from u) into s;
+  return jsonb_build_object('c', c, 't', t, 's', s, 'territory', terr);
+end $$;
+
+create function public.cx157_block_on(p_company uuid, p_customer uuid, p_flags jsonb) returns void
+language plpgsql security invoker set search_path = public, pg_temp as $$
+begin
+  if (p_flags->>'c')::boolean then
+    update public.store_order_customer_rules set minimum_policy = 'block' where company_id = p_company and customer_id = p_customer; end if;
+  if (p_flags->>'t')::boolean then
+    update public.store_order_territory_rules set minimum_policy = 'block'
+      where company_id = p_company and territory_id = (p_flags->>'territory')::uuid; end if;
+  if (p_flags->>'s')::boolean then
+    update public.store_order_settings set minimum_policy = 'block' where company_id = p_company; end if;
+end $$;
+
 -- 엔진이 저장한 요청 기록의 결과를 최종 결과로 맞춘다(재시도가 어느 경로로 가도 같은 값).
 create function public.cx157_set_engine_result(p_token boolean, p_company uuid, p_link uuid, p_key uuid, p_order uuid, p_result jsonb)
 returns void language plpgsql security invoker set search_path = public, pg_temp as $$
@@ -240,7 +269,7 @@ declare
   v_open public.store_orders%rowtype; v_new public.store_orders%rowtype; v_line public.store_order_lines%rowtype;
   v_led public.store_order_request_results%rowtype;
   v_policy text; v_reason text; v_reopened boolean := false; v_result jsonb; v_final jsonb; v_old jsonb; v_req jsonb;
-  v_prev_count integer; v_count integer; v_added integer; v_changed integer; v_removed integer; v_match uuid; v_memo text;
+  v_prev_count integer; v_count integer; v_added integer; v_changed integer; v_removed integer; v_match uuid; v_memo text; v_blk jsonb;
 begin
   -- 안쪽 호출 중 다시 들어온 요청, 일괄 입구, 모르는 입구는 그대로 안쪽 함수로.
   if coalesce(pg_catalog.current_setting('cx157.active', true), '0') = '1' or jsonb_typeof(p_request) is distinct from 'object'
@@ -318,7 +347,9 @@ begin
     end if;
     select coalesce(jsonb_agg(to_jsonb(l)), '[]') into v_old from public.store_order_lines l
       where l.company_id = v_company and l.order_id = v_open.id;
+    v_blk := public.cx157_block_off(v_company, v_customer);
     v_result := public.cx157_call_inner(p_entry, p_request);
+    perform public.cx157_block_on(v_company, v_customer, v_blk);
     -- 이미 있던 줄은 단가·작성자를 되돌린다(새로 담는 줄만 이 시점 가격).
     update public.store_order_lines n set unit_price = o.unit_price, tax_type = o.tax_type,
         price_includes_tax = o.price_includes_tax, is_market_price = o.is_market_price,
@@ -399,7 +430,9 @@ begin
   if v_open.status = 'submitted' then
     update public.store_orders set open_slot = false where company_id = v_company and id = v_open.id;
   end if;
+  v_blk := public.cx157_block_off(v_company, v_customer);
   v_result := public.cx157_call_inner(p_entry, jsonb_set(p_request, '{p_lines}', v_req));
+  perform public.cx157_block_on(v_company, v_customer, v_blk);
   update public.store_order_lines l set promotion_id = o.promotion_id
     from jsonb_to_recordset(v_old) as o(id uuid, promotion_id uuid)
     where l.company_id = v_company and l.id = o.id and o.promotion_id is not null;
@@ -458,6 +491,7 @@ grant execute on function public.place_store_order_core_v2(text, jsonb) to servi
 revoke all on function public.cx157_order_rules(uuid, uuid), public.cx157_cutoff_passed(uuid, uuid, date),
   public.cx157_delivery_day_ok(uuid, uuid, date), public.cx157_order_lock_reason(uuid, uuid, text),
   public.cx157_assert_final(uuid, uuid), public.cx157_set_engine_result(boolean, uuid, uuid, uuid, uuid, jsonb),
+  public.cx157_block_off(uuid, uuid), public.cx157_block_on(uuid, uuid, jsonb),
   public.cx157_call_inner(text, jsonb),
   public.cx157_recompute_order(uuid, uuid), public.store_orders_clear_reconfirm() from public, anon, authenticated, service_role;
 revoke all on function public.store_open_order_state_v1(uuid, uuid, uuid, date) from public, anon, authenticated;

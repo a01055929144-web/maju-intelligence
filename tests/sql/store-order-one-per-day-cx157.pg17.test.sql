@@ -131,6 +131,45 @@ begin
   if (st->>'locked')::boolean then raise exception 'cx157_state_not_restored_%',st; end if;
 end $$;
 
+-- (4b) 휴무 weekly·fixed, 고객 요일 규칙이 권역 규칙보다 우선
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
+  ou constant uuid:='50000000-0000-4000-8000-000000000001'; cust constant uuid:='20000000-0000-4000-8000-000000000001';
+  d constant date:='2099-01-12'; dow smallint:=extract(dow from date '2099-01-12')::smallint; st jsonb;
+begin
+  begin   -- 매주 같은 요일 휴무
+    insert into public.store_order_holidays(company_id,kind,weekday,label) values(c,'weekly',dow,'cx157');
+    st:=public.store_open_order_state_v1(c,a,ou,d);
+    if not (st->>'locked')::boolean or st->>'lockReason'<>'delivery_day' then raise exception 'cx157_weekly_holiday_%',st; end if;
+    raise exception 'cx157_test_rollback';
+  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+  begin   -- 매년 같은 월·일 휴무
+    insert into public.store_order_holidays(company_id,kind,month,day,label) values(c,'fixed',extract(month from d)::smallint,extract(day from d)::smallint,'cx157');
+    st:=public.store_open_order_state_v1(c,a,ou,d);
+    if not (st->>'locked')::boolean or st->>'lockReason'<>'delivery_day' then raise exception 'cx157_fixed_holiday_%',st; end if;
+    raise exception 'cx157_test_rollback';
+  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+  begin   -- 다른 권역의 휴무는 이 매장에 영향 없음
+    insert into public.store_order_holidays(company_id,territory_id,kind,holiday_date,label) values(c,gen_random_uuid(),'date',d,'cx157-other');
+    st:=public.store_open_order_state_v1(c,a,ou,d);
+    if (st->>'locked')::boolean then raise exception 'cx157_other_territory_holiday_%',st; end if;
+    raise exception 'cx157_test_rollback';
+  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+  begin   -- 고객 규칙의 배송 요일이 있으면 권역 규칙보다 우선: 그 요일이 아니면 잠김
+    insert into public.store_order_customer_rules(company_id,customer_id,delivery_weekdays) values(c,cust,array[((dow+1)%7)::smallint])
+      on conflict(company_id,customer_id) do update set delivery_weekdays=excluded.delivery_weekdays;
+    st:=public.store_open_order_state_v1(c,a,ou,d);
+    if not (st->>'locked')::boolean or st->>'lockReason'<>'delivery_day' then raise exception 'cx157_customer_weekday_priority_%',st; end if;
+    -- 고객 규칙이 그 요일이면 권역 규칙이 달라도 열림
+    update public.store_order_customer_rules set delivery_weekdays=array[dow] where company_id=c and customer_id=cust;
+    update public.store_order_territory_rules set delivery_weekdays=array[((dow+2)%7)::smallint] where company_id=c;
+    st:=public.store_open_order_state_v1(c,a,ou,d);
+    if (st->>'locked')::boolean then raise exception 'cx157_customer_weekday_open_%',st; end if;
+    raise exception 'cx157_test_rollback';
+  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+end $$;
+
 -- (5) 마감: 같은 판정
 do $$
 declare
@@ -149,24 +188,104 @@ begin
   exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
 end $$;
 
--- (6) 최소금액(block)은 기존 줄 단가를 보존한 최종 합계 기준: 이미 최소를 넘긴 주문에 소액 추가 가능, 미달 최종 합계는 거부 (검토 4)
+-- (5b) 마감 직전·직후(KST): 같은 판정이 상태 함수와 쓰기 경로에 적용
 do $$
 declare
   c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
-  ou constant uuid:='50000000-0000-4000-8000-000000000001'; su constant uuid:='50000000-0000-4000-8000-000000000002';
-  p2 constant uuid:='60000000-0000-4000-8000-0000000000a2'; cust constant uuid:='20000000-0000-4000-8000-000000000001';
-  d constant date:='2099-01-12'; r jsonb; o uuid;
+  ou constant uuid:='50000000-0000-4000-8000-000000000001'; p1 constant uuid:='60000000-0000-4000-8000-000000000001';
+  d constant date:='2099-01-12'; tomorrow date:=(clock_timestamp() at time zone 'Asia/Seoul')::date+1; st jsonb; o uuid;
+begin
+  select id into o from public.store_orders where company_id=c and delivery_date=d and status='submitted';
+  begin   -- 직전: 마감 하루 전 23:59:59 → 아직 열림
+    update public.store_order_settings set cutoff_days_before=1,cutoff_time='23:59:59' where company_id=c;
+    update public.store_order_customer_rules set cutoff_days_before=1,cutoff_time='23:59:59' where company_id=c;
+    update public.store_order_territory_rules set cutoff_days_before=1,cutoff_time='23:59:59' where company_id=c;
+    update public.store_orders set delivery_date=tomorrow where id=o;
+    if public.cx157_cutoff_passed(c,'20000000-0000-4000-8000-000000000001',tomorrow) then raise exception 'cx157_cutoff_before_passed'; end if;
+    raise exception 'cx157_test_rollback';
+  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+  begin   -- 직후: 마감 하루 전 00:00:00 → 이미 지남. 상태 함수와 쓰기(합치기·수정) 모두 잠김
+    update public.store_order_settings set cutoff_days_before=1,cutoff_time='00:00:00' where company_id=c;
+    update public.store_order_customer_rules set cutoff_days_before=1,cutoff_time='00:00:00' where company_id=c;
+    update public.store_order_territory_rules set cutoff_days_before=1,cutoff_time='00:00:00' where company_id=c;
+    update public.store_orders set delivery_date=tomorrow where id=o;
+    st:=public.store_open_order_state_v1(c,a,ou,tomorrow);
+    if not (st->>'locked')::boolean or st->>'lockReason'<>'cutoff' then raise exception 'cx157_cutoff_after_%',st; end if;
+    begin perform public.place_store_account_order(c,tomorrow,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),null,null,'',a,ou);
+      raise exception 'cx157_cutoff_merge_missed'; exception when raise_exception then if sqlerrm<>'order_locked_cutoff' then raise; end if; end;
+    begin perform public.place_store_account_order(c,tomorrow,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),o,(select revision from public.store_orders where id=o),'',a,ou);
+      raise exception 'cx157_cutoff_edit_missed'; exception when raise_exception then if sqlerrm<>'order_locked_cutoff' then raise; end if; end;
+    raise exception 'cx157_test_rollback';
+  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+end $$;
+
+-- (6) 최소금액(block)은 기존 줄 단가를 보존한 "최종 합계"로 단 한 번 판정 (검토 4 재지적)
+-- 한 시나리오를 하위 트랜잭션에서 실행하고 되돌린 뒤 최종 합계를 돌려준다.
+create function public.zz_t157_min_case(p_mode text, p_p1_price bigint) returns bigint language plpgsql as $f$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
+  su constant uuid:='50000000-0000-4000-8000-000000000002'; cust constant uuid:='20000000-0000-4000-8000-000000000001';
+  p1 constant uuid:='60000000-0000-4000-8000-000000000001'; p2 constant uuid:='60000000-0000-4000-8000-0000000000a2';
+  d constant date:='2099-01-12'; o uuid; rev int; total bigint; r jsonb;
 begin
   begin
     insert into public.store_order_customer_rules(company_id,customer_id,minimum_amount,minimum_policy) values(c,cust,5000,'block')
       on conflict(company_id,customer_id) do update set minimum_amount=5000,minimum_policy='block';
-    select id into o from public.store_orders where company_id=c and delivery_date=d and status='submitted';
-    if (select known_total from public.store_orders where id=o)<5000 then raise exception 'cx157_fixture_total'; end if;
-    -- 소액(800원) 추가: 임시 주문 단독으로는 최소 미달이지만 합쳐진 전체는 통과해야 한다.
-    r:=public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1)),gen_random_uuid(),null,null,'',a,su);
-    if not (r->>'merged')::boolean then raise exception 'cx157_small_add_rejected_%',r; end if;
-    raise exception 'cx157_test_rollback';
-  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+    select id,revision into o,rev from public.store_orders where company_id=c and delivery_date=d and status='submitted';
+    update public.pricing_items set price=p_p1_price where company_id=c and product_id=p1;   -- 기존 품목의 오늘 가격이 오르거나 내림
+    if p_mode='add' then
+      r:=public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1)),gen_random_uuid(),null,null,'',a,su);
+    elsif p_mode='edit' then
+      r:=public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',5),jsonb_build_object('productId',p2,'quantity',2)),
+        gen_random_uuid(),o,rev,'',a,su);
+    elsif p_mode='edit_below' then   -- 최종 합계(800원)가 최소 미달 → 거부되어야 한다
+      r:=public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1)),gen_random_uuid(),o,rev,'',a,su);
+    end if;
+    total:=(select known_total from public.store_orders where id=o);
+    if (r->>'knownTotal')::bigint is distinct from total then raise exception 'cx157_min_json_total_%_%',r,total; end if;
+    raise exception 'cx157_rb';
+  exception when raise_exception then if sqlerrm<>'cx157_rb' then raise; end if; end;
+  return total;
+end $f$;
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; cust constant uuid:='20000000-0000-4000-8000-000000000001';
+  d constant date:='2099-01-12'; o uuid; rev int; st text; n_lines int; n_events int; n_ledger int; pol text; i int; k uuid:=gen_random_uuid();
+  a constant uuid:='30000000-0000-4000-8000-000000000001'; su constant uuid:='50000000-0000-4000-8000-000000000002';
+  p2 constant uuid:='60000000-0000-4000-8000-0000000000a2'; r jsonb;
+begin
+  select id,revision into o,rev from public.store_orders where company_id=c and delivery_date=d and status='submitted';
+  if (select known_total from public.store_orders where id=o)<>6800 then raise exception 'cx157_min_fixture_%',(select known_total from public.store_orders where id=o); end if;
+  -- 가격 하락(1원)·상승(3000원) × 소액 추가·전체 수정: 최종 합계는 기존 단가 보존 7,600원
+  if public.zz_t157_min_case('add',1)<>7600 or public.zz_t157_min_case('add',3000)<>7600
+    or public.zz_t157_min_case('edit',1)<>7600 or public.zz_t157_min_case('edit',3000)<>7600
+    then raise exception 'cx157_min_preserved_total'; end if;
+  -- 최종 합계가 최소 미달이면 거부 + 원자 롤백(주문·줄·이력·멱등 기록·규칙 모두 그대로)
+  for i in 1..2 loop
+    select count(*) into n_lines from public.store_order_lines where order_id=o;
+    select count(*) into n_events from public.store_order_change_events where order_id=o;
+    select count(*) into n_ledger from public.store_order_request_results;
+    begin
+      insert into public.store_order_customer_rules(company_id,customer_id,minimum_amount,minimum_policy) values(c,cust,5000,'block')
+        on conflict(company_id,customer_id) do update set minimum_amount=5000,minimum_policy='block';
+      update public.pricing_items set price=case when i=1 then 1 else 3000 end where company_id=c and product_id='60000000-0000-4000-8000-000000000001';
+      begin
+        perform public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1)),k,o,rev,'',a,su);
+        raise exception 'cx157_below_min_accepted';
+      exception when raise_exception then if sqlerrm<>'Minimum order not met' then raise; end if; end;
+      if (select minimum_policy from public.store_order_customer_rules where company_id=c and customer_id=cust)<>'block'
+        then raise exception 'cx157_block_policy_not_restored'; end if;
+      if (select known_total from public.store_orders where id=o)<>6800 or (select revision from public.store_orders where id=o)<>rev
+        or (select count(*) from public.store_order_lines where order_id=o)<>n_lines
+        or (select count(*) from public.store_order_change_events where order_id=o)<>n_events
+        or (select count(*) from public.store_order_request_results)<>n_ledger
+        or exists(select 1 from public.store_account_order_requests where company_id=c and idempotency_key=k)
+        then raise exception 'cx157_below_min_not_atomic'; end if;
+      raise exception 'cx157_test_rollback';
+    exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+  end loop;
+  -- 시험이 끝난 뒤 규칙·단가가 새지 않았는지
+  if (select unit_price from public.store_order_lines where order_id=o and product_id='60000000-0000-4000-8000-000000000001')<>1200 then raise exception 'cx157_price_leak'; end if;
 end $$;
 
 -- (7) 링크(토큰) 입구와 카탈로그 입구(안쪽에서 공개 입구 재진입)도 한 주문에 합쳐지고 한 번만 더해진다
@@ -260,7 +379,7 @@ do $$ begin
     or has_function_privilege('service_role','public.cx157_order_lock_reason(uuid,uuid,text)','execute')
     or has_function_privilege('authenticated','public.store_open_order_state_v1(uuid,uuid,uuid,date)','execute')
     or not has_function_privilege('service_role','public.store_open_order_state_v1(uuid,uuid,uuid,date)','execute')
-    or exists(select 1 from pg_proc where proname like 'cx157%' and pronamespace='public'::regnamespace and (has_function_privilege('anon',oid,'execute') or has_function_privilege('authenticated',oid,'execute')))
+    or exists(select 1 from pg_proc where proname like 'cx157%' and proname not like 'cx157_t_%' and pronamespace='public'::regnamespace and (has_function_privilege('anon',oid,'execute') or has_function_privilege('authenticated',oid,'execute')))
   then raise exception 'cx157_acl'; end if;
 end $$;
 \set ON_ERROR_STOP off

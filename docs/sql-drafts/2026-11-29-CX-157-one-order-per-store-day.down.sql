@@ -20,6 +20,8 @@ grant execute on function public.place_store_order_core_v2(text, jsonb) to servi
 drop function public.store_open_order_state_v1(uuid, uuid, uuid, date);
 drop function public.cx157_call_inner(text, jsonb);
 drop function public.cx157_set_engine_result(boolean, uuid, uuid, uuid, uuid, jsonb);
+drop function public.cx157_block_on(uuid, uuid, jsonb);
+drop function public.cx157_block_off(uuid, uuid);
 drop function public.cx157_assert_final(uuid, uuid);
 drop function public.cx157_recompute_order(uuid, uuid);
 drop function public.cx157_order_lock_reason(uuid, uuid, text);
