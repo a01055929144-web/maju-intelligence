@@ -1,0 +1,37 @@
+name: CX-157b customer add lines PG17
+on:
+  pull_request:
+    paths:
+      - 'docs/sql-drafts/2026-11-29-CX-157b-*'
+      - 'docs/sql-drafts/2026-11-29-CX-157-one-order-per-store-day*'
+      - '.github/workflows/cx157b-customer-add-lines-pg17.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pg17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Customer direct add after cutoff
+        working-directory: docs/sql-drafts
+        run: |
+          createdb cx157b_disposable_test
+          # CX-157 PR1 시험의 합성 스키마(첫 \ir 줄 앞)와 PR1 SQL 위에 CX-157b를 올린다.
+          sed -n '1,/^\ir 2026-11-29-CX-157-one-order-per-store-day.sql/p' 2026-11-29-CX-157-one-order-per-store-day.pg17.test.sql | sed '$d' > /tmp/cx157_setup.sql
+          psql -X --dbname=cx157b_disposable_test --set=ON_ERROR_STOP=1 --file=/tmp/cx157_setup.sql
+          psql -X --dbname=cx157b_disposable_test --set=ON_ERROR_STOP=1 --file=2026-11-29-CX-157-one-order-per-store-day.sql
+          psql -X --dbname=cx157b_disposable_test --set=ON_ERROR_STOP=1 --file=2026-11-29-CX-157b-customer-add-lines.pg17.test.sql
