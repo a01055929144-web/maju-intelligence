@@ -27,11 +27,12 @@ for (const width of [1440, 390]) {
     }] } }));
 
     await page.goto("/crm/timeline?section=ledger", { waitUntil: "domcontentloaded" });
-    const create = page.getByRole("button", { name: "매장 점주 개통 링크 만들기" });
+    const create = page.getByRole("button", { name: "점주 초대", exact: true });
     await expect(create).toBeVisible();
     await create.click();
     await expect(page.getByLabel("점주 개통 링크")).toHaveValue("https://store.example.test/store/activate#test-token");
     await expect(page.getByRole("button", { name: "링크 복사" })).toBeVisible();
+    await expect(page.getByText("2026. 11. 7.", { exact: false })).toBeVisible();
     await create.click();
     await expect(page.getByRole("alert").filter({ hasText: "대표·관리자 권한과 거래처 회사를 확인하세요" })).toBeVisible();
 
@@ -56,7 +57,7 @@ test("store owner activation stays hidden while rollout is OFF", async ({ browse
   await page.route("**/api/store/accounts/provision", (route) => route.fulfill({ status: 404, json: { message: "Not found" } }));
   await page.route("**/api/customers*", (route) => route.fulfill({ json: { customers: [], source: "supabase" } }));
   await page.goto("/crm/timeline?section=ledger", { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("button", { name: "매장 점주 개통 링크 만들기" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "점주 초대", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "거래처 등록·가져오기" })).toBeVisible();
   await expect(page.getByRole("link", { name: "기존 가져오기 결과 확인" })).toBeVisible();
   await context.close();
@@ -85,7 +86,7 @@ test("store owner activation requires a ten-digit business number", async ({ bro
     loadingPosition: "", memoCount: 0, monthlyRevenue: 0, phone: "", region: "서울", representativeName: "", visitCount: 0
   }] } }));
   await page.goto("/crm/timeline?section=ledger", { waitUntil: "domcontentloaded" });
-  const blocked = page.getByRole("button", { name: "사업자번호 10자리 등록 후 개통" });
+  const blocked = page.getByRole("button", { name: "사업자번호 10자리 등록 후 초대" });
   await expect(blocked).toBeVisible();
   await expect(blocked).toBeDisabled();
   expect(createCalls).toBe(0);

@@ -1871,6 +1871,7 @@ export default function CrmTimelinePage() {
                   {activationUrl && activationExpiresAt ? <p className="mt-1 text-xs font-semibold text-teal-900">{new Date(activationExpiresAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}까지 유효합니다.</p> : null}
                   {activationUrl ? (
                     <div className="mt-2 flex flex-wrap gap-2">
+                      <input aria-label="점주 개통 링크" className="h-11 min-w-0 w-full rounded-md border border-teal-200 bg-white px-3 text-sm sm:flex-1" onFocus={(event) => event.currentTarget.select()} readOnly value={activationUrl} />
                       <CopyTextButton className="min-h-11" label="링크 복사" text={activationUrl} />
                       <button className="maju-button-secondary min-h-11" onClick={() => void shareActivationLink()} type="button">카카오톡으로 보내기</button>
                     </div>
