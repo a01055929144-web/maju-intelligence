@@ -19,7 +19,7 @@ create function public.cx71_valid_access_cipher(p jsonb) returns boolean languag
     and p ?& array['v','k','iv','tag','ct'] and (p - array['v','k','iv','tag','ct']) = '{}'::jsonb
     and p->>'v' = '1' and p->>'k' ~ '^[A-Za-z0-9_-]{1,64}$'
     and p->>'iv' ~ '^[A-Za-z0-9+/]{16}$' and p->>'tag' ~ '^[A-Za-z0-9+/]{22}==$'
-    and p->>'ct' ~ '^[A-Za-z0-9+/]{2,600}={0,2}$'
+    and p->>'ct' ~ '^[A-Za-z0-9+/]+={0,2}$' and length(p->>'ct') between 4 and 600
 $$;
 
 alter table public.store_profiles add column tax_invoice_email text
