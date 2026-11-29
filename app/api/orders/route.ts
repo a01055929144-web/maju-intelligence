@@ -76,6 +76,30 @@ async function readOrders(path: string) {
   }
 }
 
+type Extras = { reconfirm: Set<string>; lineActivity: Map<string, Array<Record<string, unknown>>>; history: Map<string, Array<Record<string, unknown>>> };
+/** CX-157: 열린 주문 한 줄 기능을 켠 회사만 새 열·표를 읽는다. 읽기에 실패해도 주문 목록은 그대로 나간다. */
+async function readOneOrderExtras(company: string, orderIds: string[], labelOf: (ids: string[]) => Promise<Map<string, string>>): Promise<Extras | undefined> {
+  if (!orderIds.length) return undefined;
+  try {
+    const ids = orderIds.join(",");
+    const [flags, lines, events] = await Promise.all([
+      supabaseRequest<Array<{ id: string; needs_reconfirm: boolean }>>(`store_orders?company_id=eq.${company}&id=in.(${ids})&select=id,needs_reconfirm`),
+      supabaseRequest<Array<{ order_id: string; product_name: string; added_by_member_id: string | null; added_at: string | null; updated_by_member_id: string | null; line_updated_at: string | null }>>(
+        `store_order_lines?company_id=eq.${company}&order_id=in.(${ids})&select=order_id,product_name,added_by_member_id,added_at,updated_by_member_id,line_updated_at&limit=2000`),
+      supabaseRequest<Array<{ order_id: string; kind: string; actor_member_id: string | null; detail: Record<string, unknown>; created_at: string }>>(
+        `store_order_change_events?company_id=eq.${company}&order_id=in.(${ids})&select=order_id,kind,actor_member_id,detail,created_at&order=created_at.asc&limit=1000`),
+    ]);
+    const labels = await labelOf(Array.from(new Set([...lines.flatMap(l => [l.added_by_member_id, l.updated_by_member_id]), ...events.map(e => e.actor_member_id)]
+      .filter((id): id is string => Boolean(id)))));
+    const who = (id: string | null) => (id ? labels.get(id) ?? "작성자 확인 필요" : "기존 주문");
+    const lineActivity = new Map<string, Array<Record<string, unknown>>>(), history = new Map<string, Array<Record<string, unknown>>>();
+    for (const l of lines) lineActivity.set(l.order_id, [...(lineActivity.get(l.order_id) ?? []), { name: l.product_name, addedBy: who(l.added_by_member_id), addedAt: l.added_at,
+      ...(l.updated_by_member_id ? { updatedBy: who(l.updated_by_member_id), updatedAt: l.line_updated_at } : {}) }]);
+    for (const e of events) history.set(e.order_id, [...(history.get(e.order_id) ?? []), { kind: e.kind, by: who(e.actor_member_id), at: e.created_at, detail: e.detail }]);
+    return { reconfirm: new Set(flags.filter(f => f.needs_reconfirm).map(f => f.id)), lineActivity, history };
+  } catch { return undefined; }
+}
+
 async function readDeliveryPasswordProfiles(company: string, accountIds: string[]) {
   const path = `store_accounts?company_id=eq.${company}&id=in.(${accountIds.join(",")})`;
   try {
@@ -169,6 +193,14 @@ export async function GET(request: NextRequest) {
       draftReceipt ? readOrderSaleDocuments(scope, items.map(order => order.id))
         : erpEnabled ? readConfirmedOrderSaleDocuments(scope, items.map(order => order.id)) : undefined,
     ]);
+    const extras = isFeatureEnabled("STORE_ONE_ORDER_PER_DAY", scope)
+      ? await readOneOrderExtras(company, items.map(order => order.id), async (ids) => {
+        const known = ids.filter(id => !memberIds.includes(id));
+        const more = known.length ? await supabaseRequest<Array<{ id: string; role: string; app_users: { name: string | null } | null }>>(
+          `store_account_members?company_id=eq.${company}&id=in.(${known.join(",")})&select=id,role,app_users(name)`) : [];
+        return new Map([...members, ...more].map((member) => [member.id, `${member.app_users?.name?.trim().slice(0, 80) || "이름 미등록"} · ${MEMBER_ROLE[member.role] || "구성원"}`]));
+      })
+      : undefined;
     const needsReview = new Set(pending.map((row) => row.id));
     const passwordSet = new Map(profiles.map((row) => [row.id, Boolean(row.store_profiles?.access_password_updated_at)]));
     const customerById = new Map(customers.map((customer) => [customer.id, customer]));
@@ -213,6 +245,7 @@ export async function GET(request: NextRequest) {
               ? { status: "status" in document ? document.status : "confirmed", number: document.document_number }
               : { status: "unlinked" },
           } : {}),
+          ...(extras ? { needsReconfirm: extras.reconfirm.has(order.id), lineActivity: extras.lineActivity.get(order.id) ?? [], history: extras.history.get(order.id) ?? [] } : {}),
           lines: order.store_order_lines.map((line) => ({
             name: line.product_name, spec: line.specification, unit: line.sales_unit,
             quantity: line.quantity, unitPrice: line.unit_price, supply: line.supply_amount,
