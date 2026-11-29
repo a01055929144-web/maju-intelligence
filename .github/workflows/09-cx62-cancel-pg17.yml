@@ -1,0 +1,36 @@
+name: 09 CX-62 cancellation prerequisite PG17
+on:
+  pull_request:
+    paths:
+      - 'docs/sql-drafts/2026-11-29-CX-62-cancel-prerequisite*'
+      - 'docs/sql-drafts/2026-11-27-CX-154-customer-order-cancel.sql'
+      - '.github/workflows/09-cx62-cancel-pg17.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cancel-prerequisite-pg17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cx62_cancel_prerequisite_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cx62_cancel_prerequisite_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Exercise real CX-154 RPC and standalone CX-62 trigger
+        working-directory: docs/sql-drafts
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: cx62_cancel_prerequisite_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: psql --set=ON_ERROR_STOP=1 --file=2026-11-29-CX-62-cancel-prerequisite.pg17.test.sql
