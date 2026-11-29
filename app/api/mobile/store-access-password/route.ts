@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope } from "@/lib/auth";
 import { supabaseRequest } from "@/lib/store";
 import { isStoreAccessPasswordReadEnabled } from "@/lib/store/07-store-access-password-feature";
+import { decryptAccessPassword } from "@/lib/store/07-access-password-crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "매장과 배송 정류장을 다시 확인해 주세요." }, { status: 400 });
 
   try {
-    const accessPassword = await supabaseRequest<string | null>("rpc/read_store_access_password_v1", {
+    const envelope = await supabaseRequest<Record<string, unknown> | null>("rpc/read_store_access_password_v1", {
       method: "POST",
       body: JSON.stringify({
         p_actor_user: userId,
@@ -37,6 +38,8 @@ export async function POST(request: NextRequest) {
         p_store_profile: storeProfileId,
       }),
     });
+    // DB는 암호문만 돌려준다. 복호화는 서버 키로 여기서 하고, 값은 응답에만 실린다(로그·저장 없음).
+    const accessPassword = envelope ? decryptAccessPassword(envelope, storeProfileId) : null;
     return NextResponse.json({ accessPassword }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ message: "출입 정보를 확인할 권한이 없습니다." }, { status: 403 });

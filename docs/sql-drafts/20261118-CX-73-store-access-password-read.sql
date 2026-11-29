@@ -11,7 +11,7 @@ do $$ begin
     or to_regclass('public.delivery_route_stops') is null
     or not exists (
       select 1 from information_schema.columns
-      where table_schema='public' and table_name='store_profiles' and column_name='access_password'
+      where table_schema='public' and table_name='store_profiles' and column_name='access_password_cipher'
     )
   then raise exception 'cx73_dependencies_required'; end if;
   if to_regprocedure('public.read_store_access_password_v1(uuid,uuid,uuid,uuid)') is not null
@@ -23,7 +23,8 @@ create function public.read_store_access_password_v1(
   p_actor_user uuid,
   p_store_profile uuid,
   p_route_stop uuid default null
-) returns text
+-- 암호문 봉투(jsonb)만 돌려준다. 복호화는 서버가 키로 한다(DB에는 키도 평문도 없다).
+) returns jsonb
 language plpgsql
 security invoker
 set search_path=public,pg_temp
@@ -32,7 +33,7 @@ declare
   v_member public.company_members%rowtype;
   v_permission_role text;
   v_authorized boolean := false;
-  v_password text;
+  v_password jsonb;
 begin
   if p_company is null or p_actor_user is null or p_store_profile is null then
     raise exception 'store_access_password_read_invalid';
@@ -82,7 +83,7 @@ begin
 
   if not v_authorized then raise exception 'store_access_password_read_forbidden'; end if;
 
-  select access_password into v_password
+  select access_password_cipher into v_password
     from public.store_profiles
    where id=p_store_profile and status='active';
   if not found then raise exception 'store_profile_not_found'; end if;
