@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ auth: vi.fn(), enabled: vi.fn(() => true), man
 vi.mock("@/lib/feature-flags", async (original) => {
   const real = await original<typeof import("../lib/feature-flags")>();
   return { isFeatureEnabled: (name: Parameters<typeof real.isFeatureEnabled>[0], companyId: string) =>
-    name === "ERP_ORDER_DOCUMENTS" ? real.isFeatureEnabled(name, companyId) : mocks.enabled() };
+    name === "ERP_ORDER_DOCUMENTS" || name === "STORE_ONE_ORDER_PER_DAY" ? real.isFeatureEnabled(name, companyId) : mocks.enabled() };
 });
 vi.mock("@/lib/pricing/feature", () => ({ priceSheetsEnabled: () => true }));
 vi.mock("@/lib/pricing/store-order-feature", () => ({ storeOrderingEnabled: () => true }));
@@ -92,6 +92,37 @@ describe("order inbox API", () => {
     expect(result.items[0].lines[0]).toMatchObject({ unitPrice: 5000, supply: 10000, tax: 1000, total: 11000 });
     expect(mocks.supabase.mock.calls.filter(([path]) => path.startsWith("store_orders?") && !path.includes("select=status"))).toHaveLength(2);
     for (const [path] of mocks.supabase.mock.calls) expect(path).toContain(`company_id=eq.${companyId}`);
+  });
+
+  it("CX-157: reads reconfirm flag, line authors and change history only for an allowed company, and survives a failed read", async () => {
+    // 꺼진 회사: 새 열·표를 읽지 않는다(미적용 SQL 보호).
+    mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
+    const off = await (await GET(new NextRequest("http://localhost/api/orders"))).json();
+    expect(off.items[0]).not.toHaveProperty("needsReconfirm");
+    expect(mocks.supabase.mock.calls.some(([path]) => /needs_reconfirm|store_order_change_events/.test(path))).toBe(false);
+
+    vi.stubEnv("FEATURE_STORE_ONE_ORDER_PER_DAY_COMPANY_IDS", companyId);
+    mocks.supabase.mockReset();
+    mocks.supabase.mockImplementation(async (path: string) => {
+      if (path.includes("select=id,needs_reconfirm")) return [{ id: orderId, needs_reconfirm: true }];
+      if (path.startsWith("store_order_lines?")) return [{ order_id: orderId, product_name: "합성 상품", added_by_member_id: "m1", added_at: "2026-11-10T01:00:00Z",
+        updated_by_member_id: null, line_updated_at: null }];
+      if (path.startsWith("store_order_change_events?")) return [{ order_id: orderId, kind: "merged", actor_member_id: "m1", detail: { previousLineCount: 4, lineCount: 6 }, created_at: "2026-11-10T02:00:00Z" }];
+      return routeFor(path);
+    });
+    const on = await (await GET(new NextRequest("http://localhost/api/orders"))).json();
+    expect(on.items[0]).toMatchObject({ needsReconfirm: true,
+      lineActivity: [{ name: "합성 상품", addedBy: "합성 점주 · 점주" }],
+      history: [{ kind: "merged", by: "합성 점주 · 점주", detail: { previousLineCount: 4, lineCount: 6 } }] });
+
+    mocks.supabase.mockReset();
+    mocks.supabase.mockImplementation(async (path: string) => {
+      if (/needs_reconfirm|store_order_lines\?|store_order_change_events/.test(path)) throw new Error("42703 column does not exist");
+      return routeFor(path);
+    });
+    const failed = await GET(new NextRequest("http://localhost/api/orders"));
+    expect(failed.status).toBe(200);
+    expect((await failed.json()).items[0]).not.toHaveProperty("needsReconfirm");
   });
 
   it("does not hide a missing-column error outside the compatibility fields", async () => {
