@@ -133,6 +133,8 @@ export async function POST(request: NextRequest) {
       if (!orderDetail) return unavailable();
       return NextResponse.json({ orderDetail }, { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
     }
+    // CX-157: 새 열(needs_reconfirm)은 SQL이 적용된 회사에서만 읽는다. 켜지 않은 회사의 조회는 그대로.
+    const oneOrderPerDay = isFeatureEnabled("STORE_ONE_ORDER_PER_DAY", store.companyId);
     const orders = store.priceAvailable
       ? await supabaseRequest<
           {
@@ -146,9 +148,10 @@ export async function POST(request: NextRequest) {
             request_memo: string;
             store_account_id?: string | null;
             ordered_by_member_id?: string | null;
+            needs_reconfirm?: boolean;
           }[]
         >(
-          `store_orders?company_id=eq.${encodeURIComponent(store.companyId)}&customer_id=eq.${store.customerId}&select=id,delivery_date,status,known_total,has_market_price,submitted_at,revision,request_memo${orderMember ? ",store_account_id,ordered_by_member_id" : ""}&order=submitted_at.desc,id.desc&limit=11&offset=${(historyPage - 1) * 10}`,
+          `store_orders?company_id=eq.${encodeURIComponent(store.companyId)}&customer_id=eq.${store.customerId}&select=id,delivery_date,status,known_total,has_market_price,submitted_at,revision,request_memo${orderMember ? ",store_account_id,ordered_by_member_id" : ""}${oneOrderPerDay ? ",needs_reconfirm" : ""}&order=submitted_at.desc,id.desc&limit=11&offset=${(historyPage - 1) * 10}`,
         )
       : [];
     const visibleOrders = orders.slice(0, 10);
@@ -221,6 +224,7 @@ export async function POST(request: NextRequest) {
           (process.env.FEATURE_STORE_MOBILE_COMMON_COMPANY_IDS ?? "").split(",").some(id => id.trim() === store.companyId)
             ? { mobileCommon: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", store.companyId) ? { mobileOrderPages: true } : {}),
+        ...(orderMember && oneOrderPerDay ? { oneOrderPerDay: true } : {}),
         ...(memberManagement ? { memberManagement } : {}),
         // CX-152: 이 매장의 점주·관리자로 로그인한 경우에만 배송 정보 입력 시트를 연다(같은 범위를 /api/store/delivery-info가 다시 확인한다).
         ...(orderMember && (orderMember.role === "owner" || orderMember.role === "manager") ? { deliveryEdit: { companyId: store.companyId, storeAccountId: orderMember.storeAccountId } } : {}),
@@ -242,6 +246,7 @@ export async function POST(request: NextRequest) {
           marketPricePending: order.has_market_price,
           submittedAt: order.submitted_at,
           revision: order.revision,
+          ...(oneOrderPerDay ? { needsReconfirm: order.needs_reconfirm === true } : {}),
           requestMemo: order.request_memo,
           ...(orderMember ? { authorLabel: !order.ordered_by_member_id ? "기존 링크 주문" : order.store_account_id === orderMember.storeAccountId ? authorLabels.get(order.ordered_by_member_id) || "작성자 확인 필요" : "작성자 확인 필요" } : {}),
           lines: byOrder.get(order.id) ?? [],
@@ -448,7 +453,15 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ message: "매장 구성원 권한이 변경되었습니다. 다시 로그인해 주세요." }, { status: 403 });
     if (/delivery_snapshot_required|delivery_snapshot_invalid/.test(message))
       return NextResponse.json({ message: "등록 배송지를 담당자에게 확인한 뒤 주문을 다시 시도해 주세요." }, { status: 400 });
-    const friendly = /Delivery date unavailable/.test(message)
+    const friendly = /order_locked_cutoff/.test(message)
+      ? "마감 시간이 지나 매장에서는 더 담을 수 없습니다. 유통사에 전화로 문의해 주세요."
+      : /order_locked_confirmed|order_locked_document_confirmed|order_locked_status/.test(message)
+        ? "유통사가 이미 확인한 주문이라 매장에서 바꿀 수 없습니다. 유통사에 문의해 주세요."
+        : /order_revision_conflict/.test(message)
+          ? "다른 분이 방금 수정했습니다. 새로 불러온 뒤 다시 확인해 주세요."
+          : /open_order_exists|open_order_other_account/.test(message)
+            ? "이 배송일에는 이미 접수 대기 중인 주문이 있습니다. 주문 내역에서 이어서 수정해 주세요."
+            : /Delivery date unavailable/.test(message)
       ? "배송 가능일과 마감 시각을 다시 확인해 주세요."
       : /Minimum order not met/.test(message)
         ? "최소 주문금액을 확인해 주세요."

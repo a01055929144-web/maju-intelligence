@@ -52,14 +52,14 @@ type Store = { source?: "document" | "catalog"; title: string; companyName: stri
   deliveryEligibility?:{eligible:boolean;reason:string;territoryName?:string;weekdays:number[]};
   notice: string; marketPriceNotice: string; policy: DeliveryPolicy; lines: Product[] };
 type Order = { id: string; deliveryDate: string | null; status: string; knownTotal: number;
-  authorLabel?: string;
+  authorLabel?: string; needsReconfirm?: boolean;
   requestMemo: string; marketPricePending: boolean; submittedAt: string; revision: number;
   lines: { product_id: string; promotion_id: string | null; product_name: string; quantity: number;
     specification?: string; sales_unit?: string; tax_type?: string;
     unit_price: number | null; total_amount: number | null }[] };
 type Preference = { productId: string; isFavorite: boolean;
   isHidden: boolean; willNotOrder: boolean };
-type Response = { store: Store; orders: Order[]; preferences: Preference[];
+type Response = { store: Store; orders: Order[]; preferences: Preference[]; oneOrderPerDay?: boolean;
   orderDetailsEnabled?: boolean;
   promotionAvailability?: Record<string, PromotionAvailability>;
   orderCutoffGuidance?: { serverNow: string };
@@ -70,6 +70,9 @@ type Response = { store: Store; orders: Order[]; preferences: Preference[];
   mobileOrderPages?: boolean;
   historyPage: number; historyHasMore: boolean; message?: string };
 const won = formatWon;
+/** CX-157: 같은 배송일 열린 주문에 합쳐진 결과. */
+type MergeInfo = { before: number; after: number; reopened: boolean };
+const mergeMessage = (info: MergeInfo) => `기존 주문에 추가됐습니다(${info.before}품목 → ${info.after}품목).${info.reopened ? " 유통사가 이미 확인한 주문이라 재확인을 요청했습니다." : ""}`;
 const kstDay = (value: string) => new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
 }).format(new Date(value));
@@ -138,7 +141,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     return () => media.removeEventListener("change", sync);
   }, []);
   const [checkoutStep, setCheckoutStep] = useState<"order" | "cart" | "confirm" | "complete">("order");
-  const [completedOrder, setCompletedOrder] = useState<{ id: string; deliveryDate: string; total: number } | null>(null);
+  const [completedOrder, setCompletedOrder] = useState<{ id: string; deliveryDate: string; total: number; merged?: MergeInfo } | null>(null);
   const [deliveryOrderId, setDeliveryOrderId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [deliverySheet, setDeliverySheet] = useState(false);
@@ -269,6 +272,12 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const memberScope = data?.deliveryEdit ?? null;
   const deliveryReady=Boolean(store&&(store.deliveryEligibility?.eligible??true)&&store.policy.weekdays.length>0);
   const pricesReady = !loading && !loadError && Boolean(deliveryDate) && deliveryDate === store?.selectedDeliveryDate;
+  // CX-157: 같은 배송일에 열린 주문이 있으면 새로 만들지 않고 합쳐진다는 것을 먼저 알린다(내역 첫 페이지 기준).
+  const openOrder = data?.oneOrderPerDay && !editing && deliveryDate ? data.orders.find(order => order.deliveryDate === deliveryDate && (order.status === "submitted" || order.status === "received")) : undefined;
+  const openOrderNotice = openOrder ? <section aria-label="기존 주문에 합쳐짐" data-testid="open-order-notice"><Notice kind="success">
+    {monthDayLabel(deliveryDate)} 배송 주문이 이미 있습니다({openOrder.lines.length}품목{openOrder.authorLabel ? ` · ${openOrder.authorLabel}` : ""}). 담은 품목은 이 주문에 합쳐집니다.
+    {openOrder.status === "received" && " 유통사가 이미 확인한 주문이라 추가하면 재확인을 요청합니다."}
+  </Notice></section> : null;
   const pricesVisible = pricesReady && Boolean(store?.priceAvailable);
   const cutoff = data?.orderCutoffGuidance && store?.canOrder && deliveryReady && pricesVisible && guidanceNow !== null
     ? orderCutoffGuidance(deliveryDate, store.policy, new Date(guidanceNow)) : null;
@@ -422,13 +431,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           orderId: editing?.id ?? null, expectedRevision: editing?.revision ?? null,
           lines: selected.map((line) => ({ productId: line.productId,
             promotionId: line.promotionId, quantity: cart[line.key] })) }) });
-      const result = await response.json() as { message?: string; orderDocumentStatus?: "confirmed" | "failed"; result?: { id?: string } };
+      const result = await response.json() as { message?: string; orderDocumentStatus?: "confirmed" | "failed"; result?: { id?: string; merged?: boolean; previousLineCount?: number; lineCount?: number; reopened?: boolean } };
+      const merged: MergeInfo | undefined = result.result?.merged ? { before: result.result.previousLineCount ?? 0, after: result.result.lineCount ?? 0, reopened: result.result.reopened === true } : undefined;
       if (!response.ok) {
         if (response.status === 403 && /권한.*변경/.test(result.message || "")) setMemberAccessChanged(true);
         throw new Error(result.message || "주문을 저장하지 못했습니다.");
       }
       if (data?.mobileOrderPages) {
-        setCompletedOrder({ id: result.result?.id ?? "", deliveryDate, total: summary.knownTotal });
+        setCompletedOrder({ id: result.result?.id ?? "", deliveryDate, total: summary.knownTotal, merged });
         setCheckoutStep("complete");
       } else setTab("history");
       retryKey.current = null; setCart({}); setEditing(null); setMemo("");
@@ -437,7 +447,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         await load(undefined, 1);
         setMessage(result.orderDocumentStatus === "failed"
           ? "주문은 저장됐습니다. 전표 연결은 유통사에 확인해 주세요."
-          : "주문을 받았습니다. 주문 내역에서 확인해 주세요.");
+          : merged ? mergeMessage(merged) : "주문을 받았습니다. 주문 내역에서 확인해 주세요.");
       } catch {
         setMessage("주문은 저장됐습니다. 내역을 불러오지 못했으니 화면을 새로고침해 확인해 주세요.");
       }
@@ -578,6 +588,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {catalogMode && receivedOnly && catalog && !catalog.lines.length && !catalogQuery ? <p className="rounded border p-3 text-sm" role="status">받은 단가표에 올라온 품목이 아직 없습니다. 위에서 [전체 상품]을 눌러 고르세요.</p> : null}
       {pricesVisible && visibleProducts.some(line => publicSalesPriceDirection(line.salesPriceDirection)) && <p className="text-xs text-slate-600">판매가 등락은 이전에 게시된 단가와 비교합니다.</p>}
       <h2 className="font-semibold">{editing ? "주문 수정" : "주문하기"}</h2>
+      {openOrderNotice}
       {!mobileOrder && !(legacyMobileOrder && cartOpen) && cutoffNotice}
       {!mobileOrder && !deliveryReady && <section className="space-y-2 rounded border p-3 text-sm" aria-label="배송 요일 설정 안내">
         <p className="font-semibold" data-testid="delivery-block-headline">{blockGuide.headline}</p>
@@ -710,13 +721,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <DateCalendar disabled={busy} label="배송일 달력" today={kstDateTime(new Date()).date} value={deliveryDate} stateOf={dayStateFor}
           onChange={day => { setDeliveryDate(day); retryKey.current = null; void load(day).catch(() => undefined); }} />
       </>}
+      {openOrderNotice}
       <div className="rounded border bg-white p-3 text-sm"><p className="font-semibold">배송지</p><p>{store.deliveryAddress || "배송지 입력이 필요합니다."}</p></div>
       <label className="block text-sm">요청 사항<textarea disabled={busy} className="mt-1 w-full rounded border p-2 text-base" maxLength={500} value={memo} onChange={event => setMemo(event.target.value)} /></label>
       {summary && <div className="rounded bg-slate-50 p-3 text-sm"><p>공급가 {won(summary.taxableSupply + summary.exemptSupply)}</p><p>부가세 {won(summary.tax)}</p><p className="font-semibold">합계 <MoneyText value={summary.knownTotal} /></p></div>}
       <Button className="min-h-12 w-full" disabled={!deliveryReady || !pricesReady || !summary?.canSubmit || busy || promotionBlocked || productCutoffBlocked} onClick={() => void submit()} type="button">{busy ? "접수 중" : "주문 접수"}</Button>
     </section>}
     {mobileOrder && checkoutStep === "complete" && completedOrder && <section aria-label="접수 완료" className="space-y-4 p-4 text-center">
-      <h2 className="text-xl font-bold">주문이 접수됐습니다</h2><p>주문번호 {completedOrder.id || "주문 내역에서 확인"}</p>
+      <h2 className="text-xl font-bold">{completedOrder.merged ? "기존 주문에 추가됐습니다" : "주문이 접수됐습니다"}</h2>
+      {completedOrder.merged && <p role="status" data-testid="merge-result">{mergeMessage(completedOrder.merged)}</p>}
+      <p>주문번호 {completedOrder.id || "주문 내역에서 확인"}</p>
       <p>배송일 {completedOrder.deliveryDate} · 합계 {won(completedOrder.total)}</p>
       <Button className="min-h-12 w-full" onClick={() => { setDeliveryOrderId(completedOrder.id); setTab("history"); }} type="button">배송 현황 보기</Button>
       <Button className="min-h-12 w-full" onClick={() => { setCompletedOrder(null); setCheckoutStep("order"); }} type="button" variant="outline">계속 주문</Button>
@@ -742,11 +756,11 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <th scope="col" className="p-3 text-left">품목</th><th scope="col" className="p-3 text-left">합계</th><th scope="col" className="p-3 text-left">동작</th>
       </tr></thead><tbody>{data?.orders.map((order) => <Fragment key={order.id}><tr data-store-order-id={order.id} className="block border-b py-2 md:table-row">
         <td className="flex justify-between gap-2 p-2 md:table-cell md:p-3"><span className="text-slate-500 md:hidden">주문일 · 배송 요청일</span><span>{kstDay(order.submittedAt)} · {order.deliveryDate || DELIVERY_CONFIRMATION_NOTICE}{order.authorLabel && <span className="block break-words">작성자: {order.authorLabel}</span>}</span></td>
-        <td className="flex justify-between gap-2 p-2 md:table-cell md:p-3"><span className="text-slate-500 md:hidden">상태</span><span>{order.deliveryDate === null ? order.status === "cancelled" ? "취소됨" : "접수됨 · 배송일 확인 대기" : storeOrderStatusLabel(order.status)}</span></td>
+        <td className="flex justify-between gap-2 p-2 md:table-cell md:p-3"><span className="text-slate-500 md:hidden">상태</span><span>{order.deliveryDate === null ? order.status === "cancelled" ? "취소됨" : "접수됨 · 배송일 확인 대기" : storeOrderStatusLabel(order.status)}{order.needsReconfirm && <span className="block text-amber-800" data-testid="reconfirm-badge">추가됨 · 유통사 재확인 대기</span>}</span></td>
         <td className="flex justify-between gap-2 p-2 md:table-cell md:p-3"><span className="text-slate-500 md:hidden">품목</span><ul className="min-w-0 break-words">{order.lines.map((line, index) => <li key={index}>{line.product_name} {line.quantity}{line.sales_unit || "개"}{line.specification ? ` · ${line.specification}` : ""}{line.tax_type ? ` · ${line.tax_type === "exempt" ? "면세" : "과세"}` : ""} · {line.unit_price === null ? "단가 미정" : won(line.unit_price)}</li>)}</ul></td>
         <td className="flex justify-between gap-2 p-2 md:table-cell md:p-3"><span className="text-slate-500 md:hidden">합계</span><span>{won(order.knownTotal)}{order.marketPricePending ? " + 시세 품목 가격 미정" : ""}</span></td>
         <td className="p-2 md:p-3"><div className="flex flex-wrap gap-2"><button className="min-h-[44px] rounded border px-3" onClick={() => setDeliveryOrderId(order.id)} type="button">배송 현황</button><button className="min-h-[44px] rounded border px-3" disabled={busy || !store.canOrder} onClick={() => fromOrder(order, false)}>다시 담기</button>
-          {order.status === "submitted" && order.deliveryDate && store.priceAvailable && store.policy.weekdays.length > 0 &&
+          {(order.status === "submitted" || (data.oneOrderPerDay && order.status === "received")) && order.deliveryDate && store.priceAvailable && store.policy.weekdays.length > 0 &&
             canOrderForDelivery(order.deliveryDate, store.policy) &&
             <button className="min-h-[44px] rounded border px-3" disabled={busy || !store.canOrder} onClick={() => fromOrder(order, true)}>마감 전 수정</button>}</div></td>
       </tr>{data.orderDetailsEnabled === true && <tr className="block md:table-row"><td colSpan={5} className="block min-w-0 py-2 md:table-cell">
