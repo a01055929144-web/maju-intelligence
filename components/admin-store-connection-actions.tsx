@@ -1,8 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CopyTextButton } from "./copy-text-button";
-import { shareToKakao } from "@/lib/kakao-share";
 
 // CX-144 U0: MAJU 관리자 매장 상세의 연결 관리(탈퇴 처리·구성원 연결 해제·점주 추가). 기능을 켠 회사에서만 보인다.
 type Member = { id: string; role: string; status: string; name: string; phone: string | null };
@@ -15,7 +13,6 @@ export function AdminStoreConnectionActions({ companyId, storeAccountId }: { com
   const [data, setData] = useState<Connection | null>(null);
   const [message, setMessage] = useState("");
   const [invite, setInvite] = useState("");
-  const [inviteExpiresAt, setInviteExpiresAt] = useState("");
   const [busy, setBusy] = useState(false);
   // 강제 연결(U0b): 이미 카카오로 로그인한 사용자를 이름·전화 뒤 4자리로 찾아 바로 연결. 사유 필수.
   const [linkOpen, setLinkOpen] = useState(false);
@@ -35,12 +32,12 @@ export function AdminStoreConnectionActions({ companyId, storeAccountId }: { com
   useEffect(() => { void load(); }, [load]);
   async function act(body: Record<string, unknown>, confirmText: string, done: string) {
     if (!window.confirm(confirmText)) return;
-    setBusy(true); setMessage(""); setInvite(""); setInviteExpiresAt("");
+    setBusy(true); setMessage(""); setInvite("");
     try {
       const response = await fetch("/api/admin/store-connections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ companyId, storeAccountId, ...body }) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(typeof payload.message === "string" ? payload.message : "처리하지 못했습니다.");
-      if (typeof payload.activationUrl === "string") { setInvite(payload.activationUrl); setInviteExpiresAt(typeof payload.expiresAt === "string" ? payload.expiresAt : ""); }
+      if (typeof payload.activationUrl === "string") { setInvite(payload.activationUrl); await navigator.clipboard?.writeText(payload.activationUrl).catch(() => null); }
       setMessage(done); setReason(""); setPicked(""); setHits(null); await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "처리하지 못했습니다."); } finally { setBusy(false); }
   }
@@ -52,10 +49,6 @@ export function AdminStoreConnectionActions({ companyId, storeAccountId }: { com
       if (!response.ok) throw new Error(typeof payload.message === "string" ? payload.message : "사용자를 찾지 못했습니다.");
       setHits(payload.users as UserHit[]);
     } catch (error) { setHits(null); setMessage(error instanceof Error ? error.message : "사용자를 찾지 못했습니다."); } finally { setBusy(false); }
-  }
-  async function shareInvite() {
-    if (await shareToKakao({ title: "MAJU 매장 점주 초대", description: "매장 점주 가입을 진행해 주세요.", buttonTitle: "초대 수락하기", url: invite })) return;
-    if (typeof navigator !== "undefined" && navigator.share) await navigator.share({ title: "MAJU 매장 점주 초대", url: invite }).catch(() => undefined);
   }
   if (state === "off" || state === "loading") return null;
   if (state === "error" || !data) return <p role="alert" className="text-xs font-bold text-rose-700">매장 연결을 불러오지 못했습니다.</p>;
@@ -69,7 +62,7 @@ export function AdminStoreConnectionActions({ companyId, storeAccountId }: { com
     </li>)}</ul> : <p className="text-xs font-semibold text-slate-500">연결된 구성원이 없습니다.</p>}
     <div className="flex flex-wrap gap-2">
       <button className="min-h-11 rounded-lg border border-violet-700 px-3 text-xs font-black text-violet-900 disabled:opacity-50" disabled={busy}
-        onClick={() => void act({ action: "add_owner" }, "점주 초대 링크를 만듭니다. 계속할까요?", "초대 링크가 준비됐습니다.")} type="button">점주 초대</button>
+        onClick={() => void act({ action: "add_owner" }, "점주 추가 초대 링크를 만듭니다(30분 유효, 링크가 복사됩니다). 계속할까요?", "초대 링크를 만들어 복사했습니다.")} type="button">점주 추가</button>
       {!closed ? <button className="min-h-11 rounded-lg bg-rose-700 px-3 text-xs font-black text-white disabled:opacity-50" disabled={busy}
         onClick={() => void act({ action: "close" }, "매장을 탈퇴 처리하면 모든 구성원이 해제되고 주문 링크가 회수됩니다(주문 기록은 남습니다). 계속할까요?", "매장 탈퇴 처리했습니다.")} type="button">매장 탈퇴 처리</button> : null}
     </div>
@@ -93,7 +86,7 @@ export function AdminStoreConnectionActions({ companyId, storeAccountId }: { com
             role === "owner" && data.members.some(member => member.role === "owner") ? "현재 점주를 해제하고 선택한 사용자를 점주로 교체합니다. 사유가 기록됩니다. 계속할까요?" : "선택한 사용자를 이 매장에 바로 연결합니다. 사유가 기록됩니다. 계속할까요?", "연결했습니다.")} type="button">연결하기</button>
       </div> : null}
     </div> : null}
-    {invite ? <div className="space-y-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm" role="status"><p>초대할 점주에게 링크를 전달해 주세요.{inviteExpiresAt ? ` ${new Date(inviteExpiresAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}까지 유효합니다.` : ""}</p><div className="flex flex-wrap gap-2"><CopyTextButton label="링크 복사" text={invite} /><button className="min-h-[44px] rounded-md border border-slate-300 bg-white px-3" onClick={() => void shareInvite()} type="button">카카오톡으로 보내기</button></div></div> : null}
+    {invite ? <input aria-label="점주 초대 링크" className="h-11 w-full rounded-md border border-violet-200 bg-white px-3 text-xs font-semibold" onFocus={event => event.currentTarget.select()} readOnly value={invite} /> : null}
     {message ? <p role="status" className="text-xs font-bold text-slate-800">{message}</p> : null}
   </section>;
 }
