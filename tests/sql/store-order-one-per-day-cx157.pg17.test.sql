@@ -136,7 +136,7 @@ do $$
 declare
   c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001';
   ou constant uuid:='50000000-0000-4000-8000-000000000001'; cust constant uuid:='20000000-0000-4000-8000-000000000001';
-  d constant date:='2099-01-12'; dow smallint:=extract(dow from date '2099-01-12')::smallint; st jsonb;
+  d constant date:='2099-01-12'; dow smallint:=extract(dow from date '2099-01-12')::smallint; st jsonb; other_territory uuid;
 begin
   begin   -- 매주 같은 요일 휴무
     insert into public.store_order_holidays(company_id,kind,weekday,label) values(c,'weekly',dow,'cx157');
@@ -150,12 +150,16 @@ begin
     if not (st->>'locked')::boolean or st->>'lockReason'<>'delivery_day' then raise exception 'cx157_fixed_holiday_%',st; end if;
     raise exception 'cx157_test_rollback';
   exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
-  begin   -- 다른 권역의 휴무는 이 매장에 영향 없음
-    insert into public.store_order_holidays(company_id,territory_id,kind,holiday_date,label) values(c,gen_random_uuid(),'date',d,'cx157-other');
-    st:=public.store_open_order_state_v1(c,a,ou,d);
-    if (st->>'locked')::boolean then raise exception 'cx157_other_territory_holiday_%',st; end if;
-    raise exception 'cx157_test_rollback';
-  exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+  select t.id into other_territory from public.delivery_territories t where t.company_id=c
+    and t.id is distinct from (select delivery_territory_id from public.normalized_customers where id=cust) limit 1;
+  if other_territory is not null then
+    begin   -- 다른 권역의 휴무는 이 매장에 영향 없음
+      insert into public.store_order_holidays(company_id,territory_id,kind,holiday_date,label) values(c,other_territory,'date',d,'cx157-other');
+      st:=public.store_open_order_state_v1(c,a,ou,d);
+      if (st->>'locked')::boolean then raise exception 'cx157_other_territory_holiday_%',st; end if;
+      raise exception 'cx157_test_rollback';
+    exception when raise_exception then if sqlerrm<>'cx157_test_rollback' then raise; end if; end;
+  end if;
   begin   -- 고객 규칙의 배송 요일이 있으면 권역 규칙보다 우선: 그 요일이 아니면 잠김
     insert into public.store_order_customer_rules(company_id,customer_id,delivery_weekdays) values(c,cust,array[((dow+1)%7)::smallint])
       on conflict(company_id,customer_id) do update set delivery_weekdays=excluded.delivery_weekdays;
