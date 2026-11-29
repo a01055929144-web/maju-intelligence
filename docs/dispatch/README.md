@@ -67,7 +67,7 @@ CI 전체 초록 → Ready for review → 병합 (병합은 작성자가 함)
 
 **배포 순서**
 1. 배포 대상 main SHA와 직전 READY 배포를 고정하고 현황판 배포 기록으로 병합을 잠근다. 배포 중 새 코드가 병합되면 현재 배포를 마친 뒤 그 SHA를 다음 배포로 처리한다. 같은 SHA를 두 번 배포하지 않는다.
-2. 대상 코드의 main CI·Stage A 초록과 운영 DB 선행조건을 확인한다. DB가 필요한 기능은 승인·적용 전까지 OFF로 둔다.
+2. 대상 코드의 main CI·Stage A 초록과 운영 DB 선행조건을 확인한다. 배포 직전 `npm run ops:check-schema`의 필수 의존성 누락이 0인지 확인한다(선택 의존성 누락은 명시된 호환 경로가 있을 때만 허용). DB가 필요한 기능은 승인·적용 전까지 OFF로 둔다.
 3. Vercel Production READY·운영 별칭 연결을 확인한다. `/login` `/dashboard` `/leads` `/revenue/pricing` `/revenue/pricing/documents` `/revenue/products` `/store`와 유효한 공개 단가표 링크를 스모크한다. **구독 저장소 분리 이후** `/settings/billing` `/admin/billing`도 확인하고, 비로그인 `/api/billing/status`는 401(500 아님), `/revenue/billing`은 권한 이동 307을 확인한다. 공개 문서는 PC·390px의 주문 마감·배송 요일, 가격·주문 입구와 가로 넘침을 확인한다.
 4. 배포 뒤 서버 오류를 확인하고 회귀면 직전 READY로 즉시 되돌린다. 배포 ID·SHA·포함 PR·확인 결과·미확인 항목을 현황판과 해당 PR에 기록한다. 30분 안의 여러 배포는 현황판 한 줄로 묶을 수 있다.
 
