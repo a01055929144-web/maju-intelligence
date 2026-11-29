@@ -100,8 +100,8 @@ declare
 begin
   select id,revision into o,rev from public.store_orders where company_id=c and delivery_date=d and status='submitted';
   begin
-    insert into public.business_documents(company_id,document_type,document_number,status,partner_name_snapshot,source_type,source_id,source_key,created_by_name)
-      values(c,'sale','CX157-T1','confirmed','cx157','order',o,'order:'||o,'cx157');
+    insert into public.business_documents(company_id,document_type,document_number,status,partner_name_snapshot,source_type,source_id,source_key,created_by_name,customer_id)
+      values(c,'sale','CX157-T1','confirmed','cx157','order',o,'order:'||o,'cx157','20000000-0000-4000-8000-000000000001');
     st:=public.store_open_order_state_v1(c,a,ou,d);
     if not (st->>'locked')::boolean or st->>'lockReason'<>'document_confirmed' then raise exception 'cx157_state_doc_%',st; end if;
     begin perform public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),null,null,'',a,ou);
