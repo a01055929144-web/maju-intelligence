@@ -147,6 +147,7 @@ export function StoreOwnerActivationPanel({ enabled, preopeningEnabled = false, 
     <CardContent className="min-w-0 space-y-4">
       {!enabled && <p role="status">점주 개통은 아직 준비 중입니다. 담당자의 안내 후 원래 개통 링크를 다시 열어 주세요.</p>}
       {error && <p role="alert">{error}</p>}
+      {!profileStep && error && !ready ? <p className="text-sm">이미 가입하셨다면 <a className="maju-button-secondary ml-1 inline-flex min-h-[44px] items-center justify-center" href="/store">매장 로그인</a></p> : null}
       {profileStep && ready && <fieldset className="min-w-0 space-y-3" disabled={!enabled || busy}>
         <legend className="font-medium">매장 정보</legend>
         {testMode ? <p className="text-sm">시험 매장 정보가 채워져 있습니다. 사업자번호는 서버에 지정된 시험번호를 사용합니다. 실제 개인정보를 입력하지 마세요.</p> : null}

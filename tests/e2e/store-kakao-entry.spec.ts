@@ -129,6 +129,7 @@ test("invalid, expired and unavailable activation links show recovery guidance",
   await page.route("**/api/store/accounts/activate", route => { posts++; return route.fulfill({ status, json: { message: "Synthetic activation error" } }); });
   await page.goto("/store/activate?fixture=store-owner-activation#bad");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("전체 링크");
+  await expect(page.getByRole("link", { name: "매장 로그인", exact: true })).toHaveAttribute("href", "/store");
   await expect(page.getByRole("button", { name: "동의하고 카카오로 시작", exact: true })).toBeDisabled();
   expect(posts).toBe(0);
   for (const [code, message] of [[410, "만료"], [404, "준비 중"], [403, "권한"], [400, "약관 동의"], [503, "다시 시도"]] as const) {
@@ -141,6 +142,19 @@ test("invalid, expired and unavailable activation links show recovery guidance",
   }
   await page.screenshot({ path: info.outputPath("store-owner-error-390.png"), fullPage: true });
 });
+
+for (const width of [1440, 390]) {
+  test(`activation without a request offers the existing store login at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/store/activate?fixture=store-owner-activation");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("전체 링크");
+    const login = page.getByRole("link", { name: "매장 로그인", exact: true });
+    await expect(login).toHaveAttribute("href", "/store");
+    expect((await login.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`store-activation-login-entry-${width}.png`), fullPage: true });
+  });
+}
 
 test("activation refuses unscoped, token-bearing or external login URLs", async ({ page }) => {
   let target = "";
