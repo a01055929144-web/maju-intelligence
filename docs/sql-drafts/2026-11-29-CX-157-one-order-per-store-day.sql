@@ -113,7 +113,7 @@ end $$;
 
 -- 화면용: 이 매장·배송일의 열린 주문과 잠김 상태. 잠김 판정은 서버 함수와 같은 규칙.
 create function public.store_open_order_state_v1(p_company uuid, p_account uuid, p_user uuid, p_date date)
-returns jsonb language plpgsql stable security invoker set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare a public.store_accounts%rowtype; o public.store_orders%rowtype; s public.store_order_settings%rowtype;
   reason text; n integer;
 begin
