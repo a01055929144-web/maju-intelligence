@@ -52,6 +52,12 @@ for (const width of [1440, 390]) test(`CX-161 company notification badge follows
   await expect(notifications).toContainText("새 주문 1");
   await expect(notifications).toContainText("정보 변경 1");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  if (width === 390) {
+    const badgeLink = nav.getByRole("link", { name: "주문 관리 1", exact: true });
+    await badgeLink.scrollIntoViewIfNeeded();
+    await expect(badgeLink).toBeInViewport();
+    await page.screenshot({ path: info.outputPath("cx161-menu-390.png") });
+  }
   await page.screenshot({ path: info.outputPath(`cx161-confirmed-${width}.png`), fullPage: true });
 
   await page.getByRole("button", { name: "확인", exact: true }).first().click();
