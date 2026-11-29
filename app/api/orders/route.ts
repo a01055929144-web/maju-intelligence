@@ -22,6 +22,7 @@ const MEMBER_ROLE: Record<string, string> = { owner: "점주", manager: "관리�
 const ORDER_SELECT = "id,customer_id,delivery_date,status,known_total,taxable_supply,exempt_supply,tax_amount,has_market_price,request_memo,submitted_at,updated_at,revision,ordered_by_member_id,store_account_id";
 const DELIVERY_SNAPSHOT_SELECT = "delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_recipient_phone_snapshot,delivery_loading_position_snapshot";
 const ORDER_LINES_SELECT = "store_order_lines(product_name,specification,sales_unit,quantity,unit_price,supply_amount,tax_amount,total_amount,is_market_price,promotion_id)";
+const DELIVERY_SNAPSHOT_COLUMNS = DELIVERY_SNAPSHOT_SELECT.split(",");
 
 type OrderRow = {
   id: string; customer_id: string; delivery_date: string | null; status: string;
@@ -61,11 +62,16 @@ function kstDate(offsetDays = 0) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(shifted);
 }
 
+function isMissingSelectedColumnError(error: unknown, columns: string[]) {
+  const message = error instanceof Error ? error.message : String(error);
+  return isMissingColumnError(error) && columns.some((column) => message.includes(column));
+}
+
 async function readOrders(path: string) {
   try {
     return await supabaseRequest<OrderRow[]>(`${path}&select=${ORDER_SELECT},${DELIVERY_SNAPSHOT_SELECT},${ORDER_LINES_SELECT}`);
   } catch (error) {
-    if (!isMissingColumnError(error)) throw error;
+    if (!isMissingSelectedColumnError(error, DELIVERY_SNAPSHOT_COLUMNS)) throw error;
     return supabaseRequest<OrderRow[]>(`${path}&select=${ORDER_SELECT},${ORDER_LINES_SELECT}`);
   }
 }
@@ -77,7 +83,7 @@ async function readDeliveryPasswordProfiles(company: string, accountIds: string[
       `${path}&select=id,store_profiles(access_password_updated_at)`,
     );
   } catch (error) {
-    if (!isMissingColumnError(error)) throw error;
+    if (!isMissingSelectedColumnError(error, ["access_password_updated_at"])) throw error;
     return (await supabaseRequest<Array<{ id: string }>>(`${path}&select=id`)).map((row) => ({ ...row, store_profiles: null }));
   }
 }
