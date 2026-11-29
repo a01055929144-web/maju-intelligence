@@ -12,6 +12,8 @@
     "check:auth-boundaries": "node scripts/check-api-auth-boundaries.mjs",
     "check:production-env": "node scripts/check-production-env.mjs",
     "ops:check-env": "node scripts/check-production-env.mjs",
+    "ops:check-schema": "node scripts/check-production-schema.mjs",
+    "ops:check-schema:self-test": "node scripts/check-production-schema.mjs --self-test",
     "ops:migrate": "node scripts/apply-supabase-migrations.mjs",
     "ops:backfill-industries": "node scripts/backfill-kakao-industries.mjs",
     "ops:verify-persisted": "node scripts/verify-production-persistence.mjs",
