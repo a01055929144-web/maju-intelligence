@@ -11,6 +11,7 @@ import { supabaseRequest } from "@/lib/store";
 import { STORE_ORDER_STATUSES, isStoreOrderStatus } from "../../../domains/order/store-order-status";
 import { markNewOrderNotificationProcessed } from "@/lib/store/07-company-notifications";
 import { orderListExportEnabled } from "@/lib/order-list-export-feature";
+import { isMissingColumnError } from "@/lib/store/00-supabase-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,9 @@ const LEGACY_PAGE_SIZE = 20;
 const EXPORT_PAGE_SIZE = 500;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MEMBER_ROLE: Record<string, string> = { owner: "점주", manager: "관리자", staff: "직원" };
+const ORDER_SELECT = "id,customer_id,delivery_date,status,known_total,taxable_supply,exempt_supply,tax_amount,has_market_price,request_memo,submitted_at,updated_at,revision,ordered_by_member_id,store_account_id";
+const DELIVERY_SNAPSHOT_SELECT = "delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_recipient_phone_snapshot,delivery_loading_position_snapshot";
+const ORDER_LINES_SELECT = "store_order_lines(product_name,specification,sales_unit,quantity,unit_price,supply_amount,tax_amount,total_amount,is_market_price,promotion_id)";
 
 type OrderRow = {
   id: string; customer_id: string; delivery_date: string | null; status: string;
@@ -55,6 +59,27 @@ function nextDate(value: string) {
 function kstDate(offsetDays = 0) {
   const shifted = new Date(Date.now() + offsetDays * 86_400_000);
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(shifted);
+}
+
+async function readOrders(path: string) {
+  try {
+    return await supabaseRequest<OrderRow[]>(`${path}&select=${ORDER_SELECT},${DELIVERY_SNAPSHOT_SELECT},${ORDER_LINES_SELECT}`);
+  } catch (error) {
+    if (!isMissingColumnError(error)) throw error;
+    return supabaseRequest<OrderRow[]>(`${path}&select=${ORDER_SELECT},${ORDER_LINES_SELECT}`);
+  }
+}
+
+async function readDeliveryPasswordProfiles(company: string, accountIds: string[]) {
+  const path = `store_accounts?company_id=eq.${company}&id=in.(${accountIds.join(",")})`;
+  try {
+    return await supabaseRequest<Array<{ id: string; store_profiles: { access_password_updated_at: string | null } | null }>>(
+      `${path}&select=id,store_profiles(access_password_updated_at)`,
+    );
+  } catch (error) {
+    if (!isMissingColumnError(error)) throw error;
+    return (await supabaseRequest<Array<{ id: string }>>(`${path}&select=id`)).map((row) => ({ ...row, store_profiles: null }));
+  }
 }
 
 function orderDateFilter(params: URLSearchParams) {
@@ -114,13 +139,8 @@ export async function GET(request: NextRequest) {
     const pageSize = orderListExportEnabled(scope) ? EXPORT_PAGE_SIZE : LEGACY_PAGE_SIZE;
     const orderScope = `company_id=eq.${company}${dateFilter}${customerFilter}`;
     const [orders, statusRows] = await Promise.all([
-      supabaseRequest<OrderRow[]>(
-        `store_orders?${orderScope}${status === "all" ? "" : `&status=eq.${status}`}` +
-        "&select=id,customer_id,delivery_date,status,known_total,taxable_supply,exempt_supply,tax_amount,has_market_price,request_memo,submitted_at,updated_at,revision,ordered_by_member_id,store_account_id," +
-        "delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_recipient_phone_snapshot,delivery_loading_position_snapshot," +
-        "store_order_lines(product_name,specification,sales_unit,quantity,unit_price,supply_amount,tax_amount,total_amount,is_market_price,promotion_id)" +
-        `&order=submitted_at.desc,id.desc&limit=${pageSize + 1}&offset=${(page - 1) * pageSize}`,
-      ),
+      readOrders(`store_orders?${orderScope}${status === "all" ? "" : `&status=eq.${status}`}` +
+        `&order=submitted_at.desc,id.desc&limit=${pageSize + 1}&offset=${(page - 1) * pageSize}`),
       supabaseRequest<Array<{ status: string }>>(`store_orders?${orderScope}&select=status&limit=5000`),
     ]);
     const items = orders.slice(0, pageSize);
@@ -139,9 +159,7 @@ export async function GET(request: NextRequest) {
       accountIds.length ? supabaseRequest<Array<{ id: string }>>(
         `store_accounts?company_id=eq.${company}&id=in.(${accountIds.join(",")})&customer_review_status=eq.needs_review&select=id`,
       ) : Promise.resolve([]),
-      accountIds.length ? supabaseRequest<Array<{ id: string; store_profiles: { access_password_updated_at: string | null } | null }>>(
-        `store_accounts?company_id=eq.${company}&id=in.(${accountIds.join(",")})&select=id,store_profiles(access_password_updated_at)`,
-      ) : Promise.resolve([]),
+      accountIds.length ? readDeliveryPasswordProfiles(company, accountIds) : Promise.resolve([]),
       draftReceipt ? readOrderSaleDocuments(scope, items.map(order => order.id))
         : erpEnabled ? readConfirmedOrderSaleDocuments(scope, items.map(order => order.id)) : undefined,
     ]);

@@ -66,6 +66,32 @@ describe("order inbox API", () => {
     for (const [path] of mocks.supabase.mock.calls) expect(path).toContain(`company_id=eq.${companyId}`);
   });
 
+  it("falls back to legacy order and profile columns without changing stored amounts", async () => {
+    const legacyOrder = { ...orderRow("m1"), delivery_customer_name_snapshot: undefined, delivery_address_snapshot: undefined,
+      delivery_address_detail_snapshot: undefined, delivery_recipient_phone_snapshot: undefined, delivery_loading_position_snapshot: undefined };
+    mocks.supabase.mockImplementation(async (path: string) => {
+      if (path.startsWith("store_orders?") && path.includes("select=status")) return [{ status: "submitted" }];
+      if (path.startsWith("store_orders?") && path.includes("delivery_address_snapshot")) throw new Error("PGRST204 schema cache");
+      if (path.startsWith("store_orders?")) return [legacyOrder];
+      if (path.startsWith("normalized_customers?")) return [{ id: "c1", customer_name: "기존 매장", address: "옛 주소",
+        delivery_base_address: "서울 송파구 기존로 1", delivery_address_detail: "101호" }];
+      if (path.startsWith("store_account_members?")) return [{ id: "m1", role: "owner", app_users: { name: "합성 점주" } }];
+      if (path.includes("customer_review_status=eq.needs_review")) return [];
+      if (path.includes("access_password_updated_at")) throw new Error("42703 column does not exist");
+      if (path.startsWith("store_accounts?")) return [{ id: "a1" }];
+      throw new Error(`unexpected ${path}`);
+    });
+
+    const response = await GET(new NextRequest("http://localhost/api/orders"));
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.items[0]).toMatchObject({ customerName: "기존 매장", status: "submitted", knownTotal: 12000,
+      supplyAmount: 11000, taxAmount: 1000, deliveryAddress: "서울 송파구 기존로 1 101호", deliveryPasswordSet: false });
+    expect(result.items[0].lines[0]).toMatchObject({ unitPrice: 5000, supply: 10000, tax: 1000, total: 11000 });
+    expect(mocks.supabase.mock.calls.filter(([path]) => path.startsWith("store_orders?") && !path.includes("select=status"))).toHaveLength(2);
+    for (const [path] of mocks.supabase.mock.calls) expect(path).toContain(`company_id=eq.${companyId}`);
+  });
+
   it("loads a 500-order window only for an explicitly enabled company", async () => {
     vi.stubEnv("ORDER_LIST_EXPORT_ENABLED", "true");
     vi.stubEnv("FEATURE_ORDER_LIST_EXPORT_COMPANY_IDS", companyId);
