@@ -10,6 +10,8 @@ import { StoreCostPanel } from "./store-cost-panel";
 import { StoreOrderReceiptAction } from "./store-order-receipt-action";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { StoreOrderHistory } from "./store-order-history";
+import { StorePaymentStatusPanel } from "./store-payment-status-panel";
+import type { readStorePaymentStatus } from "@/lib/store/07-store-payment-status";
 import { EmptyState, ErrorState } from "./ui/state";
 import { StoreSettlementAccountCard } from "./store-settlement-account-card";
 
@@ -17,12 +19,14 @@ const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyl
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const linkClass = "inline-flex min-h-11 items-center rounded-lg border px-3 underline";
 
-export function StoreMemberViews({ account, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
+export function StoreMemberViews({ account, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
   account?: StorePortalAccount;
   deliveryPhotosEnabled?: boolean;
   documentView?: ReactNode;
   historyError: boolean;
   historyDetails: boolean;
+  paymentSummary?: Awaited<ReturnType<typeof readStorePaymentStatus>>;
+  paymentError?: boolean;
   home: ReactNode;
   menu: string[];
   orders: StorePortalOrder[];
@@ -66,6 +70,8 @@ export function StoreMemberViews({ account, deliveryPhotosEnabled = false, docum
             </Card>
           )}
           {view === "history" && (
+            <>
+            {paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : paymentSummary ? <StorePaymentStatusPanel orders={orders} summary={paymentSummary} /> : null}
             <Card>
               <CardHeader><CardTitle>최근 주문</CardTitle></CardHeader>
               <CardContent>
@@ -95,6 +101,7 @@ export function StoreMemberViews({ account, deliveryPhotosEnabled = false, docum
                 {historyError && <a className={linkClass} href={menu[current]}>다시 시도</a>}
               </CardContent>
             </Card>
+            </>
           )}
           {view === "data" && <div id="store-costs" className="space-y-2">
             <h3 className="font-semibold">매장 원가관리</h3>
