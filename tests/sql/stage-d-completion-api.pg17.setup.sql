@@ -7,6 +7,11 @@ do $$ begin
 end $$;
 alter table public.normalized_customers add column if not exists assigned_staff_member_id uuid;
 alter table public.normalized_customers add column if not exists delivery_vehicle text;
+-- The pinned 09 fixture predates CX-164's submitted -> received confirmation gate.
+update public.store_orders set status='received'
+where company_id='00000000-0000-4000-8000-000000000001'
+  and customer_id='20000000-0000-4000-8000-000000000001'
+  and delivery_date='2099-01-05' and status='submitted';
 create table if not exists public.route_plan_confirmations (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies(id) on delete cascade,
