@@ -9,12 +9,13 @@ import { ErrorState, LoadingState } from "./ui/state";
 type View = "summary" | "purchase" | "picking" | "loading" | "supplier";
 const labels: Record<View, string> = { summary: "선주문 집계", purchase: "사입표", picking: "피킹표", loading: "상차표", supplier: "매입처 발주서" };
 const modeLabel: Record<FulfillmentMode, string> = { inventory: "재고", purchase: "사입", market: "시세" };
-const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+type FulfillmentOverview = { deliveryDate: string; confirmedCount: number; needsConfirmationCount: number };
 
 function download(dataUrl: string, filename: string) { const anchor = document.createElement("a"); anchor.href = dataUrl; anchor.download = filename; anchor.click(); }
 
 export function OrderFulfillmentWorkspace({ companyId, preview = false }: { companyId: string; preview?: boolean }) {
-  const [deliveryDate, setDeliveryDate] = useState(today());
+  const [deliveryDate, setDeliveryDate] = useState("");
+  const [overview, setOverview] = useState<FulfillmentOverview | null>(null);
   const [items, setItems] = useState<FulfillmentLine[] | null>(null);
   const [error, setError] = useState("");
   const [view, setView] = useState<View>("summary");
@@ -23,9 +24,11 @@ export function OrderFulfillmentWorkspace({ companyId, preview = false }: { comp
   const paperRef = useRef<HTMLDivElement>(null);
   const load = useCallback(async () => {
     setError(""); setItems(null);
-    const response = await fetch(`/api/orders/fulfillment?companyId=${encodeURIComponent(companyId)}&deliveryDate=${deliveryDate}`, { cache: "no-store" });
-    const result = await response.json().catch(() => ({})) as { items?: FulfillmentLine[]; message?: string };
+    const dateQuery = deliveryDate ? `&deliveryDate=${deliveryDate}` : "";
+    const response = await fetch(`/api/orders/fulfillment?companyId=${encodeURIComponent(companyId)}${dateQuery}`, { cache: "no-store" });
+    const result = await response.json().catch(() => ({})) as { items?: FulfillmentLine[]; message?: string; overview?: FulfillmentOverview };
     if (!response.ok) { setItems([]); setError(result.message || "출고 준비 자료를 불러오지 못했습니다."); return; }
+    if (result.overview) { setOverview(result.overview); if (!deliveryDate) setDeliveryDate(result.overview.deliveryDate); }
     setItems(result.items || []);
   }, [companyId, deliveryDate]);
   useEffect(() => { void load(); }, [load]);
@@ -71,6 +74,7 @@ export function OrderFulfillmentWorkspace({ companyId, preview = false }: { comp
         <Button className="min-h-11" onClick={() => void load()} variant="outline">새로고침</Button></div>
       <div className="flex flex-wrap gap-2"><Button disabled={preview || dispatching || !items?.length} onClick={() => void dispatchAll()}>{dispatching ? "확정 중..." : "출고 확정"}</Button><a className="maju-button-secondary min-h-11" href={`/orders?companyId=${encodeURIComponent(companyId)}`}>주문 확인으로</a></div>
     </div>
+    {overview ? <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 print:hidden"><span>확인된 주문 {overview.confirmedCount.toLocaleString("ko-KR")}건</span><span aria-hidden="true">·</span><span className={overview.needsConfirmationCount ? "text-rose-700" : ""}>확인 필요 {overview.needsConfirmationCount.toLocaleString("ko-KR")}건</span>{overview.needsConfirmationCount ? <a className="font-black text-teal-700 underline" href={`/orders?companyId=${encodeURIComponent(companyId)}`}>주문 관리에서 확인</a> : null}</div> : null}
     <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">출고 확정하면 작성중 전표·원장·재고가 한 번에 반영됩니다. 발주서 자동 발송은 하지 않습니다.{preview ? " 관리자 미리보기에서는 출고를 확정할 수 없습니다." : ""}</p>
     <div className="flex gap-2 overflow-x-auto pb-1 print:hidden" role="tablist">{(Object.keys(labels) as View[]).map((key) => <button aria-selected={view === key} className={`min-h-11 shrink-0 rounded-lg px-4 text-sm font-bold ${view === key ? "bg-slate-900 text-white" : "border bg-white text-slate-700"}`} key={key} onClick={() => setView(key)} role="tab" type="button">{labels[key]}</button>)}</div>
     {error ? <ErrorState message={error} onRetry={() => void load()} /> : items === null ? <LoadingState label="출고 준비 자료를 불러오는 중입니다..." /> : !items.length ? <div className="maju-section-card p-6 text-center"><p className="font-bold">이 배송일에 접수 완료된 주문이 없습니다.</p><p className="mt-1 text-sm text-slate-600">주문 확인에서 접수한 뒤 다시 확인해 주세요.</p></div> : view === "summary" ? <div className="space-y-3"><div className="grid gap-3 sm:grid-cols-3">{(["inventory", "purchase", "market"] as FulfillmentMode[]).map((mode) => <div className="maju-stat-card" key={mode}><p className="maju-muted-label">{modeLabel[mode]}</p><p className="text-2xl font-black">{summary.filter((row) => row.mode === mode).length.toLocaleString("ko-KR")}품목</p></div>)}</div><CommonDataTable columns={summaryColumns} emptyMessage="집계할 주문이 없습니다." filename={`${deliveryDate}-선주문-집계.csv`} rowKey={(row) => row.key} rows={summary} settingsKey={`fulfillment:${companyId}`} /></div> : <div className="space-y-3">

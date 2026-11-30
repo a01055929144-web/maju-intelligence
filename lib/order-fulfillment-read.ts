@@ -1,9 +1,17 @@
-import { buildFulfillmentLines } from "@/domains/order/fulfillment";
+import { buildFulfillmentLines, resolveFulfillmentOverview } from "@/domains/order/fulfillment";
 import { listProductCatalogForAdmin } from "@/lib/product-catalog-admin";
 import { supabaseRequest } from "@/lib/store";
 
 type OrderRow = { id: string; customer_id: string; delivery_date: string; request_memo: string; store_order_lines: Array<{ product_id: string; product_name: string; specification: string; sales_unit: string; quantity: number; is_market_price: boolean }> };
 type CustomerRow = { id: string; customer_name: string; delivery_territory_id: string | null; delivery_vehicle: string | null };
+
+export async function readOrderFulfillmentOverview(companyId: string, selectedDate?: string) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+  const rows = await supabaseRequest<Array<{ delivery_date: string; status: "submitted" | "received"; needs_reconfirm?: boolean }>>(
+    `store_orders?company_id=eq.${encodeURIComponent(companyId)}&delivery_date=gte.${today}&status=in.(submitted,received)&select=delivery_date,status,needs_reconfirm&order=delivery_date.asc&limit=5000`
+  );
+  return resolveFulfillmentOverview(rows.map((row) => ({ deliveryDate: row.delivery_date, status: row.status, needsReconfirm: row.needs_reconfirm })), today, selectedDate);
+}
 
 export async function readOrderFulfillment(companyId: string, deliveryDate: string) {
   const company = encodeURIComponent(companyId);

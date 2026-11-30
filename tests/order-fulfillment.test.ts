@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateFulfillment, buildFulfillmentLines } from "../domains/order/fulfillment";
+import { aggregateFulfillment, buildFulfillmentLines, resolveFulfillmentOverview } from "../domains/order/fulfillment";
 
 describe("CX-66 fulfillment read model", () => {
   it("groups accepted quantities by delivery date, territory, vehicle and product", () => {
@@ -16,5 +16,23 @@ describe("CX-66 fulfillment read model", () => {
       { orderId: "o1", customerName: "가게", deliveryDate: "2026-11-18", territory: "권역 미배정", vehicle: "호차 미배정", requestMemo: "", productId: "p2", productName: "떡", specification: "", unit: "팩", quantity: 4, marketPrice: false, trackingEnabled: false, supplierNames: [] },
     ]);
     expect(lines.map((line) => [line.mode, line.supplier])).toEqual([["market", "수산시장"], ["purchase", "매입처 미등록"]]);
+  });
+});
+
+describe("R22 X1/X2 fulfillment overview", () => {
+  const rows = [
+    { deliveryDate: "2026-12-01", status: "received" as const },
+    { deliveryDate: "2026-12-01", status: "received" as const, needsReconfirm: true },
+    { deliveryDate: "2026-12-01", status: "submitted" as const },
+    { deliveryDate: "2026-12-02", status: "received" as const },
+  ];
+
+  it("defaults to the earliest upcoming order date and separates confirmed from confirmation-needed", () => {
+    expect(resolveFulfillmentOverview(rows, "2026-11-30")).toEqual({ deliveryDate: "2026-12-01", confirmedCount: 1, needsConfirmationCount: 2 });
+  });
+
+  it("uses the selected date and falls back to tomorrow when no upcoming order exists", () => {
+    expect(resolveFulfillmentOverview(rows, "2026-11-30", "2026-12-02")).toEqual({ deliveryDate: "2026-12-02", confirmedCount: 1, needsConfirmationCount: 0 });
+    expect(resolveFulfillmentOverview([], "2026-11-30").deliveryDate).toBe("2026-12-01");
   });
 });

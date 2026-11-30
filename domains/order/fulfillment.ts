@@ -5,6 +5,18 @@ export type FulfillmentSourceLine = {
   trackingEnabled?: boolean; supplierNames: string[]; storageLocation?: string;
 };
 export type FulfillmentLine = FulfillmentSourceLine & { mode: FulfillmentMode; supplier: string };
+export type FulfillmentOrderStatusRow = { deliveryDate: string; status: "submitted" | "received"; needsReconfirm?: boolean };
+
+export function resolveFulfillmentOverview(rows: FulfillmentOrderStatusRow[], today: string, selectedDate?: string) {
+  const fallback = new Date(`${today}T00:00:00Z`); fallback.setUTCDate(fallback.getUTCDate() + 1);
+  const deliveryDate = selectedDate || rows.map((row) => row.deliveryDate).sort()[0] || fallback.toISOString().slice(0, 10);
+  const selected = rows.filter((row) => row.deliveryDate === deliveryDate);
+  return {
+    deliveryDate,
+    confirmedCount: selected.filter((row) => row.status === "received" && !row.needsReconfirm).length,
+    needsConfirmationCount: selected.filter((row) => row.status === "submitted" || row.needsReconfirm).length,
+  };
+}
 
 export function fulfillmentMode(line: Pick<FulfillmentSourceLine, "marketPrice" | "trackingEnabled">): FulfillmentMode {
   if (line.marketPrice) return "market";
