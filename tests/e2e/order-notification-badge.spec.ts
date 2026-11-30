@@ -20,7 +20,7 @@ for (const width of [1440, 390]) test(`CX-161 company notification badge follows
   });
   await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [
     ...["o1", "o2"].map(id => ({ id: `n-${id}`, notificationType: "new_order", subject: "합성 매장",
-      createdAt: "2026-11-29T00:00:00Z", readAt: null, processedAt: confirmed.has(id) ? "2026-11-29T01:00:00Z" : null })),
+      createdAt: "2026-11-29T00:00:00Z", readAt: null, processedAt: (id === "o1" || confirmed.has(id)) ? "2026-11-29T01:00:00Z" : null })),
     { id: "profile", notificationType: "store_profile_changed", subject: "합성 정보 변경", createdAt: "2026-11-29T00:00:00Z", readAt: null, processedAt: null },
   ] } }));
   await page.route("**/api/orders*", route => {

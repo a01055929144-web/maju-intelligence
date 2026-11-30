@@ -6,6 +6,8 @@ on:
       - 'hooks/use-order-notifications.ts'
       - 'hooks/use-order-auto-refresh.ts'
       - 'lib/order-live-refresh.ts'
+      - 'lib/order-notification-count.ts'
+      - 'components/store-notification-settings.tsx'
       - 'tests/order-live-refresh.test.ts'
       - 'tests/e2e/order-live-alerts.spec.ts'
       - 'lib/customer-navigation.ts'
