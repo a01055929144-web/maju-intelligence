@@ -12,6 +12,7 @@ import { StoreNotificationSettings } from "./store-notification-settings";
 import { OrderDeliveryPhotos } from "./order-delivery-photos";
 import { Dialog } from "./ui/dialog";
 import { OrderAddLines } from "./order-add-lines";
+import { nextOrderAction, storeOrderStatusTone } from "../domains/order/order-next-action";
 import { buildOrderExportSheets } from "../domains/order/order-export";
 import { buildOrderPrintHtml } from "../domains/order/order-print";
 
@@ -258,7 +259,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
       { key: "revision", label: "수정 번호", defaultHidden: true, value: (row: Order) => row.revision },
     ] : []),
     { key: "memo", label: "요청사항", value: (row) => row.requestMemo, render: (row) => row.requestMemo || "-" },
-    { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}>{storeOrderStatusLabel(row.status)}{row.needsReconfirm && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900" data-testid="reconfirm-badge">재확인 필요</span>}</span> },
+    { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}><span className={`rounded px-1.5 py-0.5 text-xs font-bold ${storeOrderStatusTone(row.status)}`} data-status={row.status}>{storeOrderStatusLabel(row.status)}</span>{row.needsReconfirm && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900" data-testid="reconfirm-badge">재확인 필요</span>}</span> },
     ...(orders?.some(row => row.orderDocument) ? [{
       key: "orderDocument", label: "매출 전표", value: (row: Order) => row.orderDocument?.status === "draft"
         ? `작성중 · ${row.orderDocument.number}` : row.orderDocument?.status === "confirmed"
@@ -281,6 +282,10 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
   return <section className="space-y-4">
     {!preview ? <StoreNotificationSettings /> : null}
     {fulfillmentEnabled ? <div className="flex justify-end"><a className="maju-button-secondary min-h-11" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>출고 준비·인쇄</a></div> : null}
+    <section aria-label="오늘 할 일" className="flex flex-wrap items-center gap-2 rounded-lg border bg-white p-3 text-sm" data-testid="today-todo">
+      <b>오늘 할 일</b>
+      {([["확인", "submitted"], ["출고", "received"], ["배송", "in_delivery"]] as const).map(([label, key]) => <button className={`min-h-11 rounded-full px-3 font-bold ${storeOrderStatusTone(key)}`} key={key} onClick={() => { setStatus(key); setPage(1); }} type="button">{label} {statusCounts[key] || 0}</button>)}
+    </section>
     <div aria-label="주문 상태" className="flex gap-2 overflow-x-auto pb-1" role="tablist">
       {["all", ...STORE_ORDER_STATUSES].map((key) => <Button aria-selected={status === key} className="min-h-11 shrink-0" key={key} onClick={() => { setStatus(key); setPage(1); }} role="tab" size="sm" variant={status === key ? "default" : "outline"}>
         {key === "all" ? "전체" : key === "submitted" ? `새 주문 ${statusCounts.submitted || 0}` : storeOrderStatusLabel(key)}
@@ -328,11 +333,20 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
     {selectedOrder ? <Dialog fullScreenOnMobile onClose={() => setSelectedOrder(null)} size="lg" title={`${selectedOrder.customerName} 주문 상세`}>
       <div className="mt-4 space-y-4 text-sm">
         {notice ? <p className="rounded-lg bg-teal-50 p-3 text-teal-800" role="status">{notice}</p> : null}
+        {(() => {
+          const next = nextOrderAction(selectedOrder, { confirm: canConfirm, fulfillment: fulfillmentEnabled });
+          return <section aria-label="다음 할 일" className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-teal-600 bg-teal-50 p-3" data-testid="next-action">
+            <div className="min-w-0 flex-1"><p className="font-bold">다음 할 일</p><p className="text-slate-700">{next.hint}</p></div>
+            {next.kind === "review" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => { setSelectedOrder(null); void openReview(selectedOrder); }}>{next.label}</Button> : null}
+            {next.kind === "confirm" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => void confirm(selectedOrder)}>{busyId === selectedOrder.id ? "확인 중…" : next.label}</Button> : null}
+            {next.kind === "fulfillment" ? <a className="maju-button inline-flex min-h-11 items-center" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>{next.label}</a> : null}
+          </section>;
+        })()}
         <dl className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
           <div><dt className="font-semibold">주문 번호</dt><dd className="break-all">{selectedOrder.id}</dd></div>
           <div><dt className="font-semibold">접수 시각</dt><dd>{kst(selectedOrder.submittedAt)}</dd></div>
           <div><dt className="font-semibold">배송일</dt><dd>{selectedOrder.deliveryDate || "확인 대기"}</dd></div>
-          <div><dt className="font-semibold">상태</dt><dd>{storeOrderStatusLabel(selectedOrder.status)}{selectedOrder.needsReconfirm && <span className="ml-1 font-bold text-amber-900">· 매장이 확인 뒤 품목을 추가했습니다. 다시 확인해 주세요.</span>}</dd></div>
+          <div><dt className="font-semibold">상태</dt><dd><span className={`rounded px-1.5 py-0.5 text-xs font-bold ${storeOrderStatusTone(selectedOrder.status)}`}>{storeOrderStatusLabel(selectedOrder.status)}</span>{selectedOrder.needsReconfirm && <span className="ml-1 font-bold text-amber-900">· 매장이 확인 뒤 품목을 추가했습니다. 다시 확인해 주세요.</span>}</dd></div>
           <div className="sm:col-span-2"><dt className="font-semibold">배송지</dt><dd>{selectedOrder.deliveryAddress || "미등록"}</dd></div>
           <div><dt className="font-semibold">적재 위치</dt><dd>{selectedOrder.loadingPosition || "미등록"}</dd></div>
           <div><dt className="font-semibold">연락처</dt><dd>{selectedOrder.recipientPhoneLast4 ? `끝 4자리 ${selectedOrder.recipientPhoneLast4}` : "미등록"}</dd></div>
@@ -350,18 +364,11 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
         {selectedOrder.orderDocument ? <p><b>매출 전표</b> · {selectedOrder.orderDocument.status === "unlinked" ? "미연결" : `${selectedOrder.orderDocument.status === "draft" ? "작성중" : "확정"} · ${selectedOrder.orderDocument.number}`}</p> : null}
         {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={selectedOrder.id} /> : null}
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-          {canConfirm && selectedOrder.storeAccountId && canConfirmStoreOrder(selectedOrder.status)
-            ? <Button disabled={busyId !== ""} onClick={() => { setSelectedOrder(null); void openReview(selectedOrder); }}>거래처 확인</Button>
-            : canConfirm && canConfirmStoreOrder(selectedOrder.status)
-              ? <Button disabled={busyId !== ""} onClick={() => void confirm(selectedOrder)}>{busyId === selectedOrder.id ? "확인 중…" : "확인"}</Button>
-              : canConfirm && fulfillmentEnabled && selectedOrder.status === "received"
-                ? <Button disabled={busyId !== ""} onClick={() => void dispatch(selectedOrder)}>{busyId === selectedOrder.id ? "처리 중…" : "배송 출발"}</Button>
-                : null}
+          {canConfirm && fulfillmentEnabled && selectedOrder.status === "received"
+            ? <Button disabled={busyId !== ""} onClick={() => void dispatch(selectedOrder)} variant="outline">{busyId === selectedOrder.id ? "처리 중…" : "배송 출발"}</Button> : null}
           {canConfirm && selectedOrder.needsReconfirm !== undefined && (selectedOrder.status === "submitted" || selectedOrder.status === "received")
             ? <OrderAddLines companyId={companyId} onAdded={(message) => { setNotice(message); setSelectedOrder(null); void load(); }} orderId={selectedOrder.id} revision={selectedOrder.revision} />
             : null}
-          {selectedOrder.status === "in_delivery" ? <p className="text-slate-600">배송 완료는 기사 화면에서 코스·증빙과 함께 처리합니다.</p> : null}
-          {fulfillmentEnabled ? <a className="maju-button-secondary inline-flex min-h-11 items-center" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>출고 준비로 이동</a> : null}
         </div>
       </div>
     </Dialog> : null}
