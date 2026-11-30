@@ -50,9 +50,9 @@ declare
   d1 constant date:='2099-08-03'; d2 constant date:='2099-08-04'; d3 constant date:='2099-08-05'; d4 constant date:='2099-08-06'; d5 constant date:='2099-08-07';
   q text:='select public.zz_cx164_call(%L::uuid,%s,%L::date,%L::uuid,%L::uuid,array[%L]::uuid[])';
 begin
-  insert into public.customer_notes(company_id,customer_id,note_type) values(c,cust,'delivery') returning id into note;
-  insert into public.customer_attachments(company_id,customer_id,attachment_type) values(c,cust,'delivery_proof') returning id into att1;
-  insert into public.customer_attachments(company_id,customer_id,attachment_type) values(c,cust,'delivery_proof') returning id into att2;
+  insert into public.customer_notes(company_id,customer_id,note_type,memo) values(c,cust,'delivery','합성') returning id into note;
+  insert into public.customer_attachments(company_id,customer_id,attachment_type,title) values(c,cust,'delivery_proof','합성') returning id into att1;
+  insert into public.customer_attachments(company_id,customer_id,attachment_type,title) values(c,cust,'delivery_proof','합성') returning id into att2;
   o:=public.zz_cx164_order(d1,'received',true); select revision into rev from public.store_orders where id=o;
   -- 정상: received → delivered, revision+1, 기록 표·변경 이력 1건씩
   r:=public.zz_cx164_call(o,rev,d1,ev,note,array[att1]);
