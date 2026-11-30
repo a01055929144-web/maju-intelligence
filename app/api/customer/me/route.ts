@@ -29,7 +29,8 @@ export async function GET() {
     capabilities: getWorkspaceCapabilities(workspaceRole),
     features: {
       pricing: isFeatureEnabled("PRICING", session.companyId),
-      storeOrdering: isFeatureEnabled("STORE_ORDERING", session.companyId)
+      storeOrdering: isFeatureEnabled("STORE_ORDERING", session.companyId),
+      orderLiveUpdates: isFeatureEnabled("ORDER_LIVE_UPDATES", session.companyId)
     }
   });
 }

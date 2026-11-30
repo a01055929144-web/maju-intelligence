@@ -3,6 +3,13 @@ on:
   pull_request:
     paths:
       - 'components/customer-app-shell.tsx'
+      - 'hooks/use-order-notifications.ts'
+      - 'hooks/use-order-auto-refresh.ts'
+      - 'lib/order-live-refresh.ts'
+      - 'lib/order-notification-count.ts'
+      - 'components/store-notification-settings.tsx'
+      - 'tests/order-live-refresh.test.ts'
+      - 'tests/e2e/order-live-alerts.spec.ts'
       - 'lib/customer-navigation.ts'
       - 'app/api/customer/order-notification-count/**'
       - 'tests/e2e/order-notification-badge.spec.ts'
@@ -28,8 +35,8 @@ jobs:
         env:
           CI_LAYOUT_FIXTURES: enabled
       - run: npx playwright install --with-deps chromium
-      - name: Synthetic PC and mobile order confirmation to menu and company inbox
-        run: npx playwright test tests/e2e/order-notification-badge.spec.ts --workers=1 --retries=0
+      - name: Synthetic PC/mobile badge and opt-in desktop alerts
+        run: npx playwright test tests/e2e/order-notification-badge.spec.ts tests/e2e/order-live-alerts.spec.ts tests/e2e/cx56-new-screen-regression.spec.ts --grep 'CX-161|R22-b|store information update' --workers=1 --retries=0
         env:
           CI_LAYOUT_FIXTURES: enabled
       - uses: actions/upload-artifact@v4
