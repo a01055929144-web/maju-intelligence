@@ -166,6 +166,7 @@ for (const width of [1440, 390]) test(`CX-157b adds lines to a received order fr
   await page.getByRole("button", { name: "주문에 추가" }).click();   // 같은 내용 재시도 = 같은 멱등 키
   await expect(page.getByText("접수 대기로 돌아갔으니 다시 확인해 주세요", { exact: false })).toBeVisible();
   expect(posts[1].idempotencyKey).toBe(posts[0].idempotencyKey);
+});
 
 for (const width of [1440, 390]) test(`F5 downloads a two-sheet workbook (summary + line detail) at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
