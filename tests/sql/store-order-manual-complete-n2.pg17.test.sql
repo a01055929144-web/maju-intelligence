@@ -20,7 +20,7 @@ create function public.zz_n2_complete(p_order uuid, p_rev int, p_reason text, p_
 do $$
 declare
   c constant uuid:='00000000-0000-4000-8000-000000000001'; o uuid; o2 uuid; rev int; r jsonb; r2 jsonb; k uuid:=gen_random_uuid(); n_ev int; n_aud int;
-  at_ts timestamptz:=clock_timestamp()-interval '1 hour';
+  at_ts timestamptz:=now();   -- 이 트랜잭션에서 방금 접수한 주문이라 접수 시각과 같거나 뒤여야 한다
   mk text := 'select public.zz_n2_complete(%L::uuid,%s,%L,%L::timestamptz)';
 begin
   o:=(public.place_store_account_order(c,'2099-06-01',jsonb_build_array(jsonb_build_object('productId','60000000-0000-4000-8000-000000000001','quantity',1)),gen_random_uuid(),null,null,'',
@@ -29,7 +29,8 @@ begin
   -- 접수(submitted) 주문은 먼저 확인해야 한다
   if public.zz_n2_fail(format(mk,o,rev,'전화 배송',at_ts))<>'order_complete_not_confirmed' then raise exception 'n2_submitted_accepted'; end if;
   update public.store_orders set status='received' where id=o; select revision into rev from public.store_orders where id=o;
-  -- 입력 검증: 사유 짧음·미래 시각·낡은 revision
+  -- 입력 검증: 사유 짧음·미래 시각·접수 이전 시각·낡은 revision
+  if public.zz_n2_fail(format(mk,o,rev,'전화 배송',now()-interval '1 day'))<>'order_complete_before_submitted' then raise exception 'n2_before_submitted'; end if;
   if public.zz_n2_fail(format(mk,o,rev,'a',at_ts))<>'order_complete_invalid_request' then raise exception 'n2_short_reason'; end if;
   if public.zz_n2_fail(format(mk,o,rev,'전화 배송',clock_timestamp()+interval '1 day'))<>'order_complete_future_time' then raise exception 'n2_future'; end if;
   if public.zz_n2_fail(format(mk,o,rev+5,'전화 배송',at_ts))<>'order_revision_conflict' then raise exception 'n2_stale'; end if;
