@@ -9,8 +9,13 @@ type Scope = { companyId: string; storeAccountId: string };
 const pageSize = 500;
 const chunks = <T,>(items: T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
 
+export function isStorePaymentStatusEnabled(companyId: string) {
+  return isFeatureEnabled("STORE_PAYMENT_STATUS", companyId) &&
+    (process.env.FEATURE_STORE_PAYMENT_STATUS_COMPANY_IDS || "").split(",").some(id => id.trim() === companyId);
+}
+
 export async function readStorePaymentStatus(scope: Scope, recentOrders: StorePaymentOrder[], now = new Date()) {
-  if (!isFeatureEnabled("STORE_PAYMENT_STATUS", scope.companyId) || !isFeatureEnabled("ERP_ORDER_DOCUMENTS", scope.companyId)) return null;
+  if (!isStorePaymentStatusEnabled(scope.companyId) || !isFeatureEnabled("ERP_ORDER_DOCUMENTS", scope.companyId)) return null;
   const member = await getStoreMemberContext(scope);
   if (!member) return null;
   const company = encodeURIComponent(member.companyId), account = encodeURIComponent(member.storeAccountId);

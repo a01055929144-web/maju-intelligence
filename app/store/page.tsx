@@ -20,7 +20,7 @@ import { PublicStoreTestBanner } from "@/components/public-store-test-banner";
 import { StoreAddressManagementPanel } from "@/components/store-address-management-panel";
 import { isStoreAddressCompanyEnabled } from "@/lib/store/07-store-address-management";
 import { listStorePortalAccounts, listStorePortalOrders, type StorePortalAccount, type StorePortalOrder } from "@/lib/store/07-store-portal";
-import { readStorePaymentStatus } from "@/lib/store/07-store-payment-status";
+import { isStorePaymentStatusEnabled, readStorePaymentStatus } from "@/lib/store/07-store-payment-status";
 import { StorePortal } from "@/components/store-portal";
 import { StoreRelationPreview } from "@/components/store-relation-preview";
 import { recordStoreActivity, relationHomeEnabled } from "@/lib/store/07-store-activity";
@@ -129,7 +129,7 @@ export default async function StorePage({ searchParams }: {
     return `/store?${next}`;
   };
   const stores = memberAccounts.map(account => ({ key: keyOf(account), name: account.customerName, href: storeHref(view, account) }));
-  const paymentEnabled = Boolean(selected && isFeatureEnabled("STORE_PAYMENT_STATUS", selected.companyId));
+  const paymentEnabled = Boolean(selected && isStorePaymentStatusEnabled(selected.companyId));
   const historyDetails = fixture === "s6-history" || fixture === "s23-payment" || paymentEnabled || Boolean(selected && isFeatureEnabled("STORE_ORDER_HISTORY", selected.companyId));
   let orders: StorePortalOrder[] = [], historyError = false;
   let paymentSummary: Awaited<ReturnType<typeof readStorePaymentStatus>> = null, paymentError = false;

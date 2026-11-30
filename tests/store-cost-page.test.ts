@@ -27,7 +27,7 @@ const dependencies: Record<string, unknown> = {
   "@/components/store-address-management-panel": { StoreAddressManagementPanel: () => null },
   "@/lib/store/07-store-address-management": { isStoreAddressCompanyEnabled: () => false },
   "@/lib/store/07-store-portal": { listStorePortalAccounts: async () => null },
-  "@/lib/store/07-store-payment-status": { readStorePaymentStatus: async () => null },
+  "@/lib/store/07-store-payment-status": { isStorePaymentStatusEnabled: () => false, readStorePaymentStatus: async () => null },
   "@/components/store-portal": { StorePortal: () => null },
   "@/components/store-relation-preview": { StoreRelationPreview: () => null },
   "@/lib/store/07-store-activity": { recordStoreActivity: async () => undefined, relationHomeEnabled: () => false },
