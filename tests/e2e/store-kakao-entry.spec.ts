@@ -317,7 +317,7 @@ for (const width of [1440, 390]) {
         expect(await target.locator("html").innerHTML()).not.toContain(token);
       };
       await crm.goto("/crm/timeline?section=ledger", { waitUntil: "domcontentloaded" });
-      const create = crm.getByRole("button", { name: "매장 점주 개통 링크 만들기", exact: true });
+      const create = crm.getByRole("button", { name: "점주 초대", exact: true });
       await expect(create).toBeVisible();
       if (width === 390) expect((await create.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await create.click();

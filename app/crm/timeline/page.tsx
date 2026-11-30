@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Banknote, Building2, CheckCircle2, ChevronLeft, ChevronRight, Copy, Eye, FileText, LinkIcon, MapPin, PackageCheck, PanelLeftClose, PanelLeftOpen, Pencil, Phone, Plus, RefreshCw, Route, Save, Search, Store, X } from "lucide-react";
+import { AlertTriangle, Banknote, Building2, CheckCircle2, ChevronLeft, ChevronRight, Eye, FileText, LinkIcon, MapPin, PackageCheck, PanelLeftClose, PanelLeftOpen, Pencil, Phone, Plus, RefreshCw, Route, Save, Search, Store, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { SearchInput } from "@/components/ui/search-input";
@@ -13,6 +13,7 @@ import { SalesPartnerDirectory } from "@/components/customers/sales-partner-dire
 import { BusinessIdentityFields, businessIdentityBlocked } from "@/components/partners/business-identity-fields";
 import { businessIdentityNotice } from "@/domains/partner/business-identity-notice";
 import { CustomerAppShell } from "@/components/customer-app-shell";
+import { CopyTextButton } from "@/components/copy-text-button";
 import { ErpPartnerDirectoryToolbar } from "@/components/erp-partner-directory-toolbar";
 import { LinkifiedText } from "@/components/linkified-text";
 import { SectionHeader } from "@/components/section-header";
@@ -21,7 +22,7 @@ import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { getCustomerRevenueGrade } from "@/lib/customer/domain/customer-grade";
 import { isStoreVisibleByStatus, relationshipLabel } from "@/domains/customer/relationship-filter";
 import { formatNumber, formatWon } from "@/domains/shared/money";
-import { copyText } from "@/lib/copy-text";
+import { shareToKakao } from "@/lib/kakao-share";
 import { reportClientRenderTiming } from "@/lib/performance-timing";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 
@@ -554,6 +555,7 @@ export default function CrmTimelinePage() {
   const [isBusinessStatusChecking, setIsBusinessStatusChecking] = useState(false);
   const [businessStatusMessage, setBusinessStatusMessage] = useState("");
   const [activationUrl, setActivationUrl] = useState("");
+  const [activationExpiresAt, setActivationExpiresAt] = useState("");
   const [inviteStatus, setInviteStatus] = useState<{ openCount: number; lastOpenedAt: string | null; signedUp: boolean; expired: boolean } | null>(null);
   const [activationMessage, setActivationMessage] = useState("");
   const [isCreatingActivation, setIsCreatingActivation] = useState(false);
@@ -597,6 +599,7 @@ export default function CrmTimelinePage() {
     setAddressResults([]);
     setAddressSearchMessage("");
     setActivationUrl("");
+    setActivationExpiresAt("");
     setActivationMessage("");
     setDetailTab(workspaceSection === "history" ? "history" : "ledger");
   }, [hasCustomers, operationFilter, selectedCustomer, workspaceSection]);
@@ -1157,19 +1160,10 @@ export default function CrmTimelinePage() {
   async function shareActivationLink() {
     if (!activationUrl) return;
     const text = `${selectedCustomer.customerName || "매장"} 점주님, 카카오로 간단히 가입하고 주문하세요.`;
+    if (await shareToKakao({ title: "MAJU 매장 점주 초대", description: text, buttonTitle: "초대 수락하기", url: activationUrl })) return;
     try {
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") { await navigator.share({ title: "카카오 초대", text, url: activationUrl }); return; }
-    } catch { return; /* 공유창을 닫은 경우 */ }
-    await copyActivationLink();
-  }
-
-  async function copyActivationLink(url = activationUrl) {
-    if (!url) return;
-    if (await copyText(url)) {
-      setActivationMessage("점주 개통 링크를 복사했습니다. 30분 안에 점주에게 전달하세요.");
-    } else {
-      setActivationMessage("자동 복사에 실패했습니다. 아래 링크를 길게 눌러 직접 복사하세요.");
-    }
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") await navigator.share({ title: "MAJU 매장 점주 초대", text, url: activationUrl });
+    } catch { /* 공유창을 닫은 경우 */ }
   }
 
   async function createStoreOwnerActivation() {
@@ -1177,6 +1171,7 @@ export default function CrmTimelinePage() {
     setIsCreatingActivation(true);
     setActivationMessage("");
     setActivationUrl("");
+    setActivationExpiresAt("");
     try {
       const response = await fetchWithTimeout("/api/store/accounts/provision", {
         method: "POST",
@@ -1193,7 +1188,8 @@ export default function CrmTimelinePage() {
             : "점주 개통 링크를 만들지 못했습니다. 잠시 후 다시 시도하세요.");
       }
       setActivationUrl(payload.activationUrl);
-      await copyActivationLink(payload.activationUrl);
+      setActivationExpiresAt(typeof payload.expiresAt === "string" ? payload.expiresAt : "");
+      setActivationMessage("초대 링크가 준비됐습니다. 점주에게 전달해 주세요.");
       refreshInviteStatus(selectedCustomer.id);
     } catch (error) {
       setActivationMessage(error instanceof Error ? error.message : "점주 개통 링크를 만들지 못했습니다.");
@@ -1826,11 +1822,11 @@ export default function CrmTimelinePage() {
                       className="maju-button-secondary min-h-11 w-full hover:border-teal-300 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-60 sm:h-8 sm:min-h-0 sm:w-auto"
                       disabled={isCreatingActivation || !activationBusinessNumberReady}
                       onClick={() => void createStoreOwnerActivation()}
-                      title={activationBusinessNumberReady ? "이 거래처의 점주 개통 링크 만들기" : "사업자번호 10자리 등록 후 개통할 수 있습니다."}
+                      title={activationBusinessNumberReady ? "이 거래처의 점주 초대 링크 만들기" : "사업자번호 10자리 등록 후 초대할 수 있습니다."}
                       type="button"
                     >
                       <Store className="h-3.5 w-3.5" />
-                      {isCreatingActivation ? "개통 링크 만드는 중..." : activationBusinessNumberReady ? "매장 점주 개통 링크 만들기" : "사업자번호 10자리 등록 후 개통"}
+                      {isCreatingActivation ? "초대 링크 만드는 중..." : activationBusinessNumberReady ? "점주 초대" : "사업자번호 10자리 등록 후 초대"}
                     </button>
                   ) : null}
                   <button
@@ -1872,20 +1868,12 @@ export default function CrmTimelinePage() {
               {storeOwnerActivationEnabled && (activationUrl || activationMessage) ? (
                 <div className={`mt-2 rounded-md border p-3 ${activationUrl ? "border-teal-200 bg-teal-50" : "border-rose-200 bg-rose-50"}`} role={activationUrl ? "status" : "alert"}>
                   <p className={`text-xs font-bold leading-5 ${activationUrl ? "text-teal-900" : "text-rose-800"}`}>{activationMessage}</p>
+                  {activationUrl && activationExpiresAt ? <p className="mt-1 text-xs font-semibold text-teal-900">{new Date(activationExpiresAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}까지 유효합니다.</p> : null}
                   {activationUrl ? (
-                    <div className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row">
-                      <input
-                        aria-label="점주 개통 링크"
-                        className="h-11 min-w-0 flex-1 rounded-md border border-teal-200 bg-white px-3 text-sm font-semibold text-slate-800 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
-                        onFocus={(event) => event.currentTarget.select()}
-                        readOnly
-                        value={activationUrl}
-                      />
-                      <button className="maju-button-primary min-h-11 w-full shrink-0 sm:w-auto" onClick={() => void copyActivationLink()} type="button">
-                        <Copy className="h-4 w-4" />
-                        링크 복사
-                      </button>
-                      <button className="maju-button-secondary min-h-11 w-full shrink-0 sm:w-auto" onClick={() => void shareActivationLink()} type="button">카카오톡 공유</button>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <input aria-label="점주 개통 링크" className="h-11 min-w-0 w-full rounded-md border border-teal-200 bg-white px-3 text-sm sm:flex-1" onFocus={(event) => event.currentTarget.select()} readOnly value={activationUrl} />
+                      <CopyTextButton className="min-h-11" label="링크 복사" text={activationUrl} />
+                      <button className="maju-button-secondary min-h-11" onClick={() => void shareActivationLink()} type="button">카카오톡으로 보내기</button>
                     </div>
                   ) : null}
                   {activationUrl && inviteStatus ? (
