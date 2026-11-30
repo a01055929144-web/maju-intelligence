@@ -35,3 +35,11 @@ describe("엑셀 열은 한 곳에서 정한다", () => {
     expect(typeof detail[1][11]).toBe("number");
   });
 });
+
+it("품목 배지·글을 인쇄하고 HTML 문자를 이스케이프한다", () => {
+  const item = order("o1", "합성");
+  item.lines[0] = { ...item.lines[0], memoTags: ["급함", "<대체 불가>"], memo: "작은 것" };
+  const html = buildOrderPrintHtml([item]);
+  expect(html).toContain("[급함] [&lt;대체 불가&gt;] 작은 것");
+  expect(html).not.toContain("[<대체 불가>]");
+});
