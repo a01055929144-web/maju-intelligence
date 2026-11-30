@@ -10261,6 +10261,8 @@ export async function saveRouteOrderConfirmation(companyId: string | undefined, 
   const resolvedCompanyId = companyId || getDefaultCompanyId();
   if (!isProductionStoreConfigured()) return { persisted: false };
   const today = toKstDateKey(new Date().toISOString());
+  // CX-162가 켜진 회사에서는 수동 코스와 엑셀 업로드가 반드시 같은 회사·날짜 잠금 writer를 쓴다.
+  // OFF 회사에서는 import API 자체가 404이므로 기존 운영 스키마의 직접 저장 경로만 남긴다.
   if (isFeatureEnabled("DELIVERY_ROUTE_IMPORT", resolvedCompanyId)) {
     await supabaseRequest("rpc/write_route_plan_confirmation", {
       method: "POST",

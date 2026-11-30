@@ -87,35 +87,33 @@ do $$ begin
   end if;
 end $$;
 
-create function public.cx162_delay_first_writer() returns trigger language plpgsql as $$ begin
-  if new.original_filename='slow.xlsx' then perform pg_sleep(1); end if;
-  return new;
-end $$;
-create trigger cx162_delay_first_writer before insert on delivery_route_import_batches
-for each row execute function public.cx162_delay_first_writer();
 select dblink_connect('cx162_a','host=127.0.0.1 user=postgres password=postgres application_name=cx162_a dbname='||current_database());
 select dblink_connect('cx162_b','host=127.0.0.1 user=postgres password=postgres application_name=cx162_b dbname='||current_database());
-select dblink_send_query('cx162_a',$query$
+create temp table cx162_concurrency_pids(name text primary key,pid integer not null);
+insert into cx162_concurrency_pids select 'a',pid from dblink('cx162_a','select pg_backend_pid()') as result(pid integer);
+insert into cx162_concurrency_pids select 'b',pid from dblink('cx162_b','select pg_backend_pid()') as result(pid integer);
+select dblink_exec('cx162_a','begin');
+select * from dblink('cx162_a',$query$
   select * from confirm_delivery_route_import(
-    '10000000-0000-4000-8000-000000000001',repeat('e',64),'slow.xlsx',current_date+1,'{}',
+    '10000000-0000-4000-8000-000000000001',repeat('e',64),'import.xlsx',current_date+1,'{}',
     '[{"row_number":1,"row_key":"race-a:1","raw_data":{},"customer_id":"20000000-0000-4000-8000-000000000001","match_key":"name:홍곱창","match_method":"name","product_name":"양파","quantity":1}]',
     '[{"driverName":"경합 기사 A","customerIds":["20000000-0000-4000-8000-000000000001"]}]','race-a')
-$query$);
-select pg_sleep(0.2);
+$query$) as result(result_batch_id uuid,result_row_count integer,result_stop_count integer);
 select dblink_send_query('cx162_b',$query$
-  select * from confirm_delivery_route_import(
-    '10000000-0000-4000-8000-000000000001',repeat('f',64),'fast.xlsx',current_date+1,'{}',
-    '[{"row_number":1,"row_key":"race-b:1","raw_data":{},"customer_id":"20000000-0000-4000-8000-000000000001","match_key":"name:홍곱창","match_method":"name","product_name":"감자","quantity":1}]',
-    '[{"driverName":"경합 기사 B","customerIds":["20000000-0000-4000-8000-000000000001"]}]','race-b')
+  select write_route_plan_confirmation(
+    '10000000-0000-4000-8000-000000000001','경합 기사 B',current_date+1,
+    '["20000000-0000-4000-8000-000000000001"]','race-b',false) is null
 $query$);
-select pg_sleep(0.2);
-do $$ begin
-  if not exists(select 1 from pg_stat_activity where application_name='cx162_b' and wait_event='advisory') then
-    raise exception 'parallel_import_did_not_wait_for_company_date_lock';
-  end if;
+do $$ declare attempts integer:=0; begin
+  while not ((select pg_blocking_pids(pid) from cx162_concurrency_pids where name='b') @>
+      array[(select pid from cx162_concurrency_pids where name='a')]) and attempts<100 loop
+    attempts:=attempts+1;
+    perform pg_sleep(0.01);
+  end loop;
+  if attempts>=100 then raise exception 'manual_writer_did_not_wait_for_import_writer'; end if;
 end $$;
-select * from dblink_get_result('cx162_a') as result(result_batch_id uuid,result_row_count integer,result_stop_count integer);
-select * from dblink_get_result('cx162_b') as result(result_batch_id uuid,result_row_count integer,result_stop_count integer);
+select dblink_exec('cx162_a','commit');
+select * from dblink_get_result('cx162_b') as result(completed boolean);
 do $$ begin
   if (select count(*) from route_plan_confirmations r,jsonb_array_elements_text(r.customer_ids) customer(id)
       where r.company_id='10000000-0000-4000-8000-000000000001' and r.route_date=current_date+1
@@ -124,8 +122,6 @@ do $$ begin
   end if;
 end $$;
 select dblink_disconnect('cx162_a'),dblink_disconnect('cx162_b');
-drop trigger cx162_delay_first_writer on delivery_route_import_batches;
-drop function public.cx162_delay_first_writer();
 
 truncate delivery_route_import_rows,delivery_route_import_batches;
 truncate route_plan_confirmations;
