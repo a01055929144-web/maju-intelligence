@@ -12,12 +12,17 @@ async function access() {
   if (!orderPushEnabled(session.companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404, headers });
   return session;
 }
-export async function GET() {
+export async function GET(request?: NextRequest) {
   const session = await access(); if (session instanceof NextResponse) return session;
   const publicKey = process.env.ORDER_PUSH_VAPID_PUBLIC_KEY;
   if (!publicKey || !process.env.ORDER_PUSH_VAPID_PRIVATE_KEY || !process.env.ORDER_PUSH_VAPID_SUBJECT)
     return NextResponse.json({ message: "주문 알림 준비 중입니다. 관리자에게 문의해 주세요." }, { status: 503, headers });
-  return NextResponse.json({ publicKey }, { headers });
+  const hash = request?.nextUrl.searchParams.get("endpointHash");
+  if (hash && !/^[0-9a-f]{64}$/.test(hash)) return NextResponse.json({ message: "구독 정보를 확인해 주세요." }, { status: 400, headers });
+  try {
+    const rows = hash ? await supabaseRequest<Array<{ enabled: boolean; expires_at: string | null }>>(`order_push_subscriptions?select=enabled,expires_at&company_id=eq.${encodeURIComponent(session.companyId)}&user_id=eq.${encodeURIComponent(session.userId!)}&endpoint_hash=eq.${hash}&limit=1`) : [];
+    return NextResponse.json({ publicKey, enabled: rows[0]?.enabled === true && (!rows[0].expires_at || new Date(rows[0].expires_at).getTime() > Date.now()) }, { headers });
+  } catch { return NextResponse.json({ message: "알림 상태를 확인하지 못했습니다." }, { status: 503, headers }); }
 }
 async function change(request: NextRequest, enabled: boolean) {
   const session = await access(); if (session instanceof NextResponse) return session;

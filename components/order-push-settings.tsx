@@ -9,7 +9,14 @@ export function OrderPushSettings() {
     const available = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
     setSupported(available);
     if (available) void navigator.serviceWorker.getRegistration("/orders/").then(async registration => {
-      if (registration) setEnabled(Boolean(await registration.pushManager.getSubscription()));
+      const subscription = await registration?.pushManager.getSubscription();
+      if (!subscription) return;
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(subscription.endpoint));
+      const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
+      const response = await fetch(`/api/customer/order-push?endpointHash=${hash}`, { cache: "no-store" });
+      const status = await response.json();
+      if (!response.ok) throw new Error("unavailable");
+      setEnabled(status.enabled === true);
     }).catch(() => setMessage("알림 상태를 확인하지 못했습니다. 다시 시도해 주세요."));
   }, []);
   async function toggle() {
