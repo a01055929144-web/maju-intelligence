@@ -212,14 +212,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     const sequence = ++catalogSeq.current;
     setCatalogQuery("");
     const day = deliveryDate || undefined;
-    const cartIds = Array.from(new Set(Object.keys(cartRef.current).map((key) => key.split(":")[0]))).slice(0, 100);
+    const cartIds = catalogMode ? Array.from(new Set(Object.keys(cartRef.current).map((key) => key.split(":")[0]))).slice(0, 100) : [];
     void Promise.all([fetchCatalogPage(token, 1, "", receivedOnly, day), cartIds.length && day ? fetchCatalogPage(token, 1, "", false, day, cartIds) : Promise.resolve(null)]).then(([page, cartPage]) => {
       if (sequence !== catalogSeq.current) return;
-      if (!page || (cartIds.length && day && !cartPage)) { setMessage("선택한 배송일의 가격을 불러오지 못했습니다. 배송일을 다시 눌러 주세요."); return; }
+      if (!page || (cartIds.length && day && !cartPage)) { if (catalogMode) setMessage("선택한 배송일의 가격을 불러오지 못했습니다. 배송일을 다시 눌러 주세요."); return; }
       applyCatalog(page, false, day ? (cartPage?.lines ?? []) : null);
       setCatalogDay(day ?? "");
     });
-  }, [token, receivedOnly, dataReady, deliveryDate]);
+  }, [token, receivedOnly, dataReady, deliveryDate, catalogMode]);
   const setSource = (next: "doc" | "all") => { setSourceState(next); try { localStorage.setItem("maju:store:source", next); } catch { /* 저장소 없음 */ } };
   const showCatalog = !catalogMode && Boolean(catalog) && source === "all";
   const [sortBy, setSortBy] = useState<"name" | "price">("name");
