@@ -27,11 +27,11 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   await page.goto("/store#synthetic-cx153");
   await page.getByRole("button", { name: "주문하기", exact: true }).click();
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
-  await expect(page.getByRole("button", { name: /장바구니 1품목 · 12,000원 · 보기/ })).toBeVisible();
+  await expect(page.getByTestId("order-dock-summary")).toContainText("1품목 · 합계 12,000원");
 
   await page.reload();
   await page.getByRole("button", { name: "주문하기", exact: true }).click();
-  await page.getByRole("button", { name: /장바구니 1품목 · 12,000원 · 보기/ }).click();
+  await page.getByRole("button", { name: "장바구니", exact: true }).click();
   await expect(page.getByRole("region", { name: "장바구니" })).toContainText("합성 양파");
   await page.getByRole("button", { name: "주문 확인으로" }).click();
   await expect(page.getByRole("region", { name: "주문 확인" })).toContainText("서울 마포구 합성로 1 2층");

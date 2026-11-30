@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { pickDeliveryDay } from "./delivery-day";
+import { openDeliveryCalendar, pickDeliveryDay } from "./delivery-day";
 import { storeTab } from "./store-tab";
 const company = "00000000-0000-4000-8000-000000000001";
 
@@ -425,6 +425,7 @@ for (const width of [1440, 390]) test(`store order waits for delivery date price
   await oldResponse;
   await expect(page.getByTestId("delivery-date")).toContainText("1/7");
   await expect(page.getByText("확정된 품목 합계 2,000원", { exact: true })).toBeVisible();
+  await openDeliveryCalendar(page);
   await expect(page.locator('[data-day="2099-01-06"]')).toBeEnabled();
   await pickDeliveryDay(page, secondDay);
   await expect(page.getByTestId("delivery-date")).toContainText("1/6");
