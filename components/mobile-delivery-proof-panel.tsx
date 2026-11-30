@@ -233,7 +233,7 @@ export function MobileDeliveryProofPanel({
     if (saving) return;
 
     if (!files.length) {
-      setFileError("배송완료된 적재 위치와 상품 사진을 1장 이상 촬영해주세요.");
+      setFileError("배송 완료된 적치 위치와 상품 사진을 1장 이상 촬영해 주세요.");
       return;
     }
     if (requiresDeliveryItems(deliveryStatus) && (!itemName.trim() || !itemQuantity.trim())) {
@@ -573,7 +573,7 @@ export function MobileDeliveryProofPanel({
           <div className="min-w-0">
             <span className="mobile-accent-soft mb-1 inline-flex rounded-full px-2 py-1 text-[11px] font-black">4 · 완료 저장</span>
             <p className="truncate font-black">사진 촬영 후 바로 완료</p>
-            <p className="mobile-muted mt-1 text-xs font-bold">적재 위치: {loadingPosition || "점주 요청 위치"}</p>
+            <p className="mobile-muted mt-1 text-xs font-bold">적치 위치: {loadingPosition || "점주 요청 위치"}</p>
           </div>
         </div>
         <button aria-label="배송완료 증빙 새로고침" className="mobile-card-raised grid h-11 w-11 shrink-0 place-items-center rounded-lg border" onClick={loadProofs} type="button">

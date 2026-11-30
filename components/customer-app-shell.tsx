@@ -50,7 +50,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
   useEffect(() => {
     if (mode !== "customer") return;
     let mounted = true;
-    fetch("/api/customer/me", { cache: "no-store" })
+    fetch("/api/customer/me?shell=1", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => {
         if (!mounted || !payload) return;
@@ -66,6 +66,11 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
         if (next.companyName) setLiveCompanyName(next.companyName);
         setFeatures(next.features);
       })
+      .catch(() => null);
+    // 회사명은 DB 최신값을 쓰되, 이 느린 조회가 메뉴 기능·권한을 막지는 않는다.
+    fetch("/api/customer/me", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => { if (mounted && payload?.companyName) setLiveCompanyName(payload.companyName); })
       .catch(() => null);
     return () => { mounted = false; };
   }, [mode]);

@@ -54,7 +54,7 @@ const emptyDraft: Draft = { customerName: "", address: "", phone: "", industry: 
 const attachmentSlots = [
   { accept: "image/*,.pdf", description: "사업자 정보 원본 사진", key: "business_license", label: "사업자등록증" },
   { accept: "image/*,.pdf", description: "필요 시 마스킹 후 보관", key: "identity_document", label: "신분증" },
-  { accept: "image/*,video/*", description: "후문·냉장고 등 적재 위치", key: "loading_position", label: "적재위치" }
+  { accept: "image/*,video/*", description: "후문·냉장고 등 적치 위치", key: "loading_position", label: "적치 위치" }
 ];
 
 export function MobileRegisterWorkspace() {
