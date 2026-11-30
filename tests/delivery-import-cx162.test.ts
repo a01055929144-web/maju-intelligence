@@ -21,11 +21,12 @@ describe("CX-162 delivery import matching", () => {
   it("reuses a human choice and creates a stable row idempotency key", () => {
     expect(matchDeliveryImportRow({ phone: "01033334444" }, customers, "kim2").method).toBe("memory");
     const row = { customerCode: "A-01", deliveryDate: "2026-11-30", productName: "양파", quantity: "2" };
-    expect(deliveryImportRowKey(row)).toBe(deliveryImportRowKey({ ...row }));
+    expect(deliveryImportRowKey(row, 1)).toBe(deliveryImportRowKey({ ...row }, 1));
+    expect(deliveryImportRowKey(row, 1)).not.toBe(deliveryImportRowKey(row, 2));
   });
 
   it("hands the matched row to the 03 room route contract without guessing quantity mode", () => {
-    expect(toImportedDeliveryRow({ productKey: "onion", productName: "양파", quantity: "2", unit: "망" }, "hong", "2026-11-30")).toMatchObject({
+    expect(toImportedDeliveryRow({ productKey: "onion", productName: "양파", quantity: "2", unit: "망" }, "hong", "2026-11-30", 1)).toMatchObject({
       customerId: "hong",
       deliveryDate: "2026-11-30",
       items: [{ productKey: "onion", productName: "양파", quantity: 2, unit: "망" }],

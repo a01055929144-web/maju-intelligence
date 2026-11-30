@@ -40,14 +40,14 @@ export function deliveryImportMatchKey(row: DeliveryImportRow) {
   return `name_address:${text(row.customerName)}|${text(row.address)}`;
 }
 
-export function deliveryImportRowKey(row: DeliveryImportRow) {
-  return [deliveryImportMatchKey(row), row.deliveryDate || "today", text(row.productKey || row.productName), text(row.quantity), text(row.unit), text(row.memo)].join("|");
+export function deliveryImportRowKey(row: DeliveryImportRow, rowNumber?: number) {
+  return [rowNumber || "", deliveryImportMatchKey(row), row.deliveryDate || "today", text(row.productKey || row.productName), text(row.quantity), text(row.unit), text(row.memo)].join("|");
 }
 
-export function toImportedDeliveryRow(row: DeliveryImportRow, customerId: string, deliveryDate: string) {
+export function toImportedDeliveryRow(row: DeliveryImportRow, customerId: string, deliveryDate: string, rowNumber?: number) {
   const quantity = Number(row.quantity);
   return {
-    rowKey: deliveryImportRowKey({ ...row, deliveryDate }),
+    rowKey: deliveryImportRowKey({ ...row, deliveryDate }, rowNumber),
     customerId,
     deliveryDate,
     memo: row.memo?.trim() || undefined,
