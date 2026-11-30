@@ -13,10 +13,13 @@ for (const width of [1440, 390]) test(`CX-161 company notification badge follows
   } }));
   const confirmed = new Set<string>();
   let countError = false;
-  await page.route("**/api/customer/order-notification-count", route => {
+  await page.route("**/api/customer/order-notification-count*", route => {
     expect(route.request().method()).toBe("GET");
     return countError ? route.fulfill({ status: 503, json: { message: "합성 조회 실패" } })
-      : route.fulfill({ json: { count: 2 - confirmed.size } });
+      : route.fulfill({ json: { count: 2 - confirmed.size,
+        orders: ["o1", "o2"].filter(id => !confirmed.has(id)).map(id => ({ id, notificationType: "new_order",
+          subject: `합성 매장 ${id}`, createdAt: "2026-11-29T00:00:00Z" })),
+      } });
   });
   await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [
     ...["o1", "o2"].map(id => ({ id: `n-${id}`, notificationType: "new_order", subject: "합성 매장",
