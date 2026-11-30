@@ -70,19 +70,19 @@ do $$
 declare
   c constant uuid:='00000000-0000-4000-8000-000000000001'; a constant uuid:='30000000-0000-4000-8000-000000000001'; ou constant uuid:='50000000-0000-4000-8000-000000000001';
   adm constant uuid:='50000000-0000-4000-8000-000000000002'; p1 constant uuid:='60000000-0000-4000-8000-000000000001';
-  o uuid; fq text:='select public.admin_delete_test_store_order_v1(%L::uuid,%L::uuid,%L,%L::uuid,%L)'; msg text;
+  o uuid; fq text:='select public.admin_delete_test_store_order_v1(%L::uuid,%L::uuid,%L,%L::uuid,%L)'; msg text; v_sor boolean:=exists(select 1 from zz_cx163_made where name='store_order_requests');
 begin
   o:=(public.place_store_account_order(c,'2099-07-05',jsonb_build_array(jsonb_build_object('productId',p1,'quantity',2)),gen_random_uuid(),null,null,'',a,ou)->>'id')::uuid;
   insert into public.business_documents(company_id,document_type,document_number,status,partner_name_snapshot,source_type,source_id,source_key,created_by_name,customer_id)
     values(c,'sale','CX163-D3','draft','cx163','order',o,'order:'||o,'cx163','20000000-0000-4000-8000-000000000001');
-  insert into public.company_notifications(company_id,order_id) values(c,o);
-  insert into public.store_order_requests(company_id,order_id) values(c,o);
+  insert into public.company_notifications(company_id,order_id,notification_type,idempotency_key) values(c,o,'zz_cx163','zz-'||o);
+  if v_sor then insert into public.store_order_requests(company_id,order_id) values(c,o); end if;   -- 실제 표는 링크 FK 가 필요해 합성 표일 때만
   insert into public.delivery_route_stops(company_id,order_id) values(c,o);
   -- ① 코스 정류장(RESTRICT) 연결 주문 → blocked_linked, 먼저 지운 전표·알림·엔진 요청까지 전부 원복
   if public.zz_cx163_fail(format(fq,c,o,'테스트 주문',adm,'관리자'))<>'order_delete_blocked_linked' then raise exception 'cx163_linked'; end if;
   if not exists(select 1 from public.store_orders where id=o) or not exists(select 1 from public.store_order_lines where order_id=o)
     or not exists(select 1 from public.business_documents where source_key='order:'||o) or not exists(select 1 from public.company_notifications where order_id=o)
-    or not exists(select 1 from public.store_order_requests where order_id=o) or not exists(select 1 from public.store_account_order_requests where order_id=o)
+    or (v_sor and not exists(select 1 from public.store_order_requests where order_id=o)) or not exists(select 1 from public.store_account_order_requests where order_id=o)
     or exists(select 1 from public.admin_audit_logs where target_id=o) then raise exception 'cx163_linked_not_rolled_back'; end if;
   -- ② 다른 회사로 호출하면 거부, 데이터 그대로
   if public.zz_cx163_fail(format(fq,gen_random_uuid(),o,'테스트 주문',adm,'관리자'))<>'order_delete_not_found' or not exists(select 1 from public.store_orders where id=o)
@@ -94,7 +94,7 @@ begin
   alter table public.admin_audit_logs drop constraint zz_cx163_noaudit;
   if msg not like '%zz_cx163_noaudit%' or not exists(select 1 from public.store_orders where id=o) or not exists(select 1 from public.store_order_lines where order_id=o)
     or not exists(select 1 from public.business_documents where source_key='order:'||o) or not exists(select 1 from public.company_notifications where order_id=o)
-    or not exists(select 1 from public.store_order_requests where order_id=o) or not exists(select 1 from public.store_account_order_requests where order_id=o)
+    or (v_sor and not exists(select 1 from public.store_order_requests where order_id=o)) or not exists(select 1 from public.store_account_order_requests where order_id=o)
     then raise exception 'cx163_audit_fail_not_rolled_back_%',msg; end if;
   -- ④⑤ 정상 삭제: 엔진 요청 2종(store_account_order_requests NO ACTION 포함)·알림·전표 잔여 0, 감사 1
   perform public.admin_delete_test_store_order_v1(c,o,'테스트 주문',adm,'관리자');
