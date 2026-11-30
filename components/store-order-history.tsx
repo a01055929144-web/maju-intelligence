@@ -9,12 +9,7 @@ import { StoreSettlementAccountCard } from "./store-settlement-account-card";
 
 const dateFormat = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" });
 const dateTimeFormat = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
-const steps: Array<{ status: StoreOrderStatus; label: string }> = [
-  { status: "submitted", label: "접수 대기" },
-  { status: "received", label: "접수" },
-  { status: "in_delivery", label: "배송 중" },
-  { status: "delivered", label: "배송 완료" },
-];
+const steps: StoreOrderStatus[] = ["submitted", "received", "in_delivery", "delivered"];
 
 export function StoreOrderHistory({ companyId, deliveryPhotosEnabled = false, orders, reorderHref, settlementAccount, storeAccountId }: { companyId: string; deliveryPhotosEnabled?: boolean; orders: StorePortalOrder[]; reorderHref?: string; settlementAccount?: StoreSettlementAccount; storeAccountId: string }) {
   return (
@@ -36,7 +31,7 @@ export function StoreOrderHistory({ companyId, deliveryPhotosEnabled = false, or
           </tr>
         </thead>
         {orders.map(order => {
-          const current = steps.findIndex(step => step.status === order.status);
+          const current = steps.findIndex(step => step === order.status);
           const lines = order.lines ?? [];
           return (
             <tbody className="block border-b last:border-b-0 md:table-row-group" key={order.id}>
@@ -49,7 +44,7 @@ export function StoreOrderHistory({ companyId, deliveryPhotosEnabled = false, or
                 <td className="tabular-nums md:py-2 md:pr-3"><span className="block text-slate-600 md:hidden">금액</span>
                   {formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</td>
                 <td className="font-medium md:py-2"><span className="block font-normal text-slate-600 md:hidden">상태</span>
-                  {steps[current]?.label ?? storeOrderStatusLabel(order.status)}</td>
+                  {storeOrderStatusLabel(order.status)}</td>
               </tr>
               <tr className="block md:table-row">
                 <td colSpan={5} className="block pb-2 md:table-cell">
@@ -57,26 +52,39 @@ export function StoreOrderHistory({ companyId, deliveryPhotosEnabled = false, or
                     <summary className="min-h-11 cursor-pointer py-3 font-medium text-teal-800">주문 상세</summary>
                     <div className="space-y-3 rounded-lg border bg-slate-50 p-3">
                       {current >= 0 && (
-                        <ol aria-label="배송 단계" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          {steps.map((step, index) => (
-                            <li key={step.status} aria-current={index === current ? "step" : undefined}
-                              className={index === current ? "font-semibold text-teal-800" : "text-slate-600"}>
-                              {step.label}{index === current ? " (현재)" : ""}
-                            </li>
-                          ))}
-                        </ol>
+                        <section aria-label="배송 현황" className="space-y-2">
+                          <div className="flex items-center justify-between gap-3">
+                            <h3 className="font-medium">배송 현황</h3>
+                            <span className="font-semibold text-teal-800">{storeOrderStatusLabel(order.status)}</span>
+                          </div>
+                          <ol aria-label="배송 단계" className="flex items-start">
+                            {steps.map((step, index) => (
+                              <li key={step} aria-current={index === current ? "step" : undefined}
+                                className={`relative flex-1 border-t-4 pt-2 text-center text-xs ${index <= current ? "border-teal-600 text-teal-800" : "border-slate-300 text-slate-500"} ${index === current ? "font-semibold" : ""}`}>
+                                {storeOrderStatusLabel(step)}{index === current ? <span className="sr-only"> (현재)</span> : null}
+                              </li>
+                            ))}
+                          </ol>
+                        </section>
                       )}
+                      <p className="flex items-end justify-between gap-3 border-y py-3">
+                        <span className="text-slate-600">주문 합계</span>
+                        <strong className="text-xl tabular-nums">{formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</strong>
+                      </p>
                       {lines.length ? (
-                        <ul className="divide-y">
-                          {lines.map(line => (
-                            <li key={line.id} className="flex flex-wrap justify-between gap-x-2 gap-y-1 py-2">
-                              <span><span className="font-medium">{line.product_name}</span>
-                                {line.specification ? <span className="ml-2 text-slate-600">{line.specification}</span> : null}
-                              </span>
-                              <span className="tabular-nums">{line.quantity} {line.sales_unit} · {line.total_amount === null ? "시가" : formatWon(line.total_amount)}</span>
-                            </li>
-                          ))}
-                        </ul>
+                        <details>
+                          <summary className="min-h-11 cursor-pointer py-3 font-medium text-teal-800">품목 {lines.length}개 보기</summary>
+                          <ul className="divide-y border-t">
+                            {lines.map(line => (
+                              <li key={line.id} className="flex flex-wrap justify-between gap-x-2 gap-y-1 py-2">
+                                <span><span className="font-medium">{line.product_name}</span>
+                                  {line.specification ? <span className="ml-2 text-slate-600">{line.specification}</span> : null}
+                                </span>
+                                <span className="tabular-nums">{line.quantity} {line.sales_unit} · {line.total_amount === null ? "시가" : formatWon(line.total_amount)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
                       ) : <p className="text-slate-600">표시할 품목이 없습니다.</p>}
                       {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="store" companyId={companyId} orderId={order.id} storeAccountId={storeAccountId} /> : null}
                       {order.status === "delivered" && (
