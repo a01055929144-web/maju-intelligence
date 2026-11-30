@@ -30,8 +30,8 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
     features: { pricing: true, storeOrdering: true, orderLiveUpdates: true },
     session: { companyId: "synthetic-company", userId: "synthetic-owner", workspaceRole: "owner" },
   } }));
-  let count = 1, reads = 0;
-  await page.route("**/api/customer/order-notification-count", route => { reads++; return route.fulfill({ json: { count } }); });
+  let count = 1, reads = 0, event = 1;
+  await page.route("**/api/customer/order-notification-count", route => { reads++; return route.fulfill({ json: { count, eventKey: String(event).padStart(64, "0") } }); });
   await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
   await page.route("**/api/orders?*", route => route.fulfill({ json: { items: [], statusCounts: {}, hasMore: false } }));
   await page.goto("/orders");
@@ -41,12 +41,15 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await page.getByRole("button", { name: "브라우저 알림 켜기", exact: true }).click();
   await expect(page.getByRole("button", { name: "브라우저 알림 끄기", exact: true })).toBeVisible();
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = true; document.dispatchEvent(new Event("visibilitychange")); });
-  count = 2;
+  count = 2; event++;
   await page.clock.runFor(15_000);
   await expect(page).toHaveTitle(/^\(2\) 주문 관리/);
   expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts"))).toMatchObject({ notifications: 1, sounds: 1 });
   await page.clock.runFor(15_000);
   expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts").notifications)).toBe(1);
+  event++; // A reopened order can arrive while pending count stays unchanged.
+  await page.clock.runFor(15_000);
+  expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts").notifications)).toBe(2);
   count = 0;
   await page.clock.runFor(15_000);
   await expect(page).toHaveTitle(/^주문 관리/);
@@ -58,7 +61,7 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   count = 3; await page.clock.runFor(30_000); expect(reads).toBe(pausedReads);
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = false; document.dispatchEvent(new Event("visibilitychange")); });
   await expect(page).toHaveTitle(/^\(3\) 주문 관리/);
-  expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts"))).toMatchObject({ notifications: 1, sounds: 1 });
+  expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts"))).toMatchObject({ notifications: 2, sounds: 2 });
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").permission = "denied"; });
   await page.getByRole("button", { name: "브라우저 알림 켜기", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "브라우저 알림을 허용" })).toBeVisible();

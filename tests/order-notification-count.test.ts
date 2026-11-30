@@ -12,6 +12,7 @@ beforeEach(() => { vi.resetAllMocks(); mocks.session.mockResolvedValue({ company
 it("uses submitted orders for initial and reopened counts, unaffected by processed notification history", async () => {
   const orders = [{ id: "reopened", status: "submitted" }, { id: "confirmed", status: "received" }];
   mocks.request.mockImplementation(async (path: string) => {
+    if (path.startsWith("store_order_change_events?")) return [];
     expect(path).toBe("store_orders?select=id&company_id=eq." + company + "&status=eq.submitted&limit=100");
     return orders.filter(order => order.status === "submitted");
   });
@@ -22,7 +23,7 @@ it("uses submitted orders for initial and reopened counts, unaffected by process
   expect(mocks.request.mock.calls.every(call => call.length === 1)).toBe(true);
 });
 it("caps counts without returning identifiers or changing any row", async () => {
-  mocks.request.mockResolvedValue(Array.from({ length: 100 }, () => ({ id: "private-order" })));
+  mocks.request.mockImplementation(async (path: string) => path.startsWith("store_order_change_events?") ? [] : Array.from({ length: 100 }, () => ({ id: "private-order" })));
   expect(await (await GET()).json()).toEqual({ count: 100, liveUpdates: true });
 });
 it("rejects missing session, driver/member/admin preview, and OFF without database access", async () => {

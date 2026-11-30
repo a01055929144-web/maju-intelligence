@@ -19,7 +19,8 @@ export function StoreNotificationSettings() {
     } catch (cause) { setNewOrderCount(null); setError(cause instanceof Error ? cause.message : "알림을 불러오지 못했습니다."); }
   };
   useOrderAutoRefresh(load, () => setError("알림을 불러오지 못했습니다."), liveUpdates);
-  useEffect(() => { void load(); const reload = () => void load(); window.addEventListener("company-notifications:reload", reload); return () => window.removeEventListener("company-notifications:reload", reload); }, []);
+  useEffect(() => { void load(); }, []);
+  useEffect(() => { if (liveUpdates) return; const reload = () => void load(); window.addEventListener("company-notifications:reload", reload); return () => window.removeEventListener("company-notifications:reload", reload); }, [liveUpdates]);
   const act = async (id: string, action: "read" | "process" | "ignore") => {
     const item = items?.find(value => value.id === id); setBusy(id); setError("");
     try { const response = await fetch("/api/customer/store-notifications", { method: "PATCH", headers: { "Content-Type": "application/json" },
