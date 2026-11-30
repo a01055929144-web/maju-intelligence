@@ -3,6 +3,19 @@ import { describe, expect, it } from "vitest";
 import { customerNavigationGroups, flattenCustomerNavigationItems, getCustomerNavigationGroups, holdNavigationGroups } from "../lib/customer-navigation";
 
 describe("customer navigation", () => {
+  it("shows only the order inbox's pending company-notification badge without mutating shared navigation", () => {
+    const order = (count?: number | "unavailable", role = "owner") => flattenCustomerNavigationItems(getCustomerNavigationGroups(false, role, true, true, count)).find(item => item.href === "/orders");
+    expect(order(2)?.badge).toBe("2");
+    expect(order(1)?.badge).toBe("1");
+    expect(order(100)?.badge).toBe("99+");
+    expect(order(0)?.badge).toBeUndefined();
+    expect(order(-1)?.badge).toBeUndefined();
+    expect(order(Number.NaN)?.badge).toBeUndefined();
+    expect(order("unavailable")?.badge).toBe("조회 실패");
+    expect(order(2, "driver")).toBeUndefined();
+    expect(order()?.badge).toBeUndefined();
+    expect(flattenCustomerNavigationItems(getCustomerNavigationGroups(false, "owner", true, true, 2)).find(item => item.href === "/revenue/pricing/links")?.badge).toBeUndefined();
+  });
   it("keeps today separate above the core groups", () => {
     expect(customerNavigationGroups.map((group) => group.label)).toEqual(["홈", "영업", "물류", "설정"]);
     expect(customerNavigationGroups[0].items.map((item) => item.label)).toEqual(["홈"]);

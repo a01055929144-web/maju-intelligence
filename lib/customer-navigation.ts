@@ -121,11 +121,14 @@ const orderNavigationGroup: CustomerNavigationGroup = {
   ]
 };
 
-export function getCustomerNavigationGroups(includeHoldModules = false, workspaceRole?: string, pricingEnabled = false, storeOrderingEnabled = false) {
+export function getCustomerNavigationGroups(includeHoldModules = false, workspaceRole?: string, pricingEnabled = false, storeOrderingEnabled = false, newOrderCount?: number | "unavailable") {
   const [today, sales, routes] = customerNavigationGroups;
   const groups = [today, sales];
   if (pricingEnabled) groups.push(pricingNavigationGroup);
-  if (pricingEnabled && storeOrderingEnabled) groups.push(orderNavigationGroup);
+  if (pricingEnabled && storeOrderingEnabled) groups.push({ ...orderNavigationGroup,
+    items: orderNavigationGroup.items.map(item => item.href !== "/orders" ? item : { ...item,
+      badge: newOrderCount === "unavailable" ? "조회 실패" : typeof newOrderCount === "number" && Number.isInteger(newOrderCount) && newOrderCount > 0
+        ? newOrderCount > 99 ? "99+" : String(newOrderCount) : undefined }) });
   groups.push(routes);
   const erpItems = [
     ...coreErpItems,
