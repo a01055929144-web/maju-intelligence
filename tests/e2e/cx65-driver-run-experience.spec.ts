@@ -94,6 +94,14 @@ for (const width of [1440, 390]) {
   });
 }
 
+test("N4 스냅샷 열 적용 전에는 번호 대신 연락처 준비 중을 표시한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/mobile/driver-stop-contact?*", (route) => route.fulfill({ status: 503, json: { message: "연락처 준비 중" } }));
+  await page.goto("/mobile/today?fixture=r22");
+  await expect(page.getByRole("button", { name: "연락처 준비 중" })).toBeDisabled();
+});
+
 test("CX-108 부분 되돌리기는 실제 성공한 정류장만 대기로 돌린다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/mobile/driver-route-actions", async (route) => {
