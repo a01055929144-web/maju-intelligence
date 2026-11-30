@@ -54,6 +54,8 @@ it("sends scoped new/reopened deliveries, removes expired providers and never wr
     return [];
   });
   expect(await dispatchOrderPush(company)).toEqual({ sent: 1, failed: 0 });
+  expect(m.request.mock.calls[0][0]).toContain(`order_push_subscriptions?company_id=eq.${company}&expires_at=lt.`);
+  expect(m.request.mock.calls[0][1]).toEqual({ method: "DELETE" });
   expect(JSON.parse(m.send.mock.calls[0][1])).toMatchObject({ title: "MAJU 주문 재확인", body: "합성 매장 · 2099-01-01 · 1품목 · 1,000원" });
   for (const [path, options] of m.request.mock.calls) if (options?.method && !path.startsWith("rpc/")) expect(path).toMatch(/^order_push_/);
   m.send.mockRejectedValueOnce({ statusCode: 410 });

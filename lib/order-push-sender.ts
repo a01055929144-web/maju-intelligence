@@ -12,6 +12,8 @@ export async function dispatchOrderPush(companyId: string) {
   if (!orderPushEnabled(companyId)) return { sent: 0, failed: 0 };
   const publicKey = process.env.ORDER_PUSH_VAPID_PUBLIC_KEY, privateKey = process.env.ORDER_PUSH_VAPID_PRIVATE_KEY, subject = process.env.ORDER_PUSH_VAPID_SUBJECT;
   if (!publicKey || !privateKey || !subject) throw new Error("order_push_not_configured");
+  // Expired devices are excluded from queue claims, so clean them independently of claimed jobs.
+  await supabaseRequest(`order_push_subscriptions?company_id=eq.${encodeURIComponent(companyId)}&expires_at=lt.${encodeURIComponent(new Date().toISOString())}`, { method: "DELETE" });
   const jobs = await supabaseRequest<Delivery[]>("rpc/claim_order_web_push_v1", { method: "POST", body: JSON.stringify({ p_company: companyId }) });
   let sent = 0, failed = 0;
   await Promise.all(jobs.map(async job => {
