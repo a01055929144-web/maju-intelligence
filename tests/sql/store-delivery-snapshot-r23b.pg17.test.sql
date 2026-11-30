@@ -140,3 +140,5 @@ do $$ begin
 end $$;
 update public.normalized_customers n set customer_name=b.customer_name, delivery_base_address=b.delivery_base_address, delivery_address_detail=b.delivery_address_detail
   from zz_r23b_customer_backup b where n.id=b.id;
+-- 뒤 시험이 CX-75 시험이 깔아 둔 11/08 기준선(칸·가드)에 기대므로 기준선으로 되돌려 놓는다.
+\ir fixtures/stage-d-delivery-snapshot-02-base.sql
