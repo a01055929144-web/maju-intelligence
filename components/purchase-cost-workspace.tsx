@@ -25,6 +25,7 @@ import { flagSummaryLines, matchesExcludedCode, type ExcludedCode } from "../dom
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import { currentPurchaseDelta, purchaseCandidateCounts, sameUnitPurchaseGroups } from "@/domains/pricing/purchase-screen-summary";
 import { autoSelectCurrentPurchaseIds } from "@/domains/pricing/purchase-upload-selection";
+import { preparePurchaseImport, matchPurchaseImportLines } from "@/application/pricing/import-purchase-file";
 
 // 11/4: 단가 원값(rawCost)과 부가세 포함 여부를 같이 들고, 저장 매입가(cost)는 항상 부가세 별도 기준입니다.
 // rawName·fileSpec·fileUnit 은 엑셀 원문 그대로(원문 연결용), name·spec·unit 은 고친 값(상품관리에 저장).
@@ -277,27 +278,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const importPreview = useMemo(() => {
     if (!sheet) return null;
     try {
-      const parsed = parsePurchaseLines(sheet, mapping, vatMode);
-      if (!parsed.lines.length && !parsed.dateIssues.length) throw new Error("적용할 품목·단가가 없습니다. 파일과 필수 열을 확인해 주세요.");
-      const dateIssues = parsed.dateIssues;
-      if (dateIssues.length) throw new Error(`구매일을 읽지 못한 원본 ${dateIssues.join(", ")}행을 수정해 주세요. 날짜 오류 행을 생략하고 저장하지 않습니다.`);
-      const hasDates = mapping.purchaseDate !== undefined;
-      const savedOut = (line: PurchaseImportLine) => matchesExcludedCode(line, savedExcluded);
-      const kept = parsed.lines.filter(line => !skipRows.has(line.rowNumber) && !savedOut(line));
-      const all = parsed.lines.map(line => ({ ...line, purchaseDate: hasDates ? line.purchaseDate : receiptDate }));
-      const savedSkipped = parsed.lines.filter(savedOut).length;
-      // 모두 제외했으면 적용은 막고(error) 표(all)는 남겨 체크를 다시 풀 수 있게 한다.
-      if (!kept.length) return { lines: [], merged: [], conflicts: [], skipped: [], hasDates, all, savedSkipped, error: "모든 줄이 제외되었습니다. 제외를 풀거나 다른 파일을 올려 주세요." };
-      const lines: PurchaseImportLine[] = kept.map((line: PurchaseImportLine) => {
-        const date = hasDates ? line.purchaseDate : receiptDate;
-        if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00Z"))) {
-          throw new Error(`${line.rowNumber}행의 적용일을 확인해 주세요. 구매일 열이 있으면 빈 날짜를 업로드 적용일로 대신하지 않습니다.`);
-        }
-        return { ...line, purchaseDate: date };
-      });
-      const merged = mergePurchaseLinesForCatalog(lines, products);
-      return { lines, merged: merged.merged, conflicts: merged.conflicts,
-        skipped: parsed.skipped, hasDates, all, savedSkipped, error: "" };
+      return preparePurchaseImport({ sheet, mapping, vatMode, receiptDate, products, skipRows, excludedCodes: savedExcluded });
     } catch (cause) {
       return { lines: [], merged: [], conflicts: [], skipped: [], hasDates: false, all: [] as PurchaseImportLine[], savedSkipped: 0, error: cause instanceof Error ? cause.message : "파일과 열 연결을 확인해 주세요." };
     }
@@ -510,8 +491,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         return;
       }
       void saveRememberedCodes();
-      const matchedRows = new Map(lines.map(line => [line.rowNumber,
-        matchByAlias(aliasKey(line.rawName, line.spec, line.unit), line.supplier, catalogProducts) || matchCostImportRow(line, catalogProducts)]));
+      const matchedRows = matchPurchaseImportLines(lines, catalogProducts);
       const productByLine = new Map<string, string>();
       for (const line of lines) {
         const matched = matchedRows.get(line.rowNumber);
