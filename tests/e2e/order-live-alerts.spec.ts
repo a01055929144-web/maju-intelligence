@@ -31,9 +31,9 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
     session: { companyId: "synthetic-company", userId: "synthetic-owner", workspaceRole: "owner" },
   } }));
   let count = 1, reads = 0, event = 1;
-  await page.route("**/api/customer/order-notification-count", route => { reads++; return route.fulfill({ json: { count, eventKey: String(event).padStart(64, "0") } }); });
+  await page.route("**/api/customer/order-notification-count", route => { reads++; return route.fulfill({ json: { count, liveUpdates: true, eventKey: String(event).padStart(64, "0") } }); });
   await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
-  await page.route("**/api/orders?*", route => route.fulfill({ json: { items: [], statusCounts: {}, hasMore: false } }));
+  await page.route("**/api/orders?*", route => route.fulfill({ json: { items: Array.from({ length: count }, (_, index) => ({ id: "synthetic-"+index, customerName: "합성 매장 "+(index+1), status: "submitted", revision: 1, deliveryDate: "2099-01-01", submittedAt: "2026-11-30T00:00:00Z", updatedAt: "2026-11-30T00:00:00Z", knownTotal: 1000, hasMarketPrice: false, supplyAmount: 1000, taxAmount: 0, requestMemo: "", orderedBy: "합성 점주", lines: [] })), statusCounts: { submitted: count }, hasMore: false } }));
   await page.goto("/orders");
   await expect(page).toHaveTitle(/^\(1\) 주문 관리/);
   expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts").notifications)).toBe(0);
@@ -65,6 +65,10 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").permission = "denied"; });
   await page.getByRole("button", { name: "브라우저 알림 켜기", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "브라우저 알림을 허용" })).toBeVisible();
+  await page.getByRole("button", { name: "검색", exact: true }).click();
+  await expect(page.getByRole("region", { name: "회사 알림", exact: true })).toContainText("새 주문 3");
+  await expect(page.getByRole("button", { name: /새 주문\s*3/ })).toHaveCount(1);
+  await expect(page.getByRole("navigation", { name: "주요 작업공간", exact: true }).getByRole("link", { name: "주문 관리 3", exact: true })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`r22b-alerts-${width}.png`), fullPage: true });
   await page.route("**/api/customer/me", route => route.fulfill({ json: {
