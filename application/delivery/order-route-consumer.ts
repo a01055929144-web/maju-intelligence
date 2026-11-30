@@ -20,6 +20,7 @@ export type RouteStopOrderRead = {
   deliveryDate: string;
   orderIds: string[];
   orderRevisions: Record<string, number>;
+  orderDeliveryDates: Record<string, string>;
   destination: OrderDeliveryDestination;
   conflict?: "destination_mismatch";
 };
@@ -37,6 +38,7 @@ export function buildOrderRouteConsumer(input: {
   deliveryDate: string;
   candidates: OrderDeliveryCandidate[];
   existingCustomerIds: string[];
+  includeOverdue?: boolean;
 }): OrderRouteConsumerResult {
   if (!input.companyId.trim()) throw new Error("회사 ID가 필요합니다.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.deliveryDate)) throw new Error("배송일을 확인해 주세요.");
@@ -49,7 +51,7 @@ export function buildOrderRouteConsumer(input: {
     if (candidate.companyId !== input.companyId) throw new Error("다른 회사의 주문은 코스에 연결할 수 없습니다.");
     if (!candidate.orderId.trim() || !candidate.customerId.trim()) throw new Error("주문 ID와 거래처 ID가 필요합니다.");
     if (!Number.isInteger(candidate.orderRevision) || candidate.orderRevision < 1) throw new Error("주문 revision을 확인해 주세요.");
-    if (candidate.deliveryDate !== input.deliveryDate) continue;
+    if (candidate.deliveryDate !== input.deliveryDate && !(input.includeOverdue && candidate.deliveryDate < input.deliveryDate)) continue;
     const ownerCustomerId = customerByOrderId.get(candidate.orderId);
     if (ownerCustomerId && ownerCustomerId !== candidate.customerId) {
       throw new Error("같은 주문 ID를 여러 거래처 코스에 연결할 수 없습니다.");
@@ -81,6 +83,7 @@ export function buildOrderRouteConsumer(input: {
       deliveryDate: input.deliveryDate,
       orderIds,
       orderRevisions: Object.fromEntries(orders.map((order) => [order.orderId, order.orderRevision])),
+      orderDeliveryDates: Object.fromEntries(orders.map((order) => [order.orderId, order.deliveryDate])),
       destination,
       ...(hasDestinationMismatch ? { conflict: "destination_mismatch" as const } : {})
     };

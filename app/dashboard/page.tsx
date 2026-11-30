@@ -116,7 +116,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     canManageStaff && companyId ? timing.measure("db_staff_invitations", () => getCompanyStaffInvitations(companyId).catch(() => ({ invitations: [], persisted: false }))) : Promise.resolve({ invitations: [], persisted: false }),
     companyId ? timing.measure("db_vehicle_master", () => listVehicleMaster(vehicleMasterRepository, companyId).catch(() => ({ available: false, vehicles: [] }))) : Promise.resolve({ available: false, vehicles: [] })
   ]));
-  const orderProjection = await timing.measure("db_route_order_projection", () => loadTodayRouteOrderProjection(companyId, routePlan));
+  const orderProjection = await timing.measure("db_route_order_projection", () => loadTodayRouteOrderProjection(companyId, routePlan, undefined, undefined, { includeUnassigned: true }));
   const hasOperationalCustomerMaster = customerMaster.source === "supabase";
   // getCompanyOriginAddress()는 내부에서 getCompanySettings()를 다시 호출합니다. 지도 첫 요청에서
   // 같은 회사 행을 두 번 조회하지 않고, 위에서 이미 받은 설정의 정규화된 출발지 주소를 재사용합니다.

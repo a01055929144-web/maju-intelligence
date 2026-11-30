@@ -32,8 +32,20 @@ describe("today route order projection", () => {
     expect(projected.groups[0].stops).toEqual([expect.objectContaining({
       id: "customer-a",
       orderIds: ["order-a", "order-b"],
-      orderRevisions: { "order-a": 2, "order-b": 3 }
+      orderRevisions: { "order-a": 2, "order-b": 3 },
+      orderDeliveryDates: { "order-a": "2026-11-08", "order-b": "2026-11-08" }
     })]);
+  });
+
+  it("adds an unassigned order store to the manager course without exposing it to the driver projection", () => {
+    const orderRead = buildOrderRouteConsumer({
+      companyId: "company-a", deliveryDate: "2026-11-08", existingCustomerIds: [],
+      candidates: [{ companyId: "company-a", customerId: "customer-new", orderId: "order-new", orderRevision: 1, deliveryDate: "2026-11-08", destination: { customerName: "새 주문 매장", address: "서울 강남구", addressDetail: "2층" } }]
+    });
+    expect(projectOrderRefsOntoExistingRoute(routePlan, orderRead).totalStops).toBe(1);
+    const manager = projectOrderRefsOntoExistingRoute(routePlan, orderRead, true);
+    expect(manager.totalStops).toBe(2);
+    expect(manager.groups.at(-1)?.stops[0]).toMatchObject({ id: "customer-new", region: "배정 필요", status: "assignment-required", address: "서울 강남구 2층", orderIds: ["order-new"] });
   });
 
   it("does no read and returns the original route while the company rollout is off", async () => {
@@ -54,7 +66,25 @@ describe("today route order projection", () => {
     const request = vi.fn().mockResolvedValue([]);
     const result = await loadTodayRouteOrderProjection("company-a", routePlan, "2026-11-08", request);
     expect(result.status).toBe("ready");
-    expect(request.mock.calls[0][0]).toContain("company_id=eq.company-a&delivery_date=eq.2026-11-08");
+    expect(request.mock.calls[0][0]).toContain("company_id=eq.company-a&delivery_date=lte.2026-11-08");
+  });
+
+  it("projects an overdue received order and queries only confirmed delivery states", async () => {
+    vi.stubEnv("FEATURE_STAGE_D_ORDER_IDS_COMPANY_IDS", "company-a");
+    const request = vi.fn(async <T>(path: string): Promise<T> => {
+      if (path.startsWith("store_orders") && path.includes("status=in.")) return [{
+        id: "received-old", company_id: "company-a", customer_id: "customer-old", delivery_date: "2026-11-07", revision: 2, status: "received",
+        delivery_customer_name_snapshot: "지난 확인 주문", delivery_address_snapshot: "서울 중구", delivery_address_detail_snapshot: "1층",
+        delivery_recipient_phone_snapshot: null, delivery_loading_position_snapshot: null
+      }] as T;
+      return [] as T;
+    });
+
+    const result = await loadTodayRouteOrderProjection("company-a", routePlan, "2026-11-08", request, { includeUnassigned: true });
+    expect(result.routePlan.groups.at(-1)?.stops).toEqual([expect.objectContaining({
+      id: "customer-old", orderIds: ["received-old"], orderDeliveryDates: { "received-old": "2026-11-07" }, status: "assignment-required"
+    })]);
+    expect(request.mock.calls[0][0]).toContain("status=in.(received,in_delivery)");
   });
 
   it("keeps the projected manual route but exposes a completion-history permission error", async () => {
