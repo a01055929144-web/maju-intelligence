@@ -196,9 +196,6 @@ export function StoreQuickCard({
     });
     setIsEditing(false);
     setIsMemoEditing(false);
-    setShowAccessPassword(false);
-    setRevealedAccessPassword("");
-    setAccessPasswordMessage("");
     setDragOffset({ x: 0, y: 0 });
     setSaveError("");
   }, [store.id]);
