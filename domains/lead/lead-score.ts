@@ -6,6 +6,27 @@ export type LeadSearchStatus = "found" | "not_found" | "not_searched";
 export const VISIT_NEEDED_PRIORITY_BONUS = 10;
 export const NEW_STORE_PRIORITY_BONUS = { within30Days: 10, within90Days: 5 } as const;
 
+type LeadPriorityInput = Pick<LeadScoreInput,
+  "searchStatuses" | "visitNeededBonusEnabled" | "openDate" | "permitDate" | "scoreDate" | "newStoreBonusEnabled"
+>;
+
+export function computeLeadPriorityBonus(input: LeadPriorityInput) {
+  const visitNeeded = isVisitNeeded(input);
+  const newStoreAgeDays = getNewStoreAgeDays(input);
+  const newStoreBonus = newStoreAgeDays === undefined ? 0
+    : newStoreAgeDays <= 30 ? NEW_STORE_PRIORITY_BONUS.within30Days
+      : NEW_STORE_PRIORITY_BONUS.within90Days;
+  return {
+    bonus: (visitNeeded ? VISIT_NEEDED_PRIORITY_BONUS : 0) + newStoreBonus,
+    newStoreAgeDays,
+    reasons: [
+      ...(visitNeeded ? ["검색 안 됨 → 방문"] : []),
+      ...(newStoreAgeDays === undefined ? [] : [`개업 ${newStoreAgeDays}일`])
+    ],
+    visitNeeded
+  };
+}
+
 export type LeadScoreInput = {
   hasPhone: boolean;
   industryKnown: boolean;
@@ -67,10 +88,9 @@ export function computeLeadScore(input: LeadScoreInput, settings: LeadScoreSetti
   const industryFit = scale(!input.isTarget ? 0 : input.industryKnown ? 15 : 7, 15, settings.weights.industryFit);
   const storeSize = scoreStoreSize(input.storeAreaSqm, settings.weights.storeSize);
   const activity = scoreActivity(input, settings.weights.activity);
-  const visitNeeded = isVisitNeeded(input);
-  const newStoreAgeDays = getNewStoreAgeDays(input);
-  const newStoreScore = newStoreAgeDays === undefined ? 0
-    : newStoreAgeDays <= 30 ? NEW_STORE_PRIORITY_BONUS.within30Days
+  const priority = computeLeadPriorityBonus(input);
+  const newStoreScore = priority.newStoreAgeDays === undefined ? 0
+    : priority.newStoreAgeDays <= 30 ? NEW_STORE_PRIORITY_BONUS.within30Days
       : NEW_STORE_PRIORITY_BONUS.within90Days;
   const breakdown = {
     contactability_score: contactability,
@@ -78,7 +98,7 @@ export function computeLeadScore(input: LeadScoreInput, settings: LeadScoreSetti
     industry_fit_score: industryFit,
     store_size_score: storeSize,
     activity_score: activity,
-    ...(visitNeeded ? { visit_needed_score: VISIT_NEEDED_PRIORITY_BONUS } : {}),
+    ...(priority.visitNeeded ? { visit_needed_score: VISIT_NEEDED_PRIORITY_BONUS } : {}),
     ...(newStoreScore > 0 ? { new_store_score: newStoreScore } : {}),
   };
   const total = Object.values(breakdown).reduce((sum, score) => sum + score, 0);
@@ -88,8 +108,8 @@ export function computeLeadScore(input: LeadScoreInput, settings: LeadScoreSetti
     total,
     grade: total >= settings.gradeThresholds.A ? "A" : total >= settings.gradeThresholds.B ? "B" : total >= settings.gradeThresholds.C ? "C" : null,
     reasons: buildReasons(input),
-    visitNeeded,
-    ...(newStoreAgeDays === undefined ? {} : { newStoreAgeDays }),
+    visitNeeded: priority.visitNeeded,
+    ...(priority.newStoreAgeDays === undefined ? {} : { newStoreAgeDays: priority.newStoreAgeDays }),
   };
 }
 
@@ -134,7 +154,7 @@ function buildReasons(input: LeadScoreInput) {
   return reasons;
 }
 
-function getNewStoreAgeDays(input: LeadScoreInput) {
+function getNewStoreAgeDays(input: LeadPriorityInput) {
   if (input.newStoreBonusEnabled !== true) return undefined;
   const openedAt = parseDate(input.openDate || input.permitDate);
   const scoredAt = parseDate(input.scoreDate || kstToday());
@@ -149,7 +169,7 @@ function parseDate(value: string | null | undefined) {
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value ? timestamp : undefined;
 }
 
-function isVisitNeeded(input: LeadScoreInput) {
+function isVisitNeeded(input: LeadPriorityInput) {
   return input.visitNeededBonusEnabled === true && input.searchStatuses !== undefined
     && Object.values(input.searchStatuses).every((status) => status === "not_found");
 }

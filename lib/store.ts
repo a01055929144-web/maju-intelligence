@@ -51,6 +51,8 @@ import {
 } from "./store/01-customer-master-select";
 import { isMissingStaffMobileLocationSchemaError, staffStoreRequest } from "./store/01-staff-store-errors";
 import { isPermitStatusActive, computePermitLeadScoreBreakdown, permitLeadGradeFromScore, computePermitLeadNextAction, toPermitLeadItem } from "./store/08-permit-lead-scoring";
+import { isFeatureEnabled } from "./feature-flags";
+import { computeLeadPriorityBonus, type LeadSearchStatus } from "@/domains/lead/lead-score";
 export { getExcelMappingPreset, upsertExcelMappingPreset, deleteExcelMappingPreset } from "./store/08-excel-mapping-presets";
 export { addBusinessNumberException, getBusinessNumberExceptions, getExemptBusinessNumberSet, removeBusinessNumberException } from "./store/09-business-number-exceptions";
 export type { BusinessNumberException } from "./store/09-business-number-exceptions";
@@ -6553,6 +6555,10 @@ export type PermitLeadItem = {
   excludeReason?: string;
   scoreTotal: number;
   scoreBreakdown: Record<string, number>;
+  priorityBonus?: number;
+  priorityReasons?: string[];
+  visitNeeded?: boolean;
+  newStoreAgeDays?: number;
   grade: "A" | "B" | "C" | null;
   naverPlaceUrl?: string;
   kakaoPlaceUrl?: string;
@@ -6696,6 +6702,47 @@ async function attachLatestLeadEnrichmentMetadata(companyId: string, leads: Perm
       kakaoMatchMethod: toKakaoMatchMethod(metadata.match_method ?? metadata.kakao_query_variant),
       kakaoPhoneSuggestion: typeof metadata.proposed_phone === "string" ? metadata.proposed_phone : undefined,
       kakaoPlaceId: typeof metadata.kakao_place_id === "string" ? metadata.kakao_place_id : undefined
+    };
+  });
+}
+
+type LeadInstagramSearchRow = { lead_id: string; result: { candidates?: unknown[] } | null };
+
+async function attachLeadPrioritySignals(companyId: string, leads: PermitLeadItem[]) {
+  const visitEnabled = isFeatureEnabled("LEAD_VISIT_NEEDED_PRIORITY", companyId);
+  const newStoreEnabled = isFeatureEnabled("LEAD_NEW_STORE_PRIORITY", companyId);
+  if (!visitEnabled && !newStoreEnabled) return leads;
+
+  const instagramByLead = new Map<string, LeadSearchStatus>();
+  if (visitEnabled && leads.length) {
+    const batches = Array.from({ length: Math.ceil(leads.length / 100) }, (_, index) => leads.slice(index * 100, index * 100 + 100).map((lead) => lead.id));
+    const rows = (await Promise.all(batches.map((leadIds) => supabaseRequest<LeadInstagramSearchRow[]>(
+      `lead_bulk_enrichment_items?select=lead_id,result&company_id=eq.${encodeURIComponent(companyId)}&lead_id=in.(${leadIds.join(",")})&action=eq.instagram_candidates&status=eq.succeeded&order=finished_at.desc&limit=${leadIds.length * 2}`
+    ).catch(() => [])))).flat();
+    for (const row of rows) {
+      if (!instagramByLead.has(row.lead_id)) instagramByLead.set(row.lead_id, row.result?.candidates?.length ? "found" : "not_found");
+    }
+  }
+
+  return leads.map((lead) => {
+    const searched = lead.kakaoMatchAttempted === true;
+    const priority = computeLeadPriorityBonus({
+      newStoreBonusEnabled: newStoreEnabled,
+      openDate: lead.openDate,
+      permitDate: lead.permitDate,
+      searchStatuses: visitEnabled ? {
+        instagram: lead.instagramUrl ? "found" : instagramByLead.get(lead.id) || "not_searched",
+        place: lead.naverPlaceUrl || lead.kakaoPlaceUrl ? "found" : searched ? "not_found" : "not_searched",
+        web: lead.googlePlaceUrl || (lead.keywordVolume || 0) > 0 ? "found" : searched ? "not_found" : "not_searched"
+      } : undefined,
+      visitNeededBonusEnabled: visitEnabled
+    });
+    return {
+      ...lead,
+      newStoreAgeDays: priority.newStoreAgeDays,
+      priorityBonus: priority.bonus || undefined,
+      priorityReasons: priority.reasons.length ? priority.reasons : undefined,
+      visitNeeded: priority.visitNeeded || undefined
     };
   });
 }
@@ -8418,6 +8465,7 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   ).catch(() => []);
 
   let leads = await attachLatestLeadEnrichmentMetadata(companyId, rows.map(toPermitLeadItem));
+  leads = await attachLeadPrioritySignals(companyId, leads);
   const hours = await listLeadBusinessHours(companyId, leads.map((lead) => lead.id));
   leads = leads.map((lead) => ({ ...lead, businessHourIntervals: hours.get(lead.id) || [] }));
   // 2026-09-07: 예전에는 total이 이미 상한으로 잘린 leads.length라서 실제 전체 건수와 달랐습니다

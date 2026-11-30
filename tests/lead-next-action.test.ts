@@ -35,6 +35,14 @@ describe("lead list presentation", () => {
     expect([...leads].sort(compareLeadListDefault).map((lead) => lead.businessName)).toEqual(["문자 최신", "문자 과거", "메일", "방문"]);
   });
 
+  it("sorts the shared table and map bonus before contact priority", () => {
+    const leads = [
+      { businessName: "전화 가능", phone: "010-1111-2222", priorityBonus: 0 },
+      { businessName: "방문 필요", priorityBonus: 10 }
+    ];
+    expect([...leads].sort(compareLeadListDefault).map((lead) => lead.businessName)).toEqual(["방문 필요", "전화 가능"]);
+  });
+
   it("builds rank labels and KST age", () => {
     expect(leadPriorityBadge({ naverTalktalkUrl: "https://talk.naver.com/ct/test" }).label).toBe("2순위 · DM·톡톡");
     expect(formatLeadOpenDateAge("2026-10-20", new Date("2026-10-25T00:30:00+09:00"))).toBe("5일 전");

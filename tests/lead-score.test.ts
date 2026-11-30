@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { computeLeadScore, DEFAULT_LEAD_SCORE_SETTINGS, NEW_STORE_PRIORITY_BONUS, VISIT_NEEDED_PRIORITY_BONUS } from "../domains/lead/lead-score";
+import { computeLeadPriorityBonus, computeLeadScore, DEFAULT_LEAD_SCORE_SETTINGS, NEW_STORE_PRIORITY_BONUS, VISIT_NEEDED_PRIORITY_BONUS } from "../domains/lead/lead-score";
 import { isFeatureEnabled } from "../lib/feature-flags";
 
 const baseLead = {
@@ -12,6 +12,21 @@ const baseLead = {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("computeLeadScore", () => {
+  it("adds the shared visit-needed and new-store bonuses once", () => {
+    expect(computeLeadPriorityBonus({
+      newStoreBonusEnabled: true,
+      openDate: "2026-11-01",
+      scoreDate: "2026-11-29",
+      searchStatuses: { instagram: "not_found", place: "not_found", web: "not_found" },
+      visitNeededBonusEnabled: true
+    })).toEqual({
+      bonus: 20,
+      newStoreAgeDays: 28,
+      reasons: ["검색 안 됨 → 방문", "개업 28일"],
+      visitNeeded: true
+    });
+  });
+
   it("gives a matched Kakao phone priority over the same lead without a phone", () => {
     const withoutPhone = computeLeadScore({ ...baseLead, kakaoMatched: true });
     const withPhone = computeLeadScore({ ...baseLead, kakaoMatched: true, kakaoPhone: "02-123-4567" });
