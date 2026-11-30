@@ -1,6 +1,11 @@
 begin;
+lock table public.delivery_route_import_rows,
+  public.delivery_route_import_match_memory,
+  public.delivery_route_import_batches in access exclusive mode;
 do $$ begin
-  if exists(select 1 from public.delivery_route_import_batches limit 1) then
+  if exists(select 1 from public.delivery_route_import_batches limit 1)
+    or exists(select 1 from public.delivery_route_import_rows limit 1)
+    or exists(select 1 from public.delivery_route_import_match_memory limit 1) then
     raise exception 'refuse CX-162 down migration with import history';
   end if;
 end $$;

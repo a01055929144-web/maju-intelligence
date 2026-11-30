@@ -145,6 +145,17 @@ jobs:
           createdb "$PGDATABASE"
           psql --set=ON_ERROR_STOP=1 --file=2026-11-16-CX-46c-delivery-route-stops.pg17.test.sql
 
+      - name: Verify CX-162 delivery import draft on PostgreSQL 17
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: cx162_delivery_import_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          createdb "$PGDATABASE"
+          psql --set=ON_ERROR_STOP=1 --file=tests/sql/delivery-route-import-cx162.pg17.test.sql
+
       - name: Verify CX-120 store price v2 draft on PostgreSQL 17
         working-directory: docs/sql-drafts
         env:
