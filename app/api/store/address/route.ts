@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStoreMemberContext } from "@/lib/store/07-store-member-context";
-import { createStoreAddressSelection, getStoreAddress, isStoreAddressCompanyEnabled, updateStoreAddress, verifyStoreAddressSelection } from "@/lib/store/07-store-address-management";
+import { getStoreAddress, isStoreAddressCompanyEnabled, searchStoreAddresses, updateStoreAddress, verifyStoreAddressSelection } from "@/lib/store/07-store-address-management";
 
 export const dynamic = "force-dynamic";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -23,17 +23,8 @@ export async function GET(request: NextRequest) {
       return address ? NextResponse.json(address, { headers: { "Cache-Control": "no-store" } }) :
         NextResponse.json({ message: "매장 정보를 찾지 못했습니다." }, { status: 404 });
     }
-    if (query.length < 2) return NextResponse.json({ message: "주소 검색어를 2글자 이상 입력하세요.", results: [] }, { status: 400 });
-    const key = process.env.KAKAO_REST_KEY;
-    if (!key) return NextResponse.json({ message: "주소 검색이 아직 준비되지 않았습니다.", results: [] }, { status: 503 });
-    const response = await fetch(`https://dapi.kakao.com/v2/local/search/address.json?query=${encodeURIComponent(query)}&size=10`,
-      { headers: { Authorization: `KakaoAK ${key}` }, cache: "no-store" });
-    if (!response.ok) return NextResponse.json({ message: "주소 검색에 실패했습니다.", results: [] }, { status: 503 });
-    const payload = await response.json() as { documents?: Array<{ address_name: string; road_address?: { address_name?: string } | null }> };
-    return NextResponse.json({ results: (payload.documents || []).map(item => {
-      const address = item.road_address?.address_name || item.address_name;
-      return { address, selectionProof: createStoreAddressSelection({ address, companyId: scoped.companyId, storeAccountId: scoped.storeAccountId }) };
-    }).filter(item => item.address && item.selectionProof) });
+    const found = await searchStoreAddresses(query, scoped);
+    return NextResponse.json(found.status === 200 ? { results: found.results } : { message: found.message, results: [] }, { status: found.status });
   } catch { return NextResponse.json({ message: "매장 주소를 불러오지 못했습니다." }, { status: 503 }); }
 }
 
