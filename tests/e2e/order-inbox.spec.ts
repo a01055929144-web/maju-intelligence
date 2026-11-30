@@ -142,7 +142,7 @@ for (const width of [1440, 390]) test(`F5 downloads a two-sheet workbook (summar
   await page.route("**/api/orders*", (route) => route.fulfill({ json: { items: [mk("o1", "합성 홍곱창 1호"), mk("o2", "합성 홍곱창 2호")], statusCounts: { submitted: 2 }, hasMore: false } }));
   await page.goto("/orders");
   await expect(page.getByText("합성 홍곱창 1호", { exact: true })).toBeVisible();
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /엑셀 내려받기 \(요약 \+ 품목 상세\)/ }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "엑셀 내려받기", exact: true }).click()]);
   expect(download.suggestedFilename()).toMatch(/^주문목록_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.xlsx$/);
   const XLSX = await import("xlsx");
   const book = XLSX.read(await (await import("node:fs/promises")).readFile((await download.path())!));
