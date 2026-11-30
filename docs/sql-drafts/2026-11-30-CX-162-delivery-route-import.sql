@@ -75,6 +75,7 @@ declare
   v_customer_ids jsonb;
   v_driver_name text;
 begin
+  perform pg_advisory_xact_lock(hashtextextended(p_company_id::text||':'||p_delivery_date::text,0));
   if jsonb_typeof(p_rows)<>'array' or jsonb_array_length(p_rows)=0
     or jsonb_typeof(p_confirmations)<>'array' or jsonb_array_length(p_confirmations)=0 then
     raise exception 'delivery_import_rows_and_confirmations_required';

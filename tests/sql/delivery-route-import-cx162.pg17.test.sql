@@ -5,6 +5,7 @@ select current_setting('server_version_num')::integer between 170000 and 179999 
   \quit 1
 \endif
 create extension if not exists pgcrypto;
+create extension if not exists dblink;
 do $$ begin
   if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if;
   if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
@@ -85,6 +86,40 @@ do $$ begin
     raise exception 'authenticated_table_access';
   end if;
 end $$;
+
+create function public.cx162_delay_first_writer() returns trigger language plpgsql as $$ begin
+  if new.original_filename='slow.xlsx' then perform pg_sleep(1); end if;
+  return new;
+end $$;
+create trigger cx162_delay_first_writer before insert on delivery_route_import_batches
+for each row execute function public.cx162_delay_first_writer();
+select dblink_connect('cx162_a','host=127.0.0.1 user=postgres password=postgres dbname='||current_database());
+select dblink_connect('cx162_b','host=127.0.0.1 user=postgres password=postgres dbname='||current_database());
+select dblink_send_query('cx162_a',$query$
+  select * from confirm_delivery_route_import(
+    '10000000-0000-4000-8000-000000000001',repeat('e',64),'slow.xlsx',current_date+1,'{}',
+    '[{"row_number":1,"row_key":"race-a:1","raw_data":{},"customer_id":"20000000-0000-4000-8000-000000000001","match_key":"name:홍곱창","match_method":"name","product_name":"양파","quantity":1}]',
+    '[{"driverName":"경합 기사 A","customerIds":["20000000-0000-4000-8000-000000000001"]}]','race-a')
+$query$);
+select pg_sleep(0.2);
+select dblink_send_query('cx162_b',$query$
+  select * from confirm_delivery_route_import(
+    '10000000-0000-4000-8000-000000000001',repeat('f',64),'fast.xlsx',current_date+1,'{}',
+    '[{"row_number":1,"row_key":"race-b:1","raw_data":{},"customer_id":"20000000-0000-4000-8000-000000000001","match_key":"name:홍곱창","match_method":"name","product_name":"감자","quantity":1}]',
+    '[{"driverName":"경합 기사 B","customerIds":["20000000-0000-4000-8000-000000000001"]}]','race-b')
+$query$);
+select * from dblink_get_result('cx162_a') as result(result_batch_id uuid,result_row_count integer,result_stop_count integer);
+select * from dblink_get_result('cx162_b') as result(result_batch_id uuid,result_row_count integer,result_stop_count integer);
+do $$ begin
+  if (select count(*) from route_plan_confirmations r,jsonb_array_elements_text(r.customer_ids) customer(id)
+      where r.company_id='10000000-0000-4000-8000-000000000001' and r.route_date=current_date+1
+        and customer.id='20000000-0000-4000-8000-000000000001')<>1 then
+    raise exception 'parallel_import_duplicated_route_stop';
+  end if;
+end $$;
+select dblink_disconnect('cx162_a'),dblink_disconnect('cx162_b');
+drop trigger cx162_delay_first_writer on delivery_route_import_batches;
+drop function public.cx162_delay_first_writer();
 
 truncate delivery_route_import_rows,delivery_route_import_batches;
 truncate route_plan_confirmations;
