@@ -15,26 +15,31 @@ type Input = {
 };
 
 type Dependencies = {
-  findByHash(companyId: string, hash: string): Promise<{ id: string } | null>;
+  claim(input: Pick<Input, "companyId" | "source"> & { kind: ErpFileKind; fileHash: string }): Promise<{ id: string; claimed: boolean }>;
   runSales(input: Input & { kind: "sales"; fileHash: string }): Promise<ErpIngestResult>;
   runPurchase(input: Input & { kind: "purchase"; fileHash: string }): Promise<ErpIngestResult>;
-  record(input: Input & { kind: ErpFileKind; fileHash: string; result: ErpIngestResult }): Promise<{ id: string }>;
+  complete(id: string, result: ErpIngestResult): Promise<void>;
+  fail(id: string): Promise<void>;
 };
 
 export async function ingestErpFile(input: Input, dependencies: Dependencies) {
   const fileHash = createHash("sha256").update(input.bytes).digest("hex");
-  const duplicate = await dependencies.findByHash(input.companyId, fileHash);
-  if (duplicate) return { status: "skipped" as const, executionId: duplicate.id, fileHash };
-
   const detected = erpFileKind(input.sheets.map(sheet => sheet.name));
   const kind = detected ?? input.selectedKind;
   if (!kind) throw new Error("erp_file_kind_required");
   if (input.expectedKind && kind !== input.expectedKind) throw new Error("erp_file_kind_mismatch");
   if (detected && input.selectedKind && detected !== input.selectedKind) throw new Error("erp_file_kind_mismatch");
 
-  const result = kind === "sales"
-    ? await dependencies.runSales({ ...input, kind, fileHash })
-    : await dependencies.runPurchase({ ...input, kind, fileHash });
-  const execution = await dependencies.record({ ...input, kind, fileHash, result });
-  return { status: "processed" as const, executionId: execution.id, fileHash, kind, result };
+  const execution = await dependencies.claim({ companyId: input.companyId, source: input.source, kind, fileHash });
+  if (!execution.claimed) return { status: "skipped" as const, executionId: execution.id, fileHash };
+  try {
+    const result = kind === "sales"
+      ? await dependencies.runSales({ ...input, kind, fileHash })
+      : await dependencies.runPurchase({ ...input, kind, fileHash });
+    await dependencies.complete(execution.id, result);
+    return { status: "processed" as const, executionId: execution.id, fileHash, kind, result };
+  } catch (error) {
+    await dependencies.fail(execution.id);
+    throw error;
+  }
 }
