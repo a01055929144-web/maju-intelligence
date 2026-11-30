@@ -414,6 +414,121 @@ begin
   if (select status from public.store_orders where id=o)<>'submitted' then raise exception 'cx157_order_state_after_race'; end if;
 end $$;
 
+-- (8b) 같은 회사·같은 권역의 서로 다른 두 매장이 동시에 주문(둘 다 커밋 전) → 서로 기다리지 않고, 설정·규칙 행 지문 불변
+create temporary table zz_t157_terr_backup as select id, delivery_territory_id from public.normalized_customers where id='20000000-0000-4000-8000-000000000002';
+update public.normalized_customers set delivery_territory_id=(select delivery_territory_id from public.normalized_customers where id='20000000-0000-4000-8000-000000000001')
+  where id='20000000-0000-4000-8000-000000000002';
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; a1 constant uuid:='30000000-0000-4000-8000-000000000001'; a2 constant uuid:='30000000-0000-4000-8000-000000000002';
+  u1 constant uuid:='50000000-0000-4000-8000-000000000001'; u2 constant uuid:='50000000-0000-4000-8000-000000000002';
+  p1 constant uuid:='60000000-0000-4000-8000-000000000001'; d constant date:='2099-02-09';
+  fp text; r1 jsonb; r2 jsonb; pid int; i int; busy int:=1;
+begin
+  if not exists(select 1 from public.store_accounts where id=a2 and company_id=c and status='active')
+    or not exists(select 1 from public.store_account_members where store_account_id=a2 and auth_user_id=u2 and status='active')
+    or (select count(distinct delivery_territory_id) from public.normalized_customers where id in ('20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'))<>1
+    then raise exception 'cx157_second_store_fixture'; end if;
+  fp:=public.zz_t157_rules_fp(c);
+  perform dblink_connect('cx157_s1','dbname='||current_database());
+  perform dblink_connect('cx157_s2','dbname='||current_database());
+  perform dblink_exec('cx157_s1','begin'); perform dblink_exec('cx157_s2','begin');
+  select x into r1 from dblink('cx157_s1',format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid)',
+    c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',2))::text,gen_random_uuid(),'',a1,u1)) as t(x jsonb);
+  -- 첫 매장의 주문 트랜잭션이 열린 채로 두 번째 매장이 주문한다.
+  select x into pid from dblink('cx157_s2','select pg_backend_pid()') as t(x int);
+  perform dblink_send_query('cx157_s2',format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid)',
+    c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',3))::text,gen_random_uuid(),'',a2,u2));
+  for i in 1..100 loop
+    if cardinality(pg_blocking_pids(pid))>0 then raise exception 'cx157_two_stores_blocked_by_%',pg_blocking_pids(pid); end if;
+    busy:=dblink_is_busy('cx157_s2'); exit when busy=0; perform pg_sleep(0.05);
+  end loop;
+  if busy<>0 then raise exception 'cx157_two_stores_second_still_waiting'; end if;
+  select x into r2 from dblink_get_result('cx157_s2') as t(x jsonb);
+  perform * from dblink_get_result('cx157_s2') as t(x jsonb);
+  perform dblink_exec('cx157_s1','commit'); perform dblink_exec('cx157_s2','commit');
+  perform dblink_disconnect('cx157_s1'); perform dblink_disconnect('cx157_s2');
+  if (r1->>'id')=(r2->>'id') or coalesce((r1->>'merged')::boolean,false) or coalesce((r2->>'merged')::boolean,false)
+    or (select count(*) from public.store_orders where company_id=c and delivery_date=d and status='submitted')<>2
+    then raise exception 'cx157_two_stores_result_%_%',r1,r2; end if;
+  if public.zz_t157_rules_fp(c)<>fp then raise exception 'cx157_two_stores_rule_rows_changed'; end if;
+end $$;
+update public.normalized_customers n set delivery_territory_id=b.delivery_territory_id from zz_t157_terr_backup b where n.id=b.id;
+
+-- (8c) 표시 초기화·우회 불가 부정 시험 (최소금액 block 5,000원 규칙, 전체를 하위 트랜잭션에서 실행 후 되돌림)
+create function public.zz_t157_flags() returns text language sql as $f$
+  select coalesce(current_setting('cx157.active', true),'') || '/' || coalesce(current_setting('cx157.final_total_check', true),'') $f$;
+-- 문장을 실행해 반드시 실패해야 하고, 실패 문구를 돌려준다(하위 트랜잭션이라 실패한 호출 안의 표시도 되돌아간다).
+create function public.zz_t157_fail(p_sql text) returns text language plpgsql as $f$
+begin
+  begin execute p_sql; exception when others then return sqlerrm; end;
+  raise exception 'cx157_accepted_unexpectedly: %', p_sql;
+end $f$;
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; cust constant uuid:='20000000-0000-4000-8000-000000000001';
+  a constant uuid:='30000000-0000-4000-8000-000000000001'; ou constant uuid:='50000000-0000-4000-8000-000000000001'; om constant uuid:='40000000-0000-4000-8000-000000000001';
+  su constant uuid:='50000000-0000-4000-8000-000000000002';
+  p1 constant uuid:='60000000-0000-4000-8000-000000000001'; p2 constant uuid:='60000000-0000-4000-8000-0000000000a2'; unk constant uuid:='60000000-0000-4000-8000-0000000000ff';
+  d constant date:='2099-03-02'; d2 constant date:='2099-03-09';
+  o uuid; rev int; total bigint; pre text; msg text; req jsonb; extra jsonb;
+  lines_unknown text:=jsonb_build_array(jsonb_build_object('productId',unk,'quantity',1))::text;
+  lines_small text:=jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1))::text;
+  lines_small_x text:=jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1,'final_total_check','1','active','1','cx157.final_total_check','1'))::text;
+  q text; qs text[];
+begin
+  begin
+    insert into public.store_order_customer_rules(company_id,customer_id,minimum_amount,minimum_policy) values(c,cust,5000,'block')
+      on conflict(company_id,customer_id) do update set minimum_amount=5000,minimum_policy='block';
+    pre:=public.zz_t157_flags();
+    if position('1' in pre)>0 then raise exception 'cx157_flags_dirty_at_start_%',pre; end if;
+    -- 최소금액을 넘는 열린 주문(기준선)
+    o:=(public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',10)),gen_random_uuid(),null,null,'',a,ou)->>'id')::uuid;
+    select revision,known_total into rev,total from public.store_orders where id=o;
+    if total<5000 then raise exception 'cx157_flag_fixture_total_%',total; end if;
+
+    -- 안쪽이 스스로 실패(알 수 없는 품목): 새 주문·합치기(표시 켠 뒤)·수정·카탈로그 중첩 입구 모두 표시가 남지 않는다
+    qs:=array[
+      format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid)',c,d2,lines_unknown,gen_random_uuid(),'',a,su),
+      format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid)',c,d,lines_unknown,gen_random_uuid(),'',a,su),
+      format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,%L::uuid,%s,%L,%L::uuid,%L::uuid)',c,d,lines_unknown,gen_random_uuid(),o,rev,'',a,su),
+      format('select public.place_store_catalog_member_order_v1(%L,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid,%L::uuid)',repeat('c',64),d,lines_unknown,gen_random_uuid(),'',a,om,ou)];
+    foreach q in array qs loop
+      perform public.zz_t157_fail(q);
+      if public.zz_t157_flags()<>pre then raise exception 'cx157_flags_leaked_after_inner_failure_%_%',public.zz_t157_flags(),left(q,60); end if;
+    end loop;
+    if (select revision from public.store_orders where id=o)<>rev or (select known_total from public.store_orders where id=o)<>total
+      or exists(select 1 from public.store_orders where company_id=c and customer_id=cust and delivery_date=d2)
+      then raise exception 'cx157_inner_failure_changed_data'; end if;
+    -- 같은 연결에서 곧바로 새 주문: 최소금액 block이 그대로 적용된다
+    msg:=public.zz_t157_fail(format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid)',c,d2,lines_small,gen_random_uuid(),'',a,su));
+    if msg<>'Minimum order not met' then raise exception 'cx157_min_not_applied_after_failure_%',msg; end if;
+    -- 성공한 합치기 뒤에도 표시가 켜진 채 남지 않는다
+    perform public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p2,'quantity',1)),gen_random_uuid(),null,null,'',a,su);
+    if position('1' in public.zz_t157_flags())>0 then raise exception 'cx157_flags_leaked_after_success_%',public.zz_t157_flags(); end if;
+    msg:=public.zz_t157_fail(format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid)',c,d2,lines_small,gen_random_uuid(),'',a,su));
+    if msg<>'Minimum order not met' then raise exception 'cx157_min_not_applied_after_success_%',msg; end if;
+
+    -- RPC 우회 불가: 요청·줄에 표시 이름의 키를 넣어도 최소금액 미달은 거부된다
+    select revision into rev from public.store_orders where id=o;
+    extra:=jsonb_build_object('final_total_check','1','active','1','cx157.final_total_check','1','cx157.active','1','p_final_total_check',true);
+    req:=jsonb_build_object('p_company',c,'p_delivery_date',d2,'p_lines',lines_small_x::jsonb,'p_idempotency_key',gen_random_uuid(),'p_order_id',null,
+      'p_expected_revision',null,'p_memo','','p_store_account_id',a,'p_auth_user_id',su) || extra;
+    msg:=public.zz_t157_fail(format('select public.place_store_order_core_v2(%L,%L::jsonb)','place_store_account_order',req::text));
+    if msg<>'Minimum order not met' then raise exception 'cx157_bypass_new_core_%',msg; end if;
+    req:=req || jsonb_build_object('p_delivery_date',d,'p_order_id',o,'p_expected_revision',rev,'p_idempotency_key',gen_random_uuid());
+    msg:=public.zz_t157_fail(format('select public.place_store_order_core_v2(%L,%L::jsonb)','place_store_account_order',req::text));
+    if msg<>'Minimum order not met' then raise exception 'cx157_bypass_edit_core_%',msg; end if;
+    msg:=public.zz_t157_fail(format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,null,null,%L,%L::uuid,%L::uuid)',c,d2,lines_small_x,gen_random_uuid(),'',a,su));
+    if msg<>'Minimum order not met' then raise exception 'cx157_bypass_new_rpc_%',msg; end if;
+    msg:=public.zz_t157_fail(format('select public.place_store_account_order(%L::uuid,%L::date,%L::jsonb,%L::uuid,%L::uuid,%s,%L,%L::uuid,%L::uuid)',c,d,lines_small_x,gen_random_uuid(),o,rev,'',a,su));
+    if msg<>'Minimum order not met' then raise exception 'cx157_bypass_edit_rpc_%',msg; end if;
+    if exists(select 1 from public.store_orders where company_id=c and customer_id=cust and delivery_date=d2)
+      or (select revision from public.store_orders where id=o)<>rev then raise exception 'cx157_bypass_changed_data'; end if;
+    raise exception 'cx157_rb';
+  exception when raise_exception then if sqlerrm<>'cx157_rb' then raise; end if; end;
+end $$;
+
 -- (9) 권한과 down 가드
 do $$ begin
   if has_function_privilege('anon','public.place_store_order_core_v2(text,jsonb)','execute')
