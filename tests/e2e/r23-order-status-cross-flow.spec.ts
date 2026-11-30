@@ -17,7 +17,7 @@ test("R23 기사 완료 상태와 시각이 매장·고객사 주문 화면에�
   expect(driverCompletedAt).toBe(completedAt);
 
   await page.goto("/store?fixture=s6-history&view=history");
-  await expect(page.getByText(/배송 완료 · 2026\. 11\. 18\..*오후 7:00/)).toBeVisible();
+  await expect(page.getByText(/배송 완료 · 26\. 11\. 18\..*오후 7:00/)).toBeVisible();
 
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   await page.route("**/api/orders*", route => route.fulfill({ json: { hasMore: false, items: [{
