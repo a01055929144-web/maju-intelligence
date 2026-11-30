@@ -39,7 +39,6 @@ export function deliveryImportMatchKey(row: DeliveryImportRow) {
   if (digits(row.phone)) return `phone:${digits(row.phone)}`;
   return `name_address:${text(row.customerName)}|${text(row.address)}`;
 }
-
 export function deliveryImportRowKey(row: DeliveryImportRow, rowNumber?: number) {
   return [rowNumber || "", deliveryImportMatchKey(row), row.deliveryDate || "today", text(row.productKey || row.productName), text(row.quantity), text(row.unit), text(row.memo)].join("|");
 }
@@ -83,4 +82,3 @@ export function matchDeliveryImportRow(
   }
   return { candidates: [], key, method: "unmatched", status: "needs_review" };
 }
-
