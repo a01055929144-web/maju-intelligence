@@ -36,3 +36,11 @@
 - **CX-163**: `store_orders`를 참조하는 모든 FK(배송 사진·수령 기록·입금 배분·코스 정류장/완료·알림·웹 푸시) 표 이름과 `on delete` 규칙 — 삭제 함수가 알고 지우는 표(줄·이력·멱등 기록·엔진 요청 기록·회사 알림·draft 전표와 줄) 밖에 cascade 되지 않는 표가 있으면 `order_delete_blocked_linked`로 거부되므로, 지워야 하는 표가 더 있는지 확인.
 - **#1547(N2)**: `store_order_change_events` kind 제약 이름(`store_order_change_events_kind_check`)과 CX-157b 함수 존재.
 - **#1540**: `store_profiles.access_note`·`delivery_contact_phone` 열 형식(관제탑이 이미 대조), 백필 전 대상 건수.
+
+## 12/1 새벽 추가 (Claude Code → Codex 인계, 새 작업 시작 안 함)
+- **#1549** CX-163 SQL: 00방 보강(전표 `FOR UPDATE`·삭제 직전 재확인, 시험 ①~⑤) 반영, head `6678702` PG17·build 초록, 본문 해시·승인 문구 갱신 완료 → 00방 재검토 대기.
+- **#1557** CX-163 화면·API(`/admin/test-orders`, super_admin, `FEATURE_ADMIN_TEST_ORDER_DELETE_COMPANY_IDS` 기본 OFF, 함수 없으면 503). #1549 기준 브랜치로 쌓음 — #1549 병합 뒤 기준을 main으로 바꿈. CI 미확인.
+- **#1558** CX-164 기사 배송 완료 SQL 초안·down·PG17(체인 (8h)): PG17 초록, build 확인 중. 승인 문구는 CI 초록 head로 본문에 추가해야 함. 완료된 주문은 CX-163 삭제가 `blocked_linked`로 거부됨(의도).
+- #1549·#1558 모두 `cx157 PG17` 체인 `\ir` 줄이 같은 곳이라 둘째 병합 때 충돌 가능 — 둘 다 남기고 (8g)·(8h) 순서로.
+- 워크트리 3개 남음(`~/wt/n2`=#1549, `cx163-ui`=#1557, `cx164`=#1558). 병합되면 정리. `node_modules` 원본은 `~/wt/n2`(나머지는 정션) — n2를 지우기 전에 정션부터 `rmdir`.
+- 남은 순서(미착수): F4 요청사항, X8 매장 홈 카드, F3 잔여, N3 알림 통일 — Codex로 넘김.
