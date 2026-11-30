@@ -1,4 +1,4 @@
--- 02 Stage D draft only. Do not apply to an operating database without approval.
+-- 11/08 Stage D 02 초안 원문(시험 기준선 전용). CX-75 시험이 주문 생산자(pinned) 시험을 위해 먼저 적용한다. 운영 적용 대상은 docs/sql-drafts/2026-11-30-R23b-delivery-snapshot.sql 이다.
 begin;
 
 alter table public.store_orders add column if not exists delivery_customer_name_snapshot text;
