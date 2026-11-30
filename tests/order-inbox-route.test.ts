@@ -300,6 +300,12 @@ describe("CX-157b customer add lines API", () => {
     expect(path).toBe("rpc/customer_add_store_order_lines_v1");
     expect(JSON.parse(init.body)).toMatchObject({ p_company: companyId, p_order: orderId, p_expected_revision: 2, p_idempotency_key: key, p_lines: [{ productId, quantity: 2 }] });
   });
+  it("answers 503 (준비 중) instead of 500 when the DB function is not applied yet", async () => {
+    mocks.supabase.mockRejectedValueOnce(new Error("PGRST202 Could not find the function public.customer_add_store_order_lines_v1 in the schema cache"));
+    const response = await add();
+    expect(response.status).toBe(503);
+    expect((await response.json()).message).toContain("준비 중");
+  });
   it("turns DB lock codes into plain Korean messages", async () => {
     mocks.supabase.mockRejectedValueOnce(new Error("order_locked_document_confirmed"));
     const response = await add();

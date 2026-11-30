@@ -133,3 +133,37 @@ test("CX-62 retries a failed receipt without treating an unlinked order as recei
   await page.getByRole("button", { name: "전표 연결 다시 시도" }).click();
   await expect(page.getByText("합성 전표 매장 주문을 확인했습니다.", { exact: true })).toBeVisible();
 });
+
+for (const width of [1440, 390]) test(`CX-157b adds lines to a received order from the detail dialog at ${width}px`, async ({ page }) => {
+  page.setDefaultTimeout(15_000);
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const posts: Array<Record<string, unknown>> = [];
+  await page.route("**/api/orders*", async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON();
+      posts.push(body);
+      expect(body).toMatchObject({ action: "add_lines", orderId: "o1", revision: 2, lines: [{ productId: "p-onion", quantity: 3 }] });
+      expect(body.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+      if (posts.length === 1) return route.fulfill({ status: 503, json: { code: "order_add_not_ready", message: "품목 추가 기능을 준비 중입니다. 잠시 뒤 다시 시도해 주세요." } });
+      return route.fulfill({ json: { result: { id: "o1", revision: 3, status: "submitted", reopened: true } } });
+    }
+    if (url.searchParams.get("action") === "products") return route.fulfill({ json: { items: [{ id: "p-onion", name: "합성 양파", spec: "1kg", unit: "봉" }] } });
+    return route.fulfill({ json: { items: [{ ...order("o1", "합성 추가 매장", 2), status: "received", needsReconfirm: false }], statusCounts: { received: 1 }, hasMore: false } });
+  });
+  await page.goto("/orders");
+  await page.getByRole("button", { name: "합성 추가 매장" }).click();
+  await page.getByRole("button", { name: "품목 추가", exact: true }).click();
+  await page.getByLabel("추가할 품목 검색").fill("양파");
+  await page.getByRole("button", { name: "찾기" }).click();
+  await page.getByRole("button", { name: "담기" }).click();
+  await page.getByLabel("합성 양파 수량").fill("3");
+  if (width === 390) expect((await page.getByRole("button", { name: "주문에 추가" }).boundingBox())!.height).toBeGreaterThanOrEqual(36);
+  await page.getByRole("button", { name: "주문에 추가" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "준비 중" })).toBeVisible();   // 함수가 아직 없으면 500이 아니라 안내
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.getByRole("button", { name: "주문에 추가" }).click();   // 같은 내용 재시도 = 같은 멱등 키
+  await expect(page.getByText("접수 대기로 돌아갔으니 다시 확인해 주세요", { exact: false })).toBeVisible();
+  expect(posts[1].idempotencyKey).toBe(posts[0].idempotencyKey);
+});

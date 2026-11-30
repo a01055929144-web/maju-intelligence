@@ -16,6 +16,7 @@ export function storeOrderErrorMessage(message: string): string | null {
 
 /** 유통사가 마감 뒤 매장 주문에 품목을 직접 추가할 때(customer_add_store_order_lines_v1)의 안내. 마감은 오류가 아니다. */
 const CUSTOMER_ADD_ERRORS: Array<[RegExp, string]> = [
+  [/order_add_not_ready/, "품목 추가 기능을 준비 중입니다. 잠시 뒤 다시 시도해 주세요."],
   [/order_add_blocked/, "이 회사 설정에서는 마감 뒤 품목 추가를 허용하지 않습니다."],
   [/order_locked_document_confirmed/, "매출 전표가 확정된 주문입니다. 전표 수정 화면에서 바꿔 주세요."],
   [/order_locked_delivery_day/, "배송하지 않는 날의 주문이라 품목을 추가할 수 없습니다."],

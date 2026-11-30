@@ -297,7 +297,11 @@ async function addLines(scope: string, body: Record<string, unknown>, session: {
     await markNewOrderNotificationProcessed(scope, orderId as string).catch(() => undefined);
     return NextResponse.json({ result }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return NextResponse.json({ message: customerAddErrorMessage(error instanceof Error ? error.message : "") }, { status: 409 });
+    const message = error instanceof Error ? error.message : "";
+    // DB 함수가 아직 운영에 없을 때(적용 전 배포·롤백)는 500이 아니라 준비 중 안내.
+    if (/PGRST202|42883|Could not find the function|customer_add_store_order_lines_v1.*does not exist/i.test(message))
+      return NextResponse.json({ code: "order_add_not_ready", message: customerAddErrorMessage("order_add_not_ready") }, { status: 503 });
+    return NextResponse.json({ message: customerAddErrorMessage(message) }, { status: 409 });
   }
 }
 

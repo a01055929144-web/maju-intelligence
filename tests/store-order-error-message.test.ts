@@ -4,7 +4,7 @@ import { customerAddErrorMessage, storeOrderErrorMessage } from "../lib/pricing/
 // CX-157: DB 쓰기 경로가 내는 코드가 모두 사람이 읽는 안내로 바뀌고, 서로 다른 코드는 서로 다른 안내가 된다.
 const STORE_CODES = ["order_locked_cutoff", "order_locked_confirmed", "order_locked_document_confirmed", "order_locked_delivery_day",
   "order_locked_status", "open_order_exists", "open_order_other_account", "order_revision_conflict"];
-const CUSTOMER_ADD_CODES = ["order_add_blocked", "order_locked_document_confirmed", "order_locked_delivery_day", "order_locked_status", "order_add_past_delivery",
+const CUSTOMER_ADD_CODES = ["order_add_not_ready", "order_add_blocked", "order_locked_document_confirmed", "order_locked_delivery_day", "order_locked_status", "order_add_past_delivery",
   "order_revision_conflict", "open_order_exists", "order_add_idempotency_conflict", "Product unavailable", "Price unavailable", "Minimum order not met", "order_add_invalid_request"];
 
 describe("store order error messages", () => {
