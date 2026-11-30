@@ -50,6 +50,7 @@ import { Dialog } from "./ui/dialog";
 import { useConfirm } from "./ui/confirm-dialog";
 import { countDocumentTaxMismatches, reviewDocumentTaxes } from "@/domains/pricing/document-tax";
 import { Notice } from "./ui/notice";
+import { applyPriceProposals, buildPriceProposals, type PriceProposal } from "@/domains/pricing/aggressive-price-proposal";
 
 const box = "rounded border border-slate-300 px-3 py-2";
 type Profile = {
@@ -129,7 +130,8 @@ export function PricingDocumentsWorkspace({
     else { setTab("documents"); setView("list"); }
   }, [requestedTab, initialStartKind]);
   const [bulkMargin, setBulkMargin] = useState("12"),
-    [baselines, setBaselines] = useState<Record<string, number>>({});
+    [baselines, setBaselines] = useState<Record<string, number>>({}),
+    [priceProposals, setPriceProposals] = useState<PriceProposal[]>([]);
   const excelInput = useRef<HTMLInputElement>(null);
   const draggedLine = useRef<number | null>(null);
   const commonExtension = extension?.policy.canAddProducts === false;
@@ -237,6 +239,7 @@ export function PricingDocumentsWorkspace({
       setDraft({ ...draft, content });
       setDirty(true);
       setPreview(null);
+      setPriceProposals([]);
     }
   }
   function rows(lines: PrintLine[]) {
@@ -371,9 +374,9 @@ export function PricingDocumentsWorkspace({
     setView("editor");
     setTab("documents");
   }
-  async function save() {
+  async function save(contentOverride?: DocumentContent, savedMessage = "초안을 저장했습니다.") {
     if (!draft || draft.archivedAt) return;
-    const content = parseDocument(draft.content);
+    const content = parseDocument(contentOverride ?? draft.content);
     const r = await documentRequest<DocumentDraft>(
       companyId,
       extension ? "extension-save" : "save",
@@ -382,7 +385,7 @@ export function PricingDocumentsWorkspace({
     );
     setDraft(r.result);
     setDirty(false);
-    setMessage("초안을 저장했습니다.");
+    setMessage(savedMessage);
     await loadList();
   }
   async function refreshTaxes() {
@@ -541,6 +544,21 @@ export function PricingDocumentsWorkspace({
         return withMargin(l, item.cost, rate);
       }),
     );
+  }
+  async function proposePrices() {
+    if (!draft || !draft.content.lines.length) return;
+    if (extension) throw new Error("연장 중에는 공격적 단가 제안을 만들 수 없습니다.");
+    const ids = Array.from(new Set(draft.content.lines.filter((line) => !line.promotionId).map((line) => line.productId)));
+    const result = await read<{ items: CatalogChoice[] }>("catalog", { productIds: ids });
+    const proposals = buildPriceProposals(draft.content.lines, result.items, Number(bulkMargin));
+    if (!proposals.length) throw new Error("매입가가 확인된 일반 품목이 없습니다.");
+    setPriceProposals(proposals);
+  }
+  async function savePriceProposals() {
+    if (!draft || !priceProposals.length) return;
+    const content = { ...draft.content, lines: applyPriceProposals(draft.content.lines, priceProposals) };
+    await save(content, `${priceProposals.length}개 제안가를 단가표 초안에 저장했습니다. 발행은 별도로 확인해 주세요.`);
+    setPriceProposals([]);
   }
   function move(i: number, delta: number) {
     if (!draft) return;
@@ -974,9 +992,10 @@ export function PricingDocumentsWorkspace({
                         ))}
                     </div>
                     {manager && (
-                      <div className="flex gap-2">
+                      <section className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3" aria-label="매입가 기반 단가 제안">
+                        <div className="flex flex-wrap items-end gap-2">
                         <label>
-                          일괄 마진율(매입가 대비)
+                          목표 마진(매입가 대비)
                           <input
                             type="number"
                             min="0"
@@ -988,13 +1007,26 @@ export function PricingDocumentsWorkspace({
                           />
                         </label>
                         <button
-                          disabled={busy}
-                          onClick={() => void task(() => applyMargin())}
+                          disabled={busy || !editable}
+                          onClick={() => void task(proposePrices)}
                           className={box}
+                          type="button"
                         >
-                          일괄 적용
+                          제안가 계산
                         </button>
-                      </div>
+                        </div>
+                        <p className="text-xs text-slate-600">매입가는 고객사 관리자에게만 보입니다. 계산만으로 단가표가 바뀌거나 발행되지 않습니다.</p>
+                        {priceProposals.length ? <div className="space-y-2">
+                          <div className="max-h-52 overflow-auto rounded border bg-white">
+                            <table className="w-full min-w-[620px] text-left text-sm">
+                              <thead className="bg-slate-100"><tr><th className="p-2">품목</th><th className="p-2">매입가</th><th className="p-2">현재 단가</th><th className="p-2">제안가</th><th className="p-2">차이</th></tr></thead>
+                              <tbody>{priceProposals.map((proposal) => <tr className="border-t" key={proposal.productId}><td className="p-2">{proposal.name}</td><td className="p-2">{formatWon(proposal.cost)}</td><td className="p-2">{formatWon(proposal.currentPrice)}</td><td className="p-2 font-bold">{formatWon(proposal.proposedPrice)}</td><td className="p-2">{proposal.difference > 0 ? "+" : ""}{formatWon(proposal.difference)}</td></tr>)}</tbody>
+                            </table>
+                          </div>
+                          <Button disabled={busy || !editable} onClick={() => void task(savePriceProposals)} type="button">단가표에 반영 (초안 저장)</Button>
+                          <span className="ml-2 text-xs text-slate-600">공개 발행은 위의 판매가 버전 확정에서 사람이 따로 진행합니다.</span>
+                        </div> : null}
+                      </section>
                     )}
                   </div>
                 )}

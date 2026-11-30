@@ -10,7 +10,7 @@ import { DocumentSendError, type DocumentSendInput, type DocumentSendResult } fr
 import type { PrepareDocumentShare } from "../../domains/pricing/document-share";
 import { prepareDocumentShare, revokeDocumentShare, recordSharedDocumentDelivery } from "./document-share";
 
-type CatalogResult = { items: Array<{ id: string; spec: string }> };
+type CatalogResult = { items: Array<{ id: string; spec: string; cost?: number; [key: string]: unknown }> };
 type DocumentList = { items: DocumentDraft[]; total: number };
 type DocumentRow = { id: string; revision: number; content: DocumentDraft["content"]; updated_at: string; archived_at?: string | null };
 type VersionRow = { id: string; document_id: string; version: number; revision: number; content: DocumentDraft["content"]; published_at: string };
@@ -85,15 +85,16 @@ async function readCompanyVersions(scope: DocumentScope, payload: object): Promi
   });
 }
 
-async function withCatalogSpecs(companyId: string, result: CatalogResult): Promise<CatalogResult> {
-  const missing = result.items.filter((item) => !(item.spec || "").trim() && /^[0-9a-f-]{36}$/i.test(item.id));
-  if (!missing.length) return result;
+async function withCatalogSpecs(companyId: string, manager: boolean, result: CatalogResult): Promise<CatalogResult> {
+  const safeResult = manager ? result : { ...result, items: result.items.map(({ cost: _cost, ...item }) => item) };
+  const missing = safeResult.items.filter((item) => !(item.spec || "").trim() && /^[0-9a-f-]{36}$/i.test(item.id));
+  if (!missing.length) return safeResult;
   const ids = missing.map((item) => item.id).join(",");
   const rows = await supabaseRequest<Array<{ id: string; sales_spec: string | null; spec_value: number | null; spec_unit: string | null }>>(
     `product_catalog?select=id,sales_spec,spec_value,spec_unit&company_id=eq.${encodeURIComponent(companyId)}&id=in.(${ids})&limit=100`
   );
   const specs = new Map(rows.map((row) => [row.id, catalogDisplaySpec(row)]));
-  return { ...result, items: result.items.map((item) => ({ ...item, spec: (item.spec || "").trim() || specs.get(item.id) || "" })) };
+  return { ...safeResult, items: safeResult.items.map((item) => ({ ...item, spec: (item.spec || "").trim() || specs.get(item.id) || "" })) };
 }
 async function recordDocumentSend(scope: DocumentScope, input: DocumentSendInput): Promise<DocumentSendResult> {
   const company = encodeURIComponent(scope.companyId);
@@ -225,7 +226,7 @@ export const pricingDocumentsRepository: PricingDocumentsRepository = {
       const profile = result as { content?: Record<string, unknown> };
       return { ...profile, content: { ...(profile.content || {}), businessType: companies[0]?.business_type?.trim() || "" } } as T;
     }
-    if (action === "catalog") return withCatalogSpecs(scope.companyId, result as CatalogResult) as Promise<T>;
+    if (action === "catalog") return withCatalogSpecs(scope.companyId, scope.manager, result as CatalogResult) as Promise<T>;
     return result;
   },
 };
