@@ -50,7 +50,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
   useEffect(() => {
     if (mode !== "customer") return;
     let mounted = true;
-    fetch("/api/customer/me?shell=1", { cache: "no-store" })
+    fetch("/api/customer/me", { cache: "no-store", headers: { "x-maju-shell": "1" } })
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => {
         if (!mounted || !payload) return;

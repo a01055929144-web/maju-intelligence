@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const workspaceType = session.workspaceType || "company";
 
   // 메뉴는 기능·권한을 먼저 그린다. 최신 회사명 조회가 늦어도 판매·주문 묶음을 기다리게 하지 않는다.
-  const shell = new URL(request.url).searchParams.get("shell") === "1";
+  const shell = request.headers.get("x-maju-shell") === "1" || new URL(request.url).searchParams.get("shell") === "1";
   const companyName = shell ? session.companyName : await getCompanySettings(session.companyId, session.companyName).then((company) => company.name).catch(() => session.companyName);
 
   return NextResponse.json({

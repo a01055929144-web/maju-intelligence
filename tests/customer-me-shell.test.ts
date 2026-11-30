@@ -22,7 +22,7 @@ beforeEach(() => vi.clearAllMocks());
 
 it("returns shell permissions without waiting for the latest company-name query", async () => {
   const { GET } = await import("../app/api/customer/me/route");
-  const response = await GET(new Request("https://example.test/api/customer/me?shell=1"));
+  const response = await GET(new Request("https://example.test/api/customer/me", { headers: { "x-maju-shell": "1" } }));
   const body = await response.json();
 
   expect(response.status).toBe(200);
