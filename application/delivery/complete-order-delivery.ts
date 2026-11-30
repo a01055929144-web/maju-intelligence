@@ -1,7 +1,7 @@
 import type { OrderDeliveryCompletionCommand } from "./order-delivery-completion-command";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const ACTIVE = new Set(["submitted", "received", "in_delivery"]);
+const ACTIVE = new Set(["received", "in_delivery"]); // DB 함수(CX-164)와 같은 규칙: 접수(submitted)는 먼저 확인
 
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 type Actor = { actorKey: string; companyId: string; driverKeys: string[]; staffMemberId?: string; vehicleKeys: string[] };
