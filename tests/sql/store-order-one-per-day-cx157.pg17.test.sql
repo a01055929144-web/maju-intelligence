@@ -415,8 +415,8 @@ begin
 end $$;
 
 -- (8b) 같은 회사·같은 권역의 서로 다른 두 매장이 동시에 주문(둘 다 커밋 전) → 서로 기다리지 않고, 설정·규칙 행 지문 불변
-create temporary table zz_t157_terr_backup as select id, delivery_territory_id from public.normalized_customers where id='20000000-0000-4000-8000-000000000002';
-update public.normalized_customers set delivery_territory_id=(select delivery_territory_id from public.normalized_customers where id='20000000-0000-4000-8000-000000000001')
+create temporary table zz_t157_terr_backup as select id, delivery_territory_id, delivery_base_address from public.normalized_customers where id='20000000-0000-4000-8000-000000000002';
+update public.normalized_customers set delivery_base_address='synthetic', delivery_territory_id=(select delivery_territory_id from public.normalized_customers where id='20000000-0000-4000-8000-000000000001')
   where id='20000000-0000-4000-8000-000000000002';
 do $$
 declare
@@ -453,7 +453,7 @@ begin
     then raise exception 'cx157_two_stores_result_%_%',r1,r2; end if;
   if public.zz_t157_rules_fp(c)<>fp then raise exception 'cx157_two_stores_rule_rows_changed'; end if;
 end $$;
-update public.normalized_customers n set delivery_territory_id=b.delivery_territory_id from zz_t157_terr_backup b where n.id=b.id;
+update public.normalized_customers n set delivery_territory_id=b.delivery_territory_id, delivery_base_address=b.delivery_base_address from zz_t157_terr_backup b where n.id=b.id;
 
 -- (8c) 표시 초기화·우회 불가 부정 시험 (최소금액 block 5,000원 규칙, 전체를 하위 트랜잭션에서 실행 후 되돌림)
 create function public.zz_t157_flags() returns text language sql as $f$
