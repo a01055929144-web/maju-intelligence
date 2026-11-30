@@ -538,6 +538,8 @@ end $$;
 \ir store-delivery-snapshot-r23b.pg17.test.sql
 -- (8f) N2 고객사 수동 배송 완료(CX-157b 위에서 적용·시험·down)
 \ir store-order-manual-complete-n2.pg17.test.sql
+-- (8g) CX-163 MAJU 관리자 테스트 주문 삭제
+\ir store-order-admin-delete-cx163.pg17.test.sql
 -- (8h) CX-164 기사 배송 완료(CX-157b·N2 를 다시 적용한 위에서 적용·시험·down)
 \ir store-order-driver-complete-cx164.pg17.test.sql
 
