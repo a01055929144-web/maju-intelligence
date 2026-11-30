@@ -23,7 +23,7 @@ import { getCompanySettings, getCustomerMapSummaries, getDeliveryCompletionEvent
 import { normalizeWorkspaceRole, workspaceRoleLabels } from "@/lib/workspace";
 import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
 
-export default async function MobileTodayPage({ searchParams }: { searchParams?: Promise<{ customer?: string }> }) {
+export default async function MobileTodayPage({ searchParams }: { searchParams?: Promise<{ customer?: string; fixture?: string }> }) {
   const resolvedSearchParams = await searchParams;
   const session = await getCustomerSession();
   if (!session) redirect("/mobile/join");
@@ -45,7 +45,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   ]);
   const orderProjection = await loadTodayRouteOrderProjection(session.companyId, routePlan, deliveryDate);
   const projectedRoutePlan = orderProjection.routePlan;
-  const ciFixture = isCiLayoutFixturesEnabled();
+  const ciFixture = isCiLayoutFixturesEnabled() && resolvedSearchParams?.fixture === "r22";
   const sourceReady = projectedRoutePlan.source === "supabase" || ciFixture;
   const normalizedDriverName = driverName.trim();
   const allStops = sourceReady ? projectedRoutePlan.groups.flatMap((group) => group.stops) : [];
@@ -92,7 +92,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
     loadingPosition: "후문 냉장고 옆",
     name: "테스트 거래처 01",
     navigationAddress: "서울특별시 강남구 테헤란로 1",
-    navigationPoint: null,
+    navigationPoint: { lat: 37.501, lng: 127.039 },
     order: 1,
     orderIds: ["40000000-0000-4000-8000-000000000001"],
     orderLines: [{ productName: "깐양파", quantity: 2, specification: "10kg", unit: "망" }, { productName: "냉동 대파", quantity: 3, specification: "1kg", unit: "봉" }],

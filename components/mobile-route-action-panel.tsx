@@ -109,6 +109,7 @@ export function MobileRouteActionPanel({
         <a
           className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300 px-3 text-sm font-bold text-amber-800"
           href="#delivery-status"
+          onClick={() => document.getElementById("delivery-status")?.setAttribute("open", "")}
         >
           <AlertTriangle className="h-4 w-4" />
           못 함

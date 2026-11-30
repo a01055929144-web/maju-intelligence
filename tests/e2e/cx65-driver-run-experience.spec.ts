@@ -128,7 +128,7 @@ for (const width of [1440, 390]) {
       if (body.outcome === "arrived") arrived = true;
       await route.fulfill({ json: { ok: true, status: body.outcome } });
     });
-    await page.goto("/mobile/today");
+    await page.goto("/mobile/today?fixture=r22");
     await page.getByRole("button", { name: /목록/ }).click();
 
     await expect(page.getByText("서울특별시 강남구 테헤란로 1 2층 주방 앞")).toBeVisible();

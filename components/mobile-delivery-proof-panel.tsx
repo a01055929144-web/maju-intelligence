@@ -621,7 +621,7 @@ export function MobileDeliveryProofPanel({
         </div>
       ) : null}
 
-      <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-xl border" id="delivery-status" open>
+      <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-xl border" id="delivery-status">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black">
           3. 상태 · 메시지 (선택)
           <span className="mobile-accent group-open:hidden">열기</span>
