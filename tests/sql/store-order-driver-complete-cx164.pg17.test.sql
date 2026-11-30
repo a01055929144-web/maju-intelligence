@@ -10,12 +10,16 @@ grant select, insert on public.admin_audit_logs to service_role;
 create temp table zz_cx164_made(name text);
 do $$ begin
   if to_regclass('public.customer_notes') is null then
-    create table public.customer_notes(id uuid primary key default gen_random_uuid(), company_id uuid not null, customer_id uuid not null, note_type text not null, unique(company_id, customer_id, id));
+    create table public.customer_notes(id uuid primary key default gen_random_uuid(), company_id uuid not null, customer_id uuid not null, note_type text not null, memo text not null default 'x', unique(company_id, customer_id, id));
     insert into zz_cx164_made values('customer_notes'); end if;
   if to_regclass('public.customer_attachments') is null then
-    create table public.customer_attachments(id uuid primary key default gen_random_uuid(), company_id uuid not null, customer_id uuid not null, attachment_type text not null, unique(company_id, customer_id, id));
+    create table public.customer_attachments(id uuid primary key default gen_random_uuid(), company_id uuid not null, customer_id uuid not null, attachment_type text not null, title text not null default 'x', unique(company_id, customer_id, id));
     insert into zz_cx164_made values('customer_attachments'); end if;
 end $$;
+-- CX-75 시험이 깔아 둔 11/08 09 초안의 완료 기록(#410, 운영에는 없음)을 치우고 CX-164 로 다시 만든다.
+drop function if exists public.complete_store_order_delivery_09(uuid,uuid,date,uuid[],jsonb,timestamptz,text,uuid,uuid,uuid[]);
+drop table if exists public.store_order_delivery_completion_attachments_09, public.store_order_delivery_completion_orders_09, public.store_order_delivery_completions_09 cascade;
+drop index if exists public.customer_attachments_delivery_09_scope_uq;
 \ir ../../docs/sql-drafts/2026-11-30-CX-157b-customer-add-lines.sql
 \ir ../../docs/sql-drafts/2026-12-01-N2-customer-complete-delivery.sql
 \ir ../../docs/sql-drafts/2026-12-01-CX-164-driver-delivery-completion.sql
