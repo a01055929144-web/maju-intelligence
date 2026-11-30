@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { DocumentContent, PrintLine } from "../domains/pricing/document";
+import { documentOutput, printPages, type DocumentContent, type DocumentVersion, type PrintLine } from "../domains/pricing/document";
 import { publishedPriceDirections, publishedPriceKey, publicSalesPriceDirection, salesPriceDirection } from "../domains/pricing/storefront-price-direction";
 const db = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/store", () => ({ supabaseRequest: db }));
@@ -19,6 +19,16 @@ it("uses only immutable published price, preserving documents and private inputs
   const saved = JSON.stringify([before, current]);
   expect([...publishedPriceDirections(current, before).values()]).toEqual(["up"]);
   expect(JSON.stringify([before, current])).toBe(saved);
+});
+it("adds display-only directions without changing prices or 20-item print pages", () => {
+  const content = document(1100);
+  content.lines = Array.from({ length: 41 }, (_, index) => ({ ...line, productId: `p-${index}`, displayName: `synthetic-${index}`, price: 1100 + index }));
+  const directions = new Map(content.lines.map((item, index) => [publishedPriceKey(item), index % 2 ? "down" as const : "up" as const]));
+  const version = { version: 2, publishedAt: "2026-11-29T00:00:00.000Z", content, unavailablePromotions: [], promotionStock: {} } as DocumentVersion;
+  const output = documentOutput(version, "2026-11-29", directions);
+  expect(output.lines.map(item => item.price)).toEqual(content.lines.map(item => item.price));
+  expect(output.lines.slice(0, 2).map(item => item.salesPriceDirection)).toEqual(["up", "down"]);
+  expect(printPages(output).map(page => page.lines.length)).toEqual([20, 20, 1]);
 });
 it("hides mismatched, ambiguous, invisible and unavailable comparisons", () => {
   for (const patch of [{ productId: "other" }, { unit: "box" }, { spec: "2kg" }, { taxType: "taxable" }, { taxType: "unknown" }, { promotionId: "promo" }, { visible: false }, { price: null }]) {
