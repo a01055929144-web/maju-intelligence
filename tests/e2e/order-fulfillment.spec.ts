@@ -30,13 +30,16 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
   await expect(page.getByText("확인된 주문 1건", { exact: true })).toBeVisible();
   await expect(page.getByText("확인 필요 2건", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "주문 관리에서 확인" })).toHaveAttribute("href", `/orders?companyId=${companyId}`);
+  await expect(page.getByRole("link", { name: "주문 관리로", exact: true })).toHaveAttribute("href", `/orders?companyId=${companyId}`);
   await expect(page.getByText("양파 15kg", { exact: true })).toBeVisible();
   const dispatch = page.getByRole("button", { name: "출고 확정", exact: true });
   await expect(dispatch).toBeEnabled();
   await dispatch.click();
   await expect(page.getByRole("alert").filter({ hasText: "합성 재고 부족" })).toBeVisible();
   await dispatch.click();
-  await expect(page.getByText("이 배송일에 접수 완료된 주문이 없습니다.")).toBeVisible();
+  await expect(page.getByText("확인된 주문이 없습니다.", { exact: true })).toBeVisible();
+  await expect(page.getByText("선택한 배송일에 출고할 확인 완료 주문이 없습니다.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("link", { name: "주문 관리로", exact: true })).toHaveCount(2);
   expect(postCount).toBe(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath(`CX-66-dispatch-${width}.png`), fullPage: true });
