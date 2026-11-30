@@ -81,7 +81,7 @@ export async function importPurchaseFile(repository: PurchaseFileRepository, inp
   const candidates: PendingPurchasePrice[] = [];
   const groups = new Map<string, typeof matched>();
   for (const line of matched) groups.set(line.productId, [...(groups.get(line.productId) || []), line]);
-  for (const [productId, lines] of groups) {
+  for (const [productId, lines] of Array.from(groups.entries())) {
     const date = lines.reduce((latest, line) => line.purchaseDate! > latest ? line.purchaseDate! : latest, "");
     const latest = lines.filter(line => line.purchaseDate === date);
     const product = matches.get(latest[0].rowNumber)!;
