@@ -4,6 +4,8 @@ export type DeliveryImportRow = {
   customerCode?: string;
   customerName?: string;
   deliveryDate?: string;
+  documentKey?: string;
+  documentSummaryOnly?: boolean;
   memo?: string;
   phone?: string;
   productKey?: string;
@@ -11,6 +13,8 @@ export type DeliveryImportRow = {
   quantity?: string;
   quantityMode?: "additional";
   specification?: string;
+  supplyAmount?: string;
+  totalAmount?: string;
   unit?: string;
   unitPrice?: string;
   vat?: string;
@@ -18,6 +22,8 @@ export type DeliveryImportRow = {
 
 export type DeliveryImportField = "customerName" | "productName" | "quantity" | "specification" | "unit" | "unitPrice" | "vat" | "businessNumber" | "customerCode" | "phone";
 export type DeliveryImportMapping = Partial<Record<DeliveryImportField, string>>;
+export type EcountDeliveryFormat = "item-detail" | "document-summary" | "unknown";
+export type EcountDeliveryParseResult = { excludedOtherDates: number; format: EcountDeliveryFormat; ignoredRows: number; rows: DeliveryImportRow[] };
 
 export type DeliveryImportCustomer = {
   address?: string;
@@ -38,11 +44,13 @@ export type DeliveryImportMatch = {
 
 const digits = (value?: string) => String(value || "").replace(/\D/g, "");
 const text = (value?: string) => String(value || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "").replace(/[()\[\]{}.,·-]/g, "");
-const customerName = (value?: string) => text(String(value || "").replace(/주식회사|㈜|\(주\)/g, ""));
+const withoutCompanyName = (value?: string) => String(value || "").normalize("NFKC").replace(/주식회사|㈜|\(주\)/g, "");
+const customerName = (value?: string) => text(withoutCompanyName(value));
+const customerNameWithoutSuffix = (value?: string) => text(withoutCompanyName(value).replace(/\([^()]*\)\s*$/, ""));
 const header = (value?: string) => text(value).replace(/[\/]/g, "");
 
 const headerAliases: Record<DeliveryImportField, string[]> = {
-  customerName: ["상호", "거래처명", "매장명", "고객명"], productName: ["상품명", "품목명", "제품명"], quantity: ["수량", "주문수량"],
+  customerName: ["상호", "거래처명", "매장명", "고객명"], productName: ["상품명", "품목명", "제품명", "품목명(규격)", "품목명(요약)"], quantity: ["수량", "주문수량"],
   specification: ["규격", "사이즈"], unit: ["단위"], unitPrice: ["단가", "판매단가"], vat: ["부가세", "부가세액", "세액"],
   businessNumber: ["사업자번호", "사업자등록번호"], customerCode: ["거래처코드", "고객코드"], phone: ["전화", "전화번호", "연락처"]
 };
@@ -69,6 +77,58 @@ export function mapDeliveryImportRecord(record: Record<string, unknown>, mapping
   return Object.fromEntries(Object.entries(mapping).map(([field, source]) => [field, String(record[source] ?? "").trim()])) as DeliveryImportRow;
 }
 
+export function detectEcountDeliveryFormat(headers: readonly unknown[]): EcountDeliveryFormat {
+  const names = new Set(headers.map((value) => String(value || "").trim()));
+  if (names.has("품목명(규격)") && names.has("수량")) return "item-detail";
+  if (names.has("품목명(요약)") && names.has("금액합계")) return "document-summary";
+  return "unknown";
+}
+
+function splitProductSpecification(value: unknown) {
+  const source = String(value || "").trim();
+  if (!source.endsWith("]")) return { productName: source };
+  let depth = 0;
+  for (let index = source.length - 1; index >= 0; index--) {
+    if (source[index] === "]") depth++;
+    if (source[index] === "[" && --depth === 0) return { productName: source.slice(0, index).trim(), specification: source.slice(index + 1, -1).trim() };
+  }
+  return { productName: source };
+}
+
+const numberText = (value: unknown, blank = "") => String(value ?? blank).replace(/,/g, "").trim();
+const dateNoPattern = /^(\d{4})\/(\d{2})\/(\d{2}) -(\d+)$/;
+
+export function parseEcountDeliverySheet(sheet: readonly (readonly unknown[])[], selectedDate: string): EcountDeliveryParseResult {
+  const headers = sheet[1] || [];
+  const format = detectEcountDeliveryFormat(headers);
+  if (format === "unknown") return { excludedOtherDates: 0, format, ignoredRows: Math.max(0, sheet.length - 2), rows: [] };
+  const column = new Map(headers.map((value, index) => [String(value || "").trim(), index]));
+  const read = (row: readonly unknown[], name: string) => row[column.get(name) ?? -1];
+  const rows: DeliveryImportRow[] = [];
+  let excludedOtherDates = 0;
+  let ignoredRows = 0;
+  for (const source of sheet.slice(2)) {
+    const dateNo = String(read(source, "일자-No.") || "").trim();
+    const match = dateNo.match(dateNoPattern);
+    if (!match) { ignoredRows++; continue; }
+    const deliveryDate = `${match[1]}-${match[2]}-${match[3]}`;
+    if (deliveryDate !== selectedDate) { excludedOtherDates++; continue; }
+    const customer = String(read(source, "거래처명") || "").trim();
+    if (format === "document-summary") {
+      rows.push({ customerName: customer, deliveryDate, documentKey: dateNo, documentSummaryOnly: true, totalAmount: numberText(read(source, "금액합계")) });
+      continue;
+    }
+    const product = splitProductSpecification(read(source, "품목명(규격)"));
+    rows.push({
+      customerName: customer, deliveryDate, documentKey: dateNo, productName: product.productName,
+      quantity: numberText(read(source, "수량")), specification: product.specification,
+      supplyAmount: numberText(read(source, "공급가액")), totalAmount: numberText(read(source, "합계")),
+      unitPrice: numberText(read(source, "단가")), vat: numberText(read(source, "부가세"), "0") || "0"
+    });
+  }
+  return { excludedOtherDates, format, ignoredRows, rows };
+}
+
 export function deliveryImportMatchKey(row: DeliveryImportRow) {
   if (digits(row.businessNumber)) return `business:${digits(row.businessNumber)}`;
   if (text(row.customerCode)) return `code:${text(row.customerCode)}`;
@@ -85,6 +145,8 @@ export function toImportedDeliveryRow(row: DeliveryImportRow, customerId: string
     rowKey: deliveryImportRowKey({ ...row, deliveryDate }, rowNumber),
     customerId,
     deliveryDate,
+    documentKey: row.documentKey,
+    documentSummaryOnly: row.documentSummaryOnly,
     memo: row.memo?.trim() || undefined,
     quantityMode: row.quantityMode,
     items: row.productName?.trim() && Number.isFinite(quantity) && quantity > 0 ? [{
@@ -112,7 +174,8 @@ export function matchDeliveryImportRow(
     ["business_number", (customer) => Boolean(digits(row.businessNumber)) && digits(row.businessNumber) === digits(customer.businessNumber)],
     ["customer_code", (customer) => Boolean(text(row.customerCode)) && text(row.customerCode) === text(customer.customerCode)],
     ["phone", (customer) => Boolean(digits(row.phone)) && digits(row.phone) === digits(customer.phone)],
-    ["name", (customer) => Boolean(customerName(row.customerName)) && customerName(row.customerName) === customerName(customer.name)]
+    ["name", (customer) => Boolean(customerName(row.customerName)) && customerName(row.customerName) === customerName(customer.name)],
+    ["name", (customer) => Boolean(customerNameWithoutSuffix(row.customerName)) && customerNameWithoutSuffix(row.customerName) === customerNameWithoutSuffix(customer.name)]
   ];
   for (const [method, predicate] of rules) {
     const candidates = customers.filter(predicate);

@@ -30,6 +30,8 @@ create table public.delivery_route_import_rows (
   match_method text not null check(match_method in('business_number','customer_code','phone','name','memory','unmatched')),
   match_status text not null check(match_status in('matched','needs_review')),
   delivery_date date not null,
+  document_key text,
+  document_summary_only boolean not null default false,
   product_key text,
   product_name text,
   specification text,
@@ -37,6 +39,8 @@ create table public.delivery_route_import_rows (
   unit text,
   unit_price text,
   vat text,
+  supply_amount text,
+  total_amount text,
   quantity_mode text check(quantity_mode is null or quantity_mode='additional'),
   memo text check(memo is null or length(memo) <= 1000),
   created_at timestamptz not null default now(),
@@ -130,16 +134,19 @@ begin
 
   insert into public.delivery_route_import_rows(
     company_id,batch_id,row_number,row_key,raw_data,customer_id,match_key,match_method,match_status,delivery_date,
-    product_key,product_name,specification,quantity,unit,unit_price,vat,quantity_mode,memo
+    document_key,document_summary_only,product_key,product_name,specification,quantity,unit,unit_price,vat,supply_amount,total_amount,quantity_mode,memo
   )
   select p_company_id,v_batch_id,(r->>'row_number')::integer,r->>'row_key',r->'raw_data',(r->>'customer_id')::uuid,
-    r->>'match_key',r->>'match_method','matched',p_delivery_date,r->>'product_key',r->>'product_name',r->>'specification',
-    nullif(r->>'quantity','')::numeric,r->>'unit',r->>'unit_price',r->>'vat',r->>'quantity_mode',r->>'memo'
+    r->>'match_key',r->>'match_method','matched',p_delivery_date,r->>'document_key',coalesce((r->>'document_summary_only')::boolean,false),
+    r->>'product_key',r->>'product_name',r->>'specification',nullif(r->>'quantity','')::numeric,r->>'unit',r->>'unit_price',r->>'vat',
+    r->>'supply_amount',r->>'total_amount',r->>'quantity_mode',r->>'memo'
   from jsonb_array_elements(p_rows) r
   on conflict(company_id,batch_id,row_key) do update set
     raw_data=excluded.raw_data,customer_id=excluded.customer_id,match_key=excluded.match_key,match_method=excluded.match_method,
-    product_key=excluded.product_key,product_name=excluded.product_name,specification=excluded.specification,quantity=excluded.quantity,
-    unit=excluded.unit,unit_price=excluded.unit_price,vat=excluded.vat,quantity_mode=excluded.quantity_mode,memo=excluded.memo;
+    document_key=excluded.document_key,document_summary_only=excluded.document_summary_only,product_key=excluded.product_key,
+    product_name=excluded.product_name,specification=excluded.specification,quantity=excluded.quantity,unit=excluded.unit,
+    unit_price=excluded.unit_price,vat=excluded.vat,supply_amount=excluded.supply_amount,total_amount=excluded.total_amount,
+    quantity_mode=excluded.quantity_mode,memo=excluded.memo;
 
   for v_confirmation in select value from jsonb_array_elements(p_confirmations) loop
     v_driver_name:=btrim(v_confirmation->>'driverName');

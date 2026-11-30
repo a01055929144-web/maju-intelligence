@@ -12,6 +12,8 @@ export type ImportedDeliveryRow = {
   rowKey: string;
   customerId: string;
   deliveryDate: string;
+  documentKey?: string;
+  documentSummaryOnly?: boolean;
   memo?: string;
   items?: ImportedDeliveryItem[];
   /** 앱 주문과 같은 원주문인지 모르면 생략한다. 사람이 추가 주문으로 확인한 행만 합산한다. */
@@ -46,6 +48,7 @@ export type ImportedRouteStop = {
   routeUnitId?: string;
   routeUnitName?: string;
   driverName?: string;
+  documents: Array<{ documentKey: string; items: ImportedDeliveryItem[]; summaryOnly: boolean }>;
   vehicleName?: string;
   status: "ready" | "assignment_required";
   rowKeys: string[];
@@ -81,6 +84,7 @@ export function assignImportedRowsToRoutes(
       routeUnitId: unit?.id,
       routeUnitName: unit?.name,
       driverName: unit?.driverName,
+      documents: [],
       vehicleName: unit?.vehicleName,
       status: unit ? "ready" as const : "assignment_required" as const,
       rowKeys: [],
@@ -91,24 +95,29 @@ export function assignImportedRowsToRoutes(
     stops.set(key, stop);
     return stop;
   };
-  const addItems = (stop: ImportedRouteStop, items: ImportedDeliveryItem[] = []) => {
+  const addItems = (target: ImportedDeliveryItem[], items: ImportedDeliveryItem[] = []) => {
     for (const item of items) {
-      const existing = stop.items.find((candidate) => candidate.productKey === item.productKey && candidate.unit === item.unit);
+      const existing = target.find((candidate) => candidate.productKey === item.productKey && candidate.unit === item.unit);
       if (existing) existing.quantity += item.quantity;
-      else stop.items.push({ ...item });
+      else target.push({ ...item });
     }
   };
 
   for (const order of appOrders) {
     const stop = stopFor(order.customerId, order.deliveryDate);
     if (!stop.appOrderIds.includes(order.orderId)) stop.appOrderIds.push(order.orderId);
-    addItems(stop, order.items);
+    addItems(stop.items, order.items);
   }
   for (const row of rows) {
     const stop = stopFor(row.customerId, row.deliveryDate);
     stop.rowKeys.push(row.rowKey);
     if (row.memo?.trim() && !stop.memos.includes(row.memo.trim())) stop.memos.push(row.memo.trim());
-    if (!stop.appOrderIds.length || row.quantityMode === "additional") addItems(stop, row.items);
+    if (row.documentKey) {
+      const document = stop.documents.find((candidate) => candidate.documentKey === row.documentKey) || { documentKey: row.documentKey, items: [], summaryOnly: Boolean(row.documentSummaryOnly) };
+      if (!stop.documents.includes(document)) stop.documents.push(document);
+      addItems(document.items, row.items);
+    }
+    if (!stop.appOrderIds.length || row.quantityMode === "additional") addItems(stop.items, row.items);
   }
 
   return Array.from(stops.values()).sort((a, b) => a.key.localeCompare(b.key));

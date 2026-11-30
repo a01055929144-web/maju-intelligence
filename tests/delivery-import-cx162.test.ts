@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deliveryImportPresetName, mapDeliveryImportRecord, matchDeliveryImportRow, missingDeliveryImportFields, suggestDeliveryImportMapping, toImportedDeliveryRow, deliveryImportRowKey } from "../domains/route/delivery-import";
+import { deliveryImportPresetName, mapDeliveryImportRecord, matchDeliveryImportRow, missingDeliveryImportFields, parseEcountDeliverySheet, suggestDeliveryImportMapping, toImportedDeliveryRow, deliveryImportRowKey } from "../domains/route/delivery-import";
 
 const customers = [
   { id: "hong", name: "홍곱창", businessNumber: "123-45-67890", customerCode: "A-01", phone: "010-1111-2222", address: "서울 강남구 1" },
@@ -30,6 +30,39 @@ describe("CX-162 delivery import matching", () => {
     expect(matchDeliveryImportRow({ customerName: " (주) 홍곱창 " }, customers).customer?.id).toBe("hong");
     expect(matchDeliveryImportRow({ customerName: "김식당" }, customers).status).toBe("needs_review");
     expect(matchDeliveryImportRow({ customerName: "김식당" }, customers, "kim2").method).toBe("memory");
+  });
+
+  it("parses fake ECOUNT item-detail rows and ignores title, totals, and print time", () => {
+    const result = parseEcountDeliverySheet([
+      ["회사명 : 가짜유통 / 기간"],
+      ["일자-No.", "품목명(규격)", "수량", "단가", "공급가액", "부가세", "합계", "거래처명"],
+      ["2026/12/01 -1", "가짜 양파 [900g(42/가짜)]", "0.5", "1,234", "617", "", "617", "(주) 가짜상점(홀)"],
+      ["2026/12/01 -1", "가짜 포장 [[pak]]", "2", "300", "600", "60", "660", "(주) 가짜상점(홀)"],
+      ["2026/12 계"], ["총합계"], ["2026/12/01 (화) 오전 1:02:03"]
+    ], "2026-12-01");
+    expect(result).toMatchObject({ format: "item-detail", excludedOtherDates: 0, ignoredRows: 3 });
+    expect(result.rows).toEqual([
+      expect.objectContaining({ documentKey: "2026/12/01 -1", productName: "가짜 양파", specification: "900g(42/가짜)", quantity: "0.5", unitPrice: "1234", vat: "0" }),
+      expect.objectContaining({ documentKey: "2026/12/01 -1", productName: "가짜 포장", specification: "[pak]", quantity: "2", vat: "60" })
+    ]);
+  });
+
+  it("parses fake multi-day ECOUNT summaries for the selected delivery date without guessing items", () => {
+    const result = parseEcountDeliverySheet([
+      ["가짜 판매조회"],
+      ["일자-No.", "거래처명", "품목명(요약)", "금액합계", "거래유형명", "창고명", "회계반영여부", "인쇄", "불러온전표"],
+      ["2026/12/01 -1", "가짜상점", "가짜 양파 [1KG] 외 2건", "9,900", "판매", "가짜창고", "미반영", "인쇄", "불러오기"],
+      ["2026/12/02 -1", "다른상점", "가짜 감자 외 1건", "", "판매", "가짜창고", "미반영", "인쇄", "불러오기"]
+    ], "2026-12-01");
+    expect(result).toMatchObject({ format: "document-summary", excludedOtherDates: 1, ignoredRows: 0 });
+    expect(result.rows).toEqual([expect.objectContaining({ customerName: "가짜상점", documentKey: "2026/12/01 -1", documentSummaryOnly: true, totalAmount: "9900" })]);
+    expect(result.rows[0].productName).toBeUndefined();
+    expect(result.rows[0].quantity).toBeUndefined();
+  });
+
+  it("retries a fake store name after removing a trailing branch or company suffix", () => {
+    expect(matchDeliveryImportRow({ customerName: "주식회사 가짜상점(홀)" }, [{ id: "store", name: "가짜상점" }]).customer?.id).toBe("store");
+    expect(matchDeliveryImportRow({ customerName: "가짜식당(부식)" }, [{ id: "a", name: "가짜식당" }, { id: "b", name: "가짜식당" }]).status).toBe("needs_review");
   });
 
   it("reuses a human choice and creates a stable row idempotency key", () => {

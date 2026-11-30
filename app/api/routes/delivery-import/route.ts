@@ -100,9 +100,11 @@ export async function PUT(request: NextRequest) {
       p_delivery_date: deliveryDate, p_file_hash: fileHash, p_mapping: body?.mapping || {}, p_original_filename: filename,
       p_rows: rows.map((row) => ({
         customer_id: row.customerId, match_key: row.matchKey, match_method: row.matchMethod, memo: row.memo || null,
+        document_key: row.documentKey || null, document_summary_only: Boolean(row.documentSummaryOnly),
         product_key: row.items?.[0]?.productKey || null, product_name: row.items?.[0]?.productName || null,
         quantity: row.items?.[0]?.quantity || null, quantity_mode: row.quantityMode || null, raw_data: row.raw,
         row_key: row.rowKey, row_number: row.rowNumber, specification: row.items?.[0]?.specification || null,
+        supply_amount: row.raw.supplyAmount || null, total_amount: row.raw.totalAmount || null,
         unit: row.items?.[0]?.unit || null, unit_price: row.items?.[0]?.unitPrice || null, vat: row.items?.[0]?.vat || null
       }))
     })
