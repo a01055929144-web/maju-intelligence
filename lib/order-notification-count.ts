@@ -11,7 +11,7 @@ export async function pendingOrderSummary(companyId: string, includeOrders = fal
   const count = Math.min(rows.length, 100);
   if (!includeOrders) return { count };
   const recent = rows.slice(0, 5);
-  const ids = [...new Set(recent.map(row => row.customer_id))];
+  const ids = Array.from(new Set(recent.map(row => row.customer_id)));
   const customers = ids.length ? await supabaseRequest<Array<{ id: string; customer_name: string }>>(
     `normalized_customers?company_id=eq.${company}&id=in.(${ids.map(encodeURIComponent).join(",")})&select=id,customer_name`,
   ) : [];
