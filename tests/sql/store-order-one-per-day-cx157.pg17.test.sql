@@ -486,6 +486,8 @@ begin
     o:=(public.place_store_account_order(c,d,jsonb_build_array(jsonb_build_object('productId',p1,'quantity',10)),gen_random_uuid(),null,null,'',a,ou)->>'id')::uuid;
     select revision,known_total into rev,total from public.store_orders where id=o;
     if total<5000 then raise exception 'cx157_flag_fixture_total_%',total; end if;
+    pre:=public.zz_t157_flags();   -- 성공한 호출 뒤의 값('0/0'): 이후 실패한 호출은 이 값으로 되돌아가야 한다
+    if position('1' in pre)>0 then raise exception 'cx157_flags_on_after_success_%',pre; end if;
 
     -- 안쪽이 스스로 실패(알 수 없는 품목): 새 주문·합치기(표시 켠 뒤)·수정·카탈로그 중첩 입구 모두 표시가 남지 않는다
     qs:=array[
