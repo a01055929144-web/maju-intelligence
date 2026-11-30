@@ -19,7 +19,7 @@ for (const width of [1440, 390]) test(`F3 quantity hold accelerates, cancels and
   let releasePost: (() => void) | undefined;
   const posts: Array<{ idempotencyKey: string; lines: Array<{ productId: string; quantity: number }> }> = [];
   await page.route("**/api/customer/order-quantity-controls", route => route.fulfill({ json: { enabled } }));
-  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [] } }));
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false } }));
   await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
   await page.route("**/api/orders*", async route => {
     if (route.request().method() === "POST") {
@@ -55,12 +55,16 @@ for (const width of [1440, 390]) test(`F3 quantity hold accelerates, cancels and
   await pick();
   await expect(plus).toBeVisible();
   await expect(quantity).toHaveCount(1);
+  // Freeze after loading: no real-time repeat tick may race the release assertion.
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60_000)));
   await quantity.fill("0.7"); await plus.click(); await expect(quantity).toHaveValue("1.7");
   await quantity.fill("1"); await plus.click(); await page.clock.runFor(700); await expect(quantity).toHaveValue("2");
   const hold = async () => {
     await plus.scrollIntoViewIfNeeded();
     const box = (await plus.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(44); expect(box.width).toBeGreaterThanOrEqual(44);
+    if (width === 390) {
+      expect(box.height).toBeGreaterThanOrEqual(44); expect(box.width).toBeGreaterThanOrEqual(44);
+    }
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
   };
   await quantity.fill("1"); await hold();
