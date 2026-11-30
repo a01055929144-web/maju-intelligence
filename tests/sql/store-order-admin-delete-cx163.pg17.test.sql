@@ -22,7 +22,7 @@ begin
   o:=(public.place_store_account_order(c,'2099-07-01',jsonb_build_array(jsonb_build_object('productId',p1,'quantity',2)),gen_random_uuid(),null,null,'',a,ou)->>'id')::uuid;
   perform public.place_store_account_order(c,'2099-07-01',jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),null,null,'',a,ou);   -- 합치기 → 이력·멱등 기록이 생긴다
   insert into public.business_documents(company_id,document_type,document_number,status,partner_name_snapshot,source_type,source_id,source_key,created_by_name,customer_id)
-    values(c,'sale','CX163-D1','draft','cx163','order',o,'order:'||o,'cx163','20000000-0000-4000-8000-000000000001');
+    values(c,'sale','CX163-D1','confirmed','cx163','order',o,'order:'||o,'cx163','20000000-0000-4000-8000-000000000001');
   if (select count(*) from public.store_order_change_events where order_id=o)=0 or not exists(select 1 from public.store_order_lines where order_id=o) then raise exception 'cx163_fixture'; end if;
   -- 입력·존재 검증
   if public.zz_cx163_fail(format(fq,c,o,'a',adm,'관리자'))<>'order_delete_invalid_request' then raise exception 'cx163_short_reason'; end if;
@@ -31,11 +31,13 @@ begin
   update public.store_orders set status='in_delivery' where id=o;
   if public.zz_cx163_fail(format(fq,c,o,'테스트 주문',adm,'관리자'))<>'order_delete_blocked_in_delivery' then raise exception 'cx163_in_delivery'; end if;
   update public.store_orders set status='received' where id=o;
-  update public.business_documents set status='confirmed' where source_key='order:'||o;
   if public.zz_cx163_fail(format(fq,c,o,'테스트 주문',adm,'관리자'))<>'order_delete_blocked_document' then raise exception 'cx163_document'; end if;
   if not exists(select 1 from public.store_orders where id=o) or not exists(select 1 from public.store_order_lines where order_id=o) then raise exception 'cx163_blocked_changed_data'; end if;
-  -- 정상: draft 전표로 되돌리면 삭제된다 — 관련 행 0, 감사 1(사유·요약, 전화번호 없음)
-  update public.business_documents set status='draft' where source_key='order:'||o;
+  -- 정상: draft 전표만 붙은 다른 주문 — 관련 행 0, 감사 1(사유·요약, 전화번호 없음)
+  o:=(public.place_store_account_order(c,'2099-07-03',jsonb_build_array(jsonb_build_object('productId',p1,'quantity',2)),gen_random_uuid(),null,null,'',a,ou)->>'id')::uuid;
+  perform public.place_store_account_order(c,'2099-07-03',jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),null,null,'',a,ou);
+  insert into public.business_documents(company_id,document_type,document_number,status,partner_name_snapshot,source_type,source_id,source_key,created_by_name,customer_id)
+    values(c,'sale','CX163-D2','draft','cx163','order',o,'order:'||o,'cx163','20000000-0000-4000-8000-000000000001');
   r:=public.admin_delete_test_store_order_v1(c,o,'홍곱창 11/27 테스트 주문',adm,'합성 관리자');
   select count(*) into n from (
     select 1 from public.store_orders where id=o union all select 1 from public.store_order_lines where order_id=o
@@ -47,8 +49,8 @@ begin
     or (select metadata::text from public.admin_audit_logs where action='admin_test_store_order_deleted' and target_id=o) ~ '[0-9]{2,3}-[0-9]{3,4}-[0-9]{4}'
     then raise exception 'cx163_audit'; end if;
   -- 1주문 1전표 열린 주문을 지운 뒤 같은 날 새 주문이 정상으로 만들어진다
-  o2:=(public.place_store_account_order(c,'2099-07-01',jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),null,null,'',a,ou)->>'id')::uuid;
-  if o2=o or (select count(*) from public.store_orders where company_id=c and delivery_date='2099-07-01' and status='submitted')<>1 then raise exception 'cx163_new_order_after_delete'; end if;
+  o2:=(public.place_store_account_order(c,'2099-07-03',jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),null,null,'',a,ou)->>'id')::uuid;
+  if o2=o or (select count(*) from public.store_orders where company_id=c and delivery_date='2099-07-03' and status='submitted')<>1 then raise exception 'cx163_new_order_after_delete'; end if;
   -- 권한
   if has_function_privilege('anon','public.admin_delete_test_store_order_v1(uuid,uuid,text,uuid,text)','execute')
     or has_function_privilege('authenticated','public.admin_delete_test_store_order_v1(uuid,uuid,text,uuid,text)','execute')
