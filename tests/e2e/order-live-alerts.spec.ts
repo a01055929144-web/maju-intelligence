@@ -65,6 +65,7 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").permission = "denied"; });
   await page.getByRole("button", { name: "브라우저 알림 켜기", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "브라우저 알림을 허용" })).toBeVisible();
+  await page.getByRole("textbox", { name: "매장 이름 검색", exact: true }).fill("합성");
   await page.getByRole("button", { name: "검색", exact: true }).click();
   await expect(page.getByRole("region", { name: "회사 알림", exact: true })).toContainText("새 주문 3");
   await expect(page.getByRole("button", { name: /새 주문\s*3/ })).toHaveCount(1);
