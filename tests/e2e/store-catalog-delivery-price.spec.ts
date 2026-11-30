@@ -32,3 +32,18 @@ for (const width of [1440, 390]) test(`상품 목록·장바구니 가격은 선
   await page.getByRole("button", { name: "합성 왕란 수량 늘리기" }).click();
   await expect(page.getByText("확정된 품목 합계 7,150원")).toBeVisible();
 });
+
+// U6: 상품 목록·장바구니 금액은 부가세 포함가를 크게, 공급가·부가세는 작게
+for (const width of [1440, 390]) test(`금액 기준 통일: 부가세 포함가 크게 (${width}px)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const oil = { productId: "oil", name: "합성 대두유", category: "합성분류", brand: "", spec: "18L", unit: "통", isMarket: false, taxType: "taxable", price: 41800, todayBasePrice: null, lastDispatch: null };
+  await page.route("**/api/storefront/catalog", (route) => route.fulfill({ json: { lines: [oil], page: 1, hasMore: false, marketPriceNotice: "" } }));
+  await page.route("**/api/storefront", (route) => route.fulfill({ json: { store, orders: [], preferences: [], historyPage: 1, historyHasMore: false } }));
+  await page.goto("/store#synthetic-catalog-token");
+  await storeTab(page, "주문").click();
+  if (width === 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
+  await expect(page.getByText("45,980원").first()).toBeVisible();
+  await expect(page.getByTestId("price-basis").first()).toContainText("공급가 41,800원 + 부가세 4,180원");
+  await page.getByRole("button", { name: "합성 대두유 수량 늘리기" }).click();
+  await expect(page.getByTestId("cart-line-amount")).toHaveText("45,980원 × 1 = 45,980원");
+});

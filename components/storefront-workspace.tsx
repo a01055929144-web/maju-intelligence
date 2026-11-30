@@ -19,6 +19,7 @@ import { Badge } from "./ui/badge";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { BottomActionBar } from "./ui/mobile/bottom-action-bar";
 import { StoreOrderDock } from "./store-order-dock";
+import { storeLineInclusive, storePriceView } from "../domains/order/store-price-display";
 import { BottomSheet } from "./ui/mobile/bottom-sheet";
 import { MobileListRow } from "./ui/mobile/mobile-list-row";
 import { MoneyText } from "./ui/mobile/money-text";
@@ -499,7 +500,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {store.lines.length ? <ul className="divide-y">{store.lines.map(line =>
         <li className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3 text-sm" key={line.key}>
           <div className="min-w-0 break-words"><strong>{line.name}</strong><p>{[line.spec, line.unit].filter(Boolean).join(" · ")}</p></div>
-          {pricesVisible && <span>{line.isMarketPrice ? "시가" : line.unitPrice === null ? "—" : won(line.unitPrice)}</span>}
+          {pricesVisible && <span>{line.isMarketPrice ? "시가" : line.unitPrice === null ? "—" : won(storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive)}</span>}
         </li>)}</ul> : <EmptyState bare message="표시할 품목이 없습니다." />}
       {store.canOrder && pricesVisible && <Link className="maju-button-primary inline-flex min-h-11 items-center" href={`/store?view=order#${token}`}>이 단가표로 주문하기</Link>}
     </section>;
@@ -531,7 +532,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {selected.length ? <ul className="max-h-48 divide-y overflow-y-auto text-sm">{selected.map(line =>
         <li className="flex justify-between gap-2 py-2" key={line.key}>
           <div className="min-w-0 break-words"><span>{line.name} · {cart[line.key]}{line.unit}</span>
-            {pricesVisible && line.unitPrice !== null && !line.isMarketPrice && <span className="block text-xs text-slate-600" data-testid="cart-line-amount">{won(line.unitPrice)} × {cart[line.key]} = {won(line.unitPrice * cart[line.key])}</span>}
+            {pricesVisible && line.unitPrice !== null && !line.isMarketPrice && <span className="block text-xs text-slate-600" data-testid="cart-line-amount">{won(storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive)} × {cart[line.key]} = {won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}</span>}
             {line.endsOn && deliveryDate && line.endsOn < deliveryDate && <span className="block text-xs text-amber-800">행사는 {monthDayLabel(line.endsOn)}까지라 이 배송일에는 행사가가 적용되지 않을 수 있습니다.</span>}
             {line.productCutoff && <span className="block text-xs text-amber-800">{productCutoffLabel(line)}</span>}{promotionInfo(line)}</div>
           <span className="flex shrink-0 items-center"><button aria-label={`${line.name} 장바구니 수량 덜기`} className="min-h-11 min-w-11 rounded border" disabled={busy} onClick={() => changeQuantity(line, -1)} type="button">−</button><button aria-label={`${line.name} 장바구니 수량 더하기`} className="min-h-11 min-w-11 rounded border" disabled={busy || productCutoffPassed(line)} onClick={() => changeQuantity(line, 1)} type="button">＋</button></span>
@@ -692,15 +693,15 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         {mobileOrder ? <MobileListRow title={line.name}
           subtitle={[line.brand, line.spec, line.unit, line.badge, productCutoffLabel(line)].filter(Boolean).join(" · ")}
           trailing={!pricesVisible ? "가격 확인 필요" : line.isMarketPrice ? "시가" :
-            line.unitPrice === null ? "가격 문의" : <MoneyText value={line.unitPrice} />} /> : <>
+            line.unitPrice === null ? "가격 문의" : <MoneyText value={storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive} />} /> : <>
         <div className="flex justify-between gap-2"><div><strong>{line.name}</strong>
           {line.badge && <span className="ml-2 rounded bg-amber-50 px-2 text-xs">{line.badge}</span>}
           {line.productCutoff && <Badge className="ml-2">{productCutoffLabel(line)}</Badge>}
           <p className="text-sm text-slate-600">{[line.brand, line.spec, line.unit].filter(Boolean).join(" · ")}</p>
           {pricesVisible && (line.salesPriceDirection === "up" || line.salesPriceDirection === "down" || line.salesPriceDirection === "flat") ? <Badge>판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}</Badge> : null}</div>
           <div className="text-right text-sm">{!pricesVisible ? "배송일 가격 확인 필요" : line.isMarketPrice ? "시세 · 가격 미정" :
-            line.unitPrice === null ? "가격 문의" : won(line.unitPrice)}
-            {pricesVisible && <p className="text-xs text-slate-600">{line.taxType === "exempt" ? "면세" : `과세 · 부가세 ${line.priceIncludesTax ? "포함" : "별도"}`}</p>}</div></div>
+            line.unitPrice === null ? "가격 문의" : <strong className="text-base">{won(storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive)}</strong>}
+            {pricesVisible && line.unitPrice !== null && !line.isMarketPrice && <p className="text-xs text-slate-600" data-testid="price-basis">{storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).note}</p>}</div></div>
         </>}
         {line.isMarketPrice && <p className="mt-1 text-xs text-amber-800">{store.marketPriceNotice}
           {pricesVisible && line.recentDispatchPrice !== null && line.recentDispatchDate &&
@@ -749,7 +750,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {existingLines}
       {existingLines && selected.length > 0 && <p className="text-sm font-semibold text-slate-600">새로 담는 품목</p>}
       {selected.length ? <ul className="divide-y rounded border bg-white px-3">{selected.map(line => <li className="space-y-2 py-3" key={line.key}>
-        <div className="flex justify-between gap-3"><span>{line.name} · {line.unit}</span><strong>{line.unitPrice === null ? "시가" : won(line.unitPrice * cart[line.key])}</strong></div>
+        <div className="flex justify-between gap-3"><span>{line.name} · {line.unit}</span><strong>{line.unitPrice === null ? "시가" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}</strong></div>
         <div className="flex items-center justify-end gap-2"><button aria-label={`${line.name} 수량 줄이기`} className="min-h-11 min-w-11 rounded border" onClick={() => changeQuantity(line, -1)} type="button">−</button>
           <span aria-label={`${line.name} 수량`} className="min-w-8 text-center">{cart[line.key]}</span>
           <button aria-label={`${line.name} 수량 늘리기`} className="min-h-11 min-w-11 rounded border" onClick={() => changeQuantity(line, 1)} type="button">＋</button>
@@ -894,13 +895,13 @@ function StoreOrderTable({ rows, companyName, cart, busy, pricesVisible, catalog
       value: (line: Product) => line.promotionId ? "행사" : "", render: promotionInfo }] : []),
     { key: "spec", label: "규격", width: 95, value: line => [line.brand, line.spec, line.unit].filter(Boolean).join(" · ") },
     { key: "unit", label: "단위", width: 60, defaultHidden: true, value: line => line.unit },
-    { key: "price", label: "단가", width: 110, align: "right", value: line => pricesVisible ? line.unitPrice : null,
-      render: line => !pricesVisible ? "확인 필요" : line.isMarketPrice ? <span title={marketNotice}>시가{line.recentDispatchPrice !== null && line.recentDispatchDate && <span className="block text-xs text-slate-500">최근 {line.recentDispatchDate.slice(5)} {won(line.recentDispatchPrice)}</span>}</span> : line.unitPrice === null ? "가격 문의" : <>{won(line.unitPrice)}<span className="block text-xs text-slate-500">{line.taxType === "exempt" ? "면세" : line.priceIncludesTax ? "과세 · 부가세 포함" : "과세 · 부가세 별도"}</span></> },
+    { key: "price", label: "단가", width: 110, align: "right", value: line => pricesVisible && line.unitPrice !== null ? storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive : null,
+      render: line => !pricesVisible ? "확인 필요" : line.isMarketPrice ? <span title={marketNotice}>시가{line.recentDispatchPrice !== null && line.recentDispatchDate && <span className="block text-xs text-slate-500">최근 {line.recentDispatchDate.slice(5)} {won(line.recentDispatchPrice)}</span>}</span> : line.unitPrice === null ? "가격 문의" : <><strong>{won(storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive)}</strong><span className="block text-xs text-slate-500">{storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).note}</span></> },
     { key: "quantity", label: "수량", width: 95, align: "right", value: qty, total: true,
       editor: { type: "number", ariaLabel: line => `${line.name} 수량`, min: 0, max: 100000, onChange: onQuantity, disabled: () => busy } },
     { key: "lineTotal", label: "합계", width: 112, align: "right", total: true, totalFormat: won,
-      value: line => pricesVisible && line.unitPrice !== null ? Math.round(line.unitPrice * qty(line)) : null,
-      render: line => !pricesVisible || !qty(line) ? "—" : line.isMarketPrice ? "배송 때 확정" : line.unitPrice === null ? "—" : won(Math.round(line.unitPrice * qty(line))) },
+      value: line => pricesVisible && line.unitPrice !== null ? storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, qty(line)) : null,
+      render: line => !pricesVisible || !qty(line) ? "—" : line.isMarketPrice ? "배송 때 확정" : line.unitPrice === null ? "—" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, qty(line))) },
     ...(!catalogMode ? [{
       key: "hide", label: "항목 설정", width: 90, sortable: false, value: () => null,
       render: (line: Product) => <button className="min-h-8 text-xs underline" disabled={busy} onClick={() => void onPreference(line.productId, "isHidden")} type="button">{preferences.get(line.productId)?.isHidden ? "다시 표시" : "품목 숨기기"}</button>,
