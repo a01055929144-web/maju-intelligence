@@ -96,7 +96,16 @@ begin
     or not has_function_privilege('service_role','public.complete_store_order_delivery_09(uuid,uuid,date,uuid[],jsonb,timestamptz,text,uuid,uuid,uuid[])','execute') then raise exception 'cx164_acl'; end if;
 end $$;
 
--- down: 기록이 있으면 거부되는 down 을 확인 설정과 함께 실행 → 함수·표·이력 종류가 모두 사라진다
+-- down: 기본값은 기록 폐기를 거부하고 모두 보존한다.
+\set ON_ERROR_STOP off
+\ir ../../docs/sql-drafts/2026-12-01-CX-164-driver-delivery-completion.down.sql
+\set ON_ERROR_STOP on
+do $$ begin
+  if to_regprocedure('public.complete_store_order_delivery_09(uuid,uuid,date,uuid[],jsonb,timestamptz,text,uuid,uuid,uuid[])') is null
+    or to_regclass('public.store_order_delivery_completions_09') is null
+    or not exists(select 1 from public.store_order_change_events where kind='driver_delivery_completed') then raise exception 'cx164_down_did_not_refuse_live_history'; end if;
+end $$;
+-- 대표 확인 설정을 준 경우에만 함수·표·이력 종류를 지운다.
 set cx164.discard_history_confirmed = 'yes';
 \ir ../../docs/sql-drafts/2026-12-01-CX-164-driver-delivery-completion.down.sql
 reset cx164.discard_history_confirmed;
