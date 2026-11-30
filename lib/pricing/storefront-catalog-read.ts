@@ -12,7 +12,7 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
   // CX-149: 매장 홈 "받은 단가표 품목" 목록 — 받은 단가표에 있는 상품만 조회 단계에서 남긴다(가격은 아래에서 self_order_price_v2로만).
   // shortcut: id in (...)는 URL 길이 때문에 250개까지, 그보다 많은 단가표는 서버 쪽 페이지 함수로 옮길 때.
   const received = receivedOnly ? await supabaseRequest<Array<{ product_id: string; badge: string; ends_on: string | null }>>("rpc/received_document_products_v1", {
-    method: "POST", body: JSON.stringify({ p_company: company, p_customer: customer, p_date: priceDay }) }) : [];
+    method: "POST", body: JSON.stringify({ p_company: company, p_customer: customer, p_date: today }) }) : [];   // 받은 단가표 품목 목록은 오늘 기준(배송일 기준으로 하면 단가표가 끝난 날 배송은 0건이 된다). 가격만 배송일 기준.
   if (receivedOnly && !received.length) return { lines: [] as CatalogLine[], page, hasMore: false, marketPriceNotice: store.marketPriceNotice };
   const receivedBy = new Map(received.slice(0, 250).map(row => [row.product_id, row]));
   const filter = `company_id=eq.${company}&is_active=is.true${receivedOnly ? `&id=in.(${Array.from(receivedBy.keys()).join(",")})` : ""}${productIds?.length ? `&id=in.(${productIds.join(",")})` : ""}${q ? `&or=(${["canonical_name", "sales_product_name", "purchase_product_name", ...(priceSearch ? ["sales_spec"] : [])].map((column) => `${column}.ilike.*${encodeURIComponent(q)}*`).join(",")})` : ""}`;
