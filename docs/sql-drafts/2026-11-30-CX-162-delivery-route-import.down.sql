@@ -1,4 +1,6 @@
 begin;
+revoke all on function public.confirm_delivery_route_import(uuid,text,text,date,jsonb,jsonb,jsonb,text) from service_role;
+drop function public.confirm_delivery_route_import(uuid,text,text,date,jsonb,jsonb,jsonb,text);
 lock table public.delivery_route_import_rows,
   public.delivery_route_import_match_memory,
   public.delivery_route_import_batches in access exclusive mode;

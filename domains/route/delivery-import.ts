@@ -10,8 +10,14 @@ export type DeliveryImportRow = {
   productName?: string;
   quantity?: string;
   quantityMode?: "additional";
+  specification?: string;
   unit?: string;
+  unitPrice?: string;
+  vat?: string;
 };
+
+export type DeliveryImportField = "customerName" | "productName" | "quantity" | "specification" | "unit" | "unitPrice" | "vat" | "businessNumber" | "customerCode" | "phone";
+export type DeliveryImportMapping = Partial<Record<DeliveryImportField, string>>;
 
 export type DeliveryImportCustomer = {
   address?: string;
@@ -26,18 +32,48 @@ export type DeliveryImportMatch = {
   candidates: DeliveryImportCustomer[];
   customer?: DeliveryImportCustomer;
   key: string;
-  method: "business_number" | "customer_code" | "phone" | "name_address" | "memory" | "unmatched";
+  method: "business_number" | "customer_code" | "phone" | "name" | "memory" | "unmatched";
   status: "matched" | "needs_review";
 };
 
 const digits = (value?: string) => String(value || "").replace(/\D/g, "");
 const text = (value?: string) => String(value || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "").replace(/[()\[\]{}.,·-]/g, "");
+const customerName = (value?: string) => text(String(value || "").replace(/주식회사|㈜|\(주\)/g, ""));
+const header = (value?: string) => text(value).replace(/[\/]/g, "");
+
+const headerAliases: Record<DeliveryImportField, string[]> = {
+  customerName: ["상호", "거래처명", "매장명", "고객명"], productName: ["상품명", "품목명", "제품명"], quantity: ["수량", "주문수량"],
+  specification: ["규격", "사이즈"], unit: ["단위"], unitPrice: ["단가", "판매단가"], vat: ["부가세", "부가세액", "세액"],
+  businessNumber: ["사업자번호", "사업자등록번호"], customerCode: ["거래처코드", "고객코드"], phone: ["전화", "전화번호", "연락처"]
+};
+
+export function deliveryImportPresetName(headers: readonly string[]) {
+  let hash = 2166136261;
+  for (const character of headers.map(header).sort().join("|")) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  return `headers-${(hash >>> 0).toString(16)}`;
+}
+
+export function suggestDeliveryImportMapping(headers: readonly string[]): DeliveryImportMapping {
+  const byNormalized = new Map(headers.map((value) => [header(value), value]));
+  return Object.fromEntries(Object.entries(headerAliases).flatMap(([field, aliases]) => {
+    const match = aliases.map(header).map((alias) => byNormalized.get(alias)).find(Boolean);
+    return match ? [[field, match]] : [];
+  })) as DeliveryImportMapping;
+}
+
+export function missingDeliveryImportFields(mapping: DeliveryImportMapping) {
+  return (["customerName", "productName", "quantity"] as const).filter((field) => !mapping[field]);
+}
+
+export function mapDeliveryImportRecord(record: Record<string, unknown>, mapping: DeliveryImportMapping): DeliveryImportRow {
+  return Object.fromEntries(Object.entries(mapping).map(([field, source]) => [field, String(record[source] ?? "").trim()])) as DeliveryImportRow;
+}
 
 export function deliveryImportMatchKey(row: DeliveryImportRow) {
   if (digits(row.businessNumber)) return `business:${digits(row.businessNumber)}`;
   if (text(row.customerCode)) return `code:${text(row.customerCode)}`;
   if (digits(row.phone)) return `phone:${digits(row.phone)}`;
-  return `name_address:${text(row.customerName)}|${text(row.address)}`;
+  return `name:${customerName(row.customerName)}`;
 }
 export function deliveryImportRowKey(row: DeliveryImportRow, rowNumber?: number) {
   return [rowNumber || "", deliveryImportMatchKey(row), row.deliveryDate || "today", text(row.productKey || row.productName), text(row.quantity), text(row.unit), text(row.memo)].join("|");
@@ -55,7 +91,10 @@ export function toImportedDeliveryRow(row: DeliveryImportRow, customerId: string
       productKey: row.productKey?.trim() || text(row.productName),
       productName: row.productName.trim(),
       quantity,
-      unit: row.unit?.trim() || undefined
+      specification: row.specification?.trim() || undefined,
+      unit: row.unit?.trim() || undefined,
+      unitPrice: row.unitPrice?.trim() || undefined,
+      vat: row.vat?.trim() || undefined
     }] : undefined
   };
 }
@@ -73,7 +112,7 @@ export function matchDeliveryImportRow(
     ["business_number", (customer) => Boolean(digits(row.businessNumber)) && digits(row.businessNumber) === digits(customer.businessNumber)],
     ["customer_code", (customer) => Boolean(text(row.customerCode)) && text(row.customerCode) === text(customer.customerCode)],
     ["phone", (customer) => Boolean(digits(row.phone)) && digits(row.phone) === digits(customer.phone)],
-    ["name_address", (customer) => Boolean(text(row.customerName) && text(row.address)) && text(row.customerName) === text(customer.name) && text(row.address) === text(customer.address)]
+    ["name", (customer) => Boolean(customerName(row.customerName)) && customerName(row.customerName) === customerName(customer.name)]
   ];
   for (const [method, predicate] of rules) {
     const candidates = customers.filter(predicate);

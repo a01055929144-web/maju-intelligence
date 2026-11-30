@@ -2,7 +2,10 @@ export type ImportedDeliveryItem = {
   productKey: string;
   productName: string;
   quantity: number;
+  specification?: string;
   unit?: string;
+  unitPrice?: string;
+  vat?: string;
 };
 
 export type ImportedDeliveryRow = {

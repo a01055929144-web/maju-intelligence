@@ -27,13 +27,16 @@ create table public.delivery_route_import_rows (
   raw_data jsonb not null,
   customer_id uuid,
   match_key text not null,
-  match_method text not null check(match_method in('business_number','customer_code','phone','name_address','memory','unmatched')),
+  match_method text not null check(match_method in('business_number','customer_code','phone','name','memory','unmatched')),
   match_status text not null check(match_status in('matched','needs_review')),
   delivery_date date not null,
   product_key text,
   product_name text,
+  specification text,
   quantity numeric,
   unit text,
+  unit_price text,
+  vat text,
   quantity_mode text check(quantity_mode is null or quantity_mode='additional'),
   memo text check(memo is null or length(memo) <= 1000),
   created_at timestamptz not null default now(),
@@ -60,6 +63,81 @@ alter table public.delivery_route_import_rows enable row level security;
 alter table public.delivery_route_import_match_memory enable row level security;
 revoke all on public.delivery_route_import_batches,public.delivery_route_import_rows,public.delivery_route_import_match_memory from public,anon,authenticated;
 grant select,insert,update on public.delivery_route_import_batches,public.delivery_route_import_rows,public.delivery_route_import_match_memory to service_role;
+
+create function public.confirm_delivery_route_import(
+  p_company_id uuid, p_file_hash text, p_original_filename text, p_delivery_date date,
+  p_mapping jsonb, p_rows jsonb, p_confirmations jsonb, p_confirmed_by text
+) returns table(batch_id uuid,row_count integer,stop_count integer)
+language plpgsql security invoker set search_path='' as $$
+declare
+  v_batch_id uuid;
+  v_confirmation jsonb;
+  v_customer_ids jsonb;
+  v_driver_name text;
+begin
+  if jsonb_typeof(p_rows)<>'array' or jsonb_array_length(p_rows)=0
+    or jsonb_typeof(p_confirmations)<>'array' or jsonb_array_length(p_confirmations)=0 then
+    raise exception 'delivery_import_rows_and_confirmations_required';
+  end if;
+  if exists(select 1 from jsonb_array_elements(p_rows) r where not exists(
+      select 1 from jsonb_array_elements(p_confirmations) c,jsonb_array_elements_text(c->'customerIds') x(id)
+      where x.id=r->>'customer_id'))
+    or exists(select 1 from jsonb_array_elements(p_confirmations) c,jsonb_array_elements_text(c->'customerIds') x(id)
+      where not exists(select 1 from jsonb_array_elements(p_rows) r where r->>'customer_id'=x.id))
+    or (select count(*) from jsonb_array_elements(p_confirmations) c,jsonb_array_elements_text(c->'customerIds'))
+      <> (select count(distinct x.id) from jsonb_array_elements(p_confirmations) c,jsonb_array_elements_text(c->'customerIds') x(id)) then
+    raise exception 'each_imported_customer_requires_one_route_assignment';
+  end if;
+
+  insert into public.delivery_route_import_batches(company_id,file_hash,original_filename,delivery_date,mapping,status,confirmed_at)
+  values(p_company_id,p_file_hash,p_original_filename,p_delivery_date,p_mapping,'confirmed',now())
+  on conflict(company_id,file_hash,delivery_date) do update set
+    original_filename=excluded.original_filename,mapping=excluded.mapping,status='confirmed',confirmed_at=now()
+  returning id into v_batch_id;
+
+  insert into public.delivery_route_import_rows(
+    company_id,batch_id,row_number,row_key,raw_data,customer_id,match_key,match_method,match_status,delivery_date,
+    product_key,product_name,specification,quantity,unit,unit_price,vat,quantity_mode,memo
+  )
+  select p_company_id,v_batch_id,(r->>'row_number')::integer,r->>'row_key',r->'raw_data',(r->>'customer_id')::uuid,
+    r->>'match_key',r->>'match_method','matched',p_delivery_date,r->>'product_key',r->>'product_name',r->>'specification',
+    nullif(r->>'quantity','')::numeric,r->>'unit',r->>'unit_price',r->>'vat',r->>'quantity_mode',r->>'memo'
+  from jsonb_array_elements(p_rows) r
+  on conflict(company_id,batch_id,row_key) do update set
+    raw_data=excluded.raw_data,customer_id=excluded.customer_id,match_key=excluded.match_key,match_method=excluded.match_method,
+    product_key=excluded.product_key,product_name=excluded.product_name,specification=excluded.specification,quantity=excluded.quantity,
+    unit=excluded.unit,unit_price=excluded.unit_price,vat=excluded.vat,quantity_mode=excluded.quantity_mode,memo=excluded.memo;
+
+  update public.route_plan_confirmations route set customer_ids=coalesce((
+    select jsonb_agg(existing.id order by existing.position)
+    from jsonb_array_elements_text(route.customer_ids) with ordinality existing(id,position)
+    where not exists(select 1 from jsonb_array_elements(p_confirmations) c,jsonb_array_elements_text(c->'customerIds') incoming(id)
+      where incoming.id=existing.id)
+  ),'[]'::jsonb),updated_at=now()
+  where route.company_id=p_company_id and route.route_date=p_delivery_date;
+
+  for v_confirmation in select value from jsonb_array_elements(p_confirmations) loop
+    v_driver_name:=btrim(v_confirmation->>'driverName');
+    v_customer_ids:=v_confirmation->'customerIds';
+    if v_driver_name='' or jsonb_typeof(v_customer_ids)<>'array' or jsonb_array_length(v_customer_ids)=0
+      or exists(select 1 from jsonb_array_elements_text(v_customer_ids) x(id)
+        left join public.normalized_customers c on c.company_id=p_company_id and c.id=x.id::uuid where c.id is null) then
+      raise exception 'invalid_delivery_route_confirmation';
+    end if;
+    insert into public.route_plan_confirmations(company_id,driver_name,route_date,customer_ids,confirmed_by,updated_at)
+    values(p_company_id,v_driver_name,p_delivery_date,v_customer_ids,p_confirmed_by,now())
+    on conflict(company_id,driver_name,route_date) do update set
+      customer_ids=(select jsonb_agg(id order by first_seen) from (
+        select id,min(position) first_seen from jsonb_array_elements_text(public.route_plan_confirmations.customer_ids||excluded.customer_ids)
+          with ordinality ids(id,position) group by id
+      ) merged),confirmed_by=excluded.confirmed_by,updated_at=now();
+  end loop;
+
+  return query select v_batch_id,count(*)::integer,count(distinct r.customer_id)::integer
+    from public.delivery_route_import_rows r where r.company_id=p_company_id and r.batch_id=v_batch_id;
+end $$;
+revoke all on function public.confirm_delivery_route_import(uuid,text,text,date,jsonb,jsonb,jsonb,text) from public,anon,authenticated;
+grant execute on function public.confirm_delivery_route_import(uuid,text,text,date,jsonb,jsonb,jsonb,text) to service_role;
 
 comment on table public.delivery_route_import_batches is 'CX-162 file-level idempotency; feature remains OFF until approved.';
 comment on table public.delivery_route_import_rows is 'CX-162 row-level idempotency and human-review result. Never creates customers.';

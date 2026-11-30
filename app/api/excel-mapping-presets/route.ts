@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getRequestAuthScope } from "@/lib/auth";
+import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { ColumnMapping, deleteExcelMappingPreset, getExcelMappingPreset, upsertExcelMappingPreset } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +25,11 @@ export async function GET(request: NextRequest) {
   if (!scope.ok) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
+  if (uploadType === "delivery-route" && !scopeHasCapability(scope, "manage_customers")) return NextResponse.json({ message: "Forbidden" }, { status: 403 });
 
-  const result = await getExcelMappingPreset(uploadType, scope.companyId);
+  const presetName = request.nextUrl.searchParams.get("presetName") || "default";
+  if (presetName.length > 100) return NextResponse.json({ message: "presetName이 너무 깁니다." }, { status: 400 });
+  const result = await getExcelMappingPreset(uploadType, scope.companyId, presetName);
   return NextResponse.json(result);
 }
 
@@ -49,6 +52,7 @@ export async function POST(request: NextRequest) {
   if (!isUploadType(body?.uploadType)) {
     return NextResponse.json({ message: "지원하지 않는 uploadType입니다." }, { status: 400 });
   }
+  if (body.uploadType === "delivery-route" && !scopeHasCapability(scope, "manage_customers")) return NextResponse.json({ message: "Forbidden" }, { status: 403 });
 
   if (!body?.mapping || typeof body.mapping !== "object") {
     return NextResponse.json({ message: "저장할 컬럼 매핑이 필요합니다." }, { status: 400 });
@@ -75,7 +79,10 @@ export async function DELETE(request: NextRequest) {
   if (!scope.ok) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
+  if (uploadType === "delivery-route" && !scopeHasCapability(scope, "manage_customers")) return NextResponse.json({ message: "Forbidden" }, { status: 403 });
 
-  const result = await deleteExcelMappingPreset(uploadType, scope.companyId);
+  const presetName = request.nextUrl.searchParams.get("presetName") || "default";
+  if (presetName.length > 100) return NextResponse.json({ message: "presetName이 너무 깁니다." }, { status: 400 });
+  const result = await deleteExcelMappingPreset(uploadType, scope.companyId, presetName);
   return NextResponse.json(result);
 }
