@@ -5,23 +5,44 @@ import { supabaseRequest, type RoutePlan, type RoutePlanGroup, type RoutePlanSto
 import { loadTodayRouteCompletionReadModel, type RouteCompletionSummary } from "./today-route-completion-read-model";
 
 export type RouteOrderLinkStatus = "off" | "ready" | "partial" | "unavailable";
-export type RouteOrderFields = { completionHistory?: RouteCompletionSummary[]; orderIds?: string[]; orderRevisions?: Record<string, number> };
+export type RouteOrderFields = { completionHistory?: RouteCompletionSummary[]; orderIds?: string[]; orderRevisions?: Record<string, number>; orderDeliveryDates?: Record<string, string> };
 export type OrderLinkedRoutePlan = Omit<RoutePlan, "groups"> & {
   groups: Array<Omit<RoutePlanGroup, "stops"> & { stops: Array<RoutePlanStop & RouteOrderFields> }>;
 };
 
-export function projectOrderRefsOntoExistingRoute(routePlan: RoutePlan, orderRead: OrderRouteConsumerResult): OrderLinkedRoutePlan {
+export function projectOrderRefsOntoExistingRoute(routePlan: RoutePlan, orderRead: OrderRouteConsumerResult, includeUnassigned = false): OrderLinkedRoutePlan {
+  const existingIds = new Set(routePlan.groups.flatMap((group) => group.stops.map((stop) => stop.id)));
+  const unassigned = includeUnassigned ? Object.values(orderRead.orderRefsByCustomerId)
+    .filter((order) => !order.conflict && !existingIds.has(order.customerId))
+    .map((order, index): RoutePlanStop & RouteOrderFields => ({
+      id: order.customerId,
+      name: order.destination.customerName,
+      region: "배정 필요",
+      score: 50,
+      reasons: ["확인된 주문", "코스 배정 필요"],
+      status: "assignment-required",
+      expectedRevenue: 0,
+      address: [order.destination.address, order.destination.addressDetail].filter(Boolean).join(" "),
+      deliveryAddress: [order.destination.address, order.destination.addressDetail].filter(Boolean).join(" "),
+      order: 10000 + index,
+      orderIds: order.orderIds,
+      orderRevisions: order.orderRevisions,
+      orderDeliveryDates: order.orderDeliveryDates,
+    })) : [];
+  const groups = routePlan.groups.map((group) => ({
+    ...group,
+    stops: group.stops.map((stop) => {
+      const order = orderRead.orderRefsByCustomerId[stop.id];
+      return order && !order.conflict
+        ? { ...stop, orderIds: order.orderIds, orderRevisions: order.orderRevisions, orderDeliveryDates: order.orderDeliveryDates }
+        : stop;
+    })
+  }));
+  if (unassigned.length) groups.push({ region: "배정 필요", stops: unassigned, expectedRevenue: 0, totalDistanceKm: 0, totalDurationMinutes: 0 });
   return {
     ...routePlan,
-    groups: routePlan.groups.map((group) => ({
-      ...group,
-      stops: group.stops.map((stop) => {
-        const order = orderRead.orderRefsByCustomerId[stop.id];
-        return order && !order.conflict
-          ? { ...stop, orderIds: order.orderIds, orderRevisions: order.orderRevisions }
-          : stop;
-      })
-    }))
+    groups,
+    totalStops: routePlan.totalStops + unassigned.length,
   };
 }
 
@@ -29,22 +50,24 @@ export async function loadTodayRouteOrderProjection(
   companyId: string,
   routePlan: RoutePlan,
   date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()),
-  request = supabaseRequest
+  request = supabaseRequest,
+  options: { includeUnassigned?: boolean } = {},
 ): Promise<{ routePlan: OrderLinkedRoutePlan; status: RouteOrderLinkStatus }> {
   if (!isFeatureEnabled("STAGE_D_ORDER_IDS", companyId)) return { routePlan, status: "off" };
 
   try {
     const rows = await request<StoreOrderDeliveryRow[]>(
-      `store_orders?select=id,company_id,customer_id,delivery_date,revision,status,delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_recipient_phone_snapshot,delivery_loading_position_snapshot&company_id=eq.${encodeURIComponent(companyId)}&delivery_date=eq.${date}&status=in.(submitted,received,in_delivery)&limit=1000`
+      `store_orders?select=id,company_id,customer_id,delivery_date,revision,status,delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_recipient_phone_snapshot,delivery_loading_position_snapshot&company_id=eq.${encodeURIComponent(companyId)}&delivery_date=lte.${date}&status=in.(received,in_delivery)&limit=1000`
     );
     const deliveryRead = toOrderDeliveryCandidates(rows);
     const orderRead = buildOrderRouteConsumer({
       candidates: deliveryRead.candidates,
       companyId,
       deliveryDate: date,
-      existingCustomerIds: routePlan.groups.flatMap((group) => group.stops.map((stop) => stop.id))
+      existingCustomerIds: routePlan.groups.flatMap((group) => group.stops.map((stop) => stop.id)),
+      includeOverdue: true,
     });
-    const projected = projectOrderRefsOntoExistingRoute(routePlan, orderRead);
+    const projected = projectOrderRefsOntoExistingRoute(routePlan, orderRead, options.includeUnassigned);
     const completions = await loadTodayRouteCompletionReadModel(companyId, projected, date, request);
     return {
       routePlan: {
