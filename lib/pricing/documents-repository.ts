@@ -86,7 +86,10 @@ async function readCompanyVersions(scope: DocumentScope, payload: object): Promi
 }
 
 async function withCatalogSpecs(companyId: string, manager: boolean, result: CatalogResult): Promise<CatalogResult> {
-  const safeResult = manager ? result : { ...result, items: result.items.map(({ cost: _cost, ...item }) => item) };
+  const safeResult = manager ? result : {
+    ...result,
+    items: result.items.map((item) => Object.fromEntries(Object.entries(item).filter(([key]) => key !== "cost")) as CatalogResult["items"][number]),
+  };
   const missing = safeResult.items.filter((item) => !(item.spec || "").trim() && /^[0-9a-f-]{36}$/i.test(item.id));
   if (!missing.length) return safeResult;
   const ids = missing.map((item) => item.id).join(",");
