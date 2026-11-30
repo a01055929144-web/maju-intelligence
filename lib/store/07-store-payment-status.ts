@@ -32,7 +32,7 @@ export async function readStorePaymentStatus(scope: Scope, recentOrders: StorePa
     monthOrders.push(...page);
     if (page.length < pageSize) break;
   }
-  const allIds = [...new Set([...monthOrders, ...recentOrders].map(order => order.id))];
+  const allIds = Array.from(new Set([...monthOrders, ...recentOrders].map(order => order.id)));
   const documents = (await Promise.all(chunks(allIds, 80).map(ids => supabaseRequest<StorePaymentDocument[]>(
     `business_documents?select=id,source_key,document_number,total_amount&company_id=eq.${company}&customer_id=eq.${customer}` +
     `&document_type=eq.sale&status=eq.confirmed&source_type=eq.order&source_key=in.(${ids.map(id => encodeURIComponent(`order:${id}`)).join(",")})`)))).flat();
