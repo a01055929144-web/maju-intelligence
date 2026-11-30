@@ -11,6 +11,95 @@ const order = (id: string, customerName: string, revision = 1) => ({
 const login = async (page: import("@playwright/test").Page) =>
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
 
+for (const width of [1440, 390]) test(`F3 quantity hold accelerates, cancels and preserves add-lines retries at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.clock.install();
+  await login(page);
+  let enabled = false;
+  let releasePost: (() => void) | undefined;
+  const posts: Array<{ idempotencyKey: string; lines: Array<{ productId: string; quantity: number }> }> = [];
+  await page.route("**/api/customer/order-quantity-controls", route => route.fulfill({ json: { enabled } }));
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/orders*", async route => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON();
+      expect(body).toMatchObject({ action: "add_lines", orderId: "o1", revision: 2, lines: [{ productId: "p1", quantity: 3 }] });
+      posts.push(body);
+      if (posts.length === 1) {
+        await new Promise<void>(resolve => { releasePost = resolve; });
+        return route.fulfill({ status: 503, json: { message: "합성 준비 중. 같은 내용으로 다시 시도해 주세요." } });
+      }
+      return route.fulfill({ json: { result: { reopened: true } } });
+    }
+    if (new URL(route.request().url()).searchParams.get("action") === "products")
+      return route.fulfill({ json: { items: [{ id: "p1", name: "합성 양파", spec: "1kg", unit: "봉" }] } });
+    return route.fulfill({ json: { items: [{ ...order("o1", "합성 가속 매장", 2), status: "received", needsReconfirm: false }], statusCounts: { received: 1 }, hasMore: false } });
+  });
+  const pick = async () => {
+    await page.getByRole("button", { name: "품목 추가", exact: true }).click();
+    await page.getByLabel("추가할 품목 검색").fill("양파");
+    await page.getByRole("button", { name: "찾기", exact: true }).click();
+    await page.getByRole("button", { name: "담기", exact: true }).click();
+  };
+  await page.goto("/orders");
+  await page.getByRole("button", { name: "합성 가속 매장", exact: true }).click();
+  await pick();
+  const quantity = page.getByLabel("합성 양파 수량");
+  const plus = page.getByRole("button", { name: "수량 늘리기 · 합성 양파", exact: true });
+  await expect(plus).toHaveCount(0); // OFF retains the existing single direct input.
+  await quantity.fill("0.7"); await expect(quantity).toHaveValue("0.7");
+  enabled = true;
+  await page.reload();
+  await page.getByRole("button", { name: "합성 가속 매장", exact: true }).click();
+  await pick();
+  await expect(plus).toBeVisible();
+  await expect(quantity).toHaveCount(1);
+  // Freeze after loading: no real-time repeat tick may race the release assertion.
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60_000)));
+  await quantity.fill("0.7"); await plus.click(); await expect(quantity).toHaveValue("1.7");
+  await quantity.fill("1"); await plus.click(); await page.clock.runFor(700); await expect(quantity).toHaveValue("2");
+  const hold = async () => {
+    await plus.scrollIntoViewIfNeeded();
+    const box = (await plus.boundingBox())!;
+    if (width === 390) {
+      expect(box.height).toBeGreaterThanOrEqual(44); expect(box.width).toBeGreaterThanOrEqual(44);
+    }
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
+  };
+  await quantity.fill("1"); await hold();
+  await page.clock.runFor(700); const early = Number(await quantity.inputValue()) - 1;
+  await page.clock.runFor(700); const late = Number(await quantity.inputValue()) - 1 - early;
+  expect(early).toBeGreaterThan(0); expect(late).toBeGreaterThan(early);
+  const held = await quantity.inputValue();
+  await page.mouse.up(); await page.clock.runFor(800); await expect(quantity).toHaveValue(held); // No release click increment.
+  await hold(); await page.clock.runFor(450);
+  await plus.dispatchEvent("pointercancel", { pointerId: 1, pointerType: "mouse", button: 0, isPrimary: true });
+  const cancelled = await quantity.inputValue();
+  await page.mouse.up(); await page.clock.runFor(800); await expect(quantity).toHaveValue(cancelled);
+  await hold(); await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  const blurred = await quantity.inputValue();
+  await page.mouse.up(); await page.clock.runFor(800); await expect(quantity).toHaveValue(blurred);
+  await plus.focus(); await page.keyboard.press("Enter");
+  await expect(quantity).toHaveValue(String(Number(blurred) + 1));
+  await quantity.fill("1"); await page.getByRole("button", { name: "수량 줄이기 · 합성 양파", exact: true }).click();
+  await expect(quantity).toHaveCount(0);
+  await page.getByRole("button", { name: "담기", exact: true }).click();
+  await quantity.fill("0"); await quantity.press("Tab"); await expect(quantity).toHaveCount(0);
+  await page.getByRole("button", { name: "담기", exact: true }).click();
+  await quantity.fill("3");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`f3-add-lines-${width}.png`), fullPage: true });
+  await page.getByRole("button", { name: "주문에 추가", exact: true }).click();
+  await expect(plus).toBeDisabled(); await expect(quantity).toBeDisabled();
+  await expect.poll(() => Boolean(releasePost)).toBe(true);
+  releasePost!();
+  await expect(page.getByRole("alert").filter({ hasText: "합성 준비 중" })).toBeVisible();
+  await page.getByRole("button", { name: "주문에 추가", exact: true }).click();
+  await expect(page.getByText("접수 대기로 돌아갔으니 다시 확인해 주세요", { exact: false })).toBeVisible();
+  expect(posts).toHaveLength(2); expect(posts[1].idempotencyKey).toBe(posts[0].idempotencyKey);
+});
+
 for (const width of [1440, 390]) test(`order inbox filters, expands and confirms orders at ${width}px`, async ({ page }) => {
   page.setDefaultTimeout(15_000);
   await page.setViewportSize({ width, height: 900 });

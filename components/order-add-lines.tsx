@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "./ui/button";
 import { SearchInput } from "./ui/search-input";
+import { QuantityStepButton } from "./ui/quantity-step-button";
+import { stepOrderQuantity } from "@/domains/order/quantity-step";
 
 type Product = { id: string; name: string; spec: string; unit: string };
 type Picked = Product & { quantity: string };
@@ -15,9 +17,28 @@ export function OrderAddLines({ companyId, orderId, revision, onAdded }: { compa
   const [picked, setPicked] = useState<Picked[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [stepper, setStepper] = useState(false);
   const keyRef = useRef<string | null>(null);   // 같은 내용 재시도는 같은 키, 내용을 바꾸면 새 키
+  useEffect(() => {
+    setStepper(false);
+    const controller = new AbortController();
+    void fetch("/api/customer/order-quantity-controls", { cache: "no-store", signal: controller.signal })
+      .then(async response => { if (response.ok) { const body = await response.json(); if (!controller.signal.aborted) setStepper(body.enabled === true); } })
+      .catch(() => { /* Optional controls stay OFF; the original direct input remains available. */ });
+    return () => controller.abort();
+  }, [companyId]);
 
   const change = (next: Picked[]) => { keyRef.current = null; setPicked(next); };
+  const step = (id: string, direction: -1 | 1) => {
+    if (busy) return;
+    setPicked(current => current.flatMap(item => {
+      if (item.id !== id) return [item];
+      const next = stepOrderQuantity(item.quantity, direction);
+      if (next === null || (next !== 0 && next === Number(item.quantity))) return [item];
+      keyRef.current = null;
+      return next === 0 ? [] : [{ ...item, quantity: String(next) }];
+    }));
+  };
   async function search() {
     setMessage("");
     const response = await fetch(`/api/orders?${new URLSearchParams({ action: "products", companyId, q: query.trim() })}`, { cache: "no-store" });
@@ -56,8 +77,10 @@ export function OrderAddLines({ companyId, orderId, revision, onAdded }: { compa
       <span>{item.name}{item.spec ? ` · ${item.spec}` : ""}{item.unit ? ` · ${item.unit}` : ""}</span>
       <Button disabled={picked.some((p) => p.id === item.id)} onClick={() => change([...picked, { ...item, quantity: "1" }])} size="sm" variant="outline">담기</Button></li>)}</ul> : null}
     {picked.length ? <ul className="space-y-1">{picked.map((item) => <li className="flex flex-wrap items-center gap-2" key={item.id}>
-      <span className="min-w-0 flex-1">{item.name}{item.spec ? ` · ${item.spec}` : ""}</span>
-      <label className="flex items-center gap-1">수량<input aria-label={`${item.name} 수량`} className="maju-input h-11 w-24" inputMode="decimal" onChange={(event) => change(picked.map((p) => p.id === item.id ? { ...p, quantity: event.target.value } : p))} value={item.quantity} />{item.unit}</label>
+      <span className={`min-w-0 flex-1 ${stepper ? "break-words max-sm:basis-full" : ""}`}>{item.name}{item.spec ? ` · ${item.spec}` : ""}</span>
+      {stepper ? <QuantityStepButton repeatEnabled aria-label={`수량 줄이기 · ${item.name}`} disabled={busy} onStep={() => step(item.id, -1)} variant="outline">−</QuantityStepButton> : null}
+      <label className="flex items-center gap-1">수량<input aria-label={`${item.name} 수량`} className="maju-input h-11 w-24" disabled={busy && stepper} inputMode="decimal" onChange={(event) => change(picked.map((p) => p.id === item.id ? { ...p, quantity: event.target.value } : p))} onBlur={() => { if (stepper && item.quantity.trim() !== "" && Number(item.quantity) === 0) change(picked.filter(p => p.id !== item.id)); }} value={item.quantity} />{item.unit}</label>
+      {stepper ? <QuantityStepButton repeatEnabled aria-label={`수량 늘리기 · ${item.name}`} disabled={busy || Number(item.quantity) >= 100000} onStep={() => step(item.id, 1)} variant="outline">＋</QuantityStepButton> : null}
       <Button onClick={() => change(picked.filter((p) => p.id !== item.id))} size="sm" variant="outline">빼기</Button></li>)}</ul> : null}
     {message ? <p className="rounded-lg bg-amber-50 p-2 text-amber-900" role="alert">{message}</p> : null}
     <div className="flex gap-2"><Button disabled={busy || !picked.length} onClick={() => void submit()}>{busy ? "추가 중…" : "주문에 추가"}</Button>
