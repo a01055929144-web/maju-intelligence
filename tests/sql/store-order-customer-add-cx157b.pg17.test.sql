@@ -4,11 +4,11 @@ do $$ begin
   if current_database()<>'store_member_order_test' or current_setting('server_version_num')::int/10000<>17
     then raise exception 'cx157b_disposable_pg17_required'; end if;
 end $$;
-\-- 이 시험 DB에는 운영의 감사 로그 표가 없어 같은 모양의 합성 표를 둔다.
+-- 이 시험 DB에는 운영의 감사 로그 표가 없어 같은 모양의 합성 표를 둔다.
 create table if not exists public.admin_audit_logs(id uuid primary key default gen_random_uuid(), actor_user_id uuid, company_id uuid, action text not null,
   target_type text, target_id uuid, metadata jsonb not null default '{}', created_at timestamptz not null default now());
 grant select, insert on public.admin_audit_logs to service_role;
-ir ../../docs/sql-drafts/2026-11-30-CX-157b-customer-add-lines.sql
+\ir ../../docs/sql-drafts/2026-11-30-CX-157b-customer-add-lines.sql
 do $$ begin
   if has_function_privilege('anon','public.customer_add_store_order_lines_v1(uuid,uuid,integer,jsonb,uuid,uuid,text)','execute')
     or has_function_privilege('authenticated','public.customer_add_store_order_lines_v1(uuid,uuid,integer,jsonb,uuid,uuid,text)','execute')
