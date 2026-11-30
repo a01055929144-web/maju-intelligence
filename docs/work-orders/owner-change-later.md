@@ -43,5 +43,3 @@ AGENTS.md 0-0-2에 따라 개발을 멈추지 않으려고 임시로 넣은 항�
 - 운영 DB 변경: `db-approval-queue.md` 1~3번(P0 · P1 · P2 store-ordering) — **2026-11-02 적용 완료, 재실행 금지**
 
 - `GOV_SYNC_CRON_SECRET` (11/16 21:1x, 대표 등록 대기) — 공공데이터 15분 정기 수집용. **GitHub 저장소 Actions 비밀값**과 **Vercel 운영(Production) 환경 변수**에 같은 값. 값은 기록하지 않음. 바꾸려면 두 곳을 같이 바꾸고 재배포.
-
-- `STORE_ACCESS_PASSWORD_KEYS` · `STORE_ACCESS_PASSWORD_KEY_ID` (CX-71, 11/29) — 출입 비밀번호 암호화 키(AES-256, `이름:base64 32바이트`). **CX-71 SQL 운영 적용 전에 Vercel Production에 등록**(값은 채팅·PR·로그에 쓰지 않음). 없으면 저장·열람이 닫힌다(평문 저장 없음).

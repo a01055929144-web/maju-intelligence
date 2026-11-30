@@ -11,6 +11,7 @@ import { MobileLoadingAttachmentPanel } from "@/components/mobile-loading-attach
 import { MobileThemeShell } from "@/components/mobile-theme-shell";
 import { MobileRouteList } from "@/components/mobile-route-list";
 import { MobileRouteActionPanel } from "@/components/mobile-route-action-panel";
+import { MobileStoreAccessPassword } from "@/components/mobile-store-access-password";
 import { MobileVisitNoteForm } from "@/components/mobile-visit-note-form";
 import { loadTodayRouteOrderProjection } from "@/application/route/today-route-order-projection";
 import { isLegacyDeliveryOwner } from "@/domains/organization/staff-access";
@@ -20,6 +21,7 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { usableStoredPoint } from "@/domains/customer/coordinates";
 import { summarizeDriverDay, type DriverDaySummaryStop } from "@/domains/delivery/driver-day-summary";
 import { getCompanySettings, getCustomerMapSummaries, getDeliveryCompletionEvents, getTodayRoutePlan, supabaseRequest } from "@/lib/store";
+import { isStoreAccessPasswordReadEnabled } from "@/lib/store/07-store-access-password-feature";
 import { normalizeWorkspaceRole, workspaceRoleLabels } from "@/lib/workspace";
 import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
 
@@ -206,7 +208,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                 <dl className="mt-3 grid gap-2 rounded-xl bg-slate-50 p-3 text-sm">
                   <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">배송 연락처</dt><dd className="text-right font-semibold">위 전화 버튼에서 권한 확인</dd></div>
                   <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">적치 위치</dt><dd className="text-right font-semibold">{selectedStop.loadingPosition || "없음"}</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">출입 비밀번호</dt><dd className="text-right font-semibold">없음</dd></div>
+                  <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">출입 비밀번호</dt><dd className="text-right font-semibold"><MobileStoreAccessPassword enabled={isStoreAccessPasswordReadEnabled(session.companyId)} stopId={routeStopByCustomer.get(selectedStop.id)} /></dd></div>
                 </dl>
                 {selectedStop.orderLines?.length ? (
                   <section className="mt-3" aria-label="주문 품목">

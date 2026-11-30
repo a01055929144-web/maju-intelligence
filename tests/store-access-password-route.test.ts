@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
+  audit: vi.fn(),
   db: vi.fn(),
   enabled: vi.fn(),
 }));
@@ -11,9 +12,9 @@ vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.db }));
 vi.mock("@/lib/store/07-store-access-password-feature", () => ({
   isStoreAccessPasswordReadEnabled: mocks.enabled,
 }));
+vi.mock("@/lib/store/07-sensitive-access-logs", () => ({ recordSensitiveAccessLog: mocks.audit }));
 
 import { POST } from "@/app/api/mobile/store-access-password/route";
-import { encryptAccessPassword } from "@/lib/store/07-access-password-crypto";
 
 const companyId = "10000000-0000-4000-8000-000000000001";
 const profileId = "20000000-0000-4000-8000-000000000002";
@@ -27,50 +28,64 @@ const request = (body: Record<string, unknown>, origin = "http://localhost") => 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv("STORE_ACCESS_PASSWORD_KEYS", `k1:${Buffer.alloc(32, 7).toString("base64")}`);
-  mocks.auth.mockResolvedValue({ ok: true, companyId, customerSession: { userId } });
+  mocks.auth.mockResolvedValue({ ok: true, companyId, customerSession: { companyMemberId: "member-a", duties: ["delivery"], name: "기사", userId } });
   mocks.enabled.mockReturnValue(true);
-  // DB는 암호문 봉투만 돌려주고, 라우트가 서버 키로 복호화한다.
-  mocks.db.mockResolvedValue(encryptAccessPassword("7391", profileId));
+  mocks.audit.mockResolvedValue(true);
+  mocks.db.mockResolvedValueOnce([{ customer_id: "customer-a" }]).mockResolvedValueOnce([{ store_profile_id: profileId }]).mockResolvedValueOnce("7391");
 });
 
 describe("store access password route", () => {
   it("fails closed before the RPC when the feature is off", async () => {
     mocks.enabled.mockReturnValue(false);
-    const response = await POST(request({ storeProfileId: profileId }) as never);
+    const response = await POST(request({ routeStopId: stopId }) as never);
     expect(response.status).toBe(404);
     expect(mocks.db).not.toHaveBeenCalled();
   });
 
-  it("uses only the signed company and user while forwarding the exact stop", async () => {
-    const response = await POST(request({ companyId: "forged", userId: "forged", storeProfileId: profileId, routeStopId: stopId }) as never);
+  it("uses only the signed company and today's assigned stop, then audits without the password", async () => {
+    const response = await POST(request({ companyId: "forged", userId: "forged", routeStopId: stopId }) as never);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ accessPassword: "7391" });
-    expect(JSON.parse(mocks.db.mock.calls[0][1].body)).toEqual({
+    expect(mocks.db.mock.calls[0][0]).toContain("driver_member_id=eq.member-a");
+    expect(mocks.db.mock.calls[0][0]).toContain("route_date=eq.");
+    expect(JSON.parse(mocks.db.mock.calls[2][1].body)).toEqual({
       p_actor_user: userId,
       p_company: companyId,
       p_route_stop: stopId,
       p_store_profile: profileId,
     });
+    expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ item: "access_password", storeId: "customer-a" }));
+    expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain("7391");
   });
 
-  it("returns 403 without the plain text when the envelope cannot be opened", async () => {
-    mocks.db.mockResolvedValue(encryptAccessPassword("7391", "20000000-0000-4000-8000-0000000000ff"));
-    const response = await POST(request({ storeProfileId: profileId }) as never);
+  it("rejects another driver or date before reading a profile", async () => {
+    mocks.db.mockReset().mockResolvedValueOnce([]);
+    const response = await POST(request({ routeStopId: stopId }) as never);
     expect(response.status).toBe(403);
     expect(JSON.stringify(await response.json())).not.toContain("7391");
+    expect(mocks.audit).not.toHaveBeenCalled();
   });
 
   it("does not expose the secret when the RPC denies access", async () => {
-    mocks.db.mockRejectedValue(new Error("store_access_password_read_forbidden"));
-    const response = await POST(request({ storeProfileId: profileId }) as never);
+    mocks.db.mockReset()
+      .mockResolvedValueOnce([{ customer_id: "customer-a" }])
+      .mockResolvedValueOnce([{ store_profile_id: profileId }])
+      .mockRejectedValueOnce(new Error("store_access_password_read_forbidden"));
+    const response = await POST(request({ routeStopId: stopId }) as never);
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ message: "출입 정보를 확인할 권한이 없습니다." });
   });
 
   it("rejects cross-origin and invalid identifiers before the RPC", async () => {
-    expect((await POST(request({ storeProfileId: profileId }, "https://evil.test") as never)).status).toBe(403);
-    expect((await POST(request({ storeProfileId: "bad" }) as never)).status).toBe(400);
+    expect((await POST(request({ routeStopId: stopId }, "https://evil.test") as never)).status).toBe(403);
+    expect((await POST(request({ routeStopId: "bad" }) as never)).status).toBe(400);
     expect(mocks.db).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the audit cannot be recorded", async () => {
+    mocks.audit.mockResolvedValue(false);
+    const response = await POST(request({ routeStopId: stopId }) as never);
+    expect(response.status).toBe(403);
+    expect(JSON.stringify(await response.json())).not.toContain("7391");
   });
 });

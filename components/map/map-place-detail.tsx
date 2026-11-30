@@ -160,11 +160,6 @@ export function StoreQuickCard({
   // 2026-08-31 에러 처리 감사 후속: 이 카드의 저장(메모/전체 편집)은 실패해도 화면에 아무 표시가
   // 없어 사용자가 저장이 안 됐다는 것을 알 방법이 없었습니다(네트워크 오류·동시 편집 충돌 포함).
   const [saveError, setSaveError] = useState("");
-  // 출입방법 비밀번호는 카드가 열려 있는 동안 실수로 어깨너머로 노출되지 않도록 기본은 가려두고,
-  // 필요할 때만 눌러서 확인합니다.
-  const [showAccessPassword, setShowAccessPassword] = useState(false);
-  const [revealedAccessPassword, setRevealedAccessPassword] = useState("");
-  const [accessPasswordMessage, setAccessPasswordMessage] = useState("");
   // 2026-08-24 피드백: "기거래처 카드도 움직일 수 있도록 해줘" — 지도 위 리드 카드(PermitLeadMapQuickCard)와
   // 같은 방식으로, 기본 위치에서 마우스로 끌어 옮긴 만큼만 transform으로 얹습니다. 다른 거래처를 클릭해
   // 카드 내용이 바뀌면 다시 기본 위치로 돌아갑니다.
@@ -187,27 +182,6 @@ export function StoreQuickCard({
     if (!(await copyText(address))) return;
     setAddressCopied(true);
     window.setTimeout(() => setAddressCopied(false), 1500);
-  }
-
-  async function revealAccessPassword() {
-    if (showAccessPassword) {
-      setShowAccessPassword(false);
-      setRevealedAccessPassword("");
-      setAccessPasswordMessage("");
-      return;
-    }
-    setAccessPasswordMessage("");
-    const response = await fetch(`/api/customers/${encodeURIComponent(store.id)}/sensitive/access-password/reveal`, {
-      method: "POST",
-      cache: "no-store"
-    }).catch(() => null);
-    const payload = await response?.json().catch(() => null) as { accessPassword?: string | null; message?: string } | null;
-    if (!response?.ok) {
-      setAccessPasswordMessage(payload?.message || "출입 비밀번호를 불러오지 못했습니다.");
-      return;
-    }
-    setRevealedAccessPassword(payload?.accessPassword || "미등록");
-    setShowAccessPassword(true);
   }
 
   useEffect(() => {
@@ -409,17 +383,7 @@ export function StoreQuickCard({
                 <span className="line-clamp-2">{store.accessNote}</span>
               </span>
             </p>
-            {store.hasAccessPassword ? (
-              <button
-                className="mt-1 inline-flex items-center gap-1 text-[11px] font-black text-teal-700"
-                onClick={revealAccessPassword}
-                type="button"
-              >
-                {showAccessPassword ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                비밀번호 {showAccessPassword ? revealedAccessPassword : "••••••"}
-              </button>
-            ) : null}
-            {accessPasswordMessage ? <p className="mt-1 text-[10.5px] font-bold text-amber-700">{accessPasswordMessage}</p> : null}
+            {store.hasAccessPassword ? <p className="mt-1 text-[11px] font-black text-teal-700">출입 비밀번호 등록됨 · 당일 배정 기사만 확인</p> : null}
             <QuickCardAccessPhotoPreview customerId={store.id} />
           </div>
         ) : null}
