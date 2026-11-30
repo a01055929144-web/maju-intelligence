@@ -172,7 +172,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     if (searchTimer.current) clearTimeout(searchTimer.current);
     const sequence = ++catalogSeq.current;
     searchTimer.current = setTimeout(() => {
-      void fetchCatalogPage(token, 1, value, receivedOnly, deliveryDate || undefined).then((result) => {
+      void fetchCatalogPage(token, 1, value, receivedFetch, deliveryDate || undefined).then((result) => {
         if (sequence !== catalogSeq.current) return;
         if (result) applyCatalog(result, false); else setMessage("전체 상품을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
       });
@@ -181,14 +181,17 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   async function moreCatalog() {
     if (!catalog) return;
     const sequence = ++catalogSeq.current;
-    const result = await fetchCatalogPage(token, catalog.page + 1, catalogQuery, receivedOnly, deliveryDate || undefined);
+    const result = await fetchCatalogPage(token, catalog.page + 1, catalogQuery, receivedFetch, deliveryDate || undefined);
     if (sequence !== catalogSeq.current) return;
     if (result) applyCatalog(result, true); else setMessage("전체 상품을 더 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
   }
   const [source, setSourceState] = useState<"doc" | "all">("doc");
   const catalogMode = data?.store.source === "catalog";
   // CX-145 P1-4: 전체 상품 링크의 주문 탭은 기본이 "받은 단가표"(서버가 received_document_products_v1로 거른 품목만).
-  const receivedOnly = receivedParam || (catalogMode && source === "doc");
+  // 긴급(11/30): received=1 링크도 [전체 상품]으로 바꿀 수 있어야 한다(토글이 정한다). 받은 단가표가 0건이면 자동으로 전체 상품.
+  const receivedOnly = source === "doc" && (receivedParam || catalogMode);
+  const [receivedEmpty, setReceivedEmpty] = useState(false);
+  const receivedFetch = receivedOnly && !receivedEmpty;
   const dataReady = Boolean(data);
   const cartStorageKey = data?.mobileOrderPages && token
     ? `maju:store-cart:${data.deliveryEdit ? `${data.deliveryEdit.companyId}:${data.deliveryEdit.storeAccountId}` : token}` : null;
@@ -215,8 +218,15 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     setCatalogQuery("");
     const day = deliveryDate || undefined;
     const cartIds = catalogMode ? Array.from(new Set(Object.keys(cartRef.current).map((key) => key.split(":")[0]))).slice(0, 100) : [];
-    void Promise.all([fetchCatalogPage(token, 1, "", receivedOnly, day), cartIds.length && day ? fetchCatalogPage(token, 1, "", false, day, cartIds) : Promise.resolve(null)]).then(([page, cartPage]) => {
+    void Promise.all([fetchCatalogPage(token, 1, "", receivedOnly, day), cartIds.length && day ? fetchCatalogPage(token, 1, "", false, day, cartIds) : Promise.resolve(null)]).then(async ([first, cartPage]) => {
       if (sequence !== catalogSeq.current) return;
+      let page = first, empty = false;
+      if (receivedOnly && first && first.lines.length === 0) {   // 받은 단가표가 0건 → 전체 상품으로
+        const all = await fetchCatalogPage(token, 1, "", false, day);
+        if (sequence !== catalogSeq.current) return;
+        if (all) { page = all; empty = true; }
+      }
+      setReceivedEmpty(empty);
       if (!page || (cartIds.length && day && !cartPage)) { if (catalogMode) setMessage("선택한 배송일의 가격을 불러오지 못했습니다. 배송일을 다시 눌러 주세요."); return; }
       applyCatalog(page, false, day ? (cartPage?.lines ?? []) : null);
       setCatalogDay(day ?? "");
@@ -609,8 +619,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     </section>}
     {tab === "order" && !showCatalog && (!mobileOrder || checkoutStep === "order") && <section className="grid gap-5 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
       <div className="min-w-0 space-y-4">
-      {catalog && !(catalogMode && receivedParam) ? <SourceToggle onChange={setSource} source={source} /> : null}
-      {catalogMode && receivedOnly && catalog && !catalog.lines.length && !catalogQuery ? <p className="rounded border p-3 text-sm" role="status">받은 단가표에 올라온 품목이 아직 없습니다. 위에서 [전체 상품]을 눌러 고르세요.</p> : null}
+      {catalog ? <SourceToggle onChange={setSource} source={source} /> : null}
+      {receivedEmpty && !catalogQuery ? <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="received-empty-notice" role="status">받은 단가표가 {deliveryDate ? monthDayLabel(deliveryDate) : "이 배송일"}에는 없습니다 — 전체 상품을 보여 드립니다. 받은 단가표 품목만 보려면 [받은 단가표]를 눌러 주세요.</p> : null}
+      {catalogMode && receivedFetch && catalog && !catalog.lines.length && !catalogQuery ? <p className="rounded border p-3 text-sm" role="status">받은 단가표에 올라온 품목이 아직 없습니다. 위에서 [전체 상품]을 눌러 고르세요.</p> : null}
       {pricesVisible && visibleProducts.some(line => publicSalesPriceDirection(line.salesPriceDirection)) && <p className="text-xs text-slate-600">판매가 등락은 이전에 게시된 단가와 비교합니다.</p>}
       <h2 className="font-semibold">{editing ? "주문 수정" : "주문하기"}</h2>
       {openOrderNotice}
