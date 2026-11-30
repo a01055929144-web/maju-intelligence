@@ -1,5 +1,6 @@
 import { kstToday } from "../shared/kst-date";
 import { calculatePrice } from "./price-rules";
+import { publicSalesPriceDirection, publishedPriceKey, type SalesPriceDirection } from "./storefront-price-direction";
 export type DocumentKind = "sheet" | "quote";
 export const FIXED_PROMOTION_PRICE_CONTRACT = "promotion-gross-v1";
 export type PriceSource = "store" | "grade" | "base" | "edited";
@@ -337,7 +338,7 @@ export function visibleDocumentLines(version: DocumentVersion, day = koreaDay())
   return { d, visible, currentStock };
 }
 
-export function documentOutput(version: DocumentVersion, day = koreaDay()) {
+export function documentOutput(version: DocumentVersion, day = koreaDay(), directions: ReadonlyMap<string, SalesPriceDirection> = new Map()) {
   const { d, visible, currentStock } = visibleDocumentLines(version, day);
   const expired = day > d.validUntil;
   return {
@@ -360,18 +361,22 @@ export function documentOutput(version: DocumentVersion, day = koreaDay()) {
           ? "table"
           : "cards"
         : d.layout,
-    lines: visible.map((l) => ({
-      displayName: l.displayName,
-      brand: d.showBrand ? l.brand : "",
-      spec: d.showSpec ? l.spec : "",
-      unit: d.showSpec ? l.unit : "",
-      price: d.showPrice && !expired ? documentDisplayPrice(l.price, l.taxType, d.display?.priceIncludesTax || false, l.priceIncludesTax) : null,
-      ...(l.priceIncludesTax !== undefined ? { priceIncludesTax: l.priceIncludesTax } : {}),
-      taxType: l.taxType,
-      badge: l.badge,
-      endsOn: l.endsOn,
-      remaining: currentStock(l),
-    })),
+    lines: visible.map((l) => {
+      const direction = publicSalesPriceDirection(directions.get(publishedPriceKey(l)));
+      return {
+        displayName: l.displayName,
+        brand: d.showBrand ? l.brand : "",
+        spec: d.showSpec ? l.spec : "",
+        unit: d.showSpec ? l.unit : "",
+        price: d.showPrice && !expired ? documentDisplayPrice(l.price, l.taxType, d.display?.priceIncludesTax || false, l.priceIncludesTax) : null,
+        ...(l.priceIncludesTax !== undefined ? { priceIncludesTax: l.priceIncludesTax } : {}),
+        taxType: l.taxType,
+        badge: l.badge,
+        endsOn: l.endsOn,
+        remaining: currentStock(l),
+        ...(direction ? { salesPriceDirection: direction } : {}),
+      };
+    }),
   };
 }
 export type DocumentOutput = ReturnType<typeof documentOutput>;
