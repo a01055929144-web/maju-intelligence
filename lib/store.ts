@@ -4889,7 +4889,9 @@ export { getDeliveryCompletionEvents, getDeliveryHistoryForDate, getDeliveryHist
 export { LEAD_DNC_WRITE_ENABLED, listActiveLeadDoNotContacts, listLeadContactFieldSources, recordLeadContactFieldSource, registerLeadDoNotContact, releaseLeadDoNotContact } from "./store/09-lead-contact-governance";
 export { buildLeadEnrichmentEventOutcome, shouldAutoApplyKakaoPhone, shouldClearKakaoPhoneOnReject } from "./store/09-lead-enrichment-outcome";
 export { createCustomerAttachmentSignedUrl, getCustomerAttachmentOwnerByStoragePath, uploadCustomerAttachmentFile } from "./store/09-customer-attachment-files";
+export { toCustomerAttachmentItem } from "./store/09-customer-attachment-mapping";
 import { createCustomerAttachmentSignedUrl } from "./store/09-customer-attachment-files";
+import { toCustomerAttachmentItem } from "./store/09-customer-attachment-mapping";
 import { buildLeadEnrichmentEventOutcome, shouldAutoApplyKakaoPhone, shouldClearKakaoPhoneOnReject } from "./store/09-lead-enrichment-outcome";
 export type { ActiveLeadDoNotContact } from "./store/09-lead-contact-governance";
 const toKstDateKey = (iso: string): string => kstDateKey(iso);
@@ -12733,26 +12735,6 @@ function toCustomerNoteItem(row: {
     memo: row.memo,
     nextAction: row.next_action || "",
     noteType: row.note_type
-  };
-}
-
-export function toCustomerAttachmentItem(row: {
-  id: string;
-  attachment_type: string;
-  created_at: string;
-  file_url: string | null;
-  mime_type: string | null;
-  storage_path?: string | null;
-  title: string;
-}): CustomerAttachmentItem {
-  return {
-    id: row.id,
-    attachmentType: row.attachment_type,
-    createdAt: new Date(row.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
-    fileUrl: row.file_url || (row.storage_path ? `/api/customer-attachments/file?path=${encodeURIComponent(row.storage_path)}` : ""),
-    mimeType: row.mime_type || "",
-    storagePath: row.storage_path || undefined,
-    title: row.title
   };
 }
 
