@@ -32,7 +32,7 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   } }));
   let count = 1, reads = 0, event = 1;
   await page.route("**/api/customer/order-notification-count", route => { reads++; return route.fulfill({ json: { count, liveUpdates: true, eventKey: String(event).padStart(64, "0") } }); });
-  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [{ id: "profile", notificationType: "store_profile_changed", subject: "합성 정보 변경", createdAt: "2026-11-30T00:00:00Z", readAt: null, processedAt: null }] } }));
   await page.route("**/api/orders?*", route => route.fulfill({ json: { items: Array.from({ length: count }, (_, index) => ({ id: "synthetic-"+index, customerName: "합성 매장 "+(index+1), status: "submitted", revision: 1, deliveryDate: "2099-01-01", submittedAt: "2026-11-30T00:00:00Z", updatedAt: "2026-11-30T00:00:00Z", knownTotal: 1000, hasMarketPrice: false, supplyAmount: 1000, taxAmount: 0, requestMemo: "", orderedBy: "합성 점주", lines: [] })), statusCounts: { submitted: count }, hasMore: false } }));
   await page.goto("/orders");
   await expect(page).toHaveTitle(/^\(1\) 주문 관리/);
@@ -76,6 +76,11 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await menuBadge.scrollIntoViewIfNeeded();
   await expect(menuBadge).toBeInViewport();
   await page.screenshot({ path: info.outputPath(`r22b-menu-${width}.png`), fullPage: true });
+  if (width === 390) await page.getByRole("button", { name: "메뉴 닫기", exact: true }).click();
+  await page.route("**/api/customer/order-notification-count", route => route.fulfill({ status: 503, json: { message: "합성 주문 수 조회 실패" } }));
+  await page.evaluate(() => window.dispatchEvent(new Event("company-notifications:reload")));
+  await expect(page.getByText("매장 정보 바뀜 · 합성 정보 변경", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "회사 알림", exact: true })).toContainText("새 주문 조회 실패");
   await page.route("**/api/customer/me", route => route.fulfill({ json: {
     features: { pricing: true, storeOrdering: true, orderLiveUpdates: false },
     session: { companyId: "synthetic-company", userId: "synthetic-owner", workspaceRole: "owner" },
