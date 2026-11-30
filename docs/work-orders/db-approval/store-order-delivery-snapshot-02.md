@@ -1,10 +1,12 @@
 # store_orders 배송지 snapshot 승인 초안
 
+> **11/30 R23-b로 대체**: SQL은 `2026-11-30-R23b-delivery-snapshot.{sql,down.sql}`(칸 + 생성 시 기록 트리거 + 불변 가드)와 미래 열린 주문 1회 백필 `2026-11-30-R23b-delivery-snapshot-backfill.{sql,down.sql}`로 옮겼다. 해시·승인 문구는 #R23-b PR 본문. 아래 11/08 내용은 설계 배경.
+
 상태: **미승인·미적용**. 이 문서는 SQL 설계 검토용이며 migration이나 운영 DB 변경을 포함하지 않는다.
 
-- SQL 초안: [`20261108-stage-d-delivery-snapshot-02.sql`](../../sql-drafts/20261108-stage-d-delivery-snapshot-02.sql)
-- Down 초안: [`20261108-stage-d-delivery-snapshot-02.down.sql`](../../sql-drafts/20261108-stage-d-delivery-snapshot-02.down.sql)
-- PG17 검증: [`20261108-stage-d-delivery-snapshot-02.pg17.test.sql`](../../sql-drafts/20261108-stage-d-delivery-snapshot-02.pg17.test.sql)
+- SQL 초안: [`2026-11-30-R23b-delivery-snapshot.sql`](../../sql-drafts/2026-11-30-R23b-delivery-snapshot.sql)
+- Down 초안: [`2026-11-30-R23b-delivery-snapshot.down.sql`](../../sql-drafts/2026-11-30-R23b-delivery-snapshot.down.sql)
+- PG17 검증: [`../../../tests/sql/store-delivery-snapshot-r23b.pg17.test.sql`](../../../tests/sql/store-delivery-snapshot-r23b.pg17.test.sql)
 - 09 입력 인계: [`2026-11-08-02-stage-d-09-snapshot-input-handoff.md`](../2026-11-08-02-stage-d-09-snapshot-input-handoff.md)
 
 현재 `store_orders`에는 아래 snapshot 컬럼이 하나도 없다. 따라서 승인된 컬럼 추가와 주문 생성 시 기록, 기존 주문의 확인·backfill이 끝나기 전까지 실제 `store_orders`에서 만들어지는 배차 후보는 **0건**이다. 활성 주문은 사라지지 않고 `missing_delivery_snapshot` 차단 목록에 남아 미배정·주소 확인 화면에서 사용할 수 있다.
@@ -63,7 +65,7 @@
 ### 3. 적용·즉시 검증 순서
 
 1. 주문 쓰기 유입을 멈추고 적용 시작 시각과 기준 건수를 기록한다.
-2. 고정 SHA의 `20261108-stage-d-delivery-snapshot-02.sql`만 하나의 transaction으로 실행한다.
+2. 고정 SHA의 `2026-11-30-R23b-delivery-snapshot.sql`만 하나의 transaction으로 실행한다.
 3. snapshot 5개 컬럼이 모두 `text`, nullable인지 확인한다.
 4. `store_orders_delivery_snapshot_complete_check`가 존재하고 전체 `null` 또는 필수 2개 완성 조합만 허용하는지 확인한다.
 5. `guard_store_order_delivery_snapshot_02()`가 security invoker이고 public EXECUTE가 revoke되었는지 확인한다.
