@@ -20,6 +20,7 @@ import { PublicStoreTestBanner } from "@/components/public-store-test-banner";
 import { StoreAddressManagementPanel } from "@/components/store-address-management-panel";
 import { isStoreAddressCompanyEnabled } from "@/lib/store/07-store-address-management";
 import { listStorePortalAccounts, listStorePortalOrders, type StorePortalAccount, type StorePortalOrder } from "@/lib/store/07-store-portal";
+import { isStorePaymentStatusEnabled, readStorePaymentStatus } from "@/lib/store/07-store-payment-status";
 import { StorePortal } from "@/components/store-portal";
 import { StoreRelationPreview } from "@/components/store-relation-preview";
 import { recordStoreActivity, relationHomeEnabled } from "@/lib/store/07-store-activity";
@@ -84,7 +85,7 @@ export default async function StorePage({ searchParams }: {
   // CX-11 직접 가입 화면 픽스처(CI 전용, 세션·DB 없음): guest=로그인 전, new=로그인했고 매장 없음(입력 폼), profile=가입 직후 홈.
   const directFixture = isCiLayoutFixturesEnabled() && /^store-direct-signup-(guest|new|profile|connected)$/.test(String(params.fixture)) ? String(params.fixture) : undefined;
   if (directFixture) { portalError = false; accounts = directFixture === "store-direct-signup-guest" ? null : directFixture === "store-direct-signup-connected"? [{ companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: "20000000-0000-4000-8000-0000000000c1", customerName: "합성 연결 유통 매장", hasCostAccess: false, canManageMembers: false, canManageAddress: false, documents: [] }] : []; }
-  const fixture = isCiLayoutFixturesEnabled() && (params.fixture === "s1-single" || params.fixture === "s1-multi" || params.fixture === "s6-history" || params.fixture === "s4-documents" || params.fixture === "cx63-price-search" || params.fixture === "cx145-catalog-only" || params.fixture === "cx149-received-home") ? params.fixture : null;
+  const fixture = isCiLayoutFixturesEnabled() && (params.fixture === "s1-single" || params.fixture === "s1-multi" || params.fixture === "s6-history" || params.fixture === "s23-payment" || params.fixture === "s4-documents" || params.fixture === "cx63-price-search" || params.fixture === "cx145-catalog-only" || params.fixture === "cx149-received-home") ? params.fixture : null;
   const legacyFixture = isCiLayoutFixturesEnabled() && params.fixture === "store-portal-source-document";
   const fixtureAccounts = fixture ? Array.from({ length: fixture === "s1-multi" ? 2 : 1 }, (_, index) => ({
     // cx149-received-home만 별도 회사(플래그 allowlist 대상). 다른 fixture는 기존 회사 그대로.
@@ -128,8 +129,10 @@ export default async function StorePage({ searchParams }: {
     return `/store?${next}`;
   };
   const stores = memberAccounts.map(account => ({ key: keyOf(account), name: account.customerName, href: storeHref(view, account) }));
-  const historyDetails = fixture === "s6-history" || Boolean(selected && isFeatureEnabled("STORE_ORDER_HISTORY", selected.companyId));
+  const paymentEnabled = Boolean(selected && isStorePaymentStatusEnabled(selected.companyId));
+  const historyDetails = fixture === "s6-history" || fixture === "s23-payment" || paymentEnabled || Boolean(selected && isFeatureEnabled("STORE_ORDER_HISTORY", selected.companyId));
   let orders: StorePortalOrder[] = [], historyError = false;
+  let paymentSummary: Awaited<ReturnType<typeof readStorePaymentStatus>> = null, paymentError = false;
   if (view === "history" && selected) {
     if (fixture === "s6-history") orders = [{
       id: "synthetic-delivered", delivery_date: "2099-01-02", status: "delivered", known_total: 11100,
@@ -140,9 +143,28 @@ export default async function StorePage({ searchParams }: {
       document: { id: "30000000-0000-4000-8000-000000000001", revision: 2, documentNumber: "합성-명세서-001", totalAmount: 11100,
         lines: [{ id: "line-1", name: "합성 양파", specification: "10kg", unit: "망", quantity: 1, unitPrice: 10000, lineAmount: 10000 }, { id: "line-2", name: "배송비", unit: "건", quantity: 1, unitPrice: 1100, lineAmount: 1100 }] },
     }];
+    else if (fixture === "s23-payment") {
+      orders = [
+        { id: "synthetic-payment-pending", delivery_date: "2099-01-02", status: "delivered", known_total: 11000, submitted_at: "2099-01-01T00:00:00Z", has_market_price: false,
+          document: { id: "30000000-0000-4000-8000-000000000011", revision: 1, documentNumber: "합성-전표-대기", totalAmount: 11000,
+            lines: [{ id: "synthetic-payment-line-1", name: "합성 양파", unit: "망", quantity: 1, unitPrice: 11000, lineAmount: 11000 }] } },
+        { id: "synthetic-payment-confirmed", delivery_date: "2099-01-03", status: "delivered", known_total: 22000, submitted_at: "2099-01-02T00:00:00Z", has_market_price: false,
+          document: { id: "30000000-0000-4000-8000-000000000022", revision: 1, documentNumber: "합성-전표-입금", totalAmount: 22000,
+            lines: [{ id: "synthetic-payment-line-2", name: "합성 대파", unit: "단", quantity: 2, unitPrice: 11000, lineAmount: 22000 }] } },
+      ];
+      paymentSummary = { month: "2099-01", orderTotal: 33000, unpaidTotal: 11000, amountIncomplete: false, orders: [
+        { orderId: "synthetic-payment-pending", amount: 11000, unpaid: 11000, status: "pending", documentNumber: "합성-전표-대기", amountIncomplete: false },
+        { orderId: "synthetic-payment-confirmed", amount: 22000, unpaid: 0, status: "confirmed", documentNumber: "합성-전표-입금", amountIncomplete: false },
+      ] };
+      if (params.payment === "error") { paymentSummary = null; paymentError = true; }
+      if (params.payment === "empty") { orders = []; paymentSummary = { month: "2099-01", orderTotal: 0, unpaidTotal: 0, amountIncomplete: false, orders: [] }; }
+    }
     else if (fixture) orders = [{ id: "synthetic-order", delivery_date: "2099-01-02", status: "submitted", known_total: selected === memberAccounts[0] ? 11100 : 22200, submitted_at: "2099-01-01T00:00:00Z", has_market_price: false }];
     else {
       try { orders = await listStorePortalOrders(selected, historyDetails); } catch { historyError = true; }
+      if (paymentEnabled && !historyError) {
+        try { paymentSummary = await readStorePaymentStatus(selected, orders); } catch { paymentError = true; }
+      }
     }
   }
   // Only documents already visible to the selected member can be embedded.
@@ -191,7 +213,7 @@ export default async function StorePage({ searchParams }: {
     key={selected ? keyOf(selected) : "choose"} account={selected} view={view} stores={stores}
     deliveryPhotosEnabled={Boolean(selected && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", selected.companyId))}
     menu={STORE_VIEWS.map(value => storeHref(value, selected))}
-    orders={orders} historyError={historyError} historyDetails={historyDetails} documentView={documentView}
+    orders={orders} historyError={historyError} historyDetails={historyDetails} paymentSummary={paymentSummary} paymentError={paymentError} documentView={documentView}
     unifiedMobileShell={unifiedMobileShell} home={<>
       {selected && relation && !relation.confirmed && <StoreRelationPreview companyName={(selected as StorePortalAccount).companyName} products={relation.products ?? []} />}
       {selected && PriceSearch && <PriceSearch companyId={selected.companyId} storeAccountId={selected.storeAccountId}

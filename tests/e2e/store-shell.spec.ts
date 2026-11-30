@@ -240,6 +240,29 @@ for (const width of [1440, 390]) {
 }
 
 // S-6 uses synthetic order snapshots and keeps the self-order switch off.
+for (const width of [1440, 390]) test(`R23 store postpayment summary at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await page.goto("/store?fixture=s23-payment&view=history");
+  const panel = page.getByRole("region", { name: "후결제 현황" });
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("이번 달 주문 합계33,000원");
+  await expect(panel).toContainText("이번 달 미결제 합계11,000원");
+  await expect(panel.getByText("결제 대기", { exact: true })).toHaveCount(1);
+  await expect(panel.getByText("입금 확인", { exact: true })).toHaveCount(1);
+  await panel.getByText("전표 보기 · 합성-전표-입금").click();
+  await expect(panel.getByText("합성 대파")).toBeVisible();
+  await expect(panel).not.toContainText("매입가");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`R23-payment-${width}.png`) });
+});
+
+test("R23 payment summary has empty and failure states", async ({ page }) => {
+  await page.goto("/store?fixture=s23-payment&view=history&payment=empty");
+  await expect(page.getByRole("region", { name: "후결제 현황" })).toContainText("표시할 주문이 없습니다.");
+  await page.goto("/store?fixture=s23-payment&view=history&payment=error");
+  await expect(page.getByText("결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")).toBeVisible();
+});
+
 for (const width of [1440, 390]) {
   test(`S-6 order history shows archived lines at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
