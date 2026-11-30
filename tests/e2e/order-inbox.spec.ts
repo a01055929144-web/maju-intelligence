@@ -45,8 +45,8 @@ for (const width of [1440, 390]) test(`F3 quantity hold accelerates, cancels and
   await page.goto("/orders");
   await page.getByRole("button", { name: "합성 가속 매장", exact: true }).click();
   await pick();
-  const quantity = page.getByLabel("합성 양파 수량", { exact: true });
-  const plus = page.getByRole("button", { name: "합성 양파 수량 늘리기", exact: true });
+  const quantity = page.getByLabel("합성 양파 수량");
+  const plus = page.getByRole("button", { name: "수량 늘리기 · 합성 양파", exact: true });
   await expect(plus).toHaveCount(0); // OFF retains the existing single direct input.
   await quantity.fill("0.7"); await expect(quantity).toHaveValue("0.7");
   enabled = true;
@@ -78,7 +78,7 @@ for (const width of [1440, 390]) test(`F3 quantity hold accelerates, cancels and
   await page.mouse.up(); await page.clock.runFor(800); await expect(quantity).toHaveValue(blurred);
   await plus.focus(); await page.keyboard.press("Enter");
   await expect(quantity).toHaveValue(String(Number(blurred) + 1));
-  await quantity.fill("1"); await page.getByRole("button", { name: "합성 양파 수량 줄이기", exact: true }).click();
+  await quantity.fill("1"); await page.getByRole("button", { name: "수량 줄이기 · 합성 양파", exact: true }).click();
   await expect(quantity).toHaveCount(0);
   await page.getByRole("button", { name: "담기", exact: true }).click();
   await quantity.fill("0"); await quantity.press("Tab"); await expect(quantity).toHaveCount(0);

@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { SearchInput } from "@/components/ui/search-input";
 import { QuantityStepButton } from "@/components/ui/quantity-step-button";
 import { stepOrderQuantity } from "@/domains/order/quantity-step";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Download, Pin, Printer, RotateCcw, Settings2 } from "lucide-react";
 import { gridTsv, moveGridCell, nextEditableCell, parseEditorNumber, rangeKeys, type GridCell, type GridMoveKey } from "@/lib/common-data-table";
 import { autoHiddenKeys, BULK_BATCH_SIZE, chunk, shortenCategoryPath, COMMON_TABLE_PAGE_SIZES, countByKey, downloadableColumns, matchesQuery, COMMON_COLUMN_DRAG_MIN_PX, dragBoundary, normalizeColumnState, PAGE_SIZE_ALL, pctsFromPx, pickPageSize, redistributePct, rowNumber, setColumnWidth, VIRTUAL_THRESHOLD, visibleRange, type CommonColumnState } from "@/lib/common-data-table";
@@ -43,6 +43,7 @@ export type CommonTableColumn<Row> = {
 
 function NumberCellInput<Row>({ column, row }: { column: CommonTableColumn<Row> & { editor: NonNullable<CommonTableColumn<Row>["editor"]> }; row: Row }) {
   const editor = column.editor;
+  const descriptionId = useId();
   const raw = column.value(row);
   const shown = raw === null || raw === undefined ? "" : String(raw);
   const [draft, setDraft] = useState(shown);
@@ -63,9 +64,10 @@ function NumberCellInput<Row>({ column, row }: { column: CommonTableColumn<Row> 
     setDraft(shown); editor.onChange(row, next);
   };
   return <div className="flex flex-wrap items-center gap-1">
-    <QuantityStepButton repeatEnabled aria-label={`${editor.ariaLabel(row)} 줄이기`} disabled={editor.disabled?.(row) || !parsed.ok || Number(draft) <= (editor.min ?? 0)} onStep={() => step(-1)} variant="outline">−</QuantityStepButton>
+    <span className="sr-only" id={descriptionId}>{editor.ariaLabel(row)}</span>
+    <QuantityStepButton repeatEnabled aria-label="수량 줄이기" aria-describedby={descriptionId} disabled={editor.disabled?.(row) || !parsed.ok || Number(draft) <= (editor.min ?? 0)} onStep={() => step(-1)} variant="outline">−</QuantityStepButton>
     {input}
-    <QuantityStepButton repeatEnabled aria-label={`${editor.ariaLabel(row)} 늘리기`} disabled={editor.disabled?.(row) || !parsed.ok || Number(draft) >= (editor.max ?? 100000)} onStep={() => step(1)} variant="outline">＋</QuantityStepButton>
+    <QuantityStepButton repeatEnabled aria-label="수량 늘리기" aria-describedby={descriptionId} disabled={editor.disabled?.(row) || !parsed.ok || Number(draft) >= (editor.max ?? 100000)} onStep={() => step(1)} variant="outline">＋</QuantityStepButton>
   </div>;
 }
 

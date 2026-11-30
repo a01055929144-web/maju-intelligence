@@ -41,9 +41,11 @@ it("공용 표: totalNote는 합계 줄이 없으면 나오지 않고, editor �
 it("quantity steppers are opt-in, preserve one direct input and inherit the disabled boundary", () => {
   const opts = (enabled: boolean) => columns.map(column => column.editor ? { ...column, editor: { ...column.editor, stepper: enabled, disabled: () => true } } : column);
   const html = (enabled: boolean) => renderToStaticMarkup(<CommonDataTable columns={opts(enabled)} rowKey={row => row.id} rows={rows.slice(0, 1)} selectable={false} settingsKey="test:quantity-stepper" />);
-  expect(html(false)).not.toContain('aria-label="가짜상품A 수량 늘리기"');
-  expect(html(true)).toContain('aria-label="가짜상품A 수량 늘리기"');
-  expect(html(true)).toContain('aria-label="가짜상품A 수량 줄이기"');
+  expect(html(false)).not.toContain('aria-label="수량 늘리기"');
+  expect(html(true)).toContain('aria-label="수량 늘리기"');
+  expect(html(true)).toContain("aria-describedby=");
+  expect(html(true)).not.toContain('aria-label="가짜상품A 수량 늘리기"');
+  expect(html(true)).toContain('aria-label="수량 줄이기"');
   expect(html(true).match(/aria-label="가짜상품A 수량"/g)).toHaveLength(1);
   expect(html(true).match(/disabled=""/g)?.length).toBeGreaterThanOrEqual(3);
 });
