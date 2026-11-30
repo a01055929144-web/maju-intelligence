@@ -63,6 +63,8 @@ export function CommonDataTable<Row>({
   error,
   filename = "목록.csv",
   exportAllColumns = false,
+  exportOverride,
+  printOverride,
   loading = false,
   groupBy,
   pageSizeMode = "list",
@@ -89,6 +91,9 @@ export function CommonDataTable<Row>({
   filename?: string;
   /** 선택 내려받기에 화면에서 숨긴 열까지 포함한다. */
   exportAllColumns?: boolean;
+  /** 주면 기본 CSV 내려받기·브라우저 인쇄 대신 이 동작을 쓴다(CSV 버튼은 숨김). 선택한 줄이 있으면 그 줄, 없으면 걸러진 전체를 넘긴다. */
+  exportOverride?: { onExport: (rows: Row[]) => void | Promise<void>; selectedLabel?: string };
+  printOverride?: { label: string; onPrint: (rows: Row[]) => void | Promise<void> };
   loading?: boolean;
   /** 오류 칸의 "다시 시도" 버튼. 안 주면 버튼 없이 오류 문구만. */
   onRetry?: () => void;
@@ -320,6 +325,10 @@ export function CommonDataTable<Row>({
     setFailedKeys(failed); setProgress({ label, done, total: keys.length, running: false });
   }
 
+  const rowsFor = (onlySelected: boolean) => (onlySelected && selection ? sortedRows.filter((row) => selection.selected.has(rowKey(row))) : sortedRows);
+  const exportClick = (onlySelected: boolean) => (exportOverride ? void exportOverride.onExport(rowsFor(onlySelected)) : downloadCsv(onlySelected));
+  const printClick = (onlySelected: boolean) => (printOverride ? void printOverride.onPrint(rowsFor(onlySelected)) : window.print());
+  const printLabel = printOverride?.label ?? "인쇄";
   function downloadCsv(onlySelected = false) {
     const escape = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
     const numberOf = new Map(sortedRows.map((row, index) => [rowKey(row), index + 1]));
@@ -472,8 +481,8 @@ export function CommonDataTable<Row>({
       <label className="flex items-center gap-2 text-xs font-bold text-slate-600">보기 <select className="rounded-md border border-slate-200 bg-white px-2 py-1" value={pageSize} onChange={(event) => { const size = Number(event.target.value); setPageSize(size); setPage(1); try { localStorage.setItem(`${storageKey}:size`, JSON.stringify(size)); } catch { /* private browsing */ } }}>{pageSizes.map((size) => <option key={size} value={size}>{size === PAGE_SIZE_ALL ? "전체" : `${size}개`}</option>)}</select>{autoHidden.length ? <span className="ml-2 font-medium text-slate-500">열 {autoHidden.length}개 숨김 · <button className="font-bold text-teal-700 underline" onClick={() => setEditorOpen(true)} type="button">열 편집</button></span> : null}</label>
       <div className="flex flex-wrap gap-2">
         <div aria-label="줄 높이" className="inline-flex overflow-hidden rounded-md border border-slate-300 text-xs font-bold" role="group">{(["보통", "촘촘"] as const).map((label) => { const on = (label === "촘촘") === compact; return <button aria-pressed={on} className={`h-9 px-3 ${on ? "bg-slate-800 text-white" : "bg-white text-slate-600"}`} key={label} onClick={() => { setCompact(label === "촘촘"); try { localStorage.setItem(`${storageKey}:density`, label === "촘촘" ? "compact" : "normal"); } catch { /* private browsing */ } }} type="button">{label}</button>; })}</div>
-        <button className="maju-button-secondary h-9 text-xs" onClick={() => downloadCsv()} type="button"><Download className="h-3.5 w-3.5" /> 엑셀 내려받기</button>
-        <button className="maju-button-secondary h-9 text-xs" onClick={() => window.print()} type="button"><Printer className="h-3.5 w-3.5" /> 인쇄</button>
+        <button className="maju-button-secondary h-9 text-xs" onClick={() => exportClick(false)} type="button"><Download className="h-3.5 w-3.5" /> 엑셀 내려받기</button>
+        <button className="maju-button-secondary h-9 text-xs" onClick={() => printClick(false)} type="button"><Printer className="h-3.5 w-3.5" /> {printLabel}</button>
         <button className="maju-button-secondary h-9 text-xs" onClick={() => setEditorOpen((value) => !value)} type="button"><Settings2 className="h-3.5 w-3.5" /> 열 편집</button>
       </div>
     </div>
@@ -486,8 +495,8 @@ export function CommonDataTable<Row>({
     </div> : null}
     {internalSelection && selection && selection.selected.size ? <div aria-label="일괄 도구" className="common-data-table-tools flex flex-wrap items-center gap-2 border-b border-teal-300 bg-teal-50 px-3 py-2 text-sm" role="group">
       <b>선택 {selection.selected.size.toLocaleString("ko-KR")}개<span className="ml-1 text-xs font-normal text-slate-600">(걸러진 {sortedRows.length.toLocaleString("ko-KR")}줄 중)</span></b>
-      <button className="maju-button-secondary h-8 text-xs" onClick={() => downloadCsv(true)} type="button"><Download className="h-3.5 w-3.5" /> {exportAllColumns ? "선택 엑셀 · 전체 열" : "엑셀 내려받기"}</button>
-      <button className="maju-button-secondary h-8 text-xs" onClick={() => window.print()} type="button"><Printer className="h-3.5 w-3.5" /> 인쇄</button>
+      <button className="maju-button-secondary h-8 text-xs" onClick={() => exportClick(true)} type="button"><Download className="h-3.5 w-3.5" /> {exportOverride ? exportOverride.selectedLabel ?? "선택 엑셀 내려받기" : exportAllColumns ? "선택 엑셀 · 전체 열" : "엑셀 내려받기"}</button>
+      <button className="maju-button-secondary h-8 text-xs" onClick={() => printClick(true)} type="button"><Printer className="h-3.5 w-3.5" /> {printOverride ? `선택 ${printLabel}` : "인쇄"}</button>
       {(bulkActions ?? []).map((action) => <button className="maju-button-secondary h-8 text-xs" disabled={progress?.running} key={action.label} onClick={() => { const keys = Array.from(selection.selected); if (action.run) void runInBatches(action.label, keys, action.run); else action.onClick?.(keys); }} type="button">{action.label}</button>)}
       {progress ? <span aria-live="polite" className={`text-xs font-bold ${!progress.running && failedKeys.size ? "text-rose-700" : "text-slate-700"}`} role="status">{progress.label}: {progress.total.toLocaleString("ko-KR")}개 중 {progress.done.toLocaleString("ko-KR")}개 {progress.running ? "진행 중" : "완료"}{!progress.running && failedKeys.size ? ` · 실패 ${failedKeys.size.toLocaleString("ko-KR")}개(빨간 줄)` : ""}</span> : null}
       <button className="ml-auto text-xs font-bold text-slate-600 underline" onClick={() => selection.onChange(new Set())} type="button">선택 해제</button>
