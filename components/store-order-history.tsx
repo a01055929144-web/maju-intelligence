@@ -44,7 +44,7 @@ export function StoreOrderHistory({ companyId, deliveryPhotosEnabled = false, or
                 <td className="tabular-nums md:py-2 md:pr-3"><span className="block text-slate-600 md:hidden">금액</span>
                   {formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</td>
                 <td className="font-medium md:py-2"><span className="block font-normal text-slate-600 md:hidden">상태</span>
-                  {storeOrderStatusLabel(order.status)}</td>
+                  {storeOrderStatusLabel(order.status)}{order.updated_at ? ` · ${dateTimeFormat.format(new Date(order.updated_at))}` : ""}</td>
               </tr>
               <tr className="block md:table-row">
                 <td colSpan={5} className="block pb-2 md:table-cell">
