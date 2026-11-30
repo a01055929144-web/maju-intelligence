@@ -297,6 +297,7 @@ test("S-4 desktop opens received documents with industry filters and expiry", as
   await expect(page.getByRole("heading", { name: "받은 단가표", exact: true })).toBeVisible();
   await expect(page.getByText("합성 농산 단가표", { exact: true })).toBeVisible();
   await expect(page.getByText(/8개 품목/)).toBeVisible();
+  await expect(page.getByText(/1일 후 만료 · 단가표가 .*부터 끝납니다/).last()).toBeVisible();
   await expect(page.getByText(/기간 지남 · 유효기간 2000-01-01/)).toBeVisible();
   await expect(page.getByRole("link", { name: "문서 보기" })).toHaveCount(2);
   await expect(page.getByRole("link", { name: "보고 주문" })).toHaveAttribute("href", "/store?view=order#synthetic-s4-valid");
@@ -315,6 +316,7 @@ test("S-4 leaves the mobile member home available", async ({ page }) => {
   await page.goto("/store?fixture=s4-documents");
   await expect(page.getByRole("heading", { name: "받은 단가표", exact: true })).toBeHidden();
   await expect(page.getByRole("heading", { name: "견적서·단가표와 주문" })).toBeVisible();
+  await expect(page.getByText(/1일 후 만료 · .*부터 끝납니다/).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
 });
 

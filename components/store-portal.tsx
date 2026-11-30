@@ -5,9 +5,12 @@ import { storeDirectSignupEnabled } from "@/lib/store/11-store-direct-signup";
 import { StoreDirectSignup } from "./store-direct-signup";
 import { StoreInformationPanel } from "./store-information-panel";
 import { StoreSettlementAccountCard } from "./store-settlement-account-card";
+import { documentExpiryNotice } from "@/domains/pricing/document-expiry";
+import { koreaDay } from "@/domains/pricing/document";
 
 export function StorePortal({ accounts, error = false, fixture, loginEnabled, view = "home", memberView = false, documentHref }: { accounts: StorePortalAccount[] | null; error?: boolean; fixture?: string; loginEnabled: boolean; view?: string; memberView?: boolean; documentHref?: (document: StorePortalAccount["documents"][number]) => string }) {
   const directSignup = storeDirectSignupEnabled() || Boolean(fixture); // fixture는 CI 전용(page.tsx가 CI 픽스처 모드에서만 넘긴다)
+  const today = koreaDay();
   const industries = Array.from(new Set((accounts || []).map((account) => account.businessType).filter(Boolean)));
   return <section className="space-y-4" aria-label="매장 홈">
     <div><h1 className="text-xl font-semibold sm:hidden">MAJU 매장</h1><p className="text-sm text-slate-600">받은 견적서·단가표를 확인하고 주문과 원가관리를 이어가세요.</p></div>
@@ -28,12 +31,15 @@ export function StorePortal({ accounts, error = false, fixture, loginEnabled, vi
           {account.canManageMembers && <Link className="inline-flex min-h-[44px] items-center rounded-lg border px-4" href={`/store/members?${scope}`}>구성원</Link>}
         </div>
         <div><h2 className="font-semibold">견적서·단가표와 주문</h2>
-          {account.documents.length ? <ul className="mt-2 space-y-2">{account.documents.map(document => <li key={document.href}>
+          {account.documents.length ? <ul className="mt-2 space-y-2">{account.documents.map(document => {
+            const expiry = documentExpiryNotice(document.validUntil, today);
+            return <li key={document.href}>
             <Link className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-lg border p-3 underline" href={documentHref?.(document) ?? document.href}>
               <span>{document.kind === "quote" ? "견적서" : "단가표"} · {document.title}{document.industry ? ` · ${document.industry}` : ""}</span>
               <span className="text-sm">{document.canOrder ? "문서 확인·주문" : "문서 확인"}</span>
             </Link>
-          </li>)}</ul> : <p role="status" className="mt-2 text-sm text-slate-600">연결된 문서가 없습니다. 유통사에서 받은 공개 링크를 열거나 담당자에게 문서 공유를 요청해 주세요.</p>}
+            {expiry && ["today", "tomorrow", "soon"].includes(expiry.level) ? <p className="mt-1 text-sm font-semibold text-amber-800" role="status">{expiry.label} · {expiry.endsFrom}부터 끝납니다.</p> : null}
+          </li>})}</ul> : <p role="status" className="mt-2 text-sm text-slate-600">연결된 문서가 없습니다. 유통사에서 받은 공개 링크를 열거나 담당자에게 문서 공유를 요청해 주세요.</p>}
         </div>
       </CardContent></Card>;
     })}

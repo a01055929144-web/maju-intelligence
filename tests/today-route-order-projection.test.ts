@@ -53,6 +53,20 @@ describe("today route order projection", () => {
     expect(manager.groups.at(-1)?.stops[0]).toMatchObject({ id: "customer-new", region: "배정 필요", status: "assignment-required", address: "서울 강남구 2층", orderIds: ["order-new"] });
   });
 
+  it("uses the territory's single active route unit as the next-delivery candidate", () => {
+    const orderRead = buildOrderRouteConsumer({
+      companyId: "company-a", deliveryDate: "2026-12-01", existingCustomerIds: [],
+      candidates: [{ companyId: "company-a", customerId: "customer-new", orderId: "order-new", orderRevision: 1, deliveryDate: "2026-12-01", destination: { customerName: "새 주문 매장", address: "서울 강남구" } }]
+    });
+    const manager = projectOrderRefsOntoExistingRoute(routePlan, orderRead, true, new Map(), {
+      customerTerritoryById: new Map([["customer-new", "territory-a"]]),
+      routeUnits: [{ id: "unit-a", companyId: "company-a", territoryId: "territory-a", territoryName: "동부", name: "동부 1호차", currentVehicleName: "1호차", defaultDriverName: "기사 A", isActive: true, createdAt: "", updatedAt: "" }]
+    });
+    expect(manager.groups.at(-1)?.stops[0]).toMatchObject({
+      id: "customer-new", region: "동부", status: "route-candidate", deliveryDriver: "기사 A", deliveryVehicle: "1호차"
+    });
+  });
+
   it("does no read and returns the original route while the company rollout is off", async () => {
     const request = vi.fn();
     const result = await loadTodayRouteOrderProjection("company-a", routePlan, "2026-11-08", request);
@@ -92,6 +106,22 @@ describe("today route order projection", () => {
       id: "customer-old", orderIds: ["received-old"], orderDeliveryDates: { "received-old": "2026-11-07" }, status: "assignment-required"
     })]);
     expect(request.mock.calls[0][0]).toContain("status=in.(received,in_delivery)");
+  });
+
+  it("selects the earliest upcoming delivery date when the dashboard date is omitted", async () => {
+    vi.stubEnv("FEATURE_STAGE_D_ORDER_IDS_COMPANY_IDS", "company-a");
+    const request = vi.fn(async <T>(path: string): Promise<T> => {
+      if (path.includes("delivery_date=gte.")) return [{ delivery_date: "2026-12-01" }] as T;
+      if (path.startsWith("store_orders")) return [{
+        id: "order-next", company_id: "company-a", customer_id: "customer-next", delivery_date: "2026-12-01", revision: 1, status: "received",
+        delivery_customer_name_snapshot: "다음 배송 매장", delivery_address_snapshot: "서울", delivery_address_detail_snapshot: null,
+        delivery_recipient_phone_snapshot: null, delivery_loading_position_snapshot: null
+      }] as T;
+      return [] as T;
+    });
+    const result = await loadTodayRouteOrderProjection("company-a", routePlan, undefined, request, { includeUnassigned: true });
+    expect(result.routePlan.groups.at(-1)?.stops[0]).toMatchObject({ id: "customer-next", orderDeliveryDates: { "order-next": "2026-12-01" } });
+    expect(request.mock.calls[1][0]).toContain("delivery_date=lte.2026-12-01");
   });
 
   it("keeps the projected manual route but exposes a completion-history permission error", async () => {
