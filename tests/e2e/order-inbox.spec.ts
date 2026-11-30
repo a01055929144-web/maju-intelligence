@@ -48,7 +48,7 @@ for (const width of [1440, 390]) test(`order inbox filters, expands and confirms
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await expect(page.getByLabel("보기").locator("option")).toHaveText(["50개", "100개", "300개", "500개"]);
   await page.getByLabel("줄 선택").first().check();
-  await expect(page.getByRole("button", { name: "선택 엑셀 · 전체 열" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "선택 주문 엑셀" })).toBeVisible();
   await page.getByRole("button", { name: "선택 해제" }).click();
 
   await page.getByText("2개 품목 · 배송지·주문자").first().click();
@@ -176,7 +176,7 @@ for (const width of [1440, 390]) test(`F5 downloads a two-sheet workbook (summar
   await page.route("**/api/orders*", (route) => route.fulfill({ json: { items: [mk("o1", "합성 홍곱창 1호"), mk("o2", "합성 홍곱창 2호")], statusCounts: { submitted: 2 }, hasMore: false } }));
   await page.goto("/orders");
   await expect(page.getByText("합성 홍곱창 1호", { exact: true })).toBeVisible();
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /엑셀 내려받기 \(요약 \+ 품목 상세\)/ }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "엑셀 내려받기", exact: true }).click()]);
   expect(download.suggestedFilename()).toMatch(/^주문목록_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.xlsx$/);
   const XLSX = await import("xlsx");
   const book = XLSX.read(await (await import("node:fs/promises")).readFile((await download.path())!));
@@ -185,6 +185,33 @@ for (const width of [1440, 390]) test(`F5 downloads a two-sheet workbook (summar
   const detail = XLSX.utils.sheet_to_json<Record<string, unknown>>(book.Sheets["품목 상세"]);
   expect(detail).toHaveLength(10);
   expect(detail[0]["요청사항"]).toBe("상태 확인 부탁");
+  expect(typeof detail[0]["단가"]).toBe("number");   // 금액은 숫자 셀
+  expect(detail[0]["단가"]).toBe(2000);
   expect(Object.keys(detail[0]).some((key) => /매입|원가/.test(key))).toBe(false);
   await expect(page.getByText("2건·10품목을 내려받았습니다.")).toBeVisible();
+  // 기본 CSV 버튼은 없다(엑셀 하나로 통일)
+  await expect(page.getByRole("button", { name: "엑셀 내려받기", exact: true })).toHaveCount(1);
+  // 선택한 주문만: 1건·5품목
+  await page.getByLabel("줄 선택").first().check();
+  const [selected] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "선택 주문 엑셀" }).click()]);
+  const selectedBook = XLSX.read(await (await import("node:fs/promises")).readFile((await selected.path())!));
+  expect(XLSX.utils.sheet_to_json(selectedBook.Sheets["주문 요약"])).toHaveLength(1);
+  expect(XLSX.utils.sheet_to_json(selectedBook.Sheets["품목 상세"])).toHaveLength(5);
+});
+
+for (const width of [1440, 390]) test(`주문서 인쇄: 주문당 1장·A4 세로·매입가 없음 at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const mk = (id: string, name: string) => ({ ...order(id, name), hasMarketPrice: false, loadingPosition: "뒷문 냉장고 옆", recipientPhoneLast4: "5678", lines: Array.from({ length: 3 }, (_, index) => ({ id: `${id}-l${index}`, memo: index === 0 ? "상태 확인 <부탁>" : "", name: `합성 품목${index}`, spec: "1kg", unit: "박스",
+    quantity: index + 1, unitPrice: 2000, supply: 2000, tax: 200, total: 2200, marketPrice: false, promotion: false })) });
+  await page.route("**/api/orders*", (route) => route.fulfill({ json: { items: [mk("o1", "합성 홍곱창 1호"), mk("o2", "합성 홍곱창 2호")], statusCounts: { submitted: 2 }, hasMore: false } }));
+  await page.goto("/orders");
+  await expect(page.getByText("합성 홍곱창 1호", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "주문서 인쇄", exact: true }).click();
+  const html = (await page.locator('iframe[title="주문서 인쇄"]').getAttribute("srcdoc"))!;
+  expect(html.match(/class="order"/g)).toHaveLength(2);   // 주문 2건 = 2장
+  expect(html).toContain("size:A4 portrait");
+  for (const word of ["합성 홍곱창 1호", "뒷문 냉장고 옆", "끝 4자리 5678", "합성 품목2", "공급가", "세액", "합계"]) expect(html).toContain(word);
+  expect(html).toContain("상태 확인 &lt;부탁&gt;");   // HTML 이스케이프
+  expect(html).not.toMatch(/매입|원가/);
 });

@@ -13,6 +13,7 @@ import { OrderDeliveryPhotos } from "./order-delivery-photos";
 import { Dialog } from "./ui/dialog";
 import { OrderAddLines } from "./order-add-lines";
 import { buildOrderExportSheets } from "../domains/order/order-export";
+import { buildOrderPrintHtml } from "../domains/order/order-print";
 
 type Line = { id?: string; memo?: string; name: string; spec: string; unit: string; quantity: number; unitPrice: number | null; supply: number | null; tax: number | null; total: number | null; marketPrice: boolean; promotion: boolean };
 type Order = {
@@ -194,21 +195,37 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
     setFrom(range.from); setTo(range.to); setPage(1);
   }
 
-  // F5: 지금 불러온 주문(필터·기간 그대로)을 엑셀 2시트로: 주문 요약 + 품목 상세. 매입가는 없다.
-  async function downloadWorkbook() {
-    if (!orders?.length) { setNotice("내려받을 주문이 없습니다."); return; }
-    const { summary, detail } = buildOrderExportSheets(orders.map((order) => {
-      const author = new Map((order.lineActivity ?? []).map((item) => [item.lineId, item.addedBy]));
-      return { ...order, lines: order.lines.map((line) => ({ ...line, addedBy: line.id ? author.get(line.id) : undefined })) };
-    }));
+  // F5: 선택한 주문(없으면 현재 필터로 불러온 주문 전체)을 엑셀 2시트로: 주문 요약 + 품목 상세. 매입가는 없다. 금액·수량은 숫자 셀.
+  const withAuthors = (rows: Order[]) => rows.map((order) => {
+    const author = new Map((order.lineActivity ?? []).map((item) => [item.lineId, item.addedBy]));
+    return { ...order, lines: order.lines.map((line) => ({ ...line, addedBy: line.id ? author.get(line.id) : undefined })) };
+  });
+  async function downloadWorkbook(rows: Order[]) {
+    if (!rows.length) { setNotice("내려받을 주문이 없습니다."); return; }
+    const { summary, detail } = buildOrderExportSheets(withAuthors(rows));
     const XLSX = await import("xlsx");
     const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(summary), "주문 요약");
-    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(detail), "품목 상세");
+    for (const [name, cells] of [["주문 요약", summary], ["품목 상세", detail]] as const) {
+      const sheet = XLSX.utils.aoa_to_sheet(cells);
+      sheet["!cols"] = cells[0].map((_, column) => ({ wch: Math.min(40, Math.max(8, ...cells.map((row) => String(row[column] ?? "").length + 2))) }));
+      for (const [address, cell] of Object.entries(sheet)) if (!address.startsWith("!") && typeof (cell as { v?: unknown }).v === "number") (cell as { z?: string }).z = "#,##0.###";
+      XLSX.utils.book_append_sheet(book, sheet, name);
+    }
     const url = URL.createObjectURL(new Blob([XLSX.write(book, { type: "array", bookType: "xlsx" })]));
     const link = document.createElement("a"); link.href = url; link.download = `주문목록_${from}_${to}.xlsx`; link.click(); URL.revokeObjectURL(url);
-    const count = `${orders.length}건·${detail.length - 1}품목을 내려받았습니다.`;
-    setNotice(hasMore || page > 1 ? `이 쪽의 ${count} 다른 쪽 주문은 포함되지 않았습니다.` : count);
+    const count = `${rows.length}건·${detail.length - 1}품목을 내려받았습니다.`;
+    setNotice((hasMore || page > 1) && rows.length === orders?.length ? `이 쪽의 ${count} 다른 쪽 주문은 포함되지 않았습니다.` : count);
+  }
+  // 주문서 인쇄: 주문 1건 = A4 세로 1장(보이지 않는 iframe에서 인쇄 창을 연다).
+  function printOrders(rows: Order[]) {
+    if (!rows.length) { setNotice("인쇄할 주문이 없습니다."); return; }
+    const frame = document.createElement("iframe");
+    frame.title = "주문서 인쇄"; frame.setAttribute("aria-hidden", "true");
+    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    frame.srcdoc = buildOrderPrintHtml(withAuthors(rows));
+    frame.onload = () => { frame.contentWindow?.focus(); frame.contentWindow?.print(); window.setTimeout(() => frame.remove(), 120_000); };
+    document.body.appendChild(frame);
+    setNotice(`주문서 ${rows.length}장(주문당 1장, A4 세로)을 인쇄 창으로 보냈습니다.`);
   }
 
   const columns: CommonTableColumn<Order>[] = [
@@ -262,7 +279,6 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
   return <section className="space-y-4">
     {!preview ? <StoreNotificationSettings /> : null}
     {fulfillmentEnabled ? <div className="flex justify-end"><a className="maju-button-secondary min-h-11" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>출고 준비·인쇄</a></div> : null}
-    {listExportEnabled ? <div className="flex justify-end"><Button className="min-h-11" onClick={() => void downloadWorkbook()} variant="outline">엑셀 내려받기 (요약 + 품목 상세)</Button></div> : null}
     <div aria-label="주문 상태" className="flex gap-2 overflow-x-auto pb-1" role="tablist">
       {["all", ...STORE_ORDER_STATUSES].map((key) => <Button aria-selected={status === key} className="min-h-11 shrink-0" key={key} onClick={() => { setStatus(key); setPage(1); }} role="tab" size="sm" variant={status === key ? "default" : "outline"}>
         {key === "all" ? "전체" : key === "submitted" ? `새 주문 ${statusCounts.submitted || 0}` : storeOrderStatusLabel(key)}
@@ -301,7 +317,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
     </div> : null}
     {error ? <ErrorState message={error} onRetry={() => void load()} /> : orders === null ? <LoadingState label="주문을 불러오는 중입니다..." /> :
       <CommonDataTable columns={columns} emptyMessage={storeName ? "검색한 매장의 주문이 없습니다." : status === "all" ? "최근 30일 주문이 없습니다." : "이 상태의 주문이 없습니다."}
-        exportAllColumns={listExportEnabled} filename="주문목록.csv" pageSizeMode={listExportEnabled ? "order" : "list"} phoneCards={listExportEnabled}
+        exportAllColumns={listExportEnabled} exportOverride={listExportEnabled ? { onExport: downloadWorkbook, selectedLabel: "선택 주문 엑셀" } : undefined} printOverride={listExportEnabled ? { label: "주문서 인쇄", onPrint: printOrders } : undefined} filename="주문목록.csv" pageSizeMode={listExportEnabled ? "order" : "list"} phoneCards={listExportEnabled}
         rowKey={(row) => row.id} rows={orders} settingsKey={`orders:${companyId}`} />}
     {(page > 1 || hasMore) && <div className="flex justify-center gap-2">
       <Button disabled={page === 1} onClick={() => setPage(page - 1)} variant="outline">이전</Button>
