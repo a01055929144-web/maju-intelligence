@@ -251,3 +251,18 @@ for (const width of [1440, 390]) test(`X4·X5 오늘 할 일 요약·다음 할 
   await page.getByRole("button", { name: "합성 확인된 매장" }).click();
   await expect(page.getByTestId("next-action")).toContainText("출고 준비");
 });
+
+for (const width of [1440, 390]) test(`U8 상태 이력에 확인·재확인 요청이 보인다 at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const reopened = { ...order("o9", "합성 재확인 매장", 3), status: "received", updatedAt: "2026-11-10T05:00:00Z", needsReconfirm: false,
+    history: [{ kind: "reopened", by: "합성 직원 · 직원", at: "2026-11-10T03:00:00Z", detail: {} }] };
+  await page.route("**/api/orders?*", (route) => route.fulfill({ json: { items: [reopened], statusCounts: { received: 1 }, hasMore: false } }));
+  await page.goto("/orders");
+  await page.getByRole("button", { name: "합성 재확인 매장" }).click();
+  const timeline = page.getByTestId("status-timeline");
+  await expect(timeline.getByRole("listitem")).toHaveCount(3);
+  await expect(timeline).toContainText("접수됨");
+  await expect(timeline).toContainText("재확인 요청");
+  await expect(timeline).toContainText("확인됨");
+});
