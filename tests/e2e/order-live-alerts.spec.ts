@@ -49,7 +49,7 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts").notifications)).toBe(1);
   event++; // A reopened order can arrive while pending count stays unchanged.
   await page.clock.runFor(15_000);
-  expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts").notifications)).toBe(2);
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "syntheticAlerts").notifications)).toBe(2);
   count = 0;
   await page.clock.runFor(15_000);
   await expect(page).toHaveTitle(/^주문 관리/);
