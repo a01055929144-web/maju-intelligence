@@ -11,8 +11,8 @@ export function nextOrderAction(order: { status: string; storeAccountId: string 
       : { kind: "confirm", label: "확인", hint: "내용을 확인하면 출고 준비로 넘어갑니다." };
   }
   if (order.status === "received") return can.fulfillment && can.confirm
-    ? { kind: "fulfillment", label: "출고 준비로 이동", hint: "출고 준비·인쇄를 마치면 배송 출발을 누르세요." }
-    : { kind: "none", label: "", hint: "확인된 주문입니다." };
+    ? { kind: "fulfillment", label: "출고 준비로 이동", hint: "출고 준비·인쇄를 마치면 배송 출발을 누르세요. 전표는 출고 확정 때 만들어집니다." }
+    : { kind: "none", label: "", hint: "확인된 주문입니다. 전표는 출고 확정 때 만들어집니다." };
   if (order.status === "in_delivery") return { kind: "none", label: "", hint: "배송 완료는 기사 화면에서 코스·증빙과 함께 처리합니다." };
   if (order.status === "delivered") return { kind: "none", label: "", hint: "배송이 완료된 주문입니다." };
   return { kind: "none", label: "", hint: order.status === "cancelled" ? "취소된 주문입니다." : "" };

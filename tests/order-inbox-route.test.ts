@@ -326,3 +326,36 @@ describe("CX-157b customer add lines API", () => {
     expect(mocks.supabase).not.toHaveBeenCalled();
   });
 });
+
+describe("N2 customer completes delivery API", () => {
+  const key = "00000000-0000-4000-8000-0000000000dd";
+  const done = (body: Record<string, unknown> = {}) => POST(new NextRequest("http://localhost/api/orders", {
+    method: "POST", body: JSON.stringify({ action: "complete_delivery", orderId, revision: 2, idempotencyKey: key, reason: "전화 주문으로 직접 배송", completedAt: "2026-11-27T05:00:00+09:00", ...body }),
+  }));
+  beforeEach(() => { vi.stubEnv("FEATURE_STORE_ONE_ORDER_PER_DAY_COMPANY_IDS", companyId); mocks.manage.mockReturnValue(true); mocks.auth.mockResolvedValue(customer); mocks.supabase.mockReset(); });
+  afterEach(() => vi.unstubAllEnvs());
+  it("calls the DB function once with reason, time, key and actor", async () => {
+    mocks.supabase.mockResolvedValueOnce({ id: orderId, status: "delivered", revision: 3 });
+    const response = await done();
+    expect(response.status).toBe(200);
+    const [path, init] = mocks.supabase.mock.calls[0];
+    expect(path).toBe("rpc/customer_complete_store_order_v1");
+    expect(JSON.parse(init.body)).toMatchObject({ p_company: companyId, p_order: orderId, p_expected_revision: 2, p_reason: "전화 주문으로 직접 배송", p_idempotency_key: key, p_completed_at: "2026-11-26T20:00:00.000Z" });
+  });
+  it("rejects missing reason / bad time before the DB, 503 when the function is not applied, plain Korean for DB codes", async () => {
+    expect((await done({ reason: " " })).status).toBe(400);
+    expect((await done({ completedAt: "not-a-date" })).status).toBe(400);
+    expect(mocks.supabase).not.toHaveBeenCalled();
+    mocks.supabase.mockRejectedValueOnce(new Error("PGRST202 Could not find the function public.customer_complete_store_order_v1"));
+    expect((await done()).status).toBe(503);
+    mocks.supabase.mockRejectedValueOnce(new Error("order_complete_not_confirmed"));
+    const response = await done();
+    expect(response.status).toBe(409);
+    expect((await response.json()).message).toContain("먼저");
+  });
+  it("needs the order-management role", async () => {
+    mocks.manage.mockReturnValue(false);
+    expect((await done()).status).toBe(403);
+    expect(mocks.supabase).not.toHaveBeenCalled();
+  });
+});

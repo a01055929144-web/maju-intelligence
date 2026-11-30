@@ -536,6 +536,8 @@ end $$;
 
 -- (8e) R23-b 배송지 스냅샷(같은 DB·실제 엔진에서 적용·시험·백필·down까지)
 \ir store-delivery-snapshot-r23b.pg17.test.sql
+-- (8f) N2 고객사 수동 배송 완료(CX-157b 위에서 적용·시험·down)
+\ir store-order-manual-complete-n2.pg17.test.sql
 
 -- (9) 권한과 down 가드
 do $$ begin

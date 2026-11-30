@@ -266,3 +266,29 @@ for (const width of [1440, 390]) test(`U8 상태 이력에 확인·재확인 요
   await expect(timeline).toContainText("재확인 요청");
   await expect(timeline).toContainText("확인됨");
 });
+
+for (const width of [1440, 390]) test(`N2 고객사가 확인된 지난 주문을 배송 완료 처리 at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const posts: Array<Record<string, unknown>> = [];
+  const old = { ...order("o7", "합성 지난 배송 매장", 2), status: "received", deliveryDate: "2026-11-27", needsReconfirm: false };
+  await page.route("**/api/orders", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { result: { id: "o7", status: "delivered", revision: 3 } } });
+  });
+  await page.route("**/api/orders?*", (route) => route.fulfill({ json: { items: [old], statusCounts: { received: 1 }, hasMore: false } }));
+  await page.goto("/orders");
+  await expect(page.getByTestId("overdue-complete")).toContainText("완료 처리 필요 1건");
+  await page.getByRole("button", { name: "합성 지난 배송 매장" }).click();
+  await expect(page.getByTestId("next-action")).toContainText("전표는 출고 확정 때 만들어집니다");
+  await page.getByRole("button", { name: "배송 완료 처리", exact: true }).click();
+  await page.getByRole("button", { name: "배송 완료로 처리" }).click();
+  await expect(page.getByRole("alert")).toContainText("사유를 2자 이상");
+  await page.getByLabel("사유(필수)").fill("전화 주문으로 직접 배송");
+  await page.getByRole("button", { name: "배송 완료로 처리" }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({ action: "complete_delivery", orderId: "o7", revision: 2, reason: "전화 주문으로 직접 배송" });
+  expect(String(posts[0].idempotencyKey)).toMatch(/^[0-9a-f-]{36}$/);
+  await expect(page.getByText("배송 완료로 처리했습니다.")).toBeVisible();
+});
