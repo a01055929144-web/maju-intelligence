@@ -31,6 +31,8 @@ const dependencies: Record<string, unknown> = {
   "@/components/store-portal": { StorePortal: () => null },
   "@/components/store-relation-preview": { StoreRelationPreview: () => null },
   "@/lib/store/07-store-activity": { recordStoreActivity: async () => undefined, relationHomeEnabled: () => false },
+  "@/domains/order/order-cutoff-guidance": { orderCutoffGuidance: () => ({ open: false, message: "" }) },
+  "@/domains/order/store-home-order-summary": { storeHomeOrderSummary: () => null },
   "@/domains/organization/store-cost-access": accessRules,
 };
 const compiled = ts.transpileModule(readFileSync("app/store/page.tsx", "utf8"), {

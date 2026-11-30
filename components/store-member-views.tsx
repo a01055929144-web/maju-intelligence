@@ -14,17 +14,19 @@ import { StorePaymentStatusPanel } from "./store-payment-status-panel";
 import type { readStorePaymentStatus } from "@/lib/store/07-store-payment-status";
 import { EmptyState, ErrorState } from "./ui/state";
 import { StoreSettlementAccountCard } from "./store-settlement-account-card";
+import type { storeHomeOrderSummary } from "@/domains/order/store-home-order-summary";
 
 const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" });
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const linkClass = "inline-flex min-h-11 items-center rounded-lg border px-3 underline";
 
-export function StoreMemberViews({ account, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
+export function StoreMemberViews({ account, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
   account?: StorePortalAccount;
   deliveryPhotosEnabled?: boolean;
   documentView?: ReactNode;
   historyError: boolean;
   historyDetails: boolean;
+  homeOrder?: { error: boolean; href: string; cutoffRemaining?: string; summary: ReturnType<typeof storeHomeOrderSummary> };
   paymentSummary?: Awaited<ReturnType<typeof readStorePaymentStatus>>;
   paymentError?: boolean;
   home: ReactNode;
@@ -54,6 +56,15 @@ export function StoreMemberViews({ account, deliveryPhotosEnabled = false, docum
             <p className="text-sm text-slate-600">{account.customerName}</p>
             <h2 className="text-xl font-semibold">{items[current].label}</h2>
           </header>
+          {view === "home" && homeOrder && <Card data-testid="store-home-order-card">
+            <CardHeader><CardTitle>{homeOrder.error ? "주문 현황을 불러오지 못했습니다." : homeOrder.summary
+              ? `내일 배송 주문 ${homeOrder.summary.itemCount}품목 합계 ${formatWon(homeOrder.summary.knownTotal)}${homeOrder.summary.hasMarketPrice ? " + 시가" : ""}${homeOrder.cutoffRemaining ? ` · 마감 ${homeOrder.cutoffRemaining}` : ""}`
+              : "아직 주문 없음"}</CardTitle></CardHeader>
+            <CardContent>{homeOrder.error
+              ? <a className={linkClass} href="/store">다시 시도</a>
+              : <Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={homeOrder.href}>{homeOrder.summary ? "이어서 담기" : "주문하기"}</Link>}
+            </CardContent>
+          </Card>}
           {view === "home" && (documentView ?? home)}
           {view === "order" && (
             <Card>

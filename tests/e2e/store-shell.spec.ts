@@ -320,6 +320,22 @@ test("S-4 leaves the mobile member home available", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
 });
 
+for (const width of [1440, 390]) test(`X8 store home starts with tomorrow order action at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto("/store?fixture=x8-order&view=home");
+  const card = page.getByTestId("store-home-order-card");
+  await expect(card).toContainText("내일 배송 주문 2품목 합계 23,100원 · 마감 5시간");
+  await expect(card.getByRole("link", { name: "이어서 담기" })).toHaveAttribute("href", "/store?view=order#synthetic-s1-order");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test("X8 store home offers ordering when tomorrow is empty", async ({ page }) => {
+  await page.goto("/store?fixture=x8-empty&view=home");
+  const card = page.getByTestId("store-home-order-card");
+  await expect(card).toContainText("아직 주문 없음");
+  await expect(card.getByRole("link", { name: "주문하기" })).toHaveAttribute("href", "/store?view=order#synthetic-s1-order");
+});
+
 for (const width of [1440, 390]) test(`CX-101 shows the account only in signed-in store views at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await page.goto("/store?fixture=s1-single");
