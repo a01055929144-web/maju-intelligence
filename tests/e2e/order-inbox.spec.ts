@@ -216,3 +216,38 @@ for (const width of [1440, 390]) test(`주문서 인쇄: 주문당 1장·A4 세�
   expect(html).not.toMatch(/매입|원가/);
   expect(html).not.toContain("5678");   // 매장 번호는 인쇄하지 않는다
 });
+
+for (const width of [1440, 390]) test(`X4·X5 오늘 할 일 요약·다음 할 일 버튼 하나·상태 색 통일 at ${width}px`, async ({ page }) => {
+  page.setDefaultTimeout(15_000);
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const confirmed = new Set<string>();
+  await page.route("**/api/orders", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const body = route.request().postDataJSON();
+    confirmed.add(body.orderId);
+    return route.fulfill({ json: { order: { id: body.orderId, status: "received", revision: 2 } } });
+  });
+  await page.route("**/api/orders?*", (route) => route.fulfill({ json: { items: [order("o1", "합성 새 주문 매장"), { ...order("o3", "합성 확인된 매장", 2), status: "received" }], statusCounts: { submitted: 3, received: 2, in_delivery: 1 }, hasMore: false } }));
+  await page.goto("/orders");
+  const todo = page.getByTestId("today-todo");
+  await expect(todo).toContainText("오늘 할 일");
+  await expect(todo).toContainText("확인 3");
+  await expect(todo).toContainText("출고 2");
+  await expect(todo).toContainText("배송 1");
+  // 상태 색: 같은 상태는 같은 색 클래스
+  const tones = await page.locator("[data-status]").evaluateAll((nodes) => nodes.map((node) => [node.getAttribute("data-status"), node.className.split(" ").find((name) => name.startsWith("bg-"))]));
+  expect(tones).toContainEqual(["submitted", "bg-amber-100"]);
+  expect(tones).toContainEqual(["received", "bg-sky-100"]);
+  // 새 주문 상세: 다음 할 일 = 확인 하나
+  await page.getByRole("button", { name: "합성 새 주문 매장" }).click();
+  const next = page.getByTestId("next-action");
+  await expect(next).toContainText("다음 할 일");
+  await expect(next.getByRole("button")).toHaveCount(1);
+  await next.getByRole("button", { name: "확인", exact: true }).click();
+  expect(confirmed.has("o1")).toBe(true);
+  await page.getByRole("button", { name: "닫기" }).click();
+  // 확인된 주문 상세: 다음 할 일 = 출고 준비로 (링크)
+  await page.getByRole("button", { name: "합성 확인된 매장" }).click();
+  await expect(page.getByTestId("next-action")).toContainText("출고 준비");
+});
