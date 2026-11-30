@@ -1044,6 +1044,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     () => scopeLeadsByStatus(allLeadsForMap, { showClosed: showClosedLeadsOnMap, showDismissed: showDismissedLeadsOnMap, showRejected: showRejectedLeadsOnMap }),
     [allLeadsForMap, showDismissedLeadsOnMap, showRejectedLeadsOnMap, showClosedLeadsOnMap]
   );
+  const mapLeadStatusScopeLabel = showDismissedLeadsOnMap ? "숨김 리드" : showRejectedLeadsOnMap ? "거절한 리드" : "활성 리드(거절·제외 제외)";
   // 지도 "리드 전체"용 업종 빠른 선택 옵션(개수 많은 순, 상위 12개) — 활성/숨김 범위 기준이라
   // 토글을 바꾸면 옵션 목록도 그 범위에 맞게 갱신됩니다.
   const mapLeadIndustryOptions = useMemo(() => {
@@ -2546,7 +2547,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         ) : null}
         {activeView === "map" && allLeadsLoadState === "ready" && filteredAllLeadsForMap.length > 0 ? (
           <p className="px-3 pb-2 text-xs font-medium text-slate-600" role="status">
-            필터 결과 {mapLeadVisibility.filtered.toLocaleString()}곳 · 지도 표시 {mapLeadVisibility.displayed.toLocaleString()}곳
+            {mapLeadStatusScopeLabel} 기준 · 필터 결과 {mapLeadVisibility.filtered.toLocaleString()}곳 · 지도 표시 {mapLeadVisibility.displayed.toLocaleString()}곳
             {mapLeadVisibility.missingAddress ? ` · 위치 미확인 ${mapLeadVisibility.missingAddress.toLocaleString()}곳` : ""}
             {mapLeadVisibility.missingDate ? ` · 개시일 미확인 ${mapLeadVisibility.missingDate.toLocaleString()}곳` : ""}
             {mapLeadVisibility.outsideRadius ? ` · 반경 밖 ${mapLeadVisibility.outsideRadius.toLocaleString()}곳` : ""}
