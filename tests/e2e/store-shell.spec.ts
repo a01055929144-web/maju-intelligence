@@ -240,7 +240,7 @@ for (const width of [1440, 390]) {
     });
     await page.goto("/store?fixture=s6-history&view=history");
     await expect(page.getByText("2개", { exact: true })).toBeVisible();
-    await expect(page.getByText(/11,100원 \+ 시가/)).toBeVisible();
+    await expect(page.locator("tbody").first().locator("tr").first()).toContainText("11,100원 + 시가");
     await expect(page.getByRole("link", { name: "주문 링크에서 다시 담기" })).toHaveAttribute(
       "href", "/store?view=history#synthetic-s1-order",
     );
