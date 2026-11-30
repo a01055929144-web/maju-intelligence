@@ -41,6 +41,8 @@ export function HomeSalesDashboard({ companyQuery = "", delivery, profileProgres
     ...(taskAccess === "manager" && todayTasks.highInterest > 0 ? [{ count: todayTasks.highInterest, description: "최근 열람이 3회 이상이지만 아직 주문하지 않은 매장", href: "/revenue/pricing/links", icon: MousePointerClick, label: "관심 높음" }] : []),
     ...((taskAccess === "manager" || taskAccess === "sales") && summary.tasks.followUpToday > 0 ? [{ count: summary.tasks.followUpToday, description: "약속한 연락일이 오늘이거나 이미 지난 매장", href: "/mobile/sales#reminders", icon: CalendarClock, label: "오늘 다시 연락할 곳" }] : []),
     ...(taskAccess === "manager" && todayTasks.documentRecalculation > 0 ? [{ count: todayTasks.documentRecalculation, description: "매입가 변경을 반영해 다시 확인해야 하는 문서", href: "/revenue/pricing/documents", icon: FileWarning, label: "다시 계산 필요 문서" }] : []),
+    ...(taskAccess === "manager" && todayTasks.documentExpiryTomorrow > 0 ? [{ count: todayTasks.documentExpiryTomorrow, description: "오늘 또는 1일 뒤 끝나는 게시 단가표", href: "/revenue/pricing/documents", icon: FileWarning, label: "단가표 만료 긴급" }] : []),
+    ...(taskAccess === "manager" && todayTasks.documentExpirySoon > 0 ? [{ count: todayTasks.documentExpirySoon, description: "2~7일 뒤 끝나는 게시 단가표", href: "/revenue/pricing/documents", icon: CalendarClock, label: "단가표 만료 예정" }] : []),
   ];
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">

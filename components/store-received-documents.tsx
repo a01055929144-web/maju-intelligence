@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { StorePortalAccount } from "@/lib/store/07-store-portal";
 import { EmptyState } from "./ui/state";
 import { StoreSettlementAccountCard } from "./store-settlement-account-card";
+import { documentExpiryNotice } from "@/domains/pricing/document-expiry";
 
 type Document = StorePortalAccount["documents"][number];
 
@@ -35,7 +36,8 @@ export function StoreReceivedDocuments({ account, industry, today, cutoff, cartH
         {documents.length ? (
           <ul className="space-y-3">
             {documents.map(document => {
-              const expired = document.validUntil < today;
+              const expiry = documentExpiryNotice(document.validUntil, today);
+              const expired = expiry?.level === "expired";
               return (
                 <li key={document.href} className={`rounded-lg border p-4 ${expired ? "bg-slate-50 text-slate-600" : "bg-white"}`}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -46,6 +48,9 @@ export function StoreReceivedDocuments({ account, industry, today, cutoff, cartH
                         {expired ? "기간 지남 · " : ""}유효기간 {document.validUntil}
                         {document.itemCount === undefined ? "" : ` · ${document.itemCount}개 품목`}
                       </p>
+                      {expiry && ["today", "tomorrow", "soon"].includes(expiry.level) ? <p className="text-sm font-semibold text-amber-800" role="status">
+                        {expiry.label} · 단가표가 {expiry.endsFrom}부터 끝납니다. 새 단가표가 오면 가격이 바뀔 수 있습니다.
+                      </p> : null}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Link className="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-medium text-teal-800"

@@ -10,6 +10,7 @@ import { EmptyState } from "./ui/state";
 import NextLink from "next/link";
 import { copyText as copyToClipboard } from "@/lib/copy-text";
 import { documentOrderQr } from "@/lib/pricing/document-order-qr";
+import { documentExpiryNotice } from "@/domains/pricing/document-expiry";
 
 type Draft = { id: string; content: { title: string }; revision: number };
 type Version = { id: string; version: number; content: { title: string }; publishedAt: string };
@@ -205,7 +206,11 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
     { key: "document", label: "문서", value: (link) => link.kind === "catalog" ? "-" : `${link.documentTitle} v${link.documentVersion ?? ""}`, sortable: true },
     { key: "issued", label: "발행", value: (link) => link.issuedAt, sortable: true, render: (link) => new Date(link.issuedAt).toLocaleDateString("ko-KR") },
     { key: "activity", label: "공유 단계", value: (link) => link.stage, sortable: true, render: (link) => `${link.stage} · 주문 ${link.orderCount}건` },
-    { key: "status", label: "상태", value: (link) => link.revokedAt ? "회수됨" : link.documentValidUntil && link.documentValidUntil < nowDay ? "문서 기간 지남" : "정상", sortable: true },
+    { key: "status", label: "상태", value: (link) => {
+      if (link.revokedAt) return "회수됨";
+      const notice = link.documentValidUntil ? documentExpiryNotice(link.documentValidUntil, nowDay) : null;
+      return notice && notice.level !== "active" ? notice.label : "정상";
+    }, sortable: true },
     { key: "actions", label: "동작", sortable: false, value: () => "", render: (link) => <span className="flex flex-wrap gap-1"><button className="rounded border px-2 py-1" onClick={() => {
         setCreatedUrl(link.url);
         void copyToClipboard(link.url).then((copied) => setMessage(copied ? "매장 링크를 복사했습니다." : "복사 권한이 없어 링크를 복사하지 못했습니다."))

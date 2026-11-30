@@ -10,6 +10,7 @@ import { useConfirm } from "./ui/confirm-dialog";
 import { Notice } from "./ui/notice";
 import { SearchInput } from "./ui/search-input";
 import { EmptyState, ErrorState, LoadingState } from "./ui/state";
+import { documentExpiryNotice } from "@/domains/pricing/document-expiry";
 
 type SheetRow = DocumentDraft & { published: boolean; stale: boolean; status: string };
 type Props = {
@@ -186,9 +187,12 @@ export function PricingDocumentSheets({ companyId, manager, onCreate, onOpen, on
     { key: "monthlySales", label: "이번 달 주문 판매가", value: () => "–" },
     { key: "status", label: "상태", value: (row) => row.status, render: (row) => <span>{row.status}{row.stale ? ` · ${row.recalculation?.changedProductCount}개 품목` : ""}</span> },
     { key: "created", label: "작성일", value: (row) => day(row.updatedAt) },
-    { key: "expires", label: "유효기간", value: (row) => row.content.validUntil },
+    { key: "expires", label: "유효기간", value: (row) => row.content.validUntil, render: (row) => {
+      const notice = documentExpiryNotice(row.content.validUntil, today);
+      return <span>{row.content.validUntil}{notice && notice.level !== "active" ? ` · ${notice.label}` : ""}</span>;
+    } },
     { key: "links", label: "매장 링크(곳·주문·열람)", value: () => "–" },
-  ], [onOpen, selected]);
+  ], [onOpen, selected, today]);
   return <div className="space-y-4" aria-busy={busy}>
     {confirmDialog}
     <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-semibold">견적서·단가표</h1><p className="text-sm text-slate-600">작성한 문서를 고르고 편집하거나 새로 만드세요.</p></div><div className="flex flex-wrap gap-2"><Link className="maju-button-secondary" href="/dashboard/settings/company?tab=order">주문 설정</Link><button className="maju-button-secondary" disabled={!manager || busy} onClick={() => void run(() => priceCommand("restore"))} type="button">직전 변동분 복구</button><button className="maju-button-secondary" disabled={!manager || busy} onClick={() => void run(() => priceCommand("recalculate"))} type="button">변동분 일괄 계산</button><button className="maju-button-primary" onClick={() => onCreate("quote")} type="button">+ 견적서</button>{manager ? <button className="maju-button-primary" onClick={() => onCreate("sheet")} type="button">+ 단가표</button> : null}</div></header>
