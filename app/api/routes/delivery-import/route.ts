@@ -93,7 +93,7 @@ export async function PUT(request: NextRequest) {
   const customerIds = Array.from(new Set(rows.map((row) => row.customerId)));
   const owned = await supabaseRequest<Array<{ id: string }>>(`normalized_customers?select=id&company_id=eq.${scope.companyId}&duplicate_of=is.null&id=in.(${customerIds.join(",")})&limit=${customerIds.length}`);
   if (owned.length !== customerIds.length) return NextResponse.json({ message: "다른 회사 매장이 포함되어 있습니다." }, { status: 403 });
-  const [result] = await supabaseRequest<Array<{ batch_id: string; row_count: number; stop_count: number }>>("rpc/confirm_delivery_route_import", {
+  const [result] = await supabaseRequest<Array<{ result_batch_id: string; result_row_count: number; result_stop_count: number }>>("rpc/confirm_delivery_route_import", {
     method: "POST",
     body: JSON.stringify({
       p_company_id: scope.companyId, p_confirmed_by: scope.customerSession?.userId || "admin", p_confirmations: confirmations,
@@ -108,7 +108,7 @@ export async function PUT(request: NextRequest) {
     })
   });
   if (!result) return NextResponse.json({ message: "업로드와 코스 확정에 실패했습니다." }, { status: 500 });
-  return NextResponse.json({ batchId: result.batch_id, rows: result.row_count, stops: result.stop_count, confirmed: true });
+  return NextResponse.json({ batchId: result.result_batch_id, rows: result.result_row_count, stops: result.result_stop_count, confirmed: true });
 }
 
 export async function PATCH(request: NextRequest) {

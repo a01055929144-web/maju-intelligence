@@ -67,7 +67,7 @@ grant select,insert,update on public.delivery_route_import_batches,public.delive
 create function public.confirm_delivery_route_import(
   p_company_id uuid, p_file_hash text, p_original_filename text, p_delivery_date date,
   p_mapping jsonb, p_rows jsonb, p_confirmations jsonb, p_confirmed_by text
-) returns table(batch_id uuid,row_count integer,stop_count integer)
+) returns table(result_batch_id uuid,result_row_count integer,result_stop_count integer)
 language plpgsql security invoker set search_path='' as $$
 declare
   v_batch_id uuid;
