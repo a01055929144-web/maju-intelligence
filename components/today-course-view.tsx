@@ -1,6 +1,7 @@
 "use client";
 
 import { RouteStopsTimeline } from "@/components/route-stops-timeline";
+import { DeliveryRouteImportPanel } from "@/components/delivery-route-import-panel";
 import { useEffect, useState } from "react";
 import {
   Camera,
@@ -695,6 +696,9 @@ export function TodayCourseView({
                 ) : null}
                 {routeSequence && sequencedRouteStores.length ? (
                   <FullRouteNavigateAction originLabel={routeOriginLabel} originPoint={routeSequence.originPoint} stores={sequencedRouteStores} stopPointByAddress={routeStopPointByAddress} />
+                ) : null}
+                {isVehicleScoped ? (
+                  <DeliveryRouteImportPanel driverName={selectedVehicle?.driver} />
                 ) : null}
                 {isVehicleScoped ? (
                   <div className="mt-3 rounded-md border border-slate-200 bg-white p-3">
