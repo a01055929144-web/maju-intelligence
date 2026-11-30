@@ -88,6 +88,7 @@ for (const width of [1440, 390]) test(`F3 quantity hold accelerates, cancels and
   await page.screenshot({ path: info.outputPath(`f3-add-lines-${width}.png`), fullPage: true });
   await page.getByRole("button", { name: "주문에 추가", exact: true }).click();
   await expect(plus).toBeDisabled(); await expect(quantity).toBeDisabled();
+  await expect.poll(() => Boolean(releasePost)).toBe(true);
   releasePost!();
   await expect(page.getByRole("alert").filter({ hasText: "합성 준비 중" })).toBeVisible();
   await page.getByRole("button", { name: "주문에 추가", exact: true }).click();
