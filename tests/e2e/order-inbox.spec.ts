@@ -284,7 +284,7 @@ for (const width of [1440, 390]) test(`N2 고객사가 확인된 지난 주문�
   await expect(page.getByTestId("next-action")).toContainText("전표는 출고 확정 때 만들어집니다");
   await page.getByRole("button", { name: "배송 완료 처리", exact: true }).click();
   await page.getByRole("button", { name: "배송 완료로 처리" }).click();
-  await expect(page.getByRole("alert")).toContainText("사유를 2자 이상");
+  await expect(page.getByText("사유를 2자 이상 입력해 주세요.")).toBeVisible();
   await page.getByLabel("사유(필수)").fill("전화 주문으로 직접 배송");
   await page.getByRole("button", { name: "배송 완료로 처리" }).click();
   await expect.poll(() => posts.length).toBe(1);
