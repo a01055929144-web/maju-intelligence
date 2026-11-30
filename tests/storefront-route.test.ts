@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 vi.mock("@/lib/pricing/store-order-delivery-feature", () => import("../lib/pricing/store-order-delivery-feature"));
 vi.mock("@/lib/pricing/store-order-delivery-producer", () => import("../lib/pricing/store-order-delivery-producer"));
 const eligibility = vi.hoisted(() => vi.fn());
+const deliveryInfo = vi.hoisted(() => vi.fn());
 vi.mock("../lib/pricing/store-delivery-eligibility", () => ({ getStoreDeliveryEligibility: eligibility, storeAddressVerificationEnabled: () => mocks.addressVerification }));
 const mocks = vi.hoisted(() => ({ read: vi.fn(), member: vi.fn(), orderContext: vi.fn(), details: vi.fn(), db: vi.fn(), enabled: true, memberEnabled: true, memberCompany: true, addressVerification: true }));
 vi.mock("@/lib/store/07-store-portal", () => ({ listStorePortalOrders: mocks.details }));
@@ -11,6 +12,7 @@ vi.mock("@/lib/pricing/store-order-member", () => ({ getStoreOrderActor: mocks.m
 vi.mock("@/lib/auth", () => ({ storeMemberSessionEnabled: () => mocks.memberEnabled }));
 vi.mock("@/lib/store/07-store-member-feature", () => ({ isStoreMemberCompanyAllowlisted: () => mocks.memberCompany }));
 vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.db }));
+vi.mock("@/lib/pricing/store-delivery-info-read", () => ({ readCustomerDeliveryInfo: deliveryInfo }));
 vi.mock("@/lib/pricing/storefront", () => ({ readStorefront: mocks.read }));
 vi.mock("@/lib/pricing/feature", () => ({
   priceSheetsEnabled: () => mocks.enabled,
@@ -126,6 +128,7 @@ function request(overrides = {}, origin = "https://store.example.test") {
 beforeEach(() => {
   vi.clearAllMocks();
   eligibility.mockResolvedValue({eligible:true,reason:"eligible",territoryId:"10000000-0000-4000-8000-000000000001",weekdays:[0,1,2,3,4,5,6],baseAddress:"합성",addressDetail:"주소"});
+  deliveryInfo.mockResolvedValue({ missing: [] });
   mocks.addressVerification = true;
   mocks.enabled = true;
   mocks.memberEnabled = true;
@@ -144,6 +147,19 @@ it.each(["outside_area","address_unknown","territory_unconfigured","ambiguous_ar
   eligibility.mockResolvedValue({eligible:false,reason,weekdays:[]});
   expect((await PUT(request({addressSelected:true,address:"forged",territoryId:"forged",deliverySnapshot:{deliveryAddressSnapshot:"forged"}}))).status).toBe(422);
   expect(eligibility).toHaveBeenCalledExactlyOnceWith("verified-company","verified-customer");expect(mocks.db).not.toHaveBeenCalled();
+});
+it("U7: 적치 위치·배송 연락처가 빠진 매장은 서버가 422로 막고 주문 함수를 부르지 않는다", async () => {
+  mocks.read.mockResolvedValue({ companyId: "verified-company", customerId: "verified-customer", canOrder: true });
+  mocks.member.mockResolvedValue({ storeAccountId: "verified-store", memberId: "verified-member", authUserId: "verified-user" });
+  deliveryInfo.mockResolvedValue({ missing: [{ key: "accessNote", label: "적치 위치" }, { key: "deliveryContactPhone", label: "배송 연락처" }] });
+  const response = await PUT(request());
+  expect(response.status).toBe(422);
+  const result = await response.json();
+  expect(result.code).toBe("delivery_info_missing");
+  expect(result.message).toContain("적치 위치");
+  expect(result.message).toContain("배송 연락처");
+  expect(deliveryInfo).toHaveBeenCalledWith("verified-company", "verified-customer");
+  expect(mocks.db).not.toHaveBeenCalled();
 });
 it("keeps order submission dormant before any link or DB read", async () => {
   mocks.enabled = false;
