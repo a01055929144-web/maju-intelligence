@@ -11,6 +11,8 @@ create table public.delivery_route_import_batches (
   delivery_date date not null,
   mapping jsonb not null,
   status text not null default 'review' check(status in('review','confirmed')),
+  change_count integer not null default 0 check(change_count>=0),
+  route_applied boolean not null default false,
   created_by uuid references public.app_users(id) on delete set null,
   created_at timestamptz not null default now(),
   confirmed_at timestamptz,
@@ -59,14 +61,36 @@ create table public.delivery_route_import_match_memory (
   foreign key(company_id,customer_id) references public.normalized_customers(company_id,id) on delete cascade
 );
 
+do $$ begin
+  if exists(
+    select r.company_id,r.route_date,customer.id
+    from public.route_plan_confirmations r,jsonb_array_elements_text(r.customer_ids) customer(id)
+    group by r.company_id,r.route_date,customer.id having count(*)>1
+  ) then raise exception 'duplicate_route_plan_customer_assignment_exists'; end if;
+end $$;
+create table public.route_plan_customer_assignments (
+  company_id uuid not null references public.companies(id) on delete cascade,
+  route_date date not null,
+  customer_id uuid not null,
+  driver_name text not null,
+  updated_at timestamptz not null default now(),
+  primary key(company_id,route_date,customer_id),
+  foreign key(company_id,customer_id) references public.normalized_customers(company_id,id) on delete restrict
+);
+insert into public.route_plan_customer_assignments(company_id,route_date,customer_id,driver_name,updated_at)
+select r.company_id,r.route_date,customer.id::uuid,r.driver_name,r.updated_at
+from public.route_plan_confirmations r,jsonb_array_elements_text(r.customer_ids) customer(id);
+
 create index delivery_route_import_rows_review_idx on public.delivery_route_import_rows(company_id,batch_id,match_status,row_number);
 create index delivery_route_import_rows_customer_idx on public.delivery_route_import_rows(company_id,delivery_date,customer_id) where customer_id is not null;
 
 alter table public.delivery_route_import_batches enable row level security;
 alter table public.delivery_route_import_rows enable row level security;
 alter table public.delivery_route_import_match_memory enable row level security;
-revoke all on public.delivery_route_import_batches,public.delivery_route_import_rows,public.delivery_route_import_match_memory from public,anon,authenticated;
+alter table public.route_plan_customer_assignments enable row level security;
+revoke all on public.delivery_route_import_batches,public.delivery_route_import_rows,public.delivery_route_import_match_memory,public.route_plan_customer_assignments from public,anon,authenticated;
 grant select,insert,update on public.delivery_route_import_batches,public.delivery_route_import_rows,public.delivery_route_import_match_memory to service_role;
+grant select,insert,update,delete on public.route_plan_customer_assignments to service_role;
 
 create function public.write_route_plan_confirmation(
   p_company_id uuid,p_driver_name text,p_route_date date,p_customer_ids jsonb,p_confirmed_by text,p_append boolean default false
@@ -80,6 +104,23 @@ begin
       left join public.normalized_customers c on c.company_id=p_company_id and c.id=ids.id::uuid where c.id is null) then
     raise exception 'invalid_route_plan_confirmation';
   end if;
+  if not p_append then
+    delete from public.route_plan_customer_assignments assignment
+    where assignment.company_id=p_company_id and assignment.route_date=p_route_date and assignment.driver_name=btrim(p_driver_name)
+      and not exists(select 1 from jsonb_array_elements_text(p_customer_ids) incoming(id) where incoming.id=assignment.customer_id::text);
+  end if;
+  insert into public.route_plan_customer_assignments(company_id,route_date,customer_id,driver_name,updated_at)
+  select p_company_id,p_route_date,id::uuid,btrim(p_driver_name),now() from jsonb_array_elements_text(p_customer_ids) ids(id)
+  on conflict(company_id,route_date,customer_id) do update set driver_name=excluded.driver_name,updated_at=now();
+
+  update public.route_plan_confirmations route set customer_ids=coalesce((
+    select jsonb_agg(existing.id order by existing.position)
+    from jsonb_array_elements_text(route.customer_ids) with ordinality existing(id,position)
+    where not exists(select 1 from jsonb_array_elements_text(p_customer_ids) incoming(id) where incoming.id=existing.id)
+  ),'[]'::jsonb),updated_at=now()
+  where route.company_id=p_company_id and route.route_date=p_route_date and route.driver_name<>btrim(p_driver_name)
+    and exists(select 1 from jsonb_array_elements_text(route.customer_ids) existing(id)
+      join jsonb_array_elements_text(p_customer_ids) incoming(id) using(id));
 
   update public.route_plan_confirmations route set customer_ids=coalesce((
     select jsonb_agg(existing.id order by existing.position)
@@ -103,13 +144,16 @@ grant execute on function public.write_route_plan_confirmation(uuid,text,date,js
 create function public.confirm_delivery_route_import(
   p_company_id uuid, p_file_hash text, p_original_filename text, p_delivery_date date,
   p_mapping jsonb, p_rows jsonb, p_confirmations jsonb, p_confirmed_by text
-) returns table(result_batch_id uuid,result_row_count integer,result_stop_count integer)
+) returns table(result_batch_id uuid,result_row_count integer,result_stop_count integer,result_change_count integer,result_route_applied boolean)
 language plpgsql security invoker set search_path='' as $$
 declare
   v_batch_id uuid;
   v_confirmation jsonb;
   v_customer_ids jsonb;
   v_driver_name text;
+  v_change_count integer;
+  v_existing_batch_id uuid;
+  v_route_applied boolean;
 begin
   perform pg_advisory_xact_lock(hashtextextended(p_company_id::text||':'||p_delivery_date::text,0));
   if jsonb_typeof(p_rows)<>'array' or jsonb_array_length(p_rows)=0
@@ -126,10 +170,24 @@ begin
     raise exception 'each_imported_customer_requires_one_route_assignment';
   end if;
 
-  insert into public.delivery_route_import_batches(company_id,file_hash,original_filename,delivery_date,mapping,status,confirmed_at)
-  values(p_company_id,p_file_hash,p_original_filename,p_delivery_date,p_mapping,'confirmed',now())
+  select id into v_existing_batch_id from public.delivery_route_import_batches
+  where company_id=p_company_id and file_hash=p_file_hash and delivery_date=p_delivery_date;
+  select count(*)::integer into v_change_count from jsonb_array_elements(p_rows) incoming
+  left join public.delivery_route_import_rows existing on existing.company_id=p_company_id and existing.batch_id=v_existing_batch_id
+    and existing.row_key=incoming->>'row_key' and existing.raw_data=incoming->'raw_data'
+  where existing.id is null;
+  v_route_applied:=not exists(select 1 from public.route_plan_customer_assignments
+    where company_id=p_company_id and route_date=p_delivery_date);
+  if v_route_applied then v_change_count:=0; end if;
+
+  insert into public.delivery_route_import_batches(company_id,file_hash,original_filename,delivery_date,mapping,status,change_count,route_applied,confirmed_at)
+  values(p_company_id,p_file_hash,p_original_filename,p_delivery_date,p_mapping,
+    case when v_route_applied or v_change_count=0 then 'confirmed' else 'review' end,v_change_count,v_route_applied,
+    case when v_route_applied then now() else null end)
   on conflict(company_id,file_hash,delivery_date) do update set
-    original_filename=excluded.original_filename,mapping=excluded.mapping,status='confirmed',confirmed_at=now()
+    original_filename=excluded.original_filename,mapping=excluded.mapping,status=excluded.status,change_count=excluded.change_count,
+    route_applied=public.delivery_route_import_batches.route_applied or excluded.route_applied,
+    confirmed_at=coalesce(public.delivery_route_import_batches.confirmed_at,excluded.confirmed_at)
   returning id into v_batch_id;
 
   insert into public.delivery_route_import_rows(
@@ -156,10 +214,10 @@ begin
         left join public.normalized_customers c on c.company_id=p_company_id and c.id=x.id::uuid where c.id is null) then
       raise exception 'invalid_delivery_route_confirmation';
     end if;
-    perform public.write_route_plan_confirmation(p_company_id,v_driver_name,p_delivery_date,v_customer_ids,p_confirmed_by,true);
+    if v_route_applied then perform public.write_route_plan_confirmation(p_company_id,v_driver_name,p_delivery_date,v_customer_ids,p_confirmed_by,true); end if;
   end loop;
 
-  return query select v_batch_id,count(*)::integer,count(distinct r.customer_id)::integer
+  return query select v_batch_id,count(*)::integer,count(distinct r.customer_id)::integer,v_change_count,v_route_applied
     from public.delivery_route_import_rows r where r.company_id=p_company_id and r.batch_id=v_batch_id;
 end $$;
 revoke all on function public.confirm_delivery_route_import(uuid,text,text,date,jsonb,jsonb,jsonb,text) from public,anon,authenticated;

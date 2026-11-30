@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { importRouteFile } from "../application/route/import-route-file";
 import { deliveryImportPresetName, mapDeliveryImportRecord, matchDeliveryImportRow, missingDeliveryImportFields, parseEcountDeliverySheet, suggestDeliveryImportMapping, toImportedDeliveryRow, deliveryImportRowKey } from "../domains/route/delivery-import";
 
 const customers = [
@@ -8,6 +9,15 @@ const customers = [
 ];
 
 describe("CX-162 delivery import matching", () => {
+  it("exposes a server use case for manual and bot sales-file previews", () => {
+    const result = importRouteFile({
+      companyId: "company", deliveryDate: "2026-12-01", runId: "run-1", source: "bot",
+      sheet: [["가짜 판매"], ["일자-No.", "품목명(규격)", "수량", "단가", "공급가액", "부가세", "합계", "거래처명"], ["2026/12/01 -1", "가짜 양파 [1KG]", 1, 100, 100, 10, 110, "주식회사 홍곱창(홀)"]]
+    }, { customers, memory: new Map() });
+    expect(result).toMatchObject({ format: "item-detail", matched: 1, needsReview: 0, runId: "run-1", source: "bot" });
+    expect(result.items[0].routeRow).toMatchObject({ customerId: "hong", documentKey: "2026/12/01 -1" });
+  });
+
   it("matches in the required priority order", () => {
     expect(matchDeliveryImportRow({ businessNumber: "1234567890", customerCode: "wrong" }, customers).customer?.id).toBe("hong");
     expect(matchDeliveryImportRow({ customerCode: "b02" }, customers).customer?.id).toBe("kim");

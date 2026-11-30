@@ -44,7 +44,12 @@ do $$ begin
   if (select count(*) from delivery_route_import_batches where file_hash=repeat('c',64))<>1
     or (select count(*) from delivery_route_import_rows where row_key='ecount:1')<>1
     or (select customer_ids from route_plan_confirmations where driver_name='기사 A')<>'["20000000-0000-4000-8000-000000000001"]'::jsonb
-    or (select customer_ids from route_plan_confirmations where driver_name='기사 B')<>'["20000000-0000-4000-8000-000000000003"]'::jsonb
+    or exists(select 1 from route_plan_confirmations where driver_name='기사 B')
+    or (select change_count from delivery_route_import_batches where file_hash=repeat('c',64))<>0
+    or (select change_count from delivery_route_import_batches where file_hash=repeat('d',64))<>1
+    or (select status from delivery_route_import_batches where file_hash=repeat('d',64))<>'review'
+    or (select route_applied from delivery_route_import_batches where file_hash=repeat('d',64))
+    or (select count(*) from route_plan_customer_assignments where company_id='10000000-0000-4000-8000-000000000001' and route_date=current_date)<>1
     or (select unit_price from delivery_route_import_rows where row_key='ecount:1')<>'3000'
     or (select vat from delivery_route_import_rows where row_key='ecount:1')<>'300' then
     raise exception 'atomic_import_confirmation_not_idempotent';
@@ -98,7 +103,7 @@ select * from dblink('cx162_a',$query$
     '10000000-0000-4000-8000-000000000001',repeat('e',64),'import.xlsx',current_date+1,'{}',
     '[{"row_number":1,"row_key":"race-a:1","raw_data":{},"customer_id":"20000000-0000-4000-8000-000000000001","match_key":"name:홍곱창","match_method":"name","product_name":"양파","quantity":1}]',
     '[{"driverName":"경합 기사 A","customerIds":["20000000-0000-4000-8000-000000000001"]}]','race-a')
-$query$) as result(result_batch_id uuid,result_row_count integer,result_stop_count integer);
+$query$) as result(result_batch_id uuid,result_row_count integer,result_stop_count integer,result_change_count integer,result_route_applied boolean);
 select dblink_send_query('cx162_b',$query$
   select write_route_plan_confirmation(
     '10000000-0000-4000-8000-000000000001','경합 기사 B',current_date+1,
@@ -120,11 +125,17 @@ do $$ begin
         and customer.id='20000000-0000-4000-8000-000000000001')<>1 then
     raise exception 'parallel_import_duplicated_route_stop';
   end if;
+  if (select driver_name from route_plan_customer_assignments
+      where company_id='10000000-0000-4000-8000-000000000001' and route_date=current_date+1
+        and customer_id='20000000-0000-4000-8000-000000000001')<>'경합 기사 B' then
+    raise exception 'parallel_manual_writer_did_not_win_after_wait';
+  end if;
 end $$;
 select dblink_disconnect('cx162_a'),dblink_disconnect('cx162_b');
 
 truncate delivery_route_import_rows,delivery_route_import_batches;
 truncate route_plan_confirmations;
+truncate route_plan_customer_assignments;
 insert into delivery_route_import_match_memory(company_id,match_key,customer_id)
 values('10000000-0000-4000-8000-000000000001','phone:remembered','20000000-0000-4000-8000-000000000001');
 \set ON_ERROR_STOP off

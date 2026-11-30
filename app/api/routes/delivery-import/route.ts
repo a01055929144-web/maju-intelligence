@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { importRouteFile } from "@/application/route/import-route-file";
 import { deliveryImportMatchKey, deliveryImportPresetName, deliveryImportRowKey, matchDeliveryImportRow, missingDeliveryImportFields, suggestDeliveryImportMapping, toImportedDeliveryRow, type DeliveryImportMapping, type DeliveryImportRow } from "@/domains/route/delivery-import";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -19,7 +20,7 @@ async function authorize(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => null) as { headers?: string[]; rows?: DeliveryImportRow[] } | null;
+  const body = await request.json().catch(() => null) as { deliveryDate?: string; headers?: string[]; rows?: DeliveryImportRow[]; runId?: string; sheet?: unknown[][]; source?: "manual" | "bot" } | null;
   const auth = await authorize(request);
   if ("error" in auth) return auth.error;
   const { scope } = auth;
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
   const presetName = headers.length ? deliveryImportPresetName(headers) : "default";
   const preset = await getExcelMappingPreset("delivery-route", scope.companyId, presetName);
   const mapping = (preset.preset?.mapping || suggestDeliveryImportMapping(headers)) as DeliveryImportMapping;
-  if (!rows.length) {
+  if (!rows.length && !Array.isArray(body?.sheet)) {
     if (!headers.length) return NextResponse.json({ message: "확인할 행이 없습니다." }, { status: 400 });
     return NextResponse.json({ mapping, matched: 0, missingFields: missingDeliveryImportFields(mapping), needsReview: 0, presetName, presetSaved: Boolean(preset.preset) });
   }
@@ -46,6 +47,17 @@ export async function POST(request: NextRequest) {
     phone: row.phone || undefined
   }));
   const memory = new Map(memoryRows.map((row) => [row.match_key, row.customer_id]));
+  if (Array.isArray(body?.sheet)) {
+    try {
+      const preview = importRouteFile({
+        companyId: scope.companyId, deliveryDate: String(body.deliveryDate || ""), runId: String(body.runId || ""),
+        sheet: body.sheet, source: body.source === "bot" ? "bot" : "manual"
+      }, { customers, memory });
+      return NextResponse.json({ ...preview, items: preview.items.map((item) => ({ ...item, ...item.match, match: undefined })) });
+    } catch (error) {
+      return NextResponse.json({ message: error instanceof Error ? error.message : "판매 파일을 해석하지 못했습니다." }, { status: 400 });
+    }
+  }
   const items = rows.map((row, index) => {
     const match = matchDeliveryImportRow(row, customers, memory.get(deliveryImportMatchKey(row)));
     return {
@@ -93,7 +105,7 @@ export async function PUT(request: NextRequest) {
   const customerIds = Array.from(new Set(rows.map((row) => row.customerId)));
   const owned = await supabaseRequest<Array<{ id: string }>>(`normalized_customers?select=id&company_id=eq.${scope.companyId}&duplicate_of=is.null&id=in.(${customerIds.join(",")})&limit=${customerIds.length}`);
   if (owned.length !== customerIds.length) return NextResponse.json({ message: "다른 회사 매장이 포함되어 있습니다." }, { status: 403 });
-  const [result] = await supabaseRequest<Array<{ result_batch_id: string; result_row_count: number; result_stop_count: number }>>("rpc/confirm_delivery_route_import", {
+  const [result] = await supabaseRequest<Array<{ result_batch_id: string; result_change_count: number; result_route_applied: boolean; result_row_count: number; result_stop_count: number }>>("rpc/confirm_delivery_route_import", {
     method: "POST",
     body: JSON.stringify({
       p_company_id: scope.companyId, p_confirmed_by: scope.customerSession?.userId || "admin", p_confirmations: confirmations,
@@ -110,7 +122,7 @@ export async function PUT(request: NextRequest) {
     })
   });
   if (!result) return NextResponse.json({ message: "업로드와 코스 확정에 실패했습니다." }, { status: 500 });
-  return NextResponse.json({ batchId: result.result_batch_id, rows: result.result_row_count, stops: result.result_stop_count, confirmed: true });
+  return NextResponse.json({ batchId: result.result_batch_id, rows: result.result_row_count, stops: result.result_stop_count, changeCount: result.result_change_count, confirmed: result.result_route_applied });
 }
 
 export async function PATCH(request: NextRequest) {
