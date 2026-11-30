@@ -281,3 +281,42 @@ describe("store order status", () => {
     expect(canConfirmStoreOrder("received")).toBe(false);
   });
 });
+
+describe("CX-157b customer add lines API", () => {
+  const productId = "00000000-0000-4000-8000-0000000000bb";
+  const key = "00000000-0000-4000-8000-0000000000cc";
+  const add = (body: Record<string, unknown> = {}) => POST(new NextRequest("http://localhost/api/orders", {
+    method: "POST", body: JSON.stringify({ action: "add_lines", orderId, revision: 2, idempotencyKey: key, lines: [{ productId, quantity: 2 }], ...body }),
+  }));
+  beforeEach(() => vi.stubEnv("FEATURE_STORE_ONE_ORDER_PER_DAY_COMPANY_IDS", companyId));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("calls the DB function once with the key and actor, and passes the result through", async () => {
+    mocks.supabase.mockResolvedValueOnce({ id: orderId, revision: 3, reopened: true });
+    const response = await add();
+    expect(response.status).toBe(200);
+    expect((await response.json()).result).toMatchObject({ revision: 3, reopened: true });
+    const [path, init] = mocks.supabase.mock.calls[0];
+    expect(path).toBe("rpc/customer_add_store_order_lines_v1");
+    expect(JSON.parse(init.body)).toMatchObject({ p_company: companyId, p_order: orderId, p_expected_revision: 2, p_idempotency_key: key, p_lines: [{ productId, quantity: 2 }] });
+  });
+  it("turns DB lock codes into plain Korean messages", async () => {
+    mocks.supabase.mockRejectedValueOnce(new Error("order_locked_document_confirmed"));
+    const response = await add();
+    expect(response.status).toBe(409);
+    expect((await response.json()).message).toMatch(/전표/);
+  });
+  it("rejects malformed lines before touching the database and stays off without the flag", async () => {
+    expect((await add({ lines: [{ productId: "1,id.neq.0", quantity: 1 }] })).status).toBe(400);
+    expect((await add({ lines: [{ productId, quantity: 0 }] })).status).toBe(400);
+    expect((await add({ idempotencyKey: "x" })).status).toBe(400);
+    expect(mocks.supabase).not.toHaveBeenCalled();
+    vi.stubEnv("FEATURE_STORE_ONE_ORDER_PER_DAY_COMPANY_IDS", "another-company");
+    expect((await add()).status).toBe(404);
+  });
+  it("needs the order-management role", async () => {
+    mocks.manage.mockReturnValue(false);
+    expect((await add()).status).toBe(403);
+    expect(mocks.supabase).not.toHaveBeenCalled();
+  });
+});

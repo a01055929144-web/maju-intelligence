@@ -11,6 +11,7 @@ import { STORE_ORDER_STATUSES, canConfirmStoreOrder, storeOrderStatusLabel } fro
 import { StoreNotificationSettings } from "./store-notification-settings";
 import { OrderDeliveryPhotos } from "./order-delivery-photos";
 import { Dialog } from "./ui/dialog";
+import { OrderAddLines } from "./order-add-lines";
 
 type Line = { name: string; spec: string; unit: string; quantity: number; unitPrice: number | null; supply: number | null; tax: number | null; total: number | null; marketPrice: boolean; promotion: boolean };
 type Order = {
@@ -24,12 +25,12 @@ type Order = {
   /** CX-157: 열린 주문 한 줄 기능을 켠 회사만 내려온다. */
   needsReconfirm?: boolean;
   lineActivity?: Array<{ name: string; addedBy: string; addedAt: string | null; updatedBy?: string; updatedAt?: string | null }>;
-  history?: Array<{ kind: "created" | "merged" | "edited" | "reopened"; by: string; at: string; detail: { previousLineCount?: number; lineCount?: number; added?: number; changed?: number; removed?: number } }>;
+  history?: Array<{ kind: "created" | "merged" | "edited" | "reopened" | "customer_added"; by: string; at: string; detail: { previousLineCount?: number; lineCount?: number; added?: number; changed?: number; removed?: number } }>;
 };
-const HISTORY_LABEL = { created: "주문 작성", merged: "기존 주문에 추가", edited: "주문 수정", reopened: "확인 뒤 추가(재확인 요청)" } as const;
+const HISTORY_LABEL = { created: "주문 작성", merged: "기존 주문에 추가", edited: "주문 수정", reopened: "확인 뒤 추가(재확인 요청)", customer_added: "유통사가 품목 추가" } as const;
 const historySummary = (event: NonNullable<Order["history"]>[number]) => {
   const d = event.detail;
-  return (event.kind === "merged" || event.kind === "reopened") && d.lineCount !== undefined ? `${d.previousLineCount ?? 0}품목 → ${d.lineCount ?? 0}품목`
+  return (event.kind === "merged" || event.kind === "reopened" || event.kind === "customer_added") && d.lineCount !== undefined ? `${d.previousLineCount ?? 0}품목 → ${d.lineCount ?? 0}품목`
     : event.kind === "created" ? "" : `추가 ${d.added ?? 0} · 수량 변경 ${d.changed ?? 0} · 삭제 ${d.removed ?? 0}`;
 };
 
@@ -319,6 +320,9 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
               : canConfirm && fulfillmentEnabled && selectedOrder.status === "received"
                 ? <Button disabled={busyId !== ""} onClick={() => void dispatch(selectedOrder)}>{busyId === selectedOrder.id ? "처리 중…" : "배송 출발"}</Button>
                 : null}
+          {canConfirm && selectedOrder.needsReconfirm !== undefined && (selectedOrder.status === "submitted" || selectedOrder.status === "received")
+            ? <OrderAddLines companyId={companyId} onAdded={(message) => { setNotice(message); setSelectedOrder(null); void load(); }} orderId={selectedOrder.id} revision={selectedOrder.revision} />
+            : null}
           {selectedOrder.status === "in_delivery" ? <p className="text-slate-600">배송 완료는 기사 화면에서 코스·증빙과 함께 처리합니다.</p> : null}
           {fulfillmentEnabled ? <a className="maju-button-secondary inline-flex min-h-11 items-center" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>출고 준비로 이동</a> : null}
         </div>

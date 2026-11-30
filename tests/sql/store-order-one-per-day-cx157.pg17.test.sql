@@ -531,6 +531,9 @@ begin
   exception when raise_exception then if sqlerrm<>'cx157_rb' then raise; end if; end;
 end $$;
 
+-- (8d) CX-157b 마감 뒤 고객사 직접 추가(같은 DB에서 적용·시험·down까지)
+\ir store-order-customer-add-cx157b.pg17.test.sql
+
 -- (9) 권한과 down 가드
 do $$ begin
   if has_function_privilege('anon','public.place_store_order_core_v2(text,jsonb)','execute')

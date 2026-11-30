@@ -22,6 +22,7 @@ import { getStoreDeliveryEligibility,storeAddressVerificationEnabled } from "../
 import { deliveryEligibilityMessage } from "../../../domains/order/delivery-eligibility";
 import { DELIVERY_REASON_LABEL, deliveryDayState } from "../../../domains/order/order-rules";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { storeOrderErrorMessage } from "@/lib/pricing/store-order-error-message";
 
 export const dynamic = "force-dynamic";
 
@@ -453,15 +454,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ message: "매장 구성원 권한이 변경되었습니다. 다시 로그인해 주세요." }, { status: 403 });
     if (/delivery_snapshot_required|delivery_snapshot_invalid/.test(message))
       return NextResponse.json({ message: "등록 배송지를 담당자에게 확인한 뒤 주문을 다시 시도해 주세요." }, { status: 400 });
-    const friendly = /order_locked_cutoff/.test(message)
-      ? "마감 시간이 지나 매장에서는 더 담을 수 없습니다. 유통사에 전화로 문의해 주세요."
-      : /order_locked_confirmed|order_locked_document_confirmed|order_locked_status|order_locked_delivery_day/.test(message)
-        ? "유통사가 이미 확인한 주문이라 매장에서 바꿀 수 없습니다. 유통사에 문의해 주세요."
-        : /order_revision_conflict/.test(message)
-          ? "다른 분이 방금 수정했습니다. 새로 불러온 뒤 다시 확인해 주세요."
-          : /open_order_exists|open_order_other_account/.test(message)
-            ? "이 배송일에는 이미 접수 대기 중인 주문이 있습니다. 주문 내역에서 이어서 수정해 주세요."
-            : /Delivery date unavailable/.test(message)
+    const friendly = storeOrderErrorMessage(message) ?? (/Delivery date unavailable/.test(message)
       ? "배송 가능일과 마감 시각을 다시 확인해 주세요."
       : /Minimum order not met/.test(message)
         ? "최소 주문금액을 확인해 주세요."
@@ -469,7 +462,7 @@ export async function PUT(request: NextRequest) {
           ? "행사 품목의 기간·재고를 다시 확인해 주세요."
           : /Idempotency conflict|Order cannot be edited|delivery_snapshot_/.test(message)
             ? "이미 변경된 주문입니다. 내역을 새로고침해 주세요."
-            : "주문을 저장하지 못했습니다. 품목과 가격을 새로고침해 주세요.";
+            : "주문을 저장하지 못했습니다. 품목과 가격을 새로고침해 주세요.");
     return NextResponse.json({ message: friendly }, { status: 409 });
   }
 }

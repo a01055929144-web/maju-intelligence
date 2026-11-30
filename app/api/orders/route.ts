@@ -12,6 +12,7 @@ import { STORE_ORDER_STATUSES, isStoreOrderStatus } from "../../../domains/order
 import { markNewOrderNotificationProcessed } from "@/lib/store/07-company-notifications";
 import { orderListExportEnabled } from "@/lib/order-list-export-feature";
 import { isMissingColumnError } from "@/lib/store/00-supabase-helpers";
+import { customerAddErrorMessage } from "@/lib/pricing/store-order-error-message";
 
 export const dynamic = "force-dynamic";
 
@@ -84,18 +85,18 @@ async function readOneOrderExtras(company: string, orderIds: string[], labelOf: 
     const ids = orderIds.join(",");
     const [flags, lines, events] = await Promise.all([
       supabaseRequest<Array<{ id: string; needs_reconfirm: boolean }>>(`store_orders?company_id=eq.${company}&id=in.(${ids})&select=id,needs_reconfirm`),
-      supabaseRequest<Array<{ order_id: string; product_name: string; added_by_member_id: string | null; added_at: string | null; updated_by_member_id: string | null; line_updated_at: string | null }>>(
-        `store_order_lines?company_id=eq.${company}&order_id=in.(${ids})&select=order_id,product_name,added_by_member_id,added_at,updated_by_member_id,line_updated_at&limit=2000`),
+      supabaseRequest<Array<{ order_id: string; product_name: string; added_by_member_id: string | null; added_by_user_id: string | null; added_at: string | null; updated_by_member_id: string | null; line_updated_at: string | null }>>(
+        `store_order_lines?company_id=eq.${company}&order_id=in.(${ids})&select=order_id,product_name,added_by_member_id,added_by_user_id,added_at,updated_by_member_id,line_updated_at&limit=2000`),
       supabaseRequest<Array<{ order_id: string; kind: string; actor_member_id: string | null; detail: Record<string, unknown>; created_at: string }>>(
         `store_order_change_events?company_id=eq.${company}&order_id=in.(${ids})&select=order_id,kind,actor_member_id,detail,created_at&order=created_at.asc&limit=1000`),
     ]);
     const labels = await labelOf(Array.from(new Set([...lines.flatMap(l => [l.added_by_member_id, l.updated_by_member_id]), ...events.map(e => e.actor_member_id)]
       .filter((id): id is string => Boolean(id)))));
-    const who = (id: string | null) => (id ? labels.get(id) ?? "작성자 확인 필요" : "기존 주문");
+    const who = (id: string | null, byUser = false) => (id ? labels.get(id) ?? "작성자 확인 필요" : byUser ? "유통사 직원" : "기존 주문");
     const lineActivity = new Map<string, Array<Record<string, unknown>>>(), history = new Map<string, Array<Record<string, unknown>>>();
-    for (const l of lines) lineActivity.set(l.order_id, [...(lineActivity.get(l.order_id) ?? []), { name: l.product_name, addedBy: who(l.added_by_member_id), addedAt: l.added_at,
+    for (const l of lines) lineActivity.set(l.order_id, [...(lineActivity.get(l.order_id) ?? []), { name: l.product_name, addedBy: who(l.added_by_member_id, Boolean(l.added_by_user_id)), addedAt: l.added_at,
       ...(l.updated_by_member_id ? { updatedBy: who(l.updated_by_member_id), updatedAt: l.line_updated_at } : {}) }]);
-    for (const e of events) history.set(e.order_id, [...(history.get(e.order_id) ?? []), { kind: e.kind, by: who(e.actor_member_id), at: e.created_at, detail: e.detail }]);
+    for (const e of events) history.set(e.order_id, [...(history.get(e.order_id) ?? []), { kind: e.kind, by: e.kind === "customer_added" ? `${typeof e.detail.actorName === "string" && e.detail.actorName ? e.detail.actorName : "담당자"} · 유통사` : who(e.actor_member_id), at: e.created_at, detail: e.detail }]);
     return { reconfirm: new Set(flags.filter(f => f.needs_reconfirm).map(f => f.id)), lineActivity, history };
   } catch { return undefined; }
 }
@@ -147,6 +148,7 @@ export async function GET(request: NextRequest) {
   if (auth instanceof NextResponse) return auth;
   const scope = auth.companyId;
   const company = encodeURIComponent(scope);
+  if (params.get("action") === "products") return searchProducts(scope, params.get("q") || "");
   const page = Math.max(1, Math.min(500, Number.parseInt(params.get("page") || "1", 10) || 1));
   const status = params.get("status") || "all";
   const storeQuery = (params.get("q") || "").trim();
@@ -260,6 +262,45 @@ export async function GET(request: NextRequest) {
   }
 }
 
+// CX-157b: 주문 상세 [품목 추가]의 품목 찾기. 판매 중인 품목만, 이름·코드 두 글자 이상, 최대 20건.
+async function searchProducts(scope: string, rawQuery: string) {
+  if (!isFeatureEnabled("STORE_ONE_ORDER_PER_DAY", scope)) return unavailable();
+  const q = rawQuery.trim();
+  if (q.length < 2 || q.length > 50 || /[%*,()]/.test(q))
+    return NextResponse.json({ message: "품목 이름을 두 글자 이상 입력해 주세요." }, { status: 400 });
+  try {
+    const rows = await supabaseRequest<Array<{ id: string; sales_product_name: string | null; canonical_name: string | null; purchase_product_name: string; sales_spec: string | null; sales_unit: string | null }>>(
+      `product_catalog?company_id=eq.${encodeURIComponent(scope)}&is_active=eq.true` +
+      `&or=(canonical_name.ilike.*${encodeURIComponent(q)}*,sales_product_name.ilike.*${encodeURIComponent(q)}*,purchase_product_name.ilike.*${encodeURIComponent(q)}*)` +
+      "&select=id,sales_product_name,canonical_name,purchase_product_name,sales_spec,sales_unit&order=canonical_name.asc&limit=20");
+    return NextResponse.json({ items: rows.map((row) => ({ id: row.id, name: row.sales_product_name?.trim() || row.canonical_name?.trim() || row.purchase_product_name,
+      spec: row.sales_spec ?? "", unit: row.sales_unit ?? "" })) }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ message: "품목을 찾지 못했습니다. 잠시 후 다시 시도해 주세요." }, { status: 500 });
+  }
+}
+
+// CX-157b: 마감 뒤에도 유통사(대표·관리자)가 접수된 주문에 품목을 직접 추가. 마감·멱등·잠김 판정은 DB 함수가 한다.
+async function addLines(scope: string, body: Record<string, unknown>, session: { userId?: string | null } | null | undefined) {
+  if (!isFeatureEnabled("STORE_ONE_ORDER_PER_DAY", scope)) return unavailable();
+  const { orderId, revision, idempotencyKey, lines } = body;
+  const valid = typeof orderId === "string" && UUID.test(orderId) && typeof idempotencyKey === "string" && UUID.test(idempotencyKey) &&
+    typeof revision === "number" && Number.isSafeInteger(revision) && revision >= 1 && Array.isArray(lines) && lines.length >= 1 && lines.length <= 50 &&
+    lines.every((line) => line && typeof line === "object" && typeof (line as { productId?: unknown }).productId === "string" && UUID.test((line as { productId: string }).productId) &&
+      typeof (line as { quantity?: unknown }).quantity === "number" && (line as { quantity: number }).quantity > 0 && (line as { quantity: number }).quantity <= 100000);
+  if (!valid) return NextResponse.json({ message: customerAddErrorMessage("order_add_invalid_request") }, { status: 400 });
+  try {
+    const result = await supabaseRequest<Record<string, unknown>>("rpc/customer_add_store_order_lines_v1", { method: "POST", body: JSON.stringify({
+      p_company: scope, p_order: orderId, p_expected_revision: revision, p_idempotency_key: idempotencyKey,
+      p_lines: (lines as Array<{ productId: string; quantity: number }>).map((line) => ({ productId: line.productId, quantity: line.quantity })),
+      p_actor_user: session?.userId ?? null, p_actor_name: getCustomerOperationalName(session as never) || "고객사 담당자" }) });
+    await markNewOrderNotificationProcessed(scope, orderId as string).catch(() => undefined);
+    return NextResponse.json({ result }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return NextResponse.json({ message: customerAddErrorMessage(error instanceof Error ? error.message : "") }, { status: 409 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   let body: Record<string, unknown>;
   try {
@@ -271,6 +312,7 @@ export async function POST(request: NextRequest) {
   if (auth instanceof NextResponse) return auth;
   const scope = auth.companyId;
   if (body.action === "candidates" || body.action === "confirm_customer" || body.action === "link_customer") return reviewAction(request, scope, body);
+  if (body.action === "add_lines") return addLines(scope, body, auth.customerSession);
   const { orderId, revision } = body;
   const retryDocument = body.action === "retry_order_document";
   if ((!retryDocument && body.action !== "confirm") || typeof orderId !== "string" || !UUID.test(orderId) ||
