@@ -33,3 +33,17 @@ const CUSTOMER_ADD_ERRORS: Array<[RegExp, string]> = [
 export function customerAddErrorMessage(message: string): string {
   return CUSTOMER_ADD_ERRORS.find(([pattern]) => pattern.test(message))?.[1] ?? "품목을 추가하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.";
 }
+
+/** N2: 고객사 수동 배송 완료(customer_complete_store_order_v1)의 안내. */
+const COMPLETE_ERRORS: Array<[RegExp, string]> = [
+  [/order_complete_not_confirmed/, "아직 확인하지 않은 주문입니다. 먼저 [확인]한 뒤 배송 완료 처리해 주세요."],
+  [/order_complete_invalid_status/, "이미 완료됐거나 취소된 주문이라 처리할 수 없습니다. 새로고침해 주세요."],
+  [/order_revision_conflict/, "다른 분이 방금 주문을 바꿨습니다. 새로고침한 뒤 다시 처리해 주세요."],
+  [/order_complete_future_time/, "완료 시각이 미래입니다. 실제 배송한 시각으로 입력해 주세요."],
+  [/order_complete_before_submitted/, "완료 시각이 주문 접수 시각보다 이릅니다."],
+  [/order_complete_idempotency_conflict/, "같은 요청이 다른 내용으로 다시 들어왔습니다. 새로고침한 뒤 다시 시도해 주세요."],
+  [/order_complete_invalid_request/, "사유(2자 이상)와 완료 시각을 입력해 주세요."],
+];
+export function completeDeliveryErrorMessage(message: string): string {
+  return COMPLETE_ERRORS.find(([pattern]) => pattern.test(message))?.[1] ?? "배송 완료 처리를 하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.";
+}

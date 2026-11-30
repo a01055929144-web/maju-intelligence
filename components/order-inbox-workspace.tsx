@@ -12,6 +12,7 @@ import { StoreNotificationSettings } from "./store-notification-settings";
 import { OrderDeliveryPhotos } from "./order-delivery-photos";
 import { Dialog } from "./ui/dialog";
 import { OrderAddLines } from "./order-add-lines";
+import { OrderCompleteDelivery } from "./order-complete-delivery";
 import { buildStatusTimeline } from "../domains/order/status-timeline";
 import { nextOrderAction, storeOrderStatusTone } from "../domains/order/order-next-action";
 import { buildOrderExportSheets } from "../domains/order/order-export";
@@ -232,6 +233,9 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
     setNotice(`주문서 ${rows.length}장(주문당 1장, A4 세로)을 인쇄 창으로 보냈습니다.`);
   }
 
+  const todayKst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+  const overdue = (orders ?? []).filter((row) => (row.status === "received" || row.status === "in_delivery") && row.deliveryDate !== null && row.deliveryDate < todayKst).length;
+
   const columns: CommonTableColumn<Order>[] = [
     ...(listExportEnabled ? [{ key: "id", label: "주문 ID", defaultHidden: true, value: (row: Order) => row.id }] : []),
     { key: "submittedAt", label: "접수 시각", sortable: true, value: (row) => row.submittedAt, render: (row) => kst(row.submittedAt) },
@@ -283,6 +287,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
   return <section className="space-y-4">
     {!preview ? <StoreNotificationSettings /> : null}
     {fulfillmentEnabled ? <div className="flex justify-end"><a className="maju-button-secondary min-h-11" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>출고 준비·인쇄</a></div> : null}
+    {overdue > 0 ? <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-rose-400 bg-rose-50 p-3 text-sm" data-testid="overdue-complete"><b>완료 처리 필요 {overdue}건</b><span className="text-slate-700">배송일이 지났는데 아직 확인됨·배송 중입니다. 상세에서 [배송 완료 처리]를 해 주세요.</span></div> : null}
     <section aria-label="오늘 할 일" className="flex flex-wrap items-center gap-2 rounded-lg border bg-white p-3 text-sm" data-testid="today-todo">
       <b>오늘 할 일</b>
       {([["확인", "submitted"], ["출고", "received"], ["배송", "in_delivery"]] as const).map(([label, key]) => <button className={`min-h-11 rounded-full px-3 font-bold ${storeOrderStatusTone(key)}`} key={key} onClick={() => { setStatus(key); setPage(1); }} type="button">{label} {statusCounts[key] || 0}</button>)}
@@ -367,6 +372,9 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
           {canConfirm && fulfillmentEnabled && selectedOrder.status === "received"
             ? <Button disabled={busyId !== ""} onClick={() => void dispatch(selectedOrder)} variant="outline">{busyId === selectedOrder.id ? "처리 중…" : "배송 출발"}</Button> : null}
+          {canConfirm && selectedOrder.needsReconfirm !== undefined && (selectedOrder.status === "received" || selectedOrder.status === "in_delivery")
+            ? <OrderCompleteDelivery companyId={companyId} onDone={(message) => { setNotice(message); setSelectedOrder(null); void load(); }} orderId={selectedOrder.id} revision={selectedOrder.revision} />
+            : null}
           {canConfirm && selectedOrder.needsReconfirm !== undefined && (selectedOrder.status === "submitted" || selectedOrder.status === "received")
             ? <OrderAddLines companyId={companyId} onAdded={(message) => { setNotice(message); setSelectedOrder(null); void load(); }} orderId={selectedOrder.id} revision={selectedOrder.revision} />
             : null}
