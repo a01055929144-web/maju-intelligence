@@ -2,6 +2,8 @@
 -- `set local r23b.discard_snapshots_confirmed = 'yes'`를 먼저 실행한다(대표 확인 + audit log). 백필을 했다면 백필 down을 먼저 쓴다.
 begin;
 set local lock_timeout = '3s';
+-- 검사와 파괴 사이에 새 주문(트리거로 스냅샷이 채워짐)·백필이 끼어들지 못하게 쓰기를 먼저 막는다. 못 막으면(진행 중 쓰기) 그대로 실패.
+lock table public.store_orders in access exclusive mode;
 do $$ begin
   if to_regprocedure('public.r23b_delivery_snapshot_source(uuid,uuid,uuid)') is null then raise exception 'r23b_not_applied'; end if;
   if coalesce(current_setting('r23b.discard_snapshots_confirmed', true), '') <> 'yes'
