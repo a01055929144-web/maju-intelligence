@@ -6,8 +6,11 @@ export type DeliveryImportRow = {
   deliveryDate?: string;
   memo?: string;
   phone?: string;
+  productKey?: string;
   productName?: string;
   quantity?: string;
+  quantityMode?: "additional";
+  unit?: string;
 };
 
 export type DeliveryImportCustomer = {
@@ -38,7 +41,24 @@ export function deliveryImportMatchKey(row: DeliveryImportRow) {
 }
 
 export function deliveryImportRowKey(row: DeliveryImportRow) {
-  return [deliveryImportMatchKey(row), row.deliveryDate || "today", text(row.productName), text(row.quantity), text(row.memo)].join("|");
+  return [deliveryImportMatchKey(row), row.deliveryDate || "today", text(row.productKey || row.productName), text(row.quantity), text(row.unit), text(row.memo)].join("|");
+}
+
+export function toImportedDeliveryRow(row: DeliveryImportRow, customerId: string, deliveryDate: string) {
+  const quantity = Number(row.quantity);
+  return {
+    rowKey: deliveryImportRowKey({ ...row, deliveryDate }),
+    customerId,
+    deliveryDate,
+    memo: row.memo?.trim() || undefined,
+    quantityMode: row.quantityMode,
+    items: row.productName?.trim() && Number.isFinite(quantity) && quantity > 0 ? [{
+      productKey: row.productKey?.trim() || text(row.productName),
+      productName: row.productName.trim(),
+      quantity,
+      unit: row.unit?.trim() || undefined
+    }] : undefined
+  };
 }
 
 export function matchDeliveryImportRow(

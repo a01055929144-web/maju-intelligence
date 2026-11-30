@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deliveryImportRowKey, matchDeliveryImportRow } from "../domains/route/delivery-import";
+import { deliveryImportRowKey, matchDeliveryImportRow, toImportedDeliveryRow } from "../domains/route/delivery-import";
 
 const customers = [
   { id: "hong", name: "홍곱창", businessNumber: "123-45-67890", customerCode: "A-01", phone: "010-1111-2222", address: "서울 강남구 1" },
@@ -22,5 +22,14 @@ describe("CX-162 delivery import matching", () => {
     expect(matchDeliveryImportRow({ phone: "01033334444" }, customers, "kim2").method).toBe("memory");
     const row = { customerCode: "A-01", deliveryDate: "2026-11-30", productName: "양파", quantity: "2" };
     expect(deliveryImportRowKey(row)).toBe(deliveryImportRowKey({ ...row }));
+  });
+
+  it("hands the matched row to the 03 room route contract without guessing quantity mode", () => {
+    expect(toImportedDeliveryRow({ productKey: "onion", productName: "양파", quantity: "2", unit: "망" }, "hong", "2026-11-30")).toMatchObject({
+      customerId: "hong",
+      deliveryDate: "2026-11-30",
+      items: [{ productKey: "onion", productName: "양파", quantity: 2, unit: "망" }],
+      quantityMode: undefined
+    });
   });
 });

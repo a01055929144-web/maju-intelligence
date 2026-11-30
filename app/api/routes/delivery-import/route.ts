@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { deliveryImportMatchKey, deliveryImportRowKey, matchDeliveryImportRow, type DeliveryImportRow } from "@/domains/route/delivery-import";
+import { deliveryImportMatchKey, deliveryImportRowKey, matchDeliveryImportRow, toImportedDeliveryRow, type DeliveryImportRow } from "@/domains/route/delivery-import";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
@@ -31,7 +31,13 @@ export async function POST(request: NextRequest) {
   const memory = new Map(memoryRows.map((row) => [row.match_key, row.customer_id]));
   const items = rows.map((row, index) => {
     const match = matchDeliveryImportRow(row, customers, memory.get(deliveryImportMatchKey(row)));
-    return { index: index + 1, rowKey: deliveryImportRowKey(row), row, ...match };
+    return {
+      index: index + 1,
+      rowKey: deliveryImportRowKey(row),
+      row,
+      ...match,
+      routeRow: match.customer ? toImportedDeliveryRow(row, match.customer.id, row.deliveryDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date())) : undefined
+    };
   });
   return NextResponse.json({
     items,
