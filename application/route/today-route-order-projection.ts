@@ -6,7 +6,7 @@ import { loadTodayRouteCompletionReadModel, type RouteCompletionSummary } from "
 
 export type RouteOrderLinkStatus = "off" | "ready" | "partial" | "unavailable";
 export type RouteOrderLine = { productName: string; quantity: number; specification?: string; unit: string };
-export type RouteOrderFields = { completionHistory?: RouteCompletionSummary[]; deliveryDestination?: { address: string; addressDetail?: string; customerName: string; loadingPosition?: string; recipientPhone?: string }; orderIds?: string[]; orderLines?: RouteOrderLine[]; orderRevisions?: Record<string, number>; orderDeliveryDates?: Record<string, string> };
+export type RouteOrderFields = { completionHistory?: RouteCompletionSummary[]; deliveryDestination?: { address: string; addressDetail?: string; customerName: string; loadingPosition?: string }; orderIds?: string[]; orderLines?: RouteOrderLine[]; orderRevisions?: Record<string, number>; orderDeliveryDates?: Record<string, string> };
 export type OrderLinkedRoutePlan = Omit<RoutePlan, "groups"> & {
   groups: Array<Omit<RoutePlanGroup, "stops"> & { stops: Array<RoutePlanStop & RouteOrderFields> }>;
 };
@@ -59,7 +59,7 @@ export async function loadTodayRouteOrderProjection(
 
   try {
     const rows = await request<StoreOrderDeliveryRow[]>(
-      `store_orders?select=id,company_id,customer_id,delivery_date,revision,status,delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_recipient_phone_snapshot,delivery_loading_position_snapshot,store_order_lines(product_name,specification,sales_unit,quantity)&company_id=eq.${encodeURIComponent(companyId)}&delivery_date=lte.${date}&status=in.(received,in_delivery)&limit=1000`
+      `store_orders?select=id,company_id,customer_id,delivery_date,revision,status,delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_loading_position_snapshot,store_order_lines(product_name,specification,sales_unit,quantity)&company_id=eq.${encodeURIComponent(companyId)}&delivery_date=lte.${date}&status=in.(received,in_delivery)&limit=1000`
     );
     const deliveryRead = toOrderDeliveryCandidates(rows);
     const orderRead = buildOrderRouteConsumer({

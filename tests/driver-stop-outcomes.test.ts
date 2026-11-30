@@ -39,11 +39,14 @@ describe("driver stop outcomes", () => {
   it("rejects a reason from the wrong category", async () => { expect((await POST(request({ reasonCode: "damaged" }))).status).toBe(400); expect(mocks.db).not.toHaveBeenCalled(); });
   it("records arrival only for the scoped driver's planned stop", async () => {
     mocks.db.mockReset().mockResolvedValueOnce([{ id: stopId, customer_id: "customer-a", order_id: "order-a", status: "planned", arrived_at: null, reason_code: null, reason_detail: null }])
-      .mockResolvedValueOnce([{ id: stopId }]);
+      .mockResolvedValueOnce([{ id: stopId }])
+      .mockResolvedValueOnce(null);
     const response = await POST(request({ attachmentIds: [], detail: undefined, outcome: "arrived", reasonCode: undefined }));
     expect(response.status).toBe(200);
     expect(mocks.db.mock.calls[0][0]).toContain("driver_member_id=eq.member-a");
     expect(mocks.db.mock.calls[1][0]).toContain("status=eq.planned");
     expect(mocks.db.mock.calls[1][1].body).toContain('"status":"arrived"');
+    expect(mocks.db.mock.calls[2][0]).toContain("status=eq.received");
+    expect(mocks.db.mock.calls[2][1].body).toContain('"status":"in_delivery"');
   });
 });

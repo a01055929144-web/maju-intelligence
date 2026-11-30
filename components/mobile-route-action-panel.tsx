@@ -1,7 +1,7 @@
 "use client";
 
 import { Notice, type NoticeKind } from "@/components/ui/notice";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, Camera, CheckCircle2, Copy, MapPinCheck, MapPinned, Phone } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
 import { startKakaoNavi, type GeoPoint } from "@/lib/navigation-links";
@@ -9,7 +9,6 @@ import { startKakaoNavi, type GeoPoint } from "@/lib/navigation-links";
 export function MobileRouteActionPanel({
   address,
   customerName,
-  phone,
   point,
   receiptWorkflowEnabled,
   stopId
@@ -19,7 +18,6 @@ export function MobileRouteActionPanel({
   customerName: string;
   distanceKm?: number;
   durationMinutes?: number;
-  phone?: string;
   point?: GeoPoint | null;
   receiptWorkflowEnabled?: boolean;
   stopId?: string;
@@ -27,6 +25,23 @@ export function MobileRouteActionPanel({
   const [copyMessage, setCopyMessage] = useState<{ kind: NoticeKind; text: string } | null>(null);
   const [arrived, setArrived] = useState(false);
   const [savingArrival, setSavingArrival] = useState(false);
+  const [phone, setPhone] = useState("");
+
+  useEffect(() => {
+    setPhone("");
+    if (!stopId) return;
+    void fetch(`/api/mobile/driver-stop-contact?stopId=${encodeURIComponent(stopId)}`)
+      .then(async (response) => response.ok ? response.json() as Promise<{ phone: string }> : null)
+      .then((body) => setPhone(body?.phone || ""))
+      .catch(() => undefined);
+  }, [stopId]);
+
+  async function callStore() {
+    if (!phone || !stopId) return;
+    const response = await fetch(`/api/mobile/driver-stop-contact?stopId=${encodeURIComponent(stopId)}`, { method: "POST" }).catch(() => null);
+    if (!response?.ok) { setCopyMessage({ kind: "error", text: "전화 요청을 기록하지 못했습니다." }); return; }
+    window.location.href = `tel:${phone.replace(/[^0-9+]/g, "")}`;
+  }
 
   async function openNavigation() {
     const result = await startKakaoNavi({ address, name: customerName, point: point || null });
@@ -68,13 +83,15 @@ export function MobileRouteActionPanel({
           <MapPinned className="h-4 w-4" />
           카카오내비 길 안내
         </button>
-        <a
+        <button
           className={`mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold shadow-sm ${phone ? "" : "pointer-events-none opacity-45"}`}
-          href={phone ? `tel:${phone}` : "#"}
+          disabled={!phone}
+          onClick={() => void callStore()}
+          type="button"
         >
           <Phone className="h-4 w-4" />
-          전화하기
-        </a>
+          {phone || "연락처 확인 중"}
+        </button>
         <button
           aria-label="주소 복사"
           className="mobile-card-raised grid min-h-14 place-items-center rounded-xl border"

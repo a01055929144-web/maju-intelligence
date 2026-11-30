@@ -29,6 +29,7 @@ export async function POST(request: NextRequest) {
     const updated = await supabaseRequest<Array<{ id: string }>>(`delivery_route_stops?id=eq.${stopId}&company_id=eq.${company}&driver_member_id=eq.${driver}&status=eq.planned`, {
       method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ arrived_at: now, status: "arrived", updated_at: now }),
     });
+    if (updated.length && stop.order_id) await supabaseRequest(`store_orders?id=eq.${encodeURIComponent(stop.order_id)}&company_id=eq.${company}&status=eq.received`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "in_delivery", updated_at: now }) });
     return updated.length ? NextResponse.json({ ok: true, status: "arrived" }) : NextResponse.json({ message: "이미 처리된 정류장입니다." }, { status: 409 });
   }
   const detail = body.detail?.trim() || null;

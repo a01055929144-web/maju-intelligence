@@ -74,7 +74,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
       name: orderDestination?.customerName || stop.name,
       navigationAddress: searchAddress,
       navigationPoint: usableStoredPoint(destination?.storedCoordinate, searchAddress),
-      phone: orderDestination?.recipientPhone || stop.phone
+      phone: undefined
     };
   }).sort((a, b) => a.order - b.order);
   const isPersonalized = myStops.length > 0 || ciFixture;
@@ -97,7 +97,6 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
     orderIds: ["40000000-0000-4000-8000-000000000001"],
     orderLines: [{ productName: "깐양파", quantity: 2, specification: "10kg", unit: "망" }, { productName: "냉동 대파", quantity: 3, specification: "1kg", unit: "봉" }],
     orderRevisions: { "40000000-0000-4000-8000-000000000001": 2 },
-    phone: "010-1234-0001",
     region: "서울특별시 강남구",
     score: 80,
     status: "today",
@@ -200,13 +199,12 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                   customerName={selectedStop.name}
                   distanceKm={selectedStop.distanceKm}
                   durationMinutes={selectedStop.durationMinutes}
-                  phone={selectedStop.phone}
                   point={selectedStop.navigationPoint}
                   receiptWorkflowEnabled={receiptWorkflowEnabled}
                   stopId={routeStopByCustomer.get(selectedStop.id)}
                 />
                 <dl className="mt-3 grid gap-2 rounded-xl bg-slate-50 p-3 text-sm">
-                  <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">배송 연락처</dt><dd className="text-right font-semibold">{selectedStop.phone || "없음"}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">배송 연락처</dt><dd className="text-right font-semibold">위 전화 버튼에서 권한 확인</dd></div>
                   <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">적치 위치</dt><dd className="text-right font-semibold">{selectedStop.loadingPosition || "없음"}</dd></div>
                   <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">출입 비밀번호</dt><dd className="text-right font-semibold">없음</dd></div>
                 </dl>

@@ -73,6 +73,7 @@ describe("today route order projection", () => {
     expect(result.status).toBe("ready");
     expect(request.mock.calls[0][0]).toContain("company_id=eq.company-a&delivery_date=lte.2026-11-08");
     expect(request.mock.calls[0][0]).toContain("store_order_lines(product_name,specification,sales_unit,quantity)");
+    expect(request.mock.calls[0][0]).not.toContain("delivery_recipient_phone_snapshot");
   });
 
   it("projects an overdue received order and queries only confirmed delivery states", async () => {

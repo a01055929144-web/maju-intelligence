@@ -123,6 +123,11 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
     let arrived = false;
+    let telRequested = false;
+    await page.route("**/api/mobile/driver-stop-contact?*", async (route) => {
+      if (route.request().method() === "POST") telRequested = true;
+      await route.fulfill({ json: route.request().method() === "GET" ? { phone: "010-1234-0001" } : { ok: true } });
+    });
     await page.route("**/api/mobile/driver-stop-outcomes", async (route) => {
       const body = route.request().postDataJSON();
       if (body.outcome === "arrived") arrived = true;
@@ -139,6 +144,8 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("서울특별시 강남구 테헤란로 1 2층 주방 앞")).toBeVisible();
     await expect(page.getByText("후문 냉장고 옆").first()).toBeVisible();
     await expect(page.getByText("010-1234-0001")).toBeVisible();
+    await page.getByRole("button", { name: "010-1234-0001" }).click();
+    expect(telRequested).toBe(true);
     await expect(page.getByText("출입 비밀번호")).toBeVisible();
     await expect(page.getByText("깐양파 · 10kg")).toBeVisible();
     await expect(page.getByText("2망")).toBeVisible();
