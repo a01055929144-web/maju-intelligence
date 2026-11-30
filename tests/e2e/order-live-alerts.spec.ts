@@ -61,7 +61,7 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts"))).toMatchObject({ notifications: 1, sounds: 1 });
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").permission = "denied"; });
   await page.getByRole("button", { name: "브라우저 알림 켜기", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("브라우저 알림을 허용");
+  await expect(page.getByRole("alert").filter({ hasText: "브라우저 알림을 허용" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`r22b-alerts-${width}.png`), fullPage: true });
   await page.route("**/api/customer/me", route => route.fulfill({ json: {
