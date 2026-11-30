@@ -1,7 +1,8 @@
 import { aliasKey, matchByAlias, matchCostImportRow, mergePurchaseLinesForCatalog, type CostProduct } from "@/domains/pricing/purchase-cost";
 import { buildPurchaseSheet, parsePurchaseLines, suggestPurchaseMapping, type PurchaseImportLine, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
 import { flagSummaryLines, matchesExcludedCode, type ExcludedCode } from "@/domains/pricing/purchase-excluded-codes";
-import { buildPurchaseDateRows, validDate, validId, type PurchaseDateRow } from "@/domains/pricing/purchase-cost-date";
+import { validDate, validId } from "@/domains/pricing/purchase-cost-date";
+import { buildPurchaseReceiptRows } from "@/domains/pricing/purchase-receipt";
 
 export type PurchaseImportProduct = CostProduct & { priceDate?: string };
 
@@ -43,22 +44,18 @@ export type PendingPurchasePrice = {
 export type PurchaseFileRepository = {
   // The authenticated ERP entry owns company/role/feature checks and company-scoped snapshots.
   load(companyId: string): Promise<{ products: PurchaseImportProduct[]; excludedCodes: ExcludedCode[] }>;
-  // Requires an independently verified history-only writer. The existing date-batches RPC
-  // recalculates prices and invalidates prior daily uploads, so it is NOT a valid adapter.
-  // No runtime adapter is wired until that prerequisite is resolved with the ERP entry owner.
-  saveHistory(input: { companyId: string; batchId: string; receiptDate: string; fileName: string; actor: string; rows: PurchaseDateRow[] }): Promise<{
-    batchId: string; status: string; rowCount: number; recalcRunId: string | null; historyOnlyProductCount: number;
-  }>;
+  // Receipts upsert only. Never invoke date-batches (recalculation/daily replacement).
+  saveHistory(companyId: string, rows: ReturnType<typeof buildPurchaseReceiptRows>): Promise<void>;
 };
 
 /** Server entry for a verified purchase workbook. Returns pending prices; never applies them. */
 export async function importPurchaseFile(repository: PurchaseFileRepository, input: {
-  companyId: string; runId: string; kind: "sales" | "purchase"; matrix: readonly unknown[][];
+  companyId: string; kind: "sales" | "purchase"; matrix: readonly unknown[][];
   receiptDate: string; today: string; fileName: string; actor: string;
 }) {
   if (input.kind !== "purchase") throw new Error("판매 파일은 매입가 화면에서 가져올 수 없습니다.");
-  if (!validId(input.companyId) || !validId(input.runId) || !validDate(input.receiptDate) || !validDate(input.today)
-    || !input.fileName.trim() || input.fileName.length > 255) throw new Error("회사·실행 번호·파일·적용일을 확인해 주세요.");
+  if (!validId(input.companyId) || !validDate(input.receiptDate) || !validDate(input.today)
+    || !input.fileName.trim() || input.fileName.length > 255) throw new Error("회사·파일·적용일을 확인해 주세요.");
   const sheet = buildPurchaseSheet(input.matrix);
   if (sheet.rows.length > 5000) throw new Error("최대 5,000행까지 가능합니다.");
   const { products, excludedCodes } = await repository.load(input.companyId);
@@ -76,9 +73,11 @@ export async function importPurchaseFile(repository: PurchaseFileRepository, inp
     if (!product || line.supplier && !product.supplierProductId) { reviewRows.push(line.rowNumber); return []; }
     return [{ ...line, productId: product.id, supplierProductId: product.supplierProductId }];
   });
-  const held = new Map<string, number>();
-  for (const line of matched) held.set(`${line.productId}|${line.purchaseDate}`, held.get(`${line.productId}|${line.purchaseDate}`) ?? line.rowNumber);
-  const rows = matched.length ? buildPurchaseDateRows(matched, [], Array.from(held.values())) : [];
+  const byDate = new Map<string, typeof matched>();
+  for (const line of matched) byDate.set(line.purchaseDate!, [...(byDate.get(line.purchaseDate!) || []), line]);
+  const knownProductIds = new Set(products.map(product => product.id));
+  const rows = Array.from(byDate, ([receiptDate, lines]) => buildPurchaseReceiptRows({ companyId: input.companyId,
+    receiptDate, lines, fileName: input.fileName, actorName: input.actor, knownProductIds })).flat();
   const candidates: PendingPurchasePrice[] = [];
   const groups = new Map<string, typeof matched>();
   for (const line of matched) groups.set(line.productId, [...(groups.get(line.productId) || []), line]);
@@ -97,12 +96,8 @@ export async function importPurchaseFile(repository: PurchaseFileRepository, inp
       ...(product.supplierProductId ? { expectedSupplierCost: product.supplierRawCost ?? null } : {}),
       cost: prices.size === 1 ? latest[0].cost : null, priceDate: date, sourceRows: latest.map(line => line.rowNumber), reviewReason: reason });
   }
-  // The ERP run UUID must be reused across retries; the existing RPC rejects changed payloads.
-  const batch = rows.length ? await repository.saveHistory({ companyId: input.companyId, batchId: input.runId,
-    receiptDate: input.receiptDate, fileName: input.fileName, actor: input.actor, rows }) : null;
-  if (batch && (batch.batchId !== input.runId || batch.status !== "completed" || batch.rowCount !== rows.length
-    || batch.recalcRunId !== null || batch.historyOnlyProductCount !== new Set(rows.map(row => row.productId)).size))
-    throw new Error("이력 전용 저장 결과를 확인하지 못했습니다. 같은 실행 번호로 다시 확인해 주세요.");
-  return { batchId: batch?.batchId ?? null, receiptCount: rows.length, candidates, reviewRows, returnRows,
+  // Existing company/date/supplier/purchaseLineKey upsert is retry-safe, including partial writes.
+  if (rows.length) await repository.saveHistory(input.companyId, rows);
+  return { receiptCount: rows.length, targetDates: Array.from(byDate.keys()).sort(), candidates, reviewRows, returnRows,
     skippedCount: preview.skipped.length + preview.savedSkipped + summaries.length };
 }
