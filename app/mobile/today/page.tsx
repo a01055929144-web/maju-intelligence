@@ -98,6 +98,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
     order: 1,
     orderIds: ["40000000-0000-4000-8000-000000000001"],
     orderLines: [{ productName: "깐양파", quantity: 2, specification: "10kg", unit: "망" }, { productName: "냉동 대파", quantity: 3, specification: "1kg", unit: "봉" }],
+    orderRequestMemos: ["후문 도착 전에 연락해 주세요."],
     orderRevisions: { "40000000-0000-4000-8000-000000000001": 2 },
     region: "서울특별시 강남구",
     score: 80,
@@ -130,6 +131,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   const roleLabel = workspaceRoleLabels[workspaceRole];
   const receiptWorkflowEnabled = isFeatureEnabled("DRIVER_RECEIPT_WORKFLOW", session.companyId);
   const runExperienceEnabled = isFeatureEnabled("DRIVER_RUN_EXPERIENCE", session.companyId);
+  const stopCardDetailsEnabled = runExperienceEnabled || ciFixture;
   const routeStops = (receiptWorkflowEnabled || runExperienceEnabled) && session.companyMemberId ? await supabaseRequest<DriverDaySummaryStop[]>(
     `delivery_route_stops?select=id,customer_id,status,stop_type&company_id=eq.${encodeURIComponent(session.companyId)}&driver_member_id=eq.${encodeURIComponent(session.companyMemberId)}&route_date=eq.${deliveryDate}&order=stop_order.asc`,
   ).catch(() => []) : [];
@@ -209,6 +211,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                   <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">배송 연락처</dt><dd className="text-right font-semibold">위 전화 버튼에서 권한 확인</dd></div>
                   <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">적치 위치</dt><dd className="text-right font-semibold">{selectedStop.loadingPosition || "없음"}</dd></div>
                   <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">출입 비밀번호</dt><dd className="text-right font-semibold"><MobileStoreAccessPassword enabled={isStoreAccessPasswordReadEnabled(session.companyId)} stopId={routeStopByCustomer.get(selectedStop.id)} /></dd></div>
+                  {stopCardDetailsEnabled ? <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">요청사항</dt><dd className="max-w-[65%] text-right font-semibold">{selectedStop.orderRequestMemos?.join(" · ") || "없음"}</dd></div> : null}
                 </dl>
                 {selectedStop.orderLines?.length ? (
                   <section className="mt-3" aria-label="주문 품목">
@@ -218,6 +221,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                     </ul>
                   </section>
                 ) : selectedStop.orderIds?.length ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">주문 품목을 불러오지 못했습니다.</p> : null}
+                {stopCardDetailsEnabled ? nextPendingStop ? <Link className="mobile-primary-action mt-3 flex min-h-12 items-center justify-center rounded-xl px-3 text-sm font-bold shadow-sm" href={`/mobile/today?customer=${encodeURIComponent(nextPendingStop.id)}#selected-customer`}>다음 정류장 · {nextPendingStop.name}</Link> : <span aria-disabled="true" className="mt-3 flex min-h-12 items-center justify-center rounded-xl border bg-slate-50 px-3 text-sm font-bold text-slate-400">다음 정류장 없음</span> : null}
               </div>
             </section>
           ) : null}

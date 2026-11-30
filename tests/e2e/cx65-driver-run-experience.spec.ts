@@ -155,8 +155,10 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "010-1234-0001" }).click();
     expect(telRequested).toBe(true);
     await expect(page.getByText("출입 비밀번호")).toBeVisible();
+    await expect(page.getByText("후문 도착 전에 연락해 주세요.")).toBeVisible();
     await expect(page.getByText("깐양파 · 10kg")).toBeVisible();
     await expect(page.getByText("2망")).toBeVisible();
+    await expect(page.getByText("다음 정류장 없음")).toBeVisible();
     await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
 
     await page.getByRole("button", { name: "도착", exact: true }).click();

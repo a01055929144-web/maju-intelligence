@@ -7,7 +7,7 @@ import { loadTodayRouteCompletionReadModel, type RouteCompletionSummary } from "
 
 export type RouteOrderLinkStatus = "off" | "ready" | "partial" | "unavailable";
 export type RouteOrderLine = { productName: string; quantity: number; specification?: string; unit: string };
-export type RouteOrderFields = { completionHistory?: RouteCompletionSummary[]; deliveryDestination?: { address: string; addressDetail?: string; customerName: string; loadingPosition?: string }; orderIds?: string[]; orderLines?: RouteOrderLine[]; orderRevisions?: Record<string, number>; orderDeliveryDates?: Record<string, string> };
+export type RouteOrderFields = { completionHistory?: RouteCompletionSummary[]; deliveryDestination?: { address: string; addressDetail?: string; customerName: string; loadingPosition?: string }; orderIds?: string[]; orderLines?: RouteOrderLine[]; orderRequestMemos?: string[]; orderRevisions?: Record<string, number>; orderDeliveryDates?: Record<string, string> };
 export type OrderLinkedRoutePlan = Omit<RoutePlan, "groups"> & {
   groups: Array<Omit<RoutePlanGroup, "stops"> & { stops: Array<RoutePlanStop & RouteOrderFields> }>;
 };
@@ -17,7 +17,7 @@ export function projectOrderRefsOntoExistingRoute(
   orderRead: OrderRouteConsumerResult,
   includeUnassigned = false,
   linesByOrderId: ReadonlyMap<string, RouteOrderLine[]> = new Map(),
-  assignments: { customerTerritoryById?: ReadonlyMap<string, string>; routeUnits?: DeliveryRouteUnit[] } = {},
+  assignments: { customerTerritoryById?: ReadonlyMap<string, string>; requestMemosByOrderId?: ReadonlyMap<string, string>; routeUnits?: DeliveryRouteUnit[] } = {},
 ): OrderLinkedRoutePlan {
   const existingIds = new Set(routePlan.groups.flatMap((group) => group.stops.map((stop) => stop.id)));
   const activeUnitsByTerritory = new Map<string, DeliveryRouteUnit[]>();
@@ -47,6 +47,7 @@ export function projectOrderRefsOntoExistingRoute(
         order: 10000 + index,
         orderIds: order.orderIds,
         orderLines: order.orderIds.flatMap((orderId) => linesByOrderId.get(orderId) || []),
+        orderRequestMemos: Array.from(new Set(order.orderIds.map((orderId) => assignments.requestMemosByOrderId?.get(orderId)?.trim()).filter((memo): memo is string => Boolean(memo)))),
         orderRevisions: order.orderRevisions,
         orderDeliveryDates: order.orderDeliveryDates,
       };
@@ -56,7 +57,7 @@ export function projectOrderRefsOntoExistingRoute(
     stops: group.stops.map((stop) => {
       const order = orderRead.orderRefsByCustomerId[stop.id];
       return order && !order.conflict
-        ? { ...stop, deliveryDestination: order.destination, orderIds: order.orderIds, orderLines: order.orderIds.flatMap((orderId) => linesByOrderId.get(orderId) || []), orderRevisions: order.orderRevisions, orderDeliveryDates: order.orderDeliveryDates }
+        ? { ...stop, deliveryDestination: order.destination, orderIds: order.orderIds, orderLines: order.orderIds.flatMap((orderId) => linesByOrderId.get(orderId) || []), orderRequestMemos: Array.from(new Set(order.orderIds.map((orderId) => assignments.requestMemosByOrderId?.get(orderId)?.trim()).filter((memo): memo is string => Boolean(memo)))), orderRevisions: order.orderRevisions, orderDeliveryDates: order.orderDeliveryDates }
         : stop;
     })
   }));
@@ -86,7 +87,7 @@ export async function loadTodayRouteOrderProjection(
     );
     const routeDate = date || upcoming[0]?.delivery_date || today;
     const rows = await request<StoreOrderDeliveryRow[]>(
-      `store_orders?select=id,company_id,customer_id,delivery_date,revision,status,delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_loading_position_snapshot,store_order_lines(product_name,specification,sales_unit,quantity)&company_id=eq.${encodeURIComponent(companyId)}&delivery_date=lte.${routeDate}&status=in.(received,in_delivery)&limit=1000`
+      `store_orders?select=id,company_id,customer_id,delivery_date,revision,status,request_memo,delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_loading_position_snapshot,store_order_lines(product_name,specification,sales_unit,quantity)&company_id=eq.${encodeURIComponent(companyId)}&delivery_date=lte.${routeDate}&status=in.(received,in_delivery)&limit=1000`
     );
     const deliveryRead = toOrderDeliveryCandidates(rows);
     const orderRead = buildOrderRouteConsumer({
@@ -102,6 +103,7 @@ export async function loadTodayRouteOrderProjection(
     ) : [];
     const projected = projectOrderRefsOntoExistingRoute(routePlan, orderRead, options.includeUnassigned, new Map(rows.map((row) => [row.id, (row.store_order_lines || []).map((line) => ({ productName: line.product_name, quantity: Number(line.quantity), ...(line.specification ? { specification: line.specification } : {}), unit: line.sales_unit }))])), {
       customerTerritoryById: new Map(customerRows.filter((row) => row.delivery_territory_id).map((row) => [row.id, row.delivery_territory_id!])),
+      requestMemosByOrderId: new Map(rows.filter((row) => row.request_memo?.trim()).map((row) => [row.id, row.request_memo!.trim()])),
       routeUnits: options.routeUnits,
     });
     const completions = await loadTodayRouteCompletionReadModel(companyId, projected, routeDate, request);
