@@ -7,6 +7,7 @@ import { supabaseRequest } from "@/lib/store";
 type CustomerRow = { id: string; customer_name: string; business_registration_number: string | null; normalized_key: string | null; phone: string | null; address: string | null };
 type MemoryRow = { match_key: string; customer_id: string };
 type SavedRouteRow = ReturnType<typeof toImportedDeliveryRow> & { matchKey: string; matchMethod: string; raw: DeliveryImportRow; rowNumber: number };
+const savedMatchMethods = new Set(["business_number", "customer_code", "phone", "name_address", "memory"]);
 
 async function authorize(request: NextRequest) {
   const scope = await getRequestAuthScope(request);
@@ -65,7 +66,7 @@ export async function PUT(request: NextRequest) {
   if (!/^[a-f0-9]{64}$/.test(fileHash) || !/^\d{4}-\d{2}-\d{2}$/.test(deliveryDate) || !filename || filename.length > 255 || !rows.length) {
     return NextResponse.json({ message: "파일 정보와 저장할 행을 확인해 주세요." }, { status: 400 });
   }
-  if (rows.some((row) => !row.customerId || !row.rowKey || row.deliveryDate !== deliveryDate || row.rowNumber < 1)) {
+  if (rows.some((row) => !row.customerId || !row.rowKey || row.deliveryDate !== deliveryDate || row.rowNumber < 1 || !savedMatchMethods.has(row.matchMethod))) {
     return NextResponse.json({ message: "확인 필요 행을 모두 매장에 연결해 주세요." }, { status: 400 });
   }
   const { scope } = auth;
@@ -77,6 +78,7 @@ export async function PUT(request: NextRequest) {
     headers: { Prefer: "resolution=merge-duplicates,return=representation" },
     body: JSON.stringify({ company_id: scope.companyId, delivery_date: deliveryDate, file_hash: fileHash, mapping: body?.mapping || {}, original_filename: filename, status: "review" })
   });
+  if (!batch) return NextResponse.json({ message: "업로드 배치를 저장하지 못했습니다." }, { status: 500 });
   await supabaseRequest("delivery_route_import_rows?on_conflict=company_id,batch_id,row_key", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
