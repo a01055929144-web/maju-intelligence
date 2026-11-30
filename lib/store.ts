@@ -15,7 +15,6 @@ import {
 } from "../domains/route/read";
 export type { RoutePlan, RoutePlanGroup, RoutePlanStop } from "../domains/route/read";
 import { analyzeCompany, AnalysisResult } from "./analysis";
-import { isFeatureEnabled } from "./feature-flags";
 import { readLatestReport, readReportById } from "./analytics/report-read";
 import { readLatestBriefing } from "./analytics/briefing-read";
 import { publicOwnerTestAccessAllowed } from "./store/public-owner-test-mode";
@@ -10261,28 +10260,9 @@ export async function saveRouteOrderConfirmation(companyId: string | undefined, 
   const resolvedCompanyId = companyId || getDefaultCompanyId();
   if (!isProductionStoreConfigured()) return { persisted: false };
   const today = toKstDateKey(new Date().toISOString());
-  // CX-162가 켜진 회사에서는 수동 코스와 엑셀 업로드가 반드시 같은 회사·날짜 잠금 writer를 쓴다.
-  // OFF 회사에서는 import API 자체가 404이므로 기존 운영 스키마의 직접 저장 경로만 남긴다.
-  if (isFeatureEnabled("DELIVERY_ROUTE_IMPORT", resolvedCompanyId)) {
-    await supabaseRequest("rpc/write_route_plan_confirmation", {
-      method: "POST",
-      body: JSON.stringify({ p_append: false, p_company_id: resolvedCompanyId, p_confirmed_by: confirmedBy || null, p_customer_ids: customerIds, p_driver_name: driverName.trim(), p_route_date: today })
-    });
-    return { persisted: true };
-  }
-  await supabaseRequest("route_plan_confirmations?on_conflict=company_id,driver_name,route_date", {
+  await supabaseRequest("rpc/write_route_plan_confirmation", {
     method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify([
-      {
-        company_id: resolvedCompanyId,
-        driver_name: driverName.trim(),
-        route_date: today,
-        customer_ids: customerIds,
-        confirmed_by: confirmedBy || null,
-        updated_at: new Date().toISOString()
-      }
-    ])
+    body: JSON.stringify({ p_append: false, p_company_id: resolvedCompanyId, p_confirmed_by: confirmedBy || null, p_customer_ids: customerIds, p_driver_name: driverName.trim(), p_route_date: today })
   });
   return { persisted: true };
 }
