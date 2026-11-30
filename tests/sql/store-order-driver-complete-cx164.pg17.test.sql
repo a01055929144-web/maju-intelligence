@@ -40,7 +40,7 @@ begin
   return o;
 end $f$;
 create function public.zz_cx164_call(p_order uuid, p_rev int, p_date date, p_event uuid, p_note uuid, p_att uuid[], p_company uuid default '00000000-0000-4000-8000-000000000001') returns jsonb language sql as $f$
-  select public.complete_store_order_delivery_09(p_company, p_event, p_date, array[p_order], jsonb_build_object(p_order::text, p_rev), clock_timestamp(), 'driver:합성',
+  select public.complete_store_order_delivery_09(p_company, p_event, p_date, array[p_order], jsonb_build_object(p_order::text, p_rev), now(), 'driver:합성',
     '20000000-0000-4000-8000-000000000001', p_note, p_att) $f$;
 
 do $$
