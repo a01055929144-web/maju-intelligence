@@ -206,11 +206,12 @@ for (const width of [1440, 390]) {
       await expect(table.locator("tfoot")).toContainText("2,000원");
       await expect(table.locator("tfoot")).toContainText("표 합계에서 시가 1줄 제외");
       await expect(table.getByText("배송 때 확정")).toBeVisible();
-      await expect(table.getByRole("columnheader", { name: /유통사/ })).toBeVisible();
+      // U12: 매 줄 같은 값인 유통사 열은 기본 숨김 — 열 편집에서 켤 수 있다.
+      await expect(table.getByRole("columnheader", { name: /유통사/ })).toHaveCount(0);
       await page.getByRole("button", { name: "열 편집" }).click();
       const edit = page.getByText("유통사", { exact: true }).locator("..").getByRole("checkbox");
-      await edit.uncheck();
-      await expect(table.getByRole("columnheader", { name: /유통사/ })).toHaveCount(0);
+      await edit.check();
+      await expect(table.getByRole("columnheader", { name: /유통사/ })).toBeVisible();
       await page.getByRole("button", { name: "열 편집" }).click();
     } else {
       await expect(page.getByRole("table")).toHaveCount(0);

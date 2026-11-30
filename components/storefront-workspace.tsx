@@ -730,7 +730,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         </aside>
         <StoreOrderDock className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:bottom-0" count={selected.length} marketCount={summary?.marketCount}
           onCart={() => document.getElementById("store-cart")?.scrollIntoView({ behavior: "smooth", block: "start" })} onOrder={() => void submit()}
-          orderDisabled={submitBlocked || !selected.length} orderLabel={busy ? "저장 중" : editing ? "수정 저장" : "주문하기"} total={pricesVisible && summary ? summary.knownTotal : null} />
+          orderDisabled={submitBlocked || !selected.length} total={pricesVisible && summary ? summary.knownTotal : null} />
       </>}
     </section>}
     {mobileOrder && checkoutStep === "cart" && <section aria-label="장바구니" className="space-y-4 p-4">

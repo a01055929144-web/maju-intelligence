@@ -107,8 +107,9 @@ for (const width of [1440, 390]) test(`F3·U4·U5 하단 고정 바·배송일 �
   const existing = page.getByTestId("open-order-lines");
   await expect(existing).toContainText("이미 주문된 2품목");
   await expect(existing).toContainText("합성 대파 · 3봉");
+  if (width === 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
-  await expect(page.getByText("새로 담는 품목")).toBeVisible();
+  await expect(page.getByText("새로 담는 품목", { exact: true })).toBeVisible();
   // F3: 하단 고정 바 "n품목 · 합계 [장바구니] [주문하기]"와 장바구니 스테퍼
   const dock = page.getByRole("region", { name: "주문 요약" });
   await expect(dock).toContainText("1품목 · 합계");
