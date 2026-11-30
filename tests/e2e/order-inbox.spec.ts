@@ -133,3 +133,24 @@ test("CX-62 retries a failed receipt without treating an unlinked order as recei
   await page.getByRole("button", { name: "전표 연결 다시 시도" }).click();
   await expect(page.getByText("합성 전표 매장 주문을 확인했습니다.", { exact: true })).toBeVisible();
 });
+
+for (const width of [1440, 390]) test(`F5 downloads a two-sheet workbook (summary + line detail) at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const mk = (id: string, name: string) => ({ ...order(id, name), hasMarketPrice: false, lines: Array.from({ length: 5 }, (_, index) => ({ id: `${id}-l${index}`, memo: index === 0 ? "상태 확인 부탁" : "", name: `합성 품목${index}`, spec: "1kg", unit: "박스",
+    quantity: index + 1, unitPrice: 2000, supply: 2000, tax: 200, total: 2200, marketPrice: false, promotion: false })) });
+  await page.route("**/api/orders*", (route) => route.fulfill({ json: { items: [mk("o1", "합성 홍곱창 1호"), mk("o2", "합성 홍곱창 2호")], statusCounts: { submitted: 2 }, hasMore: false } }));
+  await page.goto("/orders");
+  await expect(page.getByText("합성 홍곱창 1호", { exact: true })).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /엑셀 내려받기 \(요약 \+ 품목 상세\)/ }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^주문목록_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const XLSX = await import("xlsx");
+  const book = XLSX.read(await (await import("node:fs/promises")).readFile((await download.path())!));
+  expect(book.SheetNames).toEqual(["주문 요약", "품목 상세"]);
+  expect(XLSX.utils.sheet_to_json(book.Sheets["주문 요약"])).toHaveLength(2);
+  const detail = XLSX.utils.sheet_to_json<Record<string, unknown>>(book.Sheets["품목 상세"]);
+  expect(detail).toHaveLength(10);
+  expect(detail[0]["요청사항"]).toBe("상태 확인 부탁");
+  expect(Object.keys(detail[0]).some((key) => /매입|원가/.test(key))).toBe(false);
+  await expect(page.getByText("2건·10품목을 내려받았습니다.")).toBeVisible();
+});

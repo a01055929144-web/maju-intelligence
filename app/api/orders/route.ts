@@ -21,7 +21,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const MEMBER_ROLE: Record<string, string> = { owner: "점주", manager: "관리자", staff: "직원" };
 const ORDER_SELECT = "id,customer_id,delivery_date,status,known_total,taxable_supply,exempt_supply,tax_amount,has_market_price,request_memo,submitted_at,updated_at,revision,ordered_by_member_id,store_account_id";
 const DELIVERY_SNAPSHOT_SELECT = "delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_recipient_phone_snapshot,delivery_loading_position_snapshot";
-const ORDER_LINES_SELECT = "store_order_lines(product_name,specification,sales_unit,quantity,unit_price,supply_amount,tax_amount,total_amount,is_market_price,promotion_id)";
+const ORDER_LINES_SELECT = "store_order_lines(id,line_memo,product_name,specification,sales_unit,quantity,unit_price,supply_amount,tax_amount,total_amount,is_market_price,promotion_id)";
 const DELIVERY_SNAPSHOT_COLUMNS = DELIVERY_SNAPSHOT_SELECT.split(",");
 
 type OrderRow = {
@@ -32,7 +32,7 @@ type OrderRow = {
   delivery_customer_name_snapshot: string | null; delivery_address_snapshot: string | null;
   delivery_address_detail_snapshot: string | null; delivery_recipient_phone_snapshot: string | null;
   delivery_loading_position_snapshot: string | null;
-  store_order_lines: Array<{ product_name: string; specification: string; sales_unit: string;
+  store_order_lines: Array<{ id: string; line_memo: string | null; product_name: string; specification: string; sales_unit: string;
     quantity: number; unit_price: number | null; supply_amount: number | null; tax_amount: number | null;
     total_amount: number | null; is_market_price: boolean; promotion_id: string | null }>;
 };
@@ -84,8 +84,8 @@ async function readOneOrderExtras(company: string, orderIds: string[], labelOf: 
     const ids = orderIds.join(",");
     const [flags, lines, events] = await Promise.all([
       supabaseRequest<Array<{ id: string; needs_reconfirm: boolean }>>(`store_orders?company_id=eq.${company}&id=in.(${ids})&select=id,needs_reconfirm`),
-      supabaseRequest<Array<{ order_id: string; product_name: string; added_by_member_id: string | null; added_at: string | null; updated_by_member_id: string | null; line_updated_at: string | null }>>(
-        `store_order_lines?company_id=eq.${company}&order_id=in.(${ids})&select=order_id,product_name,added_by_member_id,added_at,updated_by_member_id,line_updated_at&limit=2000`),
+      supabaseRequest<Array<{ id: string; order_id: string; product_name: string; added_by_member_id: string | null; added_at: string | null; updated_by_member_id: string | null; line_updated_at: string | null }>>(
+        `store_order_lines?company_id=eq.${company}&order_id=in.(${ids})&select=id,order_id,product_name,added_by_member_id,added_at,updated_by_member_id,line_updated_at&limit=2000`),
       supabaseRequest<Array<{ order_id: string; kind: string; actor_member_id: string | null; detail: Record<string, unknown>; created_at: string }>>(
         `store_order_change_events?company_id=eq.${company}&order_id=in.(${ids})&select=order_id,kind,actor_member_id,detail,created_at&order=created_at.asc&limit=1000`),
     ]);
@@ -93,7 +93,7 @@ async function readOneOrderExtras(company: string, orderIds: string[], labelOf: 
       .filter((id): id is string => Boolean(id)))));
     const who = (id: string | null) => (id ? labels.get(id) ?? "작성자 확인 필요" : "기존 주문");
     const lineActivity = new Map<string, Array<Record<string, unknown>>>(), history = new Map<string, Array<Record<string, unknown>>>();
-    for (const l of lines) lineActivity.set(l.order_id, [...(lineActivity.get(l.order_id) ?? []), { name: l.product_name, addedBy: who(l.added_by_member_id), addedAt: l.added_at,
+    for (const l of lines) lineActivity.set(l.order_id, [...(lineActivity.get(l.order_id) ?? []), { lineId: l.id, name: l.product_name, addedBy: who(l.added_by_member_id), addedAt: l.added_at,
       ...(l.updated_by_member_id ? { updatedBy: who(l.updated_by_member_id), updatedAt: l.line_updated_at } : {}) }]);
     for (const e of events) history.set(e.order_id, [...(history.get(e.order_id) ?? []), { kind: e.kind, by: who(e.actor_member_id), at: e.created_at, detail: e.detail }]);
     return { reconfirm: new Set(flags.filter(f => f.needs_reconfirm).map(f => f.id)), lineActivity, history };
@@ -247,7 +247,7 @@ export async function GET(request: NextRequest) {
           } : {}),
           ...(extras ? { needsReconfirm: extras.reconfirm.has(order.id), lineActivity: extras.lineActivity.get(order.id) ?? [], history: extras.history.get(order.id) ?? [] } : {}),
           lines: order.store_order_lines.map((line) => ({
-            name: line.product_name, spec: line.specification, unit: line.sales_unit,
+            id: line.id, memo: line.line_memo ?? "", name: line.product_name, spec: line.specification, unit: line.sales_unit,
             quantity: line.quantity, unitPrice: line.unit_price, supply: line.supply_amount,
             tax: line.tax_amount, total: line.total_amount, marketPrice: line.is_market_price,
             promotion: Boolean(line.promotion_id),
