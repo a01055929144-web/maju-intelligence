@@ -136,7 +136,7 @@ export default async function StorePage({ searchParams }: {
   if (view === "history" && selected) {
     if (fixture === "s6-history") orders = [{
       id: "synthetic-delivered", delivery_date: "2099-01-02", status: "delivered", known_total: 11100,
-      submitted_at: "2099-01-01T00:00:00Z", has_market_price: true, lines: [
+      submitted_at: "2099-01-01T00:00:00Z", updated_at: "2026-11-18T10:00:00.000Z", has_market_price: true, lines: [
         { id: "synthetic-line-1", product_name: "합성 양파", specification: "10 kg", sales_unit: "박스", quantity: 1, unit_price: 11100, total_amount: 11100 },
         { id: "synthetic-line-2", product_name: "합성 대파", specification: "1 kg", sales_unit: "단", quantity: 2, unit_price: null, total_amount: null },
       ],
