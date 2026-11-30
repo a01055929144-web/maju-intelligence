@@ -82,6 +82,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
   const [page, setPage] = useState(1);
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
+  const [companyPhone, setCompanyPhone] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -94,10 +95,11 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
     const params = new URLSearchParams({ companyId, status, page: String(page), dateField, from, to });
     if (storeName) params.set("q", storeName);
     const response = await fetch(`/api/orders?${params}`, { cache: "no-store" });
-    const result = await response.json().catch(() => ({})) as { items?: Order[]; hasMore?: boolean; statusCounts?: Record<string, number>; message?: string };
+    const result = await response.json().catch(() => ({})) as { items?: Order[]; companyPhone?: string | null; hasMore?: boolean; statusCounts?: Record<string, number>; message?: string };
     if (!response.ok) { setOrders([]); setError(result.message || "주문을 불러오지 못했습니다."); return; }
     setOrders(result.items ?? []);
     setHasMore(result.hasMore === true);
+    setCompanyPhone(result.companyPhone ?? null);
     setStatusCounts(result.statusCounts ?? {});
   }, [companyId, dateField, from, page, status, storeName, to]);
   useEffect(() => { void load(); }, [load]);
@@ -222,7 +224,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
     const frame = document.createElement("iframe");
     frame.title = "주문서 인쇄"; frame.setAttribute("aria-hidden", "true");
     frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
-    frame.srcdoc = buildOrderPrintHtml(withAuthors(rows));
+    frame.srcdoc = buildOrderPrintHtml(withAuthors(rows), companyPhone);
     frame.onload = () => { frame.contentWindow?.focus(); frame.contentWindow?.print(); window.setTimeout(() => frame.remove(), 120_000); };
     document.body.appendChild(frame);
     setNotice(`주문서 ${rows.length}장(주문당 1장, A4 세로)을 인쇄 창으로 보냈습니다.`);

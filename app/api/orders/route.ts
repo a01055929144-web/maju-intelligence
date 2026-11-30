@@ -210,7 +210,10 @@ export async function GET(request: NextRequest) {
       `${member.app_users?.name?.trim().slice(0, 80) || "이름 미등록"} · ${MEMBER_ROLE[member.role] || "구성원"}`]));
     const statusCounts = Object.fromEntries(STORE_ORDER_STATUSES.map((key) => [key, 0])) as Record<string, number>;
     for (const row of statusRows) if (row.status in statusCounts) statusCounts[row.status] += 1;
+    // 주문서 인쇄용: 고객사(유통사) 대표번호. 매장 번호는 내려주지 않는다. 읽기 실패해도 목록은 그대로.
+    const companyPhone = (await supabaseRequest<Array<{ main_phone: string | null }>>(`company_profiles?company_id=eq.${company}&select=main_phone&limit=1`).catch(() => []))[0]?.main_phone?.trim().slice(0, 30) || null;
     return NextResponse.json({
+      companyPhone,
       hasMore: orders.length > pageSize,
       statusCounts,
       items: items.map((order) => {
