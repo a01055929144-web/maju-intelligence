@@ -13,6 +13,7 @@ import { markNewOrderNotificationProcessed } from "@/lib/store/07-company-notifi
 import { orderListExportEnabled } from "@/lib/order-list-export-feature";
 import { isMissingColumnError } from "@/lib/store/00-supabase-helpers";
 import { completeDeliveryErrorMessage, customerAddErrorMessage } from "@/lib/pricing/store-order-error-message";
+import { orderLineRequestsEnabled } from "@/lib/order-line-requests-feature";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ const MEMBER_ROLE: Record<string, string> = { owner: "점주", manager: "관리�
 const ORDER_SELECT = "id,customer_id,delivery_date,status,known_total,taxable_supply,exempt_supply,tax_amount,has_market_price,request_memo,submitted_at,updated_at,revision,ordered_by_member_id,store_account_id";
 const DELIVERY_SNAPSHOT_SELECT = "delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_recipient_phone_snapshot,delivery_loading_position_snapshot";
 const ORDER_LINES_SELECT = "store_order_lines(id,line_memo,product_name,specification,sales_unit,quantity,unit_price,supply_amount,tax_amount,total_amount,is_market_price,promotion_id)";
+const ORDER_LINES_WITH_TAGS_SELECT = ORDER_LINES_SELECT.replace("line_memo,", "line_memo,memo_kind,memo_tags,");
 const DELIVERY_SNAPSHOT_COLUMNS = DELIVERY_SNAPSHOT_SELECT.split(",");
 
 type OrderRow = {
@@ -33,7 +35,7 @@ type OrderRow = {
   delivery_customer_name_snapshot: string | null; delivery_address_snapshot: string | null;
   delivery_address_detail_snapshot: string | null; delivery_recipient_phone_snapshot: string | null;
   delivery_loading_position_snapshot: string | null;
-  store_order_lines: Array<{ id: string; line_memo: string | null; product_name: string; specification: string; sales_unit: string;
+  store_order_lines: Array<{ id: string; line_memo: string | null; memo_kind?: string | null; memo_tags?: string[] | null; product_name: string; specification: string; sales_unit: string;
     quantity: number; unit_price: number | null; supply_amount: number | null; tax_amount: number | null;
     total_amount: number | null; is_market_price: boolean; promotion_id: string | null }>;
 };
@@ -68,12 +70,13 @@ function isMissingSelectedColumnError(error: unknown, columns: string[]) {
   return isMissingColumnError(error) && columns.some((column) => message.includes(column));
 }
 
-async function readOrders(path: string) {
+async function readOrders(path: string, lineRequestsEnabled = false) {
+  const lines = lineRequestsEnabled ? ORDER_LINES_WITH_TAGS_SELECT : ORDER_LINES_SELECT;
   try {
-    return await supabaseRequest<OrderRow[]>(`${path}&select=${ORDER_SELECT},${DELIVERY_SNAPSHOT_SELECT},${ORDER_LINES_SELECT}`);
+    return await supabaseRequest<OrderRow[]>(`${path}&select=${ORDER_SELECT},${DELIVERY_SNAPSHOT_SELECT},${lines}`);
   } catch (error) {
     if (!isMissingSelectedColumnError(error, DELIVERY_SNAPSHOT_COLUMNS)) throw error;
-    return supabaseRequest<OrderRow[]>(`${path}&select=${ORDER_SELECT},${ORDER_LINES_SELECT}`);
+    return supabaseRequest<OrderRow[]>(`${path}&select=${ORDER_SELECT},${lines}`);
   }
 }
 
@@ -148,6 +151,7 @@ export async function GET(request: NextRequest) {
   if (auth instanceof NextResponse) return auth;
   const scope = auth.companyId;
   const company = encodeURIComponent(scope);
+  const lineRequestsEnabled = orderLineRequestsEnabled(scope);
   if (params.get("action") === "products") return searchProducts(scope, params.get("q") || "");
   const page = Math.max(1, Math.min(500, Number.parseInt(params.get("page") || "1", 10) || 1));
   const status = params.get("status") || "all";
@@ -172,7 +176,7 @@ export async function GET(request: NextRequest) {
     const orderScope = `company_id=eq.${company}${dateFilter}${customerFilter}`;
     const [orders, statusRows] = await Promise.all([
       readOrders(`store_orders?${orderScope}${status === "all" ? "" : `&status=eq.${status}`}` +
-        `&order=submitted_at.desc,id.desc&limit=${pageSize + 1}&offset=${(page - 1) * pageSize}`),
+        `&order=submitted_at.desc,id.desc&limit=${pageSize + 1}&offset=${(page - 1) * pageSize}`, lineRequestsEnabled),
       supabaseRequest<Array<{ status: string }>>(`store_orders?${orderScope}&select=status&limit=5000`),
     ]);
     const items = orders.slice(0, pageSize);
@@ -252,7 +256,7 @@ export async function GET(request: NextRequest) {
           } : {}),
           ...(extras ? { needsReconfirm: extras.reconfirm.has(order.id), lineActivity: extras.lineActivity.get(order.id) ?? [], history: extras.history.get(order.id) ?? [] } : {}),
           lines: order.store_order_lines.map((line) => ({
-            id: line.id, memo: line.line_memo ?? "", name: line.product_name, spec: line.specification, unit: line.sales_unit,
+            id: line.id, memo: line.line_memo ?? "", ...(lineRequestsEnabled ? { memoKind: line.memo_kind ?? null, memoTags: line.memo_tags ?? [] } : {}), name: line.product_name, spec: line.specification, unit: line.sales_unit,
             quantity: line.quantity, unitPrice: line.unit_price, supply: line.supply_amount,
             tax: line.tax_amount, total: line.total_amount, marketPrice: line.is_market_price,
             promotion: Boolean(line.promotion_id),

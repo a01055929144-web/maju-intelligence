@@ -1,5 +1,6 @@
 import { storeOrderStatusLabel } from "./store-order-status";
 import { deliveryDateLabel, type ExportOrder } from "./order-export";
+import { orderLineRequestText } from "./order-line-request";
 
 /** F5 후속: 주문서 인쇄 — 주문 1건 = A4 세로 1장. 매입가는 없다. 모든 글자는 HTML 이스케이프한다. */
 export type PrintOrder = ExportOrder & { loadingPosition?: string | null };
@@ -18,7 +19,7 @@ export function buildOrderPrintHtml(orders: PrintOrder[], companyPhone?: string 
     <tr><th>적치 위치</th><td>${escapeHtml(order.loadingPosition || "미등록")}</td><th>대표번호</th><td>${escapeHtml(companyPhone || "미등록")}</td></tr>
   </tbody></table>
   <table class="lines"><thead><tr><th>품목</th><th>규격</th><th>단위</th><th class="n">수량</th><th class="n">단가</th><th class="n">공급가</th><th class="n">세액</th><th class="n">합계</th><th>요청사항</th></tr></thead><tbody>
-${order.lines.map((line) => `    <tr><td>${escapeHtml(line.name)}</td><td>${escapeHtml(line.spec)}</td><td>${escapeHtml(line.unit)}</td><td class="n">${escapeHtml(line.quantity)}</td><td class="n">${won(line.unitPrice, line.marketPrice)}</td><td class="n">${won(line.supply, line.marketPrice)}</td><td class="n">${won(line.tax, line.marketPrice)}</td><td class="n">${won(line.total, line.marketPrice)}</td><td>${escapeHtml(line.memo ?? "")}</td></tr>`).join("\n")}
+${order.lines.map((line) => `    <tr><td>${escapeHtml(line.name)}</td><td>${escapeHtml(line.spec)}</td><td>${escapeHtml(line.unit)}</td><td class="n">${escapeHtml(line.quantity)}</td><td class="n">${won(line.unitPrice, line.marketPrice)}</td><td class="n">${won(line.supply, line.marketPrice)}</td><td class="n">${won(line.tax, line.marketPrice)}</td><td class="n">${won(line.total, line.marketPrice)}</td><td>${escapeHtml(orderLineRequestText(line))}</td></tr>`).join("\n")}
   </tbody></table>
   <p class="total">공급가 ${won(order.supplyAmount)} · 세액 ${won(order.taxAmount)} · <b>합계 ${won(order.knownTotal)}${order.hasMarketPrice ? " + 시가" : ""}</b></p>
   <p class="memo"><b>요청사항</b> ${escapeHtml(order.requestMemo || "없음")}</p>

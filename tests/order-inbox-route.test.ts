@@ -66,6 +66,29 @@ describe("order inbox API", () => {
     for (const [path] of mocks.supabase.mock.calls) expect(path).toContain(`company_id=eq.${companyId}`);
   });
 
+  it("reads item request tags only for a company in the OFF-by-default allowlist", async () => {
+    mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
+    await GET(new NextRequest("http://localhost/api/orders"));
+    expect(mocks.supabase.mock.calls[0][0]).not.toContain("memo_tags");
+
+    vi.stubEnv("FEATURE_ORDER_LINE_REQUESTS", "true");
+    vi.stubEnv("FEATURE_ORDER_LINE_REQUESTS_COMPANY_IDS", "00000000-0000-4000-8000-000000000002");
+    mocks.supabase.mockClear();
+    await GET(new NextRequest("http://localhost/api/orders"));
+    expect(mocks.supabase.mock.calls[0][0]).not.toContain("memo_tags");
+
+    vi.stubEnv("FEATURE_ORDER_LINE_REQUESTS_COMPANY_IDS", companyId);
+    mocks.supabase.mockReset();
+    mocks.supabase.mockImplementation(async (path: string) => {
+      if (path.startsWith("store_orders?") && !path.includes("select=status"))
+        return [{ ...orderRow("m1"), store_order_lines: [{ ...orderRow("m1").store_order_lines[0], line_memo: "작은 것", memo_kind: "product", memo_tags: ["급함"] }] }];
+      return routeFor(path);
+    });
+    const result = await (await GET(new NextRequest("http://localhost/api/orders"))).json();
+    expect(mocks.supabase.mock.calls[0][0]).toContain("memo_kind,memo_tags");
+    expect(result.items[0].lines[0]).toMatchObject({ memo: "작은 것", memoKind: "product", memoTags: ["급함"] });
+  });
+
   it("falls back to legacy order and profile columns without changing stored amounts", async () => {
     const legacyOrder = { ...orderRow("m1"), delivery_customer_name_snapshot: undefined, delivery_address_snapshot: undefined,
       delivery_address_detail_snapshot: undefined, delivery_recipient_phone_snapshot: undefined, delivery_loading_position_snapshot: undefined };

@@ -31,4 +31,9 @@ describe("F5 주문 엑셀 2시트", () => {
     expect(buildOrderExportSheets([pending]).summary[1][3]).toBe("배송일 확인 대기");
     expect(buildOrderExportSheets([]).detail).toHaveLength(1);
   });
+  it("품목 배지와 자유 글을 기존 요청사항 열에 함께 적는다", () => {
+    const item = order("o1", "합성", 1);
+    item.lines[0] = { ...item.lines[0], memoTags: ["급함", "대체 불가"], memo: "상태 확인 부탁" };
+    expect(buildOrderExportSheets([item]).detail[1][12]).toBe("[급함] [대체 불가] 상태 확인 부탁");
+  });
 });
