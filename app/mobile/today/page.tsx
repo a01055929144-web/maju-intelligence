@@ -21,8 +21,9 @@ import { usableStoredPoint } from "@/domains/customer/coordinates";
 import { summarizeDriverDay, type DriverDaySummaryStop } from "@/domains/delivery/driver-day-summary";
 import { getCompanySettings, getCustomerMapSummaries, getDeliveryCompletionEvents, getTodayRoutePlan, supabaseRequest } from "@/lib/store";
 import { normalizeWorkspaceRole, workspaceRoleLabels } from "@/lib/workspace";
+import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
 
-export default async function MobileTodayPage({ searchParams }: { searchParams?: Promise<{ customer?: string }> }) {
+export default async function MobileTodayPage({ searchParams }: { searchParams?: Promise<{ customer?: string; fixture?: string }> }) {
   const resolvedSearchParams = await searchParams;
   const session = await getCustomerSession();
   if (!session) redirect("/mobile/join");
@@ -44,7 +45,8 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   ]);
   const orderProjection = await loadTodayRouteOrderProjection(session.companyId, routePlan, deliveryDate);
   const projectedRoutePlan = orderProjection.routePlan;
-  const sourceReady = projectedRoutePlan.source === "supabase";
+  const ciFixture = isCiLayoutFixturesEnabled() && resolvedSearchParams?.fixture === "r22";
+  const sourceReady = projectedRoutePlan.source === "supabase" || ciFixture;
   const normalizedDriverName = driverName.trim();
   const allStops = sourceReady ? projectedRoutePlan.groups.flatMap((group) => group.stops) : [];
   // 2026-08-28 피드백 대응: 데스크톱에서 확정한 순서(order 필드, route_plan_confirmations 반영)를
@@ -63,20 +65,43 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
       : []
   ).map((stop) => {
     const destination = destinationById.get(stop.id);
-    const searchAddress = destination?.address || stop.address || stop.region;
+    const orderDestination = stop.deliveryDestination;
+    const searchAddress = orderDestination?.address || destination?.address || stop.address || stop.region;
     return {
       ...stop,
-      address: [searchAddress, destination?.addressDetail].filter(Boolean).join(" "),
+      address: [searchAddress, orderDestination?.addressDetail || destination?.addressDetail].filter(Boolean).join(" "),
+      loadingPosition: orderDestination?.loadingPosition || stop.loadingPosition,
+      name: orderDestination?.customerName || stop.name,
       navigationAddress: searchAddress,
-      navigationPoint: usableStoredPoint(destination?.storedCoordinate, searchAddress)
+      navigationPoint: usableStoredPoint(destination?.storedCoordinate, searchAddress),
+      phone: undefined
     };
   }).sort((a, b) => a.order - b.order);
-  const isPersonalized = myStops.length > 0;
+  const isPersonalized = myStops.length > 0 || ciFixture;
   // 2026-08-28 피드백 대응(담당자 이름이 정확히 안 맞으면 엉뚱한 거래처 목록이 뜸): 예전에는
   // 담당자 이름이 매칭되지 않으면 이 기사님과 무관한, 매출 상위 권역의 아무 거래처 6곳을 그냥
   // 보여줘서 실제 내 코스인 것처럼 착각하기 쉬웠습니다. 이제는 매칭된 코스가 없으면 목록을
   // 비워서 아래의 "오늘 배정된 코스가 없습니다" 안내로 명확히 차단합니다.
-  const todayStops = isPersonalized ? myStops : [];
+  const todayStops = ciFixture ? [{
+    address: "서울특별시 강남구 테헤란로 1 2층 주방 앞",
+    deliveryVehicle: "CI 배송차량",
+    distanceKm: 1.2,
+    durationMinutes: 8,
+    id: "10000000-0000-4000-8000-000000000001",
+    industry: "한식",
+    loadingPosition: "후문 냉장고 옆",
+    name: "테스트 거래처 01",
+    navigationAddress: "서울특별시 강남구 테헤란로 1",
+    navigationPoint: { lat: 37.501, lng: 127.039 },
+    order: 1,
+    orderIds: ["40000000-0000-4000-8000-000000000001"],
+    orderLines: [{ productName: "깐양파", quantity: 2, specification: "10kg", unit: "망" }, { productName: "냉동 대파", quantity: 3, specification: "1kg", unit: "봉" }],
+    orderRevisions: { "40000000-0000-4000-8000-000000000001": 2 },
+    region: "서울특별시 강남구",
+    score: 80,
+    status: "today",
+    expectedRevenue: 1000000
+  }] : isPersonalized ? myStops : [];
   // 직원 화면에서는 담당 거래처 수만 노출합니다. routePlan.totalStops는 회사 전체 건수이므로
   // 배정이 0건인 직원에게 폴백으로 보여주면 데이터 범위 정책을 우회해 전체 규모가 노출됩니다.
   const myRegions = Array.from(new Set(myStops.map((stop) => stop.region)));
@@ -107,6 +132,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
     `delivery_route_stops?select=id,customer_id,status,stop_type&company_id=eq.${encodeURIComponent(session.companyId)}&driver_member_id=eq.${encodeURIComponent(session.companyMemberId)}&route_date=eq.${deliveryDate}&order=stop_order.asc`,
   ).catch(() => []) : [];
   const routeStopByCustomer = new Map(routeStops.filter(stop => stop.stop_type === "delivery" && ["planned", "arrived"].includes(stop.status) && stop.customer_id).map(stop => [stop.customer_id!, stop.id]));
+  if (ciFixture) routeStopByCustomer.set("10000000-0000-4000-8000-000000000001", "50000000-0000-4000-8000-000000000001");
   const stopIds = routeStops.map((stop) => stop.id);
   const stopPhotos = runExperienceEnabled && stopIds.length ? await supabaseRequest<Array<{ id: string }>>(
     `delivery_route_stop_photos?select=id&company_id=eq.${encodeURIComponent(session.companyId)}&stop_id=in.(${stopIds.map(encodeURIComponent).join(",")})&limit=1000`,
@@ -158,7 +184,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
             </p>
                     <h2 className="mt-1 truncate text-xl font-bold">{selectedStop.name}</h2>
                     {selectedStop.orderIds?.length ? <p className="mt-1 text-xs font-semibold text-violet-300">주문 {selectedStop.orderIds.length}건 · revision {Math.max(...Object.values(selectedStop.orderRevisions || {}))}</p> : null}
-                    <p className="mobile-muted mt-1 truncate text-xs font-bold">{selectedStop.address || selectedStop.region} · {selectedStop.distanceKm || 0}km</p>
+                    <p className="mobile-muted mt-1 text-xs font-bold">{selectedStop.address || selectedStop.region} · {selectedStop.distanceKm || 0}km</p>
                   </div>
                   <Badge className="shrink-0 bg-white text-teal-800 ring-1 ring-inset ring-teal-200">{selectedStop.industry || "업종"}</Badge>
                 </div>
@@ -173,9 +199,23 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                   customerName={selectedStop.name}
                   distanceKm={selectedStop.distanceKm}
                   durationMinutes={selectedStop.durationMinutes}
-                  phone={selectedStop.phone}
                   point={selectedStop.navigationPoint}
+                  receiptWorkflowEnabled={receiptWorkflowEnabled}
+                  stopId={routeStopByCustomer.get(selectedStop.id)}
                 />
+                <dl className="mt-3 grid gap-2 rounded-xl bg-slate-50 p-3 text-sm">
+                  <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">배송 연락처</dt><dd className="text-right font-semibold">위 전화 버튼에서 권한 확인</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">적치 위치</dt><dd className="text-right font-semibold">{selectedStop.loadingPosition || "없음"}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">출입 비밀번호</dt><dd className="text-right font-semibold">없음</dd></div>
+                </dl>
+                {selectedStop.orderLines?.length ? (
+                  <section className="mt-3" aria-label="주문 품목">
+                    <h3 className="text-sm font-black">주문 품목 · 수량</h3>
+                    <ul className="mt-2 divide-y rounded-xl border bg-white px-3">
+                      {selectedStop.orderLines.map((line, index) => <li className="flex justify-between gap-3 py-2 text-sm" key={`${line.productName}-${line.specification || ""}-${index}`}><span>{line.productName}{line.specification ? ` · ${line.specification}` : ""}</span><strong className="shrink-0">{line.quantity.toLocaleString("ko-KR")}{line.unit}</strong></li>)}
+                    </ul>
+                  </section>
+                ) : selectedStop.orderIds?.length ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">주문 품목을 불러오지 못했습니다.</p> : null}
               </div>
             </section>
           ) : null}
@@ -205,6 +245,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                 notificationSenderName={companySettings.notificationSenderName}
                 orderCompletionEnabled={isFeatureEnabled("STAGE_D_ORDER_COMPLETION", session.companyId)}
                 orderIds={selectedStop.orderIds || []}
+                orderLines={selectedStop.orderLines || []}
                 orderRevisions={selectedStop.orderRevisions || {}}
                 driverName={driverName}
                 driverPhone={session.operationalPhone}

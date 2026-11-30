@@ -117,3 +117,50 @@ test("CX-108 부분 되돌리기는 실제 성공한 정류장만 대기로 돌�
   await expect(page.getByText("일부 정류장만 되돌렸습니다. 남은 완료 기록을 확인해 주세요.")).toBeVisible();
   await expect(page.getByRole("button", { name: "남은 1곳 전체 완료" })).toBeVisible();
 });
+
+for (const width of [1440, 390]) {
+  test(`R22 기사 정류장 정보와 도착·완료·못 함 동작은 ${width}px에서 이어진다`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+    let arrived = false;
+    let telRequested = false;
+    await page.route("**/api/mobile/driver-stop-contact?*", async (route) => {
+      if (route.request().method() === "POST") telRequested = true;
+      await route.fulfill({ json: route.request().method() === "GET" ? { phone: "010-1234-0001" } : { ok: true } });
+    });
+    await page.route("**/api/mobile/driver-stop-outcomes", async (route) => {
+      const body = route.request().postDataJSON();
+      if (body.outcome === "arrived") arrived = true;
+      await route.fulfill({ json: { ok: true, status: body.outcome } });
+    });
+    await page.goto("/mobile/today?fixture=r22");
+    await expect(page.getByRole("button", { name: "지도 보기" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "지금 할 일" })).toHaveClass(/h-\[85vh\]/);
+    await page.getByRole("button", { name: "지도 보기" }).click();
+    await expect(page.getByRole("button", { name: "지도 접기" })).toBeVisible();
+    await page.getByRole("button", { name: "지도 접기" }).click();
+    await expect(page.getByRole("button", { name: "지도 보기" })).toBeVisible();
+
+    await expect(page.getByText("서울특별시 강남구 테헤란로 1 2층 주방 앞")).toBeVisible();
+    await expect(page.getByText("후문 냉장고 옆").first()).toBeVisible();
+    await expect(page.getByText("010-1234-0001")).toBeVisible();
+    await page.getByRole("button", { name: "010-1234-0001" }).click();
+    expect(telRequested).toBe(true);
+    await expect(page.getByText("출입 비밀번호")).toBeVisible();
+    await expect(page.getByText("깐양파 · 10kg")).toBeVisible();
+    await expect(page.getByText("2망")).toBeVisible();
+    await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
+
+    await page.getByRole("button", { name: "도착", exact: true }).click();
+    await expect(page.getByText("도착 시각을 저장했습니다.")).toBeVisible();
+    expect(arrived).toBe(true);
+    await expect(page.getByRole("link", { name: "배송 완료" })).toBeVisible();
+    await page.getByRole("link", { name: "못 함" }).click();
+    await expect(page.getByRole("button", { name: "반품", exact: true })).toBeVisible();
+
+    const sheet = page.getByRole("dialog", { name: "지금 할 일" });
+    const box = await sheet.boundingBox();
+    expect(box!.width).toBeLessThanOrEqual(Math.min(480, width) + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  });
+}

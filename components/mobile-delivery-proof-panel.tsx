@@ -15,6 +15,7 @@ import { copyText } from "@/lib/copy-text";
 import { formatUploadSizeMb, MAX_UPLOAD_SIZE_BYTES } from "@/lib/upload-limits";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import { DELIVERY_ACTIONS, DELIVERY_EVENT_STATUSES, DELIVERY_ISSUE_CAUSES, DELIVERY_OCCURRENCE_STAGES, DELIVERY_RECORD_TYPES, requiresDeliveryIssueCause, requiresDeliveryItems, type DeliveryAction, type DeliveryEventStatus, type DeliveryIssueCause, type DeliveryOccurrenceStage, type DeliveryRecordType } from "@/domains/delivery/issue-causes";
+import type { RouteOrderLine } from "@/application/route/today-route-order-projection";
 
 type DeliveryStatus = DeliveryRecordType;
 type MessageChannel = "kakao" | "sms";
@@ -94,6 +95,7 @@ export function MobileDeliveryProofPanel({
   notificationSenderName,
   orderCompletionEnabled = false,
   orderIds = EMPTY_ORDER_IDS,
+  orderLines = [],
   orderRevisions = EMPTY_ORDER_REVISIONS,
   structuredRecordsEnabled = false
 }: {
@@ -117,6 +119,7 @@ export function MobileDeliveryProofPanel({
   notificationSenderName?: string;
   orderCompletionEnabled?: boolean;
   orderIds?: string[];
+  orderLines?: RouteOrderLine[];
   orderRevisions?: Record<string, number>;
   structuredRecordsEnabled?: boolean;
 }) {
@@ -132,6 +135,7 @@ export function MobileDeliveryProofPanel({
   const [deliveryAction, setDeliveryAction] = useState<DeliveryAction | "">("");
   const [actionAmount, setActionAmount] = useState("");
   const [eventStatus, setEventStatus] = useState<DeliveryEventStatus>("received");
+  const [receivedQuantities, setReceivedQuantities] = useState(() => orderLines.map((line) => String(line.quantity)));
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState("");
@@ -252,7 +256,8 @@ export function MobileDeliveryProofPanel({
     const stageLabel = DELIVERY_OCCURRENCE_STAGES.find((item) => item.value === occurrenceStage)?.label;
     const actionLabel = DELIVERY_ACTIONS.find((item) => item.value === deliveryAction)?.label;
     const eventStatusLabel = DELIVERY_EVENT_STATUSES.find((item) => item.value === eventStatus)?.label;
-    const memoText = `${ownerMessage}\n\n배송 상태: ${deliveryStatusLabel(deliveryStatus)}${itemName.trim() ? `\n품목·수량: ${itemName.trim()} · ${itemQuantity.trim()}` : ""}${supplierName.trim() ? `\n공급처: ${supplierName.trim()}` : ""}${issueCause ? `\n원인 코드: ${issueCause}` : ""}${stageLabel ? `\n발생 단계: ${stageLabel}` : ""}${actionLabel ? `\n조치: ${actionLabel}${deliveryAction === "deduction" && actionAmount.trim() ? ` · ${actionAmount.trim()}원` : ""}` : ""}${requiresDeliveryItems(deliveryStatus) && eventStatusLabel ? `\n처리 상태: ${eventStatusLabel}` : ""}\n알림 방식: ${messageChannel === "kakao" ? "카카오 공유" : "SMS 자동/무료 수동"}${files.length ? `\n증빙 파일: ${files.map((file) => file.name).join(", ")}` : ""}${locationText}`;
+    const receivedText = orderLines.map((line, index) => `${line.productName} ${receivedQuantities[index] || "0"}${line.unit}`).join(", ");
+    const memoText = `${ownerMessage}\n\n배송 상태: ${deliveryStatusLabel(deliveryStatus)}${receivedText ? `\n받은 수량: ${receivedText}` : ""}${itemName.trim() ? `\n품목·수량: ${itemName.trim()} · ${itemQuantity.trim()}` : ""}${supplierName.trim() ? `\n공급처: ${supplierName.trim()}` : ""}${issueCause ? `\n원인 코드: ${issueCause}` : ""}${stageLabel ? `\n발생 단계: ${stageLabel}` : ""}${actionLabel ? `\n조치: ${actionLabel}${deliveryAction === "deduction" && actionAmount.trim() ? ` · ${actionAmount.trim()}원` : ""}` : ""}${requiresDeliveryItems(deliveryStatus) && eventStatusLabel ? `\n처리 상태: ${eventStatusLabel}` : ""}\n알림 방식: ${messageChannel === "kakao" ? "카카오 공유" : "SMS 자동/무료 수동"}${files.length ? `\n증빙 파일: ${files.map((file) => file.name).join(", ")}` : ""}${locationText}`;
     const attemptKey = JSON.stringify([
       customerId,
       deliveryStatus,
@@ -598,6 +603,8 @@ export function MobileDeliveryProofPanel({
       {files.length ? <div className="mt-3 grid grid-cols-3 gap-2">{files.map((file, index) => <div className="mobile-card-raised relative rounded-lg border p-2" key={fileKey(file)}><ImageIcon className="mobile-accent h-8 w-8" /><p className="mobile-muted mt-1 truncate pr-7 text-xs font-bold">{file.name}</p><button aria-label={`${file.name} 삭제`} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full" onClick={() => removeFile(index)} type="button"><span className="grid h-7 w-7 place-items-center rounded-full bg-white text-slate-950 ring-1 ring-slate-200"><X className="h-3.5 w-3.5" /></span></button></div>)}</div> : null}
       {fileError ? <p className="mt-2 text-xs font-bold text-rose-600">{fileError}</p> : null}
 
+      {orderLines.length ? <fieldset className="mobile-card-raised mt-3 rounded-xl border p-3"><legend className="px-1 text-xs font-black">2. 받은 수량</legend><div className="mt-1 space-y-2">{orderLines.map((line, index) => <label className="flex items-center justify-between gap-3 text-sm" key={`${line.productName}-${index}`}><span className="min-w-0 truncate font-semibold">{line.productName}</span><span className="flex shrink-0 items-center gap-1"><input aria-label={`${line.productName} 받은 수량`} className="mobile-input h-11 w-24 rounded-lg border px-2 text-right" min="0" onChange={(event) => setReceivedQuantities((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} step="0.001" type="number" value={receivedQuantities[index] || ""} />{line.unit}</span></label>)}</div></fieldset> : null}
+
       {driverRunExperienceEnabled ? <DriverItemIssueEditor onChange={(issue) => {
         setItemName(issue.item);
         setMemo(issue.memo);
@@ -614,9 +621,9 @@ export function MobileDeliveryProofPanel({
         </div>
       ) : null}
 
-      <details className="mobile-card-raised group mt-3 rounded-xl border">
+      <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-xl border" id="delivery-status">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black">
-          2. 상태 · 메시지 (선택)
+          3. 상태 · 메시지 (선택)
           <span className="mobile-accent group-open:hidden">열기</span>
           <span className="mobile-accent hidden group-open:inline">닫기</span>
         </summary>

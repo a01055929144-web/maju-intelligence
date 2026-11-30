@@ -13,14 +13,25 @@ export async function POST(request: NextRequest) {
   const memberId = auth.ok ? auth.customerSession?.companyMemberId : undefined;
   if (!auth.ok || !auth.companyId || !memberId || !auth.customerSession?.duties?.includes("delivery")) return NextResponse.json({ message: "배송 기사 권한이 필요합니다." }, { status: 401 });
   if (!isFeatureEnabled("DRIVER_RECEIPT_WORKFLOW", auth.companyId)) return NextResponse.json({ message: "기능이 열리지 않았습니다." }, { status: 404 });
-  const body = await request.json().catch(() => null) as { stopId?: string; outcome?: "partial" | "problem"; reasonCode?: string; detail?: string; attachmentIds?: string[] } | null;
-  if (!body?.stopId || !uuid.test(body.stopId) || !body.outcome || !body.reasonCode || !reasons[body.outcome].has(body.reasonCode) || String(body.detail || "").length > 500 || !Array.isArray(body.attachmentIds) || body.attachmentIds.length > 5 || body.attachmentIds.some(id => !uuid.test(id))) return NextResponse.json({ message: "일부·문제 배송 내용을 확인해 주세요." }, { status: 400 });
+  const body = await request.json().catch(() => null) as { stopId?: string; outcome?: "arrived" | "partial" | "problem"; reasonCode?: string; detail?: string; attachmentIds?: string[] } | null;
+  const reasonOk = body?.outcome === "arrived" || Boolean((body?.outcome === "partial" || body?.outcome === "problem") && body.reasonCode && reasons[body.outcome].has(body.reasonCode));
+  if (!body?.stopId || !uuid.test(body.stopId) || !body.outcome || !reasonOk || String(body.detail || "").length > 500 || !Array.isArray(body.attachmentIds) || body.attachmentIds.length > 5 || body.attachmentIds.some(id => !uuid.test(id))) return NextResponse.json({ message: "배송 처리 내용을 확인해 주세요." }, { status: 400 });
   const company = encodeURIComponent(auth.companyId), stopId = encodeURIComponent(body.stopId), driver = encodeURIComponent(memberId);
   const rows = await supabaseRequest<Array<{ id: string; customer_id: string; order_id: string | null; status: string; arrived_at: string | null; reason_code: string | null; reason_detail: string | null }>>(
     `delivery_route_stops?select=id,customer_id,order_id,status,arrived_at,reason_code,reason_detail&id=eq.${stopId}&company_id=eq.${company}&driver_member_id=eq.${driver}&stop_type=eq.delivery&limit=1`,
   );
   const stop = rows[0];
   if (!stop) return NextResponse.json({ message: "처리할 배송 정류장을 찾지 못했습니다." }, { status: 404 });
+  if (body.outcome === "arrived") {
+    if (stop.status === "arrived") return NextResponse.json({ ok: true, status: "arrived" });
+    if (stop.status !== "planned") return NextResponse.json({ message: "이미 처리된 정류장입니다." }, { status: 409 });
+    const now = new Date().toISOString();
+    const updated = await supabaseRequest<Array<{ id: string }>>(`delivery_route_stops?id=eq.${stopId}&company_id=eq.${company}&driver_member_id=eq.${driver}&status=eq.planned`, {
+      method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ arrived_at: now, status: "arrived", updated_at: now }),
+    });
+    if (updated.length && stop.order_id) await supabaseRequest(`store_orders?id=eq.${encodeURIComponent(stop.order_id)}&company_id=eq.${company}&status=eq.received`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "in_delivery", updated_at: now }) });
+    return updated.length ? NextResponse.json({ ok: true, status: "arrived" }) : NextResponse.json({ message: "이미 처리된 정류장입니다." }, { status: 409 });
+  }
   const detail = body.detail?.trim() || null;
   if (stop.status === body.outcome && (stop.reason_code !== body.reasonCode || (stop.reason_detail || null) !== detail)) return NextResponse.json({ message: "이미 다른 내용으로 처리된 정류장입니다." }, { status: 409 });
   if (!["planned", "arrived", body.outcome].includes(stop.status)) return NextResponse.json({ message: "이미 처리된 정류장입니다." }, { status: 409 });

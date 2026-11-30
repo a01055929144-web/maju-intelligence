@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { MobileDriverRouteWorkspace } from "../components/mobile-driver-route-workspace";
 
-it("기사 화면은 지도 위 진행 카드와 3개 하단 메뉴를 사용한다", () => {
+it("기사 화면은 정류장 목록을 먼저 열고 지도를 접어 둔다", () => {
   const html = renderToStaticMarkup(
     <MobileDriverRouteWorkspace
       driverName="김기사"
@@ -17,7 +17,9 @@ it("기사 화면은 지도 위 진행 카드와 3개 하단 메뉴를 사용한
     </MobileDriverRouteWorkspace>
   );
   expect(html).toContain("운행 중 · 2호차");
-  expect(html).toContain("2/2 · 목록");
+  expect(html).toContain("지도 보기");
+  expect(html).toContain("h-[85vh]");
+  expect(html).not.toContain("kakao-address-map");
   expect(html).toContain("1곳 완료");
   expect(html).toContain("지금 할 일");
   expect(html).toContain("현재 배송 카드");
