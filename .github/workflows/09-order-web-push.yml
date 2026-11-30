@@ -50,7 +50,8 @@ jobs:
         env:
           CI_LAYOUT_FIXTURES: enabled
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test tests/e2e/order-push-settings.spec.ts --workers=1 --retries=0
+      - name: Push settings and merged F3 order dock baseline at PC and mobile widths
+        run: npx playwright test tests/e2e/order-push-settings.spec.ts tests/e2e/store-delivery-date.spec.ts --config=playwright.order-push.config.ts --grep 'R22-b|F3·U4·U5' --workers=1 --retries=0
         env:
           CI_LAYOUT_FIXTURES: enabled
       - uses: actions/upload-artifact@v4
