@@ -153,12 +153,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const [catalogAll, setCatalogAll] = useState<Record<string, CatalogLine>>({});
   const [shownIds, setShownIds] = useState<string[]>([]);
   const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogDay, setCatalogDay] = useState("");   // 지금 목록 가격이 매겨진 배송일
+  const cartRef = useRef<Record<string, number>>({});
+  cartRef.current = cart;
   const [documentQuery, setDocumentQuery] = useState("");
   const catalogSeq = useRef(0);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  function applyCatalog(result: CatalogPage, append: boolean) {
+  // U1: 배송일이 바뀌면 값이 다시 매겨진 목록·장바구니 품목으로 통째로 바꾼다(extra가 있으면 교체, 없으면 합침).
+  function applyCatalog(result: CatalogPage, append: boolean, extra: CatalogLine[] | null = null) {
     setCatalog(result);
-    setCatalogAll((old) => { const next = { ...old }; for (const line of result.lines) next[line.productId] = line; return next; });
+    setCatalogAll((old) => { const next = extra ? {} as Record<string, CatalogLine> : { ...old }; for (const line of [...result.lines, ...(extra ?? [])]) next[line.productId] = line; return next; });
     setShownIds((old) => append ? [...old, ...result.lines.map((line) => line.productId)] : result.lines.map((line) => line.productId));
   }
   function searchCatalog(value: string) {
@@ -166,7 +170,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     if (searchTimer.current) clearTimeout(searchTimer.current);
     const sequence = ++catalogSeq.current;
     searchTimer.current = setTimeout(() => {
-      void fetchCatalogPage(token, 1, value, receivedOnly).then((result) => {
+      void fetchCatalogPage(token, 1, value, receivedOnly, deliveryDate || undefined).then((result) => {
         if (sequence !== catalogSeq.current) return;
         if (result) applyCatalog(result, false); else setMessage("전체 상품을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
       });
@@ -175,7 +179,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   async function moreCatalog() {
     if (!catalog) return;
     const sequence = ++catalogSeq.current;
-    const result = await fetchCatalogPage(token, catalog.page + 1, catalogQuery, receivedOnly);
+    const result = await fetchCatalogPage(token, catalog.page + 1, catalogQuery, receivedOnly, deliveryDate || undefined);
     if (sequence !== catalogSeq.current) return;
     if (result) applyCatalog(result, true); else setMessage("전체 상품을 더 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
   }
@@ -207,8 +211,15 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     if (!token || !dataReady) return;
     const sequence = ++catalogSeq.current;
     setCatalogQuery("");
-    void fetchCatalogPage(token, 1, "", receivedOnly).then((page) => { if (page && sequence === catalogSeq.current) applyCatalog(page, false); });
-  }, [token, receivedOnly, dataReady]);
+    const day = deliveryDate || undefined;
+    const cartIds = catalogMode ? Array.from(new Set(Object.keys(cartRef.current).map((key) => key.split(":")[0]))).slice(0, 100) : [];
+    void Promise.all([fetchCatalogPage(token, 1, "", receivedOnly, day), cartIds.length && day ? fetchCatalogPage(token, 1, "", false, day, cartIds) : Promise.resolve(null)]).then(([page, cartPage]) => {
+      if (sequence !== catalogSeq.current) return;
+      if (!page || (cartIds.length && day && !cartPage)) { if (catalogMode) setMessage("선택한 배송일의 가격을 불러오지 못했습니다. 배송일을 다시 눌러 주세요."); return; }
+      applyCatalog(page, false, day ? (cartPage?.lines ?? []) : null);
+      setCatalogDay(day ?? "");
+    });
+  }, [token, receivedOnly, dataReady, deliveryDate, catalogMode]);
   const setSource = (next: "doc" | "all") => { setSourceState(next); try { localStorage.setItem("maju:store:source", next); } catch { /* 저장소 없음 */ } };
   const showCatalog = !catalogMode && Boolean(catalog) && source === "all";
   const [sortBy, setSortBy] = useState<"name" | "price">("name");
@@ -271,7 +282,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const infoMissing = store?.deliveryInfo?.missing ?? [];
   const memberScope = data?.deliveryEdit ?? null;
   const deliveryReady=Boolean(store&&(store.deliveryEligibility?.eligible??true)&&store.policy.weekdays.length>0);
-  const pricesReady = !loading && !loadError && Boolean(deliveryDate) && deliveryDate === store?.selectedDeliveryDate;
+  const pricesReady = !loading && !loadError && Boolean(deliveryDate) && deliveryDate === store?.selectedDeliveryDate && (!catalogMode || catalogDay === deliveryDate);
   // CX-157: 같은 배송일에 열린 주문이 있으면 새로 만들지 않고 합쳐진다는 것을 먼저 알린다(내역 첫 페이지 기준).
   const openOrder = data?.oneOrderPerDay && !editing && deliveryDate ? data.orders.find(order => order.deliveryDate === deliveryDate && (order.status === "submitted" || order.status === "received")) : undefined;
   const openOrderNotice = openOrder ? <section aria-label="기존 주문에 합쳐짐" data-testid="open-order-notice"><Notice kind="success">
@@ -580,7 +591,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     </section>}
     {tab === "order" && showCatalog && catalog && <section className="space-y-4 p-4 md:p-6">
       <SourceToggle onChange={setSource} source={source} />
-      <StorefrontCatalogPanel initial={catalog} token={token} />
+      <StorefrontCatalogPanel deliveryDate={deliveryDate || undefined} initial={catalog} token={token} />
     </section>}
     {tab === "order" && !showCatalog && (!mobileOrder || checkoutStep === "order") && <section className="grid gap-5 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
       <div className="min-w-0 space-y-4">

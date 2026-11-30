@@ -9,9 +9,9 @@ import { ErrorState } from "@/components/ui/state";
 export type CatalogPage = { lines: CatalogLine[]; page: number; hasMore: boolean; marketPriceNotice: string };
 const won = formatWon;
 
-export async function fetchCatalogPage(token: string, page: number, q: string, received = false): Promise<CatalogPage | null> {
+export async function fetchCatalogPage(token: string, page: number, q: string, received = false, deliveryDate?: string, productIds?: string[]): Promise<CatalogPage | null> {
   try {
-    const response = await fetch("/api/storefront/catalog", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, page, q, ...(received ? { received: true } : {}) }) });
+    const response = await fetch("/api/storefront/catalog", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, page, q, ...(received ? { received: true } : {}), ...(deliveryDate ? { deliveryDate } : {}), ...(productIds?.length ? { productIds } : {}) }) });
     return response.ok ? await response.json() as CatalogPage : null;
   } catch { return null; }
 }
@@ -23,7 +23,7 @@ export function SourceToggle({ source, onChange }: { source: "doc" | "all"; onCh
   </div>;
 }
 
-export function StorefrontCatalogPanel({ token, initial }: { token: string; initial: CatalogPage }) {
+export function StorefrontCatalogPanel({ token, initial, deliveryDate }: { token: string; initial: CatalogPage; deliveryDate?: string }) {
   const [lines, setLines] = useState<CatalogLine[]>(initial.lines);
   const [page, setPage] = useState(initial.page);
   const [hasMore, setHasMore] = useState(initial.hasMore);
@@ -35,11 +35,11 @@ export function StorefrontCatalogPanel({ token, initial }: { token: string; init
 
   const load = useCallback(async (nextPage: number, query: string, append: boolean) => {
     setBusy(true); setError("");
-    const result = await fetchCatalogPage(token, nextPage, query);
+    const result = await fetchCatalogPage(token, nextPage, query, false, deliveryDate);
     setBusy(false);
     if (!result) { setError("전체 상품을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."); return; }
     setLines((current) => (append ? [...current, ...result.lines] : result.lines)); setPage(result.page); setHasMore(result.hasMore);
-  }, [token]);
+  }, [token, deliveryDate]);
   useEffect(() => { const timer = setTimeout(() => { if (q !== "") void load(1, q, false); }, 300); return () => clearTimeout(timer); }, [q, load]);
 
   const categories = useMemo(() => Array.from(new Set(lines.map((line) => line.category))).sort((a, b) => a.localeCompare(b, "ko")), [lines]);
