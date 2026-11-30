@@ -85,7 +85,8 @@ export async function importPurchaseFile(repository: PurchaseFileRepository, inp
     const date = lines.reduce((latest, line) => line.purchaseDate! > latest ? line.purchaseDate! : latest, "");
     const latest = lines.filter(line => line.purchaseDate === date);
     const product = matches.get(latest[0].rowNumber)!;
-    if (product.priceDate && date < product.priceDate) continue;
+    const currentDate = products.find(item => item.id === productId)?.priceDate;
+    if (currentDate && date < currentDate) continue;
     const prices = new Set(latest.map(line => line.cost));
     const unit = product.unit.trim().toLocaleLowerCase("ko");
     const reason = prices.size !== 1 ? "같은 상품·적용일의 상이 단가 확인 필요" : date > input.today ? "미래 적용일 확인 필요"
