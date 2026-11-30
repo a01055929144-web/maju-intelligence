@@ -462,7 +462,7 @@ export function CustomerDirectoryView({
                     >
                       비밀번호
                     </th> : null}
-                    {showMoreDirectoryColumns ? <th className="w-[150px] px-4 py-3">적재 위치</th> : null}
+                    {showMoreDirectoryColumns ? <th className="w-[150px] px-4 py-3">적치 위치</th> : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
