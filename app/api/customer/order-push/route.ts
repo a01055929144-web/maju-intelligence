@@ -12,7 +12,7 @@ async function access() {
   if (!orderPushEnabled(session.companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404, headers });
   return session;
 }
-export async function GET(request?: NextRequest) {
+export async function GET(request: NextRequest) {
   const session = await access(); if (session instanceof NextResponse) return session;
   const publicKey = process.env.ORDER_PUSH_VAPID_PUBLIC_KEY;
   if (!publicKey || !process.env.ORDER_PUSH_VAPID_PRIVATE_KEY || !process.env.ORDER_PUSH_VAPID_SUBJECT)

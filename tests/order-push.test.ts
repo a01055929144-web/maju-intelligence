@@ -11,7 +11,7 @@ import { orderPushEnabled, validPushEndpoint } from "../lib/order-push";
 import { dispatchOrderPush } from "../lib/order-push-sender";
 
 const company = "00000000-0000-4000-8000-000000000001", user = "20000000-0000-4000-8000-000000000001";
-const subscription = { endpoint: "https://fcm.googleapis.com/synthetic-device", keys: { p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64)]).toString("base64url"), auth: Buffer.alloc(16).toString("base64url") };
+const subscription = { endpoint: "https://fcm.googleapis.com/synthetic-device", keys: { p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64)]).toString("base64url"), auth: Buffer.alloc(16).toString("base64url") } };
 afterEach(() => vi.unstubAllEnvs());
 beforeEach(() => {
   vi.resetAllMocks(); m.session.mockResolvedValue({ companyId: company, userId: user, workspaceRole: "owner" });
@@ -23,10 +23,10 @@ const req = (body: unknown, origin = "https://synthetic.test") => new NextReques
 
 it("defaults OFF, checks real employee role and origin, and rejects arbitrary outbound hosts", async () => {
   vi.stubEnv("FEATURE_ORDER_WEB_PUSH_COMPANY_IDS", ""); expect(orderPushEnabled(company)).toBe(false);
-  expect((await GET()).status).toBe(404); expect(m.request).not.toHaveBeenCalled();
+  expect((await GET(new NextRequest("https://synthetic.test/api/customer/order-push"))).status).toBe(404); expect(m.request).not.toHaveBeenCalled();
   vi.stubEnv("FEATURE_ORDER_WEB_PUSH_COMPANY_IDS", company);
-  m.session.mockResolvedValueOnce(null); expect((await GET()).status).toBe(401);
-  m.session.mockResolvedValueOnce({ companyId: company, userId: user, workspaceRole: "driver" }); expect((await GET()).status).toBe(403);
+  m.session.mockResolvedValueOnce(null); expect((await GET(new NextRequest("https://synthetic.test/api/customer/order-push"))).status).toBe(401);
+  m.session.mockResolvedValueOnce({ companyId: company, userId: user, workspaceRole: "driver" }); expect((await GET(new NextRequest("https://synthetic.test/api/customer/order-push"))).status).toBe(403);
   expect((await POST(req(subscription,"https://foreign.test"))).status).toBe(403);
   for (const endpoint of ["https://127.0.0.1/push", "http://fcm.googleapis.com/push", "https://fcm.googleapis.com.attacker.test/push", "https://user@fcm.googleapis.com/push"])
     expect(validPushEndpoint(endpoint)).toBe(false);
