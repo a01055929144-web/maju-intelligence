@@ -86,6 +86,7 @@ export default async function StorePage({ searchParams }: {
   const directFixture = isCiLayoutFixturesEnabled() && /^store-direct-signup-(guest|new|profile|connected)$/.test(String(params.fixture)) ? String(params.fixture) : undefined;
   if (directFixture) { portalError = false; accounts = directFixture === "store-direct-signup-guest" ? null : directFixture === "store-direct-signup-connected"? [{ companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: "20000000-0000-4000-8000-0000000000c1", customerName: "합성 연결 유통 매장", hasCostAccess: false, canManageMembers: false, canManageAddress: false, documents: [] }] : []; }
   const fixture = isCiLayoutFixturesEnabled() && (params.fixture === "s1-single" || params.fixture === "s1-multi" || params.fixture === "s6-history" || params.fixture === "s23-payment" || params.fixture === "s4-documents" || params.fixture === "cx63-price-search" || params.fixture === "cx145-catalog-only" || params.fixture === "cx149-received-home") ? params.fixture : null;
+  const fixtureTomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
   const legacyFixture = isCiLayoutFixturesEnabled() && params.fixture === "store-portal-source-document";
   const fixtureAccounts = fixture ? Array.from({ length: fixture === "s1-multi" ? 2 : 1 }, (_, index) => ({
     // cx149-received-home만 별도 회사(플래그 allowlist 대상). 다른 fixture는 기존 회사 그대로.
@@ -100,7 +101,7 @@ export default async function StorePage({ searchParams }: {
       { title: "합성 받은 단가표", kind: "sheet" as const, href: "/store#synthetic-cx63-sheet", canOrder: true, validUntil: "2099-12-31" },
       { title: "합성 받은 견적서", kind: "quote" as const, href: "/pricing-document#synthetic-cx63-quote", canOrder: false, validUntil: "2099-12-31" },
     ] : fixture === "s4-documents" ? [
-      { title: "합성 농산 단가표", industry: "농산", kind: "sheet" as const, href: "/store#synthetic-s4-valid", canOrder: true, validUntil: "2099-12-31", itemCount: 8 },
+      { title: "합성 농산 단가표", industry: "농산", kind: "sheet" as const, href: "/store#synthetic-s4-valid", canOrder: true, validUntil: fixtureTomorrow, itemCount: 8 },
       { title: "합성 기간 지난 단가표", industry: "주류", kind: "sheet" as const, href: "/store#synthetic-s4-expired", canOrder: false, validUntil: "2000-01-01", itemCount: 3 },
     ] : index === 0 ? [
       { title: "합성 주문 문서", kind: "sheet" as const, href: "/store#synthetic-s1-order", canOrder: true, validUntil: "2099-12-31" },
