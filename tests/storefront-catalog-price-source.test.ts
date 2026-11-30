@@ -37,6 +37,16 @@ describe("CX-148b: 화면 가격은 주문 저장과 같은 가격 함수(self_o
     expect(body).toMatchObject({ p_company: company, p_customer: customer, p_include_promise: true });
   });
 
+  it("U1: 가격·계약단가·받은 단가표 조회는 선택한 배송일 기준이다(오늘이 아니다)", async () => {
+    agreements = [{ product_catalog_id: egg, sales_unit: "EA", unit_price: 5000 }];
+    await readStorefrontCatalogPage({ companyId: company, customerId: customer, marketPriceNotice: "" }, 1, "", true, false, "2099-01-06", [egg]);
+    const bodies = db.mock.calls.filter(call => call[0] === "rpc/self_order_price_v2").map(call => JSON.parse(String(call[1].body)));
+    expect(bodies.length).toBeGreaterThan(0);
+    expect(bodies.every(body => body.p_date === "2099-01-06")).toBe(true);
+    expect(String(db.mock.calls.find(call => String(call[0]).startsWith("customer_price_agreements?"))![0])).toContain("effective_from=lte.2099-01-06");
+    expect(String(db.mock.calls.find(call => String(call[0]).startsWith("product_catalog?"))![0])).toContain(`id=in.(${egg})`);
+  });
+
   it("시세 품목은 가격 없음, 매장 계약가(price-search)는 계속 우선", async () => {
     const plain = await readStorefrontCatalogPage({ companyId: company, customerId: customer, marketPriceNotice: "" }, 1, "");
     expect(plain.lines.find(line => line.productId === market)?.price).toBeNull();

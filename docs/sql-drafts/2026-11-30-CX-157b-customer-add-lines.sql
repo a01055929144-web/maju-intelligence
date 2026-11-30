@@ -65,6 +65,8 @@ begin
   -- 마감(cutoff)만 허용. 전표 확정·배송 요일/휴무·상태는 같은 판정 함수 그대로 거부. 재확인 정책은 매장용이라 'reopen'으로 본다.
   v_reason := public.cx157_order_lock_reason(p_company, p_order, 'reopen');
   if v_reason is not null and v_reason <> 'cutoff' then raise exception 'order_locked_%', v_reason; end if;
+  -- cx157_order_lock_reason은 첫 사유만 돌려주므로 마감이 먼저 나오면 휴무·배송 요일이 가려진다 → 마감과 무관하게 배송 가능일을 따로 확인한다.
+  if not coalesce(public.cx157_delivery_day_ok(p_company, v_order.customer_id, v_order.delivery_date), false) then raise exception 'order_locked_delivery_day'; end if;
   if v_order.status = 'received' then
     -- 같은 매장·배송일에 접수 대기 주문이 따로 있으면 되돌릴 수 없다(열린 주문은 하루 한 건).
     if exists(select 1 from public.store_orders o where o.company_id = p_company and o.customer_id = v_order.customer_id

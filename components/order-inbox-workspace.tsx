@@ -12,8 +12,9 @@ import { StoreNotificationSettings } from "./store-notification-settings";
 import { OrderDeliveryPhotos } from "./order-delivery-photos";
 import { Dialog } from "./ui/dialog";
 import { OrderAddLines } from "./order-add-lines";
+import { buildOrderExportSheets } from "../domains/order/order-export";
 
-type Line = { name: string; spec: string; unit: string; quantity: number; unitPrice: number | null; supply: number | null; tax: number | null; total: number | null; marketPrice: boolean; promotion: boolean };
+type Line = { id?: string; memo?: string; name: string; spec: string; unit: string; quantity: number; unitPrice: number | null; supply: number | null; tax: number | null; total: number | null; marketPrice: boolean; promotion: boolean };
 type Order = {
   id: string; storeAccountId: string | null; customerName: string; deliveryAddress: string | null; orderedBy: string;
   deliveryDate: string | null; status: string; knownTotal: number; hasMarketPrice: boolean;
@@ -24,7 +25,7 @@ type Order = {
   orderDocument?: { status: "draft" | "confirmed"; number: string } | { status: "unlinked" };
   /** CX-157: 열린 주문 한 줄 기능을 켠 회사만 내려온다. */
   needsReconfirm?: boolean;
-  lineActivity?: Array<{ name: string; addedBy: string; addedAt: string | null; updatedBy?: string; updatedAt?: string | null }>;
+  lineActivity?: Array<{ lineId?: string; name: string; addedBy: string; addedAt: string | null; updatedBy?: string; updatedAt?: string | null }>;
   history?: Array<{ kind: "created" | "merged" | "edited" | "reopened" | "customer_added"; by: string; at: string; detail: { previousLineCount?: number; lineCount?: number; added?: number; changed?: number; removed?: number } }>;
 };
 const HISTORY_LABEL = { created: "주문 작성", merged: "기존 주문에 추가", edited: "주문 수정", reopened: "확인 뒤 추가(재확인 요청)", customer_added: "유통사가 품목 추가" } as const;
@@ -193,6 +194,23 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
     setFrom(range.from); setTo(range.to); setPage(1);
   }
 
+  // F5: 지금 불러온 주문(필터·기간 그대로)을 엑셀 2시트로: 주문 요약 + 품목 상세. 매입가는 없다.
+  async function downloadWorkbook() {
+    if (!orders?.length) { setNotice("내려받을 주문이 없습니다."); return; }
+    const { summary, detail } = buildOrderExportSheets(orders.map((order) => {
+      const author = new Map((order.lineActivity ?? []).map((item) => [item.lineId, item.addedBy]));
+      return { ...order, lines: order.lines.map((line) => ({ ...line, addedBy: line.id ? author.get(line.id) : undefined })) };
+    }));
+    const XLSX = await import("xlsx");
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(summary), "주문 요약");
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(detail), "품목 상세");
+    const url = URL.createObjectURL(new Blob([XLSX.write(book, { type: "array", bookType: "xlsx" })]));
+    const link = document.createElement("a"); link.href = url; link.download = `주문목록_${from}_${to}.xlsx`; link.click(); URL.revokeObjectURL(url);
+    const count = `${orders.length}건·${detail.length - 1}품목을 내려받았습니다.`;
+    setNotice(hasMore || page > 1 ? `이 쪽의 ${count} 다른 쪽 주문은 포함되지 않았습니다.` : count);
+  }
+
   const columns: CommonTableColumn<Order>[] = [
     ...(listExportEnabled ? [{ key: "id", label: "주문 ID", defaultHidden: true, value: (row: Order) => row.id }] : []),
     { key: "submittedAt", label: "접수 시각", sortable: true, value: (row) => row.submittedAt, render: (row) => kst(row.submittedAt) },
@@ -244,6 +262,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
   return <section className="space-y-4">
     {!preview ? <StoreNotificationSettings /> : null}
     {fulfillmentEnabled ? <div className="flex justify-end"><a className="maju-button-secondary min-h-11" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>출고 준비·인쇄</a></div> : null}
+    {listExportEnabled ? <div className="flex justify-end"><Button className="min-h-11" onClick={() => void downloadWorkbook()} variant="outline">엑셀 내려받기 (요약 + 품목 상세)</Button></div> : null}
     <div aria-label="주문 상태" className="flex gap-2 overflow-x-auto pb-1" role="tablist">
       {["all", ...STORE_ORDER_STATUSES].map((key) => <Button aria-selected={status === key} className="min-h-11 shrink-0" key={key} onClick={() => { setStatus(key); setPage(1); }} role="tab" size="sm" variant={status === key ? "default" : "outline"}>
         {key === "all" ? "전체" : key === "submitted" ? `새 주문 ${statusCounts.submitted || 0}` : storeOrderStatusLabel(key)}

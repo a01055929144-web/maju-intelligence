@@ -125,6 +125,50 @@ begin
   exception when raise_exception then if sqlerrm<>'cx157b_rb' then raise; end if; end;
 end $$;
 
+-- (2b) 마감과 휴무·배송 불가 요일·확정 전표가 겹쳐도 거부(마감만일 때만 허용): 거부 때 주문·줄·이력·멱등 기록·감사 모두 불변
+do $$
+declare
+  c constant uuid:='00000000-0000-4000-8000-000000000001'; cust constant uuid:='20000000-0000-4000-8000-000000000001';
+  lines jsonb:=jsonb_build_array(jsonb_build_object('productId','60000000-0000-4000-8000-0000000000a2','quantity',1));
+  kind text; o uuid; rev int; d2 date; dow smallint; n_lines int; n_ev int; n_led int; n_aud int; msg text; want text;
+begin
+  foreach kind in array array['weekly','fixed','date','weekday','document'] loop
+    begin
+      o:=public.zz_t157b_new_order('2099-04-20');
+      d2:=(clock_timestamp() at time zone 'Asia/Seoul')::date+1; dow:=extract(dow from d2)::smallint;
+      update public.store_orders set delivery_date=d2 where id=o;
+      update public.store_order_settings set cutoff_days_before=1,cutoff_time='00:00' where company_id=c;
+      update public.store_order_customer_rules set cutoff_days_before=1,cutoff_time='00:00' where company_id=c;
+      update public.store_order_territory_rules set cutoff_days_before=1,cutoff_time='00:00' where company_id=c;
+      if not public.cx157_cutoff_passed(c,cust,d2) then raise exception 'cx157b_overlap_cutoff_not_passed'; end if;
+      want:='order_locked_delivery_day';
+      if kind='weekly' then insert into public.store_order_holidays(company_id,kind,weekday,label) values(c,'weekly',dow,'cx157b');
+      elsif kind='fixed' then insert into public.store_order_holidays(company_id,kind,month,day,label) values(c,'fixed',extract(month from d2)::smallint,extract(day from d2)::smallint,'cx157b');
+      elsif kind='date' then insert into public.store_order_holidays(company_id,kind,holiday_date,label) values(c,'date',d2,'cx157b');
+      elsif kind='weekday' then
+        update public.store_order_territory_rules set delivery_weekdays=array_remove(delivery_weekdays,dow) where company_id=c;
+        update public.store_order_customer_rules set delivery_weekdays=array_remove(delivery_weekdays,dow) where company_id=c and delivery_weekdays is not null;
+      else
+        insert into public.business_documents(company_id,document_type,document_number,status,partner_name_snapshot,source_type,source_id,source_key,created_by_name,customer_id)
+          values(c,'sale','CX157B-T2','confirmed','cx157b','order',o,'order:'||o,'cx157b',cust);
+        want:='order_locked_document_confirmed';
+      end if;
+      if kind<>'document' and public.cx157_delivery_day_ok(c,cust,d2) then raise exception 'cx157b_overlap_day_still_ok_%',kind; end if;
+      select revision into rev from public.store_orders where id=o;
+      select count(*) into n_lines from public.store_order_lines where order_id=o;
+      select count(*) into n_ev from public.store_order_change_events where order_id=o;
+      select count(*) into n_led from public.store_order_request_results where order_id=o;
+      select count(*) into n_aud from public.admin_audit_logs where target_id=o;
+      msg:=public.zz_t157b_fail(format('select public.zz_t157b_add(%L::uuid,%s,%L::jsonb)',o,rev,lines::text));
+      if msg<>want then raise exception 'cx157b_overlap_%_got_%',kind,msg; end if;
+      if (select revision from public.store_orders where id=o)<>rev or (select count(*) from public.store_order_lines where order_id=o)<>n_lines
+        or (select count(*) from public.store_order_change_events where order_id=o)<>n_ev or (select count(*) from public.store_order_request_results where order_id=o)<>n_led
+        or (select count(*) from public.admin_audit_logs where target_id=o)<>n_aud then raise exception 'cx157b_overlap_changed_data_%',kind; end if;
+      raise exception 'cx157b_rb';
+    exception when raise_exception then if sqlerrm<>'cx157b_rb' then raise; end if; end;
+  end loop;
+end $$;
+
 -- (3) 매장 합치기와 유통사 추가가 동시에: 교착 없이 직렬화, 합계가 서로 덮이지 않는다 (실제 연결 2개)
 select public.zz_t157b_new_order('2099-04-13');
 do $$
