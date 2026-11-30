@@ -12,6 +12,7 @@ export type StoreOrderDeliveryRow = {
   delivery_address_detail_snapshot?: string | null;
   delivery_recipient_phone_snapshot?: string | null;
   delivery_loading_position_snapshot?: string | null;
+  store_order_lines?: Array<{ product_name: string; quantity: number; sales_unit: string; specification: string | null }>;
 };
 
 export type StoreOrderDeliveryRead = {

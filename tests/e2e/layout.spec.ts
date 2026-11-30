@@ -575,6 +575,13 @@ for (const viewport of viewports) {
           await expect(page.getByText("CI 화면 점검 회사 초기 설정")).toBeVisible();
         }
         await page.waitForTimeout(500);
+        if (route.slug === "mobile-today") {
+          const sheet = page.getByRole("dialog", { name: "지금 할 일" });
+          const box = await sheet.boundingBox();
+          expect(box).not.toBeNull();
+          expect(box!.width).toBeLessThanOrEqual(Math.min(480, viewport.width) + 1);
+          expect(Math.abs(box!.x - (viewport.width - box!.width) / 2)).toBeLessThanOrEqual(1);
+        }
 
         const screenshotPath = testInfo.outputPath(`${route.slug}-${viewport.width}.png`);
         await page.screenshot({ path: screenshotPath, fullPage: false });

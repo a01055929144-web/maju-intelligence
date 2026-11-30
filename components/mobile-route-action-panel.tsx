@@ -2,7 +2,7 @@
 
 import { Notice, type NoticeKind } from "@/components/ui/notice";
 import { useState } from "react";
-import { Camera, CheckCircle2, Copy, MapPinned, Phone } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, Copy, MapPinCheck, MapPinned, Phone } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
 import { startKakaoNavi, type GeoPoint } from "@/lib/navigation-links";
 
@@ -10,7 +10,9 @@ export function MobileRouteActionPanel({
   address,
   customerName,
   phone,
-  point
+  point,
+  receiptWorkflowEnabled,
+  stopId
 }: {
   address: string;
   customerId: string;
@@ -19,8 +21,12 @@ export function MobileRouteActionPanel({
   durationMinutes?: number;
   phone?: string;
   point?: GeoPoint | null;
+  receiptWorkflowEnabled?: boolean;
+  stopId?: string;
 }) {
   const [copyMessage, setCopyMessage] = useState<{ kind: NoticeKind; text: string } | null>(null);
+  const [arrived, setArrived] = useState(false);
+  const [savingArrival, setSavingArrival] = useState(false);
 
   async function openNavigation() {
     const result = await startKakaoNavi({ address, name: customerName, point: point || null });
@@ -31,6 +37,24 @@ export function MobileRouteActionPanel({
     setCopyMessage((await copyText(address || customerName))
       ? { kind: "success", text: "주소를 복사했습니다." }
       : { kind: "error", text: "복사 권한을 받을 수 없습니다." });
+  }
+
+  async function markArrived() {
+    if (!stopId || savingArrival) return;
+    setSavingArrival(true);
+    const response = await fetch("/api/mobile/driver-stop-outcomes", {
+      body: JSON.stringify({ attachmentIds: [], outcome: "arrived", stopId }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST"
+    }).catch(() => null);
+    setSavingArrival(false);
+    if (!response?.ok) {
+      const body = await response?.json().catch(() => null) as { message?: string } | null;
+      setCopyMessage({ kind: "error", text: body?.message || "도착 상태를 저장하지 못했습니다." });
+      return;
+    }
+    setArrived(true);
+    setCopyMessage({ kind: "success", text: "도착 시각을 저장했습니다." });
   }
 
   return (
@@ -60,18 +84,34 @@ export function MobileRouteActionPanel({
           <Copy className="h-4 w-4" />
         </button>
         <a
-          className="mobile-card-raised col-span-1 flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold"
+          className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold"
           href="#loading-position"
         >
           <Camera className="h-4 w-4" />
           적재위치
         </a>
+        <button
+          className="mobile-card-raised col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold disabled:opacity-45"
+          disabled={!receiptWorkflowEnabled || !stopId || savingArrival || arrived}
+          onClick={() => void markArrived()}
+          type="button"
+        >
+          <MapPinCheck className="h-4 w-4" />
+          {arrived ? "도착함" : savingArrival ? "저장 중" : "도착"}
+        </button>
         <a
           className="mobile-primary-action col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold shadow-sm"
           href="#delivery-proof"
         >
           <CheckCircle2 className="h-4 w-4" />
           배송 완료
+        </a>
+        <a
+          className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300 px-3 text-sm font-bold text-amber-800"
+          href="#delivery-status"
+        >
+          <AlertTriangle className="h-4 w-4" />
+          못 함
         </a>
       </div>
       {copyMessage ? <Notice className="mt-2" kind={copyMessage.kind}>{copyMessage.text}</Notice> : null}

@@ -5,12 +5,13 @@ import { supabaseRequest, type RoutePlan, type RoutePlanGroup, type RoutePlanSto
 import { loadTodayRouteCompletionReadModel, type RouteCompletionSummary } from "./today-route-completion-read-model";
 
 export type RouteOrderLinkStatus = "off" | "ready" | "partial" | "unavailable";
-export type RouteOrderFields = { completionHistory?: RouteCompletionSummary[]; orderIds?: string[]; orderRevisions?: Record<string, number>; orderDeliveryDates?: Record<string, string> };
+export type RouteOrderLine = { productName: string; quantity: number; specification?: string; unit: string };
+export type RouteOrderFields = { completionHistory?: RouteCompletionSummary[]; deliveryDestination?: { address: string; addressDetail?: string; customerName: string; loadingPosition?: string; recipientPhone?: string }; orderIds?: string[]; orderLines?: RouteOrderLine[]; orderRevisions?: Record<string, number>; orderDeliveryDates?: Record<string, string> };
 export type OrderLinkedRoutePlan = Omit<RoutePlan, "groups"> & {
   groups: Array<Omit<RoutePlanGroup, "stops"> & { stops: Array<RoutePlanStop & RouteOrderFields> }>;
 };
 
-export function projectOrderRefsOntoExistingRoute(routePlan: RoutePlan, orderRead: OrderRouteConsumerResult, includeUnassigned = false): OrderLinkedRoutePlan {
+export function projectOrderRefsOntoExistingRoute(routePlan: RoutePlan, orderRead: OrderRouteConsumerResult, includeUnassigned = false, linesByOrderId: ReadonlyMap<string, RouteOrderLine[]> = new Map()): OrderLinkedRoutePlan {
   const existingIds = new Set(routePlan.groups.flatMap((group) => group.stops.map((stop) => stop.id)));
   const unassigned = includeUnassigned ? Object.values(orderRead.orderRefsByCustomerId)
     .filter((order) => !order.conflict && !existingIds.has(order.customerId))
@@ -26,6 +27,7 @@ export function projectOrderRefsOntoExistingRoute(routePlan: RoutePlan, orderRea
       deliveryAddress: [order.destination.address, order.destination.addressDetail].filter(Boolean).join(" "),
       order: 10000 + index,
       orderIds: order.orderIds,
+      orderLines: order.orderIds.flatMap((orderId) => linesByOrderId.get(orderId) || []),
       orderRevisions: order.orderRevisions,
       orderDeliveryDates: order.orderDeliveryDates,
     })) : [];
@@ -34,7 +36,7 @@ export function projectOrderRefsOntoExistingRoute(routePlan: RoutePlan, orderRea
     stops: group.stops.map((stop) => {
       const order = orderRead.orderRefsByCustomerId[stop.id];
       return order && !order.conflict
-        ? { ...stop, orderIds: order.orderIds, orderRevisions: order.orderRevisions, orderDeliveryDates: order.orderDeliveryDates }
+        ? { ...stop, deliveryDestination: order.destination, orderIds: order.orderIds, orderLines: order.orderIds.flatMap((orderId) => linesByOrderId.get(orderId) || []), orderRevisions: order.orderRevisions, orderDeliveryDates: order.orderDeliveryDates }
         : stop;
     })
   }));
@@ -57,7 +59,7 @@ export async function loadTodayRouteOrderProjection(
 
   try {
     const rows = await request<StoreOrderDeliveryRow[]>(
-      `store_orders?select=id,company_id,customer_id,delivery_date,revision,status,delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_recipient_phone_snapshot,delivery_loading_position_snapshot&company_id=eq.${encodeURIComponent(companyId)}&delivery_date=lte.${date}&status=in.(received,in_delivery)&limit=1000`
+      `store_orders?select=id,company_id,customer_id,delivery_date,revision,status,delivery_customer_name_snapshot,delivery_address_snapshot,delivery_address_detail_snapshot,delivery_recipient_phone_snapshot,delivery_loading_position_snapshot,store_order_lines(product_name,specification,sales_unit,quantity)&company_id=eq.${encodeURIComponent(companyId)}&delivery_date=lte.${date}&status=in.(received,in_delivery)&limit=1000`
     );
     const deliveryRead = toOrderDeliveryCandidates(rows);
     const orderRead = buildOrderRouteConsumer({
@@ -67,7 +69,7 @@ export async function loadTodayRouteOrderProjection(
       existingCustomerIds: routePlan.groups.flatMap((group) => group.stops.map((stop) => stop.id)),
       includeOverdue: true,
     });
-    const projected = projectOrderRefsOntoExistingRoute(routePlan, orderRead, options.includeUnassigned);
+    const projected = projectOrderRefsOntoExistingRoute(routePlan, orderRead, options.includeUnassigned, new Map(rows.map((row) => [row.id, (row.store_order_lines || []).map((line) => ({ productName: line.product_name, quantity: Number(line.quantity), ...(line.specification ? { specification: line.specification } : {}), unit: line.sales_unit }))])));
     const completions = await loadTodayRouteCompletionReadModel(companyId, projected, date, request);
     return {
       routePlan: {
