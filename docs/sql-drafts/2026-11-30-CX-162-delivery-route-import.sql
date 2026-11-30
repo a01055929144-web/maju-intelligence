@@ -64,6 +64,38 @@ alter table public.delivery_route_import_match_memory enable row level security;
 revoke all on public.delivery_route_import_batches,public.delivery_route_import_rows,public.delivery_route_import_match_memory from public,anon,authenticated;
 grant select,insert,update on public.delivery_route_import_batches,public.delivery_route_import_rows,public.delivery_route_import_match_memory to service_role;
 
+create function public.write_route_plan_confirmation(
+  p_company_id uuid,p_driver_name text,p_route_date date,p_customer_ids jsonb,p_confirmed_by text,p_append boolean default false
+) returns void language plpgsql security invoker set search_path='' as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended(p_company_id::text||':'||p_route_date::text,0));
+  if btrim(p_driver_name)='' or jsonb_typeof(p_customer_ids)<>'array'
+    or (select count(*) from jsonb_array_elements_text(p_customer_ids))
+      <> (select count(distinct id) from jsonb_array_elements_text(p_customer_ids) ids(id))
+    or exists(select 1 from jsonb_array_elements_text(p_customer_ids) ids(id)
+      left join public.normalized_customers c on c.company_id=p_company_id and c.id=ids.id::uuid where c.id is null) then
+    raise exception 'invalid_route_plan_confirmation';
+  end if;
+
+  update public.route_plan_confirmations route set customer_ids=coalesce((
+    select jsonb_agg(existing.id order by existing.position)
+    from jsonb_array_elements_text(route.customer_ids) with ordinality existing(id,position)
+    where not exists(select 1 from jsonb_array_elements_text(p_customer_ids) incoming(id) where incoming.id=existing.id)
+  ),'[]'::jsonb),updated_at=now()
+  where route.company_id=p_company_id and route.route_date=p_route_date;
+
+  insert into public.route_plan_confirmations(company_id,driver_name,route_date,customer_ids,confirmed_by,updated_at)
+  values(p_company_id,btrim(p_driver_name),p_route_date,p_customer_ids,p_confirmed_by,now())
+  on conflict(company_id,driver_name,route_date) do update set
+    customer_ids=case when p_append then (select jsonb_agg(id order by first_seen) from (
+      select id,min(position) first_seen from jsonb_array_elements_text(public.route_plan_confirmations.customer_ids||excluded.customer_ids)
+        with ordinality ids(id,position) group by id
+    ) merged) else excluded.customer_ids end,
+    confirmed_by=excluded.confirmed_by,updated_at=now();
+end $$;
+revoke all on function public.write_route_plan_confirmation(uuid,text,date,jsonb,text,boolean) from public,anon,authenticated;
+grant execute on function public.write_route_plan_confirmation(uuid,text,date,jsonb,text,boolean) to service_role;
+
 create function public.confirm_delivery_route_import(
   p_company_id uuid, p_file_hash text, p_original_filename text, p_delivery_date date,
   p_mapping jsonb, p_rows jsonb, p_confirmations jsonb, p_confirmed_by text
@@ -109,14 +141,6 @@ begin
     product_key=excluded.product_key,product_name=excluded.product_name,specification=excluded.specification,quantity=excluded.quantity,
     unit=excluded.unit,unit_price=excluded.unit_price,vat=excluded.vat,quantity_mode=excluded.quantity_mode,memo=excluded.memo;
 
-  update public.route_plan_confirmations route set customer_ids=coalesce((
-    select jsonb_agg(existing.id order by existing.position)
-    from jsonb_array_elements_text(route.customer_ids) with ordinality existing(id,position)
-    where not exists(select 1 from jsonb_array_elements(p_confirmations) c,jsonb_array_elements_text(c->'customerIds') incoming(id)
-      where incoming.id=existing.id)
-  ),'[]'::jsonb),updated_at=now()
-  where route.company_id=p_company_id and route.route_date=p_delivery_date;
-
   for v_confirmation in select value from jsonb_array_elements(p_confirmations) loop
     v_driver_name:=btrim(v_confirmation->>'driverName');
     v_customer_ids:=v_confirmation->'customerIds';
@@ -125,13 +149,7 @@ begin
         left join public.normalized_customers c on c.company_id=p_company_id and c.id=x.id::uuid where c.id is null) then
       raise exception 'invalid_delivery_route_confirmation';
     end if;
-    insert into public.route_plan_confirmations(company_id,driver_name,route_date,customer_ids,confirmed_by,updated_at)
-    values(p_company_id,v_driver_name,p_delivery_date,v_customer_ids,p_confirmed_by,now())
-    on conflict(company_id,driver_name,route_date) do update set
-      customer_ids=(select jsonb_agg(id order by first_seen) from (
-        select id,min(position) first_seen from jsonb_array_elements_text(public.route_plan_confirmations.customer_ids||excluded.customer_ids)
-          with ordinality ids(id,position) group by id
-      ) merged),confirmed_by=excluded.confirmed_by,updated_at=now();
+    perform public.write_route_plan_confirmation(p_company_id,v_driver_name,p_delivery_date,v_customer_ids,p_confirmed_by,true);
   end loop;
 
   return query select v_batch_id,count(*)::integer,count(distinct r.customer_id)::integer

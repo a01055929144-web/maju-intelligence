@@ -15,6 +15,7 @@ import {
 } from "../domains/route/read";
 export type { RoutePlan, RoutePlanGroup, RoutePlanStop } from "../domains/route/read";
 import { analyzeCompany, AnalysisResult } from "./analysis";
+import { isFeatureEnabled } from "./feature-flags";
 import { readLatestReport, readReportById } from "./analytics/report-read";
 import { readLatestBriefing } from "./analytics/briefing-read";
 import { publicOwnerTestAccessAllowed } from "./store/public-owner-test-mode";
@@ -10260,6 +10261,13 @@ export async function saveRouteOrderConfirmation(companyId: string | undefined, 
   const resolvedCompanyId = companyId || getDefaultCompanyId();
   if (!isProductionStoreConfigured()) return { persisted: false };
   const today = toKstDateKey(new Date().toISOString());
+  if (isFeatureEnabled("DELIVERY_ROUTE_IMPORT", resolvedCompanyId)) {
+    await supabaseRequest("rpc/write_route_plan_confirmation", {
+      method: "POST",
+      body: JSON.stringify({ p_append: false, p_company_id: resolvedCompanyId, p_confirmed_by: confirmedBy || null, p_customer_ids: customerIds, p_driver_name: driverName.trim(), p_route_date: today })
+    });
+    return { persisted: true };
+  }
   await supabaseRequest("route_plan_confirmations?on_conflict=company_id,driver_name,route_date", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },

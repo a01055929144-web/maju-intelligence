@@ -93,8 +93,8 @@ create function public.cx162_delay_first_writer() returns trigger language plpgs
 end $$;
 create trigger cx162_delay_first_writer before insert on delivery_route_import_batches
 for each row execute function public.cx162_delay_first_writer();
-select dblink_connect('cx162_a','host=127.0.0.1 user=postgres password=postgres dbname='||current_database());
-select dblink_connect('cx162_b','host=127.0.0.1 user=postgres password=postgres dbname='||current_database());
+select dblink_connect('cx162_a','host=127.0.0.1 user=postgres password=postgres application_name=cx162_a dbname='||current_database());
+select dblink_connect('cx162_b','host=127.0.0.1 user=postgres password=postgres application_name=cx162_b dbname='||current_database());
 select dblink_send_query('cx162_a',$query$
   select * from confirm_delivery_route_import(
     '10000000-0000-4000-8000-000000000001',repeat('e',64),'slow.xlsx',current_date+1,'{}',
@@ -108,6 +108,12 @@ select dblink_send_query('cx162_b',$query$
     '[{"row_number":1,"row_key":"race-b:1","raw_data":{},"customer_id":"20000000-0000-4000-8000-000000000001","match_key":"name:홍곱창","match_method":"name","product_name":"감자","quantity":1}]',
     '[{"driverName":"경합 기사 B","customerIds":["20000000-0000-4000-8000-000000000001"]}]','race-b')
 $query$);
+select pg_sleep(0.2);
+do $$ begin
+  if not exists(select 1 from pg_stat_activity where application_name='cx162_b' and wait_event='advisory') then
+    raise exception 'parallel_import_did_not_wait_for_company_date_lock';
+  end if;
+end $$;
 select * from dblink_get_result('cx162_a') as result(result_batch_id uuid,result_row_count integer,result_stop_count integer);
 select * from dblink_get_result('cx162_b') as result(result_batch_id uuid,result_row_count integer,result_stop_count integer);
 do $$ begin
