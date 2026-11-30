@@ -81,6 +81,8 @@ for (const width of [1440, 390]) test(`F3 quantity hold accelerates, cancels and
   await quantity.fill("1"); await page.getByRole("button", { name: "합성 양파 수량 줄이기", exact: true }).click();
   await expect(quantity).toHaveCount(0);
   await page.getByRole("button", { name: "담기", exact: true }).click();
+  await quantity.fill("0"); await quantity.press("Tab"); await expect(quantity).toHaveCount(0);
+  await page.getByRole("button", { name: "담기", exact: true }).click();
   await quantity.fill("3");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`f3-add-lines-${width}.png`), fullPage: true });

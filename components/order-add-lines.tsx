@@ -79,7 +79,7 @@ export function OrderAddLines({ companyId, orderId, revision, onAdded }: { compa
     {picked.length ? <ul className="space-y-1">{picked.map((item) => <li className="flex flex-wrap items-center gap-2" key={item.id}>
       <span className="min-w-0 flex-1">{item.name}{item.spec ? ` · ${item.spec}` : ""}</span>
       {stepper ? <QuantityStepButton repeatEnabled aria-label={`${item.name} 수량 줄이기`} disabled={busy} onStep={() => step(item.id, -1)} variant="outline">−</QuantityStepButton> : null}
-      <label className="flex items-center gap-1">수량<input aria-label={`${item.name} 수량`} className="maju-input h-11 w-24" disabled={busy} inputMode="decimal" onChange={(event) => change(picked.map((p) => p.id === item.id ? { ...p, quantity: event.target.value } : p))} value={item.quantity} />{item.unit}</label>
+      <label className="flex items-center gap-1">수량<input aria-label={`${item.name} 수량`} className="maju-input h-11 w-24" disabled={busy} inputMode="decimal" onChange={(event) => change(picked.map((p) => p.id === item.id ? { ...p, quantity: event.target.value } : p))} onBlur={() => { if (stepper && item.quantity.trim() !== "" && Number(item.quantity) === 0) change(picked.filter(p => p.id !== item.id)); }} value={item.quantity} />{item.unit}</label>
       {stepper ? <QuantityStepButton repeatEnabled aria-label={`${item.name} 수량 늘리기`} disabled={busy || Number(item.quantity) >= 100000} onStep={() => step(item.id, 1)} variant="outline">＋</QuantityStepButton> : null}
       <Button onClick={() => change(picked.filter((p) => p.id !== item.id))} size="sm" variant="outline">빼기</Button></li>)}</ul> : null}
     {message ? <p className="rounded-lg bg-amber-50 p-2 text-amber-900" role="alert">{message}</p> : null}
