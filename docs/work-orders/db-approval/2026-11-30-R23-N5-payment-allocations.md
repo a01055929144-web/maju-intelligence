@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | up | [CX-64 원문](../../sql-drafts/2026-11-17-CX-64-document-cancellation-guards.sql) | `ec4cd39e81d4548215e6638ca50d96661522a9713f9cc9cb85f14835530a242f` |
 | down | [CX-64 안전 down](../../sql-drafts/2026-11-17-CX-64-document-cancellation-guards.down.sql) | `f10115b79b862b35e356b2484a991d76810d7ea3b7d1065f9ed2b1ad6e939227` |
-| 격리 PG17 | [CX-64 시험](../../sql-drafts/2026-11-17-CX-64-document-cancellation-guards.pg17.test.sql) | PR CI 결과 기록 대기 |
+| 격리 PG17 | [CX-64 시험](../../sql-drafts/2026-11-17-CX-64-document-cancellation-guards.pg17.test.sql) | [PR #1544 CI](https://github.com/a01055929144-web/maju-intelligence/actions/runs/46417144146): CX-64·CX-69 단계 통과 |
 
 원문은 배분 표와 회사·전표 색인, 복합 회사 FK, RLS와 service_role 전용 권한을 만든다. **전표 취소 방지 트리거도 함께 설치한다.** 이 부수 범위까지 승인 대상으로 명시한다. 기존 전표·원장 행과 기능 플래그는 변경하지 않는다.
 
