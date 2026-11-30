@@ -29,6 +29,6 @@ test("R23 기사 완료 상태와 시각이 매장·고객사 주문 화면에�
   await page.goto("/orders");
   await page.getByRole("button", { name: "합성 완료 매장" }).click();
   const history = page.getByRole("dialog", { name: "합성 완료 매장 주문 상세" }).getByText(/배송 완료 ·/);
-  await expect(history).toContainText("2026. 11. 18. 오후 7:00");
+  await expect(history).toContainText("26. 11. 18. 오후 7:00");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
