@@ -28,9 +28,9 @@ export function MobileDriverRouteWorkspace({
   readonly stops: readonly DriverStop[];
   readonly vehicleLabel?: string;
 }) {
-  const [height, setHeight] = useState<SheetHeight>("medium");
+  const [height, setHeight] = useState<SheetHeight>("large");
+  const [mapOpen, setMapOpen] = useState(false);
   const completedCount = stops.filter((stop) => stop.completed).length;
-  const selectedIndex = Math.max(0, stops.findIndex((stop) => stop.id === selectedStopId));
   const markers = useMemo<KakaoMapMarker[]>(() => stops.map((stop) => ({
     address: stop.address || stop.region,
     completed: stop.completed,
@@ -45,23 +45,29 @@ export function MobileDriverRouteWorkspace({
 
   return (
     <section className="relative h-[100dvh] w-full overflow-hidden bg-slate-100" data-testid="driver-route-workspace">
-      <KakaoAddressMap
-        focusedMarkerId={selectedStopId}
-        mapClassName="h-full w-full"
-        markers={markers}
-        showList={false}
-      />
+      {mapOpen ? (
+        <KakaoAddressMap
+          focusedMarkerId={selectedStopId}
+          mapClassName="h-full w-full"
+          markers={markers}
+          showList={false}
+        />
+      ) : null}
 
       <div className="pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex max-w-[480px] items-center justify-between gap-2 px-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
         <span className="pointer-events-auto rounded-full bg-slate-950/90 px-3 py-2 text-xs font-bold text-white shadow-lg">
           운행 중 · {vehicleLabel || driverName}
         </span>
         <button
-          className="pointer-events-auto rounded-full bg-white px-3 py-2 text-xs font-bold text-slate-900 shadow-lg ring-1 ring-slate-200"
-          onClick={() => setHeight("large")}
+          aria-expanded={mapOpen}
+          className="pointer-events-auto min-h-11 rounded-full bg-white px-4 py-2 text-xs font-bold text-slate-900 shadow-lg ring-1 ring-slate-200"
+          onClick={() => {
+            setMapOpen((open) => !open);
+            setHeight(mapOpen ? "large" : "medium");
+          }}
           type="button"
         >
-          {stops.length ? `${selectedIndex + 1}/${stops.length}` : "0/0"} · 목록
+          {mapOpen ? "지도 접기" : "지도 보기"}
         </button>
       </div>
 

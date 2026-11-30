@@ -129,7 +129,12 @@ for (const width of [1440, 390]) {
       await route.fulfill({ json: { ok: true, status: body.outcome } });
     });
     await page.goto("/mobile/today?fixture=r22");
-    await page.getByRole("button", { name: /목록/ }).click();
+    await expect(page.getByRole("button", { name: "지도 보기" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "지금 할 일" })).toHaveClass(/h-\[85vh\]/);
+    await page.getByRole("button", { name: "지도 보기" }).click();
+    await expect(page.getByRole("button", { name: "지도 접기" })).toBeVisible();
+    await page.getByRole("button", { name: "지도 접기" }).click();
+    await expect(page.getByRole("button", { name: "지도 보기" })).toBeVisible();
 
     await expect(page.getByText("서울특별시 강남구 테헤란로 1 2층 주방 앞")).toBeVisible();
     await expect(page.getByText("후문 냉장고 옆").first()).toBeVisible();
