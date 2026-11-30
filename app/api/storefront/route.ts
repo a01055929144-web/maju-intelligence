@@ -23,6 +23,7 @@ import { deliveryEligibilityMessage } from "../../../domains/order/delivery-elig
 import { DELIVERY_REASON_LABEL, deliveryDayState } from "../../../domains/order/order-rules";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { storeOrderErrorMessage } from "@/lib/pricing/store-order-error-message";
+import { readCustomerDeliveryInfo } from "@/lib/pricing/store-delivery-info-read";
 
 export const dynamic = "force-dynamic";
 
@@ -404,6 +405,12 @@ export async function PUT(request: NextRequest) {
     // Caller address, territory IDs and snapshots never grant eligibility.
     const eligibility=storeAddressVerificationEnabled(store.companyId)?await getStoreDeliveryEligibility(store.companyId,store.customerId):null;
     if(eligibility&&!eligibility.eligible)return NextResponse.json({message:deliveryEligibilityMessage(eligibility.reason)},{status:422,headers:{"Cache-Control":"no-store"}});
+    // U7: 배송 정보(주소·상세 주소, 켜진 회사는 적치 위치·배송 연락처·받는 방법)가 빠지면 화면과 같은 판정으로 서버도 접수하지 않는다.
+    if (eligibility) {
+      const info = await readCustomerDeliveryInfo(store.companyId, store.customerId).catch(() => null);
+      if (info?.missing.length) return NextResponse.json({ code: "delivery_info_missing", missing: info.missing.map((item) => item.key),
+        message: `배송 정보를 먼저 입력해 주세요 — 빠진 항목: ${info.missing.map((item) => item.label).join(", ")}` }, { status: 422, headers: { "Cache-Control": "no-store" } });
+    }
     // CX-145 P1-1: 화면 달력과 같은 규칙(배송 요일·휴무·마감·14일 이내)을 서버가 다시 확인한다. 화면만 막아서는 안 된다.
     // 배송 요일 규칙이 아직 없는 매장은 기존처럼 주문 함수(RPC)가 판단한다.
     const dayState = store.policy?.weekdays?.length ? deliveryDayState(String(body.deliveryDate), store.policy) : { ok: true as const };
