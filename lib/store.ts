@@ -233,7 +233,7 @@ export type ExcelMappingPreset = {
   erpName?: string;
   mapping: ColumnMapping;
   presetName: string;
-  uploadType: "customer-master" | "sales-analysis";
+  uploadType: "customer-master" | "sales-analysis" | "delivery-route";
   updatedAt?: string;
 };
 export type CompanySettings = {

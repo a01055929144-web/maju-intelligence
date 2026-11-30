@@ -4,7 +4,7 @@ import { ColumnMapping, deleteExcelMappingPreset, getExcelMappingPreset, upsertE
 
 export const dynamic = "force-dynamic";
 
-const uploadTypes = ["customer-master", "sales-analysis"] as const;
+const uploadTypes = ["customer-master", "sales-analysis", "delivery-route"] as const;
 type UploadType = (typeof uploadTypes)[number];
 
 function isUploadType(value: unknown): value is UploadType {
@@ -18,7 +18,7 @@ function isUploadType(value: unknown): value is UploadType {
 export async function GET(request: NextRequest) {
   const uploadType = request.nextUrl.searchParams.get("uploadType");
   if (!isUploadType(uploadType)) {
-    return NextResponse.json({ message: "uploadType은 customer-master 또는 sales-analysis 여야 합니다." }, { status: 400 });
+    return NextResponse.json({ message: "지원하지 않는 uploadType입니다." }, { status: 400 });
   }
 
   const scope = await getRequestAuthScope(request);
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (!isUploadType(body?.uploadType)) {
-    return NextResponse.json({ message: "uploadType은 customer-master 또는 sales-analysis 여야 합니다." }, { status: 400 });
+    return NextResponse.json({ message: "지원하지 않는 uploadType입니다." }, { status: 400 });
   }
 
   if (!body?.mapping || typeof body.mapping !== "object") {
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const uploadType = request.nextUrl.searchParams.get("uploadType");
   if (!isUploadType(uploadType)) {
-    return NextResponse.json({ message: "uploadType은 customer-master 또는 sales-analysis 여야 합니다." }, { status: 400 });
+    return NextResponse.json({ message: "지원하지 않는 uploadType입니다." }, { status: 400 });
   }
 
   const scope = await getRequestAuthScope(request);
