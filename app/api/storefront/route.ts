@@ -455,7 +455,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ message: "등록 배송지를 담당자에게 확인한 뒤 주문을 다시 시도해 주세요." }, { status: 400 });
     const friendly = /order_locked_cutoff/.test(message)
       ? "마감 시간이 지나 매장에서는 더 담을 수 없습니다. 유통사에 전화로 문의해 주세요."
-      : /order_locked_confirmed|order_locked_document_confirmed|order_locked_status/.test(message)
+      : /order_locked_confirmed|order_locked_document_confirmed|order_locked_status|order_locked_delivery_day/.test(message)
         ? "유통사가 이미 확인한 주문이라 매장에서 바꿀 수 없습니다. 유통사에 문의해 주세요."
         : /order_revision_conflict/.test(message)
           ? "다른 분이 방금 수정했습니다. 새로 불러온 뒤 다시 확인해 주세요."
