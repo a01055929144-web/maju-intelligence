@@ -2,19 +2,20 @@ import { storeOrderStatusLabel } from "./store-order-status";
 import { deliveryDateLabel, type ExportOrder } from "./order-export";
 
 /** F5 후속: 주문서 인쇄 — 주문 1건 = A4 세로 1장. 매입가는 없다. 모든 글자는 HTML 이스케이프한다. */
-export type PrintOrder = ExportOrder & { loadingPosition?: string | null; recipientPhoneLast4?: string | null };
+export type PrintOrder = ExportOrder & { loadingPosition?: string | null };
 
 const escapeHtml = (value: string | number) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 const won = (value: number | null, market = false) => (market || value === null ? "시가" : `${value.toLocaleString("ko-KR")}원`);
 
-export function buildOrderPrintHtml(orders: PrintOrder[]): string {
+/** companyPhone: 고객사(유통사) 대표번호. 매장 휴대폰은 인쇄물에 넣지 않는다(대표 결정 11/30). */
+export function buildOrderPrintHtml(orders: PrintOrder[], companyPhone?: string | null): string {
   const sheets = orders.map((order) => `<section class="order">
   <h1>주문서 · ${escapeHtml(order.customerName)}</h1>
   <table class="info"><tbody>
     <tr><th>주문번호</th><td>${escapeHtml(order.id)}</td><th>상태</th><td>${escapeHtml(storeOrderStatusLabel(order.status))}</td></tr>
     <tr><th>배송일</th><td>${escapeHtml(deliveryDateLabel(order))}</td><th>주문자</th><td>${escapeHtml(order.orderedBy)}</td></tr>
     <tr><th>배송지</th><td colspan="3">${escapeHtml(order.deliveryAddress ?? "미등록")}</td></tr>
-    <tr><th>적치 위치</th><td>${escapeHtml(order.loadingPosition || "미등록")}</td><th>연락처</th><td>${order.recipientPhoneLast4 ? `끝 4자리 ${escapeHtml(order.recipientPhoneLast4)}` : "미등록"}</td></tr>
+    <tr><th>적치 위치</th><td>${escapeHtml(order.loadingPosition || "미등록")}</td><th>대표번호</th><td>${escapeHtml(companyPhone || "미등록")}</td></tr>
   </tbody></table>
   <table class="lines"><thead><tr><th>품목</th><th>규격</th><th>단위</th><th class="n">수량</th><th class="n">단가</th><th class="n">공급가</th><th class="n">세액</th><th class="n">합계</th><th>요청사항</th></tr></thead><tbody>
 ${order.lines.map((line) => `    <tr><td>${escapeHtml(line.name)}</td><td>${escapeHtml(line.spec)}</td><td>${escapeHtml(line.unit)}</td><td class="n">${escapeHtml(line.quantity)}</td><td class="n">${won(line.unitPrice, line.marketPrice)}</td><td class="n">${won(line.supply, line.marketPrice)}</td><td class="n">${won(line.tax, line.marketPrice)}</td><td class="n">${won(line.total, line.marketPrice)}</td><td>${escapeHtml(line.memo ?? "")}</td></tr>`).join("\n")}

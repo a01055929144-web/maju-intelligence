@@ -4,14 +4,17 @@ import { buildOrderExportSheets } from "../domains/order/order-export";
 
 const order = (id: string, store: string): PrintOrder => ({
   id, customerName: store, deliveryAddress: "서울 <송파구>", orderedBy: "합성 점주", deliveryDate: "2026-12-01", status: "submitted", knownTotal: 6600, hasMarketPrice: false,
-  supplyAmount: 6000, taxAmount: 600, requestMemo: "오전 \"배송\"", submittedAt: "2026-11-30T01:00:00Z", loadingPosition: "뒷문", recipientPhoneLast4: "5678",
+  supplyAmount: 6000, taxAmount: 600, requestMemo: "오전 \"배송\"", submittedAt: "2026-11-30T01:00:00Z", loadingPosition: "뒷문",
   lines: [{ name: "양파", spec: "1kg", unit: "봉", quantity: 3, unitPrice: 2000, supply: 6000, tax: 600, total: 6600, marketPrice: false, memo: "<b>작은 것</b>" },
     { name: "시가 생선", spec: "", unit: "kg", quantity: 1, unitPrice: null, supply: null, tax: null, total: null, marketPrice: true }],
 });
 
 describe("주문서 인쇄 HTML", () => {
   it("주문 1건 = 1장, A4 세로, 모든 글자는 이스케이프, 시가 줄은 '시가', 매입가 없음", () => {
-    const html = buildOrderPrintHtml([order("o1", "합성 1호"), order("o2", "합성 2호")]);
+    const html = buildOrderPrintHtml([order("o1", "합성 1호"), order("o2", "합성 2호")], "02-123-4567");
+    expect(html).toContain("대표번호");
+    expect(html).toContain("02-123-4567");
+    expect(html).not.toContain("5678");   // 매장 번호(끝 4자리 포함)는 인쇄하지 않는다
     expect(html.match(/class="order"/g)).toHaveLength(2);
     expect(html).toContain("size:A4 portrait");
     expect(html).toContain("서울 &lt;송파구&gt;");

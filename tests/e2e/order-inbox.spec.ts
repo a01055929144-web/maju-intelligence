@@ -204,14 +204,15 @@ for (const width of [1440, 390]) test(`주문서 인쇄: 주문당 1장·A4 세�
   await login(page);
   const mk = (id: string, name: string) => ({ ...order(id, name), hasMarketPrice: false, loadingPosition: "뒷문 냉장고 옆", recipientPhoneLast4: "5678", lines: Array.from({ length: 3 }, (_, index) => ({ id: `${id}-l${index}`, memo: index === 0 ? "상태 확인 <부탁>" : "", name: `합성 품목${index}`, spec: "1kg", unit: "박스",
     quantity: index + 1, unitPrice: 2000, supply: 2000, tax: 200, total: 2200, marketPrice: false, promotion: false })) });
-  await page.route("**/api/orders*", (route) => route.fulfill({ json: { items: [mk("o1", "합성 홍곱창 1호"), mk("o2", "합성 홍곱창 2호")], statusCounts: { submitted: 2 }, hasMore: false } }));
+  await page.route("**/api/orders*", (route) => route.fulfill({ json: { companyPhone: "02-123-4567", items: [mk("o1", "합성 홍곱창 1호"), mk("o2", "합성 홍곱창 2호")], statusCounts: { submitted: 2 }, hasMore: false } }));
   await page.goto("/orders");
   await expect(page.getByText("합성 홍곱창 1호", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "주문서 인쇄", exact: true }).click();
   const html = (await page.locator('iframe[title="주문서 인쇄"]').getAttribute("srcdoc"))!;
   expect(html.match(/class="order"/g)).toHaveLength(2);   // 주문 2건 = 2장
   expect(html).toContain("size:A4 portrait");
-  for (const word of ["합성 홍곱창 1호", "뒷문 냉장고 옆", "끝 4자리 5678", "합성 품목2", "공급가", "세액", "합계"]) expect(html).toContain(word);
+  for (const word of ["합성 홍곱창 1호", "뒷문 냉장고 옆", "대표번호", "02-123-4567", "합성 품목2", "공급가", "세액", "합계"]) expect(html).toContain(word);
   expect(html).toContain("상태 확인 &lt;부탁&gt;");   // HTML 이스케이프
   expect(html).not.toMatch(/매입|원가/);
+  expect(html).not.toContain("5678");   // 매장 번호는 인쇄하지 않는다
 });
