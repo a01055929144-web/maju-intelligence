@@ -69,9 +69,13 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await page.getByRole("button", { name: "검색", exact: true }).click();
   await expect(page.getByRole("region", { name: "회사 알림", exact: true })).toContainText("새 주문 3");
   await expect(page.getByRole("tab", { name: /새 주문\s*3/ })).toHaveCount(1);
-  await expect(page.getByRole("navigation", { name: "주요 작업공간", exact: true }).getByRole("link", { name: "주문 관리 3", exact: true })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`r22b-alerts-${width}.png`), fullPage: true });
+  if (width === 390) await page.getByRole("button", { name: "메뉴 열기", exact: true }).click();
+  const menuBadge = page.getByRole("navigation", { name: "주요 작업공간", exact: true }).getByRole("link", { name: "주문 관리 3", exact: true });
+  await menuBadge.scrollIntoViewIfNeeded();
+  await expect(menuBadge).toBeInViewport();
+  await page.screenshot({ path: info.outputPath(`r22b-menu-${width}.png`), fullPage: true });
   await page.route("**/api/customer/me", route => route.fulfill({ json: {
     features: { pricing: true, storeOrdering: true, orderLiveUpdates: false },
     session: { companyId: "synthetic-company", userId: "synthetic-owner", workspaceRole: "owner" },
