@@ -12,7 +12,7 @@ import { STORE_ORDER_STATUSES, isStoreOrderStatus } from "../../../domains/order
 import { markNewOrderNotificationProcessed } from "@/lib/store/07-company-notifications";
 import { orderListExportEnabled } from "@/lib/order-list-export-feature";
 import { isMissingColumnError } from "@/lib/store/00-supabase-helpers";
-import { customerAddErrorMessage } from "@/lib/pricing/store-order-error-message";
+import { completeDeliveryErrorMessage, customerAddErrorMessage } from "@/lib/pricing/store-order-error-message";
 
 export const dynamic = "force-dynamic";
 
@@ -308,6 +308,27 @@ async function addLines(scope: string, body: Record<string, unknown>, session: {
   }
 }
 
+// N2: 시스템 밖으로 배송된 확인된 주문을 고객사(대표·관리자)가 직접 배송 완료 처리. 전이·이력·감사는 DB 함수가 한 트랜잭션으로 한다.
+async function completeDelivery(scope: string, body: Record<string, unknown>, session: { userId?: string | null } | null | undefined) {
+  if (!isFeatureEnabled("STORE_ONE_ORDER_PER_DAY", scope)) return unavailable();
+  const { orderId, revision, idempotencyKey, reason, completedAt } = body;
+  const when = typeof completedAt === "string" ? Date.parse(completedAt) : NaN;
+  const valid = typeof orderId === "string" && UUID.test(orderId) && typeof idempotencyKey === "string" && UUID.test(idempotencyKey) &&
+    typeof revision === "number" && Number.isSafeInteger(revision) && revision >= 1 && typeof reason === "string" && reason.trim().length >= 2 && reason.trim().length <= 300 && Number.isFinite(when);
+  if (!valid) return NextResponse.json({ message: completeDeliveryErrorMessage("order_complete_invalid_request") }, { status: 400 });
+  try {
+    const result = await supabaseRequest<Record<string, unknown>>("rpc/customer_complete_store_order_v1", { method: "POST", body: JSON.stringify({
+      p_company: scope, p_order: orderId, p_expected_revision: revision, p_reason: (reason as string).trim(), p_completed_at: new Date(when).toISOString(),
+      p_idempotency_key: idempotencyKey, p_actor_user: session?.userId ?? null, p_actor_name: getCustomerOperationalName(session as never) || "고객사 담당자" }) });
+    return NextResponse.json({ result }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (/PGRST202|42883|Could not find the function/i.test(message))
+      return NextResponse.json({ code: "order_complete_not_ready", message: "배송 완료 처리 기능을 준비 중입니다. 잠시 뒤 다시 시도해 주세요." }, { status: 503 });
+    return NextResponse.json({ message: completeDeliveryErrorMessage(message) }, { status: 409 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   let body: Record<string, unknown>;
   try {
@@ -320,6 +341,7 @@ export async function POST(request: NextRequest) {
   const scope = auth.companyId;
   if (body.action === "candidates" || body.action === "confirm_customer" || body.action === "link_customer") return reviewAction(request, scope, body);
   if (body.action === "add_lines") return addLines(scope, body, auth.customerSession);
+  if (body.action === "complete_delivery") return completeDelivery(scope, body, auth.customerSession);
   const { orderId, revision } = body;
   const retryDocument = body.action === "retry_order_document";
   if ((!retryDocument && body.action !== "confirm") || typeof orderId !== "string" || !UUID.test(orderId) ||
