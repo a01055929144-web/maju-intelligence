@@ -17,15 +17,17 @@ create function public.admin_delete_test_store_order_v1(p_company uuid, p_order 
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_order public.store_orders%rowtype; v_reason text := pg_catalog.btrim(coalesce(p_reason, '')); v_summary jsonb; v_name text;
-  v_lines integer; v_docs uuid[];
+  v_lines integer; v_docs uuid[]; v_deleted_docs integer;
 begin
   if p_company is null or p_order is null or p_admin_user is null or pg_catalog.length(v_reason) not between 2 and 300
   then raise exception 'order_delete_invalid_request'; end if;
   select * into v_order from public.store_orders where company_id = p_company and id = p_order for update;
   if not found then raise exception 'order_delete_not_found'; end if;
   if v_order.status = 'in_delivery' then raise exception 'order_delete_blocked_in_delivery'; end if;
-  if exists(select 1 from public.business_documents d where d.company_id = p_company and d.source_type = 'order'
-    and d.source_key = 'order:' || v_order.id and d.status <> 'draft') then raise exception 'order_delete_blocked_document'; end if;
+  -- 이 주문의 전표를 먼저 잠근 뒤 상태를 본다(확정 직전 경합 방지). 잠금 후 비 draft 가 하나라도 있으면 거부.
+  v_docs := array(select d.id from public.business_documents d where d.company_id = p_company and d.source_type = 'order'
+    and d.source_key = 'order:' || v_order.id for update);
+  if exists(select 1 from public.business_documents d where d.id = any(v_docs) and d.status <> 'draft') then raise exception 'order_delete_blocked_document'; end if;
 
   select n.customer_name into v_name
     from public.normalized_customers n where n.company_id = p_company and n.id = v_order.customer_id;
@@ -36,12 +38,12 @@ begin
         select product_name from public.store_order_lines where company_id = p_company and order_id = p_order order by product_name limit 20) l), '[]'::jsonb));
 
   -- 딸린 행(cascade 되지 않는 것)
-  select coalesce(pg_catalog.array_agg(d.id), '{}') into v_docs from public.business_documents d
-    where d.company_id = p_company and d.source_type = 'order' and d.source_key = 'order:' || v_order.id and d.status = 'draft';
   if to_regclass('public.business_document_lines') is not null and cardinality(v_docs) > 0 then
     execute 'delete from public.business_document_lines where document_id = any($1)' using v_docs;
   end if;
-  delete from public.business_documents where id = any(v_docs);
+  delete from public.business_documents d where d.id = any(v_docs) and d.company_id = p_company and d.status = 'draft';   -- 삭제 직전 draft·회사 재확인
+  get diagnostics v_deleted_docs = row_count;
+  if v_deleted_docs <> cardinality(v_docs) then raise exception 'order_delete_blocked_document'; end if;
   if to_regclass('public.company_notifications') is not null then execute 'delete from public.company_notifications where company_id = $1 and order_id = $2' using p_company, p_order; end if;
   if to_regclass('public.store_account_order_requests') is not null then execute 'delete from public.store_account_order_requests where company_id = $1 and order_id = $2' using p_company, p_order; end if;
   if to_regclass('public.store_order_requests') is not null then execute 'delete from public.store_order_requests where company_id = $1 and order_id = $2' using p_company, p_order; end if;
