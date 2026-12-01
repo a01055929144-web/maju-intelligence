@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
 
   const assignment = getCustomerAssignmentKeys(session, { forceScope: true });
   const driverKeys = Array.from(new Set([getCustomerOperationalName(session), ...(assignment?.legacyManagerKeys || [])].map((value) => value.trim()).filter(Boolean)));
-  const vehicleKeys = Array.from(new Set([session.assignedVehicle, session.vehicleDisplayName, session.routeUnitName].map((value) => value?.trim()).filter(Boolean) as string[]));
+  const vehicleKeys = Array.from(new Set([session.assignedVehicle, session.vehicleDisplayName, session.vehicleName, session.routeUnitName].map((value) => value?.trim()).filter(Boolean) as string[]));
   try {
     return NextResponse.json({ completion: await completeOrderDelivery(body, {
       actorKey,
