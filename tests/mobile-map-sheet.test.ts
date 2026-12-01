@@ -12,4 +12,17 @@ describe("mobile map sheet contract", () => {
     expect(source).toContain("더 보기");
     expect(source).not.toContain("virtual");
   });
+  it("links the lead sheet back to delivery stops", () => {
+    expect(source).toContain('href="/mobile/today"');
+    expect(source).toContain("정류장");
+  });
+});
+
+describe("mobile delivery stop sheet contract", () => {
+  const source = readFileSync("components/mobile-driver-route-workspace.tsx", "utf8");
+  it("raises the sheet for a selected pin and pages stops by 30", () => {
+    expect(source).toContain('setHeight("medium")');
+    expect(source).toContain("stops.slice(0, limit)");
+    expect(source).toContain("value + 30");
+  });
 });

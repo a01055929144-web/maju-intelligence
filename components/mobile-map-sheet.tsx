@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { BottomSheet } from "@/components/ui/mobile";
 import type { SheetHeight } from "@/components/ui/mobile/bottom-sheet";
 
@@ -12,9 +13,9 @@ export type MobileMapSheetItem = {
 };
 
 export function MobileMapSheet({ filter, items, onFilterChange, onOpen, onSortChange, selectedId, sort }: {
-  filter: "all" | "new" | "sales" | "reminder";
+  filter: "new" | "sales" | "reminder";
   items: readonly MobileMapSheetItem[];
-  onFilterChange(value: "all" | "new" | "sales" | "reminder"): void;
+  onFilterChange(value: "new" | "sales" | "reminder"): void;
   onOpen(id: string): void;
   onSortChange(value: "sales" | "near"): void;
   selectedId?: string;
@@ -29,7 +30,8 @@ export function MobileMapSheet({ filter, items, onFilterChange, onOpen, onSortCh
   return (
     <BottomSheet aboveBottomNav height={height} mode="docked" onHeightChange={setHeight} title="지도 목록">
       <div className="grid grid-cols-4 gap-1" aria-label="지도 목록 종류">
-        {([['all', '전체'], ['new', '신규'], ['sales', '영업'], ['reminder', '리마인드']] as const).map(([value, label]) => (
+        <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/today">정류장</Link>
+        {([['new', '신규'], ['sales', '영업'], ['reminder', '리마인드']] as const).map(([value, label]) => (
           <button aria-pressed={filter === value} className={`min-h-10 rounded-lg text-xs font-semibold ${filter === value ? "mobile-primary-action" : "border"}`} key={value} onClick={() => onFilterChange(value)} type="button">{label}</button>
         ))}
       </div>
