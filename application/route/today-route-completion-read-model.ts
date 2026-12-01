@@ -37,7 +37,7 @@ export async function loadTodayRouteCompletionReadModel(
     if (!orders.length) return { byCustomerId: {}, status: "ready" };
 
     const visibleCustomerIds = new Set(routePlan.groups.flatMap((group) => group.stops.map((stop) => stop.id)));
-    const statuses = await readOrderDeliveryStatuses(companyId, orders.map((order) => ({ customerId: order.customer_id, deliveryDate: order.delivery_date, id: order.id, revision: order.revision })), request);
+    const statuses = await readOrderDeliveryStatuses(companyId, orders.map((order) => ({ customerId: order.customer_id, deliveryDate: order.delivery_date, id: order.id, revision: order.revision })), request, { withVehicle: false });
     const byCustomerId: RouteCompletionRead["byCustomerId"] = {};
     const eventSummaries = new Map<string, RouteCompletionSummary>();
     for (const order of orders) {

@@ -12,7 +12,8 @@ export type OrderDeliveryStatus = {
   orderRevision: number;
 };
 
-export async function readOrderDeliveryStatuses(companyId: string, orders: DeliveryStatusOrder[], request: Request = supabaseRequest) {
+export async function readOrderDeliveryStatuses(companyId: string, orders: DeliveryStatusOrder[], request: Request = supabaseRequest, options: { withVehicle?: boolean } = {}) {
+  const withVehicle = options.withVehicle !== false;
   const byOrderId = new Map<string, OrderDeliveryStatus>();
   if (!orders.length) return byOrderId;
 
@@ -33,10 +34,10 @@ export async function readOrderDeliveryStatuses(companyId: string, orders: Deliv
     request<Array<{ attachment_id: string; completion_event_id: string; customer_id: string }>>(
       `store_order_delivery_completion_attachments_09?select=completion_event_id,customer_id,attachment_id&company_id=eq.${company}&completion_event_id=in.(${eventIds.join(",")})&limit=1000`
     ),
-    request<Array<{ delivery_vehicle: string | null; id: string }>>(
+    !withVehicle ? Promise.resolve([] as Array<{ delivery_vehicle: string | null; id: string }>) : request<Array<{ delivery_vehicle: string | null; id: string }>>(
       `normalized_customers?select=id,delivery_vehicle&company_id=eq.${company}&id=in.(${customerIds.join(",")})&limit=1000`
     ),
-    Promise.all(dates.map((date) => request<Array<{ customer_ids: unknown }>>(
+    !withVehicle ? Promise.resolve([] as Array<readonly [string, Array<{ customer_ids: unknown }>]>) : Promise.all(dates.map((date) => request<Array<{ customer_ids: unknown }>>(
       `route_plan_confirmations?select=customer_ids&company_id=eq.${company}&route_date=eq.${encodeURIComponent(date)}`
     ).then((rows) => [date, rows] as const)))
   ]);
