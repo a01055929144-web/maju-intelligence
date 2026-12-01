@@ -19,7 +19,7 @@ export function QuantityStepButton({ onStep, repeatEnabled = false, disabled, ch
     return () => { cancel(); window.removeEventListener("blur", cancel); document.removeEventListener("visibilitychange", hide); };
   }, [cancel]);
   useEffect(() => { if (disabled || !repeatEnabled) cancel(); }, [disabled, repeatEnabled, cancel]);
-  return <Button {...props} className={`min-h-11 min-w-11 touch-manipulation select-none ${props.className || ""}`} disabled={disabled}
+  return <Button {...props} className={`min-h-[44px] min-w-[44px] touch-manipulation select-none ${props.className || ""}`} disabled={disabled}
     onPointerDown={event => {
       if (disabled || !repeatEnabled || event.button !== 0 || !event.isPrimary) return;
       stop(); pressing.current = true; repeated.current = false;

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/pricing/store-order-delivery-feature", () => import("../lib/pricing/store-order-delivery-feature"));
 vi.mock("@/lib/pricing/store-order-delivery-producer", () => import("../lib/pricing/store-order-delivery-producer"));
 const eligibility = vi.hoisted(() => vi.fn());
@@ -84,6 +85,19 @@ it("enables cutoff guidance only for the verified token company, never a caller-
   expect((await read("verified-company")).orderCutoffGuidance.serverNow).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   vi.stubEnv("STORE_ORDER_CUTOFF_GUIDANCE_ENABLED", "false");
   expect((await read("verified-company")).orderCutoffGuidance).toBeUndefined();
+});
+it("enables the quantity stepper only for the verified token company", async () => {
+  vi.stubEnv("FEATURE_ORDER_QUANTITY_STEPPER_COMPANY_IDS", "verified-company");
+  mocks.memberEnabled = false; mocks.db.mockResolvedValue([]);
+  const read = async (companyId: string) => {
+    mocks.read.mockResolvedValue({ companyId, customerId: "customer", priceAvailable: false, lines: [], policy: { weekdays: [], holidays: [] } });
+    return (await POST(new NextRequest("https://store.example.test/api/storefront", { method: "POST", headers: { origin: "https://store.example.test" },
+      body: JSON.stringify({ token: "signed", companyId: "verified-company", quantityStepperEnabled: true }) }))).json();
+  };
+  expect((await read("other-company")).quantityStepperEnabled).toBeUndefined();
+  expect((await read("verified-company")).quantityStepperEnabled).toBe(true);
+  vi.stubEnv("FEATURE_ORDER_QUANTITY_STEPPER_COMPANY_IDS", "");
+  expect((await read("verified-company")).quantityStepperEnabled).toBeUndefined();
 });
 afterEach(() => vi.unstubAllEnvs());
 it("reads adjusted promotion stock only for the verified token company and document promotions", async () => {

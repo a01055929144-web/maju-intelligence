@@ -24,6 +24,7 @@ import { DELIVERY_REASON_LABEL, deliveryDayState } from "../../../domains/order/
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { storeOrderErrorMessage } from "@/lib/pricing/store-order-error-message";
 import { readCustomerDeliveryInfo } from "@/lib/pricing/store-delivery-info-read";
+import { orderQuantityStepperEnabled } from "@/lib/order-quantity-stepper-feature";
 
 export const dynamic = "force-dynamic";
 
@@ -226,6 +227,7 @@ export async function POST(request: NextRequest) {
           (process.env.FEATURE_STORE_MOBILE_COMMON_COMPANY_IDS ?? "").split(",").some(id => id.trim() === store.companyId)
             ? { mobileCommon: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", store.companyId) ? { mobileOrderPages: true } : {}),
+        ...(orderQuantityStepperEnabled(store.companyId) ? { quantityStepperEnabled: true } : {}),
         ...(orderMember && oneOrderPerDay ? { oneOrderPerDay: true } : {}),
         ...(memberManagement ? { memberManagement } : {}),
         // CX-152: 이 매장의 점주·관리자로 로그인한 경우에만 배송 정보 입력 시트를 연다(같은 범위를 /api/store/delivery-info가 다시 확인한다).
