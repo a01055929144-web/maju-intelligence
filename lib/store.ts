@@ -2898,6 +2898,7 @@ export async function getActiveCustomerMembership(input: { companyId: string; us
   invitedEmployeeName?: string;
   routeUnitName?: string;
   vehicleDisplayName?: string;
+  vehicleName?: string;
   userPhone?: string;
   role?: StaffInvitation["role"] | "owner" | "member";
 }> {
@@ -2938,6 +2939,7 @@ export async function getActiveCustomerMembership(input: { companyId: string; us
     companyOwnerName: member.companies?.owner_name?.trim() || undefined,
     routeUnitName: routeUnitDisplay.routeUnitName,
     vehicleDisplayName: routeUnitDisplay.vehicleDisplayName,
+    vehicleName: routeUnitDisplay.vehicleName,
     userPhone: member.app_users?.phone?.trim() || undefined,
     role: member.role || "member"
   };
@@ -10449,7 +10451,8 @@ export async function getStaffRouteUnitDisplay(companyId: string, companyMemberI
   const vehicle = vehicles[0];
   return {
     routeUnitName: unit.name,
-    vehicleDisplayName: vehicle ? `${vehicle.plate_number} · ${vehicle.name}` : undefined
+    vehicleDisplayName: vehicle ? `${vehicle.plate_number} · ${vehicle.name}` : undefined,
+    vehicleName: vehicle?.name?.trim() || undefined
   };
 }
 

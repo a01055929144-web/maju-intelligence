@@ -64,6 +64,8 @@ export type CustomerSession = {
   // 호차/실물 차량은 화면 표시용입니다. 거래처 권한 판정은 기존 담당자·권역 기준을 유지합니다.
   routeUnitName?: string;
   vehicleDisplayName?: string;
+  // 차량 마스터의 차량 이름(번호판 없이). 거래처 "배송차" 칸이 이 이름으로 저장돼 배송 완료 매칭에 씁니다.
+  vehicleName?: string;
 };
 
 export type StoreSession = {
@@ -291,6 +293,7 @@ export async function getCustomerSession(options: { allowPasswordChange?: boolea
       operationalPhone: membership.userPhone || session.operationalPhone,
       routeUnitName: membership.routeUnitName,
       vehicleDisplayName: membership.vehicleDisplayName,
+      vehicleName: membership.vehicleName,
       role,
       workspaceRole
     };

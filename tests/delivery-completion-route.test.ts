@@ -110,6 +110,27 @@ describe("delivery completion route", () => {
     }, mocks.repository);
   });
 
+  it("matches the customer delivery vehicle saved by vehicle name, not only plate display or route unit", async () => {
+    mocks.auth.mockResolvedValueOnce({
+      companyId,
+      customerSession: {
+        companyMemberId: "member-a",
+        duties: ["delivery"],
+        role: "staff",
+        routeUnitName: "1호차",
+        userId: "user-a",
+        vehicleDisplayName: "00가0000 · 1톤",
+        vehicleName: "1톤",
+        workspaceRole: "staff"
+      },
+      ok: true,
+      role: "customer"
+    });
+
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.complete.mock.calls[0][1].vehicleKeys).toEqual(["00가0000 · 1톤", "1톤", "1호차"]);
+  });
+
   it("maps safe completion conflicts to 409 and unexpected failures to 500", async () => {
     mocks.complete.mockRejectedValueOnce(new DeliveryCompletionError("기존 완료 정보와 다릅니다."));
     const conflict = await POST(request());
