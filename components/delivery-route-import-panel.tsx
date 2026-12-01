@@ -45,10 +45,13 @@ export function DeliveryRouteImportPanel({ driverName }: { readonly driverName?:
     if (!rows().length) return setState({ kind: "error", message: `${deliveryDate}에 올릴 전표가 없습니다.` });
     setBusy(true); setState(null);
     try {
-      const response = await fetch("/api/routes/delivery-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ headers, rows: rows().map((row) => ({ ...row, deliveryDate })) }) });
+      const body = format
+        ? { deliveryDate, runId: fileHash, sheet: table, source: "manual" }
+        : { headers, rows: rows().map((row) => ({ ...row, deliveryDate })) };
+      const response = await fetch("/api/routes/delivery-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.message);
-      setItems(payload.items); setMapping(payload.mapping); setPresetName(payload.presetName); setChoices({});
+      setItems(payload.items); if (payload.mapping) setMapping(payload.mapping); if (payload.presetName) setPresetName(payload.presetName); setChoices({});
     } catch (error) { setState({ kind: "error", message: error instanceof Error ? error.message : "파일을 확인하지 못했습니다." }); }
     finally { setBusy(false); }
   };
@@ -75,7 +78,9 @@ export function DeliveryRouteImportPanel({ driverName }: { readonly driverName?:
       const saveResponse = await fetch("/api/routes/delivery-import", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmations: [{ customerIds, driverName }], deliveryDate, fileHash, filename, mapping, rows: items.map((item) => ({ ...item.routeRow, matchKey: item.key, matchMethod: item.method, raw: item.row, rowNumber: item.index })) }) });
       const saved = await saveResponse.json();
       if (!saveResponse.ok) throw new Error(saved.message);
-      setState({ kind: "success", message: `${deliveryDate} 코스 ${saved.stops}곳을 확정했습니다. 같은 파일은 다시 올려도 중복되지 않습니다.` });
+      setState({ kind: "success", message: saved.confirmed
+        ? `${deliveryDate} 코스 ${saved.stops}곳을 확정했습니다. 같은 파일은 다시 올려도 중복되지 않습니다.`
+        : saved.changeCount ? `이미 확정된 코스는 유지했습니다. 이카운트 변경 ${saved.changeCount}건 — 확인 필요` : "이미 확정된 코스와 같은 내용입니다. 변경 없음" });
     } catch (error) { setState({ kind: "error", message: error instanceof Error ? error.message : "코스를 확정하지 못했습니다." }); }
     finally { setBusy(false); }
   };
@@ -105,6 +110,8 @@ export function DeliveryRouteImportPanel({ driverName }: { readonly driverName?:
 
   const needsReview = items.filter((item) => item.status === "needs_review");
   const addressReview = items.filter((item) => item.status === "matched" && !item.candidates[0]?.address);
+  const matchedStores = new Set(items.flatMap((item) => item.routeRow?.customerId ? [item.routeRow.customerId] : [])).size;
+  const reviewStores = new Set(needsReview.map((item) => item.key)).size;
   const parsedEcount = format ? parseEcountDeliverySheet(table, deliveryDate) : undefined;
   return <section className="mt-3 rounded-md border border-slate-200 bg-white p-3">
     <p className="text-xs font-semibold text-slate-900">이카운트 주문 엑셀로 오늘 코스 확정</p>
@@ -116,7 +123,7 @@ export function DeliveryRouteImportPanel({ driverName }: { readonly driverName?:
     {format ? <Notice className="mt-3" kind="success">{format === "item-detail" ? "판매현황내역 · 코스와 실제 품목을 함께 가져옵니다." : "판매조회 · 코스만 가져옵니다. 품목·수량은 추정하지 않습니다."} 선택일 {rows().length}행{parsedEcount?.excludedOtherDates ? ` · 다른 날짜 ${parsedEcount.excludedOtherDates}행 제외` : ""}{parsedEcount?.ignoredRows ? ` · 제목·집계 ${parsedEcount.ignoredRows}행 무시` : ""}</Notice> : null}
     {headers.length && !format ? <div className="mt-3 grid gap-2 sm:grid-cols-3">{fields.map(([key, label, required]) => <label className="text-xs font-bold text-slate-600" key={key}>{label}{required ? " *" : ""}<select className="maju-input mt-1 min-h-10 w-full" value={mapping[key] || ""} onChange={(event) => setMapping((current) => ({ ...current, [key]: event.target.value }))}><option value="">사용 안 함</option>{headers.map((header) => <option key={header} value={header}>{header}</option>)}</select></label>)}</div> : null}
     {headers.length ? <button className="maju-button-secondary mt-3 w-full" disabled={busy} onClick={() => void preview()} type="button">{busy ? "확인 중" : "매장 연결 미리보기"}</button> : null}
-    {items.length ? <div className="mt-3 space-y-2 text-xs"><p className="font-bold text-slate-700">연결 완료 {items.length - needsReview.length}행 · 확인 필요 {needsReview.length}행 · 주소 확인 {addressReview.length}행</p>{needsReview.map((item) => <div className="rounded-md border border-amber-200 bg-amber-50 p-2" key={item.index}><p className="font-bold text-amber-900">{item.index}행 {item.row.customerName || "매장명 없음"}</p>{item.candidates.length ? <select className="maju-input mt-2 min-h-10 w-full" value={choices[item.index] || ""} onChange={(event) => setChoices((current) => ({ ...current, [item.index]: event.target.value }))}><option value="">매장 선택</option>{item.candidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}{candidate.address ? ` · ${candidate.address}` : " · 주소 확인 필요"}</option>)}</select> : <p className="mt-1 font-bold text-rose-700">후보 없음 — 거래처에서 먼저 확인해 주세요.</p>}</div>)}{needsReview.some((item) => choices[item.index]) ? <button className="maju-button-secondary w-full" disabled={busy} onClick={() => void rememberChoices()} type="button">선택 기억하고 다시 확인</button> : null}<button className="maju-button-primary w-full" disabled={busy || needsReview.length > 0 || addressReview.length > 0} onClick={() => void confirm()} type="button">{busy ? "확정 중" : `${driverName || "배송차 선택 필요"} 코스로 원자 확정`}</button></div> : null}
+    {items.length ? <div className="mt-3 space-y-2 text-xs"><p className="font-bold text-slate-700">매장 {matchedStores}곳 · 확인 필요 {reviewStores}곳 · 다른 날짜 {parsedEcount?.excludedOtherDates || 0}행 · 주소 확인 {addressReview.length}행</p>{needsReview.map((item) => <div className="rounded-md border border-amber-200 bg-amber-50 p-2" key={item.index}><p className="font-bold text-amber-900">{item.index}행 {item.row.customerName || "매장명 없음"}</p>{item.candidates.length ? <select className="maju-input mt-2 min-h-10 w-full" value={choices[item.index] || ""} onChange={(event) => setChoices((current) => ({ ...current, [item.index]: event.target.value }))}><option value="">매장 선택</option>{item.candidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}{candidate.address ? ` · ${candidate.address}` : " · 주소 확인 필요"}</option>)}</select> : <p className="mt-1 font-bold text-rose-700">후보 없음 — 거래처에서 먼저 확인해 주세요.</p>}</div>)}{needsReview.some((item) => choices[item.index]) ? <button className="maju-button-secondary w-full" disabled={busy} onClick={() => void rememberChoices()} type="button">선택 기억하고 다시 확인</button> : null}<button className="maju-button-primary w-full" disabled={busy || needsReview.length > 0 || addressReview.length > 0} onClick={() => void confirm()} type="button">{busy ? "확정 중" : `${driverName || "배송차 선택 필요"} 코스로 원자 확정`}</button></div> : null}
     {state ? <Notice className="mt-3" kind={state.kind}>{state.message}</Notice> : null}
   </section>;
 }
