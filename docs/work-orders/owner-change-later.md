@@ -31,6 +31,14 @@ AGENTS.md 0-0-2에 따라 개발을 멈추지 않으려고 임시로 넣은 항�
 | `FEATURE_ADMIN_STORE_MANAGEMENT_COMPANY_IDS` · `FEATURE_STORE_PRICE_SEARCH_COMPANY_IDS` · `FEATURE_PRICE_EXPLANATION_COMPANY_IDS` · `STORE_ORDER_CUTOFF_GUIDANCE_COMPANY_IDS` | Vercel Production | 2026-11-18 21:01 KST · Codex, 대표 회사만 지정 | Vercel › Settings › Environment Variables에서 허용 회사 목록 수정 | Production 재배포 후 관리자 매장 읽기·매장 단가 검색·가격 우선순위 설명·주문 마감 안내 확인 |
 | `STORE_ORDER_CUTOFF_GUIDANCE_ENABLED` | Vercel Production | 2026-11-18 21:01 KST · Codex | 같은 곳에서 전역 안내 스위치 수정 | Production 재배포 후 대표 회사의 주문 마감 안내 확인 |
 
+## R26 O4 웹 푸시 — 대표 직접 등록 항목
+
+문서 기록일: 2026-12-01. 실제 값은 대표가 Vercel Production 환경 변수에 직접 등록·교체한다. 이 문서에는 이름만 기록한다.
+
+- `ORDER_PUSH_VAPID_PUBLIC_KEY`
+- `ORDER_PUSH_VAPID_PRIVATE_KEY`
+- `ORDER_PUSH_VAPID_SUBJECT`
+
 ## 대표 확인 (개발은 기본값으로 진행 중)
 
 | 항목 | 지금 쓰는 기본값 | 상태 |

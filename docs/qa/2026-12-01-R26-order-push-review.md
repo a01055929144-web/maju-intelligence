@@ -18,6 +18,8 @@ main 기준 `8c20e362ef27a4334985db0712e020f76b0be2f3`에서 SQL 최종 변경�
 
 **down은 이번 적용 승인 범위 밖이다.** EXISTS 검사 전에 쓰기를 막는 잠금이 없으므로 검사 뒤 INSERT가 커밋되는 경쟁은 기존 단일 세션 PG17로 검증되지 않았다. down을 승인하려면 별도 잠금·writer 드레인·두 연결 검증이 필요하다. 운영 행을 지워 통과시키지 않는다. up 적용도 00 검토·대표 승인·관제탑 잠금 이후 관제탑만 1회 실행한다.
 
+00의 [12:1x 독립 검토](https://github.com/a01055929144-web/maju-intelligence/pull/1578#issuecomment-7299501354)는 head fc05811204e68fb6f7b6ae8e0cc5d8155029b7bd의 up 설치 한정 승인 문구 초안 준비를 확인했다. 운영 적용 승인은 아니며 down·키 등록·기능 ON·실발송·일정·배포·화면/API 검토는 포함하지 않는다. 이후 VAPID 이름 문서 보완은 SQL 원문과 승인 범위를 변경하지 않는다.
+
 ## 발송 코드와 격리 검증
 
 - GET /api/cron/order-push: CRON_SECRET 필수·정확한 Bearer 인증, no-store, 실패는 일반화된 503. 외부 회사 파라미터로 대상을 정하지 않는다. 예외/기기 endpoint/VAPID 값/주문 정보를 로그나 응답에 내보내지 않는다.
