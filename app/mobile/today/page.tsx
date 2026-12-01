@@ -7,6 +7,7 @@ import { MobileDriverRunExtras } from "@/components/mobile-driver-run-extras";
 import { MobileDriverSalesStops } from "@/components/mobile-driver-sales-stops";
 import { MobileDeliveryProofPanel } from "@/components/mobile-delivery-proof-panel";
 import { MobileLocationReporter } from "@/components/mobile-location-reporter";
+import { NextStopCardHeader, nextStopState } from "@/components/mobile/driver/next-stop-card";
 import { MobileLoadingAttachmentPanel } from "@/components/mobile-loading-attachment-panel";
 import { MobileThemeShell } from "@/components/mobile-theme-shell";
 import { MobileRouteList } from "@/components/mobile-route-list";
@@ -122,6 +123,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   // 보여주면 "이게 내 오늘 거리구나"라고 착각할 수 있어, 매칭된 코스가 없을 때는 0으로 표시합니다.
   // 완료 표시 = 주문 완료 기준(CC29-03 규칙): 그날 주문이 있는데 배송 완료가 아니면 완료로 세지 않는다.
   const completedCustomerIds = new Set(completionEvents.filter((event) => !event.orderPending).map((event) => event.customerId));
+  const needsCheckCustomerIds = new Set(completionEvents.filter((event) => event.orderPending).map((event) => event.customerId));
   const selectedStop = todayStops.find((stop) => stop.id === resolvedSearchParams?.customer) || todayStops.find((stop) => !completedCustomerIds.has(stop.id)) || todayStops[0];
   const selectedStopIndex = selectedStop ? todayStops.findIndex((stop) => stop.id === selectedStop.id) : -1;
   const nextPendingStop = selectedStopIndex >= 0
@@ -189,6 +191,18 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
 
           {selectedStop ? (
             <section className="mobile-card scroll-mt-24 overflow-hidden rounded-xl border" id="selected-customer">
+              {mobileShellV2 ? (
+                <NextStopCardHeader
+                  address={selectedStop.address || selectedStop.region || ""}
+                  badge={<Badge className="shrink-0 bg-white text-teal-800 ring-1 ring-inset ring-teal-200">{selectedStop.industry || "업종"}</Badge>}
+                  distanceKm={selectedStop.distanceKm}
+                  itemCount={selectedStop.orderLines?.length}
+                  loadingPosition={selectedStop.loadingPosition}
+                  name={selectedStop.name}
+                  orderCount={selectedStop.orderIds?.length}
+                  state={nextStopState({ completed: selectedStopCompleted, needsCheck: needsCheckCustomerIds.has(selectedStop.id) })}
+                />
+              ) : (
               <div className="border-b border-[var(--mobile-border)] px-3 py-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -202,10 +216,11 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                   <Badge className="shrink-0 bg-white text-teal-800 ring-1 ring-inset ring-teal-200">{selectedStop.industry || "업종"}</Badge>
                 </div>
               </div>
+              )}
               <div className="p-3">
-                <p className="mb-2 text-[11px] font-bold tracking-tight text-slate-400" aria-label="현장 실행 순서">
+                {mobileShellV2 ? null : <p className="mb-2 text-[11px] font-bold tracking-tight text-slate-400" aria-label="현장 실행 순서">
                   코스 선택 <span aria-hidden="true">→</span> 지도·전화 <span aria-hidden="true">→</span> 적재 확인 <span aria-hidden="true">→</span> 완료 저장
-                </p>
+                </p>}
                 <MobileRouteActionPanel
                   address={selectedStop.address || selectedStop.region || selectedStop.name}
                   customerId={selectedStop.id}

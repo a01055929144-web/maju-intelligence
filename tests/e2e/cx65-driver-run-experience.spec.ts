@@ -112,6 +112,8 @@ test("R26 M1 OFF/ON에서도 기사 정류장 카드·배송 완료·수령 확�
     await expect(page.getByText("후문 냉장고 옆").first()).toBeVisible();
     await expect(page.getByText("깐양파 · 10kg")).toBeVisible();
     await expect(page.getByRole("link", { name: "배송 완료" })).toBeVisible();
+    // 새 틀은 받은 수량이 기본(주문 수량)이라 접혀 있다 — [수량 다름]을 누른 뒤 같은 값을 확인한다.
+    if (shell === "on") await page.getByText("수량 다름", { exact: false }).first().click();
     await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
     await expect(page.getByRole("navigation", { name: "기사 하단 메뉴" }).getByRole("link", { name: "현장 기록" })).toHaveCount(shell === "on" ? 1 : 0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
@@ -175,6 +177,8 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("깐양파 · 10kg")).toBeVisible();
     await expect(page.getByText("2망")).toBeVisible();
     await expect(page.getByText("다음 정류장 없음")).toBeVisible();
+    // 새 틀은 받은 수량이 기본(주문 수량)이라 접혀 있다 — [수량 다름]을 누른 뒤 같은 값을 확인한다.
+    await page.getByText("수량 다름", { exact: false }).first().click();
     await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
 
     await page.getByRole("button", { name: "도착", exact: true }).click();

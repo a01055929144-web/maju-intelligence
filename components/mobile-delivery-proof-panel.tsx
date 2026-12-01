@@ -164,6 +164,8 @@ export function MobileDeliveryProofPanel({
   const saveProgressRef = useRef<DeliverySaveProgress | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const [autoSubmit, setAutoSubmit] = useState(false);
+  // [부재](quick 모드): 사진 한 장이면 저장 — 품목·수량·원인 입력 없이. 서버는 reasonCode "absent" 를 이미 받는다.
+  const [absent, setAbsent] = useState(false);
   // quick 모드: 카메라로 사진이 들어오면(최신 상태로) 바로 저장한다. 카메라를 닫으면 대기를 푼다.
   useEffect(() => {
     if (!quickComplete || !autoSubmit || !files.length) return;
@@ -265,11 +267,11 @@ export function MobileDeliveryProofPanel({
       setFileError("배송 완료된 적치 위치와 상품 사진을 1장 이상 촬영해 주세요.");
       return;
     }
-    if (requiresDeliveryItems(deliveryStatus) && (!itemName.trim() || !itemQuantity.trim())) {
+    if (!absent && requiresDeliveryItems(deliveryStatus) && (!itemName.trim() || !itemQuantity.trim())) {
       setFileError("품목과 수량을 입력해 주세요.");
       return;
     }
-    if (requiresDeliveryIssueCause(deliveryStatus) && !issueCause) {
+    if (!absent && requiresDeliveryIssueCause(deliveryStatus) && !issueCause) {
       setFileError("원인 코드를 한 번 선택해 주세요.");
       return;
     }
@@ -433,7 +435,7 @@ export function MobileDeliveryProofPanel({
       const outcomeResponse = await fetchWithTimeout("/api/mobile/driver-stop-outcomes", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
           stopId: driverStopId, outcome: deliveryStatus === "partial" ? "partial" : "problem",
-          reasonCode: driverStopReason(deliveryStatus), detail: stopReasonDetail, attachmentIds: savedAttachments.map(item => item.id),
+          reasonCode: absent ? "absent" : driverStopReason(deliveryStatus), detail: stopReasonDetail, attachmentIds: savedAttachments.map(item => item.id),
         }),
       }, 15000).catch(() => null);
       const outcomePayload = await outcomeResponse?.json().catch(() => null) as { message?: string } | null;
@@ -632,7 +634,7 @@ export function MobileDeliveryProofPanel({
       {files.length ? <div className="mt-3 grid grid-cols-3 gap-2">{files.map((file, index) => <div className="mobile-card-raised relative rounded-lg border p-2" key={fileKey(file)}><ImageIcon className="mobile-accent h-8 w-8" /><p className="mobile-muted mt-1 truncate pr-7 text-xs font-bold">{file.name}</p><button aria-label={`${file.name} 삭제`} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full" onClick={() => removeFile(index)} type="button"><span className="grid h-7 w-7 place-items-center rounded-full bg-white text-slate-950 ring-1 ring-slate-200"><X className="h-3.5 w-3.5" /></span></button></div>)}</div> : null}
       {fileError ? <p className="mt-2 text-xs font-bold text-rose-600">{fileError}</p> : null}
 
-      {orderLines.length ? <fieldset className="mobile-card-raised mt-3 rounded-xl border p-3"><legend className="px-1 text-xs font-black">2. 받은 수량</legend><div className="mt-1 space-y-2">{orderLines.map((line, index) => <label className="flex items-center justify-between gap-3 text-sm" key={`${line.productName}-${index}`}><span className="min-w-0 truncate font-semibold">{line.productName}</span><span className="flex shrink-0 items-center gap-1"><input aria-label={`${line.productName} 받은 수량`} className="mobile-input h-11 w-24 rounded-lg border px-2 text-right" min="0" onChange={(event) => setReceivedQuantities((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} step="0.001" type="number" value={receivedQuantities[index] || ""} />{line.unit}</span></label>)}</div></fieldset> : null}
+      {orderLines.length ? <QuantityDisclosure quick={quickComplete}><fieldset className="mobile-card-raised mt-3 rounded-xl border p-3"><legend className="px-1 text-xs font-black">2. 받은 수량</legend><div className="mt-1 space-y-2">{orderLines.map((line, index) => <label className="flex items-center justify-between gap-3 text-sm" key={`${line.productName}-${index}`}><span className="min-w-0 truncate font-semibold">{line.productName}</span><span className="flex shrink-0 items-center gap-1"><input aria-label={`${line.productName} 받은 수량`} className="mobile-input h-11 w-24 rounded-lg border px-2 text-right" min="0" onChange={(event) => setReceivedQuantities((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} step="0.001" type="number" value={receivedQuantities[index] || ""} />{line.unit}</span></label>)}</div></fieldset></QuantityDisclosure> : null}
 
       {driverRunExperienceEnabled ? <DriverItemIssueEditor onChange={(issue) => {
         setItemName(issue.item);
@@ -652,12 +654,19 @@ export function MobileDeliveryProofPanel({
 
       {quickComplete ? <div aria-label="문제 배송" className="mt-3 grid grid-cols-3 gap-2" role="group">
         {([["부재", "other", "other"], ["일부만", "partial", "partial"], ["파손·반품", "damage", "damage"]] as const).map(([label, value]) => (
-          <button aria-pressed={deliveryStatus === value} className={`min-h-14 rounded-xl border text-sm font-black ${deliveryStatus === value ? "border-amber-600 bg-amber-50 text-amber-900" : "mobile-card border-slate-200"}`}
-            key={label} onClick={() => { setDeliveryStatus(deliveryStatus === value ? "arrived" : value); setMemo((current) => (label === "부재" && !current.includes("부재") ? `부재 ${current}`.trim() : current)); }} type="button">{label}</button>
+          <button aria-pressed={label === "부재" ? absent : deliveryStatus === value && !absent} className={`min-h-14 rounded-xl border text-sm font-black ${(label === "부재" ? absent : deliveryStatus === value && !absent) ? "border-amber-600 bg-amber-50 text-amber-900" : "mobile-card border-slate-200"}`}
+            key={label} onClick={() => {
+              const isAbsent = label === "부재";
+              const on = isAbsent ? !absent : !(deliveryStatus === value && !absent);
+              setAbsent(isAbsent && on);
+              setDeliveryStatus(on ? value : "arrived");
+              if (isAbsent && on) setMemo((current) => (current.includes("부재") ? current : `부재 ${current}`.trim()));
+            }} type="button">{label}</button>
         ))}
       </div> : null}
-      {quickComplete && deliveryStatus !== "arrived" ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">문제 배송입니다. 아래 3번 상태 · 메시지 칸에서 품목·수량(필요하면 원인)을 적고 저장하세요.</p> : null}
-      <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-xl border" id="delivery-status" open={quickComplete && deliveryStatus !== "arrived" ? true : undefined}>
+      {quickComplete && absent ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">부재입니다. 사진 한 장만 찍으면 저장됩니다.</p> : null}
+      {quickComplete && deliveryStatus !== "arrived" && !absent ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">문제 배송입니다. 아래 3번 상태 · 메시지 칸에서 품목·수량(필요하면 원인)을 적고 저장하세요.</p> : null}
+      <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-xl border" id="delivery-status" open={quickComplete && deliveryStatus !== "arrived" && !absent ? true : undefined}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black">
           3. 상태 · 메시지 (선택)
           <span className="mobile-accent group-open:hidden">열기</span>
@@ -784,7 +793,7 @@ export function MobileDeliveryProofPanel({
           disabled={saving || status === "saved"}
           onClick={pressQuickComplete}
           type="button"
-        >{saving ? "저장 중…" : status === "saved" ? "완료 · 다음 매장으로 이동" : status === "error" ? "다시 시도" : deliveryStatus !== "arrived" ? "문제 배송 저장" : files.length ? "배송 완료 저장" : "배송 완료 (사진 찍기)"}</button>
+        >{saving ? "저장 중…" : status === "saved" ? "완료 · 다음 매장으로 이동" : status === "error" ? "다시 시도" : absent ? (files.length ? "부재로 저장" : "부재로 저장 (사진 찍기)") : deliveryStatus !== "arrived" ? "문제 배송 저장" : files.length ? "배송 완료 저장" : "배송 완료 (사진 찍기)"}</button>
       ) : (
       <SlideToConfirm
         busy={saving}
@@ -1048,6 +1057,11 @@ function createOwnerMessage(
 
 function deliveryStatusLabel(status: DeliveryStatus) {
   return DELIVERY_RECORD_TYPES.find((item) => item.value === status)?.label || "기타";
+}
+// quick 모드: 받은 수량은 기본이 주문 수량이라 접어 두고, 다를 때만 [수량 다름]을 눌러 펼친다. 접혀 있어도 값은 그대로 유지된다.
+function QuantityDisclosure({ quick, children }: { quick: boolean; children: React.ReactNode }) {
+  if (!quick) return <>{children}</>;
+  return <details className="mt-3 rounded-xl border" data-testid="quantity-differs"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black">수량 다름 <span className="mobile-accent">열기</span></summary>{children}</details>;
 }
 function driverStopReason(status: DeliveryStatus) {
   if (status === "partial") return "quantity_short";
