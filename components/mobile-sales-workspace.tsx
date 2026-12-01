@@ -41,7 +41,7 @@ const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").t
   ssr: false
 });
 
-export function MobileSalesWorkspace({ actorName, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, page, structuredRecordsEnabled = false }: { actorName: string; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route"; kakaoMapAppKey?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean }) {
+export function MobileSalesWorkspace({ actorName, canAccessSales = true, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, page, structuredRecordsEnabled = false }: { actorName: string; canAccessSales?: boolean; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route"; kakaoMapAppKey?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean }) {
   const [leads, setLeads] = useState<PermitLeadItem[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
@@ -98,7 +98,10 @@ export function MobileSalesWorkspace({ actorName, companyName, fieldRecordsEnabl
     }
   }, []);
 
-  useEffect(() => { void loadLeads(); }, [loadLeads]);
+  useEffect(() => {
+    if (canAccessSales) void loadLeads();
+    else { setLeads([]); setLoadState("ready"); }
+  }, [canAccessSales, loadLeads]);
   useEffect(() => {
     try {
       const saved = JSON.parse(window.localStorage.getItem(COLLATERAL_STORAGE_KEY) || "[]");
