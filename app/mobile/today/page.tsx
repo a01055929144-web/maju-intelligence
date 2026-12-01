@@ -120,7 +120,8 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
       : "거래처 등록 필요";
   // 2026-08-28 피드백 대응: 담당 코스가 없을 때 회사 전체 거리/시간(routePlan.totalDistanceKm 등)을
   // 보여주면 "이게 내 오늘 거리구나"라고 착각할 수 있어, 매칭된 코스가 없을 때는 0으로 표시합니다.
-  const completedCustomerIds = new Set(completionEvents.map((event) => event.customerId));
+  // 완료 표시 = 주문 완료 기준(CC29-03 규칙): 그날 주문이 있는데 배송 완료가 아니면 완료로 세지 않는다.
+  const completedCustomerIds = new Set(completionEvents.filter((event) => !event.orderPending).map((event) => event.customerId));
   const selectedStop = todayStops.find((stop) => stop.id === resolvedSearchParams?.customer) || todayStops.find((stop) => !completedCustomerIds.has(stop.id)) || todayStops[0];
   const selectedStopIndex = selectedStop ? todayStops.findIndex((stop) => stop.id === selectedStop.id) : -1;
   const nextPendingStop = selectedStopIndex >= 0
@@ -163,12 +164,12 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
         >
         <div className="space-y-3 pb-3">
           <MobileDriverSalesStops enabled={isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)} undoEnabled={runExperienceEnabled} />
-          {runExperienceEnabled ? <MobileDriverRunExtras {...daySummary} /> : null}
+          {runExperienceEnabled && !mobileShellV2 ? <MobileDriverRunExtras {...daySummary} /> : null}
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0"><p className="truncate text-sm font-bold">{driverName}</p><p className="truncate text-xs font-semibold text-slate-500">{session.companyName}</p></div>
             <Badge className="whitespace-nowrap bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100">{roleLabel}</Badge>
           </div>
-          <MobileLocationReporter autoStart={todayStops.length > 0} currentCustomerId={selectedStop?.id} currentCustomerName={selectedStop?.name} deliveryVehicle={selectedStop?.deliveryVehicle} />
+          <MobileLocationReporter {...(mobileShellV2 ? { delivering: todayStops.some((stop) => !completedCustomerIds.has(stop.id)) } : { autoStart: todayStops.length > 0 })} currentCustomerId={selectedStop?.id} currentCustomerName={selectedStop?.name} deliveryVehicle={selectedStop?.deliveryVehicle} />
           {!sourceReady ? (
             <MobileOperationalEmptyState />
           ) : null}
@@ -195,7 +196,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
               {selectedStopCompleted ? "배송완료 · 기록 확인 가능" : "다음 배송 · 처리 대기"}
             </p>
                     <h2 className="mt-1 truncate text-xl font-bold">{selectedStop.name}</h2>
-                    {selectedStop.orderIds?.length ? <p className="mt-1 text-xs font-semibold text-violet-300">주문 {selectedStop.orderIds.length}건 · revision {Math.max(...Object.values(selectedStop.orderRevisions || {}))}</p> : null}
+                    {selectedStop.orderIds?.length ? <p className="mt-1 text-xs font-semibold text-violet-300">주문 {selectedStop.orderIds.length}건{mobileShellV2 ? "" : ` · revision ${Math.max(...Object.values(selectedStop.orderRevisions || {}))}`}</p> : null}
                     <p className="mobile-muted mt-1 text-xs font-bold">{selectedStop.address || selectedStop.region} · {selectedStop.distanceKm || 0}km</p>
                   </div>
                   <Badge className="shrink-0 bg-white text-teal-800 ring-1 ring-inset ring-teal-200">{selectedStop.industry || "업종"}</Badge>
