@@ -167,7 +167,7 @@ export function DeliveryAssignmentPanel({
     if (liveStatusFilter === "offline") return !live;
     return true;
   });
-  const completedCustomerIds = new Set(todayCompletions.map((completion) => completion.customerId));
+  const completedCustomerIds = new Set(todayCompletions.filter((completion) => !completion.orderPending).map((completion) => completion.customerId));
   const deliverySummary = vehicles.reduce(
     (summary, vehicle) => {
       const scheduled = vehicle.stops.length;

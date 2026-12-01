@@ -20,6 +20,8 @@ export type KakaoMapMarker = {
   // note_type=delivery)이 있는 거래처 마커에 작은 완료 배지를 그리기 위한 플래그입니다. tone: "customer"
   // 마커에만 의미가 있습니다.
   readonly completed?: boolean;
+  /** 배송 메모는 있는데 그날 주문이 배송 완료가 아님: 주황 "확인 필요" 배지. */
+  readonly needsCheck?: boolean;
   // 2026-09-12 버그 수정("리드 선택하면 지도가 안 보이다가 목록에서 클릭하면 그제서야 보임"): "전체
   // 리드 보기"(반경 제한 없음)를 켜면 활성 리드가 여러 시군구/전국에 걸쳐 있을 수 있어, 이 마커들까지
   // 초기 화면 맞추기(map.setBounds)에 포함되면 거래처가 실제로 몰려 있는 배송권역이 아니라 리드가
@@ -1775,6 +1777,7 @@ function waitForKakaoServices(resolve: () => void, reject: (error: Error) => voi
 function vehicleMarkerContentSignature(marker: KakaoMapMarker) {
   return JSON.stringify({
     completed: marker.completed,
+    needsCheck: marker.needsCheck,
     grade: marker.grade,
     label: marker.label,
     markerColor: marker.markerColor,
@@ -1838,10 +1841,12 @@ function createMarkerOverlay(marker: KakaoMapMarker, compactLead = false, compac
   // 2026-09-07 피드백("배송이완료되면 완료가 표시되었으면 해") 대응: 오늘 배송완료 기록이 있는
   // 거래처 마커 오른쪽 위에 작은 초록 체크 배지를 얹습니다. 마커 자체의 등급 색/모양은 그대로 두고
   // 배지만 덧붙여, "이 매장은 이미 오늘 방문·완료됐다"를 지도에서 바로 구분할 수 있게 합니다.
-  const completedBadge = marker.completed
+  const completedBadge = marker.needsCheck
+    ? `<span style="position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 4px;border-radius:999px;background:#d97706;border:3px solid #ffffff;display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1;color:#ffffff;font-weight:900;box-shadow:0 4px 10px rgba(217,119,6,.4);">!</span>`
+    : marker.completed
     ? `<span style="position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 4px;border-radius:999px;background:#047857;border:3px solid #ffffff;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;color:#ffffff;font-weight:900;box-shadow:0 4px 10px rgba(4,120,87,.4);">✓</span>`
     : "";
-  const completedTitleSuffix = marker.completed ? " · 오늘 배송완료" : "";
+  const completedTitleSuffix = marker.needsCheck ? " · 확인 필요(사진·메모는 저장됨, 주문 완료 안 됨)" : marker.completed ? " · 오늘 배송완료" : "";
 
   if (marker.tone === "origin") {
     return htmlToElement(`

@@ -761,6 +761,7 @@ export function MobileDeliveryProofPanel({
         <Notice className="mt-2" kind="error">
           <span className="block">{errorDetail || "저장에 실패했습니다. 로그인 상태와 첨부 저장 설정을 확인해주세요."}</span>
           <span className="mt-1 block">위 버튼을 다시 누르면 완료된 단계는 건너뛰고 실패한 단계만 재시도합니다.</span>
+          <button className="mt-2 h-11 w-full rounded-lg bg-rose-700 text-sm font-black text-white disabled:opacity-60" disabled={saving} onClick={() => void submit()} type="button">다시 누르기</button>
         </Notice>
       ) : null}
       {status === "saved" ? <Notice className="mt-2" kind="success">원장 저장 완료</Notice> : null}

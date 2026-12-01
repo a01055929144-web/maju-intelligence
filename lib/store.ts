@@ -742,6 +742,8 @@ export type DeliveryCompletionEvent = {
   deliveryVehicle?: string;
   id: string;
   memoSnippet?: string;
+  /** 그날 주문이 있는데 배송 완료가 아님: 사진·메모만 저장된 상태(지도에서 "확인 필요"). */
+  orderPending?: boolean;
   plannedOrder?: number;
   statusLabel?: string;
 };
