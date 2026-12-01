@@ -94,6 +94,7 @@ export function MobileDeliveryProofPanel({
   notificationPhone,
   notificationSenderName,
   orderCompletionEnabled = false,
+  quickComplete = false,
   orderIds = EMPTY_ORDER_IDS,
   orderLines = [],
   orderRevisions = EMPTY_ORDER_REVISIONS,
@@ -118,6 +119,8 @@ export function MobileDeliveryProofPanel({
   notificationPhone?: string;
   notificationSenderName?: string;
   orderCompletionEnabled?: boolean;
+  /** MOBILE_SHELL_V2: [배송 완료] 큰 버튼 한 개 — 누르면 카메라, 사진을 찍으면 바로 저장·주문 완료. 수량 입력칸은 기본이 주문 수량. */
+  quickComplete?: boolean;
   orderIds?: string[];
   orderLines?: RouteOrderLine[];
   orderRevisions?: Record<string, number>;
@@ -159,6 +162,28 @@ export function MobileDeliveryProofPanel({
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
   const [errorDetail, setErrorDetail] = useState("");
   const saveProgressRef = useRef<DeliverySaveProgress | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const [autoSubmit, setAutoSubmit] = useState(false);
+  // quick 모드: 카메라로 사진이 들어오면(최신 상태로) 바로 저장한다. 카메라를 닫으면 대기를 푼다.
+  useEffect(() => {
+    if (!quickComplete || !autoSubmit || !files.length) return;
+    setAutoSubmit(false);
+    void submit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files, autoSubmit, quickComplete]);
+  useEffect(() => {
+    const input = cameraInputRef.current;
+    if (!input) return;
+    const cancel = () => setAutoSubmit(false);
+    input.addEventListener("cancel", cancel);
+    return () => input.removeEventListener("cancel", cancel);
+  }, []);
+  function pressQuickComplete() {
+    if (saving || status === "saved") return;
+    if (files.length || status === "error") { void submit(); return; }
+    setAutoSubmit(true);
+    cameraInputRef.current?.click();
+  }
   const deliveryProofAttachments = useMemo(() => attachments.filter((item) => item.attachmentType === "delivery_proof"), [attachments]);
   const deliveryNotes = useMemo(() => notes.filter((item) => item.noteType === "delivery" || item.noteType === "delivery_message"), [notes]);
   const ownerMessage = createOwnerMessage(customerName, memo, deliveryStatus, files.map((file) => file.name).join(", "), loadingPosition, {
@@ -281,7 +306,9 @@ export function MobileDeliveryProofPanel({
     setMessageResult("");
     setMessageOutcome("idle");
     setManualRecipientPhone("");
-    if (messageChannel === "kakao" && !isNotificationRetry) {
+    // quick 모드(두 번 완료)는 카메라에서 돌아온 뒤 자동 저장이라 사용자 터치가 없어 휴대폰 공유 시트를 열 수 없다 → 수동 공유를 건너뛰고
+    // 서버 알림(/api/customer-messages/send)만 쓴다. 수동 공유는 아래 "메시지 카드 공유" 버튼으로 남아 있다.
+    if (messageChannel === "kakao" && !isNotificationRetry && !quickComplete) {
       setProgressLabel("카카오 공유 준비 중");
       const shared = await shareOwnerMessage(files);
       if (!shared) { setSaving(false); setProgressLabel(""); return; }
@@ -589,8 +616,10 @@ export function MobileDeliveryProofPanel({
       <label className="mobile-primary-action proof-capture mt-3 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition">
         <input
           accept="image/*"
+          {...(quickComplete ? { capture: "environment" as const } : {})}
           className="hidden"
           multiple
+          ref={cameraInputRef}
           onChange={(event) => {
             handleFileSelect(Array.from(event.target.files || []));
             event.target.value = "";
@@ -621,7 +650,14 @@ export function MobileDeliveryProofPanel({
         </div>
       ) : null}
 
-      <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-xl border" id="delivery-status">
+      {quickComplete ? <div aria-label="문제 배송" className="mt-3 grid grid-cols-3 gap-2" role="group">
+        {([["부재", "other", "other"], ["일부만", "partial", "partial"], ["파손·반품", "damage", "damage"]] as const).map(([label, value]) => (
+          <button aria-pressed={deliveryStatus === value} className={`min-h-14 rounded-xl border text-sm font-black ${deliveryStatus === value ? "border-amber-600 bg-amber-50 text-amber-900" : "mobile-card border-slate-200"}`}
+            key={label} onClick={() => { setDeliveryStatus(deliveryStatus === value ? "arrived" : value); setMemo((current) => (label === "부재" && !current.includes("부재") ? `부재 ${current}`.trim() : current)); }} type="button">{label}</button>
+        ))}
+      </div> : null}
+      {quickComplete && deliveryStatus !== "arrived" ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">문제 배송입니다. 아래 3번 상태 · 메시지 칸에서 품목·수량(필요하면 원인)을 적고 저장하세요.</p> : null}
+      <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-xl border" id="delivery-status" open={quickComplete && deliveryStatus !== "arrived" ? true : undefined}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black">
           3. 상태 · 메시지 (선택)
           <span className="mobile-accent group-open:hidden">열기</span>
@@ -742,12 +778,20 @@ export function MobileDeliveryProofPanel({
 
       <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-2 mt-3 rounded-2xl border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
       {!isOnline ? <p aria-live="assertive" className="mb-2 rounded-lg bg-amber-100 px-3 py-2 text-center text-xs font-black text-amber-900">오프라인입니다. 사진은 그대로 유지됩니다. 연결 후 같은 버튼을 다시 누르세요.</p> : null}
+      {quickComplete ? (
+        <button
+          className="mobile-primary-action min-h-16 w-full rounded-2xl text-lg font-black disabled:opacity-60"
+          disabled={saving || status === "saved"}
+          onClick={pressQuickComplete}
+          type="button"
+        >{saving ? "저장 중…" : status === "saved" ? "완료 · 다음 매장으로 이동" : status === "error" ? "다시 시도" : deliveryStatus !== "arrived" ? "문제 배송 저장" : files.length ? "배송 완료 저장" : "배송 완료 (사진 찍기)"}</button>
+      ) : (
       <SlideToConfirm
         busy={saving}
         disabled={status === "saved"}
         label={status === "saved" ? "완료 · 다음 매장으로 이동" : status === "error" ? "밀어서 실패 단계 재시도" : "밀어서 배송 완료"}
         onConfirm={() => void submit()}
-      />
+      />)}
       {saving ? <p aria-live="polite" className="mobile-muted mt-2 text-center text-[11px] font-bold">화면을 닫지 마세요 · {progressLabel || "처리 중"}</p> : null}
       </div>
 
@@ -1005,7 +1049,6 @@ function createOwnerMessage(
 function deliveryStatusLabel(status: DeliveryStatus) {
   return DELIVERY_RECORD_TYPES.find((item) => item.value === status)?.label || "기타";
 }
-
 function driverStopReason(status: DeliveryStatus) {
   if (status === "partial") return "quantity_short";
   if (status === "return") return "return_requested";

@@ -10400,6 +10400,12 @@ export async function saveDeliveryRouteUnit(
     );
   }
 
+  // 호차 이름이 바뀌면 거래처의 배송차 값(호차 이름 문자열)도 같이 바꿔야 배송 완료 매칭이 안 깨진다.
+  const previousName = options.id
+    ? (await supabaseRequest<Array<{ name: string }>>(
+        `delivery_route_units?select=name&company_id=eq.${encodeURIComponent(companyId)}&id=eq.${encodeURIComponent(options.id)}&limit=1`
+      ).catch(() => []))[0]?.name?.trim()
+    : undefined;
   try {
     const body = {
       company_id: companyId,
@@ -10434,6 +10440,16 @@ export async function saveDeliveryRouteUnit(
       }
     }
     throw error;
+  }
+  if (previousName && previousName !== normalized.name.trim()) {
+    try {
+      await supabaseRequest(
+        `normalized_customers?company_id=eq.${encodeURIComponent(companyId)}&delivery_vehicle=eq.${encodeURIComponent(previousName)}`,
+        { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ delivery_vehicle: normalized.name.trim() }) }
+      );
+    } catch {
+      throw new Error(`호차 이름은 바꿨지만 거래처의 배송차 값(${previousName})을 따라 바꾸지 못했습니다. 아래 미연결 점검에서 해당 거래처를 다시 지정해 주세요.`);
+    }
   }
   return listDeliveryRouteUnits(companyId);
 }

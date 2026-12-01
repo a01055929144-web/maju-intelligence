@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
   if (!auth.companyId || !orderFulfillmentEnabled(auth.companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 });
   const customer = auth.customerSession;
-  if (customer && !canManagePriceSheets(customer) && !["sales", "delivery"].includes(customer.workspaceRole || ""))
+  if (customer && !canManagePriceSheets(customer) && !["sales", "delivery", "driver"].includes(customer.workspaceRole || ""))
     return NextResponse.json({ message: "출고 준비를 볼 권한이 없습니다." }, { status: 403 });
   if (requestedDate && !DATE.test(requestedDate)) return NextResponse.json({ message: "배송일을 다시 선택해 주세요." }, { status: 400 });
   try {
