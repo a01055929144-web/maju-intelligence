@@ -92,6 +92,28 @@ do $$ begin
   end if;
 end $$;
 
+select write_route_plan_confirmation(
+  '10000000-0000-4000-8000-000000000001','빈 코스 기사',current_date+2,'[]','manual-empty',false);
+select * from confirm_delivery_route_import(
+  '10000000-0000-4000-8000-000000000001',repeat('f',64),'after-empty-route.xlsx',current_date+2,'{}',
+  '[{"row_number":1,"row_key":"empty-route:1","raw_data":{},"customer_id":"20000000-0000-4000-8000-000000000003","match_key":"name:김식당","match_method":"name","product_name":"감자","quantity":1}]',
+  '[{"driverName":"후속 기사","customerIds":["20000000-0000-4000-8000-000000000003"]}]','after-empty');
+select * from confirm_delivery_route_import(
+  '10000000-0000-4000-8000-000000000001',repeat('f',64),'after-empty-route.xlsx',current_date+2,'{}',
+  '[{"row_number":1,"row_key":"empty-route:1","raw_data":{},"customer_id":"20000000-0000-4000-8000-000000000003","match_key":"name:김식당","match_method":"name","product_name":"감자","quantity":1}]',
+  '[{"driverName":"후속 기사","customerIds":["20000000-0000-4000-8000-000000000003"]}]','after-empty-reupload');
+do $$ begin
+  if (select status from delivery_route_import_batches where file_hash=repeat('f',64))<>'review'
+    or (select change_count from delivery_route_import_batches where file_hash=repeat('f',64))<>1
+    or (select route_applied from delivery_route_import_batches where file_hash=repeat('f',64))
+    or exists(select 1 from route_plan_confirmations where company_id='10000000-0000-4000-8000-000000000001'
+      and route_date=current_date+2 and driver_name='후속 기사')
+    or (select customer_ids from route_plan_confirmations where company_id='10000000-0000-4000-8000-000000000001'
+      and route_date=current_date+2 and driver_name='빈 코스 기사')<>'[]'::jsonb then
+    raise exception 'empty_manual_confirmation_or_review_evidence_was_overwritten';
+  end if;
+end $$;
+
 select dblink_connect('cx162_a','host=127.0.0.1 user=postgres password=postgres application_name=cx162_a dbname='||current_database());
 select dblink_connect('cx162_b','host=127.0.0.1 user=postgres password=postgres application_name=cx162_b dbname='||current_database());
 create temp table cx162_concurrency_pids(name text primary key,pid integer not null);

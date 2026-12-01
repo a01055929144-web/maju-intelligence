@@ -153,6 +153,7 @@ declare
   v_driver_name text;
   v_change_count integer;
   v_existing_batch_id uuid;
+  v_existing_status text;
   v_route_applied boolean;
 begin
   perform pg_advisory_xact_lock(hashtextextended(p_company_id::text||':'||p_delivery_date::text,0));
@@ -170,25 +171,28 @@ begin
     raise exception 'each_imported_customer_requires_one_route_assignment';
   end if;
 
-  select id into v_existing_batch_id from public.delivery_route_import_batches
+  select id,status into v_existing_batch_id,v_existing_status from public.delivery_route_import_batches
   where company_id=p_company_id and file_hash=p_file_hash and delivery_date=p_delivery_date;
   select count(*)::integer into v_change_count from jsonb_array_elements(p_rows) incoming
   left join public.delivery_route_import_rows existing on existing.company_id=p_company_id and existing.batch_id=v_existing_batch_id
     and existing.row_key=incoming->>'row_key' and existing.raw_data=incoming->'raw_data'
   where existing.id is null;
-  v_route_applied:=not exists(select 1 from public.route_plan_customer_assignments
+  v_route_applied:=not exists(select 1 from public.route_plan_confirmations
     where company_id=p_company_id and route_date=p_delivery_date);
   if v_route_applied then v_change_count:=0; end if;
 
   insert into public.delivery_route_import_batches(company_id,file_hash,original_filename,delivery_date,mapping,status,change_count,route_applied,confirmed_at)
   values(p_company_id,p_file_hash,p_original_filename,p_delivery_date,p_mapping,
-    case when v_route_applied or v_change_count=0 then 'confirmed' else 'review' end,v_change_count,v_route_applied,
+    case when v_route_applied then 'confirmed' when v_existing_status='review' then 'review'
+      when v_change_count=0 then 'confirmed' else 'review' end,v_change_count,v_route_applied,
     case when v_route_applied then now() else null end)
   on conflict(company_id,file_hash,delivery_date) do update set
-    original_filename=excluded.original_filename,mapping=excluded.mapping,status=excluded.status,change_count=excluded.change_count,
+    original_filename=excluded.original_filename,mapping=excluded.mapping,status=excluded.status,
+    change_count=case when public.delivery_route_import_batches.status='review'
+      then greatest(public.delivery_route_import_batches.change_count,excluded.change_count) else excluded.change_count end,
     route_applied=public.delivery_route_import_batches.route_applied or excluded.route_applied,
     confirmed_at=coalesce(public.delivery_route_import_batches.confirmed_at,excluded.confirmed_at)
-  returning id into v_batch_id;
+  returning id,change_count into v_batch_id,v_change_count;
 
   insert into public.delivery_route_import_rows(
     company_id,batch_id,row_number,row_key,raw_data,customer_id,match_key,match_method,match_status,delivery_date,
