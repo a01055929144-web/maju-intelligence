@@ -132,7 +132,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   const roleLabel = workspaceRoleLabels[workspaceRole];
   const receiptWorkflowEnabled = isFeatureEnabled("DRIVER_RECEIPT_WORKFLOW", session.companyId);
   const runExperienceEnabled = isFeatureEnabled("DRIVER_RUN_EXPERIENCE", session.companyId);
-  const mobileShellV2 = isFeatureEnabled("MOBILE_SHELL_V2", session.companyId);
+  const mobileShellV2 = ciFixture || isFeatureEnabled("MOBILE_SHELL_V2", session.companyId);
   const stopCardDetailsEnabled = runExperienceEnabled || ciFixture;
   const routeStops = (receiptWorkflowEnabled || runExperienceEnabled) && session.companyMemberId ? await supabaseRequest<DriverDaySummaryStop[]>(
     `delivery_route_stops?select=id,customer_id,status,stop_type&company_id=eq.${encodeURIComponent(session.companyId)}&driver_member_id=eq.${encodeURIComponent(session.companyMemberId)}&route_date=eq.${deliveryDate}&order=stop_order.asc`,

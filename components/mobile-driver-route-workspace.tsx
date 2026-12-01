@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Camera, ClipboardList, History, Map, Target } from "lucide-react";
 import { KakaoAddressMap, type KakaoMapMarker } from "@/components/kakao-address-map";
 import { BottomNav, BottomSheet, type SheetHeight } from "@/components/ui/mobile";
@@ -34,7 +35,9 @@ export function MobileDriverRouteWorkspace({
   readonly vehicleLabel?: string;
 }) {
   const [height, setHeight] = useState<SheetHeight>("large");
+  const [limit, setLimit] = useState(30);
   const [mapOpen, setMapOpen] = useState(false);
+  const [selectedMapStopId, setSelectedMapStopId] = useState(selectedStopId);
   const completedCount = stops.filter((stop) => stop.completed).length;
   const markers = useMemo<KakaoMapMarker[]>(() => stops.map((stop) => ({
     address: stop.address || stop.region,
@@ -47,14 +50,19 @@ export function MobileDriverRouteWorkspace({
     x: 0,
     y: 0
   })), [stops]);
+  useEffect(() => setSelectedMapStopId(selectedStopId), [selectedStopId]);
 
   return (
     <section className="relative h-[100dvh] w-full overflow-hidden bg-slate-100" data-testid="driver-route-workspace">
       {mapOpen ? (
         <KakaoAddressMap
-          focusedMarkerId={selectedStopId}
+          focusedMarkerId={selectedMapStopId}
           mapClassName="h-full w-full"
           markers={markers}
+          onMarkerClick={(marker) => {
+            setSelectedMapStopId(marker.id);
+            setHeight("medium");
+          }}
           showList={false}
         />
       ) : null}
@@ -77,6 +85,12 @@ export function MobileDriverRouteWorkspace({
       </div>
 
       <BottomSheet aboveBottomNav height={height} mode="docked" onHeightChange={setHeight} title="지금 할 일">
+        {shellV2 ? <div className="mb-3 grid grid-cols-4 gap-1" aria-label="지도 목록 종류">
+          <button aria-pressed="true" className="mobile-primary-action min-h-10 rounded-lg text-xs font-semibold" type="button">정류장</button>
+          <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=new">신규</Link>
+          <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=sales">영업</Link>
+          <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=reminder">리마인드</Link>
+        </div> : null}
         <div className="mb-3" aria-label={`배송 진행 ${completedCount}/${stops.length}`}>
           <div className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-600">
             <span>{completedCount}곳 완료</span><span>{Math.max(0, stops.length - completedCount)}곳 남음</span>
@@ -85,6 +99,22 @@ export function MobileDriverRouteWorkspace({
             <div className="h-full rounded-full bg-teal-600 transition-[width]" style={{ width: `${stops.length ? completedCount / stops.length * 100 : 0}%` }} />
           </div>
         </div>
+        {shellV2 && mapOpen ? <div className="mb-3 space-y-2" aria-label="배송 정류장 목록">
+          {stops.slice(0, limit).map((stop) => (
+            <Link
+              aria-current={stop.id === selectedMapStopId ? "true" : undefined}
+              className="block min-h-14 rounded-lg border px-3 py-2 text-left"
+              href={`/mobile/today?customer=${encodeURIComponent(stop.id)}#selected-customer`}
+              key={stop.id}
+              onClick={() => setSelectedMapStopId(stop.id)}
+            >
+              <span className="block text-sm font-semibold">{stop.order}. {stop.name}</span>
+              <span className="block truncate text-xs text-slate-500">{stop.address || stop.region}</span>
+            </Link>
+          ))}
+          {stops.length > limit ? <button className="min-h-11 w-full rounded-lg border text-sm font-semibold" onClick={() => setLimit((value) => value + 30)} type="button">더 보기</button> : null}
+          {!stops.length ? <p className="rounded-lg border border-dashed p-3 text-center text-xs text-slate-500">오늘 배정된 정류장이 없습니다.</p> : null}
+        </div> : null}
         {children}
       </BottomSheet>
 

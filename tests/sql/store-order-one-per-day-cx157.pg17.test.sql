@@ -542,6 +542,8 @@ end $$;
 \ir store-order-admin-delete-cx163.pg17.test.sql
 -- (8h) CX-164 기사 배송 완료(CX-157b·N2 를 다시 적용한 위에서 적용·시험·down)
 \ir store-order-driver-complete-cx164.pg17.test.sql
+-- (8i) N3 회사 새 주문 알림과 웹 푸시 큐를 같은 DB 사건으로 통일
+\ir store-order-company-notification-n3.pg17.test.sql
 
 -- (9) 권한과 down 가드
 do $$ begin

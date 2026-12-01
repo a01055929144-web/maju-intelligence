@@ -1,10 +1,11 @@
 export type FulfillmentMode = "inventory" | "purchase" | "market";
+export type FulfillmentSource = "app" | "excel";
 export type FulfillmentSourceLine = {
   orderId: string; customerName: string; deliveryDate: string; territory: string; vehicle: string; requestMemo: string;
   productId: string; productName: string; specification: string; unit: string; quantity: number; marketPrice: boolean;
-  trackingEnabled?: boolean; supplierNames: string[]; storageLocation?: string;
+  source?: FulfillmentSource; trackingEnabled?: boolean; supplierNames: string[]; storageLocation?: string;
 };
-export type FulfillmentLine = FulfillmentSourceLine & { mode: FulfillmentMode; supplier: string };
+export type FulfillmentLine = FulfillmentSourceLine & { mode: FulfillmentMode; source: FulfillmentSource; supplier: string };
 export type FulfillmentOrderStatusRow = { deliveryDate: string; status: "submitted" | "received"; needsReconfirm?: boolean };
 
 export function resolveFulfillmentOverview(rows: FulfillmentOrderStatusRow[], today: string, selectedDate?: string) {
@@ -24,15 +25,15 @@ export function fulfillmentMode(line: Pick<FulfillmentSourceLine, "marketPrice" 
 }
 
 export function buildFulfillmentLines(lines: FulfillmentSourceLine[]): FulfillmentLine[] {
-  return lines.map((line) => ({ ...line, mode: fulfillmentMode(line), supplier: line.supplierNames[0] || "매입처 미등록" }));
+  return lines.map((line) => ({ ...line, source: line.source || "app", mode: fulfillmentMode(line), supplier: line.supplierNames[0] || "매입처 미등록" }));
 }
 
 export function aggregateFulfillment(lines: FulfillmentLine[]) {
-  const grouped = new Map<string, { key: string; productName: string; specification: string; unit: string; deliveryDate: string; territory: string; vehicle: string; mode: FulfillmentMode; supplier: string; quantity: number; storeCount: number }>();
+  const grouped = new Map<string, { key: string; productName: string; specification: string; unit: string; deliveryDate: string; territory: string; vehicle: string; source: FulfillmentSource; mode: FulfillmentMode; supplier: string; quantity: number; storeCount: number }>();
   const stores = new Map<string, Set<string>>();
   for (const line of lines) {
-    const key = [line.deliveryDate, line.territory, line.vehicle, line.productId, line.mode, line.supplier].join("|");
-    const row = grouped.get(key) || { key, productName: line.productName, specification: line.specification, unit: line.unit, deliveryDate: line.deliveryDate, territory: line.territory, vehicle: line.vehicle, mode: line.mode, supplier: line.supplier, quantity: 0, storeCount: 0 };
+    const key = [line.source, line.deliveryDate, line.territory, line.vehicle, line.productId, line.mode, line.supplier].join("|");
+    const row = grouped.get(key) || { key, productName: line.productName, specification: line.specification, unit: line.unit, deliveryDate: line.deliveryDate, territory: line.territory, vehicle: line.vehicle, source: line.source, mode: line.mode, supplier: line.supplier, quantity: 0, storeCount: 0 };
     row.quantity += line.quantity;
     const names = stores.get(key) || new Set<string>(); names.add(line.customerName); stores.set(key, names); row.storeCount = names.size;
     grouped.set(key, row);
