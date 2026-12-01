@@ -289,6 +289,16 @@ async function view() {
     body: JSON.stringify({ token: "signed", companyId: "forged", customerId: "forged", role: "owner" }),
   }));
 }
+it("enables the shared mobile shell only for a verified member in an allowed company", async () => {
+  vi.stubEnv("FEATURE_MOBILE_SHELL_V2_COMPANY_IDS", viewScope.companyId);
+  mocks.orderContext.mockResolvedValue(viewMember);
+  expect((await (await view()).json()).mobileShellV2).toBe(true);
+  vi.stubEnv("FEATURE_MOBILE_SHELL_V2_COMPANY_IDS", "other-company");
+  expect((await (await view()).json()).mobileShellV2).toBeUndefined();
+  mocks.orderContext.mockResolvedValue(null);
+  vi.stubEnv("FEATURE_MOBILE_SHELL_V2_COMPANY_IDS", viewScope.companyId);
+  expect((await (await view()).json()).mobileShellV2).toBeUndefined();
+});
 it.each(["owner", "manager"])("returns a verified same-store management link only for %s", async role => {
   mocks.orderContext.mockResolvedValue({ ...viewMember, role });
   const response = await view();
