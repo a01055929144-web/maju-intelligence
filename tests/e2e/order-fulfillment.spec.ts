@@ -35,6 +35,16 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
   await expect(page.getByText("앱 주문 1줄 · 이카운트 엑셀 1줄", { exact: false })).toBeVisible();
   await expect(page.getByText("앱 주문", { exact: true })).toBeVisible();
   await expect(page.getByText("이카운트 엑셀", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath(`CX-66-sources-${width}.png`), fullPage: true });
+
+  await page.getByRole("tab", { name: "피킹표", exact: true }).click();
+  const printPaper = page.getByTestId("fulfillment-print-paper");
+  await expect(printPaper).toContainText("앱 주문");
+  await expect(printPaper).toContainText("이카운트 엑셀");
+  await printPaper.screenshot({ path: testInfo.outputPath(`CX-66-picking-print-${width}.png`) });
+  await page.getByRole("tab", { name: "선주문 집계", exact: true }).click();
+
   const dispatch = page.getByRole("button", { name: "출고 확정", exact: true });
   await expect(dispatch).toBeEnabled();
   await dispatch.click();
