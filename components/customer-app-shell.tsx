@@ -10,6 +10,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { CustomerWorkspaceKey, getCustomerNavigationGroups, getCustomerWorkspaceLabel } from "@/lib/customer-navigation";
 import { normalizeWorkspaceRole, workspaceRoleLabels } from "@/lib/workspace";
+import { resolveDisplayName } from "@/lib/display-name";
 
 type CustomerAppShellProps = {
   readonly active: CustomerWorkspaceKey;
@@ -30,7 +31,7 @@ type CustomerAppShellProps = {
 };
 
 // 11/3: 페이지 이동마다 메뉴(주문·단가 묶음)가 사라졌다 다시 나타나던 깜빡임 방지 — 마지막 응답을 탭 메모리에 둡니다.
-type ShellMe = { companyName?: string; features: { pricing: boolean; storeOrdering: boolean; orderLiveUpdates?: boolean }; role?: string; scope: string };
+type ShellMe = { companyName?: string; displayName?: string; features: { pricing: boolean; storeOrdering: boolean; orderLiveUpdates?: boolean }; role?: string; scope: string };
 let shellMeMemory: ShellMe | null = null;
 
 export function CustomerAppShell({ active, children, companyName, fullBleed = false, headerNav, hidePageTitle = false, mode = "customer", previewCompanyId, rightAction, showHoldModules = false, subtitle, title, userName, workspaceRole }: CustomerAppShellProps) {
@@ -39,6 +40,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
   const [features, setFeatures] = useState(cached?.features || { pricing: false, storeOrdering: false });
   const [sidebarScope, setSidebarScope] = useState(cached?.scope || "");
   const [liveCompanyName, setLiveCompanyName] = useState(cached?.companyName || companyName);
+  const [liveUserName, setLiveUserName] = useState(cached?.displayName || resolveDisplayName({ name: userName }));
   const normalizedRole = normalizeWorkspaceRole(resolvedWorkspaceRole);
   const roleLabel = workspaceRoleLabels[normalizedRole];
   const compactMapHome = fullBleed && hidePageTitle;
@@ -56,6 +58,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
         if (!mounted || !payload) return;
         const next: ShellMe = {
           companyName: payload.companyName || undefined,
+          displayName: resolveDisplayName({ loginId: payload.session?.loginId, name: payload.session?.name }),
           features: { pricing: payload.features?.pricing === true, storeOrdering: payload.features?.storeOrdering === true, orderLiveUpdates: payload.features?.orderLiveUpdates === true },
           role: payload.session?.workspaceRole,
           scope: payload.session?.companyId && (payload.session.userId || payload.session.email) ? `${payload.session.companyId}:${payload.session.userId || payload.session.email}` : ""
@@ -64,6 +67,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
         if (next.role) setResolvedWorkspaceRole(next.role);
         if (next.scope) setSidebarScope(next.scope);
         if (next.companyName) setLiveCompanyName(next.companyName);
+        if (next.displayName) setLiveUserName(next.displayName);
         setFeatures(next.features);
       })
       .catch(() => null);
@@ -81,7 +85,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
         <AppSidebar active={active} brand="MAJU" context="" groups={getCustomerNavigationGroups(showHoldModules, normalizedRole, features.pricing, features.storeOrdering, newOrderCount)} homeHref="/dashboard" previewCompanyId={mode === "admin-preview" ? previewCompanyId : undefined} storageScope={sidebarScope} renderFooter={(collapsed) => (
           <div className={collapsed ? "flex flex-col items-center gap-2" : "flex items-center justify-between gap-2"}>
             {/* 11/3: 회사명은 맨 아래 — 회사명 / 로그인한 사람 · 직책. 접었을 때는 로그아웃만. */}
-            {!collapsed ? <div className="min-w-0"><p className="truncate text-sm font-bold text-white">{liveCompanyName || "회사"}</p><p className="truncate text-[11px] font-semibold text-white/60">{userName || "로그인 사용자"} · {roleLabel}</p></div> : null}
+            {!collapsed ? <div className="min-w-0"><p className="truncate text-sm font-bold text-white">{liveCompanyName || "회사"}</p><p className="truncate text-[11px] font-semibold text-white/60">{liveUserName} · {roleLabel}</p></div> : null}
             {mode === "customer" ? <div className="flex shrink-0 items-center gap-1"><Link aria-label="설정" className="grid h-8 w-8 place-items-center rounded-md text-white/60 transition hover:bg-white/10 hover:text-white" href="/dashboard/settings/company" title="설정"><Settings className="h-4 w-4" /></Link>{!collapsed ? <Link aria-label="작업공간 전환" className="grid h-8 w-8 place-items-center rounded-md text-white/60 transition hover:bg-white/10 hover:text-white" href="/workspaces" title="작업공간 전환"><Building2 className="h-4 w-4" /></Link> : null}<CustomerAccountActions compact={collapsed} sidebar /></div> : null}
           </div>
         )} variant="customer" />

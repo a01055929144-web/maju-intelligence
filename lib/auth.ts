@@ -12,12 +12,14 @@ import { staffSessionObservationRepository } from "./store/07-session-observatio
 import type { StaffDuty } from "@/domains/organization/staff-access";
 import { accountLoginV2Enabled } from "./account-login-feature";
 import { rolePermissionsAllowCapability, type RoleGroupKey, type RolePermissionKey } from "../domains/organization/role-settings";
+import { resolveDisplayName } from "./display-name";
 
 export type AdminSession = {
   email: string;
   role: "super_admin" | "operator";
   appRole: Extract<AppUserRole, "maju_super_admin" | "maju_operator">;
   name: string;
+  loginId?: string;
   mustChangePassword?: boolean;
   sessionVersion?: number;
   userId?: string;
@@ -31,6 +33,7 @@ export type CustomerSession = {
   email: string;
   role: "owner" | "member";
   name: string;
+  loginId?: string;
   userId?: string;
   mustChangePassword?: boolean;
   sessionVersion?: number;
@@ -445,9 +448,9 @@ export function getCustomerOperationalName(session: CustomerSession | null) {
   const candidates = [session.invitedEmployeeName, session.operationalDisplayName, session.assignedManagerName, session.name];
   for (const candidate of candidates) {
     const normalized = candidate?.trim();
-    if (normalized && !/^(개인 사용자|직원|모바일 직원|배송기사|모바일 담당자)$/.test(normalized)) return normalized;
+    if (normalized && !normalized.includes("@") && !/^(개인 사용자|직원|모바일 직원|배송기사|모바일 담당자)$/.test(normalized)) return normalized;
   }
-  return session.companyName?.trim() || "이름 미등록 직원";
+  return resolveDisplayName({ loginId: session.loginId });
 }
 
 export async function validateAdminCredentials(email: string, password: string): Promise<AdminSession | null> {
@@ -460,6 +463,7 @@ export async function validateAdminCredentials(email: string, password: string):
       return {
         appRole: account.role as AdminSession["appRole"],
         email: account.email || account.loginId,
+        loginId: account.loginId,
         mustChangePassword: account.mustChangePassword,
         name: account.name,
         role: account.role === "maju_super_admin" ? "super_admin" : "operator",
@@ -508,6 +512,7 @@ export async function validateCustomerCredentials(email: string, password: strin
       companyId: workspace.companyId,
       companyName: workspace.companyName,
       email: account.email || account.loginId,
+      loginId: account.loginId,
       mustChangePassword: account.mustChangePassword,
       name: account.name,
       role: workspaceRole === "owner" ? "owner" : "member",

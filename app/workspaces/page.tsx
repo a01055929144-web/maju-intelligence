@@ -6,6 +6,7 @@ import { WorkspaceSelectionPanel } from "@/components/workspace-selection-panel"
 import { getCustomerSession } from "@/lib/auth";
 import { getCustomerWorkspaces } from "@/lib/store";
 import { CORE_HOME_HREF } from "@/lib/feature-modules";
+import { resolveDisplayName } from "@/lib/display-name";
 
 export default async function WorkspacesPage() {
   const session = await getCustomerSession();
@@ -21,7 +22,7 @@ export default async function WorkspacesPage() {
           <div className="min-w-0">
             <Badge className="mb-2 w-fit bg-lime-100 text-slate-950 ring-1 ring-inset ring-lime-200">로그인 완료 · 2단계</Badge>
             <h1 className="text-2xl font-bold tracking-[-0.04em] text-slate-950 sm:text-3xl">오늘 운영할 회사를 선택하세요</h1>
-            <p className="mt-1 break-all text-sm font-medium leading-5 text-slate-500">{session.email} 계정으로 참여 중인 회사 작업공간입니다.</p>
+            <p className="mt-1 break-all text-sm font-medium leading-5 text-slate-500">{resolveDisplayName({ loginId: session.loginId, name: session.name })} 계정으로 참여 중인 회사 작업공간입니다.</p>
           </div>
           <Badge className="w-fit bg-white px-3 py-1.5 text-slate-700 ring-1 ring-inset ring-slate-200">{workspaces.length}개 작업공간</Badge>
         </div>
