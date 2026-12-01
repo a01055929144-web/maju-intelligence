@@ -32,3 +32,18 @@ test("R23 기사 완료 상태와 시각이 매장·고객사 주문 화면에�
   await expect(history).toContainText("26. 11. 18. 오후 7:00");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
+
+for (const width of [1440, 390]) test(`R26 D3 기사 완료 뒤 매장 내역에서 상태·사진·수령 확인이 이어진다 at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await page.route("**/api/store/order-delivery-photos?*", route => route.fulfill({ json: { photos: [
+    { id: "50000000-0000-4000-8000-000000000001", sortOrder: 1, url: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" },
+  ] } }));
+
+  await page.goto("/store?fixture=s6-history&view=history");
+  await page.getByText("주문 상세", { exact: true }).click();
+
+  await expect(page.getByRole("list", { name: "배송 단계" }).locator('[aria-current="step"]')).toContainText("배송 완료");
+  await expect(page.getByRole("region", { name: "배송 사진" }).getByRole("link", { name: "배송 사진 1" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "수령 확인" }).getByRole("button", { name: "수량 맞음" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
