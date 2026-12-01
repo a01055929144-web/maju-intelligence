@@ -15,7 +15,8 @@ describe("CC29-12 order push cron workflow", () => {
   });
   it("never prints the response body or the secret and fails on non-2xx", () => {
     expect(workflow).toContain("--output /dev/null");
-    expect(workflow).not.toMatch(/echo[^\n]*CRON_SECRET/);
+    // 값(변수 전개)을 출력하는 줄이 없어야 한다. "CRON_SECRET is not set" 같은 이름만 말하는 문구는 괜찮다.
+    expect(workflow).not.toMatch(/echo[^\n]*\$\{?CRON_SECRET/);
     expect(workflow).not.toContain("--verbose");
     expect(workflow).not.toContain("set -x");
     expect(workflow).toMatch(/2\?\?\) exit 0/);
