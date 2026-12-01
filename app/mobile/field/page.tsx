@@ -23,7 +23,7 @@ export default async function MobileFieldPage({ searchParams }: { searchParams?:
         <Link className="text-xs font-semibold underline" href="/mobile/sales">영업 화면</Link>
       </header>
       {/* 화면을 연 동안 위치를 보낸다(대표 결정). 같은 화면의 기록 위치와 지도 위치가 함께 쌓인다. */}
-      <MobileLocationReporter autoStart />
+      {isFeatureEnabled("MOBILE_SHELL_V2", session.companyId) ? null : <MobileLocationReporter autoStart />}
       <FieldRecordPanel customerId={customerId} leadId={leadId} targetName={params.name?.slice(0, 40)} />
     </main>
   );

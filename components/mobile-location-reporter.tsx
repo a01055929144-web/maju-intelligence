@@ -8,6 +8,8 @@ import { SlideToConfirm } from "@/components/ui/mobile";
 
 type MobileLocationReporterProps = {
   readonly autoStart?: boolean;
+  /** MOBILE_SHELL_V2: 값이 있으면 버튼·슬라이더·근무 표시 없이, 배송 중(true)일 때만 위치를 자동으로 보낸다. */
+  readonly delivering?: boolean;
   readonly currentCustomerId?: string;
   readonly currentCustomerName?: string;
   readonly deliveryVehicle?: string;
@@ -40,7 +42,7 @@ type LocationPayload = {
   workActive: boolean;
 };
 
-export function MobileLocationReporter({ autoStart = false, currentCustomerId, currentCustomerName, deliveryVehicle }: MobileLocationReporterProps) {
+export function MobileLocationReporter({ autoStart = false, delivering, currentCustomerId, currentCustomerName, deliveryVehicle }: MobileLocationReporterProps) {
   const [state, setState] = useState<LocationState>("idle");
   const [detail, setDetail] = useState("");
   const [lastSentAt, setLastSentAt] = useState("");
@@ -195,6 +197,15 @@ export function MobileLocationReporter({ autoStart = false, currentCustomerId, c
   );
 
   useEffect(() => {
+    if (delivering !== undefined) {
+      // 배송 중 = 오늘 확정 코스에 아직 완료 안 된 정류장이 있음(데이터로 판정). 끝나면 마지막 위치를 보내고 멈춘다.
+      if (delivering) { setWorkStartedAt((current) => current || Date.now()); return; }
+      if (nativeStartedRef.current && window.MAJUNativeLocation) {
+        void window.MAJUNativeLocation.stopWork("manual").finally(() => { nativeStartedRef.current = false; void fetch("/api/staff/location/device-token", { method: "DELETE" }); });
+      }
+      setWorkStartedAt(0);
+      return;
+    }
     const saved = Number(window.localStorage.getItem(LOCATION_WORK_STORAGE_KEY) || 0);
     if (saved > 0 && Date.now() - saved < MAX_WORK_MS) setWorkStartedAt(saved);
     else if (autoStart) {
@@ -202,7 +213,7 @@ export function MobileLocationReporter({ autoStart = false, currentCustomerId, c
       window.localStorage.setItem(LOCATION_WORK_STORAGE_KEY, String(startedAt));
       setWorkStartedAt(startedAt);
     } else window.localStorage.removeItem(LOCATION_WORK_STORAGE_KEY);
-  }, [autoStart]);
+  }, [autoStart, delivering]);
 
   useEffect(() => {
     if (!workStartedAt) return;
@@ -282,7 +293,9 @@ export function MobileLocationReporter({ autoStart = false, currentCustomerId, c
 
   useEffect(() => {
     if (!workStartedAt) return;
-    const remaining = Math.max(0, MAX_WORK_MS - (Date.now() - workStartedAt));
+    // 배송 중 모드는 오늘(한국 시간)이 지나면 자동 중지한다.
+    const untilKstMidnight = 24 * 60 * 60 * 1000 - ((Date.now() + 9 * 60 * 60 * 1000) % (24 * 60 * 60 * 1000));
+    const remaining = Math.max(0, delivering === undefined ? MAX_WORK_MS - (Date.now() - workStartedAt) : untilKstMidnight);
     const timer = window.setTimeout(() => {
       if (window.MAJUNativeLocation) {
         void window.MAJUNativeLocation.stopWork("auto_12h");
@@ -292,15 +305,16 @@ export function MobileLocationReporter({ autoStart = false, currentCustomerId, c
       setWorkStartedAt(0);
     }, remaining);
     return () => window.clearTimeout(timer);
-  }, [workStartedAt]);
+  }, [workStartedAt, delivering]);
 
   useEffect(() => {
+    if (delivering === false) return;
     if (!("geolocation" in navigator)) return;
     const contextKey = `${currentCustomerId || ""}:${deliveryVehicle || ""}`;
     if (contextKey === lastContextPostKeyRef.current) return;
     lastContextPostKeyRef.current = contextKey;
     requestCurrentPosition(true);
-  }, [currentCustomerId, deliveryVehicle, requestCurrentPosition]);
+  }, [currentCustomerId, deliveryVehicle, delivering, requestCurrentPosition]);
 
   const label =
     !isOnline
@@ -335,6 +349,18 @@ export function MobileLocationReporter({ autoStart = false, currentCustomerId, c
     window.localStorage.setItem(LOCATION_WORK_STORAGE_KEY, String(startedAt));
     setWorkStartedAt(startedAt);
   };
+
+  if (delivering !== undefined) {
+    // 새 틀: 정상일 때는 아무것도 보이지 않는다. 권한이 막혔을 때만 한 줄과 버튼 하나.
+    if (!needsAction || !delivering) return null;
+    return (
+      <div className="mt-2 flex max-w-full items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800" role="status">
+        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+        <span className="min-w-0 flex-1">{state === "blocked" ? "위치 권한이 필요합니다." : "위치를 보내지 못했습니다."}</span>
+        <button className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-white px-2 ring-1 ring-inset ring-amber-200" onClick={() => { if (isOnline) requestCurrentPosition(true); }} type="button">{state === "blocked" ? "권한 다시 요청" : "다시 보내기"}</button>
+      </div>
+    );
+  }
 
   return (
     <div
