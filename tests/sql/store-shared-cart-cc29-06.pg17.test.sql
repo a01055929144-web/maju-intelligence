@@ -4,7 +4,11 @@ do $$ begin
   if current_database()<>'store_member_order_test' or current_setting('server_version_num')::int/10000<>17
     then raise exception 'cc29_06_disposable_pg17_required'; end if;
 end $$;
-\ir ../../docs/sql-drafts/2026-12-02-CC29-06-store-shared-cart-v2.sql
+\-- 시험 DB의 app_users 는 (id,status) 뿐이라 운영에 있는 name 칸을 시험용으로 더한다.
+alter table public.app_users add column if not exists name text;
+update public.app_users set name='김점주' where id='50000000-0000-4000-8000-000000000001';
+update public.app_users set name='이직원' where id='50000000-0000-4000-8000-000000000002';
+ir ../../docs/sql-drafts/2026-12-02-CC29-06-store-shared-cart-v2.sql
 update public.store_order_settings set self_order_enabled=true where company_id='00000000-0000-4000-8000-000000000001';
 delete from public.store_order_cart where company_id='00000000-0000-4000-8000-000000000001';
 
@@ -19,7 +23,7 @@ begin
   r:=public.save_store_order_cart_line_v2(c,a,owner,p1,null,3,null);
   if (r->>'conflict')::boolean or (r->>'quantity')::numeric<>3 then raise exception 'cc29_06_new_%',r; end if;
   t1:=(r->>'updatedAt')::timestamptz;
-  if (select count(*) from public.store_order_cart_lines_v2(c,a,staff) where product_id=p1 and quantity=3 and updated_by_name is not null and updated_by_name<>'')<>1
+  if (select count(*) from public.store_order_cart_lines_v2(c,a,staff) where product_id=p1 and quantity=3 and updated_by_name='김점주')<>1
     then raise exception 'cc29_06_read'; end if;
 
   -- 다른 구성원이 같은 기대값으로 바꾸면 성공, 처음 사람이 낡은 기대값으로 바꾸면 충돌(쓰지 않음, 상대 값·이름·시각 반환)
@@ -27,7 +31,7 @@ begin
   if (r->>'conflict')::boolean then raise exception 'cc29_06_second_%',r; end if;
   t2:=(r->>'updatedAt')::timestamptz;
   r:=public.save_store_order_cart_line_v2(c,a,owner,p1,null,4,t1);
-  if not (r->>'conflict')::boolean or (r->>'quantity')::numeric<>5 or (r->>'updatedByName') is null or (r->>'updatedAt')::timestamptz<>t2
+  if not (r->>'conflict')::boolean or (r->>'quantity')::numeric<>5 or (r->>'updatedByName') is distinct from '이직원' or (r->>'updatedAt')::timestamptz<>t2
     or (select quantity from public.store_order_cart where store_account_id=a and product_id=p1)<>5 then raise exception 'cc29_06_conflict_%',r; end if;
   -- 새 줄인 줄 알았는데 이미 있음 → 충돌
   r:=public.save_store_order_cart_line_v2(c,a,owner,p1,null,9,null);
