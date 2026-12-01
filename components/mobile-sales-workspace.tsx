@@ -24,6 +24,7 @@ import type { PermitLeadActionItem, PermitLeadItem } from "@/lib/store";
 import type { PermitLeadActionKind, PermitLeadActionResult } from "@/components/sales-route-map-workspace";
 import { isLeadBusinessHoursDraftEnabled } from "@/lib/feature-modules";
 import { createStructuredSaveSnapshot, resolveStructuredSaveAttempt, type StructuredSaveAttempt } from "@/lib/structured-record-idempotency";
+import { MobileMapSheet } from "@/components/mobile-map-sheet";
 
 type LeadResponse = { leads?: PermitLeadItem[]; message?: string };
 type LocationPoint = { latitude: number; longitude: number };
@@ -51,6 +52,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   const [location, setLocation] = useState<LocationPoint | null>(null);
   const [locationMessage, setLocationMessage] = useState("");
   const [selected, setSelected] = useState<PermitLeadItem | null>(null);
+  const [mapSelectedId, setMapSelectedId] = useState<string>();
   const [history, setHistory] = useState<PermitLeadActionItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [recentHistoryLoadError, setRecentHistoryLoadError] = useState("");
@@ -450,9 +452,10 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
 
             {(!page || page === "map") ? <section className="mobile-card order-3 overflow-hidden rounded-xl border" id="lead-map">
               <div className="flex items-center justify-between border-b border-[var(--mobile-border)] px-3 py-2.5"><div><p className="text-sm font-semibold">내 주변 영업 지도</p><p className="mobile-muted text-xs">보라색 신규 · 청록색 영업 리드</p></div><button className="mobile-secondary-action inline-flex min-h-10 items-center gap-1 rounded-lg border px-3 text-xs font-semibold" onClick={requestLocation} type="button"><Crosshair className="h-4 w-4" />내 위치</button></div>
-              <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={selected?.id} mapClassName="h-[clamp(360px,calc(100dvh-14rem),620px)] w-full" markers={markers} onMarkerClick={(marker) => { const lead = leads.find((item) => item.id === marker.id); if (lead) void openLead(lead); }} showList={false} />
+              <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={mapSelectedId ?? selected?.id} mapClassName="h-[clamp(360px,calc(100dvh-14rem),620px)] w-full" markers={markers} onMarkerClick={(marker) => setMapSelectedId(marker.id)} showList={false} />
               {locationMessage ? <p className="mobile-muted px-3 py-2 text-xs font-semibold">{locationMessage}</p> : null}
             </section> : null}
+            {page === "map" ? <MobileMapSheet filter={view === "new" || view === "sales" || view === "reminder" ? view : "all"} items={visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName }))} onFilterChange={setView} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
 
             {(!page || page === "leads") ? <section className="mobile-card order-4 rounded-xl border p-3" id="lead-list">
               <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="매장명·주소·업종 검색" value={query} /></div><button className={`min-h-10 shrink-0 rounded-lg px-3 text-xs font-semibold ${bulkMode ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={() => { setBulkMode((current) => !current); setBulkSelection([]); setBulkMessage(""); }} type="button">{bulkMode ? "선택 취소" : "일괄 변경"}</button></div>
