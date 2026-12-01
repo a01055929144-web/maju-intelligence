@@ -52,7 +52,7 @@ select dblink_send_query('cx71_writer',$q$
   with inserted as (
     insert into public.store_profile_attachments(store_profile_id,kind,storage_path)
     select store_profile_id,'cold','store-profiles/test/concurrent'
-      from public.store_accounts where status='active' order by id limit 1
+      from public.store_accounts where status='active' and store_profile_id is not null order by id limit 1
     returning 1
   ) select count(*) from inserted,lateral(select pg_sleep(5)) wait
 $q$);
