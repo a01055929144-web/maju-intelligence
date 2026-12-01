@@ -14,7 +14,8 @@ export async function POST(request: NextRequest) {
   if (!isFeatureEnabled("STAGE_D_ORDER_COMPLETION", scope.companyId)) return NextResponse.json({ message: "Not found" }, { status: 404 });
 
   const session = scope.customerSession;
-  const deliveryAllowed = session.duties?.includes("delivery") || isLegacyDeliveryOwner({
+  // 호차의 기본 기사로 지정된 사람은 담당 업무에 "배송"이 없어도 배송 완료할 수 있다(12/1 실사용: 대표 계정 duties 비어 403).
+  const deliveryAllowed = session.duties?.includes("delivery") || Boolean(session.routeUnitName?.trim()) || isLegacyDeliveryOwner({
     assignedVehicle: session.assignedVehicle,
     staffAccessV2Enabled: process.env.STAFF_ACCESS_V2_ENABLED === "true",
     workspaceRole: normalizeWorkspaceRole(session.workspaceRole)

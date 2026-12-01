@@ -97,6 +97,17 @@ describe("delivery completion route", () => {
     expect(mocks.complete).not.toHaveBeenCalled();
   });
 
+  it("lets the default driver of a route unit complete even without the delivery duty", async () => {
+    mocks.auth.mockResolvedValueOnce({
+      companyId,
+      customerSession: { companyMemberId: "member-a", duties: [], role: "owner", routeUnitName: "1호차", userId: "user-a", workspaceRole: "owner" },
+      ok: true,
+      role: "customer"
+    });
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.complete.mock.calls[0][1].vehicleKeys).toEqual(["1호차"]);
+  });
+
   it("passes the session actor and command to the completion use case", async () => {
     const response = await POST(request());
 
