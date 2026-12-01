@@ -56,9 +56,14 @@ select dblink_send_query('cx71_writer',$q$
     returning 1
   ) select count(*) from inserted,lateral(select pg_sleep(5)) wait
 $q$);
-select pg_sleep(0.2);
-select 1/(exists(select 1 from pg_locks where pid=:cx71_writer_pid and granted
-  and relation in ('public.store_profiles'::regclass,'public.store_profile_attachments'::regclass))::int);
+select set_config('cx71.writer_pid',:'cx71_writer_pid',false);
+do $$ declare i int := 0; begin
+  -- 쓰기 세션이 락을 잡을 때까지 최대 4초 기다린다(고정 sleep은 느린 러너에서 경합).
+  while i < 80 and not exists(select 1 from pg_locks where pid=current_setting('cx71.writer_pid')::int and granted
+    and relation in ('public.store_profiles'::regclass,'public.store_profile_attachments'::regclass))
+  loop perform pg_sleep(0.05); i := i + 1; end loop;
+  if i >= 80 then raise exception 'cx71_writer_lock_not_observed'; end if;
+end $$;
 \set ON_ERROR_STOP off
 \ir ../../docs/sql-drafts/20261117-CX-71-store-profile-delivery.down.sql
 \set ON_ERROR_STOP on
