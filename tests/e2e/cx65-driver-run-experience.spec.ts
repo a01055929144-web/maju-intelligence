@@ -113,7 +113,7 @@ test("R26 M1 OFF/ON에서도 기사 정류장 카드·배송 완료·수령 확�
     await expect(page.getByText("깐양파 · 10kg")).toBeVisible();
     await expect(page.getByRole("link", { name: "배송 완료" })).toBeVisible();
     await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
-    await expect(page.getByRole("navigation", { name: "기사 하단 메뉴" }).getByText("현장 기록", { exact: true })).toHaveCount(shell === "on" ? 1 : 0);
+    await expect(page.getByRole("navigation", { name: "기사 하단 메뉴" }).getByRole("link", { name: "현장 기록" })).toHaveCount(shell === "on" ? 1 : 0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   }
 });
