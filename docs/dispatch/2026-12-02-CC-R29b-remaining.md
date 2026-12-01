@@ -16,13 +16,14 @@
 ## 2. 지금 열려 있는 것
 | ID | PR | 상태 | 할 일 |
 |---|---|---|---|
-| 06 ① 공용 장바구니 SQL | #1638 | PG17 통과, build 확인 중 | build 초록이면 관제탑이 승인 요청. Claude Code는 손대지 않음 |
+| 06 ① 공용 장바구니 SQL | #1638 | CI 전부 초록(up sha256 `8a0e7f7b…`) | 대표 승인 문구 대기. Claude Code는 손대지 않음 |
+| 13b②-b 일부 [배송 완료] 두 번·문제 3버튼 | #1650 | CI 진행 중 | 관제탑 검토·병합. **이어서 아래 2번(13b②-b 나머지)** |
 
 ## 3. 남은 작업 — 순서대로 (한 줄 = PR 1개)
 | 순서 | ID | 내용(자세한 규칙은 R29 문서의 같은 ID 절) | 파일 소유(이 작업 동안 다른 작업이 건드리지 않음) | DB |
 |---|---|---|---|---|
-| 1 | **13b②-a** 메뉴·권한 | 공용 하단 메뉴(`BottomNav`)로 기사·영업 통일 + `menu-by-permission`을 PC 사이드바·모바일 하단 메뉴에 연결 + 서버 권한 확인 보강(배송 완료·리드 기록·주문 확인·금액 응답) + 새 직원 기본 묶음 "전체"(직원·권한 변경만 끔) + 알바(`temporary`) 제한(배정된 일만·금액 숨김·전화 버튼만·만료 3일 전 알림) + 위쪽 "배송/신규/영업/가는 길" 칩·"배송 화면" 버튼 정리 | `components/ui/mobile/bottom-nav.tsx`, `lib/customer-navigation.ts`, `domains/organization/*`, `app/dashboard/settings/staff*`, 모바일 페이지 머리줄 | 없음(`ROLE_PERMISSIONS_ENABLED` 운영 켜기 방법은 PR 본문에) |
-| 2 | **13b②-b** 기사 카카오퀵식 홈 | 다음 정류장 카드 하나(매장·주소·적재·출입·품목 n · [길안내] [전화] · 큰 [배송 완료]) · [배송 완료] 두 번(카메라 → 저장+주문 완료+다음 정류장) · 받은 수량 기본=주문 수량, 다를 때만 [수량 다름] · 문제 3버튼 [부재][일부만][파손·반품] · 길게 눌러 순서 바꾸기(저장 API 없으면 "남은 것") | `app/mobile/today/*`, `components/mobile-delivery-proof-panel.tsx`(새 부품은 `components/mobile/driver/*`로 분리) | 없음 |
+| 1 | **13b②-a** 메뉴·권한 (지금 13b 작업 중이면 **2번부터** 해도 됨 — 둘은 파일이 안 겹침) | 공용 하단 메뉴(`BottomNav`)로 기사·영업 통일 + `menu-by-permission`을 PC 사이드바·모바일 하단 메뉴에 연결 + 서버 권한 확인 보강(배송 완료·리드 기록·주문 확인·금액 응답) + 새 직원 기본 묶음 "전체"(직원·권한 변경만 끔) + 알바(`temporary`) 제한(배정된 일만·금액 숨김·전화 버튼만·만료 3일 전 알림) + 위쪽 "배송/신규/영업/가는 길" 칩·"배송 화면" 버튼 정리 | `components/ui/mobile/bottom-nav.tsx`, `lib/customer-navigation.ts`, `domains/organization/*`, `app/dashboard/settings/staff*`, 모바일 페이지 머리줄 | 없음(`ROLE_PERMISSIONS_ENABLED` 운영 켜기 방법은 PR 본문에) |
+| 2 | **13b②-b 나머지** 기사 카카오퀵식 홈 | (#1650에서 끝난 것: 큰 버튼 두 번·문제 3버튼 — 다시 하지 않음) 다음 정류장 카드 하나(매장·주소·적재·출입·품목 n · [길안내] [전화] · 큰 [배송 완료]) · 받은 수량 기본=주문 수량, 다를 때만 [수량 다름]으로 펼침 — **`cx65`는 [수량 다름]을 누른 뒤 입력칸을 확인하도록 바꿔도 됨(단언 개수·내용 유지, 약화 아님)** · [부재]는 품목·수량 입력 없이 저장 가능하게(서버 검증에서 `reason=absent`만 예외, 나머지 문제 배송 필수값 그대로) · 길게 눌러 순서 바꾸기(저장 API 없으면 "남은 것") | `app/mobile/today/*`, `components/mobile-delivery-proof-panel.tsx`(새 부품은 `components/mobile/driver/*`로 분리) | 없음 |
 | 3 | **13b②-c** 위치 인증·대기열 | `domains/field/geofence.ts`를 배송 완료·현장 기록 저장에 연결(반경 안일 때만 버튼, 정확도 나쁨·좌표 없음은 저장 + "위치 확인 필요") · 회사 설정 300/500/1000(기본 500) · 고객사 화면 "위치 확인 필요" 표시 · 배송 완료·현장 기록 전송 대기열(IndexedDB, 멱등 키, "전송 대기 n건") | `domains/field/*`, `lib/offline-queue*`(새), 설정 화면 회사 탭 | 회사 설정 저장 칸이 없으면 **SQL PR 따로** |
 | 4 | **16** 현장 컨택 v2 | 사진·명함 사진·준 자료 칩·만난 사람 칩·메모·번호 → field_record + lead_action(contact, follow_up_at) + 연락처 출처 · 재컨택일 규칙 · **영업 기록 화면 "재컨택" 목록** · 같은 회사 안 "오늘 10:20 김OO 방문" · 알바 제한 · 위치 인증(3번 사용) · 플래그 `FIELD_CONTACT_V1` | `app/mobile/field/*`, `domains/lead/follow-up-rule.ts`(새), 영업 기록 화면 | 없음 |
 | 5 | **14** 매장 모바일 | 하단 4칸 홈·주문·주문 내역·매장 · 홈 "오늘 배송"(1호차 · n곳 전 · 약 n분) + [지난번이랑 똑같이 주문] · 주문 3단계(품목 → 장바구니 시트 → 주문하기, 04의 `components/storefront/*` 상태·계산 재사용) · 주문 내역 카드 → 시트, [다 받았어요]/[다르게 왔어요] | `components/store-app-shell.tsx`, `components/storefront/*`, `components/store-order-history.tsx` | 없음 |
