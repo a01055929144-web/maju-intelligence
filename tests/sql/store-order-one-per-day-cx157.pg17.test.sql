@@ -546,6 +546,8 @@ end $$;
 \ir store-order-company-notification-n3.pg17.test.sql
 -- (8j) N3b 매장 추가·수정·재접수 주문 알림(N3 시험과 같은 준비 상태)
 \ir store-order-change-notification-n3b.pg17.test.sql
+-- (8k) CC29-05 매장 품목 요청사항 저장
+\ir store-line-requests-cc29-05.pg17.test.sql
 
 -- (9) 권한과 down 가드
 do $$ begin
