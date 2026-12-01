@@ -8,7 +8,7 @@ end $$;
 alter table public.app_users add column if not exists name text;
 update public.app_users set name='김점주' where id='50000000-0000-4000-8000-000000000001';
 update public.app_users set name='이직원' where id='50000000-0000-4000-8000-000000000002';
-ir ../../docs/sql-drafts/2026-12-02-CC29-06-store-shared-cart-v2.sql
+\ir ../../docs/sql-drafts/2026-12-02-CC29-06-store-shared-cart-v2.sql
 update public.store_order_settings set self_order_enabled=true where company_id='00000000-0000-4000-8000-000000000001';
 delete from public.store_order_cart where company_id='00000000-0000-4000-8000-000000000001';
 
