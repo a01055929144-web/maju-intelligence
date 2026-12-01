@@ -102,6 +102,22 @@ test("N4 스냅샷 열 적용 전에는 번호 대신 연락처 준비 중을 �
   await expect(page.getByRole("button", { name: "연락처 준비 중" })).toBeDisabled();
 });
 
+test("R26 M1 OFF/ON에서도 기사 정류장 카드·배송 완료·수령 확인은 유지된다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+
+  for (const shell of ["off", "on"] as const) {
+    await page.goto(`/mobile/today?fixture=r22&shell=${shell}`);
+    await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
+    await expect(page.getByText("후문 냉장고 옆").first()).toBeVisible();
+    await expect(page.getByText("깐양파 · 10kg")).toBeVisible();
+    await expect(page.getByRole("link", { name: "배송 완료" })).toBeVisible();
+    await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
+    await expect(page.getByRole("navigation", { name: "기사 하단 메뉴" }).getByText("현장 기록", { exact: true })).toHaveCount(shell === "on" ? 1 : 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  }
+});
+
 test("CX-108 부분 되돌리기는 실제 성공한 정류장만 대기로 돌린다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/mobile/driver-route-actions", async (route) => {
