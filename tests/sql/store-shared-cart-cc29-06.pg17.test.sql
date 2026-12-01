@@ -4,7 +4,7 @@ do $$ begin
   if current_database()<>'store_member_order_test' or current_setting('server_version_num')::int/10000<>17
     then raise exception 'cc29_06_disposable_pg17_required'; end if;
 end $$;
-\-- 시험 DB의 app_users 는 (id,status) 뿐이라 운영에 있는 name 칸을 시험용으로 더한다.
+-- 시험 DB의 app_users 는 (id,status) 뿐이라 운영에 있는 name 칸을 시험용으로 더한다.
 alter table public.app_users add column if not exists name text;
 update public.app_users set name='김점주' where id='50000000-0000-4000-8000-000000000001';
 update public.app_users set name='이직원' where id='50000000-0000-4000-8000-000000000002';
