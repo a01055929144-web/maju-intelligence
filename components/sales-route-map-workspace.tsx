@@ -904,11 +904,12 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   const gradeCounts = useMemo(() => countGrades(gradeBaseStores), [gradeBaseStores]);
   const routeTotals = useMemo(() => getStoreTotals(visibleStores), [visibleStores]);
   const allStoreTotals = useMemo(() => getStoreTotals(allStores), [allStores]);
-  const completedStoreIdsToday = useMemo(() => new Set(todayCompletions.map((completion) => completion.customerId)), [todayCompletions]);
+  const completedStoreIdsToday = useMemo(() => new Set(todayCompletions.filter((completion) => !completion.orderPending).map((completion) => completion.customerId)), [todayCompletions]);
+  const needsCheckStoreIdsToday = useMemo(() => new Set(todayCompletions.filter((completion) => completion.orderPending).map((completion) => completion.customerId)), [todayCompletions]);
   const vehicleMarkerMeta = useMemo(() => createVehicleMarkerMeta(deliveryVehicles), [deliveryVehicles]);
   const markers = useMemo(
-    () => createMarkers(mapMarkers, visibleStores, markerViewMode, vehicleMarkerMeta, completedStoreIdsToday),
-    [mapMarkers, markerViewMode, vehicleMarkerMeta, visibleStores, completedStoreIdsToday]
+    () => createMarkers(mapMarkers, visibleStores, markerViewMode, vehicleMarkerMeta, completedStoreIdsToday, needsCheckStoreIdsToday),
+    [mapMarkers, markerViewMode, vehicleMarkerMeta, visibleStores, completedStoreIdsToday, needsCheckStoreIdsToday]
   );
   const selectedLiveVehicle = liveVehicleLocations.find((location) => location.id === selectedLiveVehicleId);
   const liveVehiclesForMap = useMemo(() => {
@@ -4131,7 +4132,8 @@ function createMarkers(
   stores: StoreRow[],
   mode: MarkerViewMode,
   vehicleMeta: Record<string, { color: string; label: string }>,
-  completedStoreIds: Set<string> = new Set()
+  completedStoreIds: Set<string> = new Set(),
+  needsCheckStoreIds: Set<string> = new Set()
 ): KakaoMapMarker[] {
   const origin = existingMarkers.find((marker) => marker.tone === "origin");
   const originWithId = origin ? { ...origin, id: origin.id || originMarkerId } : undefined;
@@ -4144,6 +4146,7 @@ function createMarkers(
       return {
         address: store.address || `${store.region} ${store.name}`,
         completed: completedStoreIds.has(store.id),
+        needsCheck: needsCheckStoreIds.has(store.id),
         displayName: store.name,
         grade: mode === "grade" ? store.grade : undefined,
         id: store.id,
