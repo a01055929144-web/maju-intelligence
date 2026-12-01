@@ -111,9 +111,9 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
               {accountLoginEnabled ? "운영 계정" : "회사 계정"}
             </Badge>
             {lastMethod === "id" ? <span className="mb-3 ml-1.5 inline-flex rounded-full bg-teal-700 px-2 py-0.5 text-[11px] font-bold text-white">최근 사용</span> : null}
-            <CardTitle className="text-2xl font-bold tracking-[-0.03em]">{accountLoginEnabled ? "아이디로 로그인" : "MAJU 로그인"}</CardTitle>
+            <CardTitle className="text-2xl font-bold tracking-[-0.03em]">{accountLoginEnabled ? "아이디 또는 이메일로 로그인" : "MAJU 로그인"}</CardTitle>
             <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground">
-              {accountLoginEnabled ? "관리자에게 발급받은 아이디와 비밀번호로 로그인하세요." : "회사 운영자·관리자는 이메일로 로그인하세요."}
+              {accountLoginEnabled ? "발급받은 아이디 또는 기존 이메일과 비밀번호로 로그인하세요." : "회사 운영자·관리자는 이메일로 로그인하세요."}
             </p>
           </CardHeader>
           <CardContent>
@@ -129,7 +129,7 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
                 type={accountLoginEnabled ? "text" : "email"}
                 inputMode={accountLoginEnabled ? "text" : "email"}
                 enterKeyHint="next"
-                placeholder={accountLoginEnabled ? "아이디" : "회사 이메일"}
+                placeholder={accountLoginEnabled ? "아이디 또는 이메일" : "회사 이메일"}
                 disabled={loading}
                 required
               />
@@ -166,7 +166,7 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
               </label>
               <Button aria-busy={loading} className="mt-1.5 h-12 w-full rounded-lg" disabled={loading}>
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
-                {loading ? "접속 권한 확인 중…" : accountLoginEnabled ? "아이디로 로그인" : "회사 운영 화면으로 이동"}
+                {loading ? "접속 권한 확인 중…" : accountLoginEnabled ? "아이디 또는 이메일로 로그인" : "회사 운영 화면으로 이동"}
                 {!loading ? <ArrowRight className="ml-auto h-4 w-4" /> : null}
               </Button>
               {loading ? <p aria-live="polite" className="text-center text-xs font-medium text-slate-500">로그인이 완료되면 운영 화면으로 자동 이동합니다.</p> : null}

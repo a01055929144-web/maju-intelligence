@@ -36,11 +36,21 @@ describe("WO-21 account login rules", () => {
   it("puts login id first, keeps Kakao as simple login, and drops the recent email fill", () => {
     const login = readFileSync(resolve(process.cwd(), "app/dashboard/login/page.tsx"), "utf8");
     expect(login).toContain("운영 계정");
+    expect(login).toContain("아이디 또는 이메일로 로그인");
     expect(login).toContain("카카오로 간편 로그인");
     expect(login).toContain("<OAuthLoginButtons />");
     expect(login).not.toContain("채우기");
     expect(login).not.toContain("maju_recent_customer_login");
     expect(login).toContain("최근 사용");
+  });
+
+  it("keeps existing email-only accounts usable during the login-id transition", () => {
+    const store = readFileSync(resolve(process.cwd(), "lib/store.ts"), "utf8");
+    const adminLogin = readFileSync(resolve(process.cwd(), "app/admin/login/page.tsx"), "utf8");
+    expect(store).toContain("login_id.eq.${encodeURIComponent(normalized)},email.eq.${encodeURIComponent(normalized)}");
+    expect(store).toContain("loginId: row.login_id || row.email || normalized");
+    expect(store).not.toContain("if (!row?.login_id || !row.password_hash) return null");
+    expect(adminLogin).toContain("아이디 또는 이메일");
   });
 
   it("does not ship a default administrator id or password", () => {

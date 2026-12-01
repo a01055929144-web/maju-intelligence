@@ -18,11 +18,12 @@ const SETTINGS_TABS = [
   ["/dashboard/settings/messaging", "문자 발송"]
 ] as const;
 
-export async function SettingsShell({ accountStatus, activePath, children, session, showHoldModules, showStorePriceVisibility, subtitle, title }: {
+export async function SettingsShell({ accountStatus, activePath, children, routeTabLabel = "권역·호차", session, showHoldModules, showStorePriceVisibility, subtitle, title }: {
   /** 카카오 연결 결과(linked/already/in_use) — 회사 정보 페이지에서만 넘깁니다. */
   accountStatus?: string;
   activePath: string;
   children: ReactNode;
+  routeTabLabel?: string;
   session: CustomerSession;
   showHoldModules: boolean;
   showStorePriceVisibility?: boolean;
@@ -41,7 +42,7 @@ export async function SettingsShell({ accountStatus, activePath, children, sessi
         <nav aria-label="회사 설정 페이지" className="maju-toolbar-scroll mb-4 flex items-center gap-1 overflow-x-auto border-b border-slate-200">
           {SETTINGS_TABS.filter(([href]) => href !== "/dashboard/settings/store-price-visibility" ?
             (!["/dashboard/settings/advanced", "/dashboard/settings/security"].includes(href) || session.workspaceRole === "owner") : canSeeStorePriceVisibility)
-            .map(([href, label]) => <Link className={`flex h-11 shrink-0 items-center border-b-2 px-3 text-sm font-semibold transition ${activePath === href ? "border-teal-700 text-teal-800" : "border-transparent text-slate-500 hover:bg-slate-100/70 hover:text-slate-950"}`} href={href} key={href}>{label}</Link>)}
+            .map(([href, label]) => <Link className={`flex h-11 shrink-0 items-center border-b-2 px-3 text-sm font-semibold transition ${activePath === href ? "border-teal-700 text-teal-800" : "border-transparent text-slate-500 hover:bg-slate-100/70 hover:text-slate-950"}`} href={href} key={href}>{href === "/dashboard/settings/routes" ? routeTabLabel : label}</Link>)}
         </nav>
         <div className="space-y-5">{children}</div>
       </section>

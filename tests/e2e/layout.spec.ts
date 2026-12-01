@@ -358,7 +358,7 @@ for (const viewport of [
       const page = await context.newPage();
       const response = await page.goto("/login/preview", { waitUntil: "domcontentloaded" });
       expect(response?.ok()).toBeTruthy();
-      await expect(page.getByPlaceholder("아이디")).toBeVisible();
+      await expect(page.getByPlaceholder("아이디 또는 이메일")).toBeVisible();
       await expect(page.getByRole("link", { name: /카카오로 계속/ })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`wo-21-login-${viewport.width}.png`), fullPage: true });
       expect(await collectLayoutProblems(page)).toEqual([]);
