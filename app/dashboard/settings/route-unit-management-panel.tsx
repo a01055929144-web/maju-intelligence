@@ -191,11 +191,11 @@ export function RouteUnitManagementPanel({
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <h3 className="flex items-center gap-2 text-sm font-black text-slate-900"><Truck className="h-4 w-4" />차량 · 번호판</h3>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">{vehicles.map((vehicle) => <div className="rounded-lg border border-slate-100 p-3" key={vehicle.id}><strong className="text-slate-950">{vehicle.plateNumber}</strong><p className="mt-1 text-sm text-slate-600">{vehicle.name} · {fuelLabels[vehicle.fuelType]}</p><p className="mt-1 text-xs font-bold text-teal-700">{assignedUnitByVehicleId.get(vehicle.id) || "호차 미배정"}</p></div>)}</div>
-            {canManage ? <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-2">
-              <input aria-label="차량명" className="min-h-11 rounded-lg border border-slate-200 px-3" onChange={(event) => setVehicleDraft({ ...vehicleDraft, name: event.target.value })} placeholder="차량명" value={vehicleDraft.name} />
-              <input aria-label="차량번호" className="min-h-11 rounded-lg border border-slate-200 px-3" onChange={(event) => setVehicleDraft({ ...vehicleDraft, plateNumber: event.target.value })} placeholder="번호판" value={vehicleDraft.plateNumber} />
-              <select aria-label="연료" className="min-h-11 rounded-lg border border-slate-200 bg-white px-3" onChange={(event) => setVehicleDraft({ ...vehicleDraft, fuelType: event.target.value as VehicleMaster["fuelType"] })} value={vehicleDraft.fuelType}>{Object.entries(fuelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-              <button className="min-h-11 rounded-lg border border-teal-700 px-3 font-bold text-teal-800 disabled:opacity-50" disabled={saving || !vehicleDraft.name.trim() || !vehicleDraft.plateNumber.trim()} onClick={() => void createVehicle()} type="button"><Plus className="mr-1 inline h-4 w-4" />차량 등록</button>
+            {canManage ? <div className="mt-4 grid min-w-0 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-2">
+              <input aria-label="차량명" className="min-h-11 min-w-0 w-full rounded-lg border border-slate-200 px-3" onChange={(event) => setVehicleDraft({ ...vehicleDraft, name: event.target.value })} placeholder="차량명" value={vehicleDraft.name} />
+              <input aria-label="차량번호" className="min-h-11 min-w-0 w-full rounded-lg border border-slate-200 px-3" onChange={(event) => setVehicleDraft({ ...vehicleDraft, plateNumber: event.target.value })} placeholder="번호판" value={vehicleDraft.plateNumber} />
+              <select aria-label="연료" className="min-h-11 min-w-0 w-full rounded-lg border border-slate-200 bg-white px-3" onChange={(event) => setVehicleDraft({ ...vehicleDraft, fuelType: event.target.value as VehicleMaster["fuelType"] })} value={vehicleDraft.fuelType}>{Object.entries(fuelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+              <button className="min-h-11 min-w-0 w-full rounded-lg border border-teal-700 px-3 font-bold text-teal-800 disabled:opacity-50" disabled={saving || !vehicleDraft.name.trim() || !vehicleDraft.plateNumber.trim()} onClick={() => void createVehicle()} type="button"><Plus className="mr-1 inline h-4 w-4" />차량 등록</button>
             </div> : null}
           </div>
         </div>
