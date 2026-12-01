@@ -120,8 +120,8 @@ const orderNavigationGroup: CustomerNavigationGroup = {
     { active: "revenue", description: "매장 주문 링크 관리", href: "/revenue/pricing/links", icon: Store, label: "링크 관리", workspaceRoles: ["owner", "manager"] }
   ]
 };
-// 12/1 대표: 주문 관리에서 들어가는 출고 준비가 메뉴에 없음. 출고 준비 기능이 켜진 회사에서만, 페이지 권한(가격 관리자·영업)과 같게 보여 줍니다.
-const fulfillmentNavigationItem: CustomerNavigationItem = { active: "revenue", description: "배송일별 품목 합계·출처별 인쇄", href: "/orders/fulfillment", icon: Truck, label: "출고 준비", workspaceRoles: ["owner", "manager", "sales"] };
+// 12/1 대표: 주문 관리에서 들어가는 출고 준비가 메뉴에 없음. 출고 준비 기능이 켜진 회사에서만, 페이지 권한(가격 관리자·영업·기사, 대표 12/2 "PC 화면은 일단 다 열기")과 같게 보여 줍니다.
+const fulfillmentNavigationItem: CustomerNavigationItem = { active: "revenue", description: "배송일별 품목 합계·출처별 인쇄", href: "/orders/fulfillment", icon: Truck, label: "출고 준비", workspaceRoles: ["owner", "manager", "sales", "driver"] };
 
 export function getCustomerNavigationGroups(includeHoldModules = false, workspaceRole?: string, pricingEnabled = false, storeOrderingEnabled = false, newOrderCount?: number | "unavailable", orderFulfillmentEnabled = false) {
   const [today, sales, routes] = customerNavigationGroups;
