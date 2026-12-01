@@ -85,18 +85,36 @@ create or replace function public.offset_dual_partner_balance_v1(
   p_reason text,p_idempotency_key text,p_actor_user_id uuid,p_actor_name text
 ) returns setof public.partner_ledger_entries
 language plpgsql security invoker set search_path = '' as $$
-declare v_customer public.normalized_customers%rowtype; v_supplier public.product_suppliers%rowtype; v_row public.partner_ledger_entries%rowtype; v_receivable bigint; v_payable bigint;
+declare v_customer public.normalized_customers%rowtype; v_supplier public.product_suppliers%rowtype; v_row public.partner_ledger_entries%rowtype;
+  v_existing_customer public.partner_ledger_entries%rowtype; v_existing_supplier public.partner_ledger_entries%rowtype;
+  v_receivable bigint; v_payable bigint;
 begin
   if p_amount<=0 or nullif(btrim(p_reason),'') is null then raise exception 'offset amount and reason required'; end if;
-  perform pg_advisory_xact_lock(hashtextextended(p_company_id::text||':'||p_idempotency_key,0));
-  if exists(select 1 from public.partner_ledger_entries where company_id=p_company_id and idempotency_key=p_idempotency_key||':customer') then
-    return query select * from public.partner_ledger_entries where company_id=p_company_id and idempotency_key in (p_idempotency_key||':customer',p_idempotency_key||':supplier') order by idempotency_key; return;
+  if nullif(btrim(p_idempotency_key),'') is null then raise exception 'offset idempotency key required'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_company_id::text||':offset:'||p_idempotency_key,0));
+  select * into v_existing_customer from public.partner_ledger_entries where company_id=p_company_id and idempotency_key=p_idempotency_key||':customer';
+  select * into v_existing_supplier from public.partner_ledger_entries where company_id=p_company_id and idempotency_key=p_idempotency_key||':supplier';
+  if v_existing_customer.id is not null or v_existing_supplier.id is not null then
+    if v_existing_customer.id is null or v_existing_supplier.id is null
+      or v_existing_customer.partner_type<>'customer' or v_existing_customer.customer_id is distinct from p_customer_id
+      or v_existing_supplier.partner_type<>'supplier' or v_existing_supplier.supplier_id is distinct from p_supplier_id
+      or v_existing_customer.entry_type<>'adjustment' or v_existing_supplier.entry_type<>'adjustment'
+      or v_existing_customer.entry_date is distinct from p_entry_date or v_existing_supplier.entry_date is distinct from p_entry_date
+      or v_existing_customer.amount is distinct from -p_amount or v_existing_supplier.amount is distinct from -p_amount
+      or v_existing_customer.memo is distinct from btrim(p_reason) or v_existing_supplier.memo is distinct from btrim(p_reason)
+      or v_existing_customer.created_by_user_id is distinct from p_actor_user_id or v_existing_supplier.created_by_user_id is distinct from p_actor_user_id
+      or v_existing_customer.created_by_name is distinct from p_actor_name or v_existing_supplier.created_by_name is distinct from p_actor_name then
+      raise exception 'offset idempotency conflict';
+    end if;
+    return next v_existing_customer; return next v_existing_supplier; return;
   end if;
   select * into v_customer from public.normalized_customers where company_id=p_company_id and id=p_customer_id;
   select * into v_supplier from public.product_suppliers where company_id=p_company_id and id=p_supplier_id;
   if v_customer.id is null or v_supplier.id is null or v_supplier.linked_customer_id is distinct from p_customer_id
     or regexp_replace(coalesce(v_customer.business_registration_number,''),'\D','','g')<>regexp_replace(coalesce(v_supplier.business_number,''),'\D','','g')
     or coalesce(v_customer.sub_business_number,'')<>coalesce(v_supplier.sub_business_number,'') then raise exception 'offset dual partner mismatch'; end if;
+  -- 모든 원장 writer의 INSERT/UPDATE와 충돌하는 잠금 아래 두 잔액을 다시 읽는다.
+  lock table public.partner_ledger_entries in share row exclusive mode;
   select coalesce(sum(amount),0) into v_receivable from public.partner_ledger_entries where company_id=p_company_id and partner_type='customer' and customer_id=p_customer_id;
   select coalesce(sum(amount),0) into v_payable from public.partner_ledger_entries where company_id=p_company_id and partner_type='supplier' and supplier_id=p_supplier_id;
   if v_receivable<p_amount or v_payable<p_amount then raise exception 'offset exceeds partner balance'; end if;

@@ -38,6 +38,49 @@ do $$ begin assert (select count(*) from public.partner_ledger_entries where ide
 do $$ begin begin perform public.offset_dual_partner_balance_v1('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-0000000000b1',current_date,9999,'초과','offset-2',null,'PG17'); raise exception 'expected balance guard'; exception when others then assert sqlerrm='offset exceeds partner balance',sqlerrm; end; end $$;
 do $$ begin assert not has_function_privilege('anon','public.record_partner_payment_v2(uuid,text,uuid,date,bigint,text,text,uuid,text,text,uuid)','execute'); assert not has_function_privilege('authenticated','public.offset_dual_partner_balance_v1(uuid,uuid,uuid,date,bigint,text,text,uuid,text)','execute'); end $$;
 
+insert into public.normalized_customers values('00000000-0000-0000-0000-0000000000a2','00000000-0000-0000-0000-0000000000c1','5555555555','002');
+insert into public.product_suppliers values('00000000-0000-0000-0000-0000000000b2','00000000-0000-0000-0000-0000000000c1','5555555555','00000000-0000-0000-0000-0000000000a2','002');
+insert into public.partner_ledger_entries(company_id,partner_type,customer_id,entry_date,entry_type,amount,idempotency_key,created_by_name) values('00000000-0000-0000-0000-0000000000c1','customer','00000000-0000-0000-0000-0000000000a2',current_date,'sale',100,'sale-race','PG17');
+insert into public.partner_ledger_entries(company_id,partner_type,supplier_id,entry_date,entry_type,amount,idempotency_key,created_by_name) values('00000000-0000-0000-0000-0000000000c1','supplier','00000000-0000-0000-0000-0000000000b2',current_date,'purchase',100,'purchase-race','PG17');
+
+do $$ begin
+  begin perform public.offset_dual_partner_balance_v1('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000a2','00000000-0000-0000-0000-0000000000b2',current_date,2000,'겸업 상계','offset-1',null,'PG17'); raise exception 'expected partner conflict';
+  exception when others then assert sqlerrm='offset idempotency conflict',sqlerrm; end;
+  begin perform public.offset_dual_partner_balance_v1('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-0000000000b1',current_date,2001,'겸업 상계','offset-1',null,'PG17'); raise exception 'expected amount conflict';
+  exception when others then assert sqlerrm='offset idempotency conflict',sqlerrm; end;
+  begin perform public.offset_dual_partner_balance_v1('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-0000000000b1',current_date-1,2000,'겸업 상계','offset-1',null,'PG17'); raise exception 'expected date conflict';
+  exception when others then assert sqlerrm='offset idempotency conflict',sqlerrm; end;
+  begin perform public.offset_dual_partner_balance_v1('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-0000000000b1',current_date,2000,'바뀐 사유','offset-1',null,'PG17'); raise exception 'expected reason conflict';
+  exception when others then assert sqlerrm='offset idempotency conflict',sqlerrm; end;
+  assert (select count(*) from public.partner_ledger_entries where idempotency_key like 'offset-1:%')=2;
+end $$;
+
+create extension if not exists dblink;
+select dblink_connect('cx69_a','host=127.0.0.1 port='||current_setting('port')||' dbname='||current_database()||' user='||current_user||' application_name=cx69_a');
+select dblink_connect('cx69_b','host=127.0.0.1 port='||current_setting('port')||' dbname='||current_database()||' user='||current_user||' application_name=cx69_b');
+select dblink_exec('cx69_a','begin');
+select * from dblink('cx69_a',$q$select count(*) from public.offset_dual_partner_balance_v1('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000a2','00000000-0000-0000-0000-0000000000b2',current_date,80,'동시 상계','race-a',null,'PG17')$q$) as t(n bigint);
+select dblink_send_query('cx69_b',$q$select count(*) from public.offset_dual_partner_balance_v1('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000a2','00000000-0000-0000-0000-0000000000b2',current_date,80,'동시 상계','race-b',null,'PG17')$q$);
+do $$ begin
+  for i in 1..30 loop
+    exit when exists(select 1 from pg_stat_activity where application_name='cx69_b' and wait_event_type='Lock');
+    perform pg_sleep(0.1);
+  end loop;
+  assert exists(select 1 from pg_locks l join pg_stat_activity a on a.pid=l.pid
+    where a.application_name='cx69_b' and l.relation='public.partner_ledger_entries'::regclass and not l.granted), 'second offset did not wait for ledger writer lock';
+end $$;
+select dblink_exec('cx69_a','commit');
+select * from dblink_get_result('cx69_b',false) as t(n bigint);
+do $$ begin assert position('offset exceeds partner balance' in dblink_error_message('cx69_b'))>0; end $$;
+select dblink_disconnect('cx69_a');
+select dblink_disconnect('cx69_b');
+do $$ begin
+  assert (select count(*) from public.partner_ledger_entries where idempotency_key like 'race-a:%')=2;
+  assert (select count(*) from public.partner_ledger_entries where idempotency_key like 'race-b:%')=0;
+  assert (select sum(amount) from public.partner_ledger_entries where customer_id='00000000-0000-0000-0000-0000000000a2')=20;
+  assert (select sum(amount) from public.partner_ledger_entries where supplier_id='00000000-0000-0000-0000-0000000000b2')=20;
+end $$;
+
 \ir 2026-11-17-CX-69-partner-payments-offset.down.sql
 do $$ begin assert to_regprocedure('public.record_partner_payment_v2(uuid,text,uuid,date,bigint,text,text,uuid,text,text,uuid)') is null; end $$;
 \ir 2026-11-17-CX-69-partner-payments-offset.sql
