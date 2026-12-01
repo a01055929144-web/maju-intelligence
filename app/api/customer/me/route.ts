@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/auth";
 import { getWorkspaceCapabilities, workspaceRoleLabels, workspaceTypeLabels } from "@/lib/workspace";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { orderFulfillmentEnabled } from "@/lib/order-fulfillment-feature";
 import { getCompanySettings } from "@/lib/store";
 
 export async function GET(request: Request) {
@@ -31,6 +32,7 @@ export async function GET(request: Request) {
     features: {
       pricing: isFeatureEnabled("PRICING", session.companyId),
       storeOrdering: isFeatureEnabled("STORE_ORDERING", session.companyId),
+      orderFulfillment: orderFulfillmentEnabled(session.companyId),
       orderLiveUpdates: isFeatureEnabled("ORDER_LIVE_UPDATES", session.companyId)
     }
   });
