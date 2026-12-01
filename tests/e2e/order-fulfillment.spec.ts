@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 
 const companyId = "00000000-0000-4000-8000-000000000001";
 const items = [
-  { orderId: "00000000-0000-4000-8000-000000000101", customerName: "합성 동부 식당", deliveryDate: "2026-11-18", territory: "동부", vehicle: "1호차", requestMemo: "파손 주의", productId: "p1", productName: "양파", specification: "15kg", unit: "망", quantity: 3, marketPrice: false, trackingEnabled: true, supplierNames: [], mode: "inventory", supplier: "매입처 미등록" },
-  { orderId: "00000000-0000-4000-8000-000000000102", customerName: "합성 서부 식당", deliveryDate: "2026-11-18", territory: "서부", vehicle: "2호차", requestMemo: "", productId: "p2", productName: "꽃게", specification: "대", unit: "kg", quantity: 5, marketPrice: true, trackingEnabled: false, supplierNames: ["합성 수산"], mode: "market", supplier: "합성 수산" },
+  { orderId: "00000000-0000-4000-8000-000000000101", customerName: "합성 동부 식당", deliveryDate: "2026-11-18", territory: "동부", vehicle: "1호차", requestMemo: "파손 주의", productId: "p1", productName: "양파", specification: "15kg", unit: "망", quantity: 3, marketPrice: false, trackingEnabled: true, supplierNames: [], mode: "inventory", source: "app", supplier: "매입처 미등록" },
+  { orderId: "excel:b1:r1", customerName: "합성 서부 식당", deliveryDate: "2026-11-18", territory: "서부", vehicle: "2호차", requestMemo: "", productId: "p1", productName: "양파", specification: "15kg", unit: "망", quantity: 5, marketPrice: false, trackingEnabled: false, supplierNames: [], mode: "purchase", source: "excel", supplier: "매입처 미등록" },
 ];
 
 for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure and success without overflow at ${width}px`, async ({ page }, testInfo) => {
@@ -16,7 +16,7 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
     postCount += 1;
     const body = route.request().postDataJSON() as { companyId: string; orderIds: string[]; idempotencyKey: string };
     expect(body.companyId).toBe(companyId);
-    expect(body.orderIds).toEqual(items.map((item) => item.orderId));
+    expect(body.orderIds).toEqual([items[0].orderId]);
     expect(body.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
     if (postCount === 1) return route.fulfill({ status: 409, json: { message: "합성 재고 부족으로 출고하지 못했습니다." } });
     dispatched = true;
@@ -31,7 +31,10 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
   await expect(page.getByText("확인 필요 2건", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "주문 관리에서 확인" })).toHaveAttribute("href", `/orders?companyId=${companyId}`);
   await expect(page.getByRole("link", { name: "주문 관리로", exact: true })).toHaveAttribute("href", `/orders?companyId=${companyId}`);
-  await expect(page.getByText("양파 15kg", { exact: true })).toBeVisible();
+  await expect(page.getByText("양파 15kg", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("앱 주문 1줄 · 이카운트 엑셀 1줄", { exact: false })).toBeVisible();
+  await expect(page.getByText("앱 주문", { exact: true })).toBeVisible();
+  await expect(page.getByText("이카운트 엑셀", { exact: true })).toBeVisible();
   const dispatch = page.getByRole("button", { name: "출고 확정", exact: true });
   await expect(dispatch).toBeEnabled();
   await dispatch.click();
