@@ -120,3 +120,21 @@
 ## 관제탑이 할 일
 - PR 오면 CI 초록 확인 → 병합(Draft 해제 포함). SQL PR은 관제탑 검토(00방 없음) → 대표 승인 문구 요청 → 적용·기록.
 - 배포는 대표 "배포해"에 묶음으로.
+
+## 추가 (12/1 23:10, 관제탑)
+### 진행 상태
+CC29-01 #1621 · CC29-02 #1622(운영 DB 적용 22:38) · CC29-03 #1624 병합. 다음 CC29-04.
+
+### 배운 것 (다음 작업에 그대로 적용)
+- **PG17 시험은 ci.yml에 새 줄로 넣지 말고**, 같은 준비 상태를 쓰는 기존 시험 파일 안에 `\ir`로 잇는다(예: 주문 관련은 `tests/sql/store-order-one-per-day-cx157.pg17.test.sql`의 (8j) 다음). 로컬 PG17이 없으면 PR 본문에 "PG17 로컬 미실행"이라고 적는다.
+- CI e2e `purchase-cost-atomic-batch` 390px 1건이 가끔 실패한다(이번 변경과 무관하면 관제탑이 재실행). 직접 고치지 말 것.
+- PR 본문에 **바꾼 것 / 지킨 것 / 로컬 검증 / 막힌 점** 4칸.
+
+### CC29-08 보충
+- 고객사 알림 목록·주문 관리 배지에 `order_changed`(N3b, 운영 적용됨)를 "주문 변경"으로 표시. 배지는 `new_order` + `order_changed` 미처리 합계. 주문을 확인(처리)하면 그 주문의 두 알림 모두 처리됨(기존 `lib/store/07-company-notifications.ts` 주문 단위 처리 재사용).
+
+### CC29-12 웹 푸시 발송 연결 (O4b) — CC29-08 뒤
+- 사실: 운영 DB 큐(`order_push_subscriptions`·`order_push_deliveries`·`claim_order_web_push_v1`) 적용됨(12/1 18:03), 발송 입구 `app/api/cron/order-push/route.ts`(CRON_SECRET 확인)·`lib/order-push-sender.ts` 있음, Vercel Production에 `ORDER_PUSH_VAPID_*` 3개·`CRON_SECRET` 등록됨(12/1 22시대, 값 미확인·출력 금지). `vercel.json` 크론은 하루 1회 2개뿐.
+- 변경: `.github/workflows/order-push-cron.yml` — 5분마다 `curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://maju-intelligence.vercel.app/api/cron/order-push`(GitHub Secret `CRON_SECRET`는 대표 PC에서 `vercel env pull` 값으로 `gh secret set` — **값 출력 금지**, 이름만 보고). 실패 시 워크플로 실패로 남김(로그에 응답 본문 출력 금지).
+- 고객사 화면 "이 기기에서 새 주문 알림 받기"(`components/order-push-settings.tsx` 있음) 연결 확인 + 플래그 기본 OFF 유지.
+- 완료: 워크플로 PR + 시험(발송기 단위 시험은 기존 것 유지). 켜기·첫 발송 확인은 관제탑·대표.
