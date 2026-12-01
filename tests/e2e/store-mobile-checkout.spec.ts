@@ -4,6 +4,7 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   await page.setViewportSize({ width: 390, height: 844 });
   const payload = {
     mobileOrderPages: true,
+    mobileShellV2: true,
     store: {
       title: "합성 모바일 주문", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "서울 마포구 합성로 1 2층",
       version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true, nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05",
@@ -32,7 +33,7 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   await page.reload();
   await page.getByRole("button", { name: "주문하기", exact: true }).click();
   await page.getByRole("button", { name: "장바구니", exact: true }).click();
-  await expect(page.getByRole("region", { name: "장바구니" })).toContainText("합성 양파");
+  await expect(page.getByRole("dialog", { name: "장바구니" })).toContainText("합성 양파");
   await page.getByRole("button", { name: "주문 확인으로" }).click();
   await expect(page.getByRole("region", { name: "주문 확인" })).toContainText("서울 마포구 합성로 1 2층");
   await expect(page.getByRole("region", { name: "주문 확인" })).toContainText("합계 12,000원");
@@ -41,7 +42,7 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   await expect(page.getByRole("region", { name: "접수 완료" })).toContainText("12,000원");
   await page.getByRole("button", { name: "배송 현황 보기" }).click();
   await expect(page.getByRole("region", { name: "배송 확인" })).toContainText("CX153-ORDER-1");
-  await expect(page.getByRole("listitem", { current: "step" })).toHaveText("접수됨");
+  await expect(page.locator('li[aria-current="step"]')).toHaveText("접수됨");
   expect(submitted).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });

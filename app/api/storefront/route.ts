@@ -227,6 +227,7 @@ export async function POST(request: NextRequest) {
           (process.env.FEATURE_STORE_MOBILE_COMMON_COMPANY_IDS ?? "").split(",").some(id => id.trim() === store.companyId)
             ? { mobileCommon: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", store.companyId) ? { mobileOrderPages: true } : {}),
+        ...(orderMember && isFeatureEnabled("MOBILE_SHELL_V2", store.companyId) ? { mobileShellV2: true } : {}),
         ...(orderQuantityStepperEnabled(store.companyId) ? { quantityStepperEnabled: true } : {}),
         ...(orderMember && oneOrderPerDay ? { oneOrderPerDay: true } : {}),
         ...(memberManagement ? { memberManagement } : {}),

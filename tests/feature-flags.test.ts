@@ -64,9 +64,13 @@ describe("company pricing gates", () => {
 
   it("keeps the mobile store shell off and scoped to its company allowlist", () => {
     expect(isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", "company-a")).toBe(false);
+    expect(isFeatureEnabled("MOBILE_SHELL_V2", "company-a")).toBe(false);
     process.env.FEATURE_STORE_MOBILE_ORDER_PAGES_COMPANY_IDS = "company-a";
+    process.env.FEATURE_MOBILE_SHELL_V2_COMPANY_IDS = "company-a";
     expect(isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", "company-a")).toBe(true);
+    expect(isFeatureEnabled("MOBILE_SHELL_V2", "company-a")).toBe(true);
     expect(isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", "company-b")).toBe(false);
+    expect(isFeatureEnabled("MOBILE_SHELL_V2", "company-b")).toBe(false);
   });
 
   it("keeps one-order-per-day off until the CX-157 SQL is applied and a company is allowed", () => {

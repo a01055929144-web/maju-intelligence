@@ -71,6 +71,7 @@ type Response = { store: Store; orders: Order[]; preferences: Preference[]; oneO
   deliveryEdit?: { companyId: string; storeAccountId: string };
   mobileCommon?: boolean;
   mobileOrderPages?: boolean;
+  mobileShellV2?: boolean;
   quantityStepperEnabled?: boolean;
   historyPage: number; historyHasMore: boolean; message?: string };
 const won = formatWon;
@@ -571,6 +572,19 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <Button disabled={submitBlocked} className="min-h-[48px] w-full"
         onClick={() => void submit()}>{busy ? "저장 중" : confirmingAfterCutoff || confirmingPromotion ? "이전 주문 결과 확인" : editing ? "수정 저장" : "후결제로 주문 신청"}</Button>
   </>;
+  const mobileCart = <>
+    {existingLines}
+    {existingLines && selected.length > 0 && <p className="text-sm font-semibold text-slate-600">새로 담는 품목</p>}
+    {selected.length ? <ul className="divide-y rounded border bg-white px-3">{selected.map(line => <li className="space-y-2 py-3" key={line.key}>
+      <div className="flex justify-between gap-3"><span>{line.name} · {line.unit}</span><strong>{line.unitPrice === null ? "시가" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}</strong></div>
+      <div className="flex items-center justify-end gap-2"><QuantityStepButton aria-label={`${line.name} 수량 줄이기`} className="rounded" onStep={() => changeQuantity(line, -1)} repeatEnabled={quantityStepperEnabled} variant="outline">−</QuantityStepButton>
+        <span aria-label={`${line.name} 수량`} className="min-w-8 text-center">{cart[line.key]}</span>
+        <QuantityStepButton aria-label={`${line.name} 수량 늘리기`} className="rounded" onStep={() => changeQuantity(line, 1)} repeatEnabled={quantityStepperEnabled} variant="outline">＋</QuantityStepButton>
+        <button className="min-h-11 px-2 text-sm underline" onClick={() => setQuantity(line, 0)} type="button">삭제</button></div>
+    </li>)}</ul> : <EmptyState message="담은 품목이 없습니다." />}
+    {summary && <p className="text-right font-semibold">소계 <MoneyText value={summary.knownTotal} /></p>}
+    <Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button>
+  </>;
   return <main className="mx-auto min-h-dvh max-w-6xl bg-white pb-24 text-slate-900 md:pb-28">
     <header className="sticky top-0 z-10 border-b bg-white p-4 md:px-6">
       {(mobileOrder || legacyMobileOrder) && <button className="min-h-11 text-sm font-medium underline" type="button"
@@ -750,19 +764,11 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           orderDisabled={submitBlocked || !selected.length} total={pricesVisible && summary ? summary.knownTotal : null} />
       </>}
     </section>}
-    {mobileOrder && checkoutStep === "cart" && <section aria-label="장바구니" className="space-y-4 p-4">
+    {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet aboveBottomNav height="medium" mode="docked" onClose={() => setCheckoutStep("order")} title="장바구니">
+      <div className="space-y-4">{mobileCart}</div>
+    </BottomSheet> : mobileOrder && checkoutStep === "cart" && <section aria-label="장바구니" className="space-y-4 p-4">
       <h2 className="text-lg font-semibold">장바구니</h2>
-      {existingLines}
-      {existingLines && selected.length > 0 && <p className="text-sm font-semibold text-slate-600">새로 담는 품목</p>}
-      {selected.length ? <ul className="divide-y rounded border bg-white px-3">{selected.map(line => <li className="space-y-2 py-3" key={line.key}>
-        <div className="flex justify-between gap-3"><span>{line.name} · {line.unit}</span><strong>{line.unitPrice === null ? "시가" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}</strong></div>
-        <div className="flex items-center justify-end gap-2"><QuantityStepButton aria-label={`${line.name} 수량 줄이기`} className="rounded" onStep={() => changeQuantity(line, -1)} repeatEnabled={quantityStepperEnabled} variant="outline">−</QuantityStepButton>
-          <span aria-label={`${line.name} 수량`} className="min-w-8 text-center">{cart[line.key]}</span>
-          <QuantityStepButton aria-label={`${line.name} 수량 늘리기`} className="rounded" onStep={() => changeQuantity(line, 1)} repeatEnabled={quantityStepperEnabled} variant="outline">＋</QuantityStepButton>
-          <button className="min-h-11 px-2 text-sm underline" onClick={() => setQuantity(line, 0)} type="button">삭제</button></div>
-      </li>)}</ul> : <EmptyState message="담은 품목이 없습니다." />}
-      {summary && <p className="text-right font-semibold">소계 <MoneyText value={summary.knownTotal} /></p>}
-      <Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button>
+      {mobileCart}
     </section>}
     {mobileOrder && checkoutStep === "confirm" && <section aria-label="주문 확인" className="space-y-4 p-4">
       <h2 className="text-lg font-semibold">주문 확인</h2>
