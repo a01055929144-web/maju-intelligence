@@ -214,6 +214,8 @@ type SalesRouteMapWorkspaceProps = {
   readonly vehicleFuelTypes?: Record<string, "gasoline" | "diesel">;
   readonly vehicleMasterAvailable?: boolean;
   readonly vehicleMasterVehicles?: VehicleMaster[];
+  /** 거래처 배송차 선택지 = 활성 호차(저장 값 호차 이름, 표시 "호차 · 번호판"). 없으면 차량 마스터 이름을 그대로 씁니다. */
+  readonly routeUnitVehicleOptions?: { readonly labels: Readonly<Record<string, string>>; readonly names: readonly string[] };
 };
 
 
@@ -248,7 +250,7 @@ export const QUOTE_FOLLOW_UP_STATUS_FILTER = "__quote_follow_up";
 export const vehicleMarkerColors = ["#2563eb", "#059669", "#dc2626", "#7c3aed", "#ea580c", "#0891b2", "#be123c", "#4f46e5", "#16a34a", "#9333ea"];
 
 
-export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompanyId, churnRiskCustomers, companyName, distributorSales = false, documentEntry = { canCreateQuote: false, canCreateSheet: false }, holdModulesEnabled = false, initialCustomerId, initialLeadId, initialLeadType = "new", initialView = "map", leadDetailMode = "drawer", mapMarkers, orderLinkStatus = "off", routePlan, showOriginAddressBanner, staffInvitations = [], staffVehicleLocations = [], timelineHref, vehicleFuelTypes, vehicleMasterAvailable = false, vehicleMasterVehicles = [] }: SalesRouteMapWorkspaceProps & { readonly initialView?: WorkspaceView }) {
+export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompanyId, churnRiskCustomers, companyName, distributorSales = false, documentEntry = { canCreateQuote: false, canCreateSheet: false }, holdModulesEnabled = false, initialCustomerId, initialLeadId, initialLeadType = "new", initialView = "map", leadDetailMode = "drawer", mapMarkers, orderLinkStatus = "off", routePlan, showOriginAddressBanner, staffInvitations = [], staffVehicleLocations = [], timelineHref, vehicleFuelTypes, vehicleMasterAvailable = false, vehicleMasterVehicles = [], routeUnitVehicleOptions }: SalesRouteMapWorkspaceProps & { readonly initialView?: WorkspaceView }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   // 검색창은 원래 등록된 거래처 안에서만 찾았습니다. 아직 거래처로 등록하지 않은 주변 매장도
@@ -565,10 +567,14 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   // manualDrivers도 넘겨야 "새 담당자·배송차 추가"로 등록한, 아직 거래처가 없는 담당자가 빈 배송차로
   // 목록에 보입니다(2026-08-24 발견: 이전에는 manualVehicles만 반영되어 담당자만 추가하면 목록에
   // 나타나지 않는 버그가 있었음 — 삭제 기능을 테스트하다 발견).
+  // 호차가 등록된 회사는 거래처 배송차를 호차로 고릅니다(대표 12/1: "호차랑 차량 번호까지"). 기사 배송 완료도 호차 이름으로 맞춥니다.
   const activeVehicleMasterNames = useMemo(
-    () => vehicleMasterRecords.filter((vehicle) => vehicle.status === "active").map((vehicle) => vehicle.name),
-    [vehicleMasterRecords]
+    () => routeUnitVehicleOptions?.names.length
+      ? [...routeUnitVehicleOptions.names]
+      : vehicleMasterRecords.filter((vehicle) => vehicle.status === "active").map((vehicle) => vehicle.name),
+    [routeUnitVehicleOptions, vehicleMasterRecords]
   );
+  const vehicleOptionLabels = routeUnitVehicleOptions?.names.length ? routeUnitVehicleOptions.labels : undefined;
   const activeStaffNames = useMemo(
     () => Array.from(new Set(staffInvitations
       .filter((invitation) => invitation.status === "accepted")
@@ -2742,6 +2748,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                       }) : undefined}
                     onSave={(edit) => updateStore(previewStore.id, edit)}
                     store={previewStore}
+                    vehicleOptionLabels={vehicleOptionLabels}
                     vehicleOptions={vehicleNameOptions}
                   />
                 ) : null}
@@ -3110,6 +3117,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             }))
           }
           store={selectedStore}
+          vehicleOptionLabels={vehicleOptionLabels}
           vehicleOptions={vehicleNameOptions}
         />
       ) : null}
@@ -3119,6 +3127,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
           onClose={() => setQuickRegisterTarget(null)}
           onRegistered={() => router.refresh()}
           result={quickRegisterTarget}
+          vehicleOptionLabels={vehicleOptionLabels}
           vehicleOptions={vehicleNameOptions}
         />
       ) : null}
