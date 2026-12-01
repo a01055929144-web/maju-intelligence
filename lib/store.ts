@@ -2517,10 +2517,11 @@ export async function getCompanyStaffInvitations(companyId: string, options: { i
     )}&order=created_at.desc`
   ));
 
-  const invitations = rows.map(toStaffInvitation);
+  let invitations = rows.map(toStaffInvitation);
   // 실제 회사 가입 계정(company_members)은 살아 있지만 과거 정리 과정에서 초대 행이 없어진
   // 직원도 설정 화면에서 빠지지 않게 합칩니다. 배정 기준을 저장하면 updateStaffInvitation이
   // 정상 accepted 초대 행으로 복구하므로 라이브 위치와 담당자 연결도 다시 관리할 수 있습니다.
+  const membershipToday = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
   const activeMembers = await supabaseRequest<
     Array<{
       created_at?: string | null;
@@ -2529,10 +2530,18 @@ export async function getCompanyStaffInvitations(companyId: string, options: { i
       app_users: { name: string | null; phone: string | null; status: string | null } | null;
     }>
   >(
-    `company_members?select=user_id,role,created_at,app_users(name,phone,status)&company_id=eq.${encodeURIComponent(companyId)}&status=eq.active&order=created_at.desc`
-  ).catch(() => []);
+    `company_members?select=user_id,role,created_at,app_users(name,phone,status)&company_id=eq.${encodeURIComponent(companyId)}&status=eq.active&or=(membership_expires_at.is.null,membership_expires_at.gte.${membershipToday})&order=created_at.desc`
+  ).catch(() => null);
+  const activeMembersByUserId = new Map((activeMembers || []).map((member) => [member.user_id, member]));
+  if (activeMembers) {
+    invitations = invitations.filter((invitation) => invitation.status !== "accepted" || !invitation.acceptedBy || activeMembersByUserId.has(invitation.acceptedBy));
+    invitations.forEach((invitation) => {
+      const member = invitation.acceptedBy ? activeMembersByUserId.get(invitation.acceptedBy) : undefined;
+      if (member) invitation.employeeName = member.app_users?.name?.trim() || "이름 미등록 직원";
+    });
+  }
   const invitedUserIds = new Set(invitations.map((invitation) => invitation.acceptedBy).filter(Boolean));
-  activeMembers.forEach((member) => {
+  (activeMembers || []).forEach((member) => {
     if (!member.user_id || invitedUserIds.has(member.user_id) || member.app_users?.status === "inactive") return;
     invitations.push({
       acceptedBy: member.user_id,

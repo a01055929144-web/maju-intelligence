@@ -92,11 +92,9 @@ export function StaffManagementPanel({
   const [inviteVehicle, setInviteVehicle] = useState("");
   const [staffAccessByInvitationId, setStaffAccessByInvitationId] = useState<Record<string, StaffAccessRecord>>({});
   const [expandedId, setExpandedId] = useState("");
-  // 거래처에 실제 등록된 담당자명/배송차량 목록입니다. 화면에서 "+ 새 담당자/배송차 추가"로 입력한
-  // 이름은 거래처에 저장되는 값이 아니라 이 직원의 배정 기준(override)으로만 쓰이므로 서버에 다시
-  // 등록할 필요 없이 이 세션의 선택지 목록에만 더해서 바로 고를 수 있게 합니다.
-  const [managerChoices, setManagerChoices] = useState(managerOptions);
-  const [vehicleChoices, setVehicleChoices] = useState(vehicleOptions);
+  // 직원과 차량 설정에 등록된 값만 배정 선택지로 사용합니다.
+  const managerChoices = managerOptions;
+  const vehicleChoices = vehicleOptions;
   // 기본 4개(배송기사/영업직원/현장관리자/일반직원)는 권한 체계와 연결돼 있어 항상 고정으로
   // 제공되고, 회사가 직접 추가한 담당 업무 이름표만 이 상태로 관리됩니다(추가/삭제 가능).
   const [jobTitles, setJobTitles] = useState(initialJobTitles);
@@ -735,8 +733,6 @@ export function StaffManagementPanel({
                                 canEdit={canManageMembers}
                                 invitation={invitation}
                                 managerOptions={managerChoices}
-                                onAddManagerOption={(name) => setManagerChoices((current) => (current.includes(name) ? current : [...current, name].sort((a, b) => a.localeCompare(b, "ko"))))}
-                                onAddVehicleOption={(name) => setVehicleChoices((current) => (current.includes(name) ? current : [...current, name].sort((a, b) => a.localeCompare(b, "ko"))))}
                                 onSave={(patch) => saveAssignment(invitation, patch)}
                                 saving={savingId === invitation.id}
                                 vehicleOptions={vehicleChoices}
@@ -1033,8 +1029,6 @@ function StaffAssignmentEditor({
   canEdit,
   invitation,
   managerOptions,
-  onAddManagerOption,
-  onAddVehicleOption,
   onSave,
   saving,
   vehicleOptions
@@ -1042,8 +1036,6 @@ function StaffAssignmentEditor({
   canEdit: boolean;
   invitation: StaffInvitation;
   managerOptions: string[];
-  onAddManagerOption: (name: string) => void;
-  onAddVehicleOption: (name: string) => void;
   onSave: (patch: { employeeName: string; assignedManagerName: string; assignedVehicle: string }) => void;
   saving: boolean;
   vehicleOptions: string[];
@@ -1076,26 +1068,16 @@ function StaffAssignmentEditor({
         compact
         driverOptions={managerOptions}
         entityLabel="담당자"
-        onAddDriver={async (name) => {
-          const trimmed = name.trim();
-          if (!trimmed) return { ok: false, message: "담당자명을 입력하세요." };
-          onAddManagerOption(trimmed);
-          return { ok: true };
-        }}
         onChange={setManagerName}
+        settingsHref={null}
         value={managerName}
       /> : null}
       {invitation.status === "accepted" ? <DriverSelectField
         compact
         driverOptions={vehicleOptions}
         entityLabel="배송차량"
-        onAddDriver={async (name) => {
-          const trimmed = name.trim();
-          if (!trimmed) return { ok: false, message: "배송차량명을 입력하세요." };
-          onAddVehicleOption(trimmed);
-          return { ok: true };
-        }}
         onChange={setVehicle}
+        settingsHref={null}
         value={vehicle}
       /> : null}
       <Button

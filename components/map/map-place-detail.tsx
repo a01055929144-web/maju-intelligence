@@ -112,9 +112,7 @@ export function StoreQuickCard({
   driverOptions,
   headerOffsetPx,
   isInRoute,
-  onAddDriver,
   onAddToRoute,
-  onAddVehicle,
   onClose,
   onOpenDetail,
   onOpenQuote,
@@ -130,10 +128,8 @@ export function StoreQuickCard({
   readonly headerOffsetPx?: number;
   /** 경유 코스 탭에서만 전달됩니다 — 오늘 경유 선택에 이미 포함돼 있는지 여부. */
   readonly isInRoute?: boolean;
-  readonly onAddDriver?: (driverName: string, fuelType?: "gasoline" | "diesel") => Promise<{ ok: boolean; message?: string }>;
   /** "경유지 추가" 버튼. 지도 홈에서는 경유 코스 탭으로 이동시키는 콜백, 경유 코스 탭에서는 즉시 토글하는 콜백을 받습니다. */
   readonly onAddToRoute?: () => void;
-  readonly onAddVehicle?: (vehicleName: string) => Promise<{ ok: boolean; message?: string }>;
   readonly onClose: () => void;
   readonly onOpenDetail: () => void;
   readonly onOpenQuote?: (store: StoreRow) => void;
@@ -467,7 +463,6 @@ export function StoreQuickCard({
             <DriverSelectField
               compact
               driverOptions={driverOptions || []}
-              onAddDriver={onAddDriver}
               onChange={(value) => setDraft((current) => ({ ...current, deliveryDriver: value }))}
               value={draft.deliveryDriver}
             />
@@ -475,7 +470,6 @@ export function StoreQuickCard({
               compact
               driverOptions={vehicleOptions || []}
               entityLabel="배송차"
-              onAddDriver={onAddVehicle}
               onChange={(value) => setDraft((current) => ({ ...current, deliveryVehicleName: value }))}
               value={draft.deliveryVehicleName}
             />
@@ -640,8 +634,6 @@ export function StoreDetail({
   driverOptions,
   fuelPrices,
   history,
-  onAddDriver,
-  onAddVehicle,
   onClose,
   onClearHistory,
   onDeleteHistory,
@@ -656,8 +648,6 @@ export function StoreDetail({
   readonly driverOptions: string[];
   readonly fuelPrices: FuelPriceByType;
   readonly history: StoreHistoryItem[];
-  readonly onAddDriver: (driverName: string, fuelType?: "gasoline" | "diesel") => Promise<{ ok: boolean; message?: string }>;
-  readonly onAddVehicle: (vehicleName: string) => Promise<{ ok: boolean; message?: string }>;
   readonly onClose: () => void;
   readonly onClearHistory: (storeId: string) => void;
   readonly onDeleteHistory: (storeId: string, historyId: string) => void;
@@ -1018,14 +1008,13 @@ export function StoreDetail({
                   <InfoRow label="매출정보" value="거래원장 기준" />
                   <label className="grid gap-1.5 text-sm">
                     <span className="text-xs font-black text-slate-500">담당자</span>
-                    <DriverSelectField driverOptions={driverOptions} onAddDriver={onAddDriver} onChange={setDraftDeliveryDriver} value={draftDeliveryDriver} />
+                    <DriverSelectField driverOptions={driverOptions} onChange={setDraftDeliveryDriver} value={draftDeliveryDriver} />
                   </label>
                   <label className="grid gap-1.5 text-sm">
                     <span className="text-xs font-black text-slate-500">배송차</span>
                     <DriverSelectField
                       driverOptions={vehicleOptions}
                       entityLabel="배송차"
-                      onAddDriver={onAddVehicle}
                       onChange={setDraftDeliveryVehicleName}
                       value={draftDeliveryVehicleName}
                     />
