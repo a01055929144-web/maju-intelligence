@@ -10,17 +10,16 @@ import { GET } from "../app/api/customer/order-notification-count/route";
 const countRequest = () => new Request("https://app.example.test/api/customer/order-notification-count");
 const company = "00000000-0000-4000-8000-000000000001";
 beforeEach(() => { vi.resetAllMocks(); mocks.session.mockResolvedValue({ companyId: company, userId: "owner", workspaceRole: "owner" }); mocks.feature.mockReturnValue(true); mocks.enabled.mockReturnValue(true); mocks.request.mockResolvedValue([]); });
-it("uses submitted orders for initial and reopened counts, unaffected by processed notification history", async () => {
-  const orders = [{ id: "reopened", status: "submitted" }, { id: "confirmed", status: "received" }];
+it("uses unprocessed company notifications so order management and the badge share one state", async () => {
+  const notifications = [{ id: "new", processed_at: null }, { id: "confirmed", processed_at: "2026-12-01T00:00:00Z" }];
   mocks.request.mockImplementation(async (path: string) => {
     if (path.startsWith("store_order_change_events?")) return [];
-    expect(path).toBe("store_orders?select=id&company_id=eq." + company + "&status=eq.submitted&limit=100");
-    return orders.filter(order => order.status === "submitted");
+    expect(path).toBe("company_notifications?select=id&company_id=eq." + company + "&notification_type=eq.new_order&processed_at=is.null&limit=100");
+    return notifications.filter(notification => !notification.processed_at);
   });
   const response = await GET(countRequest()); expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(await response.json()).toEqual({ count: 1, liveUpdates: true });
-  orders[0].status = "received"; expect(await (await GET(countRequest())).json()).toMatchObject({ count: 0 });
-  orders[0].status = "submitted"; expect(await (await GET(countRequest())).json()).toMatchObject({ count: 1 });
+  notifications[0].processed_at = "2026-12-01T00:01:00Z"; expect(await (await GET(countRequest())).json()).toMatchObject({ count: 0 });
   expect(mocks.request.mock.calls.every(call => call.length === 1)).toBe(true);
 });
 it("caps counts without returning identifiers or changing any row", async () => {
@@ -39,9 +38,9 @@ it("preserves sales access, uses authenticated company and exposes failure inste
   expect((await GET(countRequest())).status).toBe(200); expect(mocks.request.mock.calls[0][0]).toContain("company_id=eq.other-company");
   mocks.request.mockRejectedValueOnce(new Error("offline")); expect((await GET(countRequest())).status).toBe(503);
 });
-it("includes app and link orders once from submitted orders, with scoped names and only five recent rows", async () => {
+it("lists new-order notifications once, with scoped names and only five recent rows", async () => {
   const rows = Array.from({ length: 7 }, (_, index) => ({ id: `order-${index}`, customer_id: `customer-${index}`,
-    submitted_at: "2026-11-30T00:00:00Z", updated_at: "2026-11-30T01:00:00Z" }));
+    created_at: "2026-12-01T01:00:00Z", read_at: null, processed_at: null }));
   mocks.request.mockImplementation(async (path: string) => {
     if (path.startsWith("store_order_change_events?")) return [];
     expect(path).toContain(`company_id=eq.${company}`);
@@ -50,15 +49,16 @@ it("includes app and link orders once from submitted orders, with scoped names a
       expect(path).not.toContain("customer-5");
       return [{ id: "customer-0", customer_name: "합성 앱 매장" }];
     }
-    expect(path).toContain("status=eq.submitted");
-    expect(path).toContain("order=updated_at.desc,id.desc");
-    expect(path).not.toMatch(/company_notifications|link_id=|store_account_id=/);
+    expect(path).toContain("notification_type=eq.new_order");
+    expect(path).toContain("processed_at=is.null");
+    expect(path).toContain("order=created_at.desc,id.desc");
+    expect(path).not.toMatch(/store_orders|link_id=|store_account_id=/);
     return rows;
   });
   const response = await GET(new Request("https://app.example.test/api/customer/order-notification-count?includeOrders=1&companyId=foreign"));
   const body = await response.json();
   expect(body.count).toBe(7); expect(body.orders).toHaveLength(5);
-  expect(body.orders[0]).toEqual({ id: "order-0", notificationType: "new_order", subject: "합성 앱 매장", createdAt: "2026-11-30T01:00:00Z" });
+  expect(body.orders[0]).toEqual({ id: "order-0", notificationType: "new_order", subject: "합성 앱 매장", createdAt: "2026-12-01T01:00:00Z", readAt: null, processedAt: null });
   expect(body.orders[1].subject).toBe("매장");
   expect(mocks.request.mock.calls.every(call => call.length === 1)).toBe(true);
 });
@@ -70,7 +70,7 @@ it("gates detailed rows and reports name lookup failures instead of pretending t
   mocks.request.mockImplementation(async (path: string) => {
     if (path.startsWith("store_order_change_events?")) return [];
     if (path.startsWith("normalized_customers?")) throw new Error("offline");
-    return [{ id: "order", customer_id: "customer" }];
+    return [{ id: "notification", customer_id: "customer", created_at: "2026-12-01T00:00:00Z", read_at: null, processed_at: null }];
   });
   expect((await GET(request)).status).toBe(503);
 });
