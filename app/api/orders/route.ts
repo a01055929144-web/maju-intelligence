@@ -14,6 +14,7 @@ import { orderListExportEnabled } from "@/lib/order-list-export-feature";
 import { isMissingColumnError } from "@/lib/store/00-supabase-helpers";
 import { completeDeliveryErrorMessage, customerAddErrorMessage } from "@/lib/pricing/store-order-error-message";
 import { orderLineRequestsEnabled } from "@/lib/order-line-requests-feature";
+import { readOrderDeliveryStatuses } from "@/application/delivery/order-delivery-status-read";
 
 export const dynamic = "force-dynamic";
 
@@ -207,6 +208,11 @@ export async function GET(request: NextRequest) {
         return new Map([...members, ...more].map((member) => [member.id, `${member.app_users?.name?.trim().slice(0, 80) || "이름 미등록"} · ${MEMBER_ROLE[member.role] || "구성원"}`]));
       })
       : undefined;
+    const deliveryStatuses = isFeatureEnabled("CUSTOMER_ORDER_DELIVERY_STATUS", scope)
+      ? await readOrderDeliveryStatuses(scope, items.filter((order) => order.status === "delivered" && order.delivery_date).map((order) => ({
+          customerId: order.customer_id, deliveryDate: order.delivery_date!, id: order.id, revision: order.revision,
+        }))).catch(() => new Map())
+      : new Map();
     const needsReview = new Set(pending.map((row) => row.id));
     const passwordSet = new Map(profiles.map((row) => [row.id, Boolean(row.store_profiles?.access_password_updated_at)]));
     const customerById = new Map(customers.map((customer) => [customer.id, customer]));
@@ -246,6 +252,7 @@ export async function GET(request: NextRequest) {
           submittedAt: order.submitted_at,
           updatedAt: order.updated_at,
           revision: order.revision,
+          ...(deliveryStatuses.has(order.id) ? { deliveryStatus: deliveryStatuses.get(order.id) } : {}),
           supplyAmount: order.taxable_supply + order.exempt_supply,
           taxAmount: order.tax_amount,
           ...(draftReceipt || erpEnabled ? {
