@@ -91,7 +91,7 @@ describe("customer navigation", () => {
     const on = hrefs(true);
     expect(on.indexOf("/orders/fulfillment")).toBe(on.indexOf("/orders") + 1);
     expect(hrefs(true, "sales")).toContain("/orders/fulfillment");
-    expect(hrefs(true, "driver")).not.toContain("/orders/fulfillment");
+    expect(hrefs(true, "driver")).toContain("/orders/fulfillment");
   });
 });
 
