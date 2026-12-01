@@ -1041,11 +1041,12 @@ export async function getAppUserLoginCredential(identifier: string): Promise<App
     `app_users?select=id,email,login_id,login_locked_until,name,password_hash,role,status,session_version,must_change_password&or=(login_id.eq.${encodeURIComponent(normalized)},email.eq.${encodeURIComponent(normalized)})&limit=1`
   ).catch(() => []);
   const row = rows[0];
-  if (!row?.login_id || !row.password_hash) return null;
+  if (!row?.password_hash) return null;
   return {
     email: row.email || "",
     id: row.id,
-    loginId: row.login_id,
+    // 전환 기간에는 아직 login_id를 발급받지 않은 기존 이메일 계정도 잠그지 않습니다.
+    loginId: row.login_id || row.email || normalized,
     loginLockedUntil: row.login_locked_until || undefined,
     mustChangePassword: Boolean(row.must_change_password),
     name: row.name,

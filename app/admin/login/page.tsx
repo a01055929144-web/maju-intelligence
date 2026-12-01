@@ -58,7 +58,7 @@ export default function AdminLoginPage() {
         <CardContent>
           <form className="space-y-4" onSubmit={handleSubmit}>
             <label className="space-y-1.5">
-              <span className="text-xs font-bold text-muted-foreground">{accountLoginEnabled ? "아이디" : "이메일"}</span>
+              <span className="text-xs font-bold text-muted-foreground">{accountLoginEnabled ? "아이디 또는 이메일" : "이메일"}</span>
               <input
                 autoComplete="username"
                 className="h-11 w-full rounded-lg border border-input bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
