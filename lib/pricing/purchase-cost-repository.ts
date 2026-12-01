@@ -28,7 +28,7 @@ async function patchOne(path: string, body: Row) {
   if (rows.length !== 1) throw new Error("다른 사용자가 매입가를 바꿨습니다. 새로고침 후 다시 시도해 주세요.");
 }
 
-export const purchaseCostRepository: PurchaseCostRepository = {
+export const purchaseCostRepository = {
   async list(companyId) {
     const dated = purchaseDateEnabled(companyId);
     const [catalog, matches, supplierProducts, suppliers] = await Promise.all([
@@ -135,4 +135,4 @@ export const purchaseCostRepository: PurchaseCostRepository = {
       throw new Error(`${error instanceof Error ? error.message : "저장 실패"}${failed.length ? ` · 자동 복구 실패(${failed.join(", ")}). 해당 상품을 확인해 주세요.` : " · 변경 전 값으로 복구했습니다."}`);
     }
   },
-};
+} satisfies PurchaseCostRepository;
