@@ -23,12 +23,14 @@ export function QuickRegisterDrawer({
   onClose,
   onRegistered,
   result,
+  vehicleOptionLabels,
   vehicleOptions
 }: {
   driverOptions?: string[];
   onClose: () => void;
   onRegistered: () => void;
   result: ExternalBusinessResult;
+  vehicleOptionLabels?: Readonly<Record<string, string>>;
   vehicleOptions?: string[];
 }) {
   const [customerName, setCustomerName] = useState(result.name);
@@ -183,6 +185,7 @@ export function QuickRegisterDrawer({
                   <DriverSelectField
                     driverOptions={vehicleOptions || []}
                     entityLabel="배송차"
+                    optionLabels={vehicleOptionLabels}
                     onChange={setDeliveryVehicle}
                     value={deliveryVehicle}
                   />

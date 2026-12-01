@@ -11,4 +11,13 @@ describe("DriverSelectField", () => {
     expect(html).not.toContain("새 배송차 추가");
     expect(html).toContain("직원·차량 설정에서 추가");
   });
+
+  it("stores the route unit name but shows the unit with its plate number", () => {
+    const html = renderToStaticMarkup(<DriverSelectField driverOptions={["10호차", "2호차"]} entityLabel="배송차" onChange={() => undefined} optionLabels={{ "2호차": "2호차 · 00가0000" }} value="2호차" />);
+
+    expect(html).toContain('value="2호차"');
+    expect(html).toContain("2호차 · 00가0000");
+    expect(html).toContain(">10호차<");
+    expect(html.indexOf('value="2호차"')).toBeLessThan(html.indexOf('value="10호차"'));
+  });
 });

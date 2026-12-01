@@ -120,6 +120,7 @@ export function StoreQuickCard({
   onShowOnMap,
   store,
   variant = "floating",
+  vehicleOptionLabels,
   vehicleOptions
 }: {
   readonly driverOptions?: string[];
@@ -143,6 +144,7 @@ export function StoreQuickCard({
    * 안쪽에서 안전한 고정 여백만 사용해 옆 패널을 절대 침범하지 않습니다.
    */
   readonly variant?: "floating" | "grid";
+  readonly vehicleOptionLabels?: Readonly<Record<string, string>>;
   readonly vehicleOptions?: string[];
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -380,6 +382,7 @@ export function StoreQuickCard({
             <QuickCardAccessPhotoPreview customerId={store.id} />
           </div>
         ) : null}
+        {!isEditing ? <QuickCardDeliveryProofPreview customerId={store.id} /> : null}
         {!isEditing && isMemoEditing ? (
           <div className="mt-1.5 flex gap-1.5">
             <MessageSquareText className="mt-2 h-3 w-3 shrink-0 text-slate-400" />
@@ -470,6 +473,7 @@ export function StoreQuickCard({
               compact
               driverOptions={vehicleOptions || []}
               entityLabel="배송차"
+              optionLabels={vehicleOptionLabels}
               onChange={(value) => setDraft((current) => ({ ...current, deliveryVehicleName: value }))}
               value={draft.deliveryVehicleName}
             />
@@ -642,6 +646,7 @@ export function StoreDetail({
   onUpdateStore,
   onWriteHistory,
   store,
+  vehicleOptionLabels,
   vehicleOptions
 }: {
   readonly attachments: StoreAttachment;
@@ -660,6 +665,7 @@ export function StoreDetail({
   /** 거래 종료라 지도에서 숨겨진 거래처일 때만 전달 — "지도에 보기"를 누르면 호출. */
   readonly onShowOnMap?: () => void;
   readonly store: StoreRow;
+  readonly vehicleOptionLabels?: Readonly<Record<string, string>>;
   readonly vehicleOptions: string[];
 }) {
   const [detailTab, setDetailTab] = useState<"overview" | "delivery" | "sales" | "order" | "ledger">("overview");
@@ -1015,6 +1021,7 @@ export function StoreDetail({
                     <DriverSelectField
                       driverOptions={vehicleOptions}
                       entityLabel="배송차"
+                      optionLabels={vehicleOptionLabels}
                       onChange={setDraftDeliveryVehicleName}
                       value={draftDeliveryVehicleName}
                     />
@@ -1668,6 +1675,46 @@ function QuickCardAccessPhotoPreview({ customerId }: { readonly customerId: stri
         />
       ))}
     </div>
+  );
+}
+
+// 대표 12/1: 작은 카드에서도 배송 사진이 보여야 함. 상세와 같은 첨부 조회(캐시 공유)를 쓰고 최근 3장만(API가 최신순), 누르면 원본.
+function QuickCardDeliveryProofPreview({ customerId }: { readonly customerId: string }) {
+  const [items, setItems] = useState<LoadingPositionMediaItem[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCustomerOperationsAttachments(customerId).then((payload) => {
+      if (cancelled) return;
+      setItems(
+        (payload?.attachments || [])
+          .filter((item) => item.attachmentType === "delivery_proof" && !item.mimeType?.startsWith("video"))
+          .slice(0, 3)
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [customerId]);
+
+  if (!items.length) return null;
+
+  return (
+    <section aria-label="최근 배송 사진" className="mt-1.5 rounded-md bg-slate-50 px-2 py-1.5">
+      <p className="text-[11px] font-black text-slate-600">배송 사진 · {items[0].createdAt}</p>
+      <div className="mt-1 flex gap-1">
+        {items.map((item) => (
+          <a aria-label={`배송 사진 크게 보기 ${item.createdAt}`} href={item.fileUrl} key={item.id} rel="noreferrer" target="_blank">
+            <img
+              alt={item.title}
+              className="h-12 w-12 shrink-0 rounded object-cover ring-1 ring-inset ring-slate-200"
+              loading="lazy"
+              src={item.fileUrl}
+            />
+          </a>
+        ))}
+      </div>
+    </section>
   );
 }
 

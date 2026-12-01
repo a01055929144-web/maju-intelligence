@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { HomeSalesDashboard, isHomeTab } from "@/components/home-sales-dashboard";
 import { SalesRouteMapWorkspace } from "@/components/sales-route-map-workspace-loader";
+import { routeUnitVehicleOptions } from "@/domains/delivery/route-unit";
 import { buildSalesHomeSummary } from "@/application/analytics/sales-home-summary";
 import { loadTodayTaskCounts } from "@/application/dashboard/today-task-counts";
 import { loadTodayRouteOrderProjection } from "@/application/route/today-route-order-projection";
@@ -192,6 +193,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
           vehicleFuelTypes={vehicleFuelTypes}
           vehicleMasterAvailable={vehicleMasterResult.available}
           vehicleMasterVehicles={vehicleMasterResult.vehicles}
+          routeUnitVehicleOptions={routeUnitVehicleOptions(routeUnits)}
         />
       </section>
     </CustomerAppShell>

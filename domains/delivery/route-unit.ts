@@ -71,3 +71,15 @@ export function validateDeliveryRouteUnitInput(
   };
 }
 
+
+/** 거래처 "배송차" 선택지 = 활성 호차. 저장 값은 호차 이름(번호판이 바뀌어도 그대로), 표시는 "1호차 · 번호판". */
+export function routeUnitVehicleOptions(units: ReadonlyArray<Pick<DeliveryRouteUnit, "name" | "isActive" | "currentVehiclePlateNumber">>) {
+  const active = units.filter((unit) => unit.isActive && unit.name.trim());
+  const names = Array.from(new Set(active.map((unit) => unit.name.trim()))).sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
+  const labels: Record<string, string> = {};
+  for (const unit of active) {
+    const plate = unit.currentVehiclePlateNumber?.trim();
+    labels[unit.name.trim()] = plate ? `${unit.name.trim()} · ${plate}` : unit.name.trim();
+  }
+  return { labels, names };
+}

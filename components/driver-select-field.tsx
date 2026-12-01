@@ -16,6 +16,7 @@ export function DriverSelectField({
   driverOptions,
   entityLabel = "담당자",
   onChange,
+  optionLabels,
   settingsHref = "/dashboard/settings/staff",
   value
 }: {
@@ -23,10 +24,12 @@ export function DriverSelectField({
   readonly driverOptions: string[];
   readonly entityLabel?: string;
   readonly onChange: (value: string) => void;
+  /** 저장 값과 다른 표시 문구(예: 호차 "1호차" → "1호차 · 번호판"). 없으면 값을 그대로 보여 줍니다. */
+  readonly optionLabels?: Readonly<Record<string, string>>;
   readonly settingsHref?: string | null;
   readonly value: string;
 }) {
-  const options = Array.from(new Set(driverOptions.map((option) => option.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko"));
+  const options = Array.from(new Set(driverOptions.map((option) => option.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
   const isUnregistered = Boolean(value && !options.includes(value.trim()));
   const selectClassName = compact
     ? "h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-900 outline-none focus:border-teal-300"
@@ -37,7 +40,7 @@ export function DriverSelectField({
       <select className={selectClassName} onChange={(event) => onChange(event.target.value)} value={value}>
         <option value="">{entityLabel} 미지정</option>
         {isUnregistered ? <option value={value}>등록 안 됨: {value} — 다시 골라 주세요</option> : null}
-        {options.map((driver) => <option key={driver} value={driver}>{driver}</option>)}
+        {options.map((driver) => <option key={driver} value={driver}>{optionLabels?.[driver] || driver}</option>)}
       </select>
       {settingsHref ? (
         <Link className="inline-flex min-h-11 items-center text-xs font-bold text-teal-700 underline underline-offset-2" href={settingsHref}>
