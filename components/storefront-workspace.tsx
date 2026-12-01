@@ -26,6 +26,7 @@ import { MoneyText } from "./ui/mobile/money-text";
 import { Button } from "./ui/button";
 import { SearchInput } from "./ui/search-input";
 import { EmptyState, LoadingState } from "./ui/state";
+import { QuantityStepButton } from "./ui/quantity-step-button";
 import { publicSalesPriceDirection, type SalesPriceDirection } from "@/domains/pricing/storefront-price-direction";
 import { DELIVERY_CONFIRMATION_NOTICE } from "../domains/order/delivery-confirmation";
 import { deliveryBlockGuide, deliveryEligibilityMessage } from "../domains/order/delivery-eligibility";
@@ -70,6 +71,7 @@ type Response = { store: Store; orders: Order[]; preferences: Preference[]; oneO
   deliveryEdit?: { companyId: string; storeAccountId: string };
   mobileCommon?: boolean;
   mobileOrderPages?: boolean;
+  quantityStepperEnabled?: boolean;
   historyPage: number; historyHasMore: boolean; message?: string };
 const won = formatWon;
 /** CX-157: 같은 배송일 열린 주문에 합쳐진 결과. */
@@ -507,6 +509,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   }
   if (!store) return <main className="mx-auto max-w-6xl space-y-4 p-5">{portal}{storeLogin && <StoreKakaoLoginPanel access={storeLogin} />}{costAccess && <div id="store-costs"><h2 className="text-lg font-semibold">매장 원가관리</h2><StoreCostPanel access={costAccess} /></div>}{token ? retryLoad : !portal ? <p role="status">주문 링크 또는 담당자에게 받은 매장 전용 주소를 열어 주세요.</p> : null}</main>;
   const mobileOrder = data?.mobileOrderPages === true && !desktop && tab === "order" && !showCatalog;
+  const quantityStepperEnabled = data?.quantityStepperEnabled === true;
   const legacyMobileOrder = data?.mobileCommon === true && !data.mobileOrderPages && !desktop && tab === "order" && !showCatalog;
   const promotionInfo = (line: Product, retry = true) => {
     const state = pricesVisible && promotionState(line);
@@ -535,7 +538,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
             {pricesVisible && line.unitPrice !== null && !line.isMarketPrice && <span className="block text-xs text-slate-600" data-testid="cart-line-amount">{won(storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive)} × {cart[line.key]} = {won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}</span>}
             {line.endsOn && deliveryDate && line.endsOn < deliveryDate && <span className="block text-xs text-amber-800">행사는 {monthDayLabel(line.endsOn)}까지라 이 배송일에는 행사가가 적용되지 않을 수 있습니다.</span>}
             {line.productCutoff && <span className="block text-xs text-amber-800">{productCutoffLabel(line)}</span>}{promotionInfo(line)}</div>
-          <span className="flex shrink-0 items-center"><button aria-label={`${line.name} 장바구니 수량 덜기`} className="min-h-11 min-w-11 rounded border" disabled={busy} onClick={() => changeQuantity(line, -1)} type="button">−</button><button aria-label={`${line.name} 장바구니 수량 더하기`} className="min-h-11 min-w-11 rounded border" disabled={busy || productCutoffPassed(line)} onClick={() => changeQuantity(line, 1)} type="button">＋</button></span>
+          <span className="flex shrink-0 items-center"><QuantityStepButton aria-label={`${line.name} 장바구니 수량 덜기`} className="rounded" disabled={busy} onStep={() => changeQuantity(line, -1)} repeatEnabled={quantityStepperEnabled} variant="outline">−</QuantityStepButton><QuantityStepButton aria-label={`${line.name} 장바구니 수량 더하기`} className="rounded" disabled={busy || productCutoffPassed(line)} onStep={() => changeQuantity(line, 1)} repeatEnabled={quantityStepperEnabled} variant="outline">＋</QuantityStepButton></span>
           <button aria-label={`${line.name} 장바구니에서 빼기`} className="min-h-11 shrink-0 px-1 underline" disabled={busy} onClick={() => setQuantity(line, 0)} type="button">빼기</button>
         </li>)}</ul> : <p className="text-sm text-slate-500">담은 품목이 없습니다.</p>}
       {data?.orders[0] && !editing && <Button className="min-h-11 w-full" variant="outline" disabled={busy || !store.canOrder || !pricesReady}
@@ -686,6 +689,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           promotionInfo={data?.promotionAvailability && pricesVisible && !catalogMode ? line => promotionInfo(line, false) : undefined}
           pricesVisible={pricesVisible} catalogMode={catalogMode} preferences={preferences}
           marketNotice={store.marketPriceNotice} onQuantity={setQuantity} onPreference={changePreference}
+          quantityStepperEnabled={quantityStepperEnabled}
           productCutoffLabel={productCutoffLabel}
           settingsKey={`store-order:${store.companyName}:${store.customerName}`} />
       </div>}
@@ -718,9 +722,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
             {preferences.get(line.productId)?.isHidden ? "다시 표시" : "품목 숨기기"}</button>
         </div>}
         <div className="mt-3 flex items-center justify-end gap-2 md:mt-0">
-          <button disabled={busy} aria-label={`${line.name} 수량 줄이기`} className="min-h-[44px] min-w-[44px] rounded border" onClick={() => changeQuantity(line, -1)}>−</button>
+          <QuantityStepButton disabled={busy} aria-label={`${line.name} 수량 줄이기`} className="rounded" onStep={() => changeQuantity(line, -1)} repeatEnabled={quantityStepperEnabled} variant="outline">−</QuantityStepButton>
           <span aria-label={`${line.name} 수량`} className="min-w-8 text-center">{cart[line.key] || 0}</span>
-          <button disabled={busy || productCutoffPassed(line) || Boolean(promotionState(line) && (cart[line.key] ?? 0) >= maxQuantity(line))} aria-label={`${line.name} 수량 늘리기`} className="min-h-[44px] min-w-[44px] rounded border" onClick={() => changeQuantity(line, 1)}>＋</button>
+          <QuantityStepButton disabled={busy || productCutoffPassed(line) || Boolean(promotionState(line) && (cart[line.key] ?? 0) >= maxQuantity(line))} aria-label={`${line.name} 수량 늘리기`} className="rounded" onStep={() => changeQuantity(line, 1)} repeatEnabled={quantityStepperEnabled} variant="outline">＋</QuantityStepButton>
         </div>
       </li>)}</ul>}
       {catalogMode && catalog?.hasMore && <button className="min-h-[44px] w-full rounded border text-sm font-bold" disabled={busy} onClick={() => void moreCatalog()} type="button">상품 더 보기</button>}
@@ -752,9 +756,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {existingLines && selected.length > 0 && <p className="text-sm font-semibold text-slate-600">새로 담는 품목</p>}
       {selected.length ? <ul className="divide-y rounded border bg-white px-3">{selected.map(line => <li className="space-y-2 py-3" key={line.key}>
         <div className="flex justify-between gap-3"><span>{line.name} · {line.unit}</span><strong>{line.unitPrice === null ? "시가" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}</strong></div>
-        <div className="flex items-center justify-end gap-2"><button aria-label={`${line.name} 수량 줄이기`} className="min-h-11 min-w-11 rounded border" onClick={() => changeQuantity(line, -1)} type="button">−</button>
+        <div className="flex items-center justify-end gap-2"><QuantityStepButton aria-label={`${line.name} 수량 줄이기`} className="rounded" onStep={() => changeQuantity(line, -1)} repeatEnabled={quantityStepperEnabled} variant="outline">−</QuantityStepButton>
           <span aria-label={`${line.name} 수량`} className="min-w-8 text-center">{cart[line.key]}</span>
-          <button aria-label={`${line.name} 수량 늘리기`} className="min-h-11 min-w-11 rounded border" onClick={() => changeQuantity(line, 1)} type="button">＋</button>
+          <QuantityStepButton aria-label={`${line.name} 수량 늘리기`} className="rounded" onStep={() => changeQuantity(line, 1)} repeatEnabled={quantityStepperEnabled} variant="outline">＋</QuantityStepButton>
           <button className="min-h-11 px-2 text-sm underline" onClick={() => setQuantity(line, 0)} type="button">삭제</button></div>
       </li>)}</ul> : <EmptyState message="담은 품목이 없습니다." />}
       {summary && <p className="text-right font-semibold">소계 <MoneyText value={summary.knownTotal} /></p>}
@@ -858,7 +862,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   </main>;
 }
 
-function StoreOrderTable({ rows, companyName, cart, busy, pricesVisible, catalogMode, preferences, marketNotice, onQuantity, onPreference, settingsKey, promotionInfo, productCutoffLabel }: {
+function StoreOrderTable({ rows, companyName, cart, busy, pricesVisible, catalogMode, preferences, marketNotice, onQuantity, onPreference, quantityStepperEnabled, settingsKey, promotionInfo, productCutoffLabel }: {
   rows: Product[];
   companyName: string;
   cart: Record<string, number>;
@@ -869,6 +873,7 @@ function StoreOrderTable({ rows, companyName, cart, busy, pricesVisible, catalog
   marketNotice: string;
   onQuantity: (line: Product, value: number | null) => void;
   onPreference: (id: string, key: "isFavorite" | "isHidden") => Promise<void>;
+  quantityStepperEnabled: boolean;
   settingsKey: string;
   promotionInfo?: (line: Product) => ReactNode;
   productCutoffLabel: (line: Product) => string;
@@ -898,8 +903,8 @@ function StoreOrderTable({ rows, companyName, cart, busy, pricesVisible, catalog
     { key: "unit", label: "단위", width: 60, defaultHidden: true, value: line => line.unit },
     { key: "price", label: "단가", width: 110, align: "right", value: line => pricesVisible && line.unitPrice !== null ? storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive : null,
       render: line => !pricesVisible ? "확인 필요" : line.isMarketPrice ? <span title={marketNotice}>시가{line.recentDispatchPrice !== null && line.recentDispatchDate && <span className="block text-xs text-slate-500">최근 {line.recentDispatchDate.slice(5)} {won(line.recentDispatchPrice)}</span>}</span> : line.unitPrice === null ? "가격 문의" : <><span className="font-bold">{won(storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive)}</span><span className="block text-xs text-slate-500">{line.taxType === "exempt" ? "면세" : line.priceIncludesTax ? "과세 · 부가세 포함" : "과세 · 부가세 별도"}</span>{line.taxType === "taxable" && <span className="block text-xs text-slate-500" data-testid="price-basis">{storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).note}</span>}</> },
-    { key: "quantity", label: "수량", width: 95, align: "right", value: qty, total: true,
-      editor: { type: "number", ariaLabel: line => `${line.name} 수량`, min: 0, max: 100000, onChange: onQuantity, disabled: () => busy } },
+    { key: "quantity", label: "수량", width: quantityStepperEnabled ? 190 : 95, align: "right", value: qty, total: true,
+      editor: { type: "number", ariaLabel: line => `${line.name} 수량`, min: 0, max: 100000, onChange: onQuantity, disabled: () => busy, stepper: quantityStepperEnabled } },
     { key: "lineTotal", label: "합계", width: 112, align: "right", total: true, totalFormat: won,
       value: line => pricesVisible && line.unitPrice !== null ? storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, qty(line)) : null,
       render: line => !pricesVisible || !qty(line) ? "—" : line.isMarketPrice ? "배송 때 확정" : line.unitPrice === null ? "—" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, qty(line))) },
