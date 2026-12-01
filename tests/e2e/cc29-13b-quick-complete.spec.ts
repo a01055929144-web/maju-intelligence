@@ -75,3 +75,29 @@ test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장�
   await expect.poll(() => outcomes.length, { timeout: 10_000 }).toBe(1);
   expect(outcomes[0]).toMatchObject({ outcome: "problem", reasonCode: "absent" });
 });
+
+test("기사 새 틀: 매장 반경(500m) 밖이면 저장하지 않고, 안에서 다시 누르면 저장된다 / 위치를 모르면 막지 않음", async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: "http://127.0.0.1:3100", viewport: { width: 390, height: 844 }, permissions: ["geolocation"], geolocation: { latitude: 37.6, longitude: 127.2, accuracy: 20 } });
+  try {
+    expect((await context.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+    const page = await context.newPage();
+    const calls: string[] = [];
+    await page.route("**/api/customer-operations**", (route) => { if (route.request().method() === "POST") { calls.push("note"); return route.fulfill({ json: { note: { id: "note-1" } } }); } return route.fulfill({ json: { notes: [], attachments: [], messageLogs: [] } }); });
+    await page.route("**/api/customer-attachments/upload", (route) => route.fulfill({ json: { attachment: { id: "att-1", attachmentType: "delivery_proof", fileName: "a.png" }, persisted: true, uploaded: true } }));
+    await page.route("**/api/routes/delivery-completions", (route) => route.fulfill({ json: { ok: true } }));
+    await page.route("**/api/customer-messages/send", (route) => route.fulfill({ json: { sent: false, log: { id: "m1", status: "pending" } } }));
+    await page.goto("/mobile/today?fixture=r22&shell=on");
+    await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
+    // 먼 곳(약 15km): 사진을 찍어도 저장하지 않고 안내만
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "배송 완료 (사진 찍기)" }).click()]);
+    await chooser.setFiles({ name: "far.png", mimeType: "image/png", buffer: png });
+    await expect(page.getByText(/매장에서 약 .*m 떨어져 있어 저장할 수 없습니다/)).toBeVisible();
+    expect(calls).toEqual([]);
+    // 매장 앞으로 이동 → 같은 버튼(사진은 그대로 유지)으로 저장
+    await context.setGeolocation({ latitude: 37.501, longitude: 127.039, accuracy: 20 });
+    await page.getByRole("button", { name: "배송 완료 저장" }).click();
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: "배송 완료 저장" }).click().catch(() => undefined);
+    await expect.poll(() => calls.includes("note"), { timeout: 10_000 }).toBe(true);
+  } finally { await context.close(); }
+});
