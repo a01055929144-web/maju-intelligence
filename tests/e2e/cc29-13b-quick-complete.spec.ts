@@ -17,7 +17,11 @@ test("기사 새 틀: 배송 완료 버튼 → 사진 → 자동 저장, 문제 
 
   await page.goto("/mobile/today?fixture=r22&shell=on");
   await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
-  // 받은 수량 기본값은 주문 수량 그대로
+  // 다음 정류장 카드(파랑) · 받은 수량은 접혀 있고 [수량 다름]을 눌러야 펼쳐진다(값은 기본 = 주문 수량)
+  await expect(page.getByTestId("next-stop-card")).toHaveAttribute("data-state", "next");
+  await expect(page.getByTestId("next-stop-card")).toContainText("다음 정류장");
+  await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toBeHidden();
+  await page.getByText("수량 다름", { exact: false }).first().click();
   await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
 
   // 문제 배송 버튼은 자동 저장하지 않고 상태만 바꾼다
@@ -27,6 +31,15 @@ test("기사 새 틀: 배송 완료 버튼 → 사진 → 자동 저장, 문제 
   await expect(page.getByRole("button", { name: "문제 배송 저장" })).toBeVisible();
   await problem.getByRole("button", { name: "일부만" }).click();
   expect(calls).toEqual([]);
+
+  // [부재]는 품목·수량 입력 없이 사진 한 장으로 저장된다(저장은 사진을 찍은 뒤에만).
+  await problem.getByRole("button", { name: "부재" }).click();
+  await expect(problem.getByRole("button", { name: "부재" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "부재로 저장 (사진 찍기)" })).toBeVisible();
+  await expect(page.getByText("부재입니다. 사진 한 장만 찍으면 저장됩니다.")).toBeVisible();
+  expect(calls).toEqual([]);
+  await problem.getByRole("button", { name: "부재" }).click();
+  await expect(problem.getByRole("button", { name: "부재" })).toHaveAttribute("aria-pressed", "false");
 
   const complete = page.getByRole("button", { name: /^배송 완료 \(사진 찍기\)$/ });
   await expect(complete).toBeVisible();
@@ -44,4 +57,21 @@ test("기사 옛 틀: 슬라이더 그대로", async ({ page }) => {
   await page.goto("/mobile/today?fixture=r22&shell=off");
   await expect(page.getByText("밀어서 배송 완료", { exact: false }).first()).toBeVisible();
   await expect(page.getByRole("group", { name: "문제 배송" })).toHaveCount(0);
+});
+
+test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장되고 서버에 absent 로 간다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  const outcomes: Array<{ outcome?: string; reasonCode?: string }> = [];
+  await page.route("**/api/customer-operations**", (route) => route.request().method() === "POST" ? route.fulfill({ json: { note: { id: "note-1" } } }) : route.fulfill({ json: { notes: [], attachments: [], messageLogs: [] } }));
+  await page.route("**/api/customer-attachments/upload", (route) => route.fulfill({ json: { attachment: { id: "att-1", attachmentType: "delivery_proof", fileName: "a.png" }, persisted: true, uploaded: true } }));
+  await page.route("**/api/customer-messages/send", (route) => route.fulfill({ json: { sent: false, log: { id: "m1", status: "pending" } } }));
+  await page.route("**/api/mobile/driver-stop-outcomes", (route) => { outcomes.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true, status: "problem" } }); });
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
+  await page.getByRole("group", { name: "문제 배송" }).getByRole("button", { name: "부재" }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "부재로 저장 (사진 찍기)" }).click()]);
+  await chooser.setFiles({ name: "absent.png", mimeType: "image/png", buffer: png });
+  await expect.poll(() => outcomes.length, { timeout: 10_000 }).toBe(1);
+  expect(outcomes[0]).toMatchObject({ outcome: "problem", reasonCode: "absent" });
 });
