@@ -569,6 +569,13 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     () => vehicleMasterRecords.filter((vehicle) => vehicle.status === "active").map((vehicle) => vehicle.name),
     [vehicleMasterRecords]
   );
+  const activeStaffNames = useMemo(
+    () => Array.from(new Set(staffInvitations
+      .filter((invitation) => invitation.status === "accepted")
+      .map((invitation) => invitation.employeeName.trim())
+      .filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko")),
+    [staffInvitations]
+  );
   const baseDeliveryVehicles = useMemo(
     // storeEdits(개별 거래처에서 담당자·배송차를 바꾼 편집 내역)를 그룹핑 전에 먼저 반영해야, 편집
     // 직후 지도 필터(deliveryVehicleId)와 거래처 상세 화면이 같은 배송차를 가리킵니다. 2026-08-27
@@ -814,28 +821,9 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     }
   }
 
-  // 담당자와 별개로 거래처에 직접 지정된 배송차 이름들 + 아직 배정 전인 배송차(manualVehicles)를
-  // 합쳐, "배송차" 드롭다운에서 고를 수 있는 선택지 목록을 만듭니다.
   const vehicleNameOptions = useMemo(() => {
-    // 2026-09-07 피드백("배송차, 담당자 값들이 통일되지 않은 것 같아 확인해") 대응: 저장 시점에는
-    // trim()하지만(lib/store.ts의 upsertCustomerMaster), 그 전에 이미 앞뒤 공백이 섞여 저장된
-    // 기존 거래처 레코드가 있으면 눈에는 똑같아 보이는 배송차 이름이 서로 다른 옵션으로 두 번
-    // 나타납니다. trim() 기준으로 모아 이런 레거시 중복이 드롭다운에 갈라져 보이지 않게 합니다.
-    const names = new Set<string>();
-    allStores.forEach((store) => {
-      const trimmed = store.deliveryVehicleName?.trim();
-      if (trimmed) names.add(trimmed);
-    });
-    manualVehicles.forEach((name) => {
-      const trimmed = name.trim();
-      if (trimmed) names.add(trimmed);
-    });
-    activeVehicleMasterNames.forEach((name) => {
-      const trimmed = name.trim();
-      if (trimmed) names.add(trimmed);
-    });
-    return Array.from(names).sort();
-  }, [activeVehicleMasterNames, allStores, manualVehicles]);
+    return Array.from(new Set(activeVehicleMasterNames.map((name) => name.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko"));
+  }, [activeVehicleMasterNames]);
   const registeredStoreNames = useMemo(() => new Set(allStores.map((store) => store.name.trim().toLowerCase())), [allStores]);
   // 이미 거래처로 등록된 곳은 "미등록 매장" 목록에서 빼서 중복으로 보이지 않게 합니다.
   const unregisteredResults = useMemo(
@@ -1801,21 +1789,6 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     }
   }
 
-  /**
-   * 위 addManualDriver()는 "코스 계산용 배송차 그룹(담당자 기준)" 목록에 이름을 추가하는 함수이고,
-   * 이 함수는 그것과 별개로 거래처마다 독립적으로 지정할 수 있는 "배송차" 값(정식 명칭, 예: "냉동
-   * 1호차")을 드롭다운 제안 목록에 미리 추가해 두는 함수입니다. 담당자와 달리 서버에 별도로 저장할
-   * 부가 속성(연료 타입 등)이 없어 이 화면 전용 로컬 저장값만으로 충분합니다.
-   */
-  async function addManualVehicle(vehicleName: string): Promise<{ ok: boolean; message?: string }> {
-    const trimmed = vehicleName.trim();
-    if (!trimmed) return { ok: false, message: "배송차 이름을 입력하세요." };
-    if (vehicleNameOptions.includes(trimmed)) return { ok: false, message: "이미 등록된 배송차입니다." };
-
-    setManualVehicles((current) => (current.includes(trimmed) ? current : [...current, trimmed]));
-    return { ok: true };
-  }
-
   function toggleResultSelection(id: string) {
     setSelectedResultIds((current) => {
       const next = new Set(current);
@@ -2738,11 +2711,9 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                 ) : null}
                 {previewStore ? (
                   <StoreQuickCard
-                    driverOptions={deliveryDefaults.drivers}
+                    driverOptions={activeStaffNames}
                     onShowOnMap={hiddenOnMapHandler(previewStore)}
                     headerOffsetPx={mapHeaderHeightPx}
-                    onAddDriver={addManualDriver}
-                    onAddVehicle={addManualVehicle}
                     onAddToRoute={() => {
                       // 경유 코스 탭은 배송차가 지정돼야 경유 선택이 유지됩니다(미지정 상태에서 배송차를
                       // 고르면 그 차량 기본 목록으로 선택이 초기화되어 방금 추가한 거래처가 빠질 수 있음) —
@@ -2965,7 +2936,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       {activeView === "customers" ? (
         <CustomerDirectoryView
           dataRegistrationHref={dataRegistrationHref}
-          driverOptions={deliveryDefaults.drivers}
+          driverOptions={activeStaffNames}
           fuelPrices={fuelPrices}
           onSelectStore={setSelectedId}
           selectedStoreId={selectedId}
@@ -3097,12 +3068,10 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
           attachments={storeAttachments[selectedStore.id] || {}}
           locationNote={customerLocationNote(customerLocationState(selectedStore.id, unplacedCustomerIds, approximateCustomerIds))}
           onShowOnMap={hiddenOnMapHandler(selectedStore)}
-          driverOptions={deliveryDefaults.drivers}
+          driverOptions={activeStaffNames}
           fuelPrices={fuelPrices}
           history={storeHistories[selectedStore.id] || []}
           key={selectedStore.id}
-          onAddDriver={addManualDriver}
-          onAddVehicle={addManualVehicle}
           onClose={() => setSelectedId("")}
           onClearHistory={(storeId) =>
             setStoreHistories((current) => ({
@@ -3146,9 +3115,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       ) : null}
       {quickRegisterTarget ? (
         <QuickRegisterDrawer
-          driverOptions={deliveryDefaults.drivers}
-          onAddDriver={addManualDriver}
-          onAddVehicle={addManualVehicle}
+          driverOptions={activeStaffNames}
           onClose={() => setQuickRegisterTarget(null)}
           onRegistered={() => router.refresh()}
           result={quickRegisterTarget}

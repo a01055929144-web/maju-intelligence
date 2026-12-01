@@ -20,16 +20,12 @@ const CustomerAttachmentUploadPanel = dynamic(
 
 export function QuickRegisterDrawer({
   driverOptions,
-  onAddDriver,
-  onAddVehicle,
   onClose,
   onRegistered,
   result,
   vehicleOptions
 }: {
   driverOptions?: string[];
-  onAddDriver?: (driverName: string, fuelType?: "gasoline" | "diesel") => Promise<{ ok: boolean; message?: string }>;
-  onAddVehicle?: (vehicleName: string) => Promise<{ ok: boolean; message?: string }>;
   onClose: () => void;
   onRegistered: () => void;
   result: ExternalBusinessResult;
@@ -180,14 +176,13 @@ export function QuickRegisterDrawer({
               <div className="grid grid-cols-2 gap-2">
                 <label className="block space-y-1.5">
                   <span className="text-xs font-black text-slate-500">담당자</span>
-                  <DriverSelectField driverOptions={driverOptions || []} onAddDriver={onAddDriver} onChange={setDeliveryManager} value={deliveryManager} />
+                  <DriverSelectField driverOptions={driverOptions || []} onChange={setDeliveryManager} value={deliveryManager} />
                 </label>
                 <label className="block space-y-1.5">
                   <span className="text-xs font-black text-slate-500">배송차</span>
                   <DriverSelectField
                     driverOptions={vehicleOptions || []}
                     entityLabel="배송차"
-                    onAddDriver={onAddVehicle}
                     onChange={setDeliveryVehicle}
                     value={deliveryVehicle}
                   />
