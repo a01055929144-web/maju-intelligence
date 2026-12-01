@@ -1,5 +1,35 @@
 import { BarChart3, Boxes, Building2, CreditCard, Database, FileSpreadsheet, History, LayoutDashboard, LucideIcon, MapPinned, MessageSquareText, PackageSearch, Route, Settings, Store, Truck, Users } from "lucide-react";
 
+import { isMenuAllowed } from "../domains/organization/permission-gate";
+import type { RolePermissionKey } from "../domains/organization/role-settings";
+
+// 권한별 PC 메뉴(대표 12/2): 권한 설정이 켜진 사람은 이 표의 권한이 있는 메뉴만 보인다. 표에 없는 메뉴(홈 등)는 항상 보인다.
+const MENU_PERMISSIONS: Readonly<Record<string, RolePermissionKey | readonly RolePermissionKey[]>> = {
+  "/leads": "sales_leads_map",
+  "/revenue/contacts": "sales_leads_map",
+  "/map": ["sales_leads_map", "delivery_app"],
+  "/routes/today": "delivery_app",
+  "/map?view=history": "delivery_app",
+  "/dashboard/settings/company": "pc_access",
+  "/dashboard/settings/staff": "manage_staff_permissions",
+  "/": "export_data",
+  "/customers/data": "export_data",
+  "/settings/billing": "manage_staff_permissions",
+  "/revenue/pricing": "cost_prices",
+  "/revenue/pricing/catalog": "quotes_prices",
+  "/revenue/pricing/documents": "quotes_prices",
+  "/revenue/pricing/documents?tab=profile": "quotes_prices",
+  "/orders": "orders_fulfillment",
+  "/revenue/pricing/links": "orders_fulfillment",
+  "/orders/fulfillment": "orders_fulfillment",
+  "/revenue/products": "quotes_prices",
+  "/crm/timeline": ["customer_contacts", "sales_leads_map"],
+  "/purchasing/suppliers": "cost_prices",
+  "/operations/inventory": "vouchers_money",
+  "/operations/documents": "vouchers_money",
+  "/revenue/transactions": "vouchers_money"
+};
+
 export type CustomerWorkspaceKey =
   | "dashboard"
   | "customers-summary"
@@ -123,7 +153,7 @@ const orderNavigationGroup: CustomerNavigationGroup = {
 // 12/1 대표: 주문 관리에서 들어가는 출고 준비가 메뉴에 없음. 출고 준비 기능이 켜진 회사에서만, 페이지 권한(가격 관리자·영업·기사, 대표 12/2 "PC 화면은 일단 다 열기")과 같게 보여 줍니다.
 const fulfillmentNavigationItem: CustomerNavigationItem = { active: "revenue", description: "배송일별 품목 합계·출처별 인쇄", href: "/orders/fulfillment", icon: Truck, label: "출고 준비", workspaceRoles: ["owner", "manager", "sales", "driver"] };
 
-export function getCustomerNavigationGroups(includeHoldModules = false, workspaceRole?: string, pricingEnabled = false, storeOrderingEnabled = false, newOrderCount?: number | "unavailable", orderFulfillmentEnabled = false) {
+export function getCustomerNavigationGroups(includeHoldModules = false, workspaceRole?: string, pricingEnabled = false, storeOrderingEnabled = false, newOrderCount?: number | "unavailable", orderFulfillmentEnabled = false, rolePermissions?: readonly RolePermissionKey[]) {
   const [today, sales, routes] = customerNavigationGroups;
   const groups = [today, sales];
   if (pricingEnabled) groups.push(pricingNavigationGroup);
@@ -137,6 +167,14 @@ export function getCustomerNavigationGroups(includeHoldModules = false, workspac
     ...(includeHoldModules ? holdNavigationGroups[0].items : [])
   ];
   if (erpItems.length) groups.push({ label: "ERP", items: erpItems });
+  // 권한 설정이 켜진 사람: 권한이 기준(예전 직책 규칙은 쓰지 않는다). 하위 메뉴도 같은 규칙.
+  if (rolePermissions) {
+    const allowed = (item: CustomerNavigationItem) => isMenuAllowed(MENU_PERMISSIONS[item.href], rolePermissions);
+    return groups.map((group) => ({
+      ...group,
+      items: group.items.filter(allowed).map((item) => item.children ? { ...item, children: item.children.filter(allowed) } : item).filter((item) => !item.children || item.children.length > 0)
+    })).filter((group) => group.items.length > 0);
+  }
   if (!workspaceRole) return groups;
   return groups.map((group) => ({
     ...group,

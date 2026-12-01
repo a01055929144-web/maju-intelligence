@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { getRequestAuthScope } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest) {
   if (request.headers.get("origin") !== request.nextUrl.origin) return NextResponse.json({ message: "같은 화면에서 다시 시도해 주세요." }, { status: 403 });
   const auth = await getRequestAuthScope(request);
   const memberId = auth.ok ? auth.customerSession?.companyMemberId : undefined;
-  if (!auth.ok || !auth.companyId || !memberId || !auth.customerSession?.duties?.includes("delivery")) return NextResponse.json({ message: "배송 기사 권한이 필요합니다." }, { status: 401 });
+  if (!auth.ok || !auth.companyId || !memberId || !gateByPermission(auth.customerSession, "delivery_app", Boolean(auth.customerSession?.duties?.includes("delivery")), process.env.ROLE_PERMISSIONS_ENABLED === "true")) return NextResponse.json({ message: "배송 기사 권한이 필요합니다." }, { status: 401 });
   if (!isFeatureEnabled("DRIVER_RECEIPT_WORKFLOW", auth.companyId)) return NextResponse.json({ message: "기능이 열리지 않았습니다." }, { status: 404 });
   const body = await request.json().catch(() => null) as { stopId?: string; outcome?: "arrived" | "partial" | "problem"; reasonCode?: string; detail?: string; attachmentIds?: string[] } | null;
   const reasonOk = body?.outcome === "arrived" || Boolean((body?.outcome === "partial" || body?.outcome === "problem") && body.reasonCode && reasons[body.outcome].has(body.reasonCode));

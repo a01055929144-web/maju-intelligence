@@ -31,6 +31,8 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   const resolvedSearchParams = await searchParams;
   const session = await getCustomerSession();
   if (!session) redirect("/mobile/join");
+  // 권한 설정을 켠 사람이 "배송 앱" 권한 없이 배송 화면을 주소로 열면 영업 화면으로 보낸다(켜기 전에는 그대로).
+  if (session.rolePermissionGroup && !(session.rolePermissions ?? []).includes("delivery_app") && !session.routeUnitName?.trim()) redirect("/mobile/map");
 
   const deliveryOwner = isLegacyDeliveryOwner({
     assignedVehicle: session.assignedVehicle,
@@ -158,6 +160,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
         <MobileLegacyHashRedirect enabled={mobileShellV2} />
         <MobileDriverRouteWorkspace
           canAccessSales={!deliveryOwner}
+          rolePermissions={session.rolePermissionGroup ? session.rolePermissions : undefined}
           driverName={driverName}
           selectedStopId={selectedStop?.id}
           stops={todayStops.map((stop) => ({ address: stop.navigationAddress, completed: completedCustomerIds.has(stop.id), id: stop.id, name: stop.name, order: stop.order, point: stop.navigationPoint, region: stop.region }))}

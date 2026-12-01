@@ -17,16 +17,16 @@ export type RolePermissionKey = (typeof ROLE_PERMISSION_KEYS)[number];
 export type RoleGroupKey = "owner" | "manager" | "sales" | "delivery" | "field_sales" | "accounting";
 
 export const ROLE_PERMISSION_LABELS: Record<RolePermissionKey, string> = {
-  pc_access: "PC 화면 접근",
-  sales_leads_map: "영업 · 리드 · 지도",
-  quotes_prices: "견적서 · 단가표 작성",
-  cost_prices: "단가 · 매입가 보기",
-  orders_fulfillment: "주문관리 · 출고 준비",
-  delivery_app: "배송 앱",
-  vouchers_money: "매입 · 매출 · 입출금",
-  customer_contacts: "거래처 연락처 전체 보기",
-  manage_staff_permissions: "직원 · 권한 변경",
-  export_data: "엑셀 내려받기"
+  pc_access: "PC 화면",
+  sales_leads_map: "영업·지도·리드",
+  quotes_prices: "견적서·단가표",
+  cost_prices: "금액 보기(단가·매입가)",
+  orders_fulfillment: "주문·출고",
+  delivery_app: "배송 화면",
+  vouchers_money: "매출·매입·입출금",
+  customer_contacts: "거래처 연락처",
+  manage_staff_permissions: "직원·권한 변경",
+  export_data: "엑셀"
 };
 
 export const ROLE_GROUPS: Record<RoleGroupKey, { label: string; mobileOnly?: boolean; permissions: RolePermissionKey[] }> = {
