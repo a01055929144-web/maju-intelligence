@@ -1,5 +1,5 @@
 -- CX-69 입출금 · 연결 전표 · 역분개 · 겸업 상계 초안
--- 운영 DB 적용 금지: CX-64 business_document_payment_allocations 선행 적용과 별도 DB-APPROVED 필요.
+-- 운영 DB 적용 금지: N5/CX-64 적용 확인. CX-69은 별도 DB-APPROVED 필요.
 begin;
 
 alter table public.normalized_customers add column if not exists sub_business_number text;
@@ -12,27 +12,40 @@ create or replace function public.record_partner_payment_v2(
   p_document_id uuid default null
 ) returns public.partner_ledger_entries
 language plpgsql security invoker set search_path = '' as $$
-declare v_entry public.partner_ledger_entries%rowtype; v_document public.business_documents%rowtype;
+declare v_entry public.partner_ledger_entries%rowtype; v_document public.business_documents%rowtype; v_allocated bigint;
 begin
   if p_partner_type not in ('customer','supplier') then raise exception 'invalid partner type'; end if;
   if p_amount <= 0 then raise exception 'payment amount must be positive'; end if;
   if p_payment_method not in ('cash','bank','card') then raise exception 'invalid payment method'; end if;
   if nullif(btrim(p_idempotency_key),'') is null then raise exception 'payment idempotency key required'; end if;
+  -- 같은 회사의 같은 요청은 전표 확인과 원장 쓰기까지 직렬화한다.
+  perform pg_advisory_xact_lock(hashtextextended(p_company_id::text||':payment:'||p_idempotency_key,0));
   if p_document_id is not null then
-    select * into v_document from public.business_documents where company_id=p_company_id and id=p_document_id and status='confirmed';
+    select * into v_document from public.business_documents where company_id=p_company_id and id=p_document_id and status='confirmed' for update;
     if not found then raise exception 'payment document not found'; end if;
-    if (p_partner_type='customer' and v_document.customer_id is distinct from p_partner_id)
-      or (p_partner_type='supplier' and v_document.supplier_id is distinct from p_partner_id) then
+    if (p_partner_type='customer' and (v_document.document_type<>'sale' or v_document.customer_id is distinct from p_partner_id))
+      or (p_partner_type='supplier' and (v_document.document_type<>'purchase' or v_document.supplier_id is distinct from p_partner_id)) then
       raise exception 'payment document partner mismatch';
     end if;
   end if;
   select * into v_entry from public.partner_ledger_entries where company_id=p_company_id and idempotency_key=p_idempotency_key;
   if found then
     if v_entry.partner_type<>p_partner_type or coalesce(v_entry.customer_id,v_entry.supplier_id)<>p_partner_id
-      or v_entry.entry_date<>p_entry_date or v_entry.amount<>-p_amount or v_entry.payment_method<>p_payment_method then
+      or v_entry.entry_date<>p_entry_date or v_entry.amount<>-p_amount or v_entry.payment_method<>p_payment_method
+      or v_entry.entry_type<>(case when p_partner_type='customer' then 'receipt' else 'payment' end)
+      or v_entry.memo is distinct from nullif(btrim(p_memo),'')
+      or exists(select 1 from public.business_document_payment_allocations
+          where company_id=p_company_id and ledger_entry_id=v_entry.id and document_id is distinct from p_document_id)
+      or (p_document_id is not null and not exists(select 1 from public.business_document_payment_allocations
+          where company_id=p_company_id and ledger_entry_id=v_entry.id and document_id=p_document_id)) then
       raise exception 'payment idempotency conflict';
     end if;
     return v_entry;
+  end if;
+  if p_document_id is not null then
+    select coalesce(sum(allocated_amount),0) into v_allocated
+    from public.business_document_payment_allocations where company_id=p_company_id and document_id=p_document_id;
+    if v_allocated+p_amount>v_document.total_amount then raise exception 'payment exceeds document balance'; end if;
   end if;
   insert into public.partner_ledger_entries(company_id,partner_type,customer_id,supplier_id,entry_date,entry_type,amount,payment_method,idempotency_key,memo,created_by_user_id,created_by_name)
   values(p_company_id,p_partner_type,case when p_partner_type='customer' then p_partner_id end,case when p_partner_type='supplier' then p_partner_id end,p_entry_date,case when p_partner_type='customer' then 'receipt' else 'payment' end,-p_amount,p_payment_method,p_idempotency_key,nullif(btrim(p_memo),''),p_actor_user_id,p_actor_name)
@@ -55,11 +68,14 @@ begin
   select * into v_original from public.partner_ledger_entries where company_id=p_company_id and id=p_entry_id for update;
   if not found or v_original.entry_type not in ('receipt','payment') then raise exception 'payment entry not found'; end if;
   if nullif(btrim(p_reason),'') is null then raise exception 'payment reversal reason required'; end if;
+  -- N5 읽기 계약은 배분 행을 전액 수금으로 계산한다. 행 삭제는 감사 증거를 잃는다.
+  if exists(select 1 from public.business_document_payment_allocations where company_id=p_company_id and ledger_entry_id=p_entry_id) then
+    raise exception 'allocated payment reversal requires separate contract';
+  end if;
   if exists(select 1 from public.partner_ledger_entries where company_id=p_company_id and reverses_entry_id=p_entry_id) then raise exception 'payment already reversed'; end if;
   insert into public.partner_ledger_entries(company_id,partner_type,customer_id,supplier_id,entry_date,entry_type,amount,payment_method,idempotency_key,reverses_entry_id,memo,created_by_user_id,created_by_name)
   values(p_company_id,v_original.partner_type,v_original.customer_id,v_original.supplier_id,(clock_timestamp() at time zone 'Asia/Seoul')::date,'reversal',-v_original.amount,v_original.payment_method,p_idempotency_key,p_entry_id,btrim(p_reason),p_actor_user_id,p_actor_name)
   returning * into v_reversal;
-  delete from public.business_document_payment_allocations where company_id=p_company_id and ledger_entry_id=p_entry_id;
   return v_reversal;
 end;
 $$;
