@@ -3,7 +3,7 @@ import { getDefaultCompanyId, isProductionStoreConfigured, supabaseRequest } fro
 import { upsertCompany } from "./00-supabase-helpers";
 
 export async function getExcelMappingPreset(
-  uploadType: "customer-master" | "sales-analysis",
+  uploadType: "customer-master" | "sales-analysis" | "delivery-route",
   companyId?: string,
   presetName = "default"
 ): Promise<{ persisted: boolean; preset: ExcelMappingPreset | null }> {
@@ -17,7 +17,7 @@ export async function getExcelMappingPreset(
       erp_name: string | null;
       mapping: ColumnMapping | null;
       preset_name: string;
-      upload_type: "customer-master" | "sales-analysis";
+      upload_type: "customer-master" | "sales-analysis" | "delivery-route";
       updated_at: string;
     }>
   >(
@@ -48,7 +48,7 @@ export async function upsertExcelMappingPreset(input: {
   erpName?: string;
   mapping: ColumnMapping;
   presetName?: string;
-  uploadType: "customer-master" | "sales-analysis";
+  uploadType: "customer-master" | "sales-analysis" | "delivery-route";
 }): Promise<{ persisted: boolean; preset: ExcelMappingPreset }> {
   const companyId = input.companyId || getDefaultCompanyId();
   const presetName = input.presetName || "default";
@@ -70,7 +70,7 @@ export async function upsertExcelMappingPreset(input: {
       erp_name: string | null;
       mapping: ColumnMapping | null;
       preset_name: string;
-      upload_type: "customer-master" | "sales-analysis";
+      upload_type: "customer-master" | "sales-analysis" | "delivery-route";
       updated_at: string;
     }>
   >("excel_mapping_presets?on_conflict=company_id,upload_type,preset_name", {
@@ -106,7 +106,7 @@ export async function upsertExcelMappingPreset(input: {
 }
 
 export async function deleteExcelMappingPreset(
-  uploadType: "customer-master" | "sales-analysis",
+  uploadType: "customer-master" | "sales-analysis" | "delivery-route",
   companyId?: string,
   presetName = "default"
 ): Promise<{ persisted: boolean }> {

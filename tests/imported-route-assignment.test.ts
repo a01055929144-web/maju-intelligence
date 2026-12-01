@@ -68,4 +68,15 @@ describe("CX-162 imported delivery route assignment", () => {
     expect(result[0].items).toEqual([{ productKey: "onion", productName: "양파", quantity: 3, unit: "망" }]);
     expect(result[0].memos).toEqual(["원본 확인 필요"]);
   });
+
+  it("keeps one stop while grouping fake item-detail rows by ECOUNT document", () => {
+    const [stop] = assignImportedRowsToRoutes([
+      { rowKey: "a:1", customerId: "hong", deliveryDate: "2026-12-01", documentKey: "2026/12/01 -1", items: [{ productKey: "onion", productName: "가짜 양파", quantity: 1 }] },
+      { rowKey: "b:1", customerId: "hong", deliveryDate: "2026-12-01", documentKey: "2026/12/01 -2", items: [{ productKey: "potato", productName: "가짜 감자", quantity: 2 }] },
+    ], customers, routeUnits);
+    expect(stop.documents).toEqual([
+      { documentKey: "2026/12/01 -1", items: [{ productKey: "onion", productName: "가짜 양파", quantity: 1 }], summaryOnly: false },
+      { documentKey: "2026/12/01 -2", items: [{ productKey: "potato", productName: "가짜 감자", quantity: 2 }], summaryOnly: false },
+    ]);
+  });
 });
