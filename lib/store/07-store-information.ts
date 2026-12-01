@@ -1,7 +1,6 @@
 import "server-only";
 
 import { createCustomerAttachmentSignedUrl, supabaseRequest, supabaseStorageRequest } from "../store";
-import { encryptAccessPassword } from "./07-access-password-crypto";
 
 export type StoreInformation = {
   businessRegistrationNumber: string;
@@ -51,11 +50,8 @@ export async function updateStoreProfileInformation(storeProfileId: string, auth
 }
 
 export async function updateStoreProfileDeliveryInformation(storeProfileId: string, authUserId: string, changes: Record<string, string>, requestKey: string) {
-  // CX-71: 출입 비밀번호는 여기서 암호화한 봉투로만 DB에 보낸다(평문은 DB 함수가 거부). 키가 없으면 저장하지 않는다.
-  const { accessPassword, ...rest } = changes;
-  const p_changes = accessPassword ? { ...rest, accessPassword: encryptAccessPassword(accessPassword, storeProfileId) } : rest;
   return supabaseRequest<{ changedFields: string[]; alreadyApplied: boolean }>("rpc/update_store_profile_delivery_v1", { method: "POST", body: JSON.stringify({
-    p_store_profile: storeProfileId, p_auth_user: authUserId, p_changes, p_request_key: requestKey,
+    p_store_profile: storeProfileId, p_auth_user: authUserId, p_changes: changes, p_request_key: requestKey,
   }) });
 }
 

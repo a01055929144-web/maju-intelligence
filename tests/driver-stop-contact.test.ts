@@ -42,6 +42,23 @@ describe("driver stop contact", () => {
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
+  it("returns a phone-free preparing response only when the snapshot column is missing", async () => {
+    mocks.db.mockReset()
+      .mockResolvedValueOnce([{ customer_id: "customer-a", order_id: "order-a" }])
+      .mockRejectedValueOnce(new Error("PGRST204 Could not find the 'delivery_recipient_phone_snapshot' column of 'store_orders' in the schema cache"));
+    const response = await GET(request());
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ message: "연락처 준비 중" });
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it("does not hide unrelated order lookup failures", async () => {
+    mocks.db.mockReset()
+      .mockResolvedValueOnce([{ customer_id: "customer-a", order_id: "order-a" }])
+      .mockRejectedValueOnce(new Error("42703 column unrelated_column does not exist"));
+    await expect(GET(request())).rejects.toThrow("unrelated_column");
+  });
+
   it("records a tel request without claiming a completed call", async () => {
     mocks.db.mockReset().mockResolvedValueOnce([{ customer_id: "customer-a", order_id: "order-a" }]);
     expect((await POST(request("POST"))).status).toBe(200);

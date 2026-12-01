@@ -2,14 +2,12 @@ import {
   normalizeSensitiveAccessItem,
   normalizeSensitiveAccessWarning,
   isOwnerMembershipRole,
-  isOutsideSensitiveWorkSession,
   type SensitiveAccessItem,
   type SensitiveAccessLog,
   type SensitiveAccessLogFilters,
   type SensitiveAccessWarningCode
 } from "../../domains/organization/sensitive-access-log";
-import { legacyRoleToStaffAccess, normalizeStaffDuties, normalizeStaffPermissionRole } from "../../domains/organization/staff-access";
-import { canAccessAssignedCustomer, isCustomerOnTodayRouteForDriver, supabaseRequest, type CustomerAssignmentScope } from "../store";
+import { supabaseRequest } from "../store";
 
 type SensitiveAccessLogRow = {
   accessed_at: string;
@@ -121,97 +119,6 @@ export async function recordSensitiveAccessLog(input: {
     body: JSON.stringify([{ company_id: input.companyId, actor_user_id: input.actorUserId || null, actor_kind: actorKind, actor_name: input.actorName, actor_role: input.actorRole, store_id: input.storeId || null, store_name: input.storeName || null, item_type: input.item, device_label: input.deviceLabel || null, page_path: input.pagePath, warning_codes: input.warningCodes || [] }])
   });
   return true;
-}
-
-type RevealAccessPasswordResult =
-  | { status: "allowed"; value: string | null }
-  | { status: "forbidden" | "not_found" | "unauthorized" };
-
-function kstDayStartIso(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", { day: "2-digit", month: "2-digit", timeZone: "Asia/Seoul", year: "numeric" }).formatToParts(now);
-  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value;
-  return new Date(`${value("year")}-${value("month")}-${value("day")}T00:00:00+09:00`).toISOString();
-}
-
-export async function revealAccessPasswordForMember(input: {
-  actorName: string;
-  companyId: string;
-  customerId: string;
-  deviceLabel?: string;
-  driverNames: string[];
-  assignmentScope: CustomerAssignmentScope;
-  isLegacyOwner?: boolean;
-  userId?: string;
-}): Promise<RevealAccessPasswordResult> {
-  if (!sensitiveAccessLogsEnabled()) return { status: "forbidden" };
-
-  const members = input.userId ? await supabaseRequest<Array<{
-    duties: unknown;
-    id: string;
-    membership_expires_at: string | null;
-    permission_role: string | null;
-    role: string | null;
-  }>>(
-    `company_members?select=id,role,permission_role,duties,membership_expires_at&company_id=eq.${encodeURIComponent(input.companyId)}&user_id=eq.${encodeURIComponent(input.userId)}&status=eq.active&limit=1`
-  ) : [];
-  const member = members[0] || (input.isLegacyOwner && await isActiveSensitiveAccessActor(input)
-    ? { duties: ["sales", "delivery"], id: "", membership_expires_at: null, permission_role: "owner", role: "owner" }
-    : null);
-  if (!member) return { status: "unauthorized" };
-
-  const permissionRole = member.permission_role
-    ? normalizeStaffPermissionRole(member.permission_role)
-    : legacyRoleToStaffAccess(member.role).permissionRole;
-  const duties = member.permission_role ? normalizeStaffDuties(member.duties) : legacyRoleToStaffAccess(member.role).duties;
-  if (permissionRole === "temporary" && member.membership_expires_at && new Date(member.membership_expires_at).getTime() <= Date.now()) {
-    return { status: "unauthorized" };
-  }
-
-  const customers = await supabaseRequest<Array<{
-    access_password: string | null;
-    assigned_staff_member_id: string | null;
-    customer_name: string;
-    id: string;
-  }>>(
-    `normalized_customers?select=id,customer_name,access_password,assigned_staff_member_id&id=eq.${encodeURIComponent(input.customerId)}&company_id=eq.${encodeURIComponent(input.companyId)}&limit=1`
-  );
-  const customer = customers[0];
-  if (!customer) return { status: "not_found" };
-
-  const canOverrideAssignment = permissionRole === "owner" || permissionRole === "manager";
-  const [hasAssignmentAccess, hasTodayRouteAccess] = canOverrideAssignment
-    ? [true, false]
-    : await Promise.all([
-        canAccessAssignedCustomer(input.companyId, input.customerId, input.assignmentScope),
-        isCustomerOnTodayRouteForDriver(input.companyId, input.customerId, input.driverNames)
-      ]);
-  if (!canOverrideAssignment && (!duties.includes("delivery") || (!hasAssignmentAccess && !hasTodayRouteAccess))) return { status: "forbidden" };
-
-  const recentLogs = await supabaseRequest<Array<{ id: string }>>(
-    `sensitive_access_logs?select=id&company_id=eq.${encodeURIComponent(input.companyId)}&${input.userId ? `actor_user_id=eq.${encodeURIComponent(input.userId)}` : "actor_kind=eq.legacy_owner"}&accessed_at=gte.${encodeURIComponent(kstDayStartIso())}&limit=20`
-  );
-  const warningCodes: SensitiveAccessWarningCode[] = [];
-  if (canOverrideAssignment && customer.assigned_staff_member_id && customer.assigned_staff_member_id !== member.id) warningCodes.push("unassigned");
-  if (!canOverrideAssignment && hasTodayRouteAccess && !hasAssignmentAccess) warningCodes.push("unassigned");
-  if (isOutsideSensitiveWorkSession(permissionRole)) warningCodes.push("outside_work_session");
-  if (recentLogs.length >= 19) warningCodes.push("daily_20_plus");
-
-  // Fail closed: the value is returned only after the audit INSERT succeeds.
-  const recorded = await recordSensitiveAccessLog({
-    actorName: input.actorName,
-    actorKind: input.userId ? "app_user" : "legacy_owner",
-    actorRole: permissionRole,
-    actorUserId: input.userId,
-    companyId: input.companyId,
-    deviceLabel: input.deviceLabel,
-    item: "access_password",
-    pagePath: "/customers/[id]/sensitive/access-password/reveal",
-    storeId: customer.id,
-    storeName: customer.customer_name,
-    warningCodes
-  });
-  if (!recorded) return { status: "forbidden" };
-  return { status: "allowed", value: customer.access_password };
 }
 
 export async function hideSensitiveAccessLog(input: { actorName: string; actorUserId?: string; companyId: string; logId: string }) {

@@ -94,6 +94,14 @@ for (const width of [1440, 390]) {
   });
 }
 
+test("N4 스냅샷 열 적용 전에는 번호 대신 연락처 준비 중을 표시한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/mobile/driver-stop-contact?*", (route) => route.fulfill({ status: 503, json: { message: "연락처 준비 중" } }));
+  await page.goto("/mobile/today?fixture=r22");
+  await expect(page.getByRole("button", { name: "연락처 준비 중" })).toBeDisabled();
+});
+
 test("CX-108 부분 되돌리기는 실제 성공한 정류장만 대기로 돌린다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/mobile/driver-route-actions", async (route) => {
@@ -147,8 +155,10 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "010-1234-0001" }).click();
     expect(telRequested).toBe(true);
     await expect(page.getByText("출입 비밀번호")).toBeVisible();
+    await expect(page.getByText("후문 도착 전에 연락해 주세요.")).toBeVisible();
     await expect(page.getByText("깐양파 · 10kg")).toBeVisible();
     await expect(page.getByText("2망")).toBeVisible();
+    await expect(page.getByText("다음 정류장 없음")).toBeVisible();
     await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
 
     await page.getByRole("button", { name: "도착", exact: true }).click();

@@ -30,13 +30,14 @@ describe("today route order projection", () => {
     const projected = projectOrderRefsOntoExistingRoute(routePlan, orderRead, false, new Map([
       ["order-a", [{ productName: "양파", quantity: 2, unit: "망" }]],
       ["order-b", [{ productName: "대파", quantity: 1, specification: "1kg", unit: "단" }]]
-    ]));
+    ]), { requestMemosByOrderId: new Map([["order-a", "후문 도착 전에 연락"], ["order-b", "후문 도착 전에 연락"]]) });
     expect(projected.totalStops).toBe(1);
     expect(projected.groups[0].stops).toEqual([expect.objectContaining({
       id: "customer-a",
       deliveryDestination: { customerName: "기존 코스", address: "서울" },
       orderIds: ["order-a", "order-b"],
       orderLines: [{ productName: "양파", quantity: 2, unit: "망" }, { productName: "대파", quantity: 1, specification: "1kg", unit: "단" }],
+      orderRequestMemos: ["후문 도착 전에 연락"],
       orderRevisions: { "order-a": 2, "order-b": 3 },
       orderDeliveryDates: { "order-a": "2026-11-08", "order-b": "2026-11-08" }
     })]);
@@ -86,6 +87,7 @@ describe("today route order projection", () => {
     const result = await loadTodayRouteOrderProjection("company-a", routePlan, "2026-11-08", request);
     expect(result.status).toBe("ready");
     expect(request.mock.calls[0][0]).toContain("company_id=eq.company-a&delivery_date=lte.2026-11-08");
+    expect(request.mock.calls[0][0]).toContain("request_memo");
     expect(request.mock.calls[0][0]).toContain("store_order_lines(product_name,specification,sales_unit,quantity)");
     expect(request.mock.calls[0][0]).not.toContain("delivery_recipient_phone_snapshot");
   });

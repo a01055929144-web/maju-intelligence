@@ -35,23 +35,17 @@ describe("sensitive access log authorization", () => {
     expect(normalizeSensitiveAccessWarning("masked-secret")).toBeUndefined();
   });
 
-  it("keeps access-password reveal server-only, fail-closed, and non-cacheable", async () => {
+  it("keeps access-password plaintext out of customer staff screens", async () => {
     const { readFile } = await import("node:fs/promises");
-    const route = await readFile("app/api/customers/[id]/sensitive/access-password/reveal/route.ts", "utf8");
-    const store = await readFile("lib/store/07-sensitive-access-logs.ts", "utf8");
-    expect(route.indexOf("if (!sensitiveAccessLogsEnabled())")).toBeLessThan(route.indexOf("getCustomerSession()"));
-    expect(route).toContain('"Cache-Control": "no-store, private, max-age=0"');
-    expect(route).not.toContain("getAdminSession");
-    expect(store.indexOf("await recordSensitiveAccessLog({")).toBeLessThan(store.indexOf('return { status: "allowed", value: customer.access_password }'));
-    expect(store).toContain('input.actorUserId ? "app_user" : "legacy_owner"');
-    expect(store).toContain("actor_user_id: input.actorUserId || null");
+    const workspace = await readFile("components/map/map-place-detail.tsx", "utf8");
+    expect(workspace).not.toContain("/sensitive/access-password/reveal");
+    expect(workspace).toContain("당일 배정 기사만 확인");
   });
 
   it("records business-license and export access before returning a URL or file", async () => {
     const { readFile } = await import("node:fs/promises");
     const attachmentRoute = await readFile("app/api/customer-attachments/file/route.ts", "utf8");
     const exportRoute = await readFile("app/api/customer/security/sensitive-access-logs/export/route.ts", "utf8");
-    const revealStore = await readFile("lib/store/07-sensitive-access-logs.ts", "utf8");
     expect(attachmentRoute.indexOf("await recordSensitiveAccessLog({")).toBeLessThan(attachmentRoute.indexOf("createCustomerAttachmentSignedUrl(path)"));
     expect(attachmentRoute).toContain('item: "business_registration"');
     expect(attachmentRoute).toContain("!scope.customerSession || (!scope.customerSession.userId && scope.customerSession.workspaceRole !== \"owner\")");
@@ -62,9 +56,6 @@ describe("sensitive access log authorization", () => {
     expect(exportRoute).toContain('warningCodes: ["export"]');
     expect(exportRoute).toContain('status: 403');
     expect(exportRoute).toContain("for (let offset = 0; ; offset += pageSize)");
-    expect(revealStore).toContain("canAccessAssignedCustomer");
-    expect(revealStore).toContain("isCustomerOnTodayRouteForDriver");
-    expect(revealStore).toContain('warningCodes.push("unassigned")');
   });
 
   it("marks non-manager access outside the 06:00-22:00 KST operating window", () => {
@@ -80,7 +71,7 @@ describe("sensitive access log authorization", () => {
     const workspace = await readFile("components/map/map-place-detail.tsx", "utf8"); // M4b: 거래처 상세가 옮겨 간 파일
     expect(store).toContain("hasAccessPassword: Boolean(row.access_password)");
     expect(store).not.toContain("accessPassword: row.access_password");
-    expect(workspace).toContain("/sensitive/access-password/reveal");
+    expect(workspace).not.toContain("/sensitive/access-password/reveal");
     expect(workspace).not.toContain("showAccessPassword ? store.accessPassword");
   });
 });

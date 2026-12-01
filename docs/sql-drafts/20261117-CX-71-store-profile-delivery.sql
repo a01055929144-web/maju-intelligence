@@ -12,22 +12,13 @@ do $$ begin
   then raise exception 'cx71_already_applied'; end if;
 end $$;
 
--- 출입 비밀번호는 DB에 평문으로 두지 않는다. 서버가 AES-256-GCM으로 암호화한 봉투({v,k,iv,tag,ct})만 저장하고,
--- 키는 DB 밖(서버 환경 값)에만 있다. 형태가 다르면(평문 글자 포함) 거부한다.
-create function public.cx71_valid_access_cipher(p jsonb) returns boolean language sql immutable parallel safe as $$
-  select p is not null and jsonb_typeof(p) = 'object'
-    and p ?& array['v','k','iv','tag','ct'] and (p - array['v','k','iv','tag','ct']) = '{}'::jsonb
-    and p->>'v' = '1' and p->>'k' ~ '^[A-Za-z0-9_-]{1,64}$'
-    and p->>'iv' ~ '^[A-Za-z0-9+/]{16}$' and p->>'tag' ~ '^[A-Za-z0-9+/]{22}==$'
-    and p->>'ct' ~ '^[A-Za-z0-9+/]+={0,2}$' and length(p->>'ct') between 4 and 600
-$$;
-
 alter table public.store_profiles add column tax_invoice_email text
   check (tax_invoice_email is null or (length(tax_invoice_email) between 3 and 254 and tax_invoice_email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'));
 alter table public.store_profiles add column receive_method text
   check (receive_method is null or receive_method in ('door','inside','dawn'));
-alter table public.store_profiles add column access_password_cipher jsonb
-  check (access_password_cipher is null or public.cx71_valid_access_cipher(access_password_cipher));
+-- 대표 결정(2026-11-30): 암호화하지 않는다. service_role 전용 테이블 권한과 전용 읽기 함수로 노출을 제한한다.
+alter table public.store_profiles add column access_password text
+  check (access_password is null or length(access_password) between 1 and 100);
 alter table public.store_profiles add column access_password_updated_at timestamptz;
 
 -- Metadata only. Files remain in the existing private customer-attachments bucket.
@@ -85,9 +76,9 @@ begin
   if p_changes?'receiveMethod' and nullif(btrim(p_changes->>'receiveMethod'),'') is not null
     and btrim(p_changes->>'receiveMethod')<>all(array['door','inside','dawn'])
   then raise exception 'store_profile_receive_method_invalid'; end if;
-  -- 평문 글자는 받지 않는다: 서버가 암호화한 봉투만 통과.
-  if p_changes?'accessPassword' and not public.cx71_valid_access_cipher(p_changes->'accessPassword')
-  then raise exception 'store_profile_access_password_must_be_encrypted'; end if;
+  if p_changes?'accessPassword' and (jsonb_typeof(p_changes->'accessPassword')<>'string'
+    or length(p_changes->>'accessPassword') not between 1 and 100)
+  then raise exception 'store_profile_access_password_invalid'; end if;
 
   base_changes := p_changes - array['taxInvoiceEmail','receiveMethod','accessPassword'];
   perform public.update_store_profile_v1(p_store_profile,p_auth_user,base_changes,p_request_key||':base');
@@ -96,7 +87,7 @@ begin
   update public.store_profiles set
     tax_invoice_email=case when p_changes?'taxInvoiceEmail' then nullif(btrim(p_changes->>'taxInvoiceEmail'),'') else tax_invoice_email end,
     receive_method=case when p_changes?'receiveMethod' then nullif(btrim(p_changes->>'receiveMethod'),'') else receive_method end,
-    access_password_cipher=case when p_changes?'accessPassword' then p_changes->'accessPassword' else access_password_cipher end,
+    access_password=case when p_changes?'accessPassword' then p_changes->>'accessPassword' else access_password end,
     access_password_updated_at=case when p_changes?'accessPassword' then clock_timestamp() else access_password_updated_at end,
     updated_at=clock_timestamp()
     where id=p_store_profile returning * into profile;

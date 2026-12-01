@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope } from "@/lib/auth";
 import { recordSensitiveAccessLog } from "@/lib/store/07-sensitive-access-logs";
+import { isMissingColumnError } from "@/lib/store/00-supabase-helpers";
 import { supabaseRequest } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -32,9 +33,16 @@ async function audit(input: Awaited<ReturnType<typeof authorize>>, action: "reve
 export async function GET(request: NextRequest) {
   const access = await authorize(request);
   if ("status" in access) return NextResponse.json({ message: "배송 연락처를 볼 수 없습니다." }, { status: access.status });
-  const orders = await supabaseRequest<Array<{ delivery_recipient_phone_snapshot: string | null }>>(
-    `store_orders?select=delivery_recipient_phone_snapshot&id=eq.${encodeURIComponent(access.stop.order_id!)}&company_id=eq.${encodeURIComponent(access.auth.companyId!)}&customer_id=eq.${encodeURIComponent(access.stop.customer_id)}&limit=1`,
-  );
+  let orders: Array<{ delivery_recipient_phone_snapshot: string | null }>;
+  try {
+    orders = await supabaseRequest(
+      `store_orders?select=delivery_recipient_phone_snapshot&id=eq.${encodeURIComponent(access.stop.order_id!)}&company_id=eq.${encodeURIComponent(access.auth.companyId!)}&customer_id=eq.${encodeURIComponent(access.stop.customer_id)}&limit=1`,
+    );
+  } catch (error) {
+    if (isMissingColumnError(error) && String(error).includes("delivery_recipient_phone_snapshot"))
+      return NextResponse.json({ message: "연락처 준비 중" }, { status: 503 });
+    throw error;
+  }
   const phone = orders[0]?.delivery_recipient_phone_snapshot?.trim();
   if (!phone || !(await audit(access, "reveal"))) return NextResponse.json({ message: "배송 연락처를 볼 수 없습니다." }, { status: 404 });
   return NextResponse.json({ phone }, { headers: { "Cache-Control": "private, no-store" } });

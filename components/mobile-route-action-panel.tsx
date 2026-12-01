@@ -26,13 +26,15 @@ export function MobileRouteActionPanel({
   const [arrived, setArrived] = useState(false);
   const [savingArrival, setSavingArrival] = useState(false);
   const [phone, setPhone] = useState("");
+  const [phoneLabel, setPhoneLabel] = useState("연락처 확인 중");
 
   useEffect(() => {
     setPhone("");
+    setPhoneLabel("연락처 확인 중");
     if (!stopId) return;
     void fetch(`/api/mobile/driver-stop-contact?stopId=${encodeURIComponent(stopId)}`)
-      .then(async (response) => response.ok ? response.json() as Promise<{ phone: string }> : null)
-      .then((body) => setPhone(body?.phone || ""))
+      .then(async (response) => ({ body: await response.json() as { message?: string; phone?: string }, ok: response.ok }))
+      .then(({ body, ok }) => ok ? setPhone(body.phone || "") : setPhoneLabel(body.message || "연락처 확인 불가"))
       .catch(() => undefined);
   }, [stopId]);
 
@@ -90,7 +92,7 @@ export function MobileRouteActionPanel({
           type="button"
         >
           <Phone className="h-4 w-4" />
-          {phone || "연락처 확인 중"}
+          {phone || phoneLabel}
         </button>
         <button
           aria-label="주소 복사"
