@@ -88,7 +88,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         showHoldModules={showHoldModules}
         subtitle="신규 리드, 후속 연락, 방문과 배송 운영을 오늘 기준으로 정리합니다"
         title="홈"
-        userName={customerSession?.name || adminSession?.email || "관리자"}
+        userName={customerSession?.name || adminSession?.name}
         workspaceRole={customerSession?.workspaceRole}
       >
         <HomeSalesDashboard
@@ -163,7 +163,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       showHoldModules={showHoldModules}
       subtitle="거래처 위치, 배송차 배정, 경유 코스 계산을 지도에서 바로 처리합니다"
       title={initialView === "leads" ? "리드" : initialView === "course" ? "오늘 코스" : "지도 홈"}
-      userName={customerSession?.name || adminSession?.email || "관리자"}
+      userName={customerSession?.name || adminSession?.name}
       workspaceRole={customerSession?.workspaceRole}
     >
       <section className="mx-auto flex w-full max-w-[1760px] flex-col xl:h-full xl:min-h-0">

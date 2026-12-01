@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { CustomerAppShell } from "@/components/customer-app-shell";
-import { customerHasCapability, type CustomerSession } from "@/lib/auth";
+import { customerHasCapability, getCustomerOperationalName, type CustomerSession } from "@/lib/auth";
 import { MyAccountLoginCard } from "@/components/my-account-login-card";
 import { getAppUserLoginMethods } from "@/lib/store";
 import { isStorePriceVisibilityEnabled } from "@/lib/store/07-store-price-visibility-feature";
@@ -35,7 +35,7 @@ export async function SettingsShell({ accountStatus, activePath, children, sessi
   // 11/3: 내 계정 로그인 카드는 설정 탭 줄 위(회사 정보·영업 정보·직원 관리 공통).
   const loginMethods = session.userId ? await getAppUserLoginMethods(session.userId) : null;
   return (
-    <CustomerAppShell active={workspaceActive} companyName={session.companyName} rightAction={<Link className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50" href="/map"><ArrowLeft className="h-4 w-4" />지도</Link>} showHoldModules={showHoldModules} subtitle={subtitle} title={title} userName={session.operationalDisplayName || session.invitedEmployeeName || session.name} workspaceRole={session.workspaceRole}>
+    <CustomerAppShell active={workspaceActive} companyName={session.companyName} rightAction={<Link className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50" href="/map"><ArrowLeft className="h-4 w-4" />지도</Link>} showHoldModules={showHoldModules} subtitle={subtitle} title={title} userName={getCustomerOperationalName(session)} workspaceRole={session.workspaceRole}>
       <section className="mx-auto w-full min-w-0 max-w-[1560px] px-3 py-3 sm:px-4 sm:py-4">
         {loginMethods ? <div className="mb-4"><MyAccountLoginCard kakao={loginMethods.kakao} loginId={loginMethods.loginId} status={accountStatus} /></div> : null}
         <nav aria-label="회사 설정 페이지" className="maju-toolbar-scroll mb-4 flex items-center gap-1 overflow-x-auto border-b border-slate-200">

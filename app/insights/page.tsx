@@ -62,7 +62,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Pr
       previewCompanyId={preview ? companyId : undefined}
       subtitle="영업과 배송 기록을 직전 기간과 비교해 막힌 지점을 찾습니다."
       title="성과 대시보드"
-      userName={customerSession?.name || adminSession?.email || "관리자"}
+      userName={customerSession?.name || adminSession?.name}
       workspaceRole={customerSession?.workspaceRole}
     >
       <main className="w-full space-y-4 px-3 py-4 sm:px-5">

@@ -6,6 +6,7 @@ import { Building2, CreditCard, FileSpreadsheet, Home, MapPinned, ServerCog, Shi
 import { AppSidebar, type AppSidebarGroup } from "@/components/app-sidebar";
 import type { AdminSession } from "@/lib/auth";
 import { AdminLogoutButton } from "@/app/admin/logout-button";
+import { resolveDisplayName } from "@/lib/display-name";
 
 const adminNavigation: AppSidebarGroup[] = [
   {
@@ -28,10 +29,11 @@ export function AdminAppShell({ adminMapEnabled, adminStoresEnabled, children, s
   if (pathname === "/admin/login") return children;
   const navigation = adminNavigation.map((group) => ({ ...group, items: group.items.filter((item) =>
     (adminMapEnabled || item.active !== "map") && (adminStoresEnabled || item.active !== "stores")) }));
+  const displayName = resolveDisplayName({ loginId: session.loginId, name: session.name });
 
   return (
     <div className="maju-app-bg flex min-h-screen flex-col lg:flex-row">
-      <AppSidebar brand="MAJU 관리자" context={session.name} groups={navigation} homeHref="/admin" storageScope={session.userId || session.email} renderFooter={(collapsed) => <div className={collapsed ? "flex justify-center" : "flex items-center justify-between gap-2"}>{!collapsed ? <div className="min-w-0"><p className="truncate text-sm font-bold text-white">{session.name}</p><p className="truncate text-[11px] font-semibold text-white/60">{session.role}</p></div> : null}<AdminLogoutButton compact={collapsed} sidebar /></div>} variant="admin" />
+      <AppSidebar brand="MAJU 관리자" context={displayName} groups={navigation} homeHref="/admin" storageScope={session.userId || session.email} renderFooter={(collapsed) => <div className={collapsed ? "flex justify-center" : "flex items-center justify-between gap-2"}>{!collapsed ? <div className="min-w-0"><p className="truncate text-sm font-bold text-white">{displayName}</p><p className="truncate text-[11px] font-semibold text-white/60">{session.role}</p></div> : null}<AdminLogoutButton compact={collapsed} sidebar /></div>} variant="admin" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
