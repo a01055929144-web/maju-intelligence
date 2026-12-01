@@ -84,6 +84,20 @@ insert into public.business_document_payment_allocations(
   '00000000-0000-0000-0000-000000000021', 1000, 'PG17'
 );
 
+-- R23 N5: 매장 결제 현황의 회사·전표 범위와 입금 합계 읽기 계약.
+insert into public.business_documents(id, company_id, status, customer_id) values
+  ('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-0000000000c2', 'confirmed', '00000000-0000-0000-0000-0000000000a2');
+insert into public.partner_ledger_entries(id, company_id, entry_type, customer_id) values
+  ('00000000-0000-0000-0000-000000000024', '00000000-0000-0000-0000-0000000000c2', 'receipt', '00000000-0000-0000-0000-0000000000a2');
+insert into public.business_document_payment_allocations(company_id, document_id, ledger_entry_id, allocated_amount, created_by_name)
+values ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000024', 7000, 'PG17');
+do $$ begin
+  assert (select sum(allocated_amount) from public.business_document_payment_allocations
+    where company_id = '00000000-0000-0000-0000-0000000000c1'
+      and document_id = '00000000-0000-0000-0000-000000000002') = 1000,
+    'R23 N5 scoped payment read must exclude another company';
+end $$;
+
 do $$
 begin
   begin

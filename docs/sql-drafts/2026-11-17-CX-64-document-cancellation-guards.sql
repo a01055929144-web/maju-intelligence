@@ -1,6 +1,7 @@
 -- CX-64 초안 — 운영 DB 적용 금지. 대표 승인 뒤 컨트롤타워 적용 잠금이 있을 때만 별도 적용한다.
 -- 수금·지급은 현재 거래처 원장 단위라 전표별 연결이 없다. 이 표는 그 연결만 기록하고,
 -- 확정 반품 또는 수금·지급 배정이 남은 전표가 취소 상태로 바뀌는 것을 DB에서 막는다.
+-- R23 N5: 매장 후결제 현황은 이 표의 company_id/document_id/allocated_amount만 읽는다. 기능 플래그는 별도 승인 전 OFF.
 
 create table if not exists public.business_document_payment_allocations (
   id uuid primary key default gen_random_uuid(),
