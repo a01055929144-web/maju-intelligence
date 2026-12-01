@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+
+// CC29-13b ②: 새 틀의 [배송 완료]는 큰 버튼 하나 — 누르면 카메라(파일 선택), 사진이 들어오면 바로 저장한다. 옛 틀은 슬라이더 그대로.
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==", "base64");
+
+test("기사 새 틀: 배송 완료 버튼 → 사진 → 자동 저장, 문제 배송은 자동 저장 안 함", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  const calls: string[] = [];
+  await page.route("**/api/customer-operations**", async (route) => {
+    if (route.request().method() === "POST") { calls.push("note"); return route.fulfill({ json: { note: { id: "note-1" } } }); }
+    return route.fulfill({ json: { notes: [], attachments: [], messageLogs: [] } });
+  });
+  await page.route("**/api/customer-attachments/upload", async (route) => { calls.push("upload"); return route.fulfill({ json: { attachment: { id: "att-1", attachmentType: "delivery_proof", fileName: "a.png" }, persisted: true, uploaded: true } }); });
+  await page.route("**/api/routes/delivery-completions", async (route) => { calls.push("completion"); return route.fulfill({ json: { ok: true } }); });
+  await page.route("**/api/customer-messages/send", async (route) => { calls.push("message"); return route.fulfill({ json: { sent: false, log: { id: "m1", status: "pending" } } }); });
+
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
+  // 받은 수량 기본값은 주문 수량 그대로
+  await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
+
+  // 문제 배송 버튼은 자동 저장하지 않고 상태만 바꾼다
+  const problem = page.getByRole("group", { name: "문제 배송" });
+  await problem.getByRole("button", { name: "일부만" }).click();
+  await expect(problem.getByRole("button", { name: "일부만" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "문제 배송 저장" })).toBeVisible();
+  await problem.getByRole("button", { name: "일부만" }).click();
+  expect(calls).toEqual([]);
+
+  const complete = page.getByRole("button", { name: /^배송 완료 \(사진 찍기\)$/ });
+  await expect(complete).toBeVisible();
+  await page.screenshot({ path: info.outputPath("quick-complete-before-390.png") });
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), complete.click()]);
+  await chooser.setFiles({ name: "stop.png", mimeType: "image/png", buffer: png });
+  await expect.poll(() => calls.includes("note") && calls.includes("upload"), { timeout: 10_000 }).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: info.outputPath("quick-complete-after-390.png") });
+});
+
+test("기사 옛 틀: 슬라이더 그대로", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.goto("/mobile/today?fixture=r22&shell=off");
+  await expect(page.getByText("밀어서 배송 완료", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("group", { name: "문제 배송" })).toHaveCount(0);
+});
