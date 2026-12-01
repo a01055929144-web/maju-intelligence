@@ -1,4 +1,5 @@
 vi.mock("@/domains/order/order-rules", () => import("../domains/order/order-rules"));
+vi.mock("server-only", () => ({}));
 vi.mock("@/domains/pricing/document", () => import("../domains/pricing/document"));
 vi.mock("@/lib/pricing/storefront", () => import("../lib/pricing/storefront"));
 vi.mock("@/lib/pricing/storefront-public", () => import("../lib/pricing/storefront-public"));
