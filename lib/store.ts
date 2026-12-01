@@ -233,7 +233,7 @@ export type ExcelMappingPreset = {
   erpName?: string;
   mapping: ColumnMapping;
   presetName: string;
-  uploadType: "customer-master" | "sales-analysis";
+  uploadType: "customer-master" | "sales-analysis" | "delivery-route";
   updatedAt?: string;
 };
 export type CompanySettings = {
@@ -10263,27 +10263,6 @@ export async function getRouteOrderConfirmationMap(companyId: string, date?: str
   if (!isProductionStoreConfigured()) return new Map<string, string[]>();
   const today = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : toKstDateKey(new Date().toISOString());
   return readRouteOrderConfirmationMap(supabaseRequest, companyId, today);
-}
-
-export async function saveRouteOrderConfirmation(companyId: string | undefined, driverName: string, customerIds: string[], confirmedBy?: string) {
-  const resolvedCompanyId = companyId || getDefaultCompanyId();
-  if (!isProductionStoreConfigured()) return { persisted: false };
-  const today = toKstDateKey(new Date().toISOString());
-  await supabaseRequest("route_plan_confirmations?on_conflict=company_id,driver_name,route_date", {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify([
-      {
-        company_id: resolvedCompanyId,
-        driver_name: driverName.trim(),
-        route_date: today,
-        customer_ids: customerIds,
-        confirmed_by: confirmedBy || null,
-        updated_at: new Date().toISOString()
-      }
-    ])
-  });
-  return { persisted: true };
 }
 
 export async function getTodayRoutePlan(companyId?: string, options?: { assignmentKeys?: CustomerAssignmentScope }): Promise<RoutePlan> {
