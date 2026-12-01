@@ -24,6 +24,7 @@ import { getCompanySettings, getCustomerMapSummaries, getDeliveryCompletionEvent
 import { isStoreAccessPasswordReadEnabled } from "@/lib/store/07-store-access-password-feature";
 import { normalizeWorkspaceRole, workspaceRoleLabels } from "@/lib/workspace";
 import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
+import { MobileLegacyHashRedirect } from "@/components/mobile-legacy-hash-redirect";
 
 export default async function MobileTodayPage({ searchParams }: { searchParams?: Promise<{ customer?: string; fixture?: string }> }) {
   const resolvedSearchParams = await searchParams;
@@ -131,6 +132,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   const roleLabel = workspaceRoleLabels[workspaceRole];
   const receiptWorkflowEnabled = isFeatureEnabled("DRIVER_RECEIPT_WORKFLOW", session.companyId);
   const runExperienceEnabled = isFeatureEnabled("DRIVER_RUN_EXPERIENCE", session.companyId);
+  const mobileShellV2 = isFeatureEnabled("MOBILE_SHELL_V2", session.companyId);
   const stopCardDetailsEnabled = runExperienceEnabled || ciFixture;
   const routeStops = (receiptWorkflowEnabled || runExperienceEnabled) && session.companyMemberId ? await supabaseRequest<DriverDaySummaryStop[]>(
     `delivery_route_stops?select=id,customer_id,status,stop_type&company_id=eq.${encodeURIComponent(session.companyId)}&driver_member_id=eq.${encodeURIComponent(session.companyMemberId)}&route_date=eq.${deliveryDate}&order=stop_order.asc`,
@@ -147,10 +149,13 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
     <main className="min-h-screen bg-slate-100 text-slate-950">
       <MobileThemeShell>
       <section className="mobile-app-frame mx-auto min-h-screen w-full max-w-[480px] shadow-[0_20px_80px_rgba(0,0,0,0.28)]">
+        <MobileLegacyHashRedirect enabled={mobileShellV2} />
         <MobileDriverRouteWorkspace
+          canAccessSales={!deliveryOwner}
           driverName={driverName}
           selectedStopId={selectedStop?.id}
           stops={todayStops.map((stop) => ({ address: stop.navigationAddress, completed: completedCustomerIds.has(stop.id), id: stop.id, name: stop.name, order: stop.order, point: stop.navigationPoint, region: stop.region }))}
+          shellV2={mobileShellV2}
           vehicleLabel={selectedStop?.deliveryVehicle}
         >
         <div className="space-y-3 pb-3">

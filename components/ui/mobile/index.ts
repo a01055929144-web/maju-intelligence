@@ -5,5 +5,6 @@ export { BottomSheet, nextSheetHeight, SHEET_HEIGHTS } from "./bottom-sheet";
 export type { SheetHeight } from "./bottom-sheet";
 export { MobileListRow } from "./mobile-list-row";
 export { MobileShell } from "./mobile-shell";
+export { EmployeeMobileShell } from "./employee-mobile-shell";
 export { MoneyText } from "./money-text";
 export { clampSlide, isSlideComplete, SlideToConfirm } from "./slide-to-confirm";

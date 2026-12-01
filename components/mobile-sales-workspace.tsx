@@ -41,7 +41,7 @@ const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").t
   ssr: false
 });
 
-export function MobileSalesWorkspace({ actorName, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, structuredRecordsEnabled = false }: { actorName: string; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route"; kakaoMapAppKey?: string; structuredRecordsEnabled?: boolean }) {
+export function MobileSalesWorkspace({ actorName, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, page, structuredRecordsEnabled = false }: { actorName: string; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route"; kakaoMapAppKey?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean }) {
   const [leads, setLeads] = useState<PermitLeadItem[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
@@ -409,10 +409,10 @@ export function MobileSalesWorkspace({ actorName, companyName, fieldRecordsEnabl
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 text-slate-950">
+    <main className={page ? "text-slate-950" : "min-h-screen bg-slate-100 text-slate-950"}>
       <MobileThemeShell>
-        <section className="mobile-app-frame mx-auto flex min-h-screen w-full max-w-[480px] flex-col shadow-[0_20px_80px_rgba(0,0,0,0.24)]">
-          <header className="mobile-card sticky top-0 z-20 border-b px-4 py-3">
+        <section className={page ? "mx-auto w-full max-w-[480px]" : "mobile-app-frame mx-auto flex min-h-screen w-full max-w-[480px] flex-col shadow-[0_20px_80px_rgba(0,0,0,0.24)]"}>
+          {!page ? <header className="mobile-card sticky top-0 z-20 border-b px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0"><p className="text-sm font-semibold">MAJU 모바일 영업</p><p className="mobile-muted truncate text-xs font-semibold">{actorName} · {companyName}</p><p className="mt-1 text-[11px] font-black text-emerald-700">● 근무 중</p></div>
               <Link className="mobile-secondary-action inline-flex min-h-10 items-center rounded-lg border px-3 text-xs font-semibold" href="/mobile/today">배송 화면</Link>
@@ -423,12 +423,12 @@ export function MobileSalesWorkspace({ actorName, companyName, fieldRecordsEnabl
               <button className={`min-h-10 rounded-full text-xs font-bold ${view === "sales" ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={() => setView("sales")} type="button">영업</button>
               <button className={`min-h-10 rounded-full text-xs font-bold ${view === "route" ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={() => { setView("route"); requestLocation(); document.getElementById("lead-map")?.scrollIntoView({ behavior: "smooth" }); }} type="button">가는 길</button>
             </div>
-          </header>
+          </header> : null}
 
           <div className="flex flex-1 flex-col gap-3 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-3">
-            <MobileLocationReporter autoStart />
+            {page !== "history" ? <MobileLocationReporter autoStart /> : null}
             {fieldRecordsEnabled ? <Link className="mobile-secondary-action order-0 grid min-h-11 place-items-center rounded-lg border text-sm font-bold" href="/mobile/field">현장 기록(사진·위치 남기기)</Link> : null}
-            <section className="mobile-card order-1 rounded-xl border p-3" aria-label="오늘 할 일">
+            {!page ? <section className="mobile-card order-1 rounded-xl border p-3" aria-label="오늘 할 일">
               <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold">오늘 할 일</p><p className="mobile-muted text-xs">카드를 누르면 바로 실행할 매장만 모아봅니다.</p></div>{queuedActionCount ? <span className="rounded-full bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700">전송 대기 {queuedActionCount}</span> : null}</div>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {taskGroups.map((group) => <TaskCard count={group.count} key={group.kind} kind={group.kind} onClick={() => { setView(group.kind); document.getElementById("lead-list")?.scrollIntoView({ behavior: "smooth" }); }} />)}
@@ -437,21 +437,21 @@ export function MobileSalesWorkspace({ actorName, companyName, fieldRecordsEnabl
                 <button className="mobile-secondary-action inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border text-xs font-semibold" onClick={() => { setView("visit"); document.getElementById("lead-map")?.scrollIntoView({ behavior: "smooth" }); }} type="button"><Route className="h-4 w-4" />방문 동선</button>
                 <Link className="mobile-secondary-action inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border text-xs font-semibold" href="/mobile/register"><PlusCircle className="h-4 w-4" />매장 직접 등록</Link>
               </div>
-            </section>
-            <section className="mobile-card order-2 rounded-xl border p-3" aria-label="영업 KPI 현황">
+            </section> : null}
+            {!page ? <section className="mobile-card order-2 rounded-xl border p-3" aria-label="영업 KPI 현황">
               <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">이번 달 영업 KPI</p><p className="mobile-muted mt-0.5 text-xs">회사 설정 목표 대비 내 영업 실적</p></div><Target className="h-5 w-5 text-teal-700" /></div>
               <div className="mt-3 grid grid-cols-4 gap-2 text-center">
                 <Kpi value={salesKpi?.actualContacts ?? contactedCount} target={salesKpi?.targetContacts} label="컨택" />{holdModulesEnabled ? <Kpi value={salesKpi?.actualQuotes ?? quoteCount} target={salesKpi?.targetQuotes} label="견적" /> : null}<Kpi value={salesKpi?.actualConversions || 0} target={salesKpi?.targetConversions} label="전환" /><Kpi value={reminderCount} label="리마인드" />
               </div>
-            </section>
+            </section> : null}
 
-            <section className="mobile-card order-3 overflow-hidden rounded-xl border" id="lead-map">
+            {(!page || page === "map") ? <section className="mobile-card order-3 overflow-hidden rounded-xl border" id="lead-map">
               <div className="flex items-center justify-between border-b border-[var(--mobile-border)] px-3 py-2.5"><div><p className="text-sm font-semibold">내 주변 영업 지도</p><p className="mobile-muted text-xs">보라색 신규 · 청록색 영업 리드</p></div><button className="mobile-secondary-action inline-flex min-h-10 items-center gap-1 rounded-lg border px-3 text-xs font-semibold" onClick={requestLocation} type="button"><Crosshair className="h-4 w-4" />내 위치</button></div>
               <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={selected?.id} mapClassName="h-[clamp(360px,calc(100dvh-14rem),620px)] w-full" markers={markers} onMarkerClick={(marker) => { const lead = leads.find((item) => item.id === marker.id); if (lead) void openLead(lead); }} showList={false} />
               {locationMessage ? <p className="mobile-muted px-3 py-2 text-xs font-semibold">{locationMessage}</p> : null}
-            </section>
+            </section> : null}
 
-            <section className="mobile-card order-4 rounded-xl border p-3" id="lead-list">
+            {(!page || page === "leads") ? <section className="mobile-card order-4 rounded-xl border p-3" id="lead-list">
               <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="매장명·주소·업종 검색" value={query} /></div><button className={`min-h-10 shrink-0 rounded-lg px-3 text-xs font-semibold ${bulkMode ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={() => { setBulkMode((current) => !current); setBulkSelection([]); setBulkMessage(""); }} type="button">{bulkMode ? "선택 취소" : "일괄 변경"}</button></div>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button className={`min-h-10 rounded-lg text-xs font-semibold ${sort === "sales" ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={() => setSort("sales")} type="button">세일즈 추천</button>
@@ -466,15 +466,15 @@ export function MobileSalesWorkspace({ actorName, companyName, fieldRecordsEnabl
               {bulkMode ? <div className="mobile-card-raised sticky top-2 z-10 mt-3 flex items-center gap-2 rounded-lg border p-2"><span className="mobile-muted mr-auto text-xs font-semibold">{bulkSelection.length}개 선택</span><button className="min-h-9 rounded-lg border border-amber-300 px-3 text-xs font-semibold text-amber-700 disabled:opacity-50" disabled={!bulkSelection.length || bulkSaving} onClick={() => void updateSelectedLeads("hold", "보류")} type="button">보류</button><button className="min-h-9 rounded-lg border border-rose-300 px-3 text-xs font-semibold text-rose-700 disabled:opacity-50" disabled={!bulkSelection.length || bulkSaving} onClick={() => void updateSelectedLeads("exclude", "제외")} type="button">제외</button></div> : null}
               {bulkMessage ? <p aria-live="polite" className="mobile-muted mt-2 text-xs font-semibold">{bulkMessage}</p> : null}
               {loadState === "ready" ? <div className="mt-3 space-y-2">{visibleLeads.slice(0, 50).map((lead) => <LeadCard checked={bulkSelection.includes(lead.id)} key={lead.id} lead={lead} location={location} selectable={bulkMode} onOpen={() => bulkMode ? setBulkSelection((current) => current.includes(lead.id) ? current.filter((id) => id !== lead.id) : [...current, lead.id]) : void openLead(lead)} />)}{visibleLeads.length === 0 ? <StateMessage icon={MapPin} text="조건에 맞는 리드가 없습니다." /> : null}</div> : null}
-            </section>
+            </section> : null}
 
-            <section className="mobile-card order-5 rounded-xl border p-3" id="reminders">
+            {(!page || page === "history") ? <section className="mobile-card order-5 rounded-xl border p-3" id="reminders">
               <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">후속 영업 리마인드</p><p className="mobile-muted text-xs">과거 컨택 후 다시 연락할 매장</p></div><Bell className="h-5 w-5 text-amber-600" /></div>
               <div className="mt-3 space-y-2">{leads.filter((lead) => lead.status === "재연락 예정").slice(0, 10).map((lead) => <button className="mobile-card-raised flex min-h-14 w-full items-center justify-between rounded-lg border px-3 text-left" key={lead.id} onClick={() => void openLead(lead)} type="button"><span><span className="block text-sm font-semibold">{lead.businessName}</span><span className="mobile-muted mt-0.5 block text-xs">{lead.address || "주소 확인 필요"}</span></span><ChevronRight className="h-4 w-4" /></button>)}{reminderCount === 0 ? <p className="mobile-muted rounded-lg border border-dashed border-[var(--mobile-border)] p-3 text-center text-xs font-semibold">등록된 리마인드가 없습니다.</p> : null}</div>
-            </section>
+            </section> : null}
           </div>
 
-          <BottomNav
+          {!page ? <BottomNav
             ariaLabel="모바일 배송·영업 바로가기"
             center={{ icon: <Camera className="h-7 w-7" />, label: "가장 가까운 매장 기록", onClick: () => { const nearest = visibleLeads[0]; if (nearest) void openLead(nearest); else setLocationMessage("기록할 주변 매장이 없습니다."); } }}
             items={[
@@ -483,7 +483,7 @@ export function MobileSalesWorkspace({ actorName, companyName, fieldRecordsEnabl
               { href: "/mobile/sales#lead-list", icon: <Target className="h-4 w-4" />, label: "리드" },
               { href: "/mobile/today", icon: <Route className="h-4 w-4" />, label: "코스" }
             ]}
-          />
+          /> : null}
         </section>
 
         {selected ? <BottomSheet onClose={() => setSelected(null)} title={`${selected.businessName} 컨택 기록`}><div>
