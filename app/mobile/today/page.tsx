@@ -26,7 +26,7 @@ import { normalizeWorkspaceRole, workspaceRoleLabels } from "@/lib/workspace";
 import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
 import { MobileLegacyHashRedirect } from "@/components/mobile-legacy-hash-redirect";
 
-export default async function MobileTodayPage({ searchParams }: { searchParams?: Promise<{ customer?: string; fixture?: string }> }) {
+export default async function MobileTodayPage({ searchParams }: { searchParams?: Promise<{ customer?: string; fixture?: string; shell?: string }> }) {
   const resolvedSearchParams = await searchParams;
   const session = await getCustomerSession();
   if (!session) redirect("/mobile/join");
@@ -132,7 +132,10 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   const roleLabel = workspaceRoleLabels[workspaceRole];
   const receiptWorkflowEnabled = isFeatureEnabled("DRIVER_RECEIPT_WORKFLOW", session.companyId);
   const runExperienceEnabled = isFeatureEnabled("DRIVER_RUN_EXPERIENCE", session.companyId);
-  const mobileShellV2 = ciFixture || isFeatureEnabled("MOBILE_SHELL_V2", session.companyId);
+  const fixtureShell = ciFixture && ["off", "on"].includes(resolvedSearchParams?.shell || "")
+    ? resolvedSearchParams?.shell === "on"
+    : undefined;
+  const mobileShellV2 = fixtureShell ?? (ciFixture || isFeatureEnabled("MOBILE_SHELL_V2", session.companyId));
   const stopCardDetailsEnabled = runExperienceEnabled || ciFixture;
   const routeStops = (receiptWorkflowEnabled || runExperienceEnabled) && session.companyMemberId ? await supabaseRequest<DriverDaySummaryStop[]>(
     `delivery_route_stops?select=id,customer_id,status,stop_type&company_id=eq.${encodeURIComponent(session.companyId)}&driver_member_id=eq.${encodeURIComponent(session.companyMemberId)}&route_date=eq.${deliveryDate}&order=stop_order.asc`,
