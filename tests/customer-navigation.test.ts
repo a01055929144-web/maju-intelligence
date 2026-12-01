@@ -84,4 +84,14 @@ describe("customer navigation", () => {
   it("does not expose the future group messaging placeholder", () => {
     expect(flattenCustomerNavigationItems().map((item) => item.label)).not.toContain("단체메시지");
   });
+
+  it("shows 출고 준비 under 주문 right after 주문 관리 only when the fulfillment feature is on", () => {
+    const hrefs = (enabled: boolean, role = "owner") => flattenCustomerNavigationItems(getCustomerNavigationGroups(false, role, true, true, undefined, enabled)).map((item) => item.href);
+    expect(hrefs(false)).not.toContain("/orders/fulfillment");
+    const on = hrefs(true);
+    expect(on.indexOf("/orders/fulfillment")).toBe(on.indexOf("/orders") + 1);
+    expect(hrefs(true, "sales")).toContain("/orders/fulfillment");
+    expect(hrefs(true, "driver")).not.toContain("/orders/fulfillment");
+  });
 });
+
