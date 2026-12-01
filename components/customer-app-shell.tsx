@@ -1,5 +1,6 @@
 "use client";
 
+import type { RolePermissionKey } from "@/domains/organization/role-settings";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -31,7 +32,7 @@ type CustomerAppShellProps = {
 };
 
 // 11/3: 페이지 이동마다 메뉴(주문·단가 묶음)가 사라졌다 다시 나타나던 깜빡임 방지 — 마지막 응답을 탭 메모리에 둡니다.
-type ShellMe = { companyName?: string; displayName?: string; features: { pricing: boolean; storeOrdering: boolean; orderLiveUpdates?: boolean; orderFulfillment?: boolean }; role?: string; scope: string };
+type ShellMe = { rolePermissions?: RolePermissionKey[]; companyName?: string; displayName?: string; features: { pricing: boolean; storeOrdering: boolean; orderLiveUpdates?: boolean; orderFulfillment?: boolean }; role?: string; scope: string };
 let shellMeMemory: ShellMe | null = null;
 
 export function CustomerAppShell({ active, children, companyName, fullBleed = false, headerNav, hidePageTitle = false, mode = "customer", previewCompanyId, rightAction, showHoldModules = false, subtitle, title, userName, workspaceRole }: CustomerAppShellProps) {
@@ -39,6 +40,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
   const [resolvedWorkspaceRole, setResolvedWorkspaceRole] = useState(cached?.role || workspaceRole);
   const [features, setFeatures] = useState(cached?.features || { pricing: false, storeOrdering: false });
   const [sidebarScope, setSidebarScope] = useState(cached?.scope || "");
+  const [rolePermissions, setRolePermissions] = useState<RolePermissionKey[] | undefined>(cached?.rolePermissions);
   const [liveCompanyName, setLiveCompanyName] = useState(cached?.companyName || companyName);
   const [liveUserName, setLiveUserName] = useState(cached?.displayName || resolveDisplayName({ name: userName }));
   const normalizedRole = normalizeWorkspaceRole(resolvedWorkspaceRole);
@@ -60,12 +62,14 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
           companyName: payload.companyName || undefined,
           displayName: resolveDisplayName({ loginId: payload.session?.loginId, name: payload.session?.name }),
           features: { pricing: payload.features?.pricing === true, storeOrdering: payload.features?.storeOrdering === true, orderLiveUpdates: payload.features?.orderLiveUpdates === true, orderFulfillment: payload.features?.orderFulfillment === true },
+          rolePermissions: payload.session?.rolePermissionGroup && Array.isArray(payload.session?.rolePermissions) ? payload.session.rolePermissions : undefined,
           role: payload.session?.workspaceRole,
           scope: payload.session?.companyId && (payload.session.userId || payload.session.email) ? `${payload.session.companyId}:${payload.session.userId || payload.session.email}` : ""
         };
         shellMeMemory = next;
         if (next.role) setResolvedWorkspaceRole(next.role);
         if (next.scope) setSidebarScope(next.scope);
+        setRolePermissions(next.rolePermissions);
         if (next.companyName) setLiveCompanyName(next.companyName);
         if (next.displayName) setLiveUserName(next.displayName);
         setFeatures(next.features);
@@ -82,7 +86,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
   return (
     <main className={`maju-app-bg min-h-screen text-slate-950 ${fullBleed ? "xl:h-dvh xl:overflow-y-auto" : ""}`}>
       <div className={`flex min-h-screen flex-col ${fullBleed ? "xl:h-full" : ""} lg:flex-row`}>
-        <AppSidebar active={active} brand="MAJU" context="" groups={getCustomerNavigationGroups(showHoldModules, normalizedRole, features.pricing, features.storeOrdering, newOrderCount, features.orderFulfillment === true)} homeHref="/dashboard" previewCompanyId={mode === "admin-preview" ? previewCompanyId : undefined} storageScope={sidebarScope} renderFooter={(collapsed) => (
+        <AppSidebar active={active} brand="MAJU" context="" groups={getCustomerNavigationGroups(showHoldModules, normalizedRole, features.pricing, features.storeOrdering, newOrderCount, features.orderFulfillment === true, rolePermissions)} homeHref="/dashboard" previewCompanyId={mode === "admin-preview" ? previewCompanyId : undefined} storageScope={sidebarScope} renderFooter={(collapsed) => (
           <div className={collapsed ? "flex flex-col items-center gap-2" : "flex items-center justify-between gap-2"}>
             {/* 11/3: 회사명은 맨 아래 — 회사명 / 로그인한 사람 · 직책. 접었을 때는 로그아웃만. */}
             {!collapsed ? <div className="min-w-0"><p className="truncate text-sm font-bold text-white">{liveCompanyName || "회사"}</p><p className="truncate text-[11px] font-semibold text-white/60">{liveUserName} · {roleLabel}</p></div> : null}

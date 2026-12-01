@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { getCustomerOperationalName, getRequestAuthScope } from "@/lib/auth";
 import { StoreReviewError, confirmNewCustomer, linkExistingCustomer, reviewCandidates } from "../../../lib/pricing/store-customer-review";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -138,8 +139,11 @@ async function authorize(request: NextRequest, write: boolean, companyId?: strin
     return unavailable();
   const customer = auth.customerSession;
   // 조회: 대표·관리자·영업. 확인 처리: 대표·관리자. MAJU 관리자 미리보기는 보기만.
-  const canView = !customer || canManagePriceSheets(customer) || customer.workspaceRole === "sales";
-  if (!canView || (write && customer && !canManagePriceSheets(customer)))
+  // 권한 설정이 켜진 사람은 "주문관리 · 출고 준비" 권한이 조회·확인 기준. 꺼져 있으면 기존 규칙.
+  const permissionsOn = process.env.ROLE_PERMISSIONS_ENABLED === "true";
+  const canView = !customer || gateByPermission(customer, "orders_fulfillment", canManagePriceSheets(customer) || customer.workspaceRole === "sales", permissionsOn);
+  const canConfirm = !customer || gateByPermission(customer, "orders_fulfillment", canManagePriceSheets(customer), permissionsOn);
+  if (!canView || (write && !canConfirm))
     return NextResponse.json({ message: write ? "주문 확인 권한이 없습니다." : "주문을 볼 권한이 없습니다." }, { status: 403 });
   if (write && !customer)
     return NextResponse.json({ message: "고객사 계정으로 확인해 주세요." }, { status: 403 });

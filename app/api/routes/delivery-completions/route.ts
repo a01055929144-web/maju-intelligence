@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { completeOrderDelivery, DeliveryCompletionError } from "@/application/delivery/complete-order-delivery";
 import type { OrderDeliveryCompletionCommand } from "@/application/delivery/order-delivery-completion-command";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { isLegacyDeliveryOwner } from "@/domains/organization/staff-access";
 import { getCustomerAssignmentKeys, getCustomerOperationalName, getRequestAuthScope } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -15,11 +16,13 @@ export async function POST(request: NextRequest) {
 
   const session = scope.customerSession;
   // 호차의 기본 기사로 지정된 사람은 담당 업무에 "배송"이 없어도 배송 완료할 수 있다(12/1 실사용: 대표 계정 duties 비어 403).
-  const deliveryAllowed = session.duties?.includes("delivery") || Boolean(session.routeUnitName?.trim()) || isLegacyDeliveryOwner({
+  // 권한 설정이 켜진 사람은 "배송 앱" 권한이 기준(호차 기본 기사는 그대로 허용). 꺼져 있으면 기존 규칙.
+  const legacyDelivery = Boolean(session.duties?.includes("delivery")) || isLegacyDeliveryOwner({
     assignedVehicle: session.assignedVehicle,
     staffAccessV2Enabled: process.env.STAFF_ACCESS_V2_ENABLED === "true",
     workspaceRole: normalizeWorkspaceRole(session.workspaceRole)
   });
+  const deliveryAllowed = Boolean(session.routeUnitName?.trim()) || gateByPermission(session, "delivery_app", legacyDelivery, process.env.ROLE_PERMISSIONS_ENABLED === "true");
   const actorKey = session.companyMemberId || session.userId;
   if (!body || !deliveryAllowed || !actorKey) return NextResponse.json({ message: "배송 기사 권한이 필요합니다." }, { status: 403 });
 

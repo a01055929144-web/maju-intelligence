@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Camera, ClipboardList, History, Map, Target } from "lucide-react";
 import { KakaoAddressMap, type KakaoMapMarker } from "@/components/kakao-address-map";
 import { BottomNav, BottomSheet, type SheetHeight } from "@/components/ui/mobile";
+import type { RolePermissionKey } from "@/domains/organization/role-settings";
 import { mobileNavItems } from "@/lib/mobile/nav-items";
 
 type DriverStop = {
@@ -20,6 +21,7 @@ type DriverStop = {
 export function MobileDriverRouteWorkspace({
   children,
   canAccessSales = false,
+  rolePermissions,
   driverName,
   selectedStopId,
   stops,
@@ -28,6 +30,7 @@ export function MobileDriverRouteWorkspace({
 }: {
   readonly children: ReactNode;
   readonly canAccessSales?: boolean;
+  readonly rolePermissions?: readonly RolePermissionKey[];
   readonly driverName: string;
   readonly selectedStopId?: string;
   readonly stops: readonly DriverStop[];
@@ -122,7 +125,7 @@ export function MobileDriverRouteWorkspace({
         <BottomNav
           ariaLabel="기사 하단 메뉴"
           center={shellV2 ? { href: "/mobile/field", icon: <Camera className="h-7 w-7" />, label: "현장 기록" } : undefined}
-          items={shellV2 ? mobileNavItems(canAccessSales).map(item => ({ ...item, active: item.key === "today", icon: item.key === "today" ? <ClipboardList className="h-5 w-5" /> : item.key === "map" ? <Map className="h-5 w-5" /> : item.key === "leads" ? <Target className="h-5 w-5" /> : <History className="h-5 w-5" /> })) : [
+          items={shellV2 ? mobileNavItems(canAccessSales, rolePermissions).map(item => ({ ...item, active: item.key === "today", icon: item.key === "today" ? <ClipboardList className="h-5 w-5" /> : item.key === "map" ? <Map className="h-5 w-5" /> : item.key === "leads" ? <Target className="h-5 w-5" /> : <History className="h-5 w-5" /> })) : [
             { active: true, href: "/mobile/today", icon: <ClipboardList className="h-5 w-5" />, label: "오늘 코스" },
             { href: "/mobile/today#delivery-history", icon: <History className="h-5 w-5" />, label: "배송 기록" },
             { href: "/mobile", icon: <Target className="h-5 w-5" />, label: "더보기" }
