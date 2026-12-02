@@ -102,6 +102,18 @@ values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-00000000
 
 select dblink_connect('wo21_demote_a', 'dbname=' || current_database());
 select dblink_connect('wo21_demote_b', 'dbname=' || current_database());
+select dblink_exec('wo21_demote_b', $sql$
+  create function pg_temp.wo21_try_owner_demotion() returns text language plpgsql as $remote$
+  begin
+    perform public.apply_role_settings_batch_v1(
+      '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000007',
+      array['20000000-0000-4000-8000-000000000007'::uuid], 'manager', '{}'::jsonb
+    );
+    return 'accepted';
+  exception when others then
+    return sqlerrm;
+  end $remote$
+$sql$);
 select dblink_exec('wo21_demote_a', 'begin');
 select dblink_exec('wo21_demote_b', 'begin');
 select dblink_exec('wo21_demote_a', $sql$
@@ -112,23 +124,19 @@ select dblink_exec('wo21_demote_a', $sql$
     );
   end $remote$
 $sql$);
-select dblink_send_query('wo21_demote_b', $sql$
-  select public.apply_role_settings_batch_v1(
-    '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000007',
-    array['20000000-0000-4000-8000-000000000007'::uuid], 'manager', '{}'::jsonb
-  )$sql$);
+select dblink_send_query('wo21_demote_b', 'select pg_temp.wo21_try_owner_demotion()');
 select pg_sleep(0.2);
 do $$ begin
   if dblink_is_busy('wo21_demote_b') <> 1 then raise exception 'owner_demotions_not_serialized'; end if;
 end $$;
 select dblink_exec('wo21_demote_a', 'commit');
-do $$ begin
-  begin
-    perform value from dblink_get_result('wo21_demote_b') as result(value text);
-    raise exception 'second_owner_demotion_accepted';
-  exception when others then
-    if sqlerrm = 'second_owner_demotion_accepted' or sqlerrm not like '%minimum_owner_required%' then raise; end if;
-  end;
+do $$ declare v_result text;
+begin
+  select value into v_result from dblink_get_result('wo21_demote_b') as result(value text);
+  perform value from dblink_get_result('wo21_demote_b', false) as result(value text);
+  if v_result <> 'minimum_owner_required' then
+    raise exception 'unexpected_second_owner_demotion_result: %', v_result;
+  end if;
 end $$;
 select dblink_exec('wo21_demote_b', 'rollback');
 select dblink_disconnect('wo21_demote_a');
