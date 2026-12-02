@@ -4,7 +4,7 @@ import type { RolePermissionKey } from "@/domains/organization/role-settings";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { Building2, LogOut, Settings, Smartphone } from "lucide-react";
+import { Building2, ClipboardList, Home, LogOut, Menu, Route, Settings, Smartphone } from "lucide-react";
 import { useOrderNotifications } from "@/hooks/use-order-notifications";
 import { Button } from "@/components/ui/button";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -17,6 +17,7 @@ type CustomerAppShellProps = {
   readonly active: CustomerWorkspaceKey;
   readonly children: ReactNode;
   readonly companyName: string;
+  readonly companyMobileV1?: boolean;
   readonly fullBleed?: boolean;
   readonly hidePageTitle?: boolean;
   /** 제목 오른쪽(같은 줄)에 놓는 탭. 있으면 본문 위에 따로 탭 줄을 만들지 않는다. */
@@ -35,7 +36,7 @@ type CustomerAppShellProps = {
 type ShellMe = { rolePermissions?: RolePermissionKey[]; companyName?: string; displayName?: string; features: { pricing: boolean; storeOrdering: boolean; orderLiveUpdates?: boolean; orderFulfillment?: boolean }; role?: string; scope: string };
 let shellMeMemory: ShellMe | null = null;
 
-export function CustomerAppShell({ active, children, companyName, fullBleed = false, headerNav, hidePageTitle = false, mode = "customer", previewCompanyId, rightAction, showHoldModules = false, subtitle, title, userName, workspaceRole }: CustomerAppShellProps) {
+export function CustomerAppShell({ active, children, companyMobileV1 = false, companyName, fullBleed = false, headerNav, hidePageTitle = false, mode = "customer", previewCompanyId, rightAction, showHoldModules = false, subtitle, title, userName, workspaceRole }: CustomerAppShellProps) {
   const cached = mode === "customer" ? shellMeMemory : null;
   const [resolvedWorkspaceRole, setResolvedWorkspaceRole] = useState(cached?.role || workspaceRole);
   const [features, setFeatures] = useState(cached?.features || { pricing: false, storeOrdering: false });
@@ -103,10 +104,30 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
           </header>
 
           {mode === "admin-preview" ? <div className={`border-b border-amber-200 bg-amber-50/80 px-4 py-2.5 sm:px-4 ${fullBleed ? "shrink-0" : ""}`}><div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between"><div className="min-w-0"><p className="text-xs font-black text-amber-900">관리자 미리보기 모드</p><p className="mt-0.5 text-xs font-bold leading-5 text-amber-800">현재 화면은 고객사 운영 화면을 관리자 권한으로 확인하는 모드입니다. 계정, 권한, 고객사 생성·수정은 어드민에서 관리하세요.</p></div><div className="flex flex-wrap gap-2"><Link className="inline-flex min-h-11 items-center justify-center rounded-md bg-amber-900 px-3 text-xs font-black text-white transition hover:bg-amber-950" href="/admin/companies">고객사 관리로 돌아가기</Link><Link className="inline-flex min-h-11 items-center justify-center rounded-md border border-amber-200 bg-white px-3 text-xs font-black text-amber-900 transition hover:bg-amber-100" href="/admin">관리자 홈</Link></div></div></div> : null}
-          <div className={fullBleed ? "flex w-full flex-col px-3 py-2 sm:px-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:py-2" : "w-full px-4 py-4 sm:px-5 lg:px-6 lg:py-5 xl:px-8"}>{children}</div>
+          <div className={`${fullBleed ? "flex w-full flex-col px-3 py-2 sm:px-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:py-2" : "w-full px-4 py-4 sm:px-5 lg:px-6 lg:py-5 xl:px-8"} ${companyMobileV1 && mode === "customer" ? "pb-24 lg:pb-5" : ""}`}>{children}</div>
         </section>
       </div>
+      {companyMobileV1 && mode === "customer" ? <CustomerMobileBottomNav active={active} /> : null}
     </main>
+  );
+}
+
+const customerMobileItems = [
+  { active: "dashboard", href: "/dashboard", icon: Home, label: "오늘" },
+  { active: "revenue", href: "/orders", icon: ClipboardList, label: "주문" },
+  { active: "routes-today", href: "/routes/today", icon: Route, label: "코스" },
+  { active: "settings", href: "/dashboard/settings/company", icon: Menu, label: "더보기" }
+] as const;
+
+function CustomerMobileBottomNav({ active }: { readonly active: CustomerWorkspaceKey }) {
+  return (
+    <nav aria-label="고객사 모바일 메뉴" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur lg:hidden">
+      {customerMobileItems.map((item) => {
+        const selected = active === item.active;
+        const Icon = item.icon;
+        return <Link aria-current={selected ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-bold ${selected ? "text-emerald-700" : "text-slate-500"}`} href={item.href} key={item.href}><Icon className="h-5 w-5" /><span>{item.label}</span></Link>;
+      })}
+    </nav>
   );
 }
 
