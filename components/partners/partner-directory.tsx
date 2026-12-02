@@ -43,6 +43,11 @@ type Props<Row extends PartnerRow> = {
 
 const NO_COLUMNS: never[] = [];
 
+export const partnerTabsForMode = (partnerPagesV2: boolean): ReadonlyArray<readonly [string, string]> =>
+  PARTNER_TABS
+    .filter(([id]) => !partnerPagesV2 || id !== "memo")
+    .map(([id, label]) => [id, partnerPagesV2 && id === "info" ? "기본정보" : partnerPagesV2 && id === "ledger" ? "거래원장" : label] as const);
+
 export function PartnerDirectory<Row extends PartnerRow>({ companyId = "", extraColumns = NO_COLUMNS, extraTabs = [], loadError, onRegister, onSelect, partnerPagesV2 = false, partnerType, registerHref, rows, selectedId, summary, tabs = {}, uploadHref }: Props<Row>) {
   const labels = PARTNER_LABELS[partnerType];
   const [innerId, setInnerId] = useState(rows[0]?.id ?? "");
@@ -87,7 +92,7 @@ export function PartnerDirectory<Row extends PartnerRow>({ companyId = "", extra
   }, [extraColumns, labels.balance, onSelect, partnerPagesV2, selectedKey]);
 
   const tabList: ReadonlyArray<readonly [string, string]> = [
-    ...PARTNER_TABS.filter(([id]) => !partnerPagesV2 || id !== "memo").map(([id, label]) => [id, label] as const),
+    ...partnerTabsForMode(partnerPagesV2),
     ...extraTabs.map((t) => [t.id, t.label] as const)
   ];
   const panel = !selected ? null
