@@ -30,8 +30,8 @@ begin
   if (select count(*) from public.field_record_photos where record_id=v_id and media_kind='business_card') <> 1 then raise exception 'card_kind'; end if;
   if (select photo_count from public.field_records where public.field_records.id=v_id) <> 1 then raise exception 'photo_count'; end if;
   if (select count(*) from public.lead_actions where metadata->>'fieldRecordId'=v_id::text and action_type='contact' and follow_up_at is not null) <> 1 then raise exception 'contact_action'; end if;
-  if (select owner_mobile_phone from public.business_permit_leads where public.business_permit_leads.id=lead) <> '01012345678' then raise exception 'phone'; end if;
-  if (select count(*) from public.lead_contact_field_sources where lead_id=lead and source_reference='field_record:'||v_id::text) <> 1 then raise exception 'phone_source'; end if;
+  if (select owner_mobile_phone from public.business_permit_leads where public.business_permit_leads.id=lead) is not null then raise exception 'owner_phone_misattributed'; end if;
+  if (select count(*) from public.lead_contact_field_sources where lead_id=lead and source_reference='field_record:'||v_id::text and captured_phone='01012345678') <> 1 then raise exception 'phone_source'; end if;
   result := public.create_field_contact_v1(c,a,null,'합성 담당',lead,'contact-test-0001',now(),null,null,null,'합성 메모','01012345678','representative',array['flyer','card'],now()+interval '3 days',photos);
   if (result->>'reused')::boolean is not true or (select count(*) from public.lead_actions) <> 1 then raise exception 'idempotency'; end if;
   begin
@@ -44,5 +44,6 @@ end $t$;
 delete from public.field_record_photos;
 delete from public.field_records;
 delete from public.lead_actions;
+delete from public.lead_contact_field_sources;
 \ir 2026-12-02-CC29-16-field-contact.down.sql
 do $$ begin if to_regprocedure('public.create_field_contact_v1(uuid,uuid,uuid,text,uuid,text,timestamptz,numeric,numeric,numeric,text,text,text,text[],timestamptz,jsonb)') is not null then raise exception 'down_function_remains'; end if; end $$;

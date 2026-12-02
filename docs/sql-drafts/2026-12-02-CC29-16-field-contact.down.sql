@@ -4,11 +4,14 @@ set local lock_timeout = '3s';
 set local statement_timeout = '30s';
 do $$ begin
   if exists (select 1 from public.field_record_photos where media_kind = 'business_card')
-    or exists (select 1 from public.field_records where latitude is null or longitude is null or accuracy_m is null) then
+    or exists (select 1 from public.field_records where latitude is null or longitude is null or accuracy_m is null)
+    or exists (select 1 from public.lead_contact_field_sources where captured_phone is not null) then
     raise exception 'field_contact_down_has_data';
   end if;
 end $$;
 drop function public.create_field_contact_v1(uuid,uuid,uuid,text,uuid,text,timestamptz,numeric,numeric,numeric,text,text,text,text[],timestamptz,jsonb);
+alter table public.lead_contact_field_sources drop constraint lead_contact_field_sources_captured_phone_check;
+alter table public.lead_contact_field_sources drop column captured_phone;
 drop trigger field_record_photos_count_sync on public.field_record_photos;
 create trigger field_record_photos_count_sync after insert or delete on public.field_record_photos
   for each row execute function public.field_record_photo_count_sync_v1();

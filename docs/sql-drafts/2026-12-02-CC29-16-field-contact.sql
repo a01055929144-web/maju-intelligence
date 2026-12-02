@@ -9,6 +9,10 @@ alter table public.field_records
   alter column latitude drop not null,
   alter column longitude drop not null,
   alter column accuracy_m drop not null;
+-- A staff/keyman number must never be written into the owner's phone column.
+alter table public.lead_contact_field_sources add column captured_phone text;
+alter table public.lead_contact_field_sources add constraint lead_contact_field_sources_captured_phone_check
+  check (captured_phone is null or captured_phone ~ '^010[0-9]{8}$');
 alter table public.field_record_photos drop constraint if exists field_record_photos_media_kind_check;
 alter table public.field_record_photos drop constraint if exists field_record_photos_check;
 alter table public.field_record_photos add constraint field_record_photos_media_kind_check
@@ -72,10 +76,8 @@ begin
     returning * into v_action;
   if v_action.id is null then raise exception 'field_contact_action_missing'; end if;
   if p_phone is not null then
-    update public.business_permit_leads set owner_mobile_phone = p_phone
-      where company_id = p_company_id and id = p_lead_id;
-    insert into public.lead_contact_field_sources(company_id, lead_id, field_name, source_type, source_reference, recorded_by)
-      values (p_company_id, p_lead_id, 'phone', 'manual', 'field_record:' || v_id::text, p_actor_user_id);
+    insert into public.lead_contact_field_sources(company_id, lead_id, field_name, source_type, source_reference, captured_phone, recorded_by)
+      values (p_company_id, p_lead_id, 'phone', 'manual', 'field_record:' || v_id::text, p_phone, p_actor_user_id);
   end if;
   return jsonb_build_object('id', v_id, 'followUpAt', p_follow_up_at, 'phoneLast4', right(coalesce(p_phone, ''), 4), 'reused', false);
 end $$;
