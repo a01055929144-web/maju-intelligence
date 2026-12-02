@@ -55,6 +55,39 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
 
+test("PC store order uses the existing confirmation step", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const payload = {
+    mobileOrderPages: true,
+    store: {
+      title: "합성 PC 주문", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "서울 마포구 합성로 1 2층",
+      version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true, nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05",
+      deliveryGuide: "오늘 주문하면 내일 배송", deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] },
+      notice: "", marketPriceNotice: "", policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
+      lines: [{ key: "product:", productId: "product", promotionId: null, name: "합성 양파", category: "농산", brand: "", spec: "10kg", unit: "망", badge: "", taxType: "exempt", unitPrice: 12000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }],
+    },
+    orders: [], preferences: [], historyPage: 1, historyHasMore: false,
+  };
+  let submitted = 0;
+  await page.route("**/api/storefront", route => {
+    if (route.request().method() === "PUT") { submitted++; return route.fulfill({ json: { result: { id: "PC-ORDER-1" } } }); }
+    return route.fulfill({ json: payload });
+  });
+
+  await page.goto("/store#synthetic-pc-confirm");
+  await page.getByRole("button", { name: "주문하기", exact: true }).click();
+  await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
+  const cart = page.getByRole("complementary", { name: "장바구니" });
+  await cart.getByRole("button", { name: "주문 확인으로" }).click();
+  const confirm = page.getByRole("region", { name: "주문 확인" });
+  await expect(confirm).toContainText("서울 마포구 합성로 1 2층");
+  await expect(confirm).toContainText("합계 12,000원");
+  await confirm.getByRole("button", { name: "주문 접수" }).click();
+  await expect(page.getByRole("heading", { name: "주문 내역" })).toBeVisible();
+  expect(submitted).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
 // U7: 적치 위치·배송 연락처가 빠지면 모바일 주문 확인 단계에서 주문 접수 대신 "배송 정보 입력"
 test("U7 mobile order is blocked until delivery info is complete", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
