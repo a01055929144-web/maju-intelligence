@@ -190,12 +190,15 @@ test("PC store order uses the existing confirmation step", async ({ page, contex
   expect(await name.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
   expect(await table.evaluate(element => element.parentElement!.scrollWidth <= element.parentElement!.clientWidth + 1)).toBe(true);
   const quantity = page.getByRole("textbox", { name: `${productName} 수량` });
+  await expect(quantity).toBeInViewport({ ratio: 1 });
   const quantityStarted = performance.now();
   await quantity.fill("1");
   const cart = page.getByRole("complementary", { name: "장바구니" });
   await expect(cart).toContainText("확정된 품목 합계 12,000원");
   metrics.quantityTotalMs = Math.round(performance.now() - quantityStarted);
   await page.screenshot({ path: info.outputPath("modern-order-products-1440.png"), fullPage: true });
+  await expect(page.getByRole("button", { name: "주문 확인으로", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "주문하기", exact: true })).toHaveCount(0);
   await cart.getByRole("button", { name: "주문 확인으로" }).click();
   const confirm = page.getByRole("region", { name: "주문 확인" });
   const lines = confirm.getByRole("region", { name: "주문 품목 확인" });
