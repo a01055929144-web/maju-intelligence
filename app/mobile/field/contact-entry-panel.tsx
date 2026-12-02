@@ -38,6 +38,7 @@ export function ContactEntryPanel({ companyId, userId, leadId, store, targetName
           const result = await sendQueuedContact(item);
           await removeOfflineRequest(item.idempotencyKey);
           if (item.payload.leadId === leadId) setSaved(result);
+          window.dispatchEvent(new Event("field-record-saved"));
           return true;
         } catch { failed = true; return false; }
       });
