@@ -115,7 +115,8 @@ export function CustomerAppShell({ active, children, companyMobileV1 = false, co
 const customerMobileItems = [
   { active: "dashboard", href: "/dashboard", icon: Home, label: "오늘" },
   { active: "revenue", href: "/orders", icon: ClipboardList, label: "주문" },
-  { active: "routes-today", href: "/routes/today", icon: Route, label: "코스" },
+  // Reuse the existing customer course map; mobile does not maintain a second route state.
+  { active: "routes-today", href: "/dashboard?routeMode=course&view=course", icon: Route, label: "코스" },
   { active: "settings", href: "/dashboard/settings/company", icon: Menu, label: "더보기" }
 ] as const;
 

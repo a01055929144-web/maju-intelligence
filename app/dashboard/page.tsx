@@ -157,7 +157,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
 
   return (
     <CustomerAppShell
-      active="dashboard"
+      active={initialView === "course" ? "routes-today" : "dashboard"}
       companyName={customerSession?.companyName || company.name}
       companyMobileV1={companyMobileV1}
       fullBleed
