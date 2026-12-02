@@ -16,16 +16,18 @@ import { OrderAddLines } from "./order-add-lines";
 import { OrderCompleteDelivery } from "./order-complete-delivery";
 import { buildStatusTimeline } from "../domains/order/status-timeline";
 import { nextOrderAction, storeOrderStatusTone } from "../domains/order/order-next-action";
+import { hasOrderAmounts } from "./orders/order-amount-response";
+import type { ExportOrder } from "../domains/order/order-export";
 import { buildOrderExportSheets } from "../domains/order/order-export";
 import { buildOrderPrintHtml } from "../domains/order/order-print";
 
-type Line = { id?: string; memo?: string; name: string; spec: string; unit: string; quantity: number; unitPrice: number | null; supply: number | null; tax: number | null; total: number | null; marketPrice: boolean; promotion: boolean };
+type Line = { id?: string; memo?: string; name: string; spec: string; unit: string; quantity: number; unitPrice?: number | null; supply?: number | null; tax?: number | null; total?: number | null; marketPrice?: boolean; promotion: boolean };
 type Order = {
   id: string; storeAccountId: string | null; customerName: string; deliveryAddress: string | null; orderedBy: string;
-  deliveryDate: string | null; status: string; knownTotal: number; hasMarketPrice: boolean;
+  deliveryDate: string | null; status: string; knownTotal?: number; hasMarketPrice?: boolean;
   requestMemo: string; submittedAt: string; updatedAt: string; revision: number; lines: Line[];
   loadingPosition: string | null; recipientPhoneLast4: string | null; deliveryPasswordSet: boolean;
-  supplyAmount: number; taxAmount: number; justConfirmed?: boolean;
+  supplyAmount?: number; taxAmount?: number; justConfirmed?: boolean;
   draftReceipt?: boolean;
   orderDocument?: { status: "draft" | "confirmed"; number: string } | { status: "unlinked" };
   /** CX-157: 열린 주문 한 줄 기능을 켠 회사만 내려온다. */
@@ -43,7 +45,7 @@ const historySummary = (event: NonNullable<Order["history"]>[number]) => {
 
 type Candidate = { customerId: string; name: string; address: string | null; reason: "business_number" | "name_address" };
 const kst = (iso: string) => new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
-const won = formatWon;
+const won = (value: number | null | undefined) => typeof value === "number" && Number.isFinite(value) ? formatWon(value) : "금액 비공개";
 const dateValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 function rangeFor(period: string) {
   const today = new Date();
@@ -214,12 +216,14 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
   }
 
   // F5: 선택한 주문(없으면 현재 필터로 불러온 주문 전체)을 엑셀 2시트로: 주문 요약 + 품목 상세. 매입가는 없다. 금액·수량은 숫자 셀.
-  const withAuthors = (rows: Order[]) => rows.map((order) => {
+  const withAuthors = (rows: (Order & ExportOrder)[]) => rows.map((order) => {
+    const monetaryOrder: ExportOrder = order;
     const author = new Map((order.lineActivity ?? []).map((item) => [item.lineId, item.addedBy]));
-    return { ...order, lines: order.lines.map((line) => ({ ...line, addedBy: line.id ? author.get(line.id) : undefined })) };
+    return { ...order, lines: monetaryOrder.lines.map((line) => ({ ...line, addedBy: line.id ? author.get(line.id) : undefined })) };
   });
   async function downloadWorkbook(rows: Order[]) {
     if (!rows.length) { setNotice("내려받을 주문이 없습니다."); return; }
+    if (!rows.every(hasOrderAmounts)) { setNotice("금액 정보가 없는 주문은 엑셀로 내려받을 수 없습니다. 금액 보기 권한을 확인해 주세요."); return; }
     const { summary, detail } = buildOrderExportSheets(withAuthors(rows));
     const XLSX = await import("xlsx");
     const book = XLSX.utils.book_new();
@@ -237,6 +241,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
   // 주문서 인쇄: 주문 1건 = A4 세로 1장(보이지 않는 iframe에서 인쇄 창을 연다).
   function printOrders(rows: Order[]) {
     if (!rows.length) { setNotice("인쇄할 주문이 없습니다."); return; }
+    if (!rows.every(hasOrderAmounts)) { setNotice("금액 정보가 없는 주문은 주문서로 인쇄할 수 없습니다. 금액 보기 권한을 확인해 주세요."); return; }
     const frame = document.createElement("iframe");
     frame.title = "주문서 인쇄"; frame.setAttribute("aria-hidden", "true");
     frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
@@ -249,12 +254,13 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
   const todayKst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
   const overdue = (orders ?? []).filter((row) => (row.status === "received" || row.status === "in_delivery") && row.deliveryDate !== null && row.deliveryDate < todayKst).length;
 
+  const amountsVisible = !orders?.length || orders.every(order => typeof order.knownTotal === "number" && Number.isFinite(order.knownTotal));
   const columns: CommonTableColumn<Order>[] = [
     ...(listExportEnabled ? [{ key: "id", label: "주문 ID", defaultHidden: true, value: (row: Order) => row.id }] : []),
     { key: "submittedAt", label: "접수 시각", sortable: true, value: (row) => row.submittedAt, render: (row) => kst(row.submittedAt) },
     { key: "customer", label: "매장", sortable: true, value: (row) => row.customerName, render: (row) => <button className={`min-h-11 text-left font-semibold text-teal-800 underline-offset-2 hover:underline ${row.justConfirmed ? "opacity-60" : ""}`} onClick={() => setSelectedOrder(row)} type="button">{row.customerName}{row.storeAccountId ? <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">거래처 확인 필요</span> : null}</button> },
     { key: "deliveryDate", label: "배송일", sortable: true, value: (row) => row.deliveryDate ?? "", render: (row) => row.deliveryDate ?? "배송일 확인 대기" },
-    { key: "total", label: "금액", align: "right", sortable: true, value: (row) => row.knownTotal,
+    { key: "total", label: "금액", align: "right", sortable: true, value: (row) => row.knownTotal ?? "",
       render: (row) => `${won(row.knownTotal)}${row.hasMarketPrice ? " + 시가" : ""}` },
     { key: "lines", label: "주문 내용", value: (row) => row.lines.length, render: (row) => <details>
       <summary className="min-h-11 cursor-pointer content-center">{row.lines.length}개 품목 · 배송지·주문자</summary>
@@ -263,7 +269,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
         <div><dt className="inline font-semibold">주문자 </dt><dd className="inline">{row.orderedBy}</dd></div>
       </dl>
       <ul className="mt-1 space-y-1 text-sm text-slate-600">{row.lines.map((line, index) => <li key={index}>
-        {line.name}{line.spec ? ` ${line.spec}` : ""} · {line.quantity}{line.unit} · {line.marketPrice || line.total === null ? "시가" : won(line.total)}
+        {line.name}{line.spec ? ` ${line.spec}` : ""} · {line.quantity}{line.unit}{amountsVisible ? <> · {line.marketPrice || line.total === null ? "시가" : won(line.total)}</> : null}
       </li>)}</ul>
       {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={row.id} /> : null}
     </details> },
@@ -271,7 +277,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
       { key: "deliveryAddress", label: "배송지", defaultHidden: true, value: (row: Order) => row.deliveryAddress ?? "" },
       { key: "orderedBy", label: "주문자", defaultHidden: true, value: (row: Order) => row.orderedBy },
       { key: "lineDetails", label: "품목 전체", defaultHidden: true, value: (row: Order) => row.lines.map((line) =>
-        `${line.name}${line.spec ? ` ${line.spec}` : ""} · ${line.quantity}${line.unit} · ${line.marketPrice || line.total === null ? "시가" : won(line.total)}`
+        `${line.name}${line.spec ? ` ${line.spec}` : ""} · ${line.quantity}${line.unit}${amountsVisible ? ` · ${line.marketPrice || line.total === null ? "시가" : won(line.total)}` : ""}`
       ).join(" | ") },
       { key: "marketPrice", label: "시가 포함", defaultHidden: true, value: (row: Order) => row.hasMarketPrice ? "예" : "아니오" },
       { key: "revision", label: "수정 번호", defaultHidden: true, value: (row: Order) => row.revision },
@@ -299,7 +305,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
 
   const orderList = <>
 {error ? <ErrorState message={error} onRetry={() => void load()} /> : orders === null ? <LoadingState label="주문을 불러오는 중입니다..." /> :
-      <CommonDataTable columns={columns} emptyMessage={storeName ? "검색한 매장의 주문이 없습니다." : status === "all" ? "최근 30일 주문이 없습니다." : "이 상태의 주문이 없습니다."}
+      <CommonDataTable columns={columns.filter(column => amountsVisible || !["total", "marketPrice"].includes(column.key))} emptyMessage={storeName ? "검색한 매장의 주문이 없습니다." : status === "all" ? "최근 30일 주문이 없습니다." : "이 상태의 주문이 없습니다."}
         exportAllColumns={listExportEnabled} exportOverride={listExportEnabled ? { onExport: downloadWorkbook, selectedLabel: "선택 주문 엑셀" } : undefined} printOverride={listExportEnabled ? { label: "주문서 인쇄", onPrint: printOrders } : undefined} filename="주문목록.csv" pageSizeMode={listExportEnabled ? "order" : "list"} phoneCards={listExportEnabled}
         rowKey={(row) => row.id} rows={orders} settingsKey={`orders:${companyId}`} />}
     {(page > 1 || hasMore) && <div className="flex justify-center gap-2">
@@ -331,10 +337,10 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
           <div><dt className="font-semibold">주문자</dt><dd>{selectedOrder.orderedBy}</dd></div>
           <div className="sm:col-span-2"><dt className="font-semibold">요청사항</dt><dd className="whitespace-pre-wrap">{selectedOrder.requestMemo || "없음"}</dd></div>
         </dl>
-        <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left"><thead><tr className="border-b"><th className="p-2">품목</th><th className="p-2">수량</th><th className="p-2 text-right">단가</th><th className="p-2 text-right">공급가</th><th className="p-2 text-right">세액</th><th className="p-2 text-right">합계</th></tr></thead><tbody>
-          {selectedOrder.lines.map((line, index) => <tr className="border-b" key={index}><td className="p-2">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}</td><td className="p-2">{line.quantity}{line.unit}</td><td className="p-2 text-right">{line.marketPrice || line.unitPrice === null ? "시가" : won(line.unitPrice)}</td><td className="p-2 text-right">{line.supply === null ? "-" : won(line.supply)}</td><td className="p-2 text-right">{line.tax === null ? "-" : won(line.tax)}</td><td className="p-2 text-right">{line.marketPrice || line.total === null ? "시가" : won(line.total)}</td></tr>)}
+        <div className="overflow-x-auto"><table className={amountsVisible ? "w-full min-w-[620px] text-left" : "w-full text-left"}><thead><tr className="border-b"><th className="p-2">품목</th><th className="p-2">수량</th>{amountsVisible ? <><th className="p-2 text-right">단가</th><th className="p-2 text-right">공급가</th><th className="p-2 text-right">세액</th><th className="p-2 text-right">합계</th></> : null}</tr></thead><tbody>
+          {selectedOrder.lines.map((line, index) => <tr className="border-b" key={index}><td className="p-2">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}</td><td className="p-2">{line.quantity}{line.unit}</td>{amountsVisible ? <><td className="p-2 text-right">{line.marketPrice || line.unitPrice === null ? "시가" : won(line.unitPrice)}</td><td className="p-2 text-right">{line.supply === null ? "-" : won(line.supply)}</td><td className="p-2 text-right">{line.tax === null ? "-" : won(line.tax)}</td><td className="p-2 text-right">{line.marketPrice || line.total === null ? "시가" : won(line.total)}</td></> : null}</tr>)}
         </tbody></table></div>
-        <dl className="ml-auto grid max-w-sm grid-cols-2 gap-2 rounded-lg border p-3"><dt>공급가</dt><dd className="text-right">{won(selectedOrder.supplyAmount)}</dd><dt>세액</dt><dd className="text-right">{won(selectedOrder.taxAmount)}</dd><dt className="font-bold">저장된 주문 합계</dt><dd className="text-right font-bold">{won(selectedOrder.knownTotal)}{selectedOrder.hasMarketPrice ? " + 시가" : ""}</dd></dl>
+        {amountsVisible ? <dl className="ml-auto grid max-w-sm grid-cols-2 gap-2 rounded-lg border p-3"><dt>공급가</dt><dd className="text-right">{won(selectedOrder.supplyAmount)}</dd><dt>세액</dt><dd className="text-right">{won(selectedOrder.taxAmount)}</dd><dt className="font-bold">저장된 주문 합계</dt><dd className="text-right font-bold">{won(selectedOrder.knownTotal)}{selectedOrder.hasMarketPrice ? " + 시가" : ""}</dd></dl> : <p className="text-slate-600">금액 정보가 제공되지 않았습니다. 금액 보기 권한을 확인해 주세요.</p>}
         {selectedOrder.lineActivity?.length ? <div><h3 className="font-bold">품목별 작성자</h3><ul className="mt-1 list-disc pl-5" data-testid="line-authors">{selectedOrder.lineActivity.map((item, index) => <li key={index}>{item.name} · {item.addedBy}{item.addedAt ? ` ${kst(item.addedAt)} 추가` : ""}{item.updatedBy ? ` · ${item.updatedBy}${item.updatedAt ? ` ${kst(item.updatedAt)}` : ""} 수량 변경` : ""}</li>)}</ul></div> : null}
         {selectedOrder.history?.length ? <div><h3 className="font-bold">변경 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="order-history">{selectedOrder.history.map((event, index) => <li key={index}>{HISTORY_LABEL[event.kind] ?? event.kind} · {event.by} · {kst(event.at)}{historySummary(event) ? ` · ${historySummary(event)}` : ""}</li>)}</ul></div> : null}
         <div><h3 className="font-bold">상태 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="status-timeline">{buildStatusTimeline(selectedOrder).map((entry, index) => <li key={index}>{entry.label} · {kst(entry.at)}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul></div>

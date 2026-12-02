@@ -413,3 +413,44 @@ for (const width of [1440, 390]) test(`CC29-08 common order detail preserves con
   await expect(detail).toHaveCount(0);
   expect(confirmations).toBe(1);
 });
+
+for (const width of [1440, 390]) for (const historyV2 of [false, true]) test(`CC29-08 omitted amounts keep order history usable at ${width}px V2=${historyV2}`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  let downloads = 0;
+  page.on("download", () => { downloads += 1; });
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2 } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  const hidden = order("hidden", "합성 금액 제한 매장");
+  // Match #1667: keys are absent, not zero/null.
+  for (const key of ["knownTotal", "hasMarketPrice", "supplyAmount", "taxAmount"]) Reflect.deleteProperty(hidden, key);
+  for (const line of hidden.lines) for (const key of ["unitPrice", "supply", "tax", "total", "marketPrice"]) Reflect.deleteProperty(line, key);
+  await page.route("**/api/orders*", route => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({ json: { items: [hidden], statusCounts: { submitted: 1 }, hasMore: false } });
+  });
+  await page.goto("/orders");
+  if (historyV2) await expect(page.locator('[data-order-audience="company"]')).toBeVisible();
+  await page.getByRole("button", { name: "합성 금액 제한 매장", exact: true }).click();
+  const detail = historyV2 && width === 1440 ? page.getByRole("region", { name: "합성 금액 제한 매장 주문 상세" })
+    : page.getByRole("dialog", { name: "합성 금액 제한 매장 주문 상세" });
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText("금액 정보가 제공되지 않았습니다.");
+  await expect(detail).toContainText("합성 대용량 냉동 감자튀김 슈스트링");
+  await expect(detail).toContainText("3박스");
+  for (const name of ["단가", "공급가", "세액", "합계"]) await expect(detail.getByRole("columnheader", { name, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "금액", exact: true })).toHaveCount(0);
+  await expect(detail).not.toContainText("1,234,567원");
+  await expect(detail).not.toContainText("시가");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`cc29-08-amount-hidden-${width}-${historyV2}.png`), fullPage: true });
+  await detail.getByRole("button", { name: "닫기", exact: true }).click();
+  await page.getByRole("button", { name: "엑셀 내려받기", exact: true }).click();
+  await expect(page.getByText("금액 정보가 없는 주문은 엑셀로 내려받을 수 없습니다. 금액 보기 권한을 확인해 주세요.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "주문서 인쇄", exact: true }).click();
+  await expect(page.getByText("금액 정보가 없는 주문은 주문서로 인쇄할 수 없습니다. 금액 보기 권한을 확인해 주세요.", { exact: true })).toBeVisible();
+  await expect(page.locator('iframe[title="주문서 인쇄"]')).toHaveCount(0);
+  expect(downloads).toBe(0); expect(errors).toEqual([]);
+});
