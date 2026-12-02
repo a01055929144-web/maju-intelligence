@@ -3,42 +3,56 @@ import { publicDocumentOutput } from "../../domains/pricing/document-share";
 import { lineFromCatalog, type DocumentContent } from "../../domains/pricing/document";
 import { monthDayLabel, weekdayLabel } from "../../domains/order/order-rules";
 
+const productId = "50000000-0000-4000-8000-000000001757";
+const orderToken = productId + "." + "a".repeat(32) + "." + "b".repeat(64);
 const loginAccess = { enabled: true, companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: "20000000-0000-4000-8000-000000000001" };
 
 async function openSharedOrder(page: Page, context: BrowserContext, token: string, productName: string, signIn: () => void) {
-  const metrics = { scope: "synthetic-modern-checkout-mocked-api-and-oauth", width: page.viewportSize()!.width, publicLinkMs: 0, loginMs: 0, productDisplayMs: 0, searchMs: 0, quantityTotalMs: 0 };
+  const metrics = { scope: "synthetic-modern-checkout-mocked-api-oauth-and-activation", width: page.viewportSize()!.width, publicLinkMs: 0, loginMs: 0, productDisplayMs: 0, searchMs: 0, quantityTotalMs: 0 };
+  let member = false, intents = 0;
   const content: DocumentContent = { kind: "sheet", title: "합성 첫 주문 단가표", companyName: "합성 유통", contact: "", recipient: "", footer: "", validUntil: "2099-12-31", theme: "blue", layout: "table", showPrice: true, showBrand: true, showSpec: true,
     display: { columns: 1, promoLayout: "table", info: [], productWidth: 65, priceIncludesTax: false },
-    lines: [lineFromCatalog({ id: "product", name: productName, displayName: productName, brand: "", spec: "10kg", unit: "망", price: 12000, taxType: "exempt" })] };
+    lines: [lineFromCatalog({ id: productId, name: productName, displayName: productName, brand: "", spec: "10kg", unit: "망", price: 12000, taxType: "exempt" })] };
   const document = publicDocumentOutput({ id: "synthetic-version", documentId: "synthetic-document", version: 1, revision: 1, publishedAt: "2099-01-01T00:00:00Z", content, unavailablePromotions: [] });
-  await page.route("**/api/pricing-documents/public", route => route.fulfill({ json: { document, expiresAt: "2099-12-31T00:00:00Z", acceptanceAvailable: true } }));
-  await page.route("**/api/pricing-document-acceptance", route => {
-    expect(route.request().postDataJSON().shareToken).toBe("synthetic-modern-document");
-    return route.fulfill({ json: { documentVersionId: "synthetic-version", kind: "sheet", needsReview: false, orderEnabled: true, storefrontToken: token } });
+  await page.route("**/api/pricing-documents/public", route => route.fulfill({ json: { document, expiresAt: "2099-12-31T00:00:00Z", orderEntry: { available: true, shopping: true, member, cartScope: "synthetic-modern", itemKeys: ["a".repeat(32)] } } }));
+  await page.route("**/api/pricing-documents/order-intent", route => {
+    expect(route.request().postDataJSON()).toEqual({ token: "synthetic-modern-document" });
+    intents++;
+    return route.fulfill({ json: member ? { next: "order", storeUrl: "/store?products=all#" + token } : { next: "kakao", intent: "synthetic.modern" } });
   });
-  // OAuth and API responses are synthetic; no provider or operating data is used.
+  await page.route("**/api/storefront/catalog", route => {
+    const input = route.request().postDataJSON();
+    expect(input.token).toBe(token);
+    const matches = !input.q || productName.includes(input.q);
+    return route.fulfill({ json: { page: 1, hasMore: false, marketPriceNotice: "", lines: matches ? [{ productId, name: productName, category: "농산", brand: "", spec: "10kg", unit: "망", isMarket: false, taxType: "exempt", price: 12000, todayBasePrice: null, lastDispatch: null, badge: "" }] : [] } });
+  });
+  // API responses and provider/activation UI are synthetic; the app public button,
+  // intent handling, return navigation, catalog, confirmation, and history are exercised.
+  const authUrl = "/api/auth/kakao/start?" + new URLSearchParams({ store: "1", companyId: loginAccess.companyId, storeAccountId: loginAccess.storeAccountId });
+  await page.route(url => url.pathname === "/store/activate", route => route.fulfill({ contentType: "text/html; charset=utf-8", body: '<main><a target="_blank" href="' + authUrl.replaceAll("&", "&amp;") + '">카카오로 매장 로그인</a><a href="/pricing-document?continueOrder=1#synthetic-modern-document">단가표로 돌아가기</a></main>' }));
   await context.route("**/api/auth/kakao/start?**", route => {
     expect(Object.fromEntries(new URL(route.request().url()).searchParams)).toEqual({ store: "1", companyId: loginAccess.companyId, storeAccountId: loginAccess.storeAccountId });
-    signIn();
+    member = true; signIn();
     return route.fulfill({ contentType: "text/html; charset=utf-8", body: "<main>합성 카카오 인증 완료</main>" });
   });
   const started = performance.now();
   await page.goto("/pricing-document#synthetic-modern-document");
-  await expect(page.getByRole("checkbox")).toBeVisible();
+  const start = page.getByRole("button", { name: "카카오로 시작", exact: true });
+  await expect(start).toHaveCount(1);
+  await expect(start).toBeVisible();
   metrics.publicLinkMs = Math.round(performance.now() - started);
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "문서 수락 요청", exact: true }).click();
-  await page.getByRole("link", { name: "주문 화면 열기", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp("/store#" + token + "$"));
   const loginStarted = performance.now();
+  await start.click();
+  await expect(page).toHaveURL(/\/store\/activate#synthetic\.modern$/);
   const popupPromise = context.waitForEvent("page");
-  await page.getByRole("button", { name: "카카오로 매장 로그인", exact: true }).click();
+  await page.getByRole("link", { name: "카카오로 매장 로그인", exact: true }).click();
   const popup = await popupPromise;
   await expect(popup.getByText("합성 카카오 인증 완료")).toBeVisible();
   await popup.close();
-  await page.getByRole("button", { name: "로그인 상태 다시 확인", exact: true }).click();
-  await expect(page.getByRole("button", { name: "카카오로 매장 로그인", exact: true })).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp("/store#" + token + "$"));
+  await page.getByRole("link", { name: "단가표로 돌아가기", exact: true }).click();
+  await expect(page).toHaveURL(/\/store\?products=all#/);
+  expect(new URL(page.url()).hash).toBe("#" + token);
+  expect(intents).toBe(2);
   metrics.loginMs = Math.round(performance.now() - loginStarted);
   return metrics;
 }
@@ -64,16 +78,17 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
     mobileOrderPages: true,
     mobileShellV2: true,
     store: {
+      source: "catalog",
       title: "합성 모바일 주문", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "서울 마포구 합성로 1 2층",
       version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true, nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05",
       deliveryGuide: "오늘 주문하면 내일 배송", deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] },
       notice: "", marketPriceNotice: "", policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
-      lines: [{ key: "product:", productId: "product", promotionId: null, name: productName, category: "농산", brand: "", spec: "10kg", unit: "망", badge: "", taxType: "exempt", unitPrice: 12000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }],
+      lines: [{ key: productId + ":", productId, promotionId: null, name: productName, category: "농산", brand: "", spec: "10kg", unit: "망", badge: "", taxType: "exempt", unitPrice: 12000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }],
     },
     deliveryEdit: { companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: "20000000-0000-4000-8000-000000000001" },
     orders: [
-      { id: "CX153-TODAY", deliveryDate: "2099-01-05", status: "in_delivery", knownTotal: 12000, requestMemo: "", marketPricePending: false, submittedAt: "2099-01-04T00:00:00Z", revision: 1, lines: [{ product_id: "product", promotion_id: null, product_name: "합성 양파", quantity: 1, sales_unit: "망", unit_price: 12000, total_amount: 12000 }] },
-      { id: "CX153-LAST", deliveryDate: "2098-12-31", status: "delivered", knownTotal: 12000, requestMemo: "", marketPricePending: false, submittedAt: "2098-12-30T00:00:00Z", revision: 1, lines: [{ product_id: "product", promotion_id: null, product_name: "합성 양파", quantity: 1, sales_unit: "망", unit_price: 12000, total_amount: 12000 }] },
+      { id: "CX153-TODAY", deliveryDate: "2099-01-05", status: "in_delivery", knownTotal: 12000, requestMemo: "", marketPricePending: false, submittedAt: "2099-01-04T00:00:00Z", revision: 1, lines: [{ product_id: productId, promotion_id: null, product_name: "합성 양파", quantity: 1, sales_unit: "망", unit_price: 12000, total_amount: 12000 }] },
+      { id: "CX153-LAST", deliveryDate: "2098-12-31", status: "delivered", knownTotal: 12000, requestMemo: "", marketPricePending: false, submittedAt: "2098-12-30T00:00:00Z", revision: 1, lines: [{ product_id: productId, promotion_id: null, product_name: "합성 양파", quantity: 1, sales_unit: "망", unit_price: 12000, total_amount: 12000 }] },
     ] as Array<{ id: string; deliveryDate: string; status: string; knownTotal: number; requestMemo: string; marketPricePending: boolean; submittedAt: string; revision: number; lines: Array<{ product_id: string; promotion_id: string | null; product_name: string; quantity: number; sales_unit: string; unit_price: number; total_amount: number }> }>, preferences: [], historyPage: 1, historyHasMore: false,
   };
   let submitted = 0, signedIn = false;
@@ -81,17 +96,17 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
     if (route.request().method() === "PUT") {
       expect(signedIn).toBe(true);
       const input = route.request().postDataJSON();
-      expect(input.token).toBe("synthetic-cx153");
-      expect(input.lines).toEqual([{ productId: "product", promotionId: null, quantity: 1 }]);
+      expect(input.token).toBe(orderToken);
+      expect(input.lines).toEqual([{ productId, promotionId: null, quantity: 1 }]);
       expect(input.deliveryDate).toBe(payload.store.selectedDeliveryDate);
       submitted++;
-      payload.orders = [{ id: "CX153-ORDER-1", deliveryDate: "2099-01-05", status: "submitted", knownTotal: 12000, requestMemo: "", marketPricePending: false, submittedAt: "2099-01-01T00:00:00Z", revision: 1, lines: [{ product_id: "product", promotion_id: null, product_name: productName, quantity: 1, sales_unit: "망", unit_price: 12000, total_amount: 12000 }] }];
+      payload.orders = [{ id: "CX153-ORDER-1", deliveryDate: "2099-01-05", status: "submitted", knownTotal: 12000, requestMemo: "", marketPricePending: false, submittedAt: "2099-01-01T00:00:00Z", revision: 1, lines: [{ product_id: productId, promotion_id: null, product_name: productName, quantity: 1, sales_unit: "망", unit_price: 12000, total_amount: 12000 }] }];
       return route.fulfill({ json: { result: { id: "CX153-ORDER-1" } } });
     }
     return route.fulfill({ json: { ...payload, ...(!signedIn ? { memberLogin: loginAccess } : {}) } });
   });
 
-  const metrics = await openSharedOrder(page, context, "synthetic-cx153", productName, () => { signedIn = true; });
+  const metrics = await openSharedOrder(page, context, orderToken, productName, () => { signedIn = true; });
   await expect(page.getByRole("region", { name: "오늘 배송" })).toContainText("배송 중 · 1품목");
   const productStarted = performance.now();
   await page.getByRole("button", { name: "주문하기", exact: true }).click();
@@ -139,33 +154,35 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
 
 test("PC store order uses the existing confirmation step", async ({ page, context }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(new Date("2099-01-05T09:00:00+09:00"));
   const productName = "합성 아주 긴 상품명 양파 특대 포장";
   const payload = {
     mobileOrderPages: true,
     store: {
+      source: "catalog",
       title: "합성 PC 주문", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "서울 마포구 합성로 1 2층",
       version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true, nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05",
       deliveryGuide: "오늘 주문하면 내일 배송", deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] },
       notice: "", marketPriceNotice: "", policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
-      lines: [{ key: "product:", productId: "product", promotionId: null, name: productName, category: "농산", brand: "", spec: "10kg", unit: "망", badge: "", taxType: "exempt", unitPrice: 12000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }],
+      lines: [{ key: productId + ":", productId, promotionId: null, name: productName, category: "농산", brand: "", spec: "10kg", unit: "망", badge: "", taxType: "exempt", unitPrice: 12000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }],
     },
     orders: [], preferences: [], historyPage: 1, historyHasMore: false,
   };
   let submitted = 0, signedIn = false;
-  const order = { id: "PC-ORDER-1", deliveryDate: payload.store.selectedDeliveryDate, status: "submitted", knownTotal: 12000, requestMemo: "", marketPricePending: false, submittedAt: "2099-01-05T00:00:00Z", revision: 1, lines: [{ product_id: "product", promotion_id: null, product_name: productName, quantity: 1, sales_unit: "망", unit_price: 12000, total_amount: 12000 }] };
+  const order = { id: "PC-ORDER-1", deliveryDate: payload.store.selectedDeliveryDate, status: "submitted", knownTotal: 12000, requestMemo: "", marketPricePending: false, submittedAt: "2099-01-05T00:00:00Z", revision: 1, lines: [{ product_id: productId, promotion_id: null, product_name: productName, quantity: 1, sales_unit: "망", unit_price: 12000, total_amount: 12000 }] };
   await page.route("**/api/storefront", route => {
     if (route.request().method() === "PUT") {
       expect(signedIn).toBe(true);
       const input = route.request().postDataJSON();
-      expect(input.token).toBe("synthetic-pc-confirm");
-      expect(input.lines).toEqual([{ productId: "product", promotionId: null, quantity: 1 }]);
+      expect(input.token).toBe(orderToken);
+      expect(input.lines).toEqual([{ productId, promotionId: null, quantity: 1 }]);
       expect(input.deliveryDate).toBe(payload.store.selectedDeliveryDate);
       submitted++; return route.fulfill({ json: { result: { id: order.id } } });
     }
     return route.fulfill({ json: { ...payload, orders: submitted ? [order] : payload.orders, ...(!signedIn ? { memberLogin: loginAccess } : {}) } });
   });
 
-  const metrics = await openSharedOrder(page, context, "synthetic-pc-confirm", productName, () => { signedIn = true; });
+  const metrics = await openSharedOrder(page, context, orderToken, productName, () => { signedIn = true; });
   const productStarted = performance.now();
   await page.getByRole("button", { name: "주문하기", exact: true }).click();
   const table = page.getByRole("table");
