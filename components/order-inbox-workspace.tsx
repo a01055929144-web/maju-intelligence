@@ -316,6 +316,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
     </div>}
   </>;
   const orderDetail = selectedOrder ? <div className="mt-4 space-y-4 text-sm">
+        {listExportEnabled ? <div className="flex justify-end"><Button className="min-h-11" onClick={() => printOrders([selectedOrder])} type="button" variant="outline">이 주문서 인쇄</Button></div> : null}
         {notice ? <p className="rounded-lg bg-teal-50 p-3 text-teal-800" role="status">{notice}</p> : null}
         {(() => {
           const next = nextOrderAction(selectedOrder, { confirm: canConfirm, fulfillment: fulfillmentEnabled });
