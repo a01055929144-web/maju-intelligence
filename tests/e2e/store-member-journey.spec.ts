@@ -32,7 +32,7 @@ test("CC29-06 active members share cart changes and resolve conflicts", async ({
   const conflict = page.getByRole("dialog", { name: "장바구니 변경 확인" });
   await expect(conflict).toContainText("이직원 · 1분 전 · 현재 4");
   await conflict.getByRole("button", { name: "현재 수량 사용" }).click();
-  await expect(page.getByTestId("order-dock-summary")).toContainText("합계 48,000원");
+  await expect(page.getByRole("dialog", { name: "장바구니" })).toContainText("48,000원");
   expect(writes).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
