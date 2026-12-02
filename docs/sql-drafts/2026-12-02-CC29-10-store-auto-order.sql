@@ -4,7 +4,8 @@ set local lock_timeout = '3s';
 set local statement_timeout = '30s';
 
 do $$ begin
-  if to_regclass('public.store_accounts') is null or to_regclass('public.store_account_members') is null then
+  if to_regclass('public.store_accounts') is null or to_regclass('public.store_account_members') is null
+    or to_regclass('public.store_orders') is null then
     raise exception 'cc29_10_dependencies_required';
   end if;
   if to_regclass('public.store_auto_order_settings') is not null or to_regclass('public.store_auto_order_executions') is not null then
@@ -37,6 +38,7 @@ create table public.store_auto_order_executions (
   primary key (company_id, store_account_id, delivery_date),
   unique (company_id, idempotency_key),
   foreign key (company_id, store_account_id) references public.store_accounts(company_id, id) on delete cascade,
+  foreign key (company_id, order_id) references public.store_orders(company_id, id) on delete restrict,
   check (idempotency_key = 'auto:' || store_account_id::text || ':' || delivery_date::text),
   check ((status = 'submitted') = (order_id is not null))
 );
