@@ -280,6 +280,28 @@ describe("order inbox API", () => {
     expect(mocks.supabase).not.toHaveBeenCalled();
   });
 
+  it("keeps a delivery account from confirming orders when role permissions are on", async () => {
+    vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
+    mocks.manage.mockReturnValue(false);
+    mocks.auth.mockResolvedValue({
+      ...customer,
+      customerSession: { role: "member", workspaceRole: "driver", rolePermissionGroup: "delivery", rolePermissions: ["orders_fulfillment"] },
+    });
+    mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
+    expect((await GET(new NextRequest("http://localhost/api/orders"))).status).toBe(200);
+    mocks.supabase.mockClear();
+    expect((await confirm()).status).toBe(403);
+    expect(mocks.supabase).not.toHaveBeenCalled();
+
+    mocks.manage.mockReturnValue(true);
+    mocks.auth.mockResolvedValue({
+      ...customer,
+      customerSession: { role: "owner", workspaceRole: "owner", rolePermissionGroup: "owner", rolePermissions: ["orders_fulfillment"] },
+    });
+    mocks.supabase.mockResolvedValueOnce([{ id: orderId, status: "received", revision: 3 }]);
+    expect((await confirm()).status).toBe(200);
+  });
+
   it("hides the feature when store ordering is off for the company", async () => {
     mocks.enabled.mockReturnValue(false);
     expect((await GET(new NextRequest("http://localhost/api/orders"))).status).toBe(404);

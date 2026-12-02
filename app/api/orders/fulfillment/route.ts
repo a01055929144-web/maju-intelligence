@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
+import { getRequestAuthScope } from "@/lib/auth";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { canManagePriceSheets } from "@/domains/pricing/access";
 import { orderFulfillmentEnabled } from "@/lib/order-fulfillment-feature";
 import { readOrderFulfillment, readOrderFulfillmentOverview } from "@/lib/order-fulfillment-read";
@@ -15,7 +16,8 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
   if (!auth.companyId || !orderFulfillmentEnabled(auth.companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 });
   const customer = auth.customerSession;
-  if (customer && !canManagePriceSheets(customer) && !["sales", "delivery", "driver"].includes(customer.workspaceRole || ""))
+  const legacyCanView = !customer || canManagePriceSheets(customer) || ["sales", "delivery", "driver"].includes(customer.workspaceRole || "");
+  if (!gateByPermission(customer, "orders_fulfillment", legacyCanView, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
     return NextResponse.json({ message: "출고 준비를 볼 권한이 없습니다." }, { status: 403 });
   if (requestedDate && !DATE.test(requestedDate)) return NextResponse.json({ message: "배송일을 다시 선택해 주세요." }, { status: 400 });
   try {
@@ -35,7 +37,9 @@ export async function POST(request: NextRequest) {
   const auth = await getRequestAuthScope(request, body?.companyId);
   if (!auth.ok) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
   if (!auth.companyId || !orderFulfillmentEnabled(auth.companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 });
-  if (!scopeHasCapability(auth, "manage_sales")) return NextResponse.json({ message: "출고를 확정할 권한이 없습니다." }, { status: 403 });
+  const canDispatch = !auth.customerSession || canManagePriceSheets(auth.customerSession);
+  if (!canDispatch || !gateByPermission(auth.customerSession, "orders_fulfillment", canDispatch, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
+    return NextResponse.json({ message: "출고를 확정할 권한이 없습니다." }, { status: 403 });
   const orderIds = Array.from(new Set(body?.orderIds || []));
   if (!orderIds.length || orderIds.length > 500 || orderIds.some((id) => !UUID.test(id)) || !UUID.test(body?.idempotencyKey || "")) {
     return NextResponse.json({ message: "출고할 주문을 다시 선택해 주세요." }, { status: 400 });
