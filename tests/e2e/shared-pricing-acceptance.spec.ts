@@ -211,7 +211,7 @@ for (const width of [1440, 390]) test(`CX-70 switches public document views at $
   const firstOrder = page.getByRole("region", { name: "받은 단가표 주문 요약" });
   await expect(firstOrder).toContainText("합성 새우 29,700원");
   await expect(firstOrder).toContainText("화·목 배송");
-  await expect(firstOrder.getByRole("button", { name: "이 단가로 바로 주문 시작", exact: true })).toBeVisible();
+  await expect(firstOrder.getByRole("button")).toHaveCount(0);
   const tabs = page.getByRole("navigation", { name: "공개 문서 보기" });
   await expect(tabs.getByRole("button", { name: "단가표 품목 1", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("29,700원", { exact: true }).filter({ visible: true })).toBeVisible();

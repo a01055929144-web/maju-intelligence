@@ -185,8 +185,6 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
   const deliveryHighlights = orderFooter?.status === "available"
     ? orderFooter.items.filter(item => (ORDER_FOOTER_KEYS as readonly string[]).includes(item.key)).slice(0, 2)
     : [];
-  const quickOrderLabel = safeDocument?.expired ? "주문 기간이 끝났습니다"
-    : member ? "바로 주문 화면 열기" : "이 단가로 바로 주문 시작";
   return <Container className={`mx-auto max-w-[900px] space-y-4 p-4 ${showOrder && !embedded ? (shopping ? "pb-32 print:pb-4" : "max-md:pb-28") : ""}`}>
     {embedded && <h1 className="text-lg font-semibold">공유 문서</h1>}
     {signupReturned && <section aria-label="가입 완료 안내" className="space-y-1 rounded border bg-emerald-50 p-4 print:hidden">
@@ -200,19 +198,12 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       <p>기간이 지나 이 단가표로는 주문할 수 없습니다. 발행 회사 담당자에게 새 단가표를 요청해 주세요.</p>
       {member && <Link className="maju-button-primary inline-flex min-h-[44px] items-center" href="/store?view=home">받은 단가표로 돌아가기</Link>}
     </section>}
-    {safeDocument && showOrder && !embedded && <section aria-label="받은 단가표 주문 요약" className="rounded-xl border border-teal-200 bg-teal-50 p-4 shadow-sm print:hidden sm:p-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 space-y-3">
-          <div><p className="text-xs font-black text-teal-700">받은 단가표</p><h2 className="mt-1 text-lg font-black text-slate-950">가격과 배송을 확인하고 바로 주문하세요</h2></div>
-          <dl className="grid gap-2 text-sm sm:grid-cols-2">
-            <div className="rounded-lg bg-white px-3 py-2"><dt className="text-xs font-bold text-slate-500">단가</dt><dd className="mt-0.5 font-black text-slate-950">{firstPricedLine?.price != null ? `${firstPricedLine.displayName} ${formatWon(firstPricedLine.price)}` : "단가 문의"}</dd></div>
-            <div className="rounded-lg bg-white px-3 py-2"><dt className="text-xs font-bold text-slate-500">배송</dt><dd className="mt-0.5 font-black text-slate-950">{deliveryHighlights.length ? deliveryHighlights.map(item => item.value).join(" · ") : "주문 화면에서 배송 정보를 확인하세요"}</dd></div>
-          </dl>
-        </div>
-        {member && !shopping
-          ? !orderDisabled && <Link className="maju-button-primary inline-flex min-h-[48px] shrink-0 items-center justify-center px-5" href={orderHref}>{quickOrderLabel}</Link>
-          : <Button className="min-h-[48px] shrink-0 px-5" disabled={orderDisabled || !orderEntry?.available || orderBusy} type="button" onClick={() => void startOrder()}>{orderBusy ? "확인 중…" : quickOrderLabel}</Button>}
-      </div>
+    {safeDocument && showOrder && !embedded && <section aria-label="받은 단가표 주문 요약" className="border-y border-slate-200 py-3 print:hidden">
+      <h2 className="text-sm font-bold text-slate-950">주문 정보</h2>
+      <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        <div className="flex min-w-0 gap-2"><dt className="shrink-0 font-semibold text-slate-500">단가</dt><dd className="min-w-0 break-words font-semibold text-slate-900">{firstPricedLine?.price != null ? `${firstPricedLine.displayName} ${formatWon(firstPricedLine.price)}` : "단가 문의"}</dd></div>
+        <div className="flex min-w-0 gap-2"><dt className="shrink-0 font-semibold text-slate-500">배송</dt><dd className="min-w-0 break-words font-semibold text-slate-900">{deliveryHighlights.length ? deliveryHighlights.map(item => item.value).join(" · ") : "주문 화면에서 배송 정보를 확인하세요"}</dd></div>
+      </dl>
     </section>}
     {safeDocument && shopping && <nav aria-label="공개 문서 보기" className="flex flex-wrap gap-2 print:hidden">
       {([["table", `단가표 품목 ${safeDocument.lines.length}`], ["catalog", member ? "전체 상품" : "전체 상품 · 가입 후"], ["image", "문서 이미지"]] as const).map(([id, label]) =>
