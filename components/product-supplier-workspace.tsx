@@ -5,6 +5,7 @@ import { type FormEvent, useMemo, useState } from "react";
 import { CheckCircle2, Save } from "lucide-react";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { PartnerDirectory } from "@/components/partners/partner-directory";
+import { PartnerProfileForm } from "@/components/partners/partner-profile-form";
 import type { PartnerRow } from "@/domains/partner/directory";
 import type { ProductSupplierDirectory, ProductSupplierSummary } from "@/lib/product-suppliers";
 
@@ -45,9 +46,17 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
     phone: supplier.contactPhone, lastTradeDate: supplier.latestImportAt ? date(supplier.latestImportAt) : undefined, status: supplier.isActive ? "활성" : "비활성", supplier
   })), [suppliers]);
   const tabs = useMemo(() => ({
-    info: (row: PartnerRow & { supplier: ProductSupplierSummary }) => (
-      <SupplierProfileCard companyId={companyId} key={row.id} onSaved={(saved) => setSuppliers((current) => current.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)))} supplier={row.supplier} />
-    ),
+    info: (row: PartnerRow & { supplier: ProductSupplierSummary }) => partnerPagesV2 ? (
+      <PartnerProfileForm key={row.id} value={{
+        displayName: row.displayName,
+        businessNumber: row.businessNumber,
+        representativeName: row.representativeName,
+        taxInvoiceEmail: row.supplier.contactEmail,
+        paymentTerms: row.supplier.paymentTerms,
+        memo: row.supplier.memo,
+        contacts: [{ role: "담당자", name: row.supplier.contactName ?? "", phone: row.supplier.contactPhone ?? "", email: row.supplier.contactEmail, isPrimary: true }]
+      }} />
+    ) : <SupplierProfileCard companyId={companyId} key={row.id} onSaved={(saved) => setSuppliers((current) => current.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)))} supplier={row.supplier} />,
     items: (row: PartnerRow & { supplier: ProductSupplierSummary }) => (
       <div className="space-y-4">
         <p className="text-xs font-semibold text-slate-500">{row.displayName} · 매입 상품 {row.supplier.productCount.toLocaleString()}개 · 원가 확정률 {row.supplier.confirmedCostRate}%</p>
@@ -59,7 +68,7 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
     memo: (row: PartnerRow & { supplier: ProductSupplierSummary }) => (
       <p className="whitespace-pre-wrap text-sm text-slate-700">{row.supplier.memo?.trim() || "메모가 없습니다."}<span className="mt-2 block text-xs text-slate-500">메모는 [기본 정보]에서 수정합니다.</span></p>
     )
-  }), [companyId, data.costHistory, data.products, historyColumns, productColumns]);
+  }), [companyId, data.costHistory, data.products, historyColumns, partnerPagesV2, productColumns]);
   const extraTabs = useMemo(() => [{
     id: "imports", label: "업로드 이력",
     render: (row: PartnerRow) => <CommonDataTable columns={importColumns} emptyMessage="저장된 업로드 이력이 없습니다." filename="업로드이력.csv" rowKey={(item) => item.id} rows={data.imports.filter((item) => item.supplierId === row.id)} selectable={false} settingsKey="supplier-imports" />
