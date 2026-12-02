@@ -76,10 +76,15 @@ test("PC store order uses the existing confirmation step", async ({ page }) => {
 
   await page.goto("/store#synthetic-pc-confirm");
   await page.getByRole("button", { name: "주문하기", exact: true }).click();
-  await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
+  const quantity = page.getByRole("textbox", { name: "합성 양파 수량" });
+  await quantity.fill("1");
+  await quantity.press("Enter");
   const cart = page.getByRole("complementary", { name: "장바구니" });
   await cart.getByRole("button", { name: "주문 확인으로" }).click();
   const confirm = page.getByRole("region", { name: "주문 확인" });
+  const lines = confirm.getByRole("region", { name: "주문 품목 확인" });
+  await expect(lines).toContainText("합성 양파 · 1망");
+  await expect(lines).toContainText("12,000원");
   await expect(confirm).toContainText("서울 마포구 합성로 1 2층");
   await expect(confirm).toContainText("합계 12,000원");
   await confirm.getByRole("button", { name: "주문 접수" }).click();
