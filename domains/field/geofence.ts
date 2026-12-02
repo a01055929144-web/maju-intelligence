@@ -25,3 +25,7 @@ export function evaluateGeofence(input: { position?: (GeoPoint & { accuracyMeter
 /** [저장]/[인증] 버튼: 반경 밖일 때만 막는다. 알 수 없으면 저장은 되고 고객사 화면에 "위치 확인 필요"가 뜬다. */
 export const geofenceAllowsSave = (result: GeofenceResult) => result.status !== "outside";
 export const geofenceNeedsReview = (result: GeofenceResult) => result.status === "unknown";
+
+export function deliveryLocationNeedsReview(memo?: string | null) {
+  return (memo || "").split(/\r?\n/).some((line) => line.trim() === "위치 확인 필요");
+}

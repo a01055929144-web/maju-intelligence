@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateGeofence, geofenceAllowsSave, geofenceNeedsReview } from "../domains/field/geofence";
+import { deliveryLocationNeedsReview, evaluateGeofence, geofenceAllowsSave, geofenceNeedsReview } from "../domains/field/geofence";
 import { mobileMenuByPermission } from "../domains/organization/menu-by-permission";
 
 const store = { lat: 37.5, lng: 127.0 };
@@ -20,6 +20,10 @@ describe("geofence (500m default)", () => {
   });
   it("an unsupported radius falls back to 500", () => {
     expect(evaluateGeofence({ position: { lat: 37.503, lng: 127.0 }, store, radiusMeters: 50 }).status).toBe("inside");
+  });
+  it("marks only the explicit saved review line for the customer screen", () => {
+    expect(deliveryLocationNeedsReview("정상 배송\n 위치 확인 필요 \n알림 방식: 없음")).toBe(true);
+    expect(deliveryLocationNeedsReview("위치 확인: 배송 완료 시점에 확인됨")).toBe(false);
   });
 });
 
