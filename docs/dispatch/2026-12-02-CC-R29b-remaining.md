@@ -36,27 +36,44 @@
 | 12 | **10** 자동 주문 | 06② 뒤. 점주 설정 + 30분 전 알림 + 같은 제출 함수로 접수(멱등 `auto:<store>:<date>`) · 실행기 GitHub Actions 10분 · 플래그 `STORE_AUTO_ORDER`(매장에 켜기 = 대표 승인) | `app/api/cron/store-auto-order/*`(새) | **SQL PR**(설정 표) |
 | 13 | **11** 선주문 배지 | 상품관리 분류 골라 일괄 "N일 전 HH:MM"(기존 `update-cutoffs`) · 매장 표 "선주문 · 배송 전날 14:00 마감" 배지 · 마감 지남 → 다음 가능 배송일 | `components/product-catalog-admin.tsx`, `components/storefront/store-order-table.tsx` | 없음 |
 
-## 3-1. 끼워 넣기 (대표 12/02 09:16) — **CC29-17 매장 규모 기준 통일 (평 + ㎡)** · 지금 하던 PR 다음에 바로
-**문제**: 리드 목록은 15/40평(소·중·대), 지도는 10/20/30평 + 스위치(`NEXT_PUBLIC_LEAD_STORE_AREA_ENABLED`, 운영에 없음 → 지도 규모 칩 "준비 중")로 따로 놂.
-**기준(하나로)** — 1평 = 3.3058㎡, 저장은 지금처럼 `store_area_sqm`(㎡, 소수 2자리). 경계는 **아래 포함·위 미포함**, ㎡ 경계값은 `pyeongBoundaryToStoredSqm`(기존 함수) 그대로.
+## 3-1. 끼워 넣기 (대표 12/02 09:16·09:24) — 지금 하던 PR 다음에 바로, 순서대로
 
-| 값 | 이름 | 평 | ㎡ |
-|---|---|---|---|
-| `xs` | 초소형 | 10평 미만 | 33.06㎡ 미만 |
-| `s` | 소형 | 10~20평 | 33.06~66.12㎡ |
-| `m` | 중형 | 20~30평 | 66.12~99.17㎡ |
-| `ml` | 중대형 | 30~50평 | 99.17~165.29㎡ |
-| `l` | 대형 | 50~100평 | 165.29~330.58㎡ |
-| `xl` | 초대형 | 100평 이상 | 330.58㎡ 이상 |
-| `unknown` | 면적 미확인 | — | 값 없음·0·이상치 |
+### CC29-17 매장 규모 필터 — **범위 슬라이더 하나 (평 ↔ ㎡ 전환)** · 09:24 대표: "정보가 많으면 복잡하니 부동산 앱 면적 필터처럼"
+**문제**: 리드 목록은 15/40평 선택, 지도는 10/20/30평 + 스위치(`NEXT_PUBLIC_LEAD_STORE_AREA_ENABLED`, 운영에 없음 → 지도 규모 칩 "준비 중")로 따로 놂.
+**화면(이것만)** — 칩을 누르면 작은 팝오버:
+```
+면적                                   [↻]   ← 초기화(전체)
+20평~ ✎   [↻ ㎡]                            ← 현재 범위(초록) · ✎ 숫자 직접 입력 · 단위 전환 버튼(누르면 평↔㎡, 버튼엔 바꿀 단위 표시)
+○━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●   ← 손잡이 2개 범위 슬라이더(선택 구간 초록)
+최소   10평   20평   30평   40평   최대     ← 평일 때 눈금
+최소   33㎡   66㎡   99㎡   132㎡  최대     ← ㎡일 때 눈금(같은 위치)
+```
+- 눈금 6칸: 최소 · 10 · 20 · 30 · 40평 · 최대(=제한 없음). 손잡이는 눈금에 딱 붙음. 아래쪽 문구·분류 이름(소형/중형…)·설명 없음.
+- 현재 범위 표시: `20평~` · `~30평` · `10~30평` · ㎡면 `66㎡~` · `33~99㎡`. **지도 위 칩 글자도 같은 문구**(예: `20평~ ⌃`), 전체면 `면적`.
+- ✎ 누르면 최소·최대 숫자 칸 2개(현재 단위). 눈금 사이 값(예: 15평)도 허용.
+- 단위 전환은 **보여주기만** 바뀜(같은 범위). 마지막 단위는 브라우저에 기억(try/catch).
+- 면적 미확인 매장: 범위를 고르면 빠짐(전체일 땐 보임). 별도 옵션 없음.
+- 계산: 1평 = 3.3058㎡, 저장 `store_area_sqm`(㎡) 그대로, 경계는 최소 포함·최대 포함, ㎡ 경계값은 기존 `pyeongBoundaryToStoredSqm`. 판정에 반올림 값 안 씀.
+- **함수 한 곳**: `domains/lead/store-area.ts`에 `StoreAreaFilter = { minSqm?: number; maxSqm?: number }` · `matchesStoreAreaFilter` · `formatStoreAreaFilterLabel(filter, unit)` · `formatStoreArea(sqm, unit)`. 리드 목록(`getLeadSizeBucket` 15/40평 선택 상자)·PC 지도·모바일 지도 **모두 같은 팝오버 부품** `components/map/store-area-range-filter.tsx`(새).
+- 옛 값 호환(저장 필터·URL): `lte10`→~10평 · `lte20`→~20평 · `lte30`→~30평 · `gte30`→30평~ · `10to100`→10~100평(✎ 직접 입력 값으로). `StoreAreaRange`·`isStoreAreaInRange`는 지우지 말고 변환에만 사용.
+- **스위치 제거**: 지도 필터의 `LEAD_STORE_AREA_FEATURE_ENABLED` 게이트를 뺌(리드 목록처럼 항상). 상수는 다른 사용처 확인 후 그대로 둠.
+- 매장 카드·상세의 면적 표시: `18평` 한 줄(㎡ 단위 선택 중이면 `59㎡`). 괄호로 둘 다 쓰지 않음.
+- 390px: 팝오버 화면 폭 맞춤, 손잡이 터치 영역 44px.
+- 파일: `domains/lead/store-area.ts`, `domains/lead/map-filters.ts`, `components/map/store-area-range-filter.tsx`(새), `components/map/map-filter-popover.tsx`, `components/map/map-filters-bar.tsx`, `components/permit-leads-view.tsx`(규모 부분만), `components/sales-route-map-workspace.tsx`(규모 칩 부분만), 모바일 지도 필터.
+- 시험: 경계(33.05/33.06/66.12/99.17/132.23㎡)·제한 없음·미확인·옛 값 변환·문구 단위 시험 + 1440/390 e2e(손잡이 이동 → 걸러짐, 단위 전환 → 결과 동일). 기존 시험 약화 금지. DB·플래그 없음.
 
-- **표시**: 칩·선택지 `소형 · 10~20평 (33~66㎡)`, 매장 카드·상세 `규모 18평 (59.5㎡)`(평 정수 반올림, ㎡ 소수 1자리). 판정에는 반올림 값을 쓰지 않음(기존 원칙).
-- **여러 개 선택 가능**(예: 소형+중형). 지도 팝오버·리드 목록·모바일 지도 모두 같은 칩.
-- **함수 한 곳**: `domains/lead/store-area.ts`에 `STORE_AREA_SIZE_CLASSES`(위 표) · `classifyStoreArea(sqm)` · `formatStoreArea(sqm)` 추가. `permit-leads-view.tsx`의 `getLeadSizeBucket`(15/40평)과 지도 `STORE_AREA_RANGE_OPTIONS` 선택지는 이것으로 바꿈.
-- **옛 값 호환**(저장된 지도 필터·URL): `lte10`→xs · `lte20`→xs,s · `lte30`→xs,s,m · `gte30`→ml,l,xl · `10to100`→s,m,ml,l 로 읽어서 변환(옛 리드 목록 small/medium/large는 저장 안 되는 화면 상태라 변환 불필요). `isStoreAreaInRange`·`StoreAreaRange`는 지우지 말고 변환에만 사용.
-- **스위치 제거**: `LEAD_STORE_AREA_FEATURE_ENABLED` 게이트를 지도 필터에서 뺌(리드 목록과 동일하게 항상 사용). 상수 자체는 다른 곳(쓰기 `storeAreaWriteFields` 등)이 쓰는지 확인 후 그대로 둠.
-- **파일 소유**: `domains/lead/store-area.ts`, `domains/lead/map-filters.ts`, `components/map/map-filter-popover.tsx`, `components/map/map-filters-bar.tsx`, `components/permit-leads-view.tsx`(규모 부분만), `components/sales-route-map-workspace.tsx`(규모 칩 부분만), 모바일 지도 필터.
-- **시험**: 경계값(33.05/33.06/66.12/99.17/165.29/330.58㎡)·미확인·옛 값 변환 단위 시험 + 지도 1440/390에서 규모 칩 선택 시 걸러지는 e2e. 기존 시험 약화 금지.
+### CC29-18 지도 마커·상호명 작게 (카카오맵처럼) · 09:24 대표: "지금은 상호명이 너무 크다"
+**지금**: 리드·거래처 마커가 색 알약 안에 `번호 · 상호명` + 배지(N/S·등급·★)를 12px 굵게 넣어 지도를 가림(`components/kakao-address-map.tsx` 마커 HTML 1840~1980줄 부근).
+**바꿀 모양**:
+- **아이콘 핀** 24px 원(테두리 흰 2px, 그림자 작게) 안에 흰 아이콘 하나. 색 = 지금 종류 색 그대로(신규 리드·영업 중·거래처·완료 등). 모양으로 종류 구분 유지(신규 = 둥근 사각, 나머지 원).
+- **상호명은 핀 아래 맨 글자**: 11px · 굵기 600 · 진회색(#334155) · 흰 글자 테두리(halo, `text-shadow` 4방향 또는 `-webkit-text-stroke` 대신 그림자) · 배경 상자 없음 · 가운데 정렬 · **최대 2줄, 한 줄 8글자 안팎에서 줄바꿈, 넘치면 …**. 지점명(예: "의정부점")은 둘째 줄.
+- **배지 최소화**: 번호·등급·★·N/S 글자를 핀 밖으로 빼지 않음. 꼭 필요한 상태(확인 필요 !, 완료 ✓)만 핀 오른쪽 위 10px 점. 등급·★는 마커 누르면 나오는 카드에서만.
+- **배송 코스 번호 핀**(정류장 순서)은 번호가 핵심이라 원 안 숫자 유지(24px), 상호명은 위와 같은 맨 글자.
+- **확대 단계**: 많이 축소하면 상호명 숨기고 핀만(지금 `isCompactCustomerLevel` 기준 재사용), 묶음 마커는 그대로.
+- **겹침**: 선택한 마커·확인 필요 마커가 위(기존 `marker-z-index.ts`).
+- 접근성: 버튼 `title`·`aria-label`에 전체 상호명 + 상태(지금 title 문구 유지).
+- 파일: `components/kakao-address-map.tsx`(마커 HTML 부분만), `components/map/customer-marker-label.ts`. 새 부품이 필요하면 `components/map/marker-html.ts`(새)로 분리.
+- 시험: 마커 HTML 단위 시험(상호명 2줄 자르기·배지 규칙) + 기존 지도 e2e 그대로 통과(마커 개수·클릭 동작 유지). 1440/390 캡처를 PR에 첨부.
 - DB·플래그 없음.
 
 ## 4. 하지 않는 것
