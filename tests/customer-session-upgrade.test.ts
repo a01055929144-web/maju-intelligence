@@ -22,9 +22,12 @@ vi.mock("../lib/store", () => ({
   getActiveCustomerMembership: vi.fn(async () => ({ active: true, role: "owner" })),
   getAppUserAccountState: vi.fn(async () => state.account),
   getAppUserLoginCredential: vi.fn(), getAuthCredentials: vi.fn(), getCustomerLoginCredentials: vi.fn(),
+  getCompanySettings: vi.fn(async () => ({ name: "합성 회사" })),
   getCustomerWorkspaces: vi.fn(), getManagedAdminAccountCount: vi.fn(), updateAdminPasswordHash: vi.fn(),
   updateCustomerPasswordHash: vi.fn(), updateCustomerUserLastLogin: vi.fn()
 }));
+vi.mock("../lib/feature-flags", () => ({ isFeatureEnabled: vi.fn((feature) => feature === "ACCOUNT_LOGIN_V2") }));
+vi.mock("../lib/order-fulfillment-feature", () => ({ orderFulfillmentEnabled: vi.fn(() => false) }));
 vi.mock("../lib/store/07-account-login", () => ({
   claimLegacyCustomerSessionUpgrade: vi.fn(async () => state.claimedVersion)
 }));
@@ -75,6 +78,14 @@ describe("legacy customer session upgrade", () => {
     expect(decode(state.values.get("maju_customer_session")!).sessionVersion).toBe(2);
   });
 
+  it("claims and writes the legacy cookie through the customer me route handler", async () => {
+    state.writable = true;
+    const { GET } = await import("../app/api/customer/me/route");
+    const response = await GET(new Request("https://example.test/api/customer/me", { headers: { "x-maju-shell": "1" } }));
+    expect(response.status).toBe(200);
+    expect(decode(state.values.get("maju_customer_session")!).sessionVersion).toBe(2);
+  });
+
   it("rejects the saved legacy cookie after its one-time version claim and rejects versioned mismatches", async () => {
     const original = state.values.get("maju_customer_session")!;
     state.account.sessionVersion = 2;
@@ -89,5 +100,7 @@ describe("legacy customer session upgrade", () => {
     state.writable = true;
     await setCustomerSession({ ...baseSession, sessionVersion: 2 });
     expect(decode(state.values.get("maju_customer_session")!)).toMatchObject({ email: "", sessionVersion: 2 });
+    state.writable = false;
+    await expect(getCustomerSession()).resolves.toMatchObject({ email: "", sessionVersion: 2 });
   });
 });
