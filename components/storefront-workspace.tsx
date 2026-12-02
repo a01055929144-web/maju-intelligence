@@ -8,6 +8,7 @@ import { storeViewFrom, type StoreView } from "@/lib/store-navigation";
 import { canOrderForDelivery, DELIVERY_REASON_LABEL, deliveryDayState, deliveryGuide, kstDateTime, monthDayLabel, summarizeOrder, weekdayLabel, type DeliveryPolicy } from "@/domains/order/order-rules";
 import { DateCalendar } from "./ui/date-calendar";
 import { orderCutoffGuidance } from "@/domains/order/order-cutoff-guidance";
+import { nextOrderableDate, productCutoffText } from "@/domains/order/product-cutoff-label";
 import type { PromotionAvailability } from "@/domains/order/promotion-availability";
 import { StorefrontPromotionAvailability } from "./storefront-promotion-availability";
 import { StorefrontOrderDetail } from "./storefront-order-detail";
@@ -326,9 +327,12 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     ? orderCutoffGuidance(deliveryDate, store.policy, new Date(guidanceNow)) : null;
   const confirmingAfterCutoff = cutoff?.open === false && Boolean(retryKey.current);
   const productCutoffPassed = (line: Product) => Boolean(line.productCutoff && guidanceNow !== null && Date.parse(line.productCutoff.cutoffAtKst) <= guidanceNow);
-  const productCutoffLabel = (line: Product) => line.productCutoff
-    ? productCutoffPassed(line) ? "마감 지남 — 다음 배송일로" : `이 상품 ${line.productCutoff.daysBefore}일 전 ${line.productCutoff.time} 마감`
-    : "";
+  const productCutoffLabel = (line: Product) => {
+    if (!line.productCutoff) return "";
+    if (!productCutoffPassed(line)) return productCutoffText(line.productCutoff);
+    const next = guidanceNow !== null && store?.deliveryDays ? nextOrderableDate(line.productCutoff, store.deliveryDays, guidanceNow) : null;
+    return next ? `마감 지남 — 다음 배송일로 · 다음 가능 배송일 ${monthDayLabel(next)}` : "마감 지남 — 다음 배송일로";
+  };
   const preferences = new Map(data?.preferences.map((item) => [item.productId, item]) ?? []);
   const categories = Array.from(new Set(store?.lines.map((line) => line.category || "미분류") ?? [])).sort((a, b) => a.localeCompare(b, "ko"));
   const hasPriceDirections = pricesReady && Boolean(store?.priceAvailable && store.lines.some(line => publicSalesPriceDirection(line.salesPriceDirection)));
