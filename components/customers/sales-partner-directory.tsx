@@ -27,6 +27,7 @@ export type SalesPartnerSource = {
   readonly representativeName?: string;
   readonly businessName?: string;
   readonly subBusinessNumber?: string;
+  readonly taxInvoiceEmail?: string;
   readonly [key: string]: unknown;
 };
 
@@ -62,6 +63,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, partnerPagesV
         businessNumber: row.businessNumber,
         representativeName: row.representativeName,
         address: row.source.address,
+        taxInvoiceEmail: row.source.taxInvoiceEmail,
         contacts: [{ role: "대표", name: row.source.representativeName ?? "", phone: row.source.phone ?? "", email: row.source.email, isPrimary: true }]
       }} /><SalesPartnerProfileLinks customerId={row.id} query={query} /></div> : (
       <div className="space-y-2 text-sm">
@@ -102,6 +104,7 @@ export function buildCustomerProfilePatch(source: SalesPartnerSource, value: Par
     email: contact?.email,
     phone: contact?.phone,
     representativeName: value.representativeName,
+    taxInvoiceEmail: value.taxInvoiceEmail,
     validateBusinessNumber: false
   };
 }
