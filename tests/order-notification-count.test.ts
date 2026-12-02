@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ session: vi.fn(), feature: vi.fn(), enabled: vi.fn(), request: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth", () => ({ getCustomerSession: mocks.session }));
@@ -7,9 +7,10 @@ vi.mock("@/lib/pricing/feature", () => ({ priceSheetsEnabled: mocks.enabled }));
 vi.mock("@/lib/pricing/store-order-feature", () => ({ storeOrderingEnabled: mocks.enabled }));
 vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.request }));
 import { GET } from "../app/api/customer/order-notification-count/route";
+afterEach(() => vi.unstubAllEnvs());
 const countRequest = () => new Request("https://app.example.test/api/customer/order-notification-count");
 const company = "00000000-0000-4000-8000-000000000001";
-beforeEach(() => { vi.resetAllMocks(); mocks.session.mockResolvedValue({ companyId: company, userId: "owner", workspaceRole: "owner" }); mocks.feature.mockReturnValue(true); mocks.enabled.mockReturnValue(true); mocks.request.mockResolvedValue([]); });
+beforeEach(() => { vi.unstubAllEnvs(); vi.resetAllMocks(); mocks.session.mockResolvedValue({ companyId: company, userId: "owner", workspaceRole: "owner" }); mocks.feature.mockReturnValue(true); mocks.enabled.mockReturnValue(true); mocks.request.mockResolvedValue([]); });
 it("uses unprocessed company notifications so order management and the badge share one state", async () => {
   const notifications = [{ id: "new", processed_at: null }, { id: "confirmed", processed_at: "2026-12-01T00:00:00Z" }];
   mocks.request.mockImplementation(async (path: string) => {
@@ -18,13 +19,13 @@ it("uses unprocessed company notifications so order management and the badge sha
     return notifications.filter(notification => !notification.processed_at);
   });
   const response = await GET(countRequest()); expect(response.headers.get("Cache-Control")).toBe("no-store");
-  expect(await response.json()).toEqual({ count: 1, liveUpdates: true });
+  expect(await response.json()).toEqual({ count: 1, liveUpdates: true, historyV2: false });
   notifications[0].processed_at = "2026-12-01T00:01:00Z"; expect(await (await GET(countRequest())).json()).toMatchObject({ count: 0 });
   expect(mocks.request.mock.calls.every(call => call.length === 1)).toBe(true);
 });
 it("caps counts without returning identifiers or changing any row", async () => {
   mocks.request.mockImplementation(async (path: string) => path.startsWith("store_order_change_events?") ? [] : Array.from({ length: 100 }, () => ({ id: "private-order" })));
-  expect(await (await GET(countRequest())).json()).toEqual({ count: 100, liveUpdates: true });
+  expect(await (await GET(countRequest())).json()).toEqual({ count: 100, liveUpdates: true, historyV2: false });
 });
 it("rejects missing session, driver/member/admin preview, and OFF without database access", async () => {
   mocks.session.mockResolvedValueOnce(null); expect((await GET(countRequest())).status).toBe(401);
@@ -39,7 +40,7 @@ it("preserves sales access, uses authenticated company and exposes failure inste
   mocks.request.mockRejectedValueOnce(new Error("offline")); expect((await GET(countRequest())).status).toBe(503);
 });
 it("lists new-order notifications once, with scoped names and only five recent rows", async () => {
-  const rows = Array.from({ length: 7 }, (_, index) => ({ id: `order-${index}`, customer_id: `customer-${index}`,
+  const rows = Array.from({ length: 7 }, (_, index) => ({ id: `order-${index}`, notification_type: "new_order", customer_id: `customer-${index}`,
     created_at: "2026-12-01T01:00:00Z", read_at: null, processed_at: null }));
   mocks.request.mockImplementation(async (path: string) => {
     if (path.startsWith("store_order_change_events?")) return [];
@@ -73,4 +74,29 @@ it("gates detailed rows and reports name lookup failures instead of pretending t
     return [{ id: "notification", customer_id: "customer", created_at: "2026-12-01T00:00:00Z", read_at: null, processed_at: null }];
   });
   expect((await GET(request)).status).toBe(503);
+});
+
+it("requires opt-in plus exact company allowlist and sums unprocessed new and changed notifications once", async () => {
+  vi.stubEnv("STORE_ORDER_HISTORY_V2_ENABLED", "true");
+  vi.stubEnv("FEATURE_STORE_ORDER_HISTORY_V2_COMPANY_IDS", " " + company + " ");
+  const rows = ["new_order", "order_changed"].map((type, index) => ({ id: "notification-" + index, notification_type: type,
+    customer_id: null, created_at: "2026-12-02T01:00:00Z", read_at: null, processed_at: null }));
+  mocks.request.mockImplementation(async (path: string) => {
+    if (path.startsWith("store_order_change_events?")) return [];
+    expect(path).toContain("notification_type=in.(new_order,order_changed)&processed_at=is.null");
+    return rows;
+  });
+  const response = await GET(new Request("https://app.example.test/api/customer/order-notification-count?includeOrders=1"));
+  expect(await response.json()).toMatchObject({ count: 2, historyV2: true,
+    orders: [{ notificationType: "new_order" }, { notificationType: "order_changed" }] });
+  vi.stubEnv("FEATURE_STORE_ORDER_HISTORY_V2_COMPANY_IDS", company + "-foreign");
+  mocks.request.mockImplementation(async (path: string) => {
+    if (path.startsWith("store_order_change_events?")) return [];
+    expect(path).toContain("notification_type=eq.new_order");
+    return [];
+  });
+  expect(await (await GET(countRequest())).json()).toMatchObject({ count: 0, historyV2: false });
+  vi.stubEnv("STORE_ORDER_HISTORY_V2_ENABLED", "false");
+  vi.stubEnv("FEATURE_STORE_ORDER_HISTORY_V2_COMPANY_IDS", company);
+  expect(await (await GET(countRequest())).json()).toMatchObject({ historyV2: false });
 });
