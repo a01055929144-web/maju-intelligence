@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { nextAutoOrderRun, StoreAutoOrderSettings } from "../components/store-auto-order-settings";
 
 describe("store auto-order next run preview", () => {
-  it("finds the next selected weekday after the current time", () => {
-    const now = new Date(2026, 11, 7, 23, 0);
-    expect(nextAutoOrderRun(["월"], "22:30", now)).toEqual(new Date(2026, 11, 14, 22, 30));
+  it("finds the next selected weekday in KST regardless of the runtime timezone", () => {
+    const mondayAfterRun = new Date("2026-12-07T14:00:00.000Z"); // 월요일 23:00 KST
+    expect(nextAutoOrderRun(["월"], "22:30", mondayAfterRun))
+      .toEqual(new Date("2026-12-14T13:30:00.000Z"));
   });
 
   it("rejects an empty weekday or invalid time", () => {
@@ -16,6 +17,7 @@ describe("store auto-order next run preview", () => {
   it("renders editable schedule controls and a preview without save or run actions", () => {
     const html = renderToStaticMarkup(<StoreAutoOrderSettings enabled />);
     expect(html).toContain("다음 실행 미리보기");
+    expect(html).toContain("KST");
     expect(html).toContain('type="time"');
     expect(html).not.toContain("<form");
     expect(html).not.toContain("<button");
