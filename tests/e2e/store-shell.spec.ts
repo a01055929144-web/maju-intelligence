@@ -380,11 +380,11 @@ for (const width of [1440, 390]) test(`CX-63 searches prices and handles access 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
 
-// CC29-08: characterize the existing photo boundary without changing its shared UI.
-// Empty and failed reads currently render no photo state; missing guidance remains a follow-up.
-for (const width of [1440, 390]) test(`CC29-08 delivery photo failures preserve the receipt at ${width}px`, async ({ page }, info) => {
+// CC29-08: keep receipt data while empty/failed photo reads can be retried.
+for (const width of [1440, 390]) test(`CC29-08 delivery photo states retry without changing the receipt at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 900 });
-  let result: "photos" | "empty" | "http-error" | "network-error" = "photos";
+  let result: "photos" | "empty" | "http-error" | "network-error" | "malformed" = "photos";
+  let photoReads = 0;
   const photoUrl = "https://synthetic-photo.invalid/delivery.svg";
   await page.route(photoUrl, route => route.fulfill({ contentType: "image/svg+xml", body:
     '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="teal"/></svg>',
@@ -396,11 +396,13 @@ for (const width of [1440, 390]) test(`CC29-08 delivery photo failures preserve 
     expect(query.get("companyId")).toBe("00000000-0000-4000-8000-000000000001");
     expect(query.get("storeAccountId")).toBe("20000000-0000-4000-8000-000000000001");
     expect(query.get("orderId")).toBe("synthetic-delivered");
+    photoReads++;
     if (result === "network-error") return route.abort("failed");
     if (result === "http-error") return route.fulfill({ status: 503, json: { message: "synthetic-private-storage-error" } });
+    if (result === "malformed") return route.fulfill({ json: { photos: null, message: "synthetic-private-storage-error" } });
     return route.fulfill({ json: { photos: result === "empty" ? [] : [{ id: "synthetic-photo", sortOrder: 1, url: photoUrl }] } });
   });
-  for (const state of ["photos", "empty", "http-error", "network-error"] as const) {
+  for (const state of ["photos", "empty", "http-error", "network-error", "malformed"] as const) {
     result = state;
     const completed = state === "network-error"
       ? page.waitForEvent("requestfailed", request => request.url().includes("/api/store/order-delivery-photos?"))
@@ -416,8 +418,15 @@ for (const width of [1440, 390]) test(`CC29-08 delivery photo failures preserve 
       await expect(photos.getByRole("link")).toHaveCount(1);
       await expect.poll(() => photos.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     } else {
-      await expect(photos).toHaveCount(0);
-      await expect(page.getByRole("link", { name: /^배송 사진 / })).toHaveCount(0);
+      await expect(photos).toBeVisible();
+      if (state === "empty") {
+        await expect(photos.getByText("표시할 배송 사진이 없습니다.", { exact: true })).toBeVisible();
+        await expect(photos.getByRole("alert")).toHaveCount(0);
+      } else {
+        await expect(photos.getByRole("alert")).toContainText("배송 사진을 불러오지 못했습니다.");
+        await expect(photos.getByText("표시할 배송 사진이 없습니다.", { exact: true })).toHaveCount(0);
+      }
+      await expect(photos.getByRole("link")).toHaveCount(0);
     }
     await expect(page.getByText("synthetic-private-storage-error")).toHaveCount(0);
     const receipt = page.getByRole("region", { name: "수령 확인", exact: true });
@@ -428,7 +437,19 @@ for (const width of [1440, 390]) test(`CC29-08 delivery photo failures preserve 
     await receipt.scrollIntoViewIfNeeded();
     await expect(receipt).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+    await photos.scrollIntoViewIfNeeded();
+    await expect(photos).toBeInViewport();
     await page.screenshot({ path: info.outputPath(`cc29-08-photo-${state}-${width}.png`), fullPage: width !== 390 });
+    if (state !== "photos") {
+      const beforeRetry = photoReads;
+      result = "photos";
+      await photos.getByRole("button", { name: state === "empty" ? "사진 다시 확인" : "사진 다시 불러오기", exact: true }).click();
+      await expect(photos.getByRole("link", { name: "배송 사진 1", exact: true })).toHaveAttribute("href", photoUrl);
+      expect(photoReads).toBe(beforeRetry + 1);
+      await expect(photos.getByRole("alert")).toHaveCount(0);
+      await expect(photos.getByRole("button")).toHaveCount(0);
+      await expect(receipt).toContainText("전표 합성-명세서-001 · 11,100원");
+    }
   }
 });
 
