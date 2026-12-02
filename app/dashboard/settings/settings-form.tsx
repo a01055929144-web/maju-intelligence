@@ -43,6 +43,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
     deliveryPartialMessage: initial.deliveryPartialMessage || "일부 품목은 확인 후 별도 안내드리겠습니다.",
     defaultQuoteMarginPercent: initial.defaultQuoteMarginPercent || 12,
     defaultQuoteValidDays: initial.defaultQuoteValidDays || 14,
+    fieldGeofenceRadiusM: initial.fieldGeofenceRadiusM,
     name: initial.name,
     notificationPhone: initial.notificationPhone || "",
     notificationSenderName: initial.notificationSenderName || initial.name,
@@ -74,7 +75,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
   const hasCompanyName = Boolean(form.name.trim());
   const completedItems = [hasCompanyName, hasOrigin && hasOriginCoordinates].filter(Boolean).length;
   const sectionDirty: Record<SettingsSection, boolean> = {
-    company: form.businessType !== savedForm.businessType || form.name !== savedForm.name || form.originAddress !== savedForm.originAddress || form.originLat !== savedForm.originLat || form.originLng !== savedForm.originLng || form.ownerName !== savedForm.ownerName,
+    company: form.businessType !== savedForm.businessType || form.fieldGeofenceRadiusM !== savedForm.fieldGeofenceRadiusM || form.name !== savedForm.name || form.originAddress !== savedForm.originAddress || form.originLat !== savedForm.originLat || form.originLng !== savedForm.originLng || form.ownerName !== savedForm.ownerName,
     messaging:
       form.deliveryCompleteMessage !== savedForm.deliveryCompleteMessage ||
       form.deliveryIssueMessage !== savedForm.deliveryIssueMessage ||
@@ -106,7 +107,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
     // API 계약은 전체 회사 설정 payload를 유지하되, 다른 카드에서 아직 저장하지 않은 입력값까지
     // 함께 반영되지 않도록 마지막 저장본에 현재 카드 필드만 합칩니다.
     const payloadForm = section === "company"
-      ? { ...savedForm, businessType: form.businessType, name: form.name, originAddress: form.originAddress, originLat: form.originLat, originLng: form.originLng, ownerName: form.ownerName }
+      ? { ...savedForm, businessType: form.businessType, fieldGeofenceRadiusM: form.fieldGeofenceRadiusM, name: form.name, originAddress: form.originAddress, originLat: form.originLat, originLng: form.originLng, ownerName: form.ownerName }
       : section === "messaging"
         ? {
             ...savedForm,
@@ -141,7 +142,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
     const ok = Boolean(response?.ok);
     if (ok) {
       setSavedForm((current) => section === "company"
-        ? { ...current, businessType: payloadForm.businessType, name: payloadForm.name, originAddress: payloadForm.originAddress, originLat: payloadForm.originLat, originLng: payloadForm.originLng, ownerName: payloadForm.ownerName }
+        ? { ...current, businessType: payloadForm.businessType, fieldGeofenceRadiusM: payloadForm.fieldGeofenceRadiusM, name: payloadForm.name, originAddress: payloadForm.originAddress, originLat: payloadForm.originLat, originLng: payloadForm.originLng, ownerName: payloadForm.ownerName }
         : section === "messaging"
           ? { ...current, deliveryCompleteMessage: payloadForm.deliveryCompleteMessage, deliveryIssueMessage: payloadForm.deliveryIssueMessage, deliveryPartialMessage: payloadForm.deliveryPartialMessage, notificationPhone: payloadForm.notificationPhone, notificationSenderName: payloadForm.notificationSenderName, smsSenderPhone: payloadForm.smsSenderPhone }
           : section === "quotes"
@@ -306,6 +307,18 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
                 </div>
               ) : null}
             </div>
+            {form.fieldGeofenceRadiusM === undefined ? null : <fieldset className="space-y-2">
+              <legend className="text-xs font-bold text-muted-foreground">현장 위치 확인 반경</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {([300, 500, 1000] as const).map((value) => <button
+                  className={`min-h-11 rounded-lg border text-sm font-black ${form.fieldGeofenceRadiusM === value ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"}`}
+                  key={value}
+                  onClick={() => updateSection("company", { fieldGeofenceRadiusM: value })}
+                  type="button"
+                >{value.toLocaleString("ko-KR")}m</button>)}
+              </div>
+              <p className="text-[11px] font-semibold text-slate-500">배송 완료와 현장 기록의 위치를 확인하는 기준입니다. 위치를 얻지 못하거나 정확도가 낮으면 저장 후 확인 필요로 표시됩니다.</p>
+            </fieldset>}
           </div>
           <SectionSaveFooter
             disabled={saveStates.company.status === "saving" || !sectionDirty.company || originSelectionRequired}
