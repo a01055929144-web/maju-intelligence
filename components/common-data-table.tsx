@@ -36,7 +36,7 @@ export type CommonTableColumn<Row> = {
   /** CC-41: 값이 "A > B > C" 분류 경로. 한 줄 말줄임(마지막 분류 남김) + 마우스를 올리면 전체. */
   path?: boolean;
   /** CC-53: 이 열은 숫자 입력 칸(예: 수량). 칸을 벗어나거나 Enter(아래 칸으로 이동)·Tab에서 값이 바뀌었으면 onChange를 부른다. 잘못된 값·Esc는 원래 값으로 되돌린다. render를 주면 render가 우선. 값은 value(row)를 보여 준다. */
-  editor?: { type: "number"; ariaLabel: (row: Row) => string; onChange: (row: Row, value: number | null) => void; min?: number; max?: number; integer?: boolean; disabled?: (row: Row) => boolean; /** Verified company opt-in, quantity columns only. Existing editors remain unchanged. */ stepper?: boolean };
+  editor?: { type: "number"; ariaLabel: (row: Row) => string; onChange: (row: Row, value: number | null) => void; min?: number; max?: number; integer?: boolean; disabled?: (row: Row) => boolean; live?: boolean; /** Verified company opt-in, quantity columns only. Existing editors remain unchanged. */ stepper?: boolean };
   /** CC-53: 합계 칸 표시 모양(예: 원 단위). 없으면 숫자만. total: true인 열에 쓴다. */
   totalFormat?: (total: number) => string;
 };
@@ -53,7 +53,11 @@ function NumberCellInput<Row>({ column, row }: { column: CommonTableColumn<Row> 
     if (!parsed.ok) { setDraft(shown); return; }
     if (String(parsed.value ?? "") !== shown) editor.onChange(row, parsed.value);
   }
-  const input = <input aria-label={editor.ariaLabel(row)} className={`${editor.stepper ? "h-11 min-w-11 flex-1" : "h-8 min-w-0"} w-full rounded border border-slate-300 bg-white px-2 text-right tabular-nums`} disabled={editor.disabled?.(row)} inputMode={editor.integer ? "numeric" : "decimal"} onBlur={commit} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setDraft(shown); }} type="text" value={draft} />;
+  const input = <input aria-label={editor.ariaLabel(row)} className={`${editor.stepper ? "h-11 min-w-11 flex-1" : "h-8 min-w-0"} w-full rounded border border-slate-300 bg-white px-2 text-right tabular-nums`} disabled={editor.disabled?.(row)} inputMode={editor.integer ? "numeric" : "decimal"} onBlur={commit} onChange={(event) => {
+    const next = event.target.value; setDraft(next);
+    const parsed = editor.live ? parseEditorNumber(next, editor) : null;
+    if (parsed?.ok && parsed.value !== null && String(parsed.value) !== shown) editor.onChange(row, parsed.value);
+  }} onKeyDown={(event) => { if (event.key === "Escape") setDraft(shown); }} type="text" value={draft} />;
   if (!editor.stepper) return input;
   const parsed = parseEditorNumber(draft, editor);
   const step = (direction: -1 | 1) => {

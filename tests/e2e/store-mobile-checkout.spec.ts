@@ -78,7 +78,6 @@ test("PC store order uses the existing confirmation step", async ({ page }) => {
   await page.getByRole("button", { name: "주문하기", exact: true }).click();
   const quantity = page.getByRole("textbox", { name: "합성 양파 수량" });
   await quantity.fill("1");
-  await quantity.press("Enter");
   const cart = page.getByRole("complementary", { name: "장바구니" });
   await cart.getByRole("button", { name: "주문 확인으로" }).click();
   const confirm = page.getByRole("region", { name: "주문 확인" });
