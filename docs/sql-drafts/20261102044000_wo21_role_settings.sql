@@ -89,6 +89,7 @@ begin
     from public.company_members
    where company_id = p_company_id and user_id = p_actor_user_id and status = 'active'
    for update;
+  if not found then raise exception 'actor_not_active_company_member'; end if;
   if v_actor_role not in ('owner','manager') then raise exception 'forbidden'; end if;
   if p_role_key = 'owner' and v_actor_role <> 'owner' then raise exception 'owner_grant_forbidden'; end if;
   if v_actor_role = 'owner' and p_actor_user_id = any(p_target_user_ids) and cardinality(p_target_user_ids) > 1 then raise exception 'owner_self_mixed_batch_forbidden'; end if;
