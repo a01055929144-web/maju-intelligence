@@ -204,7 +204,8 @@ export function MobileDeliveryProofPanel({
   const deliveryNotes = useMemo(() => notes.filter((item) => item.noteType === "delivery" || item.noteType === "delivery_message"), [notes]);
 
   async function refreshOfflineQueue(flush = false, reconnected = false) {
-    const items = await listOfflineRequests<QueuedDeliveryCompletion>("delivery_completion").catch(() => []);
+    const matchesCompany = (item: OfflineQueueItem<QueuedDeliveryCompletion>) => item.payload.body.companyId === companyId;
+    const items = await listOfflineRequests<QueuedDeliveryCompletion>("delivery_completion", matchesCompany).catch(() => []);
     if (flush && navigator.onLine) {
       await flushOfflineRequests(items, async (item) => {
         const response = await fetchWithTimeout("/api/routes/delivery-completions", {
@@ -215,7 +216,7 @@ export function MobileDeliveryProofPanel({
         return true;
       });
     }
-    const remainingCount = (await listOfflineRequests("delivery_completion").catch(() => [])).length;
+    const remainingCount = (await listOfflineRequests<QueuedDeliveryCompletion>("delivery_completion", matchesCompany).catch(() => [])).length;
     setQueuedRequestCount(remainingCount);
     if (reconnected && quickComplete && items.length) {
       setQueueConnectionMessage(remainingCount

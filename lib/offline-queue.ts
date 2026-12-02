@@ -36,8 +36,8 @@ export function upsertOfflineQueueItem<T>(items: OfflineQueueItem<T>[], item: Of
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 }
 
-export function filterOfflineQueueItems<T>(items: Array<OfflineQueueItem<T>>, kind?: OfflineQueueKind) {
-  return kind ? items.filter((item) => item.kind === kind) : items;
+export function filterOfflineQueueItems<T>(items: Array<OfflineQueueItem<T>>, kind?: OfflineQueueKind, matches?: (item: OfflineQueueItem<T>) => boolean) {
+  return items.filter((item) => (!kind || item.kind === kind) && (!matches || matches(item)));
 }
 
 export async function enqueueOfflineRequest<T>(item: OfflineQueueItem<T>) {
@@ -50,11 +50,11 @@ export async function enqueueOfflineRequest<T>(item: OfflineQueueItem<T>) {
   }
 }
 
-export async function listOfflineRequests<T = unknown>(kind?: OfflineQueueKind): Promise<Array<OfflineQueueItem<T>>> {
+export async function listOfflineRequests<T = unknown>(kind?: OfflineQueueKind, matches?: (item: OfflineQueueItem<T>) => boolean): Promise<Array<OfflineQueueItem<T>>> {
   const database = await openQueueDatabase();
   try {
     const items = await complete(database.transaction(STORE_NAME).objectStore(STORE_NAME).index("createdAt").getAll()) as Array<OfflineQueueItem<T>>;
-    return filterOfflineQueueItems(items, kind);
+    return filterOfflineQueueItems(items, kind, matches);
   } finally {
     database.close();
   }

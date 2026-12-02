@@ -104,6 +104,37 @@ test("기사 새 틀: 온라인 서버 실패 뒤 대기 건을 버튼으로 다
   await expect(page.getByText("대기 전송 완료", { exact: true })).toBeVisible();
 });
 
+test("기사 새 틀: 다른 회사 배송 대기 건은 표시하거나 재전송하지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  let completionCalls = 0;
+  await page.route("**/api/routes/delivery-completions", (route) => { completionCalls += 1; return route.fulfill({ json: { ok: true } }); });
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open("maju-offline-queue", 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const database = open.result;
+      const transaction = database.transaction("requests", "readwrite");
+      transaction.onerror = () => reject(transaction.error);
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.objectStore("requests").put({
+        createdAt: "2026-12-02T00:00:00.000Z",
+        id: "other-company-completion",
+        idempotencyKey: "other-company-completion",
+        kind: "delivery_completion",
+        payload: { body: { companyId: "00000000-0000-4000-8000-000000000099" } }
+      });
+    };
+  }));
+
+  await page.reload();
+  await expect(page.getByText("전송 대기 1건", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "대기 전송 다시 시도" })).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(completionCalls).toBe(0);
+});
+
 test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장되고 서버에 absent 로 간다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
