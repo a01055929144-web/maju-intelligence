@@ -6,7 +6,7 @@ import { deliveryDayState, deliveryGuide, kstDateTime, nextDeliveryDate, ORDER_H
 const policyBase: DeliveryPolicy = { weekdays: [1, 2, 3, 4, 5, 6], cutoffDaysBefore: 1, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0, holidays: [] };
 const productId = "50000000-0000-4000-8000-000000000150";
 
-async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"] = [], withOpenOrder = false) {
+async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"] = [], withOpenOrder = false, mobileOrderPages = false) {
   const now = new Date(`${at}+09:00`);
   const policy = { ...policyBase, holidays };
   const placed: Array<Record<string, unknown>> = [];
@@ -34,7 +34,7 @@ async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"
         return state.ok ? { date, ok: true } : { date, ok: false, reason: state.reason };
       }), notice: "", marketPriceNotice: "", policy,
       lines: [{ key: `${productId}:`, productId, promotionId: null, name: "합성 양파", category: "농산", brand: "", spec: "", unit: "봉", badge: "", taxType: "exempt", unitPrice: 2200, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
-      orders: withOpenOrder ? [{ ...order, id: "open-order", deliveryDate: selected, authorLabel: "합성 직원 · 직원", lines: ["합성 양파", "합성 대파"].map((name, index) => ({ product_id: `open-${index}`, promotion_id: null, product_name: name, quantity: index + 2, sales_unit: "봉", unit_price: 1000, total_amount: (index + 2) * 1000 })) }] : placed.length ? [order] : [], ...(withOpenOrder ? { oneOrderPerDay: true } : {}), preferences: [], historyPage: 1, historyHasMore: false } });
+      orders: withOpenOrder ? [{ ...order, id: "open-order", deliveryDate: selected, authorLabel: "합성 직원 · 직원", lines: ["합성 양파", "합성 대파"].map((name, index) => ({ product_id: `open-${index}`, promotion_id: null, product_name: name, quantity: index + 2, sales_unit: "봉", unit_price: 1000, total_amount: (index + 2) * 1000 })) }] : placed.length ? [order] : [], ...(withOpenOrder ? { oneOrderPerDay: true } : {}), mobileOrderPages, preferences: [], historyPage: 1, historyHasMore: false } });
   });
   await page.goto("/store?view=order#synthetic-delivery");
   return { placed };
@@ -90,6 +90,23 @@ test("CX-145 P1-1 버튼이 꺼질 때는 이유를 한 줄로 보여 준다", a
   await setup(page, "2026-11-25T22:29:00");
   await expect(page.getByTestId("submit-disabled-reason")).toHaveText("품목을 담아 주세요.");
   await expect(page.getByRole("button", { name: "후결제로 주문 신청", exact: true })).toBeDisabled();
+});
+
+test("PC 3단계 주문은 주 행동 하나만 보이고 하단 장바구니 접근을 유지한다", async ({ page }) => {
+  await setup(page, "2026-11-25T22:29:00", [], false, true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const dock = page.getByRole("region", { name: "주문 요약" });
+  await expect(dock.getByRole("button", { name: "장바구니" })).toBeVisible();
+  await expect(dock.getByRole("button", { name: "주문하기" })).toHaveCount(0);
+  const primary = page.getByRole("button", { name: "주문 확인으로" });
+  await expect(primary).toHaveCount(1);
+  await expect(primary).toBeDisabled();
+  await expect(page.getByTestId("submit-disabled-reason")).toHaveText("품목을 담아 주세요.");
+  await page.getByRole("button", { name: "격자형", exact: true }).click();
+  await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
+  await expect(primary).toBeEnabled();
+  await primary.click();
+  await expect(page.getByRole("region", { name: "주문 확인" })).toBeVisible();
 });
 
 // F3·U4·U5 (관제탑 11/30): 하단 고정 바, 접힌 배송일 달력, 이미 주문된 품목 구분 — PC 1440·390

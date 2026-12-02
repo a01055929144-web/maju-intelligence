@@ -912,7 +912,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <StorefrontCartPanel storeName={store.customerName} deliveryLabel={deliveryReady && deliveryDate ? `배송 ${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)})` : ""}>{cartContent}</StorefrontCartPanel>
         <StoreOrderDock className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:bottom-0" count={selected.length} marketCount={summary?.marketCount}
           onCart={() => document.getElementById("store-cart")?.scrollIntoView({ behavior: "smooth", block: "start" })} onOrder={() => data?.mobileOrderPages && desktop ? setCheckoutStep("confirm") : void submit()}
-          orderDisabled={submitBlocked || !selected.length} total={pricesVisible && summary ? summary.knownTotal : null} />
+          orderDisabled={submitBlocked || !selected.length} showOrderAction={!(data?.mobileOrderPages && desktop)} total={pricesVisible && summary ? summary.knownTotal : null} />
       </>}
     </section>}
     {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet aboveBottomNav height="medium" mode="docked" onClose={() => setCheckoutStep("order")} title="장바구니">
