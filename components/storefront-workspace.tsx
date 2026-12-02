@@ -145,6 +145,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const [sharedLines, setSharedLines] = useState<Record<string, SharedCartLine>>({});
   const [sharedReady, setSharedReady] = useState(false);
   const [sharedConflict, setSharedConflict] = useState<{ key: string; desired: number; remote: SharedCartLine } | null>(null);
+  const sharedConflictRef = useRef(sharedConflict);
+  sharedConflictRef.current = sharedConflict;
   const sharedSaving = useRef(new Set<string>());
   const dataRef = useRef<Response | null>(null);
   dataRef.current = data;
@@ -331,9 +333,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       if (active) setMessage(error instanceof Error ? error.message : "공용 장바구니를 불러오지 못했습니다.");
     });
     const timer = setTimeout(() => read(true), 0);
-    const interval = setInterval(() => { if (!sharedConflict) read(); }, 15000);
+    const interval = setInterval(() => { if (!sharedConflictRef.current) read(); }, 15000);
     return () => { active = false; clearTimeout(timer); clearInterval(interval); };
-  }, [data?.sharedCartEnabled, readSharedCart, sharedConflict]);
+  }, [data?.sharedCartEnabled, readSharedCart]);
   const saveSharedLine = useCallback(async (line: Product, quantity: number, expectedUpdatedAt?: string | null) => {
     const key = line.key;
     if (!token || !dataRef.current?.sharedCartEnabled || sharedSaving.current.has(key)) return;
