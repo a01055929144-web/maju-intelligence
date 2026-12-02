@@ -555,3 +555,53 @@ for (const width of [1440, 390]) test(`CC29-08 closing details returns to the sa
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`cc29-08-return-focus-${width}.png`), fullPage: width !== 390 });
 });
+
+for (const width of [1440, 390]) test(`CC29-08 detail prints only its order and blocks missing amounts at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.addInitScript(() => {
+    window.print = () => { document.documentElement.dataset.ciPrintCalls = String(Number(document.documentElement.dataset.ciPrintCalls || "0") + 1); };
+  });
+  await login(page);
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2: true } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  let amounts = true;
+  const active = { ...order("detail-print-active", "합성 상세 인쇄 매장"), requestMemo: "상세 인쇄 요청" };
+  const other = { ...order("detail-print-other", "합성 다른 선택 매장"), requestMemo: "제외 인쇄 요청" };
+  await page.route("**/api/orders*", route => {
+    expect(route.request().method()).toBe("GET");
+    const items = [active, other].map(row => amounts ? row : { ...row, knownTotal: undefined, supplyAmount: undefined, taxAmount: undefined,
+      lines: row.lines.map(line => ({ ...line, unitPrice: undefined, supply: undefined, tax: undefined, total: undefined })) });
+    return route.fulfill({ json: { items, statusCounts: { submitted: 2 }, hasMore: false } });
+  });
+  await page.goto("/orders");
+  await expect(page.locator('[data-order-audience="company"]')).toBeVisible();
+  const otherRow = page.locator(width === 390 ? "li" : "tr").filter({ has: page.getByRole("button", { name: other.customerName, exact: true }) });
+  await otherRow.getByLabel("줄 선택", { exact: true }).check();
+  const openDetail = async () => {
+    await page.getByRole("button", { name: active.customerName, exact: true }).click();
+    return page.getByRole(width === 390 ? "dialog" : "region", { name: `${active.customerName} 주문 상세`, exact: true });
+  };
+  let detail = await openDetail();
+  await detail.getByRole("button", { name: "이 주문서 인쇄", exact: true }).click();
+  const frame = page.locator('iframe[title="주문서 인쇄"]');
+  await expect(frame).toHaveCount(1);
+  await expect(page.frameLocator('iframe[title="주문서 인쇄"]').locator("html")).toHaveAttribute("data-ci-print-calls", "1");
+  const html = (await frame.getAttribute("srcdoc"))!;
+  expect(html.match(/class="order"/g)).toHaveLength(1);
+  for (const text of [active.id, active.customerName, active.requestMemo]) expect(html).toContain(text);
+  for (const text of [other.id, other.customerName, other.requestMemo]) expect(html).not.toContain(text);
+  const sent = detail.getByRole("status").filter({ hasText: "주문서 1장(주문당 1장, A4 세로)을 인쇄 창으로 보냈습니다." });
+  await expect(sent).toBeVisible();
+  await sent.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`cc29-08-detail-print-allowed-${width}.png`), fullPage: width !== 390 });
+  amounts = false;
+  await page.reload();
+  detail = await openDetail();
+  await detail.getByRole("button", { name: "이 주문서 인쇄", exact: true }).click();
+  await expect(frame).toHaveCount(0);
+  const denied = detail.getByRole("status").filter({ hasText: "금액 정보가 없는 주문은 주문서로 인쇄할 수 없습니다. 금액 보기 권한을 확인해 주세요." });
+  await expect(denied).toBeVisible();
+  await denied.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`cc29-08-detail-print-denied-${width}.png`), fullPage: width !== 390 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
