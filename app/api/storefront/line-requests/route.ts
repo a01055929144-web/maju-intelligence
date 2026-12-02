@@ -3,9 +3,9 @@ import { parseLineRequests, saveStoreLineRequests } from "@/application/storefro
 import { storeMemberSessionEnabled } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
-import { getStoreOrderActor } from "@/lib/pricing/store-order-member";
 import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
 import { readStorefront } from "@/lib/pricing/storefront";
+import { getStoreOrderMemberContextForCompany } from "@/lib/store/07-store-member-context";
 import { isStoreMemberCompanyAllowlisted } from "@/lib/store/07-store-member-feature";
 
 export const dynamic = "force-dynamic";
@@ -22,8 +22,9 @@ export async function POST(request: NextRequest) {
   const store = await readStorefront(body.token);
   if (!store || !storeMemberSessionEnabled() || !isStoreMemberCompanyAllowlisted(store.companyId) || !isFeatureEnabled("STORE_LINE_REQUESTS", store.companyId))
     return NextResponse.json({ message: "Not found" }, { status: 404 });
-  const member = await getStoreOrderActor({ companyId: store.companyId, customerId: store.customerId });
-  if (!member) return NextResponse.json({ message: "이 매장의 활성 구성원으로 로그인해 주세요." }, { status: 403 });
+  // 인증: 서명된 매장 링크 토큰(한 매장) + 검증된 매장 로그인 세션의 활성 구성원. 구성원의 매장이 토큰의 매장과 같아야 한다.
+  const member = await getStoreOrderMemberContextForCompany(store.companyId);
+  if (!member || member.customerId !== store.customerId) return NextResponse.json({ message: "이 매장의 활성 구성원으로 로그인해 주세요." }, { status: 403 });
   const outcome = await saveStoreLineRequests({ companyId: store.companyId, storeAccountId: member.storeAccountId, orderId: body.orderId, expectedRevision: Number(body.expectedRevision), requests });
   return outcome === "saved"
     ? NextResponse.json({ lineRequests: "saved" }, { headers: { "Cache-Control": "no-store" } })
