@@ -83,6 +83,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
     const preset = mapFilterPresets.find((item) => item.id === presetId);
     if (!preset) return;
     setGradeFilter(preset.filters.gradeFilter);
+    setMapLeadAreaRange(preset.filters.areaRange);
     setMapLeadIndustryFilter(preset.filters.industry);
     setMapLeadStageFilter(preset.filters.stage);
     setMapLeadTypeFilter(preset.filters.leadType);
@@ -101,6 +102,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
         body: JSON.stringify({
           name,
           filters: {
+            areaRange: mapLeadAreaRange,
             excludeClosedStores,
             gradeFilter,
             industry: mapLeadIndustryFilter,
@@ -114,7 +116,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
     } finally {
       setMapFilterPresetBusy(false);
     }
-  }, [excludeClosedStores, gradeFilter, loadMapFilterPresets, mapLeadIndustryFilter, mapLeadReminderOnly, mapLeadStageFilter, mapLeadTypeFilter]);
+  }, [excludeClosedStores, gradeFilter, loadMapFilterPresets, mapLeadAreaRange, mapLeadIndustryFilter, mapLeadReminderOnly, mapLeadStageFilter, mapLeadTypeFilter]);
 
   const removeSelectedMapFilterPreset = useCallback(async () => {
     if (!selectedMapFilterPresetId) return;
