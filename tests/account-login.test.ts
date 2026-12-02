@@ -53,6 +53,30 @@ describe("WO-21 account login rules", () => {
     expect(adminLogin).toContain("아이디 또는 이메일");
   });
 
+  it("upgrades one valid legacy cookie and preserves the upgraded version through session observation", () => {
+    const auth = readFileSync(resolve(process.cwd(), "lib/auth.ts"), "utf8");
+    expect(auth).toContain("session.sessionVersion !== undefined && state.sessionVersion !== session.sessionVersion");
+    expect(auth).toContain("if (session.sessionVersion === undefined)");
+    expect(auth).toContain("session = { ...session, mustChangePassword: state.mustChangePassword, sessionVersion: state.sessionVersion }");
+    expect(auth).toContain("sessionToStore = {\n      ...sessionToStore,");
+  });
+
+  it("lists passwordless Kakao accounts and reuses temporary-password issuance", () => {
+    const store = readFileSync(resolve(process.cwd(), "lib/store.ts"), "utf8");
+    const panel = readFileSync(resolve(process.cwd(), "app/admin/accounts/managed-accounts-panel.tsx"), "utf8");
+    expect(store).toContain("select=id,email,login_id,name,password_hash,role,status,session_version");
+    expect(store).not.toContain("&login_id=not.is.null&order=name.asc");
+    expect(panel).toContain('account.hasPassword ? "재설정" : "임시 비밀번호 발급"');
+  });
+
+  it("ships a read-only readiness check that never prints account values", () => {
+    const script = readFileSync(resolve(process.cwd(), "scripts/check-account-login-readiness.mjs"), "utf8");
+    expect(script).toContain("select=password_hash,login_id,kakao_user_id");
+    expect(script).not.toMatch(/select=[^\n`]*(email|name|phone)/);
+    expect(script).not.toMatch(/method:\s*["'](?:POST|PATCH|PUT|DELETE)/);
+    expect(script).toContain("account: index + 1");
+  });
+
   it("does not ship a default administrator id or password", () => {
     const auth = readFileSync(resolve(process.cwd(), "lib/auth.ts"), "utf8");
     const store = readFileSync(resolve(process.cwd(), "lib/store.ts"), "utf8");

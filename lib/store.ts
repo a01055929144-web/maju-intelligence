@@ -584,6 +584,7 @@ export type AppUserLoginCredential = {
 export type ManagedLoginAccount = Omit<AppUserLoginCredential, "passwordHash"> & {
   companyId?: string;
   companyName?: string;
+  hasPassword: boolean;
   workspaceRole?: string;
 };
 export type ManagedLoginAccountInput = {
@@ -1084,15 +1085,17 @@ export async function listManagedLoginAccounts(): Promise<ManagedLoginAccount[]>
     login_id: string | null;
     must_change_password: boolean | null;
     name: string;
+    password_hash: string | null;
     role: AppUserLoginCredential["role"];
     session_version: number | null;
     status: string | null;
     company_members: Array<{ company_id: string; role: string; companies: { name: string | null } | null }> | null;
-  }>>("app_users?select=id,email,login_id,name,role,status,session_version,must_change_password,company_members(company_id,role,companies(name))&login_id=not.is.null&order=name.asc");
+  }>>("app_users?select=id,email,login_id,name,password_hash,role,status,session_version,must_change_password,company_members(company_id,role,companies(name))&role=in.(maju_super_admin,maju_operator,customer_owner,customer_member)&status=eq.active&order=name.asc");
   return rows.map((row) => ({
     email: row.email || "",
     id: row.id,
     loginId: row.login_id || "",
+    hasPassword: Boolean(row.password_hash),
     mustChangePassword: Boolean(row.must_change_password),
     name: row.name,
     role: row.role,
@@ -1142,6 +1145,7 @@ export async function createManagedLoginAccount(input: ManagedLoginAccountInput)
       email: "",
       id: userId,
       loginId,
+      hasPassword: true,
       mustChangePassword: true,
       name: input.name.trim(),
       role: input.role,
@@ -8675,12 +8679,12 @@ export async function getAppUserMobilePhone(userId: string): Promise<string> {
   return /^01[016789]\d{7,8}$/.test(digits) ? digits.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") : "";
 }
 
-export async function getAppUserLoginMethods(userId: string): Promise<{ kakao: boolean; loginId: string }> {
-  if (!isProductionStoreConfigured() || !userId) return { kakao: false, loginId: "" };
-  const rows = await supabaseRequest<Array<{ kakao_user_id: string | null; login_id: string | null }>>(
-    `app_users?select=kakao_user_id,login_id&id=eq.${encodeURIComponent(userId)}&limit=1`
+export async function getAppUserLoginMethods(userId: string): Promise<{ kakao: boolean; loginId: string; password: boolean }> {
+  if (!isProductionStoreConfigured() || !userId) return { kakao: false, loginId: "", password: false };
+  const rows = await supabaseRequest<Array<{ kakao_user_id: string | null; login_id: string | null; password_hash: string | null }>>(
+    `app_users?select=kakao_user_id,login_id,password_hash&id=eq.${encodeURIComponent(userId)}&limit=1`
   ).catch(() => []);
-  return { kakao: Boolean(rows[0]?.kakao_user_id), loginId: rows[0]?.login_id || "" };
+  return { kakao: Boolean(rows[0]?.kakao_user_id), loginId: rows[0]?.login_id || "", password: Boolean(rows[0]?.password_hash) };
 }
 
 /** 잘못 남긴 컨택 기록을 '취소됨'으로 표시하고(삭제하지 않음) 리드의 최근 연락 요약을 다시 계산합니다. */

@@ -70,12 +70,12 @@ export function ManagedAccountsPanel({ initialAccounts }: { initialAccounts: Man
         <CardContent className="space-y-3">
           {accounts.map((account) => (
             <div className="grid gap-3 rounded-xl border border-slate-200 p-4 md:grid-cols-[1fr_1fr_auto] md:items-center" key={account.id}>
-              <div><p className="font-black">{account.name}</p><p className="text-sm text-muted-foreground">{account.loginId} · {roleLabel(account.role)}</p></div>
+              <div><p className="font-black">{account.name}</p><p className="text-sm text-muted-foreground">{account.loginId || "아이디 미발급"} · {roleLabel(account.role)}</p></div>
               <div className="text-sm"><p>{account.companyName || "MAJU 플랫폼"}</p><p className={account.status === "active" ? "font-bold text-emerald-700" : "font-bold text-red-700"}>{account.status === "active" ? "사용 중" : "사용 중지"}{account.mustChangePassword ? " · 비밀번호 변경 필요" : ""}</p></div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => runAction(account, "change_login_id")} size="sm" type="button" variant="outline">아이디 변경</Button>
                 <Button onClick={() => runAction(account, "change_name")} size="sm" type="button" variant="outline">이름 변경</Button>
-                <Button onClick={() => runAction(account, "reset_password")} size="sm" type="button" variant="outline"><KeyRound className="h-4 w-4" />재설정</Button>
+                <Button onClick={() => runAction(account, "reset_password")} size="sm" type="button" variant="outline"><KeyRound className="h-4 w-4" />{account.hasPassword ? "재설정" : "임시 비밀번호 발급"}</Button>
                 <Button onClick={() => runAction(account, "unlock")} size="sm" type="button" variant="outline"><LockOpen className="h-4 w-4" />잠금 풀기</Button>
                 <Button className="border-red-200 text-red-700 hover:bg-red-50" onClick={() => runAction(account, "disable")} size="sm" type="button" variant="outline"><Power className="h-4 w-4" />끄기</Button>
               </div>

@@ -262,18 +262,27 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
 
 export async function getCustomerSession(options: { allowPasswordChange?: boolean } = {}) {
   const cookieStore = await cookies();
-  const session = decodeSession<CustomerSession>(cookieStore.get(CUSTOMER_COOKIE_NAME)?.value);
-  if (!session?.userId) return session;
+  const decodedSession = decodeSession<CustomerSession>(cookieStore.get(CUSTOMER_COOKIE_NAME)?.value);
+  if (!decodedSession?.userId) return decodedSession;
+  let session: CustomerSession = decodedSession;
+  const userId = decodedSession.userId;
 
   try {
     if (accountLoginV2Enabled()) {
-      const state = await getAppUserAccountState(session.userId);
-      if (!state || state.status !== "active" || state.sessionVersion !== session.sessionVersion) return null;
+      const state = await getAppUserAccountState(userId);
+      if (!state || state.status !== "active") return null;
+      if (session.sessionVersion !== undefined && state.sessionVersion !== session.sessionVersion) return null;
       if (state.mustChangePassword && !options.allowPasswordChange) return null;
+      if (session.sessionVersion === undefined) {
+        session = { ...session, mustChangePassword: state.mustChangePassword, sessionVersion: state.sessionVersion };
+        cookieStore.set(CUSTOMER_COOKIE_NAME, encodeSession(session), {
+          httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 8
+        });
+      }
     }
-    const membership = await getActiveCustomerMembership({ companyId: session.companyId, userId: session.userId });
+    const membership = await getActiveCustomerMembership({ companyId: session.companyId, userId });
     if (!membership.active) return null;
-    const staffAccess = await getStaffAccessState({ companyId: session.companyId, userId: session.userId });
+    const staffAccess = await getStaffAccessState({ companyId: session.companyId, userId });
     if (!staffAccess.active) return null;
     const workspaceRole = normalizeWorkspaceRole(membership.role || session.workspaceRole);
     const role: CustomerSession["role"] = workspaceRole === "owner" ? "owner" : "member";
@@ -602,7 +611,7 @@ export async function setCustomerSession(session: CustomerSession, options?: { r
       });
     }
     sessionToStore = {
-      ...session,
+      ...sessionToStore,
       appSessionId: session.appSessionId || randomBytes(16).toString("hex"),
       observationDeviceHash: createHash("sha256").update(`${deviceId}.${getSecret()}`).digest("hex")
     };
