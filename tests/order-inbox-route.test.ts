@@ -66,6 +66,28 @@ describe("order inbox API", () => {
     for (const [path] of mocks.supabase.mock.calls) expect(path).toContain(`company_id=eq.${companyId}`);
   });
 
+  it("removes every money field when role permissions deny amount access", async () => {
+    vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
+    mocks.auth.mockResolvedValue({
+      ...customer,
+      customerSession: { ...customer.customerSession, rolePermissionGroup: "delivery", rolePermissions: ["orders_fulfillment"] },
+    });
+    mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
+
+    const result = await (await GET(new NextRequest("http://localhost/api/orders"))).json();
+    const item = result.items[0];
+    expect(item).not.toHaveProperty("knownTotal");
+    expect(item).not.toHaveProperty("hasMarketPrice");
+    expect(item).not.toHaveProperty("supplyAmount");
+    expect(item).not.toHaveProperty("taxAmount");
+    expect(item.lines[0]).not.toHaveProperty("unitPrice");
+    expect(item.lines[0]).not.toHaveProperty("supply");
+    expect(item.lines[0]).not.toHaveProperty("tax");
+    expect(item.lines[0]).not.toHaveProperty("total");
+    expect(item.lines[0]).not.toHaveProperty("marketPrice");
+    expect(item.lines[0]).toMatchObject({ name: "합성 상품", quantity: 2 });
+  });
+
   it("reads item request tags only for a company in the OFF-by-default allowlist", async () => {
     mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
     await GET(new NextRequest("http://localhost/api/orders"));
