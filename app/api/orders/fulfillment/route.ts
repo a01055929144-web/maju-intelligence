@@ -37,8 +37,8 @@ export async function POST(request: NextRequest) {
   const auth = await getRequestAuthScope(request, body?.companyId);
   if (!auth.ok) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
   if (!auth.companyId || !orderFulfillmentEnabled(auth.companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 });
-  const legacyCanDispatch = scopeHasCapability(auth, "manage_sales");
-  if (!gateByPermission(auth.customerSession, "orders_fulfillment", legacyCanDispatch, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
+  const canDispatch = scopeHasCapability(auth, "manage_sales");
+  if (!canDispatch || !gateByPermission(auth.customerSession, "orders_fulfillment", canDispatch, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
     return NextResponse.json({ message: "출고를 확정할 권한이 없습니다." }, { status: 403 });
   const orderIds = Array.from(new Set(body?.orderIds || []));
   if (!orderIds.length || orderIds.length > 500 || orderIds.some((id) => !UUID.test(id)) || !UUID.test(body?.idempotencyKey || "")) {

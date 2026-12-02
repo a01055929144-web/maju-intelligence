@@ -34,10 +34,16 @@ describe("order fulfillment role permission", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it("uses orders_fulfillment for both read and dispatch when role permissions are on", async () => {
+  it("keeps a delivery account read-only when role permissions are on", async () => {
     vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
     mocks.auth.mockResolvedValue(session("driver", ["orders_fulfillment"]));
+    mocks.capability.mockReturnValue(false);
     expect((await get()).status).toBe(200);
+    expect((await post()).status).toBe(403);
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+
+    mocks.auth.mockResolvedValue(session("owner", ["orders_fulfillment", "sales_leads_map"]));
+    mocks.capability.mockReturnValue(true);
     expect((await post()).status).toBe(200);
 
     mocks.auth.mockResolvedValue(session("sales", ["sales_leads_map"]));
