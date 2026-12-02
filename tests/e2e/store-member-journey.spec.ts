@@ -1,4 +1,41 @@
 import { expect, test } from "@playwright/test";
+
+test("CC29-06 active members share cart changes and resolve conflicts", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-12-02T09:03:00+09:00"));
+  const payload = {
+    mobileOrderPages: true, mobileShellV2: true, sharedCartEnabled: true,
+    store: {
+      title: "합성 공용 장바구니", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "서울 합성로 1",
+      version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true, nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05",
+      deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] }, notice: "", marketPriceNotice: "",
+      policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
+      lines: [{ key: "product:", productId: "product", promotionId: null, name: "합성 양파", category: "농산", brand: "", spec: "10kg", unit: "망", badge: "", taxType: "exempt", unitPrice: 12000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }],
+    },
+    deliveryEdit: { companyId: "company", storeAccountId: "store" }, orders: [], preferences: [], historyPage: 1, historyHasMore: false,
+  };
+  await page.route("**/api/storefront", route => route.fulfill({ json: payload }));
+  let writes = 0;
+  await page.route("**/api/storefront/cart", async route => {
+    if (route.request().method() === "POST") return route.fulfill({ json: { lines: [{ productId: "product", promotionId: null, quantity: 2, updatedAt: "2026-12-02T00:00:00Z", updatedByName: "김점주" }] } });
+    writes++;
+    return route.fulfill({ json: { conflict: true, quantity: 4, updatedAt: "2026-12-02T00:02:00Z", updatedByName: "이직원" } });
+  });
+
+  await page.goto("/store#synthetic-shared-cart");
+  await page.getByRole("button", { name: "주문하기", exact: true }).click();
+  await page.getByRole("button", { name: "장바구니", exact: true }).click();
+  const cart = page.getByRole("dialog", { name: "장바구니" });
+  await expect(cart).toContainText("합성 양파");
+  await expect(cart).toContainText("김점주 · 3분 전");
+  await cart.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
+  const conflict = page.getByRole("dialog", { name: "장바구니 변경 확인" });
+  await expect(conflict).toContainText("이직원 · 1분 전 · 현재 4");
+  await conflict.getByRole("button", { name: "현재 수량 사용" }).click();
+  await expect(page.getByRole("dialog", { name: "장바구니", exact: true })).toContainText("48,000원");
+  expect(writes).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
 import { storeTab } from "./store-tab";
 import { documentDisplayPrice, lineFromCatalog, type DocumentContent } from "../../domains/pricing/document";
 import { publicDocumentOutput } from "../../domains/pricing/document-share";

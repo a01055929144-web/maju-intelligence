@@ -67,6 +67,8 @@ type Order = { id: string; deliveryDate: string | null; status: string; knownTot
     unit_price: number | null; total_amount: number | null }[] };
 type Preference = { productId: string; isFavorite: boolean;
   isHidden: boolean; willNotOrder: boolean };
+type SharedCartLine = { productId: string; promotionId: string | null; quantity: number;
+  updatedAt: string | null; updatedByName: string | null };
 type Response = { store: Store; orders: Order[]; preferences: Preference[]; oneOrderPerDay?: boolean;
   orderDetailsEnabled?: boolean;
   promotionAvailability?: Record<string, PromotionAvailability>;
@@ -77,6 +79,7 @@ type Response = { store: Store; orders: Order[]; preferences: Preference[]; oneO
   mobileCommon?: boolean;
   mobileOrderPages?: boolean;
   mobileShellV2?: boolean;
+  sharedCartEnabled?: boolean;
   quantityStepperEnabled?: boolean;
   lineRequestsEnabled?: boolean;
   historyPage: number; historyHasMore: boolean; message?: string };
@@ -87,6 +90,10 @@ const mergeMessage = (info: MergeInfo) => `기존 주문에 추가됐습니다($
 const kstDay = (value: string) => new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
 }).format(new Date(value));
+const relativeCartTime = (value: string | null) => {
+  const minutes = value ? Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 60000)) : 0;
+  return minutes < 1 ? "방금" : minutes < 60 ? `${minutes}분 전` : `${Math.floor(minutes / 60)}시간 전`;
+};
 
 export function StorefrontWorkspace({ costAccess = null, storeLogin = null, portal = null, memberView, previewToken }: { costAccess?: StoreCostAccess; storeLogin?: StoreKakaoLogin | null; portal?: ReactNode; memberView?: ReactNode; previewToken?: string }) {
   const [token, setToken] = useState<string | null>(null);
@@ -135,6 +142,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     window.dispatchEvent(new CustomEvent("store:tab", { detail: next }));
   };
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [sharedLines, setSharedLines] = useState<Record<string, SharedCartLine>>({});
+  const [sharedReady, setSharedReady] = useState(false);
+  const [sharedConflict, setSharedConflict] = useState<{ key: string; desired: number; remote: SharedCartLine } | null>(null);
+  const sharedConflictRef = useRef(sharedConflict);
+  sharedConflictRef.current = sharedConflict;
+  const sharedSaving = useRef(new Set<string>());
+  const dataRef = useRef<Response | null>(null);
+  dataRef.current = data;
   const restoredCartKey = useRef<string | null>(null);
   const skipCartSave = useRef(false);
   const [deliveryDate, setDeliveryDate] = useState("");
@@ -266,6 +281,23 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     }
   }, []);
   const endpoint = "/api/storefront";
+  const sharedEndpoint = "/api/storefront/cart";
+  const readSharedCart = useCallback(async (initial = false) => {
+    const current = dataRef.current;
+    if (!token || !current?.sharedCartEnabled) return;
+    const response = await fetch(sharedEndpoint, { method: "POST", cache: "no-store",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+    const result = await response.json() as { lines?: SharedCartLine[]; message?: string };
+    if (!response.ok || !result.lines) throw new Error(result.message || "공용 장바구니를 불러오지 못했습니다.");
+    const allowed = new Set(current.store.lines.map(line => line.key));
+    const next = Object.fromEntries(result.lines.filter(line => allowed.has(`${line.productId}:${line.promotionId ?? ""}`))
+      .map(line => [`${line.productId}:${line.promotionId ?? ""}`, line]));
+    setSharedLines(next);
+    setCart(old => initial
+      ? Object.fromEntries(Array.from(new Set([...Object.keys(old), ...Object.keys(next)])).map(key => [key, Math.max(old[key] ?? 0, next[key]?.quantity ?? 0)]).filter(([, quantity]) => Number(quantity) > 0))
+      : Object.fromEntries(Array.from(new Set([...Object.keys(next), ...Array.from(sharedSaving.current)])).map(key => [key, sharedSaving.current.has(key) ? old[key] ?? 0 : next[key]?.quantity ?? 0]).filter(([, quantity]) => Number(quantity) > 0)));
+    setSharedReady(true);
+  }, [token]);
   const load = useCallback(async (day?: string, historyPage = 1) => {
     if (!token) return;
     const sequence = ++loadSequence.current;
@@ -294,6 +326,43 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     }
   }, [endpoint, token]);
   useEffect(() => { if (token) void load().catch(() => undefined); }, [load, token]);
+  useEffect(() => {
+    if (!data?.sharedCartEnabled) { setSharedReady(false); setSharedLines({}); return; }
+    let active = true;
+    const read = (initial = false) => void readSharedCart(initial).catch(error => {
+      if (active) setMessage(error instanceof Error ? error.message : "공용 장바구니를 불러오지 못했습니다.");
+    });
+    const timer = setTimeout(() => read(true), 0);
+    const interval = setInterval(() => { if (!sharedConflictRef.current) read(); }, 15000);
+    return () => { active = false; clearTimeout(timer); clearInterval(interval); };
+  }, [data?.sharedCartEnabled, readSharedCart]);
+  const saveSharedLine = useCallback(async (line: Product, quantity: number, expectedUpdatedAt?: string | null) => {
+    const key = line.key;
+    if (!token || !dataRef.current?.sharedCartEnabled || sharedSaving.current.has(key)) return;
+    sharedSaving.current.add(key);
+    try {
+      const expected = expectedUpdatedAt === undefined ? sharedLines[key]?.updatedAt ?? null : expectedUpdatedAt;
+      const response = await fetch(sharedEndpoint, { method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, productId: line.productId, promotionId: line.promotionId, quantity, expectedUpdatedAt: expected }) });
+      const result = await response.json() as { conflict?: boolean; quantity?: number; updatedAt?: string | null; updatedByName?: string | null; message?: string };
+      if (!response.ok) throw new Error(result.message || "공용 장바구니를 저장하지 못했습니다.");
+      if (result.conflict) {
+        setSharedConflict({ key, desired: quantity, remote: { productId: line.productId, promotionId: line.promotionId,
+          quantity: Number(result.quantity ?? 0), updatedAt: result.updatedAt ?? null, updatedByName: result.updatedByName ?? null } });
+        return;
+      }
+      setSharedLines(old => ({ ...old, [key]: { productId: line.productId, promotionId: line.promotionId,
+        quantity, updatedAt: result.updatedAt ?? null, updatedByName: "나" } }));
+    } catch (error) { setMessage(error instanceof Error ? error.message : "공용 장바구니를 저장하지 못했습니다."); }
+    finally { sharedSaving.current.delete(key); }
+  }, [sharedLines, token]);
+  useEffect(() => {
+    if (!sharedReady || !data?.sharedCartEnabled) return;
+    for (const line of data.store.lines) {
+      const quantity = cart[line.key] ?? 0;
+      if (quantity !== (sharedLines[line.key]?.quantity ?? 0)) void saveSharedLine(line, quantity);
+    }
+  }, [cart, data?.sharedCartEnabled, data?.store.lines, saveSharedLine, sharedLines, sharedReady]);
   const baseStore = data?.store;
   const store = baseStore && catalogMode ? { ...baseStore, lines: Object.values(catalogAll).flatMap((line): Product[] =>
     // 가격이 없는 일반 품목은 주문할 수 없으니 올리지 않는다(시세 품목은 가격 미정으로 주문 가능).
@@ -496,7 +565,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           lines: selected.map((line) => ({ productId: line.productId,
             promotionId: line.promotionId, quantity: cart[line.key] })),
           ...(data?.lineRequestsEnabled ? { lineRequests: lineRequestsOf(selected) } : {}) }) });
-      const result = await response.json() as { message?: string; orderDocumentStatus?: "confirmed" | "failed"; result?: { id?: string; merged?: boolean; previousLineCount?: number; lineCount?: number; reopened?: boolean } };
+      const result = await response.json() as { message?: string; orderDocumentStatus?: "confirmed" | "failed"; sharedCartClear?: "cleared" | "failed"; result?: { id?: string; merged?: boolean; previousLineCount?: number; lineCount?: number; reopened?: boolean } };
       const merged: MergeInfo | undefined = result.result?.merged ? { before: result.result.previousLineCount ?? 0, after: result.result.lineCount ?? 0, reopened: result.result.reopened === true } : undefined;
       if (!response.ok) {
         if (response.status === 403 && /권한.*변경/.test(result.message || "")) setMemberAccessChanged(true);
@@ -514,7 +583,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       setCartOpen(false);
       try {
         await load(undefined, 1);
-        setMessage(result.orderDocumentStatus === "failed"
+        setMessage(result.sharedCartClear === "failed"
+          ? "주문은 저장됐지만 공용 장바구니를 비우지 못했습니다. 이미 주문된 품목을 확인해 주세요."
+          : result.orderDocumentStatus === "failed"
           ? "주문은 저장됐습니다. 전표 연결은 유통사에 확인해 주세요."
           : merged ? mergeMessage(merged) : "주문을 받았습니다. 주문 내역에서 확인해 주세요.");
       } catch {
@@ -561,7 +632,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     <span className="block">{confirmingAfterCutoff ? "새 주문은 마감됐습니다. 이미 보낸 주문의 결과를 확인해 주세요." : cutoff.message}</span>
   </Notice></section>;
   const submitBlocked = infoMissing.length > 0 || !deliveryReady || !pricesReady || !store.canOrder || busy || !summary?.canSubmit || promotionBlocked || productCutoffBlocked || (cutoff?.open === false && !confirmingAfterCutoff);
+  const sharedCartNotice = data?.sharedCartEnabled && <section className="rounded border border-blue-200 bg-blue-50 p-2 text-sm" aria-label="공용 장바구니 안내">
+      <p className="font-semibold">매장 구성원이 함께 쓰는 장바구니</p>
+      <p className="text-xs text-slate-600">다른 구성원의 변경 사항을 15초마다 확인합니다.</p>
+      {selected.some(line => sharedLines[line.key]?.updatedByName) && <ul className="mt-1 space-y-1">{selected.flatMap(line => {
+        const shared = sharedLines[line.key];
+        return shared?.updatedByName ? [<li className="text-xs" key={line.key}>{line.name} · {shared.updatedByName} · {relativeCartTime(shared.updatedAt)}</li>] : [];
+      })}</ul>}
+    </section>;
   const cartContent = <>
+    {sharedCartNotice}
       <p className="text-sm text-slate-600">{store.companyName}{!deliveryReady ? ` · ${blockGuide.headline}` : deliveryDate ? ` · 배송 ${deliveryDate}` : ""}</p>
       {((mobileOrder && checkoutStep === "confirm") || (legacyMobileOrder && cartOpen)) && cutoffNotice}
       {pricesVisible && selected.some(line => promotionState(line)) && <Button variant="outline" className="min-h-[52px]" disabled={busy || loading}
@@ -603,6 +683,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         onClick={() => void submit()}>{busy ? "저장 중" : confirmingAfterCutoff || confirmingPromotion ? "이전 주문 결과 확인" : editing ? "수정 저장" : "후결제로 주문 신청"}</Button>
   </>;
   const mobileCart = <>
+    {sharedCartNotice}
     {existingLines}
     {existingLines && selected.length > 0 && <p className="text-sm font-semibold text-slate-600">새로 담는 품목</p>}
     {selected.length ? <ul className="divide-y rounded border bg-white px-3">{selected.map(line => <li className="space-y-2 py-3" key={line.key}>
@@ -643,6 +724,25 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     </section>}
     {deliverySheet && memberScope && <StoreDeliveryInfoSheet companyId={memberScope.companyId} storeAccountId={memberScope.storeAccountId} onClose={() => setDeliverySheet(false)}
       onSaved={() => { setDeliverySheet(false); void load(deliveryDate || undefined).catch(() => undefined); }} />}
+    {sharedConflict && store && <BottomSheet title="장바구니 변경 확인" onClose={() => setSharedConflict(null)}>
+      <div className="space-y-3 p-1">
+        <p>다른 구성원이 먼저 수량을 바꿨습니다.</p>
+        <p className="text-sm">{sharedConflict.remote.updatedByName || "다른 구성원"} · {relativeCartTime(sharedConflict.remote.updatedAt)} · 현재 {sharedConflict.remote.quantity}</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" onClick={() => {
+            setCart(old => ({ ...old, [sharedConflict.key]: sharedConflict.remote.quantity }));
+            setSharedLines(old => ({ ...old, [sharedConflict.key]: sharedConflict.remote }));
+            setSharedConflict(null);
+          }}>현재 수량 사용</Button>
+          <Button onClick={() => {
+            const conflict = sharedConflict;
+            const line = store.lines.find(item => item.key === conflict.key);
+            setSharedConflict(null);
+            if (line) void saveSharedLine(line, conflict.desired, conflict.remote.updatedAt);
+          }}>내 수량으로 저장</Button>
+        </div>
+      </div>
+    </BottomSheet>}
     {tab === "home" && <section className="space-y-4 p-4 md:max-w-3xl md:p-6">
       <p>다음 배송일: <strong>{deliveryReady ? store.nextDeliveryDate || "배송 가능일 확인 필요" : "매장 주소·배송 권역 확인 필요"}</strong></p>
       {changedPrices.length > 0 && <div className="rounded border p-3">

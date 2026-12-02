@@ -228,6 +228,7 @@ export async function POST(request: NextRequest) {
           (process.env.FEATURE_STORE_MOBILE_COMMON_COMPANY_IDS ?? "").split(",").some(id => id.trim() === store.companyId)
             ? { mobileCommon: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", store.companyId) ? { mobileOrderPages: true } : {}),
+        ...(orderMember && isFeatureEnabled("STORE_SHARED_CART", store.companyId) ? { sharedCartEnabled: true } : {}),
         ...(orderMember && isFeatureEnabled("MOBILE_SHELL_V2", store.companyId) ? { mobileShellV2: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_LINE_REQUESTS", store.companyId) ? { lineRequestsEnabled: true } : {}),
         ...(orderQuantityStepperEnabled(store.companyId) ? { quantityStepperEnabled: true } : {}),
@@ -339,6 +340,18 @@ async function submitLineRequests(companyId: string, storeAccountId: string | un
   if (!requests.length) return "none";
   if (typeof placed?.id !== "string" || !Number.isSafeInteger(placed.revision)) return "failed";
   return saveStoreLineRequests({ companyId, storeAccountId, orderId: placed.id, expectedRevision: Number(placed.revision), requests });
+}
+
+async function clearSharedCart(companyId: string, member: { storeAccountId: string; authUserId: string } | null,
+  lines: Record<string, unknown>[]): Promise<"cleared" | "failed" | "none"> {
+  if (!member || !isFeatureEnabled("STORE_SHARED_CART", companyId)) return "none";
+  try {
+    await supabaseRequest<number>("rpc/clear_store_order_cart_v1", { method: "POST", body: JSON.stringify({
+      p_company: companyId, p_account: member.storeAccountId, p_user: member.authUserId,
+      p_lines: lines.map(line => ({ productId: line.productId, promotionId: line.promotionId ?? null, quantity: line.quantity })),
+    }) });
+    return "cleared";
+  } catch { return "failed"; }
 }
 
 export async function PUT(request: NextRequest) {
@@ -459,7 +472,9 @@ export async function PUT(request: NextRequest) {
       if (member) await recordStoreActivity(store.companyId, member.storeAccountId, "order");
       const orderDocumentStatus = orderReceiptDraftEnabled(store.companyId) ? undefined : await syncStoreOrderSaleDocument(store.companyId, placed.result, member?.authUserId ?? null);
       const lineRequests = await submitLineRequests(store.companyId, member?.storeAccountId, placed.result, body.lineRequests);
-      return NextResponse.json({ ...placed, ...(orderDocumentStatus ? { orderDocumentStatus } : {}), ...(lineRequests !== "none" ? { lineRequests } : {}) },
+      const sharedCartClear = await clearSharedCart(store.companyId, member, body.lines as Record<string, unknown>[]);
+      return NextResponse.json({ ...placed, ...(orderDocumentStatus ? { orderDocumentStatus } : {}), ...(lineRequests !== "none" ? { lineRequests } : {}),
+        ...(sharedCartClear !== "none" ? { sharedCartClear } : {}) },
         { headers: { "Cache-Control": "no-store" } });
     }
     const result = await supabaseRequest<Record<string, unknown>>(
@@ -470,8 +485,10 @@ export async function PUT(request: NextRequest) {
     if (member) await recordStoreActivity(store.companyId, member.storeAccountId, "order");
     const orderDocumentStatus = orderReceiptDraftEnabled(store.companyId) ? undefined : await syncStoreOrderSaleDocument(store.companyId, result, member?.authUserId ?? null);
     const lineRequests = await submitLineRequests(store.companyId, member?.storeAccountId, result, body.lineRequests);
+    const sharedCartClear = await clearSharedCart(store.companyId, member, body.lines as Record<string, unknown>[]);
     return NextResponse.json(
-      { result, ...(orderDocumentStatus ? { orderDocumentStatus } : {}), ...(lineRequests !== "none" ? { lineRequests } : {}) },
+      { result, ...(orderDocumentStatus ? { orderDocumentStatus } : {}), ...(lineRequests !== "none" ? { lineRequests } : {}),
+        ...(sharedCartClear !== "none" ? { sharedCartClear } : {}) },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
