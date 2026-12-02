@@ -528,3 +528,30 @@ for (const width of [1440, 390]) test(`CC29-08 selected print excludes the other
   await row.getByLabel("줄 선택", { exact: true }).uncheck();
   await expect(page.getByRole("button", { name: "선택 주문서 인쇄", exact: true })).toHaveCount(0);
 });
+
+for (const width of [1440, 390]) test(`CC29-08 closing details returns to the same order at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2: true } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/orders*", route => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({ json: { items: [order("focus-first", "합성 첫째 매장"), order("focus-second", "합성 둘째 매장")], statusCounts: { submitted: 2 }, hasMore: false } });
+  });
+  await page.goto("/orders");
+  await expect(page.locator('[data-order-audience="company"]')).toBeVisible();
+  for (const [name, escape] of [["합성 둘째 매장", false], ["합성 첫째 매장", true]] as const) {
+    const opener = page.getByRole("button", { name, exact: true });
+    await opener.click();
+    const detail = page.getByRole(width === 390 ? "dialog" : "region", { name: `${name} 주문 상세`, exact: true });
+    await expect(detail).toBeVisible();
+    const close = detail.getByRole("button", { name: "닫기", exact: true });
+    if (escape) { await close.focus(); await close.press("Escape"); }
+    else await close.click();
+    await expect(detail).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await expect(opener).toBeInViewport();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`cc29-08-return-focus-${width}.png`), fullPage: width !== 390 });
+});
