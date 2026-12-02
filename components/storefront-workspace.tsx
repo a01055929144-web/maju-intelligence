@@ -571,7 +571,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         if (response.status === 403 && /권한.*변경/.test(result.message || "")) setMemberAccessChanged(true);
         throw new Error(result.message || "주문을 저장하지 못했습니다.");
       }
-      if (data?.mobileOrderPages) {
+      if (data?.mobileOrderPages && !desktop) {
         setCompletedOrder({ id: result.result?.id ?? "", deliveryDate, total: summary.knownTotal, merged });
         setCheckoutStep("complete");
       } else setTab("history");
@@ -683,7 +683,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       })()}
       {infoMissing.length > 0 && memberScope && <Button className="min-h-[48px] w-full" onClick={() => setDeliverySheet(true)} type="button">배송 정보 먼저 입력</Button>}
       <Button disabled={submitBlocked} className="min-h-[48px] w-full"
-        onClick={() => void submit()}>{busy ? "저장 중" : confirmingAfterCutoff || confirmingPromotion ? "이전 주문 결과 확인" : editing ? "수정 저장" : "후결제로 주문 신청"}</Button>
+        onClick={() => data?.mobileOrderPages && desktop ? setCheckoutStep("confirm") : void submit()}>{data?.mobileOrderPages && desktop ? "주문 확인으로" : busy ? "저장 중" : confirmingAfterCutoff || confirmingPromotion ? "이전 주문 결과 확인" : editing ? "수정 저장" : "후결제로 주문 신청"}</Button>
   </>;
   const mobileCart = <>
     {sharedCartNotice}
@@ -776,7 +776,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <SourceToggle onChange={setSource} source={source} />
       <StorefrontCatalogPanel deliveryDate={deliveryDate || undefined} initial={catalog} token={token} />
     </section>}
-    {tab === "order" && !showCatalog && (!mobileOrder || checkoutStep === "order") && <section className="grid gap-5 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    {tab === "order" && !showCatalog && ((!mobileOrder && !(data?.mobileOrderPages && desktop)) || checkoutStep === "order") && <section className="grid gap-5 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-4">
       {catalog ? <SourceToggle onChange={setSource} source={source} /> : null}
       {receivedEmpty && !catalogQuery ? <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="received-empty-notice" role="status">받은 단가표가 {deliveryDate ? monthDayLabel(deliveryDate) : "이 배송일"}에는 없습니다 — 전체 상품을 보여 드립니다. 받은 단가표 품목만 보려면 [받은 단가표]를 눌러 주세요.</p> : null}
@@ -906,7 +906,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </> : <>
         <StorefrontCartPanel storeName={store.customerName} deliveryLabel={deliveryReady && deliveryDate ? `배송 ${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)})` : ""}>{cartContent}</StorefrontCartPanel>
         <StoreOrderDock className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:bottom-0" count={selected.length} marketCount={summary?.marketCount}
-          onCart={() => document.getElementById("store-cart")?.scrollIntoView({ behavior: "smooth", block: "start" })} onOrder={() => void submit()}
+          onCart={() => document.getElementById("store-cart")?.scrollIntoView({ behavior: "smooth", block: "start" })} onOrder={() => data?.mobileOrderPages && desktop ? setCheckoutStep("confirm") : void submit()}
           orderDisabled={submitBlocked || !selected.length} total={pricesVisible && summary ? summary.knownTotal : null} />
       </>}
     </section>}
@@ -916,8 +916,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <h2 className="text-lg font-semibold">장바구니</h2>
       {mobileCart}
     </section>}
-    {mobileOrder && checkoutStep === "confirm" && <section aria-label="주문 확인" className="space-y-4 p-4">
+    {(mobileOrder || (data?.mobileOrderPages && desktop)) && checkoutStep === "confirm" && <section aria-label="주문 확인" className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
       <h2 className="text-lg font-semibold">주문 확인</h2>
+      {desktop && <Button variant="outline" onClick={() => setCheckoutStep("order")} type="button">품목 목록으로</Button>}
       {!deliveryReady ? <Notice kind="error">{deliveryEligibilityMessage(blockReason)}</Notice> : <>
         <p className="text-sm font-semibold" data-testid="delivery-guide">{store.deliveryGuide ?? deliveryGuide(store.policy).text}</p>
         <p className="flex items-center gap-2 text-sm">배송 요청일: <strong>{deliveryDate ? `${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)})` : "선택 안 함"}</strong>
