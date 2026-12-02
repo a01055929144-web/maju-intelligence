@@ -1,4 +1,5 @@
 import { getPermitLeadOpenDate } from "@/domains/lead/map-filters";
+import { compareLeadListDefault } from "@/domains/lead/lead-list";
 import type { PermitLeadItem } from "@/lib/store";
 
 export type LeadListSortKey = "default" | "name" | "industry" | "openDate" | "grade";
@@ -16,7 +17,7 @@ export function sortLeadList<T extends Pick<PermitLeadItem, "businessName" | "gr
   key: LeadListSortKey,
   direction: "asc" | "desc"
 ): T[] {
-  if (key === "default") return leads;
+  if (key === "default") return [...leads].sort(compareLeadListDefault);
   const valueOf = (lead: T): string => {
     if (key === "name") return (lead.businessName || "").trim();
     if (key === "industry") return (lead.industryPrimary || "").trim();

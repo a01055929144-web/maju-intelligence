@@ -39,6 +39,10 @@ export const ciLayoutLeads: PermitLeadItem[] = Array.from({ length: 20 }, (_, in
   nextActionReasons: [],
   scoreTotal: 80 - index,
   scoreBreakdown: {},
+  priorityBonus: index === 0 ? 20 : undefined,
+  priorityReasons: index === 0 ? ["검색 안 됨 → 방문", "개업 28일"] : undefined,
+  visitNeeded: index === 0 || undefined,
+  newStoreAgeDays: index === 0 ? 28 : undefined,
   grade: "B",
   createdAt: "2026-10-26T00:00:00.000Z",
   updatedAt: "2026-10-26T00:00:00.000Z"

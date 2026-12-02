@@ -52,8 +52,9 @@ export function permitGradeToneClassName(grade: PermitLeadItem["grade"], unscore
 }
 
 export function getLeadConfidence(lead: PermitLeadItem) {
-  const reasons: string[] = [];
+  const reasons: string[] = [...(lead.priorityReasons || [])];
   let score = 45;
+  score += lead.priorityBonus || 0;
   if (lead.isActive) {
     score += 12;
     reasons.push("사업자 상태 정상");
