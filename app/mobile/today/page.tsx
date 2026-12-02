@@ -276,7 +276,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                 nextCustomerName={nextPendingStop?.name}
                 notificationPhone={companySettings.notificationPhone}
                 notificationSenderName={companySettings.notificationSenderName}
-                quickComplete={mobileShellV2} orderCompletionEnabled={isFeatureEnabled("STAGE_D_ORDER_COMPLETION", session.companyId)}
+                quickComplete={mobileShellV2} storePoint={selectedStop.navigationPoint} orderCompletionEnabled={isFeatureEnabled("STAGE_D_ORDER_COMPLETION", session.companyId)}
                 orderIds={selectedStop.orderIds || []}
                 orderLines={selectedStop.orderLines || []}
                 orderRevisions={selectedStop.orderRevisions || {}}

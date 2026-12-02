@@ -7,6 +7,7 @@ import { Camera, CheckCircle2, Copy, ExternalLink, FileVideo, ImageIcon, Loader2
 import { Notice } from "@/components/ui/notice";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { SlideToConfirm } from "@/components/ui/mobile";
+import { evaluateGeofence, geofenceAllowsSave, geofenceNeedsReview } from "@/domains/field/geofence";
 import { DriverItemIssueEditor } from "@/components/mobile-driver-run-extras";
 import { LinkifiedText } from "@/components/linkified-text";
 import { MessageTemplateManager } from "@/components/message-template-manager";
@@ -95,6 +96,8 @@ export function MobileDeliveryProofPanel({
   notificationSenderName,
   orderCompletionEnabled = false,
   quickComplete = false,
+  storePoint = null,
+  geofenceRadiusM,
   orderIds = EMPTY_ORDER_IDS,
   orderLines = [],
   orderRevisions = EMPTY_ORDER_REVISIONS,
@@ -121,6 +124,9 @@ export function MobileDeliveryProofPanel({
   orderCompletionEnabled?: boolean;
   /** MOBILE_SHELL_V2: [배송 완료] 큰 버튼 한 개 — 누르면 카메라, 사진을 찍으면 바로 저장·주문 완료. 수량 입력칸은 기본이 주문 수량. */
   quickComplete?: boolean;
+  /** 매장 좌표(있을 때). 새 틀의 배송 완료는 반경(기본 500m) 밖이면 저장하지 않고, 위치를 알 수 없으면 저장하되 "위치 확인 필요"를 남긴다. */
+  storePoint?: { lat: number; lng: number } | null;
+  geofenceRadiusM?: number;
   orderIds?: string[];
   orderLines?: RouteOrderLine[];
   orderRevisions?: Record<string, number>;
@@ -180,8 +186,11 @@ export function MobileDeliveryProofPanel({
     input.addEventListener("cancel", cancel);
     return () => input.removeEventListener("cancel", cancel);
   }, []);
+  // 위치 인증: 사진을 찍기 전에도 최신 위치를 한 번 다시 받아 둔다.
+  const geo = evaluateGeofence({ position: location ? { lat: location.lat, lng: location.lng, accuracyMeters: location.accuracy } : null, store: storePoint, radiusMeters: geofenceRadiusM });
   function pressQuickComplete() {
     if (saving || status === "saved") return;
+    requestLocation();
     if (files.length || status === "error") { void submit(); return; }
     setAutoSubmit(true);
     cameraInputRef.current?.click();
@@ -262,6 +271,11 @@ export function MobileDeliveryProofPanel({
 
   async function submit() {
     if (saving) return;
+    if (quickComplete && !geofenceAllowsSave(geo)) {
+      setFileError(`매장에서 약 ${geo.status === "outside" ? geo.distanceMeters.toLocaleString() : 0}m 떨어져 있어 저장할 수 없습니다. 매장 앞에서 다시 눌러 주세요.`);
+      requestLocation();
+      return;
+    }
 
     if (!files.length) {
       setFileError("배송 완료된 적치 위치와 상품 사진을 1장 이상 촬영해 주세요.");
@@ -279,7 +293,7 @@ export function MobileDeliveryProofPanel({
       setFileError("차감 금액을 입력해 주세요.");
       return;
     }
-    const locationText = location ? "\n위치 확인: 배송 완료 시점에 확인됨" : "";
+    const locationText = (location ? "\n위치 확인: 배송 완료 시점에 확인됨" : "") + (quickComplete && geofenceNeedsReview(geo) ? "\n위치 확인 필요" : "");
     const stageLabel = DELIVERY_OCCURRENCE_STAGES.find((item) => item.value === occurrenceStage)?.label;
     const actionLabel = DELIVERY_ACTIONS.find((item) => item.value === deliveryAction)?.label;
     const eventStatusLabel = DELIVERY_EVENT_STATUSES.find((item) => item.value === eventStatus)?.label;
