@@ -21,3 +21,12 @@ it("스키마와 저장 경로가 모두 준비된 뒤에만 연락처 추가와
   expect(html).toContain("행 추가");
   expect(html).toContain('type="submit"');
 });
+
+it("SQL 전 매입처는 기존 칸 저장만 열고 신규 연락처 동작은 숨긴다", () => {
+  const html = renderToStaticMarkup(<PartnerProfileForm legacySupplierSave onSave={vi.fn()} value={value} />);
+  expect(html).toContain('type="submit"');
+  expect(html).toContain("기존 기본정보만 저장할 수 있습니다.");
+  expect(html).not.toContain("행 추가");
+  expect(html).not.toContain("연락처 메모");
+  expect(html).not.toContain("계산서 받을 이메일");
+});
