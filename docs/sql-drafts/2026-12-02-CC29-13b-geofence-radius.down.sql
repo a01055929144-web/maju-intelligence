@@ -1,4 +1,7 @@
 -- Safe rollback: do not silently erase a company-specific radius.
+begin;
+lock table public.companies in share row exclusive mode;
+
 do $$
 begin
   if not exists (
@@ -19,3 +22,5 @@ end $$;
 alter table public.companies
   drop constraint if exists companies_field_geofence_radius_m_check,
   drop column field_geofence_radius_m;
+
+commit;
