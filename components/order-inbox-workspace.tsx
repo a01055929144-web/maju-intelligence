@@ -11,6 +11,7 @@ import { STORE_ORDER_STATUSES, canConfirmStoreOrder, storeOrderStatusLabel } fro
 import { StoreNotificationSettings } from "./store-notification-settings";
 import { OrderDeliveryPhotos } from "./order-delivery-photos";
 import { Dialog } from "./ui/dialog";
+import { OrderListDetail } from "./orders/order-list-detail";
 import { OrderAddLines } from "./order-add-lines";
 import { OrderCompleteDelivery } from "./order-complete-delivery";
 import { buildStatusTimeline } from "../domains/order/status-timeline";
@@ -93,6 +94,17 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
   const [failedDocumentOrder, setFailedDocumentOrder] = useState("");
   const [review, setReview] = useState<{ order: Order; candidates: Candidate[] | null } | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [historyV2, setHistoryV2] = useState(false);
+  useEffect(() => {
+    setHistoryV2(false);
+    if (preview) return;
+    const controller = new AbortController();
+    void fetch("/api/customer/order-notification-count", { cache: "no-store", signal: controller.signal })
+      .then(async response => response.ok ? response.json() : null)
+      .then(result => { if (!controller.signal.aborted) setHistoryV2(result?.historyV2 === true); })
+      .catch(() => { /* Capability lookup fails closed; the existing order view remains available. */ });
+    return () => controller.abort();
+  }, [companyId, preview]);
 
   const load = useCallback(async () => {
     setError("");
@@ -285,6 +297,61 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
       : null },
   ];
 
+  const orderList = <>
+{error ? <ErrorState message={error} onRetry={() => void load()} /> : orders === null ? <LoadingState label="주문을 불러오는 중입니다..." /> :
+      <CommonDataTable columns={columns} emptyMessage={storeName ? "검색한 매장의 주문이 없습니다." : status === "all" ? "최근 30일 주문이 없습니다." : "이 상태의 주문이 없습니다."}
+        exportAllColumns={listExportEnabled} exportOverride={listExportEnabled ? { onExport: downloadWorkbook, selectedLabel: "선택 주문 엑셀" } : undefined} printOverride={listExportEnabled ? { label: "주문서 인쇄", onPrint: printOrders } : undefined} filename="주문목록.csv" pageSizeMode={listExportEnabled ? "order" : "list"} phoneCards={listExportEnabled}
+        rowKey={(row) => row.id} rows={orders} settingsKey={`orders:${companyId}`} />}
+    {(page > 1 || hasMore) && <div className="flex justify-center gap-2">
+      <Button disabled={page === 1} onClick={() => setPage(page - 1)} variant="outline">이전</Button>
+      <Button disabled={!hasMore} onClick={() => setPage(page + 1)} variant="outline">다음</Button>
+    </div>}
+  </>;
+  const orderDetail = selectedOrder ? <div className="mt-4 space-y-4 text-sm">
+        {notice ? <p className="rounded-lg bg-teal-50 p-3 text-teal-800" role="status">{notice}</p> : null}
+        {(() => {
+          const next = nextOrderAction(selectedOrder, { confirm: canConfirm, fulfillment: fulfillmentEnabled });
+          return <section aria-label="다음 할 일" className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-teal-600 bg-teal-50 p-3" data-testid="next-action">
+            <div className="min-w-0 flex-1"><p className="font-bold">다음 할 일</p><p className="text-slate-700">{next.hint}</p></div>
+            {next.kind === "review" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => { setSelectedOrder(null); void openReview(selectedOrder); }}>{next.label}</Button> : null}
+            {next.kind === "confirm" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => void confirm(selectedOrder)}>{busyId === selectedOrder.id ? "확인 중…" : next.label}</Button> : null}
+            {next.kind === "fulfillment" ? <a className="maju-button inline-flex min-h-11 items-center" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>{next.label}</a> : null}
+          </section>;
+        })()}
+        <dl className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
+          <div><dt className="font-semibold">주문 번호</dt><dd className="break-all">{selectedOrder.id}</dd></div>
+          <div><dt className="font-semibold">접수 시각</dt><dd>{kst(selectedOrder.submittedAt)}</dd></div>
+          <div><dt className="font-semibold">배송일</dt><dd>{selectedOrder.deliveryDate || "확인 대기"}</dd></div>
+          <div><dt className="font-semibold">상태</dt><dd><span className={`rounded px-1.5 py-0.5 text-xs font-bold ${storeOrderStatusTone(selectedOrder.status)}`}>{storeOrderStatusLabel(selectedOrder.status)}</span>{selectedOrder.needsReconfirm && <span className="ml-1 font-bold text-amber-900">· 매장이 확인 뒤 품목을 추가했습니다. 다시 확인해 주세요.</span>}</dd></div>
+          {selectedOrder.deliveryStatus ? <div data-testid="delivery-status-detail"><dt className="font-semibold">배송 상태</dt><dd>{selectedOrder.deliveryStatus.confirmedVehicle ? `확정 호차 ${selectedOrder.deliveryStatus.confirmedVehicle} · ` : ""}{kst(selectedOrder.deliveryStatus.completedAt)} · 사진 있음</dd></div> : null}
+          <div className="sm:col-span-2"><dt className="font-semibold">배송지</dt><dd>{selectedOrder.deliveryAddress || "미등록"}</dd></div>
+          <div><dt className="font-semibold">적재 위치</dt><dd>{selectedOrder.loadingPosition || "미등록"}</dd></div>
+          <div><dt className="font-semibold">연락처</dt><dd>{selectedOrder.recipientPhoneLast4 ? `끝 4자리 ${selectedOrder.recipientPhoneLast4}` : "미등록"}</dd></div>
+          <div><dt className="font-semibold">배송 비밀번호</dt><dd>{selectedOrder.deliveryPasswordSet ? "설정됨" : "미설정"}</dd></div>
+          <div><dt className="font-semibold">주문자</dt><dd>{selectedOrder.orderedBy}</dd></div>
+          <div className="sm:col-span-2"><dt className="font-semibold">요청사항</dt><dd className="whitespace-pre-wrap">{selectedOrder.requestMemo || "없음"}</dd></div>
+        </dl>
+        <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left"><thead><tr className="border-b"><th className="p-2">품목</th><th className="p-2">수량</th><th className="p-2 text-right">단가</th><th className="p-2 text-right">공급가</th><th className="p-2 text-right">세액</th><th className="p-2 text-right">합계</th></tr></thead><tbody>
+          {selectedOrder.lines.map((line, index) => <tr className="border-b" key={index}><td className="p-2">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}</td><td className="p-2">{line.quantity}{line.unit}</td><td className="p-2 text-right">{line.marketPrice || line.unitPrice === null ? "시가" : won(line.unitPrice)}</td><td className="p-2 text-right">{line.supply === null ? "-" : won(line.supply)}</td><td className="p-2 text-right">{line.tax === null ? "-" : won(line.tax)}</td><td className="p-2 text-right">{line.marketPrice || line.total === null ? "시가" : won(line.total)}</td></tr>)}
+        </tbody></table></div>
+        <dl className="ml-auto grid max-w-sm grid-cols-2 gap-2 rounded-lg border p-3"><dt>공급가</dt><dd className="text-right">{won(selectedOrder.supplyAmount)}</dd><dt>세액</dt><dd className="text-right">{won(selectedOrder.taxAmount)}</dd><dt className="font-bold">저장된 주문 합계</dt><dd className="text-right font-bold">{won(selectedOrder.knownTotal)}{selectedOrder.hasMarketPrice ? " + 시가" : ""}</dd></dl>
+        {selectedOrder.lineActivity?.length ? <div><h3 className="font-bold">품목별 작성자</h3><ul className="mt-1 list-disc pl-5" data-testid="line-authors">{selectedOrder.lineActivity.map((item, index) => <li key={index}>{item.name} · {item.addedBy}{item.addedAt ? ` ${kst(item.addedAt)} 추가` : ""}{item.updatedBy ? ` · ${item.updatedBy}${item.updatedAt ? ` ${kst(item.updatedAt)}` : ""} 수량 변경` : ""}</li>)}</ul></div> : null}
+        {selectedOrder.history?.length ? <div><h3 className="font-bold">변경 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="order-history">{selectedOrder.history.map((event, index) => <li key={index}>{HISTORY_LABEL[event.kind] ?? event.kind} · {event.by} · {kst(event.at)}{historySummary(event) ? ` · ${historySummary(event)}` : ""}</li>)}</ul></div> : null}
+        <div><h3 className="font-bold">상태 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="status-timeline">{buildStatusTimeline(selectedOrder).map((entry, index) => <li key={index}>{entry.label} · {kst(entry.at)}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul></div>
+        {selectedOrder.orderDocument ? <p><b>매출 전표</b> · {selectedOrder.orderDocument.status === "unlinked" ? "미연결" : `${selectedOrder.orderDocument.status === "draft" ? "작성중" : "확정"} · ${selectedOrder.orderDocument.number}`}</p> : null}
+        {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={selectedOrder.id} /> : null}
+        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+          {canConfirm && fulfillmentEnabled && selectedOrder.status === "received"
+            ? <Button disabled={busyId !== ""} onClick={() => void dispatch(selectedOrder)} variant="outline">{busyId === selectedOrder.id ? "처리 중…" : "배송 출발"}</Button> : null}
+          {canConfirm && selectedOrder.needsReconfirm !== undefined && (selectedOrder.status === "received" || selectedOrder.status === "in_delivery")
+            ? <OrderCompleteDelivery companyId={companyId} onDone={(message) => { setNotice(message); setSelectedOrder(null); void load(); }} orderId={selectedOrder.id} revision={selectedOrder.revision} />
+            : null}
+          {canConfirm && selectedOrder.needsReconfirm !== undefined && (selectedOrder.status === "submitted" || selectedOrder.status === "received")
+            ? <OrderAddLines companyId={companyId} onAdded={(message) => { setNotice(message); setSelectedOrder(null); void load(); }} orderId={selectedOrder.id} revision={selectedOrder.revision} />
+            : null}
+        </div>
+      </div> : null;
+
   return <section className="space-y-4">
     {!preview ? <StoreNotificationSettings /> : null}
     {fulfillmentEnabled ? <div className="flex justify-end"><a className="maju-button-secondary min-h-11" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>출고 준비·인쇄</a></div> : null}
@@ -329,60 +396,11 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
       <div className="flex gap-2"><Button disabled={busyId !== ""} onClick={() => void decide(review.order, "confirm_customer")} size="sm">새 거래처로 확인</Button>
         <Button onClick={() => setReview(null)} size="sm" variant="outline">닫기</Button></div>
     </div> : null}
-    {error ? <ErrorState message={error} onRetry={() => void load()} /> : orders === null ? <LoadingState label="주문을 불러오는 중입니다..." /> :
-      <CommonDataTable columns={columns} emptyMessage={storeName ? "검색한 매장의 주문이 없습니다." : status === "all" ? "최근 30일 주문이 없습니다." : "이 상태의 주문이 없습니다."}
-        exportAllColumns={listExportEnabled} exportOverride={listExportEnabled ? { onExport: downloadWorkbook, selectedLabel: "선택 주문 엑셀" } : undefined} printOverride={listExportEnabled ? { label: "주문서 인쇄", onPrint: printOrders } : undefined} filename="주문목록.csv" pageSizeMode={listExportEnabled ? "order" : "list"} phoneCards={listExportEnabled}
-        rowKey={(row) => row.id} rows={orders} settingsKey={`orders:${companyId}`} />}
-    {(page > 1 || hasMore) && <div className="flex justify-center gap-2">
-      <Button disabled={page === 1} onClick={() => setPage(page - 1)} variant="outline">이전</Button>
-      <Button disabled={!hasMore} onClick={() => setPage(page + 1)} variant="outline">다음</Button>
-    </div>}
-    {selectedOrder ? <Dialog fullScreenOnMobile onClose={() => setSelectedOrder(null)} size="lg" title={`${selectedOrder.customerName} 주문 상세`}>
-      <div className="mt-4 space-y-4 text-sm">
-        {notice ? <p className="rounded-lg bg-teal-50 p-3 text-teal-800" role="status">{notice}</p> : null}
-        {(() => {
-          const next = nextOrderAction(selectedOrder, { confirm: canConfirm, fulfillment: fulfillmentEnabled });
-          return <section aria-label="다음 할 일" className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-teal-600 bg-teal-50 p-3" data-testid="next-action">
-            <div className="min-w-0 flex-1"><p className="font-bold">다음 할 일</p><p className="text-slate-700">{next.hint}</p></div>
-            {next.kind === "review" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => { setSelectedOrder(null); void openReview(selectedOrder); }}>{next.label}</Button> : null}
-            {next.kind === "confirm" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => void confirm(selectedOrder)}>{busyId === selectedOrder.id ? "확인 중…" : next.label}</Button> : null}
-            {next.kind === "fulfillment" ? <a className="maju-button inline-flex min-h-11 items-center" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>{next.label}</a> : null}
-          </section>;
-        })()}
-        <dl className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
-          <div><dt className="font-semibold">주문 번호</dt><dd className="break-all">{selectedOrder.id}</dd></div>
-          <div><dt className="font-semibold">접수 시각</dt><dd>{kst(selectedOrder.submittedAt)}</dd></div>
-          <div><dt className="font-semibold">배송일</dt><dd>{selectedOrder.deliveryDate || "확인 대기"}</dd></div>
-          <div><dt className="font-semibold">상태</dt><dd><span className={`rounded px-1.5 py-0.5 text-xs font-bold ${storeOrderStatusTone(selectedOrder.status)}`}>{storeOrderStatusLabel(selectedOrder.status)}</span>{selectedOrder.needsReconfirm && <span className="ml-1 font-bold text-amber-900">· 매장이 확인 뒤 품목을 추가했습니다. 다시 확인해 주세요.</span>}</dd></div>
-          {selectedOrder.deliveryStatus ? <div data-testid="delivery-status-detail"><dt className="font-semibold">배송 상태</dt><dd>{selectedOrder.deliveryStatus.confirmedVehicle ? `확정 호차 ${selectedOrder.deliveryStatus.confirmedVehicle} · ` : ""}{kst(selectedOrder.deliveryStatus.completedAt)} · 사진 있음</dd></div> : null}
-          <div className="sm:col-span-2"><dt className="font-semibold">배송지</dt><dd>{selectedOrder.deliveryAddress || "미등록"}</dd></div>
-          <div><dt className="font-semibold">적재 위치</dt><dd>{selectedOrder.loadingPosition || "미등록"}</dd></div>
-          <div><dt className="font-semibold">연락처</dt><dd>{selectedOrder.recipientPhoneLast4 ? `끝 4자리 ${selectedOrder.recipientPhoneLast4}` : "미등록"}</dd></div>
-          <div><dt className="font-semibold">배송 비밀번호</dt><dd>{selectedOrder.deliveryPasswordSet ? "설정됨" : "미설정"}</dd></div>
-          <div><dt className="font-semibold">주문자</dt><dd>{selectedOrder.orderedBy}</dd></div>
-          <div className="sm:col-span-2"><dt className="font-semibold">요청사항</dt><dd className="whitespace-pre-wrap">{selectedOrder.requestMemo || "없음"}</dd></div>
-        </dl>
-        <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left"><thead><tr className="border-b"><th className="p-2">품목</th><th className="p-2">수량</th><th className="p-2 text-right">단가</th><th className="p-2 text-right">공급가</th><th className="p-2 text-right">세액</th><th className="p-2 text-right">합계</th></tr></thead><tbody>
-          {selectedOrder.lines.map((line, index) => <tr className="border-b" key={index}><td className="p-2">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}</td><td className="p-2">{line.quantity}{line.unit}</td><td className="p-2 text-right">{line.marketPrice || line.unitPrice === null ? "시가" : won(line.unitPrice)}</td><td className="p-2 text-right">{line.supply === null ? "-" : won(line.supply)}</td><td className="p-2 text-right">{line.tax === null ? "-" : won(line.tax)}</td><td className="p-2 text-right">{line.marketPrice || line.total === null ? "시가" : won(line.total)}</td></tr>)}
-        </tbody></table></div>
-        <dl className="ml-auto grid max-w-sm grid-cols-2 gap-2 rounded-lg border p-3"><dt>공급가</dt><dd className="text-right">{won(selectedOrder.supplyAmount)}</dd><dt>세액</dt><dd className="text-right">{won(selectedOrder.taxAmount)}</dd><dt className="font-bold">저장된 주문 합계</dt><dd className="text-right font-bold">{won(selectedOrder.knownTotal)}{selectedOrder.hasMarketPrice ? " + 시가" : ""}</dd></dl>
-        {selectedOrder.lineActivity?.length ? <div><h3 className="font-bold">품목별 작성자</h3><ul className="mt-1 list-disc pl-5" data-testid="line-authors">{selectedOrder.lineActivity.map((item, index) => <li key={index}>{item.name} · {item.addedBy}{item.addedAt ? ` ${kst(item.addedAt)} 추가` : ""}{item.updatedBy ? ` · ${item.updatedBy}${item.updatedAt ? ` ${kst(item.updatedAt)}` : ""} 수량 변경` : ""}</li>)}</ul></div> : null}
-        {selectedOrder.history?.length ? <div><h3 className="font-bold">변경 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="order-history">{selectedOrder.history.map((event, index) => <li key={index}>{HISTORY_LABEL[event.kind] ?? event.kind} · {event.by} · {kst(event.at)}{historySummary(event) ? ` · ${historySummary(event)}` : ""}</li>)}</ul></div> : null}
-        <div><h3 className="font-bold">상태 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="status-timeline">{buildStatusTimeline(selectedOrder).map((entry, index) => <li key={index}>{entry.label} · {kst(entry.at)}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul></div>
-        {selectedOrder.orderDocument ? <p><b>매출 전표</b> · {selectedOrder.orderDocument.status === "unlinked" ? "미연결" : `${selectedOrder.orderDocument.status === "draft" ? "작성중" : "확정"} · ${selectedOrder.orderDocument.number}`}</p> : null}
-        {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={selectedOrder.id} /> : null}
-        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-          {canConfirm && fulfillmentEnabled && selectedOrder.status === "received"
-            ? <Button disabled={busyId !== ""} onClick={() => void dispatch(selectedOrder)} variant="outline">{busyId === selectedOrder.id ? "처리 중…" : "배송 출발"}</Button> : null}
-          {canConfirm && selectedOrder.needsReconfirm !== undefined && (selectedOrder.status === "received" || selectedOrder.status === "in_delivery")
-            ? <OrderCompleteDelivery companyId={companyId} onDone={(message) => { setNotice(message); setSelectedOrder(null); void load(); }} orderId={selectedOrder.id} revision={selectedOrder.revision} />
-            : null}
-          {canConfirm && selectedOrder.needsReconfirm !== undefined && (selectedOrder.status === "submitted" || selectedOrder.status === "received")
-            ? <OrderAddLines companyId={companyId} onAdded={(message) => { setNotice(message); setSelectedOrder(null); void load(); }} orderId={selectedOrder.id} revision={selectedOrder.revision} />
-            : null}
-        </div>
-      </div>
-    </Dialog> : null}
+    {historyV2 ? <OrderListDetail audience="company" detail={orderDetail} list={orderList} onClose={() => setSelectedOrder(null)} title={selectedOrder ? `${selectedOrder.customerName} 주문 상세` : "주문 상세"} /> : <>
+      {orderList}
+      {selectedOrder ? <Dialog fullScreenOnMobile onClose={() => setSelectedOrder(null)} size="lg" title={`${selectedOrder.customerName} 주문 상세`}>{orderDetail}</Dialog> : null}
+    </>}
+
     {confirmDialog}
   </section>;
 }

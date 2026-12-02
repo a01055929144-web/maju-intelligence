@@ -381,3 +381,35 @@ for (const width of [1440, 390]) test(`N2 고객사가 확인된 지난 주문�
   expect(String(posts[0].idempotencyKey)).toMatch(/^[0-9a-f-]{36}$/);
   await expect(page.getByText("배송 완료로 처리했습니다.")).toBeVisible();
 });
+
+for (const width of [1440, 390]) test(`CC29-08 common order detail preserves confirmation at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: {
+    count: 0, orders: [], liveUpdates: false, historyV2: true,
+  } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  let confirmations = 0;
+  await page.route("**/api/orders*", route => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toMatchObject({ action: "confirm", orderId: "common", revision: 1 });
+      confirmations += 1;
+      return route.fulfill({ json: { order: { id: "common", status: "received", revision: 2 } } });
+    }
+    return route.fulfill({ json: { items: [order("common", "합성 공용 상세 매장")], statusCounts: { submitted: 1 }, hasMore: false } });
+  });
+  await page.goto("/orders");
+  await page.getByRole("button", { name: "합성 공용 상세 매장", exact: true }).click();
+  const detail = width === 390 ? page.getByRole("dialog", { name: "합성 공용 상세 매장 주문 상세" })
+    : page.getByRole("region", { name: "합성 공용 상세 매장 주문 상세" });
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText("저장된 주문 합계");
+  await expect(detail).toContainText("합성 대용량 냉동 감자튀김 슈스트링");
+  await detail.getByTestId("next-action").getByRole("button", { name: "확인", exact: true }).click();
+  await expect.poll(() => confirmations).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`cc29-08-common-${width}.png`), fullPage: true });
+  await detail.getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(detail).toHaveCount(0);
+  expect(confirmations).toBe(1);
+});
