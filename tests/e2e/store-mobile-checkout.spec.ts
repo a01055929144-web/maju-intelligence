@@ -57,6 +57,7 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
 
 test("PC store order uses the existing confirmation step", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  const productName = "합성 아주 긴 상품명 양파 특대 포장";
   const payload = {
     mobileOrderPages: true,
     store: {
@@ -64,7 +65,7 @@ test("PC store order uses the existing confirmation step", async ({ page }) => {
       version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true, nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05",
       deliveryGuide: "오늘 주문하면 내일 배송", deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] },
       notice: "", marketPriceNotice: "", policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
-      lines: [{ key: "product:", productId: "product", promotionId: null, name: "합성 양파", category: "농산", brand: "", spec: "10kg", unit: "망", badge: "", taxType: "exempt", unitPrice: 12000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }],
+      lines: [{ key: "product:", productId: "product", promotionId: null, name: productName, category: "농산", brand: "", spec: "10kg", unit: "망", badge: "", taxType: "exempt", unitPrice: 12000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }],
     },
     orders: [], preferences: [], historyPage: 1, historyHasMore: false,
   };
@@ -76,13 +77,18 @@ test("PC store order uses the existing confirmation step", async ({ page }) => {
 
   await page.goto("/store#synthetic-pc-confirm");
   await page.getByRole("button", { name: "주문하기", exact: true }).click();
-  const quantity = page.getByRole("textbox", { name: "합성 양파 수량" });
+  const table = page.getByRole("table");
+  const name = table.getByText(productName, { exact: true });
+  await expect(name).toBeVisible();
+  expect(await name.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+  expect(await table.evaluate(element => element.parentElement!.scrollWidth <= element.parentElement!.clientWidth + 1)).toBe(true);
+  const quantity = page.getByRole("textbox", { name: `${productName} 수량` });
   await quantity.fill("1");
   const cart = page.getByRole("complementary", { name: "장바구니" });
   await cart.getByRole("button", { name: "주문 확인으로" }).click();
   const confirm = page.getByRole("region", { name: "주문 확인" });
   const lines = confirm.getByRole("region", { name: "주문 품목 확인" });
-  await expect(lines).toContainText("합성 양파 · 1망");
+  await expect(lines).toContainText(`${productName} · 1망`);
   await expect(lines).toContainText("12,000원");
   await expect(confirm).toContainText("서울 마포구 합성로 1 2층");
   await expect(confirm).toContainText("합계 12,000원");
