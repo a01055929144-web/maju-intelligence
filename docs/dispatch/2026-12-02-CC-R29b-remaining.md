@@ -36,6 +36,29 @@
 | 12 | **10** 자동 주문 | 06② 뒤. 점주 설정 + 30분 전 알림 + 같은 제출 함수로 접수(멱등 `auto:<store>:<date>`) · 실행기 GitHub Actions 10분 · 플래그 `STORE_AUTO_ORDER`(매장에 켜기 = 대표 승인) | `app/api/cron/store-auto-order/*`(새) | **SQL PR**(설정 표) |
 | 13 | **11** 선주문 배지 | 상품관리 분류 골라 일괄 "N일 전 HH:MM"(기존 `update-cutoffs`) · 매장 표 "선주문 · 배송 전날 14:00 마감" 배지 · 마감 지남 → 다음 가능 배송일 | `components/product-catalog-admin.tsx`, `components/storefront/store-order-table.tsx` | 없음 |
 
+## 3-1. 끼워 넣기 (대표 12/02 09:16) — **CC29-17 매장 규모 기준 통일 (평 + ㎡)** · 지금 하던 PR 다음에 바로
+**문제**: 리드 목록은 15/40평(소·중·대), 지도는 10/20/30평 + 스위치(`NEXT_PUBLIC_LEAD_STORE_AREA_ENABLED`, 운영에 없음 → 지도 규모 칩 "준비 중")로 따로 놂.
+**기준(하나로)** — 1평 = 3.3058㎡, 저장은 지금처럼 `store_area_sqm`(㎡, 소수 2자리). 경계는 **아래 포함·위 미포함**, ㎡ 경계값은 `pyeongBoundaryToStoredSqm`(기존 함수) 그대로.
+
+| 값 | 이름 | 평 | ㎡ |
+|---|---|---|---|
+| `xs` | 초소형 | 10평 미만 | 33.06㎡ 미만 |
+| `s` | 소형 | 10~20평 | 33.06~66.12㎡ |
+| `m` | 중형 | 20~30평 | 66.12~99.17㎡ |
+| `ml` | 중대형 | 30~50평 | 99.17~165.29㎡ |
+| `l` | 대형 | 50~100평 | 165.29~330.58㎡ |
+| `xl` | 초대형 | 100평 이상 | 330.58㎡ 이상 |
+| `unknown` | 면적 미확인 | — | 값 없음·0·이상치 |
+
+- **표시**: 칩·선택지 `소형 · 10~20평 (33~66㎡)`, 매장 카드·상세 `규모 18평 (59.5㎡)`(평 정수 반올림, ㎡ 소수 1자리). 판정에는 반올림 값을 쓰지 않음(기존 원칙).
+- **여러 개 선택 가능**(예: 소형+중형). 지도 팝오버·리드 목록·모바일 지도 모두 같은 칩.
+- **함수 한 곳**: `domains/lead/store-area.ts`에 `STORE_AREA_SIZE_CLASSES`(위 표) · `classifyStoreArea(sqm)` · `formatStoreArea(sqm)` 추가. `permit-leads-view.tsx`의 `getLeadSizeBucket`(15/40평)과 지도 `STORE_AREA_RANGE_OPTIONS` 선택지는 이것으로 바꿈.
+- **옛 값 호환**(저장된 지도 필터·URL): `lte10`→xs · `lte20`→xs,s · `lte30`→xs,s,m · `gte30`→ml,l,xl · `10to100`→s,m,ml,l 로 읽어서 변환(옛 리드 목록 small/medium/large는 저장 안 되는 화면 상태라 변환 불필요). `isStoreAreaInRange`·`StoreAreaRange`는 지우지 말고 변환에만 사용.
+- **스위치 제거**: `LEAD_STORE_AREA_FEATURE_ENABLED` 게이트를 지도 필터에서 뺌(리드 목록과 동일하게 항상 사용). 상수 자체는 다른 곳(쓰기 `storeAreaWriteFields` 등)이 쓰는지 확인 후 그대로 둠.
+- **파일 소유**: `domains/lead/store-area.ts`, `domains/lead/map-filters.ts`, `components/map/map-filter-popover.tsx`, `components/map/map-filters-bar.tsx`, `components/permit-leads-view.tsx`(규모 부분만), `components/sales-route-map-workspace.tsx`(규모 칩 부분만), 모바일 지도 필터.
+- **시험**: 경계값(33.05/33.06/66.12/99.17/165.29/330.58㎡)·미확인·옛 값 변환 단위 시험 + 지도 1440/390에서 규모 칩 선택 시 걸러지는 e2e. 기존 시험 약화 금지.
+- DB·플래그 없음.
+
 ## 4. 하지 않는 것
 대체 품목·시장사입(문서만) · MAJU 소속 알바 · 다른 업체 겹침 · 성과 측정(지역 기준, 나중 CC29-16b) · 매장 주문 2단계 S4~S7(이 목록 끝난 뒤 별도 지시) · CX-166 매출처·매입처 통일(Codex 복귀 후).
 
