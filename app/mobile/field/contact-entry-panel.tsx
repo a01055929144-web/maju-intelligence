@@ -37,7 +37,7 @@ export function ContactEntryPanel({ companyId, userId, leadId, store, targetName
         try {
           const result = await sendQueuedContact(item);
           await removeOfflineRequest(item.idempotencyKey);
-          setSaved(result);
+          if (item.payload.leadId === leadId) setSaved(result);
           return true;
         } catch { failed = true; return false; }
       });
