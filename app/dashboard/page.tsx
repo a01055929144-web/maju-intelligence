@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { CustomerAppShell } from "@/components/customer-app-shell";
+import { CustomerMobileOrderCards } from "./customer-mobile-order-cards";
 import { HomeSalesDashboard, isHomeTab } from "@/components/home-sales-dashboard";
 import { SalesRouteMapWorkspace } from "@/components/sales-route-map-workspace-loader";
 import { routeUnitVehicleOptions } from "@/domains/delivery/route-unit";
@@ -54,6 +55,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   if (!companyId) redirect("/admin/companies");
   if (customerSession?.workspaceRole === "driver") redirect("/mobile/today");
   const showHoldModules = areHoldModulesEnabled(companyId);
+  const companyMobileV1 = isFeatureEnabled("COMPANY_MOBILE_V1", companyId);
   const isAdminPreview = Boolean(adminSession && !customerSession);
   const documentEntry = leadDocumentEntryAccess({
     admin: isAdminPreview,
@@ -92,6 +94,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         userName={customerSession?.name || adminSession?.name}
         workspaceRole={customerSession?.workspaceRole}
       >
+        {companyMobileV1 && customerSession ? <CustomerMobileOrderCards /> : null}
         <HomeSalesDashboard
           companyQuery={customerSession ? "" : `&companyId=${encodeURIComponent(companyId)}`}
           delivery={{ groups: homeRoutePlan.groups.length, stops: homeRoutePlan.totalStops }}
