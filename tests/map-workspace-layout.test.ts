@@ -48,6 +48,8 @@ describe("PC map workspace layout", () => {
     expect(filterPopoverSource).toContain("저장한 필터");
     expect(workspaceSource).toContain("applyMapFilterPreset");
     expect(workspaceSource).toContain("removeSelectedMapFilterPreset");
+    expect(filterHookSource).toContain("setMapLeadAreaRange(preset.filters.areaRange)");
+    expect(filterHookSource).toContain("areaRange: mapLeadAreaRange");
   });
 
   it("keeps the primary filter bar on one desktop row", () => {
