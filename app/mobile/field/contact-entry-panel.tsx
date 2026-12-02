@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { evaluateGeofence, geofenceAllowsSave, type GeoPoint } from "@/domains/field/geofence";
 import { fieldContactHolidayDates, nextFieldContactFollowUp, type FieldHoliday, type MetPerson } from "@/domains/lead/follow-up-rule";
 import { shrinkPhoto } from "@/lib/field-records/client";
+import { enqueueOfflineRequest, flushOfflineRequests, listOfflineRequests, removeOfflineRequest, type OfflineQueueItem } from "@/lib/offline-queue";
+import { isOwnContact, sendQueuedContact, type ContactPayload } from "./contact-offline";
 
 const materials = [["flyer", "전단지"], ["price_sheet", "단가표"], ["quote", "견적서"], ["sample", "샘플"], ["card", "명함"]] as const;
 const people = [["representative", "대표"], ["keyman", "키맨"], ["staff", "직원"], ["absent", "부재"]] as const;
 type Position = GeoPoint & { accuracyMeters: number };
 
-export function ContactEntryPanel({ leadId, store, targetName, holidays }: { leadId?: string; store?: GeoPoint | null; targetName?: string; holidays: FieldHoliday[] }) {
+export function ContactEntryPanel({ companyId, userId, leadId, store, targetName, holidays }: { companyId: string; userId: string; leadId?: string; store?: GeoPoint | null; targetName?: string; holidays: FieldHoliday[] }) {
   const [photo, setPhoto] = useState<File | null>(null);
   const [card, setCard] = useState<File | null>(null);
   const [selectedMaterials, setSelectedMaterials] = useState<string[]>([]);
@@ -21,7 +23,36 @@ export function ContactEntryPanel({ leadId, store, targetName, holidays }: { lea
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<{ followUpAt: string; phoneLast4?: string } | null>(null);
+  const [pending, setPending] = useState(0);
+  const [queued, setQueued] = useState(false);
   const [key, setKey] = useState(() => crypto.randomUUID());
+
+  const flush = useCallback(async () => {
+    try {
+      const mine = (await listOfflineRequests<ContactPayload>()).filter((item) => isOwnContact(item, companyId, userId));
+      setPending(mine.length);
+      if (!navigator.onLine || !mine.length) return;
+      let failed = false;
+      await flushOfflineRequests(mine, async (item) => {
+        try {
+          const result = await sendQueuedContact(item);
+          await removeOfflineRequest(item.idempotencyKey);
+          setSaved(result);
+          return true;
+        } catch { failed = true; return false; }
+      });
+      const left = (await listOfflineRequests<ContactPayload>()).filter((item) => isOwnContact(item, companyId, userId));
+      setPending(left.length);
+      if (!left.length) setQueued(false);
+      if (failed) setError("아직 전송하지 못했습니다. 연결·로그인을 확인해 주세요.");
+    } catch { setError("전송 대기 기록을 확인하지 못했습니다. 화면을 다시 열어 주세요."); }
+  }, [companyId, userId]);
+
+  useEffect(() => {
+    void flush();
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+  }, [flush]);
 
   useEffect(() => {
     if (!navigator.geolocation) return;
@@ -58,25 +89,13 @@ export function ContactEntryPanel({ leadId, store, targetName, holidays }: { lea
     const time = capturedAt || new Date().toISOString();
     if (!capturedAt) setCapturedAt(time);
     try {
-      const files = [photo, ...(card ? [card] : [])];
-      const signed = await fetch("/api/field-records/upload-urls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key, files: files.map((file) => ({ mimeType: file.type, size: file.size })) }) });
-      const uploadBody = await signed.json().catch(() => ({}));
-      if (!signed.ok) throw new Error(uploadBody.message || "사진 업로드 주소를 받지 못했습니다.");
-      const uploads = uploadBody.uploads as Array<{ path: string; uploadUrl: string }>;
-      if (uploads?.length !== files.length) throw new Error("사진 업로드 주소를 확인하지 못했습니다.");
-      for (let index = 0; index < files.length; index += 1) {
-        const put = await fetch(uploads[index].uploadUrl, { method: "PUT", headers: { "Content-Type": files[index].type, "x-upsert": "true" }, body: files[index] });
-        if (!put.ok) throw new Error("사진을 올리지 못했습니다. 다시 눌러 주세요.");
-      }
-      const response = await fetch("/mobile/field/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        leadId, idempotencyKey: key, capturedAt: time, position, memo, phone: normalizedPhone || undefined, person, materials: selectedMaterials,
-        media: uploads.map((upload, index) => ({ path: upload.path, mimeType: files[index].type, size: files[index].size, kind: index === 0 ? "photo" : "business_card" }))
-      }) });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || "현장 컨택을 저장하지 못했습니다.");
-      setSaved({ followUpAt: body.followUpAt, phoneLast4: body.phoneLast4 });
+      const item: OfflineQueueItem<ContactPayload> = { id: key, idempotencyKey: key, kind: "field_record", createdAt: time,
+        payload: { flow: "field_contact_v1", companyId, userId, leadId, capturedAt: time, position, memo, phone: normalizedPhone, person, materials: selectedMaterials, photo, card } };
+      await enqueueOfflineRequest(item);
+      setQueued(true);
       setPhoto(null); setCard(null); setMemo(""); setPhone(""); setSelectedMaterials([]); setPerson(null); setCapturedAt(""); setKey(crypto.randomUUID());
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "현장 컨택을 저장하지 못했습니다."); }
+      await flush();
+    } catch { setError("이 기기에 전송 대기 기록을 저장하지 못했습니다. 다시 시도해 주세요."); }
     finally { setBusy(false); }
   }
 
@@ -93,6 +112,7 @@ export function ContactEntryPanel({ leadId, store, targetName, holidays }: { lea
     {followUpAt ? <p className="text-sm font-semibold">재컨택일: {followUpAt.slice(0, 10)} 오전 9시</p> : null}
     <p className="text-xs text-slate-600">{geo.status === "inside" ? "위치 인증됨" : geo.status === "outside" ? "매장 반경 밖입니다. 가까이에서 다시 시도해 주세요." : "위치 확인 필요 · 기록은 저장할 수 있습니다."}</p>
     {error ? <p className="text-sm text-rose-700" role="alert">{error}</p> : null}
+    {queued || pending ? <p className="text-sm text-amber-800" role="status">전송 대기 {pending}건 · 연결되면 자동 전송합니다.</p> : null}
     {saved ? <p className="text-sm text-teal-700" role="status">저장했습니다. 재컨택일 {saved.followUpAt.slice(0, 10)}{saved.phoneLast4 ? ` · 번호 끝 4자리 ${saved.phoneLast4}` : ""}</p> : null}
     <button className="mobile-primary-action min-h-12 w-full rounded-lg font-bold disabled:opacity-50" disabled={!canSave} onClick={() => void save()} type="button">{busy ? "저장 중…" : "저장"}</button>
   </section>;
