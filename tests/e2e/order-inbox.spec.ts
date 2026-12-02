@@ -605,3 +605,56 @@ for (const width of [1440, 390]) test(`CC29-08 detail prints only its order and 
   await page.screenshot({ path: info.outputPath(`cc29-08-detail-print-denied-${width}.png`), fullPage: width !== 390 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
+
+for (const width of [1440, 390]) test(`CC29-08 detail downloads only its workbook and blocks missing amounts at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2: true } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  let amounts = true, downloads = 0;
+  page.on("download", () => { downloads++; });
+  const active = { ...order("detail-xlsx-active", "합성 상세 엑셀 매장"), requestMemo: "상세 엑셀 요청" };
+  const other = { ...order("detail-xlsx-other", "합성 엑셀 제외 매장"), requestMemo: "제외 엑셀 요청" };
+  await page.route("**/api/orders*", route => {
+    expect(route.request().method()).toBe("GET");
+    const items = [active, other].map(row => amounts ? row : { ...row, knownTotal: undefined, supplyAmount: undefined, taxAmount: undefined,
+      lines: row.lines.map(line => ({ ...line, unitPrice: undefined, supply: undefined, tax: undefined, total: undefined })) });
+    return route.fulfill({ json: { items, statusCounts: { submitted: 2 }, hasMore: false } });
+  });
+  await page.goto("/orders");
+  await expect(page.locator('[data-order-audience="company"]')).toBeVisible();
+  const otherRow = page.locator(width === 390 ? "li" : "tr").filter({ has: page.getByRole("button", { name: other.customerName, exact: true }) });
+  await otherRow.getByLabel("줄 선택", { exact: true }).check();
+  const openDetail = async () => {
+    await page.getByRole("button", { name: active.customerName, exact: true }).click();
+    return page.getByRole(width === 390 ? "dialog" : "region", { name: `${active.customerName} 주문 상세`, exact: true });
+  };
+  let detail = await openDetail();
+  const [download] = await Promise.all([page.waitForEvent("download"), detail.getByRole("button", { name: "이 주문 엑셀", exact: true }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^주문목록_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const XLSX = await import("xlsx");
+  const book = XLSX.read(await (await import("node:fs/promises")).readFile((await download.path())!));
+  expect(book.SheetNames).toEqual(["주문 요약", "품목 상세"]);
+  const summary = XLSX.utils.sheet_to_json<Record<string, unknown>>(book.Sheets["주문 요약"]);
+  const lines = XLSX.utils.sheet_to_json<Record<string, unknown>>(book.Sheets["품목 상세"]);
+  expect(summary).toHaveLength(1);
+  expect(summary[0]).toMatchObject({ 주문번호: active.id, 매장: active.customerName, 합계: active.knownTotal });
+  expect(lines).toHaveLength(active.lines.length);
+  expect(lines.every(line => line["주문번호"] === active.id)).toBe(true);
+  const exported = JSON.stringify([summary, lines]);
+  for (const text of [other.id, other.customerName, other.requestMemo, "매입가"]) expect(exported).not.toContain(text);
+  const sent = detail.getByRole("status").filter({ hasText: "1건·2품목을 내려받았습니다." });
+  await expect(sent).toBeVisible(); await sent.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`cc29-08-detail-xlsx-allowed-${width}.png`), fullPage: width !== 390 });
+  amounts = false;
+  await page.reload();
+  detail = await openDetail();
+  const before = downloads;
+  await detail.getByRole("button", { name: "이 주문 엑셀", exact: true }).click();
+  const denied = detail.getByRole("status").filter({ hasText: "금액 정보가 없는 주문은 엑셀로 내려받을 수 없습니다. 금액 보기 권한을 확인해 주세요." });
+  await expect(denied).toBeVisible();
+  expect(downloads).toBe(before);
+  await denied.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`cc29-08-detail-xlsx-denied-${width}.png`), fullPage: width !== 390 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
