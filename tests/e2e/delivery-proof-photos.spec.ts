@@ -14,7 +14,7 @@ async function openDetail(page: import("@playwright/test").Page, width: number, 
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   await page.route(/\/api\/customer-operations\?/, (route) => route.fulfill({ json: { attachments, notes: [], messageLogs: [] } }));
   await page.goto("/map");
-  const marker = page.getByRole("button", { name: /^A등급 ·/ }).first();
+  const marker = page.getByRole("button", { name: "A", exact: true }).first();
   await expect(marker).toBeVisible();
   if (screenshotPath) await page.screenshot({ path: screenshotPath, fullPage: true });
   await marker.click(); // 거래처 마커(A등급) 선택 → 퀵카드
