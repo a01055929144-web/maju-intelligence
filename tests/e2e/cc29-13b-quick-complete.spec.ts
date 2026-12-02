@@ -81,6 +81,29 @@ test("기사 새 틀: 주문 완료 전송 실패는 대기열에 보관하고 �
   await expect(page.getByText("다시 연결됨 · 대기 전송 완료", { exact: true })).toBeVisible();
 });
 
+test("기사 새 틀: 온라인 서버 실패 뒤 대기 건을 버튼으로 다시 전송한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  let completionCalls = 0;
+  await page.route("**/api/customer-operations**", (route) => route.request().method() === "POST" ? route.fulfill({ json: { note: { id: "note-manual-retry" } } }) : route.fulfill({ json: { notes: [], attachments: [], messageLogs: [] } }));
+  await page.route("**/api/customer-attachments/upload", (route) => route.fulfill({ json: { attachment: { id: "att-manual-retry", attachmentType: "delivery_proof", fileName: "manual-retry.png" }, persisted: true, uploaded: true } }));
+  await page.route("**/api/routes/delivery-completions", (route) => {
+    completionCalls += 1;
+    if (completionCalls === 1) return route.fulfill({ status: 503, json: { message: "합성 일시 실패" } });
+    return new Promise((resolve) => setTimeout(resolve, 250)).then(() => route.fulfill({ json: { ok: true } }));
+  });
+  await page.route("**/api/customer-messages/send", (route) => route.fulfill({ json: { sent: false, log: { id: "m-manual-retry", status: "pending" } } }));
+
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "배송 완료 (사진 찍기)" }).click()]);
+  await chooser.setFiles({ name: "manual-retry.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("전송 대기 1건", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "대기 전송 다시 시도" }).click();
+  await expect(page.getByRole("button", { name: "재전송 중…" })).toBeDisabled();
+  await expect.poll(() => completionCalls, { timeout: 10_000 }).toBe(2);
+  await expect(page.getByText("대기 전송 완료", { exact: true })).toBeVisible();
+});
+
 test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장되고 서버에 absent 로 간다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
