@@ -8,7 +8,7 @@ export type StoreSettlementAccount = { bank: string; number: string; holder: str
 
 // Only the absent opt-in column is optional; transport/auth/other schema errors remain errors.
 function missingVisibilityColumn(error: unknown): boolean {
-  const body = error instanceof Error && /^Supabase request failed: 400 (\{.*\})$/s.exec(error.message)?.[1];
+  const body = error instanceof Error && /^Supabase request failed: 400 (\{[\s\S]*\})$/.exec(error.message)?.[1];
   if (!body) return false;
   try {
     const { code, message } = JSON.parse(body);
