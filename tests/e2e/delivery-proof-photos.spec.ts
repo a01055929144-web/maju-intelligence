@@ -9,19 +9,22 @@ const withPhotos = [
   attachment("a3", "delivery_proof", "가짜 완료 사진 이전", "2026. 11. 10. 오전 9:00:00")
 ];
 
-async function openDetail(page: import("@playwright/test").Page, width: number, attachments: typeof withPhotos) {
+async function openDetail(page: import("@playwright/test").Page, width: number, attachments: typeof withPhotos, screenshotPath?: string) {
   await page.setViewportSize({ width, height: 900 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   await page.route(/\/api\/customer-operations\?/, (route) => route.fulfill({ json: { attachments, notes: [], messageLogs: [] } }));
   await page.goto("/map");
-  await page.getByRole("button", { name: "A", exact: true }).first().click(); // 거래처 마커(A등급) 선택 → 퀵카드
+  const marker = page.getByRole("button", { name: "A", exact: true }).first();
+  await expect(marker).toBeVisible();
+  if (screenshotPath) await page.screenshot({ path: screenshotPath, fullPage: true });
+  await marker.click(); // 거래처 마커(A등급) 선택 → 퀵카드
   await page.getByRole("button", { name: "상세 열기" }).first().click();
   return page.getByRole("region", { name: "배송 완료 사진" });
 }
 
 for (const width of [1440, 390]) {
-  test(`지도 상세 배송 완료 사진: 사진 2장은 올린 순서대로, 하차지 사진은 빼고 (${width}px)`, async ({ page }) => {
-    const section = await openDetail(page, width, withPhotos);
+  test(`지도 상세 배송 완료 사진: 사진 2장은 올린 순서대로, 하차지 사진은 빼고 (${width}px)`, async ({ page }, testInfo) => {
+    const section = await openDetail(page, width, withPhotos, testInfo.outputPath(`CC29-18-markers-${width}.png`));
     await expect(section.locator("img")).toHaveCount(2);
     await expect(section.locator("img").first()).toHaveAttribute("alt", "가짜 완료 사진 최신");
     await expect(section.locator("img").nth(1)).toHaveAttribute("alt", "가짜 완료 사진 이전");
