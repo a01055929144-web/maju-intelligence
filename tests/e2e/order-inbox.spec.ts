@@ -423,10 +423,10 @@ for (const width of [1440, 390]) for (const historyV2 of [false, true]) test(`CC
   page.on("download", () => { downloads += 1; });
   await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2 } }));
   await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
-  const { knownTotal, hasMarketPrice, supplyAmount, taxAmount, ...withoutAmounts } = order("hidden", "합성 금액 제한 매장");
+  const hidden = order("hidden", "합성 금액 제한 매장");
   // Match #1667: keys are absent, not zero/null.
-  expect([knownTotal, hasMarketPrice, supplyAmount, taxAmount]).toHaveLength(4);
-  const hidden = { ...withoutAmounts, lines: withoutAmounts.lines.map(({ name, spec, unit, quantity, promotion }) => ({ name, spec, unit, quantity, promotion })) };
+  for (const key of ["knownTotal", "hasMarketPrice", "supplyAmount", "taxAmount"]) Reflect.deleteProperty(hidden, key);
+  for (const line of hidden.lines) for (const key of ["unitPrice", "supply", "tax", "total", "marketPrice"]) Reflect.deleteProperty(line, key);
   await page.route("**/api/orders*", route => {
     expect(route.request().method()).toBe("GET");
     return route.fulfill({ json: { items: [hidden], statusCounts: { submitted: 1 }, hasMore: false } });
