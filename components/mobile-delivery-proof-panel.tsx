@@ -168,6 +168,7 @@ export function MobileDeliveryProofPanel({
   const [isOnline, setIsOnline] = useState(true);
   const [queueConnectionMessage, setQueueConnectionMessage] = useState("");
   const [queuedRequestCount, setQueuedRequestCount] = useState(0);
+  const [retryingQueuedRequests, setRetryingQueuedRequests] = useState(false);
   const [progressLabel, setProgressLabel] = useState("");
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
   const [errorDetail, setErrorDetail] = useState("");
@@ -221,6 +222,15 @@ export function MobileDeliveryProofPanel({
         ? `다시 연결됐지만 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다.`
         : "다시 연결됨 · 대기 전송 완료");
     }
+    return remainingCount;
+  }
+  async function retryOfflineQueue() {
+    setRetryingQueuedRequests(true);
+    const remainingCount = await refreshOfflineQueue(true);
+    setQueueConnectionMessage(remainingCount
+      ? `재전송했지만 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다.`
+      : "대기 전송 완료");
+    setRetryingQueuedRequests(false);
   }
   const ownerMessage = createOwnerMessage(customerName, memo, deliveryStatus, files.map((file) => file.name).join(", "), loadingPosition, {
     companyName,
@@ -650,6 +660,8 @@ export function MobileDeliveryProofPanel({
     window.addEventListener("online", online);
     window.addEventListener("offline", offline);
     return () => { window.removeEventListener("online", online); window.removeEventListener("offline", offline); };
+    // The queue listener is installed once; quickComplete is fixed for this mounted delivery panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -843,7 +855,7 @@ export function MobileDeliveryProofPanel({
       <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-2 mt-3 rounded-2xl border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
       {!isOnline ? <p aria-live="assertive" className="mb-2 rounded-lg bg-amber-100 px-3 py-2 text-center text-xs font-black text-amber-900">오프라인입니다. 사진은 그대로 유지됩니다. 연결 후 같은 버튼을 다시 누르세요.</p> : null}
       {queueConnectionMessage ? <p aria-live="polite" className="mb-2 rounded-lg bg-teal-50 px-3 py-2 text-center text-xs font-black text-teal-800">{queueConnectionMessage}</p> : null}
-      {queuedRequestCount ? <p aria-live="polite" className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-black text-amber-800">전송 대기 {queuedRequestCount.toLocaleString()}건</p> : null}
+      {queuedRequestCount ? <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-800"><p aria-live="polite">전송 대기 {queuedRequestCount.toLocaleString()}건</p>{quickComplete ? <button className="min-h-10 rounded-lg border border-amber-300 bg-white px-3" disabled={!isOnline || retryingQueuedRequests} onClick={() => void retryOfflineQueue()} type="button">{retryingQueuedRequests ? "재전송 중…" : "대기 전송 다시 시도"}</button> : null}</div> : null}
       {quickComplete ? (
         <button
           className="mobile-primary-action min-h-16 w-full rounded-2xl text-lg font-black disabled:opacity-60"
