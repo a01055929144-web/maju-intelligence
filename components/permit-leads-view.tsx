@@ -1,6 +1,6 @@
 "use client";
 import { StoreAreaRangeFilter, readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
-import { formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
+import { formatStoreArea, formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 import { StoreSignupBadge, useStoreSignupStatus } from "@/components/store-signup-badge";
 import { copyText } from "@/lib/copy-text";
 import { kstToday } from "@/domains/shared/kst-date";
@@ -2742,6 +2742,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
 
       {selectedLead ? (
         <PermitLeadDetailPanel
+          areaUnit={areaUnit}
           detailMode={detailMode}
           lead={selectedLead}
           intent={selectedLeadIntent}
@@ -2861,6 +2862,7 @@ export async function requestPermitLeadConversion(lead: PermitLeadItem): Promise
 
 /** 지도 화면에서 신규·영업 리드 상세를 거래처 상세처럼 옆 창으로 엽니다(대표 요청 10-29). */
 export function PermitLeadDetailDrawer({
+  areaUnit,
   hasNext,
   hasPrevious,
   lead,
@@ -2871,6 +2873,7 @@ export function PermitLeadDetailDrawer({
   onOpenQuote,
   onPrevious
 }: {
+  readonly areaUnit: StoreAreaUnit;
   /** CC-57: 이전/다음 리드 이동(지도 목록 순서). 안 주면 화살표는 꺼져 있다. */
   readonly hasNext?: boolean;
   readonly hasPrevious?: boolean;
@@ -2886,6 +2889,7 @@ export function PermitLeadDetailDrawer({
   useEffect(() => setCurrent(lead), [lead]);
   return (
     <PermitLeadDetailPanel
+      areaUnit={areaUnit}
       detailMode="drawer"
       hasNext={hasNext}
       hasPrevious={hasPrevious}
@@ -2920,6 +2924,7 @@ export function PermitLeadDetailDrawer({
 const NO_DOCUMENT_ENTRY: LeadDocumentEntryAccess = { canCreateQuote: false, canCreateSheet: false };
 
 function PermitLeadDetailPanel({
+  areaUnit = "pyeong",
   detailMode = "drawer",
   documentEntry = NO_DOCUMENT_ENTRY,
   hasNext = false,
@@ -2934,6 +2939,7 @@ function PermitLeadDetailPanel({
   onLeadUpdated,
   onOpenQuote
 }: {
+  readonly areaUnit?: StoreAreaUnit;
   readonly detailMode?: "drawer" | "page";
   readonly documentEntry?: LeadDocumentEntryAccess;
   readonly hasNext?: boolean;
@@ -3507,6 +3513,7 @@ function PermitLeadDetailPanel({
               {lead.industryPrimary}
               {lead.permitStatus ? ` · ${lead.permitStatus}` : ""}
               {getPermitLeadOpenDate(lead) ? ` · 인허가 ${getPermitLeadOpenDate(lead)}` : ""}
+              {formatStoreArea(lead.storeAreaSqm, areaUnit) ? ` · 면적 ${formatStoreArea(lead.storeAreaSqm, areaUnit)}` : ""}
             </p>
             <div className="mt-2">
               <LeadStageSelect lead={lead} onAction={onAction} />

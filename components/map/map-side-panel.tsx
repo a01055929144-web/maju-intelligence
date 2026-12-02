@@ -28,7 +28,7 @@ import type {
   PermitLeadItem,
 } from "@/lib/store";
 import { isSelectableLeadStatus, LEAD_STAGE_OPTIONS, toLeadStageValue } from "@/domains/lead/lead-status";
-import { formatStoreArea } from "@/domains/lead/store-area";
+import { formatStoreArea, type StoreAreaUnit } from "@/domains/lead/store-area";
 import {
   formatDistanceKmLabel,
   formatMinutes,
@@ -245,6 +245,7 @@ export function StoreManagementPanel({
  * (신규 리드 클릭 시 지도 포커스 버그 수정과 같은 focusedMarkerId 경로를 그대로 씁니다), 우선순위·안정도는
  * 이미 카드에도 쓰는 getLeadConfidence 점수를 그대로 재사용합니다(새 산정 로직 없음). */
 export function LeadListPanel({
+  areaUnit,
   collapsed,
   leads,
   loadState,
@@ -258,6 +259,7 @@ export function LeadListPanel({
   tabs,
   title
 }: {
+  readonly areaUnit: StoreAreaUnit;
   readonly collapsed: boolean;
   readonly leads: Array<PermitLeadItem & { distanceKm?: number }>;
   readonly loadState: "idle" | "loading" | "ready" | "error";
@@ -552,7 +554,7 @@ export function LeadListPanel({
                 const openDateShort = openDate ? openDate.slice(5).replace("-", "/") : "";
                 const openDays = openDate ? Math.floor((Date.now() - new Date(`${openDate}T00:00:00+09:00`).getTime()) / 86_400_000) : null;
                 const openDateBadge = openDateShort ? `개업 ${openDateShort}${openDays !== null && openDays >= 0 ? ` · D+${openDays}` : ""}` : "";
-                const storeAreaLabel = formatStoreArea(lead.storeAreaSqm);
+                const storeAreaLabel = formatStoreArea(lead.storeAreaSqm, areaUnit);
                 const rating = typeof lead.rating === "number" || typeof lead.reviewCount === "number"
                   ? `★ ${typeof lead.rating === "number" ? lead.rating.toFixed(1) : "-"}${typeof lead.reviewCount === "number" ? ` · ${lead.reviewCount.toLocaleString()}` : ""}`
                   : "";

@@ -2760,6 +2760,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                 {previewLeadId ? (
                   <PermitLeadMapQuickCard
                     allStores={allStores}
+                    areaUnit={areaUnit}
                     documentEntry={documentEntry}
                     headerOffsetPx={mapHeaderHeightPx}
                     lead={
@@ -2887,6 +2888,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             <div className="min-h-0 flex-1 overflow-hidden">
             {searchTabOpen ? searchResultsPanel : activeRightPanelTab === "leads" ? (
               <LeadListPanel
+                areaUnit={areaUnit}
                 collapsed={rightCollapsed}
                 leads={leadsForRightPanel}
                 loadState={allLeadsLoadState}
@@ -3006,6 +3008,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
 
       {detailLeadId && detailLead ? (
         <PermitLeadDetailDrawer
+          areaUnit={areaUnit}
           key={detailLead.id}
           lead={detailLead}
           hasNext={Boolean(detailNextId)}
@@ -3184,6 +3187,7 @@ function getRecommendedDelivery(
 
 function PermitLeadMapQuickCard({
   allStores,
+  areaUnit,
   documentEntry,
   headerOffsetPx,
   lead,
@@ -3196,6 +3200,7 @@ function PermitLeadMapQuickCard({
 }: {
   /** 배송담당자·배송차 추천(getRecommendedDelivery)에 씁니다. */
   readonly allStores: StoreRow[];
+  readonly areaUnit: StoreAreaUnit;
   readonly documentEntry: LeadDocumentEntryAccess;
   /** StoreQuickCard와 동일한 목적 — 검색 헤더 높이에 맞춰 카드가 가려지지 않게 합니다. */
   readonly headerOffsetPx?: number;
@@ -3207,8 +3212,6 @@ function PermitLeadMapQuickCard({
   readonly onOpenQuote?: (lead: PermitLeadItem) => void;
   readonly onRestore: (lead: PermitLeadItem) => void | Promise<void>;
 }) {
-  const [areaUnit, setAreaUnit] = useState<StoreAreaUnit>("pyeong");
-  useEffect(() => { setAreaUnit(readStoredStoreAreaUnit()); }, []);
   const [isConverting, setIsConverting] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
