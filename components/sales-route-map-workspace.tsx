@@ -1025,6 +1025,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         address: lead.address!,
         grade: (lead.grade || undefined) as "A" | "B" | "C" | undefined,
         id: lead.id,
+        industry: lead.industryPrimary || undefined,
         label: `${getPermitLeadType(lead) === "new" ? "신규" : "영업"} ${lead.distanceKm}km`,
         leadType: getPermitLeadType(lead),
         markerColor: leadLayerColor(getPermitLeadType(lead) === "new" ? "new" : "sales"),
@@ -1206,6 +1207,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         address: lead.address!,
         grade: (lead.grade || undefined) as "A" | "B" | "C" | undefined,
         id: lead.id,
+        industry: lead.industryPrimary || undefined,
         label: mapTargetType === "distributor" ? "유통사" : getPermitLeadType(lead) === "new" ? "신규" : "영업",
         leadType: getPermitLeadType(lead),
         // 유통사는 색을 정하지 않아 등급별 색을 씁니다.
