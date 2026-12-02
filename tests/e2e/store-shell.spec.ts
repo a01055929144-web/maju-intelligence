@@ -285,6 +285,14 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("합성 대파", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "수령 확인" })).toBeVisible();
     await expect(page.getByRole("list", { name: "배송 단계" }).locator('[aria-current="step"]')).toContainText("배송 완료");
+    const delivery = page.getByRole("region", { name: "배송 현황", exact: true });
+    await expect(delivery.getByText("배송 완료 시각", { exact: true })).toBeVisible();
+    await expect(delivery).toContainText("26. 11. 18. 오후 7:00");
+    await expect(delivery.getByText("확정 호차", { exact: true })).toBeVisible();
+    await expect(delivery.getByText("1호차", { exact: true })).toBeVisible();
+    await delivery.scrollIntoViewIfNeeded();
+    await expect(delivery).toBeInViewport();
+    await page.screenshot({ path: info.outputPath(`T7-delivery-completion-${width}.png`), fullPage: width !== 390 });
     await expect(page.getByRole("img", { name: /배송/ })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
     await page.screenshot({ path: info.outputPath(`S-6-history-${width}.png`) });
