@@ -24,4 +24,10 @@ describe("offline request queue", () => {
     const fieldRecord = { ...item("2"), kind: "field_record" as const };
     expect(filterOfflineQueueItems([item("1"), fieldRecord], "delivery_completion")).toEqual([item("1")]);
   });
+
+  it("keeps another company's delivery requests out of the current queue", () => {
+    const first = { ...item("1"), payload: { companyId: "company-a" } };
+    const second = { ...item("2"), payload: { companyId: "company-b" } };
+    expect(filterOfflineQueueItems([first, second], "delivery_completion", (queued) => queued.payload.companyId === "company-a")).toEqual([first]);
+  });
 });
