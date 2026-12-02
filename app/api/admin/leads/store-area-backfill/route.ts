@@ -45,7 +45,7 @@ export async function POST(request: Request) {
 
     let filled = areaByLead.size;
     if (body?.apply) {
-      const updated = await Promise.all([...areaByLead].map(([id, storeAreaSqm]) => supabaseRequest<LeadRow[]>(
+      const updated = await Promise.all(Array.from(areaByLead).map(([id, storeAreaSqm]) => supabaseRequest<LeadRow[]>(
         `business_permit_leads?select=id&company_id=eq.${encodeURIComponent(companyId)}&id=eq.${encodeURIComponent(id)}&store_area_sqm=is.null`,
         { method: "PATCH", body: JSON.stringify({ store_area_sqm: storeAreaSqm }) }
       )));
