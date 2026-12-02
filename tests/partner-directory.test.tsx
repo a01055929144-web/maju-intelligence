@@ -26,3 +26,11 @@ it("행이 없으면 전표 쓰기는 비활성, 안내 글", () => {
   expect(out).toContain('disabled=""');
   expect(out).toContain("전표 쓰기");
 });
+
+it("CX-166 화면은 기본 OFF이고 켜면 전체 폭 목록과 요약 한 줄을 준비한다", () => {
+  const off = renderToStaticMarkup(<PartnerDirectory partnerType="supplier" rows={rows} uploadHref="/up" />);
+  const on = renderToStaticMarkup(<PartnerDirectory partnerPagesV2 partnerType="supplier" rows={rows} summary="매입처 1곳 · 매입 상품 2개 · 원가 비교 가능 1개" uploadHref="/up" />);
+  expect(off).toContain("xl:grid-cols-");
+  expect(on).not.toContain("xl:grid-cols-");
+  expect(on).toContain("매입처 1곳 · 매입 상품 2개 · 원가 비교 가능 1개");
+});
