@@ -5,6 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 type VisitRecord = { id: string; kind: string; capturedAt: string; countsAsVisit: boolean; photoCount: number };
 const labels: Record<string, string> = { visit: "방문", placement: "자료 비치", flyer: "전단지" };
 
+export function TeamVisitNotice({ capturedAt }: { capturedAt: string }) {
+  return <p className="rounded-lg bg-emerald-50 p-2 text-sm font-semibold text-emerald-900">오늘 {new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(capturedAt))} 동료 방문</p>;
+}
+
 export function VisitHistoryList({ records }: { records: VisitRecord[] }) {
   if (!records.length) return <p className="text-sm text-slate-600">아직 현장 기록이 없습니다.</p>;
   return <ul className="space-y-2">{records.map((record) => <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm" key={record.id}>
@@ -47,7 +51,7 @@ export function VisitHistory({ customerId, leadId }: { customerId?: string; lead
 
   return <section aria-label="최근 현장 기록" className="mobile-card space-y-3 rounded-xl border p-3">
     <div className="flex items-center justify-between gap-2"><h2 className="font-bold">최근 현장 기록</h2><button className="mobile-secondary-action min-h-11 rounded-lg border px-3 text-sm font-semibold" onClick={() => void load()} type="button">새로고침</button></div>
-    {teamVisit && <p className="rounded-lg bg-emerald-50 p-2 text-sm font-semibold text-emerald-900">오늘 {new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(teamVisit))} 동료 방문</p>}
+    {teamVisit && <TeamVisitNotice capturedAt={teamVisit} />}
     {error ? <p className="text-sm text-rose-700" role="alert">기록을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.</p> : records ? <VisitHistoryList records={records} /> : <p className="text-sm text-slate-600" role="status">기록을 불러오는 중…</p>}
   </section>;
 }
