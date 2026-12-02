@@ -31,6 +31,10 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
 
   await page.goto("/store#synthetic-cx153");
   await expect(page.getByRole("region", { name: "오늘 배송" })).toContainText("배송 중 · 1품목");
+  await page.getByRole("button", { name: "주문하기", exact: true }).click();
+  await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
+  await expect(page.getByTestId("order-dock-summary")).toContainText("1품목 · 합계 12,000원");
+  await page.getByRole("button", { name: "매장 홈으로" }).click();
   await page.getByRole("button", { name: "지난번이랑 똑같이 주문" }).click();
   await expect(page.getByTestId("order-dock-summary")).toContainText("1품목 · 합계 12,000원");
 
