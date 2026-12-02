@@ -26,6 +26,10 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
           </li>
         ))}
       </ol>
+      {order.status === "delivered" && order.deliveryStatus ? <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <div><dt className="font-medium">배송 완료 시각</dt><dd>{dateTimeFormat.format(new Date(order.deliveryStatus.completedAt))}</dd></div>
+        {order.deliveryStatus.confirmedVehicle ? <div><dt className="font-medium">확정 호차</dt><dd>{order.deliveryStatus.confirmedVehicle}</dd></div> : null}
+      </dl> : null}
     </section>
   )}
   <p className="flex items-end justify-between gap-3 border-y py-3">
