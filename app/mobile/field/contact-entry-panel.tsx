@@ -46,7 +46,7 @@ export function ContactEntryPanel({ companyId, userId, leadId, store, targetName
       if (!left.length) setQueued(false);
       if (failed) setError("아직 전송하지 못했습니다. 연결·로그인을 확인해 주세요.");
     } catch { setError("전송 대기 기록을 확인하지 못했습니다. 화면을 다시 열어 주세요."); }
-  }, [companyId, userId]);
+  }, [companyId, userId, leadId]);
 
   useEffect(() => {
     void flush();
