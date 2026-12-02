@@ -932,6 +932,13 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           onChange={day => { setDeliveryDate(day); setDateOpen(false); retryKey.current = null; void load(day).catch(() => undefined); }} /> : null}
       </>}
       {openOrderNotice}
+      {desktop && <section aria-label="주문 품목 확인" className="rounded border bg-white p-3 text-sm">
+        <h3 className="font-semibold">주문 품목</h3>
+        <ul className="mt-2 divide-y">{selected.map(line => <li className="flex justify-between gap-3 py-2" key={line.key}>
+          <span>{line.name} · {cart[line.key]}{line.unit}</span>
+          <strong>{!pricesVisible ? "가격 확인 필요" : line.isMarketPrice || line.unitPrice === null ? "시가" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}</strong>
+        </li>)}</ul>
+      </section>}
       <div className="rounded border bg-white p-3 text-sm"><p className="font-semibold">배송지</p><p>{store.deliveryAddress || "배송지 입력이 필요합니다."}</p></div>
       <label className="block text-sm">요청 사항<textarea disabled={busy} className="mt-1 w-full rounded border p-2 text-base" maxLength={500} value={memo} onChange={event => setMemo(event.target.value)} /></label>
       {summary && <div className="rounded bg-slate-50 p-3 text-sm"><p>공급가 {won(summary.taxableSupply + summary.exemptSupply)}</p><p>부가세 {won(summary.tax)}</p><p className="font-semibold">합계 <MoneyText value={summary.knownTotal} /></p></div>}
