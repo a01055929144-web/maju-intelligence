@@ -118,10 +118,19 @@ test("기사 새 틀: 온라인 서버 실패 뒤 대기 건을 버튼으로 다
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "배송 완료 (사진 찍기)" }).click()]);
   await chooser.setFiles({ name: "manual-retry.png", mimeType: "image/png", buffer: png });
   await expect(page.getByText("전송 대기 1건", { exact: true })).toBeVisible();
+  const deliveryUrl = page.url();
+  await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
+  let routeRefreshes = 0;
+  page.on("request", (request) => {
+    if (request.headers().rsc === "1" && new URL(request.url()).pathname === "/mobile/today") routeRefreshes += 1;
+  });
   await page.getByRole("button", { name: "대기 전송 다시 시도" }).click();
   await expect(page.getByRole("button", { name: "재전송 중…" })).toBeDisabled();
   await expect.poll(() => completionCalls, { timeout: 10_000 }).toBe(2);
   await expect(page.getByText("대기 전송 완료", { exact: true })).toBeVisible();
+  await expect.poll(() => routeRefreshes, { timeout: 10_000 }).toBeGreaterThan(0);
+  await expect(page).toHaveURL(deliveryUrl);
+  await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
 });
 
 test("기사 새 틀: 다른 회사 배송 대기 건은 표시하거나 재전송하지 않는다", async ({ page }) => {
