@@ -11639,9 +11639,14 @@ export async function getCompanySettings(companyId?: string, fallbackName = "마
     );
   } catch (error) {
     if (!isMissingTelegramChatIdColumnError(error) && !isMissingColumnError(error)) throw error;
-    rows = await supabaseRequest<Array<CompanyRow>>(
-      `companies?select=id,name,business_type,owner_name,origin_address,status,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
-    ).catch(() => []);
+    const message = error instanceof Error ? error.message : String(error);
+    rows = /field_geofence_radius_m/i.test(message)
+      ? await supabaseRequest<Array<CompanyRow>>(
+          `companies?select=id,name,business_registration_number,business_type,delivery_complete_message,delivery_issue_message,delivery_partial_message,notification_phone,notification_sender_name,owner_name,origin_address,origin_lat,origin_lng,sms_sender_phone,status,telegram_chat_id,workspace_type,default_quote_margin_percent,default_quote_valid_days,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
+        ).catch(() => [])
+      : await supabaseRequest<Array<CompanyRow>>(
+          `companies?select=id,name,business_type,owner_name,origin_address,status,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
+        ).catch(() => []);
   }
 
   const row = rows[0];
