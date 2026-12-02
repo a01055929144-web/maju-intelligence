@@ -10,6 +10,7 @@ import { ErrorState, LoadingState } from "./ui/state";
 import { STORE_ORDER_STATUSES, canConfirmStoreOrder, storeOrderStatusLabel } from "../domains/order/store-order-status";
 import { StoreNotificationSettings } from "./store-notification-settings";
 import { OrderDeliveryPhotos } from "./order-delivery-photos";
+import { OrderLineRequestNote } from "./orders/order-line-request-note";
 import { Dialog } from "./ui/dialog";
 import { OrderListDetail } from "./orders/order-list-detail";
 import { OrderAddLines } from "./order-add-lines";
@@ -21,7 +22,7 @@ import type { ExportOrder } from "../domains/order/order-export";
 import { buildOrderExportSheets } from "../domains/order/order-export";
 import { buildOrderPrintHtml } from "../domains/order/order-print";
 
-type Line = { id?: string; memo?: string; name: string; spec: string; unit: string; quantity: number; unitPrice?: number | null; supply?: number | null; tax?: number | null; total?: number | null; marketPrice?: boolean; promotion: boolean };
+type Line = { id?: string; memo?: string; memoKind?: string | null; memoTags?: string[]; name: string; spec: string; unit: string; quantity: number; unitPrice?: number | null; supply?: number | null; tax?: number | null; total?: number | null; marketPrice?: boolean; promotion: boolean };
 type Order = {
   id: string; storeAccountId: string | null; customerName: string; deliveryAddress: string | null; orderedBy: string;
   deliveryDate: string | null; status: string; knownTotal?: number; hasMarketPrice?: boolean;
@@ -270,6 +271,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
       </dl>
       <ul className="mt-1 space-y-1 text-sm text-slate-600">{row.lines.map((line, index) => <li key={index}>
         {line.name}{line.spec ? ` ${line.spec}` : ""} · {line.quantity}{line.unit}{amountsVisible ? <> · {line.marketPrice || line.total === null ? "시가" : won(line.total)}</> : null}
+      <OrderLineRequestNote memo={line.memo} memoKind={line.memoKind} memoTags={line.memoTags} />
       </li>)}</ul>
       {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={row.id} /> : null}
     </details> },
@@ -338,7 +340,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
           <div className="sm:col-span-2"><dt className="font-semibold">요청사항</dt><dd className="whitespace-pre-wrap">{selectedOrder.requestMemo || "없음"}</dd></div>
         </dl>
         <div className="overflow-x-auto"><table className={amountsVisible ? "w-full min-w-[620px] text-left" : "w-full text-left"}><thead><tr className="border-b"><th className="p-2">품목</th><th className="p-2">수량</th>{amountsVisible ? <><th className="p-2 text-right">단가</th><th className="p-2 text-right">공급가</th><th className="p-2 text-right">세액</th><th className="p-2 text-right">합계</th></> : null}</tr></thead><tbody>
-          {selectedOrder.lines.map((line, index) => <tr className="border-b" key={index}><td className="p-2">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}</td><td className="p-2">{line.quantity}{line.unit}</td>{amountsVisible ? <><td className="p-2 text-right">{line.marketPrice || line.unitPrice === null ? "시가" : won(line.unitPrice)}</td><td className="p-2 text-right">{line.supply === null ? "-" : won(line.supply)}</td><td className="p-2 text-right">{line.tax === null ? "-" : won(line.tax)}</td><td className="p-2 text-right">{line.marketPrice || line.total === null ? "시가" : won(line.total)}</td></> : null}</tr>)}
+          {selectedOrder.lines.map((line, index) => <tr className="border-b" key={index}><td className="p-2">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}<OrderLineRequestNote memo={line.memo} memoKind={line.memoKind} memoTags={line.memoTags} /></td><td className="p-2">{line.quantity}{line.unit}</td>{amountsVisible ? <><td className="p-2 text-right">{line.marketPrice || line.unitPrice === null ? "시가" : won(line.unitPrice)}</td><td className="p-2 text-right">{line.supply === null ? "-" : won(line.supply)}</td><td className="p-2 text-right">{line.tax === null ? "-" : won(line.tax)}</td><td className="p-2 text-right">{line.marketPrice || line.total === null ? "시가" : won(line.total)}</td></> : null}</tr>)}
         </tbody></table></div>
         {amountsVisible ? <dl className="ml-auto grid max-w-sm grid-cols-2 gap-2 rounded-lg border p-3"><dt>공급가</dt><dd className="text-right">{won(selectedOrder.supplyAmount)}</dd><dt>세액</dt><dd className="text-right">{won(selectedOrder.taxAmount)}</dd><dt className="font-bold">저장된 주문 합계</dt><dd className="text-right font-bold">{won(selectedOrder.knownTotal)}{selectedOrder.hasMarketPrice ? " + 시가" : ""}</dd></dl> : <p className="text-slate-600">금액 정보가 제공되지 않았습니다. 금액 보기 권한을 확인해 주세요.</p>}
         {selectedOrder.lineActivity?.length ? <div><h3 className="font-bold">품목별 작성자</h3><ul className="mt-1 list-disc pl-5" data-testid="line-authors">{selectedOrder.lineActivity.map((item, index) => <li key={index}>{item.name} · {item.addedBy}{item.addedAt ? ` ${kst(item.addedAt)} 추가` : ""}{item.updatedBy ? ` · ${item.updatedBy}${item.updatedAt ? ` ${kst(item.updatedAt)}` : ""} 수량 변경` : ""}</li>)}</ul></div> : null}
