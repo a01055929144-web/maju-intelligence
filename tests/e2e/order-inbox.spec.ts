@@ -482,5 +482,5 @@ for (const width of [1440, 390]) for (const historyV2 of [false, true]) test(`CC
   await expect(detail).toContainText("3박스");
   await expect(detail).toContainText("1,234,567원");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
-  await page.screenshot({ path: info.outputPath(`cc29-08-line-request-${width}-${historyV2}.png`), fullPage: true });
+  await page.screenshot({ path: info.outputPath(`cc29-08-line-request-${width}-${historyV2}.png`), fullPage: width !== 390 });
 });
