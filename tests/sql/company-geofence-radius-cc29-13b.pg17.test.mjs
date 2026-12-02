@@ -29,13 +29,17 @@ try {
 
   await setup.query("update public.companies set field_geofence_radius_m=500");
   await writer.query("begin; update public.companies set field_geofence_radius_m=300");
-  let rollbackFinished = false;
   const contestedDown = rollback.query(down).then(
     () => ({ ok: true }),
     (error) => ({ error, ok: false }),
-  ).finally(() => { rollbackFinished = true; });
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  assert.equal(rollbackFinished, false, "down must wait for the active settings writer");
+  );
+  let waitingLock = false;
+  for (let attempt = 0; attempt < 40 && !waitingLock; attempt += 1) {
+    const locks = await setup.query("select granted from pg_locks where pid=$1 and relation='public.companies'::regclass and mode='ShareRowExclusiveLock'", [rollback.processID]);
+    waitingLock = locks.rows.some((row) => row.granted === false);
+    if (!waitingLock) await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.equal(waitingLock, true, "down must hold an ungranted relation lock behind the active settings writer");
   await writer.query("commit");
   const result = await contestedDown;
   assert.equal(result.ok, false);
@@ -51,6 +55,10 @@ try {
   await assert.rejects(setup.query(up), /cc29_13b_existing_radius_contract_mismatch/);
   await setup.query("rollback");
   assert.equal((await setup.query("select data_type from information_schema.columns where table_schema='public' and table_name='companies' and column_name='field_geofence_radius_m'")).rows[0].data_type, "text");
+  await setup.query("alter table public.companies drop column field_geofence_radius_m; alter table public.companies add column field_geofence_radius_m integer not null default 1500");
+  await assert.rejects(setup.query(up), /cc29_13b_existing_radius_contract_mismatch/);
+  await setup.query("rollback");
+  assert.equal((await setup.query("select column_default from information_schema.columns where table_schema='public' and table_name='companies' and column_name='field_geofence_radius_m'")).rows[0].column_default, "1500");
 } finally {
   await Promise.all(clients.map((client) => client.end()));
 }

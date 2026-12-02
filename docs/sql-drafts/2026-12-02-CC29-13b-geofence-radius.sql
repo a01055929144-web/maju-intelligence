@@ -14,7 +14,7 @@ begin
   if found and (
     existing.data_type <> 'integer'
     or existing.is_nullable <> 'NO'
-    or coalesce(existing.column_default, '') !~ '500'
+    or coalesce(existing.column_default, '') <> '500'
   ) then
     raise exception 'cc29_13b_existing_radius_contract_mismatch';
   end if;
