@@ -61,7 +61,7 @@ test("lead list sorts known store areas and keeps unknown areas last", async ({ 
   ], salesRegionsConfigured: true };
   await page.route(/\/api\/leads\/permits\?/, (route) => route.fulfill({ json: body }));
   await page.goto("/map");
-  await page.getByRole("button", { name: "전체 리드" }).click();
+  await page.getByRole("navigation", { name: "지도 통합 탐색" }).getByRole("button", { name: "영업 3" }).click();
 
   const sort = page.getByLabel("정렬 기준");
   await sort.selectOption("area");
