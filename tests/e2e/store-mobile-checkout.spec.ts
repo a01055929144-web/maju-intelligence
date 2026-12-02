@@ -211,6 +211,7 @@ test("PC store order uses the existing confirmation step", async ({ page, contex
   await page.screenshot({ path: info.outputPath("modern-order-confirm-1440.png"), fullPage: true });
   await confirm.getByRole("button", { name: "주문 접수" }).click();
   await expect(page.getByRole("heading", { name: "주문 내역" })).toBeVisible();
+  await expect(confirm).toBeHidden();
   const history = page.locator('tr[data-store-order-id="PC-ORDER-1"]');
   await expect(history).toHaveCount(1);
   await expect(history).toContainText(productName);
