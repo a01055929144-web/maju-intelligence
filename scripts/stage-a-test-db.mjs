@@ -53,6 +53,7 @@ try {
       (select count(*)::int from product_catalog where company_id=$1) products_count,
       (select count(*)::int from product_catalog where company_id=$1 and purchase_price=0) unpriced,
       (select count(*)::int from purchase_receipt_lines where company_id=$1) receipts,
+      (select count(*)::int from supplier_product_cost_history where company_id=$1) supplier_cost_history,
       (select min(receipt_date)::text from purchase_receipt_lines where company_id=$1) receipt_min_date,
       (select max(receipt_date)::text from purchase_receipt_lines where company_id=$1) receipt_max_date,
       (select count(*)::int from purchase_cost_date_batches_v2 where company_id=$1) batches,

@@ -11,7 +11,7 @@ const date = process.env.STAGE_A_TEST_DATE || kstToday();
 const priorDate = new Date(Date.parse(date+'T00:00:00Z')-172800000).toISOString().slice(0,10);
 const units = ['EA','BOX','봉','병'];
 type Product = { catalog_code: string; code: string; id: string; cost: string; date: string | null; purchase_unit: string; sales_unit: string | null; price: string };
-type State = { products_count: number; unpriced: number; receipts: number; batches: number; price_runs: number; corrections: number; other_cost: string;
+type State = { products_count: number; unpriced: number; receipts: number; supplier_cost_history: number; batches: number; price_runs: number; corrections: number; other_cost: string;
   receipt_min_date: string | null; receipt_max_date: string | null;
   batch: null | { id: string; status: string; row_count: number; history_only_product_count: number; recalc_run_id: string | null }; items: Product[] };
 function db(action: string, value?: number, input?: unknown) {
@@ -159,7 +159,8 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     expect(summary.status()).toBe(200);
     const history=await summary.json();
     expect(history.summary).toHaveLength(745);
-    expect(history.summary.reduce((sum:number,item:{count:number})=>sum+item.count,0)).toBe(3417);
+    // The history API combines receipt rows with supplier-cost rows that do not duplicate a receipt date.
+    expect(history.summary.reduce((sum:number,item:{count:number})=>sum+item.count,0)).toBe(3417+saved.supplier_cost_history);
     expect(standalonePricingWrites).toBe(0); expect(Number(saved.other_cost)).toBe(999);
     console.info(`stage-a real-api PG17 width=${scenario.width} existing=${scenario.existing} rows=3417 products=745 conflicts=188 emptyUnits=1552 savedMs=${Date.now()-started}`);
     await page.reload();
