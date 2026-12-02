@@ -50,6 +50,7 @@ describe("PC map workspace layout", () => {
     expect(workspaceSource).toContain("removeSelectedMapFilterPreset");
     expect(filterHookSource).toContain("setMapLeadAreaRange(preset.filters.areaRange)");
     expect(filterHookSource).toContain("areaRange: mapLeadAreaRange");
+    expect(filterHookSource).toContain("parseMapFilterPresetFilters(item?.filters)");
   });
 
   it("keeps the primary filter bar on one desktop row", () => {
