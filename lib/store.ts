@@ -257,6 +257,7 @@ export type CompanySettings = {
   workspaceType?: "personal" | "company";
   defaultQuoteMarginPercent?: number;
   defaultQuoteValidDays?: number;
+  fieldGeofenceRadiusM?: 300 | 500 | 1000;
 };
 export type CompanySettingsInput = {
   businessType?: string;
@@ -274,6 +275,7 @@ export type CompanySettingsInput = {
   telegramChatId?: string;
   defaultQuoteMarginPercent?: number;
   defaultQuoteValidDays?: number;
+  fieldGeofenceRadiusM?: 300 | 500 | 1000;
   section?: "company" | "messaging" | "quotes" | "telegram";
 };
 export type CustomerMasterItem = {
@@ -11627,18 +11629,24 @@ export async function getCompanySettings(companyId?: string, fallbackName = "마
     workspace_type?: string | null;
     default_quote_margin_percent?: number | null;
     default_quote_valid_days?: number | null;
+    field_geofence_radius_m?: number | null;
   };
   let rows: CompanyRow[];
 
   try {
     rows = await supabaseRequest<Array<CompanyRow>>(
-      `companies?select=id,name,business_registration_number,business_type,delivery_complete_message,delivery_issue_message,delivery_partial_message,notification_phone,notification_sender_name,owner_name,origin_address,origin_lat,origin_lng,sms_sender_phone,status,telegram_chat_id,workspace_type,default_quote_margin_percent,default_quote_valid_days,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
+      `companies?select=id,name,business_registration_number,business_type,delivery_complete_message,delivery_issue_message,delivery_partial_message,notification_phone,notification_sender_name,owner_name,origin_address,origin_lat,origin_lng,sms_sender_phone,status,telegram_chat_id,workspace_type,default_quote_margin_percent,default_quote_valid_days,field_geofence_radius_m,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
     );
   } catch (error) {
     if (!isMissingTelegramChatIdColumnError(error) && !isMissingColumnError(error)) throw error;
-    rows = await supabaseRequest<Array<CompanyRow>>(
-      `companies?select=id,name,business_type,owner_name,origin_address,status,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
-    ).catch(() => []);
+    const message = error instanceof Error ? error.message : String(error);
+    rows = /field_geofence_radius_m/i.test(message)
+      ? await supabaseRequest<Array<CompanyRow>>(
+          `companies?select=id,name,business_registration_number,business_type,delivery_complete_message,delivery_issue_message,delivery_partial_message,notification_phone,notification_sender_name,owner_name,origin_address,origin_lat,origin_lng,sms_sender_phone,status,telegram_chat_id,workspace_type,default_quote_margin_percent,default_quote_valid_days,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
+        ).catch(() => [])
+      : await supabaseRequest<Array<CompanyRow>>(
+          `companies?select=id,name,business_type,owner_name,origin_address,status,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
+        ).catch(() => []);
   }
 
   const row = rows[0];
@@ -11670,7 +11678,8 @@ export async function getCompanySettings(companyId?: string, fallbackName = "마
     updatedAt: new Date(row.updated_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
     workspaceType: row.workspace_type === "personal" ? "personal" : "company",
     defaultQuoteMarginPercent: row.default_quote_margin_percent == null ? 12 : Number(row.default_quote_margin_percent),
-    defaultQuoteValidDays: row.default_quote_valid_days == null ? 14 : Number(row.default_quote_valid_days)
+    defaultQuoteValidDays: row.default_quote_valid_days == null ? 14 : Number(row.default_quote_valid_days),
+    fieldGeofenceRadiusM: [300, 500, 1000].includes(Number(row.field_geofence_radius_m)) ? Number(row.field_geofence_radius_m) as 300 | 500 | 1000 : undefined
   };
 }
 
@@ -11705,7 +11714,8 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
           owner_name: input.ownerName?.trim() || null,
           origin_address: input.originAddress?.trim() || null,
           origin_lat: typeof input.originLat === "number" && Number.isFinite(input.originLat) ? input.originLat : null,
-          origin_lng: typeof input.originLng === "number" && Number.isFinite(input.originLng) ? input.originLng : null
+          origin_lng: typeof input.originLng === "number" && Number.isFinite(input.originLng) ? input.originLng : null,
+          ...(input.fieldGeofenceRadiusM === undefined ? {} : { field_geofence_radius_m: input.fieldGeofenceRadiusM })
         };
 
   if (!payload.name) throw new Error("회사명은 필수입니다.");
@@ -11730,6 +11740,7 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
         telegramChatId: (payload.telegram_chat_id as string) || undefined,
         defaultQuoteMarginPercent: typeof payload.default_quote_margin_percent === "number" ? payload.default_quote_margin_percent : 12,
         defaultQuoteValidDays: typeof payload.default_quote_valid_days === "number" ? payload.default_quote_valid_days : 14,
+        fieldGeofenceRadiusM: typeof payload.field_geofence_radius_m === "number" ? payload.field_geofence_radius_m as 300 | 500 | 1000 : undefined,
         status: "active",
         updatedAt: "서버 저장 미확인"
       }
@@ -11753,6 +11764,7 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
     telegram_chat_id?: string | null;
     default_quote_margin_percent?: number | null;
     default_quote_valid_days?: number | null;
+    field_geofence_radius_m?: number | null;
     status: string;
     updated_at: string;
   };
@@ -11790,6 +11802,9 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
       throw new Error(
         "견적 기본 설정을 저장할 수 없습니다. supabase/migrations/20261009012401_sales_quote_operations.sql을 먼저 실행하세요."
       );
+    }
+    if (payload.field_geofence_radius_m != null) {
+      throw new Error("위치 확인 반경 설정을 준비 중입니다. SQL 적용 뒤 다시 시도해주세요.");
     }
     const {
       notification_phone: _notificationPhone,
@@ -11830,6 +11845,7 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
       telegramChatId: row.telegram_chat_id || undefined,
       defaultQuoteMarginPercent: row.default_quote_margin_percent == null ? 12 : Number(row.default_quote_margin_percent),
       defaultQuoteValidDays: row.default_quote_valid_days == null ? 14 : Number(row.default_quote_valid_days),
+      fieldGeofenceRadiusM: [300, 500, 1000].includes(Number(row.field_geofence_radius_m)) ? Number(row.field_geofence_radius_m) as 300 | 500 | 1000 : undefined,
       status: row.status,
       updatedAt: new Date(row.updated_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })
     }
