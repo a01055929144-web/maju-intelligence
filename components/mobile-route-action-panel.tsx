@@ -86,13 +86,14 @@ export function MobileRouteActionPanel({
           카카오내비 길 안내
         </button>
         <button
+          aria-label={phone ? "거래처에 전화" : phoneLabel}
           className={`mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold shadow-sm ${phone ? "" : "pointer-events-none opacity-45"}`}
           disabled={!phone}
           onClick={() => void callStore()}
           type="button"
         >
           <Phone className="h-4 w-4" />
-          {phone || phoneLabel}
+          {phone ? "전화" : phoneLabel}
         </button>
         <button
           aria-label="주소 복사"
