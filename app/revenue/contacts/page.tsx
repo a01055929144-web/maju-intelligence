@@ -8,6 +8,8 @@ import { VoidContactButton } from "@/components/void-contact-button";
 import { getAdminSession, getCustomerSession, resolvePageCompanyId } from "@/lib/auth";
 import { formatNumber } from "@/domains/shared/money";
 import { areHoldModulesEnabled } from "@/lib/feature-modules";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { recontactBucket, type RecontactBucket } from "@/domains/lead/follow-up-rule";
 import { listSalesContactLedger, type SalesContactLedgerItem } from "@/lib/store";
 
 type DueFilter = "all" | "overdue" | "today" | "upcoming" | "none" | "action";
@@ -44,6 +46,16 @@ export default async function SalesContactsPage({
   }
 
   const today = getSeoulDateKey(new Date());
+  const recontactEnabled = isFeatureEnabled("FIELD_CONTACT_V1", companyId) && customerSession?.workspaceRole !== "temporary";
+  const recontactGroups = { overdue: [] as SalesContactLedgerItem[], today: [] as SalesContactLedgerItem[], upcoming: [] as SalesContactLedgerItem[] };
+  for (const item of items) {
+    const bucket = recontactBucket(item.followUpAt, today);
+    if (bucket) recontactGroups[bucket].push(item);
+  }
+  recontactGroups.overdue.sort((a, b) => b.followUpAt!.localeCompare(a.followUpAt!));
+  recontactGroups.today.sort((a, b) => a.followUpAt!.localeCompare(b.followUpAt!));
+  recontactGroups.upcoming.sort((a, b) => a.followUpAt!.localeCompare(b.followUpAt!));
+  const recontactTab: RecontactBucket = due === "overdue" || due === "upcoming" ? due : "today";
   const normalizedQuery = query.toLocaleLowerCase("ko-KR");
   const visibleItems = items.filter((item) => {
     const matchesQuery = !normalizedQuery || [item.businessName, item.address, item.phone, item.actorName, item.memo, item.result]
@@ -105,6 +117,21 @@ export default async function SalesContactsPage({
           <SummaryCard icon={FileText} label="견적 발행 리드" tone="violet" value={quotedCount} />
           <SummaryCard icon={CheckCircle2} label={`전환 대기 ${conversionPendingCount} · 완료`} tone="blue" value={convertedCount} />
         </section>
+
+        {recontactEnabled ? <section aria-label="재컨택 목록" className="maju-section-card p-4">
+          <h2 className="text-lg font-bold">재컨택</h2>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="재컨택 기간">
+            {([ ["today", "오늘"], ["overdue", "지난"], ["upcoming", "다가오는"] ] as const).map(([bucket, label]) =>
+              <Link aria-current={recontactTab === bucket ? "page" : undefined} className="maju-button-secondary min-h-11" href={scoped(`/revenue/contacts?due=${bucket}`)} key={bucket}>{label} {recontactGroups[bucket].length}건</Link>)}
+          </div>
+          {recontactGroups[recontactTab].length ? <ul className="mt-3 divide-y divide-slate-100">
+            {recontactGroups[recontactTab].slice(0, 10).map((item) => <li className="flex flex-wrap justify-between gap-2 py-3 text-sm" key={item.id}>
+              <span className="font-semibold">{item.businessName} · 기록: {item.actorName || "미기록"}</span>
+              <span>{formatKoreanDate(item.followUpAt!)}</span>
+            </li>)}
+          </ul> : <p className="mt-3 text-sm text-slate-600">{recontactTab === "today" ? "오늘" : recontactTab === "overdue" ? "지난" : "다가오는"} 재컨택 대상이 없습니다.</p>}
+          {recontactGroups[recontactTab].length > 10 ? <p className="mt-2 text-xs text-slate-500">최근 10건을 표시합니다. 아래 컨택 목록에서 전체를 확인하세요.</p> : null}
+        </section> : null}
 
         <section className="maju-section-card overflow-hidden">
           <div className="maju-card-header flex flex-wrap items-center justify-between gap-3">
