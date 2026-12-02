@@ -143,7 +143,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const [lineMemos, setLineMemos] = useState<Record<string, string>>({});
   const [pendingRequests, setPendingRequests] = useState<{ orderId: string; revision: number; requests: Array<{ productId: string; promotionId: string | null; memo: string }> } | null>(null);
   const [editing, setEditing] = useState<{ id: string; revision: number } | null>(null);
-  const [productView, setProductView] = useState<"all" | "favorites" | "hidden" | "complete">("all");
+  const [productView, setProductView] = useState<"all" | "favorites" | "hidden" | "recent" | "complete">("all");
   const [category, setCategory] = useState("전체");
   const [orderView, setOrderView] = useState<"grid" | "table">("table");
   const [desktop, setDesktop] = useState(false);
@@ -334,6 +334,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     return next ? `마감 지남 — 다음 배송일로 · 다음 가능 배송일 ${monthDayLabel(next)}` : "마감 지남 — 다음 배송일로";
   };
   const preferences = new Map(data?.preferences.map((item) => [item.productId, item]) ?? []);
+  const recentOrders = data?.orders.slice(0, 5) ?? [];
   const categories = Array.from(new Set(store?.lines.map((line) => line.category || "미분류") ?? [])).sort((a, b) => a.localeCompare(b, "ko"));
   const hasPriceDirections = pricesReady && Boolean(store?.priceAvailable && store.lines.some(line => publicSalesPriceDirection(line.salesPriceDirection)));
   const changedPrices = hasPriceDirections ? store?.lines.filter((line) => !preferences.get(line.productId)?.isHidden &&
@@ -341,7 +342,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const query = documentQuery.trim().toLocaleLowerCase("ko-KR");
   const visibleProducts = (store?.lines.filter((line) => {
     const preference = preferences.get(line.productId);
-    const matchesView = productView === "complete" ? true : productView === "hidden" ? preference?.isHidden === true :
+    const matchesView = productView === "recent" ? false : productView === "complete" ? true : productView === "hidden" ? preference?.isHidden === true :
       productView === "favorites" ? preference?.isFavorite === true && !preference.isHidden :
         !preference?.isHidden || (cart[line.key] ?? 0) > 0;
     const matchesQuery = catalogMode || !query || [line.name, line.brand, line.spec, line.unit].some(value => value.toLocaleLowerCase("ko-KR").includes(query));
@@ -700,10 +701,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         placeholder="상품 이름 검색" value={catalogQuery} /> : <>
       <SearchInput aria-label="상품 검색" className="w-full max-sm:!h-11" onChange={setDocumentQuery} placeholder="상품 이름·규격 검색" value={documentQuery} />
       <div role="group" aria-label="품목 보기" className="flex gap-2 text-sm">
-        {(["all", "favorites", "hidden"] as const).map((view) =>
+        {(["all", "recent", "favorites", "hidden"] as const).map((view) =>
           <button key={view} aria-pressed={productView === view} className="min-h-[44px] rounded border px-3"
-            onClick={() => setProductView(view)}>{view === "all" ? "전체" : view === "favorites" ? "즐겨찾기" : "숨긴 품목"}</button>)}
+            onClick={() => setProductView(view)}>{view === "all" ? "전체" : view === "recent" ? "최근 주문" : view === "favorites" ? "즐겨찾기" : "숨긴 품목"}</button>)}
       </div></>}
+      {productView === "recent" ? <section aria-label="최근 주문 다시 담기" className="space-y-2">
+        {recentOrders.length ? recentOrders.map((order) => <div className="flex min-h-16 items-center justify-between gap-3 rounded border p-3" key={order.id}>
+          <span className="min-w-0 text-sm"><strong className="block">{order.deliveryDate ? `${monthDayLabel(order.deliveryDate)} 배송` : "배송일 확인 대기"}</strong>{order.lines.length}품목</span>
+          <Button variant="outline" className="min-h-11 shrink-0" disabled={busy || !store.canOrder || !pricesReady} onClick={() => fromOrder(order, false)}>다시 담기</Button>
+        </div>) : <EmptyState message="최근 주문이 없습니다." description="첫 주문을 보내면 여기서 다시 담을 수 있습니다." />}
+      </section> : <>
       <div role="group" aria-label="품목 대분류" className="flex gap-2 overflow-x-auto pb-1 text-sm">
         {["전체", ...categories].map((item) => <button key={item} aria-pressed={category === item}
           className={`min-h-[44px] shrink-0 rounded border px-3 ${category === item ? "border-blue-700 text-blue-700" : ""}`}
@@ -772,6 +779,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         </div>
       </li>)}</ul>}
       {catalogMode && catalog?.hasMore && <button className="min-h-[44px] w-full rounded border text-sm font-bold" disabled={busy} onClick={() => void moreCatalog()} type="button">상품 더 보기</button>}
+      </>}
       </div>
       {mobileOrder ? <>
         <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20">
