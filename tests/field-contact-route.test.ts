@@ -40,6 +40,13 @@ it("rejects invalid 010 numbers before any database access", async () => {
   expect(mocks.store).not.toHaveBeenCalled();
 });
 
+it("accepts a queued contact after two days and rejects one older than seven days", async () => {
+  expect((await POST(request({ ...input(), capturedAt: new Date(Date.now() - 2 * 86_400_000).toISOString() }))).status).toBe(200);
+  mocks.store.mockClear();
+  expect((await POST(request({ ...input(), capturedAt: new Date(Date.now() - 8 * 86_400_000).toISOString() }))).status).toBe(400);
+  expect(mocks.store).not.toHaveBeenCalled();
+});
+
 it("uses the session company, checks uploaded media, and returns only the phone suffix", async () => {
   const response = await POST(request({ ...input(), companyId: "other-company" }));
   expect(response.status).toBe(200);
