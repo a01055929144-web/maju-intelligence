@@ -13,6 +13,7 @@ import type { StaffDuty } from "@/domains/organization/staff-access";
 import { accountLoginV2Enabled } from "./account-login-feature";
 import { rolePermissionsAllowCapability, type RoleGroupKey, type RolePermissionKey } from "../domains/organization/role-settings";
 import { resolveDisplayName } from "./display-name";
+import { claimLegacyCustomerSessionUpgrade } from "./store/07-account-login";
 
 export type AdminSession = {
   email: string;
@@ -272,13 +273,9 @@ export async function getCustomerSession(options: { allowPasswordChange?: boolea
       const state = await getAppUserAccountState(userId);
       if (!state || state.status !== "active") return null;
       if (session.sessionVersion !== undefined && state.sessionVersion !== session.sessionVersion) return null;
+      if (session.sessionVersion === undefined && state.sessionVersion !== 1) return null;
       if (state.mustChangePassword && !options.allowPasswordChange) return null;
-      if (session.sessionVersion === undefined) {
-        session = { ...session, mustChangePassword: state.mustChangePassword, sessionVersion: state.sessionVersion };
-        cookieStore.set(CUSTOMER_COOKIE_NAME, encodeSession(session), {
-          httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 8
-        });
-      }
+      session = { ...session, mustChangePassword: state.mustChangePassword };
     }
     const membership = await getActiveCustomerMembership({ companyId: session.companyId, userId });
     if (!membership.active) return null;
@@ -623,6 +620,15 @@ export async function setCustomerSession(session: CustomerSession, options?: { r
     path: "/",
     maxAge: options?.remember ? 60 * 60 * 24 * 400 : 60 * 60 * 8
   });
+}
+
+export async function upgradeLegacyCustomerSession(session: CustomerSession): Promise<CustomerSession> {
+  if (!accountLoginV2Enabled() || !session.userId || session.sessionVersion !== undefined) return session;
+  const sessionVersion = await claimLegacyCustomerSessionUpgrade(session.userId);
+  if (!sessionVersion) return session;
+  const upgraded = { ...session, sessionVersion };
+  await setCustomerSession(upgraded);
+  return upgraded;
 }
 
 export async function setStoreSession(authUserId: string) {
