@@ -39,6 +39,8 @@ import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefron
 import { StorefrontOrderHeader } from "./storefront/storefront-order-header";
 import { LineRequestField } from "./storefront/line-request-field";
 
+const topCategory = (value?: string | null) => (value ?? "").split(">")[0]?.trim() || "미분류";
+
 type Product = { key: string; productId: string; promotionId: string | null;
   name: string; category: string; brand: string; spec: string; unit: string;
   salesPriceDirection?: SalesPriceDirection;
@@ -404,7 +406,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   };
   const preferences = new Map(data?.preferences.map((item) => [item.productId, item]) ?? []);
   const recentOrders = data?.orders.slice(0, 5) ?? [];
-  const categories = Array.from(new Set(store?.lines.map((line) => line.category || "미분류") ?? [])).sort((a, b) => a.localeCompare(b, "ko"));
+  const categories = Array.from(new Set(store?.lines.map((line) => topCategory(line.category)) ?? [])).sort((a, b) => a.localeCompare(b, "ko"));
   const hasPriceDirections = pricesReady && Boolean(store?.priceAvailable && store.lines.some(line => publicSalesPriceDirection(line.salesPriceDirection)));
   const changedPrices = hasPriceDirections ? store?.lines.filter((line) => !preferences.get(line.productId)?.isHidden &&
     (line.salesPriceDirection === "up" || line.salesPriceDirection === "down")) ?? [] : [];
@@ -415,7 +417,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       productView === "favorites" ? preference?.isFavorite === true && !preference.isHidden :
         !preference?.isHidden || (cart[line.key] ?? 0) > 0;
     const matchesQuery = catalogMode || !query || [line.name, line.brand, line.spec, line.unit].some(value => value.toLocaleLowerCase("ko-KR").includes(query));
-    return matchesView && matchesQuery && (!catalogMode || shownIds.includes(line.productId)) && (category === "전체" || (line.category || "미분류") === category) &&
+    return matchesView && matchesQuery && (!catalogMode || shownIds.includes(line.productId)) && (category === "전체" || topCategory(line.category) === category) &&
       (!priceChangesOnly || line.salesPriceDirection === "up" || line.salesPriceDirection === "down");
   }) ?? []).sort((a, b) => {
     if (sortBy === "price" && (a.unitPrice === null || b.unitPrice === null)) {
@@ -424,6 +426,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     const order = sortBy === "price" ? a.unitPrice! - b.unitPrice! : a.name.localeCompare(b.name, "ko");
     return ascending ? order : -order;
   });
+  useEffect(() => {
+    if (query && category !== "전체" && visibleProducts.length === 0) setCategory("전체");
+  }, [category, query, visibleProducts.length]);
   const selected = store?.lines.filter((line) => (cart[line.key] ?? 0) > 0) ?? [];
   const productCutoffBlocked = selected.some(productCutoffPassed);
   let summary: ReturnType<typeof summarizeOrder> | null = null;

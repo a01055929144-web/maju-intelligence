@@ -175,7 +175,7 @@ for (const width of [1440, 390]) {
     const products = [
       { id: "10000000-0000-4000-8000-000000000001", name: "합성 생선", category: "수산", price: 12000, direction: "up" },
       { id: "10000000-0000-4000-8000-000000000002", name: "합성 고기", category: "축산", price: 9000, direction: "down" },
-      { id: "10000000-0000-4000-8000-000000000003", name: "합성 채소", category: "농산", price: 4000, direction: "flat" },
+      { id: "10000000-0000-4000-8000-000000000003", name: "합성 채소", category: "농산 > 채소류 > 엽채류", price: 4000, direction: "flat" },
       { id: "10000000-0000-4000-8000-000000000004", name: "합성 기타", category: "", price: 6000, direction: "flat" },
     ];
     let releaseDate: (() => void) | undefined, failDate = true;
@@ -219,6 +219,10 @@ for (const width of [1440, 390]) {
     await expect(rows).toHaveCount(4);
     await categories.getByRole("button", { name: "농산", exact: true }).click();
     await expect(rows).toHaveCount(1); await expect(rows).toContainText("합성 채소");
+    await page.getByRole("searchbox", { name: "상품 검색" }).fill("합성 생선");
+    await expect(categories.getByRole("button", { name: "전체", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveCount(1); await expect(rows).toContainText("합성 생선");
+    await page.getByRole("searchbox", { name: "상품 검색" }).fill("");
     await categories.getByRole("button", { name: "미분류", exact: true }).click();
     await expect(rows).toHaveCount(1); await expect(rows).toContainText("합성 기타");
     await categories.getByRole("button", { name: "전체", exact: true }).click();

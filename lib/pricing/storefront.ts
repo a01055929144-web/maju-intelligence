@@ -4,7 +4,6 @@ import { publicOwnerTestAccessAllowed } from "../store/public-owner-test-mode";
 import { verifyStoreLinkToken } from "./store-link-token";
 import { readPublishedPriceDirections } from "./storefront-price-direction";
 import { publishedPriceKey } from "../../domains/pricing/storefront-price-direction";
-import { splitCategory } from "../../domains/pricing/product-category";
 import { getStoreDeliveryEligibility,storeAddressVerificationEnabled } from "./store-delivery-eligibility";
 import {
   canOrderForDelivery,
@@ -261,7 +260,7 @@ export async function readStorefront(
     productModes.filter((item) => item.is_active).map((item) => item.id),
   );
   const categoryByProduct = new Map(
-    productModes.map((item) => [item.id, splitCategory(item.category ?? "")[0] || "미분류"]),
+    productModes.map((item) => [item.id, item.category?.trim() || "미분류"]),
   );
   const livePromotions = new Map(
     promotions
