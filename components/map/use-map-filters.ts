@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PermitLeadType } from "@/domains/lead/map-filters";
 import { hasStoreAreaFilter, type StoreAreaFilter } from "@/domains/lead/store-area";
-import type { MapFilterPresetFilters } from "@/lib/map-filter-presets";
+import { parseMapFilterPresetFilters, type MapFilterPresetFilters } from "@/lib/map-filter-presets";
 
 // M3b: 지도 리드 필터 상태와 저장 필터(프리셋)를 한 곳에. 계산은 domains/lead/map-filters.ts, 화면은 map-filters-bar.tsx.
 // 돌려주는 묶음은 useMemo로 고정한다(매 렌더 새 객체로 지도·목록 전체가 다시 그려지지 않게).
@@ -73,7 +73,12 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
       return;
     }
     setMapFilterPresetEnabled(true);
-    setMapFilterPresets(Array.isArray(payload.presets) ? payload.presets : []);
+    const presets: Array<{ id: string; name: string; filters: MapFilterPresetFilters }> = [];
+    for (const item of Array.isArray(payload.presets) ? payload.presets : []) {
+      const filters = parseMapFilterPresetFilters(item?.filters);
+      if (typeof item?.id === "string" && typeof item?.name === "string" && filters) presets.push({ id: item.id, name: item.name, filters });
+    }
+    setMapFilterPresets(presets);
   }, []);
 
   useEffect(() => { void loadMapFilterPresets(); }, [loadMapFilterPresets]);
