@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { CustomerAppShell } from "@/components/customer-app-shell";
+import { CustomerMobileCourseProgress } from "./customer-mobile-course-progress";
 import { CustomerMobileOrderCards } from "./customer-mobile-order-cards";
 import { HomeSalesDashboard, isHomeTab } from "@/components/home-sales-dashboard";
 import { SalesRouteMapWorkspace } from "@/components/sales-route-map-workspace-loader";
@@ -174,6 +175,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     >
       <section className="mx-auto flex w-full max-w-[1760px] flex-col xl:h-full xl:min-h-0">
         <NewSignupsCard companyId={customerSession ? undefined : companyId} />
+        {companyMobileV1 && initialView === "course" ? <CustomerMobileCourseProgress routePlan={orderProjection.routePlan} /> : null}
         <SalesRouteMapWorkspace
           key={companyId || "customer"}
           churnRiskCompanyId={isAdminPreview ? companyId : undefined}
