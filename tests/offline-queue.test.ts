@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flushOfflineRequests, upsertOfflineQueueItem, type OfflineQueueItem } from "../lib/offline-queue";
+import { filterOfflineQueueItems, flushOfflineRequests, upsertOfflineQueueItem, type OfflineQueueItem } from "../lib/offline-queue";
 
 const item = (id: string, idempotencyKey = id): OfflineQueueItem => ({
   createdAt: `2026-12-02T00:00:0${id}.000Z`, id, idempotencyKey, kind: "delivery_completion", payload: { synthetic: true },
@@ -18,5 +18,10 @@ describe("offline request queue", () => {
   it("keeps a request when transmission throws", async () => {
     const queued = item("1");
     expect(await flushOfflineRequests([queued], async () => { throw new Error("offline"); })).toEqual([queued]);
+  });
+
+  it("counts only the queue kind owned by the current screen", () => {
+    const fieldRecord = { ...item("2"), kind: "field_record" as const };
+    expect(filterOfflineQueueItems([item("1"), fieldRecord], "delivery_completion")).toEqual([item("1")]);
   });
 });
