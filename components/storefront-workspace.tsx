@@ -615,6 +615,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   }
   if (!store) return <main className="mx-auto max-w-6xl space-y-4 p-5">{portal}{storeLogin && <StoreKakaoLoginPanel access={storeLogin} />}{costAccess && <div id="store-costs"><h2 className="text-lg font-semibold">매장 원가관리</h2><StoreCostPanel access={costAccess} /></div>}{token ? retryLoad : !portal ? <p role="status">주문 링크 또는 담당자에게 받은 매장 전용 주소를 열어 주세요.</p> : null}</main>;
   const mobileOrder = data?.mobileOrderPages === true && !desktop && tab === "order" && !showCatalog;
+  const today = kstDateTime(new Date()).date;
+  const todayDelivery = data?.orders.find((order) => order.deliveryDate === today && order.status !== "cancelled");
+  const lastOrder = data?.orders.find((order) => order.status === "delivered") ?? data?.orders.find((order) => order.status !== "cancelled");
   const quantityStepperEnabled = data?.quantityStepperEnabled === true;
   const legacyMobileOrder = data?.mobileCommon === true && !data.mobileOrderPages && !desktop && tab === "order" && !showCatalog;
   const promotionInfo = (line: Product, retry = true) => {
@@ -744,6 +747,10 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </div>
     </BottomSheet>}
     {tab === "home" && <section className="space-y-4 p-4 md:max-w-3xl md:p-6">
+      {data?.mobileOrderPages && <section aria-label="오늘 배송" className="rounded border p-3">
+        <h2 className="font-semibold">오늘 배송</h2>
+        <p className="text-sm">{todayDelivery ? `${storeOrderStatusLabel(todayDelivery.status)} · ${todayDelivery.lines.length}품목` : "오늘 배송 예정이 없습니다."}</p>
+      </section>}
       <p>다음 배송일: <strong>{deliveryReady ? store.nextDeliveryDate || "배송 가능일 확인 필요" : "매장 주소·배송 권역 확인 필요"}</strong></p>
       {changedPrices.length > 0 && <div className="rounded border p-3">
         <h2 className="font-semibold">판매가 변동</h2>
@@ -754,7 +761,11 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <div className="grid grid-cols-2 gap-2">
         <Button className="min-h-[44px]" onClick={() => { setCategory("전체"); setDocumentQuery(""); setProductView("complete"); setPriceChangesOnly(false); setTab("order"); setMessage("이 발행 문서의 주문 가능 품목 전체입니다. 숨김·즐겨찾기·분류·가격 변동 필터를 해제했습니다."); }} type="button">주문 품목 전체 보기</Button>
         <button className="min-h-14 rounded bg-slate-900 px-4 text-white" onClick={() => { setCategory("전체"); setProductView("all"); setPriceChangesOnly(false); setTab("order"); }}>주문하기</button>
-        <button className="min-h-14 rounded border px-4" onClick={() => setTab("history")}>지난 주문 다시 담기</button>
+        <button className="min-h-14 rounded border px-4 disabled:cursor-not-allowed disabled:opacity-50" disabled={!lastOrder || busy || !store.canOrder || !pricesReady} onClick={() => {
+          if (!lastOrder) return;
+          fromOrder(lastOrder, false);
+          setTab("order");
+        }}>지난번이랑 똑같이 주문</button>
       </div>
       <button className="min-h-[44px] rounded border px-4 text-sm" onClick={() => { setCategory("전체"); setPriceChangesOnly(false); setProductView("favorites"); setTab("order"); }}>
         즐겨찾기 품목 보기</button>

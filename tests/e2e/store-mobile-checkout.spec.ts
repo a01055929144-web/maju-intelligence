@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("CX-153 mobile order moves through cart, confirmation, and receipt", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2099-01-05T09:00:00+09:00"));
   const payload = {
     mobileOrderPages: true,
     mobileShellV2: true,
@@ -13,7 +14,10 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
       lines: [{ key: "product:", productId: "product", promotionId: null, name: "합성 양파", category: "농산", brand: "", spec: "10kg", unit: "망", badge: "", taxType: "exempt", unitPrice: 12000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }],
     },
     deliveryEdit: { companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: "20000000-0000-4000-8000-000000000001" },
-    orders: [] as Array<{ id: string; deliveryDate: string; status: string; knownTotal: number; requestMemo: string; marketPricePending: boolean; submittedAt: string; revision: number; lines: unknown[] }>, preferences: [], historyPage: 1, historyHasMore: false,
+    orders: [
+      { id: "CX153-TODAY", deliveryDate: "2099-01-05", status: "in_delivery", knownTotal: 12000, requestMemo: "", marketPricePending: false, submittedAt: "2099-01-04T00:00:00Z", revision: 1, lines: [{ product_id: "product", promotion_id: null, product_name: "합성 양파", quantity: 1, sales_unit: "망", unit_price: 12000, total_amount: 12000 }] },
+      { id: "CX153-LAST", deliveryDate: "2098-12-31", status: "delivered", knownTotal: 12000, requestMemo: "", marketPricePending: false, submittedAt: "2098-12-30T00:00:00Z", revision: 1, lines: [{ product_id: "product", promotion_id: null, product_name: "합성 양파", quantity: 1, sales_unit: "망", unit_price: 12000, total_amount: 12000 }] },
+    ] as Array<{ id: string; deliveryDate: string; status: string; knownTotal: number; requestMemo: string; marketPricePending: boolean; submittedAt: string; revision: number; lines: Array<{ product_id: string; promotion_id: string | null; product_name: string; quantity: number; sales_unit: string; unit_price: number; total_amount: number }> }>, preferences: [], historyPage: 1, historyHasMore: false,
   };
   let submitted = 0;
   await page.route("**/api/storefront", route => {
@@ -26,8 +30,8 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   });
 
   await page.goto("/store#synthetic-cx153");
-  await page.getByRole("button", { name: "주문하기", exact: true }).click();
-  await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
+  await expect(page.getByRole("region", { name: "오늘 배송" })).toContainText("배송 중 · 1품목");
+  await page.getByRole("button", { name: "지난번이랑 똑같이 주문" }).click();
   await expect(page.getByTestId("order-dock-summary")).toContainText("1품목 · 합계 12,000원");
 
   await page.reload();
