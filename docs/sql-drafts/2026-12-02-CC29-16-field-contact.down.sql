@@ -1,7 +1,12 @@
 -- DRAFT ONLY. Run only after FIELD_CONTACT_V1 is OFF and contact writes have stopped.
 begin;
+set transaction isolation level read committed;
 set local lock_timeout = '3s';
 set local statement_timeout = '30s';
+-- Drain in-flight writers before the guard; hold these locks through the DROP/COMMIT.
+lock table public.field_records in share mode;
+lock table public.field_record_photos in share mode;
+lock table public.lead_contact_field_sources in share mode;
 do $$ begin
   if exists (select 1 from public.field_record_photos where media_kind = 'business_card')
     or exists (select 1 from public.field_records where latitude is null or longitude is null or accuracy_m is null)
