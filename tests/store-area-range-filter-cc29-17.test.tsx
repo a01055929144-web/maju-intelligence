@@ -13,6 +13,10 @@ describe("StoreAreaRangeFilter markup", () => {
     expect(sheet).toContain("min-h-11");
     expect(workspace).toContain("matchesStoreAreaFilter(lead.storeAreaSqm, areaFilter)");
   });
+
+  it("opens the lead-list popover inward from the right edge", () => {
+    expect(fs.readFileSync("components/permit-leads-view.tsx", "utf8")).toContain('className="absolute right-0 z-30');
+  });
   it("pyeong ticks, current label, reset, edit and unit buttons, and the gray count line", () => {
     const html = renderToStaticMarkup(<StoreAreaRangeFilter knownCount={254} onChange={noop} onUnitChange={noop} unit="pyeong" value={{ minSqm: 66.12 }} />);
     for (const text of ["최소", "10평", "20평", "30평", "40평", "최대", "20평~", "↻ ㎡", "면적 정보 있는 매장 254곳 중"]) expect(html).toContain(text);
