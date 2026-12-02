@@ -12,7 +12,7 @@ import { planMarkers } from "@/domains/route/markers";
 import { loadGeocodeCache, saveGeocodeCache, type GeocodePoint } from "@/components/map/geocode-cache";
 import { approximateRoadAddress, isSameDistrict, placeKeywordForAddress } from "@/components/map/address-variants";
 import { customerMarkerLabel, isCompactCustomerLevel } from "@/components/map/customer-marker-label";
-import { markerNameLines, markerStatus } from "@/components/map/marker-html";
+import { markerIndustryIcon, markerNameLines, markerStatus } from "@/components/map/marker-html";
 import { APPROXIMATE_LOCATION_TITLE } from "@/domains/route/map-customer-notice";
 
 export type KakaoMapMarker = {
@@ -35,6 +35,7 @@ export type KakaoMapMarker = {
   readonly coordinateSaveId?: string;
   readonly grade?: "A" | "B" | "C";
   readonly id?: string;
+  readonly industry?: string;
   readonly label: string;
   /** 리드 마커의 업무 구분. 색상에만 의존하지 않고 모양·보조 라벨도 함께 구분할 때 사용합니다. */
   readonly leadType?: "new" | "sales";
@@ -435,7 +436,7 @@ export function KakaoAddressMap({
   // 서명은 그대로라 지도가 다시 만들어지지 않습니다(그 대신 차량 좌표가 실제로 바뀌면 아래 차량
   // effect가 알아서 부드럽게 이동시킵니다).
   const markersSignature = useMemo(
-    () => staticMarkers.map((marker) => `${marker.id || ""}|${marker.name || ""}|${marker.address || ""}|${marker.tone || ""}`).join(";;"),
+    () => staticMarkers.map((marker) => `${marker.id || ""}|${marker.name || ""}|${marker.address || ""}|${marker.tone || ""}|${marker.industry || ""}`).join(";;"),
     [staticMarkers]
   );
 
@@ -1851,7 +1852,7 @@ function createMarkerOverlay(marker: KakaoMapMarker, compactLead = false, compac
   const completedTitleSuffix = marker.needsCheck ? " · 확인 필요(사진·메모는 저장됨, 주문 완료 안 됨)" : marker.completed ? " · 오늘 배송완료" : "";
   const displayName = marker.displayName ?? marker.name;
   const nameLines = markerNameLines(displayName).map(escapeHtml);
-  const nameHtml = nameLines.length ? `<span aria-hidden="true" style="position:absolute;top:26px;left:50%;transform:translateX(-50%);width:9ch;text-align:center;font-size:11px;font-weight:600;line-height:1.15;color:#334155;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff;">${nameLines.join("<br>")}</span>` : "";
+  const nameHtml = nameLines.length ? `<span aria-hidden="true" style="position:absolute;top:26px;left:50%;transform:translateX(-50%);width:9ch;text-align:center;font-size:11px;font-weight:700;line-height:1.15;color:#0f172a;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff;">${nameLines.join("<br>")}</span>` : "";
 
   if (marker.tone === "origin") {
     return htmlToElement(`
@@ -1906,11 +1907,11 @@ function createMarkerOverlay(marker: KakaoMapMarker, compactLead = false, compac
 
   // CC29-18: 거래처는 24px 핀과 맨 글자 상호만. 축소(level ≥ 7)면 상호를 숨긴다.
   if (marker.tone === "customer" && marker.showName) {
-    const { title } = customerMarkerLabel(marker);
+    const { badge, title } = customerMarkerLabel(marker);
     const titleHtml = `${escapeHtml(title)}${completedTitleSuffix}`;
     return htmlToElement(`
       <button type="button" aria-label="${titleHtml}" title="${titleHtml}" style="cursor:pointer;position:relative;${toneClass}width:24px;height:24px;border:2px solid #ffffff;border-radius:999px;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(15,23,42,.24);font-size:10px;color:#ffffff;">
-        ●${completedBadge}${compactCustomer ? "" : nameHtml}
+        ${escapeHtml(badge)}${completedBadge}${compactCustomer ? "" : nameHtml}
       </button>
     `);
   }
@@ -1927,6 +1928,7 @@ function createMarkerOverlay(marker: KakaoMapMarker, compactLead = false, compac
   // 아래 marker.grade 분기를 먼저 타서 등급 배지 안에 "신규" 텍스트만 남고 상호명이 통째로
   // 빠지는 문제가 있었습니다(2026-08-24 피드백: "3번째 사진에 신규라고만 마커가 있어서").
   if (marker.tone === "lead") {
+    const industryIcon = markerIndustryIcon(marker.industry);
     // 기거래처 근접 리드는 마커 바깥에 청록(cyan) 헤일로(halo) 링을 둘러 눈에 띄게 합니다
     // (2026-08-24 피드백: "기거래처 주변의 리드들은 별도의 뱃지가 있으면 가독성이 좋을 것 같네").
     // 처음엔 테두리 색을 앰버로 바꾸는 방식이었는데, 마커 채우기 색(등급별 보라/파랑/회색/초록)과
@@ -1938,12 +1940,12 @@ function createMarkerOverlay(marker: KakaoMapMarker, compactLead = false, compac
     const leadShapeStyle = marker.leadType === "new" ? "border-radius:5px;transform:rotate(45deg);" : "border-radius:999px;";
     if (compactLead) {
       return htmlToElement(`
-        <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}" style="cursor:pointer;${toneClass}width:24px;height:24px;padding:0;border:2px solid #ffffff;${leadShapeStyle}box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.28);"></button>
+        <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}" style="cursor:pointer;${toneClass}width:24px;height:24px;padding:0;border:2px solid #ffffff;${leadShapeStyle}box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.28);font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;">${industryIcon}</button>
       `);
     }
     return htmlToElement(`
       <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}" style="cursor:pointer;position:relative;${toneClass}width:24px;height:24px;border:2px solid #ffffff;border-radius:${marker.leadType === "new" ? "7px" : "999px"};padding:0;box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.24);font-size:10px;color:#ffffff;display:flex;align-items:center;justify-content:center;">
-        ◆${nameHtml}
+        ${industryIcon}${nameHtml}
       </button>
     `);
   }
