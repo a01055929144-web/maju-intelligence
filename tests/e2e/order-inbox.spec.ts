@@ -475,6 +475,8 @@ for (const width of [1440, 390]) for (const historyV2 of [false, true]) test(`CC
   const detail = historyV2 && width === 1440 ? page.getByRole("region", { name: "합성 품목 요청 매장 주문 상세" })
     : page.getByRole("dialog", { name: "합성 품목 요청 매장 주문 상세" });
   await expect(detail.getByText("매장 요청", { exact: true })).toHaveCount(1);
+  await detail.getByText("매장 요청", { exact: true }).scrollIntoViewIfNeeded();
+  await expect(detail.getByText("매장 요청", { exact: true })).toBeInViewport();
   for (const text of ["[대체 불가]", "작은 것으로 부탁", "대체하지 말아 주세요.", "합성 직원 메모"])
     await expect(detail).toContainText(text);
   await expect(detail).toContainText("3박스");
