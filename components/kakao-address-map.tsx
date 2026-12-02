@@ -12,6 +12,7 @@ import { planMarkers } from "@/domains/route/markers";
 import { loadGeocodeCache, saveGeocodeCache, type GeocodePoint } from "@/components/map/geocode-cache";
 import { approximateRoadAddress, isSameDistrict, placeKeywordForAddress } from "@/components/map/address-variants";
 import { customerMarkerLabel, isCompactCustomerLevel } from "@/components/map/customer-marker-label";
+import { markerNameLines, markerStatus } from "@/components/map/marker-html";
 import { APPROXIMATE_LOCATION_TITLE } from "@/domains/route/map-customer-notice";
 
 export type KakaoMapMarker = {
@@ -1841,12 +1842,16 @@ function createMarkerOverlay(marker: KakaoMapMarker, compactLead = false, compac
   // 2026-09-07 피드백("배송이완료되면 완료가 표시되었으면 해") 대응: 오늘 배송완료 기록이 있는
   // 거래처 마커 오른쪽 위에 작은 초록 체크 배지를 얹습니다. 마커 자체의 등급 색/모양은 그대로 두고
   // 배지만 덧붙여, "이 매장은 이미 오늘 방문·완료됐다"를 지도에서 바로 구분할 수 있게 합니다.
-  const completedBadge = marker.needsCheck
-    ? `<span style="position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 4px;border-radius:999px;background:#d97706;border:3px solid #ffffff;display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1;color:#ffffff;font-weight:900;box-shadow:0 4px 10px rgba(217,119,6,.4);">!</span>`
-    : marker.completed
-    ? `<span style="position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 4px;border-radius:999px;background:#047857;border:3px solid #ffffff;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;color:#ffffff;font-weight:900;box-shadow:0 4px 10px rgba(4,120,87,.4);">✓</span>`
+  const status = markerStatus(marker.needsCheck, marker.completed);
+  const completedBadge = status === "needs-check"
+    ? `<span style="position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:999px;background:#d97706;border:1px solid #ffffff;display:flex;align-items:center;justify-content:center;font-size:7px;line-height:1;color:#ffffff;font-weight:900;">!</span>`
+    : status === "complete"
+    ? `<span style="position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:999px;background:#047857;border:1px solid #ffffff;display:flex;align-items:center;justify-content:center;font-size:7px;line-height:1;color:#ffffff;font-weight:900;">✓</span>`
     : "";
   const completedTitleSuffix = marker.needsCheck ? " · 확인 필요(사진·메모는 저장됨, 주문 완료 안 됨)" : marker.completed ? " · 오늘 배송완료" : "";
+  const displayName = marker.displayName ?? marker.name;
+  const nameLines = markerNameLines(displayName).map(escapeHtml);
+  const nameHtml = nameLines.length ? `<span aria-hidden="true" style="position:absolute;top:26px;left:50%;transform:translateX(-50%);width:9ch;text-align:center;font-size:11px;font-weight:600;line-height:1.15;color:#334155;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff;">${nameLines.join("<br>")}</span>` : "";
 
   if (marker.tone === "origin") {
     return htmlToElement(`
@@ -1899,30 +1904,21 @@ function createMarkerOverlay(marker: KakaoMapMarker, compactLead = false, compac
     `);
   }
 
-  // CC-47-2b 거래처 상호명 알약: [배지(등급/차량번호/미)] 상호. 축소(level ≥ 7)면 배지만 원으로.
+  // CC29-18: 거래처는 24px 핀과 맨 글자 상호만. 축소(level ≥ 7)면 상호를 숨긴다.
   if (marker.tone === "customer" && marker.showName) {
-    const { badge, title } = customerMarkerLabel(marker);
-    const badgeHtml = escapeHtml(badge);
+    const { title } = customerMarkerLabel(marker);
     const titleHtml = `${escapeHtml(title)}${completedTitleSuffix}`;
-    if (compactCustomer) {
-      return htmlToElement(`
-        <button type="button" title="${titleHtml}" style="cursor:pointer;position:relative;${toneClass}width:26px;height:26px;border:2px solid #ffffff;border-radius:999px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(15,23,42,.22);font-size:11px;font-weight:900;padding:0;">
-          ${badgeHtml}${completedBadge}
-        </button>
-      `);
-    }
     return htmlToElement(`
-      <button type="button" title="${titleHtml}" style="cursor:pointer;position:relative;${toneClass}max-width:160px;border:2px solid #ffffff;border-radius:999px;padding:2px 9px 2px 2px;display:inline-flex;align-items:center;gap:5px;box-shadow:0 6px 14px rgba(15,23,42,.22);font-size:11px;font-weight:800;white-space:nowrap;">
-        <span style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 3px;border-radius:999px;background:rgba(255,255,255,.3);font-size:10px;font-weight:900;flex-shrink:0;">${badgeHtml}</span>
-        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(marker.displayName ?? marker.name)}</span>${completedBadge}
+      <button type="button" aria-label="${titleHtml}" title="${titleHtml}" style="cursor:pointer;position:relative;${toneClass}width:24px;height:24px;border:2px solid #ffffff;border-radius:999px;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(15,23,42,.24);font-size:10px;color:#ffffff;">
+        ●${completedBadge}${compactCustomer ? "" : nameHtml}
       </button>
     `);
   }
 
   if ((marker.tone === "customer" || marker.markerColor) && /^\d+$/.test(marker.label)) {
     return htmlToElement(`
-      <button type="button" title="${name}${completedTitleSuffix}" style="cursor:pointer;position:relative;${toneClass}width:30px;height:30px;border:2px solid #ffffff;border-radius:999px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(37,99,235,.30);font-size:12px;font-weight:900;">
-        ${label}${completedBadge}
+      <button type="button" aria-label="${name}${completedTitleSuffix}" title="${name}${completedTitleSuffix}" style="cursor:pointer;position:relative;${toneClass}width:24px;height:24px;border:2px solid #ffffff;border-radius:999px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(37,99,235,.28);font-size:10px;font-weight:900;">
+        ${label}${completedBadge}${nameHtml}
       </button>
     `);
   }
@@ -1942,23 +1938,12 @@ function createMarkerOverlay(marker: KakaoMapMarker, compactLead = false, compac
     const leadShapeStyle = marker.leadType === "new" ? "border-radius:5px;transform:rotate(45deg);" : "border-radius:999px;";
     if (compactLead) {
       return htmlToElement(`
-        <button type="button" title="${label} · ${name}${nearAnchorTitleSuffix}" style="cursor:pointer;${toneClass}width:14px;height:14px;padding:0;border:2px solid #ffffff;${leadShapeStyle}box-shadow:${nearAnchorHaloShadow}0 4px 10px rgba(15,23,42,.32);"></button>
+        <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}" style="cursor:pointer;${toneClass}width:24px;height:24px;padding:0;border:2px solid #ffffff;${leadShapeStyle}box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.28);"></button>
       `);
     }
-    const gradeBadge = marker.grade
-      ? `<span style="display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:999px;background:rgba(255,255,255,.3);font-size:9px;margin-right:5px;flex-shrink:0;">${escapeHtml(marker.grade)}</span>`
-      : "";
-    // 뱃지는 알약의 채우기 색과 무관하게 항상 또렷이 보이도록 흰 배경 원 안에 청록색 별을 넣습니다
-    // (기존엔 배경 없이 옅은 별만 있어 등급 배지처럼 색이 섞여 잘 안 보였습니다).
-    const nearAnchorBadge = marker.nearAnchor
-      ? `<span style="display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:999px;background:#ffffff;color:#0891b2;font-size:9px;margin-right:4px;flex-shrink:0;">★</span>`
-      : "";
-    const leadTypeBadge = marker.leadType
-      ? `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:16px;border-radius:${marker.leadType === "new" ? "4px" : "999px"};background:rgba(255,255,255,.92);color:${marker.markerColor || "#059669"};font-size:9px;margin-right:5px;padding:0 4px;flex-shrink:0;">${marker.leadType === "new" ? "N" : "S"}</span>`
-      : "";
     return htmlToElement(`
-      <button type="button" title="${label} · ${name}${nearAnchorTitleSuffix}" style="cursor:pointer;${toneClass}border:0;border-radius:${marker.leadType === "new" ? "8px" : "999px"};padding:6px 9px;box-shadow:0 8px 18px rgba(15,23,42,.22);font-size:11px;font-weight:800;white-space:nowrap;display:inline-flex;align-items:center;">
-        ${leadTypeBadge}${nearAnchorBadge}${gradeBadge}${label} · ${name}
+      <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}" style="cursor:pointer;position:relative;${toneClass}width:24px;height:24px;border:2px solid #ffffff;border-radius:${marker.leadType === "new" ? "7px" : "999px"};padding:0;box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.24);font-size:10px;color:#ffffff;display:flex;align-items:center;justify-content:center;">
+        ◆${nameHtml}
       </button>
     `);
   }
