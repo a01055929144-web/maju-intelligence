@@ -630,15 +630,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     <span className="block">{confirmingAfterCutoff ? "새 주문은 마감됐습니다. 이미 보낸 주문의 결과를 확인해 주세요." : cutoff.message}</span>
   </Notice></section>;
   const submitBlocked = infoMissing.length > 0 || !deliveryReady || !pricesReady || !store.canOrder || busy || !summary?.canSubmit || promotionBlocked || productCutoffBlocked || (cutoff?.open === false && !confirmingAfterCutoff);
-  const cartContent = <>
-    {data?.sharedCartEnabled && <section className="rounded border border-blue-200 bg-blue-50 p-2 text-sm" aria-label="공용 장바구니 안내">
+  const sharedCartNotice = data?.sharedCartEnabled && <section className="rounded border border-blue-200 bg-blue-50 p-2 text-sm" aria-label="공용 장바구니 안내">
       <p className="font-semibold">매장 구성원이 함께 쓰는 장바구니</p>
       <p className="text-xs text-slate-600">다른 구성원의 변경 사항을 15초마다 확인합니다.</p>
       {selected.some(line => sharedLines[line.key]?.updatedByName) && <ul className="mt-1 space-y-1">{selected.flatMap(line => {
         const shared = sharedLines[line.key];
         return shared?.updatedByName ? [<li className="text-xs" key={line.key}>{line.name} · {shared.updatedByName} · {relativeCartTime(shared.updatedAt)}</li>] : [];
       })}</ul>}
-    </section>}
+    </section>;
+  const cartContent = <>
+    {sharedCartNotice}
       <p className="text-sm text-slate-600">{store.companyName}{!deliveryReady ? ` · ${blockGuide.headline}` : deliveryDate ? ` · 배송 ${deliveryDate}` : ""}</p>
       {((mobileOrder && checkoutStep === "confirm") || (legacyMobileOrder && cartOpen)) && cutoffNotice}
       {pricesVisible && selected.some(line => promotionState(line)) && <Button variant="outline" className="min-h-[52px]" disabled={busy || loading}
@@ -680,6 +681,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         onClick={() => void submit()}>{busy ? "저장 중" : confirmingAfterCutoff || confirmingPromotion ? "이전 주문 결과 확인" : editing ? "수정 저장" : "후결제로 주문 신청"}</Button>
   </>;
   const mobileCart = <>
+    {sharedCartNotice}
     {existingLines}
     {existingLines && selected.length > 0 && <p className="text-sm font-semibold text-slate-600">새로 담는 품목</p>}
     {selected.length ? <ul className="divide-y rounded border bg-white px-3">{selected.map(line => <li className="space-y-2 py-3" key={line.key}>
