@@ -37,4 +37,5 @@ it("SQL 전 매출처는 기존 대표 연락처 저장만 열고 신규 연락�
   expect(html).toContain('value="합성 주소"');
   expect(html).not.toContain("행 추가");
   expect(html).not.toContain("연락처 메모");
+  expect(html).toContain("계산서 받을 이메일");
 });

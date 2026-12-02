@@ -18,6 +18,7 @@ describe("CX-166 매출처 기존 기본정보 저장", () => {
       monthlyRevenue: 10,
       phone: "010-1111-1111",
       region: "서울",
+      taxInvoiceEmail: "old-tax@example.test",
       visitCount: 3
     };
 
@@ -26,6 +27,7 @@ describe("CX-166 매출처 기존 기본정보 저장", () => {
       address: "바꾸면 안 되는 주소",
       businessNumber: "2222222222",
       representativeName: "새 대표자",
+      taxInvoiceEmail: "new-tax@example.test",
       contacts: [{ role: "대표", name: "새 담당자", phone: "010-2222-2222", email: "new@example.test", isPrimary: true }]
     })).toMatchObject({
       customerName: "기존 상호",
@@ -34,6 +36,7 @@ describe("CX-166 매출처 기존 기본정보 저장", () => {
       representativeName: "새 대표자",
       phone: "010-2222-2222",
       email: "new@example.test",
+      taxInvoiceEmail: "new-tax@example.test",
       deliveryManager: "가짜 담당자",
       deliveryVehicle: "가짜 차량",
       industry: "한식",
