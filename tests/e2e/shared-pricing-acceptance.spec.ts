@@ -201,8 +201,13 @@ for (const width of [1440, 390]) test(`CX-70 switches public document views at $
       lines: [{ displayName: "합성 새우", spec: "1kg", unit: "봉", brand: "", price: expired ? null : 29700, badge: "" }],
     },
     orderEntry: { available: !expired, member, ...(enabled ? { shopping: true, cartScope: "cx70-fixture", itemKeys: [expired ? null : itemKey] } : {}) },
+    orderFooter: { status: "available", items: [{ key: "delivery_weekdays", label: "배송 요일", value: "화·목 배송" }] },
   } }));
   await page.goto("/pricing-document#cx70");
+  const firstOrder = page.getByRole("region", { name: "받은 단가표 주문 요약" });
+  await expect(firstOrder).toContainText("합성 새우 29,700원");
+  await expect(firstOrder).toContainText("화·목 배송");
+  await expect(firstOrder.getByRole("button", { name: "이 단가로 바로 주문 시작", exact: true })).toBeVisible();
   const tabs = page.getByRole("navigation", { name: "공개 문서 보기" });
   await expect(tabs.getByRole("button", { name: "단가표 품목 1", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("29,700원", { exact: true }).filter({ visible: true })).toBeVisible();
