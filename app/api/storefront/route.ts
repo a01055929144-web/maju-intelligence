@@ -22,6 +22,7 @@ import { getStoreDeliveryEligibility,storeAddressVerificationEnabled } from "../
 import { deliveryEligibilityMessage } from "../../../domains/order/delivery-eligibility";
 import { DELIVERY_REASON_LABEL, deliveryDayState } from "../../../domains/order/order-rules";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { parseLineRequests, saveStoreLineRequests } from "@/application/storefront/save-line-requests";
 import { storeOrderErrorMessage } from "@/lib/pricing/store-order-error-message";
 import { readCustomerDeliveryInfo } from "@/lib/pricing/store-delivery-info-read";
 import { orderQuantityStepperEnabled } from "@/lib/order-quantity-stepper-feature";
@@ -228,6 +229,7 @@ export async function POST(request: NextRequest) {
             ? { mobileCommon: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", store.companyId) ? { mobileOrderPages: true } : {}),
         ...(orderMember && isFeatureEnabled("MOBILE_SHELL_V2", store.companyId) ? { mobileShellV2: true } : {}),
+        ...(orderMember && isFeatureEnabled("STORE_LINE_REQUESTS", store.companyId) ? { lineRequestsEnabled: true } : {}),
         ...(orderQuantityStepperEnabled(store.companyId) ? { quantityStepperEnabled: true } : {}),
         ...(orderMember && oneOrderPerDay ? { oneOrderPerDay: true } : {}),
         ...(memberManagement ? { memberManagement } : {}),
@@ -325,6 +327,18 @@ export async function PATCH(request: NextRequest) {
       { status: 500 },
     );
   }
+}
+
+// CC29-05 ②: 주문이 저장된 직후 품목 요청사항을 저장한다. 플래그가 꺼져 있거나 로그인한 매장 구성원이 아니면(토큰 링크) 건너뛴다.
+// 실패해도 주문은 이미 저장됐으므로 "failed" 로만 알려 화면이 "요청사항만 다시 저장"을 보여 준다.
+async function submitLineRequests(companyId: string, storeAccountId: string | undefined, result: unknown, raw: unknown): Promise<"saved" | "failed" | "none"> {
+  if (!storeAccountId || !isFeatureEnabled("STORE_LINE_REQUESTS", companyId)) return "none";
+  const requests = parseLineRequests(raw);
+  if (requests === null) return "failed";
+  const placed = result as { id?: unknown; revision?: unknown } | null;
+  if (!requests.length) return "none";
+  if (typeof placed?.id !== "string" || !Number.isSafeInteger(placed.revision)) return "failed";
+  return saveStoreLineRequests({ companyId, storeAccountId, orderId: placed.id, expectedRevision: Number(placed.revision), requests });
 }
 
 export async function PUT(request: NextRequest) {
@@ -444,7 +458,8 @@ export async function PUT(request: NextRequest) {
         : {scope:store,payload,snapshot:body.deliverySnapshot});
       if (member) await recordStoreActivity(store.companyId, member.storeAccountId, "order");
       const orderDocumentStatus = orderReceiptDraftEnabled(store.companyId) ? undefined : await syncStoreOrderSaleDocument(store.companyId, placed.result, member?.authUserId ?? null);
-      return NextResponse.json({ ...placed, ...(orderDocumentStatus ? { orderDocumentStatus } : {}) },
+      const lineRequests = await submitLineRequests(store.companyId, member?.storeAccountId, placed.result, body.lineRequests);
+      return NextResponse.json({ ...placed, ...(orderDocumentStatus ? { orderDocumentStatus } : {}), ...(lineRequests !== "none" ? { lineRequests } : {}) },
         { headers: { "Cache-Control": "no-store" } });
     }
     const result = await supabaseRequest<Record<string, unknown>>(
@@ -454,8 +469,9 @@ export async function PUT(request: NextRequest) {
       { method: "POST", body: JSON.stringify(payload) });
     if (member) await recordStoreActivity(store.companyId, member.storeAccountId, "order");
     const orderDocumentStatus = orderReceiptDraftEnabled(store.companyId) ? undefined : await syncStoreOrderSaleDocument(store.companyId, result, member?.authUserId ?? null);
+    const lineRequests = await submitLineRequests(store.companyId, member?.storeAccountId, result, body.lineRequests);
     return NextResponse.json(
-      { result, ...(orderDocumentStatus ? { orderDocumentStatus } : {}) },
+      { result, ...(orderDocumentStatus ? { orderDocumentStatus } : {}), ...(lineRequests !== "none" ? { lineRequests } : {}) },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

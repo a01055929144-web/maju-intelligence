@@ -36,6 +36,7 @@ import type { CatalogLine } from "@/domains/pricing/storefront-catalog";
 import { StoreOrderTable } from "./storefront/store-order-table";
 import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefront-cart-panel";
 import { StorefrontOrderHeader } from "./storefront/storefront-order-header";
+import { LineRequestField } from "./storefront/line-request-field";
 
 type Product = { key: string; productId: string; promotionId: string | null;
   name: string; category: string; brand: string; spec: string; unit: string;
@@ -76,6 +77,7 @@ type Response = { store: Store; orders: Order[]; preferences: Preference[]; oneO
   mobileOrderPages?: boolean;
   mobileShellV2?: boolean;
   quantityStepperEnabled?: boolean;
+  lineRequestsEnabled?: boolean;
   historyPage: number; historyHasMore: boolean; message?: string };
 const won = formatWon;
 /** CX-157: 같은 배송일 열린 주문에 합쳐진 결과. */
@@ -136,6 +138,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const skipCartSave = useRef(false);
   const [deliveryDate, setDeliveryDate] = useState("");
   const [memo, setMemo] = useState("");
+  // CC29-05 ②: 품목 요청사항(50자). 주문이 저장된 직후 서버가 저장하고, 실패하면 [요청사항만 다시 저장]으로 다시 시도한다.
+  const [lineMemos, setLineMemos] = useState<Record<string, string>>({});
+  const [pendingRequests, setPendingRequests] = useState<{ orderId: string; revision: number; requests: Array<{ productId: string; promotionId: string | null; memo: string }> } | null>(null);
   const [editing, setEditing] = useState<{ id: string; revision: number } | null>(null);
   const [productView, setProductView] = useState<"all" | "favorites" | "hidden" | "complete">("all");
   const [category, setCategory] = useState("전체");
@@ -450,6 +455,22 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     setMessage(`${edit ? "마감 전 주문을 수정합니다." : "지난 품목을 담았습니다."} 현재 가격을 다시 확인해 주세요.${
       missing ? ` 현재 문서에 없는 품목 ${missing}개는 담지 않았습니다.` : ""}`);
   }
+  function lineRequestsOf(lines: Product[]) {
+    return lines.flatMap((line) => (lineMemos[line.key]?.trim() ? [{ productId: line.productId, promotionId: line.promotionId, memo: lineMemos[line.key].trim() }] : []));
+  }
+  async function retryLineRequests() {
+    if (!pendingRequests || busy) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/storefront/line-requests", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, orderId: pendingRequests.orderId, expectedRevision: pendingRequests.revision, lineRequests: pendingRequests.requests }) });
+      const result = await response.json().catch(() => null) as { message?: string } | null;
+      if (!response.ok) throw new Error(result?.message || "요청사항을 저장하지 못했습니다.");
+      setPendingRequests(null);
+      setMessage("품목 요청사항을 저장했습니다.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "요청사항을 저장하지 못했습니다."); }
+    finally { setBusy(false); }
+  }
   async function submit() {
     if (submitting.current || !store || !deliveryReady || !pricesReady || !summary?.canSubmit || !deliveryDate || !store.canOrder) return;
     if (promotionBlocked) { setMessage("행사 잔량을 다시 확인하고 담은 수량을 조정해 주세요."); return; }
@@ -468,7 +489,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         body: JSON.stringify({ token, deliveryDate, memo, idempotencyKey: retryKey.current,
           orderId: editing?.id ?? null, expectedRevision: editing?.revision ?? null,
           lines: selected.map((line) => ({ productId: line.productId,
-            promotionId: line.promotionId, quantity: cart[line.key] })) }) });
+            promotionId: line.promotionId, quantity: cart[line.key] })),
+          ...(data?.lineRequestsEnabled ? { lineRequests: lineRequestsOf(selected) } : {}) }) });
       const result = await response.json() as { message?: string; orderDocumentStatus?: "confirmed" | "failed"; result?: { id?: string; merged?: boolean; previousLineCount?: number; lineCount?: number; reopened?: boolean } };
       const merged: MergeInfo | undefined = result.result?.merged ? { before: result.result.previousLineCount ?? 0, after: result.result.lineCount ?? 0, reopened: result.result.reopened === true } : undefined;
       if (!response.ok) {
@@ -479,6 +501,10 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         setCompletedOrder({ id: result.result?.id ?? "", deliveryDate, total: summary.knownTotal, merged });
         setCheckoutStep("complete");
       } else setTab("history");
+      const placedAs = result as { lineRequests?: "saved" | "failed"; result?: { id?: string; revision?: number } };
+      if (data?.lineRequestsEnabled && placedAs.lineRequests === "failed" && placedAs.result?.id && Number.isSafeInteger(placedAs.result.revision))
+        setPendingRequests({ orderId: placedAs.result.id, revision: Number(placedAs.result.revision), requests: lineRequestsOf(selected) });
+      setLineMemos({});
       retryKey.current = null; setCart({}); setEditing(null); setMemo("");
       setCartOpen(false);
       try {
@@ -520,7 +546,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     return state ? <StorefrontPromotionAvailability availability={state} unit={line.unit} busy={busy || loading}
       onRetry={retry ? () => void load(deliveryDate || undefined).catch(() => undefined) : undefined} /> : null;
   };
-  const messagePanel = message && <div role="status" className="mx-4 mt-3 space-y-2 rounded border p-3 text-sm"><p>{message}</p>
+  const messagePanel = (message || pendingRequests) && <div role="status" className="mx-4 mt-3 space-y-2 rounded border p-3 text-sm"><p>{message}</p>
+        {pendingRequests && <><p className="text-amber-800">주문은 저장됐지만 품목 요청사항은 저장하지 못했습니다.</p><Button variant="outline" className="min-h-[44px]" disabled={busy} onClick={() => void retryLineRequests()}>요청사항만 다시 저장</Button></>}
         {memberAccessChanged && <Button variant="outline" className="min-h-[44px]" disabled={busy || loading}
           onClick={() => void load(deliveryDate || undefined).catch(() => undefined)}>로그인 상태 다시 확인</Button>}
       </div>;
@@ -538,7 +565,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {existingLines && selected.length > 0 && <p className="text-xs font-semibold text-slate-600">새로 담는 품목</p>}
       <StorefrontCartLines lines={selected} quantities={cart} pricesVisible={pricesVisible} busy={busy} stepperEnabled={quantityStepperEnabled} cutoffPassed={productCutoffPassed} onStep={changeQuantity} onRemove={line => setQuantity(line, 0)}
         extra={line => <>{line.endsOn && deliveryDate && line.endsOn < deliveryDate && <span className="block text-xs text-amber-800">행사는 {monthDayLabel(line.endsOn)}까지라 이 배송일에는 행사가가 적용되지 않을 수 있습니다.</span>}
-          {line.productCutoff && <span className="block text-xs text-amber-800">{productCutoffLabel(line)}</span>}{promotionInfo(line)}</>} />
+          {line.productCutoff && <span className="block text-xs text-amber-800">{productCutoffLabel(line)}</span>}{promotionInfo(line)}
+          {data?.lineRequestsEnabled && !editing ? <LineRequestField disabled={busy} name={line.name} onChange={(next) => setLineMemos((current) => ({ ...current, [line.key]: next }))} value={lineMemos[line.key] ?? ""} /> : null}</>} />
       {data?.orders[0] && !editing && <Button className="min-h-11 w-full" variant="outline" disabled={busy || !store.canOrder || !pricesReady}
         onClick={() => fromOrder(data.orders[0], false)}>최근 주문 다시 담기</Button>}
       <label className="block text-sm">요청 사항<textarea disabled={busy} className="mt-1 w-full rounded border p-2 text-base md:text-sm" maxLength={500}
