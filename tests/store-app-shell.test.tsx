@@ -19,3 +19,16 @@ it("uses the shared mobile shell only while MOBILE_SHELL_V2 is enabled", () => {
   expect(enabled.match(/매장 본문/g)).toHaveLength(1);
   expect(render(false)).not.toContain("text-[15px]");
 });
+
+it("shows the four store mobile destinations including order history", () => {
+  const html = renderToStaticMarkup(
+    <StoreAppShell mobile={{ storeName: "합성 매장" }} mobileShellV2><p>매장 본문</p></StoreAppShell>,
+  );
+
+  expect(html).toContain(">홈<");
+  expect(html).toContain(">주문<");
+  expect(html).toContain(">주문 내역<");
+  expect(html).toContain(">내 매장<");
+  expect(html).not.toContain(">데이터<");
+  expect(html).toContain("/store?view=history");
+});
