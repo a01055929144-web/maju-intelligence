@@ -19,3 +19,27 @@ for (const width of [1440, 390]) test(`M2 지도 시트는 정류장과 리드�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath(`m2-leads-${width}.png`), fullPage: false });
 });
+
+for (const width of [1440, 390]) test(`매장 면적은 같은 결과를 평과 ㎡로 걸러 낸다 (${width}px)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/leads/permits?excludeExcluded=true", (route) => route.fulfill({ json: { leads: [
+    { address: "서울 합성로 1", businessName: "작은 합성 매장", id: "small", latitude: 37.5, longitude: 127, status: "미접촉", storeAreaSqm: 20 },
+    { address: "서울 합성로 2", businessName: "큰 합성 매장", id: "large", latitude: 37.51, longitude: 127.01, status: "미접촉", storeAreaSqm: 100 }
+  ] } }));
+
+  await page.goto("/mobile/map?fixture=m2&tab=new");
+  await page.getByText("매장 면적", { exact: true }).click();
+  const filter = page.getByTestId("store-area-range-filter");
+  await expect(filter.getByText("면적 정보 있는 매장 2곳 중")).toBeVisible();
+  await filter.getByLabel("최소 면적").evaluate((input: HTMLInputElement) => {
+    input.value = "2";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await expect(page.getByRole("button", { name: /작은 합성 매장/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /큰 합성 매장/ })).toHaveCount(1);
+  await filter.getByRole("button", { name: "㎡로 보기" }).click();
+  await expect(page.getByRole("button", { name: /큰 합성 매장/ })).toHaveCount(1);
+  if (width === 390) expect((await filter.getByLabel("최소 면적").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});

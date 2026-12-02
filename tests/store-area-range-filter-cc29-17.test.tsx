@@ -1,10 +1,18 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { StoreAreaRangeFilter } from "../components/map/store-area-range-filter";
+import fs from "node:fs";
 
 const noop = () => undefined;
 
 describe("StoreAreaRangeFilter markup", () => {
+  it("is shared by the mobile map and keeps the 44px touch target", () => {
+    const sheet = fs.readFileSync("components/mobile-map-sheet.tsx", "utf8");
+    const workspace = fs.readFileSync("components/mobile-sales-workspace.tsx", "utf8");
+    expect(sheet).toContain("<StoreAreaRangeFilter");
+    expect(sheet).toContain("min-h-11");
+    expect(workspace).toContain("matchesStoreAreaFilter(lead.storeAreaSqm, areaFilter)");
+  });
   it("pyeong ticks, current label, reset, edit and unit buttons, and the gray count line", () => {
     const html = renderToStaticMarkup(<StoreAreaRangeFilter knownCount={254} onChange={noop} onUnitChange={noop} unit="pyeong" value={{ minSqm: 66.12 }} />);
     for (const text of ["최소", "10평", "20평", "30평", "40평", "최대", "20평~", "↻ ㎡", "면적 정보 있는 매장 254곳 중"]) expect(html).toContain(text);

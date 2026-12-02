@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BottomSheet } from "@/components/ui/mobile";
 import type { SheetHeight } from "@/components/ui/mobile/bottom-sheet";
+import { StoreAreaRangeFilter } from "@/components/map/store-area-range-filter";
+import { formatStoreAreaFilterLabel, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 
 export type MobileMapSheetItem = {
   address?: string;
@@ -12,9 +14,14 @@ export type MobileMapSheetItem = {
   name: string;
 };
 
-export function MobileMapSheet({ filter, items, onFilterChange, onOpen, onSortChange, selectedId, sort }: {
+export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaCount, onAreaFilterChange, onAreaUnitChange, onFilterChange, onOpen, onSortChange, selectedId, sort }: {
+  areaFilter: StoreAreaFilter;
+  areaUnit: StoreAreaUnit;
   filter: "new" | "sales" | "reminder";
   items: readonly MobileMapSheetItem[];
+  knownAreaCount: number;
+  onAreaFilterChange(value: StoreAreaFilter): void;
+  onAreaUnitChange(value: StoreAreaUnit): void;
   onFilterChange(value: "new" | "sales" | "reminder"): void;
   onOpen(id: string): void;
   onSortChange(value: "sales" | "near"): void;
@@ -39,6 +46,12 @@ export function MobileMapSheet({ filter, items, onFilterChange, onOpen, onSortCh
         <button aria-pressed={sort === "near"} className="min-h-10 rounded-lg border text-xs font-semibold" onClick={() => onSortChange("near")} type="button">가까운 순</button>
         <button aria-pressed={sort === "sales"} className="min-h-10 rounded-lg border text-xs font-semibold" onClick={() => onSortChange("sales")} type="button">추천 순</button>
       </div>
+      <details className="mt-2 rounded-lg border p-2">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-1 text-sm font-semibold">
+          <span>매장 면적</span><span className="text-xs text-teal-700">{formatStoreAreaFilterLabel(areaFilter, areaUnit)}</span>
+        </summary>
+        <StoreAreaRangeFilter knownCount={knownAreaCount} onChange={onAreaFilterChange} onUnitChange={onAreaUnitChange} unit={areaUnit} value={areaFilter} />
+      </details>
       <div className="mt-3 space-y-2">
         {items.slice(0, limit).map((item) => (
           <button aria-current={item.id === selectedId ? "true" : undefined} className="min-h-14 w-full rounded-lg border px-3 text-left" key={item.id} onClick={() => onOpen(item.id)} type="button">
