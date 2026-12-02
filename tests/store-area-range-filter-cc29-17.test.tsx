@@ -14,8 +14,8 @@ describe("StoreAreaRangeFilter markup", () => {
     expect(workspace).toContain("matchesStoreAreaFilter(lead.storeAreaSqm, areaFilter)");
   });
 
-  it("opens the lead-list popover inward from the right edge", () => {
-    expect(fs.readFileSync("components/permit-leads-view.tsx", "utf8")).toContain('className="absolute right-0 z-30');
+  it("keeps the lead-list popover centered inside every viewport", () => {
+    expect(fs.readFileSync("components/permit-leads-view.tsx", "utf8")).toContain('className="fixed left-1/2 z-30');
   });
   it("pyeong ticks, current label, reset, edit and unit buttons, and the gray count line", () => {
     const html = renderToStaticMarkup(<StoreAreaRangeFilter knownCount={254} onChange={noop} onUnitChange={noop} unit="pyeong" value={{ minSqm: 66.12 }} />);
