@@ -431,3 +431,28 @@ for (const width of [1440, 390]) test(`CC29-08 delivery photo failures preserve 
     await page.screenshot({ path: info.outputPath(`cc29-08-photo-${state}-${width}.png`), fullPage: width !== 390 });
   }
 });
+
+for (const width of [1440, 390]) test(`CC29-08 receipt actions scroll clear of the store menu at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.route("**/api/store/order-delivery-photos?**", route => route.fulfill({ json: { photos: [] } }));
+  await page.goto("/store?fixture=s6-history&view=history");
+  await page.getByText("주문 상세", { exact: true }).click();
+  const receipt = page.getByRole("region", { name: "수령 확인", exact: true });
+  const action = receipt.getByRole("button", { name: "수량 다름", exact: true });
+  await action.focus();
+  await action.evaluate(element => element.scrollIntoView({ block: "end", behavior: "instant" }));
+  await expect(action).toBeInViewport();
+  if (width === 390) {
+    const menu = page.getByRole("navigation", { name: "매장 메뉴", exact: true });
+    await expect(menu).toBeVisible();
+    const buttonBox = (await action.boundingBox())!;
+    const menuBox = (await menu.boundingBox())!;
+    expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(menuBox.y);
+    expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.screenshot({ path: info.outputPath(`cc29-08-receipt-clearance-${width}.png`), fullPage: width !== 390 });
+  await action.click();
+  await expect(receipt.getByRole("textbox", { name: "수량 차이 내용" })).toBeVisible();
+  await expect(receipt.getByRole("button", { name: "사진과 메모 보내기" })).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
