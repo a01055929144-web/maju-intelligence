@@ -38,7 +38,7 @@
 
 ## 3-1. 끼워 넣기 (대표 12/02 09:16·09:24) — 지금 하던 PR 다음에 바로, 순서대로
 
-### CC29-17 매장 규모 필터 — **범위 슬라이더 하나 (평 ↔ ㎡ 전환)** · 09:24 대표: "정보가 많으면 복잡하니 부동산 앱 면적 필터처럼"
+### CC29-17 매장 규모 필터 — (09:27 Claude Code가 6단계 분류 도메인을 먼저 만듦 → **분류 표·칩은 쓰지 않음**. 브랜치 `claude/cc29-17-store-area`를 이어받아 min/max 범위로 바꿈. 경계 계산·옛 값 변환·단위 시험은 살려서 재사용) **범위 슬라이더 하나 (평 ↔ ㎡ 전환)** · 09:24 대표: "정보가 많으면 복잡하니 부동산 앱 면적 필터처럼"
 **문제**: 리드 목록은 15/40평 선택, 지도는 10/20/30평 + 스위치(`NEXT_PUBLIC_LEAD_STORE_AREA_ENABLED`, 운영에 없음 → 지도 규모 칩 "준비 중")로 따로 놂.
 **화면(이것만)** — 칩을 누르면 작은 팝오버:
 ```
@@ -56,7 +56,9 @@
 - 계산: 1평 = 3.3058㎡, 저장 `store_area_sqm`(㎡) 그대로, 경계는 최소 포함·최대 포함, ㎡ 경계값은 기존 `pyeongBoundaryToStoredSqm`. 판정에 반올림 값 안 씀.
 - **함수 한 곳**: `domains/lead/store-area.ts`에 `StoreAreaFilter = { minSqm?: number; maxSqm?: number }` · `matchesStoreAreaFilter` · `formatStoreAreaFilterLabel(filter, unit)` · `formatStoreArea(sqm, unit)`. 리드 목록(`getLeadSizeBucket` 15/40평 선택 상자)·PC 지도·모바일 지도 **모두 같은 팝오버 부품** `components/map/store-area-range-filter.tsx`(새).
 - 옛 값 호환(저장 필터·URL): `lte10`→~10평 · `lte20`→~20평 · `lte30`→~30평 · `gte30`→30평~ · `10to100`→10~100평(✎ 직접 입력 값으로). `StoreAreaRange`·`isStoreAreaInRange`는 지우지 말고 변환에만 사용.
-- **스위치 제거**: 지도 필터의 `LEAD_STORE_AREA_FEATURE_ENABLED` 게이트를 뺌(리드 목록처럼 항상). 상수는 다른 사용처 확인 후 그대로 둠.
+- **스위치 제거(09:3x 관제탑 확정)**: 화면 `NEXT_PUBLIC_LEAD_STORE_AREA_ENABLED`(지도 칩)와 서버 `LEAD_STORE_AREA_ENABLED` **둘 다** 뺌 — ① `app/api/leads/permits/route.ts` 면적 조건 ② `lib/store.ts` 리드 목록 서버 조건(8410줄 부근) ③ `lib/store.ts` 인허가 수집 때 `store_area_sqm` 쓰기(7162·7169·7177줄 부근, `storeAreaWriteFields(..., enabled)`는 항상 true로 호출). `lib/store.ts`는 **기존 줄 수정만**(새 함수 금지). 운영 DB에 칸은 이미 있음(`business_permit_leads.store_area_sqm`).
+- **데이터 현황(운영, 12/02 09:3x)**: 대표 회사 리드 14,070곳 중 면적 있는 곳 **254곳(1.8%)** — 쓰기 스위치가 꺼져 있어 수집 때 면적을 안 넣었기 때문. 스위치를 빼면 이후 수집분부터 채워짐. 기존 리드 채우기(백필)는 운영 데이터 변경이라 **이 PR에서 하지 않음** — 다음 정기 수집/재수집으로 채울지 대표 결정 후 관제탑이 진행.
+- 그래서 범위를 고르면 미확인 매장이 대부분 빠짐 → 팝오버 아래 작은 회색 한 줄 "면적 정보 있는 매장 n곳 중"(n = 현재 보이는 리드 중 면적 있는 수)만 표시. 다른 설명 없음.
 - 매장 카드·상세의 면적 표시: `18평` 한 줄(㎡ 단위 선택 중이면 `59㎡`). 괄호로 둘 다 쓰지 않음.
 - 390px: 팝오버 화면 폭 맞춤, 손잡이 터치 영역 44px.
 - 파일: `domains/lead/store-area.ts`, `domains/lead/map-filters.ts`, `components/map/store-area-range-filter.tsx`(새), `components/map/map-filter-popover.tsx`, `components/map/map-filters-bar.tsx`, `components/permit-leads-view.tsx`(규모 부분만), `components/sales-route-map-workspace.tsx`(규모 칩 부분만), 모바일 지도 필터.
