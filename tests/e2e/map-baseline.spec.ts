@@ -52,6 +52,26 @@ test("closed leads are hidden on the map unless asked for", async ({ page }) => 
   await expect(salesCount(page)).toHaveText(/영업 3/);
 });
 
+test("lead list sorts known store areas and keeps unknown areas last", async ({ page }) => {
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  const body = { leads: [
+    { ...lead("30000000-0000-4000-8000-000000000001", "중간 면적"), storeAreaSqm: 50 },
+    { ...lead("30000000-0000-4000-8000-000000000002", "면적 미확인"), storeAreaSqm: undefined },
+    { ...lead("30000000-0000-4000-8000-000000000003", "작은 면적"), storeAreaSqm: 20 }
+  ], salesRegionsConfigured: true };
+  await page.route(/\/api\/leads\/permits\?/, (route) => route.fulfill({ json: body }));
+  await page.goto("/map");
+  await page.getByRole("button", { name: "전체 리드" }).click();
+
+  const sort = page.getByLabel("정렬 기준");
+  await sort.selectOption("area");
+  const names = page.getByRole("button", { name: /^(작은 면적|중간 면적|면적 미확인)$/ });
+  await expect(names).toHaveText(["작은 면적", "중간 면적", "면적 미확인"]);
+
+  await page.getByRole("button", { name: "오름차순 (누르면 내림차순)" }).click();
+  await expect(names).toHaveText(["중간 면적", "작은 면적", "면적 미확인"]);
+});
+
 // CC-42a-2(M1): 거래처 1곳일 때 지도 위 안내는 거래처 원장이 있어야(sourceReady) 지도가 열려 CI 고정 데이터로는 못 본다 — 0곳은 기존 "거래처 원장 필요" 화면.
 // 안내 문구 규칙은 단위 테스트 tests/map-customer-notice.test.ts, 화면은 배포 뒤 컨트롤타워가 운영(제이에스리테일 1곳)에서 확인.
 test.fixme("거래처가 1곳이면 지도 위에 거래처 올리기 안내가 보인다 (거래처 원장 고정 데이터가 생기면 켠다)", () => {});
