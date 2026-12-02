@@ -426,6 +426,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     const order = sortBy === "price" ? a.unitPrice! - b.unitPrice! : a.name.localeCompare(b.name, "ko");
     return ascending ? order : -order;
   });
+  useEffect(() => {
+    if (query && category !== "전체" && visibleProducts.length === 0) setCategory("전체");
+  }, [category, query, visibleProducts.length]);
   const selected = store?.lines.filter((line) => (cart[line.key] ?? 0) > 0) ?? [];
   const productCutoffBlocked = selected.some(productCutoffPassed);
   let summary: ReturnType<typeof summarizeOrder> | null = null;

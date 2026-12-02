@@ -219,6 +219,10 @@ for (const width of [1440, 390]) {
     await expect(rows).toHaveCount(4);
     await categories.getByRole("button", { name: "농산", exact: true }).click();
     await expect(rows).toHaveCount(1); await expect(rows).toContainText("합성 채소");
+    await page.getByRole("searchbox", { name: "상품 검색" }).fill("합성 생선");
+    await expect(categories.getByRole("button", { name: "전체", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveCount(1); await expect(rows).toContainText("합성 생선");
+    await page.getByRole("searchbox", { name: "상품 검색" }).fill("");
     await categories.getByRole("button", { name: "미분류", exact: true }).click();
     await expect(rows).toHaveCount(1); await expect(rows).toContainText("합성 기타");
     await categories.getByRole("button", { name: "전체", exact: true }).click();
