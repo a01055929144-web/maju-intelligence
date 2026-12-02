@@ -54,16 +54,16 @@ export function SalesPartnerDirectory({ companyId = "", customers, partnerPagesV
     { key: "industry", label: "업종", value: (row) => row.source.industry, sortable: true, priority: 3 }
   ], []);
   const tabs = useMemo(() => ({
-    info: (row: Row) => partnerPagesV2 ? <PartnerProfileForm key={row.id} legacyCustomerSave onSave={async (value) => {
-      const saved = await patchCustomerProfile(companyId, row.source, value);
-      setSavedById((current) => ({ ...current, [row.id]: saved }));
-    }} value={{
-      displayName: row.displayName,
-      businessNumber: row.businessNumber,
-      representativeName: row.representativeName,
-      address: row.source.address,
-      contacts: [{ role: "대표", name: row.source.representativeName ?? "", phone: row.source.phone ?? "", email: row.source.email, isPrimary: true }]
-    }} /> : (
+    info: (row: Row) => partnerPagesV2 ? <div className="space-y-4"><PartnerProfileForm key={row.id} legacyCustomerSave onSave={async (value) => {
+        const saved = await patchCustomerProfile(companyId, row.source, value);
+        setSavedById((current) => ({ ...current, [row.id]: saved }));
+      }} value={{
+        displayName: row.displayName,
+        businessNumber: row.businessNumber,
+        representativeName: row.representativeName,
+        address: row.source.address,
+        contacts: [{ role: "대표", name: row.source.representativeName ?? "", phone: row.source.phone ?? "", email: row.source.email, isPrimary: true }]
+      }} /><SalesPartnerProfileLinks customerId={row.id} query={query} /></div> : (
       <div className="space-y-2 text-sm">
         <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[7rem_1fr]">
           <dt className="font-bold text-slate-500">주소</dt><dd>{row.source.address || "-"}</dd>
@@ -89,6 +89,10 @@ export function SalesPartnerDirectory({ companyId = "", customers, partnerPagesV
   const balancesAvailable = rows.some((row) => row.balance != null);
   const receivables = rows.filter((row) => (row.balance ?? 0) > 0).length;
   return <><div className="mb-3 flex justify-end"><Link className="maju-button-secondary inline-flex min-h-11 items-center px-3 text-sm" href={query("/partners/new-stores")}>새 매장 확인</Link></div><PartnerDirectory companyId={companyId} extraColumns={extraColumns} extraTabs={partnerPagesV2 ? [] : extraTabs} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
+}
+
+export function SalesPartnerProfileLinks({ customerId, query }: { customerId: string; query: (path: string, customerId?: string) => string }) {
+  return <div className="flex flex-wrap gap-2"><Link className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={query("/crm/timeline?section=history", customerId)}>영업 기록 열기</Link><Link className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={query("/map")}>지도에서 보기</Link></div>;
 }
 
 export function buildCustomerProfilePatch(source: SalesPartnerSource, value: PartnerProfileValue) {
