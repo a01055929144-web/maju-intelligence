@@ -47,11 +47,22 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
   })), [suppliers]);
   const tabs = useMemo(() => ({
     info: (row: PartnerRow & { supplier: ProductSupplierSummary }) => partnerPagesV2 ? (
-      <PartnerProfileForm key={row.id} value={{
+      <PartnerProfileForm key={row.id} legacySupplierSave onSave={async (value) => {
+        const contact = value.contacts?.[0];
+        const saved = await patchSupplierProfile(companyId, row.id, {
+          businessNumber: value.businessNumber,
+          representativeName: value.representativeName,
+          contactName: contact?.name,
+          contactPhone: contact?.phone,
+          contactEmail: contact?.email,
+          paymentTerms: value.paymentTerms,
+          memo: value.memo
+        });
+        setSuppliers((current) => current.map((item) => item.id === saved.id ? { ...item, ...saved } : item));
+      }} value={{
         displayName: row.displayName,
         businessNumber: row.businessNumber,
         representativeName: row.representativeName,
-        taxInvoiceEmail: row.supplier.contactEmail,
         paymentTerms: row.supplier.paymentTerms,
         memo: row.supplier.memo,
         contacts: [{ role: "담당자", name: row.supplier.contactName ?? "", phone: row.supplier.contactPhone ?? "", email: row.supplier.contactEmail, isPrimary: true }]
@@ -117,14 +128,7 @@ function SupplierProfileCard({
     setSaving(true);
     setMessage("");
     try {
-      const response = await fetch(`/api/product-suppliers/${supplier.id}`, {
-        body: JSON.stringify({ ...form, companyId: companyId || undefined }),
-        headers: { "Content-Type": "application/json" },
-        method: "PATCH"
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.message || "매입처 기본정보를 저장하지 못했습니다.");
-      onSaved(payload.supplier);
+      onSaved(await patchSupplierProfile(companyId, supplier.id, form));
       setMessage("저장했습니다.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "매입처 기본정보를 저장하지 못했습니다.");
@@ -186,6 +190,17 @@ function SupplierProfileCard({
       </form>
     </section>
   );
+}
+
+async function patchSupplierProfile(companyId: string, supplierId: string, body: object): Promise<ProductSupplierSummary> {
+  const response = await fetch(`/api/product-suppliers/${supplierId}`, {
+    body: JSON.stringify({ ...body, companyId: companyId || undefined }),
+    headers: { "Content-Type": "application/json" },
+    method: "PATCH"
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || "매입처 기본정보를 저장하지 못했습니다.");
+  return payload.supplier;
 }
 
 function ProfileField({ children, hint, label }: { children: React.ReactNode; hint?: string; label: string }) {
