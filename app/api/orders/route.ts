@@ -143,11 +143,12 @@ async function authorize(request: NextRequest, write: boolean, companyId?: strin
   const permissionsOn = process.env.ROLE_PERMISSIONS_ENABLED === "true";
   const canView = !customer || gateByPermission(customer, "orders_fulfillment", canManagePriceSheets(customer) || customer.workspaceRole === "sales", permissionsOn);
   const canConfirm = !customer || gateByPermission(customer, "orders_fulfillment", canManagePriceSheets(customer), permissionsOn);
+  const canViewAmounts = !customer || gateByPermission(customer, "cost_prices", true, permissionsOn);
   if (!canView || (write && !canConfirm))
     return NextResponse.json({ message: write ? "주문 확인 권한이 없습니다." : "주문을 볼 권한이 없습니다." }, { status: 403 });
   if (write && !customer)
     return NextResponse.json({ message: "고객사 계정으로 확인해 주세요." }, { status: 403 });
-  return { companyId: auth.companyId, customerSession: customer };
+  return { canViewAmounts, companyId: auth.companyId, customerSession: customer };
 }
 
 export async function GET(request: NextRequest) {
@@ -250,15 +251,13 @@ export async function GET(request: NextRequest) {
           orderedBy: order.ordered_by_member_id ? memberLabel.get(order.ordered_by_member_id) ?? "작성자 확인 필요" : "기존 링크 주문",
           deliveryDate: order.delivery_date,
           status: order.status,
-          knownTotal: order.known_total,
-          hasMarketPrice: order.has_market_price,
+          ...(auth.canViewAmounts ? { knownTotal: order.known_total, hasMarketPrice: order.has_market_price } : {}),
           requestMemo: order.request_memo,
           submittedAt: order.submitted_at,
           updatedAt: order.updated_at,
           revision: order.revision,
           ...(deliveryStatuses.has(order.id) ? { deliveryStatus: deliveryStatuses.get(order.id) } : {}),
-          supplyAmount: order.taxable_supply + order.exempt_supply,
-          taxAmount: order.tax_amount,
+          ...(auth.canViewAmounts ? { supplyAmount: order.taxable_supply + order.exempt_supply, taxAmount: order.tax_amount } : {}),
           ...(draftReceipt || erpEnabled ? {
              ...(draftReceipt ? { draftReceipt: true } : {}),
             orderDocument: document?.customer_id === order.customer_id
@@ -268,8 +267,9 @@ export async function GET(request: NextRequest) {
           ...(extras ? { needsReconfirm: extras.reconfirm.has(order.id), lineActivity: extras.lineActivity.get(order.id) ?? [], history: extras.history.get(order.id) ?? [] } : {}),
           lines: order.store_order_lines.map((line) => ({
             id: line.id, memo: line.line_memo ?? "", ...(lineRequestsEnabled ? { memoKind: line.memo_kind ?? null, memoTags: line.memo_tags ?? [] } : {}), name: line.product_name, spec: line.specification, unit: line.sales_unit,
-            quantity: line.quantity, unitPrice: line.unit_price, supply: line.supply_amount,
-            tax: line.tax_amount, total: line.total_amount, marketPrice: line.is_market_price,
+            quantity: line.quantity,
+            ...(auth.canViewAmounts ? { unitPrice: line.unit_price, supply: line.supply_amount,
+              tax: line.tax_amount, total: line.total_amount, marketPrice: line.is_market_price } : {}),
             promotion: Boolean(line.promotion_id),
           })),
         };
