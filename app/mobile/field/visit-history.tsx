@@ -1,0 +1,39 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type VisitRecord = { id: string; kind: string; capturedAt: string; countsAsVisit: boolean; photoCount: number };
+const labels: Record<string, string> = { visit: "방문", placement: "자료 비치", flyer: "전단지" };
+
+export function VisitHistoryList({ records }: { records: VisitRecord[] }) {
+  if (!records.length) return <p className="text-sm text-slate-600">아직 현장 기록이 없습니다.</p>;
+  return <ul className="space-y-2">{records.map((record) => <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm" key={record.id}>
+    <div><p className="font-semibold">{labels[record.kind] ?? "현장 기록"}</p><time dateTime={record.capturedAt}>{new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" }).format(new Date(record.capturedAt))}</time></div>
+    <span className="rounded-full border px-2 py-1 text-xs font-semibold">{record.countsAsVisit ? "방문 인정" : "방문 미인정"} · 사진 {record.photoCount}장</span>
+  </li>)}</ul>;
+}
+
+export function VisitHistory({ customerId, leadId }: { customerId?: string; leadId?: string }) {
+  const [records, setRecords] = useState<VisitRecord[] | null>(null);
+  const [error, setError] = useState(false);
+  const load = useCallback(async () => {
+    setError(false);
+    try {
+      const params = new URLSearchParams({ limit: "10" });
+      if (customerId) params.set("customerId", customerId);
+      if (leadId) params.set("leadId", leadId);
+      const response = await fetch(`/api/field-records?${params}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("history request failed");
+      const body = await response.json();
+      if (!Array.isArray(body.records)) throw new Error("history response invalid");
+      setRecords(body.records);
+    } catch { setError(true); }
+  }, [customerId, leadId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  return <section aria-label="최근 현장 기록" className="mobile-card space-y-3 rounded-xl border p-3">
+    <div className="flex items-center justify-between gap-2"><h2 className="font-bold">최근 현장 기록</h2><button className="mobile-secondary-action min-h-11 rounded-lg border px-3 text-sm font-semibold" onClick={() => void load()} type="button">새로고침</button></div>
+    {error ? <p className="text-sm text-rose-700" role="alert">기록을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.</p> : records ? <VisitHistoryList records={records} /> : <p className="text-sm text-slate-600" role="status">기록을 불러오는 중…</p>}
+  </section>;
+}
