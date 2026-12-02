@@ -107,9 +107,7 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   });
 
   const metrics = await openSharedOrder(page, context, orderToken, productName, () => { signedIn = true; });
-  await expect(page.getByRole("region", { name: "오늘 배송" })).toContainText("배송 중 · 1품목");
   const productStarted = performance.now();
-  await page.getByRole("button", { name: "주문하기", exact: true }).click();
   await expect(page.getByText(productName, { exact: true })).toBeVisible();
   expect(await page.getByText(productName, { exact: true }).evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
   metrics.productDisplayMs = Math.round(performance.now() - productStarted);
@@ -120,11 +118,11 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   metrics.quantityTotalMs = Math.round(performance.now() - quantityStarted);
   await page.screenshot({ path: info.outputPath("modern-order-products-390.png"), fullPage: true });
   await page.getByRole("button", { name: "매장 홈으로" }).click();
+  await expect(page.getByRole("region", { name: "오늘 배송" })).toContainText("배송 중 · 1품목");
   await page.getByRole("button", { name: "지난번이랑 똑같이 주문" }).click();
   await expect(page.getByTestId("order-dock-summary")).toContainText("1품목 · 합계 12,000원");
 
   await page.reload();
-  await page.getByRole("button", { name: "주문하기", exact: true }).click();
   await page.getByRole("button", { name: "장바구니", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "장바구니" })).toContainText("합성 양파");
   await page.getByRole("button", { name: "주문 확인으로" }).click();
@@ -184,7 +182,6 @@ test("PC store order uses the existing confirmation step", async ({ page, contex
 
   const metrics = await openSharedOrder(page, context, orderToken, productName, () => { signedIn = true; });
   const productStarted = performance.now();
-  await page.getByRole("button", { name: "주문하기", exact: true }).click();
   const table = page.getByRole("table");
   const name = table.getByText(productName, { exact: true });
   await expect(name).toBeVisible();
