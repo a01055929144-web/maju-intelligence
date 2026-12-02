@@ -84,6 +84,11 @@ begin
         or jsonb_typeof(item.value) <> 'boolean'
   ) then raise exception 'invalid_overrides'; end if;
 
+  -- 대표 수 판정과 변경을 회사 단위로 직렬화한다. 서로 다른 대표 행을 동시에
+  -- 강등해도 두 트랜잭션이 각각 상대를 대표로 보는 write skew를 막는다.
+  perform 1 from public.companies where id = p_company_id for update;
+  if not found then raise exception 'company_not_found'; end if;
+
   select coalesce(permission_role, case when role = 'owner' then 'owner' when role = 'manager' then 'manager' else 'staff' end)
     into v_actor_role
     from public.company_members

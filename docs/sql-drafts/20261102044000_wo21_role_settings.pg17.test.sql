@@ -95,6 +95,58 @@ end $$;
 
 commit;
 
+-- 서로 다른 두 대표가 겹쳐 자신을 강등해도 회사 잠금이 판정과 변경을 직렬화한다.
+insert into public.app_users(id,name) values ('20000000-0000-4000-8000-000000000007','공동 대표');
+insert into public.company_members(company_id,user_id,role,permission_role,duties)
+values ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000007','owner','owner',array['sales','delivery']);
+
+select dblink_connect('wo21_demote_a', 'dbname=' || current_database());
+select dblink_connect('wo21_demote_b', 'dbname=' || current_database());
+select dblink_exec('wo21_demote_a', 'begin');
+select dblink_exec('wo21_demote_b', 'begin');
+select dblink_send_query('wo21_demote_a', $sql$
+  select public.apply_role_settings_batch_v1(
+    '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+    array['20000000-0000-4000-8000-000000000001'::uuid], 'manager', '{}'::jsonb
+  )$sql$);
+select pg_sleep(0.2);
+select * from dblink_get_result('wo21_demote_a') as result(value text);
+select dblink_send_query('wo21_demote_b', $sql$
+  select public.apply_role_settings_batch_v1(
+    '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000007',
+    array['20000000-0000-4000-8000-000000000007'::uuid], 'manager', '{}'::jsonb
+  )$sql$);
+select pg_sleep(0.2);
+do $$ begin
+  if dblink_is_busy('wo21_demote_b') <> 1 then raise exception 'owner_demotions_not_serialized'; end if;
+end $$;
+select dblink_exec('wo21_demote_a', 'commit');
+do $$ begin
+  begin
+    perform value from dblink_get_result('wo21_demote_b') as result(value text);
+    raise exception 'second_owner_demotion_accepted';
+  exception when others then
+    if sqlerrm = 'second_owner_demotion_accepted' or sqlerrm not like '%minimum_owner_required%' then raise; end if;
+  end;
+end $$;
+select dblink_exec('wo21_demote_b', 'rollback');
+select dblink_disconnect('wo21_demote_a');
+select dblink_disconnect('wo21_demote_b');
+do $$ begin
+  if (select count(*) from public.company_members
+       where company_id='10000000-0000-4000-8000-000000000001' and status='active'
+         and coalesce(permission_role, role)='owner') <> 1
+  then raise exception 'concurrent_owner_demotions_removed_last_owner'; end if;
+end $$;
+
+-- 뒤쪽 down 증거 시험은 기존 fixture 수를 유지한다.
+delete from public.admin_audit_logs
+ where action='role_settings_batch_applied' and target_id='20000000-0000-4000-8000-000000000001';
+update public.company_members set permission_group_key='owner', permission_role='owner', role='owner', duties=array['sales','delivery']
+ where company_id='10000000-0000-4000-8000-000000000001' and user_id='20000000-0000-4000-8000-000000000001';
+delete from public.company_members where user_id='20000000-0000-4000-8000-000000000007';
+delete from public.app_users where id='20000000-0000-4000-8000-000000000007';
+
 -- 설정·권한·감사 증거가 있으면 down은 거부하고 스키마와 증거를 그대로 둔다.
 \set ON_ERROR_STOP off
 \ir 20261102044000_wo21_role_settings.down.sql
