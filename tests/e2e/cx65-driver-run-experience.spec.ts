@@ -169,8 +169,8 @@ for (const width of [1440, 390]) {
 
     await expect(page.getByText("서울특별시 강남구 테헤란로 1 2층 주방 앞")).toBeVisible();
     await expect(page.getByText("후문 냉장고 옆").first()).toBeVisible();
-    await expect(page.getByText("010-1234-0001")).toHaveCount(0);
-    await page.getByRole("button", { name: "거래처에 전화" }).click();
+    await expect(page.getByText("010-1234-0001")).toBeVisible();
+    await page.getByRole("button", { name: "010-1234-0001" }).click();
     expect(telRequested).toBe(true);
     await expect(page.getByText("출입 비밀번호")).toBeVisible();
     await expect(page.getByText("후문 도착 전에 연락해 주세요.")).toBeVisible();
