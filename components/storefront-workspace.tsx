@@ -29,7 +29,6 @@ import { SearchInput } from "./ui/search-input";
 import { EmptyState, LoadingState } from "./ui/state";
 import { QuantityStepButton } from "./ui/quantity-step-button";
 import { publicSalesPriceDirection, type SalesPriceDirection } from "@/domains/pricing/storefront-price-direction";
-import { splitCategory } from "@/domains/pricing/product-category";
 import { DELIVERY_CONFIRMATION_NOTICE } from "../domains/order/delivery-confirmation";
 import { deliveryBlockGuide, deliveryEligibilityMessage } from "../domains/order/delivery-eligibility";
 import { storeOrderStatusLabel } from "../domains/order/store-order-status";
@@ -39,6 +38,8 @@ import { StoreOrderTable } from "./storefront/store-order-table";
 import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefront-cart-panel";
 import { StorefrontOrderHeader } from "./storefront/storefront-order-header";
 import { LineRequestField } from "./storefront/line-request-field";
+
+const topCategory = (value?: string | null) => (value ?? "").split(">")[0]?.trim() || "미분류";
 
 type Product = { key: string; productId: string; promotionId: string | null;
   name: string; category: string; brand: string; spec: string; unit: string;
@@ -405,7 +406,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   };
   const preferences = new Map(data?.preferences.map((item) => [item.productId, item]) ?? []);
   const recentOrders = data?.orders.slice(0, 5) ?? [];
-  const categories = Array.from(new Set(store?.lines.map((line) => splitCategory(line.category)[0] || "미분류") ?? [])).sort((a, b) => a.localeCompare(b, "ko"));
+  const categories = Array.from(new Set(store?.lines.map((line) => topCategory(line.category)) ?? [])).sort((a, b) => a.localeCompare(b, "ko"));
   const hasPriceDirections = pricesReady && Boolean(store?.priceAvailable && store.lines.some(line => publicSalesPriceDirection(line.salesPriceDirection)));
   const changedPrices = hasPriceDirections ? store?.lines.filter((line) => !preferences.get(line.productId)?.isHidden &&
     (line.salesPriceDirection === "up" || line.salesPriceDirection === "down")) ?? [] : [];
@@ -416,7 +417,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       productView === "favorites" ? preference?.isFavorite === true && !preference.isHidden :
         !preference?.isHidden || (cart[line.key] ?? 0) > 0;
     const matchesQuery = catalogMode || !query || [line.name, line.brand, line.spec, line.unit].some(value => value.toLocaleLowerCase("ko-KR").includes(query));
-    return matchesView && matchesQuery && (!catalogMode || shownIds.includes(line.productId)) && (category === "전체" || (splitCategory(line.category)[0] || "미분류") === category) &&
+    return matchesView && matchesQuery && (!catalogMode || shownIds.includes(line.productId)) && (category === "전체" || topCategory(line.category) === category) &&
       (!priceChangesOnly || line.salesPriceDirection === "up" || line.salesPriceDirection === "down");
   }) ?? []).sort((a, b) => {
     if (sortBy === "price" && (a.unitPrice === null || b.unitPrice === null)) {
