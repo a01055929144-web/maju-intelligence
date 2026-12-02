@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isId } from "@/domains/pricing/document";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { readStorefront } from "@/lib/pricing/storefront";
-import { getStoreOrderMemberContext } from "@/lib/store/07-store-member-context";
+import { getStoreOrderMemberContextForCompany } from "@/lib/store/07-store-member-context";
 import { supabaseRequest } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ async function scope(token: unknown) {
   if (typeof token !== "string" || token.length > 200) return null;
   const store = await readStorefront(token);
   if (!store || !isFeatureEnabled("STORE_SHARED_CART", store.companyId)) return null;
-  const member = await getStoreOrderMemberContext({ companyId: store.companyId, customerId: store.customerId });
+  const member = await getStoreOrderMemberContextForCompany(store.companyId);
   if (!member || member.status !== "active" || member.companyId !== store.companyId || member.customerId !== store.customerId ||
     !isId(member.storeAccountId) || !isId(member.authUserId) || !["owner", "manager", "staff"].includes(member.role)) return null;
   return { store, member };

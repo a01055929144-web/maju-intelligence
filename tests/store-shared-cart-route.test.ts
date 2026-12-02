@@ -2,7 +2,7 @@ vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ db: vi.fn(), read: vi.fn(), member: vi.fn() }));
 vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.db }));
 vi.mock("@/lib/pricing/storefront", () => ({ readStorefront: mocks.read }));
-vi.mock("@/lib/store/07-store-member-context", () => ({ getStoreOrderMemberContext: mocks.member }));
+vi.mock("@/lib/store/07-store-member-context", () => ({ getStoreOrderMemberContextForCompany: mocks.member }));
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
