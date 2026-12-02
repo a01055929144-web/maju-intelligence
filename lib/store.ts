@@ -8676,14 +8676,6 @@ export async function getAppUserMobilePhone(userId: string): Promise<string> {
   return /^01[016789]\d{7,8}$/.test(digits) ? digits.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") : "";
 }
 
-export async function getAppUserLoginMethods(userId: string): Promise<{ kakao: boolean; loginId: string; password: boolean }> {
-  if (!isProductionStoreConfigured() || !userId) return { kakao: false, loginId: "", password: false };
-  const rows = await supabaseRequest<Array<{ kakao_user_id: string | null; login_id: string | null; password_hash: string | null }>>(
-    `app_users?select=kakao_user_id,login_id,password_hash&id=eq.${encodeURIComponent(userId)}&limit=1`
-  ).catch(() => []);
-  return { kakao: Boolean(rows[0]?.kakao_user_id), loginId: rows[0]?.login_id || "", password: Boolean(rows[0]?.password_hash) };
-}
-
 /** 잘못 남긴 컨택 기록을 '취소됨'으로 표시하고(삭제하지 않음) 리드의 최근 연락 요약을 다시 계산합니다. */
 export async function voidLeadAction(companyId: string, actionId: string, actor: string, reason: string) {
   const rows = await supabaseRequest<Array<{ lead_id: string | null; voided: boolean }>>("rpc/void_lead_action_v1", {
