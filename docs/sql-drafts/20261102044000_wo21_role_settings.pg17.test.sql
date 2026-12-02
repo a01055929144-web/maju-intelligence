@@ -104,13 +104,14 @@ select dblink_connect('wo21_demote_a', 'dbname=' || current_database());
 select dblink_connect('wo21_demote_b', 'dbname=' || current_database());
 select dblink_exec('wo21_demote_a', 'begin');
 select dblink_exec('wo21_demote_b', 'begin');
-select dblink_send_query('wo21_demote_a', $sql$
-  select public.apply_role_settings_batch_v1(
-    '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
-    array['20000000-0000-4000-8000-000000000001'::uuid], 'manager', '{}'::jsonb
-  )$sql$);
-select pg_sleep(0.2);
-select * from dblink_get_result('wo21_demote_a') as result(value text);
+select dblink_exec('wo21_demote_a', $sql$
+  do $remote$ begin
+    perform public.apply_role_settings_batch_v1(
+      '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+      array['20000000-0000-4000-8000-000000000001'::uuid], 'manager', '{}'::jsonb
+    );
+  end $remote$
+$sql$);
 select dblink_send_query('wo21_demote_b', $sql$
   select public.apply_role_settings_batch_v1(
     '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000007',
