@@ -1,3 +1,4 @@
+import { monthDayLabel, weekdayLabel } from "../../domains/order/order-rules";
 import { expect, test } from "@playwright/test";
 
 test("CC29-06 active members share cart changes and resolve conflicts", async ({ page }) => {
@@ -52,6 +53,7 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
     display: { columns: 1, promoLayout: "table", info: [], productWidth: 65, priceIncludesTax: true },
     lines: [lineFromCatalog({ id: productId, name: "합성 품목", displayName: "합성 품목", brand: "", spec: "1kg", unit: "봉", price: 1000, taxType })] };
   const document = publicDocumentOutput({ id: "version", documentId: "document", version: 1, revision: 1, publishedAt: "2026-11-08T00:00:00Z", content, unavailablePromotions: [] });
+  const metrics = { scope: "synthetic-ui-mocked-api-and-oauth", width, role, kind, publicLinkMs: 0, productDisplayMs: 0, searchMs: 0, quantityTotalMs: 0, loginMs: 0 };
   let signedIn = false, revoked = false, accepted = 0, orderAttempts = 0, costRequests = 0, lostResponse = false;
   let deliveryConfigured = false, failDeliveryRefresh = true;
   const orderSnapshot = { id: "synthetic-order", deliveryDate, status: "submitted", knownTotal: unitPrice, requestMemo: "", marketPricePending: false,
@@ -102,12 +104,14 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
     }
     return route.fulfill({ json: { store: { title: "합성 매장 주문", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 주소", version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: deliveryConfigured, deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0,1,2,3,4,5,6] }, nextDeliveryDate: deliveryConfigured ? deliveryDate : null, selectedDeliveryDate: deliveryDate, notice: "", marketPriceNotice: "",
       policy: { weekdays: deliveryConfigured ? [0,1,2,3,4,5,6] : [], holidays: [], cutoffDaysBefore: 0, cutoffTime: "22:00", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
-      lines: [{ key: `${productId}:`, productId, promotionId: null, name: "합성 품목", category: "", brand: "", spec: "1kg", unit: "봉", badge: "", taxType, unitPrice, priceIncludesTax: true, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
+      lines: [{ key: `${productId}:`, productId, promotionId: null, name: "합성 품목", category: "농산", brand: "", spec: "1kg", unit: "봉", badge: "", taxType, unitPrice, priceIncludesTax: true, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
       ...(!signedIn || revoked ? { memberLogin: { enabled: true, companyId, storeAccountId: accountId } } : {}),
       orders: Array.from(saved.values()), preferences: [], historyPage: 1, historyHasMore: false } });
   });
+  const publicLinkStarted = performance.now();
   await page.goto("/pricing-document#synthetic-document-token");
   await expect(page.getByRole("checkbox")).toBeVisible(); expect(accepted).toBe(0);
+  metrics.publicLinkMs = Math.round(performance.now() - publicLinkStarted);
   await page.getByRole("checkbox").check(); await page.getByRole("button", { name: "문서 수락 요청", exact: true }).click();
   await page.getByRole("link", { name: "주문 화면 열기", exact: true }).click();
   await expect(page).toHaveURL(/\/store#synthetic-order-token$/); expect(orderAttempts).toBe(0);
@@ -117,9 +121,17 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   // Even server-rendered cost privileges must stay isolated from a bearer order link.
   await page.goto(`/store?fixture=store-cost-${role}#synthetic-order-token`);
   await expect(page.getByRole("button", { name: "원가관리", exact: true })).toHaveCount(0);
+  const productStarted = performance.now();
   await page.getByRole("button", { name: "주문하기", exact: true }).click();
   if (width === 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
-  await page.getByRole("button", { name: "합성 품목 수량 늘리기", exact: true }).click();
+  const increase = page.getByRole("button", { name: "합성 품목 수량 늘리기", exact: true });
+  await expect(increase).toBeVisible();
+  metrics.productDisplayMs = Math.round(performance.now() - productStarted);
+  const quantityStarted = performance.now();
+  await increase.click();
+  await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveText("1");
+  await expect(page.getByText(`확정된 품목 합계 ${unitPrice.toLocaleString("ko-KR")}원`, { exact: true })).toBeVisible();
+  metrics.quantityTotalMs = Math.round(performance.now() - quantityStarted);
   const deliveryGuide = page.getByRole("region", { name: "배송 요일 설정 안내", exact: true });
   await expect(deliveryGuide).toContainText("배송 권역의 가능 요일이 설정되지 않았습니다.");
   const refreshDelivery = page.getByRole("button", { name: "배송 설정 다시 확인", exact: true });
@@ -135,10 +147,12 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   await expect(page.getByRole("button", { name: "후결제로 주문 신청", exact: true })).toBeDisabled();
   await refreshDelivery.click();
   await expect(refreshDelivery).toHaveCount(0);
+  await expect(page.getByTestId("delivery-date")).toHaveText(`${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)})`);
   await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveText("1");
   expect(orderAttempts).toBe(0);
   await page.getByRole("button", { name: "후결제로 주문 신청", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "매장 구성원으로 로그인" })).toBeVisible();
+  const loginStarted = performance.now();
   const popupPromise = context.waitForEvent("page");
   await page.getByRole("button", { name: "카카오로 매장 로그인", exact: true }).click();
   const popup = await popupPromise;
@@ -146,6 +160,21 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   await expect(page).toHaveURL(new RegExp(`/store\\?fixture=store-cost-${role}#synthetic-order-token$`));
   await page.getByRole("button", { name: "로그인 상태 다시 확인", exact: true }).click();
   await expect(page.getByRole("button", { name: "카카오로 매장 로그인", exact: true })).toHaveCount(0);
+  metrics.loginMs = Math.round(performance.now() - loginStarted);
+  const categories = page.getByRole("group", { name: "품목 대분류", exact: true });
+  await categories.getByRole("button", { name: "농산", exact: true }).click();
+  await expect(categories.getByRole("button", { name: "농산", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(increase).toBeVisible();
+  const search = page.getByLabel("상품 검색", { exact: true });
+  await search.fill("존재하지않는합성품목");
+  await expect(increase).toHaveCount(0);
+  const searchStarted = performance.now();
+  await search.fill("합성 품목");
+  await expect(increase).toBeVisible();
+  metrics.searchMs = Math.round(performance.now() - searchStarted);
+
+  await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveText("1");
+  await expect(page.getByText(`확정된 품목 합계 ${unitPrice.toLocaleString("ko-KR")}원`, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "후결제로 주문 신청", exact: true }).click();
   await expect(page.getByRole("button", { name: "저장 중", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "합성 품목 수량 늘리기", exact: true })).toBeDisabled();
@@ -172,6 +201,7 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   await expect(history).toContainText(`${unitPrice.toLocaleString("ko-KR")}원`);
   expect(document.lines[0].price).toBe(unitPrice);
   expect(Array.from(saved.values())[0]).toEqual(orderSnapshot);
+  await page.screenshot({ path: info.outputPath(`first-order-history-${kind}-${role}-${width}.png`), fullPage: true });
   await page.getByRole("button", { name: "다시 담기", exact: true }).click();
   await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveText("1");
   revoked = true;
@@ -189,6 +219,8 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   await expect(page.getByRole("button", { name: "원가관리", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "엑셀 원가 업로드", exact: true })).toHaveCount(0);
   expect(costRequests).toBe(0);
+  console.log("FIRST_ORDER_METRICS " + JSON.stringify(metrics));
+  await info.attach("first-order-metrics.json", { body: JSON.stringify(metrics), contentType: "application/json" });
 });
 
 test("CX-47 mobile order shows the shared cart sheet and preserves quantity", async ({ page }, info) => {
