@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PermitLeadType } from "@/domains/lead/map-filters";
-import type { StoreAreaRange } from "@/domains/lead/store-area";
+import { hasStoreAreaFilter, type StoreAreaFilter } from "@/domains/lead/store-area";
 import type { MapFilterPresetFilters } from "@/lib/map-filter-presets";
 
 // M3b: 지도 리드 필터 상태와 저장 필터(프리셋)를 한 곳에. 계산은 domains/lead/map-filters.ts, 화면은 map-filters-bar.tsx.
@@ -24,7 +24,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
   const mapFilterPopRef = useRef<HTMLDivElement>(null);
   const [mapLeadIndustryFilter, setMapLeadIndustryFilter] = useState("");
   const [mapLeadStageFilter, setMapLeadStageFilter] = useState("");
-  const [mapLeadAreaRange, setMapLeadAreaRange] = useState<StoreAreaRange | "">("");
+  const [mapLeadAreaRange, setMapLeadAreaRange] = useState<StoreAreaFilter>({});
   const [mapLeadReminderOnly, setMapLeadReminderOnly] = useState(false);
   const [mapLeadTypeFilter, setMapLeadTypeFilter] = useState<"all" | PermitLeadType>(initialLeadType);
   const [mapLeadOpenDateStart, setMapLeadOpenDateStart] = useState("");
@@ -52,7 +52,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
     setMapLeadTypeFilter("all");
     setMapLeadIndustryFilter("");
     setMapLeadStageFilter("");
-    setMapLeadAreaRange("");
+    setMapLeadAreaRange({});
     setMapLeadReminderOnly(false);
     setMapLeadRegionSigungu("");
     setMapLeadRegionDong("");
@@ -62,7 +62,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
     setMapLeadOpenDateEndDraft("");
   }, []);
 
-  const leadFiltersActive = mapLeadTypeFilter !== "all" || Boolean(mapLeadIndustryFilter || mapLeadStageFilter || mapLeadAreaRange || mapLeadReminderOnly || mapLeadOpenDateStart || mapLeadOpenDateEnd || mapLeadRegionSigungu || mapLeadRegionDong);
+  const leadFiltersActive = mapLeadTypeFilter !== "all" || Boolean(mapLeadIndustryFilter || mapLeadStageFilter || hasStoreAreaFilter(mapLeadAreaRange) || mapLeadReminderOnly || mapLeadOpenDateStart || mapLeadOpenDateEnd || mapLeadRegionSigungu || mapLeadRegionDong);
 
   const loadMapFilterPresets = useCallback(async () => {
     const response = await fetch("/api/map/filter-presets", { cache: "no-store" });
