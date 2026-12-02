@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomSheet } from "../ui/mobile/bottom-sheet";
 import { Button } from "../ui/button";
 
@@ -13,6 +13,11 @@ export function OrderListDetail({ audience, list, detail, title, onClose }: {
   onClose: () => void;
 }) {
   const [mobile, setMobile] = useState(false);
+  const listFocus = useRef<HTMLElement | null>(null);
+  const close = () => {
+    onClose();
+    if (listFocus.current?.isConnected) listFocus.current.focus();
+  };
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
     const update = () => setMobile(media.matches);
@@ -21,11 +26,11 @@ export function OrderListDetail({ audience, list, detail, title, onClose }: {
     return () => media.removeEventListener("change", update);
   }, []);
   return <div className={detail ? "grid min-w-0 gap-4 md:grid-cols-2" : "min-w-0"} data-order-audience={audience}>
-    <div className="min-w-0">{list}</div>
+    <div className="min-w-0" onFocusCapture={event => { if (event.target instanceof HTMLElement) listFocus.current = event.target; }}>{list}</div>
     {detail ? mobile
-      ? <BottomSheet onClose={onClose} title={title}>{detail}</BottomSheet>
-      : <section aria-label={title} className="maju-section-card min-w-0 self-start space-y-3" onKeyDown={event => { if (event.key === "Escape") onClose(); }}>
-          <div className="flex items-center justify-between gap-2"><h2 className="font-bold">{title}</h2><Button className="min-h-11" onClick={onClose} variant="outline">닫기</Button></div>
+      ? <BottomSheet onClose={close} title={title}>{detail}</BottomSheet>
+      : <section aria-label={title} className="maju-section-card min-w-0 self-start space-y-3" onKeyDown={event => { if (event.key === "Escape") close(); }}>
+          <div className="flex items-center justify-between gap-2"><h2 className="font-bold">{title}</h2><Button className="min-h-11" onClick={close} variant="outline">닫기</Button></div>
           {detail}
         </section>
       : null}
