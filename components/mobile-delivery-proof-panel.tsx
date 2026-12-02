@@ -203,7 +203,7 @@ export function MobileDeliveryProofPanel({
   const deliveryProofAttachments = useMemo(() => attachments.filter((item) => item.attachmentType === "delivery_proof"), [attachments]);
   const deliveryNotes = useMemo(() => notes.filter((item) => item.noteType === "delivery" || item.noteType === "delivery_message"), [notes]);
 
-  async function refreshOfflineQueue(flush = false, reconnected = false) {
+  async function refreshOfflineQueue(flush = false, reconnected = false, initialAutomaticRetry = false) {
     const matchesCompany = (item: OfflineQueueItem<QueuedDeliveryCompletion>) => item.payload.body.companyId === companyId;
     const items = await listOfflineRequests<QueuedDeliveryCompletion>("delivery_completion", matchesCompany).catch(() => []);
     if (flush && navigator.onLine) {
@@ -222,6 +222,8 @@ export function MobileDeliveryProofPanel({
       setQueueConnectionMessage(remainingCount
         ? `다시 연결됐지만 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다.`
         : "다시 연결됨 · 대기 전송 완료");
+    } else if (initialAutomaticRetry && items.length && remainingCount) {
+      setQueueConnectionMessage("자동 전송에 실패했습니다. 대기 전송 다시 시도를 눌러주세요.");
     }
     return remainingCount;
   }
@@ -657,7 +659,7 @@ export function MobileDeliveryProofPanel({
     const online = () => { setIsOnline(true); void refreshOfflineQueue(true, true); };
     const offline = () => { setIsOnline(false); setQueueConnectionMessage(""); void refreshOfflineQueue(); };
     setIsOnline(navigator.onLine);
-    void refreshOfflineQueue(navigator.onLine);
+    void refreshOfflineQueue(navigator.onLine, false, true);
     window.addEventListener("online", online);
     window.addEventListener("offline", offline);
     return () => { window.removeEventListener("online", online); window.removeEventListener("offline", offline); };

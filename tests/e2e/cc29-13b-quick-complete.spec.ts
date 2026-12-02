@@ -1,7 +1,27 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 // CC29-13b ②: 새 틀의 [배송 완료]는 큰 버튼 하나 — 누르면 카메라(파일 선택), 사진이 들어오면 바로 저장한다. 옛 틀은 슬라이더 그대로.
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg==", "base64");
+
+async function seedQueuedCompletion(page: Page, companyId: string, id: string) {
+  await page.evaluate(({ companyId: queuedCompanyId, id: queuedId }) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open("maju-offline-queue", 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const database = open.result;
+      const transaction = database.transaction("requests", "readwrite");
+      transaction.onerror = () => reject(transaction.error);
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.objectStore("requests").put({
+        createdAt: "2026-12-02T00:00:00.000Z",
+        id: queuedId,
+        idempotencyKey: queuedId,
+        kind: "delivery_completion",
+        payload: { body: { companyId: queuedCompanyId } }
+      });
+    };
+  }), { companyId, id });
+}
 
 test("기사 새 틀: 배송 완료 버튼 → 사진 → 자동 저장, 문제 배송은 자동 저장 안 함", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -110,29 +130,25 @@ test("기사 새 틀: 다른 회사 배송 대기 건은 표시하거나 재전�
   let completionCalls = 0;
   await page.route("**/api/routes/delivery-completions", (route) => { completionCalls += 1; return route.fulfill({ json: { ok: true } }); });
   await page.goto("/mobile/today?fixture=r22&shell=on");
-  await page.evaluate(() => new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open("maju-offline-queue", 1);
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const database = open.result;
-      const transaction = database.transaction("requests", "readwrite");
-      transaction.onerror = () => reject(transaction.error);
-      transaction.oncomplete = () => { database.close(); resolve(); };
-      transaction.objectStore("requests").put({
-        createdAt: "2026-12-02T00:00:00.000Z",
-        id: "other-company-completion",
-        idempotencyKey: "other-company-completion",
-        kind: "delivery_completion",
-        payload: { body: { companyId: "00000000-0000-4000-8000-000000000099" } }
-      });
-    };
-  }));
+  await seedQueuedCompletion(page, "00000000-0000-4000-8000-000000000099", "other-company-completion");
 
   await page.reload();
   await expect(page.getByText("전송 대기 1건", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "대기 전송 다시 시도" })).toHaveCount(0);
   await page.waitForTimeout(300);
   expect(completionCalls).toBe(0);
+});
+
+test("기사 새 틀: 첫 자동 재전송 실패를 대기 버튼 안내로 보여준다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/routes/delivery-completions", (route) => route.fulfill({ status: 503, json: { message: "합성 일시 실패" } }));
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  await seedQueuedCompletion(page, "00000000-0000-4000-8000-000000000001", "current-company-completion");
+
+  await page.reload();
+  await expect(page.getByText("자동 전송에 실패했습니다. 대기 전송 다시 시도를 눌러주세요.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "대기 전송 다시 시도" })).toBeVisible();
 });
 
 test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장되고 서버에 absent 로 간다", async ({ page }) => {
