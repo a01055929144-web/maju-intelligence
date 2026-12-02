@@ -42,6 +42,7 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
   const printPaper = page.getByTestId("fulfillment-print-paper");
   await expect(printPaper).toContainText("앱 주문");
   await expect(printPaper).toContainText("이카운트 엑셀");
+  expect(await page.locator("style[data-fulfillment-print]").textContent()).toContain("size:A4 portrait");
   await printPaper.screenshot({ path: testInfo.outputPath(`CX-66-picking-print-${width}.png`) });
   await page.getByRole("tab", { name: "선주문 집계", exact: true }).click();
 
