@@ -59,6 +59,27 @@ test("기사 옛 틀: 슬라이더 그대로", async ({ page }) => {
   await expect(page.getByRole("group", { name: "문제 배송" })).toHaveCount(0);
 });
 
+test("기사 새 틀: 주문 완료 전송 실패는 대기열에 보관하고 온라인 이벤트에서 같은 키로 재전송한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  let completionCalls = 0;
+  await page.route("**/api/customer-operations**", (route) => route.request().method() === "POST" ? route.fulfill({ json: { note: { id: "note-queued" } } }) : route.fulfill({ json: { notes: [], attachments: [], messageLogs: [] } }));
+  await page.route("**/api/customer-attachments/upload", (route) => route.fulfill({ json: { attachment: { id: "att-queued", attachmentType: "delivery_proof", fileName: "queued.png" }, persisted: true, uploaded: true } }));
+  await page.route("**/api/routes/delivery-completions", (route) => {
+    completionCalls += 1;
+    return completionCalls === 1 ? route.fulfill({ status: 503, json: { message: "합성 오프라인" } }) : route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/customer-messages/send", (route) => route.fulfill({ json: { sent: false, log: { id: "m1", status: "pending" } } }));
+
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "배송 완료 (사진 찍기)" }).click()]);
+  await chooser.setFiles({ name: "queued.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("전송 대기 1건", { exact: true })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => completionCalls, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+  await expect(page.getByText("전송 대기 1건", { exact: true })).toHaveCount(0);
+});
+
 test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장되고 서버에 absent 로 간다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();

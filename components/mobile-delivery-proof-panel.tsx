@@ -15,6 +15,7 @@ import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { copyText } from "@/lib/copy-text";
 import { formatUploadSizeMb, MAX_UPLOAD_SIZE_BYTES } from "@/lib/upload-limits";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
+import { enqueueOfflineRequest, flushOfflineRequests, listOfflineRequests, removeOfflineRequest, type OfflineQueueItem } from "@/lib/offline-queue";
 import { DELIVERY_ACTIONS, DELIVERY_EVENT_STATUSES, DELIVERY_ISSUE_CAUSES, DELIVERY_OCCURRENCE_STAGES, DELIVERY_RECORD_TYPES, requiresDeliveryIssueCause, requiresDeliveryItems, type DeliveryAction, type DeliveryEventStatus, type DeliveryIssueCause, type DeliveryOccurrenceStage, type DeliveryRecordType } from "@/domains/delivery/issue-causes";
 import type { RouteOrderLine } from "@/application/route/today-route-order-projection";
 
@@ -57,6 +58,7 @@ type RecentStructuredDelivery = {
   status?: DeliveryEventStatus;
 };
 type MessageOutcome = "failed" | "idle" | "pending" | "sent";
+type QueuedDeliveryCompletion = { body: Record<string, unknown> };
 type MessageLog = {
   createdAt: string;
   errorMessage?: string;
@@ -164,6 +166,7 @@ export function MobileDeliveryProofPanel({
   const [recentStructuredDelivery, setRecentStructuredDelivery] = useState<RecentStructuredDelivery | null>(null);
   const [saving, setSaving] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+  const [queuedRequestCount, setQueuedRequestCount] = useState(0);
   const [progressLabel, setProgressLabel] = useState("");
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
   const [errorDetail, setErrorDetail] = useState("");
@@ -197,6 +200,21 @@ export function MobileDeliveryProofPanel({
   }
   const deliveryProofAttachments = useMemo(() => attachments.filter((item) => item.attachmentType === "delivery_proof"), [attachments]);
   const deliveryNotes = useMemo(() => notes.filter((item) => item.noteType === "delivery" || item.noteType === "delivery_message"), [notes]);
+
+  async function refreshOfflineQueue(flush = false) {
+    const items = await listOfflineRequests<QueuedDeliveryCompletion>().catch(() => []);
+    if (flush && navigator.onLine) {
+      await flushOfflineRequests(items.filter((item) => item.kind === "delivery_completion"), async (item) => {
+        const response = await fetchWithTimeout("/api/routes/delivery-completions", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.payload.body),
+        }, 15000).catch(() => null);
+        if (!response?.ok) return false;
+        await removeOfflineRequest(item.idempotencyKey);
+        return true;
+      });
+    }
+    setQueuedRequestCount((await listOfflineRequests().catch(() => [])).length);
+  }
   const ownerMessage = createOwnerMessage(customerName, memo, deliveryStatus, files.map((file) => file.name).join(", "), loadingPosition, {
     companyName,
     notificationPhone: contactMode === "driver" ? driverPhone : notificationPhone,
@@ -416,22 +434,36 @@ export function MobileDeliveryProofPanel({
         return;
       }
       setProgressLabel("주문 배송완료 저장 중");
+      const completionBody = {
+        companyId,
+        customerId,
+        deliveryDate,
+        completionEventId: progress.completionEventId,
+        idempotencyKey: progress.completionEventId,
+        completedAt: progress.completedAt,
+        orders: orderIds.map((orderId) => ({ orderId, orderRevision: orderRevisions[orderId] })),
+        proof: { noteId, attachmentIds: savedAttachments.map((item) => item.id) }
+      };
       const completionResponse = await fetchWithTimeout("/api/routes/delivery-completions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companyId,
-          customerId,
-          deliveryDate,
-          completionEventId: progress.completionEventId,
-          idempotencyKey: progress.completionEventId,
-          completedAt: progress.completedAt,
-          orders: orderIds.map((orderId) => ({ orderId, orderRevision: orderRevisions[orderId] })),
-          proof: { noteId, attachmentIds: savedAttachments.map((item) => item.id) }
-        })
+        body: JSON.stringify(completionBody)
       }, 15000).catch(() => null);
       const completionPayload = (await completionResponse?.json().catch(() => null)) as { message?: string } | null;
       if (!completionResponse?.ok) {
+        const queued: OfflineQueueItem<QueuedDeliveryCompletion> = {
+          createdAt: new Date().toISOString(), id: progress.completionEventId, idempotencyKey: progress.completionEventId,
+          kind: "delivery_completion", payload: { body: completionBody },
+        };
+        const savedOffline = await enqueueOfflineRequest(queued).then(() => true).catch(() => false);
+        if (savedOffline) {
+          await refreshOfflineQueue();
+          setMessageResult("연결되면 배송 완료를 자동 전송합니다.");
+          setFiles([]); setMemo(""); setSaving(false); setProgressLabel(""); setStatus("saved");
+          if (nextCustomerId) window.setTimeout(() => router.replace(`/mobile/today?customer=${encodeURIComponent(nextCustomerId)}`), 1800);
+          else window.setTimeout(() => router.refresh(), 1800);
+          return;
+        }
         setErrorDetail(completionPayload?.message || "주문 배송완료를 저장하지 못했습니다. 같은 버튼을 다시 누르면 저장된 사진과 메모는 재사용합니다.");
         setSaving(false);
         setProgressLabel("");
@@ -604,11 +636,12 @@ export function MobileDeliveryProofPanel({
   }, [customerId, structuredRecordsEnabled]);
 
   useEffect(() => {
-    const update = () => setIsOnline(navigator.onLine);
+    const update = () => { setIsOnline(navigator.onLine); void refreshOfflineQueue(navigator.onLine); };
     update();
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
     return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -801,6 +834,7 @@ export function MobileDeliveryProofPanel({
 
       <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-2 mt-3 rounded-2xl border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
       {!isOnline ? <p aria-live="assertive" className="mb-2 rounded-lg bg-amber-100 px-3 py-2 text-center text-xs font-black text-amber-900">오프라인입니다. 사진은 그대로 유지됩니다. 연결 후 같은 버튼을 다시 누르세요.</p> : null}
+      {queuedRequestCount ? <p aria-live="polite" className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-black text-amber-800">전송 대기 {queuedRequestCount.toLocaleString()}건</p> : null}
       {quickComplete ? (
         <button
           className="mobile-primary-action min-h-16 w-full rounded-2xl text-lg font-black disabled:opacity-60"
