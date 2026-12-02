@@ -28,13 +28,13 @@ import type {
   PermitLeadItem,
 } from "@/lib/store";
 import { isSelectableLeadStatus, LEAD_STAGE_OPTIONS, toLeadStageValue } from "@/domains/lead/lead-status";
-import { formatStoreAreaPyeong } from "@/domains/lead/store-area";
+import { formatStoreArea } from "@/domains/lead/store-area";
 import {
   formatDistanceKmLabel,
   formatMinutes,
   gradeBadgeClass,
 } from "@/lib/route-map-utils";
-import { businessStatusClass, displayIndustry, getBusinessStatusLabel, getLeadConfidence, LEAD_STORE_AREA_FEATURE_ENABLED, permitGradeToneClassName, type StoreRow } from "@/components/map/map-row-helpers";
+import { businessStatusClass, displayIndustry, getBusinessStatusLabel, getLeadConfidence, permitGradeToneClassName, type StoreRow } from "@/components/map/map-row-helpers";
 import { deliveryResultParts } from "@/domains/lead/delivery-result";
 import { useLeadDeliveryResults } from "@/components/map/use-lead-delivery-results";
 import { LEAD_LIST_SORT_OPTIONS, sortLeadList, type LeadListSortKey } from "@/components/map/lead-list-sort";
@@ -552,7 +552,7 @@ export function LeadListPanel({
                 const openDateShort = openDate ? openDate.slice(5).replace("-", "/") : "";
                 const openDays = openDate ? Math.floor((Date.now() - new Date(`${openDate}T00:00:00+09:00`).getTime()) / 86_400_000) : null;
                 const openDateBadge = openDateShort ? `개업 ${openDateShort}${openDays !== null && openDays >= 0 ? ` · D+${openDays}` : ""}` : "";
-                const storeAreaLabel = LEAD_STORE_AREA_FEATURE_ENABLED ? formatStoreAreaPyeong(lead.storeAreaSqm) : undefined;
+                const storeAreaLabel = formatStoreArea(lead.storeAreaSqm);
                 const rating = typeof lead.rating === "number" || typeof lead.reviewCount === "number"
                   ? `★ ${typeof lead.rating === "number" ? lead.rating.toFixed(1) : "-"}${typeof lead.reviewCount === "number" ? ` · ${lead.reviewCount.toLocaleString()}` : ""}`
                   : "";

@@ -1,4 +1,6 @@
 "use client";
+import { StoreAreaRangeFilter, readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
+import { formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 import { StoreSignupBadge, useStoreSignupStatus } from "@/components/store-signup-badge";
 import { copyText } from "@/lib/copy-text";
 import { kstToday } from "@/domains/shared/kst-date";
@@ -189,7 +191,9 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   const [statusFilter, setStatusFilter] = useState("");
   // 11/4: 지도에서 쓰던 핵심 필터(영업 지역·규모·리마인드)를 리드 목록에도 둡니다.
   const [regionFilter, setRegionFilter] = useState("");
-  const [sizeFilter, setSizeFilter] = useState<"" | "small" | "medium" | "large" | "unknown">("");
+  const [areaFilter, setAreaFilter] = useState<StoreAreaFilter>({});
+  const [areaUnit, setAreaUnit] = useState<StoreAreaUnit>("pyeong");
+  useEffect(() => { setAreaUnit(readStoredStoreAreaUnit()); }, []);
   const [reminderOnly, setReminderOnly] = useState(false);
   const [gradeFilter, setGradeFilter] = useState("");
   const [hasPhoneOnly, setHasPhoneOnly] = useState(false);
@@ -703,7 +707,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       .filter((lead) => isPermitLeadInOpenDateFilter(lead, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd))
       .filter((lead) => !actionFilter || !["오늘 문자", "오늘 DM"].includes(actionFilter) || displayLeadNextAction(lead) === actionFilter)
       .filter((lead) => !regionFilter || getLeadSigunguLabel(lead.address) === regionFilter)
-      .filter((lead) => !sizeFilter || getLeadSizeBucket(lead.storeAreaSqm) === sizeFilter)
+      .filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, areaFilter))
       .filter((lead) => !reminderOnly || Boolean(lead.followUpAt && lead.followUpAt.slice(0, 10) <= kstToday()))
       .filter((lead) => !hasPhoneOnly || isMobilePhoneNumber(lead.phone))
       .filter((lead) => !hasInstagramOnly || Boolean(getLeadInstagramHandle(lead)))
@@ -735,7 +739,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               return text.includes(keyword) || (normalizedKeyword && normalizeLeadSearchToken(text).includes(normalizedKeyword));
             })
       );
-  }, [actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, leadTypeFilter, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, sizeFilter, reminderOnly]);
+  }, [actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, leadTypeFilter, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, areaFilter, reminderOnly]);
   const regionOptions = useMemo(() => {
     const counts = new Map<string, number>();
     leads.forEach((lead) => { const label = getLeadSigunguLabel(lead.address); if (label) counts.set(label, (counts.get(label) || 0) + 1); });
@@ -930,7 +934,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       showNearbyOnly ||
       tableSearch ||
       regionFilter ||
-      sizeFilter ||
+      hasStoreAreaFilter(areaFilter) ||
       reminderOnly ||
       businessHoursFilter ||
       showOutsideSalesArea ||
@@ -968,7 +972,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     setShowNearbyOnly(false);
     setTableSearch("");
     setRegionFilter("");
-    setSizeFilter("");
+    setAreaFilter({});
     setReminderOnly(false);
     setBusinessHoursFilter("");
     setShowOutsideSalesArea(false);
@@ -1605,7 +1609,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     showNearbyOnly,
     Boolean(tableSearch),
     Boolean(regionFilter),
-    Boolean(sizeFilter),
+    hasStoreAreaFilter(areaFilter),
     reminderOnly,
     Boolean(businessHoursFilter),
     showOutsideSalesArea,
@@ -2214,9 +2218,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             <select aria-label="단계" className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-950 outline-none focus:border-teal-300 focus:ring-2 focus:ring-teal-100" onChange={(event) => { setStatusFilter(event.target.value); if (event.target.value) setActionFilter(""); }} value={statusFilter}>
               <option value="">단계 전체</option><option value="검토 필요">검토 필요</option><option value="방문 대상">방문 대상</option><option value="DM 발송">DM 발송</option><option value="연락 완료">연락 완료</option><option value="미팅 예정">미팅 예정</option><option value="견적 요청">견적 요청</option><option value="견적 발송">견적 발송</option><option value={QUOTE_FOLLOW_UP_STATUS_FILTER}>견적 후속</option><option value="재연락 예정">재연락 예정</option>
             </select>
-            <select aria-label="규모" className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-950 outline-none focus:border-teal-300 focus:ring-2 focus:ring-teal-100" onChange={(event) => setSizeFilter(event.target.value as typeof sizeFilter)} value={sizeFilter}>
-              <option value="">규모 전체</option><option value="small">소형 (15평 미만)</option><option value="medium">중형 (15~40평)</option><option value="large">대형 (40평 이상)</option><option value="unknown">면적 미확인</option>
-            </select>
+            <details className="relative col-span-2 w-full lg:w-auto"><summary className="flex h-9 cursor-pointer list-none items-center rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-950" data-testid="lead-area-chip">{formatStoreAreaFilterLabel(areaFilter, areaUnit)}</summary><div className="static z-30 mt-1 w-full rounded-lg border border-slate-200 bg-white p-3 shadow-lg lg:absolute lg:right-0 lg:w-72"><StoreAreaRangeFilter knownCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onChange={setAreaFilter} onUnitChange={setAreaUnit} unit={areaUnit} value={areaFilter} /></div></details>
             <button
               aria-expanded={showAdvancedFilters}
               className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded-md border px-2.5 text-xs font-black ${advancedFilterCount ? "border-teal-600 bg-teal-50 text-teal-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
@@ -4346,8 +4348,3 @@ function getLeadSigunguLabel(address?: string | null) {
   return `${province} ${tokens[1]}`;
 }
 
-function getLeadSizeBucket(sqm?: number) {
-  if (!sqm || sqm <= 0) return "unknown";
-  const pyeong = sqm / 3.3058;
-  return pyeong < 15 ? "small" : pyeong < 40 ? "medium" : "large";
-}

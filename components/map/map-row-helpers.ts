@@ -3,8 +3,6 @@ import type { RouteOrderFields } from "@/application/route/today-route-order-pro
 import type { PermitLeadItem, RoutePlanStop } from "@/lib/store";
 import type { RevenueGrade } from "@/lib/route-map-utils";
 
-export const LEAD_STORE_AREA_FEATURE_ENABLED = process.env.NEXT_PUBLIC_LEAD_STORE_AREA_ENABLED === "true";
-
 export type StoreRow = RoutePlanStop & RouteOrderFields & {
   accountCopyStatus: "missing" | "received";
   bankAccount: string;

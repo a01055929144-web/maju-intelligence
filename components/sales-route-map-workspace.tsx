@@ -60,10 +60,11 @@ import type { RouteOrderLinkStatus } from "@/application/route/today-route-order
 import { getTmsServiceDateKey } from "@/domains/delivery/service-date";
 import { LEAD_STAGE_OPTIONS, toLeadStageValue } from "@/domains/lead/lead-status";
 import { leadDocumentEntryHref, type LeadDocumentEntryAccess } from "@/domains/lead/document-entry";
-import { formatStoreAreaPyeong, STORE_AREA_RANGE_OPTIONS } from "@/domains/lead/store-area";
+import { formatStoreArea, formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
+import { readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { clamp, estimateFuelCostWon, formatMinutes, getStoreTotals, readLocalJson, resolveRevenueGrade, roundToOneDecimal, saveLocalJson, type RevenueGrade } from "@/lib/route-map-utils";
-import { getBusinessStatusLabel, getLeadConfidence, isGenericNaverSearchLink, LEAD_STORE_AREA_FEATURE_ENABLED, permitGradeToneClassName, type StoreRow } from "@/components/map/map-row-helpers";
+import { getBusinessStatusLabel, getLeadConfidence, isGenericNaverSearchLink, permitGradeToneClassName, type StoreRow } from "@/components/map/map-row-helpers";
 import { RouteMetric, VehicleEdit, createLiveVehicleMarkers, createLocationRoutePath, liveVehicleMatchesDeliveryGroup, summarizeLocationEvents, vehicleColorForId } from "@/components/map/vehicle-helpers";
 export { RouteMetric, vehicleColorForId };
 import { FullRouteNavigateAction, getRouteStopAddress, NavigateMenu, RouteWorkspaceGuide, type CourseSummary, type MarkerViewMode, type WorkspaceView } from "@/components/map/route-planner";
@@ -253,6 +254,9 @@ export const vehicleMarkerColors = ["#2563eb", "#059669", "#dc2626", "#7c3aed", 
 export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompanyId, churnRiskCustomers, companyName, distributorSales = false, documentEntry = { canCreateQuote: false, canCreateSheet: false }, holdModulesEnabled = false, initialCustomerId, initialLeadId, initialLeadType = "new", initialView = "map", leadDetailMode = "drawer", mapMarkers, orderLinkStatus = "off", routePlan, showOriginAddressBanner, staffInvitations = [], staffVehicleLocations = [], timelineHref, vehicleFuelTypes, vehicleMasterAvailable = false, vehicleMasterVehicles = [], routeUnitVehicleOptions }: SalesRouteMapWorkspaceProps & { readonly initialView?: WorkspaceView }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  // 면적 단위(평 ↔ ㎡)는 보여주기만 바뀐다. 마지막 단위를 브라우저에 기억한다.
+  const [areaUnit, setAreaUnit] = useState<StoreAreaUnit>("pyeong");
+  useEffect(() => { setAreaUnit(readStoredStoreAreaUnit()); }, []);
   // 검색창은 원래 등록된 거래처 안에서만 찾았습니다. 아직 거래처로 등록하지 않은 주변 매장도
   // 같이 보여주고 그 자리에서 바로 등록으로 넘어갈 수 있도록, 카카오 매장 검색 결과를 함께 붙입니다.
   const { results: externalResults, message: externalSearchMessage, loading: isSearchingExternal } = useBusinessSearch(query);
@@ -712,7 +716,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       const params = new URLSearchParams({ excludeExcluded: "false" });
       if (showOutsideSalesAreaOnMap) params.set("includeOutsideSalesArea", "true");
       if (mapTargetType === "distributor") params.set("targetType", "distributor");
-      if (LEAD_STORE_AREA_FEATURE_ENABLED && mapLeadAreaRange) params.set("storeArea", mapLeadAreaRange);
+      if (mapLeadAreaRange.minSqm !== undefined) params.set("storeAreaMin", String(mapLeadAreaRange.minSqm));
+      if (mapLeadAreaRange.maxSqm !== undefined) params.set("storeAreaMax", String(mapLeadAreaRange.maxSqm));
       const response = await fetch(withPermitLeadCompanyQuery(`/api/leads/permits?${params.toString()}`), { cache: "no-store", signal });
       const payload = await response.json().catch(() => null);
       if (signal.aborted) return; // 필터가 더 바뀌어 새 요청이 나감 — 옛 응답은 버린다(M9)
@@ -1122,14 +1127,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     { active: Boolean(mapLeadIndustryFilter), icon: Utensils, key: "industry", label: summarizeMultiFilter(mapLeadIndustryFilter, "업종"), title: "업종" },
     { active: gradeFilter !== "all", icon: Star, key: "more", label: gradeFilter === "all" ? "우선순위" : `${gradeFilter}등급`, title: "우선순위 등급" },
     {
-      active: LEAD_STORE_AREA_FEATURE_ENABLED && Boolean(mapLeadAreaRange),
+      active: hasStoreAreaFilter(mapLeadAreaRange),
       icon: Ruler,
       key: "size",
-      label: LEAD_STORE_AREA_FEATURE_ENABLED && mapLeadAreaRange
-        ? STORE_AREA_RANGE_OPTIONS.find((option) => option.value === mapLeadAreaRange)?.label || "규모(평)"
-        : "규모(평)",
-      muted: !LEAD_STORE_AREA_FEATURE_ENABLED,
-      title: LEAD_STORE_AREA_FEATURE_ENABLED ? "매장 규모(평)" : "매장 규모(평) · 준비 중"
+      label: formatStoreAreaFilterLabel(mapLeadAreaRange, areaUnit),
+      title: "면적"
     },
     {
       active: Boolean(mapOpenDatePreset),
@@ -1176,7 +1178,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   }, [mapFilterPop]);
   const filteredAllLeadsForMap = useMemo(
     () => filterMapLeads(statusScopedLeadsForMap, {
-      areaRange: LEAD_STORE_AREA_FEATURE_ENABLED ? mapLeadAreaRange : "",
+      areaRange: mapLeadAreaRange,
       distributorTarget: mapTargetType === "distributor",
       hasReminder: (lead) => Boolean(getMapLeadReminderLabel(lead)),
       industry: mapLeadIndustryFilter,
@@ -1190,6 +1192,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     }).filter((lead) => gradeFilter === "all" || lead.grade === gradeFilter),
     [statusScopedLeadsForMap, mapLeadTypeFilter, mapTargetType, mapLeadIndustryFilter, mapLeadStageFilter, mapLeadAreaRange, mapLeadReminderOnly, mapLeadOpenDateStart, mapLeadOpenDateEnd, mapLeadRegionSigungu, mapLeadRegionDong, gradeFilter]
   );
+  // 팝오버 아래 회색 한 줄 "면적 정보 있는 매장 n곳 중": 지금 걸러진 리드가 아니라 면적 조건을 뺀 보이는 리드 중 면적이 있는 수.
+  const knownAreaLeadCount = useMemo(() => statusScopedLeadsForMap.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length, [statusScopedLeadsForMap]);
   // "전체 리드 보기"는 반경 검색 결과와 별개입니다 — 둘 다 켜져 있으면 중복 마커를 피하려고
   // 반경 검색 결과에 이미 있는 id는 걸러냅니다.
   const allLeadsMapMarkers: KakaoMapMarker[] = useMemo(() => {
@@ -2335,7 +2339,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                 setSigungu: setMapLeadRegionSigungu,
                 sigungu: mapLeadRegionSigungu
               }}
-              size={{ enabled: LEAD_STORE_AREA_FEATURE_ENABLED, setValue: setMapLeadAreaRange, value: mapLeadAreaRange }}
+              size={{ knownCount: knownAreaLeadCount, setUnit: setAreaUnit, setValue: setMapLeadAreaRange, unit: areaUnit, value: mapLeadAreaRange }}
               stage={{ counts: mapLeadStageCounts, setValue: setMapLeadStageFilter, value: mapLeadStageFilter }}
               top={mapFilterPopTop}
             />
@@ -3203,6 +3207,8 @@ function PermitLeadMapQuickCard({
   readonly onOpenQuote?: (lead: PermitLeadItem) => void;
   readonly onRestore: (lead: PermitLeadItem) => void | Promise<void>;
 }) {
+  const [areaUnit, setAreaUnit] = useState<StoreAreaUnit>("pyeong");
+  useEffect(() => { setAreaUnit(readStoredStoreAreaUnit()); }, []);
   const [isConverting, setIsConverting] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
@@ -3333,9 +3339,9 @@ function PermitLeadMapQuickCard({
             {typeof lead.distanceKm === "number" ? (
               <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-black text-teal-700">{lead.distanceKm}km</span>
             ) : null}
-            {LEAD_STORE_AREA_FEATURE_ENABLED && formatStoreAreaPyeong(lead.storeAreaSqm) ? (
+            {formatStoreArea(lead.storeAreaSqm, areaUnit) ? (
               <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-black text-indigo-700">
-                규모 {formatStoreAreaPyeong(lead.storeAreaSqm)}
+                {formatStoreArea(lead.storeAreaSqm, areaUnit)}
               </span>
             ) : null}
             {isOpeningSoon ? (

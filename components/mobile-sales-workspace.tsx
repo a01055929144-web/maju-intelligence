@@ -25,6 +25,8 @@ import type { PermitLeadActionKind, PermitLeadActionResult } from "@/components/
 import { isLeadBusinessHoursDraftEnabled } from "@/lib/feature-modules";
 import { createStructuredSaveSnapshot, resolveStructuredSaveAttempt, type StructuredSaveAttempt } from "@/lib/structured-record-idempotency";
 import { MobileMapSheet } from "@/components/mobile-map-sheet";
+import { readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
+import { matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 
 type LeadResponse = { leads?: PermitLeadItem[]; message?: string };
 type LocationPoint = { latitude: number; longitude: number };
@@ -49,6 +51,8 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   const [query, setQuery] = useState("");
   const [view, setView] = useState<ViewMode>(initialMode);
   const [sort, setSort] = useState<MobileLeadSort>("sales");
+  const [areaFilter, setAreaFilter] = useState<StoreAreaFilter>({});
+  const [areaUnit, setAreaUnit] = useState<StoreAreaUnit>("pyeong");
   const [location, setLocation] = useState<LocationPoint | null>(null);
   const [locationMessage, setLocationMessage] = useState("");
   const [selected, setSelected] = useState<PermitLeadItem | null>(null);
@@ -100,6 +104,9 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
     }
   }, []);
 
+  useEffect(() => {
+    setAreaUnit(readStoredStoreAreaUnit());
+  }, []);
   useEffect(() => {
     if (canAccessSales) void loadLeads();
     else { setLeads([]); setLoadState("ready"); }
@@ -169,6 +176,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
       if (view === "route" && (!lead.address || (distanceKm(location, lead) ?? Number.POSITIVE_INFINITY) > 0.5)) return false;
       if (view === "contacted" && !isContactedLead(lead.status)) return false;
       if (view === "reminder" && lead.status !== "재연락 예정") return false;
+      if (!matchesStoreAreaFilter(lead.storeAreaSqm, areaFilter)) return false;
       if (!token) return true;
       return [lead.businessName, lead.address, lead.industryPrimary, lead.phone].some((value) => value?.toLowerCase().includes(token));
     });
@@ -180,7 +188,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
       }
       return b.scoreTotal - a.scoreTotal;
     });
-  }, [leads, location, query, sort, view]);
+  }, [areaFilter, leads, location, query, sort, view]);
 
   const taskGroups = useMemo(() => buildMobileSalesTaskGroups(leads), [leads]);
 
@@ -455,7 +463,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
               <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={mapSelectedId ?? selected?.id} mapClassName="h-[clamp(360px,calc(100dvh-14rem),620px)] w-full" markers={markers} onMarkerClick={(marker) => setMapSelectedId(marker.id)} showList={false} />
               {locationMessage ? <p className="mobile-muted px-3 py-2 text-xs font-semibold">{locationMessage}</p> : null}
             </section> : null}
-            {page === "map" ? <MobileMapSheet filter={view === "new" || view === "reminder" ? view : "sales"} items={visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName }))} onFilterChange={setView} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
+            {page === "map" ? <MobileMapSheet areaFilter={areaFilter} areaUnit={areaUnit} filter={view === "new" || view === "reminder" ? view : "sales"} items={visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName }))} knownAreaCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onAreaFilterChange={setAreaFilter} onAreaUnitChange={setAreaUnit} onFilterChange={setView} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
 
             {(!page || page === "leads") ? <section className="mobile-card order-4 rounded-xl border p-3" id="lead-list">
               <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="매장명·주소·업종 검색" value={query} /></div><button className={`min-h-10 shrink-0 rounded-lg px-3 text-xs font-semibold ${bulkMode ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={() => { setBulkMode((current) => !current); setBulkSelection([]); setBulkMessage(""); }} type="button">{bulkMode ? "선택 취소" : "일괄 변경"}</button></div>
