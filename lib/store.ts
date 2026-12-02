@@ -86,7 +86,7 @@ import { classifyTemporaryPermitLead, resolveTemporaryLeadIngestStatus } from ".
 import { normalizeDoNotContactValue } from "../domains/lead/outreach-governance";
 import { computePermitLeadPeriod, resolvePermitLeadStatus, type PermitLeadActionType, type PermitLeadPeriod } from "../domains/lead/permit-lead-state";
 export { computePermitLeadPeriod, resolvePermitLeadStatus, type PermitLeadActionType, type PermitLeadPeriod } from "../domains/lead/permit-lead-state";
-import { getStoreAreaSqmFilterBounds, mergePendingInsertStoreArea, storeAreaWriteFields, type StoreAreaRange } from "../domains/lead/store-area";
+import { mergePendingInsertStoreArea, storeAreaWriteFields, type StoreAreaFilter } from "../domains/lead/store-area";
 import {
   LEAD_CONTACT_ACTION_TYPES,
   normalizeEmailInput,
@@ -7159,14 +7159,14 @@ export async function ingestPermitLeadRows(
     if (existingId) {
       updates.push({
         id: existingId,
-        payload: { ...payload, ...storeAreaWriteFields(row.storeAreaSqm, "update", process.env.LEAD_STORE_AREA_ENABLED === "true") },
+        payload: { ...payload, ...storeAreaWriteFields(row.storeAreaSqm, "update", true) },
         sourceRecordKey,
         row
       });
     } else {
       const insertPayload = {
         ...payload,
-        ...storeAreaWriteFields(row.storeAreaSqm, "insert", process.env.LEAD_STORE_AREA_ENABLED === "true")
+        ...storeAreaWriteFields(row.storeAreaSqm, "insert", true)
       };
       const pendingIndex = pendingInsertByFingerprint.get(canonicalFingerprint);
       if (pendingIndex !== undefined) {
@@ -7174,9 +7174,7 @@ export async function ingestPermitLeadRows(
         const pending = inserts[pendingIndex];
         pending.sourceRecords.push({ sourceRecordKey, row });
         if (!pending.payload.phone && row.phone) pending.payload.phone = row.phone;
-        if (process.env.LEAD_STORE_AREA_ENABLED === "true") {
-          pending.payload.store_area_sqm = mergePendingInsertStoreArea(pending.payload.store_area_sqm, row.storeAreaSqm);
-        }
+        pending.payload.store_area_sqm = mergePendingInsertStoreArea(pending.payload.store_area_sqm, row.storeAreaSqm);
       } else {
         pendingInsertByFingerprint.set(canonicalFingerprint, inserts.length);
         inserts.push({ payload: insertPayload, sourceRecords: [{ sourceRecordKey, row }] });
@@ -8324,7 +8322,7 @@ export type PermitLeadFilters = {
   includeExistingCustomers?: boolean;
   includeTemporaryOperations?: boolean;
   leadId?: string;
-  storeAreaRange?: StoreAreaRange;
+  storeAreaFilter?: StoreAreaFilter;
 };
 
 export function permitLeadContactChannelParams(channel?: PermitLeadFilters["contactChannel"]): string[] {
@@ -8407,10 +8405,9 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   if (filters.targetType) params.push(`target_type=eq.${filters.targetType}`);
   if (filters.hasPhone) params.push("phone=not.is.null");
   params.push(...permitLeadContactChannelParams(filters.contactChannel));
-  if (process.env.LEAD_STORE_AREA_ENABLED === "true" && filters.storeAreaRange) {
-    const bounds = getStoreAreaSqmFilterBounds(filters.storeAreaRange);
-    if (bounds.min !== undefined) params.push(`store_area_sqm=gte.${bounds.min}`);
-    if (bounds.max !== undefined) params.push(`store_area_sqm=lte.${bounds.max}`);
+  if (filters.storeAreaFilter) {
+    if (filters.storeAreaFilter.minSqm !== undefined) params.push(`store_area_sqm=gte.${filters.storeAreaFilter.minSqm}`);
+    if (filters.storeAreaFilter.maxSqm !== undefined) params.push(`store_area_sqm=lte.${filters.storeAreaFilter.maxSqm}`);
   }
   if (filters.excludeExcluded) params.push(`status=neq.제외`);
   if (!filters.includeExistingCustomers && filters.status !== "기존 거래처") params.push(`status=neq.${encodeURIComponent("기존 거래처")}`);

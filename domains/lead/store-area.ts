@@ -84,83 +84,82 @@ export const STORE_AREA_RANGE_OPTIONS: Array<{ label: string; value: StoreAreaRa
   { label: "10~100평", value: "10to100" }
 ];
 
-// ── CC29-17: 매장 규모 기준 하나(평 + ㎡) ───────────────────────────────────────────────
-// 저장은 그대로 ㎡(store_area_sqm). 경계는 "아래 포함 · 위 미포함", 경계 ㎡는 pyeongBoundaryToStoredSqm 그대로.
-export const STORE_AREA_SIZE_CLASSES = [
-  { value: "xs", name: "초소형", fromPyeong: 0, toPyeong: 10 },
-  { value: "s", name: "소형", fromPyeong: 10, toPyeong: 20 },
-  { value: "m", name: "중형", fromPyeong: 20, toPyeong: 30 },
-  { value: "ml", name: "중대형", fromPyeong: 30, toPyeong: 50 },
-  { value: "l", name: "대형", fromPyeong: 50, toPyeong: 100 },
-  { value: "xl", name: "초대형", fromPyeong: 100, toPyeong: null }
-] as const;
+// ── CC29-17: 매장 면적 범위 필터(최소~최대, 평 ↔ ㎡ 전환은 보여주기만) ──────────────────────────
+// 저장은 ㎡(store_area_sqm). 경계는 최소·최대 모두 포함, 경계 ㎡는 pyeongBoundaryToStoredSqm. 판정에 반올림한 평 값은 쓰지 않는다.
+export type StoreAreaFilter = { minSqm?: number; maxSqm?: number };
+export type StoreAreaUnit = "pyeong" | "sqm";
+export const STORE_AREA_SLIDER_TICKS_PYEONG = [10, 20, 30, 40] as const; // 눈금: 최소 · 10 · 20 · 30 · 40평 · 최대
 
-export type StoreAreaSizeClass = (typeof STORE_AREA_SIZE_CLASSES)[number]["value"] | "unknown";
-const SIZE_CLASS_VALUES = STORE_AREA_SIZE_CLASSES.map((item) => item.value) as string[];
-
-export function isStoreAreaSizeClass(value: unknown): value is Exclude<StoreAreaSizeClass, "unknown"> {
-  return typeof value === "string" && SIZE_CLASS_VALUES.includes(value);
+export function hasStoreAreaFilter(filter: StoreAreaFilter | undefined): filter is StoreAreaFilter {
+  return Boolean(filter) && (filter!.minSqm !== undefined || filter!.maxSqm !== undefined);
 }
 
-/** 규모 구간의 ㎡ 경계(min 포함, max 미포함). */
-export function getStoreAreaSizeClassBounds(value: Exclude<StoreAreaSizeClass, "unknown">): { min?: number; max?: number } {
-  const item = STORE_AREA_SIZE_CLASSES.find((entry) => entry.value === value)!;
-  return {
-    ...(item.fromPyeong > 0 ? { min: pyeongBoundaryToStoredSqm(item.fromPyeong) } : {}),
-    ...(item.toPyeong !== null ? { max: pyeongBoundaryToStoredSqm(item.toPyeong) } : {})
-  };
-}
-
-/** 면적이 없거나 0·이상치면 unknown(면적 미확인). 판정에는 반올림한 평 값을 쓰지 않는다. */
-export function classifyStoreArea(squareMeters: number | null | undefined): StoreAreaSizeClass {
+/** 면적이 없거나 0·이상치(미확인)면 범위를 골랐을 때 빠진다. 범위가 없으면 모두 보인다. */
+export function matchesStoreAreaFilter(squareMeters: number | null | undefined, filter: StoreAreaFilter | undefined): boolean {
+  if (!hasStoreAreaFilter(filter)) return true;
   const area = parseStoreAreaSqm(squareMeters);
-  if (area === undefined) return "unknown";
-  for (const item of STORE_AREA_SIZE_CLASSES) {
-    const bounds = getStoreAreaSizeClassBounds(item.value);
-    if ((bounds.min === undefined || area >= bounds.min) && (bounds.max === undefined || area < bounds.max)) return item.value;
-  }
-  return "unknown";
+  if (area === undefined) return false;
+  return (filter.minSqm === undefined || area >= filter.minSqm) && (filter.maxSqm === undefined || area <= filter.maxSqm);
 }
 
-/** 칩·선택지 문구: "소형 · 10~20평 (33~66㎡)". */
-export function formatStoreAreaSizeClass(value: Exclude<StoreAreaSizeClass, "unknown">): string {
-  const item = STORE_AREA_SIZE_CLASSES.find((entry) => entry.value === value)!;
-  const sqm = (pyeong: number) => Math.round(pyeong * SQUARE_METERS_PER_PYEONG);
-  const pyeong = item.fromPyeong === 0 ? `${item.toPyeong}평 미만` : item.toPyeong === null ? `${item.fromPyeong}평 이상` : `${item.fromPyeong}~${item.toPyeong}평`;
-  const meters = item.fromPyeong === 0 ? `${sqm(item.toPyeong!)}㎡ 미만` : item.toPyeong === null ? `${sqm(item.fromPyeong)}㎡ 이상` : `${sqm(item.fromPyeong)}~${sqm(item.toPyeong)}㎡`;
-  return `${item.name} · ${pyeong} (${meters})`;
+/** 평 값(직접 입력 포함)을 저장 ㎡ 경계로. */
+export function pyeongToFilterSqm(pyeong: number): number {
+  return pyeongBoundaryToStoredSqm(pyeong);
 }
 
-/** 매장 카드·상세: "규모 18평 (59.5㎡)" — 평은 정수 반올림, ㎡는 소수 1자리. 면적이 없으면 undefined. */
-export function formatStoreArea(squareMeters: number | null | undefined): string | undefined {
+/** 옛 저장 필터·URL 값(lte10 등)을 새 범위로 읽는다. */
+export function legacyStoreAreaRangeToFilter(range: StoreAreaRange): StoreAreaFilter {
+  const bounds = getStoreAreaSqmFilterBounds(range);
+  return { ...(bounds.min !== undefined ? { minSqm: bounds.min } : {}), ...(bounds.max !== undefined ? { maxSqm: bounds.max } : {}) };
+}
+
+function positiveNumber(raw: string | null | undefined): number | undefined {
+  if (raw === null || raw === undefined || raw.trim() === "") return undefined;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 && value <= MAX_REASONABLE_STORE_AREA_SQM ? Math.round(value * 100) / 100 : undefined;
+}
+
+/** API 쿼리: storeAreaMin/storeAreaMax(㎡), 옛 storeArea(lte10…)는 같은 범위로. 최소가 최대보다 크면 둘을 바꿔 읽는다. */
+export function parseStoreAreaFilterParams(minRaw: string | null | undefined, maxRaw: string | null | undefined, legacyRaw?: string | null): StoreAreaFilter | undefined {
+  let min = positiveNumber(minRaw), max = positiveNumber(maxRaw);
+  if (min === undefined && max === undefined && isStoreAreaRange(legacyRaw)) return legacyStoreAreaRangeToFilter(legacyRaw);
+  if (min !== undefined && max !== undefined && min > max) [min, max] = [max, min];
+  if (min === undefined && max === undefined) return undefined;
+  return { ...(min !== undefined ? { minSqm: min } : {}), ...(max !== undefined ? { maxSqm: max } : {}) };
+}
+
+function unitNumber(squareMeters: number, unit: StoreAreaUnit) {
+  const value = unit === "pyeong" ? squareMeters / SQUARE_METERS_PER_PYEONG : squareMeters;
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+}
+
+/** 현재 범위 문구: `20평~` · `~30평` · `10~30평` · ㎡면 `66㎡~` · `33~99㎡`. 전체면 `면적`. */
+export function formatStoreAreaFilterLabel(filter: StoreAreaFilter | undefined, unit: StoreAreaUnit): string {
+  if (!hasStoreAreaFilter(filter)) return "면적";
+  const suffix = unit === "pyeong" ? "평" : "㎡";
+  const min = filter.minSqm !== undefined ? unitNumber(filter.minSqm, unit) : undefined;
+  const max = filter.maxSqm !== undefined ? unitNumber(filter.maxSqm, unit) : undefined;
+  if (min !== undefined && max !== undefined) return `${min}~${max}${suffix}`;
+  return min !== undefined ? `${min}${suffix}~` : `~${max}${suffix}`;
+}
+
+/** 매장 카드·상세: `18평`(㎡ 단위면 `59㎡`). 면적이 없으면 undefined. */
+export function formatStoreArea(squareMeters: number | null | undefined, unit: StoreAreaUnit = "pyeong"): string | undefined {
   const area = parseStoreAreaSqm(squareMeters);
   if (area === undefined) return undefined;
-  return `규모 ${Math.round(area / SQUARE_METERS_PER_PYEONG)}평 (${area.toFixed(1)}㎡)`;
+  return unit === "pyeong" ? `${Math.round(area / SQUARE_METERS_PER_PYEONG)}평` : `${Math.round(area)}㎡`;
 }
 
-/** 옛 지도 필터 값(저장된 필터·URL)을 새 구간 목록으로 읽는다. */
-export function legacyStoreAreaRangeToClasses(range: StoreAreaRange): Array<Exclude<StoreAreaSizeClass, "unknown">> {
-  if (range === "lte10") return ["xs"];
-  if (range === "lte20") return ["xs", "s"];
-  if (range === "lte30") return ["xs", "s", "m"];
-  if (range === "gte30") return ["ml", "l", "xl"];
-  return ["s", "m", "ml", "l"];
+/** 슬라이더 위치(0=최소, 1~4=10·20·30·40평, 5=최대) ↔ 경계 ㎡. 눈금 밖 값(직접 입력)은 가장 가까운 눈금으로 보여 준다. */
+export function sliderStopToSqm(stop: number): number | undefined {
+  return stop <= 0 || stop >= 5 ? undefined : pyeongBoundaryToStoredSqm(STORE_AREA_SLIDER_TICKS_PYEONG[stop - 1]);
 }
-
-/** "xs,s,lte20" 같은 쉼표 목록(새 값 + 옛 값 섞여도 됨)을 새 구간 목록으로. 모르는 값은 버린다. */
-export function parseStoreAreaClassList(raw: unknown): Array<Exclude<StoreAreaSizeClass, "unknown">> {
-  if (typeof raw !== "string") return [];
-  const picked = new Set<Exclude<StoreAreaSizeClass, "unknown">>();
-  for (const token of raw.split(",").map((item) => item.trim()).filter(Boolean)) {
-    if (isStoreAreaSizeClass(token)) picked.add(token);
-    else if (isStoreAreaRange(token)) legacyStoreAreaRangeToClasses(token).forEach((item) => picked.add(item));
-  }
-  return STORE_AREA_SIZE_CLASSES.map((item) => item.value).filter((value) => picked.has(value));
-}
-
-/** 선택한 구간 중 하나라도 맞으면 true(여러 개 선택 = 합집합). 면적 미확인은 구간을 고르면 걸러진다. */
-export function isStoreAreaInClasses(squareMeters: number | null | undefined, classes: ReadonlyArray<Exclude<StoreAreaSizeClass, "unknown">>): boolean {
-  if (!classes.length) return true;
-  const value = classifyStoreArea(squareMeters);
-  return value !== "unknown" && classes.includes(value);
+export function sqmToSliderStop(squareMeters: number | undefined, edge: "min" | "max"): number {
+  if (squareMeters === undefined) return edge === "min" ? 0 : 5;
+  const pyeong = squareMeters / SQUARE_METERS_PER_PYEONG;
+  const ticks = [...STORE_AREA_SLIDER_TICKS_PYEONG];
+  let best = 0, distance = Infinity;
+  ticks.forEach((tick, index) => { const d = Math.abs(tick - pyeong); if (d < distance) { distance = d; best = index + 1; } });
+  return best;
 }
