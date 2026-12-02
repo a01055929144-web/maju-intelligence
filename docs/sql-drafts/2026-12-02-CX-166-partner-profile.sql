@@ -2,6 +2,8 @@
 begin;
 
 do $$
+declare
+  v_existing text;
 begin
   if to_regclass('public.companies') is null
      or to_regclass('public.normalized_customers') is null
@@ -10,10 +12,24 @@ begin
      or to_regclass('public.company_members') is null then
     raise exception 'CX-166 prerequisite tables are missing';
   end if;
+  select string_agg(format('%I.%I', table_name, column_name), ', ' order by table_name, column_name)
+    into v_existing
+  from information_schema.columns
+  where table_schema = 'public' and (
+    (table_name = 'customer_contacts' and column_name in ('email'))
+    or (table_name = 'normalized_customers' and column_name in ('payment_terms', 'memo', 'business_type', 'business_item', 'closing_day', 'payment_day'))
+    or (table_name = 'product_suppliers' and column_name in ('business_type', 'business_item', 'closing_day', 'payment_day', 'bank_name', 'bank_account_last4', 'assigned_staff_member_id'))
+  );
+  if v_existing is not null then
+    raise exception 'CX-166 target columns already exist: %', v_existing;
+  end if;
+  if to_regclass('public.supplier_contacts') is not null then
+    raise exception 'CX-166 target table supplier_contacts already exists';
+  end if;
 end $$;
 
 alter table public.customer_contacts
-  add column if not exists email text;
+  add column email text;
 
 do $$
 begin
@@ -24,12 +40,12 @@ begin
 end $$;
 
 alter table public.normalized_customers
-  add column if not exists payment_terms text,
-  add column if not exists memo text,
-  add column if not exists business_type text,
-  add column if not exists business_item text,
-  add column if not exists closing_day smallint,
-  add column if not exists payment_day smallint;
+  add column payment_terms text,
+  add column memo text,
+  add column business_type text,
+  add column business_item text,
+  add column closing_day smallint,
+  add column payment_day smallint;
 
 do $$
 begin
@@ -41,13 +57,13 @@ begin
 end $$;
 
 alter table public.product_suppliers
-  add column if not exists business_type text,
-  add column if not exists business_item text,
-  add column if not exists closing_day smallint,
-  add column if not exists payment_day smallint,
-  add column if not exists bank_name text,
-  add column if not exists bank_account_last4 text,
-  add column if not exists assigned_staff_member_id uuid;
+  add column business_type text,
+  add column business_item text,
+  add column closing_day smallint,
+  add column payment_day smallint,
+  add column bank_name text,
+  add column bank_account_last4 text,
+  add column assigned_staff_member_id uuid;
 
 do $$
 begin
@@ -68,7 +84,7 @@ begin
   end if;
 end $$;
 
-create table if not exists public.supplier_contacts (
+create table public.supplier_contacts (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies(id) on delete cascade,
   supplier_id uuid not null,

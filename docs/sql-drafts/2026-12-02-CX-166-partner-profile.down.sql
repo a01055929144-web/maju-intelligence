@@ -1,6 +1,14 @@
 -- CX-166 guarded rollback draft. Refuses to discard profile data.
 begin;
 
+-- Lock every writable relation before checking emptiness, so a concurrent writer
+-- either commits first and is observed by the guard or waits until rollback ends.
+lock table public.customer_contacts,
+  public.normalized_customers,
+  public.product_suppliers,
+  public.supplier_contacts
+  in access exclusive mode;
+
 do $$
 begin
   if to_regclass('public.supplier_contacts') is not null
