@@ -218,6 +218,7 @@ export function MobileDeliveryProofPanel({
     }
     const remainingCount = (await listOfflineRequests<QueuedDeliveryCompletion>("delivery_completion", matchesCompany).catch(() => [])).length;
     setQueuedRequestCount(remainingCount);
+    if (flush && items.length && remainingCount === 0) router.refresh();
     if (reconnected && quickComplete && items.length) {
       setQueueConnectionMessage(remainingCount
         ? `다시 연결됐지만 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다.`
