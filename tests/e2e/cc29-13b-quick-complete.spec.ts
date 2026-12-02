@@ -78,6 +78,7 @@ test("기사 새 틀: 주문 완료 전송 실패는 대기열에 보관하고 �
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect.poll(() => completionCalls, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
   await expect(page.getByText("전송 대기 1건", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("다시 연결됨 · 대기 전송 완료", { exact: true })).toBeVisible();
 });
 
 test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장되고 서버에 absent 로 간다", async ({ page }) => {

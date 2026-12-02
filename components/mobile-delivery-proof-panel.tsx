@@ -166,6 +166,7 @@ export function MobileDeliveryProofPanel({
   const [recentStructuredDelivery, setRecentStructuredDelivery] = useState<RecentStructuredDelivery | null>(null);
   const [saving, setSaving] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+  const [queueConnectionMessage, setQueueConnectionMessage] = useState("");
   const [queuedRequestCount, setQueuedRequestCount] = useState(0);
   const [progressLabel, setProgressLabel] = useState("");
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
@@ -201,7 +202,7 @@ export function MobileDeliveryProofPanel({
   const deliveryProofAttachments = useMemo(() => attachments.filter((item) => item.attachmentType === "delivery_proof"), [attachments]);
   const deliveryNotes = useMemo(() => notes.filter((item) => item.noteType === "delivery" || item.noteType === "delivery_message"), [notes]);
 
-  async function refreshOfflineQueue(flush = false) {
+  async function refreshOfflineQueue(flush = false, reconnected = false) {
     const items = await listOfflineRequests<QueuedDeliveryCompletion>().catch(() => []);
     if (flush && navigator.onLine) {
       await flushOfflineRequests(items.filter((item) => item.kind === "delivery_completion"), async (item) => {
@@ -213,7 +214,13 @@ export function MobileDeliveryProofPanel({
         return true;
       });
     }
-    setQueuedRequestCount((await listOfflineRequests().catch(() => [])).length);
+    const remainingCount = (await listOfflineRequests().catch(() => [])).length;
+    setQueuedRequestCount(remainingCount);
+    if (reconnected && quickComplete && items.length) {
+      setQueueConnectionMessage(remainingCount
+        ? `다시 연결됐지만 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다.`
+        : "다시 연결됨 · 대기 전송 완료");
+    }
   }
   const ownerMessage = createOwnerMessage(customerName, memo, deliveryStatus, files.map((file) => file.name).join(", "), loadingPosition, {
     companyName,
@@ -636,12 +643,13 @@ export function MobileDeliveryProofPanel({
   }, [customerId, structuredRecordsEnabled]);
 
   useEffect(() => {
-    const update = () => { setIsOnline(navigator.onLine); void refreshOfflineQueue(navigator.onLine); };
-    update();
-    window.addEventListener("online", update);
-    window.addEventListener("offline", update);
-    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const online = () => { setIsOnline(true); void refreshOfflineQueue(true, true); };
+    const offline = () => { setIsOnline(false); setQueueConnectionMessage(""); void refreshOfflineQueue(); };
+    setIsOnline(navigator.onLine);
+    void refreshOfflineQueue(navigator.onLine);
+    window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
+    return () => { window.removeEventListener("online", online); window.removeEventListener("offline", offline); };
   }, []);
 
   return (
@@ -834,6 +842,7 @@ export function MobileDeliveryProofPanel({
 
       <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-2 mt-3 rounded-2xl border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
       {!isOnline ? <p aria-live="assertive" className="mb-2 rounded-lg bg-amber-100 px-3 py-2 text-center text-xs font-black text-amber-900">오프라인입니다. 사진은 그대로 유지됩니다. 연결 후 같은 버튼을 다시 누르세요.</p> : null}
+      {queueConnectionMessage ? <p aria-live="polite" className="mb-2 rounded-lg bg-teal-50 px-3 py-2 text-center text-xs font-black text-teal-800">{queueConnectionMessage}</p> : null}
       {queuedRequestCount ? <p aria-live="polite" className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-black text-amber-800">전송 대기 {queuedRequestCount.toLocaleString()}건</p> : null}
       {quickComplete ? (
         <button
