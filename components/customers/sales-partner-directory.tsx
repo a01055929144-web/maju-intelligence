@@ -36,7 +36,7 @@ export function lastTradeDateFromDays(days: number, now: Date = new Date()): str
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date(now.getTime() - days * 86_400_000));
 }
 
-export function SalesPartnerDirectory({ companyId = "", customers, query }: { companyId?: string; customers: readonly SalesPartnerSource[]; query: (path: string, customerId?: string) => string }) {
+export function SalesPartnerDirectory({ companyId = "", customers, partnerPagesV2 = false, query }: { companyId?: string; customers: readonly SalesPartnerSource[]; partnerPagesV2?: boolean; query: (path: string, customerId?: string) => string }) {
   const rows = useMemo<Row[]>(() => customers.flatMap((customer) => customer.id ? [{
     id: customer.id, displayName: customer.customerName, businessName: customer.businessName, subBusinessNumber: customer.subBusinessNumber, businessNumber: customer.businessNumber, representativeName: customer.representativeName, phone: customer.phone,
     lastTradeDate: lastTradeDateFromDays(customer.lastOrderDays), monthAmount: customer.monthlyRevenue > 0 ? customer.monthlyRevenue * 10000 : null,
@@ -70,5 +70,8 @@ export function SalesPartnerDirectory({ companyId = "", customers, query }: { co
     { id: "sales", label: "영업 기록", render: (row: Row) => <Link className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={query("/crm/timeline?section=history", row.id)}>영업 타임라인 열기</Link> },
     { id: "map", label: "지도", render: () => <Link className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={query("/map")}>지도에서 보기</Link> }
   ], [query]);
-  return <><div className="mb-3 flex justify-end"><Link className="maju-button-secondary inline-flex min-h-11 items-center px-3 text-sm" href={query("/partners/new-stores")}>새 매장 확인</Link></div><PartnerDirectory companyId={companyId} extraColumns={extraColumns} extraTabs={extraTabs} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} tabs={tabs} uploadHref={query("/")} /></>;
+  const traded = rows.filter((row) => (row.monthAmount ?? 0) > 0).length;
+  const balancesAvailable = rows.some((row) => row.balance != null);
+  const receivables = rows.filter((row) => (row.balance ?? 0) > 0).length;
+  return <><div className="mb-3 flex justify-end"><Link className="maju-button-secondary inline-flex min-h-11 items-center px-3 text-sm" href={query("/partners/new-stores")}>새 매장 확인</Link></div><PartnerDirectory companyId={companyId} extraColumns={extraColumns} extraTabs={partnerPagesV2 ? [] : extraTabs} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
 }

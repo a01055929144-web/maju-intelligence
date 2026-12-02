@@ -17,7 +17,7 @@ const businessNumber = (value?: string) => {
   return `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
 };
 
-export function ProductSupplierWorkspace({ companyId = "", data, loadError = "" }: { companyId?: string; data: ProductSupplierDirectory; loadError?: string }) {
+export function ProductSupplierWorkspace({ companyId = "", data, loadError = "", partnerPagesV2 = false }: { companyId?: string; data: ProductSupplierDirectory; loadError?: string; partnerPagesV2?: boolean }) {
   const [suppliers, setSuppliers] = useState(data.suppliers);
   const uploadHref = companyId ? `/revenue/pricing?companyId=${encodeURIComponent(companyId)}` : "/revenue/pricing"; // 매입처 가격 파일은 매입가 반영에서 올린다(2149)
   const productColumns = useMemo<CommonTableColumn<ProductSupplierDirectory["products"][number]>[]>(() => [
@@ -67,12 +67,12 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "" 
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+      {partnerPagesV2 ? null : <div className="grid gap-3 sm:grid-cols-3">
         <Metric label="활성 매입처" value={`${suppliers.filter((item) => item.isActive).length}곳`} />
         <Metric label="매입 상품" value={`${data.products.length.toLocaleString()}개`} />
         <Metric label="원가 비교 가능" value={`${data.comparisons.length.toLocaleString()}개 품목`} />
-      </div>
-      <PartnerDirectory companyId={companyId} extraTabs={extraTabs} loadError={loadError} partnerType="supplier" registerHref={`/partners/register?type=supplier${companyId ? `&companyId=${encodeURIComponent(companyId)}` : ""}`} rows={rows} tabs={tabs} uploadHref={uploadHref} />
+      </div>}
+      <PartnerDirectory companyId={companyId} extraTabs={partnerPagesV2 ? [] : extraTabs} loadError={loadError} partnerPagesV2={partnerPagesV2} partnerType="supplier" registerHref={`/partners/register?type=supplier${companyId ? `&companyId=${encodeURIComponent(companyId)}` : ""}`} rows={rows} summary={`매입처 ${suppliers.length.toLocaleString()}곳 · 매입 상품 ${data.products.length.toLocaleString()}개 · 원가 비교 가능 ${data.comparisons.length.toLocaleString()}개`} tabs={tabs} uploadHref={uploadHref} />
     </div>
   );
 }
