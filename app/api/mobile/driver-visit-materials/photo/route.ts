@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest, uploadLeadVisitPhoto } from "@/lib/store";
+import { temporaryTodayFilter } from "../../temporary-access";
 
 export const dynamic = "force-dynamic";
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
@@ -24,7 +25,8 @@ export async function POST(request: NextRequest) {
   if (file.size <= 0 || file.size > MAX_PHOTO_BYTES) return NextResponse.json({ message: "사진은 8MB 이하만 업로드할 수 있습니다." }, { status: 413 });
 
   const company = q(scope.companyId);
-  const [stop] = await supabaseRequest<Array<{ id: string }>>(`delivery_route_stops?select=id&id=eq.${q(stopId)}&company_id=eq.${company}&driver_member_id=eq.${q(scope.customerSession.companyMemberId)}&stop_type=eq.sales&limit=1`).catch(() => []);
+  const temporaryDate = await temporaryTodayFilter(scope.companyId, scope.customerSession.userId);
+  const [stop] = await supabaseRequest<Array<{ id: string }>>(`delivery_route_stops?select=id&id=eq.${q(stopId)}&company_id=eq.${company}&driver_member_id=eq.${q(scope.customerSession.companyMemberId)}${temporaryDate}&stop_type=eq.sales&limit=1`).catch(() => []);
   if (!stop) return NextResponse.json({ message: "사진을 올릴 영업 정류장을 찾지 못했습니다." }, { status: 404 });
 
   try {
