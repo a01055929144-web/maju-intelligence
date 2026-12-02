@@ -379,3 +379,80 @@ for (const width of [1440, 390]) test(`CX-63 searches prices and handles access 
   await expect(search.getByText("이 매장의 단가를 볼 수 없습니다.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
+
+// CC29-08: characterize the existing photo boundary without changing its shared UI.
+// Empty and failed reads currently render no photo state; missing guidance remains a follow-up.
+for (const width of [1440, 390]) test(`CC29-08 delivery photo failures preserve the receipt at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  let result: "photos" | "empty" | "http-error" | "network-error" = "photos";
+  const photoUrl = "https://synthetic-photo.invalid/delivery.svg";
+  await page.route(photoUrl, route => route.fulfill({ contentType: "image/svg+xml", body:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="teal"/></svg>',
+  }));
+  await page.route("**/api/store/order-delivery-photos?**", route => {
+    const request = route.request();
+    const query = new URL(request.url()).searchParams;
+    expect(request.method()).toBe("GET");
+    expect(query.get("companyId")).toBe("00000000-0000-4000-8000-000000000001");
+    expect(query.get("storeAccountId")).toBe("20000000-0000-4000-8000-000000000001");
+    expect(query.get("orderId")).toBe("synthetic-delivered");
+    if (result === "network-error") return route.abort("failed");
+    if (result === "http-error") return route.fulfill({ status: 503, json: { message: "synthetic-private-storage-error" } });
+    return route.fulfill({ json: { photos: result === "empty" ? [] : [{ id: "synthetic-photo", sortOrder: 1, url: photoUrl }] } });
+  });
+  for (const state of ["photos", "empty", "http-error", "network-error"] as const) {
+    result = state;
+    const completed = state === "network-error"
+      ? page.waitForEvent("requestfailed", request => request.url().includes("/api/store/order-delivery-photos?"))
+      : page.waitForResponse(response => response.url().includes("/api/store/order-delivery-photos?"))
+        .then(response => response.finished());
+    await page.goto("/store?fixture=s6-history&view=history");
+    await page.getByText("주문 상세", { exact: true }).click();
+    await completed;
+    const photos = page.getByRole("region", { name: "배송 사진", exact: true });
+    if (state === "photos") {
+      await expect(photos).toBeVisible();
+      await expect(photos.getByRole("link", { name: "배송 사진 1", exact: true })).toHaveAttribute("href", photoUrl);
+      await expect(photos.getByRole("link")).toHaveCount(1);
+      await expect.poll(() => photos.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    } else {
+      await expect(photos).toHaveCount(0);
+      await expect(page.getByRole("link", { name: /^배송 사진 / })).toHaveCount(0);
+    }
+    await expect(page.getByText("synthetic-private-storage-error")).toHaveCount(0);
+    const receipt = page.getByRole("region", { name: "수령 확인", exact: true });
+    await expect(receipt).toContainText("전표 합성-명세서-001 · 11,100원");
+    await expect(receipt.getByRole("button", { name: "수량 맞음", exact: true })).toBeEnabled();
+    await expect(receipt.getByRole("button", { name: "수량 다름", exact: true })).toBeEnabled();
+    await expect(page.getByRole("list", { name: "배송 단계" }).locator('[aria-current="step"]')).toContainText("배송 완료");
+    await receipt.scrollIntoViewIfNeeded();
+    await expect(receipt).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`cc29-08-photo-${state}-${width}.png`), fullPage: width !== 390 });
+  }
+});
+
+for (const width of [1440, 390]) test(`CC29-08 receipt actions scroll clear of the store menu at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.route("**/api/store/order-delivery-photos?**", route => route.fulfill({ json: { photos: [] } }));
+  await page.goto("/store?fixture=s6-history&view=history");
+  await page.getByText("주문 상세", { exact: true }).click();
+  const receipt = page.getByRole("region", { name: "수령 확인", exact: true });
+  const action = receipt.getByRole("button", { name: "수량 다름", exact: true });
+  await action.focus();
+  await action.evaluate(element => element.scrollIntoView({ block: "end", behavior: "instant" }));
+  await expect(action).toBeInViewport();
+  if (width === 390) {
+    const menu = page.getByRole("navigation", { name: "매장 메뉴", exact: true });
+    await expect(menu).toBeVisible();
+    const buttonBox = (await action.boundingBox())!;
+    const menuBox = (await menu.boundingBox())!;
+    expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(menuBox.y);
+    expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.screenshot({ path: info.outputPath(`cc29-08-receipt-clearance-${width}.png`), fullPage: width !== 390 });
+  await action.click();
+  await expect(receipt.getByRole("textbox", { name: "수량 차이 내용" })).toBeVisible();
+  await expect(receipt.getByRole("button", { name: "사진과 메모 보내기" })).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});

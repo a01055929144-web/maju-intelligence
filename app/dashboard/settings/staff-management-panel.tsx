@@ -19,6 +19,7 @@ import type { StaffInvitation } from "@/lib/store";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import {
   getDefaultTemporaryExpiry,
+  getTemporaryExpiryDays,
   legacyRoleToStaffAccess,
   STAFF_DUTIES,
   STAFF_DUTY_LABELS,
@@ -153,6 +154,12 @@ export function StaffManagementPanel({
     return sort.direction === "asc" ? result : -result;
   });
   const pagedInvitations = sortedInvitations.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const temporaryExpiryDays = Object.values(staffAccessByInvitationId).flatMap((record) => {
+    if (record.permissionRole !== "temporary") return [];
+    const days = getTemporaryExpiryDays(record.expiresOn, kstToday());
+    return days === null ? [] : [days];
+  });
+  const nearestTemporaryExpiry = temporaryExpiryDays.length ? Math.min(...temporaryExpiryDays) : null;
 
   useEffect(() => {
     if (!staffAccessV2Enabled) return;
@@ -445,6 +452,16 @@ export function StaffManagementPanel({
 
       <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-3">
+          {nearestTemporaryExpiry !== null ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3" role="status">
+              <p className="text-sm font-black text-amber-950">
+                임시 직원 권한 {formatNumber(temporaryExpiryDays.length)}건이 3일 안에 만료됩니다.
+              </p>
+              <p className="mt-1 text-xs font-bold leading-5 text-amber-800">
+                가장 빠른 만료는 {nearestTemporaryExpiry === 0 ? "오늘" : `${formatNumber(nearestTemporaryExpiry)}일 후`}입니다. 직원 권한에서 만료일을 확인해 주세요.
+              </p>
+            </div>
+          ) : null}
           {needsAttentionCount > 0 ? (
             <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="status">
               <div>

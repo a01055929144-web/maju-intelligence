@@ -6,9 +6,15 @@ import { AlertTriangle, Camera, CheckCircle2, Copy, MapPinCheck, MapPinned, Phon
 import { copyText } from "@/lib/copy-text";
 import { startKakaoNavi, type GeoPoint } from "@/lib/navigation-links";
 
+export function resolvePhoneActionText(phone: string, phoneLabel: string, hidePhoneNumber: boolean) {
+  const text = phone && hidePhoneNumber ? "전화" : phone || phoneLabel;
+  return { ariaLabel: phone && hidePhoneNumber ? "거래처에 전화" : text, text };
+}
+
 export function MobileRouteActionPanel({
   address,
   customerName,
+  hidePhoneNumber = false,
   point,
   receiptWorkflowEnabled,
   stopId
@@ -18,6 +24,7 @@ export function MobileRouteActionPanel({
   customerName: string;
   distanceKm?: number;
   durationMinutes?: number;
+  hidePhoneNumber?: boolean;
   point?: GeoPoint | null;
   receiptWorkflowEnabled?: boolean;
   stopId?: string;
@@ -27,6 +34,7 @@ export function MobileRouteActionPanel({
   const [savingArrival, setSavingArrival] = useState(false);
   const [phone, setPhone] = useState("");
   const [phoneLabel, setPhoneLabel] = useState("연락처 확인 중");
+  const phoneAction = resolvePhoneActionText(phone, phoneLabel, hidePhoneNumber);
 
   useEffect(() => {
     setPhone("");
@@ -86,13 +94,14 @@ export function MobileRouteActionPanel({
           카카오내비 길 안내
         </button>
         <button
+          aria-label={phoneAction.ariaLabel}
           className={`mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold shadow-sm ${phone ? "" : "pointer-events-none opacity-45"}`}
           disabled={!phone}
           onClick={() => void callStore()}
           type="button"
         >
           <Phone className="h-4 w-4" />
-          {phone || phoneLabel}
+          {phoneAction.text}
         </button>
         <button
           aria-label="주소 복사"

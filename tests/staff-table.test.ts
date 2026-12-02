@@ -16,4 +16,8 @@ describe("staff table (11/3 23:44 feedback)", () => {
     expect(join).toContain("직원 초대");
     expect(join).toContain("generateMetadata");
   });
+  it("warns managers before temporary access expires", () => {
+    expect(panel).toContain("getTemporaryExpiryDays");
+    expect(panel).toContain("3일 안에 만료됩니다");
+  });
 });

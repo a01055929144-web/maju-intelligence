@@ -46,6 +46,12 @@ export function getDefaultTemporaryExpiry(now = new Date()) {
   return expiresAt.toISOString().slice(0, 10);
 }
 
+export function getTemporaryExpiryDays(expiresOn: string | null, today: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn || "") || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
+  const days = Math.round((Date.parse(`${expiresOn}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  return days >= 0 && days <= 3 ? days : null;
+}
+
 export function validateStaffAccess(input: {
   duties: StaffDuty[];
   permissionRole: StaffPermissionRole;

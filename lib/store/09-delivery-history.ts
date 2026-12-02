@@ -2,6 +2,7 @@ import { kstDateKey } from "../../domains/shared/kst-date";
 import type { CustomerMapSummaryItem, CustomerMasterItem, DeliveryCompletionEvent, DeliveryHistoryDay, DeliveryHistoryDriverGroup, DeliveryHistoryFollowUpStatus } from "../store";
 import { getCustomerMapSummaries, getCustomerMaster, getRouteOrderConfirmationMap } from "../store";
 import { markNeedsCheck } from "../../domains/delivery/stop-order-completion";
+import { deliveryLocationNeedsReview } from "../../domains/field/geofence";
 import { isProductionStoreConfigured, supabaseRequest } from "./00-core";
 
 const toKstDateKey = (iso: string): string => kstDateKey(iso);
@@ -95,6 +96,7 @@ async function readOrderStatusesByCustomer(companyId: string, deliveryDate: stri
 }
 
 function summarizeDeliveryMemo(memo: string) {
+  if (deliveryLocationNeedsReview(memo)) return "위치 확인 필요";
   return memo
     .split(/\r?\n/)
     .map((line) => line.trim())

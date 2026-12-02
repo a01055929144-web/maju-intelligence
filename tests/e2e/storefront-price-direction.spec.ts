@@ -240,6 +240,11 @@ for (const width of [1440, 390]) {
     await rows.getByRole("button", { name: "즐겨찾기", exact: true }).click();
     await views.getByRole("button", { name: "즐겨찾기", exact: true }).click();
     await expect(rows).toHaveCount(1);
+    await views.getByRole("button", { name: "최근 주문", exact: true }).click();
+    const recent = page.getByRole("region", { name: "최근 주문 다시 담기", exact: true });
+    await expect(recent).toContainText("2품목");
+    await recent.getByRole("button", { name: "다시 담기", exact: true }).click();
+    await expect(rows).toHaveCount(4);
     await storeTab(page, "내역").click();
     await expect(page.getByRole("table").getByRole("listitem")).toHaveText(["합성 생선 1개 · 12,000원", "합성 채소 1개 · 4,000원"]);
     await expect(page.getByRole("table")).toContainText("16,000원");

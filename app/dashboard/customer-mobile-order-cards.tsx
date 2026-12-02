@@ -1,0 +1,48 @@
+"use client";
+
+import Link from "next/link";
+import { X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { formatWon } from "@/domains/shared/money";
+
+type MobileOrder = {
+  id: string;
+  customerName: string;
+  deliveryDate: string | null;
+  knownTotal?: number;
+  status: string;
+  lines: Array<{ name: string; quantity: number; unit: string }>;
+};
+
+function dateRange() {
+  const to = new Date();
+  const from = new Date(to);
+  from.setDate(from.getDate() - 29);
+  const value = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return { from: value(from), to: value(to) };
+}
+
+export function CustomerMobileOrderCards() {
+  const [orders, setOrders] = useState<MobileOrder[] | null>(null);
+  const [selected, setSelected] = useState<MobileOrder | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const range = dateRange();
+    const params = new URLSearchParams({ status: "submitted", page: "1", dateField: "submitted", from: range.from, to: range.to });
+    void fetch(`/api/orders?${params}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => response.ok ? response.json() : Promise.reject())
+      .then((payload: { items?: MobileOrder[] }) => setOrders((payload.items ?? []).slice(0, 3)))
+      .catch(() => { if (!controller.signal.aborted) setOrders([]); });
+    return () => controller.abort();
+  }, []);
+
+  if (!orders?.length) return null;
+  return (
+    <section aria-labelledby="mobile-orders-title" className="mx-4 mt-4 lg:hidden">
+      <div className="flex items-center justify-between"><h2 className="text-lg font-black" id="mobile-orders-title">새 주문</h2><Link className="text-sm font-bold text-emerald-700" href="/orders">전체 보기</Link></div>
+      <div className="mt-3 space-y-2">{orders.map((order) => <button className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm" key={order.id} onClick={() => setSelected(order)} type="button"><span className="min-w-0"><strong className="block truncate text-sm text-slate-950">{order.customerName}</strong><span className="mt-1 block text-xs text-slate-500">{order.lines.length}개 품목 · {order.deliveryDate || "배송일 확인 대기"}</span></span><span className="shrink-0 text-sm font-black text-emerald-700">{typeof order.knownTotal === "number" ? formatWon(order.knownTotal) : "금액 비공개"}</span></button>)}</div>
+      {selected ? <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="mobile-order-title"><button aria-label="주문 상세 닫기" className="absolute inset-0 bg-slate-950/40" onClick={() => setSelected(null)} type="button" /><section className="absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold text-emerald-700">새 주문</p><h3 className="mt-1 text-xl font-black" id="mobile-order-title">{selected.customerName}</h3></div><button aria-label="주문 상세 닫기" className="grid h-10 w-10 place-items-center rounded-full bg-slate-100" onClick={() => setSelected(null)} type="button"><X className="h-5 w-5" /></button></div><ul className="mt-5 divide-y divide-slate-100">{selected.lines.map((line, index) => <li className="flex justify-between gap-3 py-3 text-sm" key={index}><span className="font-bold text-slate-900">{line.name}</span><span className="shrink-0 text-slate-600">{line.quantity}{line.unit}</span></li>)}</ul><Link className="mt-4 flex min-h-14 items-center justify-center rounded-2xl bg-emerald-700 px-4 text-base font-black text-white" href="/orders">주문 확인하기</Link></section></div> : null}
+    </section>
+  );
+}

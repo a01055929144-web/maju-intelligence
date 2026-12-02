@@ -20,8 +20,9 @@ const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyl
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const linkClass = "inline-flex min-h-11 items-center rounded-lg border px-3 underline";
 
-export function StoreMemberViews({ account, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
+export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
   account?: StorePortalAccount;
+  autoOrderEnabled?: boolean;
   deliveryPhotosEnabled?: boolean;
   documentView?: ReactNode;
   historyError: boolean;
@@ -122,7 +123,7 @@ export function StoreMemberViews({ account, deliveryPhotosEnabled = false, docum
           </div>}
           {view === "info" && <>
             {unifiedMobileShell && account.hasCostAccess && <Card><CardContent className="pt-4"><Link className={linkClass} href={menu[STORE_VIEWS.indexOf("data")]}>원가관리</Link></CardContent></Card>}
-            <StoreInformationPanel companyId={account.companyId} storeAccountId={account.storeAccountId}
+            <StoreInformationPanel autoOrderEnabled={autoOrderEnabled} companyId={account.companyId} storeAccountId={account.storeAccountId}
               canManageAddress={account.canManageAddress} canManageMembers={account.canManageMembers} />
             {account.canManageAddress && <div id="store-address-management" className="scroll-mt-24">
               <StoreAddressManagementPanel companyId={account.companyId} storeAccountId={account.storeAccountId} />

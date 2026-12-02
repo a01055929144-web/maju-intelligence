@@ -49,7 +49,7 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
   ) : <p className="text-slate-600">표시할 품목이 없습니다.</p>}
   {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="store" companyId={companyId} orderId={order.id} storeAccountId={storeAccountId} /> : null}
   {order.status === "delivered" && (
-    <section aria-label="수령 확인" id={`receipt-${order.id}`} className="space-y-1 border-t pt-3">
+    <section aria-label="수령 확인" id={`receipt-${order.id}`} className="space-y-1 border-t pt-3 max-sm:[&_button]:scroll-mb-[calc(5rem+env(safe-area-inset-bottom))]">
       <p className="rounded-lg bg-emerald-50 px-3 py-2 font-semibold text-emerald-900">배송이 완료되었습니다. 사진과 받은 수량을 확인해 주세요.</p>
       <h3 className="pt-2 font-medium">받은 수량 확인</h3>
       {order.document ? <>

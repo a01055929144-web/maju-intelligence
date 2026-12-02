@@ -5,6 +5,7 @@ import { type FormEvent, useMemo, useState } from "react";
 import { CheckCircle2, Save } from "lucide-react";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { PartnerDirectory } from "@/components/partners/partner-directory";
+import { PartnerProfileForm } from "@/components/partners/partner-profile-form";
 import type { PartnerRow } from "@/domains/partner/directory";
 import type { ProductSupplierDirectory, ProductSupplierSummary } from "@/lib/product-suppliers";
 
@@ -17,7 +18,7 @@ const businessNumber = (value?: string) => {
   return `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
 };
 
-export function ProductSupplierWorkspace({ companyId = "", data, loadError = "" }: { companyId?: string; data: ProductSupplierDirectory; loadError?: string }) {
+export function ProductSupplierWorkspace({ companyId = "", data, loadError = "", partnerPagesV2 = false }: { companyId?: string; data: ProductSupplierDirectory; loadError?: string; partnerPagesV2?: boolean }) {
   const [suppliers, setSuppliers] = useState(data.suppliers);
   const uploadHref = companyId ? `/revenue/pricing?companyId=${encodeURIComponent(companyId)}` : "/revenue/pricing"; // 매입처 가격 파일은 매입가 반영에서 올린다(2149)
   const productColumns = useMemo<CommonTableColumn<ProductSupplierDirectory["products"][number]>[]>(() => [
@@ -45,9 +46,28 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "" 
     phone: supplier.contactPhone, lastTradeDate: supplier.latestImportAt ? date(supplier.latestImportAt) : undefined, status: supplier.isActive ? "활성" : "비활성", supplier
   })), [suppliers]);
   const tabs = useMemo(() => ({
-    info: (row: PartnerRow & { supplier: ProductSupplierSummary }) => (
-      <SupplierProfileCard companyId={companyId} key={row.id} onSaved={(saved) => setSuppliers((current) => current.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)))} supplier={row.supplier} />
-    ),
+    info: (row: PartnerRow & { supplier: ProductSupplierSummary }) => partnerPagesV2 ? (
+      <PartnerProfileForm key={row.id} legacySupplierSave onSave={async (value) => {
+        const contact = value.contacts?.[0];
+        const saved = await patchSupplierProfile(companyId, row.id, {
+          businessNumber: value.businessNumber,
+          representativeName: value.representativeName,
+          contactName: contact?.name,
+          contactPhone: contact?.phone,
+          contactEmail: contact?.email,
+          paymentTerms: value.paymentTerms,
+          memo: value.memo
+        });
+        setSuppliers((current) => current.map((item) => item.id === saved.id ? { ...item, ...saved } : item));
+      }} value={{
+        displayName: row.displayName,
+        businessNumber: row.businessNumber,
+        representativeName: row.representativeName,
+        paymentTerms: row.supplier.paymentTerms,
+        memo: row.supplier.memo,
+        contacts: [{ role: "담당자", name: row.supplier.contactName ?? "", phone: row.supplier.contactPhone ?? "", email: row.supplier.contactEmail, isPrimary: true }]
+      }} />
+    ) : <SupplierProfileCard companyId={companyId} key={row.id} onSaved={(saved) => setSuppliers((current) => current.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)))} supplier={row.supplier} />,
     items: (row: PartnerRow & { supplier: ProductSupplierSummary }) => (
       <div className="space-y-4">
         <p className="text-xs font-semibold text-slate-500">{row.displayName} · 매입 상품 {row.supplier.productCount.toLocaleString()}개 · 원가 확정률 {row.supplier.confirmedCostRate}%</p>
@@ -59,7 +79,7 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "" 
     memo: (row: PartnerRow & { supplier: ProductSupplierSummary }) => (
       <p className="whitespace-pre-wrap text-sm text-slate-700">{row.supplier.memo?.trim() || "메모가 없습니다."}<span className="mt-2 block text-xs text-slate-500">메모는 [기본 정보]에서 수정합니다.</span></p>
     )
-  }), [companyId, data.costHistory, data.products, historyColumns, productColumns]);
+  }), [companyId, data.costHistory, data.products, historyColumns, partnerPagesV2, productColumns]);
   const extraTabs = useMemo(() => [{
     id: "imports", label: "업로드 이력",
     render: (row: PartnerRow) => <CommonDataTable columns={importColumns} emptyMessage="저장된 업로드 이력이 없습니다." filename="업로드이력.csv" rowKey={(item) => item.id} rows={data.imports.filter((item) => item.supplierId === row.id)} selectable={false} settingsKey="supplier-imports" />
@@ -67,12 +87,12 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "" 
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+      {partnerPagesV2 ? null : <div className="grid gap-3 sm:grid-cols-3">
         <Metric label="활성 매입처" value={`${suppliers.filter((item) => item.isActive).length}곳`} />
         <Metric label="매입 상품" value={`${data.products.length.toLocaleString()}개`} />
         <Metric label="원가 비교 가능" value={`${data.comparisons.length.toLocaleString()}개 품목`} />
-      </div>
-      <PartnerDirectory companyId={companyId} extraTabs={extraTabs} loadError={loadError} partnerType="supplier" registerHref={`/partners/register?type=supplier${companyId ? `&companyId=${encodeURIComponent(companyId)}` : ""}`} rows={rows} tabs={tabs} uploadHref={uploadHref} />
+      </div>}
+      <PartnerDirectory companyId={companyId} extraTabs={partnerPagesV2 ? [] : extraTabs} loadError={loadError} partnerPagesV2={partnerPagesV2} partnerType="supplier" registerHref={`/partners/register?type=supplier${companyId ? `&companyId=${encodeURIComponent(companyId)}` : ""}`} rows={rows} summary={`매입처 ${suppliers.length.toLocaleString()}곳 · 매입 상품 ${data.products.length.toLocaleString()}개 · 원가 비교 가능 ${data.comparisons.length.toLocaleString()}개`} tabs={tabs} uploadHref={uploadHref} />
     </div>
   );
 }
@@ -108,14 +128,7 @@ function SupplierProfileCard({
     setSaving(true);
     setMessage("");
     try {
-      const response = await fetch(`/api/product-suppliers/${supplier.id}`, {
-        body: JSON.stringify({ ...form, companyId: companyId || undefined }),
-        headers: { "Content-Type": "application/json" },
-        method: "PATCH"
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.message || "매입처 기본정보를 저장하지 못했습니다.");
-      onSaved(payload.supplier);
+      onSaved(await patchSupplierProfile(companyId, supplier.id, form));
       setMessage("저장했습니다.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "매입처 기본정보를 저장하지 못했습니다.");
@@ -177,6 +190,17 @@ function SupplierProfileCard({
       </form>
     </section>
   );
+}
+
+async function patchSupplierProfile(companyId: string, supplierId: string, body: object): Promise<ProductSupplierSummary> {
+  const response = await fetch(`/api/product-suppliers/${supplierId}`, {
+    body: JSON.stringify({ ...body, companyId: companyId || undefined }),
+    headers: { "Content-Type": "application/json" },
+    method: "PATCH"
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || "매입처 기본정보를 저장하지 못했습니다.");
+  return payload.supplier;
 }
 
 function ProfileField({ children, hint, label }: { children: React.ReactNode; hint?: string; label: string }) {

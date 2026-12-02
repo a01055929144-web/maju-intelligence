@@ -230,6 +230,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                   customerName={selectedStop.name}
                   distanceKm={selectedStop.distanceKm}
                   durationMinutes={selectedStop.durationMinutes}
+                  hidePhoneNumber={Boolean(session.rolePermissionGroup && !session.rolePermissions?.includes("customer_contacts"))}
                   point={selectedStop.navigationPoint}
                   receiptWorkflowEnabled={receiptWorkflowEnabled}
                   stopId={routeStopByCustomer.get(selectedStop.id)}
