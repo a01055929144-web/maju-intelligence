@@ -30,7 +30,11 @@ export function VisitHistory({ customerId, leadId }: { customerId?: string; lead
     } catch { setError(true); }
   }, [customerId, leadId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    window.addEventListener("field-record-saved", load);
+    return () => window.removeEventListener("field-record-saved", load);
+  }, [load]);
 
   return <section aria-label="최근 현장 기록" className="mobile-card space-y-3 rounded-xl border p-3">
     <div className="flex items-center justify-between gap-2"><h2 className="font-bold">최근 현장 기록</h2><button className="mobile-secondary-action min-h-11 rounded-lg border px-3 text-sm font-semibold" onClick={() => void load()} type="button">새로고침</button></div>
