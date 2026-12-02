@@ -1,0 +1,23 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import { PartnerProfileForm } from "../components/partners/partner-profile-form";
+
+const value = {
+  displayName: "합성 거래처",
+  businessNumber: "1234567890",
+  contacts: [{ role: "담당자", name: "합성 담당", phone: "01000000000", isPrimary: true }]
+};
+
+it("CX-166 SQL 적용 전에는 기존 연락처 한 개를 표시하고 저장 경로를 숨긴다", () => {
+  const html = renderToStaticMarkup(<PartnerProfileForm value={value} />);
+  expect(html).toContain("합성 담당");
+  expect(html).toContain("현재 등록된 정보만 표시합니다.");
+  expect(html).not.toContain('type="submit"');
+  expect(html).not.toContain("행 추가");
+});
+
+it("스키마와 저장 경로가 모두 준비된 뒤에만 연락처 추가와 저장을 연다", () => {
+  const html = renderToStaticMarkup(<PartnerProfileForm onSave={vi.fn()} schemaReady value={value} />);
+  expect(html).toContain("행 추가");
+  expect(html).toContain('type="submit"');
+});
