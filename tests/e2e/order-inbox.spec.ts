@@ -484,3 +484,47 @@ for (const width of [1440, 390]) for (const historyV2 of [false, true]) test(`CC
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`cc29-08-line-request-${width}-${historyV2}.png`), fullPage: width !== 390 });
 });
+
+for (const width of [1440, 390]) test(`CC29-08 selected print excludes the other store and calls print once at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.addInitScript(() => {
+    window.print = () => {
+      const html = document.documentElement;
+      html.dataset.ciPrintCalls = String(Number(html.dataset.ciPrintCalls || "0") + 1);
+    };
+  });
+  await login(page);
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2: true } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  const selected = { ...order("selected-print", "합성 선택 매장"), requestMemo: "선택 주문 요청",
+    lines: [{ ...order("selected-print", "").lines[0], name: "합성 선택 품목", memo: "선택 품목 요청" }] };
+  const excluded = { ...order("excluded-print", "합성 제외 매장"), requestMemo: "제외 주문 요청",
+    lines: [{ ...order("excluded-print", "").lines[0], name: "합성 제외 품목", memo: "제외 품목 요청" }] };
+  await page.route("**/api/orders*", route => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({ json: { items: [selected, excluded], statusCounts: { submitted: 2 }, hasMore: false } });
+  });
+  await page.goto("/orders");
+  const row = page.locator(width === 390 ? "li" : "tr").filter({
+    has: page.getByRole("button", { name: "합성 선택 매장", exact: true }),
+  });
+  await expect(row).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "선택 주문서 인쇄", exact: true })).toHaveCount(0);
+  await row.getByLabel("줄 선택", { exact: true }).check();
+  await expect(page.getByRole("group", { name: "일괄 도구" })).toContainText("선택 1");
+  await page.getByRole("button", { name: "선택 주문서 인쇄", exact: true }).click();
+  const frame = page.locator('iframe[title="주문서 인쇄"]');
+  await expect(frame).toHaveCount(1);
+  await expect(page.frameLocator('iframe[title="주문서 인쇄"]').locator("html")).toHaveAttribute("data-ci-print-calls", "1");
+  const html = (await frame.getAttribute("srcdoc"))!;
+  expect(html.match(/class="order"/g)).toHaveLength(1);
+  for (const text of ["selected-print", "합성 선택 매장", "합성 선택 품목", "선택 주문 요청", "선택 품목 요청"]) expect(html).toContain(text);
+  for (const text of ["excluded-print", "합성 제외 매장", "합성 제외 품목", "제외 주문 요청", "제외 품목 요청"]) expect(html).not.toContain(text);
+  expect(html).not.toMatch(/매입|원가/);
+  await expect(page.getByText("주문서 1장(주문당 1장, A4 세로)을 인쇄 창으로 보냈습니다.", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  await page.getByRole("group", { name: "일괄 도구" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`cc29-08-selected-print-${width}.png`), fullPage: width !== 390 });
+  await row.getByLabel("줄 선택", { exact: true }).uncheck();
+  await expect(page.getByRole("button", { name: "선택 주문서 인쇄", exact: true })).toHaveCount(0);
+});
