@@ -10,7 +10,7 @@ const isPhoto = (value: unknown): value is Photo => {
   if (!value || typeof value !== "object") return false;
   const photo = value as Partial<Photo>;
   return typeof photo.id === "string" && Boolean(photo.id) && typeof photo.sortOrder === "number"
-    && Number.isFinite(photo.sortOrder) && typeof photo.url === "string" && /^https?:\/\//i.test(photo.url);
+    && Number.isFinite(photo.sortOrder) && typeof photo.url === "string" && /^(https?:\/\/|data:image\/(gif|png|jpeg|webp);base64,)/i.test(photo.url);
 };
 
 export function OrderDeliveryPhotos({ audience, companyId, orderId, storeAccountId }: {

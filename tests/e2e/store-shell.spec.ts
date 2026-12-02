@@ -383,7 +383,7 @@ for (const width of [1440, 390]) test(`CX-63 searches prices and handles access 
 // CC29-08: keep receipt data while empty/failed photo reads can be retried.
 for (const width of [1440, 390]) test(`CC29-08 delivery photo states retry without changing the receipt at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 900 });
-  let result: "photos" | "empty" | "http-error" | "network-error" | "malformed" = "photos";
+  let result: "photos" | "empty" | "http-error" | "network-error" | "malformed" | "unsafe-url" = "photos";
   let photoReads = 0;
   const photoUrl = "https://synthetic-photo.invalid/delivery.svg";
   await page.route(photoUrl, route => route.fulfill({ contentType: "image/svg+xml", body:
@@ -400,9 +400,10 @@ for (const width of [1440, 390]) test(`CC29-08 delivery photo states retry witho
     if (result === "network-error") return route.abort("failed");
     if (result === "http-error") return route.fulfill({ status: 503, json: { message: "synthetic-private-storage-error" } });
     if (result === "malformed") return route.fulfill({ json: { photos: null, message: "synthetic-private-storage-error" } });
+    if (result === "unsafe-url") return route.fulfill({ json: { photos: [{ id: "unsafe", sortOrder: 1, url: "javascript:void(0)" }] } });
     return route.fulfill({ json: { photos: result === "empty" ? [] : [{ id: "synthetic-photo", sortOrder: 1, url: photoUrl }] } });
   });
-  for (const state of ["photos", "empty", "http-error", "network-error", "malformed"] as const) {
+  for (const state of ["photos", "empty", "http-error", "network-error", "malformed", "unsafe-url"] as const) {
     result = state;
     const completed = state === "network-error"
       ? page.waitForEvent("requestfailed", request => request.url().includes("/api/store/order-delivery-photos?"))
