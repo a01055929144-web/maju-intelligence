@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { customerHasCapability, getCustomerOperationalName, type CustomerSession } from "@/lib/auth";
 import { MyAccountLoginCard } from "@/components/my-account-login-card";
-import { getAppUserLoginMethods } from "@/lib/store";
+import { getAppUserLoginMethods } from "@/lib/store/07-account-login";
 import { isStorePriceVisibilityEnabled } from "@/lib/store/07-store-price-visibility-feature";
 
 const SETTINGS_TABS = [

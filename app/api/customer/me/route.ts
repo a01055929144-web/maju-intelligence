@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
-import { getCustomerSession } from "@/lib/auth";
+import { getCustomerSession, upgradeLegacyCustomerSession } from "@/lib/auth";
 import { getWorkspaceCapabilities, workspaceRoleLabels, workspaceTypeLabels } from "@/lib/workspace";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { orderFulfillmentEnabled } from "@/lib/order-fulfillment-feature";
 import { getCompanySettings } from "@/lib/store";
 
 export async function GET(request: Request) {
-  const session = await getCustomerSession();
+  let session = await getCustomerSession();
   if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
+  session = await upgradeLegacyCustomerSession(session);
 
   const workspaceRole = session.workspaceRole || (session.role === "owner" ? "owner" : "member");
   const workspaceType = session.workspaceType || "company";

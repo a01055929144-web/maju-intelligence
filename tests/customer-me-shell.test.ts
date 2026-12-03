@@ -14,7 +14,10 @@ const mocks = vi.hoisted(() => ({
   }))
 }));
 
-vi.mock("@/lib/auth", () => ({ getCustomerSession: mocks.session }));
+vi.mock("@/lib/auth", () => ({
+  getCustomerSession: mocks.session,
+  upgradeLegacyCustomerSession: vi.fn(async (session) => session)
+}));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: mocks.feature }));
 vi.mock("@/lib/store", () => ({ getCompanySettings: mocks.settings }));
 
