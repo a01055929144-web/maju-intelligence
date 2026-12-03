@@ -19,6 +19,17 @@ const order = {
 };
 const scope = { companyId: "synthetic-company", storeAccountId: "synthetic-store", deliveryPhotosEnabled: true };
 beforeEach(() => { state.enabled = false; });
+it("shows only the server-projected item-added notice and its occurrence time in the current detail", () => {
+  const changedOrder = { ...order, changeNotice: { type: "item_added" as const, occurredAt: "2026-12-03T06:07:00Z" } };
+  const html = renderToStaticMarkup(<StoreOrderDetail {...scope} order={changedOrder} />);
+  expect(html).toContain('aria-label="품목 추가 안내"');
+  expect(html).toContain("유통사가 주문에 품목을 추가했습니다.");
+  expect(html).toContain('<time dateTime="2026-12-03T06:07:00Z">26. 12. 3. 오후 3:07</time>');
+  expect(html).toContain("아래 품목과 수량을 확인해 주세요.");
+  expect(html).toContain("합성 양파");
+  expect(html).not.toMatch(/PRIVATE_|읽음|알림 보내기/);
+  expect(renderToStaticMarkup(<StoreOrderDetail {...scope} order={order} />)).not.toContain('aria-label="품목 추가 안내"');
+});
 it("preserves the legacy table, wording, delivery steps and receipt revision when OFF", () => {
   const html = renderToStaticMarkup(<StoreOrderHistory {...scope} orders={[order]} />);
   expect(html).toContain("<table"); expect(html).toContain("주문 상세");
