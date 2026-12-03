@@ -6,6 +6,7 @@ export type ProductSupplierProfileInput = {
   contactName?: string;
   contactPhone?: string;
   displayName?: string;
+  isActive?: boolean;
   memo?: string;
   paymentTerms?: string;
   representativeName?: string;
@@ -20,6 +21,7 @@ export type NormalizedProductSupplierProfile = {
   contact_name: string | null;
   contact_phone: string | null;
   name?: string;
+  is_active?: boolean;
   memo: string | null;
   payment_terms: string | null;
   representative_name: string | null;
@@ -54,6 +56,7 @@ export function normalizeProductSupplierProfile(
     contact_name: text(input.contactName, 100, "담당자명"),
     contact_phone: text(input.contactPhone, 30, "담당자 연락처"),
     name: displayName,
+    is_active: input.isActive,
     memo: text(input.memo, 4000, "메모"),
     payment_terms: text(input.paymentTerms, 500, "결제 조건"),
     representative_name: text(input.representativeName, 100, "대표자명"),

@@ -9,6 +9,7 @@ describe("normalizeProductSupplierProfile", () => {
       businessNumber: "123-45-67890",
       contactName: "  홍길동  ",
       displayName: "  합성 매입처  ",
+      isActive: false,
       memo: "   ",
       taxInvoiceEmail: " tax@example.test "
     })).toEqual(expect.objectContaining({
@@ -17,6 +18,7 @@ describe("normalizeProductSupplierProfile", () => {
       business_number: "1234567890",
       contact_name: "홍길동",
       name: "합성 매입처",
+      is_active: false,
       memo: null,
       tax_invoice_email: "tax@example.test"
     }));
@@ -45,5 +47,9 @@ describe("normalizeProductSupplierProfile", () => {
   it("rejects an empty supplier display name when it is being changed", () => {
     expect(() => normalizeProductSupplierProfile({ displayName: "   " }))
       .toThrow("상호는 1~200자");
+  });
+
+  it("does not change the status when the existing caller omits it", () => {
+    expect(normalizeProductSupplierProfile({}).is_active).toBeUndefined();
   });
 });
