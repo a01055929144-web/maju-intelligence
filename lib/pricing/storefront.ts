@@ -332,6 +332,7 @@ export async function readStorefront(
   return {
     linkId: link.id,
     source: isCatalog ? ("catalog" as const) : ("document" as const),
+    documentKind: !isCatalog && (version.content.kind === "sheet" || version.content.kind === "quote") ? version.content.kind : null,
     companyId: company,
     customerId: customer.id,
     documentVersionId: version.id,
