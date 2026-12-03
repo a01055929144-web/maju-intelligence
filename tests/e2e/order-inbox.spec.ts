@@ -382,7 +382,7 @@ for (const width of [1440, 390]) test(`N2 고객사가 확인된 지난 주문�
   await expect(page.getByText("배송 완료로 처리했습니다.")).toBeVisible();
 });
 
-for (const width of [1440, 390]) test(`CC29-08 common order detail preserves confirmation at ${width}px`, async ({ page }, info) => {
+for (const width of [1440, 1920, 390]) test(`CC29-08 common order detail preserves confirmation at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 900 });
   await login(page);
   await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: {
