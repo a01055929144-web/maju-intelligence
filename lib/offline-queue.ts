@@ -11,6 +11,7 @@ export type OfflineQueueItem<T = unknown> = {
 const DATABASE_NAME = "maju-offline-queue";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "requests";
+const activeFlushKeys = new Set<string>();
 
 function openQueueDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -72,10 +73,17 @@ export async function removeOfflineRequest(idempotencyKey: string) {
 export async function flushOfflineRequests<T>(items: Array<OfflineQueueItem<T>>, send: (item: OfflineQueueItem<T>) => Promise<boolean>) {
   const remaining: Array<OfflineQueueItem<T>> = [];
   for (const item of items) {
+    if (activeFlushKeys.has(item.idempotencyKey)) {
+      remaining.push(item);
+      continue;
+    }
+    activeFlushKeys.add(item.idempotencyKey);
     try {
       if (!(await send(item))) remaining.push(item);
     } catch {
       remaining.push(item);
+    } finally {
+      activeFlushKeys.delete(item.idempotencyKey);
     }
   }
   return remaining;
