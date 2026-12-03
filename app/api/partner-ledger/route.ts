@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isIsoDate } from "@/domains/shared/kst-date";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { getPartnerLedger, recordPartnerPayment, reversePartnerPayment } from "@/lib/business-documents";
 import { listAllocatableDocuments } from "@/lib/partner-payment-allocations";
@@ -10,11 +11,16 @@ export async function GET(request: NextRequest) {
   if (!allowed(scope)) return NextResponse.json({ message: "원장을 조회할 권한이 없습니다." }, { status: 403 });
   const s = request.nextUrl.searchParams; const partnerType = s.get("partnerType") as "customer" | "supplier";
   if (!s.get("partnerId") || !["customer", "supplier"].includes(partnerType)) return NextResponse.json({ message: "거래처를 선택해 주세요." }, { status: 400 });
+  const dateFrom = s.get("dateFrom") || "2000-01-01";
+  const dateTo = s.get("dateTo") || "2099-12-31";
+  if (!isIsoDate(dateFrom) || !isIsoDate(dateTo) || dateFrom < "0001-01-01" || dateTo < "0001-01-01" || dateFrom > dateTo) {
+    return NextResponse.json({ message: "원장 조회 기간을 확인해 주세요. 시작일은 종료일보다 늦을 수 없습니다." }, { status: 400 });
+  }
   try {
     const paymentEnabled = isFeatureEnabled("PARTNER_PAYMENTS", scope.companyId);
     const paymentAllocationEnabled = paymentEnabled && isFeatureEnabled("PARTNER_PAYMENT_ALLOCATION", scope.companyId);
     const [ledger, documents] = await Promise.all([
-      getPartnerLedger(scope.companyId!, { partnerType, partnerId: s.get("partnerId")!, dateFrom: s.get("dateFrom") || "2000-01-01", dateTo: s.get("dateTo") || "2099-12-31" }),
+      getPartnerLedger(scope.companyId!, { partnerType, partnerId: s.get("partnerId")!, dateFrom, dateTo }),
       paymentAllocationEnabled ? listAllocatableDocuments(scope.companyId!, partnerType, s.get("partnerId")!) : Promise.resolve([]),
     ]);
     return NextResponse.json({ ...ledger, documents, paymentEnabled, paymentAllocationEnabled });
