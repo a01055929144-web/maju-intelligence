@@ -154,6 +154,77 @@ it("recognizes document members only within the verified issuing company", async
   expect(mocks.db.mock.calls.at(-1)?.[0]).toContain(`company_id=eq.${storeAccountId}`);
 });
 
+describe("store item-added notice projection", () => {
+  const scope = { companyId, storeAccountId };
+  const orderId = "00000000-0000-4000-8000-000000000091";
+  const occurredAt = "2026-12-03T01:00:00Z";
+  let order: { id: string; store_account_id: string | null; revision: number | undefined; status: string };
+  let events: Array<{ company_id: string; order_id: string; revision: number; kind: string; added: unknown; created_at: string }>;
+  beforeEach(() => {
+    vi.stubEnv("STORE_ORDER_HISTORY_V2_ENABLED", "true");
+    vi.stubEnv("FEATURE_STORE_ORDER_HISTORY_V2_COMPANY_IDS", companyId);
+    mocks.feature.mockReturnValue(false); // The ERP document flag must not suppress notices.
+    mocks.member.mockImplementation(async requested => requested.companyId === companyId && requested.storeAccountId === storeAccountId ? scope : null);
+    order = { id: orderId, store_account_id: storeAccountId, revision: 3, status: "submitted" };
+    events = [{ company_id: companyId, order_id: orderId, revision: 3, kind: "customer_added", added: 1, created_at: occurredAt }];
+    mocks.db.mockImplementation(async (path: string, init?: RequestInit) => {
+      expect(init).toBeUndefined();
+      expect(path).toContain(`company_id=eq.${companyId}`);
+      if (path.startsWith("store_accounts?")) {
+        expect(path).toContain(`id=eq.${storeAccountId}`);
+        return [{ customer_id: customerId }];
+      }
+      if (path.startsWith("store_orders?")) {
+        expect(path).toContain(`customer_id=eq.${customerId}`);
+        expect(path).toContain(`or=(store_account_id.eq.${storeAccountId},store_account_id.is.null)`);
+        return [order];
+      }
+      if (path.startsWith("store_order_change_events?")) {
+        expect(path).toContain("kind=eq.customer_added&detail->>added=gt.0");
+        expect(path).toContain(`or=(and(order_id.eq.${orderId},revision.eq.3))`);
+        expect(path).toContain("select=company_id,order_id,revision,kind,added:detail->added,created_at");
+        expect(path).not.toMatch(/actor|note|select=.*\bdetail,/);
+        return events;
+      }
+      throw new Error("Unexpected notice read: " + path.split("?")[0]);
+    });
+  });
+  it("projects only the current order's type and timestamp with ERP OFF", async () => {
+    const [result] = await listStorePortalOrders(scope);
+    expect(result).toEqual({ id: orderId, status: "submitted", changeNotice: { type: "item_added", occurredAt } });
+    expect(result).not.toHaveProperty("revision");
+    expect(result).not.toHaveProperty("store_account_id");
+  });
+  it.each([
+    { company_id: "another-company" }, { order_id: "another-order" }, { revision: 2 },
+    { added: 0 }, { added: -1 }, { added: "1" }, { created_at: "invalid" }, { kind: "driver_delivery_completed" },
+  ])("omits unverified or increment-only events: %j", async mismatch => {
+    events = [{ ...events[0], ...mismatch }];
+    expect((await listStorePortalOrders(scope))[0]).not.toHaveProperty("changeNotice");
+  });
+  it.each(["flag", "allowlist"])("makes no event query when %s is OFF", async mode => {
+    if (mode === "flag") vi.stubEnv("STORE_ORDER_HISTORY_V2_ENABLED", "false");
+    else vi.stubEnv("FEATURE_STORE_ORDER_HISTORY_V2_COMPANY_IDS", "another-company");
+    expect((await listStorePortalOrders(scope))[0]).not.toHaveProperty("changeNotice");
+    expect(mocks.db.mock.calls.some(([path]) => path.startsWith("store_order_change_events?"))).toBe(false);
+  });
+  it.each(["another-store", null])("does not read notices for another or unbound account: %s", async account => {
+    order.store_account_id = account;
+    expect((await listStorePortalOrders(scope))[0]).not.toHaveProperty("changeNotice");
+    expect(mocks.db.mock.calls.some(([path]) => path.startsWith("store_order_change_events?"))).toBe(false);
+  });
+  it("does not infer a missing current revision", async () => {
+    order.revision = undefined;
+    expect((await listStorePortalOrders(scope))[0]).not.toHaveProperty("changeNotice");
+    expect(mocks.db.mock.calls.some(([path]) => path.startsWith("store_order_change_events?"))).toBe(false);
+  });
+  it.each([{ companyId: "another-company", storeAccountId }, { companyId, storeAccountId: "another-store" }])(
+    "does not query without membership in the requested scope: %j", async requested => {
+      expect(await listStorePortalOrders(requested)).toEqual([]);
+      expect(mocks.db).not.toHaveBeenCalled();
+    });
+});
+
 // T7 uses the real portal projection and delivery reader against synthetic Data API rows.
 describe("T7 verified store delivery projection", () => {
   const scope = { companyId, storeAccountId };
