@@ -277,7 +277,7 @@ export function ProductCatalogAdmin({
     { key: "sales", label: "판매가", align: "right", width: 90, value: (i) => i.salesPrice, render: (i) => <span className={(margin(i) || 0) < 0 ? "font-black text-rose-700" : ""}>{money(i.salesPrice)}</span> },
     { key: "stock", priority: 2, label: "재고", align: "right", width: 60, value: (i) => i.onHand, render: (i) => i.onHand?.toLocaleString("ko-KR") || "-" },
     ...(inventoryHistoryEnabled ? [{ key: "inventoryHistory", label: "재고 기록", sortable: false, width: 88, value: () => "", render: (i: ProductCatalogAdminItem) => <button className="maju-button-secondary min-h-11 px-3" onClick={() => setInventoryHistory(i)} type="button">기록</button> }] : []),
-    { key: "status", priority: 3, label: "상태", width: 65, value: (i) => i.isActive ? "판매중" : "중지" },
+    { key: "status", label: "상태", width: 65, value: (i) => i.isActive ? "판매중" : "중지" },
     { key: "barcode", label: "바코드", defaultHidden: true, width: 150, value: (i) => i.barcodes?.join(", ") || "-" },
     { key: "tax", label: "과세", defaultHidden: true, width: 80, value: (i) => i.taxType === "taxable" ? "과세" : i.taxType === "exempt" ? "면세" : "미정" },
     { key: "storage", label: "보관", defaultHidden: true, width: 80, value: () => "미설정" },
@@ -288,7 +288,7 @@ export function ProductCatalogAdmin({
     { key: "promo", label: "행사·임박", defaultHidden: true, sortable: false, width: 120, value: () => "", render: (i) => <span className="flex gap-2 text-sm font-bold text-teal-800 underline"><a href={`/revenue/pricing/promotions?new=${encodeURIComponent("행사")}&productId=${i.id}`}>행사 걸기</a><a href={`/revenue/pricing/promotions?new=${encodeURIComponent("임박")}&productId=${i.id}`}>임박 등록</a></span> },
   ], [canManageCategories, companyId, cutoffAvailable, cutoffDrafts, inventoryHistoryEnabled]);
   return (
-    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div className="grid gap-4 lg:grid-cols-[176px_minmax(0,1fr)]">
       <aside className="maju-section-card self-start overflow-hidden lg:sticky lg:top-4">
         <div className={`grid border-b p-2 ${categoriesEnabled ? "grid-cols-3" : "grid-cols-2"}`}>
           <button className={`rounded-lg px-3 py-2 text-sm font-bold ${sideTab === "category" ? "bg-teal-700 text-white" : "text-slate-600"}`} onClick={() => { setSideTab("category"); setSideFilter(""); }} type="button">분류</button>
