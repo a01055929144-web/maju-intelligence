@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { CustomerMobileCourseProgress } from "./customer-mobile-course-progress";
+import { CustomerMobileDeliveryAlerts } from "./customer-mobile-delivery-alerts";
 import { CustomerMobileOrderCards } from "./customer-mobile-order-cards";
 import { HomeSalesDashboard, isHomeTab } from "@/components/home-sales-dashboard";
 import { SalesRouteMapWorkspace } from "@/components/sales-route-map-workspace-loader";
@@ -96,7 +97,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         userName={customerSession?.name || adminSession?.name}
         workspaceRole={customerSession?.workspaceRole}
       >
-        {companyMobileV1 && customerSession ? <CustomerMobileOrderCards /> : null}
+        {companyMobileV1 && customerSession ? <><CustomerMobileDeliveryAlerts /><CustomerMobileOrderCards /></> : null}
         <HomeSalesDashboard
           companyQuery={customerSession ? "" : `&companyId=${encodeURIComponent(companyId)}`}
           delivery={{ groups: homeRoutePlan.groups.length, stops: homeRoutePlan.totalStops }}
