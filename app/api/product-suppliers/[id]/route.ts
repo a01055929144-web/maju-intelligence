@@ -17,6 +17,7 @@ export async function PATCH(
     memo?: string;
     paymentTerms?: string;
     representativeName?: string;
+    taxInvoiceEmail?: string;
   };
   const scope = await getRequestAuthScope(request, body?.companyId);
   if (!scope.ok) {

@@ -29,6 +29,7 @@ export type ProductSupplierSummary = {
   confirmedCostRate: number;
   latestImportAt?: string;
   representativeName?: string;
+  taxInvoiceEmail?: string;
 };
 
 export type ProductSupplierProduct = {
@@ -83,6 +84,7 @@ type ProductSupplierRow = {
   name: string;
   payment_terms: string | null;
   representative_name: string | null;
+  tax_invoice_email: string | null;
 };
 
 function toSupplierProfile(row: ProductSupplierRow) {
@@ -96,7 +98,8 @@ function toSupplierProfile(row: ProductSupplierRow) {
     memo: row.memo || undefined,
     name: row.name,
     paymentTerms: row.payment_terms || undefined,
-    representativeName: row.representative_name || undefined
+    representativeName: row.representative_name || undefined,
+    taxInvoiceEmail: row.tax_invoice_email || undefined
   };
 }
 
@@ -119,7 +122,7 @@ export async function saveProductSupplierProfile(
   try {
     const rows = await supabaseRequest<ProductSupplierRow[]>(
       `product_suppliers?company_id=eq.${enc(companyId)}&id=eq.${enc(supplierId)}`
-        + "&select=id,name,is_active,business_number,representative_name,contact_name,contact_phone,contact_email,payment_terms,memo",
+        + "&select=id,name,is_active,business_number,representative_name,contact_name,contact_phone,contact_email,payment_terms,memo,tax_invoice_email",
       {
         body: JSON.stringify(profile),
         headers: { Prefer: "return=representation" },
@@ -140,7 +143,7 @@ export async function listProductSupplierDirectory(companyId: string): Promise<P
   const [supplierRows, productRows, matchRows, catalogRows, historyRows, importRows] = await Promise.all([
     supabaseRequest<ProductSupplierRow[]>(
       "product_suppliers?select=id,name,is_active,business_number,representative_name,"
-        + "contact_name,contact_phone,contact_email,payment_terms,memo"
+        + "contact_name,contact_phone,contact_email,payment_terms,memo,tax_invoice_email"
         + `&company_id=eq.${enc(companyId)}&order=name`
     ),
     supabaseRequest<Array<{ id: string; supplier_id: string; raw_name: string; raw_spec: string | null; raw_unit: string | null; latest_cost: number | null; cost_confirmed: boolean; last_seen_date: string | null }>>(
