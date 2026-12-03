@@ -137,7 +137,7 @@ for (const width of [1440, 390]) test(`F3·U4·U5 하단 고정 바·배송일 �
   if (width === 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
   await expect(page.getByText("새로 담는 품목", { exact: true })).toBeVisible();
-  // F3: 하단 고정 바 "n품목 · 합계 [장바구니] [주문하기]"와 장바구니 스테퍼
+  // F3: 하단 고정 바의 합계·장바구니와 화면 크기별 단일 주문 행동
   const dock = page.getByRole("region", { name: "주문 요약" });
   await expect(dock).toContainText("1품목 · 합계");
   await expect(dock).toBeInViewport();
@@ -146,9 +146,12 @@ for (const width of [1440, 390]) test(`F3·U4·U5 하단 고정 바·배송일 �
   await page.getByRole("button", { name: "합성 양파 장바구니 수량 덜기" }).click();
   await page.getByRole("button", { name: "합성 양파 장바구니 수량 덜기" }).click();
   await expect(dock).toContainText("0품목");
-  await expect(dock.getByRole("button", { name: "주문하기" })).toBeDisabled();
+  const orderAction = width === 1440
+    ? page.getByRole("button", { name: "후결제로 주문 신청", exact: true })
+    : dock.getByRole("button", { name: "주문하기" });
+  await expect(orderAction).toBeDisabled();
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
-  await dock.getByRole("button", { name: "주문하기" }).click();
+  await orderAction.click();
   await expect(page.getByRole("heading", { name: "주문 내역", exact: true })).toBeVisible();
   expect(placed).toHaveLength(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
