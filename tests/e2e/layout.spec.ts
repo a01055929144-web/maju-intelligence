@@ -125,6 +125,34 @@ for (const width of [1440, 390]) test(`상품별 주문 마감 입력·일괄 �
   } finally { await context.close(); }
 });
 
+for (const width of [1440, 1920, 390]) test(`상품관리 목록이 가용 폭을 우선 사용한다 (${width}px)`, async ({ browser }, testInfo) => {
+  const baseURL = `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3100}`;
+  const context = await browser.newContext({ baseURL, viewport: { width, height: 900 } });
+  try {
+    const login = await context.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } });
+    expect(login.ok()).toBeTruthy();
+    const page = await context.newPage();
+    const items = Array.from({ length: 20 }, (_, index) => ({
+      id: `10000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      productCode: `ERP-${String(index + 1).padStart(4, "0")}`,
+      name: `합성 긴 상품명 ${index + 1} 냉장 유통 전용`, managementName: `관리명 ${index + 1}`,
+      category: "농산 > 채소류 > 조미채소", spec: "10kg", unit: "박스", salesUnit: "박스", purchaseUnit: "박스",
+      purchasePrice: 10_000 + index, salesPrice: 12_000 + index, isActive: true, matchStatus: "matched",
+      linkedSupplierCount: 1, supplierNames: ["합성 매입처"], hasUnconfirmedConversion: false, barcodes: [], onHand: 30 - index,
+      promotion: index === 0 ? { badge: "행사", price: 11_000, startsOn: "2099-01-01", endsOn: "2099-01-31" } : null,
+    }));
+    await page.route("**/api/product-catalog?*", (route) => route.fulfill({ json: { items, cutoffAvailable: false } }));
+    await page.goto("/revenue/products", { waitUntil: "domcontentloaded" });
+    const table = page.locator(".common-data-table");
+    await expect(table.getByRole("button", { name: /합성 긴 상품명 1 냉장 유통 전용/ })).toBeVisible();
+    if (width >= 1440) await expect(table.getByRole("columnheader", { name: /^상태/ })).toBeVisible();
+    if (width === 1920) await expect(table.getByRole("columnheader", { name: /^ERP 코드/ })).toBeVisible();
+    if (width === 390) expect(await table.evaluate((node) => { const wrap = node.querySelector("table")?.parentElement; return Boolean(wrap && wrap.scrollWidth > wrap.clientWidth); })).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`product-list-width-${width}.png`), fullPage: true });
+    expect(await collectLayoutProblems(page)).toEqual([]);
+  } finally { await context.close(); }
+});
+
 for (const width of [1440, 390]) {
   test(`pricing catalog tabs preserve the selected view at ${width}px`, async ({ browser }, testInfo) => {
     const context = await authenticatedContext(browser, "customer", width, 844);
