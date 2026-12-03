@@ -32,7 +32,7 @@ export function aggregateFulfillment(lines: FulfillmentLine[]) {
   const grouped = new Map<string, { key: string; productName: string; specification: string; unit: string; deliveryDate: string; territory: string; vehicle: string; source: FulfillmentSource; mode: FulfillmentMode; supplier: string; quantity: number; storeCount: number }>();
   const stores = new Map<string, Set<string>>();
   for (const line of lines) {
-    const key = [line.source, line.deliveryDate, line.territory, line.vehicle, line.productId, line.mode, line.supplier].join("|");
+    const key = [line.source, line.deliveryDate, line.territory, line.vehicle, line.productId, line.specification, line.unit, line.mode, line.supplier].join("|");
     const row = grouped.get(key) || { key, productName: line.productName, specification: line.specification, unit: line.unit, deliveryDate: line.deliveryDate, territory: line.territory, vehicle: line.vehicle, source: line.source, mode: line.mode, supplier: line.supplier, quantity: 0, storeCount: 0 };
     row.quantity += line.quantity;
     const names = stores.get(key) || new Set<string>(); names.add(line.customerName); stores.set(key, names); row.storeCount = names.size;
