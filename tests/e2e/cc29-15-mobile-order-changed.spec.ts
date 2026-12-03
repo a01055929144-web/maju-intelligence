@@ -1,0 +1,20 @@
+import { expect, test } from "@playwright/test";
+
+test("고객사 모바일 오늘은 수정 접수 주문을 주문 변경으로 구분한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/orders?*", (route) => route.fulfill({ json: { items: [
+    { id: "order-new", customerName: "합성 새 주문 매장", deliveryDate: "2026-12-04", knownTotal: 12000, revision: 1, status: "submitted", lines: [{ name: "양파", quantity: 2, unit: "망" }] },
+    { id: "order-changed", customerName: "합성 변경 주문 매장", deliveryDate: "2026-12-04", knownTotal: 18000, revision: 3, status: "submitted", lines: [{ name: "감자", quantity: 3, unit: "박스" }] }
+  ] } }));
+
+  await page.goto("/dashboard");
+  const tasks = page.getByRole("region", { name: "확인할 주문" });
+  await expect(tasks).toContainText("합성 새 주문 매장");
+  await expect(tasks).toContainText("새 주문");
+  await expect(tasks).toContainText("합성 변경 주문 매장");
+  await expect(tasks).toContainText("주문 변경");
+  await tasks.getByRole("button", { name: /합성 변경 주문 매장/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("주문 변경");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
