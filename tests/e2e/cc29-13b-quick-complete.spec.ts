@@ -175,6 +175,30 @@ test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장�
   await chooser.setFiles({ name: "absent.png", mimeType: "image/png", buffer: png });
   await expect.poll(() => outcomes.length, { timeout: 10_000 }).toBe(1);
   expect(outcomes[0]).toMatchObject({ outcome: "problem", reasonCode: "absent" });
+  await expect(page.getByRole("button", { name: "상태 저장 · 이 정류장으로 복귀" })).toBeVisible();
+  await expect(page).toHaveURL(/customer=10000000-0000-4000-8000-000000000001/, { timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
+});
+
+test("기사 새 틀: [일부만] 저장 뒤 같은 정류장으로 돌아온다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  const outcomes: Array<{ outcome?: string; reasonCode?: string }> = [];
+  await page.route("**/api/customer-operations**", (route) => route.request().method() === "POST" ? route.fulfill({ json: { note: { id: "note-1" } } }) : route.fulfill({ json: { notes: [], attachments: [], messageLogs: [] } }));
+  await page.route("**/api/customer-attachments/upload", (route) => route.fulfill({ json: { attachment: { id: "att-1", attachmentType: "delivery_proof", fileName: "a.png" }, persisted: true, uploaded: true } }));
+  await page.route("**/api/customer-messages/send", (route) => route.fulfill({ json: { sent: false, log: { id: "m1", status: "pending" } } }));
+  await page.route("**/api/mobile/driver-stop-outcomes", (route) => { outcomes.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true, status: "partial" } }); });
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  await page.getByRole("group", { name: "문제 배송" }).getByRole("button", { name: "일부만" }).click();
+  await page.getByRole("textbox", { name: "품목" }).fill("깐양파");
+  await page.getByRole("textbox", { name: "수량" }).fill("1망 부족");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByText("1. 완료 사진 촬영").click()]);
+  await chooser.setFiles({ name: "partial.png", mimeType: "image/png", buffer: png });
+  await page.getByRole("button", { name: "문제 배송 저장" }).click();
+  await expect.poll(() => outcomes.length, { timeout: 10_000 }).toBe(1);
+  expect(outcomes[0]).toMatchObject({ outcome: "partial", reasonCode: "quantity_short" });
+  await expect(page.getByRole("button", { name: "상태 저장 · 이 정류장으로 복귀" })).toBeVisible();
+  await expect(page).toHaveURL(/customer=10000000-0000-4000-8000-000000000001/, { timeout: 10_000 });
 });
 
 test("기사 새 틀: 매장 반경(500m) 밖이면 저장하지 않고, 안에서 다시 누르면 저장된다 / 위치를 모르면 막지 않음", async ({ browser }) => {
