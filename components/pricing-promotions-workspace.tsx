@@ -68,6 +68,11 @@ export function PricingPromotionsWorkspace({ companyId, manager, userKey, audien
   const visible = ofKind.filter((x) => status === "all" || statusOf(x, today) === status);
   const dateLabel = kind === "임박" ? "유통기한" : "기간";
 
+  if (basketOpen) return <PricingPromotionBasket audienceEnabled={audienceEnabled} companyId={companyId} kind={kind}
+    onClose={() => setBasketOpen(false)} onSaved={(text) => { setBasketOpen(false); setMessage(text); void load(); }} />;
+  if (drawer) return <PromotionDrawer audienceEnabled={audienceEnabled} companyId={companyId} initialAudience={drawer.promo ? audiences[drawer.promo.id]?.audience ?? "all" : "all"} kind={kind}
+    onClose={() => setDrawer(null)} onSaved={(text) => { setDrawer(null); setMessage(text); void load(); }} preset={presetProduct} promo={drawer.promo} />;
+
   const columns: CommonTableColumn<Promotion>[] = [
     { key: "name", label: "상품", value: (x) => x.displayName || x.name, sortable: true },
     { key: "regular", label: "정상가", value: (x) => regularPrice(x), align: "right", render: (x) => { const r = regularPrice(x); return r === null ? "-" : formatWon(r); } },
@@ -91,8 +96,6 @@ export function PricingPromotionsWorkspace({ companyId, manager, userKey, audien
     </div>
     {message ? <Notice kind="success">{message}</Notice> : null}
     <CommonDataTable columns={columns} emptyMessage={`${status === "all" ? "" : "해당 상태의 "}${kind} 상품이 없습니다.`} error={error || null} filename={`${kind}.csv`} loading={loading} phoneCards rowKey={(x) => x.id} rows={visible} settingsKey={`promotions-${kind}:${userKey}`} />
-    {basketOpen ? <PricingPromotionBasket audienceEnabled={audienceEnabled} companyId={companyId} kind={kind} onClose={() => setBasketOpen(false)} onSaved={(text) => { setBasketOpen(false); setMessage(text); void load(); }} /> : null}
-    {drawer ? <PromotionDrawer audienceEnabled={audienceEnabled} companyId={companyId} initialAudience={drawer.promo ? audiences[drawer.promo.id]?.audience ?? "all" : "all"} kind={kind} onClose={() => setDrawer(null)} onSaved={(text) => { setDrawer(null); setMessage(text); void load(); }} preset={presetProduct} promo={drawer.promo} /> : null}
   </div>;
 }
 
@@ -203,10 +206,10 @@ function PromotionDrawer({ audienceEnabled, companyId, initialAudience, kind, on
     finally { setBusy(false); }
   }
 
-  return <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
+  return <section aria-label={`${kind} ${promo ? "수정" : "등록"}`} className="w-full space-y-3" role="region">
     {confirmDialog}
-    <form aria-label={`${kind} ${promo ? "수정" : "등록"}`} aria-modal="true" className="h-full w-full max-w-md space-y-3 overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void save(new FormData(e.currentTarget)); }} role="dialog">
-      <h2 className="text-lg font-black">{kind} {promo ? "수정" : "등록"}</h2>
+    <form className="mx-auto w-full max-w-3xl space-y-3" onSubmit={(e) => { e.preventDefault(); void save(new FormData(e.currentTarget)); }}>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h1 className="text-xl font-black">{kind} {promo ? "수정" : "등록"}</h1><p className="text-sm text-slate-600">상품과 가격·기간·노출 대상을 확인한 뒤 저장하세요.</p></div><button className="min-h-[44px] rounded-lg border px-4" onClick={onClose} type="button">목록으로</button></div>
       {error ? <Notice kind="error">{error}</Notice> : null}
       <label className="block text-sm font-bold">상품 검색
         <input aria-label="상품 검색" className={`${field} mt-1`} onChange={(e) => { setQuery(e.target.value); void search(e.target.value); }} placeholder="상품명·분류" />
@@ -263,9 +266,8 @@ function PromotionDrawer({ audienceEnabled, companyId, initialAudience, kind, on
       </div>
       <div className="flex flex-wrap gap-2 border-t pt-3">
         <button className="maju-button-primary min-h-[44px] px-4" disabled={busy || taxLoading || taxType === "unknown" || !productId || (audienceEnabled && aud !== "all" && customers.length + templateIds.length + gradeIds.length === 0)} type="submit">저장</button>
-        <button className="min-h-[44px] rounded-lg border px-4" onClick={onClose} type="button">닫기</button>
         {promo ? <button className="ml-auto min-h-[44px] px-3 text-sm font-bold text-rose-700" disabled={busy} onClick={() => void remove()} type="button">삭제</button> : null}
       </div>
     </form>
-  </div>;
+  </section>;
 }

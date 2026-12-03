@@ -303,7 +303,7 @@ for (const width of [1440, 390]) test(`promotion tax: inherit, explicitly correc
     return route.fulfill({ json: { result, manager: true } });
   });
   await page.goto(`/revenue/pricing/promotions?new=행사&productId=${product.id}`);
-  const create = page.getByRole("dialog", { name: "행사 등록", exact: true });
+  const create = page.getByRole("region", { name: "행사 등록", exact: true });
   await expect(create.getByRole("combobox", { name: "행사 과세·면세", exact: true })).toHaveValue("exempt");
   await create.getByRole("spinbutton", { name: "행사 매입가", exact: true }).fill("1000");
   await create.getByRole("spinbutton", { name: "마진(%)", exact: true }).fill("10");
@@ -312,7 +312,7 @@ for (const width of [1440, 390]) test(`promotion tax: inherit, explicitly correc
   await expect(create).not.toBeVisible();
   expect(writes[0].expected).toBe(0); expect(writes[0].content.taxType).toBe("exempt");
   await page.getByRole("button", { name: "수정", exact: true }).first().click();
-  const edit = page.getByRole("dialog", { name: "행사 수정", exact: true });
+  const edit = page.getByRole("region", { name: "행사 수정", exact: true });
   await expect(edit.getByRole("combobox", { name: "행사 과세·면세", exact: true })).toHaveValue("taxable");
   const apply = edit.getByRole("button", { name: "원상품 세금 구분 반영", exact: true });
   await expect(apply).toBeVisible(); expect(writes).toHaveLength(1);
