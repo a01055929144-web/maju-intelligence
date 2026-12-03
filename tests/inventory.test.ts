@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { supabaseRequest } = vi.hoisted(() => ({ supabaseRequest: vi.fn() }));
 vi.mock("../lib/store", () => ({ supabaseRequest }));
 
-import { createAndPostStocktake, listInventory, listInventoryIssues, listUnitConversions, searchStocktakeProducts } from "../lib/inventory";
+import { createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, searchStocktakeProducts } from "../lib/inventory";
 
 describe("inventory data access", () => {
   beforeEach(() => supabaseRequest.mockReset());
@@ -17,6 +17,19 @@ describe("inventory data access", () => {
     expect(path).toContain("on_hand_quantity=lt.0");
     expect(path).toContain("product_catalog.or=");
     expect(path).not.toContain("limit=5000");
+  });
+
+  it("preserves source document IDs only from company-scoped movements", async () => {
+    supabaseRequest.mockResolvedValueOnce([
+      { id: "sale-move", movement_type: "sale_out", source_document_id: "sale-id", business_documents: { partner_name_snapshot: "합성 매장" } },
+      { id: "purchase-move", movement_type: "purchase_in", source_document_id: "purchase-id", business_documents: null },
+      { id: "stocktake-move", movement_type: "adjustment", source_document_id: null, business_documents: null },
+    ]);
+    const movements = await listInventoryMovements("company-1", "product-1");
+    expect(movements.map(({ source_document_id }) => source_document_id)).toEqual(["sale-id", "purchase-id", null]);
+    const path = supabaseRequest.mock.calls[0][0] as string;
+    expect(path).toContain("source_document_id");
+    expect(path).toContain("&company_id=eq.company-1&product_catalog_id=eq.product-1");
   });
 
   it("loads conversions only after a product is selected", async () => {

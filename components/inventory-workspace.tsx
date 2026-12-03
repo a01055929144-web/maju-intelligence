@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import type { InventoryMovement } from "@/lib/inventory";
 import { formatWon } from "@/domains/shared/money";
 import { kstToday } from "@/domains/shared/kst-date";
 import { useCallback, useEffect, useState } from "react";
@@ -46,7 +48,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   const [search, setSearch] = useState("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState<Item | null>(null);
-  const [movements, setMovements] = useState<Array<Record<string, unknown>>>([]);
+  const [movements, setMovements] = useState<InventoryMovement[]>([]);
   const [issues, setIssues] = useState<
     Array<{
       id: string;
@@ -95,7 +97,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   }, [tab, suffix]);
   const openItem = async (item: Item) => {
     setSelected(item);
-    const r = await api<{ movements: Array<Record<string, unknown>> }>(`/api/inventory?mode=movements&productId=${item.id}${suffix}`);
+    const r = await api<{ movements: InventoryMovement[] }>(`/api/inventory?mode=movements&productId=${item.id}${suffix}`);
     setMovements(r.movements);
   };
   const reapply = async (id: string) => {
@@ -251,7 +253,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                 <div key={String(m.id)} className="grid grid-cols-[110px_1fr_auto] gap-3 rounded-xl border p-3 text-sm">
                   <span>{String(m.business_date)}</span>
                   <span>
-                    {String(m.movement_type)} · {String(m.source_document_number_snapshot || m.reason || "")}
+                    {m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} />
                   </span>
                   <b>{Number(m.quantity_delta).toLocaleString()}</b>
                 </div>
@@ -261,6 +263,22 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+export function InventoryMovementSource({ movement, companyId }: {
+  movement: Pick<InventoryMovement, "source_document_id" | "source_document_number_snapshot" | "reason">;
+  companyId: string;
+}) {
+  const { source_document_id: documentId, source_document_number_snapshot: documentNumber, reason } = movement;
+  if (!documentId || !documentNumber) return documentNumber || reason;
+  return (
+    <Link className="font-semibold text-teal-700 underline" prefetch={false} href={{
+      pathname: "/operations/documents",
+      query: { documentId, ...(companyId ? { companyId } : {}) },
+    }}>
+      {documentNumber}
+    </Link>
   );
 }
 
