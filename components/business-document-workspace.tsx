@@ -34,7 +34,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export function BusinessDocumentWorkspace({ cancellationEnabled = false, companyId = "", initialPartner, returnEnabled = false }: { cancellationEnabled?: boolean; companyId?: string; initialPartner?: InitialPartner; returnEnabled?: boolean }) {
+export function BusinessDocumentWorkspace({ cancellationEnabled = false, companyId = "", initialPartner, initialDocument, initialMessage = "", returnEnabled = false }: { cancellationEnabled?: boolean; companyId?: string; initialPartner?: InitialPartner; initialDocument?: Doc; initialMessage?: string; returnEnabled?: boolean }) {
   const { confirm, confirmDialog } = useConfirm();
   const suffix = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
   const [tab, setTab] = useState<"documents" | "ledger">("documents");
@@ -43,8 +43,8 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
   const [filters, setFilters] = useState({ dateFrom: "", dateTo: "", type: "", status: "", partnerId: initialPartner?.id || "" });
   const [includeCancelled, setIncludeCancelled] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [editor, setEditor] = useState<Doc | null>(() => initialPartner ? newDocument(initialPartner) : null);
-  const [message, setMessage] = useState("");
+  const [editor, setEditor] = useState<Doc | null>(() => initialDocument ?? (initialPartner ? newDocument(initialPartner) : null));
+  const [message, setMessage] = useState(initialMessage);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     const query = new URLSearchParams({ ...(companyId ? { companyId } : {}), ...(includeCancelled ? { includeCancelled: "true" } : {}), ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)) });
