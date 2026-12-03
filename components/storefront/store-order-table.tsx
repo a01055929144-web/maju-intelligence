@@ -50,7 +50,7 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
         return <button aria-label={`${line.name} 즐겨찾기`} aria-pressed={favorite} className="min-h-8 px-1 text-lg" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">{favorite ? "★" : "☆"}</button>;
       },
     }] : []),
-    { key: "name", label: "품목", width: 220, weight: 2, wrap: true, value: line => line.name, render: line => <>
+    { key: "name", label: "품목", width: 190, wrap: true, value: line => line.name, render: line => <>
       <strong className="text-slate-950">{line.name}</strong>{line.badge && <span className="ml-1 text-xs text-amber-800">{line.badge}</span>}
       {pricesVisible && publicSalesPriceDirection(line.salesPriceDirection) && <Badge className="ml-1">
         판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}
@@ -60,15 +60,15 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
     { key: "company", label: "유통사", width: 110, defaultHidden: true, value: () => companyName },
     ...(promotionInfo ? [{ key: "promotionAvailability", label: "행사 수량", width: 260, sortable: false,
       value: (line: T) => line.promotionId ? "행사" : "", render: promotionInfo }] : []),
-    { key: "spec", label: "규격", width: 95, priority: catalogMode ? 3 : undefined, value: line => [line.brand, line.spec, line.unit].filter(Boolean).join(" · ") },
+    { key: "spec", label: "규격", width: 95, priority: catalogMode || quantityStepperEnabled ? 3 : undefined, value: line => [line.brand, line.spec, line.unit].filter(Boolean).join(" · ") },
     { key: "unit", label: "단위", width: 60, defaultHidden: true, value: line => line.unit },
-    { key: "taxKind", label: "과세/면세", width: 80, priority: catalogMode ? 2 : undefined, value: taxKindLabel },
-    { key: "vatBasis", label: "부가세", width: 72, priority: catalogMode ? 2 : undefined, value: vatBasisLabel },
+    { key: "taxKind", label: "과세/면세", width: 80, priority: catalogMode || quantityStepperEnabled ? 2 : undefined, value: taxKindLabel },
+    { key: "vatBasis", label: "부가세", width: 72, priority: catalogMode || quantityStepperEnabled ? 2 : undefined, value: vatBasisLabel },
     { key: "price", label: "단가", width: 110, align: "right", value: line => pricesVisible && line.unitPrice !== null ? view(line).inclusive : null,
       render: line => !pricesVisible ? "확인 필요" : line.isMarketPrice ? <span title={marketNotice}>시가{line.recentDispatchPrice !== null && line.recentDispatchDate && <span className="block text-xs text-slate-500">최근 {line.recentDispatchDate.slice(5)} {won(line.recentDispatchPrice)}</span>}</span> : line.unitPrice === null ? "가격 문의" : <><span className="font-bold">{won(view(line).inclusive)}</span>{line.taxType === "taxable" && <span className="block text-xs text-slate-500">{line.priceIncludesTax ? "과세 · 부가세 포함" : "과세 · 부가세 별도"}</span>}{line.taxType === "taxable" &&<span className="block text-xs text-slate-500" data-testid="price-basis">{view(line).note}</span>}</> },
-    { key: "quantity", label: "수량", width: quantityStepperEnabled ? 190 : 95, align: "right", value: qty, total: true,
+    { key: "quantity", label: "수량", width: quantityStepperEnabled ? 180 : 95, align: "right", value: qty, total: true,
       editor: { type: "number", ariaLabel: line => `${line.name} 수량`, min: 0, max: 100000, onChange: onQuantity, disabled: () => busy, live: true, stepper: quantityStepperEnabled } },
-    { key: "lineTotal", label: "합계", width: 112, priority: catalogMode ? 2 : undefined, align: "right", total: true, totalFormat: won,
+    { key: "lineTotal", label: "합계", width: 112, align: "right", total: true, totalFormat: won,
       value: line => pricesVisible && line.unitPrice !== null ? storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, qty(line)) : null,
       render: line => !pricesVisible || !qty(line) ? "—" : line.isMarketPrice ? "배송 때 확정" : line.unitPrice === null ? "—" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, qty(line))) },
     ...(!catalogMode ? [{
