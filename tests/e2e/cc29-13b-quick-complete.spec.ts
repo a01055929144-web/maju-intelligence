@@ -118,7 +118,7 @@ test("기사 새 틀: 전송과 기기 보관이 함께 실패하면 사진을 �
   });
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "배송 완료 (사진 찍기)" }).click()]);
   await chooser.setFiles({ name: "storage-failure.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByText("주문 배송완료 전송과 기기 보관에 모두 실패했습니다. 같은 버튼을 다시 누르면 저장된 사진과 메모를 재사용합니다.", { exact: true })).toBeVisible();
+  await expect(page.getByText("주문 배송완료 전송과 기기 보관에 모두 실패했습니다. 같은 버튼을 다시 누르면 저장된 사진과 메모는 재사용합니다.", { exact: true })).toBeVisible();
   await expect(page.getByText("storage-failure.png", { exact: true })).toBeVisible();
   await expect(page.getByText("전송 대기 1건", { exact: true })).toHaveCount(0);
   await page.evaluate(() => {
