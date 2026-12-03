@@ -1,4 +1,6 @@
 export type ProductSupplierProfileInput = {
+  address?: string;
+  addressDetail?: string;
   businessNumber?: string;
   contactEmail?: string;
   contactName?: string;
@@ -10,6 +12,8 @@ export type ProductSupplierProfileInput = {
 };
 
 export type NormalizedProductSupplierProfile = {
+  address: string | null;
+  address_detail: string | null;
   business_number: string | null;
   contact_email: string | null;
   contact_name: string | null;
@@ -37,6 +41,8 @@ export function normalizeProductSupplierProfile(
   }
 
   return {
+    address: text(input.address, 500, "주소 값"),
+    address_detail: text(input.addressDetail, 200, "상세주소 값"),
     business_number: businessNumber || null,
     contact_email: text(input.contactEmail, 254, "담당자 이메일"),
     contact_name: text(input.contactName, 100, "담당자명"),

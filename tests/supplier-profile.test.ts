@@ -4,11 +4,15 @@ import { normalizeProductSupplierProfile } from "../domains/purchasing/supplier-
 describe("normalizeProductSupplierProfile", () => {
   it("normalizes a formatted business number and empty values", () => {
     expect(normalizeProductSupplierProfile({
+      address: "  합성로 1  ",
+      addressDetail: "  2층  ",
       businessNumber: "123-45-67890",
       contactName: "  홍길동  ",
       memo: "   ",
       taxInvoiceEmail: " tax@example.test "
     })).toEqual(expect.objectContaining({
+      address: "합성로 1",
+      address_detail: "2층",
       business_number: "1234567890",
       contact_name: "홍길동",
       memo: null,
@@ -29,5 +33,10 @@ describe("normalizeProductSupplierProfile", () => {
   it("enforces the existing tax invoice email column length", () => {
     expect(() => normalizeProductSupplierProfile({ taxInvoiceEmail: "a".repeat(255) }))
       .toThrow("계산서 이메일은 254자 이하");
+  });
+
+  it("enforces the existing address field lengths", () => {
+    expect(() => normalizeProductSupplierProfile({ addressDetail: "가".repeat(201) }))
+      .toThrow("상세주소 값은 200자 이하");
   });
 });
