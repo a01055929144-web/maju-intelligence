@@ -32,3 +32,11 @@ it("rejects anonymous/read-only roles and keeps controls OFF when ordering is un
   vi.stubEnv("FEATURE_ORDER_QUANTITY_STEPPER_COMPANY_IDS", company); mocks.feature.mockReturnValue(false);
   expect(await (await GET()).json()).toEqual({ enabled: false });
 });
+it("requires the order permission from owners when role permissions are on", async () => {
+  vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
+  mocks.session.mockResolvedValue({ companyId: company, userId: "owner", workspaceRole: "owner", rolePermissionGroup: "owner", rolePermissions: [] });
+  expect((await GET()).status).toBe(403);
+
+  mocks.session.mockResolvedValue({ companyId: company, userId: "owner", workspaceRole: "owner", rolePermissionGroup: "owner", rolePermissions: ["orders_fulfillment"] });
+  expect((await GET()).status).toBe(200);
+});
