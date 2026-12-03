@@ -6,10 +6,11 @@ import { deliveryDayState, deliveryGuide, kstDateTime, nextDeliveryDate, ORDER_H
 const policyBase: DeliveryPolicy = { weekdays: [1, 2, 3, 4, 5, 6], cutoffDaysBefore: 1, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0, holidays: [] };
 const productId = "50000000-0000-4000-8000-000000000150";
 
-async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"] = [], withOpenOrder = false, mobileOrderPages = false) {
+async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"] = [], withOpenOrder = false, mobileOrderPages = false, failFirst = false) {
   const now = new Date(`${at}+09:00`);
   const policy = { ...policyBase, holidays };
   const placed: Array<Record<string, unknown>> = [];
+  let failedOnce = false;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(now);
   const order = { id: "synthetic-order", deliveryDate: "", status: "submitted", knownTotal: 2200, requestMemo: "", marketPricePending: false, submittedAt: now.toISOString(), revision: 1, authorLabel: "합성 점주 · 점주",
@@ -17,6 +18,7 @@ async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"
   await page.route("**/api/storefront", route => {
     const input = route.request().postDataJSON();
     if (route.request().method() === "PUT") {
+      if (failFirst && !failedOnce) { failedOnce = true; return route.fulfill({ status: 500, json: { message: "합성 접수 실패" } }); }
       placed.push(input);
       expect(deliveryDayState(String(input.deliveryDate), policy, now).ok).toBe(true);
       order.deliveryDate = String(input.deliveryDate);
@@ -92,8 +94,8 @@ test("CX-145 P1-1 버튼이 꺼질 때는 이유를 한 줄로 보여 준다", a
   await expect(page.getByRole("button", { name: "후결제로 주문 신청", exact: true })).toBeDisabled();
 });
 
-test("PC 3단계 주문은 주 행동 하나만 보이고 하단 장바구니 접근을 유지한다", async ({ page }) => {
-  await setup(page, "2026-11-25T22:29:00", [], false, true);
+test("PC 3단계 주문은 실패 때 확인을 유지하고 성공 뒤 내역만 보인다", async ({ page }) => {
+  const { placed } = await setup(page, "2026-11-25T22:29:00", [], false, true, true);
   await page.setViewportSize({ width: 1440, height: 900 });
   const dock = page.getByRole("region", { name: "주문 요약" });
   await expect(dock.getByRole("button", { name: "장바구니" })).toBeVisible();
@@ -106,7 +108,15 @@ test("PC 3단계 주문은 주 행동 하나만 보이고 하단 장바구니 �
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
   await expect(primary).toBeEnabled();
   await primary.click();
-  await expect(page.getByRole("region", { name: "주문 확인" })).toBeVisible();
+  const confirm = page.getByRole("region", { name: "주문 확인" });
+  await expect(confirm).toContainText("합성 양파 · 1봉");
+  await confirm.getByRole("button", { name: "주문 접수" }).click();
+  await expect(page.getByText("합성 접수 실패", { exact: true })).toBeVisible();
+  await expect(confirm).toContainText("합성 양파 · 1봉");
+  await confirm.getByRole("button", { name: "주문 접수" }).click();
+  await expect(page.getByRole("heading", { name: "주문 내역", exact: true })).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+  expect(placed).toHaveLength(1);
 });
 
 // F3·U4·U5 (관제탑 11/30): 하단 고정 바, 접힌 배송일 달력, 이미 주문된 품목 구분 — PC 1440·390
