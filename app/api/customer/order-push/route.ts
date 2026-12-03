@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/auth";
 import { canManagePriceSheets } from "@/domains/pricing/access";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { orderPushEnabled, pushEndpointHash, validPushEndpoint, validPushKeys } from "@/lib/order-push";
 import { supabaseRequest } from "@/lib/store";
 
@@ -8,7 +9,9 @@ const headers = { "Cache-Control": "no-store" };
 async function access() {
   const session = await getCustomerSession();
   if (!session?.userId) return NextResponse.json({ message: "로그인을 확인해 주세요." }, { status: 401, headers });
-  if (!canManagePriceSheets(session) && session.workspaceRole !== "sales") return NextResponse.json({ message: "주문 알림 권한이 없습니다." }, { status: 403, headers });
+  const legacyAllowed = canManagePriceSheets(session) || session.workspaceRole === "sales";
+  if (!gateByPermission(session, "orders_fulfillment", legacyAllowed, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
+    return NextResponse.json({ message: "주문 알림 권한이 없습니다." }, { status: 403, headers });
   if (!orderPushEnabled(session.companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404, headers });
   return session;
 }
@@ -38,7 +41,7 @@ async function change(request: NextRequest, enabled: boolean) {
     const endpoint = `endpoint_hash=eq.${hash}`;
     // Verify active membership again: signed but stale sessions cannot register a device.
     const members = await supabaseRequest<Array<{ role: string }>>(`company_members?select=role&${scope}&status=eq.active&limit=1`);
-    if (!members[0] || !["owner", "manager", "sales"].includes(members[0].role))
+    if (!members[0])
       return NextResponse.json({ message: "활성 직원 권한을 확인해 주세요." }, { status: 403, headers });
     if (!enabled) {
       await supabaseRequest(`order_push_subscriptions?${scope}&${endpoint}`, { method: "DELETE" });

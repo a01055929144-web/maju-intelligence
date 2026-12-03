@@ -32,6 +32,16 @@ it("defaults OFF, checks real employee role and origin, and rejects arbitrary ou
     expect(validPushEndpoint(endpoint)).toBe(false);
   expect((await POST(req({ ...subscription, endpoint: "https://127.0.0.1/push" }))).status).toBe(400);
 });
+it("uses the order permission for push access and still requires active membership", async () => {
+  vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
+  m.session.mockResolvedValue({ companyId: company, userId: user, workspaceRole: "driver", rolePermissionGroup: "delivery", rolePermissions: ["orders_fulfillment"] });
+  expect((await GET(new NextRequest("https://synthetic.test/api/customer/order-push"))).status).toBe(200);
+  m.request.mockImplementation(async (path: string) => path.startsWith("company_members?") ? [{ role: "driver" }] : []);
+  expect((await POST(req(subscription))).status).toBe(200);
+
+  m.session.mockResolvedValue({ companyId: company, userId: user, workspaceRole: "sales", rolePermissionGroup: "sales", rolePermissions: ["sales_leads_map"] });
+  expect((await GET(new NextRequest("https://synthetic.test/api/customer/order-push"))).status).toBe(403);
+});
 it("ignores caller company/user fields, never returns subscription keys, and refuses another account's endpoint", async () => {
   m.request.mockImplementation(async (path: string) => path.startsWith("company_members?") ? [{ role: "owner" }] : []);
   const response = await POST(req({ ...subscription, companyId: "other", userId: "other" }));
