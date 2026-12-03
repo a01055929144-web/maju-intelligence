@@ -193,7 +193,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
               <AlertTriangle className="h-5 w-5 text-amber-500" />
               <div className="min-w-0 flex-1">
                 <b>
-                  {x.document_number} · {x.partner_name_snapshot}
+                  <InventoryDocumentLink companyId={companyId} documentId={x.id} documentNumber={x.document_number} /> · {x.partner_name_snapshot}
                 </b>
                 <div className="text-sm text-slate-500">
                   {x.document_date} · {x.resolveStatus} {x.lineCount}줄
@@ -272,8 +272,16 @@ export function InventoryMovementSource({ movement, companyId }: {
 }) {
   const { source_document_id: documentId, source_document_number_snapshot: documentNumber, reason } = movement;
   if (!documentId || !documentNumber) return documentNumber || reason;
+  return <InventoryDocumentLink companyId={companyId} documentId={documentId} documentNumber={documentNumber} />;
+}
+
+function InventoryDocumentLink({ companyId, documentId, documentNumber }: {
+  companyId: string;
+  documentId: string;
+  documentNumber: string;
+}) {
   return (
-    <Link className="font-semibold text-teal-700 underline" prefetch={false} href={{
+    <Link className="font-semibold text-teal-700 underline" aria-label={`${documentNumber} 원전표 열기`} prefetch={false} href={{
       pathname: "/operations/documents",
       query: { documentId, ...(companyId ? { companyId } : {}) },
     }}>
