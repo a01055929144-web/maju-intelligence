@@ -203,9 +203,11 @@ export function MobileDeliveryProofPanel({
   const deliveryProofAttachments = useMemo(() => attachments.filter((item) => item.attachmentType === "delivery_proof"), [attachments]);
   const deliveryNotes = useMemo(() => notes.filter((item) => item.noteType === "delivery" || item.noteType === "delivery_message"), [notes]);
 
-  async function refreshOfflineQueue(flush = false, reconnected = false, initialAutomaticRetry = false) {
+  async function refreshOfflineQueue(flush = false, reconnected = false, initialAutomaticRetry = false, reportStorageError = false) {
     const matchesCompany = (item: OfflineQueueItem<QueuedDeliveryCompletion>) => item.payload.body.companyId === companyId;
-    const items = await listOfflineRequests<QueuedDeliveryCompletion>("delivery_completion", matchesCompany).catch(() => []);
+    const readQueue = () => listOfflineRequests<QueuedDeliveryCompletion>("delivery_completion", matchesCompany)
+      .catch((error) => { if (reportStorageError) throw error; return []; });
+    const items = await readQueue();
     if (flush && navigator.onLine) {
       await flushOfflineRequests(items, async (item) => {
         const response = await fetchWithTimeout("/api/routes/delivery-completions", {
@@ -216,7 +218,7 @@ export function MobileDeliveryProofPanel({
         return true;
       });
     }
-    const remainingCount = (await listOfflineRequests<QueuedDeliveryCompletion>("delivery_completion", matchesCompany).catch(() => [])).length;
+    const remainingCount = (await readQueue()).length;
     setQueuedRequestCount(remainingCount);
     if (flush && items.length && remainingCount === 0) router.refresh();
     if (reconnected && quickComplete && items.length) {
@@ -230,11 +232,16 @@ export function MobileDeliveryProofPanel({
   }
   async function retryOfflineQueue() {
     setRetryingQueuedRequests(true);
-    const remainingCount = await refreshOfflineQueue(true);
-    setQueueConnectionMessage(remainingCount
-      ? `재전송했지만 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다.`
-      : "대기 전송 완료");
-    setRetryingQueuedRequests(false);
+    try {
+      const remainingCount = await refreshOfflineQueue(true, false, false, true);
+      setQueueConnectionMessage(remainingCount
+        ? `재전송했지만 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다.`
+        : "대기 전송 완료");
+    } catch {
+      setQueueConnectionMessage("전송 대기 내역을 확인하지 못했습니다. 다시 시도해주세요.");
+    } finally {
+      setRetryingQueuedRequests(false);
+    }
   }
   const ownerMessage = createOwnerMessage(customerName, memo, deliveryStatus, files.map((file) => file.name).join(", "), loadingPosition, {
     companyName,

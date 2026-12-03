@@ -133,6 +133,29 @@ test("기사 새 틀: 온라인 서버 실패 뒤 대기 건을 버튼으로 다
   await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
 });
 
+test("기사 새 틀: 대기열 저장소 확인 실패 뒤 재전송 버튼을 다시 누를 수 있다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/routes/delivery-completions", (route) => route.fulfill({ status: 503, json: { message: "합성 일시 실패" } }));
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
+  await seedQueuedCompletion(page, "00000000-0000-4000-8000-000000000001", "storage-error-completion");
+  await page.reload();
+  const retry = page.getByRole("button", { name: "대기 전송 다시 시도" });
+  await expect(retry).toBeVisible();
+  await page.evaluate(() => {
+    const original = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function () {
+      IDBDatabase.prototype.transaction = original;
+      throw new DOMException("synthetic storage failure", "UnknownError");
+    } as typeof IDBDatabase.prototype.transaction;
+  });
+  await retry.click();
+  await expect(page.getByText("전송 대기 내역을 확인하지 못했습니다. 다시 시도해주세요.", { exact: true })).toBeVisible();
+  await expect(retry).toBeEnabled();
+  await expect(page.getByText("전송 대기 1건", { exact: true })).toBeVisible();
+});
+
 test("기사 새 틀: 다른 회사 배송 대기 건은 표시하거나 재전송하지 않는다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
