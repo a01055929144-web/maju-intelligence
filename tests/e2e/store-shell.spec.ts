@@ -58,10 +58,10 @@ for (const width of [1440, 1920, 390]) test(`store shell navigation keeps token 
 
 for (const width of [1440, 1920, 390]) test(`FO-01 received product entry returns home once at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
-  await page.route("**/api/storefront", route => route.fulfill({ json: storefront }));
-  await page.goto("/store?products=all#synthetic-home-token");
-  await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
   const phone = width <= 640;
+  await page.route("**/api/storefront", route => route.fulfill({ json: { ...storefront, mobileOrderPages: !phone } }));
+  await page.goto("/store?products=all&view=order#synthetic-home-token");
+  await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
   if (!phone) await page.getByRole("button", { name: "격자형", exact: true }).click();
   await page.getByRole("button", { name: "합성 미림 수량 늘리기" }).click();
   const navigation = page.getByRole("navigation", { name: phone ? "매장 메뉴" : "주요 작업공간" });
