@@ -7,6 +7,7 @@ import { CustomerMobileCourseProgress } from "./customer-mobile-course-progress"
 import { CustomerMobileDeliveryAlerts } from "./customer-mobile-delivery-alerts";
 import { CustomerMobileOrderCards } from "./customer-mobile-order-cards";
 import { CustomerMobileRecontactCard } from "./customer-mobile-recontact-card";
+import { CustomerMobileLocationReviewCard } from "./customer-mobile-location-review-card";
 import { HomeSalesDashboard, isHomeTab } from "@/components/home-sales-dashboard";
 import { SalesRouteMapWorkspace } from "@/components/sales-route-map-workspace-loader";
 import { routeUnitVehicleOptions } from "@/domains/delivery/route-unit";
@@ -25,7 +26,7 @@ import { areHoldModulesEnabled, resolveLegacyDashboardHref } from "@/lib/feature
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
-import { getChurnRiskCustomers, getCompanySettings, getCompanyStaffInvitations, getCustomerMapSummaries, getDeliveryVehicleFuelTypes, getStaffVehicleLocations, getTodayRoutePlan, listDeliveryRouteUnits, listPermitLeads, listSalesContactLedger, vehicleMasterRepository } from "@/lib/store";
+import { getChurnRiskCustomers, getCompanySettings, getCompanyStaffInvitations, getCustomerMapSummaries, getDeliveryCompletionEvents, getDeliveryVehicleFuelTypes, getStaffVehicleLocations, getTodayRoutePlan, listDeliveryRouteUnits, listPermitLeads, listSalesContactLedger, vehicleMasterRepository } from "@/lib/store";
 
 const CHURN_RISK_MARKER_COLOR = "#e11d48";
 
@@ -75,18 +76,21 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     const manager = !customerSession || canManagePriceSheets(customerSession);
     const includeDocuments = priceSheetsEnabled() && isFeatureEnabled("PRICING", companyId);
     const includeLinks = includeDocuments && storeOrderingEnabled() && isFeatureEnabled("STORE_ORDERING", companyId);
-    const [homeCompany, leadResult, ledger, homeRoutePlan, todayTasks, homeProfile] = await timing.measure("db_home_parallel_total", () => Promise.all([
+    const [homeCompany, leadResult, ledger, homeRoutePlan, todayTasks, homeProfile, deliveryEvents] = await timing.measure("db_home_parallel_total", () => Promise.all([
       getCompanySettings(companyId, customerSession?.companyName || "선택 고객사"),
       listPermitLeads(companyId, { excludeExcluded: true, limit: 3000 }),
       listSalesContactLedger(companyId, 5000),
       getTodayRoutePlan(companyId, { assignmentKeys }),
       loadTodayTaskCounts({ actor, companyId, includeDocuments, includeLinks, manager }),
-      getCompanyProfile(companyId).catch(() => null)
+      getCompanyProfile(companyId).catch(() => null),
+      companyMobileV1 ? getDeliveryCompletionEvents(companyId, { hours: 24 }) : Promise.resolve([])
     ]));
     const summary = buildSalesHomeSummary(leadResult.leads, ledger);
     const today = new Intl.DateTimeFormat("sv-SE", { day: "2-digit", month: "2-digit", timeZone: "Asia/Seoul", year: "numeric" }).format(new Date());
     const recontacts = Array.from(new Map(ledger.filter((item) => item.followUpAt?.slice(0, 10) && item.followUpAt.slice(0, 10) <= today)
       .map((item) => [item.leadId, { id: item.id, businessName: item.businessName, overdue: item.followUpAt!.slice(0, 10) < today }])).values()).slice(0, 3);
+    const locationReviews = deliveryEvents.filter((event) => event.memoSnippet === "위치 확인 필요")
+      .map((event) => ({ id: event.id, customerId: event.customerId, customerName: event.customerName })).slice(0, 3);
     timing.log("/dashboard");
     return (
       <CustomerAppShell
@@ -101,7 +105,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         userName={customerSession?.name || adminSession?.name}
         workspaceRole={customerSession?.workspaceRole}
       >
-        {companyMobileV1 && customerSession ? <><CustomerMobileDeliveryAlerts /><CustomerMobileOrderCards />{isFeatureEnabled("FIELD_CONTACT_V1", companyId) && customerSession.workspaceRole !== "temporary" ? <CustomerMobileRecontactCard items={recontacts} /> : null}</> : null}
+        {companyMobileV1 && customerSession ? <><CustomerMobileDeliveryAlerts /><CustomerMobileOrderCards /><CustomerMobileLocationReviewCard items={locationReviews} />{isFeatureEnabled("FIELD_CONTACT_V1", companyId) && customerSession.workspaceRole !== "temporary" ? <CustomerMobileRecontactCard items={recontacts} /> : null}</> : null}
         <HomeSalesDashboard
           companyQuery={customerSession ? "" : `&companyId=${encodeURIComponent(companyId)}`}
           delivery={{ groups: homeRoutePlan.groups.length, stops: homeRoutePlan.totalStops }}
