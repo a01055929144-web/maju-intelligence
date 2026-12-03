@@ -101,6 +101,34 @@ test("기사 새 틀: 주문 완료 전송 실패는 대기열에 보관하고 �
   await expect(page.getByText("다시 연결됨 · 대기 전송 완료", { exact: true })).toBeVisible();
 });
 
+test("기사 새 틀: 전송과 기기 보관이 함께 실패하면 사진을 유지해 다시 보관한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/customer-operations**", (route) => route.request().method() === "POST" ? route.fulfill({ json: { note: { id: "note-storage-failure" } } }) : route.fulfill({ json: { notes: [], attachments: [], messageLogs: [] } }));
+  await page.route("**/api/customer-attachments/upload", (route) => route.fulfill({ json: { attachment: { id: "att-storage-failure", attachmentType: "delivery_proof", fileName: "storage-failure.png" }, persisted: true, uploaded: true } }));
+  await page.route("**/api/routes/delivery-completions", (route) => route.fulfill({ status: 503, json: { message: "합성 일시 실패" } }));
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
+  await page.evaluate(() => {
+    const original = IDBFactory.prototype.open;
+    (window as Window & { __originalIndexedDbOpen?: typeof original }).__originalIndexedDbOpen = original;
+    Object.defineProperty(IDBFactory.prototype, "open", { configurable: true, value: function () {
+      throw new DOMException("synthetic storage failure", "UnknownError");
+    } });
+  });
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "배송 완료 (사진 찍기)" }).click()]);
+  await chooser.setFiles({ name: "storage-failure.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("주문 배송완료 전송과 기기 보관에 모두 실패했습니다. 같은 버튼을 다시 누르면 저장된 사진과 메모는 재사용합니다.", { exact: true })).toBeVisible();
+  await expect(page.getByText("storage-failure.png", { exact: true })).toBeVisible();
+  await expect(page.getByText("전송 대기 1건", { exact: true })).toHaveCount(0);
+  await page.evaluate(() => {
+    const original = (window as Window & { __originalIndexedDbOpen?: typeof IDBFactory.prototype.open }).__originalIndexedDbOpen;
+    if (original) Object.defineProperty(IDBFactory.prototype, "open", { configurable: true, value: original });
+  });
+  await page.getByRole("button", { name: "배송 완료 저장" }).click();
+  await expect(page.getByText("전송 대기 1건", { exact: true })).toBeVisible();
+});
+
 test("기사 새 틀: 온라인 서버 실패 뒤 대기 건을 버튼으로 다시 전송한다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();

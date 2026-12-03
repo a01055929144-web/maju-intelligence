@@ -477,7 +477,6 @@ export function MobileDeliveryProofPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(completionBody)
       }, 15000).catch(() => null);
-      const completionPayload = (await completionResponse?.json().catch(() => null)) as { message?: string } | null;
       if (!completionResponse?.ok) {
         const queued: OfflineQueueItem<QueuedDeliveryCompletion> = {
           createdAt: new Date().toISOString(), id: progress.completionEventId, idempotencyKey: progress.completionEventId,
@@ -492,7 +491,7 @@ export function MobileDeliveryProofPanel({
           else window.setTimeout(() => router.refresh(), 1800);
           return;
         }
-        setErrorDetail(completionPayload?.message || "주문 배송완료를 저장하지 못했습니다. 같은 버튼을 다시 누르면 저장된 사진과 메모는 재사용합니다.");
+        setErrorDetail("주문 배송완료 전송과 기기 보관에 모두 실패했습니다. 같은 버튼을 다시 누르면 저장된 사진과 메모는 재사용합니다.");
         setSaving(false);
         setProgressLabel("");
         setStatus("error");
