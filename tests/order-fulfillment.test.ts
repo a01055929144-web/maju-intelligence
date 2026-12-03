@@ -25,6 +25,14 @@ describe("CX-66 fulfillment read model", () => {
     ]));
     expect(rows.map((row) => [row.source, row.quantity])).toEqual([["app", 2], ["excel", 3]]);
   });
+
+  it("does not add quantities with different specifications or units", () => {
+    const rows = aggregateFulfillment(buildFulfillmentLines([
+      { orderId: "o1", customerName: "가게 A", deliveryDate: "2026-12-01", territory: "동부", vehicle: "1호차", requestMemo: "", productId: "p1", productName: "양파", specification: "15kg", unit: "망", quantity: 2, marketPrice: false, trackingEnabled: true, supplierNames: [], source: "app" },
+      { orderId: "o2", customerName: "가게 B", deliveryDate: "2026-12-01", territory: "동부", vehicle: "1호차", requestMemo: "", productId: "p1", productName: "양파", specification: "1kg", unit: "봉", quantity: 3, marketPrice: false, trackingEnabled: true, supplierNames: [], source: "app" },
+    ]));
+    expect(rows.map((row) => [row.specification, row.unit, row.quantity])).toEqual([["15kg", "망", 2], ["1kg", "봉", 3]]);
+  });
 });
 
 describe("R22 X1/X2 fulfillment overview", () => {
