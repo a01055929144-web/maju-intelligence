@@ -29,6 +29,7 @@ for (const width of [1440, 390]) test(`매장 면적은 같은 결과를 평과 
   ] } }));
 
   await page.goto("/mobile/map?fixture=m2&tab=new");
+  await expect(page.getByRole("button", { name: /작은 합성 매장.*6평/ })).toBeVisible();
   await page.getByText("매장 면적", { exact: true }).click();
   const filter = page.getByTestId("store-area-range-filter");
   await expect(filter.getByText("면적 정보 있는 매장 2곳 중")).toBeVisible();
@@ -40,6 +41,6 @@ for (const width of [1440, 390]) test(`매장 면적은 같은 결과를 평과 
   await expect(page.getByRole("button", { name: /작은 합성 매장/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /큰 합성 매장/ })).toHaveCount(1);
   await filter.getByRole("button", { name: "㎡로 보기" }).click();
-  await expect(page.getByRole("button", { name: /큰 합성 매장/ })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /큰 합성 매장.*100㎡/ })).toHaveCount(1);
   if (width === 390) expect((await filter.getByLabel("최소 면적").boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });

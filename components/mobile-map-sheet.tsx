@@ -5,13 +5,14 @@ import Link from "next/link";
 import { BottomSheet } from "@/components/ui/mobile";
 import type { SheetHeight } from "@/components/ui/mobile/bottom-sheet";
 import { StoreAreaRangeFilter } from "@/components/map/store-area-range-filter";
-import { formatStoreAreaFilterLabel, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
+import { formatStoreArea, formatStoreAreaFilterLabel, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 
 export type MobileMapSheetItem = {
   address?: string;
   id: string;
   kind: "new" | "sales" | "reminder";
   name: string;
+  storeAreaSqm?: number | null;
 };
 
 export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaCount, onAreaFilterChange, onAreaUnitChange, onFilterChange, onOpen, onSortChange, selectedId, sort }: {
@@ -56,7 +57,7 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
         {items.slice(0, limit).map((item) => (
           <button aria-current={item.id === selectedId ? "true" : undefined} className="min-h-14 w-full rounded-lg border px-3 text-left" key={item.id} onClick={() => onOpen(item.id)} type="button">
             <span className="block text-sm font-semibold">{item.name}</span>
-            <span className="block truncate text-xs text-slate-500">{item.address || "주소 확인 필요"}</span>
+            <span className="block truncate text-xs text-slate-500">{[item.address || "주소 확인 필요", formatStoreArea(item.storeAreaSqm, areaUnit)].filter(Boolean).join(" · ")}</span>
           </button>
         ))}
       </div>
