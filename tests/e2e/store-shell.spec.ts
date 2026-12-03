@@ -50,8 +50,8 @@ for (const width of [1440, 1920, 390]) test(`store shell navigation keeps token 
     await expect(sidebar).toBeVisible();
     await sidebar.click();
   }
-  // 사이드바 이동은 ?view=를 붙이고, 하단 탭은 주소를 건드리지 않는다. 어느 쪽이든 기존 쿼리와 #토큰은 남는다(토큰이 사라지면 매장 인증이 풀린다).
-  await expect(page).toHaveURL(phone ? /\/store\?keep=1#synthetic-shell-token$/ : /\/store\?(?=.*keep=1)(?=.*view=order).*#synthetic-shell-token$/);
+  // 사이드바와 하단 탭 모두 ?view=를 기록하되 기존 쿼리와 #토큰은 남긴다(토큰이 사라지면 매장 인증이 풀린다).
+  await expect(page).toHaveURL(/\/store\?(?=.*keep=1)(?=.*view=order).*#synthetic-shell-token$/);
   await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
 });
@@ -410,10 +410,11 @@ for (const width of [1440, 390]) test(`CX-63 searches prices and handles access 
     if (kind === "catalog" && query.get("q") === "권한") return route.fulfill({ status: 404, json: {} });
     const rows = query.get("q") === "없는 품목" ? [] : [{
       id: "synthetic-price", name: kind === "quote" ? "합성 견적 양파" : "합성 양파", spec: "10kg", unit: "박스",
+      category: kind === "catalog" ? "농산 > 채소" : undefined, source: kind,
       price: kind === "catalog" ? null : 12000,
       recent: kind === "catalog" ? { date: "2026-11-12", price: 9800 } : null,
     }];
-    return route.fulfill({ json: { rows, hasMore: false } });
+    return route.fulfill({ json: { rows, hasMore: false, supplierName: "합성 공급사", industry: kind === "catalog" ? "식자재" : "", source: kind } });
   });
   await page.goto("/store?fixture=cx63-price-search");
   const search = page.getByRole("region", { name: "품목 단가 확인" });
@@ -424,6 +425,13 @@ for (const width of [1440, 390]) test(`CX-63 searches prices and handles access 
   await expect(search.getByText("합성 견적 양파", { exact: true }).filter({ visible: true })).toBeVisible();
   await search.getByRole("button", { name: "전체 상품" }).click();
   await expect(search.getByText(/최근 출고가/).filter({ visible: true })).toBeVisible();
+  await expect(search.getByText("합성 공급사 · 식자재 · 전체 상품", { exact: true })).toBeVisible();
+  if (width === 390) await expect(search.getByText(/농산 > 채소 · 전체 상품 · 10kg · 박스/).filter({ visible: true })).toBeVisible();
+  else {
+    await expect(search.getByRole("columnheader", { name: "분류" })).toBeVisible();
+    await expect(search.getByRole("columnheader", { name: "출처" })).toBeVisible();
+    await expect(search.getByText("농산 > 채소", { exact: true }).filter({ visible: true })).toBeVisible();
+  }
   const input = search.getByRole("searchbox", { name: "품목명 또는 규격 검색" });
   await input.fill("없는 품목");
   await expect(search.getByText("검색 조건에 맞는 품목이 없습니다.")).toBeVisible();

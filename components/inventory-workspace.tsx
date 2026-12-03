@@ -253,14 +253,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                 <div key={String(m.id)} className="grid grid-cols-[110px_1fr_auto] gap-3 rounded-xl border p-3 text-sm">
                   <span>{String(m.business_date)}</span>
                   <span>
-                    {m.movement_type} · {m.source_document_id && m.source_document_number_snapshot ? (
-                      <Link className="font-semibold text-teal-700 underline" prefetch={false} href={{
-                        pathname: "/operations/documents",
-                        query: { documentId: m.source_document_id, ...(companyId ? { companyId } : {}) },
-                      }}>
-                        {m.source_document_number_snapshot}
-                      </Link>
-                    ) : m.source_document_number_snapshot || m.reason}
+                    {m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} />
                   </span>
                   <b>{Number(m.quantity_delta).toLocaleString()}</b>
                 </div>
@@ -270,6 +263,22 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+export function InventoryMovementSource({ movement, companyId }: {
+  movement: Pick<InventoryMovement, "source_document_id" | "source_document_number_snapshot" | "reason">;
+  companyId: string;
+}) {
+  const { source_document_id: documentId, source_document_number_snapshot: documentNumber, reason } = movement;
+  if (!documentId || !documentNumber) return documentNumber || reason;
+  return (
+    <Link className="font-semibold text-teal-700 underline" prefetch={false} href={{
+      pathname: "/operations/documents",
+      query: { documentId, ...(companyId ? { companyId } : {}) },
+    }}>
+      {documentNumber}
+    </Link>
   );
 }
 
