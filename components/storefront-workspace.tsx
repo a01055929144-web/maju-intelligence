@@ -143,6 +143,12 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     // 주소는 그대로 두고(#토큰·기존 쿼리 보호) 사이드바 강조만 알린다. 주소의 ?view=는 사이드바로 이동할 때만 바뀐다.
     window.dispatchEvent(new CustomEvent("store:tab", { detail: next }));
   };
+  const navigateTab = (next: StoreView) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", next);
+    window.history.pushState(null, "", url);
+    setTab(next);
+  };
   const [cart, setCart] = useState<Record<string, number>>({});
   const [sharedLines, setSharedLines] = useState<Record<string, SharedCartLine>>({});
   const [sharedReady, setSharedReady] = useState(false);
@@ -537,7 +543,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     setMemo(edit ? order.requestMemo : "");
     setEditing(edit ? { id: order.id, revision: order.revision } : null);
     retryKey.current = null;
-    setTab("order");
+    navigateTab("order");
     setCategory("전체"); setProductView("all"); setPriceChangesOnly(false);
     setMessage(`${edit ? "마감 전 주문을 수정합니다." : "지난 품목을 담았습니다."} 현재 가격을 다시 확인해 주세요.${
       missing ? ` 현재 문서에 없는 품목 ${missing}개는 담지 않았습니다.` : ""}`);
@@ -713,7 +719,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   return <main className={`mx-auto min-h-dvh bg-white pb-24 text-slate-900 md:pb-28 ${tab === "order" ? "max-w-[1600px]" : "max-w-6xl"}`}>
     <header className="sticky top-0 z-10 border-b bg-white p-4 md:px-6">
       {(mobileOrder || legacyMobileOrder) && <button className="min-h-11 text-sm font-medium underline" type="button"
-        onClick={() => legacyMobileOrder ? (setCartOpen(false), setTab("home")) : checkoutStep === "order" ? setTab("home") : setCheckoutStep(checkoutStep === "confirm" ? "cart" : "order")}>
+        onClick={() => legacyMobileOrder ? (setCartOpen(false), navigateTab("home")) : checkoutStep === "order" ? navigateTab("home") : setCheckoutStep(checkoutStep === "confirm" ? "cart" : "order")}>
         {legacyMobileOrder || checkoutStep === "order" ? "매장 홈으로" : "이전 단계"}</button>}
       <p className="text-xs text-slate-600">{store.companyName} · {store.customerName}</p>
       <h1 className="text-lg font-semibold">{mobileOrder
@@ -725,7 +731,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     {!mobileOrder && <nav aria-label="매장 메뉴" className="fixed bottom-0 left-1/2 z-20 grid w-full max-w-xl -translate-x-1/2 grid-cols-5 border-t bg-white text-sm sm:hidden">
       {(["home", "order", "history", "data", "info"] as const).map((item, index) =>
         <button key={item} className={`min-h-14 ${tab === item ? "font-semibold text-blue-700" : "text-slate-600"}`}
-          onClick={() => setTab(item)}>{["홈", "주문", "내역", "데이터", "내 정보"][index]}</button>)}</nav>}
+          onClick={() => navigateTab(item)}>{["홈", "주문", "내역", "데이터", "내 정보"][index]}</button>)}</nav>}
       {!(legacyMobileOrder && cartOpen) && messagePanel}
       {!loading && !loadError && data?.memberLogin && <section className="mx-4 mt-3 flex flex-wrap items-center gap-2 md:mx-6" aria-label="주문 구성원 로그인">
         <StoreKakaoLoginPanel access={data.memberLogin} compact newWindow />
