@@ -547,7 +547,6 @@ export function MobileDeliveryProofPanel({
     setMessageOutcome(messagePayload?.sent ? "sent" : "pending");
     setFiles([]);
     setMemo("");
-    setDeliveryStatus("arrived");
     setIssueCause("");
     setItemName("");
     setItemQuantity("");
@@ -561,7 +560,11 @@ export function MobileDeliveryProofPanel({
     setSaving(false);
     setProgressLabel("");
     setStatus("saved");
-    if (nextCustomerId) {
+    if (driverReceiptWorkflowEnabled && deliveryStatus !== "arrived") {
+      const search = new URLSearchParams(window.location.search);
+      search.set("customer", customerId);
+      window.setTimeout(() => router.replace(`/mobile/today?${search.toString()}#selected-customer`), 1800);
+    } else if (nextCustomerId) {
       window.setTimeout(() => router.replace(`/mobile/today?customer=${encodeURIComponent(nextCustomerId)}`), 1800);
     } else {
       window.setTimeout(() => router.refresh(), 1800);
@@ -866,7 +869,7 @@ export function MobileDeliveryProofPanel({
           disabled={saving || status === "saved"}
           onClick={pressQuickComplete}
           type="button"
-        >{saving ? "저장 중…" : status === "saved" ? "완료 · 다음 매장으로 이동" : status === "error" ? "다시 시도" : absent ? (files.length ? "부재로 저장" : "부재로 저장 (사진 찍기)") : deliveryStatus !== "arrived" ? "문제 배송 저장" : files.length ? "배송 완료 저장" : "배송 완료 (사진 찍기)"}</button>
+        >{saving ? "저장 중…" : status === "saved" ? deliveryStatus === "arrived" ? "완료 · 다음 매장으로 이동" : "상태 저장 · 이 정류장으로 복귀" : status === "error" ? "다시 시도" : absent ? (files.length ? "부재로 저장" : "부재로 저장 (사진 찍기)") : deliveryStatus !== "arrived" ? "문제 배송 저장" : files.length ? "배송 완료 저장" : "배송 완료 (사진 찍기)"}</button>
       ) : (
       <SlideToConfirm
         busy={saving}
