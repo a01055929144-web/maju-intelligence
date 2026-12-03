@@ -6,7 +6,7 @@ const productId = "10000000-0000-4000-8000-000000000001";
 const SECRET = "synthetic-secret-pw-77";
 const labels: Record<string, string> = { baseAddress: "배송 주소", addressDetail: "상세 주소", receiveMethod: "받는 방법", accessNote: "적치 위치", deliveryContactPhone: "배송 연락처", accessPassword: "출입 비밀번호" };
 
-async function mockStore(page: Page, state: { missing: string[]; saved: Array<Record<string, unknown>>; profile: boolean }) {
+async function mockStore(page: Page, state: { missing: string[]; saved: Array<Record<string, unknown>>; profile: boolean; loadFailures?: number }) {
   await page.route("**/api/storefront", (route) => {
     if (route.request().method() === "PUT") return route.fulfill({ json: { result: { id: "o1", revision: 1 } } });
     const eligible = state.missing.length === 0;
@@ -24,10 +24,31 @@ async function mockStore(page: Page, state: { missing: string[]; saved: Array<Re
       state.missing = []; return route.fulfill({ json: { saved: true } });
     }
     if (url.searchParams.has("query")) return route.fulfill({ json: { results: [{ address: "서울 중구 세종대로 110", selectionProof: "synthetic-proof" }] } });
+    if (state.loadFailures) {
+      state.loadFailures -= 1;
+      return route.fulfill({ status: 503, json: { message: "배송 정보를 불러오지 못했습니다." } });
+    }
     return route.fulfill({ json: { baseAddress: "서울 중구 합성로 1", addressDetail: "", accessNote: "", deliveryContactPhone: "", receiveMethod: "", hasAccessPassword: false, hasProfile: state.profile,
       required: { profile: state.profile, receiveMethod: state.profile }, missing: [] } });
   });
 }
+
+test("배송 정보 조회가 일시 실패하면 다시 불러와 저장할 수 있다 (390px)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const state = { missing: ["addressDetail"], saved: [] as Array<Record<string, unknown>>, profile: false, loadFailures: 1 };
+  await mockStore(page, state);
+  await page.goto("/store#synthetic-token");
+  await page.getByRole("button", { name: "배송 정보 입력", exact: true }).first().click();
+  const sheet = page.getByRole("dialog", { name: "배송 정보 입력" });
+  await expect(sheet.getByRole("status")).toContainText("배송 정보를 불러오지 못했습니다.");
+  await expect(sheet.getByRole("button", { name: "배송 정보 저장" })).toBeDisabled();
+  await sheet.getByRole("button", { name: "다시 시도" }).click();
+  await expect(sheet.getByLabel("배송 주소")).toHaveValue("서울 중구 합성로 1");
+  await expect(sheet.getByRole("button", { name: "다시 시도" })).toHaveCount(0);
+  await sheet.getByLabel("상세 주소").fill("2층");
+  await sheet.getByRole("button", { name: "배송 정보 저장" }).click();
+  await expect.poll(() => state.saved.length).toBe(1);
+});
 
 for (const width of [1440, 390]) {
   test(`상세 주소 없음: 카드·주문 버튼 비활성 → 입력하면 주문 가능 (${width}px)`, async ({ page }) => {

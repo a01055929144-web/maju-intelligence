@@ -19,16 +19,18 @@ export function StoreDeliveryInfoSheet({ companyId, storeAccountId, onClose, onS
   const [accessNote, setAccessNote] = useState(""); const [phone, setPhone] = useState("");
   const [accessControlled, setAccessControlled] = useState(false); const [password, setPassword] = useState("");
   const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0); const [loadFailed, setLoadFailed] = useState(false);
   useEffect(() => {
     let live = true;
+    setLoadFailed(false); setMessage("");
     void fetch(`/api/store/delivery-info?${scope}`, { cache: "no-store" }).then(async response => {
       const body = await response.json() as Info; if (!response.ok) throw new Error(body.message);
       if (!live) return;
       setInfo(body); setBaseAddress(body.baseAddress); setAddressDetail(body.addressDetail); setReceiveMethod(body.receiveMethod);
       setAccessNote(body.accessNote); setPhone(body.deliveryContactPhone);
-    }).catch(cause => { if (live) setMessage(cause instanceof Error ? cause.message : "배송 정보를 불러오지 못했습니다."); });
+    }).catch(cause => { if (live) { setLoadFailed(true); setMessage(cause instanceof Error ? cause.message : "배송 정보를 불러오지 못했습니다."); } });
     return () => { live = false; };
-  }, [scope]);
+  }, [scope, loadAttempt]);
   async function search(event: FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
@@ -87,6 +89,7 @@ export function StoreDeliveryInfoSheet({ companyId, storeAccountId, onClose, onS
       </>}
       {missing.length > 0 && <p aria-live="polite" className="text-sm text-amber-800" data-testid="delivery-info-missing">빠진 항목: {missing.join(", ")}</p>}
       {message && <p className="text-sm text-red-700" role="status">{message}</p>}
+      {loadFailed && <Button className="min-h-[44px] w-full" onClick={() => setLoadAttempt(value => value + 1)} type="button" variant="outline">다시 시도</Button>}
       <Button className="min-h-[48px] w-full" disabled={busy || missing.length > 0} onClick={() => void save()} type="button">{busy ? "저장 중" : "배송 정보 저장"}</Button>
     </div>
   </BottomSheet>;
