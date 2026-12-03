@@ -31,10 +31,13 @@ for (const width of [1920, 1440, 390]) test(`전체 상품 링크: 검색·담�
   });
   await page.goto("/store#synthetic-catalog-token");
   await storeTab(page, "주문").click();
-  if (width === 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
+  if (width >= 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
 
   // 기본은 받은 단가표: 받은 품목만, 행사 배지·기한이 같이 보인다.
   await expect(page.getByRole("button", { name: "받은 단가표", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const sourceTabs = await page.getByRole("group", { name: "상품 보기" }).boundingBox();
+  const search = await page.getByLabel("상품 검색").boundingBox();
+  expect(sourceTabs!.y + sourceTabs!.height).toBeLessThanOrEqual(search!.y + 2);
   await expect(page.getByText("합성 양파", { exact: true })).toBeVisible();
   await expect(page.getByText("행사 ~01/05").first()).toBeVisible();
   await expect(page.getByText("합성 대파", { exact: true })).toHaveCount(0);

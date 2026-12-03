@@ -41,7 +41,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
   const current = STORE_VIEWS.indexOf(view);
   const orderDocuments = account?.documents.filter(document => document.canOrder) ?? [];
   return (
-    <main className="mx-auto max-w-6xl space-y-4 p-4 pb-24 sm:pb-4">
+    <main className="w-full space-y-4 px-4 py-4 pb-24 sm:px-5 sm:pb-4 lg:px-6 lg:py-5 xl:px-8" data-testid="store-member-workspace">
 
       {stores.length > 1 && (
         <section aria-label="매장 고르기" className={account ? "space-y-2 sm:hidden" : "space-y-2"}>

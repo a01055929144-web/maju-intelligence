@@ -6,7 +6,7 @@ const storefront = {
   orders: [], preferences: [], historyPage: 1, historyHasMore: false,
 };
 
-for (const width of [1440, 390]) test(`CX-153 shared store shell at ${width}px`, async ({ page }) => {
+for (const width of [1440, 1920, 390]) test(`CX-153 shared store shell at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.route("**/api/store/information?**", route => route.fulfill({ json: {
     businessRegistrationNumber: "0000000000", canEdit: true, phone: "",
@@ -25,8 +25,11 @@ for (const width of [1440, 390]) test(`CX-153 shared store shell at ${width}px`,
     await expect(page.getByRole("heading", { name: "원가관리", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "내 매장", exact: true })).toHaveAttribute("aria-current", "page");
   } else {
+    await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "데이터", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "매장 정보", exact: true })).toBeVisible();
+    const workspace = page.getByTestId("store-member-workspace");
+    expect((await workspace.boundingBox())!.width).toBeGreaterThan(width - 360);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
@@ -53,7 +56,47 @@ for (const width of [1440, 1920, 390]) test(`store shell navigation keeps token 
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
 });
 
-for (const width of [1440, 390]) {
+for (const width of [1440, 1920, 390]) test(`FO-01 received product entry returns home once at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const phone = width <= 640;
+  await page.route("**/api/storefront", route => route.fulfill({ json: {
+    ...storefront, store: { ...storefront.store, source: "catalog" }, mobileOrderPages: !phone,
+    preferences: [{ productId: "product", isFavorite: true, isHidden: false, willNotOrder: false }],
+    orders: [{ id: "past-order", deliveryDate: "2099-01-01", status: "accepted", knownTotal: 1000, requestMemo: "", marketPricePending: false, submittedAt: "2098-12-01T00:00:00.000Z", revision: 1,
+      lines: [{ product_id: "product", promotion_id: null, product_name: "합성 미림", quantity: 1, unit_price: 1000, total_amount: 1000 }] }],
+  } }));
+  await page.route("**/api/storefront/catalog", route => route.fulfill({ json: { page: 1, hasMore: false, marketPriceNotice: "", lines: [
+    { productId: "product", name: "합성 미림", category: "공산품 > 조미료", brand: "", spec: "18L", unit: "통", isMarket: false, taxType: "exempt", price: 1000, todayBasePrice: null, lastDispatch: null, badge: "" },
+  ] } }));
+  await page.goto("/store?products=all&view=order#synthetic-home-token");
+  await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
+  if (!phone) await page.getByRole("button", { name: "격자형", exact: true }).click();
+  await page.getByRole("button", { name: "합성 미림 수량 늘리기" }).click();
+  for (const view of ["즐겨찾기", "자주 주문한 품목"]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("합성 미림 수량", { exact: true })).toHaveText("1");
+  }
+  const navigation = page.getByRole("navigation", { name: phone ? "매장 메뉴" : "주요 작업공간" });
+  const home = navigation.getByRole(phone ? "button" : "link", { name: "홈", exact: true });
+  await home.click();
+  await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  await expect(page.getByText("18L · 통", { exact: true })).toHaveCount(0);
+  const order = navigation.getByRole(phone ? "button" : "link", { name: "주문", exact: true });
+  await order.click();
+  await expect(phone ? page.getByTestId("order-dock-summary") : page.getByRole("complementary", { name: "장바구니" })).toContainText(phone ? "1품목" : "합성 미림");
+  await home.click();
+  await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  if (!phone) {
+    await expect(page).toHaveURL(/(?=.*products=all)(?=.*view=home).*#synthetic-home-token$/);
+    await expect(home).toHaveAttribute("aria-current", "page");
+    await page.reload();
+    await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
+for (const width of [1440, 1920, 390]) {
   test(`S-1 member menus open without a storefront token at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/storefront", () => { throw new Error("Member views must not request a storefront token"); });
@@ -73,6 +116,7 @@ for (const width of [1440, 390]) {
     await page.goto("/store?fixture=s1-single");
     const nav = page.getByRole("navigation", { name: width === 390 ? "매장 메뉴" : "주요 작업공간" });
     await expect(page.getByRole("heading", { name: "홈", exact: true })).toBeVisible();
+    if (width > 640) await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(0);
     const links = width === 390 ? [
       ["주문", "합성 주문 문서 · 주문하기"], ["주문 내역", "접수됨 · 11,100원"], ["내 매장", "구성원 관리"],
     ] : [
