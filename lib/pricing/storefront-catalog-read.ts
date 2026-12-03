@@ -47,7 +47,7 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
     const price = prices[index].price;
     const last = recentBy.get(p.id);
     return {
-      productId: p.id, name: (p.sales_product_name || p.canonical_name || p.purchase_product_name || "").trim(), category: (p.category ?? "").split(">")[0].trim() || "미분류", brand: p.brand_name ?? "", spec: p.sales_spec ?? "", unit: p.sales_unit ?? "", isMarket, taxType: p.tax_type === "exempt" ? "exempt" as const : "taxable" as const,
+      productId: p.id, name: (p.sales_product_name || p.canonical_name || p.purchase_product_name || "").trim(), category: p.category?.trim() || "미분류", brand: p.brand_name ?? "", spec: p.sales_spec ?? "", unit: p.sales_unit ?? "", isMarket, taxType: p.tax_type === "exempt" ? "exempt" as const : "taxable" as const,
       price: isMarket ? null : price,
       ...(receivedBy.get(p.id)?.badge ? { badge: receivedBy.get(p.id)!.badge, ...(receivedBy.get(p.id)!.ends_on ? { endsOn: receivedBy.get(p.id)!.ends_on! } : {}) } : {}),
       ...(!isMarket && prices[index].includesTax && p.tax_type === "taxable" ? { priceIncludesTax: true } : {}),

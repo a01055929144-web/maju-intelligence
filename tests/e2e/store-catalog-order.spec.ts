@@ -9,13 +9,13 @@ const store = {
   policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 1, cutoffTime: "22:00", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 }, lines: [],
 };
 const base = { store, orders: [], preferences: [], historyPage: 1, historyHasMore: false };
-const line = (id: string, name: string, extra: Record<string, unknown> = {}) => ({ productId: id, name, category: "합성분류", brand: "", spec: "1kg", unit: "개", isMarket: false, taxType: "exempt", price: 1000, todayBasePrice: null, lastDispatch: null, ...extra });
+const line = (id: string, name: string, extra: Record<string, unknown> = {}) => ({ productId: id, name, category: "농산 > 채소류 > 엽채류", brand: "", spec: "1kg", unit: "개", isMarket: false, taxType: "exempt", price: 1000, todayBasePrice: null, lastDispatch: null, ...extra });
 const page1 = { lines: [line("p1", "합성 양파"), line("p2", "합성 대파", { price: 2000 }), line("m1", "합성 시세생선", { isMarket: true, price: null, lastDispatch: { price: 5800, date: "2098-12-31" } })], page: 1, hasMore: true, marketPriceNotice: store.marketPriceNotice };
 // CX-145 P1-4: 기본 탭 "받은 단가표" — 서버가 received 필터로 준 품목(행사 배지·기한 포함)만.
 const receivedPage = { lines: [line("p1", "합성 양파", { badge: "행사", endsOn: "2099-01-05" })], page: 1, hasMore: false, marketPriceNotice: store.marketPriceNotice };
 const page2 = { lines: [line("p3", "합성 마늘", { price: 3000 })], page: 2, hasMore: false, marketPriceNotice: store.marketPriceNotice };
 
-for (const width of [1440, 390]) test(`전체 상품 링크: 검색·담기·주문 (${width}px)`, async ({ page }) => {
+for (const width of [1920, 1440, 390]) test(`전체 상품 링크: 검색·담기·주문 (${width}px)`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   let order: { lines: Array<Record<string, unknown>>; deliveryDate: string } | null = null;
   const catalogCalls: Array<{ page: number; q: string; received?: boolean }> = [];
