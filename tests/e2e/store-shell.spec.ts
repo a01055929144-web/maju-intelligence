@@ -56,6 +56,33 @@ for (const width of [1440, 1920, 390]) test(`store shell navigation keeps token 
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
 });
 
+for (const width of [1440, 1920, 390]) test(`FO-01 received product entry returns home once at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.route("**/api/storefront", route => route.fulfill({ json: storefront }));
+  await page.goto("/store?products=all#synthetic-home-token");
+  await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
+  const phone = width <= 640;
+  if (!phone) await page.getByRole("button", { name: "격자형", exact: true }).click();
+  await page.getByRole("button", { name: "합성 미림 수량 늘리기" }).click();
+  const navigation = page.getByRole("navigation", { name: phone ? "매장 메뉴" : "주요 작업공간" });
+  const home = navigation.getByRole(phone ? "button" : "link", { name: "홈", exact: true });
+  await home.click();
+  await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  await expect(page.getByText("18L · 통", { exact: true })).toHaveCount(0);
+  const order = navigation.getByRole(phone ? "button" : "link", { name: "주문", exact: true });
+  await order.click();
+  await expect(phone ? page.getByTestId("order-dock-summary") : page.getByRole("complementary", { name: "장바구니" })).toContainText(phone ? "1품목" : "합성 미림");
+  await home.click();
+  await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  if (!phone) {
+    await expect(page).toHaveURL(/(?=.*products=all)(?=.*view=home).*#synthetic-home-token$/);
+    await expect(home).toHaveAttribute("aria-current", "page");
+    await page.reload();
+    await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
 for (const width of [1440, 1920, 390]) {
   test(`S-1 member menus open without a storefront token at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });

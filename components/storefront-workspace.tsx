@@ -277,7 +277,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const submitting = useRef(false);
   const loadSequence = useRef(0);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("products") === "all") {
+    if (!new URLSearchParams(window.location.search).has("view") && new URLSearchParams(window.location.search).get("products") === "all") {
       setTab("order"); setProductView("complete"); setCategory("전체"); setPriceChangesOnly(false);
       setMessage("이 발행 문서의 주문 가능 품목 전체입니다. 다른 문서의 품목은 포함하지 않습니다.");
     }
