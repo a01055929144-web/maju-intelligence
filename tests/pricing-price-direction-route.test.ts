@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({ db: vi.fn(), auth: vi.fn(), manager: true }));
 vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.db }));
 vi.mock("@/lib/auth", () => ({ getRequestAuthScope: mocks.auth }));
+vi.mock("@/domains/organization/permission-gate", () => ({ gateByPermission: (_session: unknown, _key: string, legacy: boolean) => legacy }));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: () => true }));
 vi.mock("@/lib/pricing/feature", () => ({ priceSheetsEnabled: () => true }));
 vi.mock("@/lib/pricing/store-order-feature", () => ({ storeOrderingEnabled: () => true }));
