@@ -17,7 +17,7 @@ describe("store auto-order settings preview", () => {
   it("shows a read-only preview without a save or execution path", () => {
     const html = renderToStaticMarkup(<StoreAutoOrderSettings enabled />);
     expect(html).toContain('aria-label="자동 주문 설정"');
-    expect(html).toContain("지난번 주문과 같게 담기");
+    expect(html).toContain('<input type="checkbox"/>지난번 주문과 같게 담기');
     expect(html).toContain("자동 주문 30분 전에 알림");
     expect(html).toContain("<fieldset");
     expect(html).toContain("disabled");

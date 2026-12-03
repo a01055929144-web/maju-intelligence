@@ -36,6 +36,7 @@ function formatNextRun(value: Date): string {
 export function StoreAutoOrderSettings({ enabled }: { enabled: boolean }) {
   const [days, setDays] = useState<Weekday[]>(["월"]);
   const [time, setTime] = useState("22:30");
+  const [repeatLastOrder, setRepeatLastOrder] = useState(false);
   const [nextRun, setNextRun] = useState<Date | null>();
   useEffect(() => setNextRun(nextAutoOrderRun(days, time)), [days, time]);
   if (!enabled) return null;
@@ -56,7 +57,7 @@ export function StoreAutoOrderSettings({ enabled }: { enabled: boolean }) {
         <label className="block text-sm font-semibold">자동 주문 시간
           <input className="mt-1 min-h-11 w-full rounded-lg border px-3 sm:max-w-48" onChange={event => setTime(event.target.value)} required type="time" value={time} />
         </label>
-        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input disabled type="checkbox" />지난번 주문과 같게 담기</label>
+        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input checked={repeatLastOrder} onChange={event => setRepeatLastOrder(event.target.checked)} type="checkbox" />지난번 주문과 같게 담기</label>
       </fieldset>
       {nextRun === undefined
         ? <p aria-live="polite" className="rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">다음 실행 미리보기(KST) · 요일과 시간을 바꾸면 여기에서 확인할 수 있어요.</p>
