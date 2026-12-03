@@ -21,9 +21,9 @@ beforeEach(() => {
   mock.flag.mockReturnValue(true);
   mock.member.mockResolvedValue({ companyId, storeAccountId });
   mock.accounts.mockResolvedValue([{ companyId, storeAccountId, documents: [
-    { href: "/store#link.secret", kind: "sheet", canOrder: true, validUntil: "2099-01-01" },
-    { href: "/pricing-document#quote.secret", kind: "quote", validUntil: "2099-01-01" },
-  ] }]);
+    { href: "/store#link.secret", kind: "sheet", industry: "식자재", canOrder: true, validUntil: "2099-01-01" },
+    { href: "/pricing-document#quote.secret", kind: "quote", industry: "외식", validUntil: "2099-01-01" },
+  ], businessType: "유통" }]);
 });
 
 it("rejects disabled, unrelated store, and out-of-scope document reads", async () => {
@@ -40,30 +40,33 @@ it("rejects disabled, unrelated store, and out-of-scope document reads", async (
 });
 
 it("uses only verified order-link prices and filters by spec", async () => {
-  mock.store.mockResolvedValue({ companyId, priceAvailable: true, lines: [
-    { key: "1", name: "양파", spec: "10kg", unit: "박스", unitPrice: 11000, cost: 4000 },
+  mock.store.mockResolvedValue({ companyId, companyName: "합성 공급사", priceAvailable: true, lines: [
+    { key: "1", name: "양파", category: "농산 > 채소", spec: "10kg", unit: "박스", unitPrice: 11000, cost: 4000 },
     { key: "2", name: "대파", spec: "1kg", unit: "단", unitPrice: 2000 },
   ] });
   const result = await request({ q: "10kg" });
   expect(result.status).toBe(200);
   expect(mock.store).toHaveBeenCalledExactlyOnceWith("link.secret");
-  expect(await result.json()).toEqual({ rows: [{ id: "1", name: "양파", spec: "10kg", unit: "박스", price: 11000, recent: null }], hasMore: false });
+  expect(await result.json()).toEqual({ rows: [{ id: "1", name: "양파", category: "농산 > 채소", spec: "10kg", unit: "박스", price: 11000, recent: null, source: "sheet" }],
+    hasMore: false, supplierName: "합성 공급사", industry: "식자재", source: "sheet" });
 });
 
 it("keeps recent dispatch separate from the price and within the selected account", async () => {
-  const store = { companyId, customerId: "customer", marketPriceNotice: "" };
+  const store = { companyId, customerId: "customer", companyName: "합성 공급사", marketPriceNotice: "" };
   mock.store.mockResolvedValue(store);
   mock.catalog.mockResolvedValue({ lines: [
-    { productId: "1", name: "양파", spec: "10kg", unit: "박스", price: null, lastDispatch: { price: 9800, date: "2026-11-12" } },
+    { productId: "1", name: "양파", category: "농산 > 채소", spec: "10kg", unit: "박스", price: null, lastDispatch: { price: 9800, date: "2026-11-12" } },
   ], hasMore: false });
   const result = await request({ kind: "catalog", q: "10kg" });
   expect(mock.catalog).toHaveBeenCalledWith(store, 1, "10kg", true);
-  expect((await result.json()).rows[0]).toMatchObject({ price: null, recent: { price: 9800, date: "2026-11-12" } });
+  expect(await result.json()).toMatchObject({ supplierName: "합성 공급사", industry: "유통", source: "catalog",
+    rows: [{ category: "농산 > 채소", price: null, recent: { price: 9800, date: "2026-11-12" }, source: "catalog" }] });
 });
 
 it("uses the verified public quote projection and suppresses expired prices", async () => {
-  mock.share.mockResolvedValue({ document: { expired: true, lines: [{ displayName: "합성 품목", spec: "", unit: "", price: 1000 }] } });
+  mock.share.mockResolvedValue({ document: { expired: true, companyName: "합성 견적 공급사", industry: "외식", lines: [{ displayName: "합성 품목", spec: "", unit: "", price: 1000 }] } });
   const result = await request({ kind: "quote", document: "shared-quote" });
   expect(mock.share).toHaveBeenCalledWith("quote.secret", `store-price-search:${storeAccountId}`);
-  expect((await result.json()).rows[0].price).toBeNull();
+  expect(await result.json()).toMatchObject({ supplierName: "합성 견적 공급사", industry: "외식", source: "quote",
+    rows: [{ price: null, source: "quote" }] });
 });
