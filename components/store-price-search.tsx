@@ -14,8 +14,10 @@ const priceText = (row: StorePriceRow) => row.price !== null ? formatWon(row.pri
   : row.recent ? `최근 출고가 ${row.recent.date.slice(5).replace("-", "/")} ${formatWon(row.recent.price)} (참고)` : "단가 문의";
 const columns: CommonTableColumn<StorePriceRow>[] = [
   { key: "name", label: "품목", value: row => row.name, sortable: true },
+  { key: "category", label: "분류", value: row => row.category ?? "" },
   { key: "spec", label: "규격", value: row => row.spec },
   { key: "unit", label: "단위", value: row => row.unit },
+  { key: "source", label: "출처", value: row => labels[row.source] },
   { key: "price", label: "단가", value: priceText, align: "right" },
 ];
 
@@ -83,10 +85,11 @@ export function StorePriceSearch({ companyId, storeAccountId, documents }: {
       </div> : !result ? <LoadingState bare label="단가를 불러오는 중입니다." />
       : result.rows.length === 0 ? <EmptyState bare message="검색 조건에 맞는 품목이 없습니다." />
       : <>
+        <p className="text-sm text-slate-600">{[result.supplierName, result.industry, labels[result.source]].filter(Boolean).join(" · ")}</p>
         <div className="hidden md:block"><CommonDataTable rows={result.rows} columns={columns} rowKey={row => row.id}
           settingsKey="store-price-search" /></div>
         <ul aria-label="품목 단가" className="md:hidden">{result.rows.map(row => <li key={row.id}>
-          <MobileListRow title={row.name} subtitle={[row.spec, row.unit].filter(Boolean).join(" · ")}
+          <MobileListRow title={row.name} subtitle={[result.supplierName, result.industry, row.category, labels[row.source], row.spec, row.unit].filter(Boolean).join(" · ")}
             trailing={row.price !== null ? <MoneyText value={row.price} />
               : row.recent ? <span className="block text-[13px]">최근 출고가 {row.recent.date.slice(5).replace("-", "/")}<br /><MoneyText value={row.recent.price} /> (참고)</span>
                 : "단가 문의"} />
