@@ -825,7 +825,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <div role="group" aria-label="품목 보기" className="flex flex-wrap gap-2 text-sm">
         {(["all", "favorites", "frequent", "recent", "hidden"] as const).map((view) =>
           <button key={view} aria-pressed={productView === view} className="min-h-[44px] rounded border px-3"
-            onClick={() => setProductView(view)}>{view === "all" ? "전체" : view === "favorites" ? "즐겨찾기" : view === "frequent" ? "자주 주문한 품목" : view === "recent" ? "최근 주문" : "숨긴 품목"}</button>)}
+            onClick={() => { setProductView(view); if (view === "frequent") setCategory("전체"); }}>{view === "all" ? "전체" : view === "favorites" ? "즐겨찾기" : view === "frequent" ? "자주 주문한 품목" : view === "recent" ? "최근 주문" : "숨긴 품목"}</button>)}
       </div></>}
       {productView === "recent" ? <section aria-label="최근 주문 다시 담기" className="space-y-2">
         {recentOrders.length ? recentOrders.map((order) => <div className="flex min-h-16 items-center justify-between gap-3 rounded border p-3" key={order.id}>
