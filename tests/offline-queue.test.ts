@@ -20,6 +20,25 @@ describe("offline request queue", () => {
     expect(await flushOfflineRequests([queued], async () => { throw new Error("offline"); })).toEqual([queued]);
   });
 
+  it("sends the same idempotency key once when automatic and manual flush overlap", async () => {
+    const queued = item("1");
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const sending = new Promise<void>((resolve) => { started = resolve; });
+    let calls = 0;
+    const send = async () => { calls += 1; started(); await gate; return true; };
+
+    const automatic = flushOfflineRequests([queued], send);
+    await sending;
+    const manual = await flushOfflineRequests([queued], send);
+    release();
+
+    expect(manual).toEqual([queued]);
+    expect(await automatic).toEqual([]);
+    expect(calls).toBe(1);
+  });
+
   it("counts only the queue kind owned by the current screen", () => {
     const fieldRecord = { ...item("2"), kind: "field_record" as const };
     expect(filterOfflineQueueItems([item("1"), fieldRecord], "delivery_completion")).toEqual([item("1")]);
