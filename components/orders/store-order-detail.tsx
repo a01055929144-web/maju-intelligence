@@ -12,6 +12,10 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
   const current = steps.findIndex(step => step === order.status);
   const lines = order.lines ?? [];
   return (<div className="space-y-3 rounded-lg border bg-slate-50 p-3">
+  {order.changeNotice?.type === "item_added" ? <section aria-label="품목 추가 안내" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+    <p className="font-semibold">유통사가 주문에 품목을 추가했습니다.</p>
+    <p><time dateTime={order.changeNotice.occurredAt}>{dateTimeFormat.format(new Date(order.changeNotice.occurredAt))}</time> · 아래 품목과 수량을 확인해 주세요.</p>
+  </section> : null}
   {current >= 0 && (
     <section aria-label="배송 현황" className="space-y-2">
       <div className="flex items-center justify-between gap-3">
