@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const mock = vi.hoisted(() => ({ flag: vi.fn(), member: vi.fn(), accounts: vi.fn(), store: vi.fn(), catalog: vi.fn(), share: vi.fn() }));
+const mock = vi.hoisted(() => ({ flag: vi.fn(), member: vi.fn(), accounts: vi.fn(), store: vi.fn(), catalog: vi.fn(), share: vi.fn(), db: vi.fn() }));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: mock.flag }));
 vi.mock("@/lib/store/07-store-member-context", () => ({ getStoreMemberContext: mock.member }));
 vi.mock("@/lib/store/07-store-portal", () => ({ listStorePortalAccounts: mock.accounts }));
@@ -9,10 +9,12 @@ vi.mock("@/lib/store/07-store-activity", () => ({ recordStoreActivity: async () 
 vi.mock("@/lib/pricing/storefront", () => ({ readStorefront: mock.store }));
 vi.mock("@/lib/pricing/storefront-catalog-read", () => ({ readStorefrontCatalogPage: mock.catalog }));
 vi.mock("@/lib/pricing/document-share", () => ({ readPublicDocument: mock.share }));
+vi.mock("@/lib/store", () => ({ supabaseRequest: mock.db }));
 import { GET } from "../app/api/store/price-search/route";
 
 const companyId = "00000000-0000-4000-8000-000000000001";
 const storeAccountId = "00000000-0000-4000-8000-000000000002";
+const customerId = "00000000-0000-4000-8000-000000000003";
 const request = (extra: Record<string, string> = {}) => GET(new NextRequest(
   `https://example.test/api/store/price-search?${new URLSearchParams({ companyId, storeAccountId, kind: "sheet", document: "issued-link", ...extra })}`,
 ));
@@ -20,6 +22,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mock.flag.mockReturnValue(true);
   mock.member.mockResolvedValue({ companyId, storeAccountId });
+  mock.db.mockResolvedValue([{ customer_id: customerId }]);
   mock.accounts.mockResolvedValue([{ companyId, storeAccountId, documents: [
     { href: "/store#link.secret", kind: "sheet", industry: "식자재", canOrder: true, validUntil: "2099-01-01" },
     { href: "/pricing-document#quote.secret", kind: "quote", industry: "외식", validUntil: "2099-01-01" },
@@ -40,7 +43,7 @@ it("rejects disabled, unrelated store, and out-of-scope document reads", async (
 });
 
 it("uses only verified order-link prices and filters by spec", async () => {
-  mock.store.mockResolvedValue({ companyId, companyName: "합성 공급사", priceAvailable: true, lines: [
+  mock.store.mockResolvedValue({ companyId, customerId, companyName: "합성 공급사", priceAvailable: true, lines: [
     { key: "1", name: "양파", category: "농산 > 채소", spec: "10kg", unit: "박스", unitPrice: 11000, cost: 4000 },
     { key: "2", name: "대파", spec: "1kg", unit: "단", unitPrice: 2000 },
   ] });
@@ -52,7 +55,7 @@ it("uses only verified order-link prices and filters by spec", async () => {
 });
 
 it("finds an issued price row by its verified category", async () => {
-  mock.store.mockResolvedValue({ companyId, companyName: "합성 공급사", priceAvailable: true, lines: [
+  mock.store.mockResolvedValue({ companyId, customerId, companyName: "합성 공급사", priceAvailable: true, lines: [
     { key: "1", name: "상추", category: "농산 > 채소", spec: "1kg", unit: "봉", unitPrice: 3000 },
     { key: "2", name: "우유", category: "축산 > 유제품", spec: "1L", unit: "개", unitPrice: 2000 },
   ] });
@@ -63,7 +66,7 @@ it("finds an issued price row by its verified category", async () => {
 });
 
 it("keeps recent dispatch separate from the price and within the selected account", async () => {
-  const store = { companyId, customerId: "customer", companyName: "합성 공급사", marketPriceNotice: "" };
+  const store = { companyId, customerId, companyName: "합성 공급사", marketPriceNotice: "" };
   mock.store.mockResolvedValue(store);
   mock.catalog.mockResolvedValue({ lines: [
     { productId: "1", name: "양파", category: "농산 > 채소", spec: "10kg", unit: "박스", price: null, lastDispatch: { price: 9800, date: "2026-11-12" } },
@@ -80,4 +83,11 @@ it("uses the verified public quote projection and suppresses expired prices", as
   expect(mock.share).toHaveBeenCalledWith("quote.secret", `store-price-search:${storeAccountId}`);
   expect(await result.json()).toMatchObject({ supplierName: "합성 견적 공급사", industry: "외식", source: "quote",
     rows: [{ price: null, source: "quote" }] });
+});
+
+it("rejects an issued or catalog link bound to another store in the same supplier", async () => {
+  mock.store.mockResolvedValue({ companyId, customerId: "00000000-0000-4000-8000-000000000099", companyName: "합성 공급사", priceAvailable: true, lines: [] });
+  expect((await request()).status).toBe(404);
+  expect((await request({ kind: "catalog" })).status).toBe(404);
+  expect(mock.catalog).not.toHaveBeenCalled();
 });

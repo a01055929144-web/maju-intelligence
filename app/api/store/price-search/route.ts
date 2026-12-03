@@ -8,6 +8,7 @@ import { readStorefrontCatalogPage } from "@/lib/pricing/storefront-catalog-read
 import { getStoreMemberContext } from "@/lib/store/07-store-member-context";
 import { recordStoreActivity } from "@/lib/store/07-store-activity";
 import { listStorePortalAccounts } from "@/lib/store/07-store-portal";
+import { supabaseRequest } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -29,12 +30,17 @@ export async function GET(request: NextRequest) {
     const accounts = await listStorePortalAccounts();
     const account = accounts?.find(row => row.companyId === companyId && row.storeAccountId === storeAccountId);
     if (!account) return unavailable();
+    const stores = await supabaseRequest<Array<{ customer_id: string }>>(
+      `store_accounts?company_id=eq.${companyId}&id=eq.${storeAccountId}&status=eq.active&business_status=in.(active,registration_pending)&select=customer_id&limit=1`,
+    );
+    const customerId = stores[0]?.customer_id;
+    if (!customerId) return unavailable();
     if (page === 1) await recordStoreActivity(companyId, storeAccountId, "search");
     if (kind === "catalog") {
       if (!isFeatureEnabled("STORE_CATALOG_LINK", companyId)) return unavailable();
       const href = account.catalogHref ?? account.documents.find(doc => doc.canOrder && doc.href.startsWith("/store#"))?.href;
       const store = href && await readStorefront(href.split("#")[1]);
-      if (!store || store.companyId !== companyId) return unavailable();
+      if (!store || store.companyId !== companyId || store.customerId !== customerId) return unavailable();
       const result = await readStorefrontCatalogPage(store, page, query.replace(/[%*,()]/g, " "), true);
       const rows: StorePriceRow[] = result.lines.map(line => ({
         id: line.productId, name: line.name, category: line.category, spec: line.spec, unit: line.unit,
@@ -58,7 +64,7 @@ export async function GET(request: NextRequest) {
         supplierName: published.companyName, ...(published.industry ? { industry: published.industry } : {}), source: kind }, { headers });
     } else {
       const store = await readStorefront(token);
-      if (!store || store.companyId !== companyId) return unavailable();
+      if (!store || store.companyId !== companyId || store.customerId !== customerId) return unavailable();
       rows = store.lines.map(line => ({
         id: line.key, name: line.name, category: line.category, spec: line.spec, unit: line.unit,
         price: store.priceAvailable && document.validUntil >= koreaDay() && !line.isMarketPrice ? line.unitPrice : null,
