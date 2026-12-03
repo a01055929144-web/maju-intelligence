@@ -73,19 +73,13 @@ export function StoreAppShell({ children, mobile, mobileShellV2 = false, stores 
         </div>
         <div className={`flex min-w-0 flex-1 flex-col ${mobileShellV2 ? "sm:[&>div>header]:hidden" : ""}`}>
           {mobile && mobileShellV2 ? <MobileShell backHref={active === "home" ? undefined : homeHref} bottom={<div className="sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>} title={<span className="block min-w-0"><span className="block truncate">{title}</span><span className="block truncate text-xs font-normal text-slate-600">{mobile.storeName}</span></span>}>
-            <header className="sticky top-0 z-20 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur max-sm:hidden">
-              <div className="flex items-center px-4 py-3 xl:h-[72px] xl:py-0"><h1 className="text-xl font-bold">MAJU 매장</h1></div>
-            </header>
-            <div className="w-full pb-20 sm:px-4 sm:py-4 sm:pb-4 lg:px-6 lg:py-5">{children}</div>
+            <div className="w-full pb-20 sm:pb-0">{children}</div>
           </MobileShell> : <>
           {mobile && <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b border-slate-200 bg-white px-2 sm:hidden">
             {active !== "home" ? <Link aria-label="뒤로" className="grid h-11 w-11 place-items-center" href={homeHref}><ChevronLeft aria-hidden className="h-5 w-5" /></Link> : <span className="w-2" />}
             <div className="min-w-0"><h1 className="truncate text-lg font-bold">{title}</h1><p className="truncate text-xs text-slate-600">{mobile.storeName}</p></div>
           </header>}
-          <header className="sticky top-0 z-20 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur max-sm:hidden">
-            <div className="flex items-center px-4 py-3 xl:h-[72px] xl:py-0"><h1 className="text-xl font-bold">MAJU 매장</h1></div>
-          </header>
-          <div className={`w-full sm:px-4 sm:py-4 lg:px-6 lg:py-5 ${mobile ? "pb-20 sm:pb-4" : ""}`}>{children}</div>
+          <div className={`w-full ${mobile ? "pb-20 sm:pb-0" : ""}`}>{children}</div>
           {mobile && <div className="fixed inset-x-0 bottom-0 z-30 sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>}
           </>}
         </div>

@@ -6,7 +6,7 @@ const storefront = {
   orders: [], preferences: [], historyPage: 1, historyHasMore: false,
 };
 
-for (const width of [1440, 390]) test(`CX-153 shared store shell at ${width}px`, async ({ page }) => {
+for (const width of [1440, 1920, 390]) test(`CX-153 shared store shell at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.route("**/api/store/information?**", route => route.fulfill({ json: {
     businessRegistrationNumber: "0000000000", canEdit: true, phone: "",
@@ -25,8 +25,11 @@ for (const width of [1440, 390]) test(`CX-153 shared store shell at ${width}px`,
     await expect(page.getByRole("heading", { name: "원가관리", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "내 매장", exact: true })).toHaveAttribute("aria-current", "page");
   } else {
+    await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "데이터", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "매장 정보", exact: true })).toBeVisible();
+    const workspace = page.getByTestId("store-member-workspace");
+    expect((await workspace.boundingBox())!.width).toBeGreaterThan(width - 360);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
@@ -53,7 +56,7 @@ for (const width of [1440, 1920, 390]) test(`store shell navigation keeps token 
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
 });
 
-for (const width of [1440, 390]) {
+for (const width of [1440, 1920, 390]) {
   test(`S-1 member menus open without a storefront token at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/storefront", () => { throw new Error("Member views must not request a storefront token"); });
@@ -73,6 +76,7 @@ for (const width of [1440, 390]) {
     await page.goto("/store?fixture=s1-single");
     const nav = page.getByRole("navigation", { name: width === 390 ? "매장 메뉴" : "주요 작업공간" });
     await expect(page.getByRole("heading", { name: "홈", exact: true })).toBeVisible();
+    if (width > 640) await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(0);
     const links = width === 390 ? [
       ["주문", "합성 주문 문서 · 주문하기"], ["주문 내역", "접수됨 · 11,100원"], ["내 매장", "구성원 관리"],
     ] : [

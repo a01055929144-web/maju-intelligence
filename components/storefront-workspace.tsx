@@ -160,7 +160,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const [lineMemos, setLineMemos] = useState<Record<string, string>>({});
   const [pendingRequests, setPendingRequests] = useState<{ orderId: string; revision: number; requests: Array<{ productId: string; promotionId: string | null; memo: string }> } | null>(null);
   const [editing, setEditing] = useState<{ id: string; revision: number } | null>(null);
-  const [productView, setProductView] = useState<"all" | "favorites" | "hidden" | "recent" | "complete">("all");
+  const [productView, setProductView] = useState<"all" | "favorites" | "frequent" | "hidden" | "recent" | "complete">("all");
   const [category, setCategory] = useState("전체");
   const [orderView, setOrderView] = useState<"grid" | "table">("table");
   const [desktop, setDesktop] = useState(false);
@@ -406,6 +406,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   };
   const preferences = new Map(data?.preferences.map((item) => [item.productId, item]) ?? []);
   const recentOrders = data?.orders.slice(0, 5) ?? [];
+  const orderFrequency = new Map<string, number>();
+  for (const order of data?.orders ?? []) for (const line of order.lines)
+    orderFrequency.set(line.product_id, (orderFrequency.get(line.product_id) ?? 0) + line.quantity);
   const categories = Array.from(new Set(store?.lines.map((line) => topCategory(line.category)) ?? [])).sort((a, b) => a.localeCompare(b, "ko"));
   const hasPriceDirections = pricesReady && Boolean(store?.priceAvailable && store.lines.some(line => publicSalesPriceDirection(line.salesPriceDirection)));
   const changedPrices = hasPriceDirections ? store?.lines.filter((line) => !preferences.get(line.productId)?.isHidden &&
@@ -415,11 +418,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     const preference = preferences.get(line.productId);
     const matchesView = productView === "recent" ? false : productView === "complete" ? true : productView === "hidden" ? preference?.isHidden === true :
       productView === "favorites" ? preference?.isFavorite === true && !preference.isHidden :
+      productView === "frequent" ? orderFrequency.has(line.productId) && !preference?.isHidden :
         !preference?.isHidden || (cart[line.key] ?? 0) > 0;
     const matchesQuery = catalogMode || !query || [line.name, line.brand, line.spec, line.unit].some(value => value.toLocaleLowerCase("ko-KR").includes(query));
     return matchesView && matchesQuery && (!catalogMode || shownIds.includes(line.productId)) && (category === "전체" || topCategory(line.category) === category) &&
       (!priceChangesOnly || line.salesPriceDirection === "up" || line.salesPriceDirection === "down");
   }) ?? []).sort((a, b) => {
+    if (productView === "frequent") {
+      const frequency = (orderFrequency.get(b.productId) ?? 0) - (orderFrequency.get(a.productId) ?? 0);
+      if (frequency) return frequency;
+    }
     if (sortBy === "price" && (a.unitPrice === null || b.unitPrice === null)) {
       return Number(a.unitPrice === null) - Number(b.unitPrice === null);
     }
@@ -660,8 +668,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         extra={line => <>{line.endsOn && deliveryDate && line.endsOn < deliveryDate && <span className="block text-xs text-amber-800">행사는 {monthDayLabel(line.endsOn)}까지라 이 배송일에는 행사가가 적용되지 않을 수 있습니다.</span>}
           {line.productCutoff && <span className="block text-xs text-amber-800">{productCutoffLabel(line)}</span>}{promotionInfo(line)}
           {data?.lineRequestsEnabled && !editing ? <LineRequestField disabled={busy} name={line.name} onChange={(next) => setLineMemos((current) => ({ ...current, [line.key]: next }))} value={lineMemos[line.key] ?? ""} /> : null}</>} />
-      {data?.orders[0] && !editing && <Button className="min-h-11 w-full" variant="outline" disabled={busy || !store.canOrder || !pricesReady}
-        onClick={() => fromOrder(data.orders[0], false)}>최근 주문 다시 담기</Button>}
       <label className="block text-sm">요청 사항<textarea disabled={busy} className="mt-1 w-full rounded border p-2 text-base md:text-sm" maxLength={500}
         value={memo} onChange={(event) => { setMemo(event.target.value); retryKey.current = null; }} /></label>
       {pricesVisible && summary && <div className="rounded bg-slate-50 p-3 text-sm" data-testid="cart-summary">
@@ -784,7 +790,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     </section>}
     {tab === "order" && !showCatalog && ((!mobileOrder && !(data?.mobileOrderPages && desktop)) || checkoutStep === "order") && <section className="grid gap-5 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-4">
-      {catalog ? <SourceToggle onChange={setSource} source={source} /> : null}
       {receivedEmpty && !catalogQuery ? <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="received-empty-notice" role="status">받은 단가표가 {deliveryDate ? monthDayLabel(deliveryDate) : "이 배송일"}에는 없습니다 — 전체 상품을 보여 드립니다. 받은 단가표 품목만 보려면 [받은 단가표]를 눌러 주세요.</p> : null}
       {catalogMode && receivedFetch && catalog && !catalog.lines.length && !catalogQuery ? <p className="rounded border p-3 text-sm" role="status">받은 단가표에 올라온 품목이 아직 없습니다. 위에서 [전체 상품]을 눌러 고르세요.</p> : null}
       {pricesVisible && visibleProducts.some(line => publicSalesPriceDirection(line.salesPriceDirection)) && <p className="text-xs text-slate-600">판매가 등락은 이전에 게시된 단가와 비교합니다.</p>}
@@ -813,13 +818,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           onChange={day => { setDeliveryDate(day); setDateOpen(false); retryKey.current = null; void load(day).catch(() => undefined); }} /> : null}
       </section>}
       {!mobileOrder && <p className="text-sm text-slate-600">배송 권역·가능 요일·휴일·마감은 주문 제출 직전에 서버에서 다시 확인합니다.</p>}
+      {catalog ? <SourceToggle onChange={setSource} source={source} /> : null}
       {catalogMode ? <SearchInput aria-label="상품 검색" className="w-full max-sm:!h-11" onChange={searchCatalog}
         placeholder="상품 이름 검색" value={catalogQuery} /> : <>
       <SearchInput aria-label="상품 검색" className="w-full max-sm:!h-11" onChange={setDocumentQuery} placeholder="상품 이름·규격 검색" value={documentQuery} />
-      <div role="group" aria-label="품목 보기" className="flex gap-2 text-sm">
-        {(["all", "recent", "favorites", "hidden"] as const).map((view) =>
+      <div role="group" aria-label="품목 보기" className="flex flex-wrap gap-2 text-sm">
+        {(["all", "favorites", "frequent", "recent", "hidden"] as const).map((view) =>
           <button key={view} aria-pressed={productView === view} className="min-h-[44px] rounded border px-3"
-            onClick={() => setProductView(view)}>{view === "all" ? "전체" : view === "recent" ? "최근 주문" : view === "favorites" ? "즐겨찾기" : "숨긴 품목"}</button>)}
+            onClick={() => setProductView(view)}>{view === "all" ? "전체" : view === "favorites" ? "즐겨찾기" : view === "frequent" ? "자주 주문한 품목" : view === "recent" ? "최근 주문" : "숨긴 품목"}</button>)}
       </div></>}
       {productView === "recent" ? <section aria-label="최근 주문 다시 담기" className="space-y-2">
         {recentOrders.length ? recentOrders.map((order) => <div className="flex min-h-16 items-center justify-between gap-3 rounded border p-3" key={order.id}>
@@ -910,7 +916,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         </BottomSheet>}
       </> : <>
         <StorefrontCartPanel storeName={store.customerName} deliveryLabel={deliveryReady && deliveryDate ? `배송 ${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)})` : ""}>{cartContent}</StorefrontCartPanel>
-        <StoreOrderDock className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:bottom-0" count={selected.length} marketCount={summary?.marketCount}
+        <StoreOrderDock className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:hidden" count={selected.length} marketCount={summary?.marketCount}
           onCart={() => document.getElementById("store-cart")?.scrollIntoView({ behavior: "smooth", block: "start" })} onOrder={() => data?.mobileOrderPages && desktop ? setCheckoutStep("confirm") : void submit()}
           orderDisabled={submitBlocked || !selected.length} showOrderAction={!desktop && !data?.memberLogin} total={pricesVisible && summary ? summary.knownTotal : null} />
       </>}

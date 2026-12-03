@@ -244,6 +244,8 @@ for (const width of [1440, 390]) {
     await rows.getByRole("button", { name: "즐겨찾기", exact: true }).click();
     await views.getByRole("button", { name: "즐겨찾기", exact: true }).click();
     await expect(rows).toHaveCount(1);
+    await views.getByRole("button", { name: "자주 주문한 품목", exact: true }).click();
+    await expect(rows).toHaveCount(2); await expect(rows).toContainText("합성 채소"); await expect(rows).toContainText("합성 생선");
     await views.getByRole("button", { name: "최근 주문", exact: true }).click();
     const recent = page.getByRole("region", { name: "최근 주문 다시 담기", exact: true });
     await expect(recent).toContainText("2품목");
