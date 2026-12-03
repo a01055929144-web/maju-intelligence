@@ -37,6 +37,7 @@ it.each([
           id: "version",
           version: 1,
           content: {
+            kind: "sheet",
             showPrice: true,
             validUntil: "2099-12-31",
             lines: [
@@ -101,7 +102,7 @@ it.each([
     spec: "18L",
     category: expected,
   });
-  expect(toPublicStorefront(store!).lines[0]).toMatchObject({ spec: "18L", category: expected });
+  expect(toPublicStorefront(store!).lines[0]).toMatchObject({ spec: "18L", category: expected, documentKind: "sheet" });
   expect(seen.some((path) => /purchase_receipt|supplier_cost/.test(path))).toBe(false);
   expect(
     seen.find((path) => path.startsWith("customer_price_agreements?")),

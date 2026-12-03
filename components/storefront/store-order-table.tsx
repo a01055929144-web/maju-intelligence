@@ -12,7 +12,7 @@ const won = formatWon;
 /** 표가 읽는 품목 칸만 적은 모양. 주문 화면의 Product가 그대로 들어온다. */
 export type OrderTableProduct = {
   key: string; productId: string; promotionId: string | null; name: string; brand: string; spec: string; unit: string;
-  salesPriceDirection?: SalesPriceDirection; badge: string; taxType: "taxable" | "exempt"; unitPrice: number | null;
+  salesPriceDirection?: SalesPriceDirection; badge: string; documentKind?: "sheet" | "quote"; taxType: "taxable" | "exempt"; unitPrice: number | null;
   priceIncludesTax: boolean; isMarketPrice: boolean; recentDispatchPrice: number | null; recentDispatchDate: string | null;
   productCutoff?: unknown;
 };
@@ -51,7 +51,8 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
       },
     }] : []),
     { key: "name", label: "품목", width: 190, wrap: true, value: line => line.name, render: line => <>
-      <strong className="text-slate-950">{line.name}</strong>{line.badge && <span className="ml-1 text-xs text-amber-800">{line.badge}</span>}
+      <strong className="text-slate-950">{line.name}</strong>{line.badge && <Badge className="ml-1">{line.badge}</Badge>}
+      {line.documentKind && <Badge className="ml-1">{line.documentKind === "quote" ? "견적서" : "단가표"}</Badge>}
       {pricesVisible && publicSalesPriceDirection(line.salesPriceDirection) && <Badge className="ml-1">
         판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}
       </Badge>}
@@ -76,6 +77,6 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
       render: (line: T) => <button className="min-h-8 text-xs underline" disabled={busy} onClick={() => void onPreference(line.productId, "isHidden")} type="button">{preferences.get(line.productId)?.isHidden ? "다시 표시" : "품목 숨기기"}</button>,
     }] : []),
   ];
-  return <CommonDataTable columns={columns} rows={rows} rowKey={line => line.key} settingsKey={settingsKey}
+  return <CommonDataTable columns={columns} rows={rows} rowKey={line => line.key} settingsKey={settingsKey} fixedCompact
     selectable={false} numbered={false} totalNote={pricesVisible && marketCount ? `표 합계에서 시가 ${marketCount}줄 제외` : undefined} />;
 }

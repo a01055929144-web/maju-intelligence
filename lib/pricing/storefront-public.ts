@@ -46,6 +46,7 @@ export function toPublicStorefront(store: Storefront) {
       ...(publicSalesPriceDirection(line.salesPriceDirection) ? { salesPriceDirection: publicSalesPriceDirection(line.salesPriceDirection) } : {}),
       unit: line.unit,
       badge: line.badge,
+      ...(store.documentKind ? { documentKind: store.documentKind } : {}),
       startsOn: line.startsOn,
       endsOn: line.endsOn,
       remaining: line.remaining,
