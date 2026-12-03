@@ -60,7 +60,7 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
     { key: "company", label: "유통사", width: 110, defaultHidden: true, value: () => companyName },
     ...(promotionInfo ? [{ key: "promotionAvailability", label: "행사 수량", width: 260, sortable: false,
       value: (line: T) => line.promotionId ? "행사" : "", render: promotionInfo }] : []),
-    { key: "spec", label: "규격", width: 95, priority: 3, value: line => [line.brand, line.spec, line.unit].filter(Boolean).join(" · ") },
+    { key: "spec", label: "규격", width: 95, priority: catalogMode || quantityStepperEnabled ? 3 : undefined, value: line => [line.brand, line.spec, line.unit].filter(Boolean).join(" · ") },
     { key: "unit", label: "단위", width: 60, defaultHidden: true, value: line => line.unit },
     { key: "taxKind", label: "과세/면세", width: 80, priority: 2, value: taxKindLabel },
     { key: "vatBasis", label: "부가세", width: 72, priority: 2, value: vatBasisLabel },
