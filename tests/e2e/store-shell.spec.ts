@@ -96,6 +96,21 @@ for (const width of [1440, 1920, 390]) test(`FO-01 received product entry return
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
 
+for (const width of [1440, 390]) test(`CC29-14 home shows only verified route progress at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.clock.setFixedTime(new Date("2099-01-05T09:00:00+09:00"));
+  await page.route("**/api/storefront", route => route.fulfill({ json: {
+    ...storefront, mobileOrderPages: true,
+    orders: [{ id: "today-order", deliveryDate: "2099-01-05", status: "in_delivery", knownTotal: 1000,
+      requestMemo: "", marketPricePending: false, submittedAt: "2099-01-04T00:00:00.000Z", revision: 1,
+      routeProgress: { vehicleName: "1호차", stopsBefore: 2, etaMinutes: 16 },
+      lines: [{ product_id: "product", promotion_id: null, product_name: "합성 미림", quantity: 1, unit_price: 1000, total_amount: 1000 }] }],
+  } }));
+  await page.goto("/store?view=home#synthetic-route-progress");
+  await expect(page.getByRole("region", { name: "오늘 배송" })).toContainText("1호차 · 2곳 전 · 약 16분 · 배송 중 · 1품목");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
 for (const width of [1440, 1920, 390]) {
   test(`S-1 member menus open without a storefront token at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });

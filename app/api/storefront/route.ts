@@ -26,6 +26,7 @@ import { parseLineRequests, saveStoreLineRequests } from "@/application/storefro
 import { storeOrderErrorMessage } from "@/lib/pricing/store-order-error-message";
 import { readCustomerDeliveryInfo } from "@/lib/pricing/store-delivery-info-read";
 import { orderQuantityStepperEnabled } from "@/lib/order-quantity-stepper-feature";
+import { readStoreRouteProgress } from "@/application/delivery/store-route-progress-read";
 
 export const dynamic = "force-dynamic";
 
@@ -159,6 +160,14 @@ export async function POST(request: NextRequest) {
         )
       : [];
     const visibleOrders = orders.slice(0, 10);
+    const mobileOrderPages = Boolean(orderMember && isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", store.companyId));
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+    const todayOrder = mobileOrderPages
+      ? visibleOrders.find(order => order.delivery_date === today && !["cancelled", "delivered"].includes(order.status))
+      : undefined;
+    const routeProgress = todayOrder
+      ? await readStoreRouteProgress(store.companyId, store.customerId, today)
+      : null;
     const authorIds = orderMember ? Array.from(new Set(visibleOrders.filter(order => order.store_account_id === orderMember.storeAccountId && isId(order.ordered_by_member_id)).map(order => order.ordered_by_member_id!))) : [];
     const authors = authorIds.length && orderMember ? await supabaseRequest<Array<{ id: string; role: string; app_users: { name: string | null } | null }>>(
       `store_account_members?company_id=eq.${encodeURIComponent(store.companyId)}&store_account_id=eq.${orderMember.storeAccountId}&id=in.(${authorIds.join(",")})&select=id,role,app_users(name)&limit=10`,
@@ -227,7 +236,7 @@ export async function POST(request: NextRequest) {
         ...(process.env.STORE_MOBILE_COMMON_ENABLED === "true" &&
           (process.env.FEATURE_STORE_MOBILE_COMMON_COMPANY_IDS ?? "").split(",").some(id => id.trim() === store.companyId)
             ? { mobileCommon: true } : {}),
-        ...(orderMember && isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", store.companyId) ? { mobileOrderPages: true } : {}),
+        ...(mobileOrderPages ? { mobileOrderPages: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_SHARED_CART", store.companyId) ? { sharedCartEnabled: true } : {}),
         ...(orderMember && isFeatureEnabled("MOBILE_SHELL_V2", store.companyId) ? { mobileShellV2: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_LINE_REQUESTS", store.companyId) ? { lineRequestsEnabled: true } : {}),
@@ -255,6 +264,7 @@ export async function POST(request: NextRequest) {
           submittedAt: order.submitted_at,
           revision: order.revision,
           ...(oneOrderPerDay ? { needsReconfirm: order.needs_reconfirm === true } : {}),
+          ...(order.id === todayOrder?.id && routeProgress ? { routeProgress } : {}),
           requestMemo: order.request_memo,
           ...(orderMember ? { authorLabel: !order.ordered_by_member_id ? "기존 링크 주문" : order.store_account_id === orderMember.storeAccountId ? authorLabels.get(order.ordered_by_member_id) || "작성자 확인 필요" : "작성자 확인 필요" } : {}),
           lines: byOrder.get(order.id) ?? [],
