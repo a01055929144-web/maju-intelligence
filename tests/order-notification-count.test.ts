@@ -39,6 +39,14 @@ it("preserves sales access, uses authenticated company and exposes failure inste
   expect((await GET(countRequest())).status).toBe(200); expect(mocks.request.mock.calls[0][0]).toContain("company_id=eq.other-company");
   mocks.request.mockRejectedValueOnce(new Error("offline")); expect((await GET(countRequest())).status).toBe(503);
 });
+it("uses the order permission when role permissions are on", async () => {
+  vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
+  mocks.session.mockResolvedValue({ companyId: company, userId: "driver", workspaceRole: "driver", rolePermissionGroup: "delivery", rolePermissions: ["orders_fulfillment"] });
+  expect((await GET(countRequest())).status).toBe(200);
+
+  mocks.session.mockResolvedValue({ companyId: company, userId: "sales", workspaceRole: "sales", rolePermissionGroup: "sales", rolePermissions: ["sales_leads_map"] });
+  expect((await GET(countRequest())).status).toBe(403);
+});
 it("lists new-order notifications once, with scoped names and only five recent rows", async () => {
   const rows = Array.from({ length: 7 }, (_, index) => ({ id: `order-${index}`, notification_type: "new_order", customer_id: `customer-${index}`,
     created_at: "2026-12-01T01:00:00Z", read_at: null, processed_at: null }));
