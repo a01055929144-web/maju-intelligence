@@ -7,6 +7,7 @@ import { formatBusinessNumber } from "@/domains/partner/directory";
 export type PartnerContactValue = { role: string; name: string; phone: string; email?: string; memo?: string; isPrimary: boolean };
 export type PartnerProfileValue = {
   displayName: string;
+  isActive?: boolean;
   businessNumber?: string;
   representativeName?: string;
   address?: string;
@@ -66,6 +67,7 @@ export function PartnerProfileForm({ legacyCustomerSave = false, legacySupplierS
         {schemaReady || legacySupplierSave || form.address ? <Field label="주소"><input className="maju-input w-full" disabled={!(editable || legacySupplierSave)} onChange={(event) => setForm({ ...form, address: event.target.value })} value={form.address ?? ""} /></Field> : null}
         {schemaReady || legacySupplierSave || form.addressDetail ? <Field label="상세주소"><input className="maju-input w-full" disabled={!(editable || legacySupplierSave)} onChange={(event) => setForm({ ...form, addressDetail: event.target.value })} value={form.addressDetail ?? ""} /></Field> : null}
         {schemaReady || legacySupplierSave || form.paymentTerms ? <Field label="결제조건"><input className="maju-input w-full" disabled={!existingEditable} onChange={(event) => setForm({ ...form, paymentTerms: event.target.value })} value={form.paymentTerms ?? ""} /></Field> : null}
+        {legacySupplierSave || form.isActive !== undefined ? <Field label="거래 상태"><select className="maju-input w-full" disabled={!(editable || legacySupplierSave)} onChange={(event) => setForm({ ...form, isActive: event.target.value === "active" })} value={form.isActive === false ? "inactive" : "active"}><option value="active">거래 중</option><option value="inactive">중지</option></select></Field> : null}
       </div>
       <section className="space-y-2" aria-label="연락처">
         <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-black">연락처</h4>{editable ? <button className="maju-button-secondary" onClick={() => setContacts((current) => [...current, blankContact()])} type="button"><Plus className="h-4 w-4" /> 행 추가</button> : null}</div>
