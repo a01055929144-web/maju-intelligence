@@ -50,7 +50,7 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
         return <button aria-label={`${line.name} 즐겨찾기`} aria-pressed={favorite} className="min-h-8 px-1 text-lg" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">{favorite ? "★" : "☆"}</button>;
       },
     }] : []),
-    { key: "name", label: "품목", width: 220, weight: 2, wrap: true, value: line => line.name, render: line => <>
+    { key: "name", label: "품목", width: 220, wrap: true, value: line => line.name, render: line => <>
       <strong className="text-slate-950">{line.name}</strong>{line.badge && <span className="ml-1 text-xs text-amber-800">{line.badge}</span>}
       {pricesVisible && publicSalesPriceDirection(line.salesPriceDirection) && <Badge className="ml-1">
         판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}
