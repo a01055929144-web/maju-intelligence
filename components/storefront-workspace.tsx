@@ -63,6 +63,7 @@ type Store = { source?: "document" | "catalog"; title: string; companyName: stri
   notice: string; marketPriceNotice: string; policy: DeliveryPolicy; lines: Product[] };
 type Order = { id: string; deliveryDate: string | null; status: string; knownTotal: number;
   authorLabel?: string; needsReconfirm?: boolean;
+  routeProgress?: { etaMinutes: number; stopsBefore: number; vehicleName: string };
   requestMemo: string; marketPricePending: boolean; submittedAt: string; revision: number;
   lines: { product_id: string; promotion_id: string | null; product_name: string; quantity: number;
     specification?: string; sales_unit?: string; tax_type?: string;
@@ -767,7 +768,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     {tab === "home" && <section className="space-y-4 p-4 md:max-w-3xl md:p-6">
       {data?.mobileOrderPages && <section aria-label="오늘 배송" className="rounded border p-3">
         <h2 className="font-semibold">오늘 배송</h2>
-        <p className="text-sm">{todayDelivery ? `${storeOrderStatusLabel(todayDelivery.status)} · ${todayDelivery.lines.length}품목` : "오늘 배송 예정이 없습니다."}</p>
+        <p className="text-sm">{todayDelivery ? [todayDelivery.routeProgress?.vehicleName,
+          todayDelivery.routeProgress ? `${todayDelivery.routeProgress.stopsBefore}곳 전 · 약 ${todayDelivery.routeProgress.etaMinutes}분` : null,
+          storeOrderStatusLabel(todayDelivery.status), `${todayDelivery.lines.length}품목`].filter(Boolean).join(" · ") : "오늘 배송 예정이 없습니다."}</p>
       </section>}
       <p>다음 배송일: <strong>{deliveryReady ? store.nextDeliveryDate || "배송 가능일 확인 필요" : "매장 주소·배송 권역 확인 필요"}</strong></p>
       {changedPrices.length > 0 && <div className="rounded border p-3">
