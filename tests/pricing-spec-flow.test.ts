@@ -4,6 +4,15 @@ vi.mock("../lib/store", () => ({ supabaseRequest: db }));
 import { pricingDocumentsRepository } from "../lib/pricing/documents-repository";
 import { documentOutput, fillBlankDocumentSpecs, lineFromCatalog, parseDocument, printPages, type CatalogChoice, type DocumentContent, type DocumentVersion } from "../domains/pricing/document";
 
+it("never returns purchase cost to a non-manager catalog reader", async () => {
+  db.mockResolvedValue({ items: [{ id: "20000000-0000-4000-8000-000000000001", spec: "EA", cost: 700, price: 1000 }], total: 1 });
+
+  const result = await pricingDocumentsRepository.request<{ items: Array<Record<string, unknown>> }>({ companyId: "company", actor: "sales", manager: false }, "catalog", {});
+
+  expect(result.items[0]).toMatchObject({ price: 1000 });
+  expect(result.items[0]).not.toHaveProperty("cost");
+});
+
 for (const missingSpec of ["", " ", null, undefined]) it.each(["sheet", "quote"] as const)(`carries fallback specs from the catalog to a new %s and A4 without rewriting 16 published lines (${String(missingSpec)})`, async (kind) => {
   const id = "20000000-0000-4000-8000-000000000001";
   const catalog: CatalogChoice = { id, name: "합성 미림", displayName: "합성 미림", brand: "", spec: " ", unit: "통", price: 1000, taxType: "taxable" };
