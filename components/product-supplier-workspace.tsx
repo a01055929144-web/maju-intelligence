@@ -57,6 +57,7 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
           contactName: contact?.name,
           contactPhone: contact?.phone,
           contactEmail: contact?.email,
+          displayName: value.displayName,
           paymentTerms: value.paymentTerms,
           memo: value.memo,
           taxInvoiceEmail: value.taxInvoiceEmail
