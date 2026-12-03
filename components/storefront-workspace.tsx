@@ -543,7 +543,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     setMemo(edit ? order.requestMemo : "");
     setEditing(edit ? { id: order.id, revision: order.revision } : null);
     retryKey.current = null;
-    setTab("order");
+    navigateTab("order");
     setCategory("전체"); setProductView("all"); setPriceChangesOnly(false);
     setMessage(`${edit ? "마감 전 주문을 수정합니다." : "지난 품목을 담았습니다."} 현재 가격을 다시 확인해 주세요.${
       missing ? ` 현재 문서에 없는 품목 ${missing}개는 담지 않았습니다.` : ""}`);
