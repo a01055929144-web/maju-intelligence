@@ -97,10 +97,10 @@ test("CX-145 P1-1 버튼이 꺼질 때는 이유를 한 줄로 보여 준다", a
 test("PC 3단계 주문은 실패 때 확인을 유지하고 성공 뒤 내역만 보인다", async ({ page }) => {
   const { placed } = await setup(page, "2026-11-25T22:29:00", [], false, true, true);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const dock = page.getByRole("region", { name: "주문 요약" });
-  await expect(dock.getByRole("button", { name: "장바구니" })).toBeVisible();
-  await expect(dock.getByRole("button", { name: "주문하기" })).toHaveCount(0);
-  const primary = page.getByRole("button", { name: "주문 확인으로" });
+  const cart = page.getByRole("complementary", { name: "장바구니" });
+  await expect(cart).toBeVisible();
+  await expect(page.getByRole("region", { name: "주문 요약" })).toBeHidden();
+  const primary = cart.getByRole("button", { name: "주문 확인으로" });
   await expect(primary).toHaveCount(1);
   await expect(primary).toBeDisabled();
   await expect(page.getByTestId("submit-disabled-reason")).toHaveText("품목을 담아 주세요.");
@@ -138,17 +138,19 @@ for (const width of [1440, 390]) test(`F3·U4·U5 하단 고정 바·배송일 �
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
   await expect(page.getByText("새로 담는 품목", { exact: true })).toBeVisible();
   // F3: 하단 고정 바의 합계·장바구니와 화면 크기별 단일 주문 행동
-  const dock = page.getByRole("region", { name: "주문 요약" });
-  await expect(dock).toContainText("1품목 · 합계");
-  await expect(dock).toBeInViewport();
+  const cartSummary = width === 1440
+    ? page.getByRole("complementary", { name: "장바구니" })
+    : page.getByRole("region", { name: "주문 요약" });
+  await expect(cartSummary).toContainText(width === 1440 ? "확정된 품목 합계" : "1품목 · 합계");
+  await expect(cartSummary).toBeInViewport();
   await page.getByRole("button", { name: "합성 양파 장바구니 수량 더하기" }).click();
   await expect(page.getByTestId("cart-line-amount")).toHaveText("2,200원 × 2 = 4,400원");
   await page.getByRole("button", { name: "합성 양파 장바구니 수량 덜기" }).click();
   await page.getByRole("button", { name: "합성 양파 장바구니 수량 덜기" }).click();
-  await expect(dock).toContainText("0품목");
+  await expect(cartSummary).toContainText(width === 1440 ? "품목을 담아 주세요." : "0품목");
   const orderAction = width === 1440
     ? page.getByRole("button", { name: "후결제로 주문 신청", exact: true })
-    : dock.getByRole("button", { name: "주문하기" });
+    : cartSummary.getByRole("button", { name: "주문하기" });
   await expect(orderAction).toBeDisabled();
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
   await orderAction.click();
