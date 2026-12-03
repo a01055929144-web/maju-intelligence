@@ -31,6 +31,7 @@ it("SQL 전 매입처는 기존 칸 저장만 열고 신규 연락처 동작은 
   expect(html).toContain("계산서 받을 이메일");
   expect(html).toContain(">주소<");
   expect(html).toContain(">상세주소<");
+  expect(html).not.toContain('value="합성 거래처" disabled=""');
 });
 
 it("SQL 전 매출처는 기존 대표 연락처 저장만 열고 신규 연락처 동작은 숨긴다", () => {

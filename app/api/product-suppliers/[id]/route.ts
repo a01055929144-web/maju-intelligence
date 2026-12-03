@@ -16,6 +16,7 @@ export async function PATCH(
     contactEmail?: string;
     contactName?: string;
     contactPhone?: string;
+    displayName?: string;
     memo?: string;
     paymentTerms?: string;
     representativeName?: string;
