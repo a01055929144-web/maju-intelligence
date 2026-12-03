@@ -29,6 +29,8 @@ it("SQL 전 매입처는 기존 칸 저장만 열고 신규 연락처 동작은 
   expect(html).not.toContain("행 추가");
   expect(html).not.toContain("연락처 메모");
   expect(html).toContain("계산서 받을 이메일");
+  expect(html).toContain(">주소<");
+  expect(html).toContain(">상세주소<");
 });
 
 it("SQL 전 매출처는 기존 대표 연락처 저장만 열고 신규 연락처 동작은 숨긴다", () => {

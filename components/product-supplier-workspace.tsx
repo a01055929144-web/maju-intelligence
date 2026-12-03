@@ -50,6 +50,8 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
       <PartnerProfileForm key={row.id} legacySupplierSave onSave={async (value) => {
         const contact = value.contacts?.[0];
         const saved = await patchSupplierProfile(companyId, row.id, {
+          address: value.address,
+          addressDetail: value.addressDetail,
           businessNumber: value.businessNumber,
           representativeName: value.representativeName,
           contactName: contact?.name,
@@ -61,6 +63,8 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
         });
         setSuppliers((current) => current.map((item) => item.id === saved.id ? { ...item, ...saved } : item));
       }} value={{
+        address: row.supplier.address,
+        addressDetail: row.supplier.addressDetail,
         displayName: row.displayName,
         businessNumber: row.businessNumber,
         representativeName: row.representativeName,

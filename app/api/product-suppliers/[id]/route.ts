@@ -9,6 +9,8 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   const body = (await request.json().catch(() => null)) as null | {
+    address?: string;
+    addressDetail?: string;
     businessNumber?: string;
     companyId?: string;
     contactEmail?: string;
