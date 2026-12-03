@@ -926,10 +926,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   }, [deliveryVehicles, liveVehicleLocations, selectedLiveVehicleId, vehicleFilterId]);
   const liveVehicleMarkers = useMemo(() => createLiveVehicleMarkers(liveVehiclesForMap, storeById), [liveVehiclesForMap, storeById]);
   const liveVehicleSummary = useMemo(() => {
-    const active = liveVehicleLocations.filter((location) => location.displayState === "realtime").length;
-    const stale = liveVehicleLocations.filter((location) => location.displayState === "delayed").length;
-    const lastOperation = liveVehicleLocations.filter((location) => location.displayState === "last_operation").length;
-    const latest = liveVehicleLocations
+    const deliveryLocations = liveVehicleLocations.filter((location) => location.locationRole === "delivery");
+    const active = deliveryLocations.filter((location) => location.displayState === "realtime").length;
+    const stale = deliveryLocations.filter((location) => location.displayState === "delayed").length;
+    const lastOperation = deliveryLocations.filter((location) => location.displayState === "last_operation").length;
+    const latest = deliveryLocations
       .map((location) => (location.lastLocationAt ? new Date(location.lastLocationAt).getTime() : 0))
       .filter((timestamp) => Number.isFinite(timestamp) && timestamp > 0)
       .sort((a, b) => b - a)[0];
@@ -938,7 +939,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       latestLabel: latest ? new Date(latest).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) : "수신 전",
       lastOperation,
       stale,
-      total: liveVehicleLocations.length
+      total: deliveryLocations.length
     };
   }, [liveVehicleLocations]);
   const openVehicleAnalysis = useCallback(
@@ -1952,21 +1953,21 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             })}
           </nav>
           <button
-            aria-label={`근무 중 ${liveVehicleSummary.active}명${liveVehicleSummary.stale ? `, 위치 지연 ${liveVehicleSummary.stale}명` : ""}`}
+            aria-label={`배송 중 기사 ${liveVehicleSummary.active}명${liveVehicleSummary.stale ? `, 위치 지연 ${liveVehicleSummary.stale}명` : ""}`}
             className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-semibold transition ${
               liveVehicleSummary.active
                 ? "border-slate-200 bg-white text-slate-900 hover:bg-emerald-50"
                 : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
             }`}
             onClick={() => setMarkerViewMode("vehicle")}
-            title={`근무 중 직원 · 최근 수신 ${liveVehicleSummary.latestLabel} · ${STAFF_LOCATION_FRESHNESS_MINUTES}분 이내 활성${liveVehicleSummary.stale ? ` · 지연 ${liveVehicleSummary.stale}` : ""}${liveVehicleSummary.lastOperation ? ` · 마지막 운행 ${liveVehicleSummary.lastOperation}` : ""}`}
+            title={`배송 중 기사 · 최근 수신 ${liveVehicleSummary.latestLabel} · ${STAFF_LOCATION_FRESHNESS_MINUTES}분 이내 활성${liveVehicleSummary.stale ? ` · 지연 ${liveVehicleSummary.stale}` : ""}${liveVehicleSummary.lastOperation ? ` · 마지막 운행 ${liveVehicleSummary.lastOperation}` : ""}`}
             type="button"
           >
             <span aria-hidden="true" className="relative flex h-2 w-2">
               {liveVehicleSummary.active ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /> : null}
               <span className={`relative inline-flex h-2 w-2 rounded-full ${liveVehicleSummary.active ? "bg-emerald-600" : "bg-slate-300"}`} />
             </span>
-            <span className="whitespace-nowrap"><span className="hidden xl:inline">근무 중 </span>{liveVehicleSummary.active}</span>
+            <span className="whitespace-nowrap"><span className="hidden xl:inline">배송 중 기사 </span>{liveVehicleSummary.active}</span>
             {liveVehicleSummary.stale ? <span className="hidden rounded-full bg-amber-50 px-1.5 text-[11px] font-semibold text-amber-800 sm:inline">지연 {liveVehicleSummary.stale}</span> : null}
           </button>
           {activeView === "map" ? (

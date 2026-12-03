@@ -98,6 +98,12 @@ describe("PC map workspace layout", () => {
     expect(workspaceSource).not.toContain("function localDateKey(");
     expect(liveVehicleFeedSource).not.toContain("function localDateKey(");
   });
+
+  it("counts only delivery-role drivers in the live map summary", () => {
+    expect(workspaceSource).toContain('location.locationRole === "delivery"');
+    expect(workspaceSource).toContain("배송 중 기사 ${liveVehicleSummary.active}명");
+    expect(workspaceSource).not.toContain("근무 중 ${liveVehicleSummary.active}명");
+  });
 });
 
 describe("시안 ⑫ 남은 지도 상호작용", () => {
