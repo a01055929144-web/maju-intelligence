@@ -820,13 +820,13 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {!mobileOrder && <p className="text-sm text-slate-600">배송 권역·가능 요일·휴일·마감은 주문 제출 직전에 서버에서 다시 확인합니다.</p>}
       {catalog ? <SourceToggle onChange={setSource} source={source} /> : null}
       {catalogMode ? <SearchInput aria-label="상품 검색" className="w-full max-sm:!h-11" onChange={searchCatalog}
-        placeholder="상품 이름 검색" value={catalogQuery} /> : <>
-      <SearchInput aria-label="상품 검색" className="w-full max-sm:!h-11" onChange={setDocumentQuery} placeholder="상품 이름·규격 검색" value={documentQuery} />
+        placeholder="상품 이름 검색" value={catalogQuery} /> :
+      <SearchInput aria-label="상품 검색" className="w-full max-sm:!h-11" onChange={setDocumentQuery} placeholder="상품 이름·규격 검색" value={documentQuery} />}
       <div role="group" aria-label="품목 보기" className="flex flex-wrap gap-2 text-sm">
-        {(["all", "favorites", "frequent", "recent", "hidden"] as const).map((view) =>
+        {(catalogMode ? ["all", "favorites", "frequent", "recent"] as const : ["all", "favorites", "frequent", "recent", "hidden"] as const).map((view) =>
           <button key={view} aria-pressed={productView === view} className="min-h-[44px] rounded border px-3"
             onClick={() => { setProductView(view); if (view === "frequent") setCategory("전체"); }}>{view === "all" ? "전체" : view === "favorites" ? "즐겨찾기" : view === "frequent" ? "자주 주문한 품목" : view === "recent" ? "최근 주문" : "숨긴 품목"}</button>)}
-      </div></>}
+      </div>
       {productView === "recent" ? <section aria-label="최근 주문 다시 담기" className="space-y-2">
         {recentOrders.length ? recentOrders.map((order) => <div className="flex min-h-16 items-center justify-between gap-3 rounded border p-3" key={order.id}>
           <span className="min-w-0 text-sm"><strong className="block">{order.deliveryDate ? `${monthDayLabel(order.deliveryDate)} 배송` : "배송일 확인 대기"}</strong>{order.lines.length}품목</span>

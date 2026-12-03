@@ -59,11 +59,24 @@ for (const width of [1440, 1920, 390]) test(`store shell navigation keeps token 
 for (const width of [1440, 1920, 390]) test(`FO-01 received product entry returns home once at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const phone = width <= 640;
-  await page.route("**/api/storefront", route => route.fulfill({ json: { ...storefront, mobileOrderPages: !phone } }));
+  await page.route("**/api/storefront", route => route.fulfill({ json: {
+    ...storefront, store: { ...storefront.store, source: "catalog" }, mobileOrderPages: !phone,
+    preferences: [{ productId: "product", isFavorite: true, isHidden: false, willNotOrder: false }],
+    orders: [{ id: "past-order", deliveryDate: "2099-01-01", status: "accepted", knownTotal: 1000, requestMemo: "", marketPricePending: false, submittedAt: "2098-12-01T00:00:00.000Z", revision: 1,
+      lines: [{ product_id: "product", promotion_id: null, product_name: "합성 미림", quantity: 1, unit_price: 1000, total_amount: 1000 }] }],
+  } }));
+  await page.route("**/api/storefront/catalog", route => route.fulfill({ json: { page: 1, hasMore: false, marketPriceNotice: "", lines: [
+    { productId: "product", name: "합성 미림", category: "공산품 > 조미료", brand: "", spec: "18L", unit: "통", isMarket: false, taxType: "exempt", price: 1000, todayBasePrice: null, lastDispatch: null, badge: "" },
+  ] } }));
   await page.goto("/store?products=all&view=order#synthetic-home-token");
   await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
   if (!phone) await page.getByRole("button", { name: "격자형", exact: true }).click();
   await page.getByRole("button", { name: "합성 미림 수량 늘리기" }).click();
+  for (const view of ["즐겨찾기", "자주 주문한 품목"]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("합성 미림 수량", { exact: true })).toHaveText("1");
+  }
   const navigation = page.getByRole("navigation", { name: phone ? "매장 메뉴" : "주요 작업공간" });
   const home = navigation.getByRole(phone ? "button" : "link", { name: "홈", exact: true });
   await home.click();
