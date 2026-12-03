@@ -121,6 +121,7 @@ export async function listStorePortalAccounts(): Promise<StorePortalAccount[] | 
 }
 
 export type StorePortalOrder = {
+  changeNotice?: { type: "item_added"; occurredAt: string };
   deliveryStatus?: { completedAt: string; confirmedVehicle?: string };
   lines?: Array<{ id: string; product_name: string; specification: string; sales_unit: string;
     quantity: number; unit_price: number | null; total_amount: number | null }>;
@@ -143,11 +144,11 @@ export async function listStorePortalOrders(scope: Pick<StorePortalAccount, "com
   const customer = stores[0]?.customer_id;
   if (!customer) return [];
   const deliveryEnabled = storeOrderHistoryV2Enabled(member.companyId);
-  const rows = await supabaseRequest<Array<StorePortalOrder & { revision?: number }>>(
+  const rows = await supabaseRequest<Array<StorePortalOrder & { revision?: number; store_account_id?: string | null }>>(
     `store_orders?company_id=eq.${company}&customer_id=eq.${encodeURIComponent(customer)}` +
     `&or=(store_account_id.eq.${account},store_account_id.is.null)` +
     "&select=id,delivery_date,status,known_total,submitted_at,updated_at,has_market_price" +
-    (deliveryEnabled ? ",revision" : "") +
+    (deliveryEnabled ? ",revision,store_account_id" : "") +
     (includeLines ? ",lines:store_order_lines!store_order_lines_order_fk(id,product_name,specification,sales_unit,quantity,unit_price,total_amount)" : "") +
     "&order=submitted_at.desc,id.desc&limit=20",
   );
@@ -156,9 +157,24 @@ export async function listStorePortalOrders(scope: Pick<StorePortalAccount, "com
       if (!Number.isSafeInteger(order.revision) || order.revision! < 1) throw new Error("delivery revision unavailable");
       return { customerId: customer, deliveryDate: order.delivery_date!, id: order.id, revision: order.revision! };
     })) : new Map<string, never>();
+  const noticeOrders = deliveryEnabled ? rows.filter(order => order.store_account_id === member.storeAccountId
+    && Number.isSafeInteger(order.revision) && order.revision! > 0) : [];
+  const addedEvents = noticeOrders.length ? await supabaseRequest<Array<{
+    company_id: string; order_id: string; revision: number; kind: string; added: unknown; created_at: string;
+  }>>(
+    `store_order_change_events?company_id=eq.${company}&kind=eq.customer_added&detail->>added=gt.0` +
+    `&or=(${noticeOrders.map(order => `and(order_id.eq.${encodeURIComponent(order.id)},revision.eq.${order.revision})`).join(",")})` +
+    "&select=company_id,order_id,revision,kind,added:detail->added,created_at&order=created_at.desc,id.desc&limit=20",
+  ) : [];
   const orders: StorePortalOrder[] = rows.map(row => {
     const order = { ...row };
     delete order.revision;
+    delete order.store_account_id;
+    const added = row.store_account_id === member.storeAccountId ? addedEvents.find(event => event.company_id === member.companyId
+      && event.order_id === row.id && event.revision === row.revision && event.kind === "customer_added"
+      && typeof event.added === "number" && Number.isSafeInteger(event.added) && event.added > 0
+      && typeof event.created_at === "string" && Number.isFinite(Date.parse(event.created_at))) : undefined;
+    if (added) order.changeNotice = { type: "item_added", occurredAt: added.created_at };
     const delivery = deliveryStatuses.get(order.id);
     return delivery ? { ...order, deliveryStatus: { completedAt: delivery.completedAt,
       ...(delivery.confirmedVehicle ? { confirmedVehicle: delivery.confirmedVehicle } : {}) } } : order;
