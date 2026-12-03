@@ -272,6 +272,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                 deliveryIssueMessage={companySettings.deliveryIssueMessage}
                 deliveryPartialMessage={companySettings.deliveryPartialMessage}
                 deliveryDate={deliveryDate}
+                geofenceRadiusM={companySettings.fieldGeofenceRadiusM}
                 loadingPosition={selectedStop.loadingPosition}
                 nextCustomerId={nextPendingStop?.id}
                 nextCustomerName={nextPendingStop?.name}
