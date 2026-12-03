@@ -15,7 +15,7 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
     method: "POST", body: JSON.stringify({ p_company: company, p_customer: customer, p_date: today }) }) : [];   // 받은 단가표 품목 목록은 오늘 기준(배송일 기준으로 하면 단가표가 끝난 날 배송은 0건이 된다). 가격만 배송일 기준.
   if (receivedOnly && !received.length) return { lines: [] as CatalogLine[], page, hasMore: false, marketPriceNotice: store.marketPriceNotice };
   const receivedBy = new Map(received.slice(0, 250).map(row => [row.product_id, row]));
-  const filter = `company_id=eq.${company}&is_active=is.true${receivedOnly ? `&id=in.(${Array.from(receivedBy.keys()).join(",")})` : ""}${productIds?.length ? `&id=in.(${productIds.join(",")})` : ""}${q ? `&or=(${["canonical_name", "sales_product_name", "purchase_product_name", ...(priceSearch ? ["sales_spec"] : [])].map((column) => `${column}.ilike.*${encodeURIComponent(q)}*`).join(",")})` : ""}`;
+  const filter = `company_id=eq.${company}&is_active=is.true${receivedOnly ? `&id=in.(${Array.from(receivedBy.keys()).join(",")})` : ""}${productIds?.length ? `&id=in.(${productIds.join(",")})` : ""}${q ? `&or=(${["canonical_name", "sales_product_name", "purchase_product_name", "category", ...(priceSearch ? ["sales_spec"] : [])].map((column) => `${column}.ilike.*${encodeURIComponent(q)}*`).join(",")})` : ""}`;
   const products = await supabaseRequest<Product[]>(`product_catalog?select=id,canonical_name,purchase_product_name,sales_product_name,category,brand_name,sales_spec,sales_unit,order_pricing_mode,purchase_price_date,tax_type&${filter}&order=category,canonical_name,id&limit=${PAGE + 1}&offset=${(page - 1) * PAGE}`);
   const hasMore = products.length > PAGE;
   const shown = products.slice(0, PAGE);

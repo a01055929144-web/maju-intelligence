@@ -98,6 +98,12 @@ describe("CX-149: 받은 단가표 품목만(receivedOnly) — 상품 조회 단
     expect(String(db.mock.calls.find(call => String(call[0]).startsWith("product_catalog?"))![0])).not.toContain("id=in.");
   });
 
+  it("분류 이름으로도 받은 단가표와 전체 상품을 찾는다", async () => {
+    await readStorefrontCatalogPage(store, 1, "농산", true);
+    const query = String(db.mock.calls.find(call => String(call[0]).startsWith("product_catalog?"))![0]);
+    expect(query).toContain("category.ilike.*%EB%86%8D%EC%82%B0*");
+  });
+
   it("받은 단가표와 전체 상품 모두 저장된 대분류·하위 분류를 자르지 않고 전달한다", async () => {
     db.mockImplementation(async (path: string, init?: RequestInit) => {
       if (path === "rpc/received_document_products_v1") return [{ product_id: egg, badge: "", ends_on: null }];

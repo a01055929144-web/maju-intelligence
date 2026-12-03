@@ -51,6 +51,17 @@ it("uses only verified order-link prices and filters by spec", async () => {
     hasMore: false, supplierName: "합성 공급사", industry: "식자재", source: "sheet" });
 });
 
+it("finds an issued price row by its verified category", async () => {
+  mock.store.mockResolvedValue({ companyId, companyName: "합성 공급사", priceAvailable: true, lines: [
+    { key: "1", name: "상추", category: "농산 > 채소", spec: "1kg", unit: "봉", unitPrice: 3000 },
+    { key: "2", name: "우유", category: "축산 > 유제품", spec: "1L", unit: "개", unitPrice: 2000 },
+  ] });
+  const result = await request({ q: "채소" });
+  expect((await result.json()).rows).toEqual([
+    { id: "1", name: "상추", category: "농산 > 채소", spec: "1kg", unit: "봉", price: 3000, recent: null, source: "sheet" },
+  ]);
+});
+
 it("keeps recent dispatch separate from the price and within the selected account", async () => {
   const store = { companyId, customerId: "customer", companyName: "합성 공급사", marketPriceNotice: "" };
   mock.store.mockResolvedValue(store);
