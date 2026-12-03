@@ -56,7 +56,8 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
           contactPhone: contact?.phone,
           contactEmail: contact?.email,
           paymentTerms: value.paymentTerms,
-          memo: value.memo
+          memo: value.memo,
+          taxInvoiceEmail: value.taxInvoiceEmail
         });
         setSuppliers((current) => current.map((item) => item.id === saved.id ? { ...item, ...saved } : item));
       }} value={{
@@ -65,6 +66,7 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
         representativeName: row.representativeName,
         paymentTerms: row.supplier.paymentTerms,
         memo: row.supplier.memo,
+        taxInvoiceEmail: row.supplier.taxInvoiceEmail,
         contacts: [{ role: "담당자", name: row.supplier.contactName ?? "", phone: row.supplier.contactPhone ?? "", email: row.supplier.contactEmail, isPrimary: true }]
       }} />
     ) : <SupplierProfileCard companyId={companyId} key={row.id} onSaved={(saved) => setSuppliers((current) => current.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)))} supplier={row.supplier} />,

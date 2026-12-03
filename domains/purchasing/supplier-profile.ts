@@ -6,6 +6,7 @@ export type ProductSupplierProfileInput = {
   memo?: string;
   paymentTerms?: string;
   representativeName?: string;
+  taxInvoiceEmail?: string;
 };
 
 export type NormalizedProductSupplierProfile = {
@@ -16,6 +17,7 @@ export type NormalizedProductSupplierProfile = {
   memo: string | null;
   payment_terms: string | null;
   representative_name: string | null;
+  tax_invoice_email: string | null;
 };
 
 const text = (value: unknown, maxLength: number, label: string) => {
@@ -41,6 +43,7 @@ export function normalizeProductSupplierProfile(
     contact_phone: text(input.contactPhone, 30, "담당자 연락처"),
     memo: text(input.memo, 4000, "메모"),
     payment_terms: text(input.paymentTerms, 500, "결제 조건"),
-    representative_name: text(input.representativeName, 100, "대표자명")
+    representative_name: text(input.representativeName, 100, "대표자명"),
+    tax_invoice_email: text(input.taxInvoiceEmail, 254, "계산서 이메일")
   };
 }

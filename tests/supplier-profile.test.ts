@@ -6,11 +6,13 @@ describe("normalizeProductSupplierProfile", () => {
     expect(normalizeProductSupplierProfile({
       businessNumber: "123-45-67890",
       contactName: "  홍길동  ",
-      memo: "   "
+      memo: "   ",
+      taxInvoiceEmail: " tax@example.test "
     })).toEqual(expect.objectContaining({
       business_number: "1234567890",
       contact_name: "홍길동",
-      memo: null
+      memo: null,
+      tax_invoice_email: "tax@example.test"
     }));
   });
 
@@ -22,5 +24,10 @@ describe("normalizeProductSupplierProfile", () => {
   it("enforces database-compatible field lengths", () => {
     expect(() => normalizeProductSupplierProfile({ contactPhone: "1".repeat(31) }))
       .toThrow("30자 이하");
+  });
+
+  it("enforces the existing tax invoice email column length", () => {
+    expect(() => normalizeProductSupplierProfile({ taxInvoiceEmail: "a".repeat(255) }))
+      .toThrow("계산서 이메일은 254자 이하");
   });
 });
