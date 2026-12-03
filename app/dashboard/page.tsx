@@ -6,6 +6,7 @@ import { CustomerAppShell } from "@/components/customer-app-shell";
 import { CustomerMobileCourseProgress } from "./customer-mobile-course-progress";
 import { CustomerMobileDeliveryAlerts } from "./customer-mobile-delivery-alerts";
 import { CustomerMobileOrderCards } from "./customer-mobile-order-cards";
+import { CustomerMobileRecontactCard } from "./customer-mobile-recontact-card";
 import { HomeSalesDashboard, isHomeTab } from "@/components/home-sales-dashboard";
 import { SalesRouteMapWorkspace } from "@/components/sales-route-map-workspace-loader";
 import { routeUnitVehicleOptions } from "@/domains/delivery/route-unit";
@@ -83,6 +84,9 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       getCompanyProfile(companyId).catch(() => null)
     ]));
     const summary = buildSalesHomeSummary(leadResult.leads, ledger);
+    const today = new Intl.DateTimeFormat("sv-SE", { day: "2-digit", month: "2-digit", timeZone: "Asia/Seoul", year: "numeric" }).format(new Date());
+    const recontacts = Array.from(new Map(ledger.filter((item) => item.followUpAt?.slice(0, 10) && item.followUpAt.slice(0, 10) <= today)
+      .map((item) => [item.leadId, { id: item.id, businessName: item.businessName, overdue: item.followUpAt!.slice(0, 10) < today }])).values()).slice(0, 3);
     timing.log("/dashboard");
     return (
       <CustomerAppShell
@@ -97,7 +101,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         userName={customerSession?.name || adminSession?.name}
         workspaceRole={customerSession?.workspaceRole}
       >
-        {companyMobileV1 && customerSession ? <><CustomerMobileDeliveryAlerts /><CustomerMobileOrderCards /></> : null}
+        {companyMobileV1 && customerSession ? <><CustomerMobileDeliveryAlerts /><CustomerMobileOrderCards />{isFeatureEnabled("FIELD_CONTACT_V1", companyId) && customerSession.workspaceRole !== "temporary" ? <CustomerMobileRecontactCard items={recontacts} /> : null}</> : null}
         <HomeSalesDashboard
           companyQuery={customerSession ? "" : `&companyId=${encodeURIComponent(companyId)}`}
           delivery={{ groups: homeRoutePlan.groups.length, stops: homeRoutePlan.totalStops }}
