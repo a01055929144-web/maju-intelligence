@@ -704,7 +704,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     {summary && <p className="text-right font-semibold">소계 <MoneyText value={summary.knownTotal} /></p>}
     <Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button>
   </>;
-  return <main className="mx-auto min-h-dvh max-w-6xl bg-white pb-24 text-slate-900 md:pb-28">
+  return <main className={`mx-auto min-h-dvh bg-white pb-24 text-slate-900 md:pb-28 ${tab === "order" ? "max-w-[1600px]" : "max-w-6xl"}`}>
     <header className="sticky top-0 z-10 border-b bg-white p-4 md:px-6">
       {(mobileOrder || legacyMobileOrder) && <button className="min-h-11 text-sm font-medium underline" type="button"
         onClick={() => legacyMobileOrder ? (setCartOpen(false), setTab("home")) : checkoutStep === "order" ? setTab("home") : setCheckoutStep(checkoutStep === "confirm" ? "cart" : "order")}>
@@ -721,11 +721,12 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <button key={item} className={`min-h-14 ${tab === item ? "font-semibold text-blue-700" : "text-slate-600"}`}
           onClick={() => setTab(item)}>{["홈", "주문", "내역", "데이터", "내 정보"][index]}</button>)}</nav>}
       {!(legacyMobileOrder && cartOpen) && messagePanel}
-      {!loading && !loadError && data?.memberLogin && <section className="space-y-2 p-4" aria-label="주문 구성원 로그인">
-        <StoreKakaoLoginPanel access={data.memberLogin} newWindow />
+      {!loading && !loadError && data?.memberLogin && <section className="mx-4 mt-3 flex flex-wrap items-center gap-2 md:mx-6" aria-label="주문 구성원 로그인">
+        <StoreKakaoLoginPanel access={data.memberLogin} compact newWindow />
         <Button variant="outline" className="min-h-[44px]" disabled={busy} onClick={() => void load(deliveryDate || undefined).catch(() => undefined)}>로그인 상태 다시 확인</Button>
+        {infoMissing.length > 0 ? <p className="w-full text-xs text-amber-800">로그인 후 배송 정보 입력: {infoMissing.map(item => item.label).join(", ")}</p> : null}
       </section>}
-    {(tab === "home" || tab === "order") && infoMissing.length > 0 && <section aria-label="배송 정보 입력 안내" className="m-4 space-y-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm md:mx-6">
+    {(tab === "home" || tab === "order") && infoMissing.length > 0 && !data?.memberLogin && <section aria-label="배송 정보 입력 안내" className="m-4 space-y-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm md:mx-6">
       <p className="font-semibold" data-testid="delivery-info-card">배송 정보를 넣어야 배송됩니다</p>
       <p>빠진 항목: {infoMissing.map(item => item.label).join(", ")}</p>
       {memberScope ? <Button className="min-h-[44px]" onClick={() => setDeliverySheet(true)} type="button">배송 정보 입력</Button> : <p>점주 로그인 후 입력할 수 있습니다.</p>}
@@ -790,9 +791,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <h2 className="font-semibold">{editing ? "주문 수정" : "주문하기"}</h2>
       {openOrderNotice}
       {!mobileOrder && !(legacyMobileOrder && cartOpen) && cutoffNotice}
-      {!mobileOrder && !deliveryReady && <section className="space-y-2 rounded border p-3 text-sm" aria-label="배송 요일 설정 안내">
-        <p className="font-semibold" data-testid="delivery-block-headline">{blockGuide.headline}</p>
-        <p role="status">{deliveryEligibilityMessage(blockReason)}</p>
+      {!mobileOrder && !deliveryReady && <section className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-sm" aria-label="배송 요일 설정 안내">
+        <p><strong data-testid="delivery-block-headline">{blockGuide.headline}</strong> · <span role="status">{deliveryEligibilityMessage(blockReason)}</span></p>
         <div className="flex flex-wrap gap-2">
           {blockGuide.action === "address"
             ? <Button className="min-h-[44px]" onClick={() => memberScope ? setDeliverySheet(true) : setTab("info")} type="button">{memberScope ? "배송 정보 입력" : "내 정보에서 배송지 입력"}</Button>
@@ -912,7 +912,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <StorefrontCartPanel storeName={store.customerName} deliveryLabel={deliveryReady && deliveryDate ? `배송 ${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)})` : ""}>{cartContent}</StorefrontCartPanel>
         <StoreOrderDock className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:bottom-0" count={selected.length} marketCount={summary?.marketCount}
           onCart={() => document.getElementById("store-cart")?.scrollIntoView({ behavior: "smooth", block: "start" })} onOrder={() => data?.mobileOrderPages && desktop ? setCheckoutStep("confirm") : void submit()}
-          orderDisabled={submitBlocked || !selected.length} showOrderAction={!(data?.mobileOrderPages && desktop)} total={pricesVisible && summary ? summary.knownTotal : null} />
+          orderDisabled={submitBlocked || !selected.length} showOrderAction={!desktop && !data?.memberLogin} total={pricesVisible && summary ? summary.knownTotal : null} />
       </>}
     </section>}
     {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet aboveBottomNav height="medium" mode="docked" onClose={() => setCheckoutStep("order")} title="장바구니">

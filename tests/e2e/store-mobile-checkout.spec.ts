@@ -66,9 +66,35 @@ async function searchProduct(page: Page, productName: string) {
   await expect(page.getByText(productName, { exact: true })).toHaveCount(0);
   const started = performance.now();
   await search.fill("양파");
-  await expect(page.getByText(productName, { exact: true })).toBeVisible();
+  await expect(page.getByText(productName, { exact: true })).toBeInViewport();
   return Math.round(performance.now() - started);
 }
+
+for (const width of [1440, 1920, 390]) test(`received=1 비회원 주문은 안내를 줄이고 상품을 먼저 보여 준다 (${width}px)`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  const productName = "합성 받은 단가표 양파";
+  const line = { key: productId + ":", productId, promotionId: null, name: productName, category: "농산", brand: "", spec: "10kg", unit: "망", badge: "", taxType: "exempt", unitPrice: 12000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null };
+  const store = { source: "catalog", title: "합성 받은 단가표 주문", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "서울 마포구 합성로 1", version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true, nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05",
+    deliveryGuide: "오늘 주문하면 내일 배송", deliveryInfo: { missing: [{ key: "accessNote", label: "적치 위치" }] }, deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] }, notice: "", marketPriceNotice: "", policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 }, lines: [line] };
+  await page.route("**/api/storefront/catalog", route => route.fulfill({ json: { page: 1, hasMore: false, marketPriceNotice: "", lines: [{ productId, name: productName, category: "농산", brand: "", spec: "10kg", unit: "망", isMarket: false, taxType: "exempt", price: 12000, todayBasePrice: null, lastDispatch: null, badge: "" }] } }));
+  await page.route("**/api/storefront", route => route.fulfill({ json: { store, mobileCommon: true, memberLogin: loginAccess, orders: [], preferences: [], historyPage: 1, historyHasMore: false } }));
+  await page.goto("/store?view=order&received=1#synthetic-received");
+  const login = page.getByRole("region", { name: "주문 구성원 로그인" });
+  await expect(login).toContainText("로그인 후 배송 정보 입력: 적치 위치");
+  await expect(page.getByRole("region", { name: "배송 정보 입력 안내" })).toHaveCount(0);
+  await expect(page.getByLabel("상품 검색", { exact: true })).toBeInViewport();
+  await expect(page.getByRole("group", { name: "품목 대분류", exact: true })).toBeInViewport();
+  await expect(page.getByText(productName, { exact: true })).toBeVisible();
+  if (width >= 768) {
+    await expect(page.getByRole("button", { name: "후결제로 주문 신청", exact: true })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "주문하기", exact: true })).toHaveCount(0);
+    expect((await page.locator("main").boundingBox())!.width).toBeGreaterThan(width === 1440 ? 1100 : 1400);
+    const cart = await page.getByRole("complementary", { name: "장바구니" }).boundingBox();
+    expect(cart!.width).toBeGreaterThanOrEqual(320); expect(cart!.width).toBeLessThanOrEqual(360);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`received-entry-${width}.png`), fullPage: true });
+});
 
 test("CX-153 mobile order moves through cart, confirmation, and receipt", async ({ page, context }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
