@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { storeProfileChangeNotificationsEnabled } from "../lib/store/03-profile-change-notification-feature";
 
@@ -26,6 +26,7 @@ beforeEach(() => {
   mocks.list.mockResolvedValue([{ id: "profile", notificationType: "store_profile_changed" }, { id: "order", notificationType: "new_order" }]);
   mocks.session.mockResolvedValue({ companyId, name: "담당자", operationalDisplayName: "현장 담당자", userId: "user-1" });
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe("CX-94 store profile change notifications", () => {
   it("requires both the global switch and exact company allowlist", () => {
@@ -59,5 +60,16 @@ describe("CX-94 store profile change notifications", () => {
     expect((await PATCH(request({ action: "ignore", id: "notification-1", type: "store_profile_changed" }, "https://other"))).status).toBe(403);
     expect(mocks.ignore).not.toHaveBeenCalled();
     expect(mocks.process).not.toHaveBeenCalled();
+  });
+
+  it("uses the order permission for reading and marking company notifications", async () => {
+    vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
+    mocks.session.mockResolvedValue({ companyId, userId: "driver", rolePermissionGroup: "delivery", rolePermissions: ["orders_fulfillment"] });
+    expect((await GET()).status).toBe(200);
+    expect((await PATCH(request({ action: "read", id: "notification-1", type: "new_order" }))).status).toBe(200);
+
+    mocks.session.mockResolvedValue({ companyId, userId: "sales", rolePermissionGroup: "sales", rolePermissions: ["sales_leads_map"] });
+    expect((await GET()).status).toBe(403);
+    expect((await PATCH(request({ action: "read", id: "notification-1", type: "new_order" }))).status).toBe(403);
   });
 });
