@@ -25,6 +25,7 @@ function dateRange() {
 
 export function CustomerMobileOrderCards() {
   const [orders, setOrders] = useState<MobileOrder[] | null>(null);
+  const [notificationCount, setNotificationCount] = useState(0);
   const [selected, setSelected] = useState<MobileOrder | null>(null);
 
   useEffect(() => {
@@ -35,10 +36,20 @@ export function CustomerMobileOrderCards() {
       .then(async (response) => response.ok ? response.json() : Promise.reject())
       .then((payload: { items?: MobileOrder[] }) => setOrders((payload.items ?? []).slice(0, 3)))
       .catch(() => { if (!controller.signal.aborted) setOrders([]); });
+    void fetch("/api/customer/order-notification-count?includeOrders=1", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => response.ok ? response.json() : Promise.reject())
+      .then((payload: { count?: number }) => setNotificationCount(Math.max(0, Number(payload.count) || 0)))
+      .catch(() => undefined);
     return () => controller.abort();
   }, []);
 
-  if (!orders?.length) return null;
+  if (!orders) return null;
+  if (!orders.length) return notificationCount ? <section aria-labelledby="mobile-orders-title" className="mx-4 mt-4 lg:hidden">
+    <h2 className="text-lg font-black" id="mobile-orders-title">확인할 주문</h2>
+    <Link className="mt-3 flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4" href="/orders">
+      <strong className="text-sm text-slate-950">새 주문 알림</strong><span className="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-xs font-black text-emerald-800">{notificationCount}건</span>
+    </Link>
+  </section> : null;
   return (
     <section aria-labelledby="mobile-orders-title" className="mx-4 mt-4 lg:hidden">
       <div className="flex items-center justify-between"><h2 className="text-lg font-black" id="mobile-orders-title">확인할 주문</h2><Link className="text-sm font-bold text-emerald-700" href="/orders">전체 보기</Link></div>
