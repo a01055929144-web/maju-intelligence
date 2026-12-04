@@ -73,7 +73,7 @@ export function StoreAppShell({ children, mobile, mobileShellV2 = false, stores 
         </div>
         <div className={`flex min-w-0 flex-1 flex-col ${mobileShellV2 ? "sm:[&>div>header]:hidden" : ""}`}>
           {mobile && mobileShellV2 ? <MobileShell backHref={active === "home" ? undefined : homeHref} bottom={<div className="sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>} title={<span className="block min-w-0"><span className="block truncate">{title}</span><span className="block truncate text-xs font-normal text-slate-600">{mobile.storeName}</span></span>}>
-            <div className="w-full pb-20 sm:pb-0">{children}</div>
+            <div className="w-full pb-[calc(4.5rem+env(safe-area-inset-bottom))] max-sm:[&>main>header]:hidden max-sm:[&>main>nav]:hidden sm:pb-0">{children}</div>
           </MobileShell> : <>
           {mobile && <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b border-slate-200 bg-white px-2 sm:hidden">
             {active !== "home" ? <Link aria-label="뒤로" className="grid h-11 w-11 place-items-center" href={homeHref}><ChevronLeft aria-hidden className="h-5 w-5" /></Link> : <span className="w-2" />}
