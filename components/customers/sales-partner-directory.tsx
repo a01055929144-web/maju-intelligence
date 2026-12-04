@@ -14,6 +14,7 @@ import { RELATIONSHIP_TERMINATED } from "@/domains/customer/relationship-filter"
 export type SalesPartnerSource = {
   readonly id?: string;
   readonly address: string;
+  readonly bankAccountFileUrl?: string;
   readonly businessNumber?: string;
   readonly businessStatus?: string;
   readonly customerName: string;
@@ -28,6 +29,7 @@ export type SalesPartnerSource = {
   readonly representativeName?: string;
   readonly relationshipStatus?: string;
   readonly businessName?: string;
+  readonly businessLicenseFileUrl?: string;
   readonly subBusinessNumber?: string;
   readonly taxInvoiceEmail?: string;
   readonly [key: string]: unknown;
@@ -68,7 +70,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, partnerPagesV
         address: row.source.address,
         taxInvoiceEmail: row.source.taxInvoiceEmail,
         contacts: [{ role: "대표", name: row.source.representativeName ?? "", phone: row.source.phone ?? "", email: row.source.email, isPrimary: true }]
-      }} /><SalesPartnerProfileLinks customerId={row.id} query={query} /></div> : (
+      }} /><SalesPartnerDocuments bankAccountFileUrl={row.source.bankAccountFileUrl} businessLicenseFileUrl={row.source.businessLicenseFileUrl} /><SalesPartnerProfileLinks customerId={row.id} query={query} /></div> : (
       <div className="space-y-2 text-sm">
         <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[7rem_1fr]">
           <dt className="font-bold text-slate-500">주소</dt><dd>{row.source.address || "-"}</dd>
@@ -98,6 +100,11 @@ export function SalesPartnerDirectory({ companyId = "", customers, partnerPagesV
 
 export function SalesPartnerProfileLinks({ customerId, query }: { customerId: string; query: (path: string, customerId?: string) => string }) {
   return <div className="flex flex-wrap gap-2"><Link className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={query("/crm/timeline?section=history", customerId)}>영업 기록 열기</Link><Link className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={query("/map")}>지도에서 보기</Link></div>;
+}
+
+export function SalesPartnerDocuments({ bankAccountFileUrl, businessLicenseFileUrl }: { bankAccountFileUrl?: string; businessLicenseFileUrl?: string }) {
+  if (!businessLicenseFileUrl && !bankAccountFileUrl) return null;
+  return <div className="space-y-2"><p className="text-xs font-bold text-slate-600">첨부 서류</p><div className="flex flex-wrap gap-2">{businessLicenseFileUrl ? <a className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={businessLicenseFileUrl} rel="noreferrer" target="_blank">사업자등록증 열기</a> : null}{bankAccountFileUrl ? <a className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={bankAccountFileUrl} rel="noreferrer" target="_blank">통장사본 열기</a> : null}</div></div>;
 }
 
 export function buildCustomerProfilePatch(source: SalesPartnerSource, value: PartnerProfileValue) {
