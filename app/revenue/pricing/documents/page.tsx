@@ -9,6 +9,7 @@ import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { canManagePriceSheets } from "@/domains/pricing/access";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { PricingDocumentsWorkspace } from "@/components/pricing-documents-workspace";
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { resolveDocumentEntry } from "@/application/pricing/document-entry";
@@ -36,12 +37,11 @@ export default async function DocumentsPage({
     admin,
     query?.companyId,
   );
+  const legacyAllowed = !customer || canManagePriceSheets(customer) || customer.workspaceRole === "sales";
   if (
     !companyId ||
     !isFeatureEnabled("PRICING", companyId) ||
-    (customer &&
-      !canManagePriceSheets(customer) &&
-      customer.workspaceRole !== "sales")
+    (customer && !gateByPermission(customer, "quotes_prices", legacyAllowed, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
   )
     notFound();
   const preview = Boolean(admin && !customer);
