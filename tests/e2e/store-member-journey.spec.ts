@@ -154,12 +154,12 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   await expect(page.getByRole("status").filter({ hasText: "매장 구성원으로 로그인" })).toBeVisible();
   const loginStarted = performance.now();
   const popupPromise = context.waitForEvent("page");
-  await page.getByRole("button", { name: "카카오로 매장 로그인", exact: true }).click();
+  await page.getByRole("button", { name: "카카오톡으로 로그인하기", exact: true }).click();
   const popup = await popupPromise;
   await expect(popup.getByText("합성 카카오 인증 완료")).toBeVisible(); await popup.close();
   await expect(page).toHaveURL(new RegExp(`/store\\?fixture=store-cost-${role}#synthetic-order-token$`));
   await page.getByRole("button", { name: "로그인 상태 다시 확인", exact: true }).click();
-  await expect(page.getByRole("button", { name: "카카오로 매장 로그인", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "카카오톡으로 로그인하기", exact: true })).toHaveCount(0);
   metrics.loginMs = Math.round(performance.now() - loginStarted);
   const categories = page.getByRole("group", { name: "품목 대분류", exact: true });
   await categories.getByRole("button", { name: "농산", exact: true }).click();
@@ -210,7 +210,7 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   const recheckMember = page.getByRole("button", { name: "로그인 상태 다시 확인", exact: true });
   expect((await recheckMember.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await recheckMember.click();
-  await expect(page.getByRole("button", { name: "카카오로 매장 로그인", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "카카오톡으로 로그인하기", exact: true })).toBeVisible();
   expect(saved.size).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
   await page.screenshot({ path: info.outputPath(`member-journey-${kind}-${role}-${width}.png`), fullPage: true });

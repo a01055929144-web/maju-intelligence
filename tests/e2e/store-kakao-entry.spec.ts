@@ -26,7 +26,7 @@ for (const width of [1440, 390]) {
       return route.fulfill({ json: { loginUrl, termsVersion: "2026-11-07" } });
     });
     await page.goto("/store?fixture=store-kakao-login");
-    const login = page.getByRole("button", { name: "카카오로 매장 로그인", exact: true });
+    const login = page.getByRole("button", { name: "카카오톡으로 로그인하기", exact: true });
     await expect(login).toBeVisible();
     expect((await login.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -174,7 +174,7 @@ test("feature OFF keeps scoped login and activation controls disabled with zero 
   await page.route("**/api/auth/kakao/start**", route => { calls++; return route.abort(); });
   await page.route("**/api/store/accounts/activate", route => { calls++; return route.abort(); });
   await page.goto(`/store?companyId=${companyId.replace("4000", "7000")}&storeAccountId=${storeAccountId.replace("4000", "8000")}`);
-  await expect(page.getByRole("button", { name: "카카오로 매장 로그인", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "카카오톡으로 로그인하기", exact: true })).toBeDisabled();
   await page.goto(`/store/activate#${token}`);
   await expect(page.getByRole("button", { name: "동의하고 카카오로 시작", exact: true })).toBeDisabled();
   await expect(page.getByRole("status")).toContainText("준비 중");
@@ -185,7 +185,7 @@ test("390px can read callback errors without receiving an unscoped login action"
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/store?error=store_membership_required");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("권한");
-  await expect(page.getByRole("button", { name: "카카오로 매장 로그인", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "카카오톡으로 로그인하기", exact: true })).toBeDisabled();
   await page.screenshot({ path: info.outputPath("store-kakao-error-390.png"), fullPage: true });
 });
 
@@ -378,7 +378,7 @@ for (const width of [1440, 390]) {
       await assertPrivate(page);
       await expect(start).toBeDisabled();
       await page.goto(origin + storeUrl);
-      await expect(page.getByRole("button", { name: "카카오로 매장 로그인", exact: true })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "카카오톡으로 로그인하기", exact: true })).toBeDisabled();
       await expect(upload).toHaveCount(0);
       await assertPrivate(page);
       expect(calls).toEqual(before);
