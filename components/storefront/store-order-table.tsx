@@ -23,7 +23,7 @@ export type OrderTablePreference = { isFavorite: boolean; isHidden: boolean };
 export const taxKindLabel = (line: Pick<OrderTableProduct, "taxType">) => (line.taxType === "exempt" ? "면세" : "과세");
 export const vatBasisLabel = (line: Pick<OrderTableProduct, "taxType" | "priceIncludesTax">) => (line.taxType === "exempt" ? "-" : line.priceIncludesTax ? "포함" : "별도");
 
-export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName, cart, busy, pricesVisible, catalogMode, preferences, marketNotice, onQuantity, onPreference, quantityStepperEnabled, settingsKey, promotionInfo, productCutoffLabel }: {
+export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName, cart, busy, pricesVisible, catalogMode, preferences, marketNotice, onQuantity, onPreference, quantityStepperEnabled, settingsKey, promotionInfo, productCutoffLabel, recentOrderDate }: {
   rows: T[];
   companyName: string;
   cart: Record<string, number>;
@@ -38,6 +38,7 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
   settingsKey: string;
   promotionInfo?: (line: T) => ReactNode;
   productCutoffLabel: (line: T) => string;
+  recentOrderDate?: (line: T) => string | null;
 }) {
   const qty = (line: T) => cart[line.key] ?? 0;
   const view = (line: T) => storePriceView({ unitPrice: line.unitPrice as number, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax });
@@ -62,6 +63,7 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
         판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}
       </Badge>}
       {line.productCutoff ? <Badge className="ml-1">{productCutoffLabel(line)}</Badge> : null}
+      {recentOrderDate?.(line) ? <Badge className="ml-1">최근 주문 {recentOrderDate(line)}</Badge> : null}
     </> },
     { key: "company", label: "유통사", width: 110, defaultHidden: true, value: () => companyName },
     ...(promotionInfo ? [{ key: "promotionAvailability", label: "행사 수량", width: 260, sortable: false,
