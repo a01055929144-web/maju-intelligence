@@ -53,12 +53,16 @@ it("does not query history with master OFF, no company opt-in, or first version"
   await readPublishedPriceDirections("company", true, { ...current, version: 1 });
   expect(db).not.toHaveBeenCalled();
 });
-it("pins company, document and exact previous version, never latest live prices", async () => {
-  db.mockResolvedValue([{ version: 2, content: document(1000) }]);
+it("pins company and document, returning the latest earlier publication date", async () => {
+  db.mockResolvedValue([{ version: 2, published_at: "2026-11-27T03:00:00.000Z", content: document(1000) }]);
   const current = { document_id: "doc", version: 3, content: document(1100) };
-  expect((await readPublishedPriceDirections("company", true, current)).get(publishedPriceKey(line))).toBe("up");
-  expect(db).toHaveBeenCalledWith("pricing_document_versions?company_id=eq.company&document_id=eq.doc&version=eq.2&select=version,content&limit=1");
-  db.mockResolvedValue([{ version: 1, content: document(500) }]);
+  const result = await readPublishedPriceDirections("company", true, current);
+  expect(result.get(publishedPriceKey(line))).toBe("up");
+  expect(result.previousPublishedAt).toBe("2026-11-27T03:00:00.000Z");
+  expect(db).toHaveBeenCalledWith("pricing_document_versions?company_id=eq.company&document_id=eq.doc&version=lt.3&published_at=not.is.null&select=version,published_at,content&order=version.desc&limit=1");
+  db.mockResolvedValue([{ version: 1, published_at: "2026-11-26T03:00:00.000Z", content: document(500) }]);
+  expect((await readPublishedPriceDirections("company", true, current)).previousPublishedAt).toBe("2026-11-26T03:00:00.000Z");
+  db.mockResolvedValue([{ version: 2, published_at: "invalid", content: document(500) }]);
   expect((await readPublishedPriceDirections("company", true, current)).size).toBe(0);
   db.mockRejectedValue(new Error("history unavailable"));
   expect((await readPublishedPriceDirections("company", true, current)).size).toBe(0);

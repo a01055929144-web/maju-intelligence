@@ -1,6 +1,6 @@
 import { kstToday } from "../shared/kst-date";
 import { calculatePrice } from "./price-rules";
-import { publicSalesPriceDirection, publishedPriceKey, type SalesPriceDirection } from "./storefront-price-direction";
+import { publicSalesPriceDirection, publishedPriceKey, type PublishedPriceDirectionMap } from "./storefront-price-direction";
 export type DocumentKind = "sheet" | "quote";
 export const FIXED_PROMOTION_PRICE_CONTRACT = "promotion-gross-v1";
 export type PriceSource = "store" | "grade" | "base" | "edited";
@@ -338,7 +338,7 @@ export function visibleDocumentLines(version: DocumentVersion, day = koreaDay())
   return { d, visible, currentStock };
 }
 
-export function documentOutput(version: DocumentVersion, day = koreaDay(), directions: ReadonlyMap<string, SalesPriceDirection> = new Map()) {
+export function documentOutput(version: DocumentVersion, day = koreaDay(), directions: PublishedPriceDirectionMap = new Map()) {
   const { d, visible, currentStock } = visibleDocumentLines(version, day);
   const expired = day > d.validUntil;
   return {
@@ -351,6 +351,7 @@ export function documentOutput(version: DocumentVersion, day = koreaDay(), direc
     validUntil: d.validUntil,
     version: version.version,
     publishedAt: version.publishedAt,
+    ...(directions.previousPublishedAt ? { previousPricePublishedAt: directions.previousPublishedAt } : {}),
     expired,
     theme: d.theme,
     kind: d.kind,
