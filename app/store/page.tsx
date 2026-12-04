@@ -200,6 +200,8 @@ export default async function StorePage({ searchParams }: {
   </div> : null;
   const receivedDocuments = Boolean(selected && view === "home" && !requestedDocument &&
     (fixture === "s4-documents" || isFeatureEnabled("STORE_RECEIVED_DOCUMENTS_HOME", selected.companyId) || relationHomeEnabled(selected.companyId)));
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const latestPriceSheet = selected?.documents.find(document => document.kind === "sheet" && document.validUntil >= today);
   const orderHref = selected?.documents.find(document => document.canOrder && document.href.startsWith("/store#"))?.href;
   const scheduleHref = orderHref ?? selected?.catalogHref;
   let cutoff: string | undefined, cutoffRemaining: string | undefined;
@@ -231,6 +233,7 @@ export default async function StorePage({ searchParams }: {
     deliveryPhotosEnabled={fixture === "s6-history" || Boolean(selected && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", selected.companyId))}
     menu={STORE_VIEWS.map(value => storeHref(value, selected))}
     orders={orders} historyError={historyError} historyDetails={historyDetails} paymentSummary={paymentSummary} paymentError={paymentError} documentView={documentView}
+    latestPriceSheet={latestPriceSheet ? { href: documentHref(latestPriceSheet), title: latestPriceSheet.title, validUntil: latestPriceSheet.validUntil } : undefined}
     homeOrder={homeSummaryEnabled && scheduleHref ? { error: historyError, href: scheduleHref.replace("/store#", "/store?view=order#"), cutoffRemaining,
       summary: storeHomeOrderSummary(orders, fixtureTomorrow) } : undefined}
     unifiedMobileShell={unifiedMobileShell} home={<>
@@ -240,7 +243,7 @@ export default async function StorePage({ searchParams }: {
       {selected && ReceivedDocuments ? <>
       <div className="md:hidden">{home}</div>
       <div className="hidden md:block">
-        <ReceivedDocuments account={selected} today={new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}
+        <ReceivedDocuments account={selected} today={today}
           industry={typeof params.industry === "string" ? params.industry : undefined} cutoff={cutoff}
           cartHref={orderHref?.replace("/store#", "/store?view=order#") ?? selected.catalogHref}
           industryHref={industry => industry ? `${homeHref}&industry=${encodeURIComponent(industry)}` : homeHref}
