@@ -75,15 +75,17 @@ for (const width of [1440, 1920, 390]) test(`FO-01 received product entry return
     await page.getByRole("button", { name: "격자형", exact: true }).click();
   }
   const products = page.getByRole("list", { name: "주문 품목" });
-  await products.getByRole("button", { name: "즐겨찾기 해제", exact: true }).click();
-  await expect(products.getByRole("button", { name: "즐겨찾기", exact: true })).toBeVisible();
-  await products.getByRole("button", { name: "즐겨찾기", exact: true }).click();
-  await expect(products.getByRole("button", { name: "즐겨찾기 해제", exact: true })).toBeVisible();
+  const favorite = products.getByRole("button", { name: "합성 미림 즐겨찾기", exact: true });
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "false");
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "합성 미림 수량 늘리기" }).click();
   for (const view of ["즐겨찾기", "자주 주문한 품목"]) {
     await page.getByRole("button", { name: view, exact: true }).click();
     await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
-    await expect(page.getByLabel("합성 미림 수량", { exact: true })).toHaveText("1");
+    await expect(page.getByLabel("합성 미림 수량", { exact: true })).toHaveValue("1");
   }
   const navigation = page.getByRole("navigation", { name: phone ? "매장 메뉴" : "주요 작업공간" });
   const home = navigation.getByRole(phone ? "button" : "link", { name: "홈", exact: true });

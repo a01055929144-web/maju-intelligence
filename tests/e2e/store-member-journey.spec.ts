@@ -129,7 +129,7 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   metrics.productDisplayMs = Math.round(performance.now() - productStarted);
   const quantityStarted = performance.now();
   await increase.click();
-  await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveText("1");
+  await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveValue("1");
   await expect(page.getByText(`확정된 품목 합계 ${unitPrice.toLocaleString("ko-KR")}원`, { exact: true })).toBeVisible();
   metrics.quantityTotalMs = Math.round(performance.now() - quantityStarted);
   const deliveryGuide = page.getByRole("region", { name: "배송 요일 설정 안내", exact: true });
@@ -148,7 +148,7 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   await refreshDelivery.click();
   await expect(refreshDelivery).toHaveCount(0);
   await expect(page.getByTestId("delivery-date")).toHaveText(`${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)})`);
-  await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveText("1");
+  await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveValue("1");
   expect(orderAttempts).toBe(0);
   await page.getByRole("button", { name: "후결제로 주문 신청", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "매장 구성원으로 로그인" })).toBeVisible();
@@ -173,7 +173,7 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   await expect(increase).toBeVisible();
   metrics.searchMs = Math.round(performance.now() - searchStarted);
 
-  await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveText("1");
+  await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveValue("1");
   await expect(page.getByText(`확정된 품목 합계 ${unitPrice.toLocaleString("ko-KR")}원`, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "후결제로 주문 신청", exact: true }).click();
   await expect(page.getByRole("button", { name: "저장 중", exact: true })).toBeDisabled();
@@ -203,7 +203,7 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   expect(Array.from(saved.values())[0]).toEqual(orderSnapshot);
   await page.screenshot({ path: info.outputPath(`first-order-history-${kind}-${role}-${width}.png`), fullPage: true });
   await page.getByRole("button", { name: "다시 담기", exact: true }).click();
-  await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveText("1");
+  await expect(page.getByLabel("합성 품목 수량", { exact: true })).toHaveValue("1");
   revoked = true;
   await page.getByRole("button", { name: "후결제로 주문 신청", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "구성원 권한이 변경" })).toBeVisible();

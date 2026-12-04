@@ -1,3 +1,5 @@
+import { hasOrderQuantityPrecision } from "./quantity-step";
+
 /** Customer-facing order rules. Dates without a time are always KST calendar dates. */
 export type MinimumOrderPolicy = "block" | "fee" | "notice";
 export type HolidayRule =
@@ -142,8 +144,7 @@ export function summarizeOrder(lines: readonly OrderLineInput[], policy: Deliver
   let tax = 0;
   let marketCount = 0;
   for (const line of lines) {
-    if (!Number.isFinite(line.quantity) || line.quantity <= 0 || line.quantity > 100000 ||
-      Math.round(line.quantity * 1000) !== line.quantity * 1000)
+    if (!hasOrderQuantityPrecision(line.quantity) || line.quantity <= 0 || line.quantity > 100000)
       throw new Error("수량을 확인해 주세요.");
     if (line.unitPrice === null) { marketCount += 1; continue; }
     if (!Number.isSafeInteger(line.unitPrice) || line.unitPrice < 0 || line.unitPrice > 1e12)

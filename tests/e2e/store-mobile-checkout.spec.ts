@@ -8,6 +8,53 @@ const productId = "50000000-0000-4000-8000-000000001757";
 const orderToken = productId + "." + "a".repeat(32) + "." + "b".repeat(64);
 const loginAccess = { enabled: true, companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: "20000000-0000-4000-8000-000000000001" };
 
+for (const width of [390, 1440]) test(`direct decimal quantity keeps the grid and cart total at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  const name = "합성 소수 수량 양파";
+  let writes = 0;
+  await page.route("**/api/storefront", route => {
+    if (route.request().method() !== "POST") { writes++; return route.abort(); }
+    return route.fulfill({ json: {
+      mobileOrderPages: true, mobileShellV2: true, quantityStepperEnabled: true,
+      store: { source: "document", title: "합성 소수 수량", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 배송지",
+        version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true,
+        nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05", notice: "", marketPriceNotice: "",
+        policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
+        lines: [{ key: productId + ":", productId, promotionId: null, name, category: "농산", brand: "", spec: "1kg", unit: "봉", badge: "",
+          taxType: "exempt", unitPrice: 1000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
+      orders: [], preferences: [], historyPage: 1, historyHasMore: false,
+    } });
+  });
+  await page.goto("/store?view=order#synthetic-decimal-quantity");
+  const products = width === 390 ? page.getByRole("list", { name: "주문 품목" }) : page.locator(".common-data-table");
+  const input = products.getByRole("textbox", { name: `${name} 수량`, exact: true });
+  await input.fill("1.001");
+  await input.blur();
+  await expect(input).toHaveValue("1.001");
+  await input.fill("1.0001");
+  await input.blur();
+  await expect(input).toHaveValue("1.001");
+  await expect(products.getByRole("alert")).toHaveText("수량은 소수 셋째 자리까지 입력해 주세요.");
+  if (width === 390) {
+    await expect(page.getByTestId("order-dock-summary")).toContainText("1품목 · 합계 1,001원");
+    await page.getByRole("button", { name: "장바구니", exact: true }).click();
+    const cart = page.getByRole("dialog", { name: "장바구니", exact: true });
+    await expect(cart.getByLabel(`${name} 수량`, { exact: true })).toHaveText("1.001");
+    await expect(cart).toContainText("1,001원");
+  } else {
+    const cart = page.getByRole("complementary", { name: "장바구니" });
+    await expect(cart.getByTestId("cart-line-amount")).toHaveText("1,000원 × 1.001 = 1,001원");
+    await page.getByRole("button", { name: "격자형", exact: true }).click();
+    await expect(page.getByRole("list", { name: "주문 품목" }).getByRole("textbox", { name: `${name} 수량`, exact: true })).toHaveValue("1.001");
+    await expect(cart.getByTestId("cart-line-amount")).toHaveText("1,000원 × 1.001 = 1,001원");
+    await page.getByRole("button", { name: "표형", exact: true }).click();
+    await expect(input).toHaveValue("1.001");
+    await expect(cart.getByTestId("cart-line-amount")).toHaveText("1,000원 × 1.001 = 1,001원");
+  }
+  expect(writes).toBe(0);
+  await page.screenshot({ path: info.outputPath(`decimal-quantity-cart-${width}.png`), fullPage: true });
+});
+
 async function openSharedOrder(page: Page, context: BrowserContext, token: string, productName: string, signIn: () => void) {
   const metrics = { scope: "synthetic-modern-checkout-mocked-api-oauth-and-activation", width: page.viewportSize()!.width, publicLinkMs: 0, loginMs: 0, productDisplayMs: 0, searchMs: 0, quantityTotalMs: 0 };
   let member = false, intents = 0;
