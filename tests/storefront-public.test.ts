@@ -62,6 +62,7 @@ describe("store link public response", () => {
           recentDispatchDate: null,
           salesPriceDirection: "up",
           previousUnitPrice: 1400,
+          priceEffectiveDate: "2026-11-20",
           purchaseCostDirection: "down",
           purchaseCost: 1200,
           marginPercent: 25,
@@ -78,6 +79,7 @@ describe("store link public response", () => {
     } as unknown as Parameters<typeof toPublicStorefront>[0];
     expect(toPublicStorefront(internal).lines[0].salesPriceDirection).toBe("up");
     expect(toPublicStorefront(internal).lines[0].previousUnitPrice).toBe(1400);
+    expect(toPublicStorefront(internal).lines[0].priceEffectiveDate).toBe("2026-11-20");
     expect(toPublicStorefront(internal).lines[0].documentKind).toBe("quote");
     Object.assign(internal, { documentKind: null });
     expect(toPublicStorefront(internal).lines[0]).not.toHaveProperty("documentKind");
