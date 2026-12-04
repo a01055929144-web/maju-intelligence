@@ -337,6 +337,7 @@ export async function readStorefront(
     customerId: customer.id,
     documentVersionId: version.id,
     version: version.version,
+    publishedAt: version.published_at,
     title: version.content.title,
     companyName: version.content.companyName,
     footer: version.content.footer,

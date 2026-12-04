@@ -42,8 +42,8 @@ it("rejects disabled, unrelated store, and out-of-scope document reads", async (
   expect(mock.share).not.toHaveBeenCalled();
 });
 
-it("uses only verified order-link prices and filters by spec", async () => {
-  mock.store.mockResolvedValue({ companyId, customerId, companyName: "합성 공급사", priceAvailable: true, lines: [
+it("uses only verified order-link prices and returns its stored publication time", async () => {
+  mock.store.mockResolvedValue({ companyId, customerId, companyName: "합성 공급사", publishedAt: "2026-12-03T15:00:00.000Z", priceAvailable: true, lines: [
     { key: "1", name: "양파", category: "농산 > 채소", spec: "10kg", unit: "박스", unitPrice: 11000, cost: 4000 },
     { key: "2", name: "대파", spec: "1kg", unit: "단", unitPrice: 2000 },
   ] });
@@ -51,7 +51,7 @@ it("uses only verified order-link prices and filters by spec", async () => {
   expect(result.status).toBe(200);
   expect(mock.store).toHaveBeenCalledExactlyOnceWith("link.secret");
   expect(await result.json()).toEqual({ rows: [{ id: "1", name: "양파", category: "농산 > 채소", spec: "10kg", unit: "박스", price: 11000, recent: null, source: "sheet" }],
-    hasMore: false, supplierName: "합성 공급사", industry: "식자재", source: "sheet" });
+    hasMore: false, supplierName: "합성 공급사", industry: "식자재", publishedAt: "2026-12-03T15:00:00.000Z", source: "sheet" });
 });
 
 it("finds an issued price row by its verified category", async () => {
@@ -77,11 +77,11 @@ it("keeps recent dispatch separate from the price and within the selected accoun
     rows: [{ category: "농산 > 채소", price: null, recent: { price: 9800, date: "2026-11-12" }, source: "catalog" }] });
 });
 
-it("uses the verified public quote projection and suppresses expired prices", async () => {
-  mock.share.mockResolvedValue({ document: { expired: true, companyName: "합성 견적 공급사", industry: "외식", lines: [{ displayName: "합성 품목", spec: "", unit: "", price: 1000 }] } });
+it("uses the verified public quote projection with its stored publication time", async () => {
+  mock.share.mockResolvedValue({ document: { expired: true, companyName: "합성 견적 공급사", industry: "외식", publishedAt: "2026-12-02T00:00:00.000Z", lines: [{ displayName: "합성 품목", spec: "", unit: "", price: 1000 }] } });
   const result = await request({ kind: "quote", document: "shared-quote" });
   expect(mock.share).toHaveBeenCalledWith("quote.secret", `store-price-search:${storeAccountId}`);
-  expect(await result.json()).toMatchObject({ supplierName: "합성 견적 공급사", industry: "외식", source: "quote",
+  expect(await result.json()).toMatchObject({ supplierName: "합성 견적 공급사", industry: "외식", publishedAt: "2026-12-02T00:00:00.000Z", source: "quote",
     rows: [{ price: null, source: "quote" }] });
 });
 
