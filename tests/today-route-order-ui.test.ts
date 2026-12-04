@@ -21,6 +21,7 @@ describe("route order UI boundaries", () => {
     expect(mobilePage).toContain('orderCompletionEnabled={isFeatureEnabled("STAGE_D_ORDER_COMPLETION", session.companyId)}');
     expect(mobilePage).toContain("orderIds={selectedStop.orderIds || []}");
     expect(mobilePage).toContain("orderRevisions={selectedStop.orderRevisions || {}}");
+    expect(mobilePage).toContain("geofenceRadiusM={companySettings.fieldGeofenceRadiusM}");
     expect(proofPanel).toContain('fetchWithTimeout("/api/routes/delivery-completions"');
     expect(proofPanel).toContain('orderCompletionEnabled && deliveryStatus === "arrived"');
     expect(proofPanel).toContain("completionEventId: progress.completionEventId");
