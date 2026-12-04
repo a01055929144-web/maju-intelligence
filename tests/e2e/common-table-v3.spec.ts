@@ -26,7 +26,8 @@ test("common table: select + number columns, boundary drag keeps layout, selecte
   await expect(table.locator("tbody tr").first()).toBeVisible();
   await expect(page.getByRole("group", { name: "줄 높이" })).toHaveCount(0);
   await expect(table.locator("tbody tr").first()).toHaveClass(/\bh-8\b/);
-  expect(await table.locator("tbody td[data-col]").first().evaluate(el => getComputedStyle(el).paddingTop)).toBe("4px");
+  const rootSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  expect(await table.locator("tbody td[data-col]").first().evaluate(el => parseFloat(getComputedStyle(el).paddingTop))).toBeCloseTo(rootSize / 4, 2);
   await expect(table.locator("thead th").nth(1)).toHaveText("번호");
   await expect(table.locator("tbody tr").first().locator("td").nth(1)).toHaveText("1");
 
@@ -79,12 +80,12 @@ test("common table: compact virtual rows and spacer heights ignore a saved norma
   await expect(table.locator('tbody tr[aria-hidden="true"]')).toHaveCount(1);
   await expect.poll(() => rendered.count()).toBeLessThan(600);
   await expect(rendered.first()).toBeVisible();
-  expect(await rendered.first().evaluate(el => el.getBoundingClientRect().height)).toBe(32);
+  const rootSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  expect(await rendered.first().evaluate(el => el.getBoundingClientRect().height)).toBeCloseTo(rootSize * 2, 1);
   const spacer = await table.evaluate(el => ({
-    lastIndex: Number(el.querySelector("tbody tr[aria-rowindex]:last-of-type")?.getAttribute("aria-rowindex")
-      ?? Array.from(el.querySelectorAll("tbody tr[aria-rowindex]")).at(-1)?.getAttribute("aria-rowindex")),
+    lastIndex: Number(Array.from(el.querySelectorAll("tbody tr[aria-rowindex]")).at(-1)?.getAttribute("aria-rowindex")),
     height: (el.querySelector('tbody tr[aria-hidden="true"]') as HTMLElement).style.height,
   }));
-  expect(spacer.height).toBe(`${(601 - spacer.lastIndex) * 32}px`);
+  expect(spacer.height).toBe(`${(601 - spacer.lastIndex) * 2}rem`);
   await expect(page.getByRole("group", { name: "줄 높이" })).toHaveCount(0);
 });
