@@ -23,6 +23,26 @@ async function seedQueuedCompletion(page: Page, companyId: string, id: string) {
   }), { companyId, id });
 }
 
+async function seedMalformedQueuedCompletion(page: Page, id: string) {
+  await page.evaluate((queuedId) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open("maju-offline-queue", 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const database = open.result;
+      const transaction = database.transaction("requests", "readwrite");
+      transaction.onerror = () => reject(transaction.error);
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.objectStore("requests").put({
+        createdAt: "2026-12-01T00:00:00.000Z",
+        id: queuedId,
+        idempotencyKey: queuedId,
+        kind: "delivery_completion",
+        payload: null
+      });
+    };
+  }), id);
+}
+
 test("기사 새 틀: 배송 완료 버튼 → 사진 → 자동 저장, 문제 배송은 자동 저장 안 함", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
@@ -256,6 +276,23 @@ test("기사 새 틀: 영구 오류를 제거해도 일시 실패가 남으면 �
   await expect(page.getByText("전송 대기 건을 다시 확인해 주세요. 주문 정보가 바뀌었습니다. 전송 대기 1건이 남았습니다. 다시 시도해 주세요.", { exact: true })).toBeVisible();
   await expect(page.getByText("전송 대기 1건", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "대기 전송 다시 시도" })).toBeVisible();
+});
+
+test("기사 새 틀: 손상된 대기 항목이 정상 배송 재전송을 막지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  const calls: string[] = [];
+  await page.route("**/api/routes/delivery-completions", (route) => {
+    calls.push((route.request().postDataJSON() as { idempotencyKey: string }).idempotencyKey);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  await seedMalformedQueuedCompletion(page, "malformed-completion");
+  await seedQueuedCompletion(page, "00000000-0000-4000-8000-000000000001", "valid-completion");
+
+  await page.reload();
+  await expect.poll(() => calls).toEqual(["valid-completion"]);
+  await expect(page.getByText("전송 대기 1건", { exact: true })).toHaveCount(0);
 });
 
 test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장되고 서버에 absent 로 간다", async ({ page }) => {

@@ -206,7 +206,7 @@ export function MobileDeliveryProofPanel({
   const deliveryNotes = useMemo(() => notes.filter((item) => item.noteType === "delivery" || item.noteType === "delivery_message"), [notes]);
 
   async function refreshOfflineQueue(flush = false, reconnected = false, initialAutomaticRetry = false, reportStorageError = false) {
-    const matchesCompany = (item: OfflineQueueItem<QueuedDeliveryCompletion>) => item.payload.body.companyId === companyId;
+    const matchesCompany = (item: OfflineQueueItem<QueuedDeliveryCompletion>) => item.payload?.body?.companyId === companyId;
     const readQueue = () => listOfflineRequests<QueuedDeliveryCompletion>("delivery_completion", matchesCompany)
       .catch((error) => { if (reportStorageError) throw error; return []; });
     const items = await readQueue();
