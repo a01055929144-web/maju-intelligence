@@ -69,7 +69,7 @@ for (const width of [1440, 390]) test(`매출처 기본 화면: 상호 클릭 �
   const id2 = "10000000-0000-4000-8000-000000000002";
   await page.route(/\/api\/customers\/[^/]+\/order-status/, (route) => route.fulfill({ json: {
     orderable: false, headline: "상세 주소 없음", message: "점주가 배송 정보를 넣어야 배송됩니다.",
-    deliveryInfo: { missing: [{ key: "addressDetail", label: "상세 주소" }, { key: "deliveryContactPhone", label: "배송 연락처" }], passwordSet: true }
+    deliveryInfo: { missing: [{ key: "baseAddress", label: "배송 주소" }, { key: "addressDetail", label: "상세 주소" }, { key: "deliveryContactPhone", label: "배송 연락처" }], passwordSet: true }
   } }));
   const base = { address: "서울 가짜구 가짜로 1", deliveryKm: 3, grade: "B", industry: "한식", lastOrderDays: 2, memoCount: 1, visitCount: 3, monthlyRevenue: 120, region: "서울", phone: "01000000000" };
   await page.route(/\/api\/customers(\?|$)/, (route) => route.fulfill({ json: { source: "supabase", truncated: false, customers: [
@@ -82,7 +82,9 @@ for (const width of [1440, 390]) test(`매출처 기본 화면: 상호 클릭 �
   await list.getByRole("button", { name: /^합성거래처 02/ }).first().click();
   await expect(detail).toContainText("합성거래처 02");
   await expect(detail.getByTestId("order-status-headline")).toContainText("상세 주소 없음");
-  await expect(detail.getByTestId("order-status-delivery-info")).toContainText("빠진 항목: 상세 주소, 배송 연락처");
+  await expect(detail.getByTestId("order-status-delivery-info")).toContainText("빠진 항목: 배송 주소, 상세 주소, 배송 연락처");
+  await expect(detail.getByTestId("order-status-address-guide")).toContainText("기본정보의 주소는 지도·표시용");
+  await expect(detail.getByRole("link", { name: "매장 배송지 주소 확인·수정" })).toHaveAttribute("href", "/store#store-address-management");
   await expect(detail.getByTestId("order-status-password")).toHaveText("출입 비밀번호: 있음");
   await expect(detail.getByTestId("order-status-headline")).toBeInViewport(); // 좁은 화면에서도 누르면 상세로 내려간다
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
