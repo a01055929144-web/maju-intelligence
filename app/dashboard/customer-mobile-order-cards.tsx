@@ -26,6 +26,7 @@ function dateRange() {
 export function CustomerMobileOrderCards() {
   const [orders, setOrders] = useState<MobileOrder[] | null>(null);
   const [notificationCount, setNotificationCount] = useState(0);
+  const [notificationLabel, setNotificationLabel] = useState("새 주문 알림");
   const [selected, setSelected] = useState<MobileOrder | null>(null);
 
   useEffect(() => {
@@ -38,7 +39,11 @@ export function CustomerMobileOrderCards() {
       .catch(() => { if (!controller.signal.aborted) setOrders([]); });
     void fetch("/api/customer/order-notification-count?includeOrders=1", { cache: "no-store", signal: controller.signal })
       .then(async (response) => response.ok ? response.json() : Promise.reject())
-      .then((payload: { count?: number }) => setNotificationCount(Math.max(0, Number(payload.count) || 0)))
+      .then((payload: { count?: number; orders?: Array<{ notificationType?: string }> }) => {
+        setNotificationCount(Math.max(0, Number(payload.count) || 0));
+        const types = new Set((payload.orders ?? []).map(item => item.notificationType));
+        setNotificationLabel(types.has("order_changed") ? types.has("new_order") ? "새 주문·변경 알림" : "주문 변경 알림" : "새 주문 알림");
+      })
       .catch(() => undefined);
     return () => controller.abort();
   }, []);
@@ -47,7 +52,7 @@ export function CustomerMobileOrderCards() {
   if (!orders.length) return notificationCount ? <section aria-labelledby="mobile-orders-title" className="mx-4 mt-4 lg:hidden">
     <h2 className="text-lg font-black" id="mobile-orders-title">확인할 주문</h2>
     <Link className="mt-3 flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4" href="/orders">
-      <strong className="text-sm text-slate-950">새 주문 알림</strong><span className="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-xs font-black text-emerald-800">{notificationCount}건</span>
+      <strong className="text-sm text-slate-950">{notificationLabel}</strong><span className="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-xs font-black text-emerald-800">{notificationCount}건</span>
     </Link>
   </section> : null;
   return (
