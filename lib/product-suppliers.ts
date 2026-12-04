@@ -17,6 +17,7 @@ export type ProductSupplierDirectory = {
 export type ProductSupplierSummary = {
   address?: string;
   addressDetail?: string;
+  businessLicenseFileUrl?: string;
   businessNumber?: string;
   contactEmail?: string;
   contactName?: string;
@@ -79,6 +80,7 @@ type ProductSupplierRow = {
   address: string | null;
   address_detail: string | null;
   business_number: string | null;
+  business_license_file_url: string | null;
   contact_email: string | null;
   contact_name: string | null;
   contact_phone: string | null;
@@ -96,6 +98,7 @@ function toSupplierProfile(row: ProductSupplierRow) {
     address: row.address || undefined,
     addressDetail: row.address_detail || undefined,
     businessNumber: row.business_number || undefined,
+    businessLicenseFileUrl: row.business_license_file_url || undefined,
     contactEmail: row.contact_email || undefined,
     contactName: row.contact_name || undefined,
     contactPhone: row.contact_phone || undefined,
@@ -128,7 +131,7 @@ export async function saveProductSupplierProfile(
   try {
     const rows = await supabaseRequest<ProductSupplierRow[]>(
       `product_suppliers?company_id=eq.${enc(companyId)}&id=eq.${enc(supplierId)}`
-        + "&select=id,name,is_active,address,address_detail,business_number,representative_name,contact_name,contact_phone,contact_email,payment_terms,memo,tax_invoice_email",
+        + "&select=id,name,is_active,address,address_detail,business_number,business_license_file_url,representative_name,contact_name,contact_phone,contact_email,payment_terms,memo,tax_invoice_email",
       {
         body: JSON.stringify(profile),
         headers: { Prefer: "return=representation" },
@@ -148,7 +151,7 @@ export async function saveProductSupplierProfile(
 export async function listProductSupplierDirectory(companyId: string): Promise<ProductSupplierDirectory> {
   const [supplierRows, productRows, matchRows, catalogRows, historyRows, importRows] = await Promise.all([
     supabaseRequest<ProductSupplierRow[]>(
-      "product_suppliers?select=id,name,is_active,address,address_detail,business_number,representative_name,"
+      "product_suppliers?select=id,name,is_active,address,address_detail,business_number,business_license_file_url,representative_name,"
         + "contact_name,contact_phone,contact_email,payment_terms,memo,tax_invoice_email"
         + `&company_id=eq.${enc(companyId)}&order=name`
     ),
