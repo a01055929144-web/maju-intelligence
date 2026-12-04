@@ -587,7 +587,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       const list = groups.get(name) || [];
       list.push(row); groups.set(name, list);
     }
-    const catalogMapping: CatalogMapping = { productName: "상품명", spec: "규격", unit: "단위", cost: "매입가", productCode: "기본코드", quantity: "수량", supplyAmount: "공급가액", vat: "부가세" };
+    const catalogMapping: CatalogMapping = { productName: "상품명", spec: "규격", unit: "단위", cost: "매입가", productCode: "기본코드", date: "일자", quantity: "수량", supplyAmount: "공급가액", vat: "부가세" };
     for (const [supplierName, items] of Array.from(groups.entries())) {
       // Registration may reuse an explicit, unambiguous unit for the same ERP identity.
       // Original receipt units and callback keys stay untouched, including blank cells.
@@ -604,7 +604,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         const unit = row.rawName ? row.fileUnit : row.unit;
         const tax = catalogTaxEvidence(row.taxType!);
         return { 상품명: row.rawName || row.name, 규격: row.rawName ? row.fileSpec : row.spec,
-          단위: unit || (known?.size === 1 ? Array.from(known)[0] : ""), 매입가: row.cost, 기본코드: row.code, 수량: row.quantity ?? "",
+          단위: unit || (known?.size === 1 ? Array.from(known)[0] : ""), 매입가: row.cost, 기본코드: row.code, 일자: row.purchaseDate, 수량: row.quantity ?? "",
           공급가액: tax.supplyAmount, 부가세: tax.vat };
       });
       const preview = buildCatalogPreview(raw, catalogMapping, supplierName);
