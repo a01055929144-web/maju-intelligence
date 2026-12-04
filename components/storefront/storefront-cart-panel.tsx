@@ -38,7 +38,7 @@ export function StorefrontCartLines<T extends CartPanelLine>({ lines, quantities
       <span className="flex shrink-0 items-center gap-1"><QuantityStepButton aria-label={`${line.name} 장바구니 수량 덜기`} className="rounded" disabled={busy} onStep={() => onStep(line, -1)} repeatEnabled={stepperEnabled} variant="outline">−</QuantityStepButton>
         <span aria-label={`${line.name} 장바구니 수량`} className="min-w-8 text-center font-semibold">{quantity}</span>
         <QuantityStepButton aria-label={`${line.name} 장바구니 수량 더하기`} className="rounded" disabled={busy || cutoffPassed(line)} onStep={() => onStep(line, 1)} repeatEnabled={stepperEnabled} variant="outline">＋</QuantityStepButton>
-        <button aria-label={`${line.name} 장바구니에서 빼기`} className="grid min-h-11 min-w-11 place-items-center rounded border text-rose-700 disabled:opacity-50" disabled={busy} onClick={() => onRemove(line)} type="button"><Trash2 aria-hidden="true" className="h-4 w-4" /></button></span>
+        <button aria-label={`${line.name} 장바구니에서 빼기`} className="grid min-h-[44px] min-w-[44px] place-items-center rounded border text-rose-700 disabled:opacity-50" disabled={busy} onClick={() => onRemove(line)} type="button"><Trash2 aria-hidden="true" className="h-4 w-4" /></button></span>
     </li>;
   })}</ul>;
 }
