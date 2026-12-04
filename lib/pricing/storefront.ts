@@ -385,6 +385,7 @@ export async function readStorefront(
           brand: line.brand,
           spec: line.spec,
           salesPriceDirection: !matchingContract && !market ? priceDirections.get(publishedPriceKey(line)) ?? null : null,
+          previousUnitPrice: !matchingContract && !market ? priceDirections.previousPrices?.get(publishedPriceKey(line)) ?? null : null,
           unit: line.unit,
           badge: line.badge,
           startsOn: line.startsOn,

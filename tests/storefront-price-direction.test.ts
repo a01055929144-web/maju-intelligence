@@ -58,6 +58,7 @@ it("pins company and document, returning the latest earlier publication date", a
   const current = { document_id: "doc", version: 3, content: document(1100) };
   const result = await readPublishedPriceDirections("company", true, current);
   expect(result.get(publishedPriceKey(line))).toBe("up");
+  expect(result.previousPrices?.get(publishedPriceKey(line))).toBe(1000);
   expect(result.previousPublishedAt).toBe("2026-11-27T03:00:00.000Z");
   expect(db).toHaveBeenCalledWith("pricing_document_versions?company_id=eq.company&document_id=eq.doc&version=lt.3&published_at=not.is.null&select=version,published_at,content&order=version.desc&limit=1");
   db.mockResolvedValue([{ version: 1, published_at: "2026-11-26T03:00:00.000Z", content: document(500) }]);
