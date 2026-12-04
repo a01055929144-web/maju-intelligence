@@ -8,6 +8,7 @@ import { SalesPartnerPanel } from "@/components/customers/sales-partner-panels";
 import { PartnerDirectory } from "@/components/partners/partner-directory";
 import { PartnerProfileForm, type PartnerProfileValue } from "@/components/partners/partner-profile-form";
 import type { PartnerRow } from "@/domains/partner/directory";
+import { RELATIONSHIP_TERMINATED } from "@/domains/customer/relationship-filter";
 
 // CC-73: 매출처(거래처) 화면을 공용 거래처 틀(PartnerDirectory)에 올린 어댑터. 기존 원장·기록 화면은 지우지 않고 틀의 탭에서 이어 준다(Strangler).
 export type SalesPartnerSource = {
@@ -25,6 +26,7 @@ export type SalesPartnerSource = {
   readonly phone?: string;
   readonly region: string;
   readonly representativeName?: string;
+  readonly relationshipStatus?: string;
   readonly businessName?: string;
   readonly subBusinessNumber?: string;
   readonly taxInvoiceEmail?: string;
@@ -60,6 +62,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, partnerPagesV
         setSavedById((current) => ({ ...current, [row.id]: saved }));
       }} value={{
         displayName: row.displayName,
+        isActive: row.source.relationshipStatus !== RELATIONSHIP_TERMINATED,
         businessNumber: row.businessNumber,
         representativeName: row.representativeName,
         address: row.source.address,
