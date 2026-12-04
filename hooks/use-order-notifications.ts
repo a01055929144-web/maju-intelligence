@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ORDER_LIVE_ALERT_PREFERENCES_EVENT, readOrderLiveAlertPreferences, saveOrderLiveAlertPreferences, type OrderLiveAlertPreferences } from "@/lib/order-live-alert-preferences";
 
 export function useOrderNotifications(scope: string, liveEnabled: boolean, title: string) {
   const [value, setValue] = useState<{ scope: string; count: number | "unavailable"; hasNewOrders: boolean; hasOrderChanges: boolean }>({ scope: "", count: 0, hasNewOrders: false, hasOrderChanges: false });
@@ -13,11 +14,33 @@ export function useOrderNotifications(scope: string, liveEnabled: boolean, title
   options.current = { sound, browser };
 
   useEffect(() => {
-    // Sound always needs a fresh user gesture after opening a page.
-    setPreferences({ scope, sound: false, browser: false });
+    setPreferences({ scope, ...readOrderLiveAlertPreferences(scope) });
     setError("");
     return () => { void audio.current?.close().catch(() => undefined); audio.current = null; };
   }, [scope, liveEnabled]);
+
+  useEffect(() => {
+    const apply = async (next: OrderLiveAlertPreferences) => {
+      setPreferences({ scope, ...next });
+      if (!next.sound) await audio.current?.suspend();
+      else try {
+        if (!audio.current) audio.current = new AudioContext();
+        await audio.current.resume();
+      } catch { setError("소리를 켜지 못했습니다. 브라우저 소리 설정을 확인해 주세요."); }
+    };
+    const sync = (event: Event) => {
+      const detail = (event as CustomEvent<{ preferences: OrderLiveAlertPreferences; scope: string }>).detail;
+      if (detail?.scope === scope) void apply(detail.preferences);
+    };
+    window.addEventListener(ORDER_LIVE_ALERT_PREFERENCES_EVENT, sync);
+    const saved = readOrderLiveAlertPreferences(scope);
+    const resumeSavedSound = () => void apply(saved);
+    if (saved.sound) window.addEventListener("pointerdown", resumeSavedSound, { once: true });
+    return () => {
+      window.removeEventListener(ORDER_LIVE_ALERT_PREFERENCES_EVENT, sync);
+      window.removeEventListener("pointerdown", resumeSavedSound);
+    };
+  }, [scope]);
 
   useEffect(() => {
     if (!scope) return;
@@ -85,21 +108,21 @@ export function useOrderNotifications(scope: string, liveEnabled: boolean, title
 
   async function toggleSound() {
     setError("");
-    if (sound) { await audio.current?.suspend(); setPreferences(current => ({ ...current, scope, sound: false })); return; }
+    if (sound) { saveOrderLiveAlertPreferences(scope, { browser, sound: false }); return; }
     try {
       if (!audio.current) audio.current = new AudioContext();
       await audio.current.resume();
-      setPreferences(current => ({ ...current, scope, sound: true }));
+      saveOrderLiveAlertPreferences(scope, { browser, sound: true });
     } catch { setError("소리를 켜지 못했습니다. 브라우저 소리 설정을 확인해 주세요."); }
   }
   async function toggleBrowser() {
     setError("");
-    if (browser) { setPreferences(current => ({ ...current, scope, browser: false })); return; }
+    if (browser) { saveOrderLiveAlertPreferences(scope, { browser: false, sound }); return; }
     try {
       if (!("Notification" in window)) throw new Error("unsupported");
       const permission = await Notification.requestPermission();
       if (permission !== "granted") throw new Error("permission_denied");
-      setPreferences(current => ({ ...current, scope, browser: true }));
+      saveOrderLiveAlertPreferences(scope, { browser: true, sound });
     } catch { setError("브라우저 알림을 허용해 주세요. 이 페이지를 연 동안 새 주문을 알려드립니다."); }
   }
   return { count, hasNewOrders: value.hasNewOrders, hasOrderChanges: value.hasOrderChanges, sound, browser, error, toggleSound, toggleBrowser };
