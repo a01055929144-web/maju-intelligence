@@ -27,6 +27,7 @@ describe("route order UI boundaries", () => {
     expect(proofPanel).toContain("idempotencyKey: progress.completionEventId");
     expect(proofPanel).toContain("completedAt: progress.completedAt");
     expect(proofPanel).toContain("같은 버튼을 다시 누르면 저장된 사진과 메모는 재사용합니다");
+    expect(proofPanel).toContain("위치 정확도 낮음 · ${location.accuracy}m · 확인 필요");
     expect(proofPanel).toContain("router.refresh()");
   });
 });

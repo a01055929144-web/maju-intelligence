@@ -849,7 +849,9 @@ export function MobileDeliveryProofPanel({
       </details>
       <p className="mobile-accent mt-2 flex items-center gap-1.5 text-[11px] font-bold">
         <MapPin className="h-3 w-3 shrink-0" />
-        {locationStatus === "granted" && location
+        {locationStatus === "granted" && location && geo.status === "unknown" && geo.reason === "inaccurate"
+          ? `위치 정확도 낮음 · ${location.accuracy}m · 확인 필요`
+          : locationStatus === "granted" && location
           ? `위치 준비됨 · ${location.accuracy}m`
           : locationStatus === "loading"
             ? "위치 확인 중..."
