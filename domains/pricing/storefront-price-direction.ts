@@ -1,6 +1,7 @@
 import type { DocumentContent, PrintLine } from "./document";
 
 export type SalesPriceDirection = "up" | "down" | "flat";
+export type PublishedPriceDirectionMap = ReadonlyMap<string, SalesPriceDirection> & { previousPublishedAt?: string };
 export function publicSalesPriceDirection(value: unknown): SalesPriceDirection | null {
   return value === "up" || value === "down" || value === "flat" ? value : null;
 }
