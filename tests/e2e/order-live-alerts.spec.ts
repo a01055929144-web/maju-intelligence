@@ -28,7 +28,7 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   await page.route("**/api/customer/me", route => route.fulfill({ json: {
     features: { pricing: true, storeOrdering: true, orderLiveUpdates: true },
-    session: { companyId: "synthetic-company", userId: "synthetic-owner", workspaceRole: "owner" },
+    session: { companyId: "00000000-0000-4000-8000-000000000001", email: "ci-owner@example.test", workspaceRole: "owner" },
   } }));
   let count = 1, reads = 0, event = 1;
   await page.route("**/api/customer/order-notification-count*", route => { reads++; return route.fulfill({ json: { count, orders: Array.from({ length: Math.min(count, 5) }, (_, index) => ({ id: "synthetic-" + index, notificationType: "new_order", subject: "합성 매장 " + (index + 1), createdAt: "2026-11-30T00:00:00Z" })), liveUpdates: true, eventKey: String(event).padStart(64, "0") } }); });
@@ -90,7 +90,7 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await expect(page.getByRole("region", { name: "회사 알림", exact: true })).toContainText("새 주문 조회 실패");
   await page.route("**/api/customer/me", route => route.fulfill({ json: {
     features: { pricing: true, storeOrdering: true, orderLiveUpdates: false },
-    session: { companyId: "synthetic-company", userId: "synthetic-owner", workspaceRole: "owner" },
+    session: { companyId: "00000000-0000-4000-8000-000000000001", email: "ci-owner@example.test", workspaceRole: "owner" },
   } }));
   await page.goto("/orders");
   await expect(page.getByRole("button", { name: /주문 소리/ })).toHaveCount(0);
