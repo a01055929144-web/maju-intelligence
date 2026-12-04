@@ -369,6 +369,12 @@ for (const width of [1440, 390]) {
 test("S-4 desktop opens received documents with industry filters and expiry", async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/store?fixture=s4-documents");
+  const latest = page.getByTestId("store-latest-price-sheet");
+  await expect(latest).toContainText("합성 가 매장");
+  await expect(latest).toContainText("합성 농산 단가표");
+  await expect(latest).toContainText("유효기간");
+  await expect(latest).not.toContainText("합성 기간 지난 단가표");
+  await expect(latest.getByRole("link", { name: "단가표 열기" })).toHaveAttribute("href", /document=issued-synthetic-s4-valid/);
   await expect(page.getByRole("heading", { name: "받은 단가표", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "합성 농산 단가표", exact: true })).toBeVisible();
   await expect(page.getByText(/8개 품목/)).toBeVisible();
@@ -389,6 +395,12 @@ test("S-4 desktop opens received documents with industry filters and expiry", as
 test("S-4 leaves the mobile member home available", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/store?fixture=s4-documents");
+  const latest = page.getByTestId("store-latest-price-sheet");
+  await expect(latest).toContainText("합성 가 매장");
+  await expect(latest).toContainText("합성 농산 단가표");
+  await expect(latest).toContainText("유효기간");
+  await expect(latest).not.toContainText("합성 기간 지난 단가표");
+  await expect(latest.getByRole("link", { name: "단가표 열기" })).toHaveAttribute("href", /document=issued-synthetic-s4-valid/);
   await expect(page.getByRole("heading", { name: "받은 단가표", exact: true })).toBeHidden();
   await expect(page.getByRole("heading", { name: "견적서·단가표와 주문" })).toBeVisible();
   await expect(page.getByText(/1일 후 만료 · .*부터 끝납니다/).first()).toBeVisible();
