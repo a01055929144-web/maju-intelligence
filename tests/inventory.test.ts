@@ -25,13 +25,12 @@ describe("inventory data access", () => {
       { product_catalog_id: "zero", on_hand_quantity: 0 },
       { product_catalog_id: "positive", on_hand_quantity: 17 },
     ];
-    supabaseRequest.mockImplementation(async (path: string) => {
-      if (!path.startsWith("inventory_balances?")) return [];
+    supabaseRequest.mockImplementationOnce(async (path: string) => {
       const quantityFilter = new URLSearchParams(path.split("?")[1]).get("on_hand_quantity");
       if (quantityFilter === "gt.0") return balances.filter((row) => row.on_hand_quantity > 0);
       if (quantityFilter === "neq.0") return balances.filter((row) => row.on_hand_quantity !== 0);
       throw new Error(`Unexpected stock filter: ${quantityFilter}`);
-    });
+    }).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
 
     const result = await listInventory("company-1", { filter: "in_stock" });
     expect(result.items.map(({ id, onHand }) => [id, onHand])).toEqual([["positive", 17]]);
