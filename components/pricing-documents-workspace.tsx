@@ -879,7 +879,7 @@ export function PricingDocumentsWorkspace({
                           onAddPromotion={(p) => void task(() => addPromotion(p))}
                           onAddPromotions={(list) => void task(() => addPromotions(list))}
                           onOpenLibrary={setPromotionBasketKind}
-                          onRefreshPromotions={() => void task(loadLibrary)}
+                          onRefreshPromotions={() => void task(async () => { await loadLibrary(); })}
                           promotions={promotions.filter((p) => koreaDay() >= p.startsOn && koreaDay() <= p.endsOn && p.stock !== 0 && (draft.content.kind === "quote" || p.allowSheet))}
                         />
                       ) : null}
