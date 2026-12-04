@@ -317,8 +317,12 @@ test("excluded history row opens the existing file input at 390px", async ({ pag
   await page.setViewportSize({ width: 390, height: 900 });
   await purchaseUpload(page, { historyOnlyDefault: true });
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nUNKNOWN,연결 없는 합성 상품,1kg,봉,2026-11-20,800\n");
-  await page.getByLabel("이력만 저장", { exact: true }).check();
-  await page.getByRole("button", { name: /^② 열 정렬/ }).click();
+  const historyOnly = page.getByLabel("이력만 저장", { exact: true });
+  await historyOnly.check();
+  await expect(historyOnly).toBeChecked();
+  const align = page.getByRole("button", { name: "② 열 정렬 (이력만 저장)", exact: true });
+  await expect(align).toBeVisible();
+  await align.click();
   await expect(page.getByText("연결되지 않은 원문 1행 제외", { exact: false })).toBeVisible();
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "원본 수정 후 다시 올리기", exact: true }).click();
