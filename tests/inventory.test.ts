@@ -19,6 +19,24 @@ describe("inventory data access", () => {
     expect(path).not.toContain("limit=5000");
   });
 
+  it("lists only positive balances under the in-stock filter", async () => {
+    const balances = [
+      { product_catalog_id: "negative", on_hand_quantity: -3 },
+      { product_catalog_id: "zero", on_hand_quantity: 0 },
+      { product_catalog_id: "positive", on_hand_quantity: 17 },
+    ];
+    supabaseRequest.mockImplementation(async (path: string) => {
+      if (!path.startsWith("inventory_balances?")) return [];
+      const quantityFilter = new URLSearchParams(path.split("?")[1]).get("on_hand_quantity");
+      if (quantityFilter === "gt.0") return balances.filter((row) => row.on_hand_quantity > 0);
+      if (quantityFilter === "neq.0") return balances.filter((row) => row.on_hand_quantity !== 0);
+      throw new Error(`Unexpected stock filter: ${quantityFilter}`);
+    });
+
+    const result = await listInventory("company-1", { filter: "in_stock" });
+    expect(result.items.map(({ id, onHand }) => [id, onHand])).toEqual([["positive", 17]]);
+  });
+
   it("preserves source document IDs only from company-scoped movements", async () => {
     supabaseRequest.mockResolvedValueOnce([
       { id: "sale-move", movement_type: "sale_out", source_document_id: "sale-id", business_documents: { partner_name_snapshot: "합성 매장" } },
