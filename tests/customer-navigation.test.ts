@@ -50,6 +50,7 @@ describe("customer navigation", () => {
     const pricing = getCustomerNavigationGroups(false, "owner", true, false);
     const hrefs = flattenCustomerNavigationItems(pricing).map((item) => item.href);
     expect(hrefs).toContain("/revenue/pricing/documents");
+    expect(hrefs).toContain("/revenue/pricing/promotions");
     expect(hrefs).toContain("/revenue/pricing");
     expect(hrefs).toContain("/revenue/products");
     expect(hrefs).not.toContain("/revenue/pricing/links");
@@ -62,6 +63,15 @@ describe("customer navigation", () => {
     expect(enabled.find((group) => group.label === "ERP")?.items[0].label).toBe("상품관리");
     expect(getCustomerNavigationGroups(false, "driver", true, true).map((group) => group.label)).not.toContain("주문");
     expect(getCustomerNavigationGroups(false, "driver", true, true).map((group) => group.label)).not.toContain("판매");
+  });
+
+  it("keeps price management as three role-aware child destinations", () => {
+    const owner = getCustomerNavigationGroups(false, "owner", true, false).find((group) => group.label === "판매")?.items.find((item) => item.label === "가격 관리");
+    expect(owner?.children?.map((item) => item.label)).toEqual(["판매가·카탈로그", "견적서·단가표", "행사·임박"]);
+    const sales = flattenCustomerNavigationItems(getCustomerNavigationGroups(false, "sales", true, false)).map((item) => item.label);
+    expect(sales).toContain("견적서·단가표");
+    expect(sales).toContain("행사·임박");
+    expect(sales).not.toContain("판매가·카탈로그");
   });
 
   it("keeps the three core ERP directories visible without the hold switch", () => {

@@ -11,6 +11,7 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { canManagePriceSheets } from "@/domains/pricing/access";
 import { gateByPermission } from "@/domains/organization/permission-gate";
 import { PricingDocumentsWorkspace } from "@/components/pricing-documents-workspace";
+import { PricingTabs } from "@/components/pricing-tabs";
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { resolveDocumentEntry } from "@/application/pricing/document-entry";
 import { findDocumentEntryLead } from "@/lib/pricing/document-entry";
@@ -49,7 +50,7 @@ export default async function DocumentsPage({
   const entry = await resolveDocumentEntry({ companyId, manager, preview }, query || {}, findDocumentEntryLead);
   if (!entry) notFound();
   return (
-    <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="견적서·단가표" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
+    <CustomerAppShell headerNav={<PricingTabs active="documents" previewCompanyId={preview ? companyId : undefined} showCatalog={manager} showStorePrices={false} />} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="견적서·단가표" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
     <main className="w-full p-4">
       <Suspense fallback={null}>
         <PricingDocumentsWorkspace
