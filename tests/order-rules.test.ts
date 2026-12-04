@@ -40,6 +40,12 @@ describe("store order calendar", () => {
 });
 
 describe("postpay order totals", () => {
+  it("accepts a three-decimal quantity without losing the known total", () => {
+    expect(summarizeOrder([
+      { productId: "a", quantity: 1.001, unitPrice: 1000, taxType: "exempt" },
+    ], policy)).toMatchObject({ knownSubtotal: 1001, knownTotal: 4001 });
+  });
+
   it("rounds VAT per line and adds a minimum-order fee", () => {
     expect(summarizeOrder([
       { productId: "a", quantity: 1.5, unitPrice: 1001, taxType: "taxable" },

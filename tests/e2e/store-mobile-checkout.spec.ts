@@ -39,7 +39,7 @@ for (const width of [390, 1440]) test(`direct decimal quantity keeps the grid an
     await expect(page.getByTestId("order-dock-summary")).toContainText("1품목 · 합계 1,001원");
     await page.getByRole("button", { name: "장바구니", exact: true }).click();
     const cart = page.getByRole("dialog", { name: "장바구니", exact: true });
-    await expect(cart.getByLabel(`${name} 수량`, { exact: true })).toHaveText("1.001");
+    await expect(cart.getByLabel(`${name} 장바구니 수량`, { exact: true })).toHaveText("1.001");
     await expect(cart).toContainText("1,001원");
   } else {
     const cart = page.getByRole("complementary", { name: "장바구니" });
