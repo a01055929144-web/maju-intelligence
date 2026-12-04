@@ -111,8 +111,8 @@ export function StorefrontWorkspace({ costAccess = null, storeLogin = null, port
       if (next.origin === window.location.origin && next.pathname === window.location.pathname && next.hash !== window.location.hash)
         setFromHash(next.hash.slice(1));
     };
-    read(); window.addEventListener("hashchange", read); document.addEventListener("click", followStoreLink);
-    return () => { window.removeEventListener("hashchange", read); document.removeEventListener("click", followStoreLink); };
+    read(); window.addEventListener("hashchange", read); document.addEventListener("click", followStoreLink, true);
+    return () => { window.removeEventListener("hashchange", read); document.removeEventListener("click", followStoreLink, true); };
   }, []);
   if (previewToken) return <StorefrontSession key={previewToken} token={previewToken} costAccess={null} storeLogin={null} portal={null} preview />;
   if (token === null) return <p role="status">매장 주소를 확인 중입니다.</p>;
