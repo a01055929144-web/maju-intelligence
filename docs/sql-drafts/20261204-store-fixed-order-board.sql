@@ -33,11 +33,11 @@ begin
      set sort_order = null, updated_at = now()
    where company_id = p_company and customer_id = p_customer and sort_order is not null;
 
-  insert into public.store_product_preferences(company_id, customer_id, product_id, is_favorite, sort_order, updated_at)
-  select p_company, p_customer, board.product_id, true, board.ordinal - 1, now()
+  insert into public.store_product_preferences(company_id, customer_id, product_id, sort_order, updated_at)
+  select p_company, p_customer, board.product_id, board.ordinal - 1, now()
     from unnest(p_products) with ordinality as board(product_id, ordinal)
   on conflict (company_id, customer_id, product_id) do update
-    set is_favorite = true, sort_order = excluded.sort_order, updated_at = excluded.updated_at;
+    set sort_order = excluded.sort_order, updated_at = excluded.updated_at;
 end;
 $function$;
 
