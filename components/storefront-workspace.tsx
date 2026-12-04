@@ -944,7 +944,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           orderDisabled={submitBlocked || !selected.length} showOrderAction={!desktop && !data?.memberLogin} total={pricesVisible && summary ? summary.knownTotal : null} />
       </>}
     </section>}
-    {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet aboveBottomNav height="medium" mode="docked" onClose={() => setCheckoutStep("order")} title="장바구니">
+    {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet aboveBottomNav height="medium" mode="docked" onClose={() => setCheckoutStep("order")} safeAreaPadding={false} title="장바구니">
       <div className="space-y-4">{mobileCart}</div>
     </BottomSheet> : mobileOrder && checkoutStep === "cart" && <section aria-label="장바구니" className="space-y-4 p-4">
       <h2 className="text-lg font-semibold">장바구니</h2>
