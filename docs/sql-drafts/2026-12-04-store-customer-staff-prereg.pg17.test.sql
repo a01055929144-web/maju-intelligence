@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP on
+create extension if not exists dblink;
 do $$ begin
   if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role; end if;
   if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if;
@@ -28,6 +29,48 @@ insert into public.app_users values
   ('30000000-0000-4000-8000-000000000002','active','synthetic-kakao-2');
 insert into public.store_accounts values
   ('40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','active','active');
+
+create function public.cx1870_down_probe() returns void language plpgsql as $$ begin
+  lock table public.store_customer_staff_invites in access exclusive mode;
+  if exists (select 1 from public.store_customer_staff_invites) then
+    raise exception 'store_customer_staff_invites_have_history';
+  end if;
+end $$;
+select dblink_connect('cx1870_writer', format('dbname=%L user=%L', current_database(), current_user));
+select dblink_connect('cx1870_down', format('dbname=%L user=%L', current_database(), current_user));
+create temporary table cx1870_concurrency(down_pid integer);
+insert into cx1870_concurrency select pid from dblink('cx1870_down', 'select pg_backend_pid()') as result(pid integer);
+select dblink_exec('cx1870_writer', 'begin');
+select dblink_exec('cx1870_writer', $sql$
+  insert into public.store_customer_staff_invites(company_id,customer_id,prepared_by_company_member_id,display_name,phone,invite_token_hash,expires_at)
+  values('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+    '50000000-0000-4000-8000-000000000001','동시 직원','01012345678',repeat('c',64),clock_timestamp()+interval '7 days')$sql$);
+select dblink_send_query('cx1870_down', 'select public.cx1870_down_probe()');
+do $$ declare down_pid integer; waiting boolean := false; begin
+  select cx1870_concurrency.down_pid into down_pid from cx1870_concurrency;
+  for attempt in 1..100 loop
+    select cardinality(pg_blocking_pids(down_pid)) > 0 into waiting;
+    exit when waiting;
+    perform pg_sleep(0.02);
+  end loop;
+  if not waiting then raise exception 'down did not wait for concurrent writer'; end if;
+end $$;
+select dblink_exec('cx1870_writer', 'commit');
+do $$ begin
+  perform * from dblink_get_result('cx1870_down', false) as result(value text);
+  if position('store_customer_staff_invites_have_history' in dblink_error_message('cx1870_down')) = 0 then
+    raise exception 'down did not reject committed concurrent history';
+  end if;
+end $$;
+select dblink_disconnect('cx1870_writer'), dblink_disconnect('cx1870_down');
+drop function public.cx1870_down_probe();
+do $$ begin
+  if not exists(select 1 from public.store_customer_staff_invites where invite_token_hash=repeat('c',64)) then
+    raise exception 'concurrent writer was not preserved';
+  end if;
+end $$;
+delete from public.store_customer_staff_invites where invite_token_hash=repeat('c',64);
+
 insert into public.store_customer_staff_invites(company_id,customer_id,prepared_by_company_member_id,display_name,phone,invite_token_hash,expires_at)
   values('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
     '50000000-0000-4000-8000-000000000001','합성 직원','01012345678',repeat('a',64),clock_timestamp()+interval '7 days');
