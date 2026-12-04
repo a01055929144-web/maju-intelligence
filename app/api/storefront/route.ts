@@ -230,7 +230,10 @@ export async function POST(request: NextRequest) {
       ? await readStorePromotionAvailability(store.companyId, store.lines.flatMap(line => line.promotionId ? [line.promotionId] : [])) : undefined;
     return NextResponse.json(
       {
-        store: toPublicStorefront(store),
+        store: {
+          ...toPublicStorefront(store),
+          ...(orderMember ? { deliveryAddress: store.deliveryAddress } : {}),
+        },
         ...(detailEnabled && orderMember && store.priceAvailable ? { orderDetailsEnabled: true } : {}),
         ...(promotionAvailability ? { promotionAvailability } : {}),
         ...(storeOrderCutoffGuidanceEnabled(store.companyId) ? { orderCutoffGuidance: { serverNow: new Date().toISOString() } } : {}),

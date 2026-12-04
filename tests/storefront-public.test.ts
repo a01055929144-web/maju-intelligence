@@ -99,6 +99,7 @@ describe("store link public response", () => {
       "private registration",
       "private entrance code",
       "private document URL",
+      "주소",
       "private loading photo",
       "private staff memo",
       "purchaseCostChange",
