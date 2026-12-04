@@ -29,7 +29,7 @@ describe("order fulfillment role permission", () => {
     vi.clearAllMocks();
     mocks.overview.mockResolvedValue({ deliveryDate: "2026-12-02" });
     mocks.read.mockResolvedValue([]);
-    mocks.dispatch.mockResolvedValue([]);
+    mocks.dispatch.mockResolvedValue([{ orderId }]);
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -41,7 +41,9 @@ describe("order fulfillment role permission", () => {
     expect(mocks.dispatch).not.toHaveBeenCalled();
 
     mocks.auth.mockResolvedValue(session("owner", ["orders_fulfillment", "sales_leads_map"]));
-    expect((await post()).status).toBe(200);
+    const dispatched = await post();
+    expect(dispatched.status).toBe(200);
+    expect(await dispatched.json()).toEqual({ items: [{ orderId }], orders: [{ orderId }] });
 
     mocks.auth.mockResolvedValue(session("sales", ["sales_leads_map"]));
     expect((await get()).status).toBe(403);

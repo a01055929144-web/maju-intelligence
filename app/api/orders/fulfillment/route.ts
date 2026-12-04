@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
       userId: auth.customerSession?.userId,
       name: auth.customerSession?.name || auth.adminSession?.name || "운영자",
     });
-    return NextResponse.json({ items });
+    return NextResponse.json({ items, orders: items });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "";
     const message = detail.includes("amount_mismatch") ? "주문 금액과 작성중 전표가 다릅니다. 전표를 확인해 주세요."
