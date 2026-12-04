@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCustomerOperationalName, getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { listPendingStoreCustomerReviews } from "@/lib/business-partner-new-stores";
-import { StoreReviewError, confirmNewCustomer, linkExistingCustomer, reviewCandidates } from "@/lib/pricing/store-customer-review";
+import { StoreReviewError, confirmNewCustomer, linkExistingCustomer, reviewCandidates, uniqueBusinessNumberCandidate } from "@/lib/pricing/store-customer-review";
 import { signupIncompleteReviewEnabled } from "@/lib/store/signup-incomplete-review-feature";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -33,7 +33,15 @@ export async function POST(request: NextRequest) {
   if (!body || !uuid.test(body.storeAccountId || "")) return json({ message: "매장을 다시 선택해 주세요." }, 400);
   const actor = { userId: auth.scope.customerSession?.userId, name: getCustomerOperationalName(auth.scope.customerSession) || "운영자" };
   try {
-    if (body.action === "candidates") return json({ candidates: await reviewCandidates(auth.scope.companyId, body.storeAccountId!) });
+    if (body.action === "candidates") {
+      const candidates = await reviewCandidates(auth.scope.companyId, body.storeAccountId!);
+      const exact = uniqueBusinessNumberCandidate(candidates);
+      if (exact) {
+        await linkExistingCustomer(auth.scope.companyId, body.storeAccountId!, exact.customerId, actor);
+        return json({ autoLinked: true, customerId: exact.customerId });
+      }
+      return json({ candidates });
+    }
     if (body.action === "confirm_customer") return json(await confirmNewCustomer(auth.scope.companyId, body.storeAccountId!, actor));
     if (body.action === "link_customer" && uuid.test(body.customerId || "")) return json(await linkExistingCustomer(auth.scope.companyId, body.storeAccountId!, body.customerId!, actor));
     return json({ message: "처리 방법을 확인해 주세요." }, 400);
