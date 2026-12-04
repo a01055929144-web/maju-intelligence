@@ -50,10 +50,10 @@ function GridQuantityInput({ name, quantity, busy, stepperEnabled, increaseDisab
 }
 
 /** The storefront owns quantity/cart updates; this card only edits and displays one line. */
-export function StoreOrderGridCard<T extends OrderTableProduct>({ line, quantity, busy, pricesVisible, catalogMode, marketNotice, preference, stepperEnabled, cutoffPassed, promotionLimitReached, cutoffLabel, promotionInfo, onQuantity, onPreference }: {
+export function StoreOrderGridCard<T extends OrderTableProduct>({ line, quantity, busy, pricesVisible, catalogMode, marketNotice, preference, stepperEnabled, cutoffPassed, promotionLimitReached, cutoffLabel, promotionInfo, recentOrderDate, onQuantity, onPreference }: {
   line: T; quantity: number; busy: boolean; pricesVisible: boolean; catalogMode: boolean; marketNotice: string;
   preference?: OrderTablePreference; stepperEnabled: boolean; cutoffPassed: boolean; promotionLimitReached: boolean;
-  cutoffLabel: string; promotionInfo?: ReactNode; onQuantity: (line: T, value: number | null) => void;
+  cutoffLabel: string; promotionInfo?: ReactNode; recentOrderDate?: string | null; onQuantity: (line: T, value: number | null) => void;
   onPreference: (id: string, key: "isFavorite" | "isHidden") => Promise<void>;
 }) {
   const price = line.unitPrice === null ? null : storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax });
@@ -64,6 +64,7 @@ export function StoreOrderGridCard<T extends OrderTableProduct>({ line, quantity
         {line.badge && <Badge className="ml-1">{line.badge}</Badge>}
         {line.documentKind && <Badge className="ml-1">{line.documentKind === "quote" ? "견적서" : "단가표"}</Badge>}
         {Boolean(line.productCutoff) && <Badge className="ml-1">{cutoffLabel}</Badge>}
+        {recentOrderDate && <Badge className="ml-1">최근 주문 {recentOrderDate}</Badge>}
         {pricesVisible && publicSalesPriceDirection(line.salesPriceDirection) && <Badge className="ml-1">판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}</Badge>}
         <p className="break-words text-sm text-slate-600">{[line.brand, line.spec, line.unit].filter(Boolean).join(" · ")}</p>
       </div>
@@ -71,6 +72,7 @@ export function StoreOrderGridCard<T extends OrderTableProduct>({ line, quantity
     </div>
     <div className="mt-2 text-sm">
       <strong className="text-base">{!pricesVisible ? "배송일 가격 확인 필요" : line.isMarketPrice ? "시세 · 가격 미정" : price ? formatWon(price.inclusive) : "가격 문의"}</strong>
+      {pricesVisible && price && !line.isMarketPrice && line.priceEffectiveDate && <span className="ml-2 text-xs text-slate-600">적용일 {line.priceEffectiveDate.replaceAll("-", ".")}</span>}
       {pricesVisible && <span className="ml-2 text-xs text-slate-600">{line.taxType === "exempt" ? "면세" : line.priceIncludesTax ? "과세 · 부가세 포함" : "과세 · 부가세 별도"}</span>}
       {pricesVisible && price && !line.isMarketPrice && line.taxType === "taxable" && <p className="text-xs text-slate-600" data-testid="price-basis">{price.note}</p>}
       {line.isMarketPrice && <p className="text-xs text-amber-800">{marketNotice}{pricesVisible && line.recentDispatchPrice !== null && line.recentDispatchDate ? ` 최근 출고 ${line.recentDispatchDate.slice(5)} ${formatWon(line.recentDispatchPrice)} (참고)` : ""}</p>}

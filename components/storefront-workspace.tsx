@@ -36,6 +36,7 @@ import { storeOrderStatusLabel } from "../domains/order/store-order-status";
 import { fetchCatalogPage, SourceToggle, StorefrontCatalogPanel, type CatalogPage } from "./storefront-catalog-panel";
 import type { CatalogLine } from "@/domains/pricing/storefront-catalog";
 import { StoreOrderTable } from "./storefront/store-order-table";
+import { StoreOrderGridCard } from "./storefront/store-order-grid-card";
 import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefront-cart-panel";
 import { StorefrontOrderHeader } from "./storefront/storefront-order-header";
 import { LineRequestField } from "./storefront/line-request-field";
@@ -896,24 +897,17 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           recentOrderDate={recentOrderDate}
           settingsKey={`store-order:${store.companyName}:${store.customerName}`} />
       </div>}
-      {!tableView && <ul aria-label="주문 품목" className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((line) => <li key={line.key} className="rounded border p-3">
-        {mobileOrder ? <MobileListRow title={line.name}
+      {!tableView && <ul aria-label="주문 품목" className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((line) => !mobileOrder ? <StoreOrderGridCard key={line.key}
+        line={line} quantity={cart[line.key] ?? 0} busy={busy} pricesVisible={pricesVisible} catalogMode={catalogMode}
+        marketNotice={store.marketPriceNotice} preference={preferences.get(line.productId)} stepperEnabled={quantityStepperEnabled}
+        cutoffPassed={productCutoffPassed(line)} promotionLimitReached={Boolean(promotionState(line) && (cart[line.key] ?? 0) >= maxQuantity(line))}
+        cutoffLabel={productCutoffLabel(line)} promotionInfo={promotionInfo(line)} recentOrderDate={recentOrderDate(line)}
+        onQuantity={setQuantity} onPreference={changePreference} /> : <li key={line.key} className="rounded border p-3">
+        <MobileListRow title={line.name}
           subtitle={[line.brand, line.spec, line.unit, line.badge, productCutoffLabel(line)].filter(Boolean).join(" · ")}
           trailing={!pricesVisible ? "가격 확인 필요" : line.isMarketPrice ? "시가" :
             line.unitPrice === null ? "가격 문의" : <span><MoneyText value={storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive} />
-              {line.priceEffectiveDate && <span className="block text-xs font-normal text-slate-500">적용일 {line.priceEffectiveDate.replaceAll("-", ".")}</span>}</span>} /> : <>
-        <div className="flex justify-between gap-2"><div><strong>{line.name}</strong>
-          {line.badge && <span className="ml-2 rounded bg-amber-50 px-2 text-xs">{line.badge}</span>}
-          {line.productCutoff && <Badge className="ml-2">{productCutoffLabel(line)}</Badge>}
-          {recentOrderDate(line) && <Badge className="ml-2">최근 주문 {recentOrderDate(line)}</Badge>}
-          <p className="text-sm text-slate-600">{[line.brand, line.spec, line.unit].filter(Boolean).join(" · ")}</p>
-          {pricesVisible && (line.salesPriceDirection === "up" || line.salesPriceDirection === "down" || line.salesPriceDirection === "flat") ? <Badge>판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}</Badge> : null}</div>
-          <div className="text-right text-sm">{!pricesVisible ? "배송일 가격 확인 필요" : line.isMarketPrice ? "시세 · 가격 미정" :
-            line.unitPrice === null ? "가격 문의" : <span className="text-base font-bold">{won(storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive)}</span>}
-            {pricesVisible && line.unitPrice !== null && !line.isMarketPrice && line.priceEffectiveDate && <p className="text-xs text-slate-600">적용일 {line.priceEffectiveDate.replaceAll("-", ".")}</p>}
-            {pricesVisible && <p className="text-xs text-slate-600">{line.taxType === "exempt" ? "면세" : line.priceIncludesTax ? "과세 · 부가세 포함" : "과세 · 부가세 별도"}</p>}
-            {pricesVisible && line.unitPrice !== null && !line.isMarketPrice && line.taxType === "taxable" && <p className="text-xs text-slate-600" data-testid="price-basis">{storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).note}</p>}</div></div>
-        </>}
+              {line.priceEffectiveDate && <span className="block text-xs font-normal text-slate-500">적용일 {line.priceEffectiveDate.replaceAll("-", ".")}</span>}</span>} />
         {line.isMarketPrice && <p className="mt-1 text-xs text-amber-800">{store.marketPriceNotice}
           {pricesVisible && line.recentDispatchPrice !== null && line.recentDispatchDate &&
             <> 최근 출고 {line.recentDispatchDate.slice(5)} {won(line.recentDispatchPrice)} (참고)</>}
