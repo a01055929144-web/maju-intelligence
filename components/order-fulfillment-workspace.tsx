@@ -1,6 +1,6 @@
 "use client";
 
-import { aggregateFulfillment, numberFulfillmentStops, type FulfillmentLine, type FulfillmentMode } from "@/domains/order/fulfillment";
+import { aggregateFulfillment, aggregateSupplierOrder, numberFulfillmentStops, type FulfillmentLine, type FulfillmentMode } from "@/domains/order/fulfillment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { Button } from "./ui/button";
@@ -38,7 +38,7 @@ export function OrderFulfillmentWorkspace({ companyId, preview = false }: { comp
   const appOrderIds = useMemo(() => Array.from(new Set((items || []).filter((line) => line.source === "app").map((line) => line.orderId))), [items]);
   const suppliers = useMemo(() => Array.from(new Set((items || []).filter((line) => line.mode !== "inventory").map((line) => line.supplier))).sort((a, b) => a.localeCompare(b, "ko")), [items]);
   const supplierName = supplier || suppliers[0] || "";
-  const supplierLines = (items || []).filter((line) => line.mode !== "inventory" && line.supplier === supplierName);
+  const supplierLines = useMemo(() => aggregateSupplierOrder(items || [], supplierName), [items, supplierName]);
 
   async function dispatchAll() {
     const orderIds = appOrderIds;

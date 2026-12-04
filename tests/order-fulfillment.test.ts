@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateFulfillment, buildFulfillmentLines, numberFulfillmentStops, resolveFulfillmentOverview } from "../domains/order/fulfillment";
+import { aggregateFulfillment, aggregateSupplierOrder, buildFulfillmentLines, numberFulfillmentStops, resolveFulfillmentOverview } from "../domains/order/fulfillment";
 
 describe("CX-66 fulfillment read model", () => {
   it("groups accepted quantities by delivery date, territory, vehicle and product", () => {
@@ -44,6 +44,18 @@ describe("CX-66 fulfillment read model", () => {
 
     expect(numberFulfillmentStops(lines).map((line) => [line.vehicle, line.customerName, line.stopNumber]))
       .toEqual([["1호차", "가게 A", 1], ["1호차", "가게 A", 1], ["1호차", "가게 B", 2], ["2호차", "가게 C", 1]]);
+  });
+
+  it("adds matching supplier-order quantities without mixing specifications or notes", () => {
+    const lines = buildFulfillmentLines([
+      { orderId: "o1", customerName: "가게 A", deliveryDate: "2026-12-01", territory: "동부", vehicle: "1호차", requestMemo: "", productId: "p1", productName: "양파", specification: "1kg", unit: "봉", quantity: 2, marketPrice: false, trackingEnabled: false, supplierNames: ["합성 매입처"], source: "app" },
+      { orderId: "o2", customerName: "가게 B", deliveryDate: "2026-12-01", territory: "동부", vehicle: "1호차", requestMemo: "", productId: "p1", productName: "양파", specification: "1kg", unit: "봉", quantity: 3, marketPrice: false, trackingEnabled: false, supplierNames: ["합성 매입처"], source: "app" },
+      { orderId: "o3", customerName: "가게 C", deliveryDate: "2026-12-01", territory: "동부", vehicle: "1호차", requestMemo: "소포장", productId: "p1", productName: "양파", specification: "1kg", unit: "봉", quantity: 1, marketPrice: false, trackingEnabled: false, supplierNames: ["합성 매입처"], source: "app" },
+      { orderId: "o4", customerName: "가게 D", deliveryDate: "2026-12-01", territory: "동부", vehicle: "1호차", requestMemo: "", productId: "p1", productName: "양파", specification: "15kg", unit: "망", quantity: 4, marketPrice: false, trackingEnabled: false, supplierNames: ["합성 매입처"], source: "app" },
+    ]);
+
+    expect(aggregateSupplierOrder(lines, "합성 매입처").map((line) => [line.specification, line.requestMemo, line.quantity]))
+      .toEqual([["15kg", "", 4], ["1kg", "", 5], ["1kg", "소포장", 1]]);
   });
 });
 
