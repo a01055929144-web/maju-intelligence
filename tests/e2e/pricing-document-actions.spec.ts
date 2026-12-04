@@ -620,7 +620,8 @@ for (const width of [1440, 390]) test(`registering a promotion keeps the current
   await basket.getByRole("button", { name: /1개 행사 등록/ }).click();
 
   await expect(page.getByRole("dialog", { name: /행사 상품 등록/ })).toHaveCount(0);
-  await expect(page.getByText("기존 초안 품목", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("합성 새 행사", { exact: true }).first()).toBeVisible();
+  await page.getByRole("tab", { name: "표", exact: true }).click();
+  await expect(page.getByLabel("품목 1 노출 상품명")).toHaveValue("기존 초안 품목");
+  await expect(page.getByLabel("품목 2 노출 상품명")).toHaveValue("합성 새 행사");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 });
