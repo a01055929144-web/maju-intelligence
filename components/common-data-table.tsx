@@ -276,7 +276,7 @@ export function CommonDataTable<Row>({
   // 폭이 모자라면 priority 큰(덜 중요한) 열부터 자동 숨김. 사용자가 열을 직접 넓혔으면(너비 저장) 그대로 두고 좌우 스크롤.
   const customPct = orderedColumns.some((item) => item.pct !== undefined);
   const userWidened = customPct;
-  const autoHidden = mobile || userWidened || !availableWidth ? [] : autoHiddenKeys(orderedColumns.map((item) => ({ key: item.key, need: needOf(item), priority: item.column.priority })), availableWidth - lead);
+  const autoHidden = userWidened || !availableWidth ? [] : autoHiddenKeys(orderedColumns.map((item) => ({ key: item.key, need: needOf(item), priority: item.column.priority })), availableWidth - lead);
   const visibleColumns = orderedColumns.filter((item) => !autoHidden.includes(item.key));
   const displayColumns = [...visibleColumns.filter((item) => item.pinned), ...visibleColumns.filter((item) => !item.pinned)];
   const searchColumns = useMemo(() => columns.filter((column) => column.searchable), [columns]);
@@ -505,21 +505,21 @@ export function CommonDataTable<Row>({
       {(facets ?? []).map((facet) => <select aria-label={facet.label} className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" key={facet.key} onChange={(event) => { setFacetSel({ ...facetSel, [facet.key]: event.target.value }); setPage(1); }} value={facetSel[facet.key] ?? ""}><option value="">{facet.label} 전체</option>{countByKey(rows.map((row) => facet.value(row) || "없음")).map((item) => <option key={item.key} value={item.key}>{item.key} ({item.count})</option>)}</select>)}
       {filtering ? <span className="text-xs font-bold text-slate-500">검색 결과 {sortedRows.length.toLocaleString("ko-KR")} / 전체 {rows.length.toLocaleString("ko-KR")}</span> : null}
     </div> : null}
-    <div className="common-data-table-tools flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 p-3">
+    <div className="common-data-table-tools relative flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 p-3">
       <label className="flex items-center gap-2 text-xs font-bold text-slate-600">보기 <select className="rounded-md border border-slate-200 bg-white px-2 py-1" value={pageSize} onChange={(event) => { const size = Number(event.target.value); setPageSize(size); setPage(1); try { localStorage.setItem(`${storageKey}:size`, JSON.stringify(size)); } catch { /* private browsing */ } }}>{pageSizes.map((size) => <option key={size} value={size}>{size === PAGE_SIZE_ALL ? "전체" : `${size}개`}</option>)}</select>{autoHidden.length ? <span className="ml-2 font-medium text-slate-500">열 {autoHidden.length}개 숨김 · <button className="font-bold text-teal-700 underline" onClick={() => setEditorOpen(true)} type="button">숨긴 항목 설정</button></span> : null}</label>
       <div className="flex flex-wrap gap-2">
         <button className="maju-button-secondary h-9 text-xs" onClick={() => exportClick(false)} type="button"><Download className="h-3.5 w-3.5" /> 엑셀 내려받기</button>
         <button className="maju-button-secondary h-9 text-xs" onClick={() => printClick(false)} type="button"><Printer className="h-3.5 w-3.5" /> {printLabel}</button>
         <button className="maju-button-secondary h-9 text-xs" onClick={() => setEditorOpen((value) => !value)} type="button"><Settings2 className="h-3.5 w-3.5" /> 열 편집</button>
       </div>
-    </div>
-    {editorOpen ? <div className="common-data-table-tools absolute right-3 top-14 z-30 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+    {editorOpen ? <div className="common-data-table-tools absolute right-3 top-full z-30 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
       <div className="mb-2 flex items-center justify-between"><b className="text-sm">열 편집</b><button className="text-xs font-bold text-teal-700" onClick={() => save(defaults)} type="button"><RotateCcw className="mr-1 inline h-3 w-3" />기본으로</button></div>
       <p className="mb-2 text-xs text-slate-500">끌어서 순서를 바꾸세요. 열 너비는 머리글 오른쪽 끝을 끌거나 ←→ 키로 바꿉니다.</p>
       {columnState.map((state) => { const column = columns.find((item) => item.key === state.key)!; return <div className="flex items-center gap-2 border-t border-slate-100 py-2 text-sm" draggable key={state.key} onDragStart={(event) => event.dataTransfer.setData("text/plain", state.key)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => move(event.dataTransfer.getData("text/plain"), state.key)}>
         <span className="cursor-grab text-slate-400">⋮⋮</span><input checked={!state.hidden} onChange={() => save(columnState.map((item) => item.key === state.key ? { ...item, hidden: !item.hidden } : item))} type="checkbox" /><span className="flex-1">{column.label}</span><button aria-label={`${column.label} 고정`} className={state.pinned ? "text-teal-700" : "text-slate-300"} onClick={() => save(columnState.map((item) => item.key === state.key ? { ...item, pinned: !item.pinned } : item))} type="button"><Pin className="h-4 w-4" /></button>
       </div>; })}
     </div> : null}
+    </div>
     {internalSelection && selection && selection.selected.size ? <div aria-label="일괄 도구" className="common-data-table-tools flex flex-wrap items-center gap-2 border-b border-teal-300 bg-teal-50 px-3 py-2 text-sm" role="group">
       <b>선택 {selection.selected.size.toLocaleString("ko-KR")}개<span className="ml-1 text-xs font-normal text-slate-600">(걸러진 {sortedRows.length.toLocaleString("ko-KR")}줄 중)</span></b>
       <button className="maju-button-secondary h-8 text-xs" onClick={() => exportClick(true)} type="button"><Download className="h-3.5 w-3.5" /> {exportOverride ? exportOverride.selectedLabel ?? "선택 엑셀 내려받기" : exportAllColumns ? "선택 엑셀 · 전체 열" : "엑셀 내려받기"}</button>
