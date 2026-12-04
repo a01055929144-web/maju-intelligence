@@ -39,7 +39,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
   ];
   if (input.cursor) query.push(`product_catalog_id=gt.${enc(input.cursor)}`);
   if (filter === "negative") query.push("on_hand_quantity=lt.0");
-  if (filter === "in_stock") query.push("on_hand_quantity=neq.0");
+  if (filter === "in_stock") query.push("on_hand_quantity=gt.0");
   if (trackedSettings) query.push(`product_catalog_id=in.(${trackedSettings.slice(0, INVENTORY_PAGE_SIZE).map((setting) => enc(setting.product_catalog_id)).join(",")})`);
   if (search) {
     const term = search.replace(/[(),]/g, " ").trim();
