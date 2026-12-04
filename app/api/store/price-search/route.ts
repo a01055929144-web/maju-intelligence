@@ -61,7 +61,8 @@ export async function GET(request: NextRequest) {
       const normalized = query.toLocaleLowerCase("ko-KR");
       const filtered = rows.filter(row => `${row.name} ${row.category ?? ""} ${row.spec}`.toLocaleLowerCase("ko-KR").includes(normalized));
       return NextResponse.json({ rows: filtered.slice((page - 1) * 50, page * 50), hasMore: filtered.length > page * 50,
-        supplierName: published.companyName, ...(published.industry ? { industry: published.industry } : {}), source: kind }, { headers });
+        supplierName: published.companyName, ...(published.industry ? { industry: published.industry } : {}),
+        publishedAt: published.publishedAt, source: kind }, { headers });
     } else {
       const store = await readStorefront(token);
       if (!store || store.companyId !== companyId || store.customerId !== customerId) return unavailable();
@@ -73,7 +74,8 @@ export async function GET(request: NextRequest) {
       const normalized = query.toLocaleLowerCase("ko-KR");
       const filtered = rows.filter(row => `${row.name} ${row.category ?? ""} ${row.spec}`.toLocaleLowerCase("ko-KR").includes(normalized));
       return NextResponse.json({ rows: filtered.slice((page - 1) * 50, page * 50), hasMore: filtered.length > page * 50,
-        supplierName: store.companyName, ...(document.industry ? { industry: document.industry } : {}), source: kind }, { headers });
+        supplierName: store.companyName, ...(document.industry ? { industry: document.industry } : {}),
+        publishedAt: store.publishedAt, source: kind }, { headers });
     }
   } catch (error) {
     if (error && typeof error === "object" && "status" in error && [403, 404].includes(Number(error.status))) return unavailable();

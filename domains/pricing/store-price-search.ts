@@ -9,7 +9,7 @@ export type StorePriceRow = {
   recent: { price: number; date: string } | null;
   source: StorePriceKind;
 };
-export type StorePricePage = { rows: StorePriceRow[]; hasMore: boolean; supplierName: string; industry?: string; source: StorePriceKind };
+export type StorePricePage = { rows: StorePriceRow[]; hasMore: boolean; supplierName: string; industry?: string; publishedAt?: string; source: StorePriceKind };
 
 export function storePriceDocumentKey(href: string) {
   const [path, token] = href.split("#");
