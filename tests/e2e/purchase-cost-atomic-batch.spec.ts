@@ -629,7 +629,7 @@ test("blank product mapping points to the source row and retries after editing",
   const input = page.locator('[data-unmatched-row-id="2"] input[data-unmatched-name]');
   await input.fill("");
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
-  const alert = review.getByRole("alert");
+  const alert = page.getByRole("alert").filter({ hasText: "상품 연결 입력이 필요한 원본 행" }).first();
   await expect(alert).toContainText("상품 연결 입력이 필요한 원본 행: 2");
   await expect(alert).not.toContainText("5,000");
   expect(dateWrites).toHaveLength(0);
