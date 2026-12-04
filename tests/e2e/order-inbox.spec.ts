@@ -11,6 +11,44 @@ const order = (id: string, customerName: string, revision = 1) => ({
 const login = async (page: import("@playwright/test").Page) =>
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
 
+for (const width of [1440, 390]) test(`current confirmed document receipt is scoped to the selected order at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const confirmedAt = "2026-12-03T16:05:00Z";
+  const receipt = { status: "confirmed", confirmedAt };
+  const documents = [
+    { status: "confirmed", number: "S-1", receipt },
+    { status: "confirmed", number: "S-2", receipt: { ...receipt, status: "disputed" } },
+    { status: "confirmed", number: "S-3" },
+    { status: "draft", number: "S-4", receipt },
+    { status: "unlinked" },
+  ];
+  const items = documents.map((orderDocument, index) => ({ ...order(`receipt-${index}`, `합성 수령 매장 ${index + 1}`), orderDocument }));
+  let writes = 0;
+  await page.route("**/api/customer/order-quantity-controls", route => route.fulfill({ json: { enabled: false } }));
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/orders*", route => {
+    if (route.request().method() !== "GET") { writes++; return route.abort(); }
+    return route.fulfill({ json: { items, statusCounts: { submitted: items.length }, hasMore: false } });
+  });
+  await page.goto("/orders", { timeout: 60_000 });
+  const status = page.getByTestId("store-receipt-status");
+  for (let index = 0; index < items.length; index++) {
+    await page.getByRole("button", { name: items[index].customerName, exact: true }).click();
+    if (index < 2) {
+      await expect(status).toHaveText(`매장 수령 · ${index === 0 ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · ${new Date(confirmedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" })}`);
+      await expect(status).toBeVisible();
+      expect(await status.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      await status.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath(`receipt-${index}-${width}.png`), fullPage: true });
+    } else await expect(status).toHaveCount(0);
+    await page.getByRole("button", { name: "닫기", exact: true }).click();
+    await expect(status).toHaveCount(0);
+  }
+  expect(writes).toBe(0);
+});
+
 for (const width of [1440, 390]) test(`F3 quantity hold accelerates, cancels and preserves add-lines retries at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 900 });
   await page.clock.install();
