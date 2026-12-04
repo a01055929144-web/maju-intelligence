@@ -38,7 +38,7 @@ export type CommonTableColumn<Row> = {
   /** 이 열은 두 줄 제한 없이 전체 글자를 줄바꿈한다. */
   wrap?: boolean;
   /** CC-53: 이 열은 숫자 입력 칸(예: 수량). 칸을 벗어나거나 Enter(아래 칸으로 이동)·Tab에서 값이 바뀌었으면 onChange를 부른다. 잘못된 값·Esc는 원래 값으로 되돌린다. render를 주면 render가 우선. 값은 value(row)를 보여 준다. */
-  editor?: { type: "number"; ariaLabel: (row: Row) => string; onChange: (row: Row, value: number | null) => void; min?: number; max?: number; integer?: boolean; disabled?: (row: Row) => boolean; live?: boolean; /** Verified company opt-in, quantity columns only. Existing editors remain unchanged. */ stepper?: boolean };
+  editor?: { type: "number"; ariaLabel: (row: Row) => string; onChange: (row: Row, value: number | null) => void; min?: number; max?: number; integer?: boolean; validate?: (value: number) => boolean; onInvalid?: () => void; disabled?: (row: Row) => boolean; live?: boolean; /** Verified company opt-in, quantity columns only. Existing editors remain unchanged. */ stepper?: boolean };
   /** CC-53: 합계 칸 표시 모양(예: 원 단위). 없으면 숫자만. total: true인 열에 쓴다. */
   totalFormat?: (total: number) => string;
 };
@@ -52,7 +52,7 @@ function NumberCellInput<Row>({ column, row }: { column: CommonTableColumn<Row> 
   useEffect(() => setDraft(shown), [shown]);
   function commit() {
     const parsed = parseEditorNumber(draft, editor);
-    if (!parsed.ok) { setDraft(shown); return; }
+    if (!parsed.ok) { setDraft(shown); editor.onInvalid?.(); return; }
     if (String(parsed.value ?? "") !== shown) editor.onChange(row, parsed.value);
   }
   const input = <input aria-label={editor.ariaLabel(row)} className={`${editor.stepper ? "h-11 min-w-11 flex-1" : "h-8 min-w-0"} w-full rounded border border-slate-300 bg-white px-2 text-right tabular-nums`} disabled={editor.disabled?.(row)} inputMode={editor.integer ? "numeric" : "decimal"} onBlur={commit} onChange={(event) => {
