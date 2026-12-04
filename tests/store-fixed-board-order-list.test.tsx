@@ -10,11 +10,12 @@ it("uses one product ID order for drag and directional moves", () => {
   expect(order).toEqual(["a", "b", "c"]);
 });
 
-it("offers a drag handle, keyboard guidance, and 44px directional buttons", () => {
-  const html = renderToStaticMarkup(<StoreFixedBoardOrderList items={[{ productId: "a", name: "합성 양파", detail: "10kg" }, { productId: "b", name: "합성 대파" }]} onOrderChange={() => undefined} />);
+it("offers a drag handle, keyboard guidance, remove action, and 44px directional buttons", () => {
+  const html = renderToStaticMarkup(<StoreFixedBoardOrderList items={[{ productId: "a", name: "합성 양파", detail: "10kg" }, { productId: "b", name: "합성 대파" }]} onOrderChange={() => undefined} onRemove={() => undefined} />);
   expect(html).toContain('aria-label="합성 양파 순서 이동"');
   expect(html).toContain('aria-label="합성 양파 아래로"');
   expect(html).toContain('aria-label="합성 대파 위로"');
+  expect(html).toContain('aria-label="합성 양파 발주판에서 빼기"');
   expect(html).toContain("min-h-11 min-w-11");
   expect(html).toContain("키보드 화살표");
 });

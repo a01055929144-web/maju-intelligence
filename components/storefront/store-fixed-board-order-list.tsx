@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
+import { ChevronDown, ChevronUp, GripVertical, X } from "lucide-react";
 
 export type FixedBoardItem = { productId: string; name: string; detail?: string };
 
@@ -15,10 +15,11 @@ export function moveFixedBoardItem(productIds: string[], sourceId: string, targe
   return next;
 }
 
-export function StoreFixedBoardOrderList({ items, disabled = false, onOrderChange }: {
+export function StoreFixedBoardOrderList({ items, disabled = false, onOrderChange, onRemove }: {
   items: readonly FixedBoardItem[];
   disabled?: boolean;
   onOrderChange: (productIds: string[]) => void;
+  onRemove?: (productId: string) => void;
 }) {
   const dragId = useRef<string | null>(null);
   const hintId = useId();
@@ -51,6 +52,8 @@ export function StoreFixedBoardOrderList({ items, disabled = false, onOrderChang
           onClick={() => move(item.productId, items[index - 1].productId)} type="button"><ChevronUp className="h-4 w-4" /></button>
         <button aria-label={`${item.name} 아래로`} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded border" disabled={disabled || index === items.length - 1}
           onClick={() => move(item.productId, items[index + 1].productId)} type="button"><ChevronDown className="h-4 w-4" /></button>
+        {onRemove && <button aria-label={`${item.name} 발주판에서 빼기`} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded border text-rose-700" disabled={disabled}
+          onClick={() => onRemove(item.productId)} type="button"><X className="h-4 w-4" /></button>}
       </li>)}</ol>}
     <p aria-live="polite" className="sr-only" role="status">{announcement}</p>
   </section>;
