@@ -33,6 +33,10 @@ function formatNextRun(value: Date): string {
   }).format(value);
 }
 
+export function autoOrderAlertAt(nextRun: Date): Date {
+  return new Date(nextRun.getTime() - 30 * 60 * 1000);
+}
+
 export function StoreAutoOrderSettings({ enabled }: { enabled: boolean }) {
   const [days, setDays] = useState<Weekday[]>(["월"]);
   const [time, setTime] = useState("22:30");
@@ -65,7 +69,7 @@ export function StoreAutoOrderSettings({ enabled }: { enabled: boolean }) {
       {nextRun === undefined
         ? <p aria-live="polite" className="rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">다음 실행 미리보기(KST) · 요일과 시간을 바꾸면 여기에서 확인할 수 있어요.</p>
         : nextRun
-        ? <p aria-live="polite" className="rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">다음 실행 미리보기 · {formatNextRun(nextRun)} KST</p>
+        ? <p aria-live="polite" className="rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">다음 실행 미리보기 · {formatNextRun(nextRun)} KST<br />30분 전 알림 · {formatNextRun(autoOrderAlertAt(nextRun))} KST</p>
         : <p aria-live="polite" className="text-sm font-semibold text-red-600">요일을 하나 이상 선택하고 시간을 입력해 주세요.</p>}
       <Notice kind="success">자동 주문 30분 전에 알림을 보내드려요. 이번 주문에서 뺄 품목은 알림에서 바로 확인할 수 있습니다.</Notice>
       <p className="text-xs text-slate-500">설정 저장은 자동 주문 데이터 준비가 끝난 뒤 열립니다.</p>
