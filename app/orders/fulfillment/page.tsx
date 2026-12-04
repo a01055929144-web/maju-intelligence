@@ -15,5 +15,6 @@ export default async function FulfillmentPage({ searchParams }: { searchParams?:
   const canView = gateByPermission(customer, "orders_fulfillment", legacyCanView, process.env.ROLE_PERMISSIONS_ENABLED === "true");
   if (!companyId || !orderFulfillmentEnabled(companyId) || !canView) notFound();
   const preview = Boolean(admin && !customer);
-  return <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="출고 준비" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}><main className="w-full p-4"><OrderFulfillmentWorkspace companyId={companyId} preview={preview} /></main></CustomerAppShell>;
+  const canDispatch = Boolean(customer && canManagePriceSheets(customer));
+  return <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="출고 준비" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}><main className="w-full p-4"><OrderFulfillmentWorkspace canDispatch={canDispatch} companyId={companyId} preview={preview} /></main></CustomerAppShell>;
 }
