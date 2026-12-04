@@ -61,7 +61,8 @@ export default async function StorePage({ searchParams }: {
   }
   const rawError = typeof params.error === "string" ? params.error : "";
   const knownErrors = ["store_login_unavailable", "store_membership_required", "store_activation_required",
-    "business_status_verification_required", "missing_kakao_code", "kakao_token_failed", "kakao_user_failed", "kakao_callback_failed"];
+    "store_activation_phone_mismatch", "store_invitation_phone_mismatch", "business_status_verification_required",
+    "missing_kakao_code", "kakao_token_failed", "kakao_user_failed", "kakao_callback_failed"];
   const errorCode = rawError ? (knownErrors.includes(rawError) ? rawError : "unknown") : undefined;
   const scoped = uuid.test(companyId) && uuid.test(storeAccountId);
   let storeLogin: StoreKakaoLogin | null = (scoped || errorCode) && !(costAccess && "companyId" in costAccess)

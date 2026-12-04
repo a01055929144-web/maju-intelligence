@@ -106,6 +106,16 @@ describe("store member route feature boundaries", () => {
     expect(mocks.listProfile).toHaveBeenCalledExactlyOnceWith({ companyId, storeAccountId });
   });
 
+  it("lets the owner remove a company-scoped preregistered staff member in profile mode", async () => {
+    const targetMemberId = "30000000-0000-4000-8000-000000000001";
+    mocks.feature.mockImplementation(feature => feature === "STORE_PROFILE_INVITATIONS");
+    mocks.context.mockResolvedValue({ authUserId: "owner-user", companyId, memberId: "owner-account", role: "owner", storeAccountId });
+    const response = await removeMember(request("/api/store/members", { companyId, storeAccountId, targetMemberId: `account:${targetMemberId}` }));
+    expect(response.status).toBe(200);
+    expect(mocks.remove).toHaveBeenCalledWith({ actorMemberId: "owner-account", companyId, storeAccountId, targetMemberId });
+    expect(mocks.removeProfile).not.toHaveBeenCalled();
+  });
+
   it("does not read the roster for a staff member or a company outside the rollout", async () => {
     mocks.context.mockResolvedValue({ companyId, memberId: "actor", role: "staff", storeAccountId });
     const url = `https://test/api/store/members?companyId=${companyId}&storeAccountId=${storeAccountId}`;
