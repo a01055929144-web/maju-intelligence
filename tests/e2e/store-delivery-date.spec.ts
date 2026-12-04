@@ -143,10 +143,14 @@ for (const width of [1440, 390]) test(`F3·U4·U5 하단 고정 바·배송일 �
     : page.getByRole("region", { name: "주문 요약" });
   await expect(cartSummary).toContainText(width === 1440 ? "확정된 품목 합계" : "1품목 · 합계");
   await expect(cartSummary).toBeInViewport();
+  if (width === 1440) expect((await cartSummary.boundingBox())!.width).toBeGreaterThanOrEqual(370);
+  await expect(page.getByLabel("합성 양파 장바구니 수량", { exact: true })).toHaveText("1");
+  const remove = page.getByRole("button", { name: "합성 양파 장바구니에서 빼기", exact: true });
+  expect((await remove.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.getByRole("button", { name: "합성 양파 장바구니 수량 더하기" }).click();
   await expect(page.getByTestId("cart-line-amount")).toHaveText("2,200원 × 2 = 4,400원");
   await page.getByRole("button", { name: "합성 양파 장바구니 수량 덜기" }).click();
-  await page.getByRole("button", { name: "합성 양파 장바구니 수량 덜기" }).click();
+  await remove.click();
   await expect(cartSummary).toContainText(width === 1440 ? "품목을 담아 주세요." : "0품목");
   const orderAction = width === 1440
     ? page.getByRole("button", { name: "후결제로 주문 신청", exact: true })
