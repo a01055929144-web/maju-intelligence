@@ -6,6 +6,13 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
     const writes: Array<Record<string, unknown>> = [];
+    const invitations: Array<Record<string, unknown>> = [];
+    await page.route("**/api/store/accounts/provision", async (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      if (!body.customerId) return route.fulfill({ status: 403, json: { message: "Forbidden" } });
+      invitations.push(body);
+      return route.fulfill({ json: { activationUrl: "https://store.example.test/store/activate#partner-token", expiresAt: "2026-12-05T03:00:00.000Z" } });
+    });
     await page.route(/\/api\/partner-ledger/, (route) => {
       if (route.request().method() === "POST") { writes.push(route.request().postDataJSON()); return route.fulfill({ json: { entry: { id: `write-${writes.length}` } } }); }
       return route.fulfill({ json: { openingBalance: 0, closingBalance: 329000, paymentEnabled: true, paymentAllocationEnabled: true, documents: [{ id: "d1", document_number: "S-2026-001", document_date: "2026-11-10", total_amount: 330000, allocated_amount: 1000, remaining_amount: 329000 }], entries: [
@@ -27,6 +34,10 @@ for (const width of [1440, 390]) {
     const detail = page.getByRole("region", { name: "매출처 상세" });
     await list.getByRole("button", { name: /^합성거래처 02/ }).first().click();
     await expect(detail).toContainText("합성거래처 02");
+    await detail.getByRole("button", { name: "점주 초대", exact: true }).click();
+    await expect(detail.getByLabel("점주 개통 링크")).toHaveValue("https://store.example.test/store/activate#partner-token");
+    expect(invitations).toEqual([{ customerId: "10000000-0000-4000-8000-000000000002" }]);
+    await expect(detail.getByText("기존 매장 정보를 바꾸지 않고 이 거래처에 연결합니다.")).toBeVisible();
     await detail.getByRole("tab", { name: "전표" }).click();
     await expect(detail.getByRole("link", { name: "전표 화면 열기" })).toHaveAttribute("href", /partnerType=customer&partnerId=/);
     await detail.getByRole("tab", { name: "원장" }).click();

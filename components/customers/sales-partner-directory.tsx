@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CommonTableColumn } from "@/components/common-data-table";
+import { CopyTextButton } from "@/components/copy-text-button";
 import { CustomerOrderStatusCard } from "@/components/customer-order-status-card";
 import { SalesPartnerPanel } from "@/components/customers/sales-partner-panels";
 import { PartnerDirectory } from "@/components/partners/partner-directory";
 import { PartnerProfileForm, type PartnerProfileValue } from "@/components/partners/partner-profile-form";
 import type { PartnerRow } from "@/domains/partner/directory";
 import { RELATIONSHIP_TERMINATED } from "@/domains/customer/relationship-filter";
+import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 
 // CC-73: 매출처(거래처) 화면을 공용 거래처 틀(PartnerDirectory)에 올린 어댑터. 기존 원장·기록 화면은 지우지 않고 틀의 탭에서 이어 준다(Strangler).
 export type SalesPartnerSource = {
@@ -70,7 +72,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, partnerPagesV
         address: row.source.address,
         taxInvoiceEmail: row.source.taxInvoiceEmail,
         contacts: [{ role: "대표", name: row.source.representativeName ?? "", phone: row.source.phone ?? "", email: row.source.email, isPrimary: true }]
-      }} /><SalesPartnerDocuments bankAccountFileUrl={row.source.bankAccountFileUrl} businessLicenseFileUrl={row.source.businessLicenseFileUrl} /><SalesPartnerProfileLinks customerId={row.id} query={query} /></div> : (
+      }} /><SalesPartnerDocuments bankAccountFileUrl={row.source.bankAccountFileUrl} businessLicenseFileUrl={row.source.businessLicenseFileUrl} /><StoreOwnerInvitationAction businessNumber={row.businessNumber} customerId={row.id} /><SalesPartnerProfileLinks customerId={row.id} query={query} /></div> : (
       <div className="space-y-2 text-sm">
         <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[7rem_1fr]">
           <dt className="font-bold text-slate-500">주소</dt><dd>{row.source.address || "-"}</dd>
@@ -78,6 +80,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, partnerPagesV
           <dt className="font-bold text-slate-500">이메일</dt><dd>{row.source.email || "-"}</dd>
           <dt className="font-bold text-slate-500">업종</dt><dd>{row.source.industry || "-"}</dd>
         </dl>
+        <StoreOwnerInvitationAction businessNumber={row.businessNumber} customerId={row.id} />
         <Link className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={query("/crm/timeline?section=ledger", row.id)}>원장에서 수정</Link>
         <CustomerOrderStatusCard customerId={row.id} />
       </div>
@@ -96,6 +99,67 @@ export function SalesPartnerDirectory({ companyId = "", customers, partnerPagesV
   const balancesAvailable = rows.some((row) => row.balance != null);
   const receivables = rows.filter((row) => (row.balance ?? 0) > 0).length;
   return <><div className="mb-3 flex justify-end"><Link className="maju-button-secondary inline-flex min-h-11 items-center px-3 text-sm" href={query("/partners/new-stores")}>새 매장 확인</Link></div><PartnerDirectory companyId={companyId} extraColumns={extraColumns} extraTabs={partnerPagesV2 ? [] : extraTabs} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
+}
+
+export function StoreOwnerInvitationAction({ businessNumber, customerId }: { businessNumber?: string; customerId: string }) {
+  const [enabled, setEnabled] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ url: string; expiresAt: string; message: string }>();
+  const businessNumberReady = (businessNumber ?? "").replace(/\D/g, "").length === 10;
+
+  useEffect(() => {
+    let active = true;
+    fetchWithTimeout("/api/store/accounts/provision", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customerId: "" })
+    }, 12000)
+      .then((response) => { if (active) setEnabled(response.status === 403); })
+      .catch(() => { if (active) setEnabled(false); });
+    return () => { active = false; };
+  }, []);
+
+  async function createInvitation() {
+    if (!businessNumberReady || busy) return;
+    setBusy(true);
+    setResult(undefined);
+    try {
+      const response = await fetchWithTimeout("/api/store/accounts/provision", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerId })
+      }, 12000);
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || typeof payload?.activationUrl !== "string") {
+        if (response.status === 404) setEnabled(false);
+        throw new Error(response.status === 403
+          ? "이 매장의 점주 초대 링크를 만들 권한이 없습니다."
+          : "점주 초대 링크를 만들지 못했습니다. 잠시 후 다시 시도하세요.");
+      }
+      setResult({ url: payload.activationUrl, expiresAt: typeof payload.expiresAt === "string" ? payload.expiresAt : "", message: "초대 링크가 준비됐습니다. 점주에게 안전하게 전달해 주세요." });
+    } catch (error) {
+      setResult({ url: "", expiresAt: "", message: error instanceof Error ? error.message : "점주 초대 링크를 만들지 못했습니다." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!enabled) return null;
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="maju-button-secondary min-h-11 px-3 text-xs sm:min-h-9" disabled={busy || !businessNumberReady} onClick={() => void createInvitation()} type="button">
+          {busy ? "초대 링크 만드는 중..." : businessNumberReady ? "점주 초대" : "사업자번호 10자리 등록 후 초대"}
+        </button>
+        <p className="text-xs text-slate-600">기존 매장 정보를 바꾸지 않고 이 거래처에 연결합니다.</p>
+      </div>
+      {result ? <div className={result.url ? "text-teal-900" : "text-rose-800"} role={result.url ? "status" : "alert"}>
+        <p className="text-xs font-bold">{result.message}</p>
+        {result.url ? <div className="mt-2 flex flex-wrap gap-2"><input aria-label="점주 개통 링크" className="maju-input min-w-0 flex-1" onFocus={(event) => event.currentTarget.select()} readOnly value={result.url} /><CopyTextButton className="min-h-11" label="링크 복사" text={result.url} /></div> : null}
+        {result.url && result.expiresAt ? <p className="mt-1 text-xs">{new Date(result.expiresAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}까지 유효합니다.</p> : null}
+      </div> : null}
+    </div>
+  );
 }
 
 export function SalesPartnerProfileLinks({ customerId, query }: { customerId: string; query: (path: string, customerId?: string) => string }) {
