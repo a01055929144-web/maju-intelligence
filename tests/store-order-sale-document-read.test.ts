@@ -48,3 +48,12 @@ it("does not expose a receipt from an older document revision", async () => {
 
   expect(await readOrderSaleDocuments(companyId, [orderId])).toEqual(new Map([[orderId, document]]));
 });
+
+it("does not expose a receipt while the sale document is still a draft", async () => {
+  const draft = { ...document, status: "draft" as const };
+  mocks.request.mockResolvedValueOnce([draft]).mockResolvedValueOnce([
+    { document_id: documentId, revision: 3, status: "confirmed", confirmed_at: "2026-12-04T01:00:00Z" },
+  ]);
+
+  expect(await readOrderSaleDocuments(companyId, [orderId])).toEqual(new Map([[orderId, draft]]));
+});

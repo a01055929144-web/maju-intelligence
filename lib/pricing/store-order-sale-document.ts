@@ -93,7 +93,7 @@ export async function readOrderSaleDocuments(companyId: string, orderIds: string
   );
   const currentReceipts = new Map(receipts.map(receipt => [`${receipt.document_id}:${receipt.revision}`, receipt]));
   return new Map(linked.map(row => {
-    const receipt = currentReceipts.get(`${row.id}:${row.revision}`);
+    const receipt = row.status === "confirmed" ? currentReceipts.get(`${row.id}:${row.revision}`) : undefined;
     return [row.source_id, receipt ? {
       ...row,
       receipt: { status: receipt.status, confirmedAt: receipt.confirmed_at },

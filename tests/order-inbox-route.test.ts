@@ -282,6 +282,25 @@ describe("order inbox API", () => {
     });
   });
 
+  it("keeps the legacy confirmed-document response free of the receipt projection", async () => {
+    vi.stubEnv("ERP_ORDER_DOCUMENTS", "true");
+    vi.stubEnv("ERP_ORDER_DOCUMENTS_COMPANY_IDS", companyId);
+    vi.stubEnv("FEATURE_ORDER_RECEIPT_DRAFT_COMPANY_IDS", "");
+    mocks.supabase.mockImplementation(async (path: string) => {
+      if (path.startsWith("business_documents?")) return [{
+        source_id: orderId, source_key: `order:${orderId}`, customer_id: "c1", document_number: "SALE-1",
+      }];
+      return routeFor(path);
+    });
+
+    const listed = await (await GET(new NextRequest("http://localhost/api/orders"))).json();
+
+    expect(listed.items[0].orderDocument).toEqual({ status: "confirmed", number: "SALE-1" });
+    expect(mocks.supabase.mock.calls.map(([path]) => path)).not.toEqual(expect.arrayContaining([
+      expect.stringContaining("business_document_receipts?"),
+    ]));
+  });
+
   it.each(["order_receipt_conflict", "order_receipt_document_unlinked", "order_receipt_amount_mismatch"])("does not patch order on RPC failure %s", async error => {
     vi.stubEnv("FEATURE_ORDER_RECEIPT_DRAFT_COMPANY_IDS", companyId);
     mocks.supabase.mockRejectedValueOnce(new Error(error));
