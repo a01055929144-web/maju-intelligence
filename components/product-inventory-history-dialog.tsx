@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useMemo, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { Dialog } from "@/components/ui/dialog";
@@ -55,10 +57,26 @@ export function ProductInventoryHistoryDialog({ companyId, onClose, product }: {
     { key: "type", label: "구분", width: 88, value: (row) => movementLabels[row.movement_type] || row.movement_type },
     { key: "quantity", label: "수량", align: "right", width: 72, value: (row) => row.quantity_delta, render: (row) => `${row.quantity_delta > 0 ? "+" : ""}${row.quantity_delta.toLocaleString("ko-KR")}${baseUnit ? ` ${baseUnit}` : ""}` },
     { key: "store", label: "출고 매장", width: 120, value: (row) => row.store_name || "-" },
-    { key: "document", label: "전표", priority: 2, width: 120, value: (row) => row.source_document_number_snapshot || "-" },
+    {
+      key: "document", label: "전표", width: 120,
+      value: (row) => row.source_document_number_snapshot || "-",
+      render: (row) => row.source_document_id && row.source_document_number_snapshot ? (
+        <Link
+          aria-label={`${row.source_document_number_snapshot} 원전표 열기`}
+          className="font-semibold text-teal-700 underline"
+          href={{
+            pathname: "/operations/documents",
+            query: { documentId: row.source_document_id, ...(companyId ? { companyId } : {}) },
+          }}
+          prefetch={false}
+        >
+          {row.source_document_number_snapshot}
+        </Link>
+      ) : row.source_document_number_snapshot || "-",
+    },
     { key: "reason", label: "사유", priority: 3, width: 120, value: (row) => row.reason || "-" },
     { key: "actor", label: "처리자", priority: 3, width: 90, value: (row) => row.actor_name || "-" },
-  ], [baseUnit]);
+  ], [baseUnit, companyId]);
   return <Dialog fullScreenOnMobile onClose={onClose} size="lg" title={`${product.name} · 재고 이동 기록`}>
     <div className="mt-4 min-w-0">
       <CommonDataTable columns={columns} emptyMessage="재고 이동 기록이 없습니다." error={error} filename={`${product.name}_재고이동.csv`} loading={loading} numbered={false} phoneCards rowKey={(row) => row.id} rows={rows} selectable={false} settingsKey={`product-inventory-history:${product.id}`} />
