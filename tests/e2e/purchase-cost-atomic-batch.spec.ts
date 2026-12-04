@@ -281,7 +281,7 @@ for (const width of [1440, 390]) test(`new-product price choice stays visible th
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
 
   if (width === 390) {
-    await expect(page.getByRole("alert").filter({ hasText: "이 표시는 상품 연결 상태이며 매입 이력 저장 완료를 뜻하지 않습니다" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "입력과 원본 파일은 유지했습니다" })).toBeVisible();
     expect(registration.standards).toBe(1);
     expect(dateWrites).toHaveLength(1);
     await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
@@ -710,7 +710,7 @@ for (const committed of [false, true]) test(`refresh recovers the exact persiste
   };
   await saveFile();
   await expect.poll(() => dateWrites.length).toBe(1);
-  await expect(page.getByRole("alert").filter({ hasText: "상품 등록은 별도 단계" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "입력과 원본 파일은 유지했습니다" })).toBeVisible();
   const pending = await page.evaluate(() => JSON.parse(localStorage.getItem("maju:purchase-date-pending:00000000-0000-4000-8000-000000000001")!));
   expect(Object.keys(pending).sort()).toEqual(["digest", "id"]);
   expect(pending.id).toBe(dateWrites[0].batchId); expect(pending.digest).toMatch(/^[0-9a-f]{64}$/);
