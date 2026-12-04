@@ -47,3 +47,16 @@ test("접수 주문 목록이 비어도 주문 변경 알림을 새 주문으로
   await expect(tasks.getByRole("link")).toHaveAttribute("href", "/orders");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
+
+test("모바일 종 시트는 기존 알림 조회에서 주문 변경을 새 주문과 구분한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/customer/order-notification-count*", (route) => route.fulfill({ json: {
+    count: 1, hasNewOrders: false, hasOrderChanges: true,
+  } }));
+
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "알림 열기" }).click();
+  await expect(page.getByRole("dialog")).toContainText("확인할 주문 변경 알림이 1건 있습니다.");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});

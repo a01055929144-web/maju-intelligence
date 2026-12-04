@@ -109,7 +109,7 @@ export function CustomerAppShell({ active, children, companyMobileV1 = false, co
         </section>
       </div>
       {companyMobileV1 && mode === "customer" ? <CustomerMobileBottomNav active={active} /> : null}
-      {mobileAlertsOpen ? <CustomerMobileAlerts count={newOrderCount} onClose={() => setMobileAlertsOpen(false)} /> : null}
+      {mobileAlertsOpen ? <CustomerMobileAlerts count={newOrderCount} hasNewOrders={alerts.hasNewOrders} hasOrderChanges={alerts.hasOrderChanges} onClose={() => setMobileAlertsOpen(false)} /> : null}
     </main>
   );
 }
@@ -126,8 +126,9 @@ function CustomerMobileBottomNav({ active }: { readonly active: CustomerWorkspac
   return <nav aria-label="고객사 모바일 메뉴" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur lg:hidden">{customerMobileItems.map((item) => { const selected = active === item.active; const Icon = item.icon; return <Link aria-current={selected ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-bold ${selected ? "text-emerald-700" : "text-slate-500"}`} href={item.href} key={item.href}><Icon className="h-5 w-5" /><span>{item.label}</span></Link>; })}</nav>;
 }
 
-function CustomerMobileAlerts({ count, onClose }: { readonly count: number | "unavailable" | undefined; readonly onClose: () => void }) {
-  const message = count === "unavailable" ? "알림을 불러오지 못했습니다." : typeof count === "number" && count > 0 ? `확인할 새 주문이 ${count}건 있습니다.` : "새 주문 알림이 없습니다.";
+function CustomerMobileAlerts({ count, hasNewOrders, hasOrderChanges, onClose }: { readonly count: number | "unavailable" | undefined; readonly hasNewOrders: boolean; readonly hasOrderChanges: boolean; readonly onClose: () => void }) {
+  const label = hasNewOrders && hasOrderChanges ? "새 주문·변경 알림" : hasOrderChanges ? "주문 변경 알림" : "새 주문";
+  const message = count === "unavailable" ? "알림을 불러오지 못했습니다." : typeof count === "number" && count > 0 ? `확인할 ${label}이 ${count}건 있습니다.` : "새 주문 알림이 없습니다.";
   return <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-labelledby="customer-alerts-title"><button aria-label="알림 닫기" className="absolute inset-0 bg-slate-950/40" onClick={onClose} type="button" /><section className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl"><div className="flex items-center justify-between"><h2 className="text-lg font-black" id="customer-alerts-title">알림</h2><button aria-label="알림 닫기" className="grid h-10 w-10 place-items-center rounded-full bg-slate-100" onClick={onClose} type="button"><X className="h-5 w-5" /></button></div><p className="mt-5 rounded-2xl bg-slate-50 px-4 py-5 text-sm font-bold text-slate-800">{message}</p><Link className="mt-4 flex min-h-14 items-center justify-center rounded-2xl bg-emerald-700 px-4 text-base font-black text-white" href="/orders" onClick={onClose}>주문 확인하기</Link></section></div>;
 }
 
