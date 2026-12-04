@@ -76,10 +76,12 @@ describe("delivery completion route", () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
-  it("returns 404 while the company feature is off without calling the use case", async () => {
+  it("returns a retryable response while the company feature is off without calling the use case", async () => {
     mocks.feature.mockReturnValue(false);
 
-    expect((await POST(request())).status).toBe(404);
+    const response = await POST(request());
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ message: "배송 완료 기능을 잠시 사용할 수 없습니다." });
     expect(mocks.complete).not.toHaveBeenCalled();
   });
 
