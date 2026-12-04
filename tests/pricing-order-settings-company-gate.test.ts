@@ -2,9 +2,6 @@ import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {NextRequest} from "next/server";
 const {db,auth}=vi.hoisted(()=>({db:vi.fn(),auth:vi.fn()}));
 vi.mock("@/lib/auth",()=>({getRequestAuthScope:auth}));
-vi.mock("@/domains/organization/permission-gate",()=>({
- gateByPermission:(session:{rolePermissions?:string[]},key:string,legacy:boolean,enabled:boolean)=>enabled?Boolean(session.rolePermissions?.includes(key)):legacy,
-}));
 vi.mock("@/lib/store",()=>({supabaseRequest:db}));
 vi.mock("@/lib/feature-flags",()=>import("../lib/feature-flags"));
 vi.mock("@/lib/pricing/feature",()=>import("../lib/pricing/feature"));
@@ -20,11 +17,11 @@ it("reads the session company with HOLD off",async()=>{expect((await GET(new Nex
 
 it("requires the order permission when role permissions are enabled",async()=>{
  vi.stubEnv("ROLE_PERMISSIONS_ENABLED","true");
- auth.mockResolvedValue({ok:true,companyId:company,customerSession:{role:"owner",rolePermissions:[]}});
+ auth.mockResolvedValue({ok:true,companyId:company,customerSession:{role:"owner",rolePermissionGroup:"owner",rolePermissions:[]}});
  expect((await GET(new NextRequest("https://test/api/pricing-order-settings"))).status).toBe(403);
  expect((await POST(new NextRequest("https://test/api/pricing-order-settings",{method:"POST",body:"{}"}))).status).toBe(403);
  expect(db).not.toHaveBeenCalled();
- auth.mockResolvedValue({ok:true,companyId:company,customerSession:{role:"owner",rolePermissions:["orders_fulfillment"]}});
+ auth.mockResolvedValue({ok:true,companyId:company,customerSession:{role:"owner",rolePermissionGroup:"owner",rolePermissions:["orders_fulfillment"]}});
  expect((await GET(new NextRequest("https://test/api/pricing-order-settings"))).status).toBe(200);
 });
 
