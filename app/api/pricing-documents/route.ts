@@ -4,6 +4,7 @@ import { getCustomerOperationalName, getRequestAuthScope } from "../../../lib/au
 import { isFeatureEnabled } from "../../../lib/feature-flags";
 import { priceSheetsEnabled, documentQrDisplayEnabled, documentOrderFooterEnabled } from "../../../lib/pricing/feature";
 import { canManagePriceSheets } from "../../../domains/pricing/access";
+import { gateByPermission } from "../../../domains/organization/permission-gate";
 import { pricingDocuments } from "../../../application/pricing/documents";
 import { pricingDocumentsRepository } from "../../../lib/pricing/documents-repository";
 import { documentArchiveEnabled } from "../../../lib/pricing/document-archive";
@@ -52,7 +53,8 @@ async function handle(request: NextRequest, write: boolean) {
     );
   const manager =
     !auth.customerSession || canManagePriceSheets(auth.customerSession);
-  if (!manager && auth.customerSession?.workspaceRole !== "sales")
+  const legacyAllowed = manager || auth.customerSession?.workspaceRole === "sales";
+  if (auth.customerSession && !gateByPermission(auth.customerSession, "quotes_prices", legacyAllowed, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
     return NextResponse.json(
       { message: "문서 작성 권한이 없습니다." },
       { status: 403 },
