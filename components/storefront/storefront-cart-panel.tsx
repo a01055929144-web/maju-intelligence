@@ -31,7 +31,7 @@ export function StorefrontCartLines<T extends CartPanelLine>({ lines, quantities
     const priced = pricesVisible && line.unitPrice !== null && !line.isMarketPrice;
     const price = { unitPrice: line.unitPrice as number, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax };
     return <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 py-3" key={line.key}>
-      <div className="min-w-0 break-words"><span className="font-medium">{line.name}</span>
+      <div className="min-w-0 break-words"><span className="font-medium">{line.name}<span className="sr-only"> · {quantity}{line.unit}</span></span>
         <span className="block text-xs text-slate-500">{[line.spec, line.unit].filter(Boolean).join(" · ")}</span>
         {priced && <span className="block text-xs text-slate-600" data-testid="cart-line-amount">{won(storePriceView(price).inclusive)} × {quantity} = {won(storeLineInclusive(price, quantity))}</span>}
         {extra?.(line)}</div>
