@@ -338,6 +338,7 @@ export async function readStorefront(
     documentVersionId: version.id,
     version: version.version,
     publishedAt: version.published_at,
+    ...(priceDirections.previousPublishedAt ? { previousPricePublishedAt: priceDirections.previousPublishedAt } : {}),
     title: version.content.title,
     companyName: version.content.companyName,
     footer: version.content.footer,

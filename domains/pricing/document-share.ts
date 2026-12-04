@@ -1,6 +1,6 @@
 import { DocumentSendError } from "./document-send";
 import { documentOutput, isId, object, koreaDay, type DocumentVersion } from "./document";
-import { publicSalesPriceDirection, type SalesPriceDirection } from "./storefront-price-direction";
+import { publicSalesPriceDirection, type PublishedPriceDirectionMap } from "./storefront-price-direction";
 
 export type PrepareDocumentShare = { documentId: string; documentVersionId: string; leadId: string | null; idempotencyKey: string; ttlDays: number | null };
 export type PreparedDocumentShare = { shareLinkId: string; sendId: null; documentId: string; documentVersionId: string; publicUrl: string; expiresAt: string; deliveryRecorded: false };
@@ -27,11 +27,12 @@ export function documentLinkLastDay(expiresAt: string) {
 }
 
 /** Public sales output only. Never serialize a published row, recipient or arbitrary info. */
-export function publicDocumentOutput(version: DocumentVersion, day?: string, directions?: ReadonlyMap<string, SalesPriceDirection>) {
+export function publicDocumentOutput(version: DocumentVersion, day?: string, directions?: PublishedPriceDirectionMap) {
   const d = documentOutput(version, day, directions);
   return {
     title: d.title, companyName: d.companyName, industry: d.industry, contact: "", recipient: "", footer: "",
-    validUntil: d.validUntil, version: d.version, publishedAt: d.publishedAt, expired: d.expired,
+    validUntil: d.validUntil, version: d.version, publishedAt: d.publishedAt,
+    ...(d.previousPricePublishedAt ? { previousPricePublishedAt: d.previousPricePublishedAt } : {}), expired: d.expired,
     theme: d.theme, kind: d.kind, layout: d.layout,
     display: { columns: d.display.columns, promoLayout: d.display.promoLayout, info: [], productWidth: d.display.productWidth, priceIncludesTax: d.display.priceIncludesTax, showTaxType: d.display.showTaxType },
     lines: d.lines.map(l => {
