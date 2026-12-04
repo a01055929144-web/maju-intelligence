@@ -478,6 +478,15 @@ export function MobileDeliveryProofPanel({
         body: JSON.stringify(completionBody)
       }, 15000).catch(() => null);
       if (!completionResponse?.ok) {
+        const completionPayload = await completionResponse?.json().catch(() => null) as { message?: string } | null;
+        const retryable = !completionResponse || completionResponse.status >= 500 || [408, 425, 429].includes(completionResponse.status);
+        if (!retryable) {
+          setErrorDetail(completionPayload?.message || "주문 배송완료 정보를 다시 확인한 뒤 재시도해 주세요.");
+          setSaving(false);
+          setProgressLabel("");
+          setStatus("error");
+          return;
+        }
         const queued: OfflineQueueItem<QueuedDeliveryCompletion> = {
           createdAt: new Date().toISOString(), id: progress.completionEventId, idempotencyKey: progress.completionEventId,
           kind: "delivery_completion", payload: { body: completionBody },

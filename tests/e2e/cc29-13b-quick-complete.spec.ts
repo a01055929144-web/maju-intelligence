@@ -101,6 +101,21 @@ test("기사 새 틀: 주문 완료 전송 실패는 대기열에 보관하고 �
   await expect(page.getByText("다시 연결됨 · 대기 전송 완료", { exact: true })).toBeVisible();
 });
 
+test("기사 새 틀: 주문 충돌은 대기열에 넣지 않고 사진을 유지해 확인 후 다시 시도한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/customer-operations**", (route) => route.request().method() === "POST" ? route.fulfill({ json: { note: { id: "note-conflict" } } }) : route.fulfill({ json: { notes: [], attachments: [], messageLogs: [] } }));
+  await page.route("**/api/customer-attachments/upload", (route) => route.fulfill({ json: { attachment: { id: "att-conflict", attachmentType: "delivery_proof", fileName: "conflict.png" }, persisted: true, uploaded: true } }));
+  await page.route("**/api/routes/delivery-completions", (route) => route.fulfill({ status: 409, json: { message: "주문 정보가 바뀌었습니다. 다시 불러와 주세요." } }));
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "배송 완료 (사진 찍기)" }).click()]);
+  await chooser.setFiles({ name: "conflict.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("주문 정보가 바뀌었습니다. 다시 불러와 주세요.", { exact: true })).toBeVisible();
+  await expect(page.getByText("conflict.png", { exact: true })).toBeVisible();
+  await expect(page.getByText("전송 대기 1건", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "다시 시도" })).toBeVisible();
+});
+
 test("기사 새 틀: 전송과 기기 보관이 함께 실패하면 사진을 유지해 다시 보관한다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
