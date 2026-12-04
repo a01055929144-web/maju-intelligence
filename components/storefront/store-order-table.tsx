@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { formatWon } from "@/domains/shared/money";
 import { storeLineInclusive, storePriceView } from "../../domains/order/store-price-display";
 import { publicSalesPriceDirection, type SalesPriceDirection } from "@/domains/pricing/storefront-price-direction";
+import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { Badge } from "../ui/badge";
 import { CommonDataTable, type CommonTableColumn } from "../common-data-table";
 
@@ -72,7 +73,8 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
     { key: "price", label: "단가", width: 110, align: "right", value: line => pricesVisible && line.unitPrice !== null ? view(line).inclusive : null,
       render: line => !pricesVisible ? "확인 필요" : line.isMarketPrice ? <span title={marketNotice}>시가{line.recentDispatchPrice !== null && line.recentDispatchDate && <span className="block text-xs text-slate-500">최근 {line.recentDispatchDate.slice(5)} {won(line.recentDispatchPrice)}</span>}</span> : line.unitPrice === null ? "가격 문의" : <><span className="font-bold">{won(view(line).inclusive)}</span>{line.taxType === "taxable" && <span className="block text-xs text-slate-500">{line.priceIncludesTax ? "과세 · 부가세 포함" : "과세 · 부가세 별도"}</span>}{line.taxType === "taxable" &&<span className="block text-xs text-slate-500" data-testid="price-basis">{view(line).note}</span>}</> },
     { key: "quantity", label: "수량", width: quantityStepperEnabled ? 180 : 95, align: "right", value: qty, total: true,
-      editor: { type: "number", ariaLabel: line => `${line.name} 수량`, min: 0, max: 100000, onChange: onQuantity, disabled: () => busy, live: true, stepper: quantityStepperEnabled } },
+      editor: { type: "number", ariaLabel: line => `${line.name} 수량`, min: 0, max: 100000, validate: hasOrderQuantityPrecision,
+        invalidMessage: "수량은 소수 셋째 자리까지 입력해 주세요.", onChange: onQuantity, disabled: () => busy, live: true, stepper: quantityStepperEnabled } },
     { key: "lineTotal", label: "합계", width: 112, align: "right", total: true, totalFormat: won,
       value: line => pricesVisible && line.unitPrice !== null ? storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, qty(line)) : null,
       render: line => !pricesVisible || !qty(line) ? "—" : line.isMarketPrice ? "배송 때 확정" : line.unitPrice === null ? "—" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, qty(line))) },

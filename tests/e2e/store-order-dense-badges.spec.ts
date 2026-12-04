@@ -27,6 +27,14 @@ for (const width of [1440, 1920, 390]) test(`매장 주문 표 밀도와 확인�
     await expect(table.getByText("행사", { exact: true })).toBeVisible();
     await expect(table.getByText(width === 1920 ? "단가표" : "견적서", { exact: true })).toBeVisible();
     const quantity = table.locator('td[data-col="quantity"]');
+    const input = quantity.getByRole("textbox", { name: `${line.name} 수량` });
+    await input.fill("1.001");
+    await input.blur();
+    await expect(input).toHaveValue("1.001");
+    await input.fill("1.0001");
+    await input.blur();
+    await expect(input).toHaveValue("1.001");
+    await expect(quantity.getByRole("alert")).toHaveText("수량은 소수 셋째 자리까지 입력해 주세요.");
     const minus = await quantity.getByRole("button", { name: "수량 줄이기" }).boundingBox();
     const plus = await quantity.getByRole("button", { name: "수량 늘리기" }).boundingBox();
     expect(Math.abs((minus!.y + minus!.height / 2) - (plus!.y + plus!.height / 2))).toBeLessThan(4);
