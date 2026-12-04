@@ -276,7 +276,7 @@ export function CommonDataTable<Row>({
   // 폭이 모자라면 priority 큰(덜 중요한) 열부터 자동 숨김. 사용자가 열을 직접 넓혔으면(너비 저장) 그대로 두고 좌우 스크롤.
   const customPct = orderedColumns.some((item) => item.pct !== undefined);
   const userWidened = customPct;
-  const autoHidden = userWidened || !availableWidth ? [] : autoHiddenKeys(orderedColumns.map((item) => ({ key: item.key, need: needOf(item), priority: item.column.priority })), availableWidth - lead);
+  const autoHidden = mobile || userWidened || !availableWidth ? [] : autoHiddenKeys(orderedColumns.map((item) => ({ key: item.key, need: needOf(item), priority: item.column.priority })), availableWidth - lead);
   const visibleColumns = orderedColumns.filter((item) => !autoHidden.includes(item.key));
   const displayColumns = [...visibleColumns.filter((item) => item.pinned), ...visibleColumns.filter((item) => !item.pinned)];
   const searchColumns = useMemo(() => columns.filter((column) => column.searchable), [columns]);
