@@ -42,14 +42,14 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
   const view = (line: T) => storePriceView({ unitPrice: line.unitPrice as number, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax });
   const marketCount = rows.filter(line => line.isMarketPrice && qty(line) > 0).length;
   const columns: CommonTableColumn<T>[] = [
-    ...(!catalogMode ? [{
+    {
       key: "favorite", label: "★", width: 58, priority: 3 as const, sortable: false,
       value: (line: T) => preferences.get(line.productId)?.isFavorite ? "★" : "☆",
       render: (line: T) => {
         const favorite = preferences.get(line.productId)?.isFavorite === true;
         return <button aria-label={`${line.name} 즐겨찾기`} aria-pressed={favorite} className="min-h-8 px-1 text-lg" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">{favorite ? "★" : "☆"}</button>;
       },
-    }] : []),
+    },
     { key: "name", label: "품목", width: 190, wrap: true, value: line => line.name, render: line => <>
       <strong className="text-slate-950">{line.name}</strong>{line.badge && <Badge className="ml-1">{line.badge}</Badge>}
       {line.documentKind && <Badge className="ml-1">{line.documentKind === "quote" ? "견적서" : "단가표"}</Badge>}
