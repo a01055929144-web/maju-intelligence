@@ -1063,7 +1063,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       </div>
       <p className="text-xs font-semibold text-slate-500">{sheet ? "② 표 맨 위에서 열마다 항목을 확인하고 '열 정렬'을 누르세요." : missingTotal && !usesDateBatch ? `새 상품 ${missingTotal}개에 단위가 비어 있습니다. 단위를 채운 뒤 저장할 수 있습니다.` : unmatched.length || selected.length ? "③ 확인했으면 저장하세요. 새 상품은 상품관리에 등록되고 매입 이력이 쌓입니다." : "같은 품목은 이름·규격으로 맞춰 새로 만들지 않습니다. 저장한 매입은 '매입 이력' 탭에서 날짜별로 볼 수 있습니다."}</p>
     </header>
-    {alignResult ? <div className={`rounded-lg border p-3 text-sm font-bold ${alignResult.ok ? "border-teal-300 bg-teal-50 text-teal-900" : "border-rose-300 bg-rose-50 text-rose-800"}`} ref={alignCardRef} role={alignResult.ok ? "status" : "alert"}>{alignResult.text}</div> : null}
+    {alignResult ? <div className={`rounded-lg border p-3 text-sm font-bold ${alignResult.ok ? "border-teal-300 bg-teal-50 text-teal-900" : "border-rose-300 bg-rose-50 text-rose-800"}`} ref={alignCardRef} role={alignResult.ok ? "status" : "alert"}>{alignResult.text}{excludedImportRows && !importedLines.length ? <> <button className="font-bold underline" onClick={() => fileInput.current?.click()} type="button">원본 수정 후 다시 올리기</button></> : null}</div> : null}
     {suspectCount > 0 && !sheet ? <p className="rounded border border-rose-200 bg-rose-50 p-2 text-xs font-bold text-rose-800" role="status">새 상품 중 중복 의심 {suspectCount}개가 있습니다. 같은 품목이 또 생기지 않도록 [신규] 탭에서 줄마다 [이 상품으로 연결] 또는 [새 상품 맞음]을 골라야 저장할 수 있습니다.</p> : null}
     <input accept=".xls,.xlsx,.csv" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void readFile(file); event.target.value = ""; }} ref={fileInput} type="file" />
     {error ? <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-red-700">{error} <Button className="min-h-[44px]" variant="outline" onClick={() => void reloadCatalog()}>목록 새로고침</Button></p> : null}
@@ -1112,7 +1112,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       </>}
     </section> : null}
     {importedLines.length ? <section aria-label="저장 전 적용일 확인" className="maju-section-card space-y-3 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2"><p>{historyOnlyDefaultEnabled ? <>매입 이력 {importedLines.length}행 · 현재 가격 변경 {effectivePriceChangeCount}품목{excludedImportRows ? ` · 연결되지 않은 원문 ${excludedImportRows}행 제외` : ""}.</> : <>원본 거래 {importedLines.length}행 · 가격 반영 보류 {heldCount + unitConversionHolds.length}그룹. 원본 거래는 선택·보류와 별도로 저장합니다.</>} 완료 전에는 원본 파일을 보관해 주세요.</p>
+      <div className="flex flex-wrap items-start justify-between gap-2"><p>{historyOnlyDefaultEnabled ? <>매입 이력 {importedLines.length}행 · 현재 가격 변경 {effectivePriceChangeCount}품목{excludedImportRows ? ` · 연결되지 않은 원문 ${excludedImportRows}행 제외` : ""}.</> : <>원본 거래 {importedLines.length}행 · 가격 반영 보류 {heldCount + unitConversionHolds.length}그룹. 원본 거래는 선택·보류와 별도로 저장합니다.</>} 완료 전에는 원본 파일을 보관해 주세요.{excludedImportRows ? <> <button className="font-bold text-teal-700 underline" onClick={() => fileInput.current?.click()} type="button">원본 수정 후 다시 올리기</button></> : null}</p>
         <button className="maju-button-secondary min-h-[44px]" onClick={resetCurrentImport} type="button">이번 업로드 초기화</button>
       </div>
       {importedLines.some(line => !line.unit.trim()) ? <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
