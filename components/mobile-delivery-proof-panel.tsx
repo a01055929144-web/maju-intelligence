@@ -211,12 +211,19 @@ export function MobileDeliveryProofPanel({
       .catch((error) => { if (reportStorageError) throw error; return []; });
     const items = await readQueue();
     let permanentFailure = "";
+    let accessFailure = "";
     if (flush && navigator.onLine) {
       await flushOfflineRequests(items, async (item) => {
         const response = await fetchWithTimeout("/api/routes/delivery-completions", {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.payload.body),
         }, 15000).catch(() => null);
         if (!response?.ok) {
+          if (response?.status === 401 || response?.status === 403) {
+            accessFailure = response.status === 401
+              ? "로그인이 만료되어 전송하지 못했습니다. 다시 로그인한 뒤 재전송해 주세요."
+              : "배송 기사 권한이 없어 전송하지 못했습니다. 관리자에게 권한을 확인한 뒤 재전송해 주세요.";
+            return false;
+          }
           if (!response || deliveryCompletionRetryable(response)) return false;
           const payload = await response.json().catch(() => null) as { message?: string } | null;
           permanentFailure = payload?.message || "주문 배송완료 정보를 다시 확인해 주세요.";
@@ -230,7 +237,9 @@ export function MobileDeliveryProofPanel({
     const remainingCount = (await readQueue()).length;
     setQueuedRequestCount(remainingCount);
     if (flush && items.length && remainingCount === 0) router.refresh();
-    if (permanentFailure) {
+    if (accessFailure) {
+      setQueueConnectionMessage(`${accessFailure} 전송 대기 ${remainingCount.toLocaleString()}건은 보관했습니다.`);
+    } else if (permanentFailure) {
       setQueueConnectionMessage(`전송 대기 건을 다시 확인해 주세요. ${permanentFailure}${remainingCount
         ? ` 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다. 다시 시도해 주세요.`
         : ""}`);
@@ -241,13 +250,15 @@ export function MobileDeliveryProofPanel({
     } else if (initialAutomaticRetry && items.length && remainingCount) {
       setQueueConnectionMessage("자동 전송에 실패했습니다. 대기 전송 다시 시도를 눌러주세요.");
     }
-    return { permanentFailure, remainingCount };
+    return { accessFailure, permanentFailure, remainingCount };
   }
   async function retryOfflineQueue() {
     setRetryingQueuedRequests(true);
     try {
       const result = await refreshOfflineQueue(true, false, false, true);
-      setQueueConnectionMessage(result.permanentFailure
+      setQueueConnectionMessage(result.accessFailure
+        ? `${result.accessFailure} 전송 대기 ${result.remainingCount.toLocaleString()}건은 보관했습니다.`
+        : result.permanentFailure
         ? `전송 대기 건을 다시 확인해 주세요. ${result.permanentFailure}${result.remainingCount
           ? ` 전송 대기 ${result.remainingCount.toLocaleString()}건이 남았습니다. 다시 시도해 주세요.`
           : ""}`
