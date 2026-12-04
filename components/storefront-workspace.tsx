@@ -904,14 +904,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
             <> 최근 출고 {line.recentDispatchDate.slice(5)} {won(line.recentDispatchPrice)} (참고)</>}
         </p>}
         {promotionInfo(line)}
-        {!catalogMode && <div className="mt-2 flex gap-2 text-xs md:mt-0">
+        <div className="mt-2 flex gap-2 text-xs md:mt-0">
           <button disabled={busy} aria-pressed={preferences.get(line.productId)?.isFavorite === true}
             className="min-h-[44px] rounded border px-3" onClick={() => void changePreference(line.productId, "isFavorite")}>
             {preferences.get(line.productId)?.isFavorite ? "즐겨찾기 해제" : "즐겨찾기"}</button>
-          <button disabled={busy} className="min-h-[44px] rounded border px-3"
+          {!catalogMode && <button disabled={busy} className="min-h-[44px] rounded border px-3"
             onClick={() => void changePreference(line.productId, "isHidden")}>
-            {preferences.get(line.productId)?.isHidden ? "다시 표시" : "품목 숨기기"}</button>
-        </div>}
+            {preferences.get(line.productId)?.isHidden ? "다시 표시" : "품목 숨기기"}</button>}
+        </div>
         <div className="mt-3 flex items-center justify-end gap-2 md:mt-0">
           <QuantityStepButton disabled={busy} aria-label={`${line.name} 수량 줄이기`} className="rounded" onStep={() => changeQuantity(line, -1)} repeatEnabled={quantityStepperEnabled} variant="outline">−</QuantityStepButton>
           <span aria-label={`${line.name} 수량`} className="min-w-8 text-center">{cart[line.key] || 0}</span>

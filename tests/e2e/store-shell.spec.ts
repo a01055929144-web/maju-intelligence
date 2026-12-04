@@ -70,7 +70,15 @@ for (const width of [1440, 1920, 390]) test(`FO-01 received product entry return
   ] } }));
   await page.goto("/store?products=all&view=order#synthetic-home-token");
   await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
-  if (!phone) await page.getByRole("button", { name: "격자형", exact: true }).click();
+  if (!phone) {
+    await expect(page.getByRole("button", { name: "합성 미림 즐겨찾기", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "격자형", exact: true }).click();
+  }
+  const products = page.getByRole("list", { name: "주문 품목" });
+  await products.getByRole("button", { name: "즐겨찾기 해제", exact: true }).click();
+  await expect(products.getByRole("button", { name: "즐겨찾기", exact: true })).toBeVisible();
+  await products.getByRole("button", { name: "즐겨찾기", exact: true }).click();
+  await expect(products.getByRole("button", { name: "즐겨찾기 해제", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "합성 미림 수량 늘리기" }).click();
   for (const view of ["즐겨찾기", "자주 주문한 품목"]) {
     await page.getByRole("button", { name: view, exact: true }).click();
