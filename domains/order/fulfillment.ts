@@ -41,6 +41,20 @@ export function numberFulfillmentStops(lines: FulfillmentLine[]) {
     });
 }
 
+export function aggregateSupplierOrder(lines: FulfillmentLine[], supplier: string) {
+  const grouped = new Map<string, FulfillmentLine>();
+  for (const line of lines) {
+    if (line.mode === "inventory" || line.supplier !== supplier) continue;
+    const key = [line.source, line.productId, line.specification, line.unit, line.deliveryDate, line.requestMemo].join("|");
+    const row = grouped.get(key);
+    if (row) row.quantity += line.quantity;
+    else grouped.set(key, { ...line });
+  }
+  return Array.from(grouped.values()).sort((a, b) =>
+    `${a.productName}|${a.specification}|${a.unit}`.localeCompare(`${b.productName}|${b.specification}|${b.unit}`, "ko")
+  );
+}
+
 export function aggregateFulfillment(lines: FulfillmentLine[]) {
   const grouped = new Map<string, { key: string; productName: string; specification: string; unit: string; deliveryDate: string; territory: string; vehicle: string; source: FulfillmentSource; mode: FulfillmentMode; supplier: string; quantity: number; storeCount: number }>();
   const stores = new Map<string, Set<string>>();
