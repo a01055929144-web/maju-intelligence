@@ -196,6 +196,26 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   await page.getByRole("button", { name: "지난번이랑 똑같이 주문" }).click();
   await expect(page.getByTestId("order-dock-summary")).toContainText("1품목 · 합계 12,000원");
 
+  const orderUrl = page.url();
+  await page.getByRole("button", { name: "장바구니", exact: true }).click();
+  const cartBeforeBack = page.getByRole("dialog", { name: "장바구니", exact: true });
+  await expect(cartBeforeBack.getByLabel(`${productName} 수량`, { exact: true })).toHaveText("1");
+  await expect(cartBeforeBack).toContainText("12,000원");
+  const historyUrl = new URL(orderUrl);
+  historyUrl.searchParams.set("view", "history");
+  await page.goto(historyUrl.toString());
+  await expect(page.getByRole("heading", { name: "주문 내역", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(orderUrl);
+  await expect(page.getByTestId("order-dock-summary")).toContainText("1품목 · 합계 12,000원");
+  const cartAfterBack = page.getByRole("dialog", { name: "장바구니", exact: true });
+  if (!await cartAfterBack.isVisible()) await page.getByRole("button", { name: "장바구니", exact: true }).click();
+  await expect(cartAfterBack).toContainText(productName);
+  await expect(cartAfterBack.getByLabel(`${productName} 수량`, { exact: true })).toHaveText("1");
+  await expect(cartAfterBack).toContainText("12,000원");
+  expect(submitted).toBe(0);
+  await page.screenshot({ path: info.outputPath("modern-cart-history-back-390.png"), fullPage: true });
+
   await page.reload();
   await page.getByRole("button", { name: "장바구니", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "장바구니" })).toContainText("합성 양파");
