@@ -121,7 +121,7 @@ export default async function StorePage({ searchParams }: {
   const mobileShellV2 = Boolean(selected && isFeatureEnabled("MOBILE_SHELL_V2", selected.companyId));
   // CX-149: 플래그를 켠 회사의 매장 홈은 "받은 단가표 품목 목록 + 담기"로 바로 연다(하단 카드·문서 2열 화면 대신).
   // 주문 화면(전체 상품 링크 토큰)은 해시에 있어 서버가 보지 못하므로 catalogHref로 이동한다. 가격은 주문 화면이 self_order_price_v2로만 받는다.
-  if (selected && view === "home" && !params.document && selected.catalogHref && isFeatureEnabled("STORE_RECEIVED_ORDER_HOME", selected.companyId))
+  if (selected && typeof params.view !== "string" && view === "home" && !params.document && selected.catalogHref && isFeatureEnabled("STORE_RECEIVED_ORDER_HOME", selected.companyId))
     redirect(selected.catalogHref.replace("view=order", "view=order&received=1"));
   const storeHref = (nextView: string, account?: typeof selected) => {
     const next = new URLSearchParams({ view: nextView });

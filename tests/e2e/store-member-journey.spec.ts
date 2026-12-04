@@ -314,6 +314,13 @@ test("CX-149 mobile home lists received-price-sheet items and orders one", async
   await expect(page.getByText("행사 ~01/05").first()).toBeVisible();
   expect(catalogBodies.length).toBeGreaterThan(0);
   expect(catalogBodies.every(body => body.received === true)).toBe(true);
+  await page.getByRole("navigation", { name: "주요 작업공간" }).getByRole("link", { name: "홈", exact: true }).click();
+  await expect(page).toHaveURL(/\/store\?view=home&received=1#synthetic-catalog$/);
+  await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText("합성 계란").first()).toBeVisible();
   await page.getByRole("button", { name: "합성 계란 수량 늘리기" }).click();
   await page.getByRole("button", { name: "후결제로 주문 신청", exact: true }).click();
   await expect(page.getByRole("heading", { name: "주문 내역", exact: true })).toBeVisible();
