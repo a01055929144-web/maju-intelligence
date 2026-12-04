@@ -13,7 +13,6 @@ export function toPublicStorefront(store: Storefront) {
     companyName: store.companyName,
     footer: store.footer,
     customerName: store.customerName,
-    deliveryAddress: store.deliveryAddress,
     validUntil: store.validUntil,
     priceAvailable: store.priceAvailable,
     canOrder: store.canOrder,

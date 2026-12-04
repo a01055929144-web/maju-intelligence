@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { toPublicStorefront } from "../../lib/pricing/storefront-public";
 import { publicDocumentOutput } from "../../domains/pricing/document-share";
 import { lineFromCatalog, type DocumentContent } from "../../domains/pricing/document";
 import { monthDayLabel, weekdayLabel } from "../../domains/order/order-rules";
@@ -279,4 +280,40 @@ test("U7 mobile order is blocked until delivery info is complete", async ({ page
   await expect(confirm.getByRole("button", { name: "배송 정보 입력" })).toBeVisible();
   await expect(confirm.getByRole("button", { name: "주문 접수" })).toBeDisabled();
   expect(submitted).toBe(0);
+});
+
+// UI-only DTO phases: membership/API enforcement is covered separately by 01.
+test("protected delivery address follows the verified-store DTO at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const protectedAddress = "합성 비공개 상세주소 1881 시험호";
+  const source = {
+    source: "document", version: 1, title: "합성 보호 주소 경계", companyName: "합성 유통", footer: "", customerName: "합성 매장 A",
+    deliveryAddress: protectedAddress, validUntil: "2099-12-31", priceAvailable: true, canOrder: true,
+    nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05", notice: "", marketPriceNotice: "",
+    policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 }, lines: [],
+  };
+  const publicStore = toPublicStorefront(source as Parameters<typeof toPublicStorefront>[0]);
+  let phase: "logged-out" | "other-store" | "same-store" = "logged-out";
+  let submits = 0;
+  const reads: string[] = [];
+  await page.route("**/api/storefront", async route => {
+    if (route.request().method() !== "POST") { submits++; return route.abort(); }
+    expect(route.request().postDataJSON().token).toBe("synthetic-protected-address-a");
+    reads.push(phase);
+    // The candidate producer's public whitelist is real; verified membership is mocked.
+    const store = { ...publicStore, ...(phase === "same-store" ? { deliveryAddress: protectedAddress } : {}) };
+    return route.fulfill({ json: { store, ...(phase === "same-store" ? {} : { memberLogin: loginAccess }), orders: [], preferences: [], historyPage: 1, historyHasMore: false } });
+  });
+  for (const next of ["logged-out", "other-store", "same-store", "other-store", "logged-out"] as const) {
+    phase = next;
+    const before = reads.length;
+    if (before === 0) await page.goto("/store?view=info#synthetic-protected-address-a");
+    else await page.reload();
+    await expect.poll(() => reads.length).toBeGreaterThan(before);
+    await expect(page.getByRole("heading", { name: "매장 정보", exact: true })).toBeVisible();
+    await expect(page.getByText(`매장: ${source.customerName}`, { exact: true })).toBeVisible();
+    if (phase === "same-store") await expect(page.locator("body")).toContainText(protectedAddress);
+    else await expect(page.locator("body")).not.toContainText(protectedAddress);
+  }
+  expect(submits).toBe(0);
 });
