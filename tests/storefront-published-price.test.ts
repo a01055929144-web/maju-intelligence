@@ -7,7 +7,7 @@ vi.mock("../lib/pricing/store-link-token", () => ({ verifyStoreLinkToken: () => 
 import { readStorefront } from "../lib/pricing/storefront";
 import { toPublicStorefront } from "../lib/pricing/storefront-public";
 afterEach(() => vi.unstubAllEnvs());
-it("keeps the link's published selling price and compares only its preceding version; hides overrides and OFF", async () => {
+it("keeps the link's published selling price and compares its latest earlier publication; hides overrides and OFF", async () => {
   vi.stubEnv("STOREFRONT_PRICE_DIRECTION_ENABLED", "true");
   let agreement = false, market = false, active = true, optedIn = true, historyError = false;
   const line = { productId: "product", displayName: "게시 품목", unit: "bag", spec: "1kg", visible: true, price: 1200, taxType: "exempt", promotionId: null };
@@ -17,9 +17,9 @@ it("keeps the link's published selling price and compares only its preceding ver
     seen.push(path);
     if (path.startsWith("storefront_links?")) return [{ id: "link", company_id: "company", customer_id: "customer", document_version_id: "frozen-version", expires_at: "2099-12-31", revoked_at: null, can_order: true }];
     if (path.startsWith("pricing_document_versions?")) {
-      if (path.includes("&version=eq.2&")) {
+      if (path.includes("&version=lt.3&")) {
         if (historyError) throw new Error("synthetic history unavailable");
-        return [{ version: 2, content: { ...content, lines: [{ ...line, price: 1000 }] } }];
+        return [{ version: 2, published_at: "2026-11-27T03:00:00.000Z", content: { ...content, lines: [{ ...line, price: 1000 }] } }];
       }
       expect(path).toContain("&id=eq.frozen-version&");
       return [{ id: "frozen-version", document_id: "doc", version: 3, content }];
@@ -33,8 +33,9 @@ it("keeps the link's published selling price and compares only its preceding ver
   });
   const result = await readStorefront("token");
   expect(result?.version).toBe(3);
+  expect(result?.previousPricePublishedAt).toBe("2026-11-27T03:00:00.000Z");
   expect(toPublicStorefront(result!).lines[0]).toMatchObject({ name: "게시 품목", spec: "1kg", unit: "bag", taxType: "exempt", unitPrice: 1200, salesPriceDirection: "up" });
-  expect(seen.find(path => path.includes("&version=eq.2&"))).toContain("company_id=eq.company&document_id=eq.doc");
+  expect(seen.find(path => path.includes("&version=lt.3&"))).toContain("company_id=eq.company&document_id=eq.doc");
   expect(seen.some(path => /purchase_receipt|product_base_prices|supplier|margin/.test(path))).toBe(false);
   historyError = true;
   const historyUnavailable = await readStorefront("token");
@@ -52,7 +53,7 @@ it("keeps the link's published selling price and compares only its preceding ver
     expect(hidden?.lines[0]?.salesPriceDirection ?? null).toBeNull();
     if (agreement) expect(hidden?.lines[0]?.unitPrice).toBe(900);
     if (market) expect(hidden?.lines[0]?.unitPrice).toBeNull();
-    expect(seen.some(path => path.includes("&version=eq."))).toBe(false);
+    expect(seen.some(path => path.includes("&version=lt."))).toBe(false);
   }
   expect(line.price).toBe(1200);
 });
