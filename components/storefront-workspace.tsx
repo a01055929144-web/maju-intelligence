@@ -45,6 +45,7 @@ const topCategory = (value?: string | null) => (value ?? "").split(">")[0]?.trim
 type Product = { key: string; productId: string; promotionId: string | null;
   name: string; category: string; brand: string; spec: string; unit: string;
   salesPriceDirection?: SalesPriceDirection;
+  priceEffectiveDate?: string;
   endsOn?: string | null;
   badge: string; taxType: "taxable" | "exempt"; unitPrice: number | null;
   priceIncludesTax: boolean; isMarketPrice: boolean; remaining: number | null;
@@ -899,7 +900,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         {mobileOrder ? <MobileListRow title={line.name}
           subtitle={[line.brand, line.spec, line.unit, line.badge, productCutoffLabel(line)].filter(Boolean).join(" · ")}
           trailing={!pricesVisible ? "가격 확인 필요" : line.isMarketPrice ? "시가" :
-            line.unitPrice === null ? "가격 문의" : <MoneyText value={storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive} />} /> : <>
+            line.unitPrice === null ? "가격 문의" : <span><MoneyText value={storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive} />
+              {line.priceEffectiveDate && <span className="block text-xs font-normal text-slate-500">적용일 {line.priceEffectiveDate.replaceAll("-", ".")}</span>}</span>} /> : <>
         <div className="flex justify-between gap-2"><div><strong>{line.name}</strong>
           {line.badge && <span className="ml-2 rounded bg-amber-50 px-2 text-xs">{line.badge}</span>}
           {line.productCutoff && <Badge className="ml-2">{productCutoffLabel(line)}</Badge>}
@@ -908,6 +910,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           {pricesVisible && (line.salesPriceDirection === "up" || line.salesPriceDirection === "down" || line.salesPriceDirection === "flat") ? <Badge>판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}</Badge> : null}</div>
           <div className="text-right text-sm">{!pricesVisible ? "배송일 가격 확인 필요" : line.isMarketPrice ? "시세 · 가격 미정" :
             line.unitPrice === null ? "가격 문의" : <span className="text-base font-bold">{won(storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive)}</span>}
+            {pricesVisible && line.unitPrice !== null && !line.isMarketPrice && line.priceEffectiveDate && <p className="text-xs text-slate-600">적용일 {line.priceEffectiveDate.replaceAll("-", ".")}</p>}
             {pricesVisible && <p className="text-xs text-slate-600">{line.taxType === "exempt" ? "면세" : line.priceIncludesTax ? "과세 · 부가세 포함" : "과세 · 부가세 별도"}</p>}
             {pricesVisible && line.unitPrice !== null && !line.isMarketPrice && line.taxType === "taxable" && <p className="text-xs text-slate-600" data-testid="price-basis">{storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).note}</p>}</div></div>
         </>}
