@@ -70,8 +70,8 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await expect(page).toHaveTitle(/^\(3\) 주문 관리/);
   // addInitScript creates a fresh synthetic counter for each full-page document.
   expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts"))).toMatchObject({ notifications: 0, sounds: 0 });
-  await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").permission = "denied"; });
   await page.goto("/dashboard/settings/maju");
+  await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").permission = "denied"; });
   await page.getByRole("switch", { name: "브라우저 알림", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "브라우저 알림을 허용" })).toBeVisible();
   await page.goto("/orders");
