@@ -255,7 +255,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                   <span>
                     {m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} />
                   </span>
-                  <b>{Number(m.quantity_delta).toLocaleString()}</b>
+                  <b>{Number(m.quantity_delta).toLocaleString("ko-KR", { signDisplay: "exceptZero" })} {selected.baseUnit}</b>
                 </div>
               ))}
             </div>
