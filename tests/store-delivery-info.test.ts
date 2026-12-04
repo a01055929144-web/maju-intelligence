@@ -15,6 +15,7 @@ vi.mock("../lib/store/07-store-address-management", () => ({ updateStoreAddress:
 vi.mock("../lib/pricing/store-delivery-eligibility", () => ({ storeAddressVerificationEnabled: () => true, getStoreDeliveryEligibility: async () => ({ eligible: false, reason: "address_unknown" }) }));
 import { PUT } from "../app/api/store/delivery-info/route";
 import { readStoreOrderStatus } from "../lib/pricing/store-order-status";
+import { readCustomerDeliveryInfo } from "../lib/pricing/store-delivery-info-read";
 
 const companyId = "00000000-0000-4000-8000-000000000001", storeAccountId = "20000000-0000-4000-8000-000000000001";
 const put = (body: unknown) => new NextRequest(`https://test/api/store/delivery-info?companyId=${companyId}&storeAccountId=${storeAccountId}`,
@@ -76,12 +77,23 @@ describe("PUT /api/store/delivery-info", () => {
 });
 
 describe("고객사 화면 order-status — 점주 배송 정보 입력 대기", () => {
+  it("CRM 표시 주소를 배송 주소로 간주하지 않고 저장된 배송 기본·상세 주소만 사용한다", async () => {
+    mocks.enabled.mockReturnValue(false);
+    mocks.db.mockResolvedValueOnce([{ address: "서울 표시용 주소", delivery_base_address: null, delivery_address_detail: null }]).mockResolvedValueOnce([]);
+    expect((await readCustomerDeliveryInfo(companyId, "30000000-0000-4000-8000-000000000001")).missing)
+      .toEqual([{ key: "baseAddress", label: "배송 주소" }, { key: "addressDetail", label: "상세 주소" }]);
+    expect(mocks.db.mock.calls[0][0]).toContain("select=delivery_base_address,delivery_address_detail");
+
+    mocks.db.mockResolvedValueOnce([{ address: "서울 표시용 주소", delivery_base_address: "서울 중구 세종대로 110", delivery_address_detail: "2층" }]).mockResolvedValueOnce([]);
+    expect((await readCustomerDeliveryInfo(companyId, "30000000-0000-4000-8000-000000000001")).missing).toEqual([]);
+  });
+
   it("빠진 항목과 비밀번호 있음/없음만 돌려주고 값은 싣지 않는다", async () => {
     mocks.enabled.mockReturnValue(true);
     mocks.db.mockImplementation(async (path: string) => path.startsWith("normalized_customers?") ? [{ delivery_base_address: "서울 중구 1", delivery_address_detail: null }]
-      : path.startsWith("store_accounts?") ? [{ store_profile_id: "p1", store_profiles: { access_note: "후문", delivery_contact_phone: "0212345678", receive_method: "dawn", access_password_updated_at: "2026-11-26T00:00:00Z" } }] : []);
+      : path.startsWith("store_accounts?") ? [{ id: storeAccountId, store_profile_id: "p1", store_profiles: { access_note: "후문", delivery_contact_phone: "0212345678", receive_method: "dawn", access_password_updated_at: "2026-11-26T00:00:00Z" } }] : []);
     const status = await readStoreOrderStatus(companyId, "30000000-0000-4000-8000-000000000001");
-    expect(status.deliveryInfo).toEqual({ missing: [{ key: "addressDetail", label: "상세 주소" }], passwordSet: true });
+    expect(status.deliveryInfo).toEqual({ addressEditHref: `/store?companyId=${companyId}&storeAccountId=${storeAccountId}#store-address-management`, missing: [{ key: "addressDetail", label: "상세 주소" }], passwordSet: true });
     expect(JSON.stringify(status)).not.toMatch(/access_password"|accessPassword/);
   });
 });
