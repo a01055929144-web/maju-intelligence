@@ -281,7 +281,7 @@ for (const width of [1440, 390]) test(`new-product price choice stays visible th
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
 
   if (width === 390) {
-    await expect(page.getByRole("alert").filter({ hasText: "이 표시는 상품 연결 상태이며 매입 이력 저장 완료를 뜻하지 않습니다" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "입력과 원본 파일은 유지했습니다" })).toBeVisible();
     expect(registration.standards).toBe(1);
     expect(dateWrites).toHaveLength(1);
     await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
@@ -617,6 +617,27 @@ test("unresolved catalog mapping reports source rows and never guesses an ID", a
   expect(dateWrites).toHaveLength(0);
 });
 
+test("blank product mapping points to the source row and retries after editing", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const { dateWrites } = await purchaseUpload(page, { newProducts: true });
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-11-07,300\n");
+  await page.getByRole("button", { name: /^② 열 정렬/ }).click();
+  await page.getByRole("combobox", { name: "1행 과세" }).selectOption("taxable");
+  await page.getByRole("button", { name: /③ 저장/ }).click();
+  const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
+  await review.getByRole("button", { name: "원본 2행 연결 입력", exact: true }).click();
+  const input = page.locator('[data-unmatched-row-id="2"] input[data-unmatched-name]');
+  await input.fill("");
+  await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "상품 연결 입력이 필요한 원본 행" }).first();
+  await expect(alert).toContainText("상품 연결 입력이 필요한 원본 행: 2");
+  await expect(alert).not.toContainText("5,000");
+  expect(dateWrites).toHaveLength(0);
+  await input.fill("합성 상품 수정");
+  await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  await expect.poll(() => dateWrites.length).toBe(1);
+});
+
 
 for (const width of [1440, 390]) {
   test(`미연결 원본 행 바로가기에서 같은 품목에 초점을 둔다 (${width}px)`, async ({ page }) => {
@@ -689,7 +710,7 @@ for (const committed of [false, true]) test(`refresh recovers the exact persiste
   };
   await saveFile();
   await expect.poll(() => dateWrites.length).toBe(1);
-  await expect(page.getByRole("alert").filter({ hasText: "상품 등록은 별도 단계" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "입력과 원본 파일은 유지했습니다" })).toBeVisible();
   const pending = await page.evaluate(() => JSON.parse(localStorage.getItem("maju:purchase-date-pending:00000000-0000-4000-8000-000000000001")!));
   expect(Object.keys(pending).sort()).toEqual(["digest", "id"]);
   expect(pending.id).toBe(dateWrites[0].batchId); expect(pending.digest).toMatch(/^[0-9a-f]{64}$/);
