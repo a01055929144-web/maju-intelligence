@@ -8,6 +8,7 @@ import { isStorePriceVisibilityEnabled } from "@/lib/store/07-store-price-visibi
 const SETTINGS_TABS = [
   ["/dashboard/settings/company", "회사 설정"],
   ["/dashboard/settings/account", "내 계정"],
+  ["/dashboard/settings/maju", "MAJU 사용 설정"],
   ["/dashboard/settings/sales", "영업 정보"],
   ["/dashboard/settings/staff", "직원 관리"],
   ["/dashboard/settings/store-price-visibility", "매장 가격 공개"],
