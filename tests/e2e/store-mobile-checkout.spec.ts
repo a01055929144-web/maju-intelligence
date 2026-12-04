@@ -307,7 +307,8 @@ test("protected delivery address follows the verified-store DTO at 390px", async
   for (const next of ["logged-out", "other-store", "same-store", "other-store", "logged-out"] as const) {
     phase = next;
     const before = reads.length;
-    await page.goto("/store?view=info#synthetic-protected-address-a");
+    if (before === 0) await page.goto("/store?view=info#synthetic-protected-address-a");
+    else await page.reload();
     await expect.poll(() => reads.length).toBeGreaterThan(before);
     await expect(page.getByRole("heading", { name: "매장 정보", exact: true })).toBeVisible();
     await expect(page.getByText(`매장: ${source.customerName}`, { exact: true })).toBeVisible();
