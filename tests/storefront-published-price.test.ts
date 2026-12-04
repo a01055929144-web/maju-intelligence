@@ -28,7 +28,7 @@ it("keeps the link's published selling price and compares its latest earlier pub
     if (path.startsWith("store_order_settings?")) return [{ cutoff_days_before: 1, cutoff_time: "22:00", minimum_amount: 0, minimum_policy: "notice", delivery_fee: 0, show_storefront_price_direction: optedIn }];
     if (path.startsWith("product_catalog?")) return [{ id: "product", is_active: active, order_pricing_mode: market ? "market" : "fixed", name: "변경된 원장 품목", spec: "999kg", sales_unit: "BOX", tax_type: "taxable", sales_price: 9900 }];
     if (path.startsWith("store_order_customer_rules?")) return [{ delivery_weekdays: [0, 1, 2, 3, 4, 5, 6], cutoff_days_before: 0, cutoff_time: "23:59" }];
-    if (path.startsWith("customer_price_agreements?") && agreement) return [{ product_catalog_id: "product", sales_unit: "bag", unit_price: 900, tax_type: "exempt", price_includes_tax: false }];
+    if (path.startsWith("customer_price_agreements?") && agreement) return [{ product_catalog_id: "product", sales_unit: "bag", unit_price: 900, tax_type: "exempt", price_includes_tax: false, effective_from: "2026-11-20" }];
     return [];
   });
   const result = await readStorefront("token");
@@ -52,7 +52,7 @@ it("keeps the link's published selling price and compares its latest earlier pub
     seen.length = 0;
     const hidden = await readStorefront("token");
     expect(hidden?.lines[0]?.salesPriceDirection ?? null).toBeNull();
-    if (agreement) expect(hidden?.lines[0]?.unitPrice).toBe(900);
+    if (agreement) expect(hidden?.lines[0]).toMatchObject({ unitPrice: 900, priceEffectiveDate: "2026-11-20" });
     if (market) expect(hidden?.lines[0]?.unitPrice).toBeNull();
     expect(seen.some(path => path.includes("&version=lt."))).toBe(false);
   }
