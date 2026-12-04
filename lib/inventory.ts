@@ -18,6 +18,13 @@ function embeddedProduct(row: BalanceRow) {
   return Array.isArray(row.product_catalog) ? row.product_catalog[0] : row.product_catalog;
 }
 
+async function listConfirmedInventoryBaseUnits(scope: string) {
+  const units = await supabaseRequest<Array<{ product_catalog_id: string; unit_name: string }>>(
+    `product_unit_conversions?select=product_catalog_id,unit_name&${scope}&is_base=eq.true&is_confirmed=eq.true`,
+  );
+  return new Map(units.map((unit) => [unit.product_catalog_id, unit.unit_name]));
+}
+
 export async function listInventory(companyId: string, input: { cursor?: string; search?: string; filter?: InventoryFilter } = {}) {
   const filter = input.filter || "all";
   const search = input.search?.trim() || "";
@@ -43,15 +50,12 @@ export async function listInventory(companyId: string, input: { cursor?: string;
   balances = balances.slice(0, INVENTORY_PAGE_SIZE);
   const productIds = balances.map((row) => row.product_catalog_id);
   const scope = `company_id=eq.${enc(companyId)}&product_catalog_id=in.(${productIds.map(enc).join(",")})`;
-  const [settings, baseUnits] = await Promise.all([
+  const [settings, baseUnitById] = await Promise.all([
     trackedSettings?.slice(0, INVENTORY_PAGE_SIZE) || (productIds.length ? supabaseRequest<Array<{ product_catalog_id: string; tracking_enabled: boolean; safety_stock_quantity: number }>>(
       `product_inventory_settings?select=product_catalog_id,tracking_enabled,safety_stock_quantity&${scope}`,
     ) : []),
-    productIds.length ? supabaseRequest<Array<{ product_catalog_id: string; unit_name: string }>>(
-      `product_unit_conversions?select=product_catalog_id,unit_name&${scope}&is_base=eq.true&is_confirmed=eq.true`,
-    ) : [],
+    productIds.length ? listConfirmedInventoryBaseUnits(scope) : new Map<string, string>(),
   ]);
-  const baseUnitById = new Map(baseUnits.map((unit) => [unit.product_catalog_id, unit.unit_name]));
   const settingById = new Map(settings.map((setting) => [setting.product_catalog_id, setting]));
   const items = balances.map((balance) => {
     const product = embeddedProduct(balance); const setting = settingById.get(balance.product_catalog_id);
@@ -98,16 +102,20 @@ export async function searchStocktakeProducts(companyId: string, search = "") {
   const term = search.trim().replace(/[(),]/g, " ");
   if (term) productQuery.push(`or=(canonical_name.ilike.*${enc(term)}*,purchase_product_name.ilike.*${enc(term)}*,product_code.ilike.*${enc(term)}*)`);
   const products = await supabaseRequest<ProductRow[]>(`product_catalog?${productQuery.join("&")}`);
-  const productIds = products.map((product) => product.id);
-  const balances = productIds.length ? await supabaseRequest<Array<{ product_catalog_id: string; on_hand_quantity: number }>>(
-    `inventory_balances?select=product_catalog_id,on_hand_quantity&company_id=eq.${enc(companyId)}&product_catalog_id=in.(${productIds.map(enc).join(",")})`,
-  ) : [];
+  if (!products.length) return [];
+  const scope = `company_id=eq.${enc(companyId)}&product_catalog_id=in.(${products.map((product) => enc(product.id)).join(",")})`;
+  const [balances, baseUnitById] = await Promise.all([
+    supabaseRequest<Array<{ product_catalog_id: string; on_hand_quantity: number }>>(
+      `inventory_balances?select=product_catalog_id,on_hand_quantity&${scope}`,
+    ),
+    listConfirmedInventoryBaseUnits(scope),
+  ]);
   const onHandById = new Map(balances.map((balance) => [balance.product_catalog_id, Number(balance.on_hand_quantity || 0)]));
   return products.map((product) => ({
     id: product.id,
     code: product.product_code,
     name: product.canonical_name || product.purchase_product_name,
-    baseUnit: product.sales_unit || "EA",
+    baseUnit: baseUnitById.get(product.id) || product.sales_unit || "EA",
     onHand: onHandById.get(product.id) || 0,
   }));
 }
