@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-const m = vi.hoisted(() => ({ session: vi.fn(), feature: vi.fn(), request: vi.fn(), send: vi.fn() }));
+const m = vi.hoisted(() => ({ access: vi.fn(), session: vi.fn(), feature: vi.fn(), request: vi.fn(), send: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth", () => ({ getCustomerSession: m.session }));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: m.feature }));
 vi.mock("@/lib/store", () => ({ supabaseRequest: m.request }));
+vi.mock("@/lib/store/07-staff-access", () => ({ getStaffAccessState: m.access }));
 vi.mock("web-push", () => ({ default: { sendNotification: m.send } }));
 import { GET, POST, DELETE } from "../app/api/customer/order-push/route";
 import { orderPushEnabled, validPushEndpoint } from "../lib/order-push";
@@ -15,6 +16,7 @@ const subscription = { endpoint: "https://fcm.googleapis.com/synthetic-device", 
 afterEach(() => vi.unstubAllEnvs());
 beforeEach(() => {
   vi.resetAllMocks(); m.session.mockResolvedValue({ companyId: company, userId: user, workspaceRole: "owner" });
+  m.access.mockResolvedValue({ active: true, rolePermissionGroup: "owner", rolePermissions: ["orders_fulfillment", "cost_prices"] });
   m.feature.mockReturnValue(true); m.request.mockResolvedValue([]); m.send.mockResolvedValue({});
   vi.stubEnv("FEATURE_ORDER_WEB_PUSH_COMPANY_IDS", company);
   vi.stubEnv("ORDER_PUSH_VAPID_PUBLIC_KEY", "synthetic-public"); vi.stubEnv("ORDER_PUSH_VAPID_PRIVATE_KEY", "synthetic-private"); vi.stubEnv("ORDER_PUSH_VAPID_SUBJECT", "mailto:synthetic@example.test");
@@ -70,5 +72,30 @@ it("sends scoped new/reopened deliveries, removes expired providers and never wr
   for (const [path, options] of m.request.mock.calls) if (options?.method && !path.startsWith("rpc/")) expect(path).toMatch(/^order_push_/);
   m.send.mockRejectedValueOnce({ statusCode: 410 });
   await dispatchOrderPush(company);
+  expect(m.request.mock.calls.some(([path, options]) => path.startsWith("order_push_subscriptions?") && options?.method === "DELETE")).toBe(true);
+});
+
+it("sends an amount-free order push to staff without the money permission", async () => {
+  vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
+  m.access.mockResolvedValue({ active: true, rolePermissionGroup: "delivery", rolePermissions: ["orders_fulfillment"] });
+  m.request.mockImplementation(async (path: string) => {
+    if (path.startsWith("rpc/")) return [{ id: "job", company_id: company, subscription_id: "sub", order_id: "order", revision: 1, kind: "created" }];
+    if (path.startsWith("order_push_subscriptions?select")) return [{ id: "sub", user_id: user, ...subscription.keys, endpoint: subscription.endpoint, enabled: true }];
+    if (path.startsWith("company_members?")) return [{ role: "driver", app_users: { status: "active" } }];
+    if (path.startsWith("store_orders?")) return [{ id: "order", status: "submitted", delivery_date: "2099-01-01", known_total: 1000, delivery_customer_name_snapshot: "합성 매장", has_market_price: true }];
+    if (path.startsWith("store_order_lines?")) return [{ id: "line" }];
+    return [];
+  });
+
+  expect(await dispatchOrderPush(company)).toEqual({ sent: 1, failed: 0 });
+  const payload = JSON.parse(m.send.mock.calls[0][1]);
+  expect(payload.body).toBe("합성 매장 · 2099-01-01 · 1품목 · 금액 비공개");
+  expect(payload.body).not.toContain("1,000원");
+  expect(payload.url).toBe("/orders?orderId=order");
+
+  m.send.mockClear();
+  m.access.mockResolvedValue({ active: true, rolePermissionGroup: "sales", rolePermissions: ["cost_prices"] });
+  expect(await dispatchOrderPush(company)).toEqual({ sent: 0, failed: 0 });
+  expect(m.send).not.toHaveBeenCalled();
   expect(m.request.mock.calls.some(([path, options]) => path.startsWith("order_push_subscriptions?") && options?.method === "DELETE")).toBe(true);
 });
