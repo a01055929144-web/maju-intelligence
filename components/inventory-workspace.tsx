@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { InventoryMovement } from "@/lib/inventory";
 import { formatWon } from "@/domains/shared/money";
+import { isStocktakeQuantity, STOCKTAKE_QUANTITY_ERROR } from "@/domains/inventory/stocktake-quantity";
 import { kstToday } from "@/domains/shared/kst-date";
 import { useCallback, useEffect, useState } from "react";
 import { SearchInput } from "@/components/ui/search-input";
@@ -394,6 +395,7 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
   const [reason, setReason] = useState("");
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [products, setProducts] = useState<Array<Pick<Item, "id" | "code" | "name" | "baseUnit" | "onHand">>>(items.slice(0, 50));
   useEffect(() => {
@@ -406,6 +408,12 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
   }, [companyId, search]);
   const selected = products.filter((x) => counts[x.id] !== undefined && counts[x.id] !== "");
   const post = async () => {
+    const lines = selected.map((product) => ({ productId: product.id, countedQuantity: Number(counts[product.id]) }));
+    if (lines.some((line) => !isStocktakeQuantity(line.countedQuantity))) {
+      setError(STOCKTAKE_QUANTITY_ERROR);
+      return;
+    }
+    setError("");
     if (
       !(await confirm({
         body: `상품 ${selected.length}개의 실사를 게시할까요? 게시 후 수정할 수 없습니다.`,
@@ -416,20 +424,20 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
       return;
     setBusy(true);
     try {
-      await api("/api/inventory", {
+      const result = await api("/api/inventory", {
         method: "POST",
         body: JSON.stringify({
           action: "stocktake",
           companyId,
           countedOn: today(),
           reason,
-          lines: selected.map((x) => ({
-            productId: x.id,
-            countedQuantity: Number(counts[x.id]),
-          })),
+          lines,
         }),
+      }).catch((error) => {
+        setError(error instanceof Error ? error.message : "실사를 게시하지 못했습니다.");
+        return null;
       });
-      await onDone();
+      if (result) await onDone();
     } finally {
       setBusy(false);
     }
@@ -443,6 +451,7 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
           {busy ? "게시 중…" : "실사 게시"}
         </button>
       </div>
+      {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
       <p className="text-xs text-slate-500">입출고 이력이 없는 상품도 검색해 첫 실사를 시작할 수 있습니다. 검색 결과는 최대 50건입니다.</p>
       <div className="divide-y">
         {products.map((x) => (
