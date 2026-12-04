@@ -40,6 +40,7 @@ for (const width of [1440, 390]) test(`current confirmed document receipt is sco
       await expect(status).toHaveText(`매장 수령 · ${index === 0 ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · ${new Date(confirmedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" })}`);
       await expect(status).toBeVisible();
       expect(await status.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      await status.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath(`receipt-${index}-${width}.png`), fullPage: true });
     } else await expect(status).toHaveCount(0);
     await page.getByRole("button", { name: "닫기", exact: true }).click();
