@@ -23,7 +23,11 @@ export function CustomerOrderStatusCard({ customerId }: { customerId: string }) 
     {status.deliveryInfo?.missing.length ? <p className="mt-1" data-testid="order-status-delivery-info">점주 배송 정보 입력 대기 — 빠진 항목: {status.deliveryInfo.missing.map(item => item.label).join(", ")}</p> : null}
     {addressMissing ? <div className="mt-2" data-testid="order-status-address-guide">
       <p>기본정보의 주소는 지도·표시용입니다. 주문에는 매장에서 확인한 배송 주소와 상세 주소가 모두 필요합니다.</p>
-      <Link className="mt-2 inline-flex min-h-11 items-center rounded-md border border-amber-400 bg-white px-3 font-semibold" href="/store#store-address-management">매장 배송지 주소 확인·수정</Link>
+      <p className="mt-1">주소 수정은 연결된 매장의 점주·관리자 로그인이 필요합니다. 고객사 담당자는 매장에 수정을 요청하고, 연결 전이면 새 매장 확인에서 연결을 먼저 완료해 주세요.</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Link className="inline-flex min-h-11 items-center rounded-md border border-amber-400 bg-white px-3 font-semibold" href="/store#store-address-management">매장 계정으로 배송지 수정</Link>
+        <Link className="inline-flex min-h-11 items-center rounded-md border border-amber-400 bg-white px-3 font-semibold" href="/partners/new-stores">매장 연결 확인</Link>
+      </div>
     </div> : null}
     {status.deliveryInfo?.passwordSet !== null && status.deliveryInfo?.passwordSet !== undefined ? <p className="mt-1" data-testid="order-status-password">출입 비밀번호: {status.deliveryInfo.passwordSet ? "있음" : "없음"}</p> : null}
   </section>;
