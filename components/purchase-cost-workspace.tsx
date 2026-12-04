@@ -714,6 +714,17 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
     if (kind === "unit") window.setTimeout(() => focusNextEmptyUnit(), 50);
   }
 
+  function openUnmatchedRow(rowNumber: number) {
+    setTab("신규");
+    setNewFilter("all");
+    setFilterIds(null);
+    window.setTimeout(() => {
+      const row = document.querySelector<HTMLElement>(`[data-unmatched-row-id="${rowNumber}"]`);
+      row?.scrollIntoView({ behavior: "smooth", block: "center" });
+      row?.querySelector<HTMLInputElement>('input[data-unmatched-name]')?.focus();
+    }, 50);
+  }
+
   /** 빈 단위 칸으로 바로 이동(엔터·빠른 단위 버튼 뒤). */
   function focusNextEmptyUnit(after?: HTMLElement | null) {
     const inputs = Array.from(document.querySelectorAll<HTMLInputElement>("input[data-unit-input]"));
@@ -1133,6 +1144,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         columns={[
           { key: "pick", label: "선택", width: 56, value: line => importUnitPick.includes(line.rowNumber) ? "선택" : "", render: line => <input aria-label={`${line.rowNumber}행 단위 입력 선택`} checked={importUnitPick.includes(line.rowNumber)} className="h-5 w-5" onChange={event => setImportUnitPick(current => event.target.checked ? Array.from(new Set([...current, line.rowNumber])) : current.filter(rowNumber => rowNumber !== line.rowNumber))} type="checkbox" /> },
           { key: "rowNumber", label: "원본 행", priority: 3, value: line => line.rowNumber },
+          { key: "link", label: "상품 연결", priority: 3, value: line => line.productId ? "연결됨" : unmatched.some(row => row.rowId === String(line.rowNumber)) ? "연결 입력" : "확인 필요", render: line => line.productId ? "연결됨" : unmatched.some(row => row.rowId === String(line.rowNumber)) ? <button className="maju-button-secondary min-h-[44px] whitespace-nowrap" onClick={() => openUnmatchedRow(line.rowNumber)} type="button">연결 입력</button> : "확인 필요" },
           { key: "name", label: "품목(원문)", width: 140, value: line => line.rawName },
           { key: "spec", label: "규격", priority: 3, value: line => line.spec || "-" },
           { key: "unit", label: "단위", width: 120, value: line => line.unit || "", render: line => <input aria-label={`${line.rowNumber}행 단위`} className={`maju-input min-h-[44px] min-w-24 ${line.unit.trim() ? "" : "border-amber-400"}`} list="purchase-unit-options" onChange={event => updateImportedUnits([line.rowNumber], event.target.value)} placeholder="EA·BOX·KG" value={line.unit} /> },
@@ -1199,10 +1211,10 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         const suspects = row.notDuplicate ? [] : findDuplicateSuspects(row, unique);
         const twins = unmatched.filter((other, otherIndex) => otherIndex !== index && other.name.replace(/\s+/g, "") === row.name.replace(/\s+/g, "")).length;
         if (newFilter !== "all" && filterIds && !filterIds.includes(row.rowId)) return null;
-        return <tr className={`border-t border-slate-100 align-top ${missingFields(row).length ? "bg-amber-50/60" : suspects.length ? "bg-rose-50/40" : ""}`} key={`${row.rawName}-${index}`}>
+        return <tr className={`border-t border-slate-100 align-top ${missingFields(row).length ? "bg-amber-50/60" : suspects.length ? "bg-rose-50/40" : ""}`} data-unmatched-row-id={row.rowId} key={`${row.rawName}-${index}`}>
           <td className="px-2 py-1.5"><input aria-label={`${row.name} 선택`} checked={rowPick.includes(index)} onChange={() => setRowPick((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index])} type="checkbox" /></td>
           <td className="max-w-[180px] truncate px-2 py-2 text-slate-400" title={row.rawName}>{row.rawName || "-"}</td>
-          <td className="px-2 py-1.5"><input aria-label={`${index + 1}행 품목`} className="h-8 w-full rounded-md border bg-white px-2 text-xs font-semibold min-w-[170px] border-slate-200" onChange={(event) => updateNewRow(index, { name: event.target.value })} value={row.name} />{twins ? <p className="mt-0.5 text-xs font-bold text-rose-600">파일 안에 같은 이름 {twins}개 더 있음(규격·단위 다름)</p> : null}</td>
+          <td className="px-2 py-1.5"><input aria-label={`${index + 1}행 품목`} className="h-8 w-full rounded-md border bg-white px-2 text-xs font-semibold min-w-[170px] border-slate-200" data-unmatched-name onChange={(event) => updateNewRow(index, { name: event.target.value })} value={row.name} />{twins ? <p className="mt-0.5 text-xs font-bold text-rose-600">파일 안에 같은 이름 {twins}개 더 있음(규격·단위 다름)</p> : null}</td>
           <td className="px-2 py-1.5"><input aria-label={`${index + 1}행 규격`} className="h-8 w-full rounded-md border bg-white px-2 text-xs font-semibold min-w-[90px] border-slate-200" onChange={(event) => updateNewRow(index, { spec: event.target.value })} placeholder="없으면 비움" value={row.spec} /></td>
           <td className="px-2 py-1.5"><input aria-label={`${index + 1}행 단위`} className={`h-8 w-full rounded-md border bg-white px-2 text-xs font-semibold min-w-[70px] ${!row.unit.trim() ? "border-amber-400" : "border-slate-200"}`} data-unit-input list="purchase-unit-options" onChange={(event) => updateNewRow(index, { unit: event.target.value.toLocaleUpperCase("en-US") })} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); focusNextEmptyUnit(event.currentTarget); } }} placeholder="EA·BOX·KG" value={row.unit} />{newFilter === "unit" ? <div className="mt-1 flex flex-wrap gap-0.5">{quickUnits.map((unit) => <button className={`rounded px-1.5 py-0.5 text-xs font-black ${row.unit === unit ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600 hover:bg-teal-50"}`} key={unit} onClick={(event) => { const cell = event.currentTarget.closest("td")?.querySelector<HTMLInputElement>("input[data-unit-input]"); updateNewRow(index, { unit }); window.setTimeout(() => focusNextEmptyUnit(cell), 30); }} type="button">{unit}</button>)}</div> : null}</td>
           <td className="px-2 py-2 text-right">{row.quantity != null ? row.quantity.toLocaleString("ko-KR") : "-"}</td>
