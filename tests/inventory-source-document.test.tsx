@@ -74,6 +74,17 @@ describe("inventory source document navigation", () => {
     expect(mocks.getDocument).toHaveBeenCalledWith(companyId, saleId);
   });
 
+  it("opens a linked movement without a document number snapshot", async () => {
+    mocks.getDocument.mockResolvedValue({ documentNumber: "SA-2026-000001" });
+    const link = renderToStaticMarkup(<InventoryMovementSource companyId="" movement={{
+      source_document_id: saleId, source_document_number_snapshot: null, reason: "합성 취소",
+    }} />);
+    expect(link).toContain(`href="/operations/documents?documentId=${saleId}"`);
+    expect(link).toContain(">원전표 열기</a>");
+    expect(renderToStaticMarkup(await page(saleId))).toContain("SA-2026-000001");
+    expect(mocks.getDocument).toHaveBeenCalledWith(companyId, saleId);
+  });
+
   it("leaves an unlinked stocktake movement as plain text", () => {
     const markup = renderToStaticMarkup(<InventoryMovementSource companyId="" movement={{
       source_document_id: null, source_document_number_snapshot: null, reason: "합성 실사",
