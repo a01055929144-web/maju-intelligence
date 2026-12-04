@@ -28,6 +28,7 @@ import { readCustomerDeliveryInfo } from "@/lib/pricing/store-delivery-info-read
 import { orderQuantityStepperEnabled } from "@/lib/order-quantity-stepper-feature";
 import { readStoreRouteProgress } from "@/application/delivery/store-route-progress-read";
 import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
+import { storeFixedOrderBoardEnabled } from "@/lib/store/07-store-fixed-board-feature";
 
 export const dynamic = "force-dynamic";
 
@@ -201,6 +202,7 @@ export async function POST(request: NextRequest) {
     const productIds = Array.from(
       new Set(store.lines.map((line) => line.productId)),
     );
+    const fixedOrderBoardEnabled = Boolean(orderMember && storeFixedOrderBoardEnabled(store.companyId));
     const preferences = productIds.length
       ? await supabaseRequest<
           {
@@ -208,9 +210,10 @@ export async function POST(request: NextRequest) {
             is_favorite: boolean;
             is_hidden: boolean;
             will_not_order: boolean;
+            sort_order?: number | null;
           }[]
         >(
-          `store_product_preferences?company_id=eq.${encodeURIComponent(store.companyId)}&customer_id=eq.${store.customerId}&product_id=in.(${productIds.join(",")})&select=product_id,is_favorite,is_hidden,will_not_order&limit=100`,
+          `store_product_preferences?company_id=eq.${encodeURIComponent(store.companyId)}&customer_id=eq.${store.customerId}&product_id=in.(${productIds.join(",")})&select=product_id,is_favorite,is_hidden,will_not_order${fixedOrderBoardEnabled ? ",sort_order" : ""}&limit=100`,
         )
       : [];
     const verified = verifyStoreLinkToken(token);
@@ -246,6 +249,7 @@ export async function POST(request: NextRequest) {
         ...(orderMember && isFeatureEnabled("STORE_LINE_REQUESTS", store.companyId) ? { lineRequestsEnabled: true } : {}),
         ...(orderQuantityStepperEnabled(store.companyId) ? { quantityStepperEnabled: true } : {}),
         ...(orderMember && oneOrderPerDay ? { oneOrderPerDay: true } : {}),
+        ...(fixedOrderBoardEnabled ? { fixedOrderBoardEnabled: true } : {}),
         ...(memberManagement ? { memberManagement } : {}),
         // CX-152: 이 매장의 점주·관리자로 로그인한 경우에만 배송 정보 입력 시트를 연다(같은 범위를 /api/store/delivery-info가 다시 확인한다).
         ...(orderMember && (orderMember.role === "owner" || orderMember.role === "manager") ? { deliveryEdit: { companyId: store.companyId, storeAccountId: orderMember.storeAccountId } } : {}),
@@ -255,6 +259,7 @@ export async function POST(request: NextRequest) {
           isFavorite: item.is_favorite,
           isHidden: item.is_hidden,
           willNotOrder: item.will_not_order,
+          ...(fixedOrderBoardEnabled ? { sortOrder: item.sort_order ?? null } : {}),
         })),
         historyPage,
         historyHasMore: orders.length > 10,

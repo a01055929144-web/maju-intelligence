@@ -40,6 +40,7 @@ import { StoreOrderGridCard, StoreOrderQuantityInput } from "./storefront/store-
 import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefront-cart-panel";
 import { StorefrontOrderHeader } from "./storefront/storefront-order-header";
 import { LineRequestField } from "./storefront/line-request-field";
+import { StoreFixedBoardOrderList } from "./storefront/store-fixed-board-order-list";
 
 const topCategory = (value?: string | null) => (value ?? "").split(">")[0]?.trim() || "미분류";
 
@@ -71,7 +72,7 @@ type Order = { id: string; deliveryDate: string | null; status: string; knownTot
     specification?: string; sales_unit?: string; tax_type?: string;
     unit_price: number | null; total_amount: number | null }[] };
 type Preference = { productId: string; isFavorite: boolean;
-  isHidden: boolean; willNotOrder: boolean };
+  isHidden: boolean; willNotOrder: boolean; sortOrder?: number | null };
 type SharedCartLine = { productId: string; promotionId: string | null; quantity: number;
   updatedAt: string | null; updatedByName: string | null };
 type Response = { store: Store; orders: Order[]; preferences: Preference[]; oneOrderPerDay?: boolean;
@@ -87,6 +88,7 @@ type Response = { store: Store; orders: Order[]; preferences: Preference[]; oneO
   sharedCartEnabled?: boolean;
   quantityStepperEnabled?: boolean;
   lineRequestsEnabled?: boolean;
+  fixedOrderBoardEnabled?: boolean;
   historyPage: number; historyHasMore: boolean; message?: string };
 const won = formatWon;
 /** CX-157: 같은 배송일 열린 주문에 합쳐진 결과. */
@@ -179,6 +181,10 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const [pendingRequests, setPendingRequests] = useState<{ orderId: string; revision: number; requests: Array<{ productId: string; promotionId: string | null; memo: string }> } | null>(null);
   const [editing, setEditing] = useState<{ id: string; revision: number } | null>(null);
   const [productView, setProductView] = useState<"all" | "favorites" | "frequent" | "hidden" | "recent" | "complete">("all");
+  const [fixedBoardIds, setFixedBoardIds] = useState<string[]>([]);
+  const [fixedBoardCandidate, setFixedBoardCandidate] = useState("");
+  const [fixedBoardSaving, setFixedBoardSaving] = useState(false);
+  const fixedBoardRequest = useRef(0);
   const [category, setCategory] = useState("전체");
   const [orderView, setOrderView] = useState<"grid" | "table">("table");
   const [desktop, setDesktop] = useState(false);
@@ -423,6 +429,18 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     return next ? `마감 지남 — 다음 배송일로 · 다음 가능 배송일 ${monthDayLabel(next)}` : "마감 지남 — 다음 배송일로";
   };
   const preferences = new Map(data?.preferences.map((item) => [item.productId, item]) ?? []);
+  const fixedBoardProducts = Array.from(new Map((store?.lines ?? []).map(line => [line.productId, line])).values());
+  const serverFixedBoardIds = data?.fixedOrderBoardEnabled ? data.preferences
+    .filter((item) => item.sortOrder !== null && item.sortOrder !== undefined)
+    .sort((a, b) => a.sortOrder! - b.sortOrder!)
+    .map((item) => item.productId) : [];
+  const serverFixedBoardKey = serverFixedBoardIds.join(",");
+  useEffect(() => {
+    setFixedBoardIds(serverFixedBoardIds);
+    setFixedBoardCandidate("");
+    fixedBoardRequest.current += 1;
+    setFixedBoardSaving(false);
+  }, [token, data?.fixedOrderBoardEnabled, serverFixedBoardKey]);
   const recentOrders = data?.orders.slice(0, 5) ?? [];
   const orderFrequency = new Map<string, number>();
   const recentOrderAt = new Map<string, string>();
@@ -543,6 +561,29 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       }
     } catch (error) { setMessage(error instanceof Error ? error.message : "품목 설정을 저장하지 못했습니다."); }
     finally { setBusy(false); }
+  }
+  async function saveFixedBoard(nextIds: string[]) {
+    if (!data?.fixedOrderBoardEnabled || fixedBoardSaving) return;
+    const previous = fixedBoardIds;
+    const request = ++fixedBoardRequest.current;
+    setFixedBoardIds(nextIds);
+    setFixedBoardCandidate("");
+    setFixedBoardSaving(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/storefront/fixed-board", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, productIds: nextIds }) });
+      const result = await response.json() as { productIds?: string[]; message?: string };
+      if (!response.ok) throw new Error(result.message || "고정 발주판을 저장하지 못했습니다.");
+      if (request === fixedBoardRequest.current) setFixedBoardIds(result.productIds ?? nextIds);
+    } catch (error) {
+      if (request === fixedBoardRequest.current) {
+        setFixedBoardIds(previous);
+        setMessage(error instanceof Error ? error.message : "고정 발주판을 저장하지 못했습니다.");
+      }
+    } finally {
+      if (request === fixedBoardRequest.current) setFixedBoardSaving(false);
+    }
   }
   function fromOrder(order: Order, edit: boolean) {
     if (!pricesReady || !store?.priceAvailable || !store.canOrder || busy) return;
@@ -862,6 +903,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           <Button variant="outline" className="min-h-11 shrink-0" disabled={busy || !store.canOrder || !pricesReady} onClick={() => fromOrder(order, false)}>다시 담기</Button>
         </div>) : <EmptyState message="최근 주문이 없습니다." description="첫 주문을 보내면 여기서 다시 담을 수 있습니다." />}
       </section> : <>
+      {data?.fixedOrderBoardEnabled && !catalogMode && <section aria-label="고정 발주판" className="space-y-3 rounded-lg border bg-slate-50 p-3">
+        <div><h2 className="font-semibold">고정 발주판</h2><p className="text-sm text-slate-600">이 매장에서 자주 쓰는 품목 순서를 저장합니다.</p></div>
+        <div className="flex flex-col gap-2 sm:flex-row"><select aria-label="발주판에 추가할 품목" className="min-h-11 min-w-0 flex-1 rounded border bg-white px-3" disabled={fixedBoardSaving} value={fixedBoardCandidate}
+          onChange={(event) => setFixedBoardCandidate(event.target.value)}><option value="">품목 선택</option>{fixedBoardProducts.filter(line => !fixedBoardIds.includes(line.productId)).map(line => <option key={line.productId} value={line.productId}>{line.name} · {[line.spec, line.unit].filter(Boolean).join(" · ")}</option>)}</select>
+          <Button disabled={fixedBoardSaving || !fixedBoardCandidate} onClick={() => void saveFixedBoard([...fixedBoardIds, fixedBoardCandidate])} type="button">발주판에 추가</Button></div>
+        <StoreFixedBoardOrderList disabled={fixedBoardSaving} items={fixedBoardIds.flatMap(productId => {
+          const line = fixedBoardProducts.find(item => item.productId === productId);
+          return line ? [{ productId, name: line.name, detail: [line.spec, line.unit].filter(Boolean).join(" · ") }] : [];
+        })} onOrderChange={(productIds) => void saveFixedBoard(productIds)} onRemove={(productId) => void saveFixedBoard(fixedBoardIds.filter(id => id !== productId))} />
+      </section>}
       <div role="group" aria-label="품목 대분류" className="flex gap-2 overflow-x-auto pb-1 text-sm">
         {["전체", ...categories].map((item) => <button key={item} aria-pressed={category === item}
           className={`min-h-[44px] shrink-0 rounded border px-3 ${category === item ? "border-blue-700 text-blue-700" : ""}`}
