@@ -15,6 +15,7 @@ import { businessIdentityNotice } from "@/domains/partner/business-identity-noti
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { CustomerStoreStaffInviteCard } from "@/components/customer-store-staff-invite-card";
+import { CustomerOwnerMobileCard } from "@/components/customer-owner-mobile-card";
 import { ErpPartnerDirectoryToolbar } from "@/components/erp-partner-directory-toolbar";
 import { LinkifiedText } from "@/components/linkified-text";
 import { SectionHeader } from "@/components/section-header";
@@ -1885,7 +1886,8 @@ export default function CrmTimelinePage() {
                 </div>
               ) : null}
 
-              {selectedCustomer.id && <CustomerStoreStaffInviteCard customerId={selectedCustomer.id} />}
+              {selectedCustomer.id && <><CustomerOwnerMobileCard customerId={selectedCustomer.id} />
+                <CustomerStoreStaffInviteCard customerId={selectedCustomer.id} /></>}
 
               <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70">
                 <div className="grid gap-0 sm:grid-cols-2 xl:grid-cols-4">

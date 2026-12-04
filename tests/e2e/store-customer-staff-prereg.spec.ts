@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const customerId = "20000000-0000-4000-8000-000000000001";
 
 for (const width of [1440, 390]) test(`customer preregisters store staff at ${width}px`, async ({ browser }) => {
-  const context = await browser.newContext({ baseURL: "http://127.0.0.1:3100", viewport: { width, height: 900 } });
+  const context = await browser.newContext({ baseURL: `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || "3100"}`, viewport: { width, height: 900 } });
   expect((await context.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   const page = await context.newPage();
   await page.route("**/api/customer/me", route => route.fulfill({ json: { companyName: "합성 유통사", features: { pricing: false, storeOrdering: false },
@@ -12,6 +12,14 @@ for (const width of [1440, 390]) test(`customer preregisters store staff at ${wi
     id: customerId, customerName: "합성 매장", address: "서울 합성로 1", businessNumber: "1234567890", businessStatus: "정상",
     deliveryKm: 0, deliveryManager: "", grade: "C", industry: "", lastOrderDays: 0, loadingPosition: "", memoCount: 0,
     monthlyRevenue: 0, phone: "", region: "서울", representativeName: "", visitCount: 0 }] } }));
+  let ownerRegistered = false;
+  await page.route(`**/api/customers/${customerId}/owner-mobile`, route => {
+    if (route.request().method() === "PUT") {
+      expect(route.request().postDataJSON()).toEqual({ ownerMobile: "010-1111-2222" });
+      ownerRegistered = true;
+    }
+    return route.fulfill({ json: { registered: ownerRegistered, last4: ownerRegistered ? "2222" : null, notices: [] } });
+  });
   let invites: Array<{ id: string; displayName: string; phoneLast4: string; expiresAt: string; status: string }> = [];
   await page.route(`**/api/customers/${customerId}/store-staff-invites`, route => {
     if (route.request().method() === "POST") {
@@ -22,6 +30,11 @@ for (const width of [1440, 390]) test(`customer preregisters store staff at ${wi
     return route.fulfill({ json: { storeReady: false, invites } });
   });
   await page.goto(`/crm/timeline?section=ledger&customerId=${customerId}`);
+  const ownerCard = page.getByRole("region", { name: "점주 휴대폰" });
+  await expect(ownerCard).toBeVisible();
+  await ownerCard.getByLabel("점주 휴대폰").fill("010-1111-2222");
+  await ownerCard.getByRole("button", { name: "저장" }).click();
+  await expect(ownerCard).toContainText("등록됨 (010-****-2222)");
   const card = page.getByRole("region", { name: "매장 직원 사전 등록" });
   await expect(card).toBeVisible();
   await expect(card).toContainText("점주가 매장을 먼저 개통해야");
