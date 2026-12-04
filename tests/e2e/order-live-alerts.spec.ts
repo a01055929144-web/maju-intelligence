@@ -39,9 +39,9 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts").notifications)).toBe(0);
   await expect(page.getByRole("button", { name: /주문 소리/ })).toHaveCount(0);
   await page.goto("/dashboard/settings/maju");
-  await page.getByRole("button", { name: "주문 소리 켜기", exact: true }).click();
-  await page.getByRole("button", { name: "브라우저 알림 켜기", exact: true }).click();
-  await expect(page.getByRole("button", { name: "브라우저 알림 끄기", exact: true })).toBeVisible();
+  await page.getByRole("switch", { name: "주문 소리", exact: true }).click();
+  await page.getByRole("switch", { name: "브라우저 알림", exact: true }).click();
+  await expect(page.getByRole("switch", { name: "브라우저 알림", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.goto("/orders");
   await expect(page).toHaveTitle(/^\(1\) 주문 관리/);
   await page.mouse.click(1, 1);
@@ -60,18 +60,19 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await expect(page).toHaveTitle(/^주문 관리/);
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = false; });
   await page.goto("/dashboard/settings/maju");
-  await page.getByRole("button", { name: "주문 소리 끄기", exact: true }).click();
-  await page.getByRole("button", { name: "브라우저 알림 끄기", exact: true }).click();
+  await page.getByRole("switch", { name: "주문 소리", exact: true }).click();
+  await page.getByRole("switch", { name: "브라우저 알림", exact: true }).click();
   await page.goto("/orders");
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = true; });
   const pausedReads = reads;
   count = 3; await page.clock.runFor(30_000); expect(reads).toBe(pausedReads);
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = false; document.dispatchEvent(new Event("visibilitychange")); });
   await expect(page).toHaveTitle(/^\(3\) 주문 관리/);
-  expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts"))).toMatchObject({ notifications: 2, sounds: 2 });
+  // addInitScript creates a fresh synthetic counter for each full-page document.
+  expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts"))).toMatchObject({ notifications: 0, sounds: 0 });
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").permission = "denied"; });
   await page.goto("/dashboard/settings/maju");
-  await page.getByRole("button", { name: "브라우저 알림 켜기", exact: true }).click();
+  await page.getByRole("switch", { name: "브라우저 알림", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "브라우저 알림을 허용" })).toBeVisible();
   await page.goto("/orders");
   await page.getByRole("textbox", { name: "매장 이름 검색", exact: true }).fill("합성");
