@@ -226,6 +226,19 @@ test("기사 새 틀: 첫 자동 재전송 실패를 대기 버튼 안내로 보
   await expect(page.getByRole("button", { name: "대기 전송 다시 시도" })).toBeVisible();
 });
 
+test("기사 새 틀: 대기 건이 주문 충돌로 바뀌면 영구 재시도하지 않고 확인 안내한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/routes/delivery-completions", (route) => route.fulfill({ status: 409, json: { message: "주문 정보가 바뀌었습니다. 다시 불러와 주세요." } }));
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  await seedQueuedCompletion(page, "00000000-0000-4000-8000-000000000001", "conflicted-queued-completion");
+
+  await page.reload();
+  await expect(page.getByText("전송 대기 건을 다시 확인해 주세요. 주문 정보가 바뀌었습니다. 다시 불러와 주세요.", { exact: true })).toBeVisible();
+  await expect(page.getByText("전송 대기 1건", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "대기 전송 다시 시도" })).toHaveCount(0);
+});
+
 test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장되고 서버에 absent 로 간다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();

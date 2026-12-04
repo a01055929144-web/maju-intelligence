@@ -71,6 +71,8 @@ type MessageLog = {
 const deliveryStatuses = DELIVERY_RECORD_TYPES;
 const EMPTY_ORDER_IDS: string[] = [];
 const EMPTY_ORDER_REVISIONS: Record<string, number> = {};
+const deliveryCompletionRetryable = (response: Response | null) =>
+  !response || response.status >= 500 || [408, 425, 429].includes(response.status);
 
 const messageChannels: Array<{ label: string; value: MessageChannel }> = [
   { label: "카카오로 보내기", value: "kakao" },
@@ -208,12 +210,19 @@ export function MobileDeliveryProofPanel({
     const readQueue = () => listOfflineRequests<QueuedDeliveryCompletion>("delivery_completion", matchesCompany)
       .catch((error) => { if (reportStorageError) throw error; return []; });
     const items = await readQueue();
+    let permanentFailure = "";
     if (flush && navigator.onLine) {
       await flushOfflineRequests(items, async (item) => {
         const response = await fetchWithTimeout("/api/routes/delivery-completions", {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.payload.body),
         }, 15000).catch(() => null);
-        if (!response?.ok) return false;
+        if (!response?.ok) {
+          if (!response || deliveryCompletionRetryable(response)) return false;
+          const payload = await response.json().catch(() => null) as { message?: string } | null;
+          permanentFailure = payload?.message || "주문 배송완료 정보를 다시 확인해 주세요.";
+          await removeOfflineRequest(item.idempotencyKey);
+          return true;
+        }
         await removeOfflineRequest(item.idempotencyKey);
         return true;
       });
@@ -221,21 +230,25 @@ export function MobileDeliveryProofPanel({
     const remainingCount = (await readQueue()).length;
     setQueuedRequestCount(remainingCount);
     if (flush && items.length && remainingCount === 0) router.refresh();
-    if (reconnected && quickComplete && items.length) {
+    if (permanentFailure) {
+      setQueueConnectionMessage(`전송 대기 건을 다시 확인해 주세요. ${permanentFailure}`);
+    } else if (reconnected && quickComplete && items.length) {
       setQueueConnectionMessage(remainingCount
         ? `다시 연결됐지만 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다.`
         : "다시 연결됨 · 대기 전송 완료");
     } else if (initialAutomaticRetry && items.length && remainingCount) {
       setQueueConnectionMessage("자동 전송에 실패했습니다. 대기 전송 다시 시도를 눌러주세요.");
     }
-    return remainingCount;
+    return { permanentFailure, remainingCount };
   }
   async function retryOfflineQueue() {
     setRetryingQueuedRequests(true);
     try {
-      const remainingCount = await refreshOfflineQueue(true, false, false, true);
-      setQueueConnectionMessage(remainingCount
-        ? `재전송했지만 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다.`
+      const result = await refreshOfflineQueue(true, false, false, true);
+      setQueueConnectionMessage(result.permanentFailure
+        ? `전송 대기 건을 다시 확인해 주세요. ${result.permanentFailure}`
+        : result.remainingCount
+        ? `재전송했지만 전송 대기 ${result.remainingCount.toLocaleString()}건이 남았습니다.`
         : "대기 전송 완료");
     } catch {
       setQueueConnectionMessage("전송 대기 내역을 확인하지 못했습니다. 다시 시도해주세요.");
@@ -479,7 +492,7 @@ export function MobileDeliveryProofPanel({
       }, 15000).catch(() => null);
       if (!completionResponse?.ok) {
         const completionPayload = await completionResponse?.json().catch(() => null) as { message?: string } | null;
-        const retryable = !completionResponse || completionResponse.status >= 500 || [408, 425, 429].includes(completionResponse.status);
+        const retryable = deliveryCompletionRetryable(completionResponse);
         if (!retryable) {
           setErrorDetail(completionPayload?.message || "주문 배송완료 정보를 다시 확인한 뒤 재시도해 주세요.");
           setSaving(false);
