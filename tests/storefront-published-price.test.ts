@@ -34,7 +34,7 @@ it("keeps the link's published selling price and compares its latest earlier pub
   const result = await readStorefront("token");
   expect(result?.version).toBe(3);
   expect(result?.previousPricePublishedAt).toBe("2026-11-27T03:00:00.000Z");
-  expect(toPublicStorefront(result!).lines[0]).toMatchObject({ name: "게시 품목", spec: "1kg", unit: "bag", taxType: "exempt", unitPrice: 1200, salesPriceDirection: "up" });
+  expect(toPublicStorefront(result!).lines[0]).toMatchObject({ name: "게시 품목", spec: "1kg", unit: "bag", taxType: "exempt", unitPrice: 1200, previousUnitPrice: 1000, salesPriceDirection: "up" });
   expect(seen.find(path => path.includes("&version=lt.3&"))).toContain("company_id=eq.company&document_id=eq.doc");
   expect(seen.some(path => /purchase_receipt|product_base_prices|supplier|margin/.test(path))).toBe(false);
   historyError = true;
@@ -44,6 +44,7 @@ it("keeps the link's published selling price and compares its latest earlier pub
   expect(historyUnavailable?.canOrder).toBe(true);
   expect(toPublicStorefront(historyUnavailable!).lines[0]).toMatchObject({ unitPrice: 1200 });
   expect(toPublicStorefront(historyUnavailable!).lines[0]).not.toHaveProperty("salesPriceDirection");
+  expect(toPublicStorefront(historyUnavailable!).lines[0]).not.toHaveProperty("previousUnitPrice");
   historyError = false;
   for (const mode of ["agreement", "market", "inactive", "optout", "masteroff"]) {
     agreement = mode === "agreement"; market = mode === "market"; active = mode !== "inactive"; optedIn = mode !== "optout";
