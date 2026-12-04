@@ -196,7 +196,7 @@ export async function GET(request: NextRequest) {
       const session = await getCustomerSession();
       if (!session?.userId) return NextResponse.redirect(new URL("/dashboard/login", request.url));
       const linked = await linkKakaoToAppUser(session.userId, String(kakaoUser.id));
-      return NextResponse.redirect(new URL(`/dashboard/settings/company?kakao=${linked}#my-account`, request.url));
+      return NextResponse.redirect(new URL(`/dashboard/settings/account?kakao=${linked}#my-account`, request.url));
     }
 
     const kakaoProfile = {
