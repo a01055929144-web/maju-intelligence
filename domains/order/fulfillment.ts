@@ -28,6 +28,19 @@ export function buildFulfillmentLines(lines: FulfillmentSourceLine[]): Fulfillme
   return lines.map((line) => ({ ...line, source: line.source || "app", mode: fulfillmentMode(line), supplier: line.supplierNames[0] || "매입처 미등록" }));
 }
 
+export function numberFulfillmentStops(lines: FulfillmentLine[]) {
+  let vehicle = "";
+  let customer = "";
+  let stopNumber = 0;
+  return [...lines]
+    .sort((a, b) => `${a.vehicle}|${a.customerName}`.localeCompare(`${b.vehicle}|${b.customerName}`, "ko"))
+    .map((line) => {
+      if (line.vehicle !== vehicle) { vehicle = line.vehicle; customer = ""; stopNumber = 0; }
+      if (line.customerName !== customer) { customer = line.customerName; stopNumber += 1; }
+      return { ...line, stopNumber };
+    });
+}
+
 export function aggregateFulfillment(lines: FulfillmentLine[]) {
   const grouped = new Map<string, { key: string; productName: string; specification: string; unit: string; deliveryDate: string; territory: string; vehicle: string; source: FulfillmentSource; mode: FulfillmentMode; supplier: string; quantity: number; storeCount: number }>();
   const stores = new Map<string, Set<string>>();

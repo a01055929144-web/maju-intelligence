@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregateFulfillment, buildFulfillmentLines, resolveFulfillmentOverview } from "../domains/order/fulfillment";
+import { aggregateFulfillment, buildFulfillmentLines, numberFulfillmentStops, resolveFulfillmentOverview } from "../domains/order/fulfillment";
 
 describe("CX-66 fulfillment read model", () => {
   it("groups accepted quantities by delivery date, territory, vehicle and product", () => {
@@ -32,6 +32,18 @@ describe("CX-66 fulfillment read model", () => {
       { orderId: "o2", customerName: "가게 B", deliveryDate: "2026-12-01", territory: "동부", vehicle: "1호차", requestMemo: "", productId: "p1", productName: "양파", specification: "1kg", unit: "봉", quantity: 3, marketPrice: false, trackingEnabled: true, supplierNames: [], source: "app" },
     ]));
     expect(rows.map((row) => [row.specification, row.unit, row.quantity])).toEqual([["15kg", "망", 2], ["1kg", "봉", 3]]);
+  });
+
+  it("keeps one stop number for a store and restarts numbering for each vehicle", () => {
+    const lines = buildFulfillmentLines([
+      { orderId: "o1", customerName: "가게 A", deliveryDate: "2026-12-01", territory: "동부", vehicle: "1호차", requestMemo: "", productId: "p1", productName: "양파", specification: "15kg", unit: "망", quantity: 2, marketPrice: false, trackingEnabled: true, supplierNames: [] },
+      { orderId: "o1", customerName: "가게 A", deliveryDate: "2026-12-01", territory: "동부", vehicle: "1호차", requestMemo: "", productId: "p2", productName: "감자", specification: "10kg", unit: "박스", quantity: 1, marketPrice: false, trackingEnabled: true, supplierNames: [] },
+      { orderId: "o2", customerName: "가게 B", deliveryDate: "2026-12-01", territory: "동부", vehicle: "1호차", requestMemo: "", productId: "p3", productName: "대파", specification: "", unit: "단", quantity: 3, marketPrice: false, trackingEnabled: true, supplierNames: [] },
+      { orderId: "o3", customerName: "가게 C", deliveryDate: "2026-12-01", territory: "서부", vehicle: "2호차", requestMemo: "", productId: "p4", productName: "무", specification: "", unit: "개", quantity: 4, marketPrice: false, trackingEnabled: true, supplierNames: [] },
+    ]);
+
+    expect(numberFulfillmentStops(lines).map((line) => [line.vehicle, line.customerName, line.stopNumber]))
+      .toEqual([["1호차", "가게 A", 1], ["1호차", "가게 A", 1], ["1호차", "가게 B", 2], ["2호차", "가게 C", 1]]);
   });
 });
 

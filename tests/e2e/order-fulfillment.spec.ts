@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 const companyId = "00000000-0000-4000-8000-000000000001";
 const items = [
   { orderId: "00000000-0000-4000-8000-000000000101", customerName: "합성 동부 식당", deliveryDate: "2026-11-18", territory: "동부", vehicle: "1호차", requestMemo: "파손 주의", productId: "p1", productName: "양파", specification: "15kg", unit: "망", quantity: 3, marketPrice: false, trackingEnabled: true, supplierNames: [], mode: "inventory", source: "app", supplier: "매입처 미등록" },
+  { orderId: "00000000-0000-4000-8000-000000000101", customerName: "합성 동부 식당", deliveryDate: "2026-11-18", territory: "동부", vehicle: "1호차", requestMemo: "", productId: "p2", productName: "감자", specification: "10kg", unit: "박스", quantity: 1, marketPrice: false, trackingEnabled: true, supplierNames: [], mode: "inventory", source: "app", supplier: "매입처 미등록" },
   { orderId: "excel:b1:r1", customerName: "합성 서부 식당", deliveryDate: "2026-11-18", territory: "서부", vehicle: "2호차", requestMemo: "", productId: "p1", productName: "양파", specification: "1kg", unit: "봉", quantity: 5, marketPrice: false, trackingEnabled: false, supplierNames: [], mode: "purchase", source: "excel", supplier: "매입처 미등록" },
 ];
 
@@ -33,8 +34,8 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
   await expect(page.getByRole("link", { name: "주문 관리로", exact: true })).toHaveAttribute("href", `/orders?companyId=${companyId}`);
   await expect(page.getByText("양파 15kg", { exact: true })).toBeVisible();
   await expect(page.getByText("양파 1kg", { exact: true })).toBeVisible();
-  await expect(page.getByText("앱 주문 1줄 · 이카운트 엑셀 1줄", { exact: false })).toBeVisible();
-  await expect(page.getByText("앱 주문", { exact: true })).toBeVisible();
+  await expect(page.getByText("앱 주문 2줄 · 이카운트 엑셀 1줄", { exact: false })).toBeVisible();
+  await expect(page.getByText("앱 주문", { exact: true })).toHaveCount(2);
   await expect(page.getByText("이카운트 엑셀", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath(`CX-66-sources-${width}.png`), fullPage: true });
@@ -47,7 +48,13 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
   await printPaper.screenshot({ path: testInfo.outputPath(`CX-66-picking-print-${width}.png`) });
   await page.getByRole("tab", { name: "상차표", exact: true }).click();
   await expect(printPaper).toContainText("양파 15kg 3망");
+  await expect(printPaper).toContainText("감자 10kg 1박스");
   await expect(printPaper).toContainText("양파 1kg 5봉");
+  const eastRows = printPaper.locator("tbody tr").filter({ hasText: "합성 동부 식당" });
+  await expect(eastRows).toHaveCount(2);
+  await expect(eastRows.nth(0).locator("td").nth(3)).toHaveText("1");
+  await expect(eastRows.nth(1).locator("td").nth(3)).toHaveText("1");
+  await expect(printPaper.locator("tbody tr").filter({ hasText: "합성 서부 식당" }).locator("td").nth(3)).toHaveText("1");
   await page.getByRole("tab", { name: "선주문 집계", exact: true }).click();
 
   const dispatch = page.getByRole("button", { name: "출고 확정", exact: true });
