@@ -23,7 +23,7 @@ for (const width of [1440, 390]) test(`CX-116 shows and enforces product cutoffs
   if (width === 1440) await page.getByRole("button", { name: "격자형" }).click();
   await expect(page.getByText("이 상품 0일 전 12:00 마감").first()).toBeVisible();
   await page.getByRole("button", { name: "합성 마감 품목 수량 늘리기" }).click();
-  await expect(page.getByLabel("합성 마감 품목 수량", { exact: true })).toHaveText("1");
+  await expect(page.getByLabel("합성 마감 품목 수량", { exact: true })).toHaveValue("1");
   passed = true;
   await pickDeliveryDay(page, "2099-01-02");
   await expect(page.getByText("마감 지남 — 다음 배송일로").first()).toBeVisible();
@@ -260,8 +260,8 @@ for (const width of [1440, 390]) {
     await expect(rows).toHaveCount(4);
     await expect(categories.getByRole("button", { name: "전체", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(views.getByRole("button", { name: "전체", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByLabel("합성 생선 수량", { exact: true })).toHaveText("1");
-    await expect(page.getByLabel("합성 채소 수량", { exact: true })).toHaveText("1");
+    await expect(page.getByLabel("합성 생선 수량", { exact: true })).toHaveValue("1");
+    await expect(page.getByLabel("합성 채소 수량", { exact: true })).toHaveValue("1");
     const submit = page.getByRole("button", { name: "후결제로 주문 신청", exact: true });
     await expect(submit).toBeEnabled();
     await pickDeliveryDay(page, secondDay);
@@ -311,8 +311,8 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "주문 품목 전체 보기", exact: true }).click();
     await expect(rows).toHaveCount(4);
     await expect(page.getByRole("status")).toContainText("이 발행 문서의 주문 가능 품목 전체");
-    await expect(page.getByLabel("합성 생선 수량", { exact: true })).toHaveText("0");
-    await expect(page.getByLabel("합성 채소 수량", { exact: true })).toHaveText("1");
+    await expect(page.getByLabel("합성 생선 수량", { exact: true })).toHaveValue("0");
+    await expect(page.getByLabel("합성 채소 수량", { exact: true })).toHaveValue("1");
     await page.goto("/store?products=all#synthetic-catalog-link");
     const restoredRows = width === 1440 ? page.getByRole("table").locator("tbody tr") : rows;
     await expect(restoredRows).toHaveCount(4);
@@ -528,13 +528,13 @@ for (const width of [1440, 390]) test(`CX-74 server-clock cutoff closes without 
     await page.getByRole('dialog', { name: '장바구니' }).getByRole('button', { name: '닫기', exact: true }).click();
   }
   await expect(banner).toContainText('주문 마감이 지났습니다');
-  await expect(page.getByLabel('Synthetic product 수량', { exact: true })).toHaveText('1');
+  await expect(page.getByLabel('Synthetic product 수량', { exact: true })).toHaveValue('1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   await page.screenshot({ path: info.outputPath(`cx74-cutoff-closed-${width}.png`), fullPage: true });
   serverNow = '2026-11-18T13:01:00Z';
   await pickDeliveryDay(page, nextDay);
   await expect(banner).toContainText('2026-11-19 22:00');
-  await expect(page.getByLabel('Synthetic product 수량', { exact: true })).toHaveText('1');
+  await expect(page.getByLabel('Synthetic product 수량', { exact: true })).toHaveValue('1');
   if (width === 390) await page.getByRole('button', { name: '장바구니 확인 · 1개 품목', exact: true }).click();
   await expect(submit).toBeEnabled();
   await submit.click();
@@ -649,7 +649,7 @@ for (const width of [1440, 390]) test(`CX-74 adjusted promotion remaining and lo
   expect((await refresh.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   state = 'unknown'; await refresh.click();
   await expect(page.getByRole('button', { name: '잔량 행사 수량 늘리기', exact: true })).toBeDisabled();
-  await expect(page.getByLabel('잔량 행사 수량', { exact: true })).toHaveText('2');
+  await expect(page.getByLabel('잔량 행사 수량', { exact: true })).toHaveValue('2');
   if (width === 390) await page.getByRole('button', { name: '장바구니 확인 · 1개 품목', exact: true }).click();
   await expect(page.getByRole('button', { name: '후결제로 주문 신청', exact: true })).toBeDisabled();
   expect(submitted).toHaveLength(0);
