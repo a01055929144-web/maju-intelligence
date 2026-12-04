@@ -7,4 +7,6 @@ it("connects the compact grid card to the storefront cart", () => {
   expect(source).toContain("quantity={cart[line.key] ?? 0}");
   expect(source).toContain("onQuantity={setQuantity}");
   expect(source).toContain("recentOrderDate={recentOrderDate(line)}");
+  expect(source).toContain("<StoreOrderQuantityInput name={line.name}");
+  expect(source).toContain("onQuantity={value => setQuantity(line, value)}");
 });

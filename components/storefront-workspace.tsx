@@ -36,7 +36,7 @@ import { storeOrderStatusLabel } from "../domains/order/store-order-status";
 import { fetchCatalogPage, SourceToggle, StorefrontCatalogPanel, type CatalogPage } from "./storefront-catalog-panel";
 import type { CatalogLine } from "@/domains/pricing/storefront-catalog";
 import { StoreOrderTable } from "./storefront/store-order-table";
-import { StoreOrderGridCard } from "./storefront/store-order-grid-card";
+import { StoreOrderGridCard, StoreOrderQuantityInput } from "./storefront/store-order-grid-card";
 import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefront-cart-panel";
 import { StorefrontOrderHeader } from "./storefront/storefront-order-header";
 import { LineRequestField } from "./storefront/line-request-field";
@@ -919,11 +919,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
             onClick={() => void changePreference(line.productId, "isHidden")}>
             {preferences.get(line.productId)?.isHidden ? "다시 표시" : "품목 숨기기"}</button>}
         </div>
-        <div className="mt-3 flex items-center justify-end gap-2 md:mt-0">
-          <QuantityStepButton disabled={busy} aria-label={`${line.name} 수량 줄이기`} className="rounded" onStep={() => changeQuantity(line, -1)} repeatEnabled={quantityStepperEnabled} variant="outline">−</QuantityStepButton>
-          <span aria-label={`${line.name} 수량`} className="min-w-8 text-center">{cart[line.key] || 0}</span>
-          <QuantityStepButton disabled={busy || productCutoffPassed(line) || Boolean(promotionState(line) && (cart[line.key] ?? 0) >= maxQuantity(line))} aria-label={`${line.name} 수량 늘리기`} className="rounded" onStep={() => changeQuantity(line, 1)} repeatEnabled={quantityStepperEnabled} variant="outline">＋</QuantityStepButton>
-        </div>
+        <div className="ml-auto mt-3 w-44 max-w-full md:mt-0"><StoreOrderQuantityInput name={line.name} quantity={cart[line.key] ?? 0} busy={busy}
+          stepperEnabled={quantityStepperEnabled} increaseDisabled={productCutoffPassed(line) || Boolean(promotionState(line) && (cart[line.key] ?? 0) >= maxQuantity(line))}
+          onQuantity={value => setQuantity(line, value)} /></div>
       </li>)}</ul>}
       {catalogMode && catalog?.hasMore && <button className="min-h-[44px] w-full rounded border text-sm font-bold" disabled={busy} onClick={() => void moreCatalog()} type="button">상품 더 보기</button>}
       </>}

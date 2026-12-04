@@ -12,7 +12,7 @@ import type { OrderTableProduct, OrderTablePreference } from "./store-order-tabl
 
 const quantityRule = { min: 0, max: 100000, validate: hasOrderQuantityPrecision };
 
-function GridQuantityInput({ name, quantity, busy, stepperEnabled, increaseDisabled, onQuantity }: {
+export function StoreOrderQuantityInput({ name, quantity, busy, stepperEnabled, increaseDisabled, onQuantity }: {
   name: string; quantity: number; busy: boolean; stepperEnabled: boolean; increaseDisabled: boolean;
   onQuantity: (value: number | null) => void;
 }) {
@@ -79,7 +79,7 @@ export function StoreOrderGridCard<T extends OrderTableProduct>({ line, quantity
     {promotionInfo}
     <div className="mt-2 flex items-center justify-between gap-2">
       {!catalogMode && <button className="min-h-11 text-xs underline" disabled={busy} onClick={() => void onPreference(line.productId, "isHidden")} type="button">{preference?.isHidden ? "다시 표시" : "품목 숨기기"}</button>}
-      <div className="ml-auto w-44 max-w-full"><GridQuantityInput name={line.name} quantity={quantity} busy={busy} stepperEnabled={stepperEnabled} increaseDisabled={cutoffPassed || promotionLimitReached} onQuantity={value => onQuantity(line, value)} /></div>
+      <div className="ml-auto w-44 max-w-full"><StoreOrderQuantityInput name={line.name} quantity={quantity} busy={busy} stepperEnabled={stepperEnabled} increaseDisabled={cutoffPassed || promotionLimitReached} onQuantity={value => onQuantity(line, value)} /></div>
     </div>
   </li>;
 }
