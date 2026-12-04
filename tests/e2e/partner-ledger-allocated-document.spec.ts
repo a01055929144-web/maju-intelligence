@@ -31,7 +31,7 @@ for (const sample of [
     await page.route("**/api/inventory/documents/**", (route) => route.fulfill({ json: { status: [] } }));
     await page.route("**/api/customers/**/contract-prices**", (route) => route.fulfill({ json: { agreements: [] } }));
     await page.route("**/api/partner-ledger?**", (route) => route.fulfill({ json: {
-      openingBalance: 0, closingBalance: sample.total - sample.paid, entries: [
+      openingBalance: 0, closingBalance: sample.total - sample.paid - 1, entries: [
         { id: "document-entry", entry_date: "2026-12-03", entry_type: sample.type, amount: sample.total,
           runningBalance: sample.total, source_document_id: sample.id },
         { id: "allocated-entry", entry_date: "2026-12-03", entry_type: sample.entryType, amount: -sample.paid,
