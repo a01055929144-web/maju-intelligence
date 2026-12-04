@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { nextAutoOrderRun, StoreAutoOrderSettings } from "../components/store-auto-order-settings";
+import { autoOrderAlertAt, nextAutoOrderRun, StoreAutoOrderSettings } from "../components/store-auto-order-settings";
 
 describe("store auto-order next run preview", () => {
   it("finds the next selected weekday in KST regardless of the runtime timezone", () => {
@@ -12,6 +12,11 @@ describe("store auto-order next run preview", () => {
   it("rejects an empty weekday or invalid time", () => {
     expect(nextAutoOrderRun([], "22:30", new Date(2026, 11, 7))).toBeNull();
     expect(nextAutoOrderRun(["월"], "24:00", new Date(2026, 11, 7))).toBeNull();
+  });
+
+  it("previews the notification thirty minutes before the next run", () => {
+    expect(autoOrderAlertAt(new Date("2026-12-07T13:30:00.000Z")))
+      .toEqual(new Date("2026-12-07T13:00:00.000Z"));
   });
 
   it("renders editable schedule controls and a preview without save or run actions", () => {
