@@ -18,3 +18,17 @@ test("고객사 모바일 오늘은 수정 접수 주문을 주문 변경으로 
   await expect(page.getByRole("dialog")).toContainText("주문 변경");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
+
+test("접수 주문 목록이 비어도 기존 새 주문 알림 건수로 주문 입구를 유지한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/orders?*", (route) => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/customer/order-notification-count?*", (route) => route.fulfill({ json: { count: 2, orders: [] } }));
+
+  await page.goto("/dashboard");
+  const tasks = page.getByRole("region", { name: "확인할 주문" });
+  await expect(tasks).toContainText("새 주문 알림");
+  await expect(tasks).toContainText("2건");
+  await expect(tasks.getByRole("link")).toHaveAttribute("href", "/orders");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});

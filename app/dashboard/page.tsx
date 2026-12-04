@@ -87,8 +87,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     ]));
     const summary = buildSalesHomeSummary(leadResult.leads, ledger);
     const today = new Intl.DateTimeFormat("sv-SE", { day: "2-digit", month: "2-digit", timeZone: "Asia/Seoul", year: "numeric" }).format(new Date());
-    const recontacts = Array.from(new Map(ledger.filter((item) => item.followUpAt?.slice(0, 10) && item.followUpAt.slice(0, 10) <= today)
-      .map((item) => [item.leadId, { id: item.id, businessName: item.businessName, overdue: item.followUpAt!.slice(0, 10) < today }])).values()).slice(0, 3);
+    const recontactCount = new Set(ledger.filter((item) => item.followUpAt?.slice(0, 10) && item.followUpAt.slice(0, 10) <= today).map((item) => item.leadId)).size;
     const locationReviews = deliveryEvents.filter((event) => event.memoSnippet === "위치 확인 필요")
       .map((event) => ({ id: event.id, customerId: event.customerId, customerName: event.customerName })).slice(0, 3);
     timing.log("/dashboard");
@@ -105,7 +104,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         userName={customerSession?.name || adminSession?.name}
         workspaceRole={customerSession?.workspaceRole}
       >
-        {companyMobileV1 && customerSession ? <><CustomerMobileDeliveryAlerts /><CustomerMobileOrderCards /><CustomerMobileLocationReviewCard items={locationReviews} />{isFeatureEnabled("FIELD_CONTACT_V1", companyId) && customerSession.workspaceRole !== "temporary" ? <CustomerMobileRecontactCard items={recontacts} /> : null}</> : null}
+        {companyMobileV1 && customerSession ? <><CustomerMobileDeliveryAlerts /><CustomerMobileOrderCards /><CustomerMobileLocationReviewCard items={locationReviews} />{isFeatureEnabled("FIELD_CONTACT_V1", companyId) && customerSession.workspaceRole !== "temporary" ? <CustomerMobileRecontactCard count={recontactCount} /> : null}</> : null}
         <HomeSalesDashboard
           companyQuery={customerSession ? "" : `&companyId=${encodeURIComponent(companyId)}`}
           delivery={{ groups: homeRoutePlan.groups.length, stops: homeRoutePlan.totalStops }}
