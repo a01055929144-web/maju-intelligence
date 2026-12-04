@@ -424,8 +424,17 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const preferences = new Map(data?.preferences.map((item) => [item.productId, item]) ?? []);
   const recentOrders = data?.orders.slice(0, 5) ?? [];
   const orderFrequency = new Map<string, number>();
+  const recentOrderAt = new Map<string, string>();
   for (const order of data?.orders ?? []) for (const line of order.lines)
-    orderFrequency.set(line.product_id, (orderFrequency.get(line.product_id) ?? 0) + line.quantity);
+    if (order.status !== "cancelled") {
+      orderFrequency.set(line.product_id, (orderFrequency.get(line.product_id) ?? 0) + line.quantity);
+      const previous = recentOrderAt.get(line.product_id);
+      if (!previous || Date.parse(order.submittedAt) > Date.parse(previous)) recentOrderAt.set(line.product_id, order.submittedAt);
+    }
+  const recentOrderDate = (line: Product) => {
+    const submittedAt = recentOrderAt.get(line.productId);
+    return submittedAt ? kstDay(submittedAt) : null;
+  };
   const categories = Array.from(new Set(store?.lines.map((line) => topCategory(line.category)) ?? [])).sort((a, b) => a.localeCompare(b, "ko"));
   const hasPriceDirections = pricesReady && Boolean(store?.priceAvailable && store.lines.some(line => publicSalesPriceDirection(line.salesPriceDirection)));
   const changedPrices = hasPriceDirections ? store?.lines.filter((line) => !preferences.get(line.productId)?.isHidden &&
@@ -883,6 +892,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           marketNotice={store.marketPriceNotice} onQuantity={setQuantity} onPreference={changePreference}
           quantityStepperEnabled={quantityStepperEnabled}
           productCutoffLabel={productCutoffLabel}
+          recentOrderDate={recentOrderDate}
           settingsKey={`store-order:${store.companyName}:${store.customerName}`} />
       </div>}
       {!tableView && <ul aria-label="주문 품목" className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((line) => <li key={line.key} className="rounded border p-3">
@@ -893,6 +903,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <div className="flex justify-between gap-2"><div><strong>{line.name}</strong>
           {line.badge && <span className="ml-2 rounded bg-amber-50 px-2 text-xs">{line.badge}</span>}
           {line.productCutoff && <Badge className="ml-2">{productCutoffLabel(line)}</Badge>}
+          {recentOrderDate(line) && <Badge className="ml-2">최근 주문 {recentOrderDate(line)}</Badge>}
           <p className="text-sm text-slate-600">{[line.brand, line.spec, line.unit].filter(Boolean).join(" · ")}</p>
           {pricesVisible && (line.salesPriceDirection === "up" || line.salesPriceDirection === "down" || line.salesPriceDirection === "flat") ? <Badge>판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}</Badge> : null}</div>
           <div className="text-right text-sm">{!pricesVisible ? "배송일 가격 확인 필요" : line.isMarketPrice ? "시세 · 가격 미정" :

@@ -12,12 +12,13 @@ it("keeps store order rows compact and shows confirmed source badges", () => {
   const html = renderToStaticMarkup(<StoreOrderTable rows={[row]} companyName="합성 유통" cart={{ [row.key]: 1 }} busy={false}
     pricesVisible catalogMode={false} preferences={new Map()} marketNotice="" onQuantity={() => undefined}
     onPreference={async () => undefined} quantityStepperEnabled={false} settingsKey="synthetic-store-order"
-    productCutoffLabel={() => ""} />);
+    productCutoffLabel={() => ""} recentOrderDate={() => "2026. 12. 03."} />);
   expect(html).toContain("합성 양파");
   expect(html).toContain("행사");
   expect(html).toContain("견적서");
   expect(html).toContain("h-8");
   expect(html).not.toContain('aria-label="줄 높이"');
+  expect(html).toContain("최근 주문 2026. 12. 03.");
 });
 
 it("fixes ordinary common tables to compact rows without a density toggle", () => {
