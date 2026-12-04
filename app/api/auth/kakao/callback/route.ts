@@ -151,6 +151,9 @@ export async function GET(request: NextRequest) {
       const invitation = proof ? await getPreparedStoreMemberInvitation(proof.token) : null;
       if (!proof || !invitation || invitation.companyId !== storeInviteMatch[1] || invitation.storeAccountId !== storeInviteMatch[2])
         return redirectStore(request.url, "store_invitation_required");
+      const kakaoPhone = normalizeOwnerMobile(kakaoUser.kakao_account?.phone_number);
+      if (invitation.customerInvite && (!kakaoPhone || kakaoPhone !== invitation.expectedPhone))
+        return redirectStore(request.url, "store_invitation_phone_mismatch");
       const authUserId = await resolveOrCreateStoreKakaoUser({
         avatarUrl: kakaoUser.kakao_account?.profile?.profile_image_url || kakaoUser.properties?.profile_image,
         email: kakaoUser.kakao_account?.email, kakaoUserId: String(kakaoUser.id),
@@ -158,9 +161,6 @@ export async function GET(request: NextRequest) {
         phoneNumber: kakaoUser.kakao_account?.phone_number
       });
       if (!authUserId) return redirectStore(request.url, "store_invitation_required");
-      const kakaoPhone = normalizeOwnerMobile(kakaoUser.kakao_account?.phone_number);
-      if (invitation.customerInvite && (!kakaoPhone || kakaoPhone !== invitation.expectedPhone))
-        return redirectStore(request.url, "store_invitation_phone_mismatch");
       await acceptStoreMemberInvitation({ authUserId, companyId: invitation.companyId,
         customerInvite: invitation.customerInvite, kakaoPhone: kakaoPhone || undefined,
         profileId: invitation.profileId, storeAccountId: invitation.storeAccountId, token: proof.token });

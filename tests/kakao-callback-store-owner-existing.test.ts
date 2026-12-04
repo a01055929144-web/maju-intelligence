@@ -48,6 +48,7 @@ describe("customer preregistered store staff", () => {
     m.createUser.mockResolvedValue(owner);
     const response = await call();
     expect(location(response)).toContain("store_invitation_phone_mismatch");
+    expect(m.createUser).not.toHaveBeenCalled();
     expect(m.memberAccept).not.toHaveBeenCalled();
   });
 
