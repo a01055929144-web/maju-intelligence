@@ -189,6 +189,17 @@ it("rejects signed links whose company is no longer eligible before order RPC", 
   expect(mocks.read).toHaveBeenCalledWith(body.token, body.deliveryDate);
   expect(mocks.db).not.toHaveBeenCalled();
 });
+it("accepts three-decimal quantities without floating point multiplication rejecting them", async () => {
+  mocks.read.mockResolvedValue({ companyId: "verified-company", customerId: "verified-customer" });
+  mocks.member.mockResolvedValue({ storeAccountId: "verified-store", memberId: "verified-member", authUserId: "verified-user" });
+  mocks.db.mockResolvedValue({ id: "saved" });
+  expect((await PUT(request({ lines: [{ productId, quantity: 1.001 }] }))).status).toBe(200);
+  expect(JSON.parse(mocks.db.mock.calls[0][1].body).p_lines).toEqual([{ productId, quantity: 1.001 }]);
+});
+it("rejects quantities beyond three decimal places before order RPC", async () => {
+  expect((await PUT(request({ lines: [{ productId, quantity: 1.0001 }] }))).status).toBe(400);
+  expect(mocks.db).not.toHaveBeenCalled();
+});
 it("takes order scope and prices only from the verified token RPC", async () => {
   mocks.read.mockResolvedValue({ companyId: "verified-company", customerId: "verified-customer" });
   mocks.member.mockResolvedValue({ storeAccountId: "verified-store", memberId: "verified-member", authUserId: "verified-user" });

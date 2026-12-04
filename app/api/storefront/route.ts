@@ -27,6 +27,7 @@ import { storeOrderErrorMessage } from "@/lib/pricing/store-order-error-message"
 import { readCustomerDeliveryInfo } from "@/lib/pricing/store-delivery-info-read";
 import { orderQuantityStepperEnabled } from "@/lib/order-quantity-stepper-feature";
 import { readStoreRouteProgress } from "@/application/delivery/store-route-progress-read";
+import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 
 export const dynamic = "force-dynamic";
 
@@ -414,9 +415,7 @@ export async function PUT(request: NextRequest) {
         Number.isFinite((line as Record<string, unknown>).quantity) &&
         Number((line as Record<string, unknown>).quantity) > 0 &&
         Number((line as Record<string, unknown>).quantity) <= 100000 &&
-        Number.isInteger(
-          Number((line as Record<string, unknown>).quantity) * 1000,
-        ),
+        hasOrderQuantityPrecision(Number((line as Record<string, unknown>).quantity)),
     )
   )
     return NextResponse.json(
