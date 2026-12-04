@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { CommonDataTable } from "../components/common-data-table";
 import { StoreOrderTable, type OrderTableProduct } from "../components/storefront/store-order-table";
 
-it("fixes only the store order table to compact rows and shows confirmed source badges", () => {
+it("keeps store order rows compact and shows confirmed source badges", () => {
   const row: OrderTableProduct = {
     key: "product:promotion", productId: "product", promotionId: "promotion", name: "합성 양파", brand: "", spec: "1kg", unit: "망",
     badge: "행사", documentKind: "quote", taxType: "exempt", unitPrice: 12000, priceIncludesTax: false,
@@ -20,10 +20,12 @@ it("fixes only the store order table to compact rows and shows confirmed source 
   expect(html).not.toContain('aria-label="줄 높이"');
 });
 
-it("keeps the density toggle on ordinary common tables", () => {
+it("fixes ordinary common tables to compact rows without a density toggle", () => {
   const html = renderToStaticMarkup(<CommonDataTable columns={[{ key: "name", label: "이름", value: (row: { name: string }) => row.name }]}
     rows={[{ name: "합성 품목" }]} rowKey={row => row.name} settingsKey="synthetic-common-table" />);
-  expect(html).toContain('aria-label="줄 높이"');
-  expect(html).toContain("보통");
-  expect(html).toContain("촘촘");
+  expect(html).not.toContain('aria-label="줄 높이"');
+  expect(html).not.toContain("보통");
+  expect(html).not.toContain("촘촘");
+  expect(html).toContain('class="h-8 ');
+  expect(html).toContain("px-3 py-1");
 });
