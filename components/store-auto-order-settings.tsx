@@ -53,7 +53,10 @@ export function StoreAutoOrderSettings({ enabled }: { enabled: boolean }) {
       </label>
       <fieldset className="space-y-3">
         <legend className="text-sm font-semibold">자동 주문 요일</legend>
-        <div className="flex flex-wrap gap-2">{weekdays.map(day => <label className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-3" key={day}><input checked={days.includes(day)} onChange={() => toggleDay(day)} type="checkbox" />{day}</label>)}</div>
+        <div className="flex flex-wrap gap-2">{weekdays.map(day => {
+          const selected = days.includes(day);
+          return <label className={`flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-3 ${selected ? "border-teal-600 bg-teal-50 text-teal-900" : "border-slate-200 bg-white text-slate-700"}`} key={day}><input checked={selected} onChange={() => toggleDay(day)} type="checkbox" />{day}</label>;
+        })}</div>
         <label className="block text-sm font-semibold">자동 주문 시간
           <input className="mt-1 min-h-11 w-full rounded-lg border px-3 sm:max-w-48" onChange={event => setTime(event.target.value)} required type="time" value={time} />
         </label>
