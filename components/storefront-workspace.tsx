@@ -101,9 +101,18 @@ const relativeCartTime = (value: string | null) => {
 export function StorefrontWorkspace({ costAccess = null, storeLogin = null, portal = null, memberView, previewToken }: { costAccess?: StoreCostAccess; storeLogin?: StoreKakaoLogin | null; portal?: ReactNode; memberView?: ReactNode; previewToken?: string }) {
   const [token, setToken] = useState<string | null>(null);
   useEffect(() => {
-    const read = () => { const value = window.location.hash.slice(1); setToken(value === "store-address-management" ? "" : value.length <= 200 ? value : "invalid-link"); };
-    read(); window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
+    const setFromHash = (value: string) => setToken(value === "store-address-management" ? "" : value.length <= 200 ? value : "invalid-link");
+    const read = () => setFromHash(window.location.hash.slice(1));
+    const followStoreLink = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(link instanceof HTMLAnchorElement) || link.target === "_blank" || link.hasAttribute("download")) return;
+      const next = new URL(link.href, window.location.href);
+      if (next.origin === window.location.origin && next.pathname === window.location.pathname && next.hash !== window.location.hash)
+        setFromHash(next.hash.slice(1));
+    };
+    read(); window.addEventListener("hashchange", read); document.addEventListener("click", followStoreLink);
+    return () => { window.removeEventListener("hashchange", read); document.removeEventListener("click", followStoreLink); };
   }, []);
   if (previewToken) return <StorefrontSession key={previewToken} token={previewToken} costAccess={null} storeLogin={null} portal={null} preview />;
   if (token === null) return <p role="status">매장 주소를 확인 중입니다.</p>;
