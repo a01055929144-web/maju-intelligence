@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   ledger: vi.fn(),
   allocations: vi.fn(),
   allowed: vi.fn(),
+  feature: vi.fn(),
 }));
 vi.mock("../lib/auth", () => ({
   getRequestAuthScope: async () => ({ ok: true, companyId: "company-1" }),
@@ -16,7 +17,7 @@ vi.mock("../lib/business-documents", () => ({
   reversePartnerPayment: vi.fn(),
 }));
 vi.mock("../lib/partner-payment-allocations", () => ({ listAllocatableDocuments: mocks.allocations }));
-vi.mock("../lib/feature-flags", () => ({ isFeatureEnabled: () => true }));
+vi.mock("../lib/feature-flags", () => ({ isFeatureEnabled: mocks.feature }));
 
 import { GET } from "../app/api/partner-ledger/route";
 
@@ -28,6 +29,7 @@ describe("partner ledger date range", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.allowed.mockReturnValue(true);
+    mocks.feature.mockReturnValue(true);
     mocks.ledger.mockResolvedValue({ openingBalance: 100, entries: [], closingBalance: 100 });
     mocks.allocations.mockResolvedValue([]);
   });
@@ -51,7 +53,14 @@ describe("partner ledger date range", () => {
     expect((await GET(request(dates))).status).toBe(200);
     expect(mocks.ledger).toHaveBeenCalledWith("company-1", {
       partnerType: "customer", partnerId: "partner-1", dateFrom, dateTo,
-    });
+    }, true);
     expect(mocks.allocations).toHaveBeenCalledWith("company-1", "customer", "partner-1");
+  });
+
+  it("does not read allocation relations when the existing allocation flag is off", async () => {
+    mocks.feature.mockImplementation((feature) => feature === "PARTNER_PAYMENTS");
+    expect((await GET(request())).status).toBe(200);
+    expect(mocks.ledger).toHaveBeenCalledWith("company-1", expect.any(Object), false);
+    expect(mocks.allocations).not.toHaveBeenCalled();
   });
 });

@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     const paymentEnabled = isFeatureEnabled("PARTNER_PAYMENTS", scope.companyId);
     const paymentAllocationEnabled = paymentEnabled && isFeatureEnabled("PARTNER_PAYMENT_ALLOCATION", scope.companyId);
     const [ledger, documents] = await Promise.all([
-      getPartnerLedger(scope.companyId!, { partnerType, partnerId: s.get("partnerId")!, dateFrom, dateTo }),
+      getPartnerLedger(scope.companyId!, { partnerType, partnerId: s.get("partnerId")!, dateFrom, dateTo }, paymentAllocationEnabled),
       paymentAllocationEnabled ? listAllocatableDocuments(scope.companyId!, partnerType, s.get("partnerId")!) : Promise.resolve([]),
     ]);
     return NextResponse.json({ ...ledger, documents, paymentEnabled, paymentAllocationEnabled });

@@ -34,12 +34,32 @@ describe("partner ledger paging", () => {
     expect(request.mock.calls[3][0]).toContain("id.gt.entry-2");
   });
 
+  it("returns the allocated document without changing the payment ledger entry or balance", async () => {
+    request.mockResolvedValueOnce([{ opening_balance: 6600 }])
+      .mockResolvedValueOnce([{
+        ...entry("receipt-1", -2000), source_document_id: null,
+        payment_allocations: [{ document_id: "allocated-sale" }],
+      }])
+      .mockResolvedValueOnce([]);
+
+    const result = await getPartnerLedger("company-1", period, true);
+    expect(result.entries[0]).toMatchObject({
+      amount: -2000, runningBalance: 4600, source_document_id: null,
+      payment_allocations: [{ document_id: "allocated-sale" }],
+    });
+    expect(result.closingBalance).toBe(4600);
+    expect(request.mock.calls[1][0]).toContain(
+      "payment_allocations:business_document_payment_allocations!business_document_payment_allocations_ledger_fk(document_id)&company_id=eq.company-1",
+    );
+  });
+
   it("keeps the opening balance when there are no period entries", async () => {
     request.mockResolvedValueOnce([{ opening_balance: 500 }]).mockResolvedValueOnce([]);
     await expect(getPartnerLedger("company-1", period)).resolves.toEqual({
       openingBalance: 500, entries: [], closingBalance: 500,
     });
     expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1][0]).not.toContain("payment_allocations");
   });
 
   it("does not return a partial balance when a later page fails", async () => {

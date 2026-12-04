@@ -348,10 +348,14 @@ type PartnerLedgerRow = {
   created_at: string;
   source_document_id: string | null;
   reverses_entry_id: string | null;
+  payment_allocations?: Array<{ document_id: string }>;
 };
 
-async function listPartnerLedgerEntries(filter: string) {
-  const query = `partner_ledger_entries?select=id,entry_date,entry_type,amount,supply_amount,tax_amount,payment_method,memo,created_at,source_document_id,reverses_entry_id&${filter}&order=entry_date,created_at,id&limit=1000`;
+async function listPartnerLedgerEntries(filter: string, includeAllocations: boolean) {
+  const allocations = includeAllocations
+    ? ",payment_allocations:business_document_payment_allocations!business_document_payment_allocations_ledger_fk(document_id)"
+    : "";
+  const query = `partner_ledger_entries?select=id,entry_date,entry_type,amount,supply_amount,tax_amount,payment_method,memo,created_at,source_document_id,reverses_entry_id${allocations}&${filter}&order=entry_date,created_at,id&limit=1000`;
   const rows: PartnerLedgerRow[] = [];
   let after = "";
   // PostgREST can return fewer rows than requested even when another page exists.
@@ -368,14 +372,14 @@ async function listPartnerLedgerEntries(filter: string) {
   }
 }
 
-export async function getPartnerLedger(companyId: string, input: { partnerType: "customer" | "supplier"; partnerId: string; dateFrom: string; dateTo: string }) {
+export async function getPartnerLedger(companyId: string, input: { partnerType: "customer" | "supplier"; partnerId: string; dateFrom: string; dateTo: string }, includeAllocations = false) {
   const column = input.partnerType === "customer" ? "customer_id" : "supplier_id";
   const base = `company_id=eq.${enc(companyId)}&partner_type=eq.${input.partnerType}&${column}=eq.${enc(input.partnerId)}`;
   const [openingRows, rows] = await Promise.all([
     supabaseRequest<Array<{ opening_balance: number | null }>>(
       `partner_ledger_entries?select=opening_balance:amount.sum()&${base}&entry_date=lt.${enc(input.dateFrom)}`,
     ),
-    listPartnerLedgerEntries(`${base}&entry_date=gte.${enc(input.dateFrom)}&entry_date=lte.${enc(input.dateTo)}`),
+    listPartnerLedgerEntries(`${base}&entry_date=gte.${enc(input.dateFrom)}&entry_date=lte.${enc(input.dateTo)}`, includeAllocations),
   ]);
   const openingBalance = Number(openingRows[0]?.opening_balance || 0);
   let runningBalance = openingBalance;
