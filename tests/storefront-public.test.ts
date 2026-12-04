@@ -61,6 +61,7 @@ describe("store link public response", () => {
           recentDispatchPrice: null,
           recentDispatchDate: null,
           salesPriceDirection: "up",
+          previousUnitPrice: 1400,
           purchaseCostDirection: "down",
           purchaseCost: 1200,
           marginPercent: 25,
@@ -76,12 +77,14 @@ describe("store link public response", () => {
       ],
     } as unknown as Parameters<typeof toPublicStorefront>[0];
     expect(toPublicStorefront(internal).lines[0].salesPriceDirection).toBe("up");
+    expect(toPublicStorefront(internal).lines[0].previousUnitPrice).toBe(1400);
     expect(toPublicStorefront(internal).lines[0].documentKind).toBe("quote");
     Object.assign(internal, { documentKind: null });
     expect(toPublicStorefront(internal).lines[0]).not.toHaveProperty("documentKind");
     for (const value of ["down", "flat", { direction: "up", cost: 900 }, null, "unknown"]) {
       Object.assign(internal.lines[0], { salesPriceDirection: value });
       expect(toPublicStorefront(internal).lines[0].salesPriceDirection).toBe(value === "down" || value === "flat" ? value : undefined);
+      expect(toPublicStorefront(internal).lines[0].previousUnitPrice).toBe(value === "down" || value === "flat" ? 1400 : undefined);
     }
     const result = JSON.stringify(toPublicStorefront(internal));
     for (const privateValue of [
