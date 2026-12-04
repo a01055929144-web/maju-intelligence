@@ -1,6 +1,6 @@
 "use client";
 
-import { aggregateFulfillment, type FulfillmentLine, type FulfillmentMode } from "@/domains/order/fulfillment";
+import { aggregateFulfillment, numberFulfillmentStops, type FulfillmentLine, type FulfillmentMode } from "@/domains/order/fulfillment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { Button } from "./ui/button";
@@ -86,7 +86,7 @@ export function OrderFulfillmentWorkspace({ companyId, preview = false }: { comp
         <header className="mb-5 border-b-2 border-slate-900 pb-3"><h2 className="text-2xl font-black">{labels[view]}</h2><p className="mt-1 text-sm">배송일 {deliveryDate}{view === "supplier" ? ` · ${supplierName}` : ""}</p></header>
         {view === "purchase" ? <PrintTable headers={["출처", "매입처", "품목", "규격", "필요 수량", "예상 단가", "실제 단가", "메모"]} rows={summary.filter((row) => row.mode !== "inventory").map((row) => [sourceLabel[row.source], row.supplier, row.productName, row.specification || "-", `${row.quantity} ${row.unit}`, "", "", ""])} /> : null}
         {view === "picking" ? <PrintTable headers={["확인", "출처", "보관 위치", "품목", "규격", "총수량", "처리"]} rows={summary.map((row) => ["□", sourceLabel[row.source], "미등록", row.productName, row.specification || "-", `${row.quantity} ${row.unit}`, modeLabel[row.mode]])} /> : null}
-        {view === "loading" ? <PrintTable headers={["확인", "출처", "호차", "정류장", "매장", "품목·수량", "보관", "메모 1", "메모 2"]} rows={(items || []).sort((a, b) => `${a.vehicle}|${a.customerName}`.localeCompare(`${b.vehicle}|${b.customerName}`, "ko")).map((line, index) => ["□", sourceLabel[line.source], line.vehicle, String(index + 1), line.customerName, `${line.productName} ${line.specification} ${line.quantity}${line.unit}`.replace(/\s+/g, " ").trim(), line.storageLocation || "미등록", line.requestMemo, ""])} /> : null}
+        {view === "loading" ? <PrintTable headers={["확인", "출처", "호차", "정류장", "매장", "품목·수량", "보관", "메모 1", "메모 2"]} rows={numberFulfillmentStops(items || []).map((line) => ["□", sourceLabel[line.source], line.vehicle, String(line.stopNumber), line.customerName, `${line.productName} ${line.specification} ${line.quantity}${line.unit}`.replace(/\s+/g, " ").trim(), line.storageLocation || "미등록", line.requestMemo, ""])} /> : null}
         {view === "supplier" ? <PrintTable headers={["출처", "품목", "규격", "수량", "단위", "납품일", "비고"]} rows={supplierLines.map((line) => [sourceLabel[line.source], line.productName, line.specification || "-", String(line.quantity), line.unit, line.deliveryDate, line.requestMemo])} /> : null}
         <p className="mt-5 text-xs text-slate-500">이 문서는 읽기 전용 준비 자료입니다. 발주는 카카오톡 첨부·공유 등 사람이 직접 전달합니다.</p>
       </div>
