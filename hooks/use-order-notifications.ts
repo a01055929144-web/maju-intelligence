@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 export function useOrderNotifications(scope: string, liveEnabled: boolean, title: string) {
-  const [value, setValue] = useState<{ scope: string; count: number | "unavailable" }>({ scope: "", count: 0 });
+  const [value, setValue] = useState<{ scope: string; count: number | "unavailable"; hasNewOrders: boolean; hasOrderChanges: boolean }>({ scope: "", count: 0, hasNewOrders: false, hasOrderChanges: false });
   const [preferences, setPreferences] = useState({ scope: "", sound: false, browser: false });
   const [error, setError] = useState("");
   const audio = useRef<AudioContext | null>(null);
@@ -31,12 +31,12 @@ export function useOrderNotifications(scope: string, liveEnabled: boolean, title
       pending = true;
       try {
         const response = await fetch("/api/customer/order-notification-count", { cache: "no-store", signal: controller.signal });
-        const payload: { count?: unknown; eventKey?: unknown } | null = await response.json();
+        const payload: { count?: unknown; eventKey?: unknown; hasNewOrders?: unknown; hasOrderChanges?: unknown } | null = await response.json();
         if (!response.ok || typeof payload?.count !== "number" || !Number.isInteger(payload.count) || payload.count < 0 || payload.count > 100) throw new Error("count_unavailable");
         if (controller.signal.aborted) return;
         const count = payload.count;
         const eventKey = typeof payload.eventKey === "string" && /^[0-9a-f]{64}$/.test(payload.eventKey) ? payload.eventKey : undefined;
-        setValue({ scope, count });
+        setValue({ scope, count, hasNewOrders: payload.hasNewOrders === true, hasOrderChanges: payload.hasOrderChanges === true });
         const newEvent = eventKey && previousEvent ? eventKey !== previousEvent : previous !== undefined && count > previous;
         if (liveEnabled && newEvent) try {
           if (options.current.sound && audio.current?.state === "running") {
@@ -57,7 +57,7 @@ export function useOrderNotifications(scope: string, liveEnabled: boolean, title
         previous = count;
         previousEvent = eventKey;
       } catch {
-        if (!controller.signal.aborted) setValue({ scope, count: "unavailable" });
+        if (!controller.signal.aborted) setValue({ scope, count: "unavailable", hasNewOrders: false, hasOrderChanges: false });
       } finally { pending = false; }
     };
     void load();
@@ -102,5 +102,5 @@ export function useOrderNotifications(scope: string, liveEnabled: boolean, title
       setPreferences(current => ({ ...current, scope, browser: true }));
     } catch { setError("브라우저 알림을 허용해 주세요. 이 페이지를 연 동안 새 주문을 알려드립니다."); }
   }
-  return { count, sound, browser, error, toggleSound, toggleBrowser };
+  return { count, hasNewOrders: value.hasNewOrders, hasOrderChanges: value.hasOrderChanges, sound, browser, error, toggleSound, toggleBrowser };
 }
