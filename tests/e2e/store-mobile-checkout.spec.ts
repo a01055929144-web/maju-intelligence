@@ -8,6 +8,64 @@ const productId = "50000000-0000-4000-8000-000000001757";
 const orderToken = productId + "." + "a".repeat(32) + "." + "b".repeat(64);
 const loginAccess = { enabled: true, companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: "20000000-0000-4000-8000-000000000001" };
 
+test("fixed board keeps two branch orders separate and restores a failed save", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const ids = ["synthetic-onion", "synthetic-carrot", "synthetic-potato"];
+  const names = ["합성 양파", "합성 당근", "합성 감자"];
+  const branchTokens = ["synthetic-board-branch-a", "synthetic-board-branch-b"];
+  const orders = [[...ids], [ids[2], ids[0], ids[1]]];
+  const saves: Array<{ token: string; productIds: string[] }> = [];
+  let orderWrites = 0;
+  await page.route("**/api/storefront", route => {
+    if (route.request().method() !== "POST") { orderWrites++; return route.abort(); }
+    const branch = branchTokens.indexOf(route.request().postDataJSON().token);
+    expect(branch).toBeGreaterThanOrEqual(0);
+    return route.fulfill({ json: {
+      mobileOrderPages: true, mobileShellV2: true, fixedOrderBoardEnabled: true,
+      store: { source: "document", title: "합성 발주판", companyName: "합성 유통", customerName: `합성 지점 ${branch + 1}`, deliveryAddress: "합성 배송지",
+        version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true,
+        nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05", notice: "", marketPriceNotice: "",
+        policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
+        lines: ids.map((id, index) => ({ key: id + ":", productId: id, promotionId: null, name: names[index], category: "농산", brand: "", spec: "1kg", unit: "봉", badge: "",
+          taxType: "exempt", unitPrice: 1000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null })) },
+      preferences: orders[branch].map((productId, sortOrder) => ({ productId, sortOrder, isFavorite: false, isHidden: false })),
+      orders: [], historyPage: 1, historyHasMore: false,
+    } });
+  });
+  await page.route("**/api/storefront/fixed-board", async route => {
+    expect(route.request().method()).toBe("POST");
+    const input = route.request().postDataJSON() as { token: string; productIds: string[] };
+    saves.push(input);
+    if (input.token === branchTokens[1]) return route.fulfill({ status: 500, json: { message: "합성 발주판 저장 실패" } });
+    expect(input.token).toBe(branchTokens[0]);
+    orders[0] = input.productIds;
+    return route.fulfill({ json: { productIds: input.productIds } });
+  });
+  const board = page.getByRole("region", { name: "고정 발주판 품목 순서", exact: true });
+  const rows = board.getByRole("listitem").locator("strong");
+  await page.goto(`/store?view=order#${branchTokens[0]}`);
+  await expect(rows).toHaveText(["1. 합성 양파", "2. 합성 당근", "3. 합성 감자"]);
+  await board.getByRole("button", { name: "합성 양파 아래로", exact: true }).click();
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0]).toEqual({ token: branchTokens[0], productIds: [ids[1], ids[0], ids[2]] });
+  await expect(rows).toHaveText(["1. 합성 당근", "2. 합성 양파", "3. 합성 감자"]);
+  await page.goto(`/store?view=order#${branchTokens[1]}`);
+  await expect(rows).toHaveText(["1. 합성 감자", "2. 합성 양파", "3. 합성 당근"]);
+  await board.getByRole("button", { name: "합성 감자 아래로", exact: true }).click();
+  await expect(page.getByText("합성 발주판 저장 실패", { exact: true })).toBeVisible();
+  await expect(rows).toHaveText(["1. 합성 감자", "2. 합성 양파", "3. 합성 당근"]);
+  expect(saves).toHaveLength(2);
+  expect(saves[1]).toEqual({ token: branchTokens[1], productIds: [ids[0], ids[2], ids[1]] });
+  await page.screenshot({ path: info.outputPath("fixed-board-branch-b-restored-390.png"), fullPage: true });
+  await page.goto(`/store?view=order#${branchTokens[0]}`);
+  await expect(rows).toHaveText(["1. 합성 당근", "2. 합성 양파", "3. 합성 감자"]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(rows).toHaveText(["1. 합성 당근", "2. 합성 양파", "3. 합성 감자"]);
+  expect(saves).toHaveLength(2);
+  expect(orderWrites).toBe(0);
+  await page.screenshot({ path: info.outputPath("fixed-board-branch-a-retained-1440.png"), fullPage: true });
+});
+
 for (const width of [390, 1440]) test(`direct decimal quantity keeps the grid and cart total at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   const name = "합성 소수 수량 양파";
