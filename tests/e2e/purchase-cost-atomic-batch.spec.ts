@@ -323,7 +323,7 @@ test("excluded history row opens the existing file input at 390px", async ({ pag
   const align = page.getByRole("button", { name: "② 열 정렬 (이력만 저장)", exact: true });
   await expect(align).toBeVisible();
   await align.click();
-  await expect(page.getByText("연결되지 않은 원문 1행 제외", { exact: false })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "연결되지 않은 1행 제외" })).toBeVisible();
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "원본 수정 후 다시 올리기", exact: true }).click();
   await chooser;
