@@ -414,9 +414,8 @@ export async function PUT(request: NextRequest) {
         Number.isFinite((line as Record<string, unknown>).quantity) &&
         Number((line as Record<string, unknown>).quantity) > 0 &&
         Number((line as Record<string, unknown>).quantity) <= 100000 &&
-        Number.isInteger(
-          Number((line as Record<string, unknown>).quantity) * 1000,
-        ),
+        Number(Number((line as Record<string, unknown>).quantity).toFixed(3)) ===
+          (line as Record<string, unknown>).quantity,
     )
   )
     return NextResponse.json(
