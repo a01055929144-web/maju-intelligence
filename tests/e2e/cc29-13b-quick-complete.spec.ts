@@ -17,7 +17,7 @@ async function seedQueuedCompletion(page: Page, companyId: string, id: string) {
         id: queuedId,
         idempotencyKey: queuedId,
         kind: "delivery_completion",
-        payload: { body: { companyId: queuedCompanyId } }
+        payload: { body: { companyId: queuedCompanyId, idempotencyKey: queuedId } }
       });
     };
   }), { companyId, id });
@@ -237,6 +237,25 @@ test("기사 새 틀: 대기 건이 주문 충돌로 바뀌면 영구 재시도�
   await expect(page.getByText("전송 대기 건을 다시 확인해 주세요. 주문 정보가 바뀌었습니다. 다시 불러와 주세요.", { exact: true })).toBeVisible();
   await expect(page.getByText("전송 대기 1건", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "대기 전송 다시 시도" })).toHaveCount(0);
+});
+
+test("기사 새 틀: 영구 오류를 제거해도 일시 실패가 남으면 재전송 건수를 안내한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/routes/delivery-completions", (route) => {
+    const body = route.request().postDataJSON() as { idempotencyKey?: string };
+    return body.idempotencyKey === "permanent-completion"
+      ? route.fulfill({ status: 409, json: { message: "주문 정보가 바뀌었습니다." } })
+      : route.fulfill({ status: 503, json: { message: "합성 일시 실패" } });
+  });
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  await seedQueuedCompletion(page, "00000000-0000-4000-8000-000000000001", "permanent-completion");
+  await seedQueuedCompletion(page, "00000000-0000-4000-8000-000000000001", "transient-completion");
+
+  await page.reload();
+  await expect(page.getByText("전송 대기 건을 다시 확인해 주세요. 주문 정보가 바뀌었습니다. 전송 대기 1건이 남았습니다. 다시 시도해 주세요.", { exact: true })).toBeVisible();
+  await expect(page.getByText("전송 대기 1건", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "대기 전송 다시 시도" })).toBeVisible();
 });
 
 test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장되고 서버에 absent 로 간다", async ({ page }) => {

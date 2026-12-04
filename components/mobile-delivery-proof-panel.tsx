@@ -231,7 +231,9 @@ export function MobileDeliveryProofPanel({
     setQueuedRequestCount(remainingCount);
     if (flush && items.length && remainingCount === 0) router.refresh();
     if (permanentFailure) {
-      setQueueConnectionMessage(`전송 대기 건을 다시 확인해 주세요. ${permanentFailure}`);
+      setQueueConnectionMessage(`전송 대기 건을 다시 확인해 주세요. ${permanentFailure}${remainingCount
+        ? ` 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다. 다시 시도해 주세요.`
+        : ""}`);
     } else if (reconnected && quickComplete && items.length) {
       setQueueConnectionMessage(remainingCount
         ? `다시 연결됐지만 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다.`
@@ -246,7 +248,9 @@ export function MobileDeliveryProofPanel({
     try {
       const result = await refreshOfflineQueue(true, false, false, true);
       setQueueConnectionMessage(result.permanentFailure
-        ? `전송 대기 건을 다시 확인해 주세요. ${result.permanentFailure}`
+        ? `전송 대기 건을 다시 확인해 주세요. ${result.permanentFailure}${result.remainingCount
+          ? ` 전송 대기 ${result.remainingCount.toLocaleString()}건이 남았습니다. 다시 시도해 주세요.`
+          : ""}`
         : result.remainingCount
         ? `재전송했지만 전송 대기 ${result.remainingCount.toLocaleString()}건이 남았습니다.`
         : "대기 전송 완료");
