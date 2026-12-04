@@ -617,6 +617,27 @@ test("unresolved catalog mapping reports source rows and never guesses an ID", a
   expect(dateWrites).toHaveLength(0);
 });
 
+test("blank product mapping points to the source row and retries after editing", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const { dateWrites } = await purchaseUpload(page, { newProducts: true });
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-11-07,300\n");
+  await page.getByRole("button", { name: /^② 열 정렬/ }).click();
+  await page.getByRole("combobox", { name: "1행 과세" }).selectOption("taxable");
+  await page.getByRole("button", { name: /③ 저장/ }).click();
+  const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
+  await review.getByRole("button", { name: "원본 2행 연결 입력", exact: true }).click();
+  const input = page.locator('[data-unmatched-row-id="2"] input[data-unmatched-name]');
+  await input.fill("");
+  await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  const alert = review.getByRole("alert");
+  await expect(alert).toContainText("상품 연결 입력이 필요한 원본 행: 2");
+  await expect(alert).not.toContainText("5,000");
+  expect(dateWrites).toHaveLength(0);
+  await input.fill("합성 상품 수정");
+  await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  await expect.poll(() => dateWrites.length).toBe(1);
+});
+
 
 for (const width of [1440, 390]) {
   test(`미연결 원본 행 바로가기에서 같은 품목에 초점을 둔다 (${width}px)`, async ({ page }) => {

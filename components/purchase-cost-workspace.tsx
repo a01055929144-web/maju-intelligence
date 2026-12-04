@@ -775,7 +775,9 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
 
   async function saveDateBatch() {
     if (!purchaseDateEnabled) return;
-    if (importedLines.length > 5000 || unmatched.some(row => !row.name.trim())) { setError("최대 5,000행까지 가능합니다. 새 상품의 품목도 확인해 주세요."); return; }
+    if (importedLines.length > 5000) { setError("최대 5,000행까지 가능합니다."); return; }
+    const emptyNames = unmatched.filter(row => !row.name.trim()).map(row => row.rowId);
+    if (emptyNames.length) { setError(`상품 연결 입력이 필요한 원본 행: ${emptyNames.join(", ")}. 품목을 입력한 뒤 같은 요청으로 다시 시도해 주세요.`); return; }
     setBusy(true); setError(""); setMessage("");
     let mappedLines = importedLines;
     const lineKey = (line: PurchaseImportLine) => JSON.stringify([line.rawName, line.spec, line.unit, line.code, line.supplier]);
@@ -851,7 +853,10 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       setTab("매입 이력");
       setMessage(`${returnRows.length ? `반품(수량 음수) ${returnRows.length}행은 빼고 ` : ""}원본 거래 ${result.rowCount}행 저장과 판매가 재계산을 한 요청으로 완료했습니다.${result.recalcRunId ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""} 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다. 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.`);
       await load().catch(() => setError("저장은 완료됐지만 목록을 불러오지 못했습니다. 목록을 새로고침해 주세요."));
-    } catch (cause) { setError(`${cause instanceof Error ? cause.message : "저장하지 못했습니다."} 연결 미완료 원본 행: ${mappedLines.filter(line => !line.productId).map(line => line.rowNumber).join(", ") || "없음"}. 이 표시는 상품 연결 상태이며 매입 이력 저장 완료를 뜻하지 않습니다. 상품 등록은 별도 단계이며, 날짜별 저장 완료 전인 행은 아래에서 확인하고 같은 요청으로 다시 시도할 수 있습니다.`); }
+    } catch (cause) {
+      const unresolvedRows = mappedLines.filter(line => !line.productId).map(line => line.rowNumber);
+      setError(`${cause instanceof Error ? cause.message : "저장하지 못했습니다."}${unresolvedRows.length ? ` 연결 미완료 원본 행: ${unresolvedRows.join(", ")}. 이 표시는 상품 연결 상태이며 매입 이력 저장 완료를 뜻하지 않습니다. 상품 등록은 별도 단계입니다.` : ""} 입력과 원본 파일은 유지했습니다. 수정한 뒤 같은 요청으로 다시 시도해 주세요.`);
+    }
     finally { setBusy(false); }
   }
 
