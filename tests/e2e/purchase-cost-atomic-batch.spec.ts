@@ -617,6 +617,35 @@ test("unresolved catalog mapping reports source rows and never guesses an ID", a
   expect(dateWrites).toHaveLength(0);
 });
 
+
+for (const width of [1440, 390]) {
+  test(`미연결 원본 행 바로가기에서 같은 품목에 초점을 둔다 (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { dateWrites, receipts, registration } = await purchaseUpload(page, { newProducts: true });
+    await selectPurchaseCsv(page, [
+      "ERP 코드,품목,규격,단위,구매일,단가",
+      "FIXTURE-1,합성 원본 첫째,1kg,봉,2026-11-07,300",
+      "FIXTURE-2,합성 원본 둘째,1kg,봉,2026-11-07,400",
+    ].join("\n"));
+    await page.getByRole("button", { name: /^② 열 정렬/ }).click();
+    await page.getByRole("combobox", { name: "1행 과세" }).selectOption("taxable");
+    await page.getByRole("combobox", { name: "2행 과세" }).selectOption("taxable");
+    await page.getByRole("button", { name: /③ 저장/ }).click();
+
+    const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
+    const shortcut = review.getByRole("button", { name: "원본 3행 연결 입력", exact: true });
+    await expect(shortcut).toBeVisible();
+    await shortcut.click();
+    const input = page.locator('[data-unmatched-row-id="3"] input[data-unmatched-name]');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("합성 원본 둘째");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(dateWrites).toHaveLength(0);
+    expect(receipts).toHaveLength(0);
+    expect(registration).toEqual({ imports: 0, standards: 0 });
+  });
+}
+
 test("date rollout blocks direct v1 cost changes without leaving a stale price date", async ({ page }) => {
   const { writes, receipts, dateWrites } = await purchaseUpload(page);
   await expect(page.getByText("날짜별 저장을 사용 중입니다.", { exact: false })).toBeVisible();
