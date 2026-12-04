@@ -22,3 +22,56 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+for (const sample of [
+  { type: "purchase", partnerType: "supplier", partnerName: "합성 매입처", documentNumber: "PU-2026-000001", amount: 22000, width: 1440 },
+  { type: "sale", partnerType: "customer", partnerName: "합성 매출처", documentNumber: "SA-2026-000001", amount: 6600, width: 390 },
+]) {
+  test(`확정 전표에서 같은 거래처와 거래일 원장을 연다 (${sample.type}, ${sample.width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: sample.width, height: 900 });
+    expect((await page.request.post("/api/customer/login", {
+      data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" },
+    })).ok()).toBeTruthy();
+    const partnerId = "10000000-0000-4000-8000-000000000002";
+    const documentId = "10000000-0000-4000-8000-000000000003";
+    const date = "2026-12-03";
+    const partner = { id: partnerId, name: sample.partnerName };
+    const document = {
+      id: documentId, documentType: sample.type, documentNumber: sample.documentNumber, documentDate: date,
+      status: "confirmed", partnerName: partner.name, totalAmount: sample.amount, taxAmount: sample.amount / 11,
+      createdAt: `${date}T00:00:00Z`, lines: [],
+      ...(sample.partnerType === "customer" ? { customerId: partnerId } : { supplierId: partnerId }),
+    };
+    await page.route("**/api/business-documents**", (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/" + documentId)) return route.fulfill({ json: { document } });
+      if (url.searchParams.get("mode") === "options") return route.fulfill({ json: {
+        customers: sample.partnerType === "customer" ? [partner] : [],
+        suppliers: sample.partnerType === "supplier" ? [partner] : [], products: [], supplierProducts: [],
+      } });
+      return route.fulfill({ json: { items: [document] } });
+    });
+    await page.route("**/api/inventory/documents/**", (route) => route.fulfill({ json: { status: [] } }));
+    await page.route("**/api/partner-ledger?**", (route) => route.fulfill({ json: {
+      openingBalance: 0, closingBalance: sample.amount, entries: [{
+        id: "ledger-entry", source_document_id: documentId, entry_date: date, entry_type: sample.type,
+        memo: sample.documentNumber, amount: sample.amount, runningBalance: sample.amount,
+      }],
+    } }));
+
+    await page.goto("/operations/documents");
+    await page.getByRole("button", { name: "열기", exact: true }).click();
+    await page.getByRole("button", { name: "거래처원장 보기", exact: true }).click();
+    await expect(page.getByLabel("원장 거래처 구분")).toHaveValue(sample.partnerType);
+    await expect(page.getByLabel("원장 거래처", { exact: true })).toHaveValue(partnerId);
+    await expect(page.getByLabel("원장 시작일")).toHaveValue(date);
+    await expect(page.getByLabel("원장 종료일")).toHaveValue(date);
+
+    const lookup = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/partner-ledger");
+    await page.getByRole("button", { name: "원장 조회", exact: true }).click();
+    const query = new URL((await lookup).url()).searchParams;
+    expect(Object.fromEntries(query)).toMatchObject({ partnerId, partnerType: sample.partnerType, dateFrom: date, dateTo: date });
+    await expect(page.getByText(sample.documentNumber, { exact: true })).toBeVisible();
+    await expect(page.getByText(new Intl.NumberFormat("ko-KR").format(sample.amount) + "원", { exact: true }).first()).toBeVisible();
+  });
+}
