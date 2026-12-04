@@ -41,7 +41,7 @@ export function PricingProductPicker({
   readonly onAdd: (items: CatalogChoice[]) => void;
   readonly onAddPromotion: (promotion: Promotion) => void;
   readonly onAddPromotions: (promotions: Promotion[]) => void;
-  readonly onOpenLibrary: () => void;
+  readonly onOpenLibrary: (kind: Promotion["badge"]) => void;
   readonly onRefreshPromotions: () => void;
   readonly promotions: readonly Promotion[];
 }) {
@@ -218,7 +218,8 @@ export function PricingProductPicker({
           )) : <p className="p-3 text-center text-xs text-slate-500">진행 중인 행사·임박 상품이 없습니다.</p>}
           {pickedPromos.size ? <button className="w-full rounded-lg bg-amber-600 py-2 text-xs font-bold text-white" disabled={busy} onClick={() => { onAddPromotions(promotions.filter((p) => pickedPromos.has(p.id) && !added.has(`promo:${p.id}`))); setPickedPromos(new Set()); }} type="button">선택 {pickedPromos.size}개 담기</button> : null}
           <div className="flex gap-1.5">
-            <button className="flex-1 rounded-lg border border-dashed border-amber-400 py-2 text-xs font-bold text-amber-900" onClick={onOpenLibrary} type="button">+ 행사·임박 상품 등록 (새 탭)</button>
+            <button className="flex-1 rounded-lg border border-dashed border-amber-400 py-2 text-xs font-bold text-amber-900" onClick={() => onOpenLibrary("행사")} type="button">+ 행사 상품 등록</button>
+            <button className="flex-1 rounded-lg border border-dashed border-amber-400 py-2 text-xs font-bold text-amber-900" onClick={() => onOpenLibrary("임박")} type="button">+ 임박 상품 등록</button>
             <button className="rounded-lg border border-slate-300 px-2 text-xs font-bold" disabled={busy} onClick={onRefreshPromotions} type="button">새로고침</button>
           </div>
         </div>

@@ -16,7 +16,7 @@ const input = "h-9 rounded-md border border-slate-300 bg-white px-2 text-right t
 const NO_PROMOTIONS: never[] = [];
 
 type StoreHit = { id: string; name: string };
-export function PricingPromotionBasket({ audienceEnabled = false, companyId, kind, onClose, onSaved }: { audienceEnabled?: boolean; companyId: string; kind: BasketBadge; onClose: () => void; onSaved: (text: string) => void }) {
+export function PricingPromotionBasket({ audienceEnabled = false, companyId, kind, onClose, onCreated, onSaved }: { audienceEnabled?: boolean; companyId: string; kind: BasketBadge; onClose: () => void; onCreated?: (ids: string[]) => Promise<void> | void; onSaved: (text: string) => void }) {
   const today = koreaDay();
   const [range, setRange] = useState(() => ({ startsOn: today, endsOn: quickRange(today, "thisWeek").endsOn }));
   const [lines, setLines] = useState<Line[]>([]);
@@ -56,6 +56,7 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
     if (audienceEnabled && onlyStores && !stores.length) { setBusy(false); return setError("특정 매장만 노출하려면 매장을 하나 이상 골라 주세요."); }
     const remaining: Line[] = [];
     let saved = 0;
+    const createdIds: string[] = [];
     const audienceFailed: string[] = [];
     for (const line of lines) {
       const problem = basketLineError({ productId: line.id, cost: line.cost, price: line.price, regular: line.regular });
@@ -71,6 +72,7 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
             margin: marginFromPrice(line.cost, line.price), stock, perStoreLimit: null, allowSheet: true, badge: kind, taxType: line.taxType },
         }, true);
         saved += 1;
+        createdIds.push(promotionId);
         if (audienceEnabled && onlyStores) try {
           // 저장이 revision을 올리므로 최신 revision을 읽어 대상을 한 번에 넣는다. 실패하면 행사는 저장된 채(전체 매장 노출)로 알린다.
           const latest = (await documentRequest<Promotion[]>(companyId, "promotions")).result.find((x) => x.id === promotionId);
@@ -79,6 +81,8 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
         } catch { audienceFailed.push(line.displayName); }
       } catch (e) { remaining.push({ ...line, error: e instanceof Error ? e.message : "저장하지 못했습니다." }); }
     }
+    try { if (createdIds.length) await onCreated?.(createdIds); }
+    catch { setLines(remaining); setBusy(false); setError(`${saved}개 행사는 등록했지만 현재 문서에 담지 못했습니다. 행사 목록을 새로고침해 다시 담아 주세요.`); return; }
     setLines(remaining); setBusy(false);
     if (audienceFailed.length) setError(`${audienceFailed.join(", ")}: 행사는 저장했지만 노출 대상은 저장하지 못했습니다(전체 매장에 보임). 행사 목록에서 대상을 고쳐 주세요.`);
     if (!remaining.length && !audienceFailed.length) return onSaved(`${kind} ${saved}개를 등록했습니다.`);
