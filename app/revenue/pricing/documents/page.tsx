@@ -64,6 +64,7 @@ export default async function DocumentsPage({
           publicSharingAvailable={publicDocumentOrderEntryEnabled(companyId)}
           storeLinksEnabled={storeOrderingEnabled() && isFeatureEnabled("STORE_ORDERING", companyId)}
           manager={manager}
+          promotionAudienceEnabled={isFeatureEnabled("PROMOTION_AUDIENCE", companyId)}
           vatEnabled={documentVatEnabled(companyId)}
         />
       </Suspense>

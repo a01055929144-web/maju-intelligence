@@ -50,6 +50,7 @@ import { Dialog } from "./ui/dialog";
 import { useConfirm } from "./ui/confirm-dialog";
 import { countDocumentTaxMismatches, reviewDocumentTaxes } from "@/domains/pricing/document-tax";
 import { Notice } from "./ui/notice";
+import { PricingPromotionBasket } from "./pricing-promotion-basket";
 
 const box = "rounded border border-slate-300 px-3 py-2";
 type Profile = {
@@ -64,6 +65,7 @@ export function PricingDocumentsWorkspace({
   leadContext,
   sharingEnabled = false,
   publicSharingAvailable = false,
+  promotionAudienceEnabled = false,
   extensionEnabled = false,
   footerFormattingEnabled = false,
   offlineFlyerEnabled = false,
@@ -76,6 +78,7 @@ export function PricingDocumentsWorkspace({
   leadContext?: LeadDocumentContext;
   sharingEnabled?: boolean;
   publicSharingAvailable?: boolean;
+  promotionAudienceEnabled?: boolean;
   extensionEnabled?: boolean;
   footerFormattingEnabled?: boolean;
   offlineFlyerEnabled?: boolean;
@@ -104,6 +107,7 @@ export function PricingDocumentsWorkspace({
       revision: 0,
       content: { companyName: "", businessType: "", contact: "", footer: "" },
     });
+  const [promotionBasketKind, setPromotionBasketKind] = useState<Promotion["badge"] | null>(null);
   const [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
@@ -167,6 +171,7 @@ export function PricingDocumentsWorkspace({
     setPromotions(p);
     setProfile(h);
     setLibraryReady(true);
+    return p;
   }, [read]);
   async function task(action: () => Promise<void>) {
     setBusy(true);
@@ -873,7 +878,7 @@ export function PricingDocumentsWorkspace({
                           onAdd={(items) => void task(async () => add(items))}
                           onAddPromotion={(p) => void task(() => addPromotion(p))}
                           onAddPromotions={(list) => void task(() => addPromotions(list))}
-                          onOpenLibrary={() => window.open("/revenue/pricing/promotions?add=1", "_blank", "noopener")}
+                          onOpenLibrary={setPromotionBasketKind}
                           onRefreshPromotions={() => void task(loadLibrary)}
                           promotions={promotions.filter((p) => koreaDay() >= p.startsOn && koreaDay() <= p.endsOn && p.stock !== 0 && (draft.content.kind === "quote" || p.allowSheet))}
                         />
@@ -1338,6 +1343,7 @@ export function PricingDocumentsWorkspace({
         </div>
       )}
       {leadContext && sharingEnabled && draft && versions.some(v => v.documentId === draft.id) ? <PricingLeadDocumentShare key={`${draft.id}:${leadContext.id}`} companyId={companyId} leadId={leadContext.id} documentId={draft.id} versions={versions} onDeliveryRecorded={() => setMessage("리드에게 실제 전달한 기록을 확인했습니다.")} /> : null}
+      {promotionBasketKind ? <Dialog fullScreenOnMobile onClose={() => setPromotionBasketKind(null)} title={`${promotionBasketKind} 상품 등록·문서 담기`}><PricingPromotionBasket audienceEnabled={promotionAudienceEnabled} companyId={companyId} kind={promotionBasketKind} onClose={() => setPromotionBasketKind(null)} onCreated={async (ids) => { const fresh = await loadLibrary(); await addPromotions(fresh.filter((promotion) => ids.includes(promotion.id))); }} onSaved={(text) => { setPromotionBasketKind(null); setMessage(`${text} 현재 문서 초안에 담았습니다.`); }} /></Dialog> : null}
       {preview && (
         /* 11/4: 와이어프레임 ④ — 미리보기는 큰 화면(모달)으로: 온라인(휴대폰)·오프라인(A4) 나란히, 글자 크기, 인쇄·PDF·PNG·엑셀 */
         <div aria-label="미리보기" aria-modal="true" className="pricing-preview-modal fixed inset-0 z-[60] overflow-y-auto bg-slate-100" role="dialog">
