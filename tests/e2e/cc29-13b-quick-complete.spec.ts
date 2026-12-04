@@ -295,6 +295,24 @@ test("기사 새 틀: 손상된 대기 항목이 정상 배송 재전송을 막�
   await expect(page.getByText("전송 대기 1건", { exact: true })).toHaveCount(0);
 });
 
+for (const [status, guidance] of [
+  [401, "로그인이 만료되어 전송하지 못했습니다. 다시 로그인한 뒤 재전송해 주세요."],
+  [403, "배송 기사 권한이 없어 전송하지 못했습니다. 관리자에게 권한을 확인한 뒤 재전송해 주세요."]
+] as const) {
+  test(`기사 새 틀: ${status} 응답은 배송 대기 건을 지우지 않고 해결 방법을 안내한다`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+    await page.route("**/api/routes/delivery-completions", (route) => route.fulfill({ status, json: { message: "합성 접근 차단" } }));
+    await page.goto("/mobile/today?fixture=r22&shell=on");
+    await seedQueuedCompletion(page, "00000000-0000-4000-8000-000000000001", `access-${status}-completion`);
+
+    await page.reload();
+    await expect(page.getByText(`${guidance} 전송 대기 1건은 보관했습니다.`, { exact: true })).toBeVisible();
+    await expect(page.getByText("전송 대기 1건", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "대기 전송 다시 시도" })).toBeVisible();
+  });
+}
+
 test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장되고 서버에 absent 로 간다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
