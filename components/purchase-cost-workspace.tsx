@@ -111,6 +111,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const [fileName, setFileName] = useState("");
   const [newSupplier, setNewSupplier] = useState("");
   const [tab, setTab] = useState("전체");
+  const [unmatchedFocus, setUnmatchedFocus] = useState<{ rowNumber: number } | null>(null);
   const [supplier, setSupplier] = useState("");
   const [supplierSearch, setSupplierSearch] = useState("");
   const [method, setMethod] = useState("");
@@ -714,15 +715,20 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
     if (kind === "unit") window.setTimeout(() => focusNextEmptyUnit(), 50);
   }
 
+  useEffect(() => {
+    if (!unmatchedFocus) return;
+    const row = document.querySelector<HTMLElement>(`[data-unmatched-row-id="${unmatchedFocus.rowNumber}"]`);
+    const input = row?.querySelector<HTMLInputElement>("input[data-unmatched-name]");
+    if (!input) return;
+    row?.scrollIntoView({ block: "center" });
+    input.focus({ preventScroll: true });
+  }, [unmatchedFocus]);
+
   function openUnmatchedRow(rowNumber: number) {
     setTab("신규");
     setNewFilter("all");
     setFilterIds(null);
-    window.setTimeout(() => {
-      const row = document.querySelector<HTMLElement>(`[data-unmatched-row-id="${rowNumber}"]`);
-      row?.scrollIntoView({ behavior: "smooth", block: "center" });
-      row?.querySelector<HTMLInputElement>('input[data-unmatched-name]')?.focus();
-    }, 50);
+    setUnmatchedFocus({ rowNumber });
   }
 
   /** 빈 단위 칸으로 바로 이동(엔터·빠른 단위 버튼 뒤). */
@@ -1144,7 +1150,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         columns={[
           { key: "pick", label: "선택", width: 56, value: line => importUnitPick.includes(line.rowNumber) ? "선택" : "", render: line => <input aria-label={`${line.rowNumber}행 단위 입력 선택`} checked={importUnitPick.includes(line.rowNumber)} className="h-5 w-5" onChange={event => setImportUnitPick(current => event.target.checked ? Array.from(new Set([...current, line.rowNumber])) : current.filter(rowNumber => rowNumber !== line.rowNumber))} type="checkbox" /> },
           { key: "rowNumber", label: "원본 행", priority: 3, value: line => line.rowNumber },
-          { key: "link", label: "상품 연결", priority: 3, value: line => line.productId ? "연결됨" : unmatched.some(row => row.rowId === String(line.rowNumber)) ? "연결 입력" : "확인 필요", render: line => line.productId ? "연결됨" : unmatched.some(row => row.rowId === String(line.rowNumber)) ? <button className="maju-button-secondary min-h-[44px] whitespace-nowrap" onClick={() => openUnmatchedRow(line.rowNumber)} type="button">연결 입력</button> : "확인 필요" },
+          { key: "link", label: "상품 연결", width: 112, value: line => line.productId ? "연결됨" : unmatched.some(row => row.rowId === String(line.rowNumber)) ? "연결 입력" : "확인 필요", render: line => line.productId ? "연결됨" : unmatched.some(row => row.rowId === String(line.rowNumber)) ? <button aria-label={`원본 ${line.rowNumber}행 연결 입력`} className="maju-button-secondary min-h-[44px] whitespace-nowrap" onClick={() => openUnmatchedRow(line.rowNumber)} type="button">연결 입력</button> : "확인 필요" },
           { key: "name", label: "품목(원문)", width: 140, value: line => line.rawName },
           { key: "spec", label: "규격", priority: 3, value: line => line.spec || "-" },
           { key: "unit", label: "단위", width: 120, value: line => line.unit || "", render: line => <input aria-label={`${line.rowNumber}행 단위`} className={`maju-input min-h-[44px] min-w-24 ${line.unit.trim() ? "" : "border-amber-400"}`} list="purchase-unit-options" onChange={event => updateImportedUnits([line.rowNumber], event.target.value)} placeholder="EA·BOX·KG" value={line.unit} /> },
