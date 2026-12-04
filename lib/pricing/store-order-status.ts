@@ -7,7 +7,9 @@ import { deliveryBlockGuide, deliveryEligibilityMessage } from "../../domains/or
 
 const q = encodeURIComponent;
 /** deliveryInfo.passwordSet은 있음/없음만(값은 절대 싣지 않는다). passwordSet=null이면 이 회사는 비밀번호를 받지 않는다. */
-export type StoreOrderStatus = { orderable: boolean; reason: string; headline: string; message: string; deliveryInfo: { missing: MissingDeliveryInfo[]; passwordSet: boolean | null } };
+export type StoreOrderStatus = { orderable: boolean; reason: string; headline: string; message: string; deliveryInfo: {
+  addressEditHref: string | null; missing: MissingDeliveryInfo[]; passwordSet: boolean | null;
+} };
 
 /**
  * CX-145 P1-3: 고객사 화면(거래처 상세)에 "이 매장은 왜 주문이 안 되는지"를 보여 주는 읽기 전용 사유.
@@ -31,7 +33,12 @@ export async function readStoreOrderStatus(companyId: string, customerId: string
     if (!weekdays.length) reason = "weekdays_unconfigured";
   }
   const info = await readCustomerDeliveryInfo(companyId, customerId).catch(() => null);
-  const deliveryInfo = { missing: info?.missing ?? [], passwordSet: info?.hasProfile && info.required.receiveMethod ? info.hasAccessPassword : null };
+  const deliveryInfo = {
+    addressEditHref: info?.storeAccountId
+      ? `/store?companyId=${q(companyId)}&storeAccountId=${q(info.storeAccountId)}#store-address-management`
+      : null,
+    missing: info?.missing ?? [], passwordSet: info?.hasProfile && info.required.receiveMethod ? info.hasAccessPassword : null,
+  };
   if (reason === "eligible") return { orderable: true, reason, headline: "주문할 수 있습니다", message: "", deliveryInfo };
   return { orderable: false, reason, headline: deliveryBlockGuide(reason).headline, message: deliveryEligibilityMessage(reason), deliveryInfo };
 }
