@@ -42,16 +42,23 @@ export async function listInventory(companyId: string, input: { cursor?: string;
   const hasMore = trackedSettings ? trackedSettings.length > INVENTORY_PAGE_SIZE : balances.length > INVENTORY_PAGE_SIZE;
   balances = balances.slice(0, INVENTORY_PAGE_SIZE);
   const productIds = balances.map((row) => row.product_catalog_id);
-  const settings = trackedSettings?.slice(0, INVENTORY_PAGE_SIZE) || (productIds.length ? await supabaseRequest<Array<{ product_catalog_id: string; tracking_enabled: boolean; safety_stock_quantity: number }>>(
-    `product_inventory_settings?select=product_catalog_id,tracking_enabled,safety_stock_quantity&company_id=eq.${enc(companyId)}&product_catalog_id=in.(${productIds.map(enc).join(",")})`,
-  ) : []);
+  const scope = `company_id=eq.${enc(companyId)}&product_catalog_id=in.(${productIds.map(enc).join(",")})`;
+  const [settings, baseUnits] = await Promise.all([
+    trackedSettings?.slice(0, INVENTORY_PAGE_SIZE) || (productIds.length ? supabaseRequest<Array<{ product_catalog_id: string; tracking_enabled: boolean; safety_stock_quantity: number }>>(
+      `product_inventory_settings?select=product_catalog_id,tracking_enabled,safety_stock_quantity&${scope}`,
+    ) : []),
+    productIds.length ? supabaseRequest<Array<{ product_catalog_id: string; unit_name: string }>>(
+      `product_unit_conversions?select=product_catalog_id,unit_name&${scope}&is_base=eq.true&is_confirmed=eq.true`,
+    ) : [],
+  ]);
+  const baseUnitById = new Map(baseUnits.map((unit) => [unit.product_catalog_id, unit.unit_name]));
   const settingById = new Map(settings.map((setting) => [setting.product_catalog_id, setting]));
   const items = balances.map((balance) => {
     const product = embeddedProduct(balance); const setting = settingById.get(balance.product_catalog_id);
     return {
       id: balance.product_catalog_id, code: product?.product_code || null,
       name: product?.canonical_name || product?.purchase_product_name || "이름 없는 상품",
-      baseUnit: product?.sales_unit || "EA", onHand: Number(balance.on_hand_quantity || 0),
+      baseUnit: baseUnitById.get(balance.product_catalog_id) || product?.sales_unit || "EA", onHand: Number(balance.on_hand_quantity || 0),
       inventoryValue: Number(balance.inventory_value || 0), averageUnitCost: balance.average_unit_cost == null ? null : Number(balance.average_unit_cost),
       negativeCostEstimate: Boolean(balance.negative_cost_estimate), safetyStock: Number(setting?.safety_stock_quantity || 0),
       trackingEnabled: setting?.tracking_enabled ?? true, updatedAt: balance.updated_at || null,

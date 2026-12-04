@@ -32,6 +32,24 @@ describe("inventory data access", () => {
     expect(path).toContain("&company_id=eq.company-1&product_catalog_id=eq.product-1");
   });
 
+  it("labels the reconciled balance with the confirmed base unit and preserves the legacy fallback", async () => {
+    supabaseRequest.mockResolvedValueOnce([
+      { product_catalog_id: "reconciled", on_hand_quantity: 17, product_catalog: { id: "reconciled", sales_unit: "BOX" } },
+      { product_catalog_id: "legacy", on_hand_quantity: 8, product_catalog: { id: "legacy", sales_unit: "BOX" } },
+    ]).mockResolvedValueOnce([]).mockResolvedValueOnce([
+      { product_catalog_id: "reconciled", unit_name: "EA" },
+    ]);
+
+    const result = await listInventory("company-1");
+    expect(result.items.map(({ id, onHand, baseUnit }) => ({ id, onHand, baseUnit }))).toEqual([
+      { id: "reconciled", onHand: 17, baseUnit: "EA" },
+      { id: "legacy", onHand: 8, baseUnit: "BOX" },
+    ]);
+    expect(supabaseRequest.mock.calls[2][0]).toContain(
+      "company_id=eq.company-1&product_catalog_id=in.(reconciled,legacy)&is_base=eq.true&is_confirmed=eq.true",
+    );
+  });
+
   it("loads conversions only after a product is selected", async () => {
     supabaseRequest.mockResolvedValueOnce([]);
     await listUnitConversions("company-1", { search: "계란" });
