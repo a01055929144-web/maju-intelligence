@@ -20,7 +20,7 @@ const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyl
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const linkClass = "inline-flex min-h-11 items-center rounded-lg border px-3 underline";
 
-export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
+export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, latestPriceSheet, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
   account?: StorePortalAccount;
   autoOrderEnabled?: boolean;
   deliveryPhotosEnabled?: boolean;
@@ -28,6 +28,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
   historyError: boolean;
   historyDetails: boolean;
   homeOrder?: { error: boolean; href: string; cutoffRemaining?: string; summary: ReturnType<typeof storeHomeOrderSummary> };
+  latestPriceSheet?: { href: string; title: string; validUntil: string };
   paymentSummary?: Awaited<ReturnType<typeof readStorePaymentStatus>>;
   paymentError?: boolean;
   home: ReactNode;
@@ -57,6 +58,17 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
             <p className="text-sm text-slate-600">{account.customerName}</p>
             <h2 className="text-xl font-semibold">{items[current].label}</h2>
           </header>
+          {view === "home" && latestPriceSheet && <Card data-testid="store-latest-price-sheet">
+            <CardHeader><CardTitle>최신 유효 단가표</CardTitle></CardHeader>
+            <CardContent className="flex flex-wrap items-end justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm text-slate-600">{account.customerName}</p>
+                <p className="font-semibold">{latestPriceSheet.title}</p>
+                <p className="text-sm text-slate-600">유효기간 {latestPriceSheet.validUntil}</p>
+              </div>
+              <Link className={linkClass} href={latestPriceSheet.href}>단가표 열기</Link>
+            </CardContent>
+          </Card>}
           {view === "home" && homeOrder && <Card data-testid="store-home-order-card">
             <CardHeader><CardTitle>{homeOrder.error ? "주문 현황을 불러오지 못했습니다." : homeOrder.summary
               ? `내일 배송 주문 ${homeOrder.summary.itemCount}품목 합계 ${formatWon(homeOrder.summary.knownTotal)}${homeOrder.summary.hasMarketPrice ? " + 시가" : ""}${homeOrder.cutoffRemaining ? ` · 마감 ${homeOrder.cutoffRemaining}` : ""}`
