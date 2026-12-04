@@ -30,7 +30,7 @@ type Order = {
   loadingPosition: string | null; recipientPhoneLast4: string | null; deliveryPasswordSet: boolean;
   supplyAmount?: number; taxAmount?: number; justConfirmed?: boolean;
   draftReceipt?: boolean;
-  orderDocument?: { status: "draft" | "confirmed"; number: string } | { status: "unlinked" };
+  orderDocument?: { status: "draft" | "confirmed"; number: string; receipt?: { status: "confirmed" | "disputed"; confirmedAt: string } } | { status: "unlinked" };
   /** CX-157: 열린 주문 한 줄 기능을 켠 회사만 내려온다. */
   needsReconfirm?: boolean;
   lineActivity?: Array<{ lineId?: string; name: string; addedBy: string; addedAt: string | null; updatedBy?: string; updatedAt?: string | null }>;
@@ -348,6 +348,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
         {selectedOrder.history?.length ? <div><h3 className="font-bold">변경 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="order-history">{selectedOrder.history.map((event, index) => <li key={index}>{HISTORY_LABEL[event.kind] ?? event.kind} · {event.by} · {kst(event.at)}{historySummary(event) ? ` · ${historySummary(event)}` : ""}</li>)}</ul></div> : null}
         <div><h3 className="font-bold">상태 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="status-timeline">{buildStatusTimeline(selectedOrder).map((entry, index) => <li key={index}>{entry.label} · {kst(entry.at)}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul></div>
         {selectedOrder.orderDocument ? <p><b>매출 전표</b> · {selectedOrder.orderDocument.status === "unlinked" ? "미연결" : `${selectedOrder.orderDocument.status === "draft" ? "작성중" : "확정"} · ${selectedOrder.orderDocument.number}`}</p> : null}
+        {selectedOrder.orderDocument?.status === "confirmed" && selectedOrder.orderDocument.receipt ? <p data-testid="store-receipt-status"><b>매장 수령</b> · {selectedOrder.orderDocument.receipt.status === "confirmed" ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · {kst(selectedOrder.orderDocument.receipt.confirmedAt)}</p> : null}
         {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={selectedOrder.id} /> : null}
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
           {canConfirm && fulfillmentEnabled && selectedOrder.status === "received"
