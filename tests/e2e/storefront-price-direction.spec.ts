@@ -241,7 +241,7 @@ for (const width of [1440, 390]) {
       await expect(page.getByRole("columnheader", { name: /품목/ })).toBeVisible();
       await page.getByRole("button", { name: "격자형", exact: true }).click();
     } else await expect(page.getByRole("button", { name: "표형", exact: true })).toBeHidden();
-    await rows.getByRole("button", { name: "즐겨찾기", exact: true }).click();
+    await rows.getByRole("button", { name: "합성 생선 즐겨찾기", exact: true }).click();
     await views.getByRole("button", { name: "즐겨찾기", exact: true }).click();
     await expect(rows).toHaveCount(1);
     await views.getByRole("button", { name: "자주 주문한 품목", exact: true }).click();
