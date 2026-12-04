@@ -43,6 +43,8 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await page.getByRole("button", { name: "브라우저 알림 켜기", exact: true }).click();
   await expect(page.getByRole("button", { name: "브라우저 알림 끄기", exact: true })).toBeVisible();
   await page.goto("/orders");
+  await expect(page).toHaveTitle(/^\(1\) 주문 관리/);
+  await page.mouse.click(1, 1);
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = true; document.dispatchEvent(new Event("visibilitychange")); });
   count = 2; event++;
   await page.clock.runFor(15_000);
