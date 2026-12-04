@@ -858,7 +858,9 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     setLeadPage(1);
   }, [
     actionFilter,
+    areaFilter,
     excludeExcluded,
+    favoriteOnly,
     gradeFilter,
     hasInstagramOnly,
     hasPhoneOnly,
@@ -871,10 +873,12 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     openDateStart,
     openDateYear,
     periodFilter,
+    regionFilter,
     showExistingCustomers,
     showTemporaryOperations,
     showNearbyOnly,
     statusFilter,
+    storeSignupOnly,
     tableSearch
   ]);
 
