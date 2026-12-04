@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isIsoDate } from "@/domains/shared/kst-date";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { getPartnerLedger, recordPartnerPayment, reversePartnerPayment } from "@/lib/business-documents";
 import { listAllocatableDocuments } from "@/lib/partner-payment-allocations";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 export const dynamic = "force-dynamic";
-function allowed(scope: Awaited<ReturnType<typeof getRequestAuthScope>>) { return scope.ok && scopeHasCapability(scope, "manage_sales"); }
+function allowed(scope: Awaited<ReturnType<typeof getRequestAuthScope>>) {
+  return scope.ok && gateByPermission(scope.customerSession, "vouchers_money", scopeHasCapability(scope, "manage_sales"), process.env.ROLE_PERMISSIONS_ENABLED === "true");
+}
 export async function GET(request: NextRequest) {
   const scope = await getRequestAuthScope(request); if (!scope.ok) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   if (!allowed(scope)) return NextResponse.json({ message: "원장을 조회할 권한이 없습니다." }, { status: 403 });
