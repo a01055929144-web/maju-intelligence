@@ -227,12 +227,12 @@ for (const width of [1440, 390]) {
     await expect(rows).toHaveCount(1); await expect(rows).toContainText("합성 기타");
     await categories.getByRole("button", { name: "전체", exact: true }).click();
     await page.getByLabel("정렬", { exact: true }).selectOption("price");
-    await expect(rows.locator("strong")).toHaveText(["합성 채소", "합성 기타", "합성 고기", "합성 생선"]);
+    await expect(rows.locator("strong.break-words")).toHaveText(["합성 채소", "합성 기타", "합성 고기", "합성 생선"]);
     await page.getByRole("button", { name: "내림차순으로 변경", exact: true }).click();
-    await expect(rows.locator("strong")).toHaveText(["합성 생선", "합성 고기", "합성 기타", "합성 채소"]);
+    await expect(rows.locator("strong.break-words")).toHaveText(["합성 생선", "합성 고기", "합성 기타", "합성 채소"]);
     await page.getByLabel("정렬", { exact: true }).selectOption("name");
     await page.getByRole("button", { name: "오름차순으로 변경", exact: true }).click();
-    await expect(rows.locator("strong")).toHaveText(["합성 고기", "합성 기타", "합성 생선", "합성 채소"]);
+    await expect(rows.locator("strong.break-words")).toHaveText(["합성 고기", "합성 기타", "합성 생선", "합성 채소"]);
     await categories.getByRole("button", { name: "수산", exact: true }).click();
     await expect(page.getByText("합성 생선")).toBeVisible();
     await expect(page.getByText("합성 고기")).toHaveCount(0);
