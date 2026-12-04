@@ -28,6 +28,7 @@ import { Button } from "./ui/button";
 import { SearchInput } from "./ui/search-input";
 import { EmptyState, LoadingState } from "./ui/state";
 import { QuantityStepButton } from "./ui/quantity-step-button";
+import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { publicSalesPriceDirection, type SalesPriceDirection } from "@/domains/pricing/storefront-price-direction";
 import { DELIVERY_CONFIRMATION_NOTICE } from "../domains/order/delivery-confirmation";
 import { deliveryBlockGuide, deliveryEligibilityMessage } from "../domains/order/delivery-eligibility";
@@ -495,7 +496,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   function setQuantity(line: Product, value: number | null) {
     if (busy) return;
     if ((value ?? 0) > (cart[line.key] ?? 0) && productCutoffPassed(line)) { setMessage("마감이 지난 품목입니다. 다음 배송일을 선택해 주세요."); return; }
-    if (value !== null && Number(value.toFixed(3)) !== value) {
+    if (value !== null && !hasOrderQuantityPrecision(value)) {
       setMessage("수량은 소수 셋째 자리까지 입력해 주세요.");
       return;
     }
