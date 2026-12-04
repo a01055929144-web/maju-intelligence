@@ -75,14 +75,15 @@ export function ContactEntryPanel({ companyId, userId, leadId, store, targetName
     if (!file) return;
     setError("");
     try {
+      const takenAt = primary ? new Date().toISOString() : "";
+      const location = primary ? new Promise<Position | null>((resolve) => navigator.geolocation?.getCurrentPosition(
+        (value) => resolve({ lat: value.coords.latitude, lng: value.coords.longitude, accuracyMeters: value.coords.accuracy }),
+        () => resolve(null), { enableHighAccuracy: true, timeout: 12000 }
+      ) ?? resolve(null)) : null;
       const ready = await shrinkPhoto(file);
       if (primary) {
-        setCapturedAt(new Date().toISOString());
-        const location = await new Promise<Position | null>((resolve) => navigator.geolocation?.getCurrentPosition(
-          (value) => resolve({ lat: value.coords.latitude, lng: value.coords.longitude, accuracyMeters: value.coords.accuracy }),
-          () => resolve(null), { enableHighAccuracy: true, timeout: 12000 }
-        ) ?? resolve(null));
-        setPosition(location);
+        setCapturedAt(takenAt);
+        setPosition(await location);
       }
       set(ready);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "사진을 준비하지 못했습니다."); }
