@@ -261,7 +261,11 @@ export async function GET(request: NextRequest) {
           ...(draftReceipt || erpEnabled ? {
              ...(draftReceipt ? { draftReceipt: true } : {}),
             orderDocument: document?.customer_id === order.customer_id
-              ? { status: "status" in document ? document.status : "confirmed", number: document.document_number }
+              ? {
+                  status: "status" in document ? document.status : "confirmed",
+                  number: document.document_number,
+                  ...("receipt" in document && document.receipt ? { receipt: document.receipt } : {}),
+                }
               : { status: "unlinked" },
           } : {}),
           ...(extras ? { needsReconfirm: extras.reconfirm.has(order.id), lineActivity: extras.lineActivity.get(order.id) ?? [], history: extras.history.get(order.id) ?? [] } : {}),

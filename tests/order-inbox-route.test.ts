@@ -260,6 +260,28 @@ describe("order inbox API", () => {
     });
   });
 
+  it("shows only the current sale document revision receipt status and time", async () => {
+    vi.stubEnv("FEATURE_ORDER_RECEIPT_DRAFT_COMPANY_IDS", companyId);
+    mocks.supabase.mockImplementation(async (path: string) => {
+      if (path.startsWith("business_documents?")) return [{
+        id: "document-1", source_id: orderId, source_key: `order:${orderId}`, customer_id: "c1",
+        document_number: "SALE-1", revision: 3, status: "confirmed",
+      }];
+      if (path.startsWith("business_document_receipts?")) return [{
+        document_id: "document-1", revision: 3, status: "confirmed", confirmed_at: "2026-12-04T01:00:00Z",
+      }];
+      return routeFor(path);
+    });
+
+    const listed = await (await GET(new NextRequest("http://localhost/api/orders"))).json();
+
+    expect(listed.items[0].orderDocument).toEqual({
+      status: "confirmed",
+      number: "SALE-1",
+      receipt: { status: "confirmed", confirmedAt: "2026-12-04T01:00:00Z" },
+    });
+  });
+
   it.each(["order_receipt_conflict", "order_receipt_document_unlinked", "order_receipt_amount_mismatch"])("does not patch order on RPC failure %s", async error => {
     vi.stubEnv("FEATURE_ORDER_RECEIPT_DRAFT_COMPANY_IDS", companyId);
     mocks.supabase.mockRejectedValueOnce(new Error(error));
