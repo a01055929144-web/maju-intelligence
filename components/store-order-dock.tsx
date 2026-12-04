@@ -6,7 +6,7 @@ export function StoreOrderDock({ count, total, marketCount = 0, onCart, onOrder,
   readonly count: number; readonly total: number | null; readonly marketCount?: number; readonly onCart: () => void; readonly onOrder: () => void;
   readonly orderDisabled: boolean; readonly orderLabel?: ReactNode; readonly showOrderAction?: boolean; readonly className?: string;
 }) {
-  return <div aria-label="주문 요약" className={`z-20 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 ${className}`} role="region">
+  return <div aria-label="주문 요약" className={`z-20 border-t border-slate-200 bg-white px-4 pb-3 pt-3 ${className}`} role="region">
     <div className="mx-auto flex max-w-6xl items-center gap-3">
       <p className="min-w-0 flex-1 text-sm" data-testid="order-dock-summary"><strong>{count}품목</strong> · 합계 <strong>{total === null ? "—" : <MoneyText value={total} />}</strong>
         {marketCount > 0 ? <span className="block text-xs text-amber-800">시세 품목 {marketCount}개 제외</span> : null}</p>
