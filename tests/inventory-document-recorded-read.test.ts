@@ -6,11 +6,11 @@ vi.mock("../lib/auth", () => ({
   getRequestAuthScope: async () => ({ ok: true, companyId: "company-1" }),
   scopeHasCapability: mocks.allowed,
 }));
-vi.mock("../lib/inventory", () => ({
-  getDocumentInventoryStatus: mocks.inventoryStatus,
-  reapplyDocumentInventory: vi.fn(),
+vi.mock("../lib/store", () => ({
+  supabaseRequest: (path: string, options?: RequestInit) => path === "rpc/inventory_document_status"
+    ? mocks.inventoryStatus(path, options)
+    : mocks.movements(path),
 }));
-vi.mock("../lib/store", () => ({ supabaseRequest: mocks.movements }));
 
 import { GET } from "../app/api/inventory/documents/[id]/route";
 
