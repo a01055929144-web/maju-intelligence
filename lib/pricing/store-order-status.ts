@@ -17,7 +17,8 @@ export type StoreOrderStatus = { orderable: boolean; reason: string; headline: s
  */
 export async function readStoreOrderStatus(companyId: string, customerId: string): Promise<StoreOrderStatus> {
   let reason = "eligible";
-  if (storeAddressVerificationEnabled(companyId)) {
+  const verificationEnabled = storeAddressVerificationEnabled(companyId);
+  if (verificationEnabled) {
     const eligibility = await getStoreDeliveryEligibility(companyId, customerId);
     if (!eligibility.eligible) reason = eligibility.reason;
   } else {
@@ -39,6 +40,10 @@ export async function readStoreOrderStatus(companyId: string, customerId: string
       : null,
     missing: info?.missing ?? [], passwordSet: info?.hasProfile && info.required.receiveMethod ? info.hasAccessPassword : null,
   };
+  if (reason === "eligible" && verificationEnabled && deliveryInfo.missing.length) {
+    return { orderable: false, reason: "delivery_info_missing", headline: "배송 정보 입력이 필요합니다",
+      message: "매장에서 빠진 배송 정보를 입력한 뒤 주문해 주세요.", deliveryInfo };
+  }
   if (reason === "eligible") return { orderable: true, reason, headline: "주문할 수 있습니다", message: "", deliveryInfo };
   return { orderable: false, reason, headline: deliveryBlockGuide(reason).headline, message: deliveryEligibilityMessage(reason), deliveryInfo };
 }
