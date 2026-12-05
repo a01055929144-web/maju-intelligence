@@ -1,6 +1,6 @@
 "use client";
 import { formatWon } from "@/domains/shared/money";
-import { kstToday } from "@/domains/shared/kst-date";
+import { kstDateKey, kstToday } from "@/domains/shared/kst-date";
 import { MoneyInput } from "@/components/money-input";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -11,7 +11,7 @@ import { calculateErpLine, calculateErpTotals, type ErpTaxType } from "@/domains
 import { createPartnerPaymentAttempt, findCompanyPartnerPaymentAttempt, getPaymentAttemptStorage, loadPartnerPaymentAttempt, removePartnerPaymentAttempt, savePartnerPaymentAttempt, type PartnerPaymentAttempt } from "@/domains/erp/payment-attempt";
 
 type DocType = "sale" | "purchase" | "sale_return" | "purchase_return";
-type Doc = { id: string; documentType: DocType; documentNumber: string; documentDate: string; status: "draft" | "confirmed" | "cancelled"; customerId?: string; supplierId?: string; sourceType?: string; sourceKey?: string; originalDocumentId?: string; partnerName: string; memo?: string; reason?: string; totalAmount: number; taxAmount: number; createdAt: string; lines?: Line[] };
+type Doc = { id: string; documentType: DocType; documentNumber: string; documentDate: string; status: "draft" | "confirmed" | "cancelled"; customerId?: string; supplierId?: string; sourceType?: string; sourceKey?: string; originalDocumentId?: string; partnerName: string; memo?: string; reason?: string; totalAmount: number; taxAmount: number; createdAt: string; cancelledAt?: string; lines?: Line[] };
 type Line = { id?: string; productCatalogId?: string; supplierProductId?: string; productCode?: string; productName: string; specification?: string; unit: string; taxType: ErpTaxType; quantity: number; unitPrice: number };
 type Option = { id: string; name: string };
 type Options = { customers: Option[]; suppliers: Option[]; products: Array<{ id: string; product_code?: string; canonical_name?: string; purchase_product_name: string; specification_value?: string; specification_unit?: string; sales_unit?: string; tax_type?: ErpTaxType; default_sales_price?: number }>; supplierProducts: Array<{ id: string; supplier_id: string; raw_name: string; raw_spec?: string; raw_unit?: string; latest_cost?: number; parsed_tax_type?: ErpTaxType }> };
@@ -21,7 +21,7 @@ const labels = { sale: "매출", purchase: "매입", sale_return: "매출 반품
 const statusLabels = { draft: "작성중", confirmed: "확정", cancelled: "취소" } as const;
 const emptyLine = (): Line => ({ productName: "", unit: "EA", taxType: "taxable", quantity: 1, unitPrice: 0 });
 type InitialPartner = { id: string; type: "customer" | "supplier" };
-type LedgerTarget = InitialPartner & { date: string };
+type LedgerTarget = InitialPartner & { dateFrom: string; dateTo: string };
 
 function newDocument(initialPartner?: InitialPartner): Doc {
   const isCustomer = initialPartner?.type !== "supplier";
@@ -227,6 +227,8 @@ function DocumentEditor({ busy, cancellationEnabled, companyId, doc, options, re
   const originalDocumentId = isConfirmed && isReturn ? doc.originalDocumentId : undefined;
   const ledgerPartner: InitialPartner | null = doc.customerId ? { type: "customer", id: doc.customerId }
     : doc.supplierId ? { type: "supplier", id: doc.supplierId } : null;
+  const cancelledDate = doc.status === "cancelled" && doc.cancelledAt ? kstDateKey(doc.cancelledAt) : "";
+  const [ledgerDateFrom, ledgerDateTo] = [doc.documentDate, cancelledDate || doc.documentDate].sort();
   return <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40">{confirmDialog}<div className="flex h-full w-full max-w-5xl flex-col bg-white shadow-2xl">
     <header className="flex items-center justify-between border-b px-5 py-4"><div><div className="text-xs font-semibold text-teal-700">{labels[form.documentType]}</div><h2 className="text-xl font-bold">{form.documentNumber}</h2></div><button aria-label="닫기" onClick={onClose}><X /></button></header>
     <div className="flex-1 space-y-5 overflow-y-auto p-5">
@@ -238,8 +240,10 @@ function DocumentEditor({ busy, cancellationEnabled, companyId, doc, options, re
       {selectedLineIds.length > 0 && <div className="sticky bottom-0 flex flex-wrap items-center gap-2 rounded-xl border border-teal-200 bg-white p-3 shadow-lg"><strong>선택 {selectedLineIds.length}건 · {money(selectedTotal)}</strong><button className="maju-button-secondary ml-auto" disabled={saving || form.documentType.includes("return")} onClick={() => void runLineAction("move-lines")}>선택 품목 이동</button><button className="maju-button-primary" disabled={saving} onClick={() => void runLineAction("copy-lines")}>선택 품목 복사</button></div>}
       <div className="ml-auto grid max-w-lg grid-cols-2 gap-2 rounded-xl bg-slate-50 p-4 text-sm"><span>과세 공급가</span><b className="text-right">{money(totals.taxableSupplyAmount)}</b><span>면세 공급가</span><b className="text-right">{money(totals.exemptSupplyAmount)}</b><span>부가세</span><b className="text-right">{money(totals.taxAmount)}</b><span className="text-base font-bold">합계</span><b className="text-right text-lg text-teal-800">{money(totals.totalAmount)}</b></div>
     </div>
-    <footer className="flex flex-wrap justify-end gap-2 border-t p-4">{isConfirmed && <><button className="maju-button-primary mr-auto" disabled={saving} onClick={() => void save()}>{saving ? "저장 중…" : "수정 저장"}</button><a className="maju-button-secondary" href={`/operations/documents/${form.id}/print${companyId ? `?companyId=${companyId}` : ""}`} target="_blank"><Printer className="h-4 w-4" /> 거래명세서</a>{onOpenLedger && ledgerPartner && <button className="maju-button-secondary" type="button" disabled={saving || busy}
-      onClick={() => onOpenLedger({ ...ledgerPartner, date: doc.documentDate })}>거래처원장 보기</button>}{returnEnabled && ["sale", "purchase"].includes(form.documentType) && <button className="maju-button-secondary" disabled={busy || selectedLineIds.length === 0} onClick={() => void onAct(form, "return", form.lines.filter((line) => line.id && selectedLineIds.includes(line.id)).map((line) => ({ lineId: line.id!, quantity: Number(line.quantity) })))}><RotateCcw className="h-4 w-4" /> 선택 품목 반품</button>}{cancellationEnabled && <button className="maju-button-secondary text-red-600" disabled={busy || form.sourceType === "order"} title={form.sourceType === "order" ? "주문 상태와 원자적으로 처리하는 계약 적용 뒤 사용할 수 있습니다." : undefined} onClick={async () => { let reason = ""; if (await confirm({ title: "전표 삭제", body: <div className="space-y-3"><p>원장·재고를 되돌리고 삭제한 전표로 보관합니다.</p><label className="block text-left text-xs font-bold">사유 (선택)<input className="maju-input mt-1" onChange={(event) => { reason = event.target.value; }} placeholder="비우면 ‘삭제’로 기록" /></label></div>, confirmLabel: "삭제", tone: "danger" })) await onAct(form, "cancel", undefined, reason || "삭제"); }}>삭제</button>}</>}{isDraft && <>{cancellationEnabled && form.id && <button className="maju-button-secondary mr-auto text-red-600" disabled={busy || saving} onClick={async () => { if (await confirm({ title: "작성중 전표 삭제", body: `${form.documentNumber} 작성중 전표를 삭제합니다. 되돌릴 수 없습니다.`, confirmLabel: "삭제", tone: "danger" })) await onDelete(form); }}><Trash2 className="h-4 w-4" /> 작성중 삭제</button>}<button className="maju-button-secondary" disabled={saving} onClick={() => void save()}>{saving ? "저장 중…" : "작성중 저장"}</button>{form.id && <button className="maju-button-primary" disabled={busy} onClick={() => void onAct(form, "confirm")}>확정</button>}</>}</footer>
+    <footer className="flex flex-wrap justify-end gap-2 border-t p-4">
+      {!isDraft && onOpenLedger && ledgerPartner && <button className="maju-button-secondary" type="button" disabled={saving || busy}
+        onClick={() => onOpenLedger({ ...ledgerPartner, dateFrom: ledgerDateFrom, dateTo: ledgerDateTo })}>거래처원장 보기</button>}
+      {isConfirmed && <><button className="maju-button-primary mr-auto" disabled={saving} onClick={() => void save()}>{saving ? "저장 중…" : "수정 저장"}</button><a className="maju-button-secondary" href={`/operations/documents/${form.id}/print${companyId ? `?companyId=${companyId}` : ""}`} target="_blank"><Printer className="h-4 w-4" /> 거래명세서</a>{returnEnabled && ["sale", "purchase"].includes(form.documentType) && <button className="maju-button-secondary" disabled={busy || selectedLineIds.length === 0} onClick={() => void onAct(form, "return", form.lines.filter((line) => line.id && selectedLineIds.includes(line.id)).map((line) => ({ lineId: line.id!, quantity: Number(line.quantity) })))}><RotateCcw className="h-4 w-4" /> 선택 품목 반품</button>}{cancellationEnabled && <button className="maju-button-secondary text-red-600" disabled={busy || form.sourceType === "order"} title={form.sourceType === "order" ? "주문 상태와 원자적으로 처리하는 계약 적용 뒤 사용할 수 있습니다." : undefined} onClick={async () => { let reason = ""; if (await confirm({ title: "전표 삭제", body: <div className="space-y-3"><p>원장·재고를 되돌리고 삭제한 전표로 보관합니다.</p><label className="block text-left text-xs font-bold">사유 (선택)<input className="maju-input mt-1" onChange={(event) => { reason = event.target.value; }} placeholder="비우면 ‘삭제’로 기록" /></label></div>, confirmLabel: "삭제", tone: "danger" })) await onAct(form, "cancel", undefined, reason || "삭제"); }}>삭제</button>}</>}{isDraft && <>{cancellationEnabled && form.id && <button className="maju-button-secondary mr-auto text-red-600" disabled={busy || saving} onClick={async () => { if (await confirm({ title: "작성중 전표 삭제", body: `${form.documentNumber} 작성중 전표를 삭제합니다. 되돌릴 수 없습니다.`, confirmLabel: "삭제", tone: "danger" })) await onDelete(form); }}><Trash2 className="h-4 w-4" /> 작성중 삭제</button>}<button className="maju-button-secondary" disabled={saving} onClick={() => void save()}>{saving ? "저장 중…" : "작성중 저장"}</button>{form.id && <button className="maju-button-primary" disabled={busy} onClick={() => void onAct(form, "confirm")}>확정</button>}</>}</footer>
   </div></div>;
 }
 
@@ -252,8 +256,8 @@ function LedgerPanel({ companyId, options, openingDocument, onOpenDocument, init
 }) {
   const [type, setType] = useState<InitialPartner["type"]>(initialTarget?.type ?? "customer");
   const [partnerId, setPartnerId] = useState(initialTarget?.id ?? "");
-  const [dateFrom, setDateFrom] = useState(initialTarget?.date ?? `${today().slice(0, 7)}-01`);
-  const [dateTo, setDateTo] = useState(initialTarget?.date ?? today());
+  const [dateFrom, setDateFrom] = useState(initialTarget?.dateFrom ?? `${today().slice(0, 7)}-01`);
+  const [dateTo, setDateTo] = useState(initialTarget?.dateTo ?? today());
   const ledgerScope = useRef(0);
   const ledgerRequest = useRef<AbortController | null>(null);
   const [ledger, setLedger] = useState<{ openingBalance: number; closingBalance: number; entries: Array<{ id: string; entry_date: string; entry_type: string; amount: number; runningBalance: number; memo?: string; source_document_id: string | null; payment_allocations?: Array<{ document_id: string }> }> } | null>(null);
