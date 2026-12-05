@@ -11,6 +11,7 @@ import { PartnerProfileForm, type PartnerProfileValue } from "@/components/partn
 import type { PartnerRow } from "@/domains/partner/directory";
 import { RELATIONSHIP_TERMINATED } from "@/domains/customer/relationship-filter";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
+import { formatPhoneNumber } from "@/lib/phone";
 
 // CC-73: 매출처(거래처) 화면을 공용 거래처 틀(PartnerDirectory)에 올린 어댑터. 기존 원장·기록 화면은 지우지 않고 틀의 탭에서 이어 준다(Strangler).
 export type SalesPartnerSource = {
@@ -76,7 +77,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, partnerPagesV
       <div className="space-y-2 text-sm">
         <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[7rem_1fr]">
           <dt className="font-bold text-slate-500">주소</dt><dd>{row.source.address || "-"}</dd>
-          <dt className="font-bold text-slate-500">연락처</dt><dd>{row.source.phone || "-"}</dd>
+          <dt className="font-bold text-slate-500">연락처</dt><dd>{formatPhoneNumber(row.source.phone) || "-"}</dd>
           <dt className="font-bold text-slate-500">이메일</dt><dd>{row.source.email || "-"}</dd>
           <dt className="font-bold text-slate-500">업종</dt><dd>{row.source.industry || "-"}</dd>
         </dl>

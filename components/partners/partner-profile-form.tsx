@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { formatBusinessNumber } from "@/domains/partner/directory";
+import { formatPhoneNumber } from "@/lib/phone";
 
 export type PartnerContactValue = { role: string; name: string; phone: string; email?: string; memo?: string; isPrimary: boolean };
 export type PartnerProfileValue = {
@@ -29,6 +30,8 @@ type Props = {
 };
 
 const blankContact = (): PartnerContactValue => ({ role: "담당자", name: "", phone: "", email: "", memo: "", isPrimary: false });
+
+const phoneLabel = (role: string) => role === "매장" ? "매장 전화" : role === "대표" ? "대표 휴대전화" : role === "직원" ? "직원 휴대전화" : "전화";
 
 export function PartnerProfileForm({ legacyCustomerSave = false, legacySupplierSave = false, onSave, schemaReady = false, value }: Props) {
   const [form, setForm] = useState(value);
@@ -73,14 +76,15 @@ export function PartnerProfileForm({ legacyCustomerSave = false, legacySupplierS
         <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-black">연락처</h4>{editable ? <button className="maju-button-secondary" onClick={() => setContacts((current) => [...current, blankContact()])} type="button"><Plus className="h-4 w-4" /> 행 추가</button> : null}</div>
         {contacts.map((contact, index) => (
           <div className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2" key={index}>
-            <Field label="역할"><input className="maju-input w-full" disabled={!editable} onChange={(event) => updateContact(index, { role: event.target.value })} value={contact.role} /></Field>
+            <Field label="구분"><input className="maju-input w-full" disabled={!editable} list="partner-contact-roles" onChange={(event) => updateContact(index, { role: event.target.value })} value={contact.role} /></Field>
             <Field label="이름"><input className="maju-input w-full" disabled={!existingEditable || legacyCustomerSave} onChange={(event) => updateContact(index, { name: event.target.value })} value={contact.name} /></Field>
-            <Field label="전화"><input className="maju-input w-full" disabled={!existingEditable} onChange={(event) => updateContact(index, { phone: event.target.value })} value={contact.phone} /></Field>
+            <Field label={phoneLabel(contact.role)}><input className="maju-input w-full" disabled={!existingEditable} inputMode="tel" onChange={(event) => updateContact(index, { phone: formatPhoneNumber(event.target.value) })} placeholder="010-0000-0000" value={formatPhoneNumber(contact.phone)} /></Field>
             <Field label="이메일"><input className="maju-input w-full" disabled={!existingEditable} onChange={(event) => updateContact(index, { email: event.target.value })} type="email" value={contact.email ?? ""} /></Field>
             {schemaReady ? <div className="sm:col-span-2"><Field label="연락처 메모"><input className="maju-input w-full" onChange={(event) => updateContact(index, { memo: event.target.value })} value={contact.memo ?? ""} /></Field></div> : null}
             {editable ? <div className="flex items-center justify-between gap-2 sm:col-span-2"><label className="flex items-center gap-2 text-sm font-bold"><input checked={contact.isPrimary} onChange={() => updateContact(index, { isPrimary: true })} type="radio" /> 대표 연락처</label>{contacts.length > 1 ? <button aria-label="연락처 삭제" className="maju-button-secondary" onClick={() => setContacts((current) => current.filter((_, cursor) => cursor !== index))} type="button"><Trash2 className="h-4 w-4" /> 삭제</button> : null}</div> : contact.isPrimary ? <p className="text-xs font-bold text-teal-700 sm:col-span-2">대표 연락처</p> : null}
           </div>
         ))}
+        <datalist id="partner-contact-roles"><option value="매장" /><option value="대표" /><option value="직원" /></datalist>
       </section>
       {schemaReady || legacySupplierSave || form.memo ? <Field label="메모"><textarea className="maju-input min-h-24 w-full resize-y py-3" disabled={!existingEditable} onChange={(event) => setForm({ ...form, memo: event.target.value })} value={form.memo ?? ""} /></Field> : null}
       {message ? <p className="text-sm font-bold" role="status">{message}</p> : null}

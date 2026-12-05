@@ -22,6 +22,23 @@ it("스키마와 저장 경로가 모두 준비된 뒤에만 연락처 추가와
   expect(html).toContain('type="submit"');
 });
 
+it("연락처 구분별 전화 이름과 공통 하이픈 형식을 표시한다", () => {
+  const html = renderToStaticMarkup(<PartnerProfileForm onSave={vi.fn()} schemaReady value={{
+    ...value,
+    contacts: [
+      { role: "매장", name: "합성 매장", phone: "0212345678", isPrimary: false },
+      { role: "대표", name: "합성 대표", phone: "01012345678", isPrimary: true },
+      { role: "직원", name: "합성 직원", phone: "0701234567", isPrimary: false }
+    ]
+  }} />);
+  expect(html).toContain("매장 전화");
+  expect(html).toContain("대표 휴대전화");
+  expect(html).toContain("직원 휴대전화");
+  expect(html).toContain('value="02-1234-5678"');
+  expect(html).toContain('value="010-1234-5678"');
+  expect(html).toContain('value="070-123-4567"');
+});
+
 it("SQL 전 매입처는 기존 칸 저장만 열고 신규 연락처 동작은 숨긴다", () => {
   const html = renderToStaticMarkup(<PartnerProfileForm legacySupplierSave onSave={vi.fn()} value={value} />);
   expect(html).toContain('type="submit"');
