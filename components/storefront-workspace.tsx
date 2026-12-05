@@ -41,8 +41,7 @@ import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefron
 import { StorefrontOrderHeader } from "./storefront/storefront-order-header";
 import { LineRequestField } from "./storefront/line-request-field";
 import { StoreFixedBoardOrderList } from "./storefront/store-fixed-board-order-list";
-
-const topCategory = (value?: string | null) => (value ?? "").split(">")[0]?.trim() || "미분류";
+import { StoreCategoryFilter, storeCategoryMatches } from "./storefront/store-category-filter";
 
 type Product = { key: string; productId: string; promotionId: string | null;
   name: string; category: string; brand: string; spec: string; unit: string;
@@ -455,7 +454,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     const submittedAt = recentOrderAt.get(line.productId);
     return submittedAt ? kstDay(submittedAt) : null;
   };
-  const categories = Array.from(new Set(store?.lines.map((line) => topCategory(line.category)) ?? [])).sort((a, b) => a.localeCompare(b, "ko"));
+  const categoryPaths = store?.lines.map((line) => line.category) ?? [];
   const hasPriceDirections = pricesReady && Boolean(store?.priceAvailable && store.lines.some(line => publicSalesPriceDirection(line.salesPriceDirection)));
   const changedPrices = hasPriceDirections ? store?.lines.filter((line) => !preferences.get(line.productId)?.isHidden &&
     (line.salesPriceDirection === "up" || line.salesPriceDirection === "down")) ?? [] : [];
@@ -467,7 +466,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       productView === "frequent" ? orderFrequency.has(line.productId) && !preference?.isHidden :
         !preference?.isHidden || (cart[line.key] ?? 0) > 0;
     const matchesQuery = catalogMode || !query || [line.name, line.brand, line.spec, line.unit].some(value => value.toLocaleLowerCase("ko-KR").includes(query));
-    return matchesView && matchesQuery && (!catalogMode || shownIds.includes(line.productId)) && (category === "전체" || topCategory(line.category) === category) &&
+    return matchesView && matchesQuery && (!catalogMode || shownIds.includes(line.productId)) && storeCategoryMatches(line.category, category) &&
       (!priceChangesOnly || line.salesPriceDirection === "up" || line.salesPriceDirection === "down");
   }) ?? []).sort((a, b) => {
     if (productView === "frequent") {
@@ -914,11 +913,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           return line ? [{ productId, name: line.name, detail: [line.spec, line.unit].filter(Boolean).join(" · ") }] : [];
         })} onOrderChange={(productIds) => void saveFixedBoard(productIds)} onRemove={(productId) => void saveFixedBoard(fixedBoardIds.filter(id => id !== productId))} />
       </section>}
-      <div role="group" aria-label="품목 대분류" className="flex gap-2 overflow-x-auto pb-1 text-sm">
-        {["전체", ...categories].map((item) => <button key={item} aria-pressed={category === item}
-          className={`min-h-[44px] shrink-0 rounded border px-3 ${category === item ? "border-blue-700 text-blue-700" : ""}`}
-          onClick={() => setCategory(item)}>{item}</button>)}
-      </div>
+      <StoreCategoryFilter categories={categoryPaths} onSelect={setCategory} selected={category} />
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {!catalogMode && <button aria-pressed={priceChangesOnly} className="min-h-[44px] rounded border px-3"
           onClick={() => setPriceChangesOnly((value) => !value)}>판매가 변동만</button>}
