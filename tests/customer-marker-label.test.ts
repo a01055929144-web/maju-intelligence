@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { customerMarkerLabel, isCompactCustomerLevel } from "../components/map/customer-marker-label";
-import { markerNameLines, markerStatus } from "../components/map/marker-html";
+import { markerIndustryIcon, markerNameLines, markerStatus } from "../components/map/marker-html";
 
 describe("거래처 마커 알약 라벨 (47-2b)", () => {
   it("등급 보기: 배지는 등급, title은 C등급 · 상호(차량 보기와 같은 형식)", () => {
@@ -22,6 +22,13 @@ describe("거래처 마커 알약 라벨 (47-2b)", () => {
 });
 
 describe("CC29-18 작은 지도 마커", () => {
+  it("리드는 기존 업종에 맞는 아이콘을 쓰고 미확인은 공통 핀으로 둔다", () => {
+    expect(markerIndustryIcon("카페/디저트")).toBe("☕");
+    expect(markerIndustryIcon("일반음식점")).toBe("🍽️");
+    expect(markerIndustryIcon("소매업")).toBe("🛍️");
+    expect(markerIndustryIcon("미분류")).toBe("📍");
+  });
+
   it("상호명을 약 8글자 기준 최대 두 줄로 자르고 넘치면 말줄임한다", () => {
     expect(markerNameLines("선린식품 논현점")).toEqual(["선린식품", "논현점"]);
     expect(markerNameLines("가나다라마바사아자차카타파하매우긴상호")).toEqual(["가나다라마바사아", "자차카타파하매…"]);

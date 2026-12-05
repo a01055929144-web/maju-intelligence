@@ -53,11 +53,11 @@ describe("WO-21 account login rules", () => {
     expect(adminLogin).toContain("아이디 또는 이메일");
   });
 
-  it("upgrades one valid legacy cookie and preserves the upgraded version through session observation", () => {
+  it("keeps legacy-cookie reads separate from the writable upgrade boundary", () => {
     const auth = readFileSync(resolve(process.cwd(), "lib/auth.ts"), "utf8");
     expect(auth).toContain("session.sessionVersion !== undefined && state.sessionVersion !== session.sessionVersion");
-    expect(auth).toContain("if (session.sessionVersion === undefined)");
-    expect(auth).toContain("session = { ...session, mustChangePassword: state.mustChangePassword, sessionVersion: state.sessionVersion }");
+    expect(auth).toContain("session.sessionVersion === undefined && state.sessionVersion !== 1");
+    expect(auth).toContain("claimLegacyCustomerSessionUpgrade(session.userId)");
     expect(auth).toContain("sessionToStore = {\n      ...sessionToStore,");
   });
 

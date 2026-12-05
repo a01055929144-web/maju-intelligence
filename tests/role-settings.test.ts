@@ -22,8 +22,12 @@ describe("WO-21 role settings", () => {
   });
 
   it("maps server capabilities through the selected role permissions", () => {
+    const owner = resolveRolePermissions("owner");
+    const manager = resolveRolePermissions("manager");
     const accounting = resolveRolePermissions("accounting");
-    expect(rolePermissionsAllowCapability(accounting, "manage_billing")).toBe(true);
+    expect(rolePermissionsAllowCapability(owner, "manage_billing")).toBe(true);
+    expect(rolePermissionsAllowCapability(manager, "manage_billing")).toBe(true);
+    expect(rolePermissionsAllowCapability(accounting, "manage_billing")).toBe(false);
     expect(rolePermissionsAllowCapability(accounting, "manage_sales")).toBe(false);
   });
 });

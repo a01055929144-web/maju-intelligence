@@ -19,7 +19,7 @@ export async function fetchCatalogPage(token: string, page: number, q: string, r
 /** 받은 단가표 | 전체 상품 전환(전체 상품 링크가 있는 매장만 보임). */
 export function SourceToggle({ source, onChange }: { source: "doc" | "all"; onChange: (next: "doc" | "all") => void }) {
   return <div aria-label="상품 보기" className="inline-flex overflow-hidden rounded-lg border border-slate-300 text-sm font-bold" role="group">
-    {([["doc", "받은 단가표"], ["all", "전체 상품"]] as const).map(([key, label]) => <button aria-pressed={source === key} className={`min-h-[44px] px-4 ${source === key ? "bg-blue-700 text-white" : "bg-white text-slate-700"}`} key={key} onClick={() => onChange(key)} type="button">{label}</button>)}
+    {([["doc", "받은 단가표"], ["all", "전체 상품"]] as const).map(([key, label]) => <button aria-pressed={source === key} className={`min-h-[44px] px-4 ${source === key ? "bg-slate-100 text-teal-800" : "bg-white text-slate-600"}`} key={key} onClick={() => onChange(key)} type="button">{label}</button>)}
   </div>;
 }
 

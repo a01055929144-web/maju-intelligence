@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { supabaseRequest } = vi.hoisted(() => ({ supabaseRequest: vi.fn() }));
 vi.mock("../lib/store", () => ({ supabaseRequest }));
 
-import { createAndPostStocktake, listInventory, listInventoryIssues, listUnitConversions, searchStocktakeProducts } from "../lib/inventory";
+import { createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, searchStocktakeProducts } from "../lib/inventory";
 
 describe("inventory data access", () => {
   beforeEach(() => supabaseRequest.mockReset());
@@ -17,6 +17,54 @@ describe("inventory data access", () => {
     expect(path).toContain("on_hand_quantity=lt.0");
     expect(path).toContain("product_catalog.or=");
     expect(path).not.toContain("limit=5000");
+  });
+
+  it("lists only positive balances under the in-stock filter", async () => {
+    const balances = [
+      { product_catalog_id: "negative", on_hand_quantity: -3 },
+      { product_catalog_id: "zero", on_hand_quantity: 0 },
+      { product_catalog_id: "positive", on_hand_quantity: 17 },
+    ];
+    supabaseRequest.mockImplementationOnce(async (path: string) => {
+      const quantityFilter = new URLSearchParams(path.split("?")[1]).get("on_hand_quantity");
+      if (quantityFilter === "gt.0") return balances.filter((row) => row.on_hand_quantity > 0);
+      if (quantityFilter === "neq.0") return balances.filter((row) => row.on_hand_quantity !== 0);
+      throw new Error(`Unexpected stock filter: ${quantityFilter}`);
+    }).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    const result = await listInventory("company-1", { filter: "in_stock" });
+    expect(result.items.map(({ id, onHand }) => [id, onHand])).toEqual([["positive", 17]]);
+  });
+
+  it("preserves source document IDs only from company-scoped movements", async () => {
+    supabaseRequest.mockResolvedValueOnce([
+      { id: "sale-move", movement_type: "sale_out", source_document_id: "sale-id", business_documents: { partner_name_snapshot: "합성 매장" } },
+      { id: "purchase-move", movement_type: "purchase_in", source_document_id: "purchase-id", business_documents: null },
+      { id: "stocktake-move", movement_type: "adjustment", source_document_id: null, business_documents: null },
+    ]);
+    const movements = await listInventoryMovements("company-1", "product-1");
+    expect(movements.map(({ source_document_id }) => source_document_id)).toEqual(["sale-id", "purchase-id", null]);
+    const path = supabaseRequest.mock.calls[0][0] as string;
+    expect(path).toContain("source_document_id");
+    expect(path).toContain("&company_id=eq.company-1&product_catalog_id=eq.product-1");
+  });
+
+  it("labels the reconciled balance with the confirmed base unit and preserves the legacy fallback", async () => {
+    supabaseRequest.mockResolvedValueOnce([
+      { product_catalog_id: "reconciled", on_hand_quantity: 17, product_catalog: { id: "reconciled", sales_unit: "BOX" } },
+      { product_catalog_id: "legacy", on_hand_quantity: 8, product_catalog: { id: "legacy", sales_unit: "BOX" } },
+    ]).mockResolvedValueOnce([]).mockResolvedValueOnce([
+      { product_catalog_id: "reconciled", unit_name: "EA" },
+    ]);
+
+    const result = await listInventory("company-1");
+    expect(result.items.map(({ id, onHand, baseUnit }) => ({ id, onHand, baseUnit }))).toEqual([
+      { id: "reconciled", onHand: 17, baseUnit: "EA" },
+      { id: "legacy", onHand: 8, baseUnit: "BOX" },
+    ]);
+    expect(supabaseRequest.mock.calls[2][0]).toContain(
+      "company_id=eq.company-1&product_catalog_id=in.(reconciled,legacy)&is_base=eq.true&is_confirmed=eq.true",
+    );
   });
 
   it("loads conversions only after a product is selected", async () => {
@@ -40,9 +88,26 @@ describe("inventory data access", () => {
   });
 
   it("searches the catalog for first stocktake products and treats missing balances as zero", async () => {
-    supabaseRequest.mockResolvedValueOnce([{ id: "product-1", product_code: "P-1", canonical_name: "두부", purchase_product_name: "두부", sales_unit: "모" }]).mockResolvedValueOnce([]);
+    supabaseRequest.mockResolvedValueOnce([{ id: "product-1", product_code: "P-1", canonical_name: "두부", purchase_product_name: "두부", sales_unit: "모" }]).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
     await expect(searchStocktakeProducts("company-1", "두부")).resolves.toEqual([{ id: "product-1", code: "P-1", name: "두부", baseUnit: "모", onHand: 0 }]);
     expect(supabaseRequest.mock.calls[0][0]).toContain("limit=50");
+  });
+
+  it("shows stocktake counts in the same unit as the reconciled stock balance", async () => {
+    supabaseRequest.mockResolvedValueOnce([
+      { id: "synthetic-item", product_code: "FIXTURE", canonical_name: "합성 상품", sales_unit: "BOX" },
+    ]).mockResolvedValueOnce([
+      { product_catalog_id: "synthetic-item", on_hand_quantity: 17 },
+    ]).mockResolvedValueOnce([
+      { product_catalog_id: "synthetic-item", unit_name: "EA" },
+    ]);
+
+    await expect(searchStocktakeProducts("company-1", "합성 상품")).resolves.toEqual([
+      { id: "synthetic-item", code: "FIXTURE", name: "합성 상품", onHand: 17, baseUnit: "EA" },
+    ]);
+    expect(supabaseRequest.mock.calls[2][0]).toContain(
+      "company_id=eq.company-1&product_catalog_id=in.(synthetic-item)&is_base=eq.true&is_confirmed=eq.true",
+    );
   });
 
   it("limits inventory issue scanning to recent pages", async () => {

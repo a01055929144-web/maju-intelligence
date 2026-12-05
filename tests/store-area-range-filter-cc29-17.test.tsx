@@ -19,6 +19,15 @@ describe("StoreAreaRangeFilter markup", () => {
     expect(source).toContain('className="relative col-span-2 w-full lg:w-auto');
     expect(source).toContain("lg:absolute lg:right-0 lg:w-72");
   });
+  it("uses the selected unit in the map list, quick card, and lead detail", () => {
+    const panel = fs.readFileSync("components/map/map-side-panel.tsx", "utf8");
+    const workspace = fs.readFileSync("components/sales-route-map-workspace.tsx", "utf8");
+    const detail = fs.readFileSync("components/permit-leads-view.tsx", "utf8");
+    expect(panel).toContain("formatStoreArea(lead.storeAreaSqm, areaUnit)");
+    expect(workspace).toContain("<LeadListPanel\n                areaUnit={areaUnit}");
+    expect(workspace).toContain("<PermitLeadMapQuickCard\n                    allStores={allStores}\n                    areaUnit={areaUnit}");
+    expect(detail).toContain("` · 면적 ${formatStoreArea(lead.storeAreaSqm, areaUnit)}`");
+  });
   it("pyeong ticks, current label, reset, edit and unit buttons, and the gray count line", () => {
     const html = renderToStaticMarkup(<StoreAreaRangeFilter knownCount={254} onChange={noop} onUnitChange={noop} unit="pyeong" value={{ minSqm: 66.12 }} />);
     for (const text of ["최소", "10평", "20평", "30평", "40평", "최대", "20평~", "↻ ㎡", "면적 정보 있는 매장 254곳 중"]) expect(html).toContain(text);

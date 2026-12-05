@@ -3,6 +3,7 @@
 import { RouteStopsTimeline } from "@/components/route-stops-timeline";
 import { DeliveryRouteImportPanel } from "@/components/delivery-route-import-panel";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Camera,
   CheckCircle2,
@@ -86,6 +87,7 @@ export function TodayCourseView({
   readonly stores: StoreRow[];
   readonly vehicles: DeliveryVehicle[];
 }) {
+  const router = useRouter();
   const [routeSequence, setRouteSequence] = useState<RouteSequence | null>(null);
   // 2026-08-28 피드백 대응(데스크톱에서 짠 배송 순서가 모바일에 반영 안 됨): "코스 확정" 버튼을 눌러
   // 서버에 오늘 방문 순서를 저장하는 동안의 상태를 추적합니다.
@@ -698,7 +700,7 @@ export function TodayCourseView({
                   <FullRouteNavigateAction originLabel={routeOriginLabel} originPoint={routeSequence.originPoint} stores={sequencedRouteStores} stopPointByAddress={routeStopPointByAddress} />
                 ) : null}
                 {isVehicleScoped ? (
-                  <DeliveryRouteImportPanel driverName={selectedVehicle?.driver} />
+                  <DeliveryRouteImportPanel driverName={selectedVehicle?.driver} onConfirmed={() => router.refresh()} />
                 ) : null}
                 {isVehicleScoped ? (
                   <div className="mt-3 rounded-md border border-slate-200 bg-white p-3">

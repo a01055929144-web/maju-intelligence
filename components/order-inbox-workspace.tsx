@@ -30,7 +30,7 @@ type Order = {
   loadingPosition: string | null; recipientPhoneLast4: string | null; deliveryPasswordSet: boolean;
   supplyAmount?: number; taxAmount?: number; justConfirmed?: boolean;
   draftReceipt?: boolean;
-  orderDocument?: { status: "draft" | "confirmed"; number: string } | { status: "unlinked" };
+  orderDocument?: { status: "draft" | "confirmed"; number: string; receipt?: { status: "confirmed" | "disputed"; confirmedAt: string } } | { status: "unlinked" };
   /** CX-157: 열린 주문 한 줄 기능을 켠 회사만 내려온다. */
   needsReconfirm?: boolean;
   lineActivity?: Array<{ lineId?: string; name: string; addedBy: string; addedAt: string | null; updatedBy?: string; updatedAt?: string | null }>;
@@ -316,6 +316,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
     </div>}
   </>;
   const orderDetail = selectedOrder ? <div className="mt-4 space-y-4 text-sm">
+        {listExportEnabled ? <div className="flex flex-wrap justify-end gap-2"><Button className="min-h-11" onClick={() => void downloadWorkbook([selectedOrder])} type="button" variant="outline">이 주문 엑셀</Button><Button className="min-h-11" onClick={() => printOrders([selectedOrder])} type="button" variant="outline">이 주문서 인쇄</Button></div> : null}
         {notice ? <p className="rounded-lg bg-teal-50 p-3 text-teal-800" role="status">{notice}</p> : null}
         {(() => {
           const next = nextOrderAction(selectedOrder, { confirm: canConfirm, fulfillment: fulfillmentEnabled });
@@ -347,6 +348,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
         {selectedOrder.history?.length ? <div><h3 className="font-bold">변경 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="order-history">{selectedOrder.history.map((event, index) => <li key={index}>{HISTORY_LABEL[event.kind] ?? event.kind} · {event.by} · {kst(event.at)}{historySummary(event) ? ` · ${historySummary(event)}` : ""}</li>)}</ul></div> : null}
         <div><h3 className="font-bold">상태 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="status-timeline">{buildStatusTimeline(selectedOrder).map((entry, index) => <li key={index}>{entry.label} · {kst(entry.at)}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul></div>
         {selectedOrder.orderDocument ? <p><b>매출 전표</b> · {selectedOrder.orderDocument.status === "unlinked" ? "미연결" : `${selectedOrder.orderDocument.status === "draft" ? "작성중" : "확정"} · ${selectedOrder.orderDocument.number}`}</p> : null}
+        {selectedOrder.orderDocument?.status === "confirmed" && selectedOrder.orderDocument.receipt ? <p data-testid="store-receipt-status"><b>매장 수령</b> · {selectedOrder.orderDocument.receipt.status === "confirmed" ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · {kst(selectedOrder.orderDocument.receipt.confirmedAt)}</p> : null}
         {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={selectedOrder.id} /> : null}
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
           {canConfirm && fulfillmentEnabled && selectedOrder.status === "received"
@@ -404,7 +406,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
       <div className="flex gap-2"><Button disabled={busyId !== ""} onClick={() => void decide(review.order, "confirm_customer")} size="sm">새 거래처로 확인</Button>
         <Button onClick={() => setReview(null)} size="sm" variant="outline">닫기</Button></div>
     </div> : null}
-    {historyV2 ? <OrderListDetail audience="company" detail={orderDetail} list={orderList} onClose={() => setSelectedOrder(null)} title={selectedOrder ? `${selectedOrder.customerName} 주문 상세` : "주문 상세"} /> : <>
+    {historyV2 ? <div className="xl:[&>[data-order-audience=company]]:grid-cols-[minmax(0,1.5fr)_minmax(380px,0.75fr)]"><OrderListDetail audience="company" detail={orderDetail} list={orderList} onClose={() => setSelectedOrder(null)} title={selectedOrder ? `${selectedOrder.customerName} 주문 상세` : "주문 상세"} /></div> : <>
       {orderList}
       {selectedOrder ? <Dialog fullScreenOnMobile onClose={() => setSelectedOrder(null)} size="lg" title={`${selectedOrder.customerName} 주문 상세`}>{orderDetail}</Dialog> : null}
     </>}

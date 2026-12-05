@@ -16,7 +16,7 @@ const input = "h-9 rounded-md border border-slate-300 bg-white px-2 text-right t
 const NO_PROMOTIONS: never[] = [];
 
 type StoreHit = { id: string; name: string };
-export function PricingPromotionBasket({ audienceEnabled = false, companyId, kind, onClose, onSaved }: { audienceEnabled?: boolean; companyId: string; kind: BasketBadge; onClose: () => void; onSaved: (text: string) => void }) {
+export function PricingPromotionBasket({ audienceEnabled = false, companyId, kind, onClose, onCreated, onSaved }: { audienceEnabled?: boolean; companyId: string; kind: BasketBadge; onClose: () => void; onCreated?: (ids: string[]) => Promise<void> | void; onSaved: (text: string) => void }) {
   const today = koreaDay();
   const [range, setRange] = useState(() => ({ startsOn: today, endsOn: quickRange(today, "thisWeek").endsOn }));
   const [lines, setLines] = useState<Line[]>([]);
@@ -56,6 +56,7 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
     if (audienceEnabled && onlyStores && !stores.length) { setBusy(false); return setError("특정 매장만 노출하려면 매장을 하나 이상 골라 주세요."); }
     const remaining: Line[] = [];
     let saved = 0;
+    const createdIds: string[] = [];
     const audienceFailed: string[] = [];
     for (const line of lines) {
       const problem = basketLineError({ productId: line.id, cost: line.cost, price: line.price, regular: line.regular });
@@ -71,6 +72,7 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
             margin: marginFromPrice(line.cost, line.price), stock, perStoreLimit: null, allowSheet: true, badge: kind, taxType: line.taxType },
         }, true);
         saved += 1;
+        createdIds.push(promotionId);
         if (audienceEnabled && onlyStores) try {
           // 저장이 revision을 올리므로 최신 revision을 읽어 대상을 한 번에 넣는다. 실패하면 행사는 저장된 채(전체 매장 노출)로 알린다.
           const latest = (await documentRequest<Promotion[]>(companyId, "promotions")).result.find((x) => x.id === promotionId);
@@ -79,6 +81,8 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
         } catch { audienceFailed.push(line.displayName); }
       } catch (e) { remaining.push({ ...line, error: e instanceof Error ? e.message : "저장하지 못했습니다." }); }
     }
+    try { if (createdIds.length) await onCreated?.(createdIds); }
+    catch { setLines(remaining); setBusy(false); setError(`${saved}개 행사는 등록했지만 현재 문서에 담지 못했습니다. 행사 목록을 새로고침해 다시 담아 주세요.`); return; }
     setLines(remaining); setBusy(false);
     if (audienceFailed.length) setError(`${audienceFailed.join(", ")}: 행사는 저장했지만 노출 대상은 저장하지 못했습니다(전체 매장에 보임). 행사 목록에서 대상을 고쳐 주세요.`);
     if (!remaining.length && !audienceFailed.length) return onSaved(`${kind} ${saved}개를 등록했습니다.`);
@@ -86,9 +90,8 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
     setError(`${saved}개 등록, ${remaining.length}개는 저장하지 못했습니다. 빨간 줄을 고친 뒤 다시 눌러 주세요.${audienceFailed.length ? ` 노출 대상 저장 실패: ${audienceFailed.join(", ")}(전체 매장에 보임, 행사 목록에서 고쳐 주세요).` : ""}`);
   }
 
-  return <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
-    <section aria-label={`${kind} 상품 담기`} aria-modal="true" className="h-full w-full max-w-[1200px] space-y-3 overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-black">{kind} 상품 담기</h2><button className="min-h-[44px] rounded-lg border px-4" onClick={onClose} type="button">닫기</button></div>
+  return <section aria-label={`${kind} 상품 담기`} className="w-full space-y-3" role="region">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h1 className="text-xl font-black">{kind} 상품 담기</h1><p className="text-sm text-slate-600">상품을 고르고 가격과 기간을 확인한 뒤 한 번에 등록하세요.</p></div><button className="min-h-[44px] rounded-lg border px-4" onClick={onClose} type="button">목록으로</button></div>
       {error ? <ErrorState message={error} /> : null}
       <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-3">
         <label className="text-sm font-bold">시작<input className={`${input} ml-1 text-left`} min={today} onChange={(e) => setRange({ ...range, startsOn: e.target.value })} type="date" value={range.startsOn} /></label>
@@ -96,7 +99,7 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
         {([["thisWeek", "이번 주"], ["nextWeek", "다음 주"], ["thisMonth", "이번 달"]] as const).map(([key, label]) =>
           <button className="min-h-[36px] rounded-full border border-slate-300 px-3 text-xs font-bold" key={key} onClick={() => setRange(quickRange(today, key))} type="button">{label}</button>)}
       </div>
-      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(260px,380px)_minmax(0,1fr)]">
+      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(380px,460px)_minmax(0,1fr)] [&_aside_td:nth-child(3)]:whitespace-normal [&_aside_th:nth-child(3)]:w-24">
         <PricingProductPicker added={new Set(lines.map((l) => l.id))} busy={busy} companyId={companyId} loadPrices={loadPrices} manager onAdd={add}
           onAddPromotion={() => undefined} onAddPromotions={() => undefined} onOpenLibrary={() => undefined} onRefreshPromotions={() => undefined} promotions={NO_PROMOTIONS} />
         <div className="min-w-0 space-y-2">
@@ -110,7 +113,24 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
               <div className="flex flex-wrap gap-1">{stores.map((s) => <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-1 text-xs font-bold text-teal-900" key={s.id}>{s.name}<button aria-label={`${s.name} 빼기`} onClick={() => setStores(stores.filter((x) => x.id !== s.id))} type="button">✕</button></span>)}{!stores.length ? <span className="text-xs text-slate-500">매장을 검색해 하나 이상 골라 주세요.</span> : null}</div>
             </div> : null}
           </div> : null}
-          <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <div className="space-y-2 md:hidden">
+            {lines.map((l) => {
+              const profit = l.cost > 0 ? l.price - l.cost : null;
+              return <article className={`space-y-3 rounded-lg border p-3 ${l.error ? "border-rose-300 bg-rose-50" : "border-slate-200 bg-white"}`} key={l.id}>
+                <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words font-bold">{l.displayName}</h3><p className="text-xs text-slate-500">정상가 {formatWon(l.regular)} · {l.taxType === "exempt" ? "면세" : l.taxType === "taxable" ? "과세" : "과세·면세 확인 필요"}</p></div><button aria-label={`${l.displayName} 빼기`} className="min-h-[44px] shrink-0 px-2 text-sm font-bold text-rose-700" onClick={() => setLines(lines.filter((x) => x.id !== l.id))} type="button">빼기</button></div>
+                {l.error ? <p className="text-sm font-bold text-rose-700" role="alert">{l.error}</p> : null}
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-xs font-bold text-slate-600">{kind === "임박" ? "처분가" : "행사가"}<MoneyInput ariaLabel={`${l.displayName} ${kind === "임박" ? "처분가" : "행사가"}`} className={`${input} mt-1 w-full`} onCommit={(v) => patch(l.id, { price: v ?? 0 })} value={l.price} /></label>
+                  <label className="text-xs font-bold text-slate-600">할인 %<input aria-label={`${l.displayName} 할인 %`} className={`${input} mt-1 w-full`} inputMode="decimal" key={`m-d-${l.id}-${l.price}`} defaultValue={discountFromPrice(l.regular, l.price) ?? ""} onBlur={(e) => { const v = Number(e.currentTarget.value); if (e.currentTarget.value.trim() !== "" && Number.isFinite(v)) patch(l.id, { price: priceFromDiscount(l.regular, v) }); }} /></label>
+                  {showCost ? <label className="text-xs font-bold text-slate-600">행사 매입가<MoneyInput ariaLabel={`${l.displayName} 행사 매입가`} className={`${input} mt-1 w-full`} onCommit={(v) => patch(l.id, { cost: v ?? 0 })} value={l.cost} /></label> : null}
+                  <label className="text-xs font-bold text-slate-600">재고<input aria-label={`${l.displayName} 재고`} className={`${input} mt-1 w-full`} inputMode="numeric" onChange={(e) => patch(l.id, { stock: e.target.value })} placeholder="제한 없음" value={l.stock} /></label>
+                </div>
+                <p className={`text-right text-sm ${profit !== null && profit <= 0 ? "font-bold text-rose-700" : "text-slate-600"}`}>이익 {profit === null ? "-" : formatWon(profit)}</p>
+              </article>;
+            })}
+            {!lines.length ? <p className="rounded-lg border border-slate-200 p-6 text-center text-sm font-bold text-slate-500">위에서 상품을 골라 담아 주세요. 할인 %를 넣으면 {kind === "임박" ? "처분가" : "행사가"}가 자동으로 계산됩니다.</p> : null}
+          </div>
+          <div className="hidden overflow-x-auto rounded-lg border border-slate-200 md:block">
             <table className="w-full min-w-[640px] text-sm">
               <thead className="bg-slate-50 text-xs font-black text-slate-600"><tr><th className="px-3 py-2 text-left">상품</th><th className="px-2 py-2 text-right">정상가</th><th className="px-2 py-2 text-right">{kind === "임박" ? "처분가" : "행사가"}</th><th className="px-2 py-2 text-right">할인 %</th>{showCost ? <th className="px-2 py-2 text-right">행사 매입가</th> : null}<th className="px-2 py-2 text-right">이익</th><th className="px-2 py-2 text-right">재고</th><th className="px-2 py-2" /></tr></thead>
               <tbody>{lines.map((l) => {
@@ -136,6 +156,5 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
           </div>
         </div>
       </div>
-    </section>
-  </div>;
+  </section>;
 }

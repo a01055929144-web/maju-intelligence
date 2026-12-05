@@ -121,7 +121,7 @@ export default async function StorePage({ searchParams }: {
   const mobileShellV2 = Boolean(selected && isFeatureEnabled("MOBILE_SHELL_V2", selected.companyId));
   // CX-149: 플래그를 켠 회사의 매장 홈은 "받은 단가표 품목 목록 + 담기"로 바로 연다(하단 카드·문서 2열 화면 대신).
   // 주문 화면(전체 상품 링크 토큰)은 해시에 있어 서버가 보지 못하므로 catalogHref로 이동한다. 가격은 주문 화면이 self_order_price_v2로만 받는다.
-  if (selected && view === "home" && !params.document && selected.catalogHref && isFeatureEnabled("STORE_RECEIVED_ORDER_HOME", selected.companyId))
+  if (selected && typeof params.view !== "string" && view === "home" && !params.document && selected.catalogHref && isFeatureEnabled("STORE_RECEIVED_ORDER_HOME", selected.companyId))
     redirect(selected.catalogHref.replace("view=order", "view=order&received=1"));
   const storeHref = (nextView: string, account?: typeof selected) => {
     const next = new URLSearchParams({ view: nextView });
@@ -152,6 +152,7 @@ export default async function StorePage({ searchParams }: {
         { id: "synthetic-line-1", product_name: "합성 양파", specification: "10 kg", sales_unit: "박스", quantity: 1, unit_price: 11100, total_amount: 11100 },
         { id: "synthetic-line-2", product_name: "합성 대파", specification: "1 kg", sales_unit: "단", quantity: 2, unit_price: null, total_amount: null },
       ],
+      deliveryStatus: { completedAt: "2026-11-18T10:00:00.000Z", confirmedVehicle: "1호차" },
       document: { id: "30000000-0000-4000-8000-000000000001", revision: 2, documentNumber: "합성-명세서-001", totalAmount: 11100,
         lines: [{ id: "line-1", name: "합성 양파", specification: "10kg", unit: "망", quantity: 1, unitPrice: 10000, lineAmount: 10000 }, { id: "line-2", name: "배송비", unit: "건", quantity: 1, unitPrice: 1100, lineAmount: 1100 }] },
     }];
@@ -199,6 +200,8 @@ export default async function StorePage({ searchParams }: {
   </div> : null;
   const receivedDocuments = Boolean(selected && view === "home" && !requestedDocument &&
     (fixture === "s4-documents" || isFeatureEnabled("STORE_RECEIVED_DOCUMENTS_HOME", selected.companyId) || relationHomeEnabled(selected.companyId)));
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const latestPriceSheet = selected?.documents.find(document => document.kind === "sheet" && document.validUntil >= today);
   const orderHref = selected?.documents.find(document => document.canOrder && document.href.startsWith("/store#"))?.href;
   const scheduleHref = orderHref ?? selected?.catalogHref;
   let cutoff: string | undefined, cutoffRemaining: string | undefined;
@@ -230,6 +233,7 @@ export default async function StorePage({ searchParams }: {
     deliveryPhotosEnabled={fixture === "s6-history" || Boolean(selected && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", selected.companyId))}
     menu={STORE_VIEWS.map(value => storeHref(value, selected))}
     orders={orders} historyError={historyError} historyDetails={historyDetails} paymentSummary={paymentSummary} paymentError={paymentError} documentView={documentView}
+    latestPriceSheet={latestPriceSheet ? { href: documentHref(latestPriceSheet), title: latestPriceSheet.title, validUntil: latestPriceSheet.validUntil } : undefined}
     homeOrder={homeSummaryEnabled && scheduleHref ? { error: historyError, href: scheduleHref.replace("/store#", "/store?view=order#"), cutoffRemaining,
       summary: storeHomeOrderSummary(orders, fixtureTomorrow) } : undefined}
     unifiedMobileShell={unifiedMobileShell} home={<>
@@ -239,7 +243,7 @@ export default async function StorePage({ searchParams }: {
       {selected && ReceivedDocuments ? <>
       <div className="md:hidden">{home}</div>
       <div className="hidden md:block">
-        <ReceivedDocuments account={selected} today={new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}
+        <ReceivedDocuments account={selected} today={today}
           industry={typeof params.industry === "string" ? params.industry : undefined} cutoff={cutoff}
           cartHref={orderHref?.replace("/store#", "/store?view=order#") ?? selected.catalogHref}
           industryHref={industry => industry ? `${homeHref}&industry=${encodeURIComponent(industry)}` : homeHref}

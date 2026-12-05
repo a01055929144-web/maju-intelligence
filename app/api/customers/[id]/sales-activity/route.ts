@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { aggregateSalesProducts, mergeSalesHistory, type SalesHistoryRow, type SalesLine } from "@/domains/customer/sales-activity";
 import { supabaseRequest } from "@/lib/store";
 
@@ -15,6 +16,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const scope = await getRequestAuthScope(request, request.nextUrl.searchParams.get("companyId") || undefined);
   if (!scope.ok || !scope.companyId) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
   if (!scopeHasCapability(scope, "manage_sales")) return NextResponse.json({ message: "거래 내역을 볼 권한이 없습니다." }, { status: 403 });
+  if (scope.customerSession && !gateByPermission(scope.customerSession, "cost_prices", true, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
+    return NextResponse.json({ message: "거래 금액을 볼 권한이 없습니다." }, { status: 403 });
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ message: "매출처를 확인해 주세요." }, { status: 400 });
   const company = enc(scope.companyId), customer = enc(id);

@@ -27,6 +27,7 @@ it("BottomSheet: 높이 단계는 작게→중간→크게→작게, docked는 �
   expect(docked).toContain("h-[22vh]");
   expect(docked).toContain('aria-label="시트 높이 바꾸기"');
   expect(renderToStaticMarkup(<BottomSheet onClose={() => undefined} title="고르기">x</BottomSheet>)).toContain('aria-modal="true"');
+  expect(renderToStaticMarkup(<BottomSheet safeAreaPadding={false} title="장바구니">x</BottomSheet>)).toContain("pb-0");
 });
 
 it("BottomNav: 항목·가운데 버튼·선택 표시", () => {

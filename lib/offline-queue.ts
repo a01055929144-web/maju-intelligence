@@ -11,6 +11,7 @@ export type OfflineQueueItem<T = unknown> = {
 const DATABASE_NAME = "maju-offline-queue";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "requests";
+const activeFlushKeys = new Set<string>();
 
 function openQueueDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -36,6 +37,10 @@ export function upsertOfflineQueueItem<T>(items: OfflineQueueItem<T>[], item: Of
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 }
 
+export function filterOfflineQueueItems<T>(items: Array<OfflineQueueItem<T>>, kind?: OfflineQueueKind, matches?: (item: OfflineQueueItem<T>) => boolean) {
+  return items.filter((item) => (!kind || item.kind === kind) && (!matches || matches(item)));
+}
+
 export async function enqueueOfflineRequest<T>(item: OfflineQueueItem<T>) {
   const database = await openQueueDatabase();
   try {
@@ -46,10 +51,11 @@ export async function enqueueOfflineRequest<T>(item: OfflineQueueItem<T>) {
   }
 }
 
-export async function listOfflineRequests<T = unknown>(): Promise<Array<OfflineQueueItem<T>>> {
+export async function listOfflineRequests<T = unknown>(kind?: OfflineQueueKind, matches?: (item: OfflineQueueItem<T>) => boolean): Promise<Array<OfflineQueueItem<T>>> {
   const database = await openQueueDatabase();
   try {
-    return await complete(database.transaction(STORE_NAME).objectStore(STORE_NAME).index("createdAt").getAll());
+    const items = await complete(database.transaction(STORE_NAME).objectStore(STORE_NAME).index("createdAt").getAll()) as Array<OfflineQueueItem<T>>;
+    return filterOfflineQueueItems(items, kind, matches);
   } finally {
     database.close();
   }
@@ -67,10 +73,17 @@ export async function removeOfflineRequest(idempotencyKey: string) {
 export async function flushOfflineRequests<T>(items: Array<OfflineQueueItem<T>>, send: (item: OfflineQueueItem<T>) => Promise<boolean>) {
   const remaining: Array<OfflineQueueItem<T>> = [];
   for (const item of items) {
+    if (activeFlushKeys.has(item.idempotencyKey)) {
+      remaining.push(item);
+      continue;
+    }
+    activeFlushKeys.add(item.idempotencyKey);
     try {
       if (!(await send(item))) remaining.push(item);
     } catch {
       remaining.push(item);
+    } finally {
+      activeFlushKeys.delete(item.idempotencyKey);
     }
   }
   return remaining;

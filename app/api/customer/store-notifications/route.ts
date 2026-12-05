@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { customerHasCapability, getCustomerSession } from "@/lib/auth";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { storeProfileChangeNotificationsEnabled } from "@/lib/store/03-profile-change-notification-feature";
 import { ignoreStoreProfileNotification, listCompanyStoreNotifications, markCompanyNotificationRead, processCompanyStoreNotification } from "@/lib/store/07-company-notifications";
 
 const noStore = { "Cache-Control": "no-store" };
+const canRead = (session: NonNullable<Awaited<ReturnType<typeof getCustomerSession>>>) =>
+  gateByPermission(session, "orders_fulfillment", true, process.env.ROLE_PERMISSIONS_ENABLED === "true");
 export async function GET() {
   const session = await getCustomerSession();
   if (!session?.userId) return NextResponse.json({ message: "로그인을 확인해 주세요." }, { status: 401, headers: noStore });
+  if (!canRead(session)) return NextResponse.json({ message: "회사 알림을 볼 권한이 없습니다." }, { status: 403, headers: noStore });
   if (!isFeatureEnabled("STORE_PROFILE_SETTINGS", session.companyId)) return NextResponse.json({ message: "준비 중인 기능입니다." }, { status: 404, headers: noStore });
   const items = await listCompanyStoreNotifications(session.companyId);
   return NextResponse.json({ items: storeProfileChangeNotificationsEnabled(session.companyId)
@@ -17,6 +21,7 @@ export async function GET() {
 export async function PATCH(request: NextRequest) {
   const session = await getCustomerSession();
   if (!session?.userId) return NextResponse.json({ message: "로그인을 확인해 주세요." }, { status: 401, headers: noStore });
+  if (!canRead(session)) return NextResponse.json({ message: "회사 알림을 볼 권한이 없습니다." }, { status: 403, headers: noStore });
   if (request.headers.get("origin") !== request.nextUrl.origin) return NextResponse.json({ message: "같은 화면에서 다시 시도해 주세요." }, { status: 403, headers: noStore });
   if (!isFeatureEnabled("STORE_PROFILE_SETTINGS", session.companyId)) return NextResponse.json({ message: "준비 중인 기능입니다." }, { status: 404, headers: noStore });
   const body = await request.json().catch(() => null) as { action?: string; id?: string; type?: string } | null;

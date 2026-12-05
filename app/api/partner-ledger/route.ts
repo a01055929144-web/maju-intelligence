@@ -1,20 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isIsoDate } from "@/domains/shared/kst-date";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { getPartnerLedger, recordPartnerPayment, reversePartnerPayment } from "@/lib/business-documents";
 import { listAllocatableDocuments } from "@/lib/partner-payment-allocations";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 export const dynamic = "force-dynamic";
-function allowed(scope: Awaited<ReturnType<typeof getRequestAuthScope>>) { return scope.ok && scopeHasCapability(scope, "manage_sales"); }
+function allowed(scope: Awaited<ReturnType<typeof getRequestAuthScope>>) {
+  return scope.ok && gateByPermission(scope.customerSession, "vouchers_money", scopeHasCapability(scope, "manage_sales"), process.env.ROLE_PERMISSIONS_ENABLED === "true");
+}
 export async function GET(request: NextRequest) {
   const scope = await getRequestAuthScope(request); if (!scope.ok) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   if (!allowed(scope)) return NextResponse.json({ message: "원장을 조회할 권한이 없습니다." }, { status: 403 });
   const s = request.nextUrl.searchParams; const partnerType = s.get("partnerType") as "customer" | "supplier";
   if (!s.get("partnerId") || !["customer", "supplier"].includes(partnerType)) return NextResponse.json({ message: "거래처를 선택해 주세요." }, { status: 400 });
+  const dateFrom = s.get("dateFrom") || "2000-01-01";
+  const dateTo = s.get("dateTo") || "2099-12-31";
+  if (!isIsoDate(dateFrom) || !isIsoDate(dateTo) || dateFrom < "0001-01-01" || dateTo < "0001-01-01" || dateFrom > dateTo) {
+    return NextResponse.json({ message: "원장 조회 기간을 확인해 주세요. 시작일은 종료일보다 늦을 수 없습니다." }, { status: 400 });
+  }
   try {
     const paymentEnabled = isFeatureEnabled("PARTNER_PAYMENTS", scope.companyId);
     const paymentAllocationEnabled = paymentEnabled && isFeatureEnabled("PARTNER_PAYMENT_ALLOCATION", scope.companyId);
     const [ledger, documents] = await Promise.all([
-      getPartnerLedger(scope.companyId!, { partnerType, partnerId: s.get("partnerId")!, dateFrom: s.get("dateFrom") || "2000-01-01", dateTo: s.get("dateTo") || "2099-12-31" }),
+      getPartnerLedger(scope.companyId!, { partnerType, partnerId: s.get("partnerId")!, dateFrom, dateTo }, paymentAllocationEnabled),
       paymentAllocationEnabled ? listAllocatableDocuments(scope.companyId!, partnerType, s.get("partnerId")!) : Promise.resolve([]),
     ]);
     return NextResponse.json({ ...ledger, documents, paymentEnabled, paymentAllocationEnabled });

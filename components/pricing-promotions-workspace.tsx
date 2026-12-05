@@ -37,6 +37,7 @@ export function PricingPromotionsWorkspace({ companyId, manager, userKey, audien
   const [drawer, setDrawer] = useState<{ promo: Promotion | null } | null>(null);
   const [basketOpen, setBasketOpen] = useState(false);
   const [audiences, setAudiences] = useState<Record<string, AudienceSummary>>({});
+  const [bulkDates, setBulkDates] = useState<{ ids: string[]; total: number; startsOn: string; endsOn: string; busy: boolean; error: string } | null>(null);
   const today = koreaDay();
 
   const load = useCallback(async () => {
@@ -68,6 +69,38 @@ export function PricingPromotionsWorkspace({ companyId, manager, userKey, audien
   const visible = ofKind.filter((x) => status === "all" || statusOf(x, today) === status);
   const dateLabel = kind === "임박" ? "유통기한" : "기간";
 
+  async function saveBulkDates() {
+    if (!bulkDates || bulkDates.busy) return;
+    if (!bulkDates.startsOn || !bulkDates.endsOn || bulkDates.startsOn > bulkDates.endsOn) {
+      setBulkDates({ ...bulkDates, error: "시작일과 종료일을 올바르게 입력해 주세요." }); return;
+    }
+    setBulkDates({ ...bulkDates, busy: true, error: "" });
+    const failed: string[] = [];
+    for (const id of bulkDates.ids) {
+      const promo = rows.find((row) => row.id === id);
+      if (!promo || promo.cost === undefined || promo.margin === undefined) { failed.push(id); continue; }
+      try {
+        await documentRequest(companyId, "save-promotion", {
+          id: promo.id, expected: promo.revision,
+          content: { productId: promo.productId, name: promo.name, displayName: promo.displayName,
+            startsOn: bulkDates.startsOn, endsOn: bulkDates.endsOn, cost: promo.cost, margin: promo.margin,
+            stock: promo.stock, perStoreLimit: promo.perStoreLimit, allowSheet: promo.allowSheet, badge: promo.badge, taxType: promo.taxType },
+        }, true);
+      } catch { failed.push(id); }
+    }
+    await load();
+    if (failed.length) {
+      setBulkDates({ ...bulkDates, ids: failed, busy: false, error: `${bulkDates.ids.length - failed.length}개 반영 · ${failed.length}개 실패. 실패한 항목만 다시 시도할 수 있습니다.` });
+    } else {
+      setBulkDates(null); setMessage(`${bulkDates.total}개 ${kind} 기간을 변경했습니다.`);
+    }
+  }
+
+  if (basketOpen) return <PricingPromotionBasket audienceEnabled={audienceEnabled} companyId={companyId} kind={kind}
+    onClose={() => setBasketOpen(false)} onSaved={(text) => { setBasketOpen(false); setMessage(text); void load(); }} />;
+  if (drawer) return <PromotionDrawer audienceEnabled={audienceEnabled} companyId={companyId} initialAudience={drawer.promo ? audiences[drawer.promo.id]?.audience ?? "all" : "all"} kind={kind}
+    onClose={() => setDrawer(null)} onSaved={(text) => { setDrawer(null); setMessage(text); void load(); }} preset={presetProduct} promo={drawer.promo} />;
+
   const columns: CommonTableColumn<Promotion>[] = [
     { key: "name", label: "상품", value: (x) => x.displayName || x.name, sortable: true },
     { key: "regular", label: "정상가", value: (x) => regularPrice(x), align: "right", render: (x) => { const r = regularPrice(x); return r === null ? "-" : formatWon(r); } },
@@ -82,7 +115,7 @@ export function PricingPromotionsWorkspace({ companyId, manager, userKey, audien
 
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <Tabs ariaLabel="행사·임박" items={[{ id: "행사", label: "행사" }, { id: "임박", label: "임박" }]} onChange={(id) => setKind(id as Kind)} value={kind} />
+      <Tabs ariaLabel="행사·임박" items={[{ id: "행사", label: "행사" }, { id: "임박", label: "임박" }]} onChange={(id) => { setBulkDates(null); setKind(id as Kind); }} value={kind} />
       {manager ? <button className="maju-button-primary min-h-[44px] px-4" onClick={() => setBasketOpen(true)} type="button">+ {kind} 상품 담기</button> : null}
     </div>
     <div className="flex flex-wrap gap-1.5" role="group" aria-label="상태">
@@ -90,9 +123,16 @@ export function PricingPromotionsWorkspace({ companyId, manager, userKey, audien
         <button aria-pressed={status === id} className={`min-h-[36px] rounded-full border px-3 text-sm font-bold ${status === id ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"}`} key={id} onClick={() => setStatus(id)} type="button">{label}{id === "all" ? ` ${ofKind.length}` : ` ${count(id)}`}</button>)}
     </div>
     {message ? <Notice kind="success">{message}</Notice> : null}
-    <CommonDataTable columns={columns} emptyMessage={`${status === "all" ? "" : "해당 상태의 "}${kind} 상품이 없습니다.`} error={error || null} filename={`${kind}.csv`} loading={loading} phoneCards rowKey={(x) => x.id} rows={visible} settingsKey={`promotions-${kind}:${userKey}`} />
-    {basketOpen ? <PricingPromotionBasket audienceEnabled={audienceEnabled} companyId={companyId} kind={kind} onClose={() => setBasketOpen(false)} onSaved={(text) => { setBasketOpen(false); setMessage(text); void load(); }} /> : null}
-    {drawer ? <PromotionDrawer audienceEnabled={audienceEnabled} companyId={companyId} initialAudience={drawer.promo ? audiences[drawer.promo.id]?.audience ?? "all" : "all"} kind={kind} onClose={() => setDrawer(null)} onSaved={(text) => { setDrawer(null); setMessage(text); void load(); }} preset={presetProduct} promo={drawer.promo} /> : null}
+    {bulkDates ? <section aria-label={`${kind} 기간 일괄 변경`} className="space-y-3 rounded-xl border border-teal-200 bg-teal-50 p-4">
+      <div><h2 className="font-black">선택 {bulkDates.ids.length}개 기간 변경</h2><p className="text-sm text-slate-600">가격·대상·재고는 그대로 두고 시작일과 종료일만 변경합니다.</p></div>
+      {bulkDates.error ? <Notice kind="error">{bulkDates.error}</Notice> : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm font-bold">시작일<input className={`${field} mt-1`} onChange={(event) => setBulkDates({ ...bulkDates, startsOn: event.target.value, error: "" })} type="date" value={bulkDates.startsOn} /></label>
+        <label className="text-sm font-bold">{kind === "임박" ? "유통기한(그날 종료)" : "종료일"}<input className={`${field} mt-1`} onChange={(event) => setBulkDates({ ...bulkDates, endsOn: event.target.value, error: "" })} type="date" value={bulkDates.endsOn} /></label>
+      </div>
+      <div className="flex flex-wrap gap-2"><Button disabled={bulkDates.busy} onClick={() => void saveBulkDates()} type="button">{bulkDates.error.includes("실패") ? "실패 항목 다시 시도" : "기간 변경"}</Button><Button disabled={bulkDates.busy} onClick={() => setBulkDates(null)} type="button" variant="outline">취소</Button></div>
+    </section> : null}
+    <CommonDataTable bulkActions={manager ? [{ label: "선택 기간 변경", onClick: (ids) => setBulkDates({ ids, total: ids.length, startsOn: "", endsOn: "", busy: false, error: "" }) }] : undefined} columns={columns} emptyMessage={`${status === "all" ? "" : "해당 상태의 "}${kind} 상품이 없습니다.`} error={error || null} filename={`${kind}.csv`} key={`${kind}:${status}`} loading={loading} phoneCards rowKey={(x) => x.id} rows={visible} settingsKey={`promotions-${kind}:${userKey}`} />
   </div>;
 }
 
@@ -203,10 +243,10 @@ function PromotionDrawer({ audienceEnabled, companyId, initialAudience, kind, on
     finally { setBusy(false); }
   }
 
-  return <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
+  return <section aria-label={`${kind} ${promo ? "수정" : "등록"}`} className="w-full space-y-3" role="region">
     {confirmDialog}
-    <form aria-label={`${kind} ${promo ? "수정" : "등록"}`} aria-modal="true" className="h-full w-full max-w-md space-y-3 overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void save(new FormData(e.currentTarget)); }} role="dialog">
-      <h2 className="text-lg font-black">{kind} {promo ? "수정" : "등록"}</h2>
+    <form className="mx-auto w-full max-w-3xl space-y-3" onSubmit={(e) => { e.preventDefault(); void save(new FormData(e.currentTarget)); }}>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h1 className="text-xl font-black">{kind} {promo ? "수정" : "등록"}</h1><p className="text-sm text-slate-600">상품과 가격·기간·노출 대상을 확인한 뒤 저장하세요.</p></div><button className="min-h-[44px] rounded-lg border px-4" onClick={onClose} type="button">목록으로</button></div>
       {error ? <Notice kind="error">{error}</Notice> : null}
       <label className="block text-sm font-bold">상품 검색
         <input aria-label="상품 검색" className={`${field} mt-1`} onChange={(e) => { setQuery(e.target.value); void search(e.target.value); }} placeholder="상품명·분류" />
@@ -263,9 +303,8 @@ function PromotionDrawer({ audienceEnabled, companyId, initialAudience, kind, on
       </div>
       <div className="flex flex-wrap gap-2 border-t pt-3">
         <button className="maju-button-primary min-h-[44px] px-4" disabled={busy || taxLoading || taxType === "unknown" || !productId || (audienceEnabled && aud !== "all" && customers.length + templateIds.length + gradeIds.length === 0)} type="submit">저장</button>
-        <button className="min-h-[44px] rounded-lg border px-4" onClick={onClose} type="button">닫기</button>
         {promo ? <button className="ml-auto min-h-[44px] px-3 text-sm font-bold text-rose-700" disabled={busy} onClick={() => void remove()} type="button">삭제</button> : null}
       </div>
     </form>
-  </div>;
+  </section>;
 }

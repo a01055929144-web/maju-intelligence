@@ -11,6 +11,7 @@ export const flagsFor = (companyId: string) => {
 
 export type DeliveryInfoRead = {
   baseAddress: string; addressDetail: string; accessNote: string; deliveryContactPhone: string; receiveMethod: string;
+  storeAccountId: string | null;
   /** 값은 절대 내보내지 않는다 — 있음/없음만. */
   hasAccessPassword: boolean; hasProfile: boolean; required: { profile: boolean; receiveMethod: boolean }; missing: MissingDeliveryInfo[];
 };
@@ -21,14 +22,15 @@ export async function readCustomerDeliveryInfo(companyId: string, customerId: st
   const [customers, accounts] = await Promise.all([
     supabaseRequest<Array<{ delivery_base_address: string | null; delivery_address_detail: string | null }>>(
       `normalized_customers?select=delivery_base_address,delivery_address_detail&company_id=eq.${q(companyId)}&id=eq.${q(customerId)}&limit=1`),
-    required.profile ? supabaseRequest<Array<{ store_profile_id: string | null; store_profiles: {
+    supabaseRequest<Array<{ id: string; store_profile_id: string | null; store_profiles?: {
       access_note: string | null; delivery_contact_phone: string | null; receive_method?: string | null; access_password_updated_at?: string | null } | null }>>(
-      `store_accounts?select=store_profile_id,store_profiles(access_note,delivery_contact_phone${required.receiveMethod ? ",receive_method,access_password_updated_at" : ""})` +
-      `&company_id=eq.${q(companyId)}&customer_id=eq.${q(customerId)}&status=eq.active&limit=1`).catch(() => []) : Promise.resolve([]),
+      `store_accounts?select=id${required.profile ? `,store_profile_id,store_profiles(access_note,delivery_contact_phone${required.receiveMethod ? ",receive_method,access_password_updated_at" : ""})` : ""}` +
+      `&company_id=eq.${q(companyId)}&customer_id=eq.${q(customerId)}&status=eq.active&limit=1`).catch(() => []),
   ]);
   const profile = accounts[0]?.store_profiles ?? null;
   const out = {
     baseAddress: customers[0]?.delivery_base_address?.trim() || "", addressDetail: customers[0]?.delivery_address_detail?.trim() || "",
+    storeAccountId: accounts[0]?.id ?? null,
     accessNote: profile?.access_note?.trim() || "", deliveryContactPhone: profile?.delivery_contact_phone?.trim() || "",
     receiveMethod: profile?.receive_method || "", hasAccessPassword: Boolean(profile?.access_password_updated_at), hasProfile: Boolean(profile), required,
   };

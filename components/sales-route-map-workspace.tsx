@@ -926,10 +926,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   }, [deliveryVehicles, liveVehicleLocations, selectedLiveVehicleId, vehicleFilterId]);
   const liveVehicleMarkers = useMemo(() => createLiveVehicleMarkers(liveVehiclesForMap, storeById), [liveVehiclesForMap, storeById]);
   const liveVehicleSummary = useMemo(() => {
-    const active = liveVehicleLocations.filter((location) => location.displayState === "realtime").length;
-    const stale = liveVehicleLocations.filter((location) => location.displayState === "delayed").length;
-    const lastOperation = liveVehicleLocations.filter((location) => location.displayState === "last_operation").length;
-    const latest = liveVehicleLocations
+    const deliveryLocations = liveVehicleLocations.filter((location) => location.locationRole === "delivery");
+    const active = deliveryLocations.filter((location) => location.displayState === "realtime").length;
+    const stale = deliveryLocations.filter((location) => location.displayState === "delayed").length;
+    const lastOperation = deliveryLocations.filter((location) => location.displayState === "last_operation").length;
+    const latest = deliveryLocations
       .map((location) => (location.lastLocationAt ? new Date(location.lastLocationAt).getTime() : 0))
       .filter((timestamp) => Number.isFinite(timestamp) && timestamp > 0)
       .sort((a, b) => b - a)[0];
@@ -938,7 +939,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       latestLabel: latest ? new Date(latest).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) : "수신 전",
       lastOperation,
       stale,
-      total: liveVehicleLocations.length
+      total: deliveryLocations.length
     };
   }, [liveVehicleLocations]);
   const openVehicleAnalysis = useCallback(
@@ -1024,6 +1025,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         address: lead.address!,
         grade: (lead.grade || undefined) as "A" | "B" | "C" | undefined,
         id: lead.id,
+        industry: lead.industryPrimary || undefined,
         label: `${getPermitLeadType(lead) === "new" ? "신규" : "영업"} ${lead.distanceKm}km`,
         leadType: getPermitLeadType(lead),
         markerColor: leadLayerColor(getPermitLeadType(lead) === "new" ? "new" : "sales"),
@@ -1205,6 +1207,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         address: lead.address!,
         grade: (lead.grade || undefined) as "A" | "B" | "C" | undefined,
         id: lead.id,
+        industry: lead.industryPrimary || undefined,
         label: mapTargetType === "distributor" ? "유통사" : getPermitLeadType(lead) === "new" ? "신규" : "영업",
         leadType: getPermitLeadType(lead),
         // 유통사는 색을 정하지 않아 등급별 색을 씁니다.
@@ -1952,21 +1955,21 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             })}
           </nav>
           <button
-            aria-label={`근무 중 ${liveVehicleSummary.active}명${liveVehicleSummary.stale ? `, 위치 지연 ${liveVehicleSummary.stale}명` : ""}`}
+            aria-label={`배송 중 기사 ${liveVehicleSummary.active}명${liveVehicleSummary.stale ? `, 위치 지연 ${liveVehicleSummary.stale}명` : ""}`}
             className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-semibold transition ${
               liveVehicleSummary.active
                 ? "border-slate-200 bg-white text-slate-900 hover:bg-emerald-50"
                 : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
             }`}
             onClick={() => setMarkerViewMode("vehicle")}
-            title={`근무 중 직원 · 최근 수신 ${liveVehicleSummary.latestLabel} · ${STAFF_LOCATION_FRESHNESS_MINUTES}분 이내 활성${liveVehicleSummary.stale ? ` · 지연 ${liveVehicleSummary.stale}` : ""}${liveVehicleSummary.lastOperation ? ` · 마지막 운행 ${liveVehicleSummary.lastOperation}` : ""}`}
+            title={`배송 중 기사 · 최근 수신 ${liveVehicleSummary.latestLabel} · ${STAFF_LOCATION_FRESHNESS_MINUTES}분 이내 활성${liveVehicleSummary.stale ? ` · 지연 ${liveVehicleSummary.stale}` : ""}${liveVehicleSummary.lastOperation ? ` · 마지막 운행 ${liveVehicleSummary.lastOperation}` : ""}`}
             type="button"
           >
             <span aria-hidden="true" className="relative flex h-2 w-2">
               {liveVehicleSummary.active ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /> : null}
               <span className={`relative inline-flex h-2 w-2 rounded-full ${liveVehicleSummary.active ? "bg-emerald-600" : "bg-slate-300"}`} />
             </span>
-            <span className="whitespace-nowrap"><span className="hidden xl:inline">근무 중 </span>{liveVehicleSummary.active}</span>
+            <span className="whitespace-nowrap"><span className="hidden xl:inline">배송 중 기사 </span>{liveVehicleSummary.active}</span>
             {liveVehicleSummary.stale ? <span className="hidden rounded-full bg-amber-50 px-1.5 text-[11px] font-semibold text-amber-800 sm:inline">지연 {liveVehicleSummary.stale}</span> : null}
           </button>
           {activeView === "map" ? (
@@ -2760,6 +2763,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                 {previewLeadId ? (
                   <PermitLeadMapQuickCard
                     allStores={allStores}
+                    areaUnit={areaUnit}
                     documentEntry={documentEntry}
                     headerOffsetPx={mapHeaderHeightPx}
                     lead={
@@ -2887,6 +2891,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             <div className="min-h-0 flex-1 overflow-hidden">
             {searchTabOpen ? searchResultsPanel : activeRightPanelTab === "leads" ? (
               <LeadListPanel
+                areaUnit={areaUnit}
                 collapsed={rightCollapsed}
                 leads={leadsForRightPanel}
                 loadState={allLeadsLoadState}
@@ -3006,6 +3011,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
 
       {detailLeadId && detailLead ? (
         <PermitLeadDetailDrawer
+          areaUnit={areaUnit}
           key={detailLead.id}
           lead={detailLead}
           hasNext={Boolean(detailNextId)}
@@ -3184,6 +3190,7 @@ function getRecommendedDelivery(
 
 function PermitLeadMapQuickCard({
   allStores,
+  areaUnit,
   documentEntry,
   headerOffsetPx,
   lead,
@@ -3196,6 +3203,7 @@ function PermitLeadMapQuickCard({
 }: {
   /** 배송담당자·배송차 추천(getRecommendedDelivery)에 씁니다. */
   readonly allStores: StoreRow[];
+  readonly areaUnit: StoreAreaUnit;
   readonly documentEntry: LeadDocumentEntryAccess;
   /** StoreQuickCard와 동일한 목적 — 검색 헤더 높이에 맞춰 카드가 가려지지 않게 합니다. */
   readonly headerOffsetPx?: number;
@@ -3207,8 +3215,6 @@ function PermitLeadMapQuickCard({
   readonly onOpenQuote?: (lead: PermitLeadItem) => void;
   readonly onRestore: (lead: PermitLeadItem) => void | Promise<void>;
 }) {
-  const [areaUnit, setAreaUnit] = useState<StoreAreaUnit>("pyeong");
-  useEffect(() => { setAreaUnit(readStoredStoreAreaUnit()); }, []);
   const [isConverting, setIsConverting] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);

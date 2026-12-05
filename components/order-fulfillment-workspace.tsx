@@ -1,6 +1,6 @@
 "use client";
 
-import { aggregateFulfillment, type FulfillmentLine, type FulfillmentMode } from "@/domains/order/fulfillment";
+import { aggregateFulfillment, aggregateSupplierOrder, numberFulfillmentStops, type FulfillmentLine, type FulfillmentMode } from "@/domains/order/fulfillment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { Button } from "./ui/button";
@@ -14,17 +14,18 @@ type FulfillmentOverview = { deliveryDate: string; confirmedCount: number; needs
 
 function download(dataUrl: string, filename: string) { const anchor = document.createElement("a"); anchor.href = dataUrl; anchor.download = filename; anchor.click(); }
 
-export function OrderFulfillmentWorkspace({ companyId, preview = false }: { companyId: string; preview?: boolean }) {
+export function OrderFulfillmentWorkspace({ companyId, canDispatch = true, preview = false }: { companyId: string; canDispatch?: boolean; preview?: boolean }) {
   const [deliveryDate, setDeliveryDate] = useState("");
   const [overview, setOverview] = useState<FulfillmentOverview | null>(null);
   const [items, setItems] = useState<FulfillmentLine[] | null>(null);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [view, setView] = useState<View>("summary");
   const [supplier, setSupplier] = useState("");
   const [dispatching, setDispatching] = useState(false);
   const paperRef = useRef<HTMLDivElement>(null);
   const load = useCallback(async () => {
-    setError(""); setItems(null);
+    setError(""); setSuccess(""); setItems(null);
     const dateQuery = deliveryDate ? `&deliveryDate=${deliveryDate}` : "";
     const response = await fetch(`/api/orders/fulfillment?companyId=${encodeURIComponent(companyId)}${dateQuery}`, { cache: "no-store" });
     const result = await response.json().catch(() => ({})) as { items?: FulfillmentLine[]; message?: string; overview?: FulfillmentOverview };
@@ -37,7 +38,7 @@ export function OrderFulfillmentWorkspace({ companyId, preview = false }: { comp
   const appOrderIds = useMemo(() => Array.from(new Set((items || []).filter((line) => line.source === "app").map((line) => line.orderId))), [items]);
   const suppliers = useMemo(() => Array.from(new Set((items || []).filter((line) => line.mode !== "inventory").map((line) => line.supplier))).sort((a, b) => a.localeCompare(b, "ko")), [items]);
   const supplierName = supplier || suppliers[0] || "";
-  const supplierLines = (items || []).filter((line) => line.mode !== "inventory" && line.supplier === supplierName);
+  const supplierLines = useMemo(() => aggregateSupplierOrder(items || [], supplierName), [items, supplierName]);
 
   async function dispatchAll() {
     const orderIds = appOrderIds;
@@ -48,9 +49,10 @@ export function OrderFulfillmentWorkspace({ companyId, preview = false }: { comp
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyId, orderIds, idempotencyKey: crypto.randomUUID() }),
       });
-      const result = await response.json().catch(() => ({})) as { message?: string };
+      const result = await response.json().catch(() => ({})) as { message?: string; orders?: { orderId: string }[] };
       if (!response.ok) throw new Error(result.message || "출고를 확정하지 못했습니다.");
       await load();
+      setSuccess(`${(result.orders?.length ?? orderIds.length).toLocaleString("ko-KR")}건 출고를 확정했습니다.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "출고를 확정하지 못했습니다."); }
     finally { setDispatching(false); }
   }
@@ -74,22 +76,24 @@ export function OrderFulfillmentWorkspace({ companyId, preview = false }: { comp
     <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
       <div className="flex flex-wrap items-end gap-2"><label className="text-sm font-bold text-slate-700">배송일<input className="maju-input mt-1 block h-11" onChange={(event) => setDeliveryDate(event.target.value)} type="date" value={deliveryDate} /></label>
         <Button className="min-h-11" onClick={() => void load()} variant="outline">새로고침</Button></div>
-      <div className="flex flex-wrap gap-2"><Button disabled={preview || dispatching || !appOrderIds.length} onClick={() => void dispatchAll()}>{dispatching ? "확정 중..." : "출고 확정"}</Button><a className="maju-button-secondary min-h-11" href={`/orders?companyId=${encodeURIComponent(companyId)}`}>주문 관리로</a></div>
+      <div className="flex flex-wrap gap-2"><Button disabled={preview || !canDispatch || dispatching || !appOrderIds.length} onClick={() => void dispatchAll()}>{dispatching ? "확정 중..." : "출고 확정"}</Button><a className="maju-button-secondary min-h-11" href={`/orders?companyId=${encodeURIComponent(companyId)}`}>주문 관리로</a></div>
     </div>
     {overview ? <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 print:hidden"><span>확인된 주문 {overview.confirmedCount.toLocaleString("ko-KR")}건</span><span aria-hidden="true">·</span><span className={overview.needsConfirmationCount ? "text-rose-700" : ""}>확인 필요 {overview.needsConfirmationCount.toLocaleString("ko-KR")}건</span>{overview.needsConfirmationCount ? <a className="font-black text-teal-700 underline" href={`/orders?companyId=${encodeURIComponent(companyId)}`}>주문 관리에서 확인</a> : null}</div> : null}
-    <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">출고 확정하면 작성중 전표·원장·재고가 한 번에 반영됩니다. 발주서 자동 발송은 하지 않습니다.{preview ? " 관리자 미리보기에서는 출고를 확정할 수 없습니다." : ""}</p>
+    <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">출고 확정하면 작성중 전표·원장·재고가 한 번에 반영됩니다. 발주서 자동 발송은 하지 않습니다.{preview ? " 관리자 미리보기에서는 출고를 확정할 수 없습니다." : !canDispatch ? " 현재 계정은 자료 확인과 인쇄만 할 수 있습니다." : ""}</p>
+    {success ? <p className="rounded-lg bg-emerald-50 p-3 text-sm font-bold text-emerald-900" role="status">{success}</p> : null}
     <div className="flex gap-2 overflow-x-auto pb-1 print:hidden" role="tablist">{(Object.keys(labels) as View[]).map((key) => <button aria-selected={view === key} className={`min-h-11 shrink-0 rounded-lg px-4 text-sm font-bold ${view === key ? "bg-slate-900 text-white" : "border bg-white text-slate-700"}`} key={key} onClick={() => setView(key)} role="tab" type="button">{labels[key]}</button>)}</div>
     {error ? <ErrorState message={error} onRetry={() => void load()} /> : items === null ? <LoadingState label="출고 준비 자료를 불러오는 중입니다..." /> : !items.length ? <EmptyState message="확인된 주문이 없습니다." description="선택한 배송일에 출고할 확인 완료 주문이 없습니다. 확정된 엑셀도 없습니다." action={<a className="maju-button-secondary min-h-11" href={`/orders?companyId=${encodeURIComponent(companyId)}`}>주문 관리로</a>} /> : view === "summary" ? <div className="space-y-3"><p className="text-sm font-bold text-slate-700">앱 주문 {(items || []).filter((line) => line.source === "app").length.toLocaleString("ko-KR")}줄 · 이카운트 엑셀 {(items || []).filter((line) => line.source === "excel").length.toLocaleString("ko-KR")}줄 <span className="font-normal">· 출고 확정은 앱 주문만 처리합니다.</span></p><div className="grid gap-3 sm:grid-cols-3">{(["inventory", "purchase", "market"] as FulfillmentMode[]).map((mode) => <div className="maju-stat-card" key={mode}><p className="maju-muted-label">{modeLabel[mode]}</p><p className="text-2xl font-black">{summary.filter((row) => row.mode === mode).length.toLocaleString("ko-KR")}품목</p></div>)}</div><CommonDataTable columns={summaryColumns} emptyMessage="집계할 주문이 없습니다." filename={`${deliveryDate}-선주문-집계.csv`} rowKey={(row) => row.key} rows={summary} settingsKey={`fulfillment:${companyId}`} /></div> : <div className="space-y-3">
       <div className="flex flex-wrap justify-between gap-2 print:hidden">{view === "supplier" ? <label className="text-sm font-bold">매입처<select className="maju-input ml-2 h-11" onChange={(event) => setSupplier(event.target.value)} value={supplierName}>{suppliers.map((name) => <option key={name}>{name}</option>)}</select></label> : <span />}
         <div className="flex gap-2"><Button onClick={() => void saveImage()} variant="outline">이미지 저장</Button><Button onClick={() => window.print()}>PDF·인쇄</Button></div></div>
-      <div className="mx-auto min-h-[260mm] max-w-[210mm] bg-white p-8 text-slate-950 shadow print:min-h-0 print:max-w-none print:p-0 print:shadow-none" data-testid="fulfillment-print-paper" ref={paperRef}>
+      <div className="fulfillment-print-paper mx-auto min-h-[260mm] max-w-[210mm] bg-white p-8 text-slate-950 shadow print:min-h-0 print:max-w-none print:p-0 print:shadow-none" data-testid="fulfillment-print-paper" ref={paperRef}>
         <header className="mb-5 border-b-2 border-slate-900 pb-3"><h2 className="text-2xl font-black">{labels[view]}</h2><p className="mt-1 text-sm">배송일 {deliveryDate}{view === "supplier" ? ` · ${supplierName}` : ""}</p></header>
         {view === "purchase" ? <PrintTable headers={["출처", "매입처", "품목", "규격", "필요 수량", "예상 단가", "실제 단가", "메모"]} rows={summary.filter((row) => row.mode !== "inventory").map((row) => [sourceLabel[row.source], row.supplier, row.productName, row.specification || "-", `${row.quantity} ${row.unit}`, "", "", ""])} /> : null}
         {view === "picking" ? <PrintTable headers={["확인", "출처", "보관 위치", "품목", "규격", "총수량", "처리"]} rows={summary.map((row) => ["□", sourceLabel[row.source], "미등록", row.productName, row.specification || "-", `${row.quantity} ${row.unit}`, modeLabel[row.mode]])} /> : null}
-        {view === "loading" ? <PrintTable headers={["확인", "출처", "호차", "정류장", "매장", "품목·수량", "보관", "메모 1", "메모 2"]} rows={(items || []).sort((a, b) => `${a.vehicle}|${a.customerName}`.localeCompare(`${b.vehicle}|${b.customerName}`, "ko")).map((line, index) => ["□", sourceLabel[line.source], line.vehicle, String(index + 1), line.customerName, `${line.productName} ${line.quantity}${line.unit}`, line.storageLocation || "미등록", line.requestMemo, ""])} /> : null}
+        {view === "loading" ? <PrintTable headers={["확인", "출처", "호차", "정류장", "매장", "품목·수량", "보관", "메모 1", "메모 2"]} rows={numberFulfillmentStops(items || []).map((line) => ["□", sourceLabel[line.source], line.vehicle, String(line.stopNumber), line.customerName, `${line.productName} ${line.specification} ${line.quantity}${line.unit}`.replace(/\s+/g, " ").trim(), line.storageLocation || "미등록", line.requestMemo, ""])} /> : null}
         {view === "supplier" ? <PrintTable headers={["출처", "품목", "규격", "수량", "단위", "납품일", "비고"]} rows={supplierLines.map((line) => [sourceLabel[line.source], line.productName, line.specification || "-", String(line.quantity), line.unit, line.deliveryDate, line.requestMemo])} /> : null}
         <p className="mt-5 text-xs text-slate-500">이 문서는 읽기 전용 준비 자료입니다. 발주는 카카오톡 첨부·공유 등 사람이 직접 전달합니다.</p>
       </div>
+      <style data-fulfillment-print>{`@page{size:A4 portrait;margin:12mm}@media print{body *{visibility:hidden!important}.fulfillment-print-paper,.fulfillment-print-paper *{visibility:visible!important}.fulfillment-print-paper{position:absolute;left:0;top:0;width:100%;}}`}</style>
     </div>}
   </section>;
 }

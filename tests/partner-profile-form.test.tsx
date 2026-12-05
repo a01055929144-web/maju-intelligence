@@ -28,5 +28,23 @@ it("SQL 전 매입처는 기존 칸 저장만 열고 신규 연락처 동작은 
   expect(html).toContain("기존 기본정보만 저장할 수 있습니다.");
   expect(html).not.toContain("행 추가");
   expect(html).not.toContain("연락처 메모");
-  expect(html).not.toContain("계산서 받을 이메일");
+  expect(html).toContain("계산서 받을 이메일");
+  expect(html).toContain(">주소<");
+  expect(html).toContain(">상세주소<");
+  expect(html).not.toContain('value="합성 거래처" disabled=""');
+  expect(html).toContain("거래 상태");
+  expect(html).toContain("거래 중");
+  expect(html).toContain("중지");
+});
+
+it("SQL 전 매출처는 기존 대표 연락처 저장만 열고 거래 종료 상태를 읽기 전용으로 표시한다", () => {
+  const html = renderToStaticMarkup(<PartnerProfileForm legacyCustomerSave onSave={vi.fn()} value={{ ...value, address: "합성 주소", isActive: false }} />);
+  expect(html).toContain('type="submit"');
+  expect(html).toContain('value="합성 주소"');
+  expect(html).not.toContain("행 추가");
+  expect(html).not.toContain("연락처 메모");
+  expect(html).toContain("계산서 받을 이메일");
+  expect(html).toContain("거래 상태");
+  expect(html).toContain('value="inactive" selected=""');
+  expect(html).toContain('<select class="maju-input w-full" disabled=""');
 });

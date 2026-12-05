@@ -17,6 +17,7 @@ describe("store link public response", () => {
       onboardingFiles: ["private registration"],
       businessRegistrationFile: "private document URL",
       version: 1,
+      documentKind: "quote",
       title: "단가표",
       companyName: "회사",
       footer: "",
@@ -75,6 +76,9 @@ describe("store link public response", () => {
       ],
     } as unknown as Parameters<typeof toPublicStorefront>[0];
     expect(toPublicStorefront(internal).lines[0].salesPriceDirection).toBe("up");
+    expect(toPublicStorefront(internal).lines[0].documentKind).toBe("quote");
+    Object.assign(internal, { documentKind: null });
+    expect(toPublicStorefront(internal).lines[0]).not.toHaveProperty("documentKind");
     for (const value of ["down", "flat", { direction: "up", cost: 900 }, null, "unknown"]) {
       Object.assign(internal.lines[0], { salesPriceDirection: value });
       expect(toPublicStorefront(internal).lines[0].salesPriceDirection).toBe(value === "down" || value === "flat" ? value : undefined);
@@ -95,6 +99,7 @@ describe("store link public response", () => {
       "private registration",
       "private entrance code",
       "private document URL",
+      "주소",
       "private loading photo",
       "private staff memo",
       "purchaseCostChange",

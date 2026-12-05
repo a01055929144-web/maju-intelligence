@@ -16,6 +16,9 @@ it("uses the shared mobile shell only while MOBILE_SHELL_V2 is enabled", () => {
   const enabled = render(true);
   expect(enabled).toContain("text-[15px]");
   expect(enabled).toContain('aria-label="매장 메뉴"');
+  expect(enabled).toContain("safe-area-inset-bottom");
+  expect(enabled).toContain("max-sm:[&amp;&gt;main&gt;header]:hidden");
+  expect(enabled).toContain("max-sm:[&amp;&gt;main&gt;nav]:hidden");
   expect(enabled.match(/매장 본문/g)).toHaveLength(1);
   expect(render(false)).not.toContain("text-[15px]");
 });

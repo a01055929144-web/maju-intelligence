@@ -1,5 +1,8 @@
 "use client";
+import Link from "next/link";
+import type { InventoryMovement } from "@/lib/inventory";
 import { formatWon } from "@/domains/shared/money";
+import { isStocktakeQuantity, STOCKTAKE_QUANTITY_ERROR } from "@/domains/inventory/stocktake-quantity";
 import { kstToday } from "@/domains/shared/kst-date";
 import { useCallback, useEffect, useState } from "react";
 import { SearchInput } from "@/components/ui/search-input";
@@ -46,7 +49,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   const [search, setSearch] = useState("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState<Item | null>(null);
-  const [movements, setMovements] = useState<Array<Record<string, unknown>>>([]);
+  const [movements, setMovements] = useState<InventoryMovement[]>([]);
   const [issues, setIssues] = useState<
     Array<{
       id: string;
@@ -95,7 +98,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   }, [tab, suffix]);
   const openItem = async (item: Item) => {
     setSelected(item);
-    const r = await api<{ movements: Array<Record<string, unknown>> }>(`/api/inventory?mode=movements&productId=${item.id}${suffix}`);
+    const r = await api<{ movements: InventoryMovement[] }>(`/api/inventory?mode=movements&productId=${item.id}${suffix}`);
     setMovements(r.movements);
   };
   const reapply = async (id: string) => {
@@ -191,7 +194,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
               <AlertTriangle className="h-5 w-5 text-amber-500" />
               <div className="min-w-0 flex-1">
                 <b>
-                  {x.document_number} · {x.partner_name_snapshot}
+                  <InventoryDocumentLink companyId={companyId} documentId={x.id} documentNumber={x.document_number} /> · {x.partner_name_snapshot}
                 </b>
                 <div className="text-sm text-slate-500">
                   {x.document_date} · {x.resolveStatus} {x.lineCount}줄
@@ -251,9 +254,9 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                 <div key={String(m.id)} className="grid grid-cols-[110px_1fr_auto] gap-3 rounded-xl border p-3 text-sm">
                   <span>{String(m.business_date)}</span>
                   <span>
-                    {String(m.movement_type)} · {String(m.source_document_number_snapshot || m.reason || "")}
+                    {m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} />
                   </span>
-                  <b>{Number(m.quantity_delta).toLocaleString()}</b>
+                  <b>{Number(m.quantity_delta).toLocaleString("ko-KR", { signDisplay: "exceptZero" })} {selected.baseUnit}</b>
                 </div>
               ))}
             </div>
@@ -261,6 +264,30 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+export function InventoryMovementSource({ movement, companyId }: {
+  movement: Pick<InventoryMovement, "source_document_id" | "source_document_number_snapshot" | "reason">;
+  companyId: string;
+}) {
+  const { source_document_id: documentId, source_document_number_snapshot: documentNumber, reason } = movement;
+  if (!documentId || !documentNumber) return documentNumber || reason;
+  return <InventoryDocumentLink companyId={companyId} documentId={documentId} documentNumber={documentNumber} />;
+}
+
+function InventoryDocumentLink({ companyId, documentId, documentNumber }: {
+  companyId: string;
+  documentId: string;
+  documentNumber: string;
+}) {
+  return (
+    <Link className="font-semibold text-teal-700 underline" aria-label={`${documentNumber} 원전표 열기`} prefetch={false} href={{
+      pathname: "/operations/documents",
+      query: { documentId, ...(companyId ? { companyId } : {}) },
+    }}>
+      {documentNumber}
+    </Link>
   );
 }
 
@@ -368,6 +395,7 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
   const [reason, setReason] = useState("");
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [products, setProducts] = useState<Array<Pick<Item, "id" | "code" | "name" | "baseUnit" | "onHand">>>(items.slice(0, 50));
   useEffect(() => {
@@ -380,6 +408,12 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
   }, [companyId, search]);
   const selected = products.filter((x) => counts[x.id] !== undefined && counts[x.id] !== "");
   const post = async () => {
+    const lines = selected.map((product) => ({ productId: product.id, countedQuantity: Number(counts[product.id]) }));
+    if (lines.some((line) => !isStocktakeQuantity(line.countedQuantity))) {
+      setError(STOCKTAKE_QUANTITY_ERROR);
+      return;
+    }
+    setError("");
     if (
       !(await confirm({
         body: `상품 ${selected.length}개의 실사를 게시할까요? 게시 후 수정할 수 없습니다.`,
@@ -390,20 +424,20 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
       return;
     setBusy(true);
     try {
-      await api("/api/inventory", {
+      const result = await api("/api/inventory", {
         method: "POST",
         body: JSON.stringify({
           action: "stocktake",
           companyId,
           countedOn: today(),
           reason,
-          lines: selected.map((x) => ({
-            productId: x.id,
-            countedQuantity: Number(counts[x.id]),
-          })),
+          lines,
         }),
+      }).catch((error) => {
+        setError(error instanceof Error ? error.message : "실사를 게시하지 못했습니다.");
+        return null;
       });
-      await onDone();
+      if (result) await onDone();
     } finally {
       setBusy(false);
     }
@@ -417,6 +451,7 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
           {busy ? "게시 중…" : "실사 게시"}
         </button>
       </div>
+      {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
       <p className="text-xs text-slate-500">입출고 이력이 없는 상품도 검색해 첫 실사를 시작할 수 있습니다. 검색 결과는 최대 50건입니다.</p>
       <div className="divide-y">
         {products.map((x) => (

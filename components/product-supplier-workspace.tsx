@@ -47,26 +47,35 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
   })), [suppliers]);
   const tabs = useMemo(() => ({
     info: (row: PartnerRow & { supplier: ProductSupplierSummary }) => partnerPagesV2 ? (
-      <PartnerProfileForm key={row.id} legacySupplierSave onSave={async (value) => {
+      <div className="space-y-4"><PartnerProfileForm key={row.id} legacySupplierSave onSave={async (value) => {
         const contact = value.contacts?.[0];
         const saved = await patchSupplierProfile(companyId, row.id, {
+          address: value.address,
+          addressDetail: value.addressDetail,
           businessNumber: value.businessNumber,
           representativeName: value.representativeName,
           contactName: contact?.name,
           contactPhone: contact?.phone,
           contactEmail: contact?.email,
+          displayName: value.displayName,
+          isActive: value.isActive,
           paymentTerms: value.paymentTerms,
-          memo: value.memo
+          memo: value.memo,
+          taxInvoiceEmail: value.taxInvoiceEmail
         });
         setSuppliers((current) => current.map((item) => item.id === saved.id ? { ...item, ...saved } : item));
       }} value={{
+        address: row.supplier.address,
+        addressDetail: row.supplier.addressDetail,
         displayName: row.displayName,
+        isActive: row.supplier.isActive,
         businessNumber: row.businessNumber,
         representativeName: row.representativeName,
         paymentTerms: row.supplier.paymentTerms,
         memo: row.supplier.memo,
+        taxInvoiceEmail: row.supplier.taxInvoiceEmail,
         contacts: [{ role: "담당자", name: row.supplier.contactName ?? "", phone: row.supplier.contactPhone ?? "", email: row.supplier.contactEmail, isPrimary: true }]
-      }} />
+      }} /><SupplierDocuments businessLicenseFileUrl={row.supplier.businessLicenseFileUrl} /></div>
     ) : <SupplierProfileCard companyId={companyId} key={row.id} onSaved={(saved) => setSuppliers((current) => current.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)))} supplier={row.supplier} />,
     items: (row: PartnerRow & { supplier: ProductSupplierSummary }) => (
       <div className="space-y-4">
@@ -95,6 +104,11 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
       <PartnerDirectory companyId={companyId} extraTabs={partnerPagesV2 ? [] : extraTabs} loadError={loadError} partnerPagesV2={partnerPagesV2} partnerType="supplier" registerHref={`/partners/register?type=supplier${companyId ? `&companyId=${encodeURIComponent(companyId)}` : ""}`} rows={rows} summary={`매입처 ${suppliers.length.toLocaleString()}곳 · 매입 상품 ${data.products.length.toLocaleString()}개 · 원가 비교 가능 ${data.comparisons.length.toLocaleString()}개`} tabs={tabs} uploadHref={uploadHref} />
     </div>
   );
+}
+
+export function SupplierDocuments({ businessLicenseFileUrl }: { businessLicenseFileUrl?: string }) {
+  if (!businessLicenseFileUrl) return null;
+  return <div className="space-y-2"><p className="text-xs font-bold text-slate-600">첨부 서류</p><a className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={businessLicenseFileUrl} rel="noreferrer" target="_blank">사업자등록증 열기</a></div>;
 }
 
 function SupplierProfileCard({

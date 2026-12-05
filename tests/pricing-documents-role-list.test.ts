@@ -18,9 +18,10 @@ import { GET } from "../app/api/pricing-documents/route";
 const company = "00000000-0000-4000-8000-000000000001";
 const doc = "10000000-0000-4000-8000-000000000001";
 const documentRow = { id: doc, revision: 3, content: { kind: "quote", title: "관리자 미리보기에서 만든 견적서", lines: [] }, updated_at: "2026-11-07T03:09:40Z" };
-const customer = (workspaceRole: string, userId: string) => ({
+const customer = (workspaceRole: string, userId: string, rolePermissions?: string[]) => ({
   ok: true, companyId: company, adminSession: null,
-  customerSession: { companyId: company, role: workspaceRole === "owner" ? "owner" : "member", workspaceRole, userId },
+  customerSession: { companyId: company, role: workspaceRole === "owner" ? "owner" : "member", workspaceRole, userId,
+    ...(rolePermissions ? { rolePermissionGroup: workspaceRole, rolePermissions } : {}) },
 });
 const admin = { ok: true, companyId: company, customerSession: null, adminSession: { email: "admin@example.test" } };
 
@@ -62,5 +63,12 @@ describe("pricing document list by role (CC-03)", () => {
     const result = await list(customer("driver", "user-driver"));
     expect(result.status).toBe(403);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("uses the shared quote permission when role permissions are enabled", async () => {
+    vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
+    expect((await list(customer("sales", "sales-denied", []))).status).toBe(403);
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await list(customer("sales", "sales-allowed", ["quotes_prices"]))).status).toBe(200);
   });
 });

@@ -41,14 +41,14 @@ export function StoreNotificationSettings() {
   if (hidden) return null;
   if (!items && !error) return <LoadingState label="매장 알림을 불러오는 중입니다." />;
   if (!items) return <ErrorState message={error} onRetry={load} />;
-  const counts = Object.fromEntries(["new_store", "store_review_required", "store_profile_changed"].map(type => [type, items.filter(item => item.notificationType === type && !item.processedAt).length]));
+  const counts = Object.fromEntries(["new_store", "store_review_required", "store_profile_changed", "delivery_quantity_difference"].map(type => [type, items.filter(item => item.notificationType === type && !item.processedAt).length]));
   return <section className="space-y-3 rounded-xl border bg-slate-50 p-3" aria-label="회사 알림"><div className="flex flex-wrap items-center gap-2"><h2 className="font-bold">회사 알림</h2>
-    <span className="rounded-full bg-white px-2 py-1 text-xs font-bold">새 주문 {newOrderCount === null ? "조회 실패" : newOrderCount > 99 ? "99+" : newOrderCount}</span><span className="rounded-full bg-white px-2 py-1 text-xs font-bold">새 매장 {counts.new_store + counts.store_review_required}</span><span className="rounded-full bg-white px-2 py-1 text-xs font-bold">정보 변경 {counts.store_profile_changed}</span></div>
+    <span className="rounded-full bg-white px-2 py-1 text-xs font-bold">새 주문 {newOrderCount === null ? "조회 실패" : newOrderCount > 99 ? "99+" : newOrderCount}</span><span className="rounded-full bg-white px-2 py-1 text-xs font-bold">새 매장 {counts.new_store + counts.store_review_required}</span><span className="rounded-full bg-white px-2 py-1 text-xs font-bold">정보 변경 {counts.store_profile_changed}</span><span className="rounded-full bg-white px-2 py-1 text-xs font-bold">수량 차이 {counts.delivery_quantity_difference}</span></div>
     {error ? <Notice kind="error">{error}<Button className="ml-2 min-h-11" onClick={() => void load()} size="sm" variant="outline">다시 시도</Button></Notice> : null}
     {newOrders ? <div aria-label="새 주문 목록" role="region"><p className="maju-muted-label">주문 관리에서 확인하면 새 주문 목록에서 빠집니다. 최근 5건까지 표시합니다.</p>
       <NotificationList items={newOrders} titles={{ new_order: "새 주문" }} emptyMessage="확인할 새 주문이 없습니다." />
       <Link className="maju-button-secondary inline-flex min-h-11 items-center" href="/orders">주문 관리에서 확인</Link></div> : null}
-    <NotificationList busyId={busy} canIgnore={item => item.notificationType === "store_profile_changed"} items={items.filter(item => item.notificationType !== "new_order")} processLabel="매출처에 반영" emptyMessage="다른 회사 알림이 없습니다."
+    <NotificationList busyId={busy} canIgnore={item => item.notificationType === "store_profile_changed"} canProcess={item => item.notificationType !== "delivery_quantity_difference"} items={items.filter(item => item.notificationType !== "new_order")} processLabel="매출처에 반영" emptyMessage="다른 회사 알림이 없습니다."
     onIgnore={id => void act(id, "ignore")} onMarkRead={id => void act(id, "read")} onProcess={id => void act(id, "process")}
-    titles={{ new_order: "새 주문", new_store: "새 매장 확인", store_review_required: "새 매장 확인 필요", store_profile_changed: "매장 정보 바뀜" }} /></section>;
+    titles={{ new_order: "새 주문", new_store: "새 매장 확인", store_review_required: "새 매장 확인 필요", store_profile_changed: "매장 정보 바뀜", delivery_quantity_difference: "배송 수량 차이" }} /></section>;
 }

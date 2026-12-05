@@ -142,7 +142,7 @@ async function authorize(request: NextRequest, write: boolean, companyId?: strin
   // 권한 설정이 켜진 사람은 "주문관리 · 출고 준비" 권한이 조회·확인 기준. 꺼져 있으면 기존 규칙.
   const permissionsOn = process.env.ROLE_PERMISSIONS_ENABLED === "true";
   const canView = !customer || gateByPermission(customer, "orders_fulfillment", canManagePriceSheets(customer) || customer.workspaceRole === "sales", permissionsOn);
-  const canConfirm = !customer || gateByPermission(customer, "orders_fulfillment", canManagePriceSheets(customer), permissionsOn);
+  const canConfirm = !customer || (canManagePriceSheets(customer) && gateByPermission(customer, "orders_fulfillment", true, permissionsOn));
   const canViewAmounts = !customer || gateByPermission(customer, "cost_prices", true, permissionsOn);
   if (!canView || (write && !canConfirm))
     return NextResponse.json({ message: write ? "주문 확인 권한이 없습니다." : "주문을 볼 권한이 없습니다." }, { status: 403 });
@@ -261,7 +261,11 @@ export async function GET(request: NextRequest) {
           ...(draftReceipt || erpEnabled ? {
              ...(draftReceipt ? { draftReceipt: true } : {}),
             orderDocument: document?.customer_id === order.customer_id
-              ? { status: "status" in document ? document.status : "confirmed", number: document.document_number }
+              ? {
+                  status: "status" in document ? document.status : "confirmed",
+                  number: document.document_number,
+                  ...("receipt" in document && document.receipt ? { receipt: document.receipt } : {}),
+                }
               : { status: "unlinked" },
           } : {}),
           ...(extras ? { needsReconfirm: extras.reconfirm.has(order.id), lineActivity: extras.lineActivity.get(order.id) ?? [], history: extras.history.get(order.id) ?? [] } : {}),

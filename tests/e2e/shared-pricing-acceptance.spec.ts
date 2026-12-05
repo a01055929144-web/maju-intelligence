@@ -17,9 +17,13 @@ for (const width of [1440, 390]) for (const shopping of [false, true]) test(`CX-
     inquiry: available ? { status: "available", phone: "01000000000", label: "합성 문의" } : { status: "not_configured" },
     orderEntry: { available: false, ...(shopping ? { shopping: true, cartScope: "cx93", itemKeys: [null] } : {}) },
   } }));
+  const publicLinkStarted = performance.now();
   await page.goto("/pricing-document#cx93");
   await expect(page.getByRole("region", { name: "기간 지난 단가표" })).toContainText("기간이 지나 이 단가표로는 주문할 수 없습니다");
   await expect(page.getByText("합성 만료 품목", { exact: true }).filter({ visible: true })).toBeVisible();
+  const metrics = { scope: "synthetic-ui-mocked-api", scenario: "expired-public-document", width, shopping, publicLinkMs: Math.round(performance.now() - publicLinkStarted) };
+  console.log("FIRST_ORDER_METRICS " + JSON.stringify(metrics));
+  await info.attach("first-order-metrics.json", { body: JSON.stringify(metrics), contentType: "application/json" });
   await expect(page.locator(".opacity-50").first()).toBeVisible();
   await expect(page.getByText("98,765원", { exact: true })).toHaveCount(0);
   const inquiry = page.getByRole("region", { name: "발행 회사 문의" });
@@ -201,8 +205,13 @@ for (const width of [1440, 390]) test(`CX-70 switches public document views at $
       lines: [{ displayName: "합성 새우", spec: "1kg", unit: "봉", brand: "", price: expired ? null : 29700, badge: "" }],
     },
     orderEntry: { available: !expired, member, ...(enabled ? { shopping: true, cartScope: "cx70-fixture", itemKeys: [expired ? null : itemKey] } : {}) },
+    orderFooter: { status: "available", items: [{ key: "delivery_weekdays", label: "배송 요일", value: "화·목 배송" }] },
   } }));
   await page.goto("/pricing-document#cx70");
+  const firstOrder = page.getByRole("region", { name: "받은 단가표 주문 요약" });
+  await expect(firstOrder).toContainText("합성 새우 29,700원");
+  await expect(firstOrder).toContainText("화·목 배송");
+  await expect(firstOrder.getByRole("button")).toHaveCount(0);
   const tabs = page.getByRole("navigation", { name: "공개 문서 보기" });
   await expect(tabs.getByRole("button", { name: "단가표 품목 1", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("29,700원", { exact: true }).filter({ visible: true })).toBeVisible();

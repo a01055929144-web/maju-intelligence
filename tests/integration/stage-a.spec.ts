@@ -162,13 +162,32 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     expect(history.summary.reduce((sum:number,item:{count:number})=>sum+item.count,0)).toBe(3417);
     expect(standalonePricingWrites).toBe(0); expect(Number(saved.other_cost)).toBe(999);
     console.info(`stage-a real-api PG17 width=${scenario.width} existing=${scenario.existing} rows=3417 products=745 conflicts=188 emptyUnits=1552 savedMs=${Date.now()-started}`);
+    const diagnoseReload = scenario.width === 390 && scenario.existing === 741;
+    const reloadRequests: Array<{ path: string; status: number }> = [];
+    const recordReloadResponse = (response: import("@playwright/test").Response) => {
+      const url = new URL(response.url());
+      if (url.pathname.startsWith("/api/price-sheets")) reloadRequests.push({ path: `${url.pathname}${url.search}`, status: response.status() });
+    };
+    if (diagnoseReload) page.on("response", recordReloadResponse);
     await page.reload();
+    if (diagnoseReload) {
+      await page.waitForTimeout(1_000);
+      console.info("stage-a reload diagnostics", JSON.stringify({
+        url: page.url(),
+        title: await page.title(),
+        heading: await page.getByRole("heading", { name: "매입가 업로드", exact: true }).count(),
+        alerts: await page.getByRole("alert").allTextContents(),
+        requests: reloadRequests.slice(-20),
+      }));
+      page.off("response", recordReloadResponse);
+    }
     const checkVisibleCosts = async (restored: boolean) => {
       await page.getByRole('navigation',{name:'매입가 보기',exact:true}).getByRole('button',{name:'전체',exact:true}).click();
       await page.getByRole('button',{name:'열 편집',exact:true}).last().click();
       const dateToggle=page.getByText('적용일',{exact:true}).locator('..').locator('input[type="checkbox"]');
       if(!await dateToggle.isChecked())await dateToggle.check();
-      await page.getByRole('button',{name:'열 편집',exact:true}).last().click({force:true});
+      await page.getByRole('button',{name:'열 편집',exact:true}).last().click();
+      await expect(dateToggle).toHaveCount(0);
       for (const i of [0,12,13,14,744]) {
         const label=name(i,scenario.existing);
         await page.getByRole('searchbox',{name:'품목 검색',exact:true}).fill(saved.items.find(item=>item.code===code(i))!.catalog_code);
