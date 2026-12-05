@@ -11,6 +11,8 @@ function loginError(code: string) {
   if (code === "store_login_unavailable") return "매장 로그인은 아직 준비 중입니다. 담당자에게 이용 가능 여부를 확인해 주세요.";
   if (code === "store_membership_required") return "이 매장에 접근할 권한이 없습니다. 점주에게 전용 주소와 구성원 등록을 확인해 주세요.";
   if (code === "store_activation_required") return "점주 개통 링크가 없거나 만료되었습니다. 받은 개통 링크를 다시 열거나 담당자에게 새 링크를 요청해 주세요.";
+  if (code === "store_activation_phone_mismatch") return "카카오 계정의 휴대폰이 등록된 점주 번호와 다릅니다. 고객사 담당자에게 번호를 확인해 주세요.";
+  if (code === "store_invitation_phone_mismatch") return "카카오 계정의 휴대폰이 등록된 직원 번호와 다릅니다. 고객사 담당자에게 번호를 확인해 주세요.";
   if (code === "business_status_verification_required") return "사업자 상태를 확인하지 못했습니다. 담당자에게 확인 후 다시 시도해 주세요.";
   return "카카오 로그인을 완료하지 못했습니다. 받은 매장 전용 주소에서 다시 시도해 주세요.";
 }

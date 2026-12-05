@@ -2,6 +2,8 @@ import "server-only";
 
 import { createHash, createHmac, timingSafeEqual } from "crypto";
 import { supabaseRequest } from "../store";
+import { normalizeOwnerMobile } from "../../domains/store/owner-phone";
+import { phoneLinkEnabledFor } from "./07-store-phone-link-company";
 import { publicOwnerTestAccessAllowed } from "./public-owner-test-mode";
 
 export const STORE_TERMS_VERSION = "2026-11-07";
@@ -99,6 +101,7 @@ export type PreparedStoreOwnerActivation = {
   publicOnboarding: boolean;
   storeName?: string;
   address?: string;
+  expectedPhone?: string;
 };
 
 export async function prepareStoreOwnerActivation(input: {
@@ -131,14 +134,17 @@ export async function getPreparedStoreOwnerActivation(token: string): Promise<Pr
     const validUntil = versions[0]?.content?.validUntil;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(validUntil || "") || Date.parse(`${validUntil}T23:59:59.999+09:00`) < Date.now()) return null;
   }
-  const customers = request.customer_id ? await supabaseRequest<Array<{ business_registration_number: string | null }>>(
-    `normalized_customers?select=business_registration_number&company_id=eq.${request.company_id}&id=eq.${request.customer_id}&limit=1`
+  const phoneRegistered = Boolean(request.customer_id && phoneLinkEnabledFor(request.company_id));
+  const customers = request.customer_id ? await supabaseRequest<Array<{ business_registration_number: string | null; owner_mobile?: string | null }>>(
+    `normalized_customers?select=business_registration_number${phoneRegistered ? ",owner_mobile" : ""}&company_id=eq.${request.company_id}&id=eq.${request.customer_id}&limit=1`
   ) : [];
   const businessRegistrationNumber = (request.business_registration_number || customers[0]?.business_registration_number || "").replace(/\D/g, "");
+  const expectedPhone = phoneRegistered ? normalizeOwnerMobile(customers[0]?.owner_mobile) : null;
   const profileRequired = !request.customer_id && !request.store_name;
   return profileRequired || businessRegistrationNumber.length === 10 || (!request.customer_id && publicPreopeningStoreEnabled(request.company_id)) ? { companyId: request.company_id, customerId: request.customer_id,
     storeAccountId: request.store_account_id, businessRegistrationNumber, profileRequired,
-    publicOnboarding: !request.customer_id && Boolean(request.document_id), storeName: request.store_name || undefined, address: request.address || undefined } : null;
+    publicOnboarding: !request.customer_id && Boolean(request.document_id), storeName: request.store_name || undefined, address: request.address || undefined,
+    ...(expectedPhone ? { expectedPhone } : {}) } : null;
 }
 
 export async function resolveOrCreateStoreKakaoUser(input: {
