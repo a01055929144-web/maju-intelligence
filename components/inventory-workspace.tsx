@@ -272,21 +272,21 @@ export function InventoryMovementSource({ movement, companyId }: {
   companyId: string;
 }) {
   const { source_document_id: documentId, source_document_number_snapshot: documentNumber, reason } = movement;
-  if (!documentId || !documentNumber) return documentNumber || reason;
-  return <InventoryDocumentLink companyId={companyId} documentId={documentId} documentNumber={documentNumber} />;
+  if (!documentId) return documentNumber || reason;
+  return <InventoryDocumentLink companyId={companyId} documentId={documentId} documentNumber={documentNumber || undefined} />;
 }
 
 function InventoryDocumentLink({ companyId, documentId, documentNumber }: {
   companyId: string;
   documentId: string;
-  documentNumber: string;
+  documentNumber?: string;
 }) {
   return (
-    <Link className="font-semibold text-teal-700 underline" aria-label={`${documentNumber} 원전표 열기`} prefetch={false} href={{
+    <Link className="font-semibold text-teal-700 underline" aria-label={documentNumber ? `${documentNumber} 원전표 열기` : undefined} prefetch={false} href={{
       pathname: "/operations/documents",
       query: { documentId, ...(companyId ? { companyId } : {}) },
     }}>
-      {documentNumber}
+      {documentNumber || "원전표 열기"}
     </Link>
   );
 }
