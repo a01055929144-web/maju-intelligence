@@ -120,6 +120,28 @@ describe("inventory data access", () => {
     expect(path).toContain("document_date=gte.");
   });
 
+  it("finds resolved vouchers with no movement in the inventory issues queue", async () => {
+    const purchase = { id: "purchase-id", document_number: "SYN-P-01" };
+    const sale = { id: "sale-id", document_number: "SYN-S-01" };
+    supabaseRequest.mockImplementationOnce(async () => [purchase, sale])
+      .mockResolvedValueOnce([{ resolve_status: "ok", line_count: 1 }])
+      .mockResolvedValueOnce([{ resolve_status: "ok", line_count: 1 }])
+      .mockImplementationOnce(async (path: string) => {
+        expect(path).toContain("company_id=eq.company-1&source_document_id=eq.purchase-id");
+        return [];
+      })
+      .mockImplementationOnce(async (path: string) => {
+        expect(path).toContain("company_id=eq.company-1&source_document_id=eq.sale-id");
+        return [{ id: "sale-movement" }];
+      });
+
+    await expect(listInventoryIssues("company-1")).resolves.toEqual({
+      items: [{ ...purchase, resolveStatus: "pending_application", lineCount: 1 }],
+      hasMore: false,
+      nextPage: null,
+    });
+  });
+
   it("deletes a draft stocktake header when line insertion fails", async () => {
     supabaseRequest
       .mockResolvedValueOnce([{ id: "stocktake-1" }])
