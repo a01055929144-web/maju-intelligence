@@ -72,6 +72,7 @@ export function StoreOrderGridCard<T extends OrderTableProduct>({ line, quantity
     </div>
     <div className="mt-2 text-sm">
       <strong className="text-base">{!pricesVisible ? "배송일 가격 확인 필요" : line.isMarketPrice ? "시세 · 가격 미정" : price ? formatWon(price.inclusive) : "가격 문의"}</strong>
+      {pricesVisible && price && !line.isMarketPrice && line.priceEffectiveDate && <span className="ml-2 text-xs text-slate-600">적용일 {line.priceEffectiveDate.replaceAll("-", ".")}</span>}
       {pricesVisible && <span className="ml-2 text-xs text-slate-600">{line.taxType === "exempt" ? "면세" : line.priceIncludesTax ? "과세 · 부가세 포함" : "과세 · 부가세 별도"}</span>}
       {pricesVisible && price && !line.isMarketPrice && line.taxType === "taxable" && <p className="text-xs text-slate-600" data-testid="price-basis">{price.note}</p>}
       {line.isMarketPrice && <p className="text-xs text-amber-800">{marketNotice}{pricesVisible && line.recentDispatchPrice !== null && line.recentDispatchDate ? ` 최근 출고 ${line.recentDispatchDate.slice(5)} ${formatWon(line.recentDispatchPrice)} (참고)` : ""}</p>}

@@ -13,7 +13,7 @@ const won = formatWon;
 /** 표가 읽는 품목 칸만 적은 모양. 주문 화면의 Product가 그대로 들어온다. */
 export type OrderTableProduct = {
   key: string; productId: string; promotionId: string | null; name: string; brand: string; spec: string; unit: string;
-  salesPriceDirection?: SalesPriceDirection; badge: string; documentKind?: "sheet" | "quote"; taxType: "taxable" | "exempt"; unitPrice: number | null;
+  salesPriceDirection?: SalesPriceDirection; priceEffectiveDate?: string; badge: string; documentKind?: "sheet" | "quote"; taxType: "taxable" | "exempt"; unitPrice: number | null;
   priceIncludesTax: boolean; isMarketPrice: boolean; recentDispatchPrice: number | null; recentDispatchDate: string | null;
   productCutoff?: unknown;
 };
@@ -73,7 +73,7 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
     { key: "taxKind", label: "과세/면세", width: 80, priority: catalogMode || quantityStepperEnabled ? 2 : undefined, value: taxKindLabel },
     { key: "vatBasis", label: "부가세", width: 72, priority: catalogMode || quantityStepperEnabled ? 2 : undefined, value: vatBasisLabel },
     { key: "price", label: "단가", width: 110, align: "right", value: line => pricesVisible && line.unitPrice !== null ? view(line).inclusive : null,
-      render: line => !pricesVisible ? "확인 필요" : line.isMarketPrice ? <span title={marketNotice}>시가{line.recentDispatchPrice !== null && line.recentDispatchDate && <span className="block text-xs text-slate-500">최근 {line.recentDispatchDate.slice(5)} {won(line.recentDispatchPrice)}</span>}</span> : line.unitPrice === null ? "가격 문의" : <><span className="font-bold">{won(view(line).inclusive)}</span>{line.taxType === "taxable" && <span className="block text-xs text-slate-500">{line.priceIncludesTax ? "과세 · 부가세 포함" : "과세 · 부가세 별도"}</span>}{line.taxType === "taxable" &&<span className="block text-xs text-slate-500" data-testid="price-basis">{view(line).note}</span>}</> },
+      render: line => !pricesVisible ? "확인 필요" : line.isMarketPrice ? <span title={marketNotice}>시가{line.recentDispatchPrice !== null && line.recentDispatchDate && <span className="block text-xs text-slate-500">최근 {line.recentDispatchDate.slice(5)} {won(line.recentDispatchPrice)}</span>}</span> : line.unitPrice === null ? "가격 문의" : <><span className="font-bold">{won(view(line).inclusive)}</span>{line.priceEffectiveDate && <span className="block text-xs text-slate-500">적용일 {line.priceEffectiveDate.replaceAll("-", ".")}</span>}{line.taxType === "taxable" && <span className="block text-xs text-slate-500">{line.priceIncludesTax ? "과세 · 부가세 포함" : "과세 · 부가세 별도"}</span>}{line.taxType === "taxable" &&<span className="block text-xs text-slate-500" data-testid="price-basis">{view(line).note}</span>}</> },
     { key: "quantity", label: "수량", width: quantityStepperEnabled ? 180 : 95, align: "right", value: qty, total: true,
       editor: { type: "number", ariaLabel: line => `${line.name} 수량`, min: 0, max: 100000, validate: hasOrderQuantityPrecision,
         invalidMessage: "수량은 소수 셋째 자리까지 입력해 주세요.", onChange: onQuantity, disabled: () => busy, live: true, stepper: quantityStepperEnabled } },
