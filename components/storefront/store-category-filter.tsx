@@ -5,10 +5,10 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { buildFolderTree } from "@/domains/pricing/category-tree";
 import { isUnder, splitCategory } from "@/domains/pricing/product-category";
 
-export function storeCategoryMatches(path: string, selected: string) {
+export function storeCategoryMatches(path: string | undefined, selected: string) {
   if (selected === "전체") return true;
-  if (selected === "미분류") return splitCategory(path).length === 0;
-  return isUnder(path, selected);
+  if (selected === "미분류") return splitCategory(path ?? "").length === 0;
+  return isUnder(path ?? "", selected);
 }
 
 export function StoreCategoryFilter({ categories, selected, onSelect }: {

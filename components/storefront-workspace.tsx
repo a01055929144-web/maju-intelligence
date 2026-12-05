@@ -454,7 +454,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     const submittedAt = recentOrderAt.get(line.productId);
     return submittedAt ? kstDay(submittedAt) : null;
   };
-  const categoryPaths = store?.lines.map((line) => line.category) ?? [];
+  const categoryPaths = store?.lines.map((line) => line.category ?? "") ?? [];
   const hasPriceDirections = pricesReady && Boolean(store?.priceAvailable && store.lines.some(line => publicSalesPriceDirection(line.salesPriceDirection)));
   const changedPrices = hasPriceDirections ? store?.lines.filter((line) => !preferences.get(line.productId)?.isHidden &&
     (line.salesPriceDirection === "up" || line.salesPriceDirection === "down")) ?? [] : [];

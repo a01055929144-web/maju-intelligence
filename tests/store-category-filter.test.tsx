@@ -7,6 +7,7 @@ it("matches every descendant under the selected category path", () => {
   expect(storeCategoryMatches("농산 > 채소류 > 엽채류", "농산 > 채소류")).toBe(true);
   expect(storeCategoryMatches("축산 > 소고기", "농산")).toBe(false);
   expect(storeCategoryMatches("", "미분류")).toBe(true);
+  expect(storeCategoryMatches(undefined, "전체")).toBe(true);
 });
 
 it("renders only stored paths and keeps the large category contract", () => {
