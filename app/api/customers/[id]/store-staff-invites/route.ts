@@ -13,8 +13,9 @@ async function authorize(id: string) {
   if (!session) return { error: NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 }) };
   if (!uuid.test(id) || !customerStaffInviteEnabled(session.companyId))
     return { error: NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 }) };
+  const assignment = getCustomerAssignmentKeys(session, { forceScope: session.workspaceRole === "manager" });
   if (!session.companyMemberId || !["owner", "manager"].includes(session.workspaceRole) ||
-    !(await canAccessAssignedCustomer(session.companyId, id, getCustomerAssignmentKeys(session))))
+    !(await canAccessAssignedCustomer(session.companyId, id, assignment)))
     return { error: NextResponse.json({ message: "직원을 초대할 권한이 없습니다." }, { status: 403 }) };
   return { session };
 }

@@ -31,9 +31,10 @@ export async function createCustomerStaffInvite(input: { companyId: string; cust
   if (!phone || !displayName || displayName.length > 100) return null;
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  await supabaseRequest("store_customer_staff_invites", { method: "POST", headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ company_id: input.companyId, customer_id: input.customerId, display_name: displayName,
-      phone, prepared_by_company_member_id: input.actorMemberId, invite_token_hash: hashToken(token), expires_at: expiresAt }) });
+  await supabaseRequest("rpc/prepare_store_customer_staff_invite_v1", { method: "POST",
+    body: JSON.stringify({ p_company_id: input.companyId, p_customer_id: input.customerId,
+      p_prepared_by_company_member_id: input.actorMemberId, p_display_name: displayName,
+      p_phone: phone, p_invite_token_hash: hashToken(token), p_expires_at: expiresAt }) });
   return { token, expiresAt };
 }
 

@@ -8,5 +8,6 @@ do $$ begin
   end if;
 end $$;
 drop function public.accept_store_customer_staff_invite_v1(text, uuid, text);
+drop function public.prepare_store_customer_staff_invite_v1(uuid, uuid, uuid, text, text, text, timestamptz);
 drop table public.store_customer_staff_invites;
 commit;

@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ session: vi.fn(), access: vi.fn(), enabled: vi.fn(), list: vi.fn(), create: vi.fn(), cancel: vi.fn(), origin: vi.fn() }));
-vi.mock("@/lib/auth", () => ({ getCustomerSession: mocks.session, getCustomerAssignmentKeys: () => [] }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), assignment: vi.fn(), access: vi.fn(), enabled: vi.fn(), list: vi.fn(), create: vi.fn(), cancel: vi.fn(), origin: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ getCustomerSession: mocks.session, getCustomerAssignmentKeys: mocks.assignment }));
 vi.mock("@/lib/store", () => ({ canAccessAssignedCustomer: mocks.access }));
 vi.mock("@/lib/store/07-store-customer-staff-invite", () => ({ customerStaffInviteEnabled: mocks.enabled,
   listCustomerStaffInvites: mocks.list, createCustomerStaffInvite: mocks.create, cancelCustomerStaffInvite: mocks.cancel }));
@@ -18,6 +18,7 @@ const request = (method: string, body?: unknown, origin = "https://store.test") 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.session.mockResolvedValue({ companyId, companyMemberId: "actor", workspaceRole: "manager" });
+  mocks.assignment.mockReturnValue({ staffMemberId: "actor", legacyManagerKeys: [], legacyTerritoryKeys: [] });
   mocks.access.mockResolvedValue(true); mocks.enabled.mockReturnValue(true);
   mocks.origin.mockReturnValue("https://store.test");
 });
@@ -29,6 +30,8 @@ describe("company staff preregistration route", () => {
     expect((await GET(request("GET"), params)).status).toBe(404);
     mocks.enabled.mockReturnValue(true); mocks.access.mockResolvedValue(false);
     expect((await GET(request("GET"), params)).status).toBe(403);
+    expect(mocks.assignment).toHaveBeenCalledWith(expect.objectContaining({ workspaceRole: "manager" }), { forceScope: true });
+    expect(mocks.access).toHaveBeenCalledWith(companyId, customerId, expect.objectContaining({ staffMemberId: "actor" }));
     expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.list).not.toHaveBeenCalled();
   });

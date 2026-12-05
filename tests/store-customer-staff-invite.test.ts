@@ -25,10 +25,11 @@ describe("customer preregistered store staff", () => {
     expect(mocks.db).not.toHaveBeenCalled();
     mocks.db.mockResolvedValue(undefined);
     const invite = await createCustomerStaffInvite({ companyId, customerId, actorMemberId: "actor", displayName: " 직원 ", phone: "010-1234-5678" });
+    expect(mocks.db.mock.calls[0][0]).toBe("rpc/prepare_store_customer_staff_invite_v1");
     const body = JSON.parse(mocks.db.mock.calls[0][1].body);
     expect(invite?.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(body).toMatchObject({ company_id: companyId, customer_id: customerId, display_name: "직원", phone: "01012345678" });
-    expect(body.invite_token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(body).toMatchObject({ p_company_id: companyId, p_customer_id: customerId, p_display_name: "직원", p_phone: "01012345678" });
+    expect(body.p_invite_token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(body)).not.toContain(invite?.token);
   });
 
