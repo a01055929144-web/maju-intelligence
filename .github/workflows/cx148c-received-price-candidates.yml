@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'docs/sql-drafts/2026-11-27-CX-148c-*'
+      - 'docs/sql-drafts/2026-12-04-CX-148c-promotion-badge*'
       - '.github/workflows/cx148c-received-price-candidates.yml'
   workflow_dispatch:
 permissions:
@@ -29,3 +30,5 @@ jobs:
         run: |
           createdb cx148c_disposable_test
           psql -X --dbname=cx148c_disposable_test --set=ON_ERROR_STOP=1 --file=docs/sql-drafts/2026-11-27-CX-148c-received-price-candidates.pg17.test.sql
+          createdb cx148c_badge_disposable_test
+          psql -X --dbname=cx148c_badge_disposable_test --set=ON_ERROR_STOP=1 --file=docs/sql-drafts/2026-12-04-CX-148c-promotion-badge.pg17.test.sql
