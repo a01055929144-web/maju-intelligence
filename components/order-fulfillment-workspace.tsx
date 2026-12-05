@@ -37,7 +37,7 @@ export function OrderFulfillmentWorkspace({ companyId, canDispatch = true, previ
   const summary = useMemo(() => aggregateFulfillment(items || []), [items]);
   const appOrderIds = useMemo(() => Array.from(new Set((items || []).filter((line) => line.source === "app").map((line) => line.orderId))), [items]);
   const suppliers = useMemo(() => Array.from(new Set((items || []).filter((line) => line.mode !== "inventory").map((line) => line.supplier))).sort((a, b) => a.localeCompare(b, "ko")), [items]);
-  const supplierName = supplier || suppliers[0] || "";
+  const supplierName = suppliers.includes(supplier) ? supplier : suppliers[0] || "";
   const supplierLines = useMemo(() => aggregateSupplierOrder(items || [], supplierName), [items, supplierName]);
 
   async function dispatchAll() {
