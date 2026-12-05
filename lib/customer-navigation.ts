@@ -18,6 +18,7 @@ const MENU_PERMISSIONS: Readonly<Record<string, RolePermissionKey | readonly Rol
   "/revenue/pricing": "cost_prices",
   "/revenue/pricing/catalog": "quotes_prices",
   "/revenue/pricing/documents": "quotes_prices",
+  "/revenue/pricing/promotions": "quotes_prices",
   "/revenue/pricing/documents?tab=profile": "quotes_prices",
   "/orders": "orders_fulfillment",
   "/revenue/pricing/links": "orders_fulfillment",
@@ -136,8 +137,11 @@ const pricingNavigationGroup: CustomerNavigationGroup = {
   label: "판매",
   items: [
     { active: "revenue", description: "엑셀과 직접 입력으로 매입가 변경", href: "/revenue/pricing", icon: BarChart3, label: "매입가 업로드", workspaceRoles: ["owner", "manager"] },
-    { active: "revenue", description: "카탈로그·행사·임박·매장 가격", href: "/revenue/pricing/catalog", icon: BarChart3, label: "가격 관리", workspaceRoles: ["owner", "manager"] },
-    { active: "revenue", description: "견적서와 단가표 문서", href: "/revenue/pricing/documents", icon: FileSpreadsheet, label: "견적서·단가표", workspaceRoles: ["owner", "manager", "sales"] },
+    { active: "revenue", children: [
+      { active: "revenue", description: "기본 판매가와 상품 카탈로그", href: "/revenue/pricing/catalog", icon: BarChart3, label: "판매가·카탈로그", workspaceRoles: ["owner", "manager"] },
+      { active: "revenue", description: "견적서와 단가표 문서", href: "/revenue/pricing/documents", icon: FileSpreadsheet, label: "견적서·단가표", workspaceRoles: ["owner", "manager", "sales"] },
+      { active: "revenue", description: "행사와 임박 판매가", href: "/revenue/pricing/promotions", icon: BarChart3, label: "행사·임박", workspaceRoles: ["owner", "manager", "sales"] },
+    ], description: "판매가·문서·행사 관리", href: "/revenue/pricing/catalog", icon: BarChart3, label: "가격 관리", workspaceRoles: ["owner", "manager", "sales"] },
     { active: "revenue", description: "로고·회사명·연락처·하단 문구", href: "/revenue/pricing/documents?tab=profile", icon: Settings, label: "인쇄 기본값", workspaceRoles: ["owner", "manager"] }
   ]
 };
@@ -176,9 +180,10 @@ export function getCustomerNavigationGroups(includeHoldModules = false, workspac
     })).filter((group) => group.items.length > 0);
   }
   if (!workspaceRole) return groups;
+  const roleAllowed = (item: CustomerNavigationItem) => !item.workspaceRoles || item.workspaceRoles.includes(workspaceRole);
   return groups.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.workspaceRoles || item.workspaceRoles.includes(workspaceRole))
+    items: group.items.filter(roleAllowed).map((item) => item.children ? { ...item, children: item.children.filter(roleAllowed) } : item).filter((item) => !item.children || item.children.length > 0)
   })).filter((group) => group.items.length > 0);
 }
 
