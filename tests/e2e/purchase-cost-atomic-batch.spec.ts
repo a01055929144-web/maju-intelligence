@@ -766,7 +766,8 @@ for (const width of [1440, 390]) test(`Stage A mixed file preserves all transact
   await expect(nav.getByRole("button", { name: "인하 1", exact: true })).toBeVisible();
   // CC-72: 기존 상품과 이름이 비슷한 새 상품(합성 상품 5)은 줄마다 "새 상품 맞음"을 골라야 저장된다.
   await expect(page.getByRole("button", { name: /^③ 저장/ })).toBeDisabled();
-  await nav.getByRole("button", { name: /^신규/ }).click();
+  await page.getByRole("button", { name: "새 상품/확인 필요 1개 검토", exact: true }).click();
+  await expect(nav.getByRole("button", { name: /^신규/ })).toHaveAttribute("aria-pressed", "true");
   const notDuplicate = page.getByRole("button", { name: "새 상품 맞음" });
   while (await notDuplicate.count()) await notDuplicate.first().click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
