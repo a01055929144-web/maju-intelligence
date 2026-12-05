@@ -43,6 +43,10 @@ export function toPublicStorefront(store: Storefront) {
       brand: line.brand,
       spec: line.spec,
       ...(publicSalesPriceDirection(line.salesPriceDirection) ? { salesPriceDirection: publicSalesPriceDirection(line.salesPriceDirection) } : {}),
+      ...(publicSalesPriceDirection(line.salesPriceDirection) && typeof line.previousUnitPrice === "number" && Number.isSafeInteger(line.previousUnitPrice) && line.previousUnitPrice >= 0
+        ? { previousUnitPrice: line.previousUnitPrice } : {}),
+      ...(typeof line.priceEffectiveDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(line.priceEffectiveDate)
+        ? { priceEffectiveDate: line.priceEffectiveDate } : {}),
       unit: line.unit,
       badge: line.badge,
       ...(store.documentKind ? { documentKind: store.documentKind } : {}),

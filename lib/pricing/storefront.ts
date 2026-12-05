@@ -43,6 +43,7 @@ type Customer = {
   delivery_territory_id: string | null;
 };
 type Agreement = {
+  effective_from: string;
   product_catalog_id: string;
   sales_unit: string;
   unit_price: number;
@@ -316,7 +317,7 @@ export async function readStorefront(
         path(
           "customer_price_agreements",
           company,
-          `&customer_id=eq.${link.customer_id}&product_catalog_id=in.(${productIds.join(",")})&status=eq.active&effective_from=lte.${priceDate}&or=(effective_until.is.null,effective_until.gte.${priceDate})&select=product_catalog_id,sales_unit,unit_price,tax_type,price_includes_tax&order=effective_from.desc,id.desc`,
+          `&customer_id=eq.${link.customer_id}&product_catalog_id=in.(${productIds.join(",")})&status=eq.active&effective_from=lte.${priceDate}&or=(effective_until.is.null,effective_until.gte.${priceDate})&select=product_catalog_id,sales_unit,unit_price,tax_type,price_includes_tax,effective_from&order=effective_from.desc,id.desc`,
         ),
       )
     : [];
@@ -338,6 +339,7 @@ export async function readStorefront(
     documentVersionId: version.id,
     version: version.version,
     publishedAt: version.published_at,
+    ...(priceDirections.previousPublishedAt ? { previousPricePublishedAt: priceDirections.previousPublishedAt } : {}),
     title: version.content.title,
     companyName: version.content.companyName,
     footer: version.content.footer,
@@ -384,6 +386,8 @@ export async function readStorefront(
           brand: line.brand,
           spec: line.spec,
           salesPriceDirection: !matchingContract && !market ? priceDirections.get(publishedPriceKey(line)) ?? null : null,
+          previousUnitPrice: !matchingContract && !market ? priceDirections.previousPrices?.get(publishedPriceKey(line)) ?? null : null,
+          ...(matchingContract ? { priceEffectiveDate: matchingContract.effective_from } : {}),
           unit: line.unit,
           badge: line.badge,
           startsOn: line.startsOn,

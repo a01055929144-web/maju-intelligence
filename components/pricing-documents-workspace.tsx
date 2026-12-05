@@ -1362,6 +1362,7 @@ export function PricingDocumentsWorkspace({
           autoPrint={autoPrint}
           fontScale={fontScale}
           version={preview}
+          previousVersion={versions.find(item => item.documentId === preview.documentId && item.version === preview.version - 1) ?? null}
           companyId={companyId}
             canManageLinks={manager && storeLinksEnabled && !leadContext}
             publicSharingAvailable={publicSharingAvailable && !leadContext}

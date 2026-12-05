@@ -14,6 +14,7 @@ import { Button } from "./ui/button";
 import { SearchInput } from "./ui/search-input";
 import { BottomActionBar, MobileListRow, MoneyText } from "./ui/mobile";
 import { EmptyState } from "./ui/state";
+import { PriceDirectionMark } from "./price-direction-mark";
 
 type OrderEntry = { available: boolean; companyName: string; title: string; version: number; message?: string; member?: boolean; shopping?: boolean; cartScope?: string; itemKeys?: Array<string | null> };
 type Inquiry = { status: "available"; phone: string; label: string } | { status: "not_configured" | "unavailable" };
@@ -256,7 +257,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
                 line.badge && line.endsOn && line.endsOn !== safeDocument.validUntil ? `${line.endsOn}까지` : "",
                 line.badge && line.remaining != null ? `남은 ${line.remaining}` : "",
               ].filter(Boolean).join(" · ")}</span>
-            </>} trailing={line.price === null ? undefined : <MoneyText value={line.price} />} />
+            </>} trailing={line.price === null ? undefined : <><MoneyText value={line.price} /><PriceDirectionMark direction={line.salesPriceDirection} /></>} />
           </li>
         ))}</ul> : <EmptyState bare className="p-4" message={keyword ? "검색에 맞는 품목이 없습니다." : "표시 가능한 품목이 없습니다."} />}
       </section>}

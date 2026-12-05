@@ -15,6 +15,7 @@ import { documentSharePreview } from "../../domains/pricing/industry-basket";
 import { documentShareBrandingEnabled } from "./document-share-branding-feature";
 import { documentExtensionServerEnabled } from "./document-extension-server";
 import { isFeatureEnabled } from "../feature-flags";
+import { readPublishedPriceDirections } from "./storefront-price-direction";
 
 type ShareRow = {
   id: string; company_id: string; document_id: string; document_version_id: string; lead_id: string | null;
@@ -305,7 +306,12 @@ async function resolvePublicDocument(token: string, requester: string) {
   }
   const liveVersion = withLivePromotions(version, promotions);
   const day = koreaDay();
-  const output = publicDocumentOutput(liveVersion, day);
+  const directions = await readPublishedPriceDirections(row.company_id, true, {
+    document_id: version.documentId,
+    version: version.version,
+    content: version.content,
+  });
+  const output = publicDocumentOutput(liveVersion, day, directions);
   const items = publicDocumentShoppingEnabled(row.company_id) && row.lead_id === null
     ? visibleDocumentLines(liveVersion, day).visible.map((line, index) =>
       isId(line.productId) && output.lines[index].price !== null ? {
