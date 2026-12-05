@@ -13,6 +13,9 @@ const sourceLabel = { app: "앱 주문", excel: "이카운트 엑셀" } as const
 type FulfillmentOverview = { deliveryDate: string; confirmedCount: number; needsConfirmationCount: number };
 
 function download(dataUrl: string, filename: string) { const anchor = document.createElement("a"); anchor.href = dataUrl; anchor.download = filename; anchor.click(); }
+export function fulfillmentImageFilename(deliveryDate: string, label: string, supplier = "") {
+  return `${deliveryDate}-${label}${supplier ? `-${supplier}` : ""}.png`.replace(/[\\/:*?"<>|]/g, "-");
+}
 
 export function OrderFulfillmentWorkspace({ companyId, canDispatch = true, preview = false }: { companyId: string; canDispatch?: boolean; preview?: boolean }) {
   const [deliveryDate, setDeliveryDate] = useState("");
@@ -59,7 +62,7 @@ export function OrderFulfillmentWorkspace({ companyId, canDispatch = true, previ
 
   async function saveImage() {
     if (!paperRef.current) return;
-    try { const { toPng } = await import("html-to-image"); download(await toPng(paperRef.current, { backgroundColor: "#ffffff", pixelRatio: 2 }), `${deliveryDate}-${labels[view]}.png`); }
+    try { const { toPng } = await import("html-to-image"); download(await toPng(paperRef.current, { backgroundColor: "#ffffff", pixelRatio: 2 }), fulfillmentImageFilename(deliveryDate, labels[view], view === "supplier" ? supplierName : "")); }
     catch { setError("이미지를 만들지 못했습니다. PDF·인쇄를 사용해 주세요."); }
   }
 
