@@ -148,6 +148,18 @@ export async function saveUnitConversion(companyId: string, input: { id?: string
 export async function getDocumentInventoryStatus(companyId: string, documentId: string) {
   return rpc<Array<{ resolve_status: string; line_count: number }>>("inventory_document_status", { p_company_id: companyId, p_document_id: documentId });
 }
+export async function getRecordedDocumentInventoryStatus(companyId: string, documentId: string) {
+  const status = await getDocumentInventoryStatus(companyId, documentId);
+  if (!status.some((entry) => entry.resolve_status === "ok")) return status;
+
+  const movements = await supabaseRequest<Array<{ id: string }>>(
+    `inventory_movements?select=id&company_id=eq.${enc(companyId)}&source_document_id=eq.${enc(documentId)}&limit=1`,
+  );
+  return movements.length ? status : status.map((entry) => entry.resolve_status === "ok"
+    ? { ...entry, resolve_status: "pending_application" }
+    : entry);
+}
+
 export async function reapplyDocumentInventory(companyId: string, documentId: string, actorName: string) {
   await rpc("reapply_inventory_for_document", { p_company_id: companyId, p_document_id: documentId, p_actor_name: actorName });
   return getDocumentInventoryStatus(companyId, documentId);
@@ -168,7 +180,7 @@ export async function listInventoryIssues(companyId: string, page = 0) {
     `business_documents?select=id,document_number,document_date,partner_name_snapshot&company_id=eq.${enc(companyId)}&status=eq.confirmed&document_date=gte.${enc(since.toISOString().slice(0, 10))}&order=document_date.desc,id.desc&limit=${ISSUE_PAGE_SIZE + 1}&offset=${offset}`,
   );
   const hasMore = documents.length > ISSUE_PAGE_SIZE; const pageDocuments = documents.slice(0, ISSUE_PAGE_SIZE);
-  const statuses = await mapWithConcurrency(pageDocuments, 5, async (document) => ({ document, status: await getDocumentInventoryStatus(companyId, document.id) }));
+  const statuses = await mapWithConcurrency(pageDocuments, 5, async (document) => ({ document, status: await getRecordedDocumentInventoryStatus(companyId, document.id) }));
   return {
     items: statuses.flatMap(({ document, status }) => status.filter((entry) => entry.resolve_status !== "ok").map((entry) => ({ ...document, resolveStatus: entry.resolve_status, lineCount: Number(entry.line_count) }))),
     hasMore, nextPage: hasMore ? page + 1 : null,
