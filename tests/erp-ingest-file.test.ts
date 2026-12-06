@@ -21,6 +21,30 @@ describe("ingestErpFile", () => {
     const deps = { claim: vi.fn(), runSales: vi.fn(), runPurchase: vi.fn(), complete: vi.fn(), fail: vi.fn() };
     await expect(ingestErpFile({ ...input, expectedKind: "purchase" }, deps)).rejects.toThrow("erp_file_kind_mismatch");
   });
+  it.each([
+    ["sales", "판매조회"],
+    ["purchase", "구매현황내역"],
+  ] as const)("does not reopen an already processed %s file when completing history fails", async (kind, name) => {
+    const result = { rowCount: 1, reviewCount: 0, targetDates: ["2026-12-02"] };
+    const runSales = vi.fn().mockResolvedValue(result);
+    const runPurchase = vi.fn().mockResolvedValue(result);
+    const deps = {
+      claim: vi.fn()
+        .mockResolvedValueOnce({ id: "run-1", claimed: true })
+        .mockResolvedValueOnce({ id: "run-1", claimed: false }),
+      runSales,
+      runPurchase,
+      complete: vi.fn().mockRejectedValue(new Error("history unavailable")),
+      fail: vi.fn(),
+    };
+    const workbook = { ...input, sheets: [{ name, rows: [] }] };
+
+    await expect(ingestErpFile(workbook, deps)).rejects.toThrow("history unavailable");
+    await expect(ingestErpFile(workbook, deps)).resolves.toMatchObject({ status: "skipped", executionId: "run-1" });
+    expect(deps.fail).not.toHaveBeenCalled();
+    expect(kind === "sales" ? runSales : runPurchase).toHaveBeenCalledOnce();
+  });
+
   it("marks a claimed execution failed so a later claim may retry", async () => {
     const deps = { claim: vi.fn().mockResolvedValue({ id: "run-1", claimed: true }), runSales: vi.fn().mockRejectedValue(new Error("failed")), runPurchase: vi.fn(), complete: vi.fn(), fail: vi.fn() };
     await expect(ingestErpFile(input, deps)).rejects.toThrow("failed");
