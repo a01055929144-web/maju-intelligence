@@ -19,13 +19,13 @@ const won = (value: number) => value.toLocaleString("ko-KR");
 const subject = (name: string) => { const code = name.trim().charCodeAt(name.trim().length - 1) - 0xac00; return code >= 0 && code % 28 !== 0 ? "이" : "가"; };
 const CHIP = "h-9 shrink-0 rounded-full px-3.5 text-[13px]";
 
-export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title, phone, lines, cart, busy, pricesVisible, subtotal, total, estimate, count, policy, deliveryDate, today, onChange, onConfirm }: {
+export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title, phone, lines, cart, busy, pricesVisible, subtotal, total, estimate, count, policy, deliveryDate, today, onChange, onConfirm, step = 0 }: {
   companyName: string; title: string; phone?: string | null;
   lines: readonly L[]; cart: Readonly<Record<string, number>>;
   busy: boolean; pricesVisible: boolean;
   subtotal: number; total: number; estimate: boolean; count: number;
   policy: DeliveryPolicy; deliveryDate: string; today: string;
-  onChange: (line: L, delta: number) => void; onConfirm: () => void;
+  onChange: (line: L, delta: number) => void; onConfirm: () => void; step?: 0 | 1;
 }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("전체");
@@ -47,9 +47,9 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
           <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="20"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg></a> : null}
       </div>
       <ol aria-label="주문 단계" className="grid grid-cols-3 gap-1.5">
-        {["품목 고르기", "담은 것 확인", "카카오로 주문"].map((label, index) => <li aria-current={index === 0 ? "step" : undefined} className="flex flex-col gap-1.5" key={label}>
-          <span className={`h-1 rounded ${index === 0 ? "bg-teal-700" : "bg-slate-300"}`} />
-          <span className={`text-[11px] ${index === 0 ? "font-bold text-teal-700" : "font-medium text-slate-600"}`}>{index + 1} {label}</span>
+        {["품목 고르기", "담은 것 확인", "카카오로 주문"].map((label, index) => <li aria-current={index === step ? "step" : undefined} className="flex flex-col gap-1.5" key={label}>
+          <span className={`h-1 rounded ${index <= step ? "bg-teal-700" : "bg-slate-300"}`} />
+          <span className={`text-[11px] ${index <= step ? "font-bold text-teal-700" : "font-medium text-slate-600"}`}>{index + 1} {label}</span>
         </li>)}
       </ol>
       <label className="flex h-11 items-center gap-2 rounded-xl bg-slate-100 px-3">

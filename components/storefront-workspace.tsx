@@ -43,6 +43,7 @@ import { LineRequestField } from "./storefront/line-request-field";
 import { StoreFixedBoardOrderList } from "./storefront/store-fixed-board-order-list";
 import { StoreCategoryFilter, storeCategoryMatches } from "./storefront/store-category-filter";
 import { FirstOrderPicker } from "./storefront/first-order/first-order-picker";
+import { CartSheet } from "./storefront/first-order/cart-sheet";
 
 type Product = { key: string; productId: string; promotionId: string | null;
   name: string; category: string; brand: string; spec: string; unit: string;
@@ -201,6 +202,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const [completedOrder, setCompletedOrder] = useState<{ id: string; deliveryDate: string; total: number; merged?: MergeInfo } | null>(null);
   const [deliveryOrderId, setDeliveryOrderId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [firstOrderSheet, setFirstOrderSheet] = useState(false);
   const [deliverySheet, setDeliverySheet] = useState(false);
   const tableView = desktop && orderView === "table";
   // CC-36a: "받은 단가표 | 전체 상품"(전체 상품이 열려 있는 매장만). 마지막에 쓴 쪽을 기억한다.
@@ -799,7 +801,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <button key={item} className={`min-h-14 ${tab === item ? "font-semibold text-blue-700" : "text-slate-600"}`}
           onClick={() => navigateTab(item)}>{["홈", "주문", "내역", "데이터", "내 정보"][index]}</button>)}</nav>}
       {!(legacyMobileOrder && cartOpen) && messagePanel}
-      {!loading && !loadError && data?.memberLogin && <section className="mx-4 mt-3 flex flex-wrap items-center gap-2 md:mx-6" aria-label="주문 구성원 로그인">
+      {!loading && !loadError && data?.memberLogin && !firstOrderV2 && <section className="mx-4 mt-3 flex flex-wrap items-center gap-2 md:mx-6" aria-label="주문 구성원 로그인">
         <StoreKakaoLoginPanel access={data.memberLogin} compact newWindow />
         <Button variant="outline" className="min-h-[44px]" disabled={busy} onClick={() => void load(deliveryDate || undefined).catch(() => undefined)}>로그인 상태 다시 확인</Button>
         {infoMissing.length > 0 ? <p className="w-full text-xs text-amber-800">로그인 후 배송 정보 입력: {infoMissing.map(item => item.label).join(", ")}</p> : null}
@@ -864,7 +866,13 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     </section>}
     {firstOrderV2 && <FirstOrderPicker companyName={store.companyName} title={store.title} phone={store.companyPhone} lines={store.lines.filter(line => !preferences.get(line.productId)?.isHidden || (cart[line.key] ?? 0) > 0)} cart={cart}
       busy={busy} pricesVisible={pricesVisible} subtotal={summary?.knownSubtotal ?? 0} total={summary?.knownTotal ?? 0} estimate={(summary?.marketCount ?? 0) > 0} count={selected.reduce((sum, line) => sum + (cart[line.key] ?? 0), 0)}
-      policy={store.policy} deliveryDate={deliveryDate} today={today} onChange={changeQuantity} onConfirm={() => setCheckoutStep("cart")} />}
+      policy={store.policy} deliveryDate={deliveryDate} today={today} onChange={changeQuantity} onConfirm={() => setFirstOrderSheet(true)} step={firstOrderSheet ? 1 : 0} />}
+    {firstOrderV2 && firstOrderSheet && selected.length > 0 && <CartSheet busy={busy} canSend={data?.memberLogin ? store.canOrder && Boolean(summary?.canSubmit) : !submitBlocked} error={message} estimate={(summary?.marketCount ?? 0) > 0}
+      lines={selected.map(line => ({ key: line.key, name: line.name, quantity: cart[line.key], sum: !pricesVisible ? "가격 확인 필요" : line.isMarketPrice || line.unitPrice === null ? "시가" : `${won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}` }))}
+      login={data?.memberLogin ?? null} total={won(summary?.knownTotal ?? 0).replace(/원$/, "")} onClose={() => setFirstOrderSheet(false)} onSend={() => void submit()}
+      requests={data?.lineRequestsEnabled && !editing ? { values: lineMemos, onChange: (key, next) => setLineMemos(current => ({ ...current, [key]: next })) } : undefined}
+      // 로그인하면 장바구니 보관 키가 매장 계정 기준으로 바뀌므로, 같은 값을 그 키에도 저장해 담은 것을 이어 간다.
+      onBeforeLogin={() => { const login = data?.memberLogin; if (login?.companyId && login.storeAccountId) try { localStorage.setItem(`maju:store-cart:${login.companyId}:${login.storeAccountId}`, JSON.stringify(cart)); } catch { /* 저장소 없음 */ } }} />}
     {tab === "order" && !showCatalog && !firstOrderV2 && ((!mobileOrder && !(data?.mobileOrderPages && desktop)) || checkoutStep === "order") && <section className="grid gap-5 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-4">
       {receivedEmpty && !catalogQuery ? <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="received-empty-notice" role="status">받은 단가표가 {deliveryDate ? monthDayLabel(deliveryDate) : "이 배송일"}에는 없습니다 — 전체 상품을 보여 드립니다. 받은 단가표 품목만 보려면 [받은 단가표]를 눌러 주세요.</p> : null}
@@ -1036,7 +1044,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <p>주문번호 {completedOrder.id || "주문 내역에서 확인"}</p>
       <p>배송일 {completedOrder.deliveryDate} · 합계 {won(completedOrder.total)}</p>
       <Button className="min-h-12 w-full" onClick={() => { setDeliveryOrderId(completedOrder.id); setTab("history"); }} type="button">배송 현황 보기</Button>
-      <Button className="min-h-12 w-full" onClick={() => { setCompletedOrder(null); setCheckoutStep("order"); }} type="button" variant="outline">계속 주문</Button>
+      <Button className="min-h-12 w-full" onClick={() => { setCompletedOrder(null); setFirstOrderSheet(false); setCheckoutStep("order"); }} type="button" variant="outline">계속 주문</Button>
     </section>}
     {tab === "history" && <section className="space-y-3 p-4 md:p-6"><h2 className="font-semibold">주문 내역</h2>
       {deliveryOrderId && (() => {
