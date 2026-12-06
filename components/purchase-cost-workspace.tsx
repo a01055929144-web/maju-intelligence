@@ -601,13 +601,14 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       }
       const raw = items.map((row) => {
         const known = sourceUnits.get(identity(row));
-        const unit = row.rawName ? row.fileUnit : row.unit;
+        const unit = row.unit || (known?.size === 1 ? Array.from(known)[0] : "");
         const tax = catalogTaxEvidence(row.taxType!);
-        return { 상품명: row.rawName || row.name, 규격: row.rawName ? row.fileSpec : row.spec,
-          단위: unit || (known?.size === 1 ? Array.from(known)[0] : ""), 매입가: row.cost, 기본코드: row.code, 일자: row.purchaseDate, 수량: row.quantity ?? "",
+        return { 상품명: row.name, 규격: row.spec,
+          단위: unit, 매입가: row.cost, 기본코드: row.code, 일자: row.purchaseDate, 수량: row.quantity ?? "",
           공급가액: tax.supplyAmount, 부가세: tax.vat };
       });
       const preview = buildCatalogPreview(raw, catalogMapping, supplierName);
+      if (!preview.products.length) throw new Error("반품 행만으로 새 상품을 만들지 않습니다. 기존 상품에 연결하거나 정상 매입 행을 함께 확인해 주세요.");
       const response = await fetch("/api/product-catalog/imports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "save-import", companyId, fileName: fileName || "매입가 반영", supplierName, mapping: catalogMapping, products: preview.products, excludedCount: preview.excludedCount, warnings: preview.warnings }) });
       const saved = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(saved.message || "새 상품 등록에 실패했습니다.");
@@ -617,7 +618,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       const published = new Set<string>();
       const publishMappings = () => {
         items.forEach((row, index) => {
-          const fingerprint = buildCatalogPreview([raw[index]], catalogMapping, supplierName).products[0]?.sourceFingerprint;
+          const fingerprint = buildCatalogPreview([{ ...raw[index], 수량: Math.abs(Number(raw[index].수량)) || 1 }], catalogMapping, supplierName).products[0]?.sourceFingerprint;
           const supplierId = fingerprint ? sourceIds.get(fingerprint) : undefined;
           const productId = supplierId ? mapped.get(supplierId) : undefined;
           const key = JSON.stringify([row.rawName, row.fileSpec, row.fileUnit, row.code, row.supplier]);
@@ -813,10 +814,8 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         const target = undatedTargets.find(item => item.productId === row.productId && item.date === row.priceDate);
         return replaceUndatedCurrent && row.priceSelected && target ? { ...row, replaceUndatedCurrent: true, expectedPurchasePrice: target.previous } : row;
       });
-      // 반품(음수 수량) 행은 매입 기록 제약(quantity >= 0)에 걸려 전체 저장이 실패한다. 저장에서 빼고 몇 행인지 알린다.
-      const returnRows = allRows.filter(row => typeof row.quantity === "number" && row.quantity < 0);
-      const rows = allRows.filter(row => !(typeof row.quantity === "number" && row.quantity < 0));
-      if (!rows.length) throw new Error(`저장할 매입 행이 없습니다. 반품(수량 음수) ${returnRows.length}행은 저장하지 않습니다.`);
+      const returnRows = mappedLines.filter(line => typeof line.quantity === "number" && line.quantity < 0);
+      const rows = allRows;
       const payload = { action: "save", companyId, receiptDate, fileName: fileName || "매입가 반영", rows };
       const digest = await dateRequestDigest(payload);
       let pending;
@@ -851,7 +850,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       const currentCount = new Set(rows.map(row => row.productId)).size - result.historyOnlyProductCount;
       setSaveResult({ currentCount, historyOnlyCount: result.historyOnlyProductCount });
       setTab("매입 이력");
-      setMessage(`${returnRows.length ? `반품(수량 음수) ${returnRows.length}행은 빼고 ` : ""}원본 거래 ${result.rowCount}행 저장과 판매가 재계산을 한 요청으로 완료했습니다.${result.recalcRunId ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""} 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다. 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.`);
+      setMessage(`${returnRows.length ? `반품 ${returnRows.length}행은 원문만 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${result.rowCount}행 저장과 판매가 재계산을 한 요청으로 완료했습니다.${result.recalcRunId ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""} 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다. 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.`);
       await load().catch(() => setError("저장은 완료됐지만 목록을 불러오지 못했습니다. 목록을 새로고침해 주세요."));
     } catch (cause) {
       const unresolvedRows = mappedLines.filter(line => !line.productId).map(line => line.rowNumber);
