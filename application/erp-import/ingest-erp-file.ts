@@ -32,14 +32,16 @@ export async function ingestErpFile(input: Input, dependencies: Dependencies) {
 
   const execution = await dependencies.claim({ companyId: input.companyId, source: input.source, kind, fileHash });
   if (!execution.claimed) return { status: "skipped" as const, executionId: execution.id, fileHash };
+  let result: ErpIngestResult;
   try {
-    const result = kind === "sales"
+    result = kind === "sales"
       ? await dependencies.runSales({ ...input, kind, fileHash })
       : await dependencies.runPurchase({ ...input, kind, fileHash });
-    await dependencies.complete(execution.id, result);
-    return { status: "processed" as const, executionId: execution.id, fileHash, kind, result };
   } catch (error) {
     await dependencies.fail(execution.id);
     throw error;
   }
+  // A history write failure must not make an already processed file eligible for replay.
+  await dependencies.complete(execution.id, result);
+  return { status: "processed" as const, executionId: execution.id, fileHash, kind, result };
 }
