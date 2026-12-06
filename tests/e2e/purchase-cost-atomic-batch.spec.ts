@@ -197,6 +197,18 @@ test("새 상품 필수 빈 칸에서 단위를 빠르게 고르거나 대문자
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test("반품 행만으로 빈 상품 저장 요청을 보내지 않고 원본 입력을 유지한다", async ({ page }) => {
+  const { registration } = await purchaseUpload(page, { newProducts: true });
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nRETURN-1,반품 합성 상품,1kg,봉,합성 매입처,2026-11-07,150,-48,0\n");
+  await page.getByRole("button", { name: /^② 열 정렬/ }).click();
+  await page.getByRole("button", { name: /^③ 저장/ }).click();
+  await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장" }).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: "반품 행만으로 새 상품을 만들지 않습니다" })).toBeVisible();
+  await expect(page.getByLabel("1행 품목", { exact: true })).toHaveValue("반품 합성 상품");
+  expect(registration.imports).toBe(0);
+});
+
 async function confirmPurchasePriceJumps(page: Page) {
   const confirmations = page.getByRole("region", { name: "급변 매입가 확인", exact: true }).getByRole("button", { name: "맞음", exact: true });
   while (await confirmations.count()) await confirmations.first().click();
