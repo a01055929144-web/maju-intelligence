@@ -1,0 +1,92 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { PurchaseDateRow } from "../../domains/pricing/purchase-cost-date";
+
+// R33 PU-7. 스위치는 시험 전용 회사에만 켜져 있고, 가격·저장 응답은 모두 합성입니다.
+const companyId = "00000000-0000-4000-8000-0000000000f7";
+const id = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const shot = (page: Page, name: string) => process.env.PU7_SHOTS ? page.screenshot({ fullPage: true, path: `${process.env.PU7_SHOTS}/${name}.png` }) : Promise.resolve();
+
+async function open(page: Page) {
+  const products = [["양파", "15kg"], ["대파", "1kg"], ["간장", "1L"], ["깐마늘", "1kg"]].map(([name, spec], index) => ({ id: id(index + 1), code: `ERP-${index + 1}`, name, spec, unit: "봉", cost: 100, priceDate: "2026-11-05", taxType: "taxable" }));
+  const writes: Array<{ action: string; batchId: string; rows: PurchaseDateRow[] }> = [];
+  let batch: Record<string, unknown> | null = null;
+  await page.request.post("/api/admin/login", { data: { email: "ci-admin@example.test", password: "ci-admin-layout-password-2026" } });
+  await page.route("**/api/price-sheets/costs*", route => route.fulfill({ json: { products, changes: [], suppliers: [], batchEnabled: true, latestBatch: null } }));
+  await page.route("**/api/price-sheets/costs/date-batches*", route => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON(); writes.push(body);
+      const status = body.action === "restore" ? "restored" : "completed";
+      batch = { id: body.batchId, status, recalcRunId: null, rowCount: body.rows?.length || 0, historyOnlyProductCount: 1, sourceFileName: body.fileName, receiptDate: body.receiptDate };
+      return route.fulfill({ json: { ...batch, batchId: body.batchId } });
+    }
+    return route.fulfill({ json: { enabled: true, historyOnlyDefaultEnabled: true, latestBatch: batch, undatedPrices: [] } });
+  });
+  await page.route(/\/api\/price-sheets(?:\?|$)/, route => route.fulfill({ json: { groups: [], categories: [], items: [], defaultMargin: 0, defaultRounding: 10, pendingCount: 0, total: 0, page: 1, pageSize: 50 } }));
+  await page.route("**/api/price-sheets/receipts*", route => route.fulfill({ json: { summary: [], rows: [], hasMore: false } }));
+  await page.route("**/api/price-sheets/excluded-codes*", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/pricing-documents*", route => route.fulfill({ json: { result: { items: [], total: 0 }, manager: true } }));
+  await page.route("**/api/product-catalog/imports", () => { throw new Error("연결로 정리한 파일은 새 상품을 만들지 않습니다"); });
+  await page.goto(`/revenue/pricing?companyId=${companyId}`);
+  return { writes };
+}
+
+const csv = ["ERP 코드,품목,규격,단위,일자,단가,수량",
+  "ERP-1,양파,15kg,봉,2026-11-07,110,10", "ERP-1,양파,15kg,봉,2026-11-07,120,2",
+  "ERP-2,대파,1kg,봉,2026-11-07,200,1", "ERP-3,간장,1L,봉,2026-11-07,0,1",
+  "NEW-1,깐마늘,2kg,봉,2026-11-07,150,1", ""].join("\n");
+
+test("확인 목록만 따라 저장하고 되돌린다 at 1440px", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { writes } = await open(page);
+  await page.locator('input[type="file"]').setInputFiles({ name: "합성-확인목록.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await page.getByRole("button", { name: "② 열 확인하고 상품 연결", exact: true }).click();
+
+  const list = page.getByRole("region", { name: "진행" });
+  await expect(list).toContainText("확인할 것 4개 중 2개 남음");
+  await expect(page.locator('li[id^="check-"]')).toHaveCount(4);
+  for (const item of ["priceConflict", "newProduct", "zero", "priceJump"]) await expect(page.locator(`#check-${item}`)).toBeVisible();
+  const next = page.getByRole("button", { name: "저장 전 요약 보기" });
+  await expect(next).toBeDisabled();
+  await shot(page, "after-checklist-1440");
+
+  await page.getByRole("button", { name: /원본 3행/ }).click();
+  await expect(list).toContainText("1개 남음");
+  await page.getByRole("group", { name: "저장하려면" }).getByRole("button", { name: "새 상품 · 중복 의심 1건" }).click();
+  // 과세 구분을 고르고 기존 상품에 연결
+  await page.getByRole("button", { name: "이 상품으로 연결" }).first().click();
+  await expect(next).toBeEnabled();
+  await next.click();
+
+  const summary = page.getByRole("region", { name: "저장 요약" });
+  for (const label of ["매입 이력", "현재 매입가 바뀜", "판매가 바뀜", "영향 문서", "보류 (이력만)"]) await expect(summary.getByRole("term").filter({ hasText: label })).toBeVisible();
+  await summary.getByRole("radio", { name: /이력만 저장/ }).check();
+  await summary.getByRole("radio", { name: /현재 매입가 바꾸기/ }).check();
+  await shot(page, "after-summary-1440");
+  await summary.getByRole("button", { name: "다시 확인" }).click();
+  await page.locator("#check-priceConflict > button").click();
+  await expect(page.getByRole("button", { name: /원본 3행/ })).toHaveAttribute("aria-pressed", "true");
+  await next.click();
+  await summary.getByRole("button", { name: "저장하기" }).click();
+
+  const result = page.getByRole("region", { name: "저장 결과" });
+  await expect(result).toBeVisible();
+  const saved = writes[0].rows;
+  expect(saved.filter(row => row.priceSelected).map(row => row.cost).sort()).toEqual([120, 150]);
+  await shot(page, "after-result-1440");
+  page.once("dialog", dialog => dialog.accept());
+  await result.getByRole("button", { name: "이번 저장 되돌리기" }).click();
+  await expect(result.getByRole("button", { name: "이번 저장 되돌리기" })).toBeDisabled();
+  expect(writes[1].action).toBe("restore");
+});
+
+test("휴대폰은 PC 안내와 최근 저장·이력만 보여 준다 at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await expect(page.getByRole("region", { name: "PC 안내" })).toContainText("PC에서");
+  await expect(page.getByRole("region", { name: "최근 저장" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "매입 이력 전체" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "① 엑셀 올리기" })).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await shot(page, "after-mobile-390");
+});
