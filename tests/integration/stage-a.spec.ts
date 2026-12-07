@@ -111,7 +111,7 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
       if(chosen<188)await conflicts.getByRole('button',{name:'다음',exact:true}).click();
     }
     await expect(preview).toContainText('정리 필요 0개');
-    await page.getByRole('button',{name:/^② 열 정렬/}).click();
+    await page.getByRole('button',{name:/^② 열 확인하고 상품 연결/}).click();
     await page.getByRole('button',{name:/③ 저장/}).click();
     const review=page.getByRole('region',{name:'저장 전 적용일 확인',exact:true});
     await expect(review).toContainText('매입 이력 3417행');
@@ -263,7 +263,7 @@ for (const width of [1280,390]) test(`history-only default retries, reloads and 
   await expect(preview.getByRole('cell',{name:'2026-11-02',exact:true}).first()).toBeVisible();
   await receiptDateInput.fill('2026-11-01');
   await expect(preview.getByRole('cell',{name:'2026-11-01',exact:true}).first()).toBeVisible();
-  await page.getByRole('button',{name:/^② 열 정렬/}).click();
+  await page.getByRole('button',{name:/^② 열 확인하고 상품 연결/}).click();
   await page.getByRole('button',{name:/③ 저장/}).click();
   const review=page.getByRole('region',{name:'저장 전 적용일 확인',exact:true});
   await expect(review).toContainText('매입 이력 3389행 · 현재 가격 변경 0품목 · 연결되지 않은 원문 28행 제외');
