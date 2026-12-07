@@ -2701,8 +2701,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                         전체 {allStores.length.toLocaleString()}곳 중 조건에 맞는 거래처가 0곳입니다.
                       </p>
                       {isVehicleFiltered || gradeFilter !== "all" ? (
-                        <button
-                          className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-black text-white hover:bg-slate-700"
+                        <Button
+                          className="text-xs hover:bg-slate-700" size="sm"
                           onClick={() => {
                             selectVehicle("all");
                             setGradeFilter("all");
@@ -2710,7 +2710,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                           type="button"
                         >
                           필터 초기화
-                        </button>
+                        </Button>
                       ) : null}
                     </div>
                   </div>

@@ -7,6 +7,7 @@ import { StoreAreaRangeFilter } from "@/components/map/store-area-range-filter";
 import type { StoreAreaFilter, StoreAreaUnit } from "@/domains/lead/store-area";
 import type { MapFilterPopKey } from "@/components/map/use-map-filters";
 import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 // M3c: 지도 필터 칩 팝오버(표시만). 상태·저장 필터는 use-map-filters, 규칙은 domains/lead/map-filters.
 export const MAP_FILTER_POP_TITLES: Record<MapFilterPopKey, string> = {
@@ -313,18 +314,18 @@ export function MapFilterPopover(p: Props) {
 
       <div className="mt-3 flex gap-1.5">
         {p.presets.enabled ? (
-          <button
-            className="h-9 flex-1 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+          <Button
+            className="flex-1 text-[13px]" size="sm" variant="outline"
             disabled={p.presets.busy}
             onClick={p.presets.onSave}
             type="button"
           >
             이 조건 저장
-          </button>
+          </Button>
         ) : null}
-        <button className="h-9 flex-1 rounded-lg bg-teal-700 text-[13px] font-bold text-white hover:bg-teal-800" onClick={p.onClose} type="button">
+        <Button className="flex-1 text-[13px]" size="sm" onClick={p.onClose} type="button">
           적용
-        </button>
+        </Button>
       </div>
     </div>
   );

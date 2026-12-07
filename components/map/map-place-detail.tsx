@@ -1920,9 +1920,9 @@ function BusinessOcrPanel({
           </div>
           <p className="mt-1 text-xs font-bold text-slate-500">사업자등록증에서 읽은 후보값입니다. 기존 값과 비교 후 반영하세요.</p>
         </div>
-        <button className="h-9 rounded-md bg-teal-700 px-3 text-xs font-black text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300" disabled={!suggestionNumberValid} onClick={onApply} type="button">
+        <Button className="text-xs disabled:bg-slate-300" size="sm" disabled={!suggestionNumberValid} onClick={onApply} type="button">
           기본정보에 반영
-        </button>
+        </Button>
       </div>
       <div className="mt-3 grid gap-2 md:grid-cols-2">
         {rows.map((row) => {
