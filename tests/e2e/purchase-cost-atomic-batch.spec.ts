@@ -379,7 +379,7 @@ for (const width of [1280, 390]) {
     await expect(preview).toContainText("행별 적용일");
     await expect(preview.getByRole("cell", { name: "2026-11-04", exact: true })).toBeVisible();
     await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
-    if (width === 390) await expect(page.getByRole("textbox", { name: "합성 상품 품목명", exact: true }).locator("xpath=ancestor::li[1]")).toContainText(/이번 매입가\s*300원/);
+    if (width === 390) await expect(page.getByRole("textbox", { name: "합성 상품 품목명", exact: true }).locator("xpath=ancestor::li[1]")).toContainText(/변경 후 매입가\s*300원/);
     else await expect(page.getByRole("cell", { name: "300원", exact: true }).first()).toBeVisible();
     await (await saveReviewButton(page, 1)).click();
     const review = page.getByRole("region", { name: "저장 전 적용일 확인" });

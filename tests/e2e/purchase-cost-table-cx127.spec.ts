@@ -38,9 +38,9 @@ for (const width of [1440, 390]) test(`purchase cost table keeps eight default f
   await expect(page.getByLabel("매입처 검색")).toBeVisible();
   await expect(page.getByText("1-50 / 1369")).toBeVisible();
   if (width === 1440) {
-    await expect(page.locator("table[aria-colcount] thead th[data-col]")).toHaveCount(8);
+    await expect(page.locator("table[aria-colcount] thead th[data-col]")).toHaveCount(9);
     await expect(page.locator("table[aria-colcount] thead th[data-col]")).toContainText([
-      "품목", "규격", "단위", "현재 매입가", "이번 매입가", "현재 대비", "매입일", "상태",
+      "품목", "규격", "단위", "이전 매입가", "현재 매입가", "변경 후 매입가", "현재 대비", "매입일", "상태",
     ]);
   } else {
     await expect(page.locator("table[aria-colcount]")).toHaveCount(0);
