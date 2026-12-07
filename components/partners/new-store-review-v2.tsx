@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
@@ -84,7 +83,8 @@ export function NewStoreReviewV2({ companyId = "" }: { companyId?: string }) {
 
   const close = () => { setSelected(null); setCandidates([]); };
   return <section className="space-y-6" aria-label="새 매장 확인">
-    <PageHeader description="단가표를 받고 가입한 매장이에요. 첫 주문 전에 거래처를 확인해 주세요. 출입 비밀번호는 이 목록에 포함되지 않습니다." title="새 매장 확인" />
+    {/* 제목줄은 셸(CustomerAppShell)이 그린다 */}
+    <p className="text-sm text-slate-600">단가표를 받고 가입한 매장이에요. 첫 주문 전에 거래처를 확인해 주세요. 출입 비밀번호는 이 목록에 포함되지 않습니다.</p>
     <ol aria-label="진행 단계" className="m-0 grid list-none gap-2 p-0" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
       {steps.map((step) => <li key={step.key}><Button aria-pressed={filter === step.key} className="h-auto w-full flex-col items-start gap-1 rounded-lg p-3 sm:h-auto" onClick={() => setFilter(filter === step.key ? "none" : step.key)} type="button" variant="outline">
         <span className={`text-xs ${step.hot ? "text-amber-800" : "text-slate-500"}`}>{step.label}</span>
