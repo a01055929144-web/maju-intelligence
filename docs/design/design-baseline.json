@@ -4,9 +4,9 @@
     "raw-button": 1053,
     "raw-table": 46,
     "hex-color": 188,
-    "banned-color": 268,
-    "large-radius": 111,
-    "small-text": 264
+    "banned-color": 113,
+    "large-radius": 35,
+    "small-text": 68
   },
   "files": {
     "app/admin/billing/plan-settings-workspace.tsx": {
@@ -27,7 +27,6 @@
     },
     "app/admin/map/page.tsx": {
       "banned-color": 11,
-      "large-radius": 3,
       "raw-button": 1
     },
     "app/admin/operations/page.tsx": {
@@ -54,14 +53,11 @@
       "raw-button": 1
     },
     "app/crm/summary/page.tsx": {
-      "small-text": 4,
       "hex-color": 1,
-      "banned-color": 4,
+      "banned-color": 1,
       "raw-button": 9
     },
     "app/crm/timeline/page.tsx": {
-      "small-text": 8,
-      "banned-color": 33,
       "raw-button": 42
     },
     "app/customers/data/page.tsx": {
@@ -78,12 +74,9 @@
       "hex-color": 1
     },
     "app/dashboard/settings/leads/distributor-import-save.tsx": {
-      "large-radius": 2,
       "raw-button": 3
     },
     "app/dashboard/settings/leads/workspace.tsx": {
-      "small-text": 1,
-      "large-radius": 5,
       "raw-button": 2,
       "raw-table": 1
     },
@@ -91,7 +84,6 @@
       "raw-button": 2
     },
     "app/dashboard/settings/route-unit-management-panel.tsx": {
-      "large-radius": 4,
       "raw-button": 6,
       "raw-table": 1
     },
@@ -142,8 +134,7 @@
       "raw-button": 1
     },
     "app/page.tsx": {
-      "small-text": 8,
-      "banned-color": 49,
+      "banned-color": 8,
       "raw-button": 11,
       "raw-table": 3
     },
@@ -161,8 +152,6 @@
       "raw-table": 1
     },
     "app/revenue/pipeline/page.tsx": {
-      "banned-color": 4,
-      "large-radius": 3,
       "raw-button": 1,
       "raw-table": 1
     },
@@ -201,7 +190,6 @@
       "raw-button": 3
     },
     "components/base-price-import-mapping-preview.tsx": {
-      "large-radius": 4,
       "raw-table": 1
     },
     "components/billing-workspace.tsx": {
@@ -222,7 +210,6 @@
       "raw-button": 1
     },
     "components/common-category-mapping-workspace.tsx": {
-      "large-radius": 2,
       "raw-button": 1
     },
     "components/common-data-table.tsx": {
@@ -264,7 +251,6 @@
       "raw-button": 1
     },
     "components/delivery-history-view.tsx": {
-      "small-text": 8,
       "hex-color": 2,
       "raw-button": 12
     },
@@ -278,8 +264,6 @@
       "raw-button": 1
     },
     "components/excel-mapping-preview.tsx": {
-      "small-text": 6,
-      "banned-color": 34,
       "raw-button": 8,
       "raw-table": 2
     },
@@ -287,9 +271,7 @@
       "raw-button": 2
     },
     "components/home-sales-dashboard.tsx": {
-      "small-text": 1,
-      "banned-color": 3,
-      "large-radius": 19
+      "banned-color": 3
     },
     "components/import-row-editor.tsx": {
       "raw-button": 2,
@@ -302,8 +284,6 @@
       "hex-color": 7
     },
     "components/instagram-candidate-finder.tsx": {
-      "small-text": 3,
-      "banned-color": 3,
       "raw-button": 3
     },
     "components/inventory-workspace.tsx": {
@@ -311,20 +291,13 @@
       "raw-table": 2
     },
     "components/kakao-address-map.tsx": {
-      "small-text": 2,
       "hex-color": 72,
-      "banned-color": 1,
-      "large-radius": 1,
       "raw-button": 11
     },
     "components/lead-contact-channels-panel.tsx": {
-      "small-text": 13,
-      "banned-color": 1,
-      "large-radius": 1,
       "raw-button": 20
     },
     "components/lead-dm-template-settings.tsx": {
-      "large-radius": 2,
       "raw-button": 4
     },
     "components/lead-favorite-button.tsx": {
@@ -334,12 +307,7 @@
       "raw-button": 2
     },
     "components/lead-stage-select.tsx": {
-      "small-text": 1,
-      "banned-color": 1,
       "raw-button": 2
-    },
-    "components/lead-status-select.tsx": {
-      "small-text": 1
     },
     "components/loading-position-gallery.tsx": {
       "small-text": 1,
@@ -361,9 +329,7 @@
       "raw-button": 1
     },
     "components/map/customer-directory-view.tsx": {
-      "small-text": 9,
       "hex-color": 1,
-      "large-radius": 2,
       "raw-button": 7,
       "raw-table": 1
     },
@@ -371,31 +337,21 @@
       "raw-button": 2
     },
     "components/map/map-filter-popover.tsx": {
-      "small-text": 3,
-      "large-radius": 1,
       "raw-button": 10
     },
     "components/map/map-filters-bar.tsx": {
-      "small-text": 8,
       "raw-button": 9
     },
     "components/map/map-layer-controls.tsx": {
-      "small-text": 1,
-      "large-radius": 1,
       "raw-button": 5
     },
     "components/map/map-list-row.tsx": {
-      "small-text": 3,
       "raw-button": 2
     },
     "components/map/map-place-detail.tsx": {
-      "small-text": 42,
-      "banned-color": 7,
-      "large-radius": 10,
       "raw-button": 33
     },
     "components/map/map-search-results-panel.tsx": {
-      "small-text": 2,
       "raw-button": 6
     },
     "components/map/map-side-panel.tsx": {
@@ -403,37 +359,24 @@
       "raw-button": 15
     },
     "components/map/quick-register-drawer.tsx": {
-      "banned-color": 2,
       "raw-button": 4
     },
     "components/map/quote-drawer.tsx": {
-      "small-text": 10,
       "hex-color": 8,
-      "large-radius": 2,
       "raw-button": 17,
       "raw-table": 3
     },
     "components/map/route-planner.tsx": {
-      "small-text": 1,
-      "banned-color": 2,
       "raw-button": 1
     },
-    "components/map/stop-photo-list.tsx": {
-      "small-text": 1
-    },
     "components/map/store-area-range-filter.tsx": {
-      "small-text": 1,
       "raw-button": 3
     },
     "components/map/vehicle-helpers.tsx": {
-      "small-text": 1,
       "hex-color": 10
     },
     "components/map/vehicle-layer.tsx": {
-      "small-text": 28,
       "hex-color": 5,
-      "banned-color": 6,
-      "large-radius": 1,
       "raw-button": 31
     },
     "components/message-template-manager.tsx": {
@@ -635,23 +578,14 @@
       "raw-table": 1
     },
     "components/purchase-sheet-mapper.tsx": {
-      "banned-color": 2,
       "raw-button": 2,
       "raw-table": 1
     },
     "components/region-picker.tsx": {
       "raw-button": 1
     },
-    "components/route-sequence-action.tsx": {
-      "banned-color": 2
-    },
-    "components/route-stops-timeline.tsx": {
-      "banned-color": 4
-    },
     "components/sales-area-selector.tsx": {
-      "small-text": 8,
       "banned-color": 10,
-      "large-radius": 3,
       "raw-button": 8
     },
     "components/sales-kit-settings.tsx": {
@@ -660,15 +594,9 @@
     "components/sales-quote-accept-button.tsx": {
       "raw-button": 1
     },
-    "components/sales-route-map-workspace-loader.tsx": {
-      "small-text": 2,
-      "large-radius": 3
-    },
     "components/sales-route-map-workspace.tsx": {
-      "small-text": 20,
       "hex-color": 13,
-      "banned-color": 12,
-      "large-radius": 7,
+      "banned-color": 3,
       "raw-button": 31
     },
     "components/sales-transaction-matcher.tsx": {

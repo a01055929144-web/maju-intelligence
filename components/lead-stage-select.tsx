@@ -55,7 +55,7 @@ export function LeadStageSelect({
   }
 
   return (
-    <label className="flex items-center gap-2 text-[11px] font-black text-slate-600" onClick={(event) => event.stopPropagation()}>
+    <label className="flex items-center gap-2 text-xs font-black text-slate-600" onClick={(event) => event.stopPropagation()}>
       {compact ? <span className="sr-only">상태</span> : "상태"}
       <select
         aria-label="리드 상태 바꾸기"
@@ -83,7 +83,7 @@ export function LeadStageSelect({
         </span>
       ) : null}
       {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" /> : null}
-      {error ? <span className={`font-bold text-red-700 ${compact ? "sr-only" : ""}`} role="alert">{error}</span> : null}
+      {error ? <span className={`font-bold text-rose-700 ${compact ? "sr-only" : ""}`} role="alert">{error}</span> : null}
     </label>
   );
 }

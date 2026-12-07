@@ -952,7 +952,7 @@ export function KakaoAddressMap({
       const parentSelected = selectedAreas.has(feature.properties.parentAdministrativeArea);
       const provinceSelected = selectedAreas.has(feature.properties.province);
       const content = document.createElement("div");
-      content.className = "min-w-[220px] rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-xl";
+      content.className = "min-w-[220px] rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-xl";
       const preventOverlayMapEvent = (event: Event) => {
         event.stopPropagation();
         kakao.maps.event.preventMap();
@@ -969,7 +969,7 @@ export function KakaoAddressMap({
       content.append(title, detail);
       if (feature.properties.parentAdministrativeArea !== feature.properties.administrativeArea) {
         const parentDetail = document.createElement("p");
-        parentDetail.className = "mt-1 text-[11px] font-semibold text-slate-500";
+        parentDetail.className = "mt-1 text-xs font-semibold text-slate-500";
         parentDetail.textContent = `${feature.properties.parentAdministrativeArea} 전체 · 거래처 ${(parentStat?.customerCount || 0).toLocaleString()}곳 · 신규 ${(parentStat?.recentLeadCount || 0).toLocaleString()}건`;
         content.append(parentDetail);
       }
@@ -2046,7 +2046,7 @@ function FallbackAddressMap({
           <div className="absolute left-1/2 top-1/2 z-20 w-[min(520px,calc(100%-32px))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-amber-200 bg-white/95 p-4 shadow-xl">
             <p className="text-sm font-black text-slate-950">지도 연결 확인 필요</p>
             <p className="mt-2 text-xs font-bold leading-5 text-slate-600">{fallbackReason}</p>
-            <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-[11px] font-bold leading-5 text-amber-900">
+            <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs font-bold leading-5 text-amber-900">
               페이지를 새로고침해 다시 시도해보세요. 같은 문제가 반복되면 관리자에게 알려주세요.
             </p>
           </div>
@@ -2070,7 +2070,7 @@ function FallbackAddressMap({
             style={{ left: `${marker.x}%`, top: `${marker.y}%` }}
           >
             <span
-              className={`flex items-center justify-center rounded-full border-2 border-white text-xs font-black text-white shadow-lg ${focused ? "h-12 min-w-12 px-2 ring-4 ring-blue-200" : "h-7 min-w-7 px-1"} ${
+              className={`flex items-center justify-center rounded-full border-2 border-white text-xs font-black text-white shadow-lg ${focused ? "h-12 min-w-12 px-2 ring-4 ring-teal-200" : "h-7 min-w-7 px-1"} ${
                 marker.markerColor
                   ? ""
                   : marker.grade === "A"

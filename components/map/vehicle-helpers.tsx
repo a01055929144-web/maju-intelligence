@@ -199,7 +199,7 @@ export function getCompletionOrderClass(completion: DeliveryCompletionEvent) {
 export function RouteMetric({ label, value }: { readonly label: string; readonly value: string }) {
   return (
     <div className="min-w-0 rounded-md border border-slate-200 bg-white px-3 py-2">
-      <p className="truncate text-[11px] font-black text-slate-400">{label}</p>
+      <p className="truncate text-xs font-black text-slate-400">{label}</p>
       <p className="mt-1 truncate text-sm font-black text-slate-950">{value}</p>
     </div>
   );

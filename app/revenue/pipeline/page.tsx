@@ -204,7 +204,7 @@ const quoteStatusPresentation: Record<SalesQuoteListItem["status"], { className:
   draft: { className: "bg-slate-100 text-slate-700", label: "초안" },
   expired: { className: "bg-amber-50 text-amber-800", label: "만료" },
   rejected: { className: "bg-rose-50 text-rose-700", label: "거절" },
-  sent: { className: "bg-blue-50 text-blue-700", label: "발송" }
+  sent: { className: "bg-teal-50 text-teal-700", label: "발송" }
 };
 
 function SalesQuoteLedger({
@@ -234,7 +234,7 @@ function SalesQuoteLedger({
           <p className="mt-1 text-sm text-slate-500">임시저장 견적을 이어 작성하고 발행 견적의 금액·유효기간·고객 링크를 관리합니다.</p>
         </div>
         <div className="flex flex-wrap gap-2 text-xs font-semibold">
-          <Badge className="bg-blue-50 text-blue-700">공유 중 {activeCount}건</Badge>
+          <Badge className="bg-teal-50 text-teal-700">공유 중 {activeCount}건</Badge>
           <Badge className="bg-amber-50 text-amber-800">만료 {expiredCount}건</Badge>
           <Badge className="bg-teal-50 text-teal-800">총 {formatWon(totalSales)}</Badge>
         </div>
@@ -244,7 +244,7 @@ function SalesQuoteLedger({
         {companyId ? <input name="companyId" type="hidden" value={companyId} /> : null}
         <label className="min-w-0">
           <span className="maju-muted-label">견적 검색</span>
-          <span className="mt-1.5 flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-100">
+          <span className="mt-1.5 flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-100">
             <Search className="h-4 w-4 shrink-0 text-slate-400" />
             <input
               className="min-w-0 flex-1 bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400"
@@ -257,7 +257,7 @@ function SalesQuoteLedger({
         </label>
         <label>
           <span className="maju-muted-label">상태</span>
-          <select className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700" defaultValue={filters.status} name="quoteStatus">
+          <select className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700" defaultValue={filters.status} name="quoteStatus">
             <option value="">전체 상태</option>
             <option value="draft">초안</option>
             <option value="sent">발송</option>
@@ -269,7 +269,7 @@ function SalesQuoteLedger({
         </label>
         <label>
           <span className="maju-muted-label">유효기간</span>
-          <select className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700" defaultValue={filters.validity} name="quoteValidity">
+          <select className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700" defaultValue={filters.validity} name="quoteValidity">
             <option value="">전체 기간</option>
             <option value="active">유효</option>
             <option value="expiring">7일 내 만료</option>

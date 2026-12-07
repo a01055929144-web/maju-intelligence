@@ -1849,7 +1849,7 @@ export default function CrmTimelinePage() {
                     코스 보기
                   </Link>
                   <button
-                    className="maju-button-secondary h-8 hover:border-blue-300 hover:bg-blue-50"
+                    className="maju-button-secondary h-8 hover:border-teal-300 hover:bg-teal-50"
                     onClick={() => setIsEditing((value) => !value)}
                     type="button"
                   >
@@ -2472,7 +2472,7 @@ export default function CrmTimelinePage() {
                         <p className="mt-2 text-sm font-bold leading-6 text-slate-700">
                           <LinkifiedText text={note.memo} />
                         </p>
-                        {note.nextAction ? <p className="mt-2 text-xs font-black text-blue-700">다음 액션: {note.nextAction}</p> : null}
+                        {note.nextAction ? <p className="mt-2 text-xs font-black text-teal-700">다음 액션: {note.nextAction}</p> : null}
                       </div>
                     ))
                   ) : (
@@ -2513,12 +2513,12 @@ export default function CrmTimelinePage() {
                             <p className="truncate text-sm font-black text-slate-950">{item.leadName}</p>
                             <p className="mt-1 text-xs font-bold text-slate-400">{item.visitedAt}</p>
                           </div>
-                          <Badge className="bg-blue-50 text-blue-700">{resultLabels[item.result] || item.result}</Badge>
+                          <Badge className="bg-teal-50 text-teal-700">{resultLabels[item.result] || item.result}</Badge>
                         </div>
                         <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm font-bold leading-6 text-slate-700">{item.memo || "메모 없음"}</p>
-                        <div className="mt-3 rounded-md border border-blue-100 bg-blue-50 px-3 py-2">
-                          <p className="text-[11px] font-black uppercase tracking-wide text-blue-500">다음 액션</p>
-                          <p className="mt-1 text-xs font-black leading-5 text-blue-800">{item.nextAction || "미정"}</p>
+                        <div className="mt-3 rounded-md border border-teal-100 bg-teal-50 px-3 py-2">
+                          <p className="text-xs font-black uppercase tracking-wide text-teal-500">다음 액션</p>
+                          <p className="mt-1 text-xs font-black leading-5 text-teal-800">{item.nextAction || "미정"}</p>
                         </div>
                       </div>
                     ))
@@ -2648,7 +2648,7 @@ function CleanupWorkStatus({
           <p className="mt-1 text-sm font-black text-slate-950">
             {filterLabel} · {progressLabel}건
           </p>
-          <p className="mt-1 text-[11px] font-bold text-teal-700">필터와 선택 거래처가 URL에 반영되어 새로고침해도 같은 작업 위치로 열립니다.</p>
+          <p className="mt-1 text-xs font-bold text-teal-700">필터와 선택 거래처가 URL에 반영되어 새로고침해도 같은 작업 위치로 열립니다.</p>
         </div>
         <button
           className="inline-flex h-8 w-fit items-center justify-center rounded-md border border-teal-200 bg-white px-3 text-xs font-black text-teal-800 hover:bg-teal-50"
@@ -2701,27 +2701,27 @@ function LedgerListStatusStrip({
   return (
     <div
       className={`mt-3 rounded-md border px-3 py-2 ${
-        hasCustomers ? "border-slate-200 bg-white" : isError ? "border-red-200 bg-red-50" : "border-amber-200 bg-amber-50"
+        hasCustomers ? "border-slate-200 bg-white" : isError ? "border-rose-200 bg-rose-50" : "border-amber-200 bg-amber-50"
       }`}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-2">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${hasCustomers ? "bg-emerald-500" : isError ? "bg-red-500" : "bg-amber-500"}`} />
-          <p className={`truncate text-xs font-black ${hasCustomers ? "text-slate-700" : isError ? "text-red-900" : "text-amber-900"}`}>
+          <span className={`h-2 w-2 shrink-0 rounded-full ${hasCustomers ? "bg-emerald-500" : isError ? "bg-rose-500" : "bg-amber-500"}`} />
+          <p className={`truncate text-xs font-black ${hasCustomers ? "text-slate-700" : isError ? "text-rose-900" : "text-amber-900"}`}>
             {sourceLabel} · {secondaryLabel}
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {chips.length ? (
             chips.map((chip) => (
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-black text-slate-700" key={chip}>
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-black text-slate-700" key={chip}>
                 {chip}
               </span>
             ))
           ) : (
             <span
-              className={`rounded-full px-2.5 py-1 text-[11px] font-black ${
-                hasCustomers ? "bg-emerald-50 text-emerald-700" : isError ? "bg-white text-red-800" : "bg-white text-amber-800"
+              className={`rounded-full px-2.5 py-1 text-xs font-black ${
+                hasCustomers ? "bg-emerald-50 text-emerald-700" : isError ? "bg-white text-rose-800" : "bg-white text-amber-800"
               }`}
             >
               전체 원장 기준
@@ -2735,17 +2735,17 @@ function LedgerListStatusStrip({
 
 function OperationsLoadState({ error, loading, onRetry }: { error: string; loading: boolean; onRetry: () => void }) {
   return (
-    <div className={`m-3 rounded-md border p-3 ${loading ? "border-slate-200 bg-slate-50" : "border-red-200 bg-red-50"}`}>
+    <div className={`m-3 rounded-md border p-3 ${loading ? "border-slate-200 bg-slate-50" : "border-rose-200 bg-rose-50"}`}>
       <div className="flex items-start gap-2">
-        {loading ? <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-slate-500" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />}
+        {loading ? <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-slate-500" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />}
         <div className="min-w-0">
-          <p className={`text-sm font-black ${loading ? "text-slate-700" : "text-red-900"}`}>
+          <p className={`text-sm font-black ${loading ? "text-slate-700" : "text-rose-900"}`}>
             {loading ? "첨부·메모 기록을 확인하고 있습니다." : "첨부·메모 기록을 불러오지 못했습니다."}
           </p>
           {!loading ? (
             <>
-              <p className="mt-1 text-xs font-bold leading-5 text-red-700">조회 실패는 자료가 0개이거나 미등록이라는 뜻이 아닙니다.</p>
-              {error ? <p className="mt-1 break-words text-[11px] font-semibold text-red-600">{error}</p> : null}
+              <p className="mt-1 text-xs font-bold leading-5 text-rose-700">조회 실패는 자료가 0개이거나 미등록이라는 뜻이 아닙니다.</p>
+              {error ? <p className="mt-1 break-words text-xs font-semibold text-rose-600">{error}</p> : null}
               <button className="maju-button-secondary mt-3 h-9 px-3 text-xs" onClick={onRetry} type="button">
                 다시 시도
               </button>
@@ -2857,18 +2857,18 @@ function OperationalActionStrip({
   const ready = completeCount === totalCount;
 
   return (
-    <div className={`mt-4 rounded-md border p-4 ${ready ? "border-emerald-100 bg-emerald-50/70" : "border-blue-100 bg-blue-50/70"}`}>
+    <div className={`mt-4 rounded-md border p-4 ${ready ? "border-emerald-100 bg-emerald-50/70" : "border-teal-100 bg-teal-50/70"}`}>
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge className={ready ? "bg-emerald-700 text-white" : "bg-blue-700 text-white"}>{ready ? "운영 준비 완료" : "운영 보완 필요"}</Badge>
+            <Badge className={ready ? "bg-emerald-700 text-white" : "bg-teal-700 text-white"}>{ready ? "운영 준비 완료" : "운영 보완 필요"}</Badge>
             <span className="text-sm font-black text-slate-950">{completeCount}/{totalCount} 항목 완료 · {progress}%</span>
           </div>
           <p className="mt-1 text-xs font-bold leading-5 text-slate-600">
             {ready ? "이 거래처는 원장, 배송, 첨부, 메모 기준이 준비되어 있습니다." : "부족한 항목부터 보완하면 지도, 배송, 히스토리 품질이 좋아집니다."}
           </p>
           <div className="mt-3 h-2 max-w-md overflow-hidden rounded-full bg-white">
-            <div className={`h-full rounded-full ${ready ? "bg-emerald-600" : "bg-blue-700"}`} style={{ width: `${progress}%` }} />
+            <div className={`h-full rounded-full ${ready ? "bg-emerald-600" : "bg-teal-700"}`} style={{ width: `${progress}%` }} />
           </div>
         </div>
         <button
@@ -2934,7 +2934,7 @@ function PriorityTile({
   value: string;
 }) {
   const toneClassName = {
-    blue: "bg-blue-50/80 text-blue-800",
+    blue: "bg-teal-50/80 text-teal-800",
     emerald: "bg-emerald-50/80 text-emerald-800",
     slate: "bg-slate-50/80 text-slate-800"
   }[tone];
@@ -3192,7 +3192,7 @@ function PlaceLinksPanel({ customer, onEdit }: { customer: CustomerView; onEdit:
             <div className="mt-3 grid gap-2 md:grid-cols-2">
               {updateTargets.map((target, index) => (
                 <div key={target} className="maju-filter-box flex items-center gap-2 bg-slate-50 px-3 py-2">
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-teal-100 text-[11px] font-black text-teal-800">{index + 1}</span>
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-black text-teal-800">{index + 1}</span>
                   <span className="text-xs font-black text-slate-700">{target}</span>
                 </div>
               ))}
@@ -3231,9 +3231,9 @@ function PlaceLinksPanel({ customer, onEdit }: { customer: CustomerView; onEdit:
 function PlaceInfoMetric({ helper, label, value }: { helper?: string; label: string; value: string }) {
   return (
     <div className="maju-stat-card px-3 py-2">
-      <p className="text-[11px] font-black text-slate-400">{label}</p>
+      <p className="text-xs font-black text-slate-400">{label}</p>
       <p className="mt-1 truncate text-sm font-black text-slate-900">{value}</p>
-      {helper ? <p className="mt-1 text-[11px] font-bold text-teal-700">{helper}</p> : null}
+      {helper ? <p className="mt-1 text-xs font-bold text-teal-700">{helper}</p> : null}
     </div>
   );
 }
@@ -3333,7 +3333,7 @@ function AttachmentRow({
   const statusClassName = storagePath
     ? "bg-emerald-50 text-emerald-800 ring-emerald-100"
     : url
-      ? "bg-blue-50 text-blue-800 ring-blue-100"
+      ? "bg-teal-50 text-teal-800 ring-teal-100"
       : "bg-amber-50 text-amber-800 ring-amber-100";
   // 이미지·PDF·영상은 화면에서 바로 미리보기가 가능합니다. 그 외 형식은 새창 링크만 제공합니다.
   const canPreviewInline = /^image\/|^video\/|^application\/pdf/.test(mimeType);
@@ -3354,7 +3354,7 @@ function AttachmentRow({
         <div className="flex items-center gap-1.5">
           {canPreviewInline ? (
             <button
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 text-xs font-black text-blue-700 hover:bg-blue-100"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-teal-200 bg-teal-50 px-2.5 text-xs font-black text-teal-700 hover:bg-teal-100"
               onClick={() => onPreview?.({ mimeType, title: label, url })}
               type="button"
             >

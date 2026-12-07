@@ -84,7 +84,7 @@ export function ExcelHeaderMappingPreview({
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-base font-black text-slate-950">
-              <FileSpreadsheet className="h-4 w-4 text-blue-700" />
+              <FileSpreadsheet className="h-4 w-4 text-teal-700" />
               엑셀 헤더 매칭
             </p>
             <p className="mt-1 truncate text-xs font-bold text-slate-500">필수 컬럼을 연결한 뒤 품질 오류를 검수합니다.</p>
@@ -96,7 +96,7 @@ export function ExcelHeaderMappingPreview({
             <Badge className={missingRequiredFields.length ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}>
               {missingRequiredFields.length ? `필수 ${missingRequiredFields.length}개 남음` : "필수 완료"}
             </Badge>
-            <Button className="maju-button-blue h-9 bg-blue-700 px-3 text-white hover:bg-blue-800" size="sm" type="button" onClick={() => setIsWorkspaceOpen(true)}>
+            <Button className="h-9 px-3" size="sm" type="button" onClick={() => setIsWorkspaceOpen(true)}>
               {missingRequiredFields.length ? "필수 매칭 계속" : "품질 검수로 이동"}
             </Button>
           </div>
@@ -105,7 +105,7 @@ export function ExcelHeaderMappingPreview({
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
             <span className="text-xs font-black text-amber-900">필수 연결 필요</span>
             {missingRequiredFields.map((field) => (
-              <span key={field.key} className="rounded-md bg-white px-2 py-1 text-[11px] font-black text-amber-800 ring-1 ring-inset ring-amber-100">
+              <span key={field.key} className="rounded-md bg-white px-2 py-1 text-xs font-black text-amber-800 ring-1 ring-inset ring-amber-100">
                 {field.label}
               </span>
             ))}
@@ -127,8 +127,8 @@ export function ExcelHeaderMappingPreview({
             <button
               className={`h-11 rounded-md border px-3 text-xs font-black transition ${
                 cardFilter === value
-                  ? "border-blue-700 bg-blue-700 text-white shadow-[0_6px_14px_rgba(37,99,235,0.18)]"
-                  : "border-transparent bg-white/50 text-slate-600 hover:border-blue-100 hover:bg-blue-50 hover:text-blue-800"
+                  ? "border-teal-700 bg-teal-700 text-white shadow-[0_6px_14px_rgba(37,99,235,0.18)]"
+                  : "border-transparent bg-white/50 text-slate-600 hover:border-teal-100 hover:bg-teal-50 hover:text-teal-800"
               }`}
               key={value}
               onClick={() => setCardFilter(value as "all" | "mapped" | "unmapped")}
@@ -158,18 +158,18 @@ export function ExcelHeaderMappingPreview({
               <div
                 key={header}
                 className={`flex min-h-[188px] flex-col rounded-lg border bg-white p-3 shadow-sm transition ${
-                  mappedField ? (mappedField.required ? "border-blue-200" : "border-slate-200") : "border-slate-200"
+                  mappedField ? (mappedField.required ? "border-teal-200" : "border-slate-200") : "border-slate-200"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[11px] font-black text-slate-400">컬럼 {headerIndex + 1} · 원본 헤더</p>
+                    <p className="text-xs font-black text-slate-400">컬럼 {headerIndex + 1} · 원본 헤더</p>
                     <p className="mt-0.5 truncate text-sm font-black text-slate-950" title={header}>
                       {header}
                     </p>
                   </div>
                   {mappedField ? (
-                    <Badge className={mappedField.required ? "shrink-0 bg-blue-100 text-blue-800" : "shrink-0 bg-slate-100 text-slate-700"}>
+                    <Badge className={mappedField.required ? "shrink-0 bg-teal-100 text-teal-800" : "shrink-0 bg-slate-100 text-slate-700"}>
                       {mappedField.required ? "필수 연결" : "선택 연결"}
                     </Badge>
                   ) : (
@@ -179,17 +179,17 @@ export function ExcelHeaderMappingPreview({
                 <div className="mt-2.5 grid min-h-[68px] content-start gap-1.5">
                   {samples.length ? (
                     samples.map((sample) => (
-                      <span key={`${header}-${sample.index}`} className="truncate rounded-md bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700">
+                      <span key={`${header}-${sample.index}`} className="truncate rounded-md bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700">
                         <span className="mr-1 text-slate-400">{sample.index}행</span>
                         {sample.value}
                       </span>
                     ))
                   ) : (
-                    <span className="rounded-md bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-400">빈 값</span>
+                    <span className="rounded-md bg-slate-50 px-2 py-1 text-xs font-bold text-slate-400">빈 값</span>
                   )}
                 </div>
                 <select
-                  className="mt-3 h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm font-black text-slate-800 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                  className="mt-3 h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm font-black text-slate-800 outline-none transition focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
                   value={mappedFieldKey}
                   onChange={(event) => updateHeaderMapping(header, event.target.value)}
                 >
@@ -201,7 +201,7 @@ export function ExcelHeaderMappingPreview({
                     </option>
                   ))}
                 </select>
-                {mappedField?.description ? <p className="mt-1.5 text-[11px] font-semibold leading-4 text-slate-500">{mappedField.description}</p> : null}
+                {mappedField?.description ? <p className="mt-1.5 text-xs font-semibold leading-4 text-slate-500">{mappedField.description}</p> : null}
               </div>
             );
           })}
@@ -234,13 +234,13 @@ export function ExcelHeaderMappingPreview({
 
 function MappingStage({ active, label, title, value }: { active: boolean; label: string; title: string; value: string }) {
   return (
-    <div className={`rounded-lg border px-3 py-2.5 ${active ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-white"}`}>
+    <div className={`rounded-lg border px-3 py-2.5 ${active ? "border-teal-200 bg-teal-50" : "border-slate-200 bg-white"}`}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-black ${active ? "bg-blue-700 text-white" : "bg-slate-100 text-slate-500"}`}>{label}</span>
+          <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-black ${active ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-500"}`}>{label}</span>
           <p className="text-xs font-black text-slate-950">{title}</p>
         </div>
-        <p className={`text-xs font-black ${active ? "text-blue-800" : "text-slate-400"}`}>{value}</p>
+        <p className={`text-xs font-black ${active ? "text-teal-800" : "text-slate-400"}`}>{value}</p>
       </div>
     </div>
   );
@@ -313,7 +313,7 @@ function MappingWorkspaceModal({
         <div className="maju-card-header grid gap-4 bg-white px-4 py-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,auto)] xl:items-center">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-blue-700 text-white">매핑 전용 화면</Badge>
+              <Badge className="bg-teal-700 text-white">매핑 전용 화면</Badge>
               <Badge className="bg-slate-100 text-slate-700">{rows.length.toLocaleString()}행</Badge>
               <Badge className="bg-slate-100 text-slate-700">{headers.length.toLocaleString()}컬럼</Badge>
             </div>
@@ -344,7 +344,7 @@ function MappingWorkspaceModal({
                     실제 행 값을 보면서 ERP마다 다른 헤더를 표준 필드에 맞춥니다.
                   </p>
                 </div>
-                <Badge className="bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-100">원본표</Badge>
+                <Badge className="bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100">원본표</Badge>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-3 shadow-sm">
@@ -359,8 +359,8 @@ function MappingWorkspaceModal({
                     key={value}
                     className={`h-11 rounded-md border px-3 text-xs font-black transition ${
                       columnFilter === value
-                        ? "border-blue-700 bg-blue-700 text-white shadow-[0_6px_14px_rgba(37,99,235,0.18)]"
-                        : "border-transparent bg-white/50 text-slate-600 hover:border-blue-100 hover:bg-blue-50 hover:text-blue-800"
+                        ? "border-teal-700 bg-teal-700 text-white shadow-[0_6px_14px_rgba(37,99,235,0.18)]"
+                        : "border-transparent bg-white/50 text-slate-600 hover:border-teal-100 hover:bg-teal-50 hover:text-teal-800"
                     }`}
                     type="button"
                     onClick={() => setColumnFilter(value as "all" | "mapped" | "unmapped")}
@@ -410,7 +410,7 @@ function MappingWorkspaceModal({
               {missingRequiredFields.length ? (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {missingRequiredFields.map((field) => (
-                    <span key={field.key} className="rounded-md bg-white px-2 py-1 text-[11px] font-black text-amber-800 ring-1 ring-inset ring-amber-100">
+                    <span key={field.key} className="rounded-md bg-white px-2 py-1 text-xs font-black text-amber-800 ring-1 ring-inset ring-amber-100">
                       {field.label}
                     </span>
                   ))}
@@ -525,12 +525,12 @@ function ExcelMappingSheetTable({
                       <span className="max-w-40 truncate text-slate-950" title={header}>
                         {header}
                       </span>
-                      <Badge className={mappedField ? "bg-blue-100 text-blue-800" : "bg-slate-200 text-slate-600"}>
+                      <Badge className={mappedField ? "bg-teal-100 text-teal-800" : "bg-slate-200 text-slate-600"}>
                         {mappedField ? mappedField.label : "미연결"}
                       </Badge>
                     </div>
                     <select
-                      className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-800 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                      className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-800 outline-none transition focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
                       value={mappedFieldKey}
                       onChange={(event) => onHeaderMap(header, event.target.value)}
                     >
@@ -550,7 +550,7 @@ function ExcelMappingSheetTable({
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={index} className="odd:bg-white even:bg-slate-50/70 hover:bg-blue-50/40">
+            <tr key={index} className="odd:bg-white even:bg-slate-50/70 hover:bg-teal-50/40">
               <td className="sticky left-0 z-10 border-b border-r border-slate-100 bg-inherit px-3 py-2 font-black text-slate-400">{index + 2}</td>
               {headers.map((header) => {
                 const value = String(row[header] ?? "").trim();
@@ -610,7 +610,7 @@ function FieldMappingGroup({
                 </Badge>
               </div>
               <select
-                className="mt-2 h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm font-bold outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                className="mt-2 h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm font-bold outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
                 value={mappedHeader}
                 onChange={(event) => onFieldMap(field.key, event.target.value)}
               >
@@ -708,7 +708,7 @@ function FullExcelDataPreview({ headers, rows }: { headers: string[]; rows: RawR
           </thead>
           <tbody>
             {visibleRows.map((row, index) => (
-              <tr key={`${start}-${index}`} className="odd:bg-white even:bg-slate-50/70 hover:bg-blue-50/40">
+              <tr key={`${start}-${index}`} className="odd:bg-white even:bg-slate-50/70 hover:bg-teal-50/40">
                 <td className="sticky left-0 z-0 border-r border-slate-100 bg-inherit px-3 py-2 font-black text-slate-400">{start + index + 2}</td>
                 {headers.map((header) => {
                   const value = String(row[header] ?? "").trim();
