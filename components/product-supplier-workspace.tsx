@@ -178,13 +178,13 @@ function SupplierContactsPanel({ companyId, supplier }: { companyId: string; sup
         <p className="mt-1 maju-muted-label">대표 연락처는 위 기본정보에서 수정하고, 직원별 연락처는 여기에서 관리합니다.</p>
       </div>
       <div className="space-y-3 border-t border-slate-100 p-4">
-        <div className="rounded-xl bg-slate-50 p-3 text-sm">
+        <div className="rounded-lg bg-slate-50 p-3 text-sm">
           <p className="font-bold text-slate-900">대표 연락처</p>
           <p className="mt-1 text-slate-600">{[supplier.contactName, supplier.contactPhone, supplier.contactEmail].filter(Boolean).join(" · ") || "등록된 대표 연락처가 없습니다."}</p>
         </div>
         {loading ? <p className="text-sm text-slate-500">추가 연락처를 불러오는 중입니다.</p> : secondary.length ? (
           <ul className="grid gap-2 sm:grid-cols-2">
-            {secondary.map((contact) => <li className="rounded-xl border border-slate-200 p-3" key={contact.id}>
+            {secondary.map((contact) => <li className="rounded-lg border border-slate-200 p-3" key={contact.id}>
               <div className="flex items-start justify-between gap-2">
                 <div><p className="font-bold text-slate-900">{contact.name} <span className="text-xs text-slate-500">{contact.role}</span></p><p className="mt-1 text-sm text-slate-600">{[contact.phone, contact.email].filter(Boolean).join(" · ") || "연락처 없음"}</p>{contact.memo ? <p className="mt-1 text-xs text-slate-500">{contact.memo}</p> : null}</div>
                 <button aria-label={`${contact.name} 연락처 삭제`} className="rounded-lg p-2 text-rose-700 hover:bg-rose-50" disabled={saving} onClick={() => void remove(contact)} type="button"><Trash2 className="h-4 w-4" /></button>
@@ -192,7 +192,7 @@ function SupplierContactsPanel({ companyId, supplier }: { companyId: string; sup
             </li>)}
           </ul>
         ) : <p className="text-sm text-slate-500">등록된 추가 연락처가 없습니다.</p>}
-        <form className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2" onSubmit={add}>
+        <form className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-2" onSubmit={add}>
           <input aria-label="추가 연락처 이름" className="maju-input" maxLength={100} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="이름 (필수)" required value={form.name} />
           <input aria-label="추가 연락처 역할" className="maju-input" maxLength={50} onChange={(event) => setForm({ ...form, role: event.target.value })} placeholder="역할" value={form.role} />
           <input aria-label="추가 연락처 전화" className="maju-input" maxLength={30} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="전화" value={form.phone} />
@@ -328,5 +328,5 @@ function ProfileField({ children, hint, label }: { children: React.ReactNode; hi
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) { return <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold text-slate-500">{label}</p><p className="mt-1 text-2xl font-black text-slate-950">{value}</p></div>; }
+function Metric({ label, value }: { label: string; value: string }) { return <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold text-slate-500">{label}</p><p className="mt-1 text-2xl font-black text-slate-950">{value}</p></div>; }
 

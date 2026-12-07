@@ -39,7 +39,7 @@ export function DateCalendar({ value, today, stateOf, onChange, disabled = false
           className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded border text-sm leading-tight ${selected ? "border-teal-700 bg-teal-700 font-bold text-white" : state.ok ? "bg-white font-semibold" : "bg-slate-100 text-slate-400"}`}
           disabled={disabled || !state.ok} key={day} onClick={() => onChange(day)} type="button">
           <span>{number}</span>
-          {!state.ok && <span className="text-[10px] font-normal">{state.reason}</span>}
+          {!state.ok && <span className="text-xs font-normal">{state.reason}</span>}
         </button>;
       })}
     </div>

@@ -206,7 +206,7 @@ export function CompanyProfileForm({ companyId, initialTab = "basic", orderConte
   const editable = data.canEdit;
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white" id="company-profile">
+    <section className="rounded-lg border border-slate-200 bg-white" id="company-profile">
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
         <div className="min-w-0 flex-1">
           <p className="text-base font-black text-slate-950">회사 정보</p>
@@ -216,12 +216,12 @@ export function CompanyProfileForm({ companyId, initialTab = "basic", orderConte
           </p>
         </div>
         <div className="w-44">
-          <p className="text-[11px] font-bold text-slate-600">입력 {progress.filled}/{progress.total} · 채울수록 리드가 정확해집니다</p>
+          <p className="text-xs font-bold text-slate-600">입력 {progress.filled}/{progress.total} · 채울수록 리드가 정확해집니다</p>
           <div className="mt-1 h-1.5 rounded-full bg-slate-100"><div className="h-1.5 rounded-full bg-teal-600" style={{ width: `${Math.round((progress.filled / progress.total) * 100)}%` }} /></div>
         </div>
         {editable ? (
           <div className="flex items-center gap-2">
-            {dirty ? <span className="text-[11px] font-bold text-amber-700">저장 안 됨</span> : null}
+            {dirty ? <span className="text-xs font-bold text-amber-700">저장 안 됨</span> : null}
             <button className="maju-button-primary h-9 px-4 text-xs" disabled={saving} onClick={() => void save()} type="button">{saving ? "저장 중" : "저장"}</button>
           </div>
         ) : null}
@@ -247,7 +247,7 @@ export function CompanyProfileForm({ companyId, initialTab = "basic", orderConte
       {current ? (
         <div className="grid min-w-0 gap-3 p-4 md:grid-cols-2 [&>*]:min-w-0">
           {current.description ? <p className="text-xs font-semibold text-slate-500 md:col-span-2">{current.description}</p> : null}
-          {current.id === "basic" ? <label className="text-[11px] font-black text-slate-600">사업자등록번호<input aria-label="사업자등록번호" className="mt-1 block h-9 w-full rounded-md border border-slate-200 px-3 text-xs font-semibold disabled:bg-slate-50 disabled:text-slate-600" disabled={!editable || !data.canEditLocked} inputMode="numeric" maxLength={12} onChange={(event) => setBusinessNumber(event.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="000-00-00000" value={businessNumber.length > 5 ? `${businessNumber.slice(0, 3)}-${businessNumber.slice(3, 5)}-${businessNumber.slice(5)}` : businessNumber.length > 3 ? `${businessNumber.slice(0, 3)}-${businessNumber.slice(3)}` : businessNumber} />{!data.canEditLocked ? <span className="block text-slate-500">대표만 수정할 수 있습니다.</span> : null}</label> : null}
+          {current.id === "basic" ? <label className="text-xs font-black text-slate-600">사업자등록번호<input aria-label="사업자등록번호" className="mt-1 block h-9 w-full rounded-md border border-slate-200 px-3 text-xs font-semibold disabled:bg-slate-50 disabled:text-slate-600" disabled={!editable || !data.canEditLocked} inputMode="numeric" maxLength={12} onChange={(event) => setBusinessNumber(event.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="000-00-00000" value={businessNumber.length > 5 ? `${businessNumber.slice(0, 3)}-${businessNumber.slice(3, 5)}-${businessNumber.slice(5)}` : businessNumber.length > 3 ? `${businessNumber.slice(0, 3)}-${businessNumber.slice(3)}` : businessNumber} />{!data.canEditLocked ? <span className="block text-slate-500">대표만 수정할 수 있습니다.</span> : null}</label> : null}
           {current.id === "basic" && basics ? (
             <CompanyBasicsFields basics={basics} onChange={setBasics} readOnly={!editable} />
           ) : null}
@@ -296,7 +296,7 @@ function AddressSearchInput({ onPick, placeholder, readOnly, value }: { onPick: 
         <SearchInput aria-label={placeholder || "주소 검색"} className="flex-1" inputProps={{ disabled: readOnly, onKeyDown: (event) => { if (event.key === "Enter") { event.preventDefault(); void run(); } } }} onChange={(next) => { onPick(null, next); setResults([]); }} placeholder={placeholder} size="sm" value={value} />
         {!readOnly ? <button className="maju-button-secondary h-9 shrink-0 px-3 text-xs" disabled={busy} onClick={() => void run()} type="button"><MapPin className="h-3.5 w-3.5" />{busy ? "검색 중" : "주소 검색"}</button> : null}
       </div>
-      {message ? <p className="mt-1 text-[11px] font-semibold text-slate-500">{message}</p> : null}
+      {message ? <p className="mt-1 text-xs font-semibold text-slate-500">{message}</p> : null}
       {results.length ? (
         <div className="mt-1 divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200">
           {results.map((result, index) => (
@@ -315,18 +315,18 @@ function CompanyBasicsFields({ basics, onChange, readOnly }: { basics: CompanyBa
   return (
     <>
       <div>
-        <p className="text-[11px] font-black text-slate-600">회사명<span className="text-rose-600">*</span></p>
+        <p className="text-xs font-black text-slate-600">회사명<span className="text-rose-600">*</span></p>
         <input className="mt-1 h-9 w-full rounded-md border border-slate-200 px-3 text-xs font-semibold disabled:bg-slate-50" disabled={readOnly} onChange={(event) => onChange({ ...basics, name: event.target.value })} value={basics.name} />
       </div>
       <div>
-        <p className="text-[11px] font-black text-slate-600">출발지(창고) 주소</p>
+        <p className="text-xs font-black text-slate-600">출발지(창고) 주소</p>
         <AddressSearchInput
           onPick={(result, text) => onChange(result ? { ...basics, originAddress: result.address, originLat: result.latitude, originLng: result.longitude } : { ...basics, originAddress: text, originLat: undefined, originLng: undefined })}
           placeholder="도로명 주소로 검색"
           readOnly={readOnly}
           value={basics.originAddress}
         />
-        <p className="mt-1 text-[11px] font-medium text-slate-500">지도·배송 코스의 출발점입니다.</p>
+        <p className="mt-1 text-xs font-medium text-slate-500">지도·배송 코스의 출발점입니다.</p>
       </div>
     </>
   );
@@ -349,13 +349,13 @@ function FieldInput({
   const wide = ["textarea", "contacts", "checks", "checksOther", "tags"].includes(field.type);
   const inputClass = "mt-1 h-9 w-full rounded-md border border-slate-200 px-3 text-xs font-semibold disabled:bg-slate-50 disabled:text-slate-600";
   const label = (
-    <p className="flex items-center gap-1 text-[11px] font-black text-slate-600">
+    <p className="flex items-center gap-1 text-xs font-black text-slate-600">
       {field.label}
       {field.required ? <span className="text-rose-600">*</span> : null}
       {readOnly && field.locked && !canEditLocked ? <Lock aria-label="대표만 변경" className="h-3 w-3 text-slate-400" /> : null}
     </p>
   );
-  const hint = field.hint ? <p className="mt-1 text-[11px] font-medium text-slate-500">{field.hint}</p> : null;
+  const hint = field.hint ? <p className="mt-1 text-xs font-medium text-slate-500">{field.hint}</p> : null;
 
   let control: ReactNode = null;
   switch (field.type) {
@@ -378,7 +378,7 @@ function FieldInput({
             readOnly={readOnly}
             value={String(value ?? "")}
           />
-          {postcode ? <p className="mt-1 text-[11px] font-semibold text-slate-500">우편번호 {postcode}</p> : null}
+          {postcode ? <p className="mt-1 text-xs font-semibold text-slate-500">우편번호 {postcode}</p> : null}
         </>
       );
       break;
@@ -575,7 +575,7 @@ function StoreInviteCodes({ companyId }: { companyId?: string }) {
       <p className="text-xs font-black text-slate-800">매장 초대코드</p>
       <p className="text-xs font-semibold text-slate-500">매장이 MAJU에 가입한 뒤 이 코드를 입력하면 우리 회사와 연결됩니다. 첫 주문은 주문 확인에서 거래처를 확인합니다.</p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-[11px] font-black text-slate-600">만료
+        <label className="text-xs font-black text-slate-600">만료
           <select aria-label="초대코드 만료" className="mt-1 block h-9 rounded-md border border-slate-200 px-2 text-xs font-semibold" onChange={(event) => setDays(Number(event.target.value))} value={days}>
             {INVITE_CODE_EXPIRY_DAYS.map((d) => <option key={d} value={d}>{d === 365 ? "1년" : `${d}일`}</option>)}
           </select>

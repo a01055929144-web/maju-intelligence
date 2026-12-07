@@ -718,7 +718,7 @@ export default async function AdminSystemPage({
               {visibleEnvironment.map((item) => (
                 <div key={item.key} className="grid grid-cols-2 items-center gap-3 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_72px_72px_90px]">
                   <code className="col-span-2 min-w-0 truncate text-sm font-bold sm:col-span-1">{item.key}</code>
-                  <Badge className={item.required ? "justify-center bg-slate-100 text-slate-700" : "justify-center bg-blue-50 text-blue-700"}>
+                  <Badge className={item.required ? "justify-center bg-slate-100 text-slate-700" : "justify-center bg-teal-50 text-teal-700"}>
                     {item.required ? "필수" : "선택"}
                   </Badge>
                   <Badge className={item.scope === "server" ? "justify-center" : "justify-center bg-accent/20 text-foreground"}>{item.scope}</Badge>
@@ -930,7 +930,7 @@ function auditHasSensitiveChange(metadata: Record<string, unknown>) {
 
 function auditToneClass(tone: string) {
   const classes: Record<string, string> = {
-    account: "bg-blue-50 text-blue-700 ring-1 ring-blue-100",
+    account: "bg-teal-50 text-teal-700 ring-1 ring-teal-100",
     danger: "bg-rose-50 text-rose-700 ring-1 ring-rose-100",
     data: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100",
     default: "bg-slate-100 text-slate-700"

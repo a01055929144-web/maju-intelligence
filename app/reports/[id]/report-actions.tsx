@@ -65,7 +65,7 @@ export function ReportActions({ companyName }: { readonly companyName: string })
   }
 
   const feedbackColor = feedback?.tone === "error"
-    ? "text-red-700"
+    ? "text-rose-700"
     : feedback?.tone === "success"
       ? "text-emerald-700"
       : "text-slate-600";

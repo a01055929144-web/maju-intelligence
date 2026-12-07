@@ -14,7 +14,7 @@ export function LinkifiedText({ className, text }: { className?: string; text: s
       {parts.map((part, index) =>
         index % 2 === 1 ? (
           <a
-            className="break-all text-blue-700 underline decoration-dotted underline-offset-2 hover:text-blue-900"
+            className="break-all text-teal-700 underline decoration-dotted underline-offset-2 hover:text-teal-900"
             href={part}
             key={`${index}-${part}`}
             rel="noreferrer"

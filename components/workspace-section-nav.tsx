@@ -22,7 +22,7 @@ type WorkspaceSectionNavProps = {
 export function WorkspaceSectionNav({ eyebrow = "페이지", items }: WorkspaceSectionNavProps) {
   return (
     <nav className="maju-toolbar-scroll mb-4 flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-slate-200 bg-transparent px-0.5" aria-label={`${eyebrow} 전환`}>
-      <span className="mr-2 hidden shrink-0 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400 lg:inline">{eyebrow}</span>
+      <span className="mr-2 hidden shrink-0 text-xs font-semibold uppercase tracking-[0.1em] text-slate-400 lg:inline">{eyebrow}</span>
       {items.map((item) => {
         const Icon = item.icon;
         const selected = Boolean(item.active);

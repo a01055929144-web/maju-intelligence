@@ -53,7 +53,7 @@ export function CustomerContractPrices({ customerId }: { customerId: string }) {
   return (
     <div className="mt-3 space-y-3">
       {pendingQuotes.length ? (
-        <section aria-label="미반영 수락 견적" className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <section aria-label="미반영 수락 견적" className="rounded-lg border border-amber-200 bg-amber-50 p-4">
           <p className="text-sm font-bold text-amber-950">수락됐지만 단가 미반영 견적 {pendingQuotes.length}건</p>
           <p className="mt-1 text-xs font-medium text-amber-800">견적별 반영 버튼을 누르면 계약 단가를 다시 적용합니다.</p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -68,7 +68,7 @@ export function CustomerContractPrices({ customerId }: { customerId: string }) {
       ) : null}
 
       {!items.length ? (
-        <p className="rounded-xl bg-slate-50 p-4 text-sm font-medium text-slate-500">수락된 견적에서 반영된 계약 단가가 없습니다.</p>
+        <p className="rounded-lg bg-slate-50 p-4 text-sm font-medium text-slate-500">수락된 견적에서 반영된 계약 단가가 없습니다.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="min-w-[760px] w-full text-sm">

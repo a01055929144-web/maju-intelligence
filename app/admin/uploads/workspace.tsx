@@ -116,12 +116,12 @@ export function AdminUploadsWorkspace({ uploads }: { uploads: UploadHistoryItem[
   return (
     <div className="space-y-4">
       {runningUploads.length ? (
-        <div aria-live="polite" className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sky-950">
+        <div aria-live="polite" className="rounded-lg border border-teal-200 bg-teal-50 p-4 text-teal-950">
           <div className="flex items-start gap-3">
-            <LoaderCircle className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-sky-700" />
+            <LoaderCircle className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-teal-700" />
             <div>
               <p className="font-black">데이터 처리 중 · {formatNumber(runningUploads.length)}건</p>
-              <p className="mt-1 text-sm font-semibold leading-6 text-sky-800">
+              <p className="mt-1 text-sm font-semibold leading-6 text-teal-800">
                 파일을 저장하고 분석 결과를 만드는 중입니다. 완료되면 상태와 품질 점수가 이 목록에 반영됩니다.
               </p>
             </div>
@@ -338,7 +338,7 @@ function UploadMobileCard({ upload }: { upload: UploadHistoryItem }) {
   const companyQuery = `companyId=${encodeURIComponent(upload.companyId)}`;
 
   return (
-    <article className={`rounded-lg border bg-white p-4 shadow-sm ${upload.status === "failed" ? "border-rose-200" : upload.status === "running" ? "border-sky-200" : "border-border"}`}>
+    <article className={`rounded-lg border bg-white p-4 shadow-sm ${upload.status === "failed" ? "border-rose-200" : upload.status === "running" ? "border-teal-200" : "border-border"}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="break-words font-black text-slate-950">{upload.filename}</p>
@@ -357,7 +357,7 @@ function UploadMobileCard({ upload }: { upload: UploadHistoryItem }) {
         ))}
       </div>
       {upload.status === "running" ? (
-        <div className="mt-3 flex items-center gap-2 rounded-md bg-sky-50 px-3 py-2 text-xs font-bold leading-5 text-sky-800">
+        <div className="mt-3 flex items-center gap-2 rounded-md bg-teal-50 px-3 py-2 text-xs font-bold leading-5 text-teal-800">
           <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" />
           저장·분석 작업을 진행하고 있습니다.
         </div>

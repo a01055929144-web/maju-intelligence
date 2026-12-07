@@ -222,7 +222,7 @@ export function BillingWorkspace({ companyId, customerEmail, customerName }: { r
       {banner ? (
         <div
           aria-live="polite"
-          className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold ${
+          className={`flex items-center gap-2 rounded-lg border px-4 py-3 text-sm font-bold ${
             banner.tone === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-rose-200 bg-rose-50 text-rose-900"
           }`}
           role="status"

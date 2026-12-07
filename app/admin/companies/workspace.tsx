@@ -846,7 +846,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
                     <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-white px-3 py-2">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-black text-muted-foreground">로그인 이메일</p>
+                        <p className="text-xs font-black text-muted-foreground">로그인 이메일</p>
                         <p className="truncate font-mono text-sm font-bold text-slate-900">{directResult.email}</p>
                       </div>
                       <Button type="button" variant="outline" onClick={() => copyDirectResultField("email", directResult.email)}>
@@ -855,7 +855,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
                     </div>
                     <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-white px-3 py-2">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-black text-muted-foreground">임시 비밀번호</p>
+                        <p className="text-xs font-black text-muted-foreground">임시 비밀번호</p>
                         <p className="truncate font-mono text-sm font-bold text-slate-900">{directResult.temporaryPassword}</p>
                       </div>
                       <Button type="button" variant="outline" onClick={() => copyDirectResultField("password", directResult.temporaryPassword)}>
@@ -929,12 +929,12 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
                           {getInvitationStatusLabel(invitation.status)}
                         </Badge>
                       </div>
-                      <div className="mt-3 rounded-md bg-slate-50 px-2 py-2 font-mono text-[11px] font-bold text-slate-600">
+                      <div className="mt-3 rounded-md bg-slate-50 px-2 py-2 font-mono text-xs font-bold text-slate-600">
                         {invitation.inviteUrl}
                       </div>
                       <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
                         <label className="block space-y-1.5">
-                          <span className="text-[11px] font-black text-muted-foreground">직원 업무 구분</span>
+                          <span className="text-xs font-black text-muted-foreground">직원 업무 구분</span>
                           <select
                             className="h-9 w-full rounded-md border border-input bg-white px-2 text-xs font-bold outline-none focus:ring-2 focus:ring-ring"
                             disabled={updatingStaffId === invitation.id}
@@ -1260,7 +1260,7 @@ function AdminSummaryCard({ helper, icon: Icon, label, value }: { helper: string
 function AdminQueueMetric({ label, tone = "default", value }: { label: string; tone?: "default" | "warning"; value: string }) {
   return (
     <div className={`min-w-24 rounded-lg border px-3 py-2 ${tone === "warning" ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-slate-50"}`}>
-      <p className={`text-[11px] font-black ${tone === "warning" ? "text-amber-700" : "text-slate-500"}`}>{label}</p>
+      <p className={`text-xs font-black ${tone === "warning" ? "text-amber-700" : "text-slate-500"}`}>{label}</p>
       <p className={`mt-1 text-sm font-black ${tone === "warning" ? "text-amber-950" : "text-slate-950"}`}>{value}</p>
     </div>
   );
@@ -1300,7 +1300,7 @@ function CompanyFilterButton({
 
 function ListStatusBadge({ label, ok }: { label: string; ok: boolean }) {
   return (
-    <span className={`rounded-md px-2 py-1 text-[11px] font-black ${ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+    <span className={`rounded-md px-2 py-1 text-xs font-black ${ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
       {label} {ok ? "완료" : "필요"}
     </span>
   );
@@ -1452,7 +1452,7 @@ function CompanyDiagnosticPanel({ diagnostic, error, loading, onRun }: {
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-[11px] font-semibold text-muted-foreground">
+            <p className="mt-3 text-xs font-semibold text-muted-foreground">
               {new Date(diagnostic.checkedAt).toLocaleString("ko-KR")} · {formatNumber(diagnostic.latencyMs)}ms · {diagnostic.source === "supabase" ? "실서버 원장" : "원장 미연결"}
             </p>
           </div>
@@ -1521,7 +1521,7 @@ function RecentCompanyUploadsTable({ uploads }: { readonly uploads: UploadHistor
             <tr key={upload.id} className="font-bold text-slate-800">
               <td className="border-b border-slate-100 px-4 py-3">{upload.filename}</td>
               <td className="border-b border-slate-100 px-4 py-3">
-                <span className={`rounded-md px-2 py-1 text-xs font-black ${upload.uploadSource === "admin" ? "bg-indigo-100 text-indigo-800" : "bg-sky-100 text-sky-800"}`}>
+                <span className={`rounded-md px-2 py-1 text-xs font-black ${upload.uploadSource === "admin" ? "bg-teal-100 text-teal-800" : "bg-teal-100 text-teal-800"}`}>
                   {upload.uploadSource === "admin" ? upload.actorName || "MAJU 관리자" : "고객사 직접"}
                 </span>
               </td>
@@ -1575,7 +1575,7 @@ function Field({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
-      {help ? <span className="block text-[11px] font-medium leading-4 text-muted-foreground">{help}</span> : null}
+      {help ? <span className="block text-xs font-medium leading-4 text-muted-foreground">{help}</span> : null}
     </label>
   );
 }

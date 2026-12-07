@@ -307,9 +307,9 @@ export default function CustomerDataManagementPage() {
                       </Badge>
                     </div>
                     <dl className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-3 text-center">
-                      <div><dt className="text-[11px] font-semibold text-slate-500">처리 건수</dt><dd className="mt-1 text-sm font-bold text-slate-900">{upload.rows.toLocaleString()}행</dd></div>
-                      <div><dt className="text-[11px] font-semibold text-slate-500">품질점수</dt><dd className="mt-1 text-sm font-bold text-slate-900">{upload.qualityScore}점</dd></div>
-                      <div><dt className="text-[11px] font-semibold text-slate-500">중복</dt><dd className={`mt-1 text-sm font-bold ${upload.duplicateCount > 0 ? "text-amber-700" : "text-slate-900"}`}>{upload.duplicateCount}건</dd></div>
+                      <div><dt className="text-xs font-semibold text-slate-500">처리 건수</dt><dd className="mt-1 text-sm font-bold text-slate-900">{upload.rows.toLocaleString()}행</dd></div>
+                      <div><dt className="text-xs font-semibold text-slate-500">품질점수</dt><dd className="mt-1 text-sm font-bold text-slate-900">{upload.qualityScore}점</dd></div>
+                      <div><dt className="text-xs font-semibold text-slate-500">중복</dt><dd className={`mt-1 text-sm font-bold ${upload.duplicateCount > 0 ? "text-amber-700" : "text-slate-900"}`}>{upload.duplicateCount}건</dd></div>
                     </dl>
                     {upload.status === "failed" && (
                       <Link className="flex h-10 w-full items-center justify-center rounded-md bg-rose-600 px-3 text-xs font-bold text-white transition hover:bg-rose-700" href={dataRegistrationHref}>

@@ -37,7 +37,7 @@ const statusLabels: Record<AdminSubscriptionRow["status"], string> = {
 };
 
 const statusTone: Record<AdminSubscriptionRow["status"], string> = {
-  none: "bg-violet-50 text-violet-800",
+  none: "bg-teal-50 text-teal-800",
   pending_card: "bg-amber-50 text-amber-800",
   active: "bg-emerald-50 text-emerald-800",
   paused: "bg-slate-100 text-slate-700",

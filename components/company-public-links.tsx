@@ -39,19 +39,19 @@ export function CompanyLinksTable({ companyId, overview, onChanged, compact = fa
     </div>
     {!overview.defaultPinned && overview.documents.length ? <p className="text-xs font-semibold text-slate-500">지정하지 않아 가장 최근 게시한 단가표를 기본으로 씁니다.</p> : null}
     {message ? <p role="status" className="text-sm font-bold text-slate-800">{message}</p> : null}
-    {overview.links.length ? <div className={compact ? "overflow-x-auto" : "overflow-x-auto rounded-xl border border-slate-200 bg-white"}>
+    {overview.links.length ? <div className={compact ? "overflow-x-auto" : "overflow-x-auto rounded-lg border border-slate-200 bg-white"}>
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead className="bg-slate-50 text-xs font-bold text-slate-500"><tr><th className="px-3 py-2">단가표</th><th className="px-3 py-2">링크</th><th className="px-3 py-2 text-right">조회수</th><th className="px-3 py-2">마지막 열람</th><th className="px-3 py-2">만료일</th><th className="px-3 py-2" /></tr></thead>
         <tbody>{overview.links.map(l => <tr key={l.id} className="border-t border-slate-100 align-top">
           <td className="px-3 py-2 font-bold text-slate-900">{l.title}{l.isDefault ? <span className="ml-2 rounded bg-teal-100 px-1.5 py-0.5 text-xs text-teal-900">기본</span> : null}
             {l.duplicateCount > 1 ? <p className="text-xs font-semibold text-amber-700">같은 단가표에 링크가 {l.duplicateCount}개 있습니다. 새로 만들 때는 1개만 허용됩니다.</p> : null}</td>
-          <td className="max-w-64 px-3 py-2"><a className="break-all text-xs font-semibold text-blue-700 underline" href={l.publicUrl} rel="noreferrer" target="_blank">{absolute(l.publicUrl)}</a>
+          <td className="max-w-64 px-3 py-2"><a className="break-all text-xs font-semibold text-teal-700 underline" href={l.publicUrl} rel="noreferrer" target="_blank">{absolute(l.publicUrl)}</a>
             <button className="ml-2 text-xs font-bold text-slate-600 underline" onClick={() => navigator.clipboard?.writeText(absolute(l.publicUrl)).then(() => setMessage("링크를 복사했습니다."), () => setMessage("복사하지 못했습니다."))} type="button">복사</button></td>
           <td className="px-3 py-2 text-right tabular-nums">{l.viewCount.toLocaleString("ko-KR")}</td>
           <td className="px-3 py-2 text-xs">{day(l.lastViewedAt)}</td><td className="px-3 py-2 text-xs">{day(l.expiresAt)}</td>
           <td className="px-3 py-2">{l.duplicateCount > 1 ? <button className="text-xs font-bold text-rose-700 underline disabled:opacity-50" disabled={busy} onClick={() => run({ action: "revoke", linkId: l.id }, "링크를 끊었습니다.", "이 링크를 끊으면 이미 퍼진 이 주소는 열리지 않습니다. 계속할까요?")} type="button">끊기</button> : null}</td>
         </tr>)}</tbody>
-      </table></div> : <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-sm font-semibold text-slate-600">아직 공개 링크가 없습니다. 기본 단가표를 지정하고 [링크 만들기]를 누르세요.</p>}
+      </table></div> : <p className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm font-semibold text-slate-600">아직 공개 링크가 없습니다. 기본 단가표를 지정하고 [링크 만들기]를 누르세요.</p>}
   </div>;
 }
 
@@ -69,7 +69,7 @@ export function CompanyPublicLinks({ companyId }: { companyId?: string }) {
     } catch (e) { setError(e instanceof Error ? e.message : "링크를 불러오지 못했습니다."); }
   }, [companyId]);
   useEffect(() => { void load(true); }, [load]);
-  if (error) return <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-800">{error}</p>;
+  if (error) return <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-800">{error}</p>;
   if (!overview) return <p className="text-sm font-semibold text-slate-500">링크를 불러오는 중…</p>;
   return <section className="space-y-3" aria-label="고객사 단가표 링크">
     <h2 className="text-base font-black text-slate-950">단가표 링크</h2>

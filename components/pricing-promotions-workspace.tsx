@@ -123,7 +123,7 @@ export function PricingPromotionsWorkspace({ companyId, manager, userKey, audien
         <button aria-pressed={status === id} className={`min-h-[36px] rounded-full border px-3 text-sm font-bold ${status === id ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"}`} key={id} onClick={() => setStatus(id)} type="button">{label}{id === "all" ? ` ${ofKind.length}` : ` ${count(id)}`}</button>)}
     </div>
     {message ? <Notice kind="success">{message}</Notice> : null}
-    {bulkDates ? <section aria-label={`${kind} 기간 일괄 변경`} className="space-y-3 rounded-xl border border-teal-200 bg-teal-50 p-4">
+    {bulkDates ? <section aria-label={`${kind} 기간 일괄 변경`} className="space-y-3 rounded-lg border border-teal-200 bg-teal-50 p-4">
       <div><h2 className="font-black">선택 {bulkDates.ids.length}개 기간 변경</h2><p className="text-sm text-slate-600">가격·대상·재고는 그대로 두고 시작일과 종료일만 변경합니다.</p></div>
       {bulkDates.error ? <Notice kind="error">{bulkDates.error}</Notice> : null}
       <div className="grid gap-3 sm:grid-cols-2">

@@ -14,7 +14,7 @@ export default async function AdvancedSettingsPage() {
   return (
     <SettingsShell activePath="/dashboard/settings/advanced" session={session} showHoldModules={areHoldModulesEnabled(session.companyId)} subtitle="사업자번호 예외를 관리합니다. 이용 종료는 MAJU 관리자에게 요청해 주세요." title="고급 설정">
       <BusinessNumberExceptionsPanel initialExceptions={businessNumberExceptions.exceptions} />
-      <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-600">회사 이용을 멈추거나 다시 시작하려면 MAJU 관리자에게 요청해 주세요. 데이터는 지워지지 않고 보관됩니다.</p>
+      <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-600">회사 이용을 멈추거나 다시 시작하려면 MAJU 관리자에게 요청해 주세요. 데이터는 지워지지 않고 보관됩니다.</p>
     </SettingsShell>
   );
 }

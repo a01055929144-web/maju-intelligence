@@ -191,7 +191,7 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
     }, `${path}은(는) 이제 위 분류 또는 기본 마진을 씁니다.`);
   }
 
-  if (!items) return <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm">{error ? <p className="text-rose-700" role="alert">{error}</p> : "상품 분류를 불러오는 중…"}</section>;
+  if (!items) return <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm">{error ? <p className="text-rose-700" role="alert">{error}</p> : "상품 분류를 불러오는 중…"}</section>;
 
   const effectiveMargin = (path: string) => {
     const ancestor = categoryAncestors(path).reverse().find((p) => groupFor(p));
@@ -212,7 +212,7 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
           <span className="flex items-center gap-1">
             <input aria-label={`${node.path} 마진율`} className="h-7 w-16 rounded border border-slate-300 px-1.5 text-right text-sm" inputMode="decimal" onChange={(e) => setMargins((prev) => ({ ...prev, [node.path]: e.target.value }))} onKeyDown={(e) => { if (e.key === "Enter") void saveMargin(node.path); }} placeholder={String(eff.margin)} value={margins[node.path] ?? ""} />%
           </span>
-          <span className="w-28 text-[11px]">
+          <span className="w-28 text-xs">
             {group ? <span className="rounded bg-teal-100 px-1.5 py-0.5 font-bold text-teal-800">{group.margin}% 지정</span> : eff.from ? <span className="text-slate-500">위 분류 {eff.margin}%</span> : <span className="text-slate-400">기본 {state.defaultMargin}%</span>}
           </span>
           <span className="w-20 text-right">
@@ -229,7 +229,7 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
   const selectPaths = flat(sortedOptions);
 
   return (
-    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4" id="product-category-management">
+    <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-4" id="product-category-management">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-black">분류 정리 · 분류별 마진</h2>
@@ -347,7 +347,7 @@ export function ProductCategoryWorkspace({ companyId }: { readonly companyId: st
     setBusy(true);
     void send().catch((cause) => setError(cause instanceof Error ? cause.message : "분류 설정을 불러오지 못했습니다.")).finally(() => setBusy(false));
   }, [send]);
-  if (!state) return <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm" id="product-category-management">{error ? <p className="text-rose-700" role="alert">{error} <button className="underline" onClick={() => void send()} type="button">다시 시도</button></p> : "분류 설정을 불러오는 중…"}</section>;
+  if (!state) return <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm" id="product-category-management">{error ? <p className="text-rose-700" role="alert">{error} <button className="underline" onClick={() => void send()} type="button">다시 시도</button></p> : "분류 설정을 불러오는 중…"}</section>;
   return <div className="space-y-2">{message ? <p className="rounded-lg bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-900" role="status">{message}</p> : null}{error ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800" role="alert">{error}</p> : null}<ProductCategoryManager busy={busy} companyId={companyId} send={send} state={state} task={task} /></div>;
 }
 

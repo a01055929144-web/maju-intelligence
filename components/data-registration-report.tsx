@@ -185,7 +185,7 @@ export function Report({
             <CardContent className="space-y-3">
               {actionPlan.map(([period, action]) => (
                 <div key={period} className="grid gap-3 rounded-md border border-slate-100 p-3 sm:grid-cols-[72px_1fr]">
-                  <Badge className="h-fit justify-center bg-blue-50 text-blue-700">{period}</Badge>
+                  <Badge className="h-fit justify-center bg-teal-50 text-teal-700">{period}</Badge>
                   <p className="text-sm font-semibold leading-6 text-slate-600">{action}</p>
                 </div>
               ))}
@@ -204,7 +204,7 @@ export function Report({
         <CardContent className="grid gap-3 lg:grid-cols-2">
           {analysis.leadRecommendations.map((lead, index) => (
             <div key={lead.name} className="grid gap-3 rounded-md border border-slate-100 bg-white p-3 sm:grid-cols-[48px_1fr_auto] sm:items-center">
-              <span className="text-lg font-black text-blue-700">{index + 1}위</span>
+              <span className="text-lg font-black text-teal-700">{index + 1}위</span>
               <div>
                 <p className="font-black text-slate-950">{lead.name}</p>
                 <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">{lead.reasons.join(" · ")}</p>
@@ -283,20 +283,20 @@ function ReportDataBasisCard({
   ];
 
   return (
-    <details className="mt-3 rounded-lg border border-blue-100 bg-blue-50/60">
+    <details className="mt-3 rounded-lg border border-teal-100 bg-teal-50/60">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3">
         <span className="block">
-          <span className="block text-sm font-black text-blue-950">리포트 데이터 기준</span>
-          <span className="mt-0.5 block text-xs font-bold text-blue-800">기준 데이터와 저장 후 반영 경로 보기</span>
+          <span className="block text-sm font-black text-teal-950">리포트 데이터 기준</span>
+          <span className="mt-0.5 block text-xs font-bold text-teal-800">기준 데이터와 저장 후 반영 경로 보기</span>
         </span>
         <Badge className={persisted ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}>
           {persisted ? "운영 반영 가능" : "저장 확인 필요"}
         </Badge>
       </summary>
-      <div className="grid gap-2 border-t border-blue-100 p-3 lg:grid-cols-3">
+      <div className="grid gap-2 border-t border-teal-100 p-3 lg:grid-cols-3">
         {basisRows.map((row) => (
           <div className="rounded-md border border-white/80 bg-white p-3" key={row.label}>
-            <p className="text-[11px] font-black text-slate-400">{row.label}</p>
+            <p className="text-xs font-black text-slate-400">{row.label}</p>
             <p className="mt-1 text-sm font-black text-slate-950">{row.value}</p>
             <p className="mt-2 text-xs font-bold leading-5 text-slate-500">{row.description}</p>
           </div>
@@ -315,7 +315,7 @@ function ReportDataBasisCard({
         <div className="mt-3 grid gap-2 lg:grid-cols-4">
           {checkLinks.map((item) => (
             <Link className="rounded-md border border-slate-200 bg-white p-3 transition hover:border-teal-200 hover:bg-teal-50/60" href={item.href} key={item.label}>
-              <span className="block text-[11px] font-black text-slate-400">{item.label}</span>
+              <span className="block text-xs font-black text-slate-400">{item.label}</span>
               <span className="mt-1 block text-sm font-black text-slate-950">{item.value}</span>
               <span className="mt-2 block text-xs font-bold leading-5 text-slate-500">{item.description}</span>
             </Link>

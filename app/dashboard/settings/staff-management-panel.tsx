@@ -440,7 +440,7 @@ export function StaffManagementPanel({
     <section className="maju-section-card">
       <div className="maju-card-header flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Badge className="mb-3 w-fit bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-100">
+          <Badge className="mb-3 w-fit bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100">
             <Users className="mr-1 h-3.5 w-3.5" />
             직원 관리
           </Badge>
@@ -568,7 +568,7 @@ export function StaffManagementPanel({
                   <col className="w-[150px]" />
                 </colgroup>
                 <thead>
-                  <tr className="whitespace-nowrap border-b border-slate-200 bg-slate-50 text-left text-[11px] font-black uppercase tracking-wide text-slate-500">
+                  <tr className="whitespace-nowrap border-b border-slate-200 bg-slate-50 text-left text-xs font-black uppercase tracking-wide text-slate-500">
                     <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("name")} type="button">직원{sortMark("name")}</button></th>
                     <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("phone")} type="button">연락처{sortMark("phone")}</button></th>
                     <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("role")} type="button">직책{sortMark("role")}</button></th>
@@ -624,7 +624,7 @@ export function StaffManagementPanel({
                             <Badge className={`whitespace-nowrap ${invitation.status === "accepted" ? "bg-emerald-100 text-emerald-800" : invitation.status === "revoked" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}`}>
                               {getStatusLabel(invitation.status)}
                             </Badge>
-                            {expired ? <p className="mt-1 text-[11px] font-black text-rose-600">기간 만료</p> : null}
+                            {expired ? <p className="mt-1 text-xs font-black text-rose-600">기간 만료</p> : null}
                           </td>
                           <td className="px-3 py-3 text-xs font-bold text-slate-500">
                             <span className="flex items-center gap-1">
@@ -650,17 +650,17 @@ export function StaffManagementPanel({
                           </td>
                           <td className="max-w-[220px] px-3 py-3">
                             {invitation.membershipOnly ? (
-                              <div className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-bold leading-4 text-amber-800">
+                              <div className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-bold leading-4 text-amber-800">
                                 가입됨 · 배정 기준을 저장해 연결하세요.
                               </div>
                             ) : (
-                              <p className="truncate rounded-md bg-slate-50 px-2 py-1 font-mono text-[11px] font-bold text-slate-500">{invitation.inviteUrl}</p>
+                              <p className="truncate rounded-md bg-slate-50 px-2 py-1 font-mono text-xs font-bold text-slate-500">{invitation.inviteUrl}</p>
                             )}
                             <div className="mt-1.5 flex flex-wrap gap-1">
                               {!invitation.membershipOnly ? (
                                 <>
                               <button
-                                className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                                 disabled={!canManageMembers}
                                 onClick={() => copyText(invitation.inviteUrl, "초대 링크를 복사했습니다.")}
                                 title="링크 복사"
@@ -670,7 +670,7 @@ export function StaffManagementPanel({
                                 복사
                               </button>
                               <button
-                                className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                                 disabled={!canManageMembers}
                                 onClick={() => shareInvite(invitation)}
                                 title="링크 공유"
@@ -681,10 +681,10 @@ export function StaffManagementPanel({
                               </button>
                                 </>
                               ) : null}
-                            <span className="mt-1 block text-[11px] font-black text-teal-700">{expanded ? "편집 닫기" : "연결 확인·편집"}</span>
+                            <span className="mt-1 block text-xs font-black text-teal-700">{expanded ? "편집 닫기" : "연결 확인·편집"}</span>
                               {invitation.acceptedBy ? (
                                 <button
-                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                                   disabled={!canManageMembers}
                                   onClick={() => copyText(invitation.acceptedBy || "", "직원 고유 ID를 복사했습니다.")}
                                   title="고유 ID 복사"
@@ -699,7 +699,7 @@ export function StaffManagementPanel({
                           <td className="px-3 py-3">
                             {invitation.membershipOnly ? (
                               <button
-                                className="inline-flex h-8 items-center rounded-md border border-teal-200 bg-teal-50 px-2.5 text-[11px] font-black text-teal-800 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="inline-flex h-8 items-center rounded-md border border-teal-200 bg-teal-50 px-2.5 text-xs font-black text-teal-800 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-40"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => setExpandedId(expanded ? "" : invitation.id)}
                                 type="button"
@@ -709,7 +709,7 @@ export function StaffManagementPanel({
                             ) : null}
                             {invitation.membershipOnly ? (
                               <button
-                                className="ml-1 mt-1 inline-flex h-8 items-center rounded-md border border-rose-200 bg-white px-2.5 text-[11px] font-black text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="ml-1 mt-1 inline-flex h-8 items-center rounded-md border border-rose-200 bg-white px-2.5 text-xs font-black text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => deleteStaff(invitation)}
                                 title="이 회사에서 계정 연결을 끊습니다(카카오 연결 포함)"
@@ -720,7 +720,7 @@ export function StaffManagementPanel({
                             ) : (
                               <div className="flex justify-end gap-1">
                               <button
-                                className="inline-flex h-8 items-center whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[11px] font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="inline-flex h-8 items-center whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => updateStaff(invitation, { status: invitation.status === "revoked" ? "pending" : "revoked" })}
                                 title={invitation.status === "revoked" ? "직원 접근을 다시 허용합니다" : "초대와 직원 접근을 해제합니다"}
@@ -729,7 +729,7 @@ export function StaffManagementPanel({
                                 {savingId === invitation.id ? "저장 중" : invitation.status === "revoked" ? "재활성화" : "비활성화"}
                               </button>
                               <button
-                                className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-black text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => deleteStaff(invitation)}
                                 title="직원 기록을 영구 삭제"
@@ -895,7 +895,7 @@ export function StaffManagementPanel({
                   ) : null}
                 </div>
               ) : null}
-              <p className="-mt-1 text-xs font-bold text-blue-800">선택한 업무가 입력한 모든 직원에게 적용됩니다.</p>
+              <p className="-mt-1 text-xs font-bold text-teal-800">선택한 업무가 입력한 모든 직원에게 적용됩니다.</p>
               <Button
                 className="h-12 bg-teal-700 font-black hover:bg-teal-800"
                 disabled={!inviteRows.some((row) => row.employeeName.trim()) || creating}
@@ -1074,7 +1074,7 @@ function StaffAssignmentEditor({
   return (
     <div className={`mt-2 grid gap-2 ${invitation.status === "accepted" ? "sm:grid-cols-[1fr_1fr_1fr_auto]" : "sm:grid-cols-[minmax(0,1fr)_auto]"}`}>
       <label className="grid gap-1">
-        <span className="text-[11px] font-bold text-slate-500">직원 이름</span>
+        <span className="text-xs font-bold text-slate-500">직원 이름</span>
         <input
           className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-bold outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
           onChange={(event) => setEmployeeName(event.target.value)}
