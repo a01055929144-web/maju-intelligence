@@ -10,6 +10,7 @@ import { isLoss, isLowProfit, splitHidden } from "@/domains/pricing/price-health
 import { MoneyInput } from "./money-input";
 import { useConfirm } from "./ui/confirm-dialog";
 import { formatWon } from "@/domains/shared/money";
+import { Button } from "@/components/ui/button";
 
 // CC-30a: 판매가 탭의 표 하나. 마진 칸·판매가 칸을 눌러 바로 고친다(저장 = 즉시 판매가 반영은 부모의 run이 한다).
 // 출처 배지는 4종 중 이 화면에서 나오는 둘: `마진`(기본·분류·상품 — 작은 글씨로 어느 것인지) · `고정`. (`매장`·`행사`는 해당 탭에서.)
@@ -101,7 +102,7 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
           <button className="maju-button-primary min-h-[36px] px-3" disabled={busy || tooMany || !marginOk} onClick={() => void bulk({ action: "bulk-margin", productIds: ids, margin: marginValue }, `${ids.length}개 상품의 마진을 ${marginValue}%로 바꿨습니다.`)} type="button">적용</button>
           <button className="min-h-[36px] px-2 text-xs font-bold text-slate-600 underline" onClick={() => setBulkOpen(false)} type="button">닫기</button>
         </> : <button className="maju-button-primary min-h-[36px] px-3" disabled={busy || tooMany} onClick={() => setBulkOpen(true)} type="button">마진 일괄 변경</button>}
-        <button className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-3 font-bold" disabled={busy || tooMany} onClick={() => void bulk({ action: "bulk-direct", productIds: ids, price: null }, `${ids.length}개 상품의 고정 가격을 풀고 마진으로 계산합니다.`)} type="button">고정 해제</button>
+        <Button className="min-h-[36px]" variant="outline" disabled={busy || tooMany} onClick={() => void bulk({ action: "bulk-direct", productIds: ids, price: null }, `${ids.length}개 상품의 고정 가격을 풀고 마진으로 계산합니다.`)} type="button">고정 해제</Button>
         <button className="min-h-[36px] px-2 text-xs font-bold text-slate-600 underline" onClick={() => { setSelected(new Set()); setBulkOpen(false); }} type="button">선택 해제</button>
         {tooMany ? <span className="text-xs font-bold text-rose-700">한 번에 300개까지 바꿀 수 있습니다.</span> : null}
       </div> : <button className="self-start text-xs font-bold text-teal-700 underline" disabled={!rows.length} onClick={() => setSelected(new Set(rows.slice(0, 300).map((i) => i.id)))} type="button">이 목록 선택{rows.length > 300 ? " (앞 300개)" : ""}</button>}

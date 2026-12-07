@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 
 type Company = { id: string; name: string };
 type Order = { id: string; storeName: string; deliveryDate: string; status: string; total: number; lineCount: number };
@@ -71,7 +72,7 @@ export function AdminTestOrderDelete({ companies }: { companies: Company[] }) {
         </label>
         <p className="rounded-lg bg-rose-50 p-2 text-sm font-black text-rose-800">되돌릴 수 없습니다. 주문과 품목·이력·알림·초안 전표가 함께 지워집니다.</p>
         <div className="flex justify-end gap-2">
-          <button className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-black" disabled={pending} onClick={() => setConfirming(false)} type="button">취소</button>
+          <Button className="font-black" variant="outline" disabled={pending} onClick={() => setConfirming(false)} type="button">취소</Button>
           <button className="min-h-11 rounded-lg bg-rose-700 px-4 text-sm font-black text-white disabled:opacity-40" disabled={pending || reason.trim().length < 2} onClick={() => void remove()} type="button">{pending ? "지우는 중…" : "지우기"}</button>
         </div>
       </div>

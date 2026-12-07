@@ -3,6 +3,7 @@
 import { RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Button } from "@/components/ui/button";
 import {
   getImportRowChanges,
   restoreAllImportPreviewRows,
@@ -58,14 +59,14 @@ export function ImportRowEditor({ fields, initialRows, onRowsChange }: ImportRow
           <h2 id="import-preview-title" className="text-lg font-bold tracking-[-0.02em] text-slate-950">가져오기 값 확인</h2>
           <p className="mt-1 text-sm leading-6 text-slate-600">잘못 읽힌 값을 수정하세요. 변경한 칸에는 원본이 함께 표시됩니다.</p>
         </div>
-        <button
+        <Button
           type="button"
           onClick={restoreAll}
           disabled={changedCellCount === 0}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+          className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:opacity-40" variant="outline"
         >
           <RotateCcw aria-hidden="true" className="h-4 w-4" /> 전체 원본 복원
-        </button>
+        </Button>
       </div>
 
       <div className="flex flex-wrap gap-x-5 gap-y-2 bg-slate-50 px-4 py-3 text-sm text-slate-600 sm:px-6" aria-live="polite">

@@ -8,6 +8,7 @@ import { PricingProductPicker } from "./pricing-product-picker";
 import { SearchInput } from "./ui/search-input";
 import { ErrorState } from "./ui/state";
 import { formatWon } from "@/domains/shared/money";
+import { Button } from "@/components/ui/button";
 
 // CC-34-2: 견적서·단가표처럼 "고르고 담기". 왼쪽 상품 고르기(문서와 같은 부품) → 오른쪽 담은 품목 표 → 한 번에 등록.
 // 저장은 품목마다 행사 1건(기존 save-promotion 그대로). 실패한 줄만 남기고 이유를 보여 준다.
@@ -91,7 +92,7 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
   }
 
   return <section aria-label={`${kind} 상품 담기`} className="w-full space-y-3" role="region">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><h1 className="text-xl font-black">{kind} 상품 담기</h1><p className="text-sm text-slate-600">상품을 고르고 가격과 기간을 확인한 뒤 한 번에 등록하세요.</p></div><button className="min-h-[44px] rounded-lg border px-4" onClick={onClose} type="button">목록으로</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h1 className="text-xl font-black">{kind} 상품 담기</h1><p className="text-sm text-slate-600">상품을 고르고 가격과 기간을 확인한 뒤 한 번에 등록하세요.</p></div><Button variant="outline" onClick={onClose} type="button">목록으로</Button></div>
       {error ? <ErrorState message={error} /> : null}
       <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-3">
         <label className="text-sm font-bold">시작<input className={`${input} ml-1 text-left`} min={today} onChange={(e) => setRange({ ...range, startsOn: e.target.value })} type="date" value={range.startsOn} /></label>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, MapPinned, Plus, Save, X } from "lucide-react";
 import { RegionPicker } from "@/components/region-picker";
 import type { CompanyStaffMemberOption, DeliveryTerritoryItem } from "@/lib/store";
+import { Button } from "@/components/ui/button";
 
 type Draft = { id?: string; name: string; isActive: boolean; areasText: string; staffMemberIds: string[] };
 const EMPTY_DRAFT: Draft = { name: "", isActive: true, areasText: "", staffMemberIds: [] };
@@ -67,9 +68,9 @@ export function TerritoryManagementPanel({
           <h2 className="text-2xl font-black text-slate-950">권역과 기본 담당자</h2>
           <p className="mt-2 text-sm font-semibold text-slate-500">시·군·구를 권역으로 묶고 신규 거래처의 기본 담당자 순서를 정합니다.</p>
         </div>
-        <button className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700" disabled={!canManage} onClick={() => setDraft(EMPTY_DRAFT)} type="button">
+        <Button variant="outline" disabled={!canManage} onClick={() => setDraft(EMPTY_DRAFT)} type="button">
           <Plus className="mr-1 inline h-4 w-4" /> 새 권역
-        </button>
+        </Button>
       </div>
       <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,0.6fr)_minmax(0,1.4fr)]">
         <div className="space-y-2">
@@ -108,7 +109,7 @@ export function TerritoryManagementPanel({
             <p className={`text-sm font-semibold ${message.includes("못") ? "text-rose-700" : "text-slate-600"}`}>{message}</p>
             <div className="flex gap-2">
               {draft.id && draft.isActive ? <button className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-sm font-bold text-rose-700" disabled={!canManage || saving} onClick={() => save(false)} type="button">비활성화</button> : null}
-              <button className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50" disabled={!canManage || saving || !editing || !draft.name.trim()} onClick={() => save(true)} type="button"><Save className="mr-1 inline h-4 w-4" />{saving ? "저장 중" : "권역 저장"}</button>
+              <Button  disabled={!canManage || saving || !editing || !draft.name.trim()} onClick={() => save(true)} type="button"><Save className="mr-1 inline h-4 w-4" />{saving ? "저장 중" : "권역 저장"}</Button>
             </div>
           </div>
         </div>

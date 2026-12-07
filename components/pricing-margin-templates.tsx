@@ -8,6 +8,7 @@ import { averageDeltaPercent, previewTemplate, suggestTemplateName, type MarginT
 import { useConfirm } from "./ui/confirm-dialog";
 import { Notice } from "./ui/notice";
 import { ErrorState } from "./ui/state";
+import { Button } from "@/components/ui/button";
 
 // CC-19b: 카탈로그(가격 묶음) 선택·만들기·비교. 스위치(MARGIN_TEMPLATES)를 켠 회사에만 보인다.
 type Template = { id: string; name: string; storeCount?: number; margin: number; rounding: number; categories: { category: string; margin: number }[] };
@@ -149,5 +150,5 @@ function AddCategory({ known, taken, onAdd }: { known: string[]; taken: string[]
   const [value, setValue] = useState("");
   const options = known.filter((c) => !taken.includes(c)).sort((a, b) => a.localeCompare(b, "ko"));
   return <div className="flex items-center gap-2"><select aria-label="분류 추가" className={`${field} min-w-0 flex-1`} onChange={(e) => setValue(e.target.value)} value={value}><option value="">분류 추가…</option>{options.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-    <button className="min-h-[44px] rounded-lg border px-3 text-sm font-bold disabled:opacity-50" disabled={!value} onClick={() => { onAdd(value); setValue(""); }} type="button">추가</button></div>;
+    <Button variant="outline" disabled={!value} onClick={() => { onAdd(value); setValue(""); }} type="button">추가</Button></div>;
 }

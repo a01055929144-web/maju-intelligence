@@ -23,6 +23,7 @@ import { formatWon } from "@/domains/shared/money";
 import { Notice } from "./ui/notice";
 import { ErrorState, LoadingState } from "./ui/state";
 import { Tabs } from "./ui/tabs";
+import { Button } from "@/components/ui/button";
 export { marginSource } from "./pricing-margin-group-options";
 
 const box = "h-9 rounded-md border border-slate-300 bg-white px-2 text-sm";
@@ -159,7 +160,7 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
           <select aria-label="끝자리 올림" className={`${box} mt-1 block min-h-11`} onChange={(e) => setDefaultRounding(e.target.value)} value={defaultRounding}>{PRICE_ROUNDING_UNITS.map((n) => <option key={n} value={n}>{n}원 단위 올림</option>)}</select>
         </label>
         <div className="flex flex-wrap gap-1.5">{[5, 10, 15, 20, 25, 30].map((n) => <button className={`rounded-full px-3 py-1.5 text-sm font-bold ${Number(defaultMargin) === n ? "bg-teal-700 text-white" : "bg-slate-100"}`} key={n} onClick={() => setDefaultMargin(String(n))} type="button">{n}%</button>)}</div>
-        <button className="min-h-11 rounded-md bg-teal-700 px-4 text-sm font-black text-white disabled:bg-slate-300" disabled={busy || defaultMargin === ""} type="submit">{deferFifty ? "설정 저장 · 판매가 반영 대기" : "저장하고 판매가 반영"}</button>
+        <Button className="font-black disabled:bg-slate-300" disabled={busy || defaultMargin === ""} type="submit">{deferFifty ? "설정 저장 · 판매가 반영 대기" : "저장하고 판매가 반영"}</Button>
       </form> : null}
       {(showDefault || zeroMargin) && sample ? <p className="mt-2 text-sm text-slate-700">예시: 매입가 <strong>{formatWon(sample.cost)}</strong> → 판매가 <strong className="text-teal-800">{formatWon(sample.price)}</strong> (이익 {formatWon(sample.price - sample.cost)})</p> : null}
     </section>

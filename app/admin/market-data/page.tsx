@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAdminSession } from "@/lib/auth";
 import { AdminPageHeader } from "../admin-page-header";
 import { readKamisPrices, readTourEvents } from "./market-api";
+import { Button } from "@/components/ui/button";
 
 const categories = { "200": "채소류", "400": "과일류", "600": "수산물" } as const;
 
@@ -21,7 +22,7 @@ export default async function AdminMarketDataPage({ searchParams }: { searchPara
         <form method="get"><label className="flex flex-wrap items-center gap-2 text-sm">품목 부류
           <select className="min-h-11 rounded border bg-white px-3" name="category" defaultValue={category}>
             {Object.entries(categories).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-          </select></label><button className="mt-2 min-h-11 rounded border px-4 text-sm" type="submit">조회</button></form>
+          </select></label><Button className="mt-2" variant="outline" type="submit">조회</Button></form>
         <p role="status" className="text-sm text-slate-600">{prices.message}</p>
         {prices.items.length > 0 && <AdminMarketPriceTable rows={prices.items.map((item, index) => ({ key: `${item.name}-${item.variety}-${index}`, name: item.name, varietyGrade: `${item.variety} ${item.grade}`.trim(), unit: item.unit, price: item.price, date: item.date }))} />}
         <a className="text-sm text-teal-700 underline" href="https://www.kamis.or.kr/customer/reference/openapi_list.do" rel="noreferrer" target="_blank">KAMIS 자료·이용 조건 확인</a>

@@ -7,6 +7,7 @@ import type { PriceState } from "@/domains/pricing/price-rules";
 import type { PricingCommand } from "@/application/pricing/manage-price-sheets";
 import { CATEGORY_SEP, categoryAncestors, cleanCategory, isUnder, splitCategory } from "@/domains/pricing/product-category";
 import { ProductCategoryPicker } from "./product-category-picker";
+import { Button } from "@/components/ui/button";
 
 type Item = { id: string; code: string; name: string; spec: string; unit: string; category: string; suggestion: string };
 const UNSORTED = "__none__";
@@ -273,7 +274,7 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput aria-label="분류 정리 상품 검색" className="min-w-[200px] flex-1" onChange={setSearch} placeholder="상품명·규격·분류 검색" size="sm" value={search} />
           <button className="h-9 rounded-md bg-amber-500 px-3 text-sm font-black text-white disabled:bg-slate-300" disabled={!suggestable.length} onClick={fillSuggestions} type="button">MAJU 추천 채우기 ({suggestable.length})</button>
-          <button className="h-9 rounded-md bg-teal-700 px-3 text-sm font-black text-white disabled:bg-slate-300" disabled={busy || !changed.length} onClick={() => void saveDraft()} type="button">확인하고 저장 ({changed.length})</button>
+          <Button className="font-black disabled:bg-slate-300" disabled={busy || !changed.length} onClick={() => void saveDraft()} type="button">확인하고 저장 ({changed.length})</Button>
           {changed.length ? <button className="h-9 px-2 text-sm text-slate-500 underline" onClick={() => setDraft({})} type="button">되돌리기</button> : null}
         </div>
         {picked.size ? (
@@ -313,9 +314,9 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
           </table>
         </div>
         <div className="flex items-center gap-2 text-xs">
-          <button className="rounded border px-2 py-1" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">이전</button>
+          <Button variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">이전</Button>
           <span>{page}/{pages} · {shown.length}개</span>
-          <button className="rounded border px-2 py-1" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} type="button">다음</button>
+          <Button variant="outline" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} type="button">다음</Button>
           <span className="ml-auto text-slate-500">노란 줄 = 아직 저장 안 한 변경</span>
         </div>
       </div>

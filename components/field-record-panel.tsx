@@ -7,6 +7,7 @@ import {
   validateFieldMedia, type FieldPlacementType, type FieldRecordKind
 } from "@/domains/field-record/field-record";
 import { shrinkPhoto, submitFieldRecord } from "@/lib/field-records/client";
+import { Button } from "@/components/ui/button";
 
 type Geo = { accuracyM: number; latitude: number; longitude: number };
 type Props = { readonly customerId?: string; readonly leadId?: string; readonly targetName?: string };
@@ -131,7 +132,7 @@ export function FieldRecordPanel({ customerId, leadId, targetName }: Props) {
       </label>
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className={geo ? "mobile-muted" : "font-semibold text-rose-700"}>{geo ? `위치 확인됨 · 오차 ${Math.round(geo.accuracyM)}m` : geoMessage || "위치 확인 전"}</span>
-        <button className="mobile-secondary-action inline-flex min-h-9 items-center gap-1 rounded-lg border px-2 font-semibold" onClick={locate} type="button"><Crosshair aria-hidden="true" className="h-3.5 w-3.5" />위치 다시 확인</button>
+        <Button className="mobile-secondary-action min-h-9" variant="outline" onClick={locate} type="button"><Crosshair aria-hidden="true" className="h-3.5 w-3.5" />위치 다시 확인</Button>
       </div>
       {error ? <p className="flex items-start gap-1 text-xs font-semibold text-rose-700" role="alert"><AlertCircle aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />{error}</p> : null}
       {result ? (

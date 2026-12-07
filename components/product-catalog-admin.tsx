@@ -17,6 +17,7 @@ import {
 } from "@/lib/product-catalog-admin";
 import { productCatalogMargin } from "@/lib/product-catalog-presentation";
 import { ProductInventoryHistoryDialog } from "@/components/product-inventory-history-dialog";
+import { Button } from "@/components/ui/button";
 const blank: ProductCatalogAdminItem = {
   id: "",
   name: "",
@@ -328,7 +329,7 @@ export function ProductCatalogAdmin({
             <option value="">옮길 폴더 선택</option>{moveTargets.map((path) => <option key={path} value={path}>{"  ".repeat(splitCategory(path).length - 1)}{splitCategory(path).slice(-1)[0]}</option>)}</select>
           <button className="maju-button-primary min-h-[36px] px-3 disabled:bg-slate-300" disabled={!moveTarget} onClick={() => void moveProducts(pickedItems, moveTarget)} type="button">옮기기</button></span> : null}
         <button className="maju-button-primary min-h-[36px] px-3" onClick={() => void deletePicked()} type="button">삭제</button>
-        {pickedItems.some((item) => !item.isActive) ? <button className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-3 font-bold" onClick={() => void restorePicked()} type="button">되살리기</button> : null}
+        {pickedItems.some((item) => !item.isActive) ? <Button className="min-h-[36px]" variant="outline" onClick={() => void restorePicked()} type="button">되살리기</Button> : null}
         <button className="min-h-[36px] px-2 text-xs font-bold text-slate-600 underline" onClick={() => setPicked(new Set())} type="button">선택 해제</button>
       </div> : null}
       {moveMessage ? <p className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900" role="status">{moveMessage}</p> : null}
