@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 444,
+    "raw-button": 440,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -25,7 +25,7 @@
       "hex-color": 1
     },
     "app/crm/timeline/page.tsx": {
-      "raw-button": 14
+      "raw-button": 10
     },
     "app/customers/data/page.tsx": {
       "raw-button": 1,

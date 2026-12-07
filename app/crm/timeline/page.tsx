@@ -1612,22 +1612,22 @@ export default function CrmTimelinePage() {
                   </Button>
                   {filteredCustomers.length ? (
                     <>
-                      <button
-                        className="min-h-9 rounded-md border border-teal-100 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      <Button
+                        className="text-xs" size="sm" variant="outline"
                         disabled={!pagedCustomers.length}
                         onClick={() => selectBulkCustomers("page")}
                         type="button"
                       >
                         현재 페이지 선택
-                      </button>
-                      <button
-                        className="min-h-9 rounded-md border border-teal-200 bg-white px-3 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      </Button>
+                      <Button
+                        className="text-xs" size="sm" variant="outline"
                         disabled={!filteredCustomers.length}
                         onClick={() => selectBulkCustomers("filtered")}
                         type="button"
                       >
                         필터 전체 선택
-                      </button>
+                      </Button>
                     </>
                   ) : null}
                 </div>
@@ -1757,22 +1757,22 @@ export default function CrmTimelinePage() {
                             <p className="truncate text-xs font-black text-slate-900">삭제 후보 · {customer.customerName}</p>
                             <p className="mt-0.5 min-h-8 break-words text-xs font-bold leading-4 text-slate-500">{customer.address || "주소 미등록"}</p>
                             <div className="mt-2 flex flex-wrap gap-1.5">
-                            <button
-                              className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                            <Button
+                              className="text-xs" size="sm" variant="danger"
                               onClick={() => jumpToCustomer(customer.id)}
                               type="button"
                             >
                               후보 먼저 보기
-                            </button>
+                            </Button>
                             {customer.id ? (
-                              <button
-                                className="rounded-md border border-rose-300 bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-900 hover:bg-rose-200 disabled:cursor-not-allowed disabled:opacity-60"
+                              <Button
+                                className="text-xs" size="sm" variant="danger"
                                 disabled={mergingCustomerId === customer.id}
                                 onClick={() => void mergeDuplicateIntoSelected(customer.id as string, customer.address || customer.customerName)}
                                 type="button"
                               >
                                 {mergingCustomerId === customer.id ? "병합 중..." : "현재 거래처에 병합"}
-                              </button>
+                              </Button>
                             ) : null}
                             </div>
                           </div>
