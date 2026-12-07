@@ -2,7 +2,7 @@
   "updatedAt": "2026-12-07",
   "totals": {
     "raw-button": 505,
-    "raw-table": 42,
+    "raw-table": 41,
     "hex-color": 188,
     "banned-color": 65,
     "small-text": 60,
@@ -140,9 +140,6 @@
       "raw-button": 3
     },
     "components/base-price-import-mapping-preview.tsx": {
-      "raw-table": 1
-    },
-    "components/billing-workspace.tsx": {
       "raw-table": 1
     },
     "components/business-document-workspace.tsx": {

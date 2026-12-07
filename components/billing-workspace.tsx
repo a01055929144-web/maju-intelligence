@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Banknote, CheckCircle2, CreditCard, Loader2, PauseCircle, PlayCircle, XCircle } from "lucide-react";
+import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { SearchInput } from "@/components/ui/search-input";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
+import { ErrorState, LoadingState } from "@/components/ui/state";
 import { formatNumber, formatWon } from "@/domains/shared/money";
-import { SortableTh } from "@/components/sortable-th";
-import { useTableSort } from "@/lib/use-table-sort";
 import { Chip } from "@/components/ui/chip";
 
 // 2026-09-01: "결제프로그램도 추가해서 넣고 싶어" — 고객사가 마주 인텔리전스 이용료를 매달 카드로
@@ -314,7 +314,13 @@ export function BillingWorkspace({ companyId, customerEmail, customerName }: { r
   );
 }
 
-type PaymentSortKey = "amount" | "billedAt" | "status";
+const paymentColumns: CommonTableColumn<SubscriptionPayment>[] = [
+  { key: "billedAt", label: "청구일시", value: (payment) => payment.billedAt, sortable: true, render: (payment) => <span className="text-xs text-slate-600">{new Date(payment.billedAt).toLocaleString("ko-KR")}</span> },
+  { key: "status", label: "결과", value: (payment) => payment.status === "succeeded" ? "성공" : "실패", sortable: true, render: (payment) => <StatusBadge tone={payment.status === "succeeded" ? "success" : "danger"}>{payment.status === "succeeded" ? "성공" : "실패"}</StatusBadge> },
+  { key: "amount", label: "금액", value: (payment) => payment.amount, align: "right", sortable: true, render: (payment) => <span className="font-semibold tabular-nums text-slate-950">{formatWon(payment.amount)}</span> },
+  { key: "card", label: "카드", value: (payment) => payment.cardNumberMasked || "-" },
+  { key: "note", label: "비고", value: (payment) => payment.status === "failed" ? payment.failureMessage || "-" : payment.receiptUrl ? "영수증" : "-", render: (payment) => payment.status === "failed" ? <span className="text-xs text-slate-600">{payment.failureMessage || "-"}</span> : payment.receiptUrl ? <a className="text-xs font-semibold text-teal-700 underline-offset-2 hover:underline" href={payment.receiptUrl} rel="noreferrer" target="_blank">영수증</a> : "-" }
+];
 
 function PaymentHistoryTable({ payments }: { readonly payments: SubscriptionPayment[] }) {
   const [query, setQuery] = useState("");
@@ -329,11 +335,6 @@ function PaymentHistoryTable({ payments }: { readonly payments: SubscriptionPaym
         .some((value) => String(value).toLocaleLowerCase("ko").includes(normalizedQuery));
     });
   }, [payments, query, statusFilter]);
-  const { sortDirection, sortKey, sortedRows, toggleSort } = useTableSort<SubscriptionPayment, PaymentSortKey>(filteredPayments, {
-    amount: (a, b) => a.amount - b.amount,
-    billedAt: (a, b) => new Date(a.billedAt).getTime() - new Date(b.billedAt).getTime(),
-    status: (a, b) => a.status.localeCompare(b.status)
-  });
   const totalSucceeded = useMemo(() => payments.filter((payment) => payment.status === "succeeded").reduce((sum, payment) => sum + payment.amount, 0), [payments]);
 
   return (
@@ -368,54 +369,16 @@ function PaymentHistoryTable({ payments }: { readonly payments: SubscriptionPaym
         </div>
         <span className="shrink-0 text-xs font-semibold text-slate-500">{formatNumber(filteredPayments.length)} / {formatNumber(payments.length)}건</span>
       </div>
-      <p className="border-b border-slate-100 px-4 py-2 text-xs font-medium text-slate-500 sm:hidden">표를 좌우로 밀어 결제 상세를 확인하세요.</p>
-      <div className="overflow-x-auto overscroll-x-contain">
-        <table className="w-full min-w-[720px] border-separate border-spacing-0 text-sm">
-          <thead className="sticky top-0 z-10 bg-white">
-            <tr className="text-left text-xs font-black text-slate-500">
-              <SortableTh active={sortKey === "billedAt"} className="border-b border-slate-200 px-4 py-2.5" direction={sortDirection} label="청구일시" onClick={() => toggleSort("billedAt")} />
-              <SortableTh active={sortKey === "status"} className="border-b border-slate-200 px-4 py-2.5" direction={sortDirection} label="결과" onClick={() => toggleSort("status")} />
-              <SortableTh
-                active={sortKey === "amount"}
-                className="border-b border-slate-200 px-4 py-2.5 text-right"
-                direction={sortDirection}
-                label="금액"
-                onClick={() => toggleSort("amount")}
-              />
-              <th className="border-b border-slate-200 px-4 py-2.5">카드</th>
-              <th className="border-b border-slate-200 px-4 py-2.5">비고</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sortedRows.map((payment) => (
-              <tr key={payment.id} className="font-bold text-slate-800 odd:bg-white even:bg-slate-50/60">
-                <td className="border-b border-slate-100 px-4 py-2.5 text-xs text-slate-600">{new Date(payment.billedAt).toLocaleString("ko-KR")}</td>
-                <td className="border-b border-slate-100 px-4 py-2.5">
-                  <Badge className={payment.status === "succeeded" ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}>
-                    {payment.status === "succeeded" ? "성공" : "실패"}
-                  </Badge>
-                </td>
-                <td className="border-b border-slate-100 px-4 py-2.5 text-right text-slate-950">{formatWon(payment.amount)}</td>
-                <td className="border-b border-slate-100 px-4 py-2.5 text-xs text-slate-500">{payment.cardNumberMasked || "-"}</td>
-                <td className="border-b border-slate-100 px-4 py-2.5 text-xs text-slate-500">
-                  {payment.status === "failed" ? payment.failureMessage || "-" : payment.receiptUrl ? (
-                    <a className="text-teal-700 underline" href={payment.receiptUrl} rel="noreferrer" target="_blank">
-                      영수증
-                    </a>
-                  ) : (
-                    "-"
-                  )}
-                </td>
-              </tr>
-            ))}
-            {!filteredPayments.length ? (
-              <tr>
-                <td className="px-4 py-6" colSpan={5}><EmptyState bare message={payments.length ? "검색 조건과 일치하는 결제 이력이 없습니다." : "아직 결제 이력이 없습니다."} action={payments.length ? <button className="maju-button-secondary" onClick={() => { setQuery(""); setStatusFilter("all"); }} type="button">필터 초기화</button> : undefined} /></td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+      <CommonDataTable
+        columns={paymentColumns}
+        emptyMessage={payments.length ? "검색 조건과 일치하는 결제 이력이 없습니다." : "아직 결제 이력이 없습니다."}
+        filename="결제-이력.csv"
+        phoneCards
+        rowKey={(payment) => payment.id}
+        rows={filteredPayments}
+        selectable={false}
+        settingsKey="billing-payments"
+      />
     </section>
   );
 }
