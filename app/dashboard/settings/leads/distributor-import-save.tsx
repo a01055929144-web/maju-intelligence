@@ -93,7 +93,7 @@ export function DistributorImportHistory({ companyId, refreshKey, onChanged }: {
     {message ? <p className={`mt-1 text-sm font-bold ${message.ok ? "text-teal-800" : "text-rose-700"}`} role={message.ok ? "status" : "alert"}>{message.text}</p> : null}
     <ul className="mt-2 divide-y">{batches.map((b) => <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={b.id}>
       <span className="min-w-0 truncate">{b.fileName} · {new Date(b.createdAt).toLocaleString("ko-KR")} · {formatNumber(b.saved)}개</span>
-      <button className="min-h-[36px] rounded-lg border px-3 text-xs font-bold" disabled={busy} onClick={() => void undo(b)} type="button">되돌리기</button>
+      <Button className="min-h-[36px] text-xs" size="sm" variant="outline" disabled={busy} onClick={() => void undo(b)} type="button">되돌리기</Button>
     </li>)}</ul>{confirmDialog}
   </section>;
 }

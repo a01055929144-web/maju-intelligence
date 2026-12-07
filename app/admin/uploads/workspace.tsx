@@ -249,25 +249,25 @@ export function AdminUploadsWorkspace({ uploads }: { uploads: UploadHistoryItem[
           <span className="rounded-full bg-white px-2 py-1 text-xs font-black text-muted-foreground">
             {formatNumber(pageStart)}-{formatNumber(pageEnd)} / {formatNumber(filteredUploads.length)}건
           </span>
-          <button
-            className="min-h-11 rounded-md border border-border bg-white px-3 py-2 text-xs font-black text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+          <Button
+            className="border-border text-xs text-foreground hover:bg-muted disabled:opacity-40" size="sm" variant="outline"
             disabled={currentPage <= 1}
             onClick={() => setPage((value) => Math.max(1, value - 1))}
             type="button"
           >
             이전
-          </button>
+          </Button>
           <span className="text-xs font-black text-muted-foreground">
             {formatNumber(currentPage)} / {formatNumber(totalPages)}
           </span>
-          <button
-            className="min-h-11 rounded-md border border-border bg-white px-3 py-2 text-xs font-black text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+          <Button
+            className="border-border text-xs text-foreground hover:bg-muted disabled:opacity-40" size="sm" variant="outline"
             disabled={currentPage >= totalPages}
             onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
             type="button"
           >
             다음
-          </button>
+          </Button>
         </div>
         <div className="text-left text-xs font-bold text-muted-foreground sm:text-right">
           {activeCompany ? (

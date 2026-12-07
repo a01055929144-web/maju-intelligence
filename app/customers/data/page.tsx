@@ -12,6 +12,7 @@ import { SortableTh } from "@/components/sortable-th";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { useTableSort } from "@/lib/use-table-sort";
 import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 type UploadHistoryItem = {
   id: string;
@@ -166,8 +167,8 @@ export default function CustomerDataManagementPage() {
         {uploads.length ? `${(page - 1) * pageSize + 1}-${(page - 1) * pageSize + uploads.length}` : "0"}
       </span>
       <span className="px-1 text-xs font-black text-slate-600">{page}페이지</span>
-      <button className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 disabled:opacity-40" disabled={page <= 1 || !uploadsLoaded} onClick={() => setPage((value) => Math.max(1, value - 1))} type="button">이전</button>
-      <button className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 disabled:opacity-40" disabled={!hasMore || !uploadsLoaded} onClick={() => setPage((value) => value + 1)} type="button">다음</button>
+      <Button className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline" disabled={page <= 1 || !uploadsLoaded} onClick={() => setPage((value) => Math.max(1, value - 1))} type="button">이전</Button>
+      <Button className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline" disabled={!hasMore || !uploadsLoaded} onClick={() => setPage((value) => value + 1)} type="button">다음</Button>
     </div>
   );
 

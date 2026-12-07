@@ -614,25 +614,25 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
             <span className="rounded-full bg-white px-2 py-1 text-xs font-black text-muted-foreground">
               {formatNumber(companyPageStart)}-{formatNumber(companyPageEnd)} / {formatNumber(filteredCompanies.length)}곳
             </span>
-            <button
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            <Button
+              className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
               disabled={currentCompanyPage <= 1}
               onClick={() => setCompanyPage((page) => Math.max(1, page - 1))}
               type="button"
             >
               이전
-            </button>
+            </Button>
             <span className="text-xs font-black text-muted-foreground">
               {formatNumber(currentCompanyPage)} / {formatNumber(companyTotalPages)}
             </span>
-            <button
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            <Button
+              className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
               disabled={currentCompanyPage >= companyTotalPages}
               onClick={() => setCompanyPage((page) => Math.min(companyTotalPages, page + 1))}
               type="button"
             >
               다음
-            </button>
+            </Button>
           </div>
         </div>
 

@@ -87,7 +87,7 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
   const marginOk = bulkMargin.trim() !== "" && Number.isFinite(marginValue) && marginValue >= 0 && marginValue <= 1000;
   return <div className={`grid gap-4 lg:items-start ${treeOpen ? "lg:grid-cols-[240px_minmax(0,1fr)]" : "lg:grid-cols-[auto_minmax(0,1fr)]"}`}>
     {confirmDialog}
-    {!treeOpen ? <button aria-expanded={false} className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700" onClick={() => setTreeOpen(true)} type="button">분류 펼치기 ▸</button> : null}
+    {!treeOpen ? <Button aria-expanded={false} className="text-xs" size="sm" variant="outline" onClick={() => setTreeOpen(true)} type="button">분류 펼치기 ▸</Button> : null}
     <aside aria-label="분류" className={`space-y-1 rounded-lg border border-slate-200 bg-white p-2 ${treeOpen ? "" : "hidden"}`}>
       <button aria-expanded className="h-7 w-full text-right text-xs font-bold text-slate-500" onClick={() => setTreeOpen(false)} type="button">◂ 분류 접기</button>
       <CardButton aria-pressed={folder === null} className="flex items-center justify-between px-3 py-2 text-sm font-bold" onClick={() => onFolder(null)} type="button"><span>전체</span><span className="text-xs text-slate-500">{items.length}</span></CardButton>

@@ -222,7 +222,7 @@ export function PricingProductPicker({
           <div className="flex gap-1.5">
             <button className="flex-1 rounded-lg border border-dashed border-amber-400 py-2 text-xs font-bold text-amber-900" onClick={() => onOpenLibrary("행사")} type="button">+ 행사 상품 등록</button>
             <button className="flex-1 rounded-lg border border-dashed border-amber-400 py-2 text-xs font-bold text-amber-900" onClick={() => onOpenLibrary("임박")} type="button">+ 임박 상품 등록</button>
-            <button className="rounded-lg border border-slate-300 px-2 text-xs font-bold" disabled={busy} onClick={onRefreshPromotions} type="button">새로고침</button>
+            <Button className="text-xs" size="sm" variant="outline" disabled={busy} onClick={onRefreshPromotions} type="button">새로고침</Button>
           </div>
         </div>
       )}

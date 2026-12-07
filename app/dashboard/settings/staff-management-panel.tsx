@@ -530,25 +530,25 @@ export function StaffManagementPanel({
               <span className="rounded-full bg-white px-2 py-1 text-xs font-black text-slate-500">
                 {formatNumber(pageStart)}-{formatNumber(pageEnd)} / {formatNumber(filteredInvitations.length)}명
               </span>
-              <button
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              <Button
+                className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                 disabled={currentPage <= 1}
                 onClick={() => setPage((value) => Math.max(1, value - 1))}
                 type="button"
               >
                 이전
-              </button>
+              </Button>
               <span className="text-xs font-black text-slate-400">
                 {formatNumber(currentPage)} / {formatNumber(totalPages)}
               </span>
-              <button
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              <Button
+                className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                 disabled={currentPage >= totalPages}
                 onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
                 type="button"
               >
                 다음
-              </button>
+              </Button>
               </div>
             </div>
           ) : null}

@@ -586,10 +586,10 @@ export function LeadContactChannelsPanel({
 
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="text-xs font-black text-slate-600">보낼 문구 <span className="font-semibold text-slate-400">· 이번에만 고쳐도 됨</span></span>
-        <button className="inline-flex min-h-11 items-center gap-1 rounded-md border border-slate-200 px-2.5 text-xs font-black text-slate-700 hover:border-teal-400 hover:text-teal-700" onClick={() => void copyMessage()} type="button">
+        <Button className="px-2.5 text-xs hover:border-teal-400 hover:text-teal-700" size="sm" variant="outline" onClick={() => void copyMessage()} type="button">
           <Copy className="h-3.5 w-3.5" />
           문구 복사
-        </button>
+        </Button>
       </div>
       <label className="block">
         <span className="sr-only">보낼 문구</span>

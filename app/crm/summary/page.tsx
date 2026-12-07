@@ -11,6 +11,7 @@ import { InfoTooltip } from "@/components/info-tooltip";
 import { SectionHeader } from "@/components/section-header";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 type TimelineItem = {
   id: string;
@@ -566,8 +567,8 @@ export default function CrmSummaryPage() {
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="text-xs font-black text-slate-700">검색 결과 {filteredRows.length.toLocaleString()}곳</span>
                 {tableSearch.trim() || statusFilter !== "all" ? (
-                  <button
-                    className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-black text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
+                  <Button
+                    className="px-2.5 text-xs text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800" size="sm" variant="outline"
                     onClick={() => {
                       setTableSearch("");
                       setStatusFilter("all");
@@ -576,7 +577,7 @@ export default function CrmSummaryPage() {
                     type="button"
                   >
                     검색·필터 초기화
-                  </button>
+                  </Button>
                 ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -600,25 +601,25 @@ export default function CrmSummaryPage() {
               <span className="rounded-md bg-white px-2 py-1.5 text-xs font-black text-slate-500">
                 {tablePageStart.toLocaleString()}-{tablePageEnd.toLocaleString()} / {filteredRows.length.toLocaleString()}곳
               </span>
-              <button
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              <Button
+                className="px-2.5 text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                 disabled={currentTablePage <= 1}
                 onClick={() => setTablePage((page) => Math.max(1, page - 1))}
                 type="button"
               >
                 이전
-              </button>
+              </Button>
               <span className="px-1 text-xs font-black text-slate-400">
                 {currentTablePage.toLocaleString()} / {tableTotalPages.toLocaleString()}
               </span>
-              <button
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              <Button
+                className="px-2.5 text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                 disabled={currentTablePage >= tableTotalPages}
                 onClick={() => setTablePage((page) => Math.min(tableTotalPages, page + 1))}
                 type="button"
               >
                 다음
-              </button>
+              </Button>
               </div>
             </div>
           </div>
