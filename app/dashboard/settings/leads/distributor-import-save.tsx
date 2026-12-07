@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { formatNumber } from "@/domains/shared/money";
 import { chunk, groupDuplicates, parseImportRows } from "@/domains/lead/distributor-import";
+import { Button } from "@/components/ui/button";
 
 // CC-21: 유통사로 저장. 중복 의심 묶음은 대표가 고르고(기본: 묶음의 첫 줄만 저장), 500행씩 저장, 저장 뒤 되돌리기.
 export function DistributorImportSave({ companyId, fileName, sheetName, table, headerRow, onChanged }: { onChanged?: () => void; companyId?: string; fileName: string; sheetName: string; table: unknown[][]; headerRow: number }) {
@@ -52,7 +53,7 @@ export function DistributorImportSave({ companyId, fileName, sheetName, table, h
     {state.error ? <p className="text-sm font-bold text-rose-700" role="alert">{state.error}</p> : null}
     <div className="flex flex-wrap gap-2">
       <button className="maju-button-primary min-h-[44px] px-4" disabled={state.busy || !toSave.length} onClick={() => void save()} type="button">{formatNumber(toSave.length)}개 저장</button>
-      {state.batchId ? <button className="min-h-[44px] rounded-lg border px-4" disabled={state.busy} onClick={() => void undo()} type="button">되돌리기</button> : null}
+      {state.batchId ? <Button variant="outline" disabled={state.busy} onClick={() => void undo()} type="button">되돌리기</Button> : null}
     </div>{confirmDialog}
   </div>;
 }

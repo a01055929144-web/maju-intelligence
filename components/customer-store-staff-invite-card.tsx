@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CopyTextButton } from "./copy-text-button";
 import { shareToKakao } from "@/lib/kakao-share";
+import { Button } from "@/components/ui/button";
 
 type Invite = { id: string; displayName: string; phoneLast4: string; expiresAt: string; status: "pending" | "joined" | "cancelled" | "expired" };
 type State = { storeReady: boolean; invites: Invite[] };
@@ -75,7 +76,7 @@ export function CustomerStoreStaffInviteCard({ customerId }: { customerId: strin
     {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
     {state?.invites.length ? <ul className="space-y-2">{state.invites.map(invite => <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm" key={invite.id}>
       <span>{invite.displayName} · 휴대폰 끝 {invite.phoneLast4} · {statusText[invite.status]}</span>
-      {invite.status === "pending" && <button className="min-h-11 rounded-lg border px-3" disabled={busy} onClick={() => void cancel(invite.id)} type="button">초대 회수</button>}
+      {invite.status === "pending" && <Button variant="outline" disabled={busy} onClick={() => void cancel(invite.id)} type="button">초대 회수</Button>}
     </li>)}</ul> : state ? <p className="text-sm text-slate-600">등록된 직원이 없습니다.</p> : null}
   </section>;
 }

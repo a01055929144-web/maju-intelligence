@@ -10,6 +10,7 @@ import { getAdminAuditLogs, getManagedCompanyAccounts, getSystemDiagnostics } fr
 import { companyFeatures, isFeatureEnabled } from "@/lib/feature-flags";
 import { AdminPageHeader } from "../admin-page-header";
 import { IndustryBackfillPreview } from "./industry-backfill-preview";
+import { Button } from "@/components/ui/button";
 
 const statusLabels = {
   ready: "준비됨",
@@ -612,7 +613,7 @@ export default async function AdminSystemPage({
                 </select>
               </label>
               <div className="flex items-end gap-2">
-                <button className="h-10 rounded-md bg-slate-950 px-4 text-sm font-black text-white" type="submit">조회</button>
+                <Button type="submit">조회</Button>
                 <Link className="inline-flex h-10 items-center rounded-md border border-border bg-white px-3 text-sm font-black text-slate-700" href={auditResetHref}>초기화</Link>
               </div>
             </form>

@@ -73,7 +73,7 @@
 
 ## 3. 버튼
 
-공용 `components/ui/button.tsx`의 `Button`만 쓴다. `<button className="bg-...">`로 버튼 모양을 직접 만들지 않는다.
+공용 `components/ui/button.tsx`의 `Button`만 쓴다. 옛 코드의 CSS 클래스 `maju-button-primary`(=주 버튼)·`maju-button-secondary`(=outline)·`maju-button-blue`(=accent)는 Button과 같은 모양으로 맞춰 두었다 — 새 코드는 `Button`(링크는 `buttonClass()`). `<button className="bg-...">`로 버튼 모양을 직접 만들지 않는다.
 
 | 종류(variant) | 모양 | 쓰는 곳 |
 | --- | --- | --- |

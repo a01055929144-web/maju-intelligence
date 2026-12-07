@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   formatStoreAreaFilterLabel, pyeongToFilterSqm, SQUARE_METERS_PER_PYEONG, sliderStopToSqm, sqmToSliderStop,
   type StoreAreaFilter, type StoreAreaUnit
@@ -48,7 +49,7 @@ export function StoreAreaRangeFilter({ value, onChange, knownCount, unit, onUnit
       <div className="flex items-center gap-2">
         <strong className="text-sm text-teal-700" data-testid="store-area-range-label">{formatStoreAreaFilterLabel(value, unit)}</strong>
         <button aria-label="면적 직접 입력" aria-pressed={editing} className="grid h-11 w-11 place-items-center rounded-md text-slate-600 hover:bg-slate-100" onClick={() => setEditing((open) => !open)} type="button">✎</button>
-        <button aria-label={`${nextUnit === "sqm" ? "㎡" : "평"}로 보기`} className="h-11 rounded-md border border-slate-300 px-3 text-sm font-bold text-slate-700" onClick={() => { onUnitChange(nextUnit); rememberUnit(nextUnit); }} type="button">{nextUnit === "sqm" ? "↻ ㎡" : "↻ 평"}</button>
+        <Button aria-label={`${nextUnit === "sqm" ? "㎡" : "평"}로 보기`} variant="outline" onClick={() => { onUnitChange(nextUnit); rememberUnit(nextUnit); }} type="button">{nextUnit === "sqm" ? "↻ ㎡" : "↻ 평"}</Button>
       </div>
       {editing ? (
         <div className="flex items-center gap-2 text-sm">

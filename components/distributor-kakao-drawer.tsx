@@ -4,6 +4,7 @@ import { Notice } from "@/components/ui/notice";
 import { SearchInput } from "@/components/ui/search-input";
 import { EmptyState, LoadingState } from "@/components/ui/state";
 import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 // CC-23: 유통사 탭 "카카오에서 찾기" 서랍. 검색 결과는 보여 주기만 하고, 사람이 고르고 확인한 값만 저장한다(약관 보수 해석).
 type Candidate = { kakaoPlaceUrl: string; name: string; address: string; phone: string; categoryName: string; duplicate: { id?: string; reason: "place" | "phone" | "name_address" } | null };
@@ -65,7 +66,7 @@ export function DistributorKakaoDrawer({ buildUrl, onAdded, onClose }: { buildUr
     <div aria-label="카카오에서 유통사 찾기" aria-modal="true" className="h-full w-full max-w-lg space-y-3 overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-black">카카오에서 유통사 찾기</h2>
-        <button className="min-h-[44px] rounded-lg border px-4 text-sm font-bold" onClick={onClose} type="button">닫기</button>
+        <Button variant="outline" onClick={onClose} type="button">닫기</Button>
       </div>
       <p className="text-xs text-slate-600">검색 결과는 저장하지 않습니다. 고른 업체의 상호·주소·번호(아래에서 확인·수정한 값)와 카카오 장소 링크만 리드로 저장하고, 좌표는 저장하지 않습니다. 연락은 1:1 개별 연락만 합니다.</p>
       <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void search(1); }}>
@@ -93,7 +94,7 @@ export function DistributorKakaoDrawer({ buildUrl, onAdded, onClose }: { buildUr
           </div>
         </li>)}
       </ul>
-      {results.length && page < 3 ? <button className="min-h-[44px] rounded-lg border px-4 text-sm font-bold" disabled={busy} onClick={() => void search(page + 1)} type="button">더 보기</button> : null}
+      {results.length && page < 3 ? <Button variant="outline" disabled={busy} onClick={() => void search(page + 1)} type="button">더 보기</Button> : null}
       {Object.keys(picked).length ? <div className="space-y-2 border-t pt-3" aria-label="추가 전 확인">
         <p className="text-sm font-bold">추가 전 확인 · {Object.keys(picked).length}곳 (값을 고쳐도 됩니다)</p>
         {Object.values(picked).map((p) => <div className="grid grid-cols-1 gap-1 rounded border border-slate-200 p-2 sm:grid-cols-3" key={p.kakaoPlaceUrl}>

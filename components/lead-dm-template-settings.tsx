@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LEAD_DM_TEMPLATES, renderLeadDm, type LeadDmTarget } from "@/domains/lead/dm-template";
+import { Button } from "@/components/ui/button";
 
 // CC-31: 영업 문구 카드 — 매장용|유통사용 탭, 기본 템플릿 3개(샘플 리드로 미리보기) → [이 템플릿으로 시작] → 고쳐서 저장. 변수 칩은 커서 자리에 넣는다.
 // companyId가 있으면 MAJU 관리자가 그 회사 대신 저장(서버가 감사 기록을 남김).
@@ -67,6 +68,6 @@ export function LeadDmTemplateSettings({ companyId }: { companyId?: string }) {
     <textarea aria-label={tab === "restaurant" ? "매장용 문구" : "유통사용 문구"} className="min-h-40 w-full rounded-md border border-slate-300 p-2 text-sm leading-6" disabled={!data.canEdit} onChange={(e) => setDraft(e.target.value)} ref={area} value={draft} />
     <div><p className="text-xs font-bold text-slate-500">미리보기(샘플 리드)</p><p className="whitespace-pre-wrap rounded-md bg-slate-50 p-2 text-sm">{preview(draft)}</p></div>
     {notice ? <p className={`rounded p-2 text-sm ${notice.ok ? "bg-teal-50 text-teal-800" : "bg-rose-50 text-rose-800"}`} role={notice.ok ? "status" : "alert"}>{notice.text}</p> : null}
-    {data.canEdit ? <button className="min-h-11 rounded-md bg-teal-700 px-4 text-sm font-bold text-white disabled:opacity-50" disabled={busy || !draft.trim()} onClick={() => void save()} type="button">{busy ? "저장 중…" : "문구 저장"}</button> : <p className="text-xs text-slate-500">문구는 대표·관리자가 바꿉니다.</p>}
+    {data.canEdit ? <Button disabled={busy || !draft.trim()} onClick={() => void save()} type="button">{busy ? "저장 중…" : "문구 저장"}</Button> : <p className="text-xs text-slate-500">문구는 대표·관리자가 바꿉니다.</p>}
   </section>;
 }
