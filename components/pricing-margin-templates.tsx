@@ -128,7 +128,7 @@ export function PricingMarginTemplates({ companyId, state }: { companyId: string
       {adding ? <form className="flex min-h-[44px] items-center gap-1 rounded-lg border border-dashed border-teal-700 px-2" onSubmit={(e) => { e.preventDefault(); void createByName(); }}>
         <input aria-label="새 카탈로그 이름" autoFocus className="h-9 min-w-0 flex-1 rounded border border-slate-300 px-2 text-sm" maxLength={60} onChange={(e) => setNewName(e.target.value)} placeholder="카탈로그 이름" value={newName} />
         <button className="maju-button-primary h-9 px-3 text-sm" disabled={busy || !newName.trim()} type="submit">만들기</button>
-        <button className="h-9 px-2 text-sm text-slate-600" onClick={() => { setAdding(false); setNewName(""); }} type="button">취소</button>
+        <Button size="sm" variant="ghost" onClick={() => { setAdding(false); setNewName(""); }} type="button">취소</Button>
       </form> : <button className="min-h-[44px] rounded-full border border-dashed border-teal-700 px-4 text-sm font-bold text-teal-800" onClick={() => setAdding(true)} type="button">+ 새 카탈로그</button>}
     </div>
     {error ? <ErrorState message={error} /> : null}
@@ -150,13 +150,13 @@ export function PricingMarginTemplates({ companyId, state }: { companyId: string
         {draft.categories.map((c, index) => <div className="flex items-center gap-2" key={c.category}>
           <span className="min-w-0 flex-1 break-words text-sm">{c.category}<span className="ml-2 text-xs text-slate-500">기본 {state.defaultMargin}% → {c.margin - state.defaultMargin > 0 ? "+" : ""}{Math.round((c.margin - state.defaultMargin) * 100) / 100}%p</span></span>
           <input aria-label={`${c.category} 마진`} className={`${field} w-24 text-right`} max="1000" min="0" onChange={(e) => setDraft({ ...draft, categories: draft.categories.map((x, i) => (i === index ? { ...x, margin: Number(e.target.value) } : x)) })} step="0.01" type="number" value={c.margin} />%
-          <button aria-label={`${c.category} 빼기`} className="min-h-[44px] px-2 text-sm font-bold text-rose-700" onClick={() => setDraft({ ...draft, categories: draft.categories.filter((_, i) => i !== index) })} type="button">빼기</button>
+          <Button aria-label={`${c.category} 빼기`} className="text-rose-700" size="touch" variant="ghost" onClick={() => setDraft({ ...draft, categories: draft.categories.filter((_, i) => i !== index) })} type="button">빼기</Button>
         </div>)}
         <AddCategory known={Array.from(new Set(state.items.map((i) => i.category).filter(Boolean)))} taken={draft.categories.map((c) => c.category)} onAdd={(category) => setDraft({ ...draft, categories: [...draft.categories, { category, margin: draft.margin }] })} />
       </div>
       <div className="flex flex-wrap gap-2">
         <button className="maju-button-primary min-h-[44px] px-4" disabled={busy || !draft.name.trim()} type="submit">카탈로그 저장</button>
-        {current ? <button className="min-h-[44px] rounded-lg border px-4 text-rose-700" disabled={busy} onClick={() => void archive()} type="button">보관</button> : null}
+        {current ? <Button size="touch" variant="danger" disabled={busy} onClick={() => void archive()} type="button">보관</Button> : null}
       </div>
     </form> : null}
   </section>;
