@@ -781,16 +781,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <div className="flex items-center justify-end gap-2"><QuantityStepButton aria-label={`${line.name} 수량 줄이기`} className="rounded" onStep={() => changeQuantity(line, -1)} repeatEnabled={quantityStepperEnabled} variant="outline">−</QuantityStepButton>
         <span aria-label={`${line.name} 수량`} className="min-w-8 text-center">{cart[line.key]}</span>
         <QuantityStepButton aria-label={`${line.name} 수량 늘리기`} className="rounded" onStep={() => changeQuantity(line, 1)} repeatEnabled={quantityStepperEnabled} variant="outline">＋</QuantityStepButton>
-        <button className="min-h-11 px-2 text-sm underline" onClick={() => setQuantity(line, 0)} type="button">삭제</button></div>
+        <Button className="min-h-11 text-sm" size="inline" variant="link" onClick={() => setQuantity(line, 0)} type="button">삭제</Button></div>
     </li>)}</ul> : <EmptyState message="담은 품목이 없습니다." />}
     {summary && <p className="text-right font-semibold">소계 <MoneyText value={summary.knownTotal} /></p>}
     <Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button>
   </>;
   return <main className={`mx-auto min-h-dvh bg-white pb-24 text-slate-900 md:pb-28 ${tab === "order" ? "max-w-[1600px]" : "max-w-6xl"}`}>
     {!firstOrderV2 && <header className="sticky top-0 z-10 border-b bg-white p-4 md:px-6">
-      {(mobileOrder || legacyMobileOrder) && <button className="min-h-11 text-sm font-medium underline" type="button"
+      {(mobileOrder || legacyMobileOrder) && <Button className="min-h-11 text-sm" size="inline" variant="link" type="button"
         onClick={() => legacyMobileOrder ? (setCartOpen(false), navigateTab("home")) : checkoutStep === "order" ? navigateTab("home") : setCheckoutStep(checkoutStep === "confirm" ? "cart" : "order")}>
-        {legacyMobileOrder || checkoutStep === "order" ? "매장 홈으로" : "이전 단계"}</button>}
+        {legacyMobileOrder || checkoutStep === "order" ? "매장 홈으로" : "이전 단계"}</Button>}
       <p className="text-xs text-slate-600">{store.companyName} · {store.customerName}</p>
       <h1 className="text-lg font-semibold">{mobileOrder
         ? { order: "주문", cart: "장바구니", confirm: "주문 확인", complete: "접수 완료" }[checkoutStep]
@@ -1061,7 +1061,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         const steps = ["submitted", "received", "in_delivery", "delivered"] as const;
         const current = steps.indexOf(order.status as typeof steps[number]);
         return <section aria-label="배송 확인" className="space-y-3 rounded-lg border bg-white p-4">
-          <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">배송 확인</h3><button className="min-h-11 underline" onClick={() => setDeliveryOrderId(null)} type="button">목록으로</button></div>
+          <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">배송 확인</h3><Button className="min-h-11" size="inline" variant="link" onClick={() => setDeliveryOrderId(null)} type="button">목록으로</Button></div>
           <p className="text-sm">주문번호 {order.id} · 배송일 {order.deliveryDate || DELIVERY_CONFIRMATION_NOTICE}</p>
           {order.status === "cancelled" ? <Notice kind="error">취소된 주문입니다.</Notice> : <ol className="grid grid-cols-4 gap-2" aria-label="배송 상태 단계">
             {steps.map((step, index) => <li className={`rounded border p-2 text-center text-xs ${index <= current ? "border-teal-600 bg-teal-50 font-semibold text-teal-800" : "text-slate-500"}`} key={step} aria-current={index === current ? "step" : undefined}>{storeOrderStatusLabel(step)}</li>)}

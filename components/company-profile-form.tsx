@@ -599,7 +599,7 @@ function StoreInviteCodes({ companyId }: { companyId?: string }) {
             <li className="flex flex-wrap items-center gap-2 py-2" key={code.id}>
               <span className="font-semibold text-slate-800">{code.createdAt.slice(0, 10)} 발급 · {code.expiresAt.slice(0, 10)}까지</span>
               <span className="text-slate-600">{INVITE_STATUS_LABEL[status]} · 연결 매장 {code.storeCount}곳</span>
-              {status === "active" ? <button className="ml-auto text-xs font-bold text-rose-700 underline" disabled={busy} onClick={() => void send({ action: "revoke", id: code.id })} type="button">회수</button> : null}
+              {status === "active" ? <Button className="ml-auto text-xs text-rose-700" size="inline" variant="link" disabled={busy} onClick={() => void send({ action: "revoke", id: code.id })} type="button">회수</Button> : null}
             </li>); })}
         </ul>
       ) : <EmptyState bare message="아직 발급한 초대코드가 없습니다." />}

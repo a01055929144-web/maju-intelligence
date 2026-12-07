@@ -40,6 +40,7 @@ import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import type { PermitLeadItem } from "@/lib/store";
 import { LEAD_DM_TEMPLATES } from "@/domains/lead/dm-template";
 import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 import {
   buildLeadDmScript,
 
@@ -721,8 +722,8 @@ export function LeadContactChannelsPanel({
       <p className="mt-1 text-xs font-semibold text-slate-500">팩스 자동 전송은 팩스 서비스 연결 후 제공됩니다. 지금은 문구를 복사해 사무실 팩스·팩스 앱으로 직접 보낸 뒤 기록해 주세요.</p>
       {dmSettings?.canEdit ? (
         <div className="mt-1.5">
-          <button
-            className="text-xs font-bold text-teal-700 underline-offset-2 hover:underline"
+          <Button
+            className="text-xs" size="inline" variant="link"
             onClick={() => {
               setDmSettingsDraft({ excluded: dmSettings.excluded, template: dmSettings.template, distributorTemplate: dmSettings.distributorTemplate || LEAD_DM_TEMPLATES.distributor[0].body });
               setDmSettingsOpen((open) => !open);
@@ -730,7 +731,7 @@ export function LeadContactChannelsPanel({
             type="button"
           >
             {dmSettingsOpen ? "기본 문구 닫기" : isDistributorLead ? "유통사용 기본 문구 설정" : "기본 문구·제외 품목 설정"}
-          </button>
+          </Button>
           {dmSettingsOpen ? (
             <div className="mt-1.5 rounded-lg border border-slate-200 bg-white p-2">
               <p className="text-xs font-semibold leading-4 text-slate-500">{"{상호} {업종} {품목}"}은 매장마다 자동으로 바뀝니다. 결제 조건은 &lsquo;협의&rsquo;로 쓰는 것을 권장합니다.</p>

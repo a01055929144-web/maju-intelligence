@@ -7,6 +7,7 @@ import { publicSalesPriceDirection, type SalesPriceDirection } from "@/domains/p
 import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { Badge } from "../ui/badge";
 import { CommonDataTable, type CommonTableColumn } from "../common-data-table";
+import { Button } from "@/components/ui/button";
 
 const won = formatWon;
 
@@ -82,7 +83,7 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
       render: line => !pricesVisible || !qty(line) ? "—" : line.isMarketPrice ? "배송 때 확정" : line.unitPrice === null ? "—" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, qty(line))) },
     ...(!catalogMode ? [{
       key: "hide", label: "항목 설정", width: 90, priority: 3 as const, sortable: false, value: () => null,
-      render: (line: T) => <button className="min-h-8 text-xs underline" disabled={busy} onClick={() => void onPreference(line.productId, "isHidden")} type="button">{preferences.get(line.productId)?.isHidden ? "다시 표시" : "품목 숨기기"}</button>,
+      render: (line: T) => <Button className="min-h-8 text-xs" size="inline" variant="link" disabled={busy} onClick={() => void onPreference(line.productId, "isHidden")} type="button">{preferences.get(line.productId)?.isHidden ? "다시 표시" : "품목 숨기기"}</Button>,
     }] : []),
   ];
   return <CommonDataTable columns={columns} rows={rows} rowKey={line => line.key} settingsKey={settingsKey} fixedCompact

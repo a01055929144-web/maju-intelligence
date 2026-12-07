@@ -899,9 +899,9 @@ export function MobileDeliveryProofPanel({
                 ? "위치 미지원"
                 : "위치 확인 대기 중"}
         {locationStatus === "denied" ? (
-          <button className="-my-3 ml-0 min-h-11 px-2 underline decoration-dotted underline-offset-2" onClick={requestLocation} type="button">
+          <Button className="-my-3 ml-0 min-h-11" size="inline" variant="link" onClick={requestLocation} type="button">
             다시 시도
-          </button>
+          </Button>
         ) : null}
       </p>
 

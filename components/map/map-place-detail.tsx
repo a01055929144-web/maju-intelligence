@@ -72,6 +72,7 @@ import { CustomerOwnerMobileCard } from "@/components/customer-owner-mobile-card
 import { relationshipLabel, TERMINATED_HIDDEN_NOTICE } from "@/domains/customer/relationship-filter";
 import { StoreEdit, StoreHistoryItem, StoreAttachment, AttachmentFile, FuelPriceByType, resolveDisplayIndustry, permitLeadCompanyId, withPermitLeadCompanyQuery, normalizePhoneNumber } from "@/components/map/map-place-helpers";
 import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 const LoadingPositionGallery = dynamic(
   () => import("@/components/loading-position-gallery").then((module) => module.LoadingPositionGallery),
@@ -104,7 +105,7 @@ function HiddenOnMapNotice({ onShow }: { readonly onShow: () => void }) {
   return (
     <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700" role="status">
       {TERMINATED_HIDDEN_NOTICE} ·
-      <button className="font-black text-teal-700 underline underline-offset-2 max-sm:min-h-11" onClick={onShow} type="button">지도에 보기</button>
+      <Button className="max-sm:min-h-11" size="inline" variant="link" onClick={onShow} type="button">지도에 보기</Button>
     </p>
   );
 }
@@ -433,13 +434,13 @@ export function StoreQuickCard({
           </p>
         ) : null}
         {!isEditing && (store.reviewKeywords?.length || store.reviewSummary) ? (
-          <button
-            className="mt-1.5 text-xs font-bold text-slate-400 underline decoration-dotted underline-offset-2 hover:text-slate-600"
+          <Button
+            className="mt-1.5 text-xs text-slate-400 hover:text-slate-600" size="inline" variant="link"
             onClick={() => setShowReviews((value) => !value)}
             type="button"
           >
             {showReviews ? "리뷰 요약 접기" : `리뷰 요약 보기${store.reviewKeywords?.length ? ` · #${store.reviewKeywords.length}` : ""}`}
-          </button>
+          </Button>
         ) : null}
         {!isEditing && showReviews && store.reviewKeywords?.length ? (
           <div className="mt-1.5 flex flex-wrap gap-1">
