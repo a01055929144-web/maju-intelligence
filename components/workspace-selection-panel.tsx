@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowRight, Building2, Loader2, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { CORE_HOME_HREF } from "@/lib/feature-modules";
@@ -120,11 +120,14 @@ export function WorkspaceSelectionPanel({ currentCompanyId, workspaces }: Worksp
                 </div>
               </div>
               <div className="flex items-center gap-2 sm:flex-col sm:items-stretch">
-                <Button className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={busy || isCurrent} onClick={() => selectWorkspace(workspace.companyId)} size="sm">
+                {/* 12/8: 로그인 직후 현재 회사가 이미 정해져 있어 "사용 중"으로 막히면 들어갈 길이 없었다 → 바로 대시보드로. */}
+                {isCurrent ? <a aria-disabled={busy || undefined} className={buttonClass({ size: "sm", className: `min-h-11 w-full sm:min-h-9 sm:w-auto ${busy ? "pointer-events-none opacity-50" : ""}` })} href={CORE_HOME_HREF}>
+                  이 작업공간으로 계속<ArrowRight className="h-4 w-4" />
+                </a> : <Button className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={busy} onClick={() => selectWorkspace(workspace.companyId)} size="sm">
                   {pendingCompanyId === workspace.companyId ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {isCurrent ? "사용 중" : pendingCompanyId === workspace.companyId ? "전환하는 중" : "이 작업공간 열기"}
-                  {!isCurrent && pendingCompanyId !== workspace.companyId ? <ArrowRight className="h-4 w-4" /> : null}
-                </Button>
+                  {pendingCompanyId === workspace.companyId ? "전환하는 중" : "이 작업공간 열기"}
+                  {pendingCompanyId !== workspace.companyId ? <ArrowRight className="h-4 w-4" /> : null}
+                </Button>}
                 <button
                   className="min-h-11 rounded-md px-3 text-xs font-bold text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
                   disabled={busy}
