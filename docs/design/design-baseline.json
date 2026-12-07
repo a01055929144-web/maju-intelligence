@@ -3,7 +3,7 @@
   "totals": {
     "banned-color": 457,
     "large-radius": 387,
-    "raw-button": 1158,
+    "raw-button": 1118,
     "small-text": 390,
     "raw-table": 46,
     "hex-color": 188
@@ -921,12 +921,6 @@
     "components/sales-transaction-table.tsx": {
       "raw-button": 1
     },
-    "components/store-address-management-panel.tsx": {
-      "raw-button": 1
-    },
-    "components/store-delivery-info-sheet.tsx": {
-      "raw-button": 1
-    },
     "components/store-grade-drawer.tsx": {
       "raw-button": 4
     },
@@ -939,21 +933,18 @@
     "components/store-links-workspace.tsx": {
       "raw-button": 12
     },
-    "components/store-order-dock.tsx": {
-      "raw-button": 2
-    },
     "components/store-order-history.tsx": {
       "raw-table": 1
     },
     "components/store-order-receipt-action.tsx": {
-      "raw-button": 3
+      "raw-button": 1
     },
     "components/store-order-settings-workspace.tsx": {
       "small-text": 8,
       "raw-button": 7
     },
     "components/store-phone-link-confirm.tsx": {
-      "raw-button": 2
+      "raw-button": 1
     },
     "components/store-price-search.tsx": {
       "raw-button": 4
@@ -965,17 +956,17 @@
       "raw-button": 1
     },
     "components/storefront-catalog-panel.tsx": {
-      "raw-button": 5
+      "raw-button": 4
     },
     "components/storefront-workspace.tsx": {
-      "raw-button": 29,
+      "raw-button": 4,
       "raw-table": 1
     },
     "components/storefront/first-order/cart-sheet.tsx": {
       "raw-button": 4
     },
     "components/storefront/first-order/first-order-picker.tsx": {
-      "raw-button": 4
+      "raw-button": 1
     },
     "components/storefront/first-order/state-cards.tsx": {
       "raw-button": 2
@@ -984,10 +975,10 @@
       "raw-button": 4
     },
     "components/storefront/store-fixed-board-order-list.tsx": {
-      "raw-button": 4
+      "raw-button": 1
     },
     "components/storefront/store-order-grid-card.tsx": {
-      "raw-button": 2
+      "raw-button": 1
     },
     "components/storefront/store-order-table.tsx": {
       "raw-button": 3

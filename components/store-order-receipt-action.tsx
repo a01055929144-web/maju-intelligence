@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
+import { Button } from "@/components/ui/button";
 
 export function StoreOrderReceiptAction({ companyId, storeAccountId, orderId, documentId, revision }: { companyId: string; storeAccountId: string; orderId: string; documentId: string; revision: number }) {
   const router = useRouter();
@@ -28,8 +29,8 @@ export function StoreOrderReceiptAction({ companyId, storeAccountId, orderId, do
   }
   return <div className="mt-3 space-y-2 rounded-lg bg-slate-50 p-3">
     <div className="grid grid-cols-2 gap-2">
-      <button className="min-h-11 rounded-lg bg-teal-700 px-3 text-sm font-bold text-white disabled:opacity-50" disabled={busy} onClick={() => void submit("confirmed")} type="button">수량 맞음</button>
-      <button className="min-h-11 rounded-lg border bg-white px-3 text-sm font-bold disabled:opacity-50" disabled={busy} onClick={() => setDisputing(value => !value)} type="button">수량 다름</button>
+      <Button size="touch" disabled={busy} onClick={() => void submit("confirmed")} type="button">수량 맞음</Button>
+      <Button size="touch" variant="outline" disabled={busy} onClick={() => setDisputing(value => !value)} type="button">수량 다름</Button>
     </div>
     {disputing ? <div className="space-y-2">
       <label className="block text-sm font-medium">수량 차이 사진<input accept="image/*" aria-label="수량 차이 사진" capture="environment" className="mt-1 min-h-11 w-full rounded-lg border bg-white p-2" disabled={busy} onChange={event => setPhoto(event.target.files?.[0] || null)} type="file" /></label>

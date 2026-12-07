@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { lastDispatchLabel, type CatalogLine } from "@/domains/pricing/storefront-catalog";
 import { SearchInput } from "@/components/ui/search-input";
 import { ErrorState } from "@/components/ui/state";
+import { Button } from "@/components/ui/button";
 
 // CC-36a: 매장 주문 탭의 "전체 상품"(읽기 전용, 주문은 36c). 가격은 서버가 준 값만 보여 준다.
 export type CatalogPage = { lines: CatalogLine[]; page: number; hasMore: boolean; marketPriceNotice: string };
@@ -69,6 +70,6 @@ export function StorefrontCatalogPanel({ token, initial, deliveryDate }: { token
       <div className="min-w-0"><p className="truncate font-semibold">{line.name}</p><p className="truncate text-xs text-slate-500">{[line.brand, line.spec, line.unit].filter(Boolean).join(" · ")}</p></div>
       <div className="mt-2 md:mt-0">{priceCell(line)}</div>
     </li>)}{!shown.length ? <li className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{busy ? "불러오는 중…" : "조건에 맞는 상품이 없습니다."}</li> : null}</ul>
-    {hasMore ? <button className="min-h-[44px] w-full rounded-lg border border-slate-300 text-sm font-bold" disabled={busy} onClick={() => void load(page + 1, q, true)} type="button">{busy ? "불러오는 중…" : "더 보기"}</button> : null}
+    {hasMore ? <Button className="w-full" size="touch" variant="outline" disabled={busy} onClick={() => void load(page + 1, q, true)} type="button">{busy ? "불러오는 중…" : "더 보기"}</Button> : null}
   </section>;
 }

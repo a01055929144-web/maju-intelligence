@@ -6,6 +6,7 @@ import type { DeliveryPolicy } from "../../../domains/order/order-rules";
 import { storePriceView } from "../../../domains/order/store-price-display";
 import type { ProductCutoffRule } from "../../../domains/order/product-cutoff-label";
 import { splitCategory } from "../../../domains/pricing/product-category";
+import { Button } from "@/components/ui/button";
 
 /** R32 FO-1 ① 첫 주문 · 품목 고르기 (390px). FIRST_ORDER_V2 가 켜졌을 때만 storefront-workspace 가 이 화면을 쓴다. */
 export type FirstOrderLine = {
@@ -79,9 +80,9 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
             <p className="mt-1 text-[15px] font-extrabold">{price}</p>
           </div>
           <div className="flex items-center gap-1">
-            <button aria-label={`${line.name} 빼기`} className="h-11 w-11 rounded-lg border border-slate-200 bg-white text-xl text-slate-700 disabled:opacity-40" disabled={busy || quantity <= 0} onClick={() => onChange(line, -1)} type="button">−</button>
+            <Button aria-label={`${line.name} 빼기`} className="w-11 text-xl disabled:opacity-40" size="touch" variant="outline" disabled={busy || quantity <= 0} onClick={() => onChange(line, -1)} type="button">−</Button>
             <span aria-label={`${line.name} 수량`} className="w-[30px] text-center text-base font-extrabold">{quantity}</span>
-            <button aria-label={`${line.name} 더하기`} className="h-11 w-11 rounded-lg bg-teal-700 text-xl text-white disabled:opacity-40" disabled={busy || !pricesVisible} onClick={() => onChange(line, 1)} type="button">+</button>
+            <Button aria-label={`${line.name} 더하기`} className="w-11 text-xl disabled:opacity-40" size="touch" disabled={busy || !pricesVisible} onClick={() => onChange(line, 1)} type="button">+</Button>
           </div>
         </li>;
       })}
@@ -89,9 +90,9 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
 
     <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-xl flex-col gap-2 border-t border-slate-200 bg-white px-5 pb-5 pt-2.5">
       {note && <p className={`text-center text-[13px] font-bold ${note.kind === "short" ? "text-orange-800" : "text-teal-700"}`} data-testid="first-order-note" role="status">{note.text}</p>}
-      <button className="flex h-14 items-center justify-between rounded-[14px] bg-teal-700 px-[18px] text-base font-extrabold text-white disabled:opacity-50" disabled={busy || count === 0} onClick={onConfirm} type="button">
+      <Button className="flex justify-between rounded-[14px] px-[18px] text-base font-extrabold" size="lg" disabled={busy || count === 0} onClick={onConfirm} type="button">
         <span>{count}개 담음 · 확인하기</span><span>{pricesVisible ? `${won(total)}원${estimate ? " + 시가" : ""}` : ""}</span>
-      </button>
+      </Button>
     </div>
   </section>;
 }

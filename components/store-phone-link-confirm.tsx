@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 
 type Candidate = { customerId: string; customerName: string; addressHint: string };
 
@@ -31,7 +32,7 @@ export function StorePhoneLinkConfirm({ candidates }: { candidates: Candidate[] 
     {message ? <p role="status" className="text-sm text-rose-700">{message}</p> : null}
     <div className="flex flex-col gap-2 sm:flex-row">
       <button type="button" className="maju-button-primary min-h-11 px-4" disabled={busy || checked.size === 0} onClick={() => send("confirm")}>선택한 매장 연결하기</button>
-      <button type="button" className="min-h-11 rounded-lg border px-4" disabled={busy} onClick={() => send("decline")}>내 매장이 아님</button>
+      <Button type="button" size="touch" variant="outline" disabled={busy} onClick={() => send("decline")}>내 매장이 아님</Button>
     </div>
   </section>;
 }
