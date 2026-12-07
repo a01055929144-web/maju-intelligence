@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Notice } from "@/components/ui/notice";
 import { SearchInput } from "@/components/ui/search-input";
 import { EmptyState, LoadingState } from "@/components/ui/state";
+import { Chip } from "@/components/ui/chip";
 
 // CC-23: 유통사 탭 "카카오에서 찾기" 서랍. 검색 결과는 보여 주기만 하고, 사람이 고르고 확인한 값만 저장한다(약관 보수 해석).
 type Candidate = { kakaoPlaceUrl: string; name: string; address: string; phone: string; categoryName: string; duplicate: { id?: string; reason: "place" | "phone" | "name_address" } | null };
@@ -73,7 +74,7 @@ export function DistributorKakaoDrawer({ buildUrl, onAdded, onClose }: { buildUr
           <label className="text-sm font-bold">지역(선택)<SearchInput aria-label="지역" className="mt-1" inputProps={{ maxLength: 30, role: "textbox" }} onChange={setRegion} placeholder="예: 서울 강남구" value={region} /></label>
         </div>
         <div className="flex flex-wrap gap-1.5" aria-label="빠른 키워드">
-          {CHIPS.map((chip) => <button className="min-h-[36px] rounded-full border border-slate-200 px-3 text-xs font-bold text-slate-700" key={chip} onClick={() => { setQ(chip); void search(1, chip); }} type="button">{chip}</button>)}
+          {CHIPS.map((chip) => <Chip  key={chip} onClick={() => { setQ(chip); void search(1, chip); }} type="button">{chip}</Chip>)}
         </div>
         <button className="maju-button-primary min-h-[44px] px-4" disabled={busy} type="submit">검색</button>
       </form>
