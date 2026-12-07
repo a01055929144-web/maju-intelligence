@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 473,
+    "raw-button": 470,
     "hex-color": 188,
     "banned-color": 65,
     "raw-table": 38,
@@ -13,7 +13,7 @@
       "raw-button": 1
     },
     "app/admin/companies/workspace.tsx": {
-      "raw-button": 4
+      "raw-button": 3
     },
     "app/admin/login/page.tsx": {
       "hex-color": 1
@@ -104,9 +104,6 @@
     "app/revenue/contacts/page.tsx": {
       "raw-table": 1
     },
-    "app/revenue/pricing/explanation/error.tsx": {
-      "raw-button": 1
-    },
     "app/signup/page.tsx": {
       "hex-color": 1
     },
@@ -114,7 +111,7 @@
       "hex-color": 1
     },
     "components/admin-billing-workspace.tsx": {
-      "raw-button": 2,
+      "raw-button": 1,
       "raw-table": 1
     },
     "components/admin-store-connection-actions.tsx": {
