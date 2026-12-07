@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from "./ui/state";
 import { formatWon } from "@/domains/shared/money";
 import type { StorePriceKind, StorePricePage, StorePriceRow } from "@/domains/pricing/store-price-search";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 
 const labels: Record<StorePriceKind, string> = { sheet: "받은 단가표", quote: "받은 견적서", catalog: "전체 상품" };
 const priceText = (row: StorePriceRow) => row.price !== null ? formatWon(row.price)
@@ -67,9 +68,9 @@ export function StorePriceSearch({ companyId, storeAccountId, documents }: {
     <h3 id="store-price-search-title" className="text-lg font-semibold">품목 단가 확인</h3>
     <div role="group" aria-label="가격 출처" className="flex flex-wrap gap-2">
       {(["sheet", "quote", "catalog"] as const).map(value =>
-        <button key={value} type="button" aria-pressed={kind === value}
-          className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${kind === value ? "border-teal-700 bg-teal-50 text-teal-900" : "border-slate-200 text-slate-700"}`}
-          onClick={() => { if (kind === value) return; setKind(value); setDocumentKey(""); reset(); }}>{labels[value]}</button>)}
+        <Chip key={value} type="button" aria-pressed={kind === value}
+           selected={kind === value}
+          onClick={() => { if (kind === value) return; setKind(value); setDocumentKey(""); reset(); }}>{labels[value]}</Chip>)}
     </div>
     {available.length > 0 && <label className="block text-sm font-medium">문서
       <select value={requested} onChange={event => { setDocumentKey(event.target.value); reset(); }}

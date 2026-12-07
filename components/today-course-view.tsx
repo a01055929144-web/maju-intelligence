@@ -26,6 +26,8 @@ import type { GeoPoint } from "@/lib/navigation-links";
 import { estimateFuelCostWon, formatDistanceKmLabel, formatMinutes, getStoreTotals, gradeBadgeClass, readLocalJson, roundToSix, saveLocalJson } from "@/lib/route-map-utils";
 import type { DeliveryVehicle } from "@/lib/store";
 import type { RouteOrderLinkStatus } from "@/application/route/today-route-order-projection";
+import { CardButton } from "@/components/ui/card-button";
+import { Chip } from "@/components/ui/chip";
 import {
   CourseSummary,
   DeliveryProof,
@@ -502,8 +504,8 @@ export function TodayCourseView({
               </div>
             </div>
             <div className="space-y-2 p-3 xl:min-h-0 xl:flex-1 xl:overflow-auto">
-              <button
-                className={`w-full rounded-md border p-3 text-left transition ${selectedVehicleId === "all" ? "border-teal-300 bg-teal-50 ring-1 ring-teal-100" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+              <CardButton
+                 aria-pressed={selectedVehicleId === "all"}
                 onClick={() => onSelectVehicle("all")}
                 type="button"
               >
@@ -512,7 +514,7 @@ export function TodayCourseView({
                   <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700">{stores.length}곳</span>
                 </div>
                 <p className="mt-1 text-xs font-bold text-slate-500">전체 위치 확인용 · 경유 계산은 차량 선택 후 진행</p>
-              </button>
+              </CardButton>
               {vehicles.map((vehicle) => (
                 <button
                   className={`w-full rounded-md border p-3 text-left transition ${selectedVehicleId === vehicle.id ? "border-emerald-300 bg-emerald-50" : "border-slate-200 bg-white hover:bg-slate-50"}`}
@@ -642,10 +644,8 @@ export function TodayCourseView({
                     <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{routeOriginLabel}</span>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button
-                      className={`h-10 rounded-md border px-3 text-xs font-semibold transition ${
-                        routeOriginMode === "company" ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-white"
-                      }`}
+                    <Chip
+                       selected={routeOriginMode === "company"}
                       onClick={() => {
                         setRouteOriginMode("company");
                         setRouteSequence(null);
@@ -653,16 +653,14 @@ export function TodayCourseView({
                       type="button"
                     >
                       회사 출발지
-                    </button>
-                    <button
-                      className={`h-10 rounded-md border px-3 text-xs font-semibold transition ${
-                        routeOriginMode === "current" ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                      }`}
+                    </Chip>
+                    <Chip
+                       selected={routeOriginMode === "current"}
                       onClick={useCurrentLocationAsOrigin}
                       type="button"
                     >
                       현위치 출발
-                    </button>
+                    </Chip>
                   </div>
                   <p className="mt-2 truncate text-xs font-bold text-slate-500" title={routeOriginAddress || currentLocationMessage}>
                     {currentLocationMessage || (routeOriginMode === "current" ? routeOriginAddress || "현위치를 먼저 확인하세요." : originMarker?.address || "회사 출발지 확인 필요")}
@@ -1141,16 +1139,14 @@ function DeliveryProofPanel({
           { label: "카톡 발송 대기", value: "kakao" },
           { label: "문자 발송 대기", value: "sms" }
         ].map((item) => (
-          <button
-            className={`h-9 rounded-md border px-3 text-xs font-semibold transition ${
-              messageChannel === item.value ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
+          <Chip
+             selected={messageChannel === item.value}
             key={item.value}
             onClick={() => setMessageChannel(item.value as DeliveryProof["messageChannel"])}
             type="button"
           >
             {item.label}
-          </button>
+          </Chip>
         ))}
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
@@ -1159,16 +1155,14 @@ function DeliveryProofPanel({
           { label: "부분배송", value: "partial" },
           { label: "이슈발생", value: "issue" }
         ].map((item) => (
-          <button
-            className={`h-9 rounded-md border px-2 text-xs font-semibold transition ${
-              deliveryStatus === item.value ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
+          <Chip
+             selected={deliveryStatus === item.value}
             key={item.value}
             onClick={() => setDeliveryStatus(item.value as DeliveryProof["deliveryStatus"])}
             type="button"
           >
             {item.label}
-          </button>
+          </Chip>
         ))}
       </div>
       <textarea

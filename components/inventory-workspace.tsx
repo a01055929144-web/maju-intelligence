@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { SearchInput } from "@/components/ui/search-input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { AlertTriangle, Boxes, ClipboardCheck, Link2Off, RefreshCw, Scale } from "lucide-react";
+import { Chip } from "@/components/ui/chip";
 
 type Item = {
   id: string;
@@ -125,10 +126,10 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
             ["stocktake", "재고 실사", ClipboardCheck],
           ] as const
         ).map(([id, label, Icon]) => (
-          <button key={id} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${tab === id ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-50"}`} onClick={() => setTab(id)}>
+          <Chip key={id} className="flex gap-2" selected={tab === id} onClick={() => setTab(id)}>
             <Icon className="h-4 w-4" />
             {label}
-          </button>
+          </Chip>
         ))}
       </div>
       {message && <div className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">{message}</div>}
@@ -144,9 +145,9 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                 ["tracked", "추적 중"],
               ] as const
             ).map(([id, label]) => (
-              <button key={id} className={`rounded-lg px-3 py-2 text-sm font-semibold ${filter === id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}`} onClick={() => setFilter(id)}>
+              <Chip key={id} selected={filter === id} onClick={() => setFilter(id)}>
                 {label}
-              </button>
+              </Chip>
             ))}
           </div>
           <div className="overflow-hidden rounded-lg border bg-white">

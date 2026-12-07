@@ -8,6 +8,7 @@ import { gradeChipClass } from "@/domains/pricing/store-grade";
 import { parseStorePriceInput, priceDifference, type StorePriceSource } from "@/domains/pricing/store-price";
 import { formatWon } from "@/domains/shared/money";
 import { SearchInput } from "@/components/ui/search-input";
+import { Chip } from "@/components/ui/chip";
 
 // CC-30b: 매장 가격 — 왼쪽 매장 목록(검색·등급·"매장 가격 N개"), 오른쪽 이 매장의 상품별 가격표. "이 매장 가격" 칸을 고치면(Enter·칸 밖 클릭) 바로 저장, 비우면 끝내기.
 type Store = { id: string; name: string; grade: string | null; gradeId: string | null; priceCount: number };
@@ -135,7 +136,7 @@ export function PricingStorePrices({ companyId, userKey, storeGradesEnabled = fa
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-base font-black">{store.name}{storeGradesEnabled && gradeOf[store.id] && gradeById.get(gradeOf[store.id]) ? <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${gradeChipClass[gradeById.get(gradeOf[store.id])!.color]}`}>{gradeById.get(gradeOf[store.id])!.name}</span> : null}</h2>
           {storeGradesEnabled ? <label className="flex items-center gap-1 text-xs font-bold text-slate-600">매장 등급<select aria-label="이 매장 등급" className="h-8 rounded border border-slate-300 px-1.5 text-sm" disabled={busy} onChange={(e) => void assignGrade(e.target.value)} value={gradeOf[store.id] ?? ""}><option value="">없음</option>{storeGrades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label> : null}
           {grades.length ? <label className="flex items-center gap-1 text-xs font-bold text-slate-600">카탈로그<select aria-label="이 매장 카탈로그" className="h-8 rounded border border-slate-300 px-1.5 text-sm" disabled={busy} onChange={(e) => void changeGrade(e.target.value)} value={store.gradeId ?? ""}><option value="">기본</option>{grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label> : null}
-          <button aria-pressed={onlyStore} className={`min-h-[32px] rounded-full border px-3 text-xs font-bold ${onlyStore ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 bg-white text-slate-600"}`} onClick={() => setOnlyStore(!onlyStore)} type="button">이 매장만 다른 가격</button></div>
+          <Chip aria-pressed={onlyStore} selected={onlyStore} onClick={() => setOnlyStore(!onlyStore)} type="button">이 매장만 다른 가격</Chip></div>
         <div className="hidden lg:block"><CommonDataTable columns={columns} emptyMessage="표시할 상품이 없습니다. 가격 관리에서 판매가를 먼저 정해 주세요." filename={`${store.name}-매장가격.csv`} rowKey={(r) => r.productId} rows={visible} settingsKey={`store-prices:${userKey}`} /></div>
         <ul className="space-y-2 lg:hidden">{visible.map((r) => <li className="rounded-xl border border-slate-200 bg-white p-3" key={r.productId}>
           <div className="flex items-start justify-between gap-2"><span className="font-bold">{r.name}</span><span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-bold ${badge[r.source]}`}>{r.source}</span></div>

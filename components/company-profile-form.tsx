@@ -9,6 +9,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Lock, MapPin, Plus, Trash2 } from "lucide-react";
 import { INVITE_CODE_EXPIRY_DAYS, formatInviteCode, inviteCodeStatus } from "@/domains/store/invite-code";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import {
   type CompanyProfileField,
   type CompanyProfileSection,
@@ -391,16 +392,16 @@ function FieldInput({
         <div className="mt-1 space-y-1.5">
           <div className="flex flex-wrap gap-1">
             {options.map((option) => (
-              <button
+              <Chip
                 aria-pressed={selected.includes(option)}
-                className={`h-8 rounded-full border px-3 text-xs font-bold ${selected.includes(option) ? "border-teal-700 bg-teal-50 text-teal-800" : "border-slate-200 text-slate-600"}`}
+                 selected={selected.includes(option)}
                 disabled={readOnly}
                 key={option}
                 onClick={() => onChange(selected.includes(option) ? selected.filter((item) => item !== option) : [...selected, option])}
                 type="button"
               >
                 {option}
-              </button>
+              </Chip>
             ))}
           </div>
           <input
@@ -428,15 +429,15 @@ function FieldInput({
       control = (
         <div className="mt-1 flex gap-1.5">
           {[true, false].map((option) => (
-            <button
-              className={`h-8 rounded-md border px-3 text-xs font-bold ${Boolean(value) === option ? "border-teal-700 bg-teal-50 text-teal-800" : "border-slate-200 text-slate-600"}`}
+            <Chip
+               selected={Boolean(value) === option}
               disabled={readOnly}
               key={String(option)}
               onClick={() => onChange(option)}
               type="button"
             >
               {option ? "가능" : "불가"}
-            </button>
+            </Chip>
           ))}
         </div>
       );
@@ -466,16 +467,16 @@ function FieldInput({
       control = (
         <div className="mt-1 flex flex-wrap gap-1">
           {(field.options || []).map((option) => (
-            <button
+            <Chip
               aria-pressed={selected.includes(option)}
-              className={`h-8 rounded-full border px-3 text-xs font-bold ${selected.includes(option) ? "border-teal-700 bg-teal-50 text-teal-800" : "border-slate-200 text-slate-600"}`}
+               selected={selected.includes(option)}
               disabled={readOnly}
               key={option}
               onClick={() => onChange(selected.includes(option) ? selected.filter((item) => item !== option) : [...selected, option])}
               type="button"
             >
               {option}
-            </button>
+            </Chip>
           ))}
         </div>
       );

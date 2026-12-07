@@ -11,6 +11,7 @@ import { MessageTemplateManager } from "@/components/message-template-manager";
 import { CompanyIndustryField } from "@/components/company-industry-field";
 import { CompanySettings } from "@/lib/store";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
+import { Chip } from "@/components/ui/chip";
 
 type SettingsSection = "company" | "messaging" | "quotes" | "telegram";
 type SectionSaveState = { status: "idle" | "saving" | "saved" | "error"; message: string };
@@ -310,12 +311,12 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
             {form.fieldGeofenceRadiusM === undefined ? null : <fieldset className="space-y-2">
               <legend className="text-xs font-bold text-muted-foreground">현장 위치 확인 반경</legend>
               <div className="grid grid-cols-3 gap-2">
-                {([300, 500, 1000] as const).map((value) => <button
-                  className={`min-h-11 rounded-lg border text-sm font-black ${form.fieldGeofenceRadiusM === value ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"}`}
+                {([300, 500, 1000] as const).map((value) => <Chip
+                   selected={form.fieldGeofenceRadiusM === value}
                   key={value}
                   onClick={() => updateSection("company", { fieldGeofenceRadiusM: value })}
                   type="button"
-                >{value.toLocaleString("ko-KR")}m</button>)}
+                >{value.toLocaleString("ko-KR")}m</Chip>)}
               </div>
               <p className="text-xs font-semibold text-slate-500">배송 완료와 현장 기록의 위치를 확인하는 기준입니다. 위치를 얻지 못하거나 정확도가 낮으면 저장 후 확인 필요로 표시됩니다.</p>
             </fieldset>}
@@ -342,13 +343,13 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
             <fieldset className="space-y-2">
               <legend className="text-xs font-bold text-muted-foreground">기본 마진율</legend>
               <div className="grid grid-cols-3 gap-2">
-                {[10, 12, 15].map((value) => <button className={`min-h-11 rounded-lg border text-sm font-black ${form.defaultQuoteMarginPercent === value ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"}`} key={value} onClick={() => updateSection("quotes", { defaultQuoteMarginPercent: value })} type="button">{value}%</button>)}
+                {[10, 12, 15].map((value) => <Chip selected={form.defaultQuoteMarginPercent === value} key={value} onClick={() => updateSection("quotes", { defaultQuoteMarginPercent: value })} type="button">{value}%</Chip>)}
               </div>
             </fieldset>
             <fieldset className="space-y-2">
               <legend className="text-xs font-bold text-muted-foreground">기본 견적 유효기간</legend>
               <div className="grid grid-cols-3 gap-2">
-                {[7, 14, 30].map((value) => <button className={`min-h-11 rounded-lg border text-sm font-black ${form.defaultQuoteValidDays === value ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"}`} key={value} onClick={() => updateSection("quotes", { defaultQuoteValidDays: value })} type="button">{value}일</button>)}
+                {[7, 14, 30].map((value) => <Chip selected={form.defaultQuoteValidDays === value} key={value} onClick={() => updateSection("quotes", { defaultQuoteValidDays: value })} type="button">{value}일</Chip>)}
               </div>
             </fieldset>
           </div>

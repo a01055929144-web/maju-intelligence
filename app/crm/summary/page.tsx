@@ -10,6 +10,7 @@ import { CustomerAppShell } from "@/components/customer-app-shell";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { SectionHeader } from "@/components/section-header";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
+import { Chip } from "@/components/ui/chip";
 
 type TimelineItem = {
   id: string;
@@ -547,12 +548,8 @@ export default function CrmSummaryPage() {
               <SearchInput aria-label="거래처 검색" className="w-full lg:max-w-md" onChange={(value) => { setTableSearch(value); setTablePage(1); }} placeholder="상호명, 대표자, 연락처, 사업자번호 검색" value={tableSearch} />
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="사업자 상태 필터">
                 {(["all", "정상", "휴업", "폐업", "확인 필요"] as const).map((status) => (
-                  <button
-                    className={`rounded-md border px-2.5 py-1.5 text-xs font-black transition ${
-                      statusFilter === status
-                        ? "border-teal-700 bg-teal-700 text-white shadow-[0_6px_14px_rgba(15,118,110,0.16)]"
-                        : "border-transparent bg-white text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
-                    }`}
+                  <Chip
+                     selected={statusFilter === status}
                     key={status}
                     onClick={() => {
                       setStatusFilter(status);
@@ -561,7 +558,7 @@ export default function CrmSummaryPage() {
                     type="button"
                   >
                     {status === "all" ? "전체" : status} {statusCounts[status].toLocaleString()}
-                  </button>
+                  </Chip>
                 ))}
               </div>
             </div>

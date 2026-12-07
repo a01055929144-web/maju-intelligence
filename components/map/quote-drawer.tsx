@@ -68,6 +68,7 @@ import {
 } from "@/domains/quote/quote";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import { buildOutboundItemNotes, buildQuoteDraftRows, buildQuoteShareText, escapeHtml, deleteQuoteDraftFromLocal, quoteDraftId, readQuoteDraft, saveQuoteDraftToLocal, type QuoteSubject } from "@/components/map/quote-draft";
+import { Chip } from "@/components/ui/chip";
 // M8(45-3h): 견적 창. 열 때만 내려받는다. 워크스페이스를 import하지 않는다.
 /** 업종/메뉴 정보를 바탕으로 견적서 초안을 만드는 공용 드로어입니다. 신규 리드 카드·거래처 카드
  * 어디서나 열 수 있고, 저장은 하지 않고 화면에서 편집 후 엑셀로 내려받는 v1입니다. */
@@ -544,15 +545,15 @@ export function QuoteDrawer({
             </div>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {([10, 20, 30] as const).map((count) => (
-                <button
-                  className={`h-8 rounded-md border text-xs font-black transition ${recommendationCount === count && recommendationBasis ? "border-teal-700 bg-teal-700 text-white" : "border-teal-200 bg-white text-teal-800 hover:border-teal-400"}`}
+                <Chip
+                   selected={Boolean(recommendationCount === count && recommendationBasis)}
                   disabled={isRecommending}
                   key={count}
                   onClick={() => void applyRecommendedProducts(count)}
                   type="button"
                 >
                   {isRecommending && recommendationCount === count ? "추천 중..." : `${count}개 추천`}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
@@ -565,14 +566,14 @@ export function QuoteDrawer({
               </div>
               <div className="flex gap-1.5">
                 {QUOTE_MARGIN_PRESETS.map((rate) => (
-                  <button
-                    className={`h-8 rounded-md border px-3 text-xs font-black ${defaultMarginRate === rate ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"}`}
+                  <Chip
+                     selected={defaultMarginRate === rate}
                     key={rate}
                     onClick={() => applyDefaultMargin(rate)}
                     type="button"
                   >
                     {rate}%
-                  </button>
+                  </Chip>
                 ))}
               </div>
             </div>

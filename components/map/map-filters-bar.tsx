@@ -5,6 +5,7 @@ import { Layers, MapPin, X } from "lucide-react";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { PERMIT_LEAD_TYPE_OPTIONS, type PermitLeadType } from "@/domains/lead/map-filters";
 import type { MapFilterPopKey } from "@/components/map/use-map-filters";
+import { Chip } from "@/components/ui/chip";
 
 // M3b: 지도 필터 줄(표시만). 상태는 use-map-filters, 계산은 domains/lead/map-filters, 팝오버 내용은 M3c.
 export type MapFilterChip = { active: boolean; icon: LucideIcon; key: MapFilterPopKey; label: string; muted?: boolean; title: string };
@@ -124,38 +125,38 @@ export function MapLeadFilterStrip(p: StripProps) {
       ) : null}
       {p.mapTargetType === "distributor" ? null : <div className="flex shrink-0 overflow-hidden rounded-md border border-slate-200 bg-white">
         {PERMIT_LEAD_TYPE_OPTIONS.map((option) => (
-          <button
-            className={`h-8 px-2.5 text-xs font-semibold transition ${p.leadType === option.value ? "bg-teal-700 text-white" : "text-slate-500 hover:bg-slate-50"}`}
+          <Chip
+             selected={p.leadType === option.value}
             key={option.value}
             onClick={() => p.onSelectLeadType(option.value)}
             type="button"
           >
             {option.label}
-          </button>
+          </Chip>
         ))}
       </div>}
       <div className="flex shrink-0 overflow-hidden rounded-md border border-slate-200 bg-white">
-        <button
-          className={`h-8 px-2.5 text-xs font-semibold transition ${!p.showDismissed && !p.showRejected ? "bg-teal-700 text-white" : "text-slate-500 hover:bg-slate-50"}`}
+        <Chip
+           selected={!p.showDismissed && !p.showRejected}
           onClick={() => { p.onSelectDismissed(false); p.onSelectRejected(false); }}
           type="button"
         >
           활성 리드
-        </button>
-        <button
-          className={`h-8 px-2.5 text-xs font-semibold transition ${p.showRejected ? "bg-teal-700 text-white" : "text-slate-500 hover:bg-slate-50"}`}
+        </Chip>
+        <Chip
+           selected={p.showRejected}
           onClick={() => p.onSelectRejected(true)}
           type="button"
         >
           거절함
-        </button>
-        <button
-          className={`h-8 px-2.5 text-xs font-semibold transition ${p.showDismissed ? "bg-teal-700 text-white" : "text-slate-500 hover:bg-slate-50"}`}
+        </Chip>
+        <Chip
+           selected={p.showDismissed}
           onClick={() => p.onSelectDismissed(true)}
           type="button"
         >
           숨김 리드
-        </button>
+        </Chip>
       </div>
       {/* 지역 필터는 업종과 같은 리드 필터 그룹 안에서 시군구→동 순서로 좁힙니다. */}
       {p.regionOptions.length ? (

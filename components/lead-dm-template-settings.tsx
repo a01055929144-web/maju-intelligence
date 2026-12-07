@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LEAD_DM_TEMPLATES, renderLeadDm, type LeadDmTarget } from "@/domains/lead/dm-template";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 
 // CC-31: 영업 문구 카드 — 매장용|유통사용 탭, 기본 템플릿 3개(샘플 리드로 미리보기) → [이 템플릿으로 시작] → 고쳐서 저장. 변수 칩은 커서 자리에 넣는다.
 // companyId가 있으면 MAJU 관리자가 그 회사 대신 저장(서버가 감사 기록을 남김).
@@ -58,7 +59,7 @@ export function LeadDmTemplateSettings({ companyId }: { companyId?: string }) {
     <div><h2 className="text-base font-black">영업 문구</h2>
       <p className="text-xs text-slate-500">리드 상세의 문구 기본값입니다. 리드마다 이번에만 고쳐서 보낼 수 있습니다. 값이 없는 변수가 든 줄은 자동으로 빠집니다.</p></div>
     {data.distributorEnabled ? <div className="flex gap-1" role="tablist">
-      {(["restaurant", "distributor"] as const).map((key) => <button aria-selected={tab === key} className={`min-h-11 rounded-full border px-4 text-sm font-bold ${tab === key ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 text-slate-600"}`} key={key} onClick={() => pick(key)} role="tab" type="button">{key === "restaurant" ? "매장용" : "유통사용"}</button>)}
+      {(["restaurant", "distributor"] as const).map((key) => <Chip aria-selected={tab === key} selected={tab === key} key={key} onClick={() => pick(key)} role="tab" type="button">{key === "restaurant" ? "매장용" : "유통사용"}</Chip>)}
     </div> : null}
     <ul className="grid gap-2 md:grid-cols-3">{LEAD_DM_TEMPLATES[tab].map((t) => <li className="flex flex-col rounded-lg border border-slate-200 p-2" key={t.id}>
       <b className="text-sm">{t.id} · {t.name}</b>

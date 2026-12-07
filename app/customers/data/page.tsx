@@ -11,6 +11,7 @@ import { DashboardConsistencyCheck } from "@/components/dashboard-consistency-ch
 import { SortableTh } from "@/components/sortable-th";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { useTableSort } from "@/lib/use-table-sort";
+import { Chip } from "@/components/ui/chip";
 
 type UploadHistoryItem = {
   id: string;
@@ -257,15 +258,15 @@ export default function CustomerDataManagementPage() {
                   { key: "running", label: "처리 중", count: runningCount },
                   { key: "completed", label: "완료", count: completedCount }
                 ] as const).map((item) => (
-                  <button
+                  <Chip
                     aria-pressed={statusFilter === item.key}
-                    className={`h-9 rounded-md px-3 text-xs font-black transition ${statusFilter === item.key ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
+                     selected={statusFilter === item.key}
                     key={item.key}
                     onClick={() => { setStatusFilter(item.key); setPage(1); }}
                     type="button"
                   >
                     {item.label} {item.count.toLocaleString()}
-                  </button>
+                  </Chip>
                 ))}
                 </div>
               </div>

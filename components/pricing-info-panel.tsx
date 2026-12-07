@@ -10,6 +10,7 @@ import type { DocumentContent, DocumentInfoItem, PriceSource } from "@/domains/p
 import { parseDisplay } from "@/domains/pricing/document";
 import { PAYMENT_CYCLE_OPTIONS } from "@/domains/organization/company-profile";
 import { formatPhoneNumber } from "@/lib/phone";
+import { Chip } from "@/components/ui/chip";
 
 type Profile = { company?: { name?: string; businessRegistrationNumber?: string; originAddress?: string }; values?: Record<string, unknown>; canEdit?: boolean };
 type Editor = "text" | "phone" | "time" | "number" | "weekdays" | "cycle" | "methods" | "none";
@@ -217,7 +218,7 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
       }
       case "methods": {
         const list = (draft[field] as string[]) || [];
-        control = <div className="flex flex-wrap gap-1">{METHODS.map((m) => <button aria-pressed={list.includes(m)} className={`rounded px-2 py-1 text-xs font-bold ${list.includes(m) ? "bg-teal-700 text-white" : "bg-slate-100"}`} key={m} onClick={() => set({ [field]: list.includes(m) ? list.filter((x) => x !== m) : [...list, m] })} type="button">{m}</button>)}</div>;
+        control = <div className="flex flex-wrap gap-1">{METHODS.map((m) => <Chip aria-pressed={list.includes(m)} selected={list.includes(m)} key={m} onClick={() => set({ [field]: list.includes(m) ? list.filter((x) => x !== m) : [...list, m] })} type="button">{m}</Chip>)}</div>;
         break;
       }
       default: control = <input aria-label={`${candidate.label} 입력`} autoFocus className={input} onChange={(e) => set({ [field]: e.target.value })} onKeyDown={onKey} placeholder={candidate.placeholder} value={String(draft[field] ?? "")} />;

@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, MapPinned, Plus, Save, X } from "lucide-react";
 import { RegionPicker } from "@/components/region-picker";
 import type { CompanyStaffMemberOption, DeliveryTerritoryItem } from "@/lib/store";
 import { Button } from "@/components/ui/button";
+import { CardButton } from "@/components/ui/card-button";
 
 type Draft = { id?: string; name: string; isActive: boolean; areasText: string; staffMemberIds: string[] };
 const EMPTY_DRAFT: Draft = { name: "", isActive: true, areasText: "", staffMemberIds: [] };
@@ -75,11 +76,11 @@ export function TerritoryManagementPanel({
       <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,0.6fr)_minmax(0,1.4fr)]">
         <div className="space-y-2">
           {territories.length ? territories.map((item) => (
-            <button className={`w-full rounded-lg border p-4 text-left transition ${draft.id === item.id ? "border-teal-400 bg-teal-50" : "border-slate-200 bg-white hover:border-slate-300"}`} key={item.id} onClick={() => open(item)} type="button">
+            <CardButton aria-pressed={draft.id === item.id} key={item.id} onClick={() => open(item)} type="button">
               <div className="flex items-center justify-between gap-2"><strong className="text-slate-950">{item.name}</strong><span className={`text-xs font-bold ${item.isActive ? "text-emerald-700" : "text-slate-400"}`}>{item.isActive ? "활성" : "비활성"}</span></div>
               <p className="mt-1 text-sm text-slate-500">{item.areas.length ? item.areas.join(" · ") : "연결된 시·군·구 없음"}</p>
               <p className="mt-2 text-xs font-semibold text-slate-500">기본 담당자 {item.defaultStaff.length}명</p>
-            </button>
+            </CardButton>
           )) : <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">아직 등록된 권역이 없습니다.</div>}
         </div>
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">

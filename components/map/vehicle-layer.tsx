@@ -80,6 +80,8 @@ import {
 } from "@/lib/route-map-utils";
 import { type StoreRow } from "@/components/map/map-row-helpers";
 import { RouteMetric, VehicleEdit, createLocationRoutePath, formatVehicleLocationAge, getCompletionOrderClass, getCompletionOrderLabel, getVehicleStatusLabel, liveVehicleMatchesDeliveryGroup, summarizeCompletionOrder, summarizeLocationEvents, vehicleColorForId } from "@/components/map/vehicle-helpers";
+import { Chip } from "@/components/ui/chip";
+import { CardButton } from "@/components/ui/card-button";
 // M6(45-3e): 담당자·차량 패널(DeliveryAssignmentPanel)과 라이브 차량·분석·편집 부품. 워크스페이스를 import하지 않는다(순환 import·TDZ 방지) — 워크스페이스는 열 때만 내려받는다.
 export function DeliveryAssignmentPanel({
   canManageStaff,
@@ -320,16 +322,16 @@ export function DeliveryAssignmentPanel({
                 }).length;
             const label = status === "all" ? "전체" : status === "active" ? "실시간" : status === "stale" ? "지연" : status === "last_operation" ? "마지막" : "오프라인";
             return (
-              <button
+              <Chip
                 aria-label={`${label} ${count}대`}
                 aria-pressed={liveStatusFilter === status}
-                className={`h-7 min-w-0 whitespace-nowrap rounded-md px-1 text-xs font-semibold ${liveStatusFilter === status ? "bg-teal-700 text-white shadow-sm" : "bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50"}`}
+                className="min-w-0" selected={liveStatusFilter === status}
                 key={status}
                 onClick={() => setLiveStatusFilter(status)}
                 type="button"
               >
                 {label}<span className="ml-0.5 opacity-80">{count}</span>
-              </button>
+              </Chip>
             );
           })}
         </div>
@@ -345,10 +347,8 @@ export function DeliveryAssignmentPanel({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       {liveVehicleDetails}
       <div className="border-b border-slate-100 px-3 py-1.5">
-        <button
-          className={`flex w-full items-center justify-between gap-3 rounded-[10px] p-2.5 text-left transition ${
-            selectedVehicleId === "all" ? "border-2 border-teal-700 bg-teal-50/60" : "border border-slate-200 bg-white hover:border-slate-300"
-          }`}
+        <CardButton
+          className="flex items-center justify-between gap-3 rounded-[10px] p-2.5" aria-pressed={selectedVehicleId === "all"}
           onClick={() => onSelectVehicle("all")}
           type="button"
         >
@@ -357,7 +357,7 @@ export function DeliveryAssignmentPanel({
             <p className="truncate text-xs font-medium text-slate-500">거래처 {totalStores}곳 · 모두 표시</p>
           </div>
           <span className="shrink-0 rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{totalStores}곳</span>
-        </button>
+        </CardButton>
       </div>
       <section aria-labelledby="registered-assignment-heading">
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/60 px-3 py-1.5">
@@ -718,15 +718,15 @@ export function VehicleMasterManager({
                     수정
                   </button>
                   {(["active", "maintenance", "inactive"] as const).map((status) => (
-                    <button
-                      className={`h-7 rounded border text-xs font-black ${vehicle.status === status ? "border-teal-600 bg-teal-50 text-teal-800" : "border-slate-200 bg-white text-slate-500"}`}
+                    <Chip
+                       selected={vehicle.status === status}
                       disabled={savingId === vehicle.id || vehicle.status === status}
                       key={status}
                       onClick={() => void changeStatus(vehicle, status)}
                       type="button"
                     >
                       {savingId === vehicle.id && vehicle.status !== status ? "저장 중" : vehicleStatusLabels[status]}
-                    </button>
+                    </Chip>
                   ))}
                 </div>
               ) : null}
@@ -796,16 +796,14 @@ export function AddDriverForm({
           { label: "경유", value: "diesel" as const },
           { label: "휘발유", value: "gasoline" as const }
         ].map((item) => (
-          <button
-            className={`h-8 rounded-md border px-2 text-xs font-black transition ${
-              fuelType === item.value ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"
-            }`}
+          <Chip
+             selected={fuelType === item.value}
             key={item.value}
             onClick={() => setFuelType(item.value)}
             type="button"
           >
             {item.label}
-          </button>
+          </Chip>
         ))}
       </div>
       {error ? <p className="text-xs font-bold leading-4 text-rose-600">{error}</p> : null}
@@ -876,16 +874,14 @@ export function VehicleEditForm({
           { label: "경유", value: "diesel" as const },
           { label: "휘발유", value: "gasoline" as const }
         ].map((item) => (
-          <button
-            className={`h-8 rounded-md border px-2 text-xs font-black transition ${
-              fuelType === item.value ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"
-            }`}
+          <Chip
+             selected={fuelType === item.value}
             key={item.value}
             onClick={() => setFuelType(item.value)}
             type="button"
           >
             {item.label}
-          </button>
+          </Chip>
         ))}
       </div>
       <div className="flex gap-2">
@@ -1009,17 +1005,13 @@ export function LiveVehicleStatusPanel({
                     지도
                   </button>
                   {onToggleRoute ? (
-                    <button
-                      className={`rounded-full px-2 py-0.5 text-xs font-black ring-1 ring-inset transition ${
-                        isActiveRoute
-                          ? "bg-slate-900 text-white ring-slate-900 hover:bg-slate-700"
-                          : "bg-white text-slate-600 ring-slate-200 hover:text-teal-700 hover:ring-teal-200"
-                      }`}
+                    <Chip
+                       selected={isActiveRoute}
                       onClick={() => onToggleRoute(vehicle)}
                       type="button"
                     >
                       {isActiveRoute && routeLoading ? "불러오는 중" : isActiveRoute ? "경로 끄기" : "경로"}
-                    </button>
+                    </Chip>
                   ) : null}
                   <button
                     className="rounded-full bg-white px-2 py-0.5 text-xs font-black text-slate-600 ring-1 ring-inset ring-slate-200 transition hover:text-teal-700 hover:ring-teal-200"

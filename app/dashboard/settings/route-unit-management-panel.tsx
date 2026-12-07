@@ -8,6 +8,7 @@ import type { DeliveryRouteUnit } from "@/domains/delivery/route-unit";
 import type { VehicleMaster } from "@/domains/delivery/vehicle-master";
 import type { CompanyStaffMemberOption, DeliveryTerritoryItem } from "@/lib/store";
 import { Button } from "@/components/ui/button";
+import { CardButton } from "@/components/ui/card-button";
 
 type Draft = {
   id?: string;
@@ -220,14 +221,14 @@ export function RouteUnitManagementPanel({
       <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(420px,1.1fr)]">
         <div className="space-y-2">
           {routeUnits.length ? routeUnits.map((unit) => (
-            <button className={`w-full rounded-lg border p-4 text-left transition ${draft.id === unit.id ? "border-teal-400 bg-teal-50" : "border-slate-200 bg-white hover:border-slate-300"}`} key={unit.id} onClick={() => open(unit)} type="button">
+            <CardButton aria-pressed={draft.id === unit.id} key={unit.id} onClick={() => open(unit)} type="button">
               <div className="flex items-center justify-between gap-3">
                 <strong className="text-slate-950">{unit.name}</strong>
                 <span className={`text-xs font-black ${unit.isActive ? "text-emerald-700" : "text-slate-400"}`}>{unit.isActive ? "활성" : "비활성"}</span>
               </div>
               <p className="mt-1 text-sm font-semibold text-slate-600">{unit.territoryName} · {unit.defaultDriverName || "기사 미지정"}</p>
               <p className="mt-1 text-xs text-slate-500">{unit.currentVehiclePlateNumber ? `${unit.currentVehiclePlateNumber} · ${unit.currentVehicleName || "차량"}` : "현재 차량 미지정"}</p>
-            </button>
+            </CardButton>
           )) : <EmptyState message="등록된 호차가 없습니다." description="새 호차를 눌러 권역과 차량을 연결하세요." />}
         </div>
 

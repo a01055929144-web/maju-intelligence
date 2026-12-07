@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { estimateFuelCostWon, gradeBadgeClass, type RevenueGrade } from "@/lib/route-map-utils";
 import { businessStatusClass, getBusinessStatusLabel, type StoreRow } from "@/components/map/map-row-helpers";
 import { FuelPriceByType } from "@/components/map/map-place-helpers";
+import { CardButton } from "@/components/ui/card-button";
 
 export function CustomerDirectoryView({
   dataRegistrationHref,
@@ -576,16 +577,14 @@ export function DirectoryStat({
   // 눌러 바로 아래 목록을 그 조건으로 필터링할 수 있게 클릭 가능한 버튼 형태를 추가로 지원합니다.
   if (onClick) {
     return (
-      <button
-        className={`maju-stat-card w-full px-4 py-3 text-left transition hover:border-teal-300 hover:shadow-sm ${
-          active ? "border-teal-400 ring-1 ring-inset ring-teal-300" : ""
-        }`}
+      <CardButton
+        className="maju-stat-card px-4 py-3 hover:border-teal-300 hover:shadow-sm" aria-pressed={active}
         onClick={onClick}
         title={title}
         type="button"
       >
         {content}
-      </button>
+      </CardButton>
     );
   }
   return (

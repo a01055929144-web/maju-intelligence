@@ -9,6 +9,7 @@ import { formatMinutes } from "@/lib/route-map-utils";
 import { DeliveryCompletionEvent, DeliveryHistoryDay, DeliveryHistoryDriverGroup, DeliveryHistoryFollowUpStatus, StaffLocationEvent } from "@/lib/store";
 import { RouteMetric, StoreRow } from "@/components/sales-route-map-workspace";
 import { RouteStopsTimeline } from "@/components/route-stops-timeline";
+import { Chip } from "@/components/ui/chip";
 
 // 2026-09-07 피드백("매일 배송 경로, 경유, 배송완료 여부 등 히스토리 파악 할 수 있도록 해야해,
 // 달력으로 표기해서 기간 설정을 하고, 특정일자의 배송 일자를 보면 좋을 것 같아") 대응 화면입니다.
@@ -448,7 +449,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5" aria-label="운행 기록 상태 필터">
                 {HISTORY_RECORD_FILTERS.map((filter) => (
-                  <button className={`rounded-full px-3 py-1.5 text-xs font-black ring-1 ring-inset ${recordFilter === filter.value ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-100"}`} key={filter.value} onClick={() => setRecordFilter(filter.value)} type="button">{filter.label}</button>
+                  <Chip selected={recordFilter === filter.value} key={filter.value} onClick={() => setRecordFilter(filter.value)} type="button">{filter.label}</Chip>
                 ))}
               </div>
             </div>
@@ -480,12 +481,8 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
                 {history.drivers.length ? (
                   <div className="flex flex-wrap gap-1.5">
                     {history.drivers.map((driver) => (
-                      <button
-                        className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black transition ${
-                          driver.driverName === activeDriverName
-                            ? "bg-teal-700 text-white shadow-[0_6px_14px_rgba(15,118,110,0.16)]"
-                            : "bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100"
-                        }`}
+                      <Chip
+                        className="flex gap-1.5" selected={driver.driverName === activeDriverName}
                         key={driver.driverName}
                         onClick={() => setActiveDriverName(driver.driverName)}
                         type="button"
@@ -493,7 +490,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
                         <Truck className="h-3 w-3" />
                         {driver.driverName}
                         <span className="rounded-full bg-white/25 px-1.5">{driver.completions.length}</span>
-                      </button>
+                      </Chip>
                     ))}
                   </div>
                 ) : null}
@@ -552,8 +549,8 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
                                     const selected = followUp?.status === action.status;
                                     const Icon = action.icon;
                                     return (
-                                      <button
-                                        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-black ring-1 ring-inset ${selected ? "bg-slate-800 text-white ring-slate-800" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50"}`}
+                                      <Chip
+                                        className="gap-1" selected={selected}
                                         key={action.status}
                                         disabled={Boolean(followUpSavingId)}
                                         onClick={() => void setPendingFollowUp(store.id, action.status)}
@@ -561,7 +558,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
                                       >
                                         <Icon className="h-3 w-3" />
                                         {action.label}
-                                      </button>
+                                      </Chip>
                                     );
                                   })}
                                 </div>

@@ -8,6 +8,7 @@ import {
 } from "@/domains/field-record/field-record";
 import { shrinkPhoto, submitFieldRecord } from "@/lib/field-records/client";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 
 type Geo = { accuracyM: number; latitude: number; longitude: number };
 type Props = { readonly customerId?: string; readonly leadId?: string; readonly targetName?: string };
@@ -97,9 +98,9 @@ export function FieldRecordPanel({ customerId, leadId, targetName }: Props) {
       </div>
       <div aria-label="기록 종류" className="grid grid-cols-3 gap-2" role="group">
         {FIELD_RECORD_KINDS.map((item) => (
-          <button aria-pressed={kind === item} className={`min-h-11 rounded-lg text-sm font-bold ${kind === item ? "mobile-primary-action" : "mobile-secondary-action border"}`} key={item} onClick={() => setKind(item)} type="button">
+          <Chip aria-pressed={kind === item} selected={kind === item} key={item} onClick={() => setKind(item)} type="button">
             {FIELD_RECORD_KIND_LABELS[item]}
-          </button>
+          </Chip>
         ))}
       </div>
       {kind === "placement" ? (

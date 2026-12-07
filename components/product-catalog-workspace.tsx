@@ -31,6 +31,7 @@ import { defaultConversionReviewRatio } from "@/lib/product-conversion-review";
 import { runLimited } from "@/lib/run-limited";
 import { SearchInput } from "@/components/ui/search-input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Chip } from "@/components/ui/chip";
 
 type Workspace = {
   catalogCount: number;
@@ -260,14 +261,14 @@ export function ProductCatalogWorkspace({
               ["upload", "전체 상품 업로드"],
             ] as const
           ).map(([id, label]) => (
-            <button
-              className={`shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-bold ${tab === id ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            <Chip
+              className="shrink-0" selected={tab === id}
               key={id}
               onClick={() => (id === "upload" ? setDrawer(true) : setTab(id))}
               type="button"
             >
               {label}
-            </button>
+            </Chip>
           ))}
         </div>
         <button

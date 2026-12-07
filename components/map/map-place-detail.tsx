@@ -71,6 +71,7 @@ import { CustomerOrderStatusCard } from "@/components/customer-order-status-card
 import { CustomerOwnerMobileCard } from "@/components/customer-owner-mobile-card";
 import { relationshipLabel, TERMINATED_HIDDEN_NOTICE } from "@/domains/customer/relationship-filter";
 import { StoreEdit, StoreHistoryItem, StoreAttachment, AttachmentFile, FuelPriceByType, resolveDisplayIndustry, permitLeadCompanyId, withPermitLeadCompanyQuery, normalizePhoneNumber } from "@/components/map/map-place-helpers";
+import { Chip } from "@/components/ui/chip";
 
 const LoadingPositionGallery = dynamic(
   () => import("@/components/loading-position-gallery").then((module) => module.LoadingPositionGallery),
@@ -534,14 +535,14 @@ export function StoreQuickCard({
                 </button>
               ) : null}
               {onAddToRoute ? (
-                <button
-                  className={`h-8 shrink-0 px-2.5 text-xs ${isInRoute ? "maju-button-secondary bg-teal-50 text-teal-700" : "maju-button-secondary"}`}
+                <Chip
+                  className="shrink-0" selected={isInRoute}
                   onClick={onAddToRoute}
                   type="button"
                 >
                   {isInRoute ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
                   {isInRoute ? "경유지 추가됨" : "경유지 추가"}
-                </button>
+                </Chip>
               ) : null}
               {onOpenQuote ? (
                 <button className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs" onClick={() => onOpenQuote(store)} title="견적서 작성" type="button">
@@ -1139,19 +1140,15 @@ export function StoreDetail({
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {ACCESS_METHOD_TYPE_OPTIONS.map(({ icon: OptionIcon, label }) => (
-                      <button
-                        className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-black transition ${
-                          draftAccessMethodType === label
-                            ? "border-teal-600 bg-teal-700 text-white"
-                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                        }`}
+                      <Chip
+                        className="gap-1.5" selected={draftAccessMethodType === label}
                         key={label}
                         onClick={() => setDraftAccessMethodType((current) => (current === label ? "" : label))}
                         type="button"
                       >
                         <OptionIcon className="h-3.5 w-3.5" />
                         {label}
-                      </button>
+                      </Chip>
                     ))}
                   </div>
                   <label className="grid gap-1.5 text-sm">
