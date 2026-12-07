@@ -3,7 +3,7 @@
   "totals": {
     "raw-button": 468,
     "hex-color": 188,
-    "raw-table": 38,
+    "raw-table": 37,
     "small-text": 58,
     "large-radius": 22,
     "banned-color": 49
@@ -97,9 +97,6 @@
       "raw-table": 3
     },
     "app/quote/[token]/page.tsx": {
-      "raw-table": 1
-    },
-    "app/revenue/contacts/page.tsx": {
       "raw-table": 1
     },
     "app/signup/page.tsx": {
