@@ -146,7 +146,7 @@ export function PricingProductPicker({
                 {tree.map((node) => <option key={node.path} value={node.path}>{"\u00a0\u00a0".repeat(node.depth)}{node.name} ({node.count})</option>)}
                 {(index || []).some((item) => !item.category) ? <option value={UNSORTED}>미분류 ({(index || []).filter((item) => !item.category).length})</option> : null}
               </select>
-              {folder ? <button className="h-8 shrink-0 rounded bg-teal-700 px-2 text-xs font-bold text-white disabled:bg-slate-300" disabled={busy || !folderAddable.length} onClick={() => void addFolder()} type="button">이 폴더 {folderAddable.length}개 담기</button> : null}
+              {folder ? <Button className="shrink-0 text-xs" size="sm" disabled={busy || !folderAddable.length} onClick={() => void addFolder()} type="button">이 폴더 {folderAddable.length}개 담기</Button> : null}
             </div> : null}
             {folder && folderAddable.length ? <span className="inline-block cursor-grab rounded border border-dashed border-teal-600 px-2 py-1 text-xs font-bold text-teal-800" draggable onDragStart={(e) => { e.dataTransfer.setData(FOLDER_DRAG, JSON.stringify(folderAddable.slice(0, 300).map((item) => item.id))); e.dataTransfer.effectAllowed = "copy"; }} title="끌어서 오른쪽 종이에 놓으면 이 폴더 상품이 담깁니다(위 버튼과 같음)">⠿ 이 폴더를 종이로 끌어 담기</span> : null}
             {folderMessage ? <p className="text-xs font-bold text-teal-800" role="status">{folderMessage}</p> : null}
@@ -155,7 +155,7 @@ export function PricingProductPicker({
                 <input aria-label="상품 코드로 거르기" className={filterInput} onChange={(e) => setFilter("code", e.target.value)} placeholder="상품 코드" value={filters.code} />
                 <input aria-label="상품명으로 거르기" className={filterInput} onChange={(e) => setFilter("name", e.target.value)} placeholder="상품명" value={filters.name} />
                 <input aria-label="규격으로 거르기" className={filterInput} onChange={(e) => setFilter("spec", e.target.value)} placeholder="규격 (예: 1kg)" value={filters.spec} />
-                <button className="h-8 rounded border border-slate-300 text-xs" onClick={() => setFilters({ all: "", code: "", name: "", spec: "", unit: "" })} type="button">조건 지우기</button>
+                <Button className="text-xs" size="sm" variant="outline" onClick={() => setFilters({ all: "", code: "", name: "", spec: "", unit: "" })} type="button">조건 지우기</Button>
               </div>
             ) : null}
             {units.length ? (

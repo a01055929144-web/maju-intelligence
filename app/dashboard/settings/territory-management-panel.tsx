@@ -109,7 +109,7 @@ export function TerritoryManagementPanel({
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
             <p className={`text-sm font-semibold ${message.includes("못") ? "text-rose-700" : "text-slate-600"}`}>{message}</p>
             <div className="flex gap-2">
-              {draft.id && draft.isActive ? <button className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-sm font-bold text-rose-700" disabled={!canManage || saving} onClick={() => save(false)} type="button">비활성화</button> : null}
+              {draft.id && draft.isActive ? <Button variant="danger" disabled={!canManage || saving} onClick={() => save(false)} type="button">비활성화</Button> : null}
               <Button  disabled={!canManage || saving || !editing || !draft.name.trim()} onClick={() => save(true)} type="button"><Save className="mr-1 inline h-4 w-4" />{saving ? "저장 중" : "권역 저장"}</Button>
             </div>
           </div>

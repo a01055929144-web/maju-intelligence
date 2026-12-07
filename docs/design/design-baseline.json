@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 440,
+    "raw-button": 422,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -59,7 +59,7 @@
       "raw-table": 1
     },
     "app/dashboard/settings/territory-management-panel.tsx": {
-      "raw-button": 4
+      "raw-button": 3
     },
     "app/global-error.tsx": {
       "hex-color": 3,
@@ -105,9 +105,6 @@
     "components/admin-billing-workspace.tsx": {
       "raw-button": 1,
       "raw-table": 1
-    },
-    "components/admin-store-connection-actions.tsx": {
-      "raw-button": 5
     },
     "components/admin-store-status-control.tsx": {
       "raw-button": 1
@@ -357,14 +354,14 @@
       "raw-button": 1
     },
     "components/pricing-margin-templates.tsx": {
-      "raw-button": 5
+      "raw-button": 2
     },
     "components/pricing-product-picker.tsx": {
-      "raw-button": 8,
+      "raw-button": 6,
       "raw-table": 1
     },
     "components/pricing-promotion-basket.tsx": {
-      "raw-button": 4,
+      "raw-button": 1,
       "raw-table": 1
     },
     "components/pricing-promotions-workspace.tsx": {
@@ -388,7 +385,7 @@
       "raw-table": 2
     },
     "components/product-category-manager.tsx": {
-      "raw-button": 8,
+      "raw-button": 4,
       "raw-table": 1
     },
     "components/product-category-picker.tsx": {

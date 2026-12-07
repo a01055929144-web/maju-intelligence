@@ -1,4 +1,5 @@
 "use client";
+import { Chip } from "@/components/ui/chip";
 import { SearchInput } from "@/components/ui/search-input";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -224,7 +225,6 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
       </div>
     );
   };
-  const chip = (on: boolean) => `rounded-full px-3 py-1 text-xs font-bold ${on ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-700"}`;
   const sortedOptions = buildTree(allPaths);
   const flat = (nodes: TreeNode[]): string[] => nodes.flatMap((node) => [node.path, ...flat(node.children)]);
   const selectPaths = flat(sortedOptions);
@@ -266,14 +266,14 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
           {editPreview ? <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950"><strong>{editFrom.replace(/ > /g, " › ")}</strong><span>아래 상품 {editAffected.length}개를</span><strong>{editTo.replace(/ > /g, " › ")}</strong><span>경로로 바꿉니다.</span><button className="maju-button-primary min-h-11" onClick={applyCategoryEdit} type="button">{editAffected.length}개 상품에 적용</button></div> : null}
         </details>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button className={chip(!filter)} onClick={() => setFilter("")} type="button">전체 {items.length}</button>
-          <button className={chip(filter === UNSORTED)} onClick={() => setFilter(filter === UNSORTED ? "" : UNSORTED)} type="button">미분류 {unsortedCount}</button>
-          {sortedOptions.map((node) => <button className={chip(filter === node.path)} key={node.path} onClick={() => setFilter(filter === node.path ? "" : node.path)} type="button">{node.name} {countUnder(node.path)}</button>)}
+          <Chip selected={!filter} onClick={() => setFilter("")} type="button">전체 {items.length}</Chip>
+          <Chip selected={filter === UNSORTED} onClick={() => setFilter(filter === UNSORTED ? "" : UNSORTED)} type="button">미분류 {unsortedCount}</Chip>
+          {sortedOptions.map((node) => <Chip selected={filter === node.path} key={node.path} onClick={() => setFilter(filter === node.path ? "" : node.path)} type="button">{node.name} {countUnder(node.path)}</Chip>)}
           {filter && filter !== UNSORTED && splitCategory(filter).length > 1 ? <span className="text-xs text-teal-800">· {filter}</span> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput aria-label="분류 정리 상품 검색" className="min-w-[200px] flex-1" onChange={setSearch} placeholder="상품명·규격·분류 검색" size="sm" value={search} />
-          <button className="h-9 rounded-md bg-amber-500 px-3 text-sm font-black text-white disabled:bg-slate-300" disabled={!suggestable.length} onClick={fillSuggestions} type="button">MAJU 추천 채우기 ({suggestable.length})</button>
+          <Button size="sm" disabled={!suggestable.length} onClick={fillSuggestions} type="button">MAJU 추천 채우기 ({suggestable.length})</Button>
           <Button className="font-black disabled:bg-slate-300" disabled={busy || !changed.length} onClick={() => void saveDraft()} type="button">확인하고 저장 ({changed.length})</Button>
           {changed.length ? <Button className="h-9 text-sm text-slate-500" size="inline" variant="link" onClick={() => setDraft({})} type="button">되돌리기</Button> : null}
         </div>
