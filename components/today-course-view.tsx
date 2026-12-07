@@ -994,7 +994,7 @@ export function TodayCourseView({
                           <span className="block truncate text-sm font-semibold text-slate-950">{store.name}</span>
                           <span className="mt-1 block truncate text-xs font-bold text-slate-500">{store.address || store.region}</span>
                           <span className="mt-2 block text-xs font-bold text-slate-400">출발지 기준 {formatDistanceKmLabel(store.distanceKm)} · {formatMinutes(store.durationMinutes || 0)} · 매출 {formatNumber(store.expectedRevenue)}만원</span>
-                          {store.orderIds?.length ? <span className="mt-1 block text-xs font-semibold text-violet-700">주문 {store.orderIds.length}건 · revision {Math.max(...Object.values(store.orderRevisions || {}))}</span> : null}
+                          {store.orderIds?.length ? <span className="mt-1 block text-xs font-semibold text-teal-700">주문 {store.orderIds.length}건 · revision {Math.max(...Object.values(store.orderRevisions || {}))}</span> : null}
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-2">
                           <span className={gradeBadgeClass(store.grade)}>{store.grade}</span>
