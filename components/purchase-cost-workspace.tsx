@@ -1074,6 +1074,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const saveReasons = !sheet && (importedLines.length || unmatched.length || selected.length)
     ? saveBlockers({ relinkRows: unitRelinkBlockedRows, missingUnits: usesDateBatch ? 0 : missingTotal, suspects: suspectCount }) : [];
   function goToBlocker(target: BlockerTarget) {
+    if (target === "catalog") { void reloadCatalog(); return; }
     if (target === "units") openFilter("unit");
     if (target === "suspects") openFilter("suspect");
     const selector = { mapping: "#purchase-mapping select", conflicts: '[aria-label="상이 단가 선택"] button[aria-pressed]', relink: "#purchase-relink", units: "#purchase-view-tabs button", suspects: "#purchase-view-tabs button" }[target];
@@ -1108,6 +1109,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         <button className="maju-button-secondary h-9 px-2.5 text-xs" onClick={exportTemplate} type="button">엑셀 양식</button><span className="text-xs text-slate-500">일자는 YYYY-MM-DD · 수량은 숫자 · 단가는 부가세 별도</span>
       </div>
       {importedLines.length ? <p className="text-xs font-semibold text-slate-700" id="purchase-save-counts">저장 {saveCount}건{usesDateBatch ? ` · 현재가 후보 ${effectivePriceChangeCount}품목 · 전체 이력 ${importedLines.length}행` : ""}</p> : null}
+      <BlockingReasons lead="올리고 저장하려면" onGo={goToBlocker} reasons={!catalogReady && error ? [{ target: "catalog", text: "상품 목록 다시 불러오기" }] : []} />
       <BlockingReasons lead="열 확인하려면" onGo={goToBlocker} reasons={alignReasons} />
       <BlockingReasons lead="저장하려면" onGo={goToBlocker} reasons={saveReasons} />
       <p className="text-xs font-semibold text-slate-500">{sheet ? "② 표 맨 위에서 열마다 항목을 확인하고 '열 확인하고 상품 연결'을 누르세요." : missingTotal && !usesDateBatch ? `새 상품 ${missingTotal}개에 단위가 비어 있습니다. 단위를 채운 뒤 저장할 수 있습니다.` : unmatched.length || selected.length ? "③ 확인했으면 저장하세요. 새 상품은 상품관리에 등록되고 매입 이력이 쌓입니다." : "같은 품목은 이름·규격으로 맞춰 새로 만들지 않습니다. 저장한 매입은 '매입 이력' 탭에서 날짜별로 볼 수 있습니다."}</p>

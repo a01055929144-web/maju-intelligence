@@ -875,11 +875,14 @@ for (const width of [1280, 390]) test(`empty catalog, failed retry and forbidden
   const retry = alert.getByRole("button", { name: "목록 새로고침", exact: true });
   expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await retry.click(); await expect(alert).toBeVisible();
+  const blocked = page.getByRole("button", { name: "상품 목록 다시 불러오기", exact: true });
+  await expect(blocked).toBeVisible();
   status = 403; await retry.click();
   await expect(page.getByRole("alert").filter({ hasText: "관리자에게 권한을 확인한 뒤 다시 시도" })).toBeVisible();
   await expect(page.getByRole("button", { name: "③ 저장 (0건)", exact: true })).toBeDisabled();
   status = 200; await page.getByRole("button", { name: "목록 새로고침", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: /조회 실패|관리자에게 권한/ })).toHaveCount(0);
+  await expect(blocked).toHaveCount(0);
   await expect(page.getByText("상품이 없습니다. 엑셀을 올리거나 상품관리에서 상품을 등록해 주세요.", { exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]); expect(dateWrites).toEqual([]); expect(writes).toEqual([]); expect(receipts).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
