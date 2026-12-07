@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 
 // CX-144 U0: MAJU 관리자 매장 상세의 연결 관리(탈퇴 처리·구성원 연결 해제·점주 추가). 기능을 켠 회사에서만 보인다.
 type Member = { id: string; role: string; status: string; name: string; phone: string | null };
@@ -57,8 +58,8 @@ export function AdminStoreConnectionActions({ companyId, storeAccountId }: { com
     <p className="text-xs font-black text-violet-900">매장 연결 관리 · {closed ? "탈퇴 처리됨" : "운영 중"}</p>
     {data.members.length ? <ul className="space-y-1">{data.members.map(member => <li className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700" key={member.id}>
       <span>{member.name} · {ROLE[member.role] ?? member.role}{member.status === "invited" ? " (초대 중)" : ""}</span>
-      <button className="min-h-11 text-xs font-bold text-rose-700 underline disabled:opacity-50" disabled={busy}
-        onClick={() => void act({ action: "remove_member", memberId: member.id }, `${member.name}님의 매장 연결을 해제합니다. 계속할까요?`, "연결을 해제했습니다.")} type="button">연결 해제</button>
+      <Button className="min-h-11 text-xs text-rose-700 disabled:opacity-50" size="inline" variant="link" disabled={busy}
+        onClick={() => void act({ action: "remove_member", memberId: member.id }, `${member.name}님의 매장 연결을 해제합니다. 계속할까요?`, "연결을 해제했습니다.")} type="button">연결 해제</Button>
     </li>)}</ul> : <p className="text-xs font-semibold text-slate-500">연결된 구성원이 없습니다.</p>}
     <div className="flex flex-wrap gap-2">
       <button className="min-h-11 rounded-lg border border-violet-700 px-3 text-xs font-black text-violet-900 disabled:opacity-50" disabled={busy}

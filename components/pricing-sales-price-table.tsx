@@ -77,7 +77,7 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
     { key: "source", label: "출처", value: (i) => { const s = source(i, state); return `${s.badge} ${s.detail}`; }, priority: 3, width: 180, render: (i) => {
       const s = source(i, state);
       return <span className="inline-flex items-center gap-1" title={s.title}><span className={`rounded px-1.5 py-0.5 text-xs font-bold ${s.tone}`}>{s.badge}</span><span className="text-xs text-slate-500">{s.detail}</span>
-        {i.directPrice !== null ? <button className="text-xs text-teal-700 underline" disabled={busy || chip === "hidden"} onClick={() => void run([{ action: "direct", productId: i.id, price: null }], `${i.name} 고정 가격을 풀고 마진으로 계산합니다.`)} type="button">마진으로 계산</button> : null}</span>;
+        {i.directPrice !== null ? <Button className="text-xs" size="inline" variant="link" disabled={busy || chip === "hidden"} onClick={() => void run([{ action: "direct", productId: i.id, price: null }], `${i.name} 고정 가격을 풀고 마진으로 계산합니다.`)} type="button">마진으로 계산</Button> : null}</span>;
     } },
   ];
   const ids = Array.from(selected);
@@ -101,18 +101,18 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
         {bulkOpen ? <>
           <input aria-label="일괄 마진율" className="h-8 w-16 rounded border border-slate-300 px-1.5 text-right" inputMode="decimal" onChange={(e) => setBulkMargin(e.target.value)} placeholder="12" value={bulkMargin} />%
           <button className="maju-button-primary min-h-[36px] px-3" disabled={busy || tooMany || !marginOk} onClick={() => void bulk({ action: "bulk-margin", productIds: ids, margin: marginValue }, `${ids.length}개 상품의 마진을 ${marginValue}%로 바꿨습니다.`)} type="button">적용</button>
-          <button className="min-h-[36px] px-2 text-xs font-bold text-slate-600 underline" onClick={() => setBulkOpen(false)} type="button">닫기</button>
+          <Button className="min-h-[36px] text-xs text-slate-600" size="inline" variant="link" onClick={() => setBulkOpen(false)} type="button">닫기</Button>
         </> : <button className="maju-button-primary min-h-[36px] px-3" disabled={busy || tooMany} onClick={() => setBulkOpen(true)} type="button">마진 일괄 변경</button>}
         <Button className="min-h-[36px]" variant="outline" disabled={busy || tooMany} onClick={() => void bulk({ action: "bulk-direct", productIds: ids, price: null }, `${ids.length}개 상품의 고정 가격을 풀고 마진으로 계산합니다.`)} type="button">고정 해제</Button>
-        <button className="min-h-[36px] px-2 text-xs font-bold text-slate-600 underline" onClick={() => { setSelected(new Set()); setBulkOpen(false); }} type="button">선택 해제</button>
+        <Button className="min-h-[36px] text-xs text-slate-600" size="inline" variant="link" onClick={() => { setSelected(new Set()); setBulkOpen(false); }} type="button">선택 해제</Button>
         {tooMany ? <span className="text-xs font-bold text-rose-700">한 번에 300개까지 바꿀 수 있습니다.</span> : null}
-      </div> : <button className="self-start text-xs font-bold text-teal-700 underline" disabled={!rows.length} onClick={() => setSelected(new Set(rows.slice(0, 300).map((i) => i.id)))} type="button">이 목록 선택{rows.length > 300 ? " (앞 300개)" : ""}</button>}
+      </div> : <Button className="self-start text-xs" size="inline" variant="link" disabled={!rows.length} onClick={() => setSelected(new Set(rows.slice(0, 300).map((i) => i.id)))} type="button">이 목록 선택{rows.length > 300 ? " (앞 300개)" : ""}</Button>}
       <div aria-label="필터" className="flex flex-wrap gap-1.5" role="group">
         {([["changed", "바뀐 상품", changedItems.length, ""], ["fixed", "고정 가격", fixedItems.length, ""], ["loss", "손해", lossItems.length, "rose"], ["low", "이익 낮음", lowItems.length, "amber"], ["hidden", "숨긴 상품", hiddenItems.length, "gray"]] as const).filter(([id, , n]) => n > 0 || id === chip).map(([id, label, n, tone]) =>
           <button aria-pressed={chip === id} className={`min-h-[32px] rounded-full border px-3 text-xs font-bold ${chip === id ? "border-teal-700 bg-teal-700 text-white" : tone === "rose" ? "border-rose-300 bg-rose-50 text-rose-800" : tone === "amber" ? "border-amber-300 bg-amber-50 text-amber-900" : tone === "gray" ? "border-slate-300 bg-slate-100 text-slate-500" : "border-slate-300 bg-white text-slate-600"}`} key={id} onClick={() => setChip(chip === id ? null : id)} type="button">{label} {n}</button>)}
       </div>
       {chip === "hidden" ? <p className="text-sm text-slate-600" role="status">숨긴 상품은 가격·문서·주문 화면에 나오지 않습니다. 다시 판매하려면 <a className="font-bold text-teal-700 underline" href="/revenue/products">상품관리</a>에서 되살려 주세요.</p> : null}
-      {lossItems.length && chip !== "loss" ? <p className="text-sm font-bold text-rose-700"><button className="underline" onClick={() => setChip("loss")} type="button">손해 {lossItems.length}개</button> — 이익이 0원 이하인 상품입니다.</p> : null}
+      {lossItems.length && chip !== "loss" ? <p className="text-sm font-bold text-rose-700"><Button size="inline" variant="link" onClick={() => setChip("loss")} type="button">손해 {lossItems.length}개</Button> — 이익이 0원 이하인 상품입니다.</p> : null}
       <CommonDataTable selection={{ selected, onChange: setSelected }} categoryKey={(i) => { const parts = categoryParts(i.category || ""); return { major: parts[0], minor: parts[1] }; }} columns={columns} emptyMessage="해당 상품이 없습니다. 매입가를 먼저 올려 주세요." filename="판매가.csv" rowKey={(i) => i.id} rows={rows} settingsKey="pricing-sales-price-v2" />
     </div>
   </div>;

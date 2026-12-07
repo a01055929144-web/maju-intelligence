@@ -28,6 +28,7 @@ import { shareToKakao } from "@/lib/kakao-share";
 import { reportClientRenderTiming } from "@/lib/performance-timing";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 type TimelineItem = {
   id: string;
@@ -1524,9 +1525,9 @@ export default function CrmTimelinePage() {
                   >
                     {bulkManagerSubmitting ? "변경 중..." : "일괄 변경"}
                   </button>
-                  <button className="h-8 shrink-0 px-2 text-xs font-bold text-teal-700 hover:underline" onClick={() => setBulkSelectedIds(new Set())} type="button">
+                  <Button className="shrink-0 text-xs" size="inline" variant="link" onClick={() => setBulkSelectedIds(new Set())} type="button">
                     선택 해제
-                  </button>
+                  </Button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 border-t border-teal-100 pt-2">
                   <label className="text-xs font-semibold text-teal-900" htmlFor="bulk-customer-grade">
@@ -2131,8 +2132,8 @@ export default function CrmTimelinePage() {
                           {territories.filter((item) => item.isActive).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
                         {!draftCustomer.deliveryTerritoryId && recommendedTerritory ? (
-                          <button
-                            className="w-fit text-xs font-black text-teal-700 underline underline-offset-2"
+                          <Button
+                            className="w-fit text-xs" size="inline" variant="link"
                             onClick={() => {
                               const firstStaff = recommendedTerritory.defaultStaff.slice().sort((a, b) => a.priority - b.priority)[0];
                               setDraftCustomer((current) => current ? { ...current, deliveryTerritoryId: recommendedTerritory.id, deliveryTerritoryName: recommendedTerritory.name, assignedStaffMemberId: current.assignedStaffMemberId || firstStaff?.staffMemberId, deliveryManager: current.deliveryManager || firstStaff?.staffName } : current);
@@ -2140,7 +2141,7 @@ export default function CrmTimelinePage() {
                             type="button"
                           >
                             주소 추천: {recommendedTerritory.name} · 확인 후 적용
-                          </button>
+                          </Button>
                         ) : null}
                       </label>
                       <EditableField label="출발지 거리(km)" value={String(draftCustomer.deliveryKm)} onChange={(value) => updateDraft("deliveryKm", value)} />
