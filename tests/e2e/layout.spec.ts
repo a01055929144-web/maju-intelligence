@@ -252,10 +252,11 @@ for (const width of [1440, 390]) {
       await expect(page.getByRole("heading", { name: "매입가 업로드" }).last()).toBeVisible();
       await page.getByRole("button", { name: "엑셀 올리기" }).click();
       await page.locator('input[type="file"]').setInputFiles({ name: "매입가.csv", mimeType: "text/csv", buffer: Buffer.from("ERP 코드,품목,규격,단위,매입처,매입가\nERP-1,양파,10kg,박스,한빛유통,12000\n") });
-      await page.getByRole("button", { name: "② 열 정렬" }).click();
+      await page.getByRole("button", { name: "② 열 확인하고 상품 연결" }).click();
       await expect.poll(async () => (await page.locator('[role="status"],[role="alert"]').allTextContents()).join(" | ")).toContain("변경 후보 1개");
       expect(saved).toHaveLength(0);
-      await page.getByRole("button", { name: "③ 저장 (1건)" }).click();
+      await expect(page.locator("#purchase-save-counts")).toContainText("저장 1건");
+      await page.getByRole("button", { name: "③ 저장 전 확인" }).click();
       const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
       await expect(review.getByRole("region", { name: "저장 요약", exact: true })).toContainText("현재 매입가 바뀜 1품목");
       await expect(review.getByRole("checkbox", { name: /확인했습니다/ })).toHaveCount(0);
@@ -267,7 +268,7 @@ for (const width of [1440, 390]) {
       expect(saved[0].cost).toBe(12000);
       await page.getByRole("button", { name: "엑셀 올리기" }).click();
       await page.locator('input[type="file"]').setInputFiles({ name: "규격확인.csv", mimeType: "text/csv", buffer: Buffer.from("품목,단위,매입가\n미림 5L,병,5000\n") });
-      await page.getByRole("button", { name: "② 열 정렬" }).click();
+      await page.getByRole("button", { name: "② 열 확인하고 상품 연결" }).click();
       await expect(page.getByText("규격이 다른 상품", { exact: false }).first()).toBeVisible();
       await expect(page.getByText(/중복 의심 1개/).first()).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`purchase-cost-${width}.png`), fullPage: false });
