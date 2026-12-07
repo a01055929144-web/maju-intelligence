@@ -867,11 +867,11 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <StorefrontCatalogPanel deliveryDate={deliveryDate || undefined} initial={catalog} token={token} />
     </section>}
     {firstOrderV2 && priceListExpired(store.validUntil, today) && <div className="px-5 pt-5"><ExpiredPriceCard title={store.title} validUntil={store.validUntil} onOrder={catalog ? () => setSource("all") : undefined} /></div>}
-    {firstOrderV2 && <div className="px-5 pt-3 empty:hidden"><OfflineCard /></div>}
+    {firstOrderV2 && !firstOrderSheet && <div className="px-5 pt-3 empty:hidden"><OfflineCard /></div>}
     {firstOrderV2 && <FirstOrderPicker companyName={store.companyName} title={store.title} phone={store.companyPhone} lines={store.lines.filter(line => !preferences.get(line.productId)?.isHidden || (cart[line.key] ?? 0) > 0)} cart={cart}
       busy={busy} pricesVisible={pricesVisible} subtotal={summary?.knownSubtotal ?? 0} total={summary?.knownTotal ?? 0} estimate={(summary?.marketCount ?? 0) > 0} count={selected.reduce((sum, line) => sum + (cart[line.key] ?? 0), 0)}
       policy={store.policy} deliveryDate={deliveryDate} today={today} onChange={changeQuantity} onConfirm={() => setFirstOrderSheet(true)} step={firstOrderSheet ? 1 : 0} />}
-    {firstOrderV2 && firstOrderSheet && selected.length > 0 && <CartSheet failure={(cutoff?.open === false && !confirmingAfterCutoff) || /마감/.test(message) ? (() => {
+    {firstOrderV2 && firstOrderSheet && selected.length > 0 && <CartSheet failure={(cutoff ? cutoff.open === false && !confirmingAfterCutoff : /마감/.test(message)) ? (() => {
         const nextDay = nextDeliveryDay(store.deliveryDays, deliveryDate);
         return { text: cutoffFailureText({ policy: store.policy, deliveryDate, nextDay, today }), phone: store.companyPhone,
           ...(nextDay ? { nextLabel: dayWord(nextDay, today), onNext: () => { setDeliveryDate(nextDay); setMessage(""); retryKey.current = null; void load(nextDay).catch(() => undefined); } } : {}) };
