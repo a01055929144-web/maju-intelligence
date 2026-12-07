@@ -6,6 +6,7 @@ import { LoadingPositionGallery } from "@/components/loading-position-gallery";
 import { openMobileStep } from "@/components/mobile-accordion-step";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { formatUploadSizeMb, MAX_UPLOAD_SIZE_BYTES } from "@/lib/upload-limits";
+import { Button } from "@/components/ui/button";
 
 type Attachment = {
   id: string;
@@ -97,23 +98,23 @@ export function MobileLoadingAttachmentPanel({
   }, [customerId]);
 
   return (
-    <section className="mobile-card rounded-xl border p-3" id="loading-position">
+    <section className="mobile-card rounded-lg border p-3" id="loading-position">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="mobile-accent-soft grid h-10 w-10 shrink-0 place-items-center rounded-lg">
             <Camera className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <span className="mobile-accent-soft inline-flex rounded-full px-2 py-1 text-[11px] font-black">3 · 적재 확인</span>
+            <span className="mobile-accent-soft inline-flex rounded-full px-2 py-1 text-xs font-black">3 · 적재 확인</span>
             <p className="mt-1 truncate font-black">{loadingPosition || "사진/영상 확인"}</p>
           </div>
         </div>
-        <button aria-label="적재위치 자료 새로고침" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500" onClick={loadAttachments} type="button">
+        <Button aria-label="적재위치 자료 새로고침" className="grid w-11 shrink-0 place-items-center text-slate-500" size="touch" variant="outline" onClick={loadAttachments} type="button">
           <RefreshCw className={`h-4 w-4 ${loadState === "loading" ? "animate-spin" : ""}`} />
-        </button>
+        </Button>
       </div>
 
-      <label className="mobile-secondary-action mt-3 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-2 text-sm font-black transition">
+      <label className="mobile-secondary-action mt-3 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-2 text-sm font-black transition">
         <input
           accept="image/*,video/*"
           className="hidden"

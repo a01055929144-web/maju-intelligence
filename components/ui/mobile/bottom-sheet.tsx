@@ -62,7 +62,7 @@ export function BottomSheet({ aboveBottomNav = false, children, height = "medium
     <div
       aria-label={typeof title === "string" ? title : undefined}
       aria-modal={mode === "modal" ? true : undefined}
-      className={`fixed inset-x-0 z-[70] flex flex-col rounded-t-2xl bg-white shadow-2xl outline-none ${safeAreaPadding ? "pb-[env(safe-area-inset-bottom)]" : "pb-0"} ${aboveBottomNav ? "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]" : "bottom-0"} ${mode === "docked" ? `mx-auto max-w-[480px] ${HEIGHT_CLASS[height]}` : "max-h-[85vh]"}`}
+      className={`fixed inset-x-0 z-[70] flex flex-col rounded-t-lg bg-white shadow-2xl outline-none ${safeAreaPadding ? "pb-[env(safe-area-inset-bottom)]" : "pb-0"} ${aboveBottomNav ? "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]" : "bottom-0"} ${mode === "docked" ? `mx-auto max-w-[480px] ${HEIGHT_CLASS[height]}` : "max-h-[85vh]"}`}
       ref={ref}
       role="dialog"
       tabIndex={-1}

@@ -44,7 +44,7 @@ export default async function MobileStaffJoinPage({ searchParams }: { searchPara
         <div className="mt-5 space-y-3">
 
           {errorMessage ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3" role="alert">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 p-3" role="alert">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
                 <div>
@@ -55,7 +55,7 @@ export default async function MobileStaffJoinPage({ searchParams }: { searchPara
           ) : null}
 
           {inviteCode ? (
-            <section className="rounded-xl border border-lime-200 bg-lime-50 p-4">
+            <section className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
               {invitePreview ? (
                 <div>
                   <p className="text-lg font-bold text-slate-950">{invitePreview.companyName}</p>
@@ -87,7 +87,7 @@ export default async function MobileStaffJoinPage({ searchParams }: { searchPara
           ) : null}
 
           {inviteCode && invitePreview && canContinue ? (
-            <section aria-label="가입 후 연결 결과" className="rounded-xl border border-teal-100 bg-teal-50/60 px-4 py-3">
+            <section aria-label="가입 후 연결 결과" className="rounded-lg border border-teal-100 bg-teal-50/60 px-4 py-3">
               <p className="text-xs font-black text-teal-950">인증 후 바로 연결</p>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-bold text-teal-800">
                 <span className="inline-flex items-center gap-1.5"><Building2 className="h-3.5 w-3.5" />{invitePreview.companyName}</span>

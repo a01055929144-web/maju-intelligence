@@ -7,6 +7,7 @@ import { KakaoAddressMap, type KakaoMapMarker } from "@/components/kakao-address
 import { BottomNav, BottomSheet, type SheetHeight } from "@/components/ui/mobile";
 import type { RolePermissionKey } from "@/domains/organization/role-settings";
 import { mobileNavItems } from "@/lib/mobile/nav-items";
+import { Button } from "@/components/ui/button";
 
 type DriverStop = {
   readonly address?: string;
@@ -115,7 +116,7 @@ export function MobileDriverRouteWorkspace({
               <span className="block truncate text-xs text-slate-500">{stop.address || stop.region}</span>
             </Link>
           ))}
-          {stops.length > limit ? <button className="min-h-11 w-full rounded-lg border text-sm font-semibold" onClick={() => setLimit((value) => value + 30)} type="button">더 보기</button> : null}
+          {stops.length > limit ? <Button className="w-full" size="touch" variant="outline" onClick={() => setLimit((value) => value + 30)} type="button">더 보기</Button> : null}
           {!stops.length ? <p className="rounded-lg border border-dashed p-3 text-center text-xs text-slate-500">오늘 배정된 정류장이 없습니다.</p> : null}
         </div> : null}
         {children}
