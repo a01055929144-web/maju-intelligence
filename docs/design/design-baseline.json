@@ -1,12 +1,12 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 513,
+    "raw-button": 508,
     "raw-table": 46,
     "hex-color": 188,
-    "banned-color": 66,
+    "banned-color": 65,
     "small-text": 60,
-    "large-radius": 29
+    "large-radius": 22
   },
   "files": {
     "app/admin/companies/new/workspace.tsx": {
@@ -359,11 +359,6 @@
     "components/partners/new-store-customer-review.tsx": {
       "large-radius": 3,
       "raw-button": 2
-    },
-    "components/partners/new-store-review-v2.tsx": {
-      "banned-color": 1,
-      "large-radius": 7,
-      "raw-button": 5
     },
     "components/partners/partner-directory.tsx": {
       "raw-button": 2
