@@ -8,16 +8,16 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { SearchInput } from "@/components/ui/search-input";
 import { EmptyState } from "@/components/ui/state";
-import { SortableTh } from "@/components/sortable-th";
 import { formatNumber } from "@/domains/shared/money";
 import { formatPhoneNumber } from "@/lib/phone";
 import { copyText } from "@/lib/copy-text";
 import { CompanyKindPanel } from "./company-kind-panel";
 import { DistributorIndustryManager } from "./distributor-industry-manager";
 import type { CompanyKind, DirectStaffAccountResult, ManagedCompanyAccount, ManagedCompanyAccountInput, StaffInvitation, UploadHistoryItem } from "@/lib/store";
-import { useTableSort } from "@/lib/use-table-sort";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import { Chip } from "@/components/ui/chip";
+import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 type Props = {
   defaultCompanyId: string;
@@ -1475,77 +1475,16 @@ function DiagnosticMetric({ label, value }: { label: string; value: string }) {
 // 2026-09-01 피드백: "서비스 내에 모든 표헤더들은 클릭하면 오름차순/내림차순으로 정렬되도록 만들어" —
 // 정렬 상태(useState)를 이 표에만 두려고 별도 컴포넌트로 뽑았습니다.
 function RecentCompanyUploadsTable({ uploads }: { readonly uploads: UploadHistoryItem[] }) {
-  type UploadSortKey = "createdAt" | "duplicateCount" | "filename" | "qualityScore" | "rows" | "status";
-  const { sortDirection, sortKey, sortedRows, toggleSort } = useTableSort<UploadHistoryItem, UploadSortKey>(uploads, {
-    createdAt: (a, b) => a.createdAt.localeCompare(b.createdAt),
-    duplicateCount: (a, b) => a.duplicateCount - b.duplicateCount,
-    filename: (a, b) => a.filename.localeCompare(b.filename, "ko"),
-    qualityScore: (a, b) => a.qualityScore - b.qualityScore,
-    rows: (a, b) => a.rows - b.rows,
-    status: (a, b) => a.status.localeCompare(b.status)
-  });
-
-  return (
-    <div className="w-full min-w-0 max-w-full overflow-x-auto">
-      <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
-        <thead>
-          <tr className="text-left text-xs font-black text-slate-500">
-            <SortableTh active={sortKey === "filename"} className="border-b border-slate-100 px-4 py-3" direction={sortDirection} label="파일명" onClick={() => toggleSort("filename")} />
-            <th className="border-b border-slate-100 px-4 py-3">올린 사람</th>
-            <SortableTh active={sortKey === "status"} className="border-b border-slate-100 px-4 py-3" direction={sortDirection} label="상태" onClick={() => toggleSort("status")} />
-            <SortableTh
-              active={sortKey === "rows"}
-              className="border-b border-slate-100 px-4 py-3 text-right"
-              direction={sortDirection}
-              label="처리 행"
-              onClick={() => toggleSort("rows")}
-            />
-            <SortableTh
-              active={sortKey === "qualityScore"}
-              className="border-b border-slate-100 px-4 py-3 text-right"
-              direction={sortDirection}
-              label="품질"
-              onClick={() => toggleSort("qualityScore")}
-            />
-            <SortableTh
-              active={sortKey === "duplicateCount"}
-              className="border-b border-slate-100 px-4 py-3 text-right"
-              direction={sortDirection}
-              label="중복"
-              onClick={() => toggleSort("duplicateCount")}
-            />
-            <SortableTh active={sortKey === "createdAt"} className="border-b border-slate-100 px-4 py-3" direction={sortDirection} label="업로드 시점" onClick={() => toggleSort("createdAt")} />
-          </tr>
-        </thead>
-        <tbody>
-          {sortedRows.map((upload) => (
-            <tr key={upload.id} className="font-bold text-slate-800">
-              <td className="border-b border-slate-100 px-4 py-3">{upload.filename}</td>
-              <td className="border-b border-slate-100 px-4 py-3">
-                <span className={`rounded-md px-2 py-1 text-xs font-black ${upload.uploadSource === "admin" ? "bg-teal-100 text-teal-800" : "bg-teal-100 text-teal-800"}`}>
-                  {upload.uploadSource === "admin" ? upload.actorName || "MAJU 관리자" : "고객사 직접"}
-                </span>
-              </td>
-              <td className="border-b border-slate-100 px-4 py-3">
-                <span className={`rounded-md px-2 py-1 text-xs font-black ${upload.status === "completed" ? "bg-emerald-100 text-emerald-800" : upload.status === "failed" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}`}>
-                  {upload.status === "completed" ? "완료" : upload.status === "failed" ? "실패" : "진행중"}
-                </span>
-              </td>
-              <td className="border-b border-slate-100 px-4 py-3 text-right">{formatNumber(upload.rows)}</td>
-              <td className="border-b border-slate-100 px-4 py-3 text-right">{upload.qualityScore}%</td>
-              <td className="border-b border-slate-100 px-4 py-3 text-right">{formatNumber(upload.duplicateCount)}</td>
-              <td className="border-b border-slate-100 px-4 py-3 text-xs text-slate-500">{upload.createdAt}</td>
-            </tr>
-          ))}
-          {!uploads.length ? (
-            <tr>
-              <td className="px-4 py-6" colSpan={7}><EmptyState bare message="아직 업로드 이력이 없습니다." description="거래처 마스터 또는 매출 거래내역을 업로드하면 이곳에 표시됩니다." /></td>
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-    </div>
-  );
+  const columns: CommonTableColumn<UploadHistoryItem>[] = [
+    { key: "filename", label: "파일명", value: (upload) => upload.filename, sortable: true, searchable: true, render: (upload) => <span className="font-semibold text-slate-800">{upload.filename}</span> },
+    { key: "source", label: "올린 사람", value: (upload) => upload.uploadSource === "admin" ? upload.actorName || "MAJU 관리자" : "고객사 직접", render: (upload) => <StatusBadge tone="active">{upload.uploadSource === "admin" ? upload.actorName || "MAJU 관리자" : "고객사 직접"}</StatusBadge> },
+    { key: "status", label: "상태", value: (upload) => upload.status === "completed" ? "완료" : upload.status === "failed" ? "실패" : "진행중", sortable: true, render: (upload) => <StatusBadge tone={upload.status === "completed" ? "success" : upload.status === "failed" ? "danger" : "warning"}>{upload.status === "completed" ? "완료" : upload.status === "failed" ? "실패" : "진행중"}</StatusBadge> },
+    { key: "rows", label: "처리 행", value: (upload) => upload.rows, align: "right", sortable: true, render: (upload) => <span className="tabular-nums">{formatNumber(upload.rows)}</span> },
+    { key: "quality", label: "품질", value: (upload) => upload.qualityScore, align: "right", sortable: true, render: (upload) => `${upload.qualityScore}%` },
+    { key: "duplicates", label: "중복", value: (upload) => upload.duplicateCount, align: "right", sortable: true, render: (upload) => <span className="tabular-nums">{formatNumber(upload.duplicateCount)}</span> },
+    { key: "createdAt", label: "업로드 시점", value: (upload) => upload.createdAt, sortable: true, render: (upload) => <span className="text-xs text-slate-500">{upload.createdAt}</span> }
+  ];
+  return <CommonDataTable columns={columns} emptyMessage="아직 업로드 이력이 없습니다. 거래처 마스터 또는 매출 거래내역을 업로드하면 이곳에 표시됩니다." filename="업로드-이력.csv" rowKey={(upload) => upload.id} rows={uploads} selectable={false} settingsKey="admin-company-uploads" />;
 }
 
 function Field({
