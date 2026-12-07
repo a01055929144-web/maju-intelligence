@@ -93,17 +93,17 @@ export function NewStoreCustomerReview({ companyId = "" }: { companyId?: string 
     {loading ? <LoadingState bare label="새 매장을 불러오는 중입니다..." /> : null}
     {!loading && error ? <ErrorState bare message={error} onRetry={() => void load()} /> : null}
     {!loading && !error && tab === "registered" && !items.length ? <EmptyState bare message="확인할 새 매장이 없습니다." /> : null}
-    {!loading && !error && tab === "registered" && items.length ? <ul className="space-y-2">{items.map((item) => <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3" key={item.storeAccountId}>
+    {!loading && !error && tab === "registered" && items.length ? <ul className="space-y-2">{items.map((item) => <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3" key={item.storeAccountId}>
       <span><b>{item.name}</b><br/><span className="text-sm text-slate-600">{item.address || "주소 없음"}</span>{item.businessNumber ? <><br/><span className="text-xs text-slate-500">사업자번호 {businessNumber(item.businessNumber)}</span></> : null}</span>
       <button className="maju-button-secondary min-h-11" onClick={() => void review(item)} type="button">매출처 확인</button>
     </li>)}</ul> : null}
     {!loading && !error && tab === "incomplete" && !incompleteSignups.length ? <EmptyState bare message="가입을 시작하고 매장 등록을 기다리는 점주가 없습니다." /> : null}
-    {!loading && !error && tab === "incomplete" && incompleteSignups.length ? <ul className="space-y-2">{incompleteSignups.map(item => <li className="rounded-xl border p-3" key={item.id}>
+    {!loading && !error && tab === "incomplete" && incompleteSignups.length ? <ul className="space-y-2">{incompleteSignups.map(item => <li className="rounded-lg border p-3" key={item.id}>
       <div className="flex flex-wrap items-start justify-between gap-3"><span><b>{item.name || "이름 확인 전"}</b><br/><span className="text-sm text-slate-600">{new Date(item.startedAt).toLocaleString("ko-KR")} · {item.sourceLabel}</span></span>
         {item.phone ? <a className="inline-flex min-h-11 items-center rounded border px-3 font-bold" href={`tel:${item.phone.replace(/[^0-9+]/g, "")}`}>전화</a> : <span className="text-sm text-slate-500">동의 연락처 없음</span>}</div>
       <ol className="mt-3 grid gap-1 text-xs text-slate-600 sm:grid-cols-5"><li className="font-bold text-teal-700">열람 완료</li><li className="font-bold text-teal-700">가입 시작</li><li>매장 등록 대기</li><li>외식업 확인 대기</li><li>첫 주문 대기</li></ol>
     </li>)}</ul> : null}
-    {selected ? <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+    {selected ? <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
       <h3 className="font-black">{selected.name} 후보</h3>
       {!candidates.length ? <p className="mt-2 text-sm text-slate-600">일치하는 기존 매출처 후보가 없습니다.</p> : null}
       {candidates.map((candidate) => <div className="mt-2 flex flex-wrap items-center justify-between gap-2" key={candidate.customerId}><span>{candidate.name} · {candidate.address || "주소 없음"}<br/><small className="text-slate-600">후보 사유: {candidate.reason}</small></span><button className="maju-button-secondary min-h-11" onClick={() => void decide("link_customer", candidate.customerId)} type="button">이 매출처에 연결</button></div>)}
