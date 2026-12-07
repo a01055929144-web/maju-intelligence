@@ -64,6 +64,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const [pricing, setPricing] = useState<PriceState | null>(null);
   const [documents, setDocuments] = useState<DocumentDraft[]>([]);
   const [documentError, setDocumentError] = useState("");
+  const [documentsReady, setDocumentsReady] = useState(false);
   const [candidates, setCandidates] = useState<Record<string, Candidate>>({});
   const [selected, setSelected] = useState<string[]>([]);
   const [unmatched, setUnmatched] = useState<NewRow[]>([]);
@@ -181,6 +182,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       }
       if (all.some(document => !document.recalculation)) throw new Error("문서 가격 상태를 확인하지 못했습니다.");
       setDocuments(all);
+      setDocumentsReady(true);
     } catch { setDocuments([]); setDocumentError("문서 영향을 조회하지 못했습니다. 다시 불러와 주세요."); }
     return fresh;
   }, [companyId]);
@@ -1230,7 +1232,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         <section aria-label="저장 요약" className="rounded-lg border border-teal-300 bg-teal-50 p-4 text-teal-950">
           <h3 className="font-semibold">저장 요약</h3>
           <p className="mt-1 font-bold">현재 매입가 바뀜 {effectivePriceChangeCount}품목 (인상 {changeCounts.up} · 인하 {changeCounts.down}) · 새 상품 {unmatched.length}개 · 단위 확인 {unitConversionHolds.length}개 · 가격 급변 {priceJumpReviews.length}개 · 보류 {heldCount}개 · 이력 {importedLines.length}행</p>
-          <p className="mt-1 font-bold">판매가 바뀜 {impactItems === "failed" || !pricing ? "저장 후 확인" : impactItems === null ? "확인 중…" : `${countSalePriceChanges(impactItems, pricing, new Map(changingProductIds.map(id => [id, candidates[id].cost])))}품목`} · 영향 문서 {documentError ? "저장 후 확인" : `${countAffectedDocuments(documents, new Set(changingProductIds))}개`}</p>
+          <p className="mt-1 font-bold">판매가 바뀜 {impactItems === "failed" || !pricing ? "저장 후 확인" : impactItems === null ? "확인 중…" : `${countSalePriceChanges(impactItems, pricing, new Map(changingProductIds.map(id => [id, candidates[id].cost])))}품목`} · 영향 문서 {documentError ? "저장 후 확인" : !documentsReady ? "확인 중…" : `${countAffectedDocuments(documents, new Set(changingProductIds))}개`}</p>
           {excludedImportRows ? <p className="mt-1 text-sm">연결되지 않은 원문 {excludedImportRows}행은 제외됩니다.</p> : null}
         </section>
         {usesDateBatch && undatedTargets.length ? <div>
