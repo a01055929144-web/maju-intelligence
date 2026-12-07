@@ -29,7 +29,7 @@ export function CartSheet({ failure, lines, total, estimate, login, requests, er
         <button className="h-9 rounded-[10px] bg-slate-100 px-3 text-[13px] font-bold text-slate-700" onClick={onClose} type="button">더 담기</button>
       </div>
       <ul className="flex flex-col gap-2">
-        {lines.map((line) => <li className="flex flex-col gap-1.5 rounded-xl border border-slate-200 px-3 py-2.5" key={line.key}>
+        {lines.map((line) => <li className="flex flex-col gap-1.5 rounded-lg border border-slate-200 px-3 py-2.5" key={line.key}>
           <div className="flex justify-between text-sm font-bold"><span>{line.name} ×{line.quantity}</span><span>{line.sum}</span></div>
           {requests && <LineRequestField disabled={busy} name={line.name} onChange={(next) => requests.onChange(line.key, next)} value={requests.values[line.key] ?? ""} />}
         </li>)}
@@ -40,7 +40,7 @@ export function CartSheet({ failure, lines, total, estimate, login, requests, er
       {login ? <>
         {kakao ? <form action="/api/auth/kakao/start" method="get" onSubmit={onBeforeLogin}>
           <input name="store" type="hidden" value="1" /><input name="companyId" type="hidden" value={kakao.companyId} /><input name="storeAccountId" type="hidden" value={kakao.storeAccountId} />
-          <button className={`${button} bg-[#FEE500] text-[#191919]`} disabled={!canSend || !online} type="submit">카카오로 시작하고 주문 보내기</button>
+          <button className={`${button} bg-kakao text-kakao-ink`} disabled={!canSend || !online} type="submit">카카오로 시작하고 주문 보내기</button>
         </form> : <p className="text-sm text-slate-600" role="status">{login.message || "매장 로그인은 아직 준비 중입니다. 담당자에게 확인해 주세요."}</p>}
         <p className="text-center text-xs text-slate-600">처음 한 번만 · 다음 화면에서 배송지만 적으면 끝나요</p>
       </> : <button className={`${button} bg-teal-700 text-white`} disabled={!canSend || busy || !online} onClick={onSend} type="button">{busy ? "접수 중" : "주문 보내기"}</button>}
