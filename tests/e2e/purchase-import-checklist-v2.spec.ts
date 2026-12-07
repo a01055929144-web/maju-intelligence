@@ -26,7 +26,11 @@ async function open(page: Page) {
   await page.route("**/api/price-sheets/excluded-codes*", route => route.fulfill({ json: { items: [] } }));
   await page.route("**/api/pricing-documents*", route => route.fulfill({ json: { result: { items: [], total: 0 }, manager: true } }));
   await page.route("**/api/product-catalog/imports", () => { throw new Error("연결로 정리한 파일은 새 상품을 만들지 않습니다"); });
+  const status = page.waitForResponse(response => response.url().includes("/costs/date-batches"));
   await page.goto(`/revenue/pricing?companyId=${companyId}`);
+  // 저장 상태와 상품 목록을 읽은 뒤에 파일을 고릅니다.
+  await status;
+  if (page.viewportSize()!.width >= 768) await expect(page.getByRole("button", { name: "① 엑셀 올리기", exact: true })).toBeEnabled();
   return { writes };
 }
 
@@ -60,6 +64,7 @@ test("확인 목록만 따라 저장하고 되돌린다 at 1440px", async ({ pag
 
   const summary = page.getByRole("region", { name: "저장 요약" });
   for (const label of ["매입 이력", "현재 매입가 바뀜", "판매가 바뀜", "영향 문서", "보류 (이력만)"]) await expect(summary.getByRole("term").filter({ hasText: label })).toBeVisible();
+  await expect(summary).not.toContainText("직접");
   await summary.getByRole("radio", { name: /이력만 저장/ }).check();
   await summary.getByRole("radio", { name: /현재 매입가 바꾸기/ }).check();
   await shot(page, "after-summary-1440");
@@ -78,6 +83,23 @@ test("확인 목록만 따라 저장하고 되돌린다 at 1440px", async ({ pag
   await result.getByRole("button", { name: "이번 저장 되돌리기" }).click();
   await expect(result.getByRole("button", { name: "이번 저장 되돌리기" })).toBeDisabled();
   expect(writes[1].action).toBe("restore");
+});
+
+test("이력만 저장은 현재가를 하나도 고르지 않고 새 상품을 만들지 않는다 at 1440px", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { writes } = await open(page);
+  await page.locator('input[type="file"]').setInputFiles({ name: "합성-이력만.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+  await page.getByRole("button", { name: "② 열 확인하고 상품 연결", exact: true }).click();
+  await page.getByRole("button", { name: "남은 것 모두 이번엔 보류" }).click();
+  await page.getByRole("group", { name: "저장하려면" }).getByRole("button", { name: "새 상품 · 중복 의심 1건" }).click();
+  await page.getByRole("button", { name: "새 상품 맞음" }).click();
+  await page.getByLabel("1행 과세").selectOption("taxable");
+  await page.getByRole("button", { name: "저장 전 요약 보기" }).click();
+  await page.getByRole("radio", { name: /이력만 저장/ }).check();
+  await page.getByRole("button", { name: "저장하기" }).click();
+  await expect(page.getByRole("region", { name: "저장 결과" })).toBeVisible();
+  expect(writes[0].rows).toHaveLength(4);
+  expect(writes[0].rows.some(row => row.priceSelected)).toBe(false);
 });
 
 test("휴대폰은 PC 안내와 최근 저장·이력만 보여 준다 at 390px", async ({ page }) => {

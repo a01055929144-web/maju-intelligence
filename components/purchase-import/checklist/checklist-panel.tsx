@@ -22,7 +22,7 @@ export function ChecklistPanel({ items, bodies, onCancel, onNext }: { items: Che
   return <>
     <section aria-label="진행" className="space-y-2 rounded-lg border border-slate-200 bg-white p-4">
       <p className="text-base font-semibold" role="status">{progress.total ? `확인할 것 ${progress.total}개 중 ${progress.left}개 남음` : "확인할 것이 없습니다"}</p>
-      <progress aria-label="확인 진행" className="h-2 w-full accent-teal-700" max={progress.total || 1} value={progress.total ? progress.done : 1} />
+      <progress aria-label="확인 진행" className="block h-2 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:bg-teal-700 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:bg-teal-700" max={progress.total || 1} value={progress.total ? progress.done : 1} />
     </section>
     <ul className="space-y-2">{items.map((item) => <li className="rounded-lg border border-slate-200 bg-white" id={`check-${item.id}`} key={item.id}>
       <CardButton aria-expanded={open === item.id} className="border-0" onClick={() => setOpen(open === item.id ? null : item.id)}>
