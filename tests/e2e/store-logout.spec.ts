@@ -14,6 +14,8 @@ for (const width of [1440, 390]) test(`ST-1 매장 로그아웃 (${width}px)`, a
   await button.click();
   await expect(page).toHaveURL(/\/store$/);
   expect(calls).toBe(1);
-  await expect(page.getByRole("link", { name: "카카오로 로그인" }).first()).toBeVisible();
+  // 로그아웃 뒤 첫 화면(로그인 전 안내). CI는 매장 로그인 스위치가 꺼져 있어 카카오 버튼 대신 안내 문구로 확인.
+  await expect(page.getByText("첫 가입은 받은 견적서·단가표 링크에서 진행합니다.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "로그아웃", exact: true }).filter({ visible: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
