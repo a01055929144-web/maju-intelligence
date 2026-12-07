@@ -1158,3 +1158,17 @@ test("blocked buttons say why in text and jump to the fix at 390px", async ({ pa
   await expect(reasons).toHaveCount(0);
 });
 
+test("zero-price rows are held by default and kept as history at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const { dateWrites } = await purchaseUpload(page);
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-11-07,0\n");
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  const notice = page.getByRole("status").filter({ hasText: "0원 1행은 기본 보류했습니다" });
+  await notice.getByRole("button", { name: "반영하지 않음 확인", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await page.getByRole("button", { name: "③ 저장 전 확인", exact: true }).click();
+  await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  await expect.poll(() => dateWrites.length).toBe(1);
+  expect(dateWrites[0].rows.map(row => [row.unitPrice, row.priceSelected])).toEqual([[0, false]]);
+});
+
