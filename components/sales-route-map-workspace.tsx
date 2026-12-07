@@ -90,6 +90,7 @@ export { getLeadConfidence, permitGradeToneClassName };
 export type { StoreRow };
 import { StoreEdit, StoreHistoryItem, StoreAttachment, FuelPriceByType, resolveDisplayIndustry, withPermitLeadCompanyQuery } from "@/components/map/map-place-helpers";
 import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 // M4b: 지도 거래처 상세·빠른 카드는 열 때만 내려받는다(components/map/map-place-detail.tsx). 옛 경로 이름은 그대로 내보낸다.
 export const StoreQuickCard = dynamic(() => import("@/components/map/map-place-detail").then((m) => m.StoreQuickCard));
 const StoreDetail = dynamic(() => import("@/components/map/map-place-detail").then((m) => m.StoreDetail));
@@ -2421,9 +2422,9 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               ) : leadRadiusPoint ? (
                 <span className="flex items-center gap-1.5 rounded-md bg-white px-2 py-1 text-xs font-medium text-slate-600">
                   지도 클릭 지점 기준
-                  <button className="font-semibold text-teal-700 underline decoration-dotted underline-offset-2 hover:text-teal-900" onClick={resetLeadSearchPoint} type="button">
+                  <Button size="inline" variant="link" onClick={resetLeadSearchPoint} type="button">
                     지점 다시 선택
-                  </button>
+                  </Button>
                 </span>
               ) : null}
               <label className="flex items-center gap-1 text-xs font-medium text-slate-600">

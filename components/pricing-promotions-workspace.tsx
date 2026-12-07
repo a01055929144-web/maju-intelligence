@@ -111,7 +111,7 @@ export function PricingPromotionsWorkspace({ companyId, manager, userKey, audien
     { key: "stock", label: "남은 수량", value: (x) => x.stock ?? "제한 없음", align: "right" },
     ...(audienceEnabled ? [{ key: "audience", label: "대상", value: (x: Promotion) => audienceLabel(audiences[x.id]) }] : []),
     { key: "status", label: "상태", value: (x) => ({ active: "진행 중", upcoming: "예정", ended: "끝남" })[statusOf(x, today)] },
-    ...(manager ? [{ key: "edit", label: "관리", value: () => "", render: (x: Promotion) => <button className="min-h-[44px] px-2 text-sm font-bold text-teal-800 underline" onClick={() => { setPresetProduct(""); setDrawer({ promo: x }); }} type="button">수정</button> }] : []),
+    ...(manager ? [{ key: "edit", label: "관리", value: () => "", render: (x: Promotion) => <Button className="min-h-[44px] text-sm" size="inline" variant="link" onClick={() => { setPresetProduct(""); setDrawer({ promo: x }); }} type="button">수정</Button> }] : []),
   ];
 
   return <div className="space-y-3">
@@ -296,7 +296,7 @@ function PromotionDrawer({ audienceEnabled, companyId, initialAudience, kind, on
           {customers.length + templateIds.length + gradeIds.length === 0 ? <p className="text-xs text-rose-700">대상을 하나 이상 골라 주세요.</p> : null}
         </div> : null}
       </fieldset> : null}
-      <button aria-expanded={more} className="min-h-[44px] text-sm font-bold text-slate-600 underline" onClick={() => setMore(!more)} type="button">더보기</button>
+      <Button aria-expanded={more} className="min-h-[44px] text-sm text-slate-600" size="inline" variant="link" onClick={() => setMore(!more)} type="button">더보기</Button>
       <div className={more ? "space-y-2" : "hidden"}>
         <label className="block text-sm font-bold">노출 이름<input className={`${field} mt-1`} defaultValue={promo?.displayName || ""} maxLength={80} name="displayName" /></label>
         <label className="block text-sm font-bold">매장당 한도<input className={`${field} mt-1 text-right`} defaultValue={promo?.perStoreLimit ?? ""} min="1" name="perStoreLimit" step="1" type="number" /></label>

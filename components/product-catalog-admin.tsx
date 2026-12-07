@@ -331,7 +331,7 @@ export function ProductCatalogAdmin({
           <button className="maju-button-primary min-h-[36px] px-3 disabled:bg-slate-300" disabled={!moveTarget} onClick={() => void moveProducts(pickedItems, moveTarget)} type="button">옮기기</button></span> : null}
         <button className="maju-button-primary min-h-[36px] px-3" onClick={() => void deletePicked()} type="button">삭제</button>
         {pickedItems.some((item) => !item.isActive) ? <Button className="min-h-[36px]" variant="outline" onClick={() => void restorePicked()} type="button">되살리기</Button> : null}
-        <button className="min-h-[36px] px-2 text-xs font-bold text-slate-600 underline" onClick={() => setPicked(new Set())} type="button">선택 해제</button>
+        <Button className="min-h-[36px] text-xs text-slate-600" size="inline" variant="link" onClick={() => setPicked(new Set())} type="button">선택 해제</Button>
       </div> : null}
       {moveMessage ? <p className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900" role="status">{moveMessage}</p> : null}
       {sideTab === "maju-category" && categoriesEnabled ? <CategoryMatchPanel companyId={companyId} /> : null}
@@ -852,7 +852,7 @@ function CategoryFields({ item, onChange }: { item: ProductCatalogAdminItem; onC
       </div>
       <div className="flex min-h-11 flex-wrap items-center gap-2">
         {suggestion && suggestion !== item.category ? <button className="maju-button-secondary min-h-11" onClick={() => onChange(suggestion)} type="button">추천 적용: {suggestion.replaceAll(" > ", " › ")}</button> : null}
-        {item.category ? <button className="text-xs font-bold text-slate-500 underline" onClick={() => onChange("")} type="button">분류 지우기</button> : null}
+        {item.category ? <Button className="text-xs text-slate-500" size="inline" variant="link" onClick={() => onChange("")} type="button">분류 지우기</Button> : null}
       </div>
     </div>
   );

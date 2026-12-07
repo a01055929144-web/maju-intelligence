@@ -201,7 +201,7 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
   }
   // CC-13: 매장별 링크 표도 공용 표(열 편집·너비·정렬·엑셀). 동작 버튼은 그대로.
   const linkColumns: CommonTableColumn<Link>[] = [
-    { key: "customer", label: "매장", value: (link) => link.customerName, sortable: true, render: (link) => <button className="underline" onClick={() => void showDetail(link)} type="button">{link.customerName}</button> },
+    { key: "customer", label: "매장", value: (link) => link.customerName, sortable: true, render: (link) => <Button size="inline" variant="link" onClick={() => void showDetail(link)} type="button">{link.customerName}</Button> },
     { key: "kind", label: "종류", value: (link) => link.kind === "catalog" ? "전체 상품" : "문서", sortable: true },
     { key: "document", label: "문서", value: (link) => link.kind === "catalog" ? "-" : `${link.documentTitle} v${link.documentVersion ?? ""}`, sortable: true },
     { key: "issued", label: "발행", value: (link) => link.issuedAt, sortable: true, render: (link) => new Date(link.issuedAt).toLocaleDateString("ko-KR") },

@@ -2,8 +2,8 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "default" | "outline" | "ghost" | "accent" | "danger" | "kakao";
-  size?: "default" | "sm" | "lg" | "touch" | "icon";
+  variant?: "default" | "outline" | "ghost" | "accent" | "danger" | "kakao" | "link";
+  size?: "default" | "sm" | "lg" | "touch" | "icon" | "inline";
 };
 
 const variants = {
@@ -13,7 +13,9 @@ const variants = {
   accent: "border border-teal-200 bg-teal-50 text-teal-800 shadow-none hover:border-teal-300 hover:bg-teal-100",
   danger: "border border-rose-200 bg-white text-rose-700 shadow-none hover:border-rose-300 hover:bg-rose-50",
   // 카카오 로그인·공유 전용(카카오 규정색)
-  kakao: "bg-kakao text-kakao-ink shadow-none hover:bg-kakao/90"
+  kakao: "bg-kakao text-kakao-ink shadow-none hover:bg-kakao/90",
+  // 글자 속 링크처럼 보이는 동작(더 보기·되돌리기 등). 크기는 보통 size="inline"
+  link: "bg-transparent font-semibold text-teal-700 shadow-none underline-offset-2 hover:underline"
 };
 
 // 높이 규칙(docs/design/DESIGN_SYSTEM.md 3절): 휴대폰 44px · PC(640px 이상) 40px.
@@ -24,6 +26,8 @@ const sizes = {
   lg: "h-12 min-h-[48px] px-5 text-base",
   // 점주·기사 화면: 화면 폭·축소와 상관없이 실제 44px(누르기 쉬운 크기)
   touch: "min-h-[44px] px-4 text-sm",
+  // 글자 줄 안에 들어가는 링크형 버튼(높이·여백 없음)
+  inline: "h-auto min-h-0 p-0 text-sm",
   icon: "h-11 w-11 sm:h-9 sm:w-9"
 };
 

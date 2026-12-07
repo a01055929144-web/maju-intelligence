@@ -47,10 +47,10 @@ export function CompanyLinksTable({ companyId, overview, onChanged, compact = fa
           <td className="px-3 py-2 font-bold text-slate-900">{l.title}{l.isDefault ? <span className="ml-2 rounded bg-teal-100 px-1.5 py-0.5 text-xs text-teal-900">기본</span> : null}
             {l.duplicateCount > 1 ? <p className="text-xs font-semibold text-amber-700">같은 단가표에 링크가 {l.duplicateCount}개 있습니다. 새로 만들 때는 1개만 허용됩니다.</p> : null}</td>
           <td className="max-w-64 px-3 py-2"><a className="break-all text-xs font-semibold text-teal-700 underline" href={l.publicUrl} rel="noreferrer" target="_blank">{absolute(l.publicUrl)}</a>
-            <button className="ml-2 text-xs font-bold text-slate-600 underline" onClick={() => navigator.clipboard?.writeText(absolute(l.publicUrl)).then(() => setMessage("링크를 복사했습니다."), () => setMessage("복사하지 못했습니다."))} type="button">복사</button></td>
+            <Button className="ml-2 text-xs text-slate-600" size="inline" variant="link" onClick={() => navigator.clipboard?.writeText(absolute(l.publicUrl)).then(() => setMessage("링크를 복사했습니다."), () => setMessage("복사하지 못했습니다."))} type="button">복사</Button></td>
           <td className="px-3 py-2 text-right tabular-nums">{l.viewCount.toLocaleString("ko-KR")}</td>
           <td className="px-3 py-2 text-xs">{day(l.lastViewedAt)}</td><td className="px-3 py-2 text-xs">{day(l.expiresAt)}</td>
-          <td className="px-3 py-2">{l.duplicateCount > 1 ? <button className="text-xs font-bold text-rose-700 underline disabled:opacity-50" disabled={busy} onClick={() => run({ action: "revoke", linkId: l.id }, "링크를 끊었습니다.", "이 링크를 끊으면 이미 퍼진 이 주소는 열리지 않습니다. 계속할까요?")} type="button">끊기</button> : null}</td>
+          <td className="px-3 py-2">{l.duplicateCount > 1 ? <Button className="text-xs text-rose-700 disabled:opacity-50" size="inline" variant="link" disabled={busy} onClick={() => run({ action: "revoke", linkId: l.id }, "링크를 끊었습니다.", "이 링크를 끊으면 이미 퍼진 이 주소는 열리지 않습니다. 계속할까요?")} type="button">끊기</Button> : null}</td>
         </tr>)}</tbody>
       </table></div> : <p className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm font-semibold text-slate-600">아직 공개 링크가 없습니다. 기본 단가표를 지정하고 [링크 만들기]를 누르세요.</p>}
   </div>;

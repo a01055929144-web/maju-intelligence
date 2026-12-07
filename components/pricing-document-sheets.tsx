@@ -178,7 +178,7 @@ export function PricingDocumentSheets({ companyId, manager, onCreate, onOpen, on
   const columns = useMemo<CommonTableColumn<SheetRow>[]>(() => [
     { key: "select", label: "선택", value: (row) => selected.includes(row.id) ? 1 : 0, render: (row) => <input aria-label={`${row.content.title} 선택`} type="checkbox" checked={selected.includes(row.id)} onChange={() => setSelected((ids) => ids.includes(row.id) ? ids.filter((id) => id !== row.id) : [...ids, row.id])} /> },
     { key: "kind", label: "종류", value: (row) => row.content.kind === "sheet" ? "단가표" : "견적서" },
-    { key: "title", label: "이름", value: (row) => row.content.title, render: (row) => <button className="text-teal-700 underline" onClick={() => void onOpen(row).catch((cause) => setError(cause instanceof Error ? cause.message : "문서를 열지 못했습니다."))} type="button">{row.content.title}</button> },
+    { key: "title", label: "이름", value: (row) => row.content.title, render: (row) => <Button size="inline" variant="link" onClick={() => void onOpen(row).catch((cause) => setError(cause instanceof Error ? cause.message : "문서를 열지 못했습니다."))} type="button">{row.content.title}</Button> },
     { key: "scope", label: "공개 범위", value: (row) => row.content.kind === "sheet" ? "회사 공용" : "작성자 전용" },
     { key: "lines", label: "품목 수", value: (row) => row.content.lines.length, total: true },
     { key: "margin", label: "평균 마진", value: () => "–" },

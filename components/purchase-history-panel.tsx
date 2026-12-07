@@ -157,10 +157,10 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: 
               {sortedItems.map((item) => (
                 <Fragment key={item.key}>
                   <tr className="border-t border-slate-100 hover:bg-slate-50">
-                    <td className="px-3 py-2 font-semibold"><button className="min-h-11 text-left underline-offset-2 hover:underline" onClick={() => {
+                    <td className="px-3 py-2 font-semibold"><Button className="min-h-11 text-left" size="inline" variant="link" onClick={() => {
                       if (open === item.key) { setOpen(""); return; }
                       void loadProductHistory(item, item.productId || null);
-                    }} type="button">{item.name}</button></td>
+                    }} type="button">{item.name}</Button></td>
                     <td className="px-3 py-2 text-slate-600">{[item.spec, item.unit || "단위 미지정"].filter(Boolean).join(" · ")}</td>
                     <td className="px-3 py-2 text-slate-600">{item.supplier || "매입처 미지정"}</td>
                     {(() => { const moments = purchaseHistoryMoments(item.entries, batch?.receiptDate); return <><td className="px-3 py-2">{moment(moments.upload)}</td><td className="px-3 py-2">{moment(moments.recent)}</td><td className="px-3 py-2">{moment(moments.previous)}</td></>; })()}
