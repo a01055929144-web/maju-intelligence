@@ -4,7 +4,7 @@
     "raw-button": 468,
     "hex-color": 188,
     "raw-table": 38,
-    "small-text": 60,
+    "small-text": 58,
     "large-radius": 22,
     "banned-color": 49
   },
@@ -122,7 +122,6 @@
       "raw-button": 2
     },
     "components/app-sidebar.tsx": {
-      "small-text": 1,
       "hex-color": 2,
       "raw-button": 3
     },
@@ -199,7 +198,6 @@
       "raw-button": 1
     },
     "components/loading-position-gallery.tsx": {
-      "small-text": 1,
       "raw-button": 2
     },
     "components/logout-all-link.tsx": {
