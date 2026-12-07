@@ -19,6 +19,10 @@ describe("디자인 규칙 자동 검사", () => {
     expect(countViolations("<button type=\"button\" /><Button /><table><tbody /></table>")).toEqual({ "raw-button": 1, "raw-table": 1 });
   });
 
+  it("옛 공용 CSS(maju-button-*) 버튼은 onClick 화살표 함수가 앞에 있어도 세지 않는다", () => {
+    expect(countViolations('<button onClick={() => go()} className="maju-button-primary" type="button" />')).toEqual({});
+  });
+
   it("허용 값은 0건", () => {
     expect(countViolations('<Button className="h-10 rounded-md bg-teal-700 text-sm" /><span className="bg-emerald-50 text-amber-800 border-rose-200 rounded-full" />')).toEqual({});
   });

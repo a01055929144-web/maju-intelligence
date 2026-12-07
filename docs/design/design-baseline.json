@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 470,
+    "raw-button": 468,
     "hex-color": 188,
     "banned-color": 65,
     "raw-table": 38,
@@ -157,7 +157,7 @@
       "raw-button": 2
     },
     "components/customer-items-import-drawer.tsx": {
-      "raw-button": 3
+      "raw-button": 1
     },
     "components/delivery-history-view.tsx": {
       "hex-color": 2,
