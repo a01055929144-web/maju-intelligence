@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 type CompanyOption = { id: string; name: string };
 
@@ -11,6 +12,7 @@ export function AdminStoreStatusControl({ companies, enabled, initialStatus, sto
   initialStatus: string;
   storeProfileId: string;
 }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [companyId, setCompanyId] = useState(companies[0]?.id || "");
   const [status, setStatus] = useState(initialStatus);
   const [error, setError] = useState("");
@@ -20,7 +22,7 @@ export function AdminStoreStatusControl({ companies, enabled, initialStatus, sto
   const actionLabel = status === "suspended" ? "풀기" : "멈추기";
 
   async function changeStatus() {
-    if (!canChange || !window.confirm(`이 매장을 ${actionLabel} 처리할까요?`)) return;
+    if (!canChange || !(await confirm({ body: `이 매장을 ${actionLabel} 처리할까요?`, confirmLabel: actionLabel, tone: status === "suspended" ? "default" : "danger" }))) return;
     setPending(true);
     setError("");
     try {
@@ -39,7 +41,7 @@ export function AdminStoreStatusControl({ companies, enabled, initialStatus, sto
     }
   }
 
-  return <div className="flex min-w-0 flex-wrap items-center gap-2">
+  return <div className="flex min-w-0 flex-wrap items-center gap-2">{confirmDialog}
     <Badge>{statusLabel(status)}</Badge>
     {canChange ? <>
       {companies.length > 1 ? <select aria-label="상태 변경 회사" className="h-11 min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs font-bold" onChange={(event) => setCompanyId(event.target.value)} value={companyId}>

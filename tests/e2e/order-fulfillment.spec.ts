@@ -24,7 +24,6 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
     dispatched = true;
     return route.fulfill({ json: { orders: body.orderIds.map((orderId) => ({ orderId, status: "in_delivery" })) } });
   });
-  page.on("dialog", (dialog) => void dialog.accept());
 
   await page.goto(`/orders/fulfillment?companyId=${companyId}`);
   await expect(page.getByRole("heading", { name: "출고 준비" })).toBeVisible();
@@ -64,9 +63,10 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
 
   const dispatch = page.getByRole("button", { name: "출고 확정", exact: true });
   await expect(dispatch).toBeEnabled();
-  await dispatch.click();
+  const confirmDispatch = () => page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "출고 확정" }).click();
+  await dispatch.click(); await confirmDispatch();
   await expect(page.getByRole("alert").filter({ hasText: "합성 재고 부족" })).toBeVisible();
-  await dispatch.click();
+  await dispatch.click(); await confirmDispatch();
   await expect(page.getByText("확인된 주문이 없습니다.", { exact: true })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("1건 출고를 확정했습니다.");
   await expect(page.getByText("선택한 배송일에 출고할 확인 완료 주문이 없습니다.", { exact: false })).toBeVisible();

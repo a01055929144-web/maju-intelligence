@@ -13,10 +13,9 @@ for (const width of [1280, 390]) test(`owner closes store after confirmation at 
   await expect(page.getByText("매장 삭제 후에도 사업자정보", { exact: false })).toBeVisible();
   const button = page.getByRole("button", { name: "매장 삭제(이용 종료)" });
   expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  page.once("dialog", dialog => dialog.dismiss());
-  await button.click(); expect(writes).toBe(0);
-  page.once("dialog", dialog => dialog.accept());
-  await button.click();
+  // 화면 안 확인창(ConfirmDialog): 취소하면 아무것도 쓰지 않는다.
+  await button.click(); await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "취소" }).click(); expect(writes).toBe(0);
+  await button.click(); await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "탈퇴" }).click();
   await expect(page.getByRole("status")).toContainText("매장 이용이 종료됐습니다");
   await expect(button).toHaveCount(0); expect(writes).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -32,12 +31,13 @@ test("staff leaves only their own connection and failures remain retryable", asy
   });
   await page.goto(url);
   await expect(page.getByRole("button", { name: "매장 삭제(이용 종료)" })).toHaveCount(0);
-  page.on("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "내 연결 해제", exact: true }).click();
+  await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "연결 해제" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "현재 연결 상태" })).toBeVisible();
   fail = false;
   await page.getByRole("button", { name: "연결 상태 다시 확인" }).click();
   await page.getByRole("button", { name: "내 연결 해제", exact: true }).click();
+  await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "연결 해제" }).click();
   await expect(page.getByRole("status")).toContainText("연결이 해제됐습니다");
 });
 test("OFF state offers a next action without exposing mutation buttons", async ({ page }) => {

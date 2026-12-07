@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 // CX-144 U0: MAJU 관리자 매장 상세의 연결 관리(탈퇴 처리·구성원 연결 해제·점주 추가). 기능을 켠 회사에서만 보인다.
 type Member = { id: string; role: string; status: string; name: string; phone: string | null };
@@ -10,6 +11,7 @@ const ROLE: Record<string, string> = { owner: "점주", manager: "관리자", st
 type UserHit = { id: string; name: string; phoneMasked: string; lastLoginAt: string | null };
 
 export function AdminStoreConnectionActions({ companyId, storeAccountId }: { companyId: string; storeAccountId: string }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [state, setState] = useState<"loading" | "off" | "error" | "ready">("loading");
   const [data, setData] = useState<Connection | null>(null);
   const [message, setMessage] = useState("");
@@ -32,7 +34,7 @@ export function AdminStoreConnectionActions({ companyId, storeAccountId }: { com
   }, [companyId, storeAccountId]);
   useEffect(() => { void load(); }, [load]);
   async function act(body: Record<string, unknown>, confirmText: string, done: string) {
-    if (!window.confirm(confirmText)) return;
+    if (!(await confirm({ body: confirmText, confirmLabel: "진행" }))) return;
     setBusy(true); setMessage(""); setInvite("");
     try {
       const response = await fetch("/api/admin/store-connections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ companyId, storeAccountId, ...body }) });
@@ -54,8 +56,13 @@ export function AdminStoreConnectionActions({ companyId, storeAccountId }: { com
   if (state === "off" || state === "loading") return null;
   if (state === "error" || !data) return <p role="alert" className="text-xs font-bold text-rose-700">매장 연결을 불러오지 못했습니다.</p>;
   const closed = data.status === "closed";
+<<<<<<< HEAD
   return <section aria-label="매장 연결 관리" className="space-y-2 rounded-lg border border-teal-200 bg-teal-50/50 p-3">
     <p className="text-xs font-black text-teal-900">매장 연결 관리 · {closed ? "탈퇴 처리됨" : "운영 중"}</p>
+=======
+  return <section aria-label="매장 연결 관리" className="space-y-2 rounded-lg border border-violet-200 bg-violet-50/50 p-3">{confirmDialog}
+    <p className="text-xs font-black text-violet-900">매장 연결 관리 · {closed ? "탈퇴 처리됨" : "운영 중"}</p>
+>>>>>>> ccb89470 ([D3-12] 브라우저 확인창(window.confirm) → 화면 안 확인창(useConfirm))
     {data.members.length ? <ul className="space-y-1">{data.members.map(member => <li className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700" key={member.id}>
       <span>{member.name} · {ROLE[member.role] ?? member.role}{member.status === "invited" ? " (초대 중)" : ""}</span>
       <Button className="min-h-11 text-xs text-rose-700 disabled:opacity-50" size="inline" variant="link" disabled={busy}

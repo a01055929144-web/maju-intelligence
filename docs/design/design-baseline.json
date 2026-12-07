@@ -4,7 +4,7 @@
     "raw-button": 507,
     "raw-table": 44,
     "hex-color": 188,
-    "banned-color": 65,
+    "banned-color": 68,
     "small-text": 60,
     "large-radius": 22
   },
@@ -126,6 +126,7 @@
       "raw-table": 1
     },
     "components/admin-store-connection-actions.tsx": {
+      "banned-color": 3,
       "raw-button": 5
     },
     "components/admin-store-status-control.tsx": {
