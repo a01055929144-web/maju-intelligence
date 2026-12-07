@@ -45,7 +45,7 @@ import { StoreCategoryFilter, storeCategoryMatches } from "./storefront/store-ca
 import { FirstOrderPicker } from "./storefront/first-order/first-order-picker";
 import { CartSheet } from "./storefront/first-order/cart-sheet";
 import { ExpiredPriceCard, OfflineCard } from "./storefront/first-order/state-cards";
-import { cutoffFailureText, dayWord, nextDeliveryDay } from "../domains/order/first-order-rules";
+import { cutoffFailureText, dayWord, nextDeliveryDay, priceListExpired } from "../domains/order/first-order-rules";
 
 type Product = { key: string; productId: string; promotionId: string | null;
   name: string; category: string; brand: string; spec: string; unit: string;
@@ -866,7 +866,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <SourceToggle onChange={setSource} source={source} />
       <StorefrontCatalogPanel deliveryDate={deliveryDate || undefined} initial={catalog} token={token} />
     </section>}
-    {firstOrderV2 && !store.priceAvailable && <div className="px-5 pt-5"><ExpiredPriceCard title={store.title} validUntil={store.validUntil} onOrder={catalog ? () => setSource("all") : undefined} /></div>}
+    {firstOrderV2 && priceListExpired(store.validUntil, today) && <div className="px-5 pt-5"><ExpiredPriceCard title={store.title} validUntil={store.validUntil} onOrder={catalog ? () => setSource("all") : undefined} /></div>}
     {firstOrderV2 && <div className="px-5 pt-3 empty:hidden"><OfflineCard /></div>}
     {firstOrderV2 && <FirstOrderPicker companyName={store.companyName} title={store.title} phone={store.companyPhone} lines={store.lines.filter(line => !preferences.get(line.productId)?.isHidden || (cart[line.key] ?? 0) > 0)} cart={cart}
       busy={busy} pricesVisible={pricesVisible} subtotal={summary?.knownSubtotal ?? 0} total={summary?.knownTotal ?? 0} estimate={(summary?.marketCount ?? 0) > 0} count={selected.reduce((sum, line) => sum + (cart[line.key] ?? 0), 0)}
