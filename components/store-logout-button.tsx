@@ -12,7 +12,7 @@ export function StoreLogoutButton({ sidebar = false, compact = false }: { readon
     await fetch("/api/store/logout", { method: "POST" }).catch(() => undefined);
     window.location.href = "/store";
   }
-  if (sidebar) return <Button aria-label="로그아웃" className={`border border-white/15 text-white/70 hover:bg-white/10 hover:text-white ${compact ? "w-9 px-0" : ""}`}
+  if (sidebar) return <Button aria-label="로그아웃" className={`min-h-9 shrink-0 border border-white/15 text-white/70 hover:bg-white/10 hover:text-white ${compact ? "w-9 px-0" : ""}`}
     disabled={busy} onClick={logout} size="sm" title="로그아웃" type="button" variant="ghost"><LogOut aria-hidden className="h-4 w-4" />{compact ? <span className="sr-only">로그아웃</span> : "로그아웃"}</Button>;
   return <Button className="w-full sm:w-auto" disabled={busy} onClick={logout} size="touch" type="button" variant="outline"><LogOut aria-hidden className="h-4 w-4" />로그아웃</Button>;
 }
