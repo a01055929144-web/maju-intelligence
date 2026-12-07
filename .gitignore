@@ -35,3 +35,4 @@ tsconfig.check.json
 
 # Playwright 결과물
 test-results/
+pw.local*.config.ts
