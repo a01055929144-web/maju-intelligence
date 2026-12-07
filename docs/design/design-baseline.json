@@ -59,7 +59,7 @@
       "raw-table": 1
     },
     "app/dashboard/settings/territory-management-panel.tsx": {
-      "raw-button": 4
+      "raw-button": 3
     },
     "app/global-error.tsx": {
       "hex-color": 3,
@@ -361,7 +361,7 @@
       "raw-table": 1
     },
     "components/pricing-promotion-basket.tsx": {
-      "raw-button": 4,
+      "raw-button": 1,
       "raw-table": 1
     },
     "components/pricing-promotions-workspace.tsx": {

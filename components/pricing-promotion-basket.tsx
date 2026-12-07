@@ -119,7 +119,7 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
             {lines.map((l) => {
               const profit = l.cost > 0 ? l.price - l.cost : null;
               return <article className={`space-y-3 rounded-lg border p-3 ${l.error ? "border-rose-300 bg-rose-50" : "border-slate-200 bg-white"}`} key={l.id}>
-                <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words font-bold">{l.displayName}</h3><p className="text-xs text-slate-500">정상가 {formatWon(l.regular)} · {l.taxType === "exempt" ? "면세" : l.taxType === "taxable" ? "과세" : "과세·면세 확인 필요"}</p></div><button aria-label={`${l.displayName} 빼기`} className="min-h-[44px] shrink-0 px-2 text-sm font-bold text-rose-700" onClick={() => setLines(lines.filter((x) => x.id !== l.id))} type="button">빼기</button></div>
+                <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words font-bold">{l.displayName}</h3><p className="text-xs text-slate-500">정상가 {formatWon(l.regular)} · {l.taxType === "exempt" ? "면세" : l.taxType === "taxable" ? "과세" : "과세·면세 확인 필요"}</p></div><Button aria-label={`${l.displayName} 빼기`} className="shrink-0 text-rose-700" size="touch" variant="ghost" onClick={() => setLines(lines.filter((x) => x.id !== l.id))} type="button">빼기</Button></div>
                 {l.error ? <p className="text-sm font-bold text-rose-700" role="alert">{l.error}</p> : null}
                 <div className="grid grid-cols-2 gap-2">
                   <label className="text-xs font-bold text-slate-600">{kind === "임박" ? "처분가" : "행사가"}<MoneyInput ariaLabel={`${l.displayName} ${kind === "임박" ? "처분가" : "행사가"}`} className={`${input} mt-1 w-full`} onCommit={(v) => patch(l.id, { price: v ?? 0 })} value={l.price} /></label>
@@ -146,14 +146,14 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
                   {showCost ? <td className="px-2 text-right"><MoneyInput ariaLabel={`${l.displayName} 행사 매입가`} className={`${input} w-24`} onCommit={(v) => patch(l.id, { cost: v ?? 0 })} value={l.cost} /></td> : null}
                   <td className={`px-2 text-right tabular-nums ${profit !== null && profit <= 0 ? "font-bold text-rose-700" : ""}`}>{profit === null ? "-" : formatWon(profit)}</td>
                   <td className="px-2 text-right"><input aria-label={`${l.displayName} 재고`} className={`${input} w-20`} inputMode="numeric" onChange={(e) => patch(l.id, { stock: e.target.value })} placeholder="제한 없음" value={l.stock} /></td>
-                  <td className="px-2"><button aria-label={`${l.displayName} 빼기`} className="min-h-[36px] px-2 text-xs font-bold text-rose-700" onClick={() => setLines(lines.filter((x) => x.id !== l.id))} type="button">✕</button></td>
+                  <td className="px-2"><Button aria-label={`${l.displayName} 빼기`} className="text-xs text-rose-700" size="sm" variant="ghost" onClick={() => setLines(lines.filter((x) => x.id !== l.id))} type="button">✕</Button></td>
                 </tr>;
               })}{!lines.length ? <tr><td className="px-4 py-10 text-center font-bold text-slate-500" colSpan={showCost ? 8 : 7}>왼쪽에서 상품을 골라 담아 주세요. 할인 %를 넣으면 {kind === "임박" ? "처분가" : "행사가"}가 자동으로 계산됩니다.</td></tr> : null}</tbody>
             </table>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button className="maju-button-primary min-h-[44px] px-4" disabled={busy || !lines.length} onClick={() => void save()} type="button">{busy ? "등록 중…" : `${lines.length}개 ${kind} 등록`}</button>
-            <button aria-pressed={showCost} className="min-h-[44px] rounded-lg border border-slate-300 px-3 text-xs font-bold" onClick={() => setShowCost(!showCost)} type="button">더보기: 행사 매입가 {showCost ? "숨기기" : "칸 보이기"}</button>
+            <Button aria-pressed={showCost} className="text-xs" size="touch" variant="outline" onClick={() => setShowCost(!showCost)} type="button">더보기: 행사 매입가 {showCost ? "숨기기" : "칸 보이기"}</Button>
             <span className="text-xs text-slate-500">행사가는 매입가 기준 마진으로 저장되며 10원 단위로 올림됩니다.{audienceEnabled ? "" : " 노출 대상은 전체 매장입니다."}</span>
           </div>
         </div>
