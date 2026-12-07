@@ -10,6 +10,7 @@ import { CompanyProfileForm } from "@/components/company-profile-form";
 import { StoreOrderSettingsWorkspace } from "@/components/store-order-settings-workspace";
 import { CompanySettingsForm } from "../settings-form";
 import { SettingsShell } from "../settings-shell";
+import { PaymentTermsCard } from "@/components/settings/payment-terms-card";
 import { IndustryBasketSettings } from "@/components/industry-basket-settings";
 import { industryBasketsEnabled } from "@/lib/pricing/industry-basket-feature";
 
@@ -34,6 +35,7 @@ export default async function CompanyInformationSettingsPage({ searchParams }: {
         orderContent={orderEnabled ? <StoreOrderSettingsWorkspace companyId={session.companyId} /> : undefined}
         slots={{
           delivery: <CompanySettingsForm hideAside initial={company} sections={["deliveryTemplates"]} showHoldModules={showHoldModules} />,
+          ...(isFeatureEnabled("NEW_STORE_REVIEW_V2", session.companyId) ? { payment: <PaymentTermsCard companyId={session.companyId} /> } : {}),
           ...(industryBasketsEnabled(session.companyId) ? { products: <IndustryBasketSettings /> } : {})
         }}
       />

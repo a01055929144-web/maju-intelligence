@@ -23,6 +23,7 @@ export function NewStoreReviewV2({ companyId = "" }: { companyId?: string }) {
   const [message, setMessage] = useState(""), [error, setError] = useState(""), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [now, setNow] = useState(0);
   const [vehicles, setVehicles] = useState<string[]>([]), [vehicle, setVehicle] = useState("");
+  const [terms, setTerms] = useState<Array<{ id: string; label: string; hidden: boolean }>>([]), [termId, setTermId] = useState("");
 
   const api = useCallback(async (body?: Record<string, unknown>) => {
     const response = await fetchWithTimeout(body ? "/api/business-partners/new-stores" : `/api/business-partners/new-stores?companyId=${encodeURIComponent(companyId)}`,
@@ -51,8 +52,16 @@ export function NewStoreReviewV2({ companyId = "" }: { companyId?: string }) {
       .catch(() => setVehicles([]));
   }, [companyId]);
 
+  // 결제 조건도 읽지 못하면 칸을 숨긴다.
+  useEffect(() => {
+    fetchWithTimeout(`/api/payment-terms?companyId=${encodeURIComponent(companyId)}`, { cache: "no-store" }, 12000)
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload) => setTerms((payload?.terms ?? []).filter((item: { hidden: boolean }) => !item.hidden)))
+      .catch(() => setTerms([]));
+  }, [companyId]);
+
   const open = async (item: PendingStoreCustomerReview) => {
-    setError(""); setMessage(""); setSelected(item); setCandidates([]); setVehicle("");
+    setError(""); setMessage(""); setSelected(item); setCandidates([]); setVehicle(""); setTermId("");
     try { setCandidates((await api({ action: "candidates", storeAccountId: item.storeAccountId })).candidates || []); }
     catch (caught) { setError(caught instanceof Error ? caught.message : "매출처 후보를 불러오지 못했습니다."); }
   };
@@ -66,7 +75,7 @@ export function NewStoreReviewV2({ companyId = "" }: { companyId?: string }) {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.message || "요청을 처리하지 못했습니다.");
         return payload;
-      }, { companyId: companyId || undefined, storeAccountId: selected.storeAccountId, vehicle }));
+      }, { companyId: companyId || undefined, storeAccountId: selected.storeAccountId, vehicle, paymentTermId: termId }));
       setSelected(null); setCandidates([]); await load();
     } catch (caught) { setError(caught instanceof Error ? caught.message : "새 매장을 처리하지 못했습니다."); }
     finally { setBusy(false); }
@@ -127,6 +136,11 @@ export function NewStoreReviewV2({ companyId = "" }: { companyId?: string }) {
             <select className="maju-input" disabled={busy} onChange={(event) => setVehicle(event.target.value)} value={vehicle}>
               <option value="">나중에 정하기</option>
               {vehicles.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select></label>}
+          {terms.length > 0 && <label className="flex max-w-xs flex-col gap-1 text-xs font-medium text-slate-600">결제 조건 (새 매출처로 확인할 때 저장)
+            <select className="maju-input" disabled={busy} onChange={(event) => setTermId(event.target.value)} value={termId}>
+              <option value="">나중에 정하기</option>
+              {terms.map((term) => <option key={term.id} value={term.id}>{term.label}</option>)}
             </select></label>}
           {error && <p className="text-sm font-semibold text-rose-700" role="alert">{error}</p>}
           <div className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4">
