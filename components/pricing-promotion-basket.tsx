@@ -9,6 +9,7 @@ import { SearchInput } from "./ui/search-input";
 import { ErrorState } from "./ui/state";
 import { formatWon } from "@/domains/shared/money";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 
 // CC-34-2: 견적서·단가표처럼 "고르고 담기". 왼쪽 상품 고르기(문서와 같은 부품) → 오른쪽 담은 품목 표 → 한 번에 등록.
 // 저장은 품목마다 행사 1건(기존 save-promotion 그대로). 실패한 줄만 남기고 이유를 보여 준다.
@@ -98,7 +99,7 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
         <label className="text-sm font-bold">시작<input className={`${input} ml-1 text-left`} min={today} onChange={(e) => setRange({ ...range, startsOn: e.target.value })} type="date" value={range.startsOn} /></label>
         <label className="text-sm font-bold">{dateLabel}<input className={`${input} ml-1 text-left`} min={range.startsOn} onChange={(e) => setRange({ ...range, endsOn: e.target.value })} type="date" value={range.endsOn} /></label>
         {([["thisWeek", "이번 주"], ["nextWeek", "다음 주"], ["thisMonth", "이번 달"]] as const).map(([key, label]) =>
-          <button className="min-h-[36px] rounded-full border border-slate-300 px-3 text-xs font-bold" key={key} onClick={() => setRange(quickRange(today, key))} type="button">{label}</button>)}
+          <Chip  key={key} onClick={() => setRange(quickRange(today, key))} type="button">{label}</Chip>)}
       </div>
       <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(380px,460px)_minmax(0,1fr)] [&_aside_td:nth-child(3)]:whitespace-normal [&_aside_th:nth-child(3)]:w-24">
         <PricingProductPicker added={new Set(lines.map((l) => l.id))} busy={busy} companyId={companyId} loadPrices={loadPrices} manager onAdd={add}
@@ -110,7 +111,7 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
               <label className="flex items-center gap-1"><input checked={onlyStores} name="basket-audience" onChange={() => setOnlyStores(true)} type="radio" />고른 매장만</label></div>
             {onlyStores ? <div className="space-y-1">
               <SearchInput aria-label="대상 매장 찾기" className="w-full max-w-xs" inputProps={{ role: "textbox" }} onChange={setStoreQuery} placeholder="매장 이름 검색" size="sm" value={storeQuery} />
-              {storeHits.filter((h) => !stores.some((s) => s.id === h.id)).length ? <div className="flex flex-wrap gap-1">{storeHits.filter((h) => !stores.some((s) => s.id === h.id)).map((h) => <button className="rounded-full border border-slate-300 px-2 py-1 text-xs font-bold" key={h.id} onClick={() => setStores([...stores, h])} type="button">+ {h.name}</button>)}</div> : null}
+              {storeHits.filter((h) => !stores.some((s) => s.id === h.id)).length ? <div className="flex flex-wrap gap-1">{storeHits.filter((h) => !stores.some((s) => s.id === h.id)).map((h) => <Chip  key={h.id} onClick={() => setStores([...stores, h])} type="button">+ {h.name}</Chip>)}</div> : null}
               <div className="flex flex-wrap gap-1">{stores.map((s) => <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-1 text-xs font-bold text-teal-900" key={s.id}>{s.name}<button aria-label={`${s.name} 빼기`} onClick={() => setStores(stores.filter((x) => x.id !== s.id))} type="button">✕</button></span>)}{!stores.length ? <span className="text-xs text-slate-500">매장을 검색해 하나 이상 골라 주세요.</span> : null}</div>
             </div> : null}
           </div> : null}
