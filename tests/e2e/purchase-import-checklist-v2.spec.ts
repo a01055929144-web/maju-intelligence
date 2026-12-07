@@ -6,7 +6,7 @@ const companyId = "00000000-0000-4000-8000-0000000000f7";
 const id = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const shot = (page: Page, name: string) => process.env.PU7_SHOTS ? page.screenshot({ fullPage: true, path: `${process.env.PU7_SHOTS}/${name}.png` }) : Promise.resolve();
 
-async function open(page: Page) {
+async function open(page: Page, documentsGate: Promise<void> = Promise.resolve()) {
   const products = [["양파", "15kg"], ["대파", "1kg"], ["간장", "1L"], ["깐마늘", "1kg"]].map(([name, spec], index) => ({ id: id(index + 1), code: `ERP-${index + 1}`, name, spec, unit: "봉", cost: 100, priceDate: "2026-11-05", taxType: "taxable" }));
   const writes: Array<{ action: string; batchId: string; rows: PurchaseDateRow[] }> = [];
   let batch: Record<string, unknown> | null = null;
@@ -24,7 +24,7 @@ async function open(page: Page) {
   await page.route(/\/api\/price-sheets(?:\?|$)/, route => route.fulfill({ json: { groups: [], categories: [], items: [], defaultMargin: 0, defaultRounding: 10, pendingCount: 0, total: 0, page: 1, pageSize: 50 } }));
   await page.route("**/api/price-sheets/receipts*", route => route.fulfill({ json: { summary: [], rows: [], hasMore: false } }));
   await page.route("**/api/price-sheets/excluded-codes*", route => route.fulfill({ json: { items: [] } }));
-  await page.route("**/api/pricing-documents*", route => route.fulfill({ json: { result: { items: [], total: 0 }, manager: true } }));
+  await page.route("**/api/pricing-documents*", async route => { await documentsGate; await route.fulfill({ json: { result: { items: [], total: 0 }, manager: true } }); });
   await page.route("**/api/product-catalog/imports", () => { throw new Error("연결로 정리한 파일은 새 상품을 만들지 않습니다"); });
   const status = page.waitForResponse(response => response.url().includes("/costs/date-batches"));
   await page.goto(`/revenue/pricing?companyId=${companyId}`);
@@ -87,7 +87,8 @@ test("확인 목록만 따라 저장하고 되돌린다 at 1440px", async ({ pag
 
 test("이력만 저장은 현재가를 하나도 고르지 않고 새 상품을 만들지 않는다 at 1440px", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { writes } = await open(page);
+  let release = () => {};
+  const { writes } = await open(page, new Promise<void>(resolve => { release = resolve; }));
   await page.locator('input[type="file"]').setInputFiles({ name: "합성-이력만.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
   await page.getByRole("button", { name: "② 열 확인하고 상품 연결", exact: true }).click();
   await page.getByRole("button", { name: "남은 것 모두 이번엔 보류" }).click();
@@ -95,6 +96,11 @@ test("이력만 저장은 현재가를 하나도 고르지 않고 새 상품을 
   await page.getByRole("button", { name: "새 상품 맞음" }).click();
   await page.getByLabel("1행 과세").selectOption("taxable");
   await page.getByRole("button", { name: "저장 전 요약 보기" }).click();
+  // 문서 목록을 읽는 중에는 영향 문서가 0개로 보이면 안 됩니다.
+  const documentsCard = page.getByRole("region", { name: "저장 요약" }).locator("dl > div").filter({ hasText: "영향 문서" });
+  await expect(documentsCard).toContainText("확인 중…");
+  release();
+  await expect(documentsCard).toContainText("0개");
   await page.getByRole("radio", { name: /이력만 저장/ }).check();
   await page.getByRole("button", { name: "저장하기" }).click();
   await expect(page.getByRole("region", { name: "저장 결과" })).toBeVisible();

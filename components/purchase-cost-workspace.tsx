@@ -1263,7 +1263,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       { label: "매입 이력", value: `${historyOnly ? matchedCount : importedLines.length}행` },
       { label: "현재 매입가 바뀜", value: `${changing.length}품목`, note: `인상 ${up} · 인하 ${changing.length - up}`, strong: true },
       { label: "판매가 바뀜", value: saleCount, strong: true },
-      { label: "영향 문서", value: documentError ? "저장 후 확인" : `${affectedDocuments.length}개`, note: documentError ? undefined : `견적서 ${affectedDocuments.length - sheetCount} · 단가표 ${sheetCount}` },
+      { label: "영향 문서", value: documentError ? "저장 후 확인" : !documentsReady ? "확인 중…" : `${affectedDocuments.length}개`, note: documentError || !documentsReady ? undefined : `견적서 ${affectedDocuments.length - sheetCount} · 단가표 ${sheetCount}` },
       { label: "보류 (이력만)", value: `${holdCount}건`, note: holds.map(([name, count]) => `${name} ${count}`).join(" · ") || undefined }
     ];
     const dateRange = reviewDates.length ? reviewDates.length === 1 ? reviewDates[0][0] : `${reviewDates[0][0]} ~ ${reviewDates[reviewDates.length - 1][0]}` : receiptDate;
