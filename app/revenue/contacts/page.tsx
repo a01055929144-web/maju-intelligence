@@ -172,7 +172,7 @@ export default async function SalesContactsPage({
 
           {loadError ? <div className="m-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">{loadError}</div> : null}
           {!loadError && visibleItems.length ? (
-            <SalesContactsTable companyId={isAdminPreview ? companyId : undefined} customerLedgerHref={scoped("/customers/data")} items={visibleItems} today={today} />
+            <SalesContactsTable companyId={isAdminPreview ? companyId : undefined} companyQuery={companyId ? `companyId=${encodeURIComponent(companyId)}` : ""} customerLedgerHref={scoped("/customers/data")} items={visibleItems} today={today} />
           ) : !loadError ? <div className="px-5 py-12 text-center"><p className="font-semibold text-slate-950">조건에 맞는 컨택 기록이 없습니다.</p><p className="mt-1 text-sm text-slate-500">모바일 영업에서 기록하면 회사별 원장에 자동으로 쌓입니다.</p></div> : null}
         </section>
       </section>
