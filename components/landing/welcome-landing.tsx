@@ -7,7 +7,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 
 /** R32 FO-6 ④ MAJU 소개 첫 화면(LANDING_V1). 문구·구성은 시안, 색·버튼·모서리는 DESIGN_SYSTEM.md. 고객 후기 없음. */
 const steps = [
-  ["1", "단가표 링크 보내기", "유통사가 매장에 문자·카카오톡으로 링크를 보냅니다. 열람과 관심도를 바로 확인합니다."],
+  ["1", "단가표 링크 보내기", "유통사가 매장에 문자·카카오톡으로 링크를 보냅니다. 링크를 열어 봤는지 확인할 수 있습니다."],
   ["2", "매장은 카카오로 시작", "품목을 고른 뒤 카카오로 가입하고 배송지만 적으면 됩니다. 앱 설치는 필요 없습니다."],
   ["3", "확인하면 배송까지 연결", "유통사가 거래처를 확인하면 주문이 배송 코스와 기사 화면으로 넘어갑니다."],
 ] as const;
@@ -35,7 +35,7 @@ export function WelcomeLanding({ phone, kakaoUrl }: { phone?: string; kakaoUrl?:
         <div className="flex min-w-0 flex-[999_1_28rem] flex-col gap-4">
           <p className="text-sm font-bold text-teal-800">식자재 유통사와 매장을 잇는 주문·배송</p>
           <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl sm:leading-tight">단가표 하나 보내면<br />첫 주문까지 이어집니다</h1>
-          <p className="max-w-xl text-base leading-relaxed text-slate-700 sm:text-lg">유통사는 단가표 링크를 보내고, 매장은 카카오로 시작해 바로 주문합니다. 주문은 배송 코스와 기사 화면까지 자동으로 이어집니다.</p>
+          <p className="max-w-xl text-base leading-relaxed text-slate-700 sm:text-lg">유통사는 단가표 링크를 보내고, 매장은 카카오로 시작해 바로 주문합니다. 주문은 배송 코스와 기사 화면까지 이어집니다.</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Link className={buttonClass({ size: "lg" })} href="/signup">유통사로 시작하기</Link>
             <Button aria-expanded={storeHelp} onClick={() => setStoreHelp(!storeHelp)} size="lg" type="button" variant="outline">매장 사장님이세요?</Button>
@@ -74,7 +74,7 @@ export function WelcomeLanding({ phone, kakaoUrl }: { phone?: string; kakaoUrl?:
     {(phone || kakaoUrl) && <section aria-label="도입 문의" className={`${wrap} flex flex-wrap items-center justify-between gap-6 py-16`}>
       <div className="min-w-0 flex-[999_1_24rem]">
         <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">우리 회사에도 맞을지 궁금하다면</h2>
-        <p className="mt-2 text-base text-slate-600">거래처 엑셀만 있으면 하루 안에 시작할 수 있어요. 지금 쓰는 프로그램과 같이 써도 됩니다.</p>
+        <p className="mt-2 text-base text-slate-600">거래처 엑셀이 있으면 바로 등록을 시작할 수 있어요. 지금 쓰는 프로그램과 같이 써도 됩니다.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {phone && <a className={buttonClass({ size: "lg", variant: "outline" })} href={`tel:${phone}`}>전화 {phone}</a>}
