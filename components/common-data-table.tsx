@@ -62,7 +62,7 @@ function NumberCellInput<Row>({ column, row }: { column: CommonTableColumn<Row> 
     const parsed = editor.live ? parseEditorNumber(next, editor) : null;
     if (parsed?.ok && parsed.value !== null && String(parsed.value) !== shown) editor.onChange(row, parsed.value);
   }} onKeyDown={(event) => { if (event.key === "Escape") { setDraft(shown); setInvalid(false); } }} type="text" value={draft} />;
-  const feedback = invalid && editor.invalidMessage ? <span className="basis-full text-xs text-red-700" id={errorId} role="alert">{editor.invalidMessage}</span> : null;
+  const feedback = invalid && editor.invalidMessage ? <span className="basis-full text-xs text-rose-700" id={errorId} role="alert">{editor.invalidMessage}</span> : null;
   if (!editor.stepper) return <>{input}{feedback}</>;
   const parsed = parseEditorNumber(draft, editor);
   const step = (direction: -1 | 1) => {
@@ -512,7 +512,7 @@ export function CommonDataTable<Row>({
         <button className="maju-button-secondary h-9 text-xs" onClick={() => printClick(false)} type="button"><Printer className="h-3.5 w-3.5" /> {printLabel}</button>
         <button className="maju-button-secondary h-9 text-xs" onClick={() => setEditorOpen((value) => !value)} type="button"><Settings2 className="h-3.5 w-3.5" /> 열 편집</button>
       </div>
-    {editorOpen ? <div className="common-data-table-tools absolute right-3 top-full z-30 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+    {editorOpen ? <div className="common-data-table-tools absolute right-3 top-full z-30 w-72 rounded-lg border border-slate-200 bg-white p-3 shadow-xl">
       <div className="mb-2 flex items-center justify-between"><b className="text-sm">열 편집</b><button className="text-xs font-bold text-teal-700" onClick={() => save(defaults)} type="button"><RotateCcw className="mr-1 inline h-3 w-3" />기본으로</button></div>
       <p className="mb-2 text-xs text-slate-500">끌어서 순서를 바꾸세요. 열 너비는 머리글 오른쪽 끝을 끌거나 ←→ 키로 바꿉니다.</p>
       {columnState.map((state) => { const column = columns.find((item) => item.key === state.key)!; return <div className="flex items-center gap-2 border-t border-slate-100 py-2 text-sm" draggable key={state.key} onDragStart={(event) => event.dataTransfer.setData("text/plain", state.key)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => move(event.dataTransfer.getData("text/plain"), state.key)}>

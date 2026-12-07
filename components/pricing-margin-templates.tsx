@@ -82,7 +82,7 @@ export function PricingMarginTemplates({ companyId, state }: { companyId: string
     router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
-  return <section aria-label="카탈로그" className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+  return <section aria-label="카탈로그" className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
     {confirmDialog}
     <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
       <div aria-label="보기" className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group">{(["cards", "table"] as const).map((v) => <button aria-pressed={view === v} className={`h-8 px-3 ${view === v ? "bg-slate-800 text-white" : "bg-white text-slate-600"}`} key={v} onClick={() => setView(v)} type="button">{v === "cards" ? "카드" : "표"}</button>)}</div>
@@ -91,24 +91,24 @@ export function PricingMarginTemplates({ companyId, state }: { companyId: string
     {view === "table" ? <div className="overflow-x-auto rounded-lg border border-slate-200"><table className="w-full text-sm">
       <thead className="bg-slate-50 text-xs font-black text-slate-600"><tr><th className="px-3 py-2 text-left">카탈로그</th><th className="px-2 py-2 text-right">기본 마진</th><th className="px-2 py-2 text-right">품목</th><th className="px-2 py-2 text-right">매장</th><th className="px-2 py-2 text-right">기본 대비</th></tr></thead>
       <tbody>
-        <tr className={`cursor-pointer border-t ${selected === "" ? "bg-teal-50" : ""}`} onClick={() => setSelected("")}><td className="px-3 py-2 font-bold">기본 카탈로그 <span className="ml-1 rounded bg-teal-700 px-1.5 py-0.5 text-[11px] text-white">기본</span></td><td className="px-2 text-right">{state.defaultMargin}%</td><td className="px-2 text-right">{state.items.length.toLocaleString("ko-KR")}</td><td className="px-2 text-right">{defaultStoreCount.toLocaleString("ko-KR")}</td><td className="px-2 text-right">-</td></tr>
+        <tr className={`cursor-pointer border-t ${selected === "" ? "bg-teal-50" : ""}`} onClick={() => setSelected("")}><td className="px-3 py-2 font-bold">기본 카탈로그 <span className="ml-1 rounded bg-teal-700 px-1.5 py-0.5 text-xs text-white">기본</span></td><td className="px-2 text-right">{state.defaultMargin}%</td><td className="px-2 text-right">{state.items.length.toLocaleString("ko-KR")}</td><td className="px-2 text-right">{defaultStoreCount.toLocaleString("ko-KR")}</td><td className="px-2 text-right">-</td></tr>
         {shown.map((tp) => <tr aria-selected={selected === tp.id} className={`cursor-pointer border-t ${selected === tp.id ? "bg-teal-50" : ""}`} key={tp.id} onClick={() => setSelected(tp.id)}><td className="px-3 py-2 font-bold">{tp.name}</td><td className="px-2 text-right">{tp.margin}%</td><td className="px-2 text-right">{state.items.length.toLocaleString("ko-KR")}</td><td className="px-2 text-right">{(tp.storeCount ?? 0).toLocaleString("ko-KR")}</td><td className="px-2 text-right tabular-nums">{avgLabel(tp.id)}</td></tr>)}
       </tbody></table></div> : null}
     <div className={`grid gap-2 sm:grid-cols-2 xl:grid-cols-4 ${view === "table" ? "hidden" : ""}`} role="group" aria-label="카탈로그 선택">
-      <button aria-pressed={selected === ""} className={`rounded-xl border p-3 text-left ${selected === "" ? "border-teal-700 bg-teal-50 ring-1 ring-teal-700" : "border-slate-200 hover:bg-slate-50"}`} onClick={() => setSelected("")} type="button">
-        <span className="flex items-center gap-2"><b className="text-sm">기본 카탈로그</b><span className="rounded bg-teal-700 px-1.5 py-0.5 text-[11px] font-bold text-white">기본</span></span>
+      <button aria-pressed={selected === ""} className={`rounded-lg border p-3 text-left ${selected === "" ? "border-teal-700 bg-teal-50 ring-1 ring-teal-700" : "border-slate-200 hover:bg-slate-50"}`} onClick={() => setSelected("")} type="button">
+        <span className="flex items-center gap-2"><b className="text-sm">기본 카탈로그</b><span className="rounded bg-teal-700 px-1.5 py-0.5 text-xs font-bold text-white">기본</span></span>
         <span className="mt-1 block text-xs text-slate-500">품목 {state.items.length.toLocaleString("ko-KR")}개 · 매장 {defaultStoreCount.toLocaleString("ko-KR")}곳</span>
         <span className="mt-1 block text-xs font-semibold text-teal-800">새 매장은 항상 기본 카탈로그로 시작합니다.</span>
       </button>
-      {shown.map((t) => <div className={`rounded-xl border p-3 ${selected === t.id ? "border-teal-700 bg-teal-50 ring-1 ring-teal-700" : "border-slate-200"}`} key={t.id}>
+      {shown.map((t) => <div className={`rounded-lg border p-3 ${selected === t.id ? "border-teal-700 bg-teal-50 ring-1 ring-teal-700" : "border-slate-200"}`} key={t.id}>
         <button aria-pressed={selected === t.id} className="w-full text-left" onClick={() => setSelected(t.id)} type="button">
           <b className="block truncate text-sm">{t.name}</b>
-          <span className="mt-1 flex flex-wrap gap-1 text-[11px] font-bold text-slate-700"><span className="rounded bg-slate-100 px-1.5 py-0.5">기본 {t.margin}%</span>{t.categories.slice(0, 3).map((c) => <span className="rounded bg-slate-100 px-1.5 py-0.5" key={c.category}>{c.category.split(">").pop()?.trim()} {c.margin}%</span>)}{t.categories.length > 3 ? <span className="px-1 py-0.5 text-slate-500">+{t.categories.length - 3}</span> : null}</span>
+          <span className="mt-1 flex flex-wrap gap-1 text-xs font-bold text-slate-700"><span className="rounded bg-slate-100 px-1.5 py-0.5">기본 {t.margin}%</span>{t.categories.slice(0, 3).map((c) => <span className="rounded bg-slate-100 px-1.5 py-0.5" key={c.category}>{c.category.split(">").pop()?.trim()} {c.margin}%</span>)}{t.categories.length > 3 ? <span className="px-1 py-0.5 text-slate-500">+{t.categories.length - 3}</span> : null}</span>
           <span className="mt-1 block text-xs text-slate-500">품목 {state.items.length.toLocaleString("ko-KR")}개 · 매장 {(t.storeCount ?? 0).toLocaleString("ko-KR")}곳 · 기본 대비 {avgLabel(t.id)}</span>
         </button>
         <button className="mt-2 min-h-11 text-xs font-bold text-teal-800 underline" onClick={() => showPrices(t.id)} type="button">판매가 보기</button>
       </div>)}
-      {adding ? <form className="flex min-h-[44px] items-center gap-1 rounded-xl border border-dashed border-teal-700 px-2" onSubmit={(e) => { e.preventDefault(); void createByName(); }}>
+      {adding ? <form className="flex min-h-[44px] items-center gap-1 rounded-lg border border-dashed border-teal-700 px-2" onSubmit={(e) => { e.preventDefault(); void createByName(); }}>
         <input aria-label="새 카탈로그 이름" autoFocus className="h-9 min-w-0 flex-1 rounded border border-slate-300 px-2 text-sm" maxLength={60} onChange={(e) => setNewName(e.target.value)} placeholder="카탈로그 이름" value={newName} />
         <button className="maju-button-primary h-9 px-3 text-sm" disabled={busy || !newName.trim()} type="submit">만들기</button>
         <button className="h-9 px-2 text-sm text-slate-600" onClick={() => { setAdding(false); setNewName(""); }} type="button">취소</button>

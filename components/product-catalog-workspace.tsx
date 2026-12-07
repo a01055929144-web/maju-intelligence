@@ -249,7 +249,7 @@ export function ProductCatalogWorkspace({
     .map((item) => item.id);
   return (
     <div className="min-w-0 max-w-full space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
         <div className="flex max-w-full gap-1 overflow-x-auto">
           {(
             // 2149 지시서: 탭은 전체 상품 · 전체 상품 업로드 · 업로드 이력 3개만. 매입처 상품·표준 품목 연결 탭은 두지 않는다
@@ -261,7 +261,7 @@ export function ProductCatalogWorkspace({
             ] as const
           ).map(([id, label]) => (
             <button
-              className={`shrink-0 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold ${tab === id ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+              className={`shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-bold ${tab === id ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-100"}`}
               key={id}
               onClick={() => (id === "upload" ? setDrawer(true) : setTab(id))}
               type="button"
@@ -279,7 +279,7 @@ export function ProductCatalogWorkspace({
         </button>
       </div>
       {message ? (
-        <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900">
+        <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900">
           {message}
         </div>
       ) : null}
@@ -454,7 +454,7 @@ export function ProductCatalogWorkspace({
                                   />
                                   <span className="text-slate-500">{item.rawUnit || "매입 단위"} → {item.matchedCatalogUnit || "기본 단위"}</span>
                                   <button className="maju-button-secondary min-h-11" disabled={loading || !(Number(reviewRatio(item)) > 0)} onClick={() => void confirmConversion(item)} type="button">확정</button>
-                                  {conversionErrors[item.id] ? <span className="w-full text-red-700" role="alert">{conversionErrors[item.id]}</span> : null}
+                                  {conversionErrors[item.id] ? <span className="w-full text-rose-700" role="alert">{conversionErrors[item.id]}</span> : null}
                                 </div>
                               ) : <span className="text-amber-700">매핑 확인 필요</span>}
                             </div>
@@ -657,7 +657,7 @@ function ImportDrawer({
                       const enabled = ready || (isCustomerItems && customerItemsEnabled);
                       return (
                       <label
-                        className={`rounded-xl border p-3 text-left ${enabled ? "border-teal-600 bg-teal-50" : "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-500"}`}
+                        className={`rounded-lg border p-3 text-left ${enabled ? "border-teal-600 bg-teal-50" : "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-500"}`}
                         key={label}
                       >
                         <span className="flex items-center gap-2 text-sm font-black">
@@ -679,7 +679,7 @@ function ImportDrawer({
                   value={supplier}
                 />
               </label>
-              <label className="flex cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed border-slate-300 p-12 text-center">
+              <label className="flex cursor-pointer flex-col items-center rounded-lg border-2 border-dashed border-slate-300 p-12 text-center">
                 <FileSpreadsheet className="mb-3 h-10 w-10 text-teal-700" />
                 <b>.xls · .xlsx · .csv 파일 선택</b>
                 <span className="mt-1 text-sm text-slate-500">
@@ -700,7 +700,7 @@ function ImportDrawer({
           ) : null}
           {step === 2 ? (
             <>
-              <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
+              <div className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
                 <b>원가 열은 자동 확정하지 않습니다.</b> 실제 매입 원가가 든
                 열인지 확인해야 자동 견적에 사용됩니다.
               </div>
@@ -740,7 +740,7 @@ function ImportDrawer({
               </div>
               {preview.warnings.map((w) => (
                 <div
-                  className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900"
+                  className="rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-900"
                   key={w}
                 >
                   {w}
@@ -748,7 +748,7 @@ function ImportDrawer({
               ))}
               {rowEditorEnabled && auditV2Enabled ? (
                 <ImportRowEditor fields={importPreviewFields} initialRows={previewRows} onRowsChange={setEditedRows} />
-              ) : <div className="overflow-x-auto rounded-xl border">
+              ) : <div className="overflow-x-auto rounded-lg border">
                 <table className="w-full min-w-[700px] text-sm">
                   <thead className="bg-slate-50 text-left text-xs">
                     <tr>
@@ -782,7 +782,7 @@ function ImportDrawer({
           ) : null}
           {step === 4 && preview && !("error" in preview) ? (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-teal-200 bg-teal-50 p-5">
+              <div className="rounded-lg border border-teal-200 bg-teal-50 p-5">
                 <p className="text-xs font-black text-teal-700">최종 적용 확인</p>
                 <h3 className="mt-1 text-lg font-black text-slate-950">{file?.name}</h3>
                 <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
@@ -792,12 +792,12 @@ function ImportDrawer({
                   <Summary label="경고" value={`${preview.warnings.length.toLocaleString()}건`} />
                 </dl>
               </div>
-              <p className="rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">
+              <p className="rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-700">
                 적용하면 기존 상품은 갱신되고 새 상품은 추가됩니다. 파일명, 열 매핑,
                 처리 건수와 실행자는 기존 업로드 이력에 기록됩니다.
               </p>
               {!auditV2Enabled ? (
-                <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">
                   행별 이전값·오류 상세 감사 OFF · WO-25 SQL 승인 대기
                 </p>
               ) : null}
@@ -853,7 +853,7 @@ function ImportDrawer({
 }
 function Metric({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border bg-slate-50 p-4">
+    <div className="rounded-lg border bg-slate-50 p-4">
       <div className="text-xs font-bold text-slate-500">{label}</div>
       <div className="mt-1 text-xl font-black">{value.toLocaleString()}건</div>
     </div>

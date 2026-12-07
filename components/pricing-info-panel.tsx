@@ -273,7 +273,7 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
         onDragOver={(e) => { if (dragging) e.preventDefault(); }}
         onDrop={(e) => { e.preventDefault(); if (dragging) moveTo(dragging, place, null); setDragging(null); }}
       >
-        <p className="px-1 text-[11px] font-black text-teal-700">{title}</p>
+        <p className="px-1 text-xs font-black text-teal-700">{title}</p>
         {rows.map((item) => (
           <div
             className="group flex items-start gap-1 rounded-md border border-slate-200 bg-white p-1.5"
@@ -290,7 +290,7 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
               <input aria-label={`${item.label} 문서에 표시할 값`} className="w-full rounded border border-transparent px-1 text-xs text-slate-700 hover:border-slate-200 focus:border-teal-500" disabled={!editable || orderFooterAvailable && (ORDER_FOOTER_KEYS as readonly string[]).includes(item.key)} maxLength={200} onChange={(e) => updateItem(item.key, { value: e.target.value })} value={withOrderFooter([item], orderFooter.items)[0].value} />
             </div>
             {editable ? (
-              <div className="flex shrink-0 flex-col items-center text-[11px] text-slate-500">
+              <div className="flex shrink-0 flex-col items-center text-xs text-slate-500">
                 <button aria-label={`${item.label} 위로`} onClick={() => nudge(item.key, -1)} type="button">▲</button>
                 <button aria-label={`${item.label} ${place === "header" ? "아래쪽으로" : "위쪽으로"} 옮기기`} className="font-bold text-teal-700" onClick={() => moveTo(item.key, place === "header" ? "footer" : "header", null)} type="button">{place === "header" ? "↓" : "↑"}</button>
                 <button aria-label={`${item.label} 아래로`} onClick={() => nudge(item.key, 1)} type="button">▼</button>
@@ -299,7 +299,7 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
             {editable ? <button aria-label={`${item.label} 빼기`} className="shrink-0 px-1 text-slate-400 hover:text-rose-600" onClick={() => setInfo(info.filter((x) => x.key !== item.key))} type="button">✕</button> : null}
           </div>
         ))}
-        {!rows.length ? <p className="px-1 py-2 text-center text-[11px] text-slate-400">여기로 끌어 놓으세요</p> : null}
+        {!rows.length ? <p className="px-1 py-2 text-center text-xs text-slate-400">여기로 끌어 놓으세요</p> : null}
       </div>
     );
   };
@@ -318,14 +318,14 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
           {editing?.key === c.key ? editorFor(c) : null}
         </div>
       ))}
-      {!available.length ? <p className="text-[11px] text-slate-400">회사 정보 항목을 모두 넣었습니다.</p> : null}
+      {!available.length ? <p className="text-xs text-slate-400">회사 정보 항목을 모두 넣었습니다.</p> : null}
     </div>
   );
 
   const chip = (on: boolean) => `rounded-full px-2.5 py-1 text-xs font-bold ${on ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600"}`;
 
   return (
-    <aside aria-label="보여줄 정보" className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 xl:sticky xl:top-24">
+    <aside aria-label="보여줄 정보" className="min-w-0 space-y-4 rounded-lg border border-slate-200 bg-white p-4 xl:sticky xl:top-24">
       {confirmDialog}
       {orderFooterAvailable ? <p className="text-sm">주문 마감·배송 요일은 실제 주문 설정을 따릅니다. 매장 미지정 시 권역·매장별로 확인해 주세요.</p> : null}
       {orderFooter.error ? <Notice kind="error">{orderFooter.error}</Notice> : null}

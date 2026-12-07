@@ -136,12 +136,12 @@ export function CompanyOnboardingWorkspace({ accountCreationEnabled }: { account
       </div>
 
       <ol className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        {STEPS.map((label, index) => <li key={label}><button className={`h-full w-full rounded-lg border p-3 text-left text-sm font-black ${step === index ? "border-violet-500 bg-violet-50 text-violet-950" : "bg-white text-slate-600"}`} onClick={() => setStep(index)} type="button"><span className="mr-2 text-xs">{index + 1}</span>{label}</button></li>)}
+        {STEPS.map((label, index) => <li key={label}><button className={`h-full w-full rounded-lg border p-3 text-left text-sm font-black ${step === index ? "border-teal-500 bg-teal-50 text-teal-950" : "bg-white text-slate-600"}`} onClick={() => setStep(index)} type="button"><span className="mr-2 text-xs">{index + 1}</span>{label}</button></li>)}
       </ol>
 
       {!accountCreationEnabled ? <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-950">로그인 연동은 기본 OFF입니다. 지금은 민감정보를 제외한 등록안을 임시 저장하고 검토할 수 있으며, 대표 승인 후 플래그를 켜야 고객사 계정이 생성됩니다.</p> : null}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-xl font-black text-slate-950">{step + 1}. {STEPS[step]}</h2>
         <p className="mt-1 text-sm text-slate-600">입력 중에는 자동 발송·결제·운영 DB 스키마 변경이 일어나지 않습니다.</p>
         <div className="mt-5">{renderStep()}</div>
@@ -155,7 +155,7 @@ export function CompanyOnboardingWorkspace({ accountCreationEnabled }: { account
       </div>
 
       {message ? <p aria-live="polite" className="rounded-lg border border-slate-200 bg-white p-3 text-sm font-bold text-slate-700">{message}</p> : null}
-      {result ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4"><p className="font-black text-emerald-950">고객 안내문</p><pre className="mt-2 whitespace-pre-wrap text-sm text-emerald-950">{안내문}</pre><CopyTextButton className="mt-3 min-h-11" label="안내문 복사" text={안내문} /></div> : null}
+      {result ? <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4"><p className="font-black text-emerald-950">고객 안내문</p><pre className="mt-2 whitespace-pre-wrap text-sm text-emerald-950">{안내문}</pre><CopyTextButton className="mt-3 min-h-11" label="안내문 복사" text={안내문} /></div> : null}
     </section>
   );
 

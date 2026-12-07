@@ -91,7 +91,7 @@ export function WorkspaceSelectionPanel({ currentCompanyId, workspaces }: Worksp
 
   return (
     <div aria-busy={busy}>
-      {error ? <p className="m-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-bold text-red-700" role="alert">{error}</p> : null}
+      {error ? <p className="m-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700" role="alert">{error}</p> : null}
       <div className="divide-y divide-slate-200">
         {workspaceList.map((workspace) => {
           const isPersonal = workspace.workspaceType === "personal";
@@ -104,7 +104,7 @@ export function WorkspaceSelectionPanel({ currentCompanyId, workspaces }: Worksp
               }`}
             >
               <div className="flex min-w-0 items-center gap-3">
-                <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${isPersonal ? "bg-sky-50 text-sky-700" : "bg-teal-50 text-teal-700"}`}>
+                <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${isPersonal ? "bg-teal-50 text-teal-700" : "bg-teal-50 text-teal-700"}`}>
                   {isPersonal ? <UserRound className="h-5 w-5" /> : <Building2 className="h-5 w-5" />}
                 </div>
                 <div className="min-w-0">

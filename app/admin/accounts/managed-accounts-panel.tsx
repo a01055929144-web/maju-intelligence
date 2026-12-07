@@ -63,21 +63,21 @@ export function ManagedAccountsPanel({ initialAccounts }: { initialAccounts: Man
         </CardContent>
       </Card>
 
-      {message ? <div aria-live="polite" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-950">{message}{temporaryPassword ? <code className="mt-2 block select-all rounded bg-slate-950 p-3 text-white">{temporaryPassword}</code> : null}</div> : null}
+      {message ? <div aria-live="polite" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-950">{message}{temporaryPassword ? <code className="mt-2 block select-all rounded bg-slate-950 p-3 text-white">{temporaryPassword}</code> : null}</div> : null}
 
       <Card>
         <CardHeader><CardTitle>등록 계정</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {accounts.map((account) => (
-            <div className="grid gap-3 rounded-xl border border-slate-200 p-4 md:grid-cols-[1fr_1fr_auto] md:items-center" key={account.id}>
+            <div className="grid gap-3 rounded-lg border border-slate-200 p-4 md:grid-cols-[1fr_1fr_auto] md:items-center" key={account.id}>
               <div><p className="font-black">{account.name}</p><p className="text-sm text-muted-foreground">{account.loginId || "아이디 미발급"} · {roleLabel(account.role)}</p></div>
-              <div className="text-sm"><p>{account.companyName || "MAJU 플랫폼"}</p><p className={account.status === "active" ? "font-bold text-emerald-700" : "font-bold text-red-700"}>{account.status === "active" ? "사용 중" : "사용 중지"}{account.mustChangePassword ? " · 비밀번호 변경 필요" : ""}</p></div>
+              <div className="text-sm"><p>{account.companyName || "MAJU 플랫폼"}</p><p className={account.status === "active" ? "font-bold text-emerald-700" : "font-bold text-rose-700"}>{account.status === "active" ? "사용 중" : "사용 중지"}{account.mustChangePassword ? " · 비밀번호 변경 필요" : ""}</p></div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => runAction(account, "change_login_id")} size="sm" type="button" variant="outline">아이디 변경</Button>
                 <Button onClick={() => runAction(account, "change_name")} size="sm" type="button" variant="outline">이름 변경</Button>
                 <Button onClick={() => runAction(account, "reset_password")} size="sm" type="button" variant="outline"><KeyRound className="h-4 w-4" />{account.hasPassword ? "재설정" : "임시 비밀번호 발급"}</Button>
                 <Button onClick={() => runAction(account, "unlock")} size="sm" type="button" variant="outline"><LockOpen className="h-4 w-4" />잠금 풀기</Button>
-                <Button className="border-red-200 text-red-700 hover:bg-red-50" onClick={() => runAction(account, "disable")} size="sm" type="button" variant="outline"><Power className="h-4 w-4" />끄기</Button>
+                <Button className="border-rose-200 text-rose-700 hover:bg-rose-50" onClick={() => runAction(account, "disable")} size="sm" type="button" variant="outline"><Power className="h-4 w-4" />끄기</Button>
               </div>
             </div>
           ))}

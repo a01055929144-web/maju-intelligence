@@ -69,7 +69,7 @@ export function RegionPicker({
         {!value.length ? <span className="text-xs font-semibold text-amber-700">지도나 목록에서 골라 주세요.</span> : null}
       </div>
       <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
           <KakaoAddressMap
             mapClassName="h-[280px] rounded-none border-0 sm:h-[340px]"
             markers={[]}
@@ -83,9 +83,9 @@ export function RegionPicker({
             }}
             showList={false}
           />
-          <p className="border-t border-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-500">경계를 눌러 넣고 빼기 · 진할수록 거래처가 많은 지역</p>
+          <p className="border-t border-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-500">경계를 눌러 넣고 빼기 · 진할수록 거래처가 많은 지역</p>
         </div>
-        <div className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+        <div className="min-w-0 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
           <div className="flex gap-2">
             <select aria-label="시·도" className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm font-bold" onChange={(event) => setProvince(event.target.value)} value={province}>
               {KOREAN_PROVINCES.map((item) => <option key={item} value={item}>{item}</option>)}

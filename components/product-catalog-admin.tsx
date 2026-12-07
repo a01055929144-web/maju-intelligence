@@ -263,7 +263,7 @@ export function ProductCatalogAdmin({
     ...(canManageCategories ? [{ key: "dragHandle", label: "이동", width: 52, sortable: false, value: () => "", render: (i: ProductCatalogAdminItem) =>
       <span aria-label={`${i.name} 폴더로 끌어 옮기기`} className="cursor-grab select-none px-2 text-slate-400" draggable onDragEnd={() => setDragProduct(null)} onDragStart={(event) => { setDragProduct(i); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", i.id); }} role="img" title="폴더로 끌어 옮기기">⋮⋮</span> }] : []),
     { key: "code", priority: 3, label: "ERP 코드", width: 90, value: (i) => i.productCode || "-" },
-    { key: "name", label: "상품명 / 관리명", width: 150, value: (i) => `${i.name} ${i.managementName || ""} ${i.category || "미분류"}`, render: (i) => <button className="text-left font-bold hover:text-teal-700" onClick={() => setEditing(i)} type="button">{i.name}<span className="block text-xs font-normal text-slate-500">{i.managementName || "-"}</span><span className="block max-w-[180px] truncate text-[11px] font-normal text-teal-700" title={i.category || "미분류"}>{(i.category || "미분류").replaceAll(" > ", " › ")}</span></button> },
+    { key: "name", label: "상품명 / 관리명", width: 150, value: (i) => `${i.name} ${i.managementName || ""} ${i.category || "미분류"}`, render: (i) => <button className="text-left font-bold hover:text-teal-700" onClick={() => setEditing(i)} type="button">{i.name}<span className="block text-xs font-normal text-slate-500">{i.managementName || "-"}</span><span className="block max-w-[180px] truncate text-xs font-normal text-teal-700" title={i.category || "미분류"}>{(i.category || "미분류").replaceAll(" > ", " › ")}</span></button> },
     { key: "spec", priority: 3, label: "규격", width: 75, value: (i) => i.spec || "-" },
     { key: "unit", priority: 3, label: "단위", width: 60, value: (i) => i.salesUnit || i.unit },
     ...(cutoffAvailable && canManageCategories ? [{ key: "orderCutoff", label: "주문 마감", width: 240, sortable: false, value: (i: ProductCatalogAdminItem) => i.orderCutoffDaysBefore == null ? "회사 기준" : `${i.orderCutoffDaysBefore}일 전 ${i.orderCutoffTime}`, render: (i: ProductCatalogAdminItem) => {
@@ -283,7 +283,7 @@ export function ProductCatalogAdmin({
     { key: "storage", label: "보관", defaultHidden: true, width: 80, value: () => "미설정" },
     { key: "brand", label: "브랜드", defaultHidden: true, width: 120, value: (i) => i.brand || "-" },
     { key: "edit", label: "수정", defaultHidden: true, sortable: false, width: 60, value: () => "", render: (i) => <button aria-label={`${i.name} 편집`} className="maju-button-secondary" onClick={() => setEditing(i)} type="button"><Edit3 className="h-4 w-4" /></button> },
-    { key: "promoNow", priority: 2, label: "행사 상태", width: 120, value: (i) => (i.promotion ? `${i.promotion.badge} ~${i.promotion.endsOn}` : ""), render: (i) => (i.promotion ? <a className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${i.promotion.badge === "임박" ? "bg-orange-100 text-orange-800" : "bg-blue-100 text-blue-800"}`} href={`/revenue/pricing/promotions?productId=${i.id}`} title={`${i.promotion.badge}가 ${money(i.promotion.price)} · ${i.promotion.startsOn} ~ ${i.promotion.endsOn}`}>{i.promotion.badge} ~{i.promotion.endsOn.slice(5).replace("-", "/")}</a> : <span className="text-slate-400">-</span>) },
+    { key: "promoNow", priority: 2, label: "행사 상태", width: 120, value: (i) => (i.promotion ? `${i.promotion.badge} ~${i.promotion.endsOn}` : ""), render: (i) => (i.promotion ? <a className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${i.promotion.badge === "임박" ? "bg-orange-100 text-orange-800" : "bg-teal-100 text-teal-800"}`} href={`/revenue/pricing/promotions?productId=${i.id}`} title={`${i.promotion.badge}가 ${money(i.promotion.price)} · ${i.promotion.startsOn} ~ ${i.promotion.endsOn}`}>{i.promotion.badge} ~{i.promotion.endsOn.slice(5).replace("-", "/")}</a> : <span className="text-slate-400">-</span>) },
     { key: "promoPrice", label: "행사가", align: "right", defaultHidden: true, width: 90, value: (i) => i.promotion?.price, render: (i) => (i.promotion ? money(i.promotion.price) : "-") },
     { key: "promo", label: "행사·임박", defaultHidden: true, sortable: false, width: 120, value: () => "", render: (i) => <span className="flex gap-2 text-sm font-bold text-teal-800 underline"><a href={`/revenue/pricing/promotions?new=${encodeURIComponent("행사")}&productId=${i.id}`}>행사 걸기</a><a href={`/revenue/pricing/promotions?new=${encodeURIComponent("임박")}&productId=${i.id}`}>임박 등록</a></span> },
   ], [canManageCategories, companyId, cutoffAvailable, cutoffDrafts, inventoryHistoryEnabled]);
@@ -320,7 +320,7 @@ export function ProductCatalogAdmin({
         </div>
       </aside>
       <div className="min-w-0 space-y-4">
-      {pickedItems.length ? <div aria-label="선택한 상품" className="flex flex-wrap items-center gap-2 rounded-xl border border-teal-300 bg-teal-50 px-4 py-2 text-sm" role="group">
+      {pickedItems.length ? <div aria-label="선택한 상품" className="flex flex-wrap items-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-4 py-2 text-sm" role="group">
         <b>{pickedItems.length}개 선택</b>
         {cutoffAvailable && canManageCategories ? <span className="flex flex-wrap items-center gap-2"><select aria-label="분류로 선택" className="maju-input w-40" onChange={(event) => { const target = event.target.value; if (!target) return; setPicked(new Set(items.filter((item) => (target === "미분류" ? !item.category : Boolean(item.category) && isUnder(item.category!, target))).map((item) => item.id))); event.target.value = ""; }} value=""><option value="">분류로 선택</option><option value="미분류">미분류</option>{moveTargets.map((target) => <option key={target} value={target}>{target}</option>)}</select><input aria-label="일괄 주문 마감 며칠 전" className="maju-input w-20" min="0" max="365" placeholder="며칠 전" type="number" value={bulkCutoff.days} onChange={(event) => setBulkCutoff((current) => ({ ...current, days: event.target.value }))} /><input aria-label="일괄 주문 마감 시각" className="maju-input w-28" type="time" value={bulkCutoff.time} onChange={(event) => setBulkCutoff((current) => ({ ...current, time: event.target.value }))} /><button className="maju-button-secondary" onClick={() => void saveCutoffs(pickedItems.slice(0, 50).map((item) => item.id), bulkCutoff.days, bulkCutoff.time)} type="button">주문 마감 일괄 지정{pickedItems.length > 50 ? " (50개씩)" : ""}</button><span className="text-xs text-slate-600">둘 다 비우면 회사 기준</span></span> : null}
         {canManageCategories && moveTargets.length ? <span className="flex items-center gap-1">
@@ -331,7 +331,7 @@ export function ProductCatalogAdmin({
         {pickedItems.some((item) => !item.isActive) ? <button className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-3 font-bold" onClick={() => void restorePicked()} type="button">되살리기</button> : null}
         <button className="min-h-[36px] px-2 text-xs font-bold text-slate-600 underline" onClick={() => setPicked(new Set())} type="button">선택 해제</button>
       </div> : null}
-      {moveMessage ? <p className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900" role="status">{moveMessage}</p> : null}
+      {moveMessage ? <p className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900" role="status">{moveMessage}</p> : null}
       {sideTab === "maju-category" && categoriesEnabled ? <CategoryMatchPanel companyId={companyId} /> : null}
       <section className="maju-section-card">
         <div className="maju-card-header flex flex-wrap items-center justify-between gap-3">
@@ -482,7 +482,7 @@ function CategoryRecommendationReview({ companyId, onClose, onUpdated }: {
     } finally { setSaving(false); }
   }
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-0 sm:p-4">
-    <section aria-labelledby="category-review-title" aria-modal="true" className="flex h-full w-full flex-col bg-white shadow-2xl sm:max-h-[calc(100vh-2rem)] sm:max-w-4xl sm:rounded-2xl" role="dialog">
+    <section aria-labelledby="category-review-title" aria-modal="true" className="flex h-full w-full flex-col bg-white shadow-2xl sm:max-h-[calc(100vh-2rem)] sm:max-w-4xl sm:rounded-lg" role="dialog">
       <header className="flex items-start justify-between gap-3 border-b p-4">
         <div><h2 className="text-lg font-black" id="category-review-title">분류 추천 미리보기</h2><p className="mt-1 text-sm text-slate-600">추천은 자동 저장되지 않습니다. 적용할 상품만 남기고 확인해 주세요.</p></div>
         <button aria-label="분류 추천 검토 닫기" onClick={onClose} type="button"><X /></button>
@@ -492,7 +492,7 @@ function CategoryRecommendationReview({ companyId, onClose, onUpdated }: {
         <div className="flex gap-2"><button className="maju-button-secondary" onClick={() => setSelected(new Set(candidates.map((item) => item.id)))} type="button">전체 선택</button><button className="maju-button-secondary" onClick={() => setSelected(new Set())} type="button">전체 제외</button></div>
       </div>
       <div className="flex-1 overflow-y-auto p-3">
-        {loading ? <p className="p-8 text-center text-sm text-slate-500">전체 상품의 추천을 불러오는 중입니다.</p> : !candidates.length ? <p className="p-8 text-center text-sm text-slate-500">확인할 새 추천이 없습니다.</p> : visible.map((item) => <label className="mb-2 grid cursor-pointer gap-2 rounded-xl border p-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]" key={item.id}>
+        {loading ? <p className="p-8 text-center text-sm text-slate-500">전체 상품의 추천을 불러오는 중입니다.</p> : !candidates.length ? <p className="p-8 text-center text-sm text-slate-500">확인할 새 추천이 없습니다.</p> : visible.map((item) => <label className="mb-2 grid cursor-pointer gap-2 rounded-lg border p-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]" key={item.id}>
           <input aria-label={`${item.name} 추천 선택`} checked={selected.has(item.id)} className="h-5 w-5" onChange={(event) => setSelected((current) => { const next = new Set(current); if (event.target.checked) next.add(item.id); else next.delete(item.id); return next; })} type="checkbox" />
           <span><b>{item.name}</b><span className={`block text-xs ${item.category ? "font-bold text-amber-700" : "text-slate-500"}`}>현재: {item.category || "미분류"}{item.category ? " · 기존 분류는 기본 제외" : ""}</span></span>
           <span className="text-sm font-bold text-teal-700">추천: {item.suggestion.replaceAll(" > ", " › ")}</span>
@@ -553,7 +553,7 @@ function CategoryMatchPanel({ companyId }: { companyId: string }) {
 }
 function CategoryMatchRow({ item, onSave, options, saving }: { item: MatchWorkspace["categories"][number]; onSave: (categoryId: string, majuCategoryId: string) => Promise<void>; options: MatchWorkspace["options"]; saving: boolean }) {
   const [selected, setSelected] = useState(item.majuCategoryId || item.suggestion?.id || "");
-  return <div className="grid items-center gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_minmax(180px,1fr)_80px]">
+  return <div className="grid items-center gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_minmax(180px,1fr)_80px]">
     <div><b>{item.name}</b>{item.suggestion ? <span className="ml-2 text-xs text-teal-700">추천 {item.suggestion.score}%</span> : null}</div>
     <select className="maju-input w-full" onChange={(event) => setSelected(event.target.value)} value={selected}>
       <option value="">연결 안 함</option>
@@ -627,7 +627,7 @@ function Editor({
       <form
         aria-labelledby="product-editor-title"
         aria-modal="true"
-        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[calc(100vh-2rem)] sm:max-w-[920px] sm:rounded-2xl"
+        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[calc(100vh-2rem)] sm:max-w-[920px] sm:rounded-lg"
         role="dialog"
         onKeyDown={(event) => {
           if (event.ctrlKey && event.key === "Enter") {
@@ -776,7 +776,7 @@ function Editor({
               value={d.salesPrice ?? null}
             />
           </Field>
-          <div className="rounded-xl bg-slate-50 p-3 text-sm font-bold text-slate-700">
+          <div className="rounded-lg bg-slate-50 p-3 text-sm font-bold text-slate-700">
             계산 마진 · {margin(d) == null ? "판매가를 입력해 주세요" : `${margin(d)!.toFixed(1)}%`}
           </div>
           <Field label="사진 URL">

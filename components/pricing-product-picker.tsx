@@ -126,7 +126,7 @@ export function PricingProductPicker({
   }
 
   return (
-    <aside aria-label="상품 목록" className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
+    <aside aria-label="상품 목록" className="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-white lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
       <div className="flex border-b border-slate-200" role="tablist">
         <button aria-selected={tab === "products"} className={tabClass(tab === "products")} onClick={() => setTab("products")} role="tab" type="button">상품 {index ? index.length.toLocaleString() : ""}</button>
         <button aria-selected={tab === "promotions"} className={tabClass(tab === "promotions")} onClick={() => setTab("promotions")} role="tab" type="button">행사·임박 {promotions.length || ""}</button>
@@ -158,7 +158,7 @@ export function PricingProductPicker({
             ) : null}
             {units.length ? (
               <div className="flex flex-wrap gap-1" role="group" aria-label="단위로 거르기">
-                {units.map(([unit, count]) => <button aria-pressed={filters.unit === unit} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${filters.unit === unit ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600"}`} key={unit} onClick={() => setFilter("unit", filters.unit === unit ? "" : unit)} type="button">{unit} {count}</button>)}
+                {units.map(([unit, count]) => <button aria-pressed={filters.unit === unit} className={`rounded-full px-2 py-0.5 text-xs font-bold ${filters.unit === unit ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600"}`} key={unit} onClick={() => setFilter("unit", filters.unit === unit ? "" : unit)} type="button">{unit} {count}</button>)}
               </div>
             ) : null}
           </div>

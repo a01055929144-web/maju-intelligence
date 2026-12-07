@@ -789,7 +789,7 @@ export function PricingDocumentsWorkspace({
       {error && (
         <p
           role="alert"
-          className="pricing-no-print rounded bg-red-50 p-3 text-red-800"
+          className="pricing-no-print rounded bg-rose-50 p-3 text-rose-800"
         >
           {error}
         </p>
@@ -883,7 +883,7 @@ export function PricingDocumentsWorkspace({
                           promotions={promotions.filter((p) => koreaDay() >= p.startsOn && koreaDay() <= p.endsOn && p.stock !== 0 && (draft.content.kind === "quote" || p.allowSheet))}
                         />
                       ) : null}
-                      <div className="min-w-0 rounded-xl bg-slate-100 p-2 sm:p-5">
+                      <div className="min-w-0 rounded-lg bg-slate-100 p-2 sm:p-5">
                         <PricingDocPaper baselines={baselines} content={draft.content} editable={editable} footerFormattingEnabled={footerFormattingEnabled} onContent={change} onDropProducts={(ids) => void task(() => addByIds(ids))} onDropPromotions={(ids) => void task(() => addPromotions(promotions.filter((x) => ids.includes(x.id))))} onQuickAdd={(item) => void task(async () => add([item]))} onQuickSearch={quickSearch} />
                       </div>
                     </div>
@@ -1250,7 +1250,7 @@ export function PricingDocumentsWorkspace({
                 )}
               </div>
               {docView === "doc" ? <PricingInfoPanel orderFooterAvailable={orderFooterAvailable} companyId={companyId} content={draft.content} editable={editable} onContent={change} /> : (
-              <aside className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-3 xl:sticky xl:top-24">
+              <aside className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-3 xl:sticky xl:top-24">
                 <h2 className="text-sm font-black text-slate-900">문서 설정</h2>
                 <div className="grid gap-2">
                   {(
@@ -1354,7 +1354,7 @@ export function PricingDocumentsWorkspace({
             <Button className="min-h-[44px]" variant="outline" disabled={busy} onClick={() => void task(() => exportLines(preview))}>엑셀 내려받기</Button>
             <button className={`${box} bg-slate-900 text-white`} onClick={() => { setPreview(null); setAutoPrint(false); }} type="button">닫기</button>
           </div>
-          {error ? <p role="alert" className="pricing-no-print mx-4 text-red-700">{error} 미리보기를 닫고 버전을 다시 선택하거나 내려받기를 다시 시도해 주세요.</p> : null}
+          {error ? <p role="alert" className="pricing-no-print mx-4 text-rose-700">{error} 미리보기를 닫고 버전을 다시 선택하거나 내려받기를 다시 시도해 주세요.</p> : null}
           <style>{`@media print{.pricing-preview-modal{position:static!important;overflow:visible!important;background:white!important}.pricing-preview-modal>div{max-width:none!important;padding:0!important}}`}</style>
           <div className="mx-auto max-w-[1400px] p-4">
         <PricingDocumentPreview
