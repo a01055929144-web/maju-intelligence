@@ -156,6 +156,17 @@ jobs:
           createdb "$PGDATABASE"
           psql --set=ON_ERROR_STOP=1 --file=tests/sql/delivery-route-import-cx162.pg17.test.sql
 
+      - name: Verify R35 payment term options draft on PostgreSQL 17
+        working-directory: docs/sql-drafts
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: r35_payment_terms_test
+        run: |
+          createdb "$PGDATABASE"
+          psql --set=ON_ERROR_STOP=1 --file=2026-12-07-R35-payment-term-options.pg17.test.sql
+
       - name: Verify CX-120 store price v2 draft on PostgreSQL 17
         working-directory: docs/sql-drafts
         env:
