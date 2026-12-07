@@ -27,6 +27,7 @@ import { formatNumber, formatWon } from "@/domains/shared/money";
 import { shareToKakao } from "@/lib/kakao-share";
 import { reportClientRenderTiming } from "@/lib/performance-timing";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
+import { Chip } from "@/components/ui/chip";
 
 type TimelineItem = {
   id: string;
@@ -1457,18 +1458,14 @@ export default function CrmTimelinePage() {
                     <p className="maju-muted-label px-2 pb-1">매출 등급</p>
                     <div className="grid grid-cols-4 gap-1.5">
                       {(["all", "A", "B", "C"] as const).map((grade) => (
-                        <button
-                          className={`h-9 rounded-md border text-xs font-semibold transition ${
-                            gradeFilter === grade
-                              ? "border-teal-700 bg-teal-700 text-white shadow-[0_6px_14px_rgba(15,118,110,0.16)]"
-                              : "border-transparent bg-slate-50 text-slate-600 hover:border-teal-100 hover:bg-teal-50 hover:text-teal-800"
-                          }`}
+                        <Chip
+                           selected={gradeFilter === grade}
                           key={grade}
                           onClick={() => setGradeFilter(grade)}
                           type="button"
                         >
                           {grade === "all" ? "전체" : `${grade}등급`}
-                        </button>
+                        </Chip>
                       ))}
                     </div>
                   </div>
@@ -1965,12 +1962,8 @@ export default function CrmTimelinePage() {
                     const Icon = tab.icon;
                     const selected = detailTab === tab.id;
                     return (
-                      <button
-                        className={`group flex h-9 min-w-[104px] items-center justify-center gap-2 rounded-md border px-3 text-sm font-black transition ${
-                          selected
-                            ? "border-teal-700 bg-teal-700 text-white shadow-sm"
-                            : "border-transparent bg-white text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-950"
-                        }`}
+                      <Chip
+                        className="group flex min-w-[104px] gap-2" selected={selected}
                         key={tab.id}
                         onClick={() => setDetailTab(tab.id)}
                         title={`${tab.label} · ${tab.helper}`}
@@ -1978,7 +1971,7 @@ export default function CrmTimelinePage() {
                       >
                         <Icon className={`h-4 w-4 shrink-0 ${selected ? "text-white" : "text-slate-400"}`} />
                         <span className="truncate">{tab.label}</span>
-                      </button>
+                      </Chip>
                     );
                   })}
                 </div>

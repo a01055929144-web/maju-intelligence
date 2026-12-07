@@ -8,6 +8,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { formatNumber, formatWon } from "@/domains/shared/money";
 import { SortableTh } from "@/components/sortable-th";
 import { useTableSort } from "@/lib/use-table-sort";
+import { Chip } from "@/components/ui/chip";
 
 // 2026-09-01: "결제프로그램도 추가해서 넣고 싶어" — 고객사가 마주 인텔리전스 이용료를 매달 카드로
 // 자동결제(빌링)하는 화면입니다. 토스페이먼츠 카드 등록 위젯은 클라이언트 SDK가 필요해 이 파일
@@ -353,15 +354,15 @@ function PaymentHistoryTable({ payments }: { readonly payments: SubscriptionPaym
           {(["all", "succeeded", "failed"] as const).map((status) => {
             const selected = statusFilter === status;
             return (
-              <button
+              <Chip
                 aria-pressed={selected}
-                className={`h-8 rounded px-3 text-xs font-semibold transition ${selected ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                 selected={selected}
                 key={status}
                 onClick={() => setStatusFilter(status)}
                 type="button"
               >
                 {status === "all" ? "전체" : status === "succeeded" ? "성공" : "실패"}
-              </button>
+              </Chip>
             );
           })}
         </div>

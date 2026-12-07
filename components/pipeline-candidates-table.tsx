@@ -8,6 +8,7 @@ import { formatNumber } from "@/domains/shared/money";
 import { SortableTh } from "@/components/sortable-th";
 import type { RevenuePipeline } from "@/lib/store";
 import { useTableSort } from "@/lib/use-table-sort";
+import { Chip } from "@/components/ui/chip";
 
 const resultLabels: Record<string, string> = {
   interested: "관심 있음",
@@ -101,17 +102,17 @@ export function PipelineCandidatesTable({ initialResultFilter = "", items, weigh
         <p aria-live="polite" className="shrink-0 text-xs font-semibold text-slate-500">{formatNumber(filteredItems.length)} / {formatNumber(items.length)}건</p>
         </div>
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="영업 상태 빠른 필터">
-          <button className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${resultFilter === "all" ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"}`} onClick={() => setResultFilter("all")} type="button">
+          <Chip className="shrink-0" selected={resultFilter === "all"} onClick={() => setResultFilter("all")} type="button">
             전체 {formatNumber(items.length)}
-          </button>
+          </Chip>
           {Object.entries(resultLabels).map(([value, label]) => (
-            <button className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${resultFilter === value ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"}`} key={value} onClick={() => setResultFilter(value)} type="button">
+            <Chip className="shrink-0" selected={resultFilter === value} key={value} onClick={() => setResultFilter(value)} type="button">
               {label} {formatNumber(resultCounts[value] || 0)}
-            </button>
+            </Chip>
           ))}
-          <button className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${resultFilter === "unresolved" ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"}`} onClick={() => setResultFilter("unresolved")} type="button">
+          <Chip className="shrink-0" selected={resultFilter === "unresolved"} onClick={() => setResultFilter("unresolved")} type="button">
             보류·실패 {formatNumber(unresolvedCount)}
-          </button>
+          </Chip>
         </div>
       </div>
       <p className="border-b border-slate-100 px-4 py-2 text-xs font-medium text-slate-500 sm:hidden">표를 좌우로 밀어 전체 항목을 확인하세요.</p>

@@ -12,6 +12,7 @@ import { formatWon } from "@/domains/shared/money";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { kstToday } from "@/domains/shared/kst-date";
 import { createPartnerPaymentAttempt, getPaymentAttemptStorage, loadPartnerPaymentAttempt, removePartnerPaymentAttempt, savePartnerPaymentAttempt, type PartnerPaymentAttempt } from "@/domains/erp/payment-attempt";
+import { Chip } from "@/components/ui/chip";
 
 // CC-73 공용 거래처 틀. 왼쪽 목록(공용 표) · 오른쪽 상세(공통 탭 순서: 기본 정보 · 품목/단가 · 전표 · 원장 · 메모). 매출처 · 매입처는 partnerType만 바꿔 쓴다.
 // 이 틀은 UI만 맡는다 — 탭 안 내용(기본 정보 폼·품목/단가 표 등)은 쓰는 화면이 주고, 원장·전표 진입은 두 화면 공통이라 여기서 준다.
@@ -111,7 +112,7 @@ export function PartnerDirectory<Row extends PartnerRow>({ companyId = "", extra
       </div>}
       <div aria-label={`${labels.name} 상세 탭`} className="flex gap-1 overflow-x-auto border-b border-slate-200/80 p-2" role="tablist">
         {tabList.map(([id, label]) => (
-          <button aria-selected={tab === id} className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-bold ${tab === id ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-100"}`} key={id} onClick={() => setTab(id)} role="tab" type="button">{label}</button>
+          <Chip aria-selected={tab === id} className="shrink-0" selected={tab === id} key={id} onClick={() => setTab(id)} role="tab" type="button">{label}</Chip>
         ))}
       </div>
       <div className="p-4" role="tabpanel">{panel}</div>

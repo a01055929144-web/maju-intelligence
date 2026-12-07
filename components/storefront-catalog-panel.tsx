@@ -5,6 +5,7 @@ import { lastDispatchLabel, type CatalogLine } from "@/domains/pricing/storefron
 import { SearchInput } from "@/components/ui/search-input";
 import { ErrorState } from "@/components/ui/state";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 
 // CC-36a: 매장 주문 탭의 "전체 상품"(읽기 전용, 주문은 36c). 가격은 서버가 준 값만 보여 준다.
 export type CatalogPage = { lines: CatalogLine[]; page: number; hasMore: boolean; marketPriceNotice: string };
@@ -61,8 +62,8 @@ export function StorefrontCatalogPanel({ token, initial, deliveryDate }: { token
       <div aria-label="보기" className="inline-flex overflow-hidden rounded-lg border border-slate-300 text-sm font-bold" role="group">{(["cards", "table"] as const).map((v) => <button aria-pressed={view === v} className={`min-h-[44px] px-3 ${view === v ? "bg-slate-800 text-white" : "bg-white text-slate-600"}`} key={v} onClick={() => setView(v)} type="button">{v === "cards" ? "카드" : "표"}</button>)}</div>
     </div>
     {categories.length > 1 ? <div aria-label="분류" className="flex flex-wrap gap-1.5" role="group">
-      <button aria-pressed={category === ""} className={`min-h-9 rounded-full border px-3 text-xs font-bold ${category === "" ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 text-slate-700"}`} onClick={() => setCategory("")} type="button">전체</button>
-      {categories.map((c) => <button aria-pressed={category === c} className={`min-h-9 rounded-full border px-3 text-xs font-bold ${category === c ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 text-slate-700"}`} key={c} onClick={() => setCategory(c)} type="button">{c}</button>)}
+      <Chip aria-pressed={category === ""} selected={category === ""} onClick={() => setCategory("")} type="button">전체</Chip>
+      {categories.map((c) => <Chip aria-pressed={category === c} selected={category === c} key={c} onClick={() => setCategory(c)} type="button">{c}</Chip>)}
     </div> : null}
     {error ? <ErrorState message={error} /> : null}
     <p className="rounded border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600" role="status">전체 상품 주문은 준비 중입니다. 지금은 가격만 확인할 수 있습니다.</p>

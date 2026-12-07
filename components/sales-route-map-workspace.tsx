@@ -89,6 +89,7 @@ import { useLatestRequest } from "@/hooks/use-latest-request";
 export { getLeadConfidence, permitGradeToneClassName };
 export type { StoreRow };
 import { StoreEdit, StoreHistoryItem, StoreAttachment, FuelPriceByType, resolveDisplayIndustry, withPermitLeadCompanyQuery } from "@/components/map/map-place-helpers";
+import { Chip } from "@/components/ui/chip";
 // M4b: 지도 거래처 상세·빠른 카드는 열 때만 내려받는다(components/map/map-place-detail.tsx). 옛 경로 이름은 그대로 내보낸다.
 export const StoreQuickCard = dynamic(() => import("@/components/map/map-place-detail").then((m) => m.StoreQuickCard));
 const StoreDetail = dynamic(() => import("@/components/map/map-place-detail").then((m) => m.StoreDetail));
@@ -2036,23 +2037,19 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               </div>
               {activeView === "map" ? (
                 <div className="grid grid-cols-2 gap-1.5">
-              <button
+              <Chip
                 aria-pressed={leadRadiusOpen}
-                className={`flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition ${
-                  leadRadiusOpen ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-white"
-                }`}
+                className="flex gap-1.5" selected={leadRadiusOpen}
                 onClick={() => setLeadRadiusOpen((value) => !value)}
                 title="지도를 클릭해 원하는 지점 주변 반경 안의 신규·영업 리드를 찾습니다."
                 type="button"
               >
                 <Radar className="h-4 w-4" />
                 <span>반경 리드</span>
-              </button>
-              <button
+              </Chip>
+              <Chip
                 aria-pressed={showAllLeadsOnMap}
-                className={`flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition ${
-                  showAllLeadsOnMap ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-white hover:text-slate-900"
-                }`}
+                className="flex gap-1.5" selected={showAllLeadsOnMap}
                 onClick={() => {
                     const next = !showAllLeadsOnMap;
                     setRightPanelTab(next ? "leads" : "stores");
@@ -2073,10 +2070,10 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               >
                 <Layers className="h-4 w-4" />
                 <span>{allLeadsLoadState === "loading" ? "불러오는 중" : "전체 리드"}</span>
-              </button>
+              </Chip>
               {mapDistributorSales ? (
                 <div aria-label="영업 대상" className="flex items-center gap-1" role="group">
-                  {([["restaurant", "매장"], ["distributor", "유통사"]] as const).map(([id, label]) => <button aria-pressed={mapTargetType === id} className={`h-9 rounded-md px-3 text-xs font-semibold ${mapTargetType === id ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-white hover:text-slate-900"}`} key={id} onClick={() => { setMapTargetType(id); setMapLeadsVisible(true); }} type="button">{label}</button>)}
+                  {([["restaurant", "매장"], ["distributor", "유통사"]] as const).map(([id, label]) => <Chip aria-pressed={mapTargetType === id} selected={mapTargetType === id} key={id} onClick={() => { setMapTargetType(id); setMapLeadsVisible(true); }} type="button">{label}</Chip>)}
                 </div>
               ) : null}
                 </div>
@@ -2091,19 +2088,15 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                     ["salesLead", "영업"],
                     ["map", "지도만"]
                   ] as const).map(([mode, label]) => (
-                    <button
+                    <Chip
                       aria-pressed={mapPanelMode === mode}
-                      className={`h-9 rounded-md border px-1 text-xs font-semibold transition ${
-                        mapPanelMode === mode
-                          ? "border-teal-300 bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100"
-                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-                      }`}
+                       selected={mapPanelMode === mode}
                       key={mode}
                       onClick={() => setMapPanelMode(mode)}
                       type="button"
                     >
                       {label}
-                    </button>
+                    </Chip>
                   ))}
                 </div>
               ) : null}
@@ -2390,10 +2383,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                   { label: "거래처 1곳", value: "customer" as const },
                   { label: "전체 거래처", value: "all" as const }
                 ].map((item) => (
-                  <button
-                    className={`h-8 rounded-md px-2.5 text-xs font-semibold transition ${
-                      leadRadiusAnchorMode === item.value ? "bg-teal-700 text-white" : "text-slate-500 hover:bg-slate-50"
-                    }`}
+                  <Chip
+                     selected={leadRadiusAnchorMode === item.value}
                     key={item.value}
                     onClick={() => {
                       setLeadRadiusAnchorMode(item.value);
@@ -2407,7 +2398,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                     type="button"
                   >
                     {item.label}
-                  </button>
+                  </Chip>
                 ))}
               </div>
               {leadRadiusAnchorMode === "customer" ? (

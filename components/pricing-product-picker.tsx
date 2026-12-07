@@ -8,6 +8,7 @@ import { inFolder } from "@/domains/pricing/margin-tree";
 import { formatWon } from "@/domains/shared/money";
 import { SearchInput } from "@/components/ui/search-input";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 
 /** 폴더 끌어 담기: 끌 때 담을 상품 id(최대 300개)를 실어 보낸다. 종이(PricingDocPaper)가 같은 이름으로 받는다. */
 export const FOLDER_DRAG = "application/x-maju-products";
@@ -137,7 +138,7 @@ export function PricingProductPicker({
           <div className="space-y-1.5 p-2">
             <div className="flex gap-1.5">
               <SearchInput aria-label="추가할 품목 검색" className="flex-1" inputProps={{ maxLength: 100 }} onChange={(value) => setFilter("all", value)} placeholder="코드·상품명·규격·단위 한 번에 찾기" size="sm" value={filters.all} />
-              <button aria-expanded={detail} className={`h-9 shrink-0 rounded-md border px-2 text-xs font-bold ${detail || activeDetail ? "border-teal-600 text-teal-800" : "border-slate-300"}`} onClick={() => setDetail((v) => !v)} type="button">상세{activeDetail ? ` ${activeDetail}` : ""}</button>
+              <Chip aria-expanded={detail} className="shrink-0" selected={Boolean(detail || activeDetail)} onClick={() => setDetail((v) => !v)} type="button">상세{activeDetail ? ` ${activeDetail}` : ""}</Chip>
             </div>
             {tree.length ? <div className="flex gap-1.5">
               <select aria-label="분류 폴더" className="h-8 min-w-0 flex-1 rounded border border-slate-300 px-1 text-xs" onChange={(e) => { setFolder(e.target.value); setFolderMessage(""); }} value={folder}>
@@ -159,7 +160,7 @@ export function PricingProductPicker({
             ) : null}
             {units.length ? (
               <div className="flex flex-wrap gap-1" role="group" aria-label="단위로 거르기">
-                {units.map(([unit, count]) => <button aria-pressed={filters.unit === unit} className={`rounded-full px-2 py-0.5 text-xs font-bold ${filters.unit === unit ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600"}`} key={unit} onClick={() => setFilter("unit", filters.unit === unit ? "" : unit)} type="button">{unit} {count}</button>)}
+                {units.map(([unit, count]) => <Chip aria-pressed={filters.unit === unit} selected={filters.unit === unit} key={unit} onClick={() => setFilter("unit", filters.unit === unit ? "" : unit)} type="button">{unit} {count}</Chip>)}
               </div>
             ) : null}
           </div>

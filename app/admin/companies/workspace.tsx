@@ -17,6 +17,7 @@ import { DistributorIndustryManager } from "./distributor-industry-manager";
 import type { CompanyKind, DirectStaffAccountResult, ManagedCompanyAccount, ManagedCompanyAccountInput, StaffInvitation, UploadHistoryItem } from "@/lib/store";
 import { useTableSort } from "@/lib/use-table-sort";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
+import { Chip } from "@/components/ui/chip";
 
 type Props = {
   defaultCompanyId: string;
@@ -584,7 +585,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
             </Button>
           </div>
           <div aria-label="회사 구분" className="mt-3 flex flex-wrap gap-1.5" role="group">
-            {([["all", "모든 구분"], ["customer", "고객사"], ["pilot", "파일럿"], ["internal", "본사"]] as const).map(([id, label]) => <button aria-pressed={kindFilter === id} className={`min-h-[36px] rounded-full border px-3 text-xs font-black ${kindFilter === id ? "border-primary bg-primary text-white" : "border-slate-200 bg-white text-slate-600"}`} key={id} onClick={() => { setKindFilter(id); setCompanyPage(1); }} type="button">{label} {id === "all" ? companies.length : companies.filter((c) => c.companyKind === id).length}</button>)}
+            {([["all", "모든 구분"], ["customer", "고객사"], ["pilot", "파일럿"], ["internal", "본사"]] as const).map(([id, label]) => <Chip aria-pressed={kindFilter === id} selected={kindFilter === id} key={id} onClick={() => { setKindFilter(id); setCompanyPage(1); }} type="button">{label} {id === "all" ? companies.length : companies.filter((c) => c.companyKind === id).length}</Chip>)}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <CompanyFilterButton active={companyFilter === "all"} count={companies.length} label="전체" onClick={() => { setCompanyFilter("all"); setCompanyPage(1); }} />

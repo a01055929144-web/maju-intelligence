@@ -5,6 +5,7 @@ import { DistributorImportHistory, DistributorImportSave } from "./distributor-i
 import { detectHeaderRow, headerLabels } from "@/domains/lead/distributor-import";
 import { decodeCsvText } from "@/lib/csv-text";
 import { FileSpreadsheet, ListFilter, Smartphone, Store, TableProperties } from "lucide-react";
+import { Chip } from "@/components/ui/chip";
 
 type FieldType = "text" | "number" | "date" | "select" | "multi_select" | "checkbox";
 type LeadField = { id: string; key: string; label: string; fieldType: FieldType; options: Array<{ id: string; label: string; order: number }>; showInList: boolean; filterable: boolean };
@@ -26,7 +27,7 @@ export function LeadWorkspaceSettings({ companyId, initialTab = "fields" }: { co
 }
 
 function Tab({ active, icon, label, onClick }: { active: boolean; icon: React.ReactNode; label: string; onClick: () => void }) {
-  return <button className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-bold ${active ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-100"}`} onClick={onClick} type="button">{icon}{label}</button>;
+  return <Chip className="shrink-0 gap-2" selected={active} onClick={onClick} type="button">{icon}{label}</Chip>;
 }
 
 function LeadFieldsPanel({ companyId }: { companyId?: string }) {

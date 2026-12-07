@@ -6,6 +6,7 @@ import { splitMultiFilter, toggleMultiFilter } from "@/domains/lead/map-filters"
 import { StoreAreaRangeFilter } from "@/components/map/store-area-range-filter";
 import type { StoreAreaFilter, StoreAreaUnit } from "@/domains/lead/store-area";
 import type { MapFilterPopKey } from "@/components/map/use-map-filters";
+import { Chip } from "@/components/ui/chip";
 
 // M3c: 지도 필터 칩 팝오버(표시만). 상태·저장 필터는 use-map-filters, 규칙은 domains/lead/map-filters.
 export const MAP_FILTER_POP_TITLES: Record<MapFilterPopKey, string> = {
@@ -189,15 +190,15 @@ export function MapFilterPopover(p: Props) {
               ["30", "30일"],
               ["90", "90일"]
             ].map(([days, label]) => (
-              <button
+              <Chip
                 aria-pressed={p.date.preset === days}
-                className={`h-[34px] flex-1 text-xs transition ${p.date.preset === days ? "bg-teal-700 font-bold text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`}
+                className="h-[34px] flex-1" selected={p.date.preset === days}
                 key={label}
                 onClick={() => p.date.onPreset(days ? Number(days) : 0)}
                 type="button"
               >
                 {label}
-              </button>
+              </Chip>
             ))}
           </div>
           <p className="text-xs font-black text-slate-500">기간 직접</p>

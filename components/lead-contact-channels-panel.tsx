@@ -39,6 +39,7 @@ import { buildOutreachChannelText, OUTREACH_TEXT_CHANNEL_LABEL, OUTREACH_TEXT_CH
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import type { PermitLeadItem } from "@/lib/store";
 import { LEAD_DM_TEMPLATES } from "@/domains/lead/dm-template";
+import { Chip } from "@/components/ui/chip";
 import {
   buildLeadDmScript,
 
@@ -540,9 +541,9 @@ export function LeadContactChannelsPanel({
 
   function sentButton(channel: LeadContactChannel) {
     return (
-      <button
+      <Chip
         aria-label={`${LEAD_CONTACT_CHANNEL_LABELS[channel]} 보냈음 기록`}
-        className={`inline-flex min-h-11 items-center gap-1 rounded-lg border px-3 text-xs font-black disabled:opacity-50 ${sentChannels.includes(channel) ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-500 hover:border-teal-400 hover:text-teal-700"}`}
+        className="gap-1 disabled:opacity-50" selected={sentChannels.includes(channel)}
         disabled={Boolean(recording)}
         onClick={() => void recordSent(channel)}
         title="보냈으면 눌러 기록"
@@ -550,7 +551,7 @@ export function LeadContactChannelsPanel({
       >
         {recording === channel ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
         보냈음
-      </button>
+      </Chip>
     );
   }
 
@@ -670,14 +671,14 @@ export function LeadContactChannelsPanel({
               </div>
               <div className="mt-1 flex gap-1.5">
                 <button className="maju-button-secondary min-h-11 flex-1 px-2 text-xs" onClick={() => void copyMessage(formatted.text)} type="button"><Copy className="h-3.5 w-3.5" />복사</button>
-                <button
-                  className={`maju-button-secondary min-h-11 flex-1 px-2 text-xs ${sentTextChannels.includes(channel) ? "border-teal-600 bg-teal-600 text-white" : ""}`}
+                <Chip
+                  className="maju-button-secondary flex-1" selected={sentTextChannels.includes(channel)}
                   disabled={Boolean(recordingTextChannel)}
                   onClick={() => void recordTextSent(channel)}
                   type="button"
                 >
                   {recordingTextChannel === channel ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}보냈음
-                </button>
+                </Chip>
               </div>
             </div>
           );

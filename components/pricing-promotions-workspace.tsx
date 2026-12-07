@@ -15,6 +15,7 @@ import { formatWon } from "@/domains/shared/money";
 import { useConfirm } from "./ui/confirm-dialog";
 import { SearchInput } from "./ui/search-input";
 import { Button } from "./ui/button";
+import { Chip } from "@/components/ui/chip";
 
 // CC-20: 행사·임박 독립 화면. 데이터·명령은 기존 pricing_promotions API(documentRequest) 그대로, DB 변경 없음.
 type Kind = "행사" | "임박";
@@ -120,7 +121,7 @@ export function PricingPromotionsWorkspace({ companyId, manager, userKey, audien
     </div>
     <div className="flex flex-wrap gap-1.5" role="group" aria-label="상태">
       {([["active", "진행 중"], ["upcoming", "예정"], ["ended", "끝남"], ["all", "전체"]] as const).map(([id, label]) =>
-        <button aria-pressed={status === id} className={`min-h-[36px] rounded-full border px-3 text-sm font-bold ${status === id ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600"}`} key={id} onClick={() => setStatus(id)} type="button">{label}{id === "all" ? ` ${ofKind.length}` : ` ${count(id)}`}</button>)}
+        <Chip aria-pressed={status === id} selected={status === id} key={id} onClick={() => setStatus(id)} type="button">{label}{id === "all" ? ` ${ofKind.length}` : ` ${count(id)}`}</Chip>)}
     </div>
     {message ? <Notice kind="success">{message}</Notice> : null}
     {bulkDates ? <section aria-label={`${kind} 기간 일괄 변경`} className="space-y-3 rounded-lg border border-teal-200 bg-teal-50 p-4">
@@ -290,8 +291,8 @@ function PromotionDrawer({ audienceEnabled, companyId, initialAudience, kind, on
           <SearchInput aria-label="매장 찾기" onChange={(value) => void searchStores(value)} placeholder="매장 이름 검색" value={storeQuery} />
           {found.length ? <ul className="max-h-32 divide-y overflow-y-auto rounded border text-sm">{found.map((c) => <li key={c.id}><button className="min-h-[36px] w-full px-2 text-left hover:bg-slate-50 disabled:text-slate-400" disabled={customers.some((x) => x.id === c.id)} onClick={() => setCustomers([...customers, c])} type="button">{c.name}</button></li>)}</ul> : null}
           <div className="flex flex-wrap gap-1.5">{customers.map((c) => <button aria-label={`${c.name} 빼기`} className="min-h-[32px] rounded-full border border-teal-700 px-2 text-xs font-bold text-teal-800" key={c.id} onClick={() => setCustomers(customers.filter((x) => x.id !== c.id))} type="button">{c.name} ✕</button>)}</div>
-          {more && templates.length ? <div aria-label="카탈로그" className="flex flex-wrap gap-1.5" role="group">{templates.map((t) => <button aria-pressed={templateIds.includes(t.id)} className={`min-h-[32px] rounded-full border px-2 text-xs font-bold ${templateIds.includes(t.id) ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300"}`} key={t.id} onClick={() => setTemplateIds(templateIds.includes(t.id) ? templateIds.filter((x) => x !== t.id) : [...templateIds, t.id])} type="button">카탈로그 {t.name}</button>)}</div> : null}
-          {more && grades.length ? <div aria-label="매장 등급" className="flex flex-wrap gap-1.5" role="group">{grades.map((t) => <button aria-pressed={gradeIds.includes(t.id)} className={`min-h-[32px] rounded-full border px-2 text-xs font-bold ${gradeIds.includes(t.id) ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300"}`} key={t.id} onClick={() => setGradeIds(gradeIds.includes(t.id) ? gradeIds.filter((x) => x !== t.id) : [...gradeIds, t.id])} type="button">등급 {t.name}</button>)}</div> : null}
+          {more && templates.length ? <div aria-label="카탈로그" className="flex flex-wrap gap-1.5" role="group">{templates.map((t) => <Chip aria-pressed={templateIds.includes(t.id)} selected={templateIds.includes(t.id)} key={t.id} onClick={() => setTemplateIds(templateIds.includes(t.id) ? templateIds.filter((x) => x !== t.id) : [...templateIds, t.id])} type="button">카탈로그 {t.name}</Chip>)}</div> : null}
+          {more && grades.length ? <div aria-label="매장 등급" className="flex flex-wrap gap-1.5" role="group">{grades.map((t) => <Chip aria-pressed={gradeIds.includes(t.id)} selected={gradeIds.includes(t.id)} key={t.id} onClick={() => setGradeIds(gradeIds.includes(t.id) ? gradeIds.filter((x) => x !== t.id) : [...gradeIds, t.id])} type="button">등급 {t.name}</Chip>)}</div> : null}
           {customers.length + templateIds.length + gradeIds.length === 0 ? <p className="text-xs text-rose-700">대상을 하나 이상 골라 주세요.</p> : null}
         </div> : null}
       </fieldset> : null}

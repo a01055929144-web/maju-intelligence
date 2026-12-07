@@ -12,6 +12,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { EmptyState } from "@/components/ui/state";
 import { formatNumber } from "@/domains/shared/money";
 import { UploadHistoryItem } from "@/lib/store";
+import { Chip } from "@/components/ui/chip";
 
 const statusCopy = {
   all: "전체",
@@ -199,10 +200,8 @@ export function AdminUploadsWorkspace({ uploads }: { uploads: UploadHistoryItem[
         </label>
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 xl:flex-wrap xl:overflow-visible xl:pb-0">
           {(Object.keys(statusCopy) as UploadStatusFilter[]).map((key) => (
-            <button
-              className={`h-11 shrink-0 rounded-md border px-3 text-sm font-black transition ${
-                status === key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-white text-foreground hover:bg-muted"
-              }`}
+            <Chip
+              className="shrink-0" selected={status === key}
               key={key}
               onClick={() => {
                 setStatus(key);
@@ -212,7 +211,7 @@ export function AdminUploadsWorkspace({ uploads }: { uploads: UploadHistoryItem[
               type="button"
             >
               {statusCopy[key]}
-            </button>
+            </Chip>
           ))}
         </div>
         <Button className="h-11 gap-2" disabled={!filteredUploads.length} onClick={downloadCsv} type="button" variant="outline">

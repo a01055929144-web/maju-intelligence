@@ -18,6 +18,7 @@ import {
 import { productCatalogMargin } from "@/lib/product-catalog-presentation";
 import { ProductInventoryHistoryDialog } from "@/components/product-inventory-history-dialog";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 const blank: ProductCatalogAdminItem = {
   id: "",
   name: "",
@@ -292,9 +293,9 @@ export function ProductCatalogAdmin({
     <div className="grid gap-4 lg:grid-cols-[176px_minmax(0,1fr)]">
       <aside className="maju-section-card self-start overflow-hidden lg:sticky lg:top-4">
         <div className={`grid border-b p-2 ${categoriesEnabled ? "grid-cols-3" : "grid-cols-2"}`}>
-          <button className={`rounded-lg px-3 py-2 text-sm font-bold ${sideTab === "category" ? "bg-teal-700 text-white" : "text-slate-600"}`} onClick={() => { setSideTab("category"); setSideFilter(""); }} type="button">분류</button>
-          <button className={`rounded-lg px-3 py-2 text-sm font-bold ${sideTab === "supplier" ? "bg-teal-700 text-white" : "text-slate-600"}`} onClick={() => { setSideTab("supplier"); setSideFilter(""); }} type="button">매입처</button>
-          {categoriesEnabled ? <button className={`rounded-lg px-2 py-2 text-xs font-bold ${sideTab === "maju-category" ? "bg-teal-700 text-white" : "text-slate-600"}`} onClick={() => setSideTab("maju-category")} type="button">마주 공통 카테고리</button> : null}
+          <Chip selected={sideTab === "category"} onClick={() => { setSideTab("category"); setSideFilter(""); }} type="button">분류</Chip>
+          <Chip selected={sideTab === "supplier"} onClick={() => { setSideTab("supplier"); setSideFilter(""); }} type="button">매입처</Chip>
+          {categoriesEnabled ? <Chip selected={sideTab === "maju-category"} onClick={() => setSideTab("maju-category")} type="button">마주 공통 카테고리</Chip> : null}
         </div>
         {sideTab === "maju-category" ? <p className="border-b bg-slate-50 px-3 py-2 text-xs font-semibold leading-5 text-slate-600">CategoryMatch 연결 전 상품은 미연결로 모아 봅니다. 연결 편집은 SQL 승인 후 제공합니다.</p> : null}
         <div className="max-h-[70vh] overflow-y-auto p-2">
@@ -353,7 +354,7 @@ export function ProductCatalogAdmin({
           {([['code','ERP 코드'],['name','상품명'],['spec','규격'],['unit','단위'],['barcode','바코드']] as const).map(([key, label]) => <SearchInput aria-label={`${label} 검색`} className="w-full" key={key} onChange={(value) => setSearch((current) => ({ ...current, [key]: value }))} placeholder={`${label} 검색`} value={search[key]} />)}
         </div>
         <div className="flex flex-wrap gap-2 border-b p-4">
-          {([['all','전체'],['recent','방금 추가'],['negative','역마진'],['no-price','판매가 없음'],['no-code','ERP 코드 없음'],['duplicate-code','ERP 코드 중복'],['no-photo','사진 없음'],['promo','행사 중'],['soon','임박'],['no-promo','행사 없음']] as Array<[View,string]>).map(([key, label]) => <button className={`rounded-full border px-3 py-1.5 text-xs font-bold ${view === key ? "border-teal-700 bg-teal-50 text-teal-800" : "border-slate-200 text-slate-600"}`} key={key} onClick={() => setView(key)} type="button">{label}</button>)}
+          {([['all','전체'],['recent','방금 추가'],['negative','역마진'],['no-price','판매가 없음'],['no-code','ERP 코드 없음'],['duplicate-code','ERP 코드 중복'],['no-photo','사진 없음'],['promo','행사 중'],['soon','임박'],['no-promo','행사 없음']] as Array<[View,string]>).map(([key, label]) => <Chip selected={view === key} key={key} onClick={() => setView(key)} type="button">{label}</Chip>)}
           <Filter
             value={tax}
             onChange={(v) => setTax(v as typeof tax)}
