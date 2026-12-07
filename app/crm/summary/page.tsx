@@ -818,7 +818,7 @@ function SummaryCard({ label, value, helper, tone = "slate" }: { helper: string;
     emerald: "text-emerald-700",
     primary: "text-teal-800",
     slate: "text-slate-950",
-    violet: "text-violet-700"
+    violet: "text-slate-950"
   }[tone];
 
   return (

@@ -1792,11 +1792,11 @@ function Onboarding({
       </div>
 
       <aside className="space-y-4">
-        <div className="maju-section-card border-l-4 border-l-violet-600">
-          <div className="maju-card-header flex flex-col gap-3 bg-violet-50/40 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="maju-section-card border-l-4 border-l-teal-600">
+          <div className="maju-card-header flex flex-col gap-3 bg-teal-50/40 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge className="bg-violet-50 text-violet-700">3. 검수</Badge>
+                <Badge className="bg-teal-50 text-teal-700">3. 검수</Badge>
                 <h2 className="text-base font-black text-slate-950">헤더 · 오류 · 저장</h2>
               </div>
               <p className="mt-1 truncate text-xs font-bold text-slate-500">
@@ -3224,14 +3224,14 @@ function RegistrationStatusCard({ status }: { status: RegistrationStatus }) {
       icon: <Clock className="h-5 w-5 text-slate-500" />
     },
     ready: {
-      badge: "bg-teal-100 text-teal-800",
-      border: "border-teal-200 bg-teal-50",
-      icon: <Check className="h-5 w-5 text-teal-700" />
+      badge: "bg-slate-100 text-slate-700",
+      border: "border-slate-200 bg-slate-50",
+      icon: <Check className="h-5 w-5 text-slate-600" />
     },
     running: {
-      badge: "bg-violet-100 text-violet-800",
-      border: "border-violet-200 bg-violet-50",
-      icon: <Activity className="h-5 w-5 animate-pulse text-violet-700" />
+      badge: "bg-teal-100 text-teal-800",
+      border: "border-teal-200 bg-teal-50",
+      icon: <Activity className="h-5 w-5 animate-pulse text-teal-700" />
     },
     success: {
       badge: "bg-emerald-100 text-emerald-800",

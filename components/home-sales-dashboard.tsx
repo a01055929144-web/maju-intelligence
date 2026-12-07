@@ -97,8 +97,8 @@ export function HomeSalesDashboard({ companyQuery = "", delivery, profileProgres
       <section aria-labelledby="today-numbers-title">
         <h2 className="mb-3 text-base font-bold text-slate-950" id="today-numbers-title">오늘 숫자</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-        <Link className="rounded-lg bg-violet-700 p-5 text-white shadow-sm transition hover:bg-violet-800" href="/leads?type=permit">
-          <p className="text-sm font-semibold text-violet-100">신규 리드 · 최근 7일</p>
+        <Link className="lead-theme-new rounded-lg bg-[var(--lead-700)] p-5 text-white shadow-sm transition hover:bg-[var(--lead-800)]" href="/leads?type=permit">
+          <p className="text-sm font-semibold text-[var(--lead-100)]">신규 리드 · 최근 7일</p>
           <p className="mt-2 text-3xl font-bold">{summary.leadOverview.newThisWeek}곳</p>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold">새로 들어온 매장 보기 <ArrowRight className="h-3.5 w-3.5" /></span>
         </Link>
