@@ -76,6 +76,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const [pricing, setPricing] = useState<PriceState | null>(null);
   const [documents, setDocuments] = useState<DocumentDraft[]>([]);
   const [documentError, setDocumentError] = useState("");
+  const [documentsReady, setDocumentsReady] = useState(false);
   const [candidates, setCandidates] = useState<Record<string, Candidate>>({});
   const [selected, setSelected] = useState<string[]>([]);
   const [unmatched, setUnmatched] = useState<NewRow[]>([]);
@@ -193,6 +194,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       }
       if (all.some(document => !document.recalculation)) throw new Error("문서 가격 상태를 확인하지 못했습니다.");
       setDocuments(all);
+      setDocumentsReady(true);
     } catch { setDocuments([]); setDocumentError("문서 영향을 조회하지 못했습니다. 다시 불러와 주세요."); }
     return fresh;
   }, [companyId]);
@@ -1260,7 +1262,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       { label: "매입 이력", value: `${historyOnly ? matchedCount : importedLines.length}행` },
       { label: "현재 매입가 바뀜", value: `${changing.length}품목`, note: `인상 ${up} · 인하 ${changing.length - up}`, strong: true },
       { label: "판매가 바뀜", value: saleCount, strong: true },
-      { label: "영향 문서", value: documentError ? "저장 후 확인" : `${affectedDocuments.length}개`, note: documentError ? undefined : `견적서 ${affectedDocuments.length - sheetCount} · 단가표 ${sheetCount}` },
+      { label: "영향 문서", value: documentError ? "저장 후 확인" : !documentsReady ? "확인 중…" : `${affectedDocuments.length}개`, note: documentError || !documentsReady ? undefined : `견적서 ${affectedDocuments.length - sheetCount} · 단가표 ${sheetCount}` },
       { label: "보류 (이력만)", value: `${holdCount}건`, note: holds.map(([name, count]) => `${name} ${count}`).join(" · ") || undefined }
     ];
     const dateRange = reviewDates.length ? reviewDates.length === 1 ? reviewDates[0][0] : `${reviewDates[0][0]} ~ ${reviewDates[reviewDates.length - 1][0]}` : receiptDate;
