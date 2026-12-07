@@ -324,8 +324,6 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
     </div>
   );
 
-  const chip = (on: boolean) => `rounded-full px-2.5 py-1 text-xs font-bold ${on ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600"}`;
-
   return (
     <aside aria-label="보여줄 정보" className="min-w-0 space-y-4 rounded-lg border border-slate-200 bg-white p-4 xl:sticky xl:top-24">
       {confirmDialog}
@@ -344,32 +342,32 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
         <legend className="mb-1 text-xs font-black text-teal-700">품목 표</legend>
         <div className="flex flex-wrap gap-1.5">
           {([["showPrice", "단가"], ["showBrand", "브랜드"], ["showSpec", "규격·단위"]] as const).map(([key, label]) => (
-            <button aria-pressed={content[key]} className={chip(content[key])} disabled={!editable} key={key} onClick={() => onContent({ ...content, [key]: !content[key] })} type="button">{label}</button>
+            <Chip aria-pressed={content[key]} selected={content[key]} disabled={!editable} key={key} onClick={() => onContent({ ...content, [key]: !content[key] })} type="button">{label}</Chip>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
           <span className="w-16">한 줄에</span>
-          {([1, 2, 3] as const).map((n) => <button aria-pressed={display.columns === n} className={chip(display.columns === n)} disabled={!editable} key={n} onClick={() => setDisplay({ columns: n })} type="button">{n}열</button>)}
+          {([1, 2, 3] as const).map((n) => <Chip aria-pressed={display.columns === n} selected={display.columns === n} disabled={!editable} key={n} onClick={() => setDisplay({ columns: n })} type="button">{n}열</Chip>)}
         </div>
         <label className="flex items-center gap-2 text-xs text-slate-600">품목 열 너비
           <input aria-label="품목 열 너비" className="min-w-0 flex-1" disabled={!editable} max="80" min="45" onChange={(event) => setDisplay({ productWidth: Number(event.target.value) })} type="range" value={display.productWidth} />
           <span>{display.productWidth}%</span>
         </label>
         <div className="flex items-center gap-2 text-xs text-slate-600">표시 단가
-          {([false, true] as const).map((included) => <button aria-pressed={display.priceIncludesTax === included} className={chip(display.priceIncludesTax === included)} disabled={!editable} key={String(included)} onClick={() => setDisplay({ priceIncludesTax: included })} type="button">부가세 {included ? "포함" : "별도"}</button>)}
+          {([false, true] as const).map((included) => <Chip aria-pressed={display.priceIncludesTax === included} selected={display.priceIncludesTax === included} disabled={!editable} key={String(included)} onClick={() => setDisplay({ priceIncludesTax: included })} type="button">부가세 {included ? "포함" : "별도"}</Chip>)}
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-600">과세·면세 표시
-          {([false, true] as const).map((shown) => <button aria-pressed={display.showTaxType === shown} className={chip(display.showTaxType === shown)} disabled={!editable} key={String(shown)} onClick={() => setDisplay({ showTaxType: shown })} type="button">{shown ? "표시" : "숨김"}</button>)}
+          {([false, true] as const).map((shown) => <Chip aria-pressed={display.showTaxType === shown} selected={display.showTaxType === shown} disabled={!editable} key={String(shown)} onClick={() => setDisplay({ showTaxType: shown })} type="button">{shown ? "표시" : "숨김"}</Chip>)}
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
           <span className="w-16">형식</span>
-          {([["auto", "자동"], ["table", "표"], ["cards", "카드"]] as const).map(([value, label]) => <button aria-pressed={content.layout === value} className={chip(content.layout === value)} disabled={!editable} key={value} onClick={() => onContent({ ...content, layout: value })} type="button">{label}</button>)}
+          {([["auto", "자동"], ["table", "표"], ["cards", "카드"]] as const).map(([value, label]) => <Chip aria-pressed={content.layout === value} selected={content.layout === value} disabled={!editable} key={value} onClick={() => onContent({ ...content, layout: value })} type="button">{label}</Chip>)}
         </div>
         {templates.length && content.kind === "quote" ? <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
           <span className="w-16">받는 매장</span>
-          {content.customerId ? <><span className="font-semibold text-slate-800">{content.recipient || "연결됨"}</span><button className={chip(false)} disabled={!editable || basisBusy} onClick={() => void pickStore(null)} type="button">연결 풀기</button></>
+          {content.customerId ? <><span className="font-semibold text-slate-800">{content.recipient || "연결됨"}</span><Chip disabled={!editable || basisBusy} onClick={() => void pickStore(null)} type="button">연결 풀기</Chip></>
             : <input aria-label="받는 매장 찾기" className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 px-2 text-xs" disabled={!editable || basisBusy} onChange={(event) => void searchStores(event.target.value)} placeholder="매장 이름으로 찾아 가격 자동 적용" value={storeQuery} />}
-          {storeFound.length ? <ul className="w-full space-y-1" role="listbox">{storeFound.map((c) => <li key={c.id}><button className={chip(false)} disabled={basisBusy} aria-selected={false} onClick={() => void pickStore(c)} role="option" type="button">{c.name}</button></li>)}</ul> : null}
+          {storeFound.length ? <ul className="w-full space-y-1" role="listbox">{storeFound.map((c) => <li key={c.id}><Chip disabled={basisBusy} aria-selected={false} onClick={() => void pickStore(c)} role="option" type="button">{c.name}</Chip></li>)}</ul> : null}
         </div> : null}
         {/* 견적서는 받는 매장이 가격을 정하고, 단가표(받는 매장 없음)만 카탈로그 하나를 고른다. */}
         {templates.length && content.kind === "sheet" ? <label className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
@@ -381,9 +379,9 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
           <span className="w-16">행사·임박</span>
           <span className="text-xs text-slate-500">자동 포함</span>
-          {([[false, "끄기"], [true, "켜기"]] as const).map(([on, label]) => <button aria-pressed={Boolean(display.autoPromos) === on} className={chip(Boolean(display.autoPromos) === on)} disabled={!editable} key={label} onClick={() => setDisplay({ autoPromos: on })} type="button">{label}</button>)}
+          {([[false, "끄기"], [true, "켜기"]] as const).map(([on, label]) => <Chip aria-pressed={Boolean(display.autoPromos) === on} selected={Boolean(display.autoPromos) === on} disabled={!editable} key={label} onClick={() => setDisplay({ autoPromos: on })} type="button">{label}</Chip>)}
           <span className="ml-2 w-12">모양</span>
-          {([["cards", "카드"], ["table", "표"]] as const).map(([value, label]) => <button aria-pressed={display.promoLayout === value} className={chip(display.promoLayout === value)} disabled={!editable} key={value} onClick={() => setDisplay({ promoLayout: value })} type="button">{label}</button>)}
+          {([["cards", "카드"], ["table", "표"]] as const).map(([value, label]) => <Chip aria-pressed={display.promoLayout === value} selected={display.promoLayout === value} disabled={!editable} key={value} onClick={() => setDisplay({ promoLayout: value })} type="button">{label}</Chip>)}
         </div>
       </fieldset>
       <fieldset className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">

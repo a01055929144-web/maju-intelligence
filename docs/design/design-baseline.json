@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 466,
+    "raw-button": 456,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -348,7 +348,7 @@
     },
     "components/pricing-info-panel.tsx": {
       "hex-color": 3,
-      "raw-button": 18
+      "raw-button": 9
     },
     "components/pricing-lead-document-share.tsx": {
       "raw-button": 5
