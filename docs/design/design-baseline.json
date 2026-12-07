@@ -1,10 +1,10 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 505,
-    "raw-table": 40,
+    "raw-button": 504,
     "hex-color": 188,
     "banned-color": 65,
+    "raw-table": 38,
     "small-text": 60,
     "large-radius": 22
   },
@@ -13,8 +13,7 @@
       "raw-button": 1
     },
     "app/admin/companies/workspace.tsx": {
-      "raw-button": 6,
-      "raw-table": 1
+      "raw-button": 6
     },
     "app/admin/login/page.tsx": {
       "hex-color": 1
@@ -192,8 +191,8 @@
       "hex-color": 7
     },
     "components/inventory-workspace.tsx": {
-      "raw-button": 2,
-      "raw-table": 2
+      "raw-button": 1,
+      "raw-table": 1
     },
     "components/kakao-address-map.tsx": {
       "hex-color": 72,
