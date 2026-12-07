@@ -32,8 +32,12 @@ describe("결제 조건 API", () => {
   });
   it("거래처 저장은 로그인한 회사 안에서만 한다", async () => {
     expect((await post({ companyId: "other", action: "assign", customerId: id, id })).status).toBe(200);
-    expect(db.mock.calls[0][0]).toContain("normalized_customers?company_id=eq.mine");
+    expect(db.mock.calls[0][0]).toContain("company_payment_terms?company_id=eq.mine");
+    expect(db.mock.calls[1][0]).toContain("normalized_customers?company_id=eq.mine");
     db.mockResolvedValueOnce([]);
+    expect((await post({ action: "assign", customerId: id, id })).status).toBe(409);
+    expect(db).toHaveBeenCalledTimes(3);
+    db.mockResolvedValueOnce([{ id }]).mockResolvedValueOnce([]);
     expect((await post({ action: "assign", customerId: id, id })).status).toBe(404);
   });
 });
