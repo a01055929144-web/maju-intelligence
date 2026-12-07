@@ -1,8 +1,8 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 507,
-    "raw-table": 44,
+    "raw-button": 505,
+    "raw-table": 42,
     "hex-color": 188,
     "banned-color": 65,
     "small-text": 60,
@@ -169,10 +169,6 @@
     },
     "components/customer-attachment-upload-panel.tsx": {
       "raw-button": 2
-    },
-    "components/customer-contract-prices.tsx": {
-      "raw-button": 2,
-      "raw-table": 1
     },
     "components/customer-items-import-drawer.tsx": {
       "raw-button": 3
@@ -364,9 +360,6 @@
       "banned-color": 49,
       "large-radius": 19,
       "raw-button": 27,
-      "raw-table": 1
-    },
-    "components/pipeline-candidates-table.tsx": {
       "raw-table": 1
     },
     "components/place-link-badges.tsx": {
