@@ -3,12 +3,12 @@ import { cn } from "@/lib/utils";
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "default" | "outline" | "ghost" | "accent" | "danger" | "kakao";
-  size?: "default" | "sm" | "lg" | "icon";
+  size?: "default" | "sm" | "lg" | "touch" | "icon";
 };
 
 const variants = {
   default: "bg-teal-700 text-white shadow-none hover:bg-teal-800",
-  outline: "border border-slate-300/80 bg-white text-slate-800 shadow-none hover:border-slate-400 hover:bg-slate-50",
+  outline: "border border-slate-300/80 bg-white text-slate-800 shadow-none hover:border-slate-400 hover:bg-slate-50 aria-pressed:border-teal-600 aria-pressed:bg-teal-50 aria-pressed:text-teal-800",
   ghost: "text-slate-700 hover:bg-slate-100 hover:text-slate-950",
   accent: "border border-teal-200 bg-teal-50 text-teal-800 shadow-none hover:border-teal-300 hover:bg-teal-100",
   danger: "border border-rose-200 bg-white text-rose-700 shadow-none hover:border-rose-300 hover:bg-rose-50",
@@ -22,6 +22,8 @@ const sizes = {
   default: "h-11 px-4 text-sm sm:h-10",
   sm: "h-11 px-3 text-sm sm:h-9",
   lg: "h-12 min-h-[48px] px-5 text-base",
+  // 점주·기사 화면: 화면 폭·축소와 상관없이 실제 44px(누르기 쉬운 크기)
+  touch: "min-h-[44px] px-4 text-sm",
   icon: "h-11 w-11 sm:h-9 sm:w-9"
 };
 

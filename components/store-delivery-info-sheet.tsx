@@ -71,8 +71,8 @@ export function StoreDeliveryInfoSheet({ companyId, storeAccountId, onClose, onS
         <input aria-label="주소 검색어" className={`${field} min-w-0 flex-1`} onChange={event => setQuery(event.target.value)} placeholder="도로명·지번으로 검색" value={query} />
         <Button disabled={busy || query.trim().length < 2} type="submit">주소 검색</Button>
       </form>
-      {results.length > 0 && <ul className="space-y-2">{results.map(item => <li key={item.selectionProof}><button className="min-h-[44px] w-full rounded border p-3 text-left" type="button"
-        onClick={() => { setBaseAddress(item.address); setSelectionProof(item.selectionProof); setResults([]); }}>{item.address}</button></li>)}</ul>}
+      {results.length > 0 && <ul className="space-y-2">{results.map(item => <li key={item.selectionProof}><Button className="w-full p-3 text-left" size="touch" variant="outline" type="button"
+        onClick={() => { setBaseAddress(item.address); setSelectionProof(item.selectionProof); setResults([]); }}>{item.address}</Button></li>)}</ul>}
       <label className="block text-sm font-medium">배송 주소<input className={`${field} bg-slate-50`} readOnly value={baseAddress} /></label>
       <label className="block text-sm font-medium">상세 주소<input className={field} maxLength={100} onChange={event => setAddressDetail(event.target.value)} value={addressDetail} /></label>
       {required?.profile && <>

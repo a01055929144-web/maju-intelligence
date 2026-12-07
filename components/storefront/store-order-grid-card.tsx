@@ -9,6 +9,7 @@ import { parseEditorNumber } from "@/lib/common-data-table";
 import { Badge } from "../ui/badge";
 import { QuantityStepButton } from "../ui/quantity-step-button";
 import type { OrderTableProduct, OrderTablePreference } from "./store-order-table";
+import { Button } from "@/components/ui/button";
 
 const quantityRule = { min: 0, max: 100000, validate: hasOrderQuantityPrecision };
 
@@ -68,7 +69,7 @@ export function StoreOrderGridCard<T extends OrderTableProduct>({ line, quantity
         {pricesVisible && publicSalesPriceDirection(line.salesPriceDirection) && <Badge className="ml-1">판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}</Badge>}
         <p className="break-words text-sm text-slate-600">{[line.brand, line.spec, line.unit].filter(Boolean).join(" · ")}</p>
       </div>
-      <button aria-label={`${line.name} 즐겨찾기`} aria-pressed={preference?.isFavorite === true} className="min-h-11 min-w-11 shrink-0 rounded border text-lg" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">{preference?.isFavorite ? "★" : "☆"}</button>
+      <Button aria-label={`${line.name} 즐겨찾기`} aria-pressed={preference?.isFavorite === true} className="min-w-11 shrink-0 text-lg" size="touch" variant="outline" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">{preference?.isFavorite ? "★" : "☆"}</Button>
     </div>
     <div className="mt-2 text-sm">
       <strong className="text-base">{!pricesVisible ? "배송일 가격 확인 필요" : line.isMarketPrice ? "시세 · 가격 미정" : price ? formatWon(price.inclusive) : "가격 문의"}</strong>
