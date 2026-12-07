@@ -1,4 +1,4 @@
-export type BlockerTarget = "mapping" | "conflicts" | "relink" | "units" | "suspects";
+export type BlockerTarget = "catalog" | "mapping" | "conflicts" | "relink" | "units" | "suspects";
 export type BlockingReason = { target: BlockerTarget; text: string };
 
 /** ② 열 확인 버튼이 막힌 이유. 파일을 올린 상태에서만 씁니다. */

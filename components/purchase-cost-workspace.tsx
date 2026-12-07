@@ -28,6 +28,7 @@ import { autoSelectCurrentPurchaseIds } from "@/domains/pricing/purchase-upload-
 import { keepValidConflictChoices } from "@/application/pricing/purchase-import-selection";
 import { BlockingReasons } from "@/components/purchase-import/blocking-reasons";
 import { alignBlockers, saveBlockers, type BlockerTarget } from "@/application/pricing/purchase-import-blockers";
+import { holdZeroPriceRows } from "@/application/pricing/purchase-zero-hold";
 import { buildPurchaseTemplateCsv } from "@/application/pricing/purchase-template";
 import { preparePurchaseImport, matchPurchaseImportLines } from "@/application/pricing/import-purchase-file";
 
@@ -378,6 +379,17 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const effectivePriceChangeCount = selected.filter(id => !futurePriceHoldCatalogIds.has(id) && !priceJumpHeldProducts.has(id) && candidates[id]
     && candidates[id].cost !== unique.find(product => product.id === id)?.cost && !historicalPrice(id)).length;
   const zeroSelectedRows = importedLines.filter(line => dateSelectedRows.includes(line.rowNumber) && line.cost <= 0);
+  // 0원은 누르지 않아도 기본 보류(원본 이력은 저장). 다른 자동 보류와 같은 규칙입니다.
+  const [zeroHeldCount, setZeroHeldCount] = useState(0);
+  useEffect(() => {
+    if (!zeroSelectedRows.length) return;
+    const result = holdZeroPriceRows(importedLines, dateSelectedRows);
+    setZeroHeldCount(result.zeroCount);
+    setDateSelectedRows(result.selectedRows);
+    setDateHeldRows(current => Array.from(new Set([...current, ...result.heldRows])));
+    setSelected(current => current.filter(id => result.productIds.has(id)));
+  }, [zeroSelectedRows.length, importedLines, dateSelectedRows]);
+  useEffect(() => { if (!importedLines.length) setZeroHeldCount(0); }, [importedLines.length]);
   const invalidSelectedPrices = selected.filter(id => candidates[id] && candidates[id].cost <= 0);
   const undatedTargets = useMemo(() => {
     const latest = new Map<string, string>();
@@ -537,7 +549,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         group.candidates.filter(line => String(line.rowNumber) === conflictChoices[group.key]))]
         .sort((a, b) => (b.purchaseDate || "").localeCompare(a.purchaseDate || ""));
       setDateSelectedRows(merged.map(line => line.rowNumber)); setDateHeldRows(held.map(group => group.candidates[0].rowNumber)); setDatePartial(""); setDateMappedIds([]); setDateCreatedCount(0); setReplaceUndatedCurrent(false);
-      setHeldCount(held.length); setFileHasDates(importPreview.hasDates); setFileHadConflicts(importPreview.conflicts.length > 0); setSaveReview(false);
+      setHeldCount(held.length); setFileHasDates(importPreview.hasDates); setFileHadConflicts(importPreview.conflicts.length > 0); setSaveReview(false); setZeroHeldCount(0);
       setExcludedImportRows(0);
       const target = (line: PurchaseImportLine) => matchedRows.get(line.rowNumber)?.id || `${line.code || line.lineKey}|${line.supplier}`;
       const latest = new Map<string, string>();
@@ -1062,6 +1074,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const saveReasons = !sheet && (importedLines.length || unmatched.length || selected.length)
     ? saveBlockers({ relinkRows: unitRelinkBlockedRows, missingUnits: usesDateBatch ? 0 : missingTotal, suspects: suspectCount }) : [];
   function goToBlocker(target: BlockerTarget) {
+    if (target === "catalog") { void reloadCatalog(); return; }
     if (target === "units") openFilter("unit");
     if (target === "suspects") openFilter("suspect");
     const selector = { mapping: "#purchase-mapping select", conflicts: '[aria-label="상이 단가 선택"] button[aria-pressed]', relink: "#purchase-relink", units: "#purchase-view-tabs button", suspects: "#purchase-view-tabs button" }[target];
@@ -1096,6 +1109,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         <button className="maju-button-secondary h-9 px-2.5 text-xs" onClick={exportTemplate} type="button">엑셀 양식</button><span className="text-xs text-slate-500">일자는 YYYY-MM-DD · 수량은 숫자 · 단가는 부가세 별도</span>
       </div>
       {importedLines.length ? <p className="text-xs font-semibold text-slate-700" id="purchase-save-counts">저장 {saveCount}건{usesDateBatch ? ` · 현재가 후보 ${effectivePriceChangeCount}품목 · 전체 이력 ${importedLines.length}행` : ""}</p> : null}
+      <BlockingReasons lead="올리고 저장하려면" onGo={goToBlocker} reasons={!catalogReady && error ? [{ target: "catalog", text: "상품 목록 다시 불러오기" }] : []} />
       <BlockingReasons lead="열 확인하려면" onGo={goToBlocker} reasons={alignReasons} />
       <BlockingReasons lead="저장하려면" onGo={goToBlocker} reasons={saveReasons} />
       <p className="text-xs font-semibold text-slate-500">{sheet ? "② 표 맨 위에서 열마다 항목을 확인하고 '열 확인하고 상품 연결'을 누르세요." : missingTotal && !usesDateBatch ? `새 상품 ${missingTotal}개에 단위가 비어 있습니다. 단위를 채운 뒤 저장할 수 있습니다.` : unmatched.length || selected.length ? "③ 확인했으면 저장하세요. 새 상품은 상품관리에 등록되고 매입 이력이 쌓입니다." : "같은 품목은 이름·규격으로 맞춰 새로 만들지 않습니다. 저장한 매입은 '매입 이력' 탭에서 날짜별로 볼 수 있습니다."}</p>
@@ -1172,15 +1186,8 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         <ul className="space-y-2">{priceJumpReviews.map(line => <li className="flex flex-wrap items-center gap-2" key={line.rowNumber}><span className="mr-auto">원본 {line.rowNumber}행 · {line.rawName} · {money(line.previous)} → {money(line.cost)} ({line.ratio >= 1 ? `${line.ratio.toFixed(1)}배` : `${Math.round((line.ratio - 1) * 100)}%`})</span><button className="maju-button-secondary min-h-[44px]" onClick={() => setPriceJumpHeldRows(current => current.filter(row => row !== line.rowNumber))} type="button">맞음</button></li>)}</ul>
       </section> : null}
       {matchingUnitGroups.length ? <div className="flex flex-wrap items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900" role="status"><span>매입처·품목·단위가 같은 묶음 {matchingUnitGroups.length}개 · 확인 {matchingUnitGroups.filter(group => confirmedUnitGroups.includes(group.key)).length}개 · 미확인 {matchingUnitGroups.filter(group => !confirmedUnitGroups.includes(group.key)).length}개</span><button className="maju-button-secondary min-h-[44px]" disabled={matchingUnitGroups.every(group => confirmedUnitGroups.includes(group.key))} onClick={() => setConfirmedUnitGroups(matchingUnitGroups.map(group => group.key))} type="button">단위 같음 — 한 번에 확인</button><small>서버가 저장 때 단위를 다시 검사합니다. 다른 단위는 환산 확인 전까지 현재가를 보류합니다.</small></div> : null}
-      {zeroSelectedRows.length ? <div className="flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert"><span>0원 확인 · 현재 매입가 후보 {zeroSelectedRows.length}행은 저장할 수 없습니다.</span><button className="maju-button-secondary min-h-[44px]" onClick={() => {
-        const zeroGroups = new Set(zeroSelectedRows.map(line => `${line.productId}|${line.purchaseDate}`));
-        const held = importedLines.filter(line => zeroGroups.has(`${line.productId}|${line.purchaseDate}`));
-        const blockedRows = new Set(held.map(line => line.rowNumber));
-        setDateSelectedRows(current => current.filter(row => !blockedRows.has(row)));
-        setDateHeldRows(current => Array.from(new Set([...current, ...held.filter((line, index) => held.findIndex(other => other.productId === line.productId && other.purchaseDate === line.purchaseDate) === index).map(line => line.rowNumber)])));
-        const remaining = importedLines.filter(line => dateSelectedRows.includes(line.rowNumber) && !blockedRows.has(line.rowNumber));
-        setSelected(current => current.filter(id => remaining.some(line => line.productId === id)));
-      }} type="button">0원 후보 가격 반영 보류 · 이력만 저장</button></div> : null}
+      {zeroHeldCount ? <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900" role="status"><span>0원 {zeroHeldCount}행은 기본 보류했습니다 · 이력만 저장하고 현재 매입가는 그대로 둡니다.</span><button className="maju-button-secondary min-h-[44px]" onClick={() => setZeroHeldCount(0)} type="button">반영하지 않음 확인</button></div> : null}
+      {usesDateBatch && replaceUndatedCurrent && undatedTargets.length ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900" role="status">기준일 없는 기존가 자동 교체 {undatedTargets.length}품목 · 저장하면 이번 적용일 가격으로 바뀝니다.</p> : null}
       {futurePriceHoldProducts.size ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900" role="status">미래 적용일 현재가 보류 {futurePriceHoldProducts.size}품목 · 원본 이력은 저장하지만 적용일이 오기 전에는 현재 매입가를 바꾸지 않습니다.</p> : null}
       {priceChoiceReview.length ? <section aria-label="현재 매입가 선택 결과" className="space-y-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-950">
         <p className="font-semibold">현재 매입가 후보 {priceChoiceReview.length}그룹 · 원본 행은 모두 이력에 저장합니다.</p>

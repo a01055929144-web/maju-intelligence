@@ -875,11 +875,14 @@ for (const width of [1280, 390]) test(`empty catalog, failed retry and forbidden
   const retry = alert.getByRole("button", { name: "목록 새로고침", exact: true });
   expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await retry.click(); await expect(alert).toBeVisible();
+  const blocked = page.getByRole("button", { name: "상품 목록 다시 불러오기", exact: true });
+  await expect(blocked).toBeVisible();
   status = 403; await retry.click();
   await expect(page.getByRole("alert").filter({ hasText: "관리자에게 권한을 확인한 뒤 다시 시도" })).toBeVisible();
   await expect(page.getByRole("button", { name: "③ 저장 (0건)", exact: true })).toBeDisabled();
   status = 200; await page.getByRole("button", { name: "목록 새로고침", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: /조회 실패|관리자에게 권한/ })).toHaveCount(0);
+  await expect(blocked).toHaveCount(0);
   await expect(page.getByText("상품이 없습니다. 엑셀을 올리거나 상품관리에서 상품을 등록해 주세요.", { exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]); expect(dateWrites).toEqual([]); expect(writes).toEqual([]); expect(receipts).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -1156,5 +1159,19 @@ test("blocked buttons say why in text and jump to the fix at 390px", async ({ pa
   await expect(choices.getByRole("button", { name: /^원본 2행/ })).toBeFocused();
   await choices.getByRole("button", { name: /^원본 3행/ }).click();
   await expect(reasons).toHaveCount(0);
+});
+
+test("zero-price rows are held by default and kept as history at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const { dateWrites } = await purchaseUpload(page);
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-11-07,0\n");
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  const notice = page.getByRole("status").filter({ hasText: "0원 1행은 기본 보류했습니다" });
+  await notice.getByRole("button", { name: "반영하지 않음 확인", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await page.getByRole("button", { name: "③ 저장 전 확인", exact: true }).click();
+  await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  await expect.poll(() => dateWrites.length).toBe(1);
+  expect(dateWrites[0].rows.map(row => [row.unitPrice, row.priceSelected])).toEqual([[0, false]]);
 });
 
