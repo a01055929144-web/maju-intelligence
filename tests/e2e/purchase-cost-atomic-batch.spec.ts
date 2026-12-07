@@ -1131,3 +1131,17 @@ for (const width of [1440, 390]) test(`same-day price choice survives save-mode 
   await page.getByRole("checkbox", { name: "3행 제외" }).check();
   await expect(preview).toContainText("1개 선택이 바뀌었어요");
 });
+
+test("dropped-choice notice clears once the price is chosen again at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await purchaseUpload(page, { historyOnlyDefault: true });
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,단가\nERP-1,합성 상품,1kg,봉,150\nERP-1,합성 상품,1kg,봉,220\nERP-1,합성 상품,1kg,봉,230\n");
+  const preview = page.getByRole("region", { name: "업로드 적용일과 단가 확인" });
+  await page.getByRole("radio", { name: "현재 매입가 변경", exact: true }).check();
+  const choices = page.getByRole("region", { name: "상이 단가 선택", exact: true });
+  await choices.getByRole("button", { name: /^원본 3행/ }).click();
+  await page.getByRole("checkbox", { name: "3행 제외" }).check();
+  await expect(preview).toContainText("1개 선택이 바뀌었어요");
+  await choices.getByRole("button", { name: /^원본 4행/ }).click();
+  await expect(preview).not.toContainText("선택이 바뀌었어요");
+});

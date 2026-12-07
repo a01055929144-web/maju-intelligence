@@ -255,7 +255,8 @@ for (const width of [1440, 390]) {
       await page.getByRole("button", { name: "② 열 확인하고 상품 연결" }).click();
       await expect.poll(async () => (await page.locator('[role="status"],[role="alert"]').allTextContents()).join(" | ")).toContain("변경 후보 1개");
       expect(saved).toHaveLength(0);
-      await page.getByRole("button", { name: "③ 저장 (1건)" }).click();
+      await expect(page.locator("#purchase-save-counts")).toContainText("저장 1건");
+      await page.getByRole("button", { name: "③ 저장 전 확인" }).click();
       const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
       await expect(review.getByRole("region", { name: "저장 요약", exact: true })).toContainText("현재 매입가 바뀜 1품목");
       await expect(review.getByRole("checkbox", { name: /확인했습니다/ })).toHaveCount(0);

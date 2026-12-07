@@ -292,9 +292,15 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
     const kept = keepValidConflictChoices(conflictChoices, importPreview.conflicts);
     const dropped = Object.keys(conflictChoices).length - Object.keys(kept).length;
     if (!dropped) return;
-    setConflictChoices(kept); setDroppedChoices(dropped);
+    setConflictChoices(kept); setDroppedChoices(count => count + dropped);
   }, [importPreview, conflictChoices]);
   const unresolvedConflicts = importPreview?.conflicts.filter(group => !conflictChoices[group.key]).length || 0;
+  // 다시 다 고르면(정리 필요가 1개 이상 → 0개) 안내를 지웁니다.
+  const previousUnresolved = useRef(0);
+  useEffect(() => {
+    if (previousUnresolved.current && !unresolvedConflicts) setDroppedChoices(0);
+    previousUnresolved.current = unresolvedConflicts;
+  }, [unresolvedConflicts]);
   const reviewDates = Array.from(importedLines.reduce((dates, line) => {
     const date = line.purchaseDate || receiptDate;
     dates.set(date, (dates.get(date) || 0) + 1);
