@@ -43,7 +43,7 @@ export function DistributorImportSave({ companyId, fileName, sheetName, table, h
   }
 
   if (!enabled) return null;
-  return <div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4">
+  return <div className="space-y-3 rounded-lg border border-teal-200 bg-teal-50/40 p-4">
     <h3 className="font-black">유통사로 저장</h3>
     <p className="text-sm text-slate-700">저장할 행 {formatNumber(toSave.length)}개 · 오류 {formatNumber(parsed.errors.length)}줄(상호 없음, 저장 안 함) · 중복 의심 {formatNumber(groups.length)}묶음. 상태는 영업 단계로 바뀌어 저장됩니다(계약완료→계약 등).</p>
     {groups.length ? <div className="space-y-2" aria-label="중복 의심 묶음">{groups.slice(0, 50).map((g) => <fieldset className="rounded border bg-white p-2 text-sm" key={g[0]}><legend className="px-1 text-xs font-bold text-amber-800">같은 상호·번호</legend>{g.map((i) => <label className="flex min-h-[44px] items-center gap-2" key={i}><input checked={!skip.has(i)} onChange={(e) => setSkip((prev) => { const next = new Set(prev); if (e.target.checked) next.delete(i); else next.add(i); return next; })} type="checkbox" />{parsed.rows[i].name} · {parsed.rows[i].phone || "번호 없음"} · {parsed.rows[i].region}</label>)}</fieldset>)}{groups.length > 50 ? <p className="text-xs text-slate-500">앞 50묶음만 보입니다. 나머지는 첫 줄만 저장합니다.</p> : null}</div> : null}
@@ -87,7 +87,7 @@ export function DistributorImportHistory({ companyId, refreshKey, onChanged }: {
     if (result.ok) onChanged();
   }
   if (!batches.length && !message) return null;
-  return <section aria-label="이전 가져오기 되돌리기" className="rounded-xl border bg-white p-3 text-sm">
+  return <section aria-label="이전 가져오기 되돌리기" className="rounded-lg border bg-white p-3 text-sm">
     <h3 className="font-black">이전 가져오기 되돌리기 ({batches.length})</h3>
     {message ? <p className={`mt-1 text-sm font-bold ${message.ok ? "text-teal-800" : "text-rose-700"}`} role={message.ok ? "status" : "alert"}>{message.text}</p> : null}
     <ul className="mt-2 divide-y">{batches.map((b) => <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={b.id}>

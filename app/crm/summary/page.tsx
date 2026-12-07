@@ -109,7 +109,7 @@ function businessStatusToneClassName(status: string | undefined) {
 
 function gradeClassName(grade: string) {
   if (grade === "A") return "bg-emerald-100 text-emerald-800";
-  if (grade === "B") return "bg-blue-100 text-blue-800";
+  if (grade === "B") return "bg-teal-100 text-teal-800";
   return "bg-slate-100 text-slate-700";
 }
 
@@ -662,9 +662,9 @@ export default function CrmSummaryPage() {
                     </span>
                     <span className="mt-0.5 flex items-center gap-1">
                       <Badge className={`px-1.5 py-0 text-xs ${gradeClassName(customer.grade)}`}>{customer.grade}</Badge>
-                      {customer.address ? <span className="truncate text-[11px] font-bold text-slate-400">{customer.address}</span> : null}
+                      {customer.address ? <span className="truncate text-xs font-bold text-slate-400">{customer.address}</span> : null}
                     </span>
-                    <span className={`mt-1 block text-[11px] font-black ${primaryAction.filter === "all" ? "text-teal-700" : "text-amber-700"}`}>
+                    <span className={`mt-1 block text-xs font-black ${primaryAction.filter === "all" ? "text-teal-700" : "text-amber-700"}`}>
                       다음 · {primaryAction.label}
                     </span>
                   </span>
@@ -753,7 +753,7 @@ export default function CrmSummaryPage() {
                     <MobileCustomerField label="사업자번호" value={customer.businessNumber ? formatBusinessRegistrationNumber(customer.businessNumber) : "미등록"} />
                     <MobileCustomerField label="메모" value={summaryEntry?.latestMemo || "메모 없음"} />
                   </span>
-                  <span className="flex items-center gap-2 border-t border-slate-100 pt-3 text-[11px] font-black">
+                  <span className="flex items-center gap-2 border-t border-slate-100 pt-3 text-xs font-black">
                     <span className={customer.businessLicenseFileUrl ? "text-emerald-700" : "text-slate-400"}>사업자등록증 {customer.businessLicenseFileUrl ? "등록" : "미등록"}</span>
                     <span className="text-slate-300">·</span>
                     <span className={summaryEntry?.loadingPositionPhotoUrl ? "text-teal-700" : "text-slate-400"}>적재위치 {summaryEntry?.loadingPositionPhotoUrl ? "등록" : "미등록"}</span>
@@ -799,7 +799,7 @@ function MiniLedgerMetric({ label, tone, value }: { label: string; tone: "ready"
 
   return (
     <div className={`maju-stat-card min-w-32 px-4 py-3 ${toneClassName}`}>
-      <p className="text-[11px] font-black opacity-70">{label}</p>
+      <p className="text-xs font-black opacity-70">{label}</p>
       <p className="mt-1 text-xl font-black leading-none">{value}</p>
     </div>
   );
@@ -816,7 +816,7 @@ function MobileCustomerField({ label, value }: { label: string; value: string })
 
 function SummaryCard({ label, value, helper, tone = "slate" }: { helper: string; label: string; tone?: "slate" | "primary" | "emerald" | "blue" | "violet"; value: string }) {
   const toneClassName = {
-    blue: "text-blue-700",
+    blue: "text-teal-700",
     emerald: "text-emerald-700",
     primary: "text-teal-800",
     slate: "text-slate-950",

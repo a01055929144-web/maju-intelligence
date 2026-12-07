@@ -39,7 +39,7 @@ export default async function AdminMapPage({ searchParams }: { searchParams: Pro
         <section className="mx-auto max-w-7xl px-4 py-6">
           <Card className="border-violet-200 bg-white shadow-none">
             <CardContent className="flex flex-col items-start gap-3 p-6 sm:flex-row sm:items-center">
-              <span className="rounded-xl bg-violet-100 p-3 text-violet-700"><ShieldCheck className="h-6 w-6" /></span>
+              <span className="rounded-lg bg-violet-100 p-3 text-violet-700"><ShieldCheck className="h-6 w-6" /></span>
               <div><h2 className="font-bold text-slate-950">서버 검증 전 비활성화</h2><p className="mt-1 text-sm leading-6 text-slate-600">회사별 집계와 관리자 권한 검증이 완료된 환경에서만 이 화면을 켭니다. 현재는 개별 매장 위치를 포함한 어떤 지도 데이터도 조회하지 않습니다.</p></div>
             </CardContent>
           </Card>
@@ -84,7 +84,7 @@ export default async function AdminMapPage({ searchParams }: { searchParams: Pro
     <main className="min-h-screen maju-app-bg">
       <AdminPageHeader active="map" badge="Admin Map" session={session} subtitle="개별 매장 위치 없이 회사별 구 단위 집계만 확인합니다" title="지도·현황" />
       <section className="mx-auto max-w-7xl space-y-4 px-4 py-4">
-        <form className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4" method="get">
+        <form className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4" method="get">
           <FilterSelect label="고객사 구분" name="businessType" value={businessType}><option value="">전체 구분</option>{businessTypes.map((item) => <option key={item} value={item}>{item}</option>)}</FilterSelect>
           <FilterSelect label="고객사" name="companyId" value={params.companyId || ""}><option value="">전체 고객사</option>{matchingCompanies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}</FilterSelect>
           <FilterSelect label="시도" name="province" value={province}>{KOREAN_PROVINCES.map((item) => <option key={item} value={item}>{item}</option>)}</FilterSelect>
@@ -94,7 +94,7 @@ export default async function AdminMapPage({ searchParams }: { searchParams: Pro
         </form>
 
         <nav aria-label="지도 보기" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {(Object.keys(viewLabels) as AdminMapView[]).map((item) => <Link className={`rounded-xl border px-3 py-3 text-center text-sm font-bold ${item === view ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-violet-300"}`} href={mapHref({ ...preserved, view: item })} key={item}>{viewLabels[item]}</Link>)}
+          {(Object.keys(viewLabels) as AdminMapView[]).map((item) => <Link className={`rounded-lg border px-3 py-3 text-center text-sm font-bold ${item === view ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-violet-300"}`} href={mapHref({ ...preserved, view: item })} key={item}>{viewLabels[item]}</Link>)}
         </nav>
 
         <div className="grid gap-3 sm:grid-cols-3">

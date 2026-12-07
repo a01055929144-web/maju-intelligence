@@ -408,7 +408,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
           </div>
           {!todayIsSelected ? (
             <button
-              className="maju-button-secondary mt-2 h-8 w-full text-[11px]"
+              className="maju-button-secondary mt-2 h-8 w-full text-xs"
               onClick={() => {
                 setSelectedDate(todayKey());
                 setCursor(() => {
@@ -448,7 +448,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5" aria-label="운행 기록 상태 필터">
                 {HISTORY_RECORD_FILTERS.map((filter) => (
-                  <button className={`rounded-full px-3 py-1.5 text-[11px] font-black ring-1 ring-inset ${recordFilter === filter.value ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-100"}`} key={filter.value} onClick={() => setRecordFilter(filter.value)} type="button">{filter.label}</button>
+                  <button className={`rounded-full px-3 py-1.5 text-xs font-black ring-1 ring-inset ${recordFilter === filter.value ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-100"}`} key={filter.value} onClick={() => setRecordFilter(filter.value)} type="button">{filter.label}</button>
                 ))}
               </div>
             </div>
@@ -481,7 +481,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
                   <div className="flex flex-wrap gap-1.5">
                     {history.drivers.map((driver) => (
                       <button
-                        className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-black transition ${
+                        className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black transition ${
                           driver.driverName === activeDriverName
                             ? "bg-teal-700 text-white shadow-[0_6px_14px_rgba(15,118,110,0.16)]"
                             : "bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100"
@@ -501,7 +501,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
                 {activeDriver ? (
                   <>
                     <div className="mt-3 flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-black text-slate-700">{activeDriver.driverName}</p>
+                      <p className="text-xs font-black text-slate-700">{activeDriver.driverName}</p>
                       <Badge
                         className={
                           activeDriver.planMatchedThatDay
@@ -538,7 +538,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
                         <div className="mt-2 space-y-1">
                           {pendingPlannedStores.filter((store) => recordFilter !== "redelivery" || history.followUps?.some((item) => item.customerId === store.id && item.status === "redelivery")).map((store) => (
                             <div className="rounded-md bg-white px-2.5 py-2 ring-1 ring-inset ring-slate-100" key={store.id}>
-                              <button className="flex w-full items-center justify-between text-left text-[11px] font-black text-slate-800" onClick={() => onOpenStore(store.id)} type="button">
+                              <button className="flex w-full items-center justify-between text-left text-xs font-black text-slate-800" onClick={() => onOpenStore(store.id)} type="button">
                                 <span className="truncate">{store.name}</span><span className={todayIsSelected ? "text-amber-700" : "text-rose-700"}>{todayIsSelected ? "대기" : "미완료"}</span>
                               </button>
                               {!todayIsSelected ? (
@@ -592,7 +592,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
                             {activeDriver.completions.map((completion) => (
                               <div className="rounded-md border border-slate-100 bg-slate-50 px-2 py-1.5" key={completion.id}>
                                 <div className="flex items-center justify-between gap-2">
-                                  <p className="min-w-0 truncate text-[11px] font-black text-slate-900">
+                                  <p className="min-w-0 truncate text-xs font-black text-slate-900">
                                     {completion.actualOrder}. {completion.customerName}
                                   </p>
                                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-black ring-1 ring-inset ${getCompletionOrderClass(completion)}`}>
@@ -617,7 +617,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
                             ))}
                           </div>
                         ) : (
-                          <p className="rounded-md bg-slate-50 p-3 text-[11px] font-bold text-slate-500">이 담당자의 완료 기록이 없습니다.</p>
+                          <p className="rounded-md bg-slate-50 p-3 text-xs font-bold text-slate-500">이 담당자의 완료 기록이 없습니다.</p>
                         )}
                       </div>
                     </div> : null}
@@ -633,7 +633,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
                     <div className="max-h-40 overflow-auto p-2">
                       {history.unassignedCompletions.map((completion) => (
                         <div className="flex items-center justify-between gap-2 rounded-md border border-slate-100 bg-slate-50 px-2 py-1.5" key={completion.id}>
-                          <p className="min-w-0 truncate text-[11px] font-bold text-slate-700">{completion.customerName}</p>
+                          <p className="min-w-0 truncate text-xs font-bold text-slate-700">{completion.customerName}</p>
                           <button
                             className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100 transition hover:bg-teal-50"
                             onClick={() => onOpenStore(completion.customerId)}

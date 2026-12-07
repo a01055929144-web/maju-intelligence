@@ -51,9 +51,9 @@ export function LeadDmTemplateSettings({ companyId }: { companyId?: string }) {
     } catch (e) { setNotice({ ok: false, text: e instanceof Error ? e.message : "저장하지 못했습니다." }); }
     finally { setBusy(false); }
   }
-  if (!data) return <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">{notice?.text || "영업 문구를 불러오는 중…"}</section>;
+  if (!data) return <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-500">{notice?.text || "영업 문구를 불러오는 중…"}</section>;
   const preview = (body: string) => renderLeadDm(body, { ...SAMPLE, ...data.context, target: tab });
-  return <section aria-label="영업 문구" className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+  return <section aria-label="영업 문구" className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
     <div><h2 className="text-base font-black">영업 문구</h2>
       <p className="text-xs text-slate-500">리드 상세의 문구 기본값입니다. 리드마다 이번에만 고쳐서 보낼 수 있습니다. 값이 없는 변수가 든 줄은 자동으로 빠집니다.</p></div>
     {data.distributorEnabled ? <div className="flex gap-1" role="tablist">

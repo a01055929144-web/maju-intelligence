@@ -63,7 +63,7 @@ export function MapSearchResultsPanel(props: Props) {
         onMouseLeave={() => props.onHover?.(null)}
       >
         <div className="flex min-w-0 items-center gap-2">
-          {row.pin ? <span aria-label={`지도 번호 ${row.pin}`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 px-1 text-[11px] font-black text-white">{row.pin}</span> : null}
+          {row.pin ? <span aria-label={`지도 번호 ${row.pin}`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 px-1 text-xs font-black text-white">{row.pin}</span> : null}
           {selectable ? <input aria-label={`${row.name} 선택`} checked={selectedIds.has(row.id)} className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-teal-600" onChange={() => props.onToggle(row.id)} type="checkbox" /> : null}
           <div className="min-w-0">
             {props.onFocusRow ? <button
@@ -73,7 +73,7 @@ export function MapSearchResultsPanel(props: Props) {
               type="button"
             >{row.name}</button> : <p className="truncate text-sm font-semibold text-slate-950">{row.name}</p>}
             <p className="mt-0.5 truncate text-xs font-bold text-slate-500">{[row.address || "주소 정보 없음", row.industry].filter(Boolean).join(" · ")}</p>
-            <span className="mt-0.5 inline-block rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{row.chip}</span>
+            <span className="mt-0.5 inline-block rounded-full bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-600">{row.chip}</span>
           </div>
         </div>
         <button className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs" onClick={() => onAction(row.id)} type="button">{action}</button>

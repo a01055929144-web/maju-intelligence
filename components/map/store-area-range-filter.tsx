@@ -63,7 +63,7 @@ export function StoreAreaRangeFilter({ value, onChange, knownCount, unit, onUnit
         <input aria-label="최소 면적" className={thumb} max={4} min={0} onChange={(event) => commit(Math.min(Number(event.target.value), hi - 1), hi)} step={1} type="range" value={lo} />
         <input aria-label="최대 면적" className={thumb} max={5} min={1} onChange={(event) => commit(lo, Math.max(Number(event.target.value), lo + 1))} step={1} type="range" value={hi} />
       </div>
-      <div className="grid grid-cols-6 text-center text-[11px] font-semibold text-slate-500">{TICKS[unit].map((tick) => <span key={tick}>{tick}</span>)}</div>
+      <div className="grid grid-cols-6 text-center text-xs font-semibold text-slate-500">{TICKS[unit].map((tick) => <span key={tick}>{tick}</span>)}</div>
       {knownCount !== undefined ? <p className="text-xs text-slate-400">면적 정보 있는 매장 {knownCount.toLocaleString()}곳 중</p> : null}
     </div>
   );

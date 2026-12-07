@@ -180,7 +180,7 @@ export function RouteUnitManagementPanel({
         </div>
 
         <div className="grid gap-4 border-t border-slate-200 bg-slate-50/70 p-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
             <h3 className="flex items-center gap-2 text-sm font-black text-slate-900"><Users className="h-4 w-4" />배송 담당 직원</h3>
             <div className="mt-3 space-y-2">{initialStaff.map((staff) => {
               const unit = routeUnits.find((item) => item.defaultDriverStaffMemberId === staff.id && item.isActive);
@@ -188,7 +188,7 @@ export function RouteUnitManagementPanel({
             })}{!initialStaff.length ? <EmptyState message="등록된 직원이 없습니다." description="직원 관리에서 배송 담당 직원을 먼저 초대하세요." /> : null}</div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
             <h3 className="flex items-center gap-2 text-sm font-black text-slate-900"><Truck className="h-4 w-4" />차량 · 번호판</h3>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">{vehicles.map((vehicle) => <div className="rounded-lg border border-slate-100 p-3" key={vehicle.id}><strong className="text-slate-950">{vehicle.plateNumber}</strong><p className="mt-1 text-sm text-slate-600">{vehicle.name} · {fuelLabels[vehicle.fuelType]}</p><p className="mt-1 text-xs font-bold text-teal-700">{assignedUnitByVehicleId.get(vehicle.id) || "호차 미배정"}</p></div>)}</div>
             {canManage ? <div className="mt-4 grid min-w-0 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-2">
@@ -219,7 +219,7 @@ export function RouteUnitManagementPanel({
       <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(420px,1.1fr)]">
         <div className="space-y-2">
           {routeUnits.length ? routeUnits.map((unit) => (
-            <button className={`w-full rounded-xl border p-4 text-left transition ${draft.id === unit.id ? "border-teal-400 bg-teal-50" : "border-slate-200 bg-white hover:border-slate-300"}`} key={unit.id} onClick={() => open(unit)} type="button">
+            <button className={`w-full rounded-lg border p-4 text-left transition ${draft.id === unit.id ? "border-teal-400 bg-teal-50" : "border-slate-200 bg-white hover:border-slate-300"}`} key={unit.id} onClick={() => open(unit)} type="button">
               <div className="flex items-center justify-between gap-3">
                 <strong className="text-slate-950">{unit.name}</strong>
                 <span className={`text-xs font-black ${unit.isActive ? "text-emerald-700" : "text-slate-400"}`}>{unit.isActive ? "활성" : "비활성"}</span>
@@ -230,7 +230,7 @@ export function RouteUnitManagementPanel({
           )) : <EmptyState message="등록된 호차가 없습니다." description="새 호차를 눌러 권역과 차량을 연결하세요." />}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-bold text-slate-700">권역
               <select className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5" disabled={!canManage} onChange={(event) => setDraft({ ...draft, territoryId: event.target.value })} value={draft.territoryId}>
