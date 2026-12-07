@@ -88,7 +88,7 @@ export function StoreDeliveryInfoSheet({ companyId, storeAccountId, onClose, onS
         </>}
       </>}
       {missing.length > 0 && <p aria-live="polite" className="text-sm text-amber-800" data-testid="delivery-info-missing">빠진 항목: {missing.join(", ")}</p>}
-      {message && <p className="text-sm text-red-700" role="status">{message}</p>}
+      {message && <p className="text-sm text-rose-700" role="status">{message}</p>}
       {loadFailed && <Button className="min-h-[44px] w-full" onClick={() => setLoadAttempt(value => value + 1)} type="button" variant="outline">다시 시도</Button>}
       <Button className="min-h-[48px] w-full" disabled={busy || missing.length > 0} onClick={() => void save()} type="button">{busy ? "저장 중" : "배송 정보 저장"}</Button>
     </div>

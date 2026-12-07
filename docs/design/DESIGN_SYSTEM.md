@@ -23,7 +23,7 @@
 | 주색 옅게 | `teal-50` 배경 · `teal-200` 테두리 · `teal-800` 글자 | 선택된 줄·칩, 강조 버튼(`accent`) |
 
 - 파랑(`blue-*`)·보라·인디고·초록을 **주 버튼 색으로 쓰지 않는다.** 검정 버튼(`slate-900`) 금지.
-- 예외 둘만 허용: ① MAJU 관리자 왼쪽 메뉴 보라(`AppSidebar variant="admin"`) ② 리드 화면 색 테마(`lead-theme-*`, 기존). 새 테마 추가 금지.
+- 예외 셋만 허용: ① MAJU 관리자 왼쪽 메뉴 보라(`AppSidebar variant="admin"`·로고) ② 리드 화면 색 테마(`lead-theme-*`, 기존) ③ **카카오 로그인·공유 버튼 노랑**(카카오 규정색) — tailwind `bg-kakao`·`text-kakao-ink`, 버튼은 `<Button variant="kakao">`. 새 테마 추가 금지.
 
 ### 1-2. 바탕·글자 (회색은 slate 하나)
 

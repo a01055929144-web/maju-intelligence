@@ -42,7 +42,7 @@ export function StoreNotificationSettings() {
   if (!items && !error) return <LoadingState label="매장 알림을 불러오는 중입니다." />;
   if (!items) return <ErrorState message={error} onRetry={load} />;
   const counts = Object.fromEntries(["new_store", "store_review_required", "store_profile_changed", "delivery_quantity_difference"].map(type => [type, items.filter(item => item.notificationType === type && !item.processedAt).length]));
-  return <section className="space-y-3 rounded-xl border bg-slate-50 p-3" aria-label="회사 알림"><div className="flex flex-wrap items-center gap-2"><h2 className="font-bold">회사 알림</h2>
+  return <section className="space-y-3 rounded-lg border bg-slate-50 p-3" aria-label="회사 알림"><div className="flex flex-wrap items-center gap-2"><h2 className="font-bold">회사 알림</h2>
     <span className="rounded-full bg-white px-2 py-1 text-xs font-bold">새 주문 {newOrderCount === null ? "조회 실패" : newOrderCount > 99 ? "99+" : newOrderCount}</span><span className="rounded-full bg-white px-2 py-1 text-xs font-bold">새 매장 {counts.new_store + counts.store_review_required}</span><span className="rounded-full bg-white px-2 py-1 text-xs font-bold">정보 변경 {counts.store_profile_changed}</span><span className="rounded-full bg-white px-2 py-1 text-xs font-bold">수량 차이 {counts.delivery_quantity_difference}</span></div>
     {error ? <Notice kind="error">{error}<Button className="ml-2 min-h-11" onClick={() => void load()} size="sm" variant="outline">다시 시도</Button></Notice> : null}
     {newOrders ? <div aria-label="새 주문 목록" role="region"><p className="maju-muted-label">주문 관리에서 확인하면 새 주문 목록에서 빠집니다. 최근 5건까지 표시합니다.</p>
