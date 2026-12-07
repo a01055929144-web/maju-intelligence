@@ -1176,7 +1176,6 @@ test("zero-price rows are held by default and kept as history at 390px", async (
   expect(dateWrites[0].rows.map(row => [row.unitPrice, row.priceSelected])).toEqual([[0, false]]);
 });
 
-
 for (const width of [1440, 390]) test(`save summary previews changed sale prices and affected documents without writing at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const { writes, dateWrites } = await purchaseUpload(page);
@@ -1200,4 +1199,25 @@ for (const width of [1440, 390]) test(`save summary previews changed sale prices
   release();
   await expect(summary).toContainText("판매가 바뀜 1품목 · 영향 문서 1개");
   expect(writes).toHaveLength(0); expect(dateWrites).toHaveLength(0); expect(pricePosts).toBe(0);
+});
+
+test("저장 상태가 파일을 읽는 중에 도착해도 기본 저장 방식은 현재 매입가 변경이다", async ({ page }) => {
+  // 파일 읽기를 붙잡아, 그사이에 날짜별 저장 상태가 도착하는 순서를 만듭니다.
+  await page.addInitScript(() => {
+    const read = File.prototype.arrayBuffer;
+    const gate = new Promise<void>(resolve => { (window as unknown as { releaseFile: () => void }).releaseFile = resolve; });
+    File.prototype.arrayBuffer = async function () { await gate; return read.call(this); };
+  });
+  await purchaseUpload(page, { historyOnlyDefault: true });
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/price-sheets/costs/date-batches*", async route => { await held; await route.fallback(); });
+  await page.reload();
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-11-07,120\n");
+  const status = page.waitForResponse(response => response.url().includes("/costs/date-batches"));
+  release();
+  await (await status).finished();
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)));
+  await page.evaluate(() => (window as unknown as { releaseFile: () => void }).releaseFile());
+  await expect(page.getByLabel("현재 매입가 변경", { exact: true })).toBeChecked();
 });
