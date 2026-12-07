@@ -1,8 +1,8 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 508,
-    "raw-table": 46,
+    "raw-button": 507,
+    "raw-table": 45,
     "hex-color": 188,
     "banned-color": 65,
     "small-text": 60,
@@ -161,10 +161,6 @@
     },
     "components/company-profile-form.tsx": {
       "raw-button": 4
-    },
-    "components/company-public-links.tsx": {
-      "raw-button": 1,
-      "raw-table": 1
     },
     "components/copy-text-button.tsx": {
       "raw-button": 1
