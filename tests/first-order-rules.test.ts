@@ -59,3 +59,11 @@ it("검색은 이름·규격·브랜드를 즉시 거른다", () => {
   expect(matchesFirstOrderQuery(line, "a사")).toBe(true);
   expect(matchesFirstOrderQuery(line, "대파")).toBe(false);
 });
+
+import { cutoffLine, firstOrderStage } from "../domains/order/first-order-rules";
+it("매장 홈 마감 한 줄과 체크리스트 단계", () => {
+  expect(cutoffLine({ deliveryDate: "2026-12-08", today: "2026-12-07", policy: policy() })).toBe("오늘 밤 11시까지 주문하면 내일 도착");
+  expect(firstOrderStage({ hasAddress: false, hasOrder: false })).toBe("address");
+  expect(firstOrderStage({ hasAddress: true, hasOrder: false })).toBe("order");
+  expect(firstOrderStage({ hasAddress: false, hasOrder: true })).toBeNull();
+});

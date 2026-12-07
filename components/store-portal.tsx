@@ -7,8 +7,10 @@ import { StoreInformationPanel } from "./store-information-panel";
 import { StoreSettlementAccountCard } from "./store-settlement-account-card";
 import { documentExpiryNotice } from "@/domains/pricing/document-expiry";
 import { koreaDay } from "@/domains/pricing/document";
+import { StoreHomeChecklist } from "./storefront/first-order/store-home-checklist";
+import type { FirstOrderHome } from "../application/storefront/first-order-home";
 
-export function StorePortal({ accounts, error = false, fixture, loginEnabled, view = "home", memberView = false, documentHref }: { accounts: StorePortalAccount[] | null; error?: boolean; fixture?: string; loginEnabled: boolean; view?: string; memberView?: boolean; documentHref?: (document: StorePortalAccount["documents"][number]) => string }) {
+export function StorePortal({ accounts, error = false, fixture, loginEnabled, view = "home", memberView = false, documentHref, firstOrder }: { accounts: StorePortalAccount[] | null; error?: boolean; fixture?: string; loginEnabled: boolean; view?: string; memberView?: boolean; documentHref?: (document: StorePortalAccount["documents"][number]) => string; firstOrder?: FirstOrderHome | null }) {
   const directSignup = storeDirectSignupEnabled() || Boolean(fixture); // fixture는 CI 전용(page.tsx가 CI 픽스처 모드에서만 넘긴다)
   const today = koreaDay();
   const industries = Array.from(new Set((accounts || []).map((account) => account.businessType).filter(Boolean)));
@@ -23,6 +25,8 @@ export function StorePortal({ accounts, error = false, fixture, loginEnabled, vi
     </CardContent></Card> : accounts.map(account => {
       const scope = new URLSearchParams({ companyId: account.companyId, storeAccountId: account.storeAccountId });
       if (view === "info") return <StoreInformationPanel key={`${account.companyId}:${account.storeAccountId}`} {...account} />;
+      if (firstOrder && view === "home") return <StoreHomeChecklist key={`${account.companyId}:${account.storeAccountId}`} home={firstOrder} customerName={account.customerName} canManageAddress={account.canManageAddress}
+        addressHref={memberView ? `/store?view=info&${scope}#store-address-management` : `/store?${scope}#store-address-management`} />;
       return <Card key={`${account.companyId}:${account.storeAccountId}`}><CardHeader><CardTitle>{account.customerName}</CardTitle></CardHeader><CardContent className="space-y-4">
         <StoreSettlementAccountCard account={account.settlementAccount} />
         <div className="flex flex-wrap gap-2">
