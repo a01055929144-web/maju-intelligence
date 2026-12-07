@@ -24,7 +24,8 @@ export function middleware(request: NextRequest) {
 
   if (pathname === "/" || pathname.startsWith("/crm/")) {
     if (!hasAdminSession && !hasCustomerSession) {
-      return NextResponse.redirect(new URL("/dashboard/login", request.url));
+      // R32 FO-6: LANDING_V1(전역 스위치)이 켜졌을 때만 처음 오는 사람에게 소개 화면을 먼저 보여 준다.
+      return NextResponse.redirect(new URL(pathname === "/" && process.env.FEATURE_LANDING_V1 === "true" ? "/welcome" : "/dashboard/login", request.url));
     }
 
     if (hasAdminSession && !hasCustomerSession && !searchParams.get("companyId")) {
