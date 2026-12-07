@@ -24,8 +24,8 @@ export function StoreKakaoLoginPanel({ access, compact = false, newWindow = fals
       <p className="text-sm text-slate-600" role={access.errorCode ? "alert" : "status"}>{access.errorCode ? loginError(access.errorCode) : access.message || (!access.enabled ? "매장 로그인 준비 후 이용해 주세요." : !scoped ? "회사·매장이 지정된 전용 주소가 필요합니다." : newWindow ? "새 탭 로그인 후 이 화면에서 상태를 다시 확인해 주세요." : "카카오로 로그인해 주세요.")}</p></div>
     {access.enabled && scoped ? <form action="/api/auth/kakao/start" method="get" target={newWindow ? "_blank" : undefined} rel={newWindow ? "noopener noreferrer" : undefined}>
       <input type="hidden" name="store" value="1" /><input type="hidden" name="companyId" value={access.companyId} /><input type="hidden" name="storeAccountId" value={access.storeAccountId} />
-      <Button className="min-h-[44px] bg-[#FEE500] text-[#191919] hover:bg-[#FEE500]/90" type="submit">카카오톡으로 로그인하기</Button>
-    </form> : <Button className="min-h-[44px] bg-[#FEE500] text-[#191919]" disabled>카카오톡으로 로그인하기</Button>}
+      <Button size="lg" type="submit" variant="kakao">카카오톡으로 로그인하기</Button>
+    </form> : <Button disabled size="lg" variant="kakao">카카오톡으로 로그인하기</Button>}
   </Card>;
   return <Card>
     <CardHeader><CardTitle>매장 카카오 로그인</CardTitle></CardHeader>
@@ -39,8 +39,8 @@ export function StoreKakaoLoginPanel({ access, compact = false, newWindow = fals
         <input type="hidden" name="store" value="1" />
         <input type="hidden" name="companyId" value={access.companyId} />
         <input type="hidden" name="storeAccountId" value={access.storeAccountId} />
-        <Button className="min-h-[44px] bg-[#FEE500] text-[#191919] hover:bg-[#FEE500]/90" type="submit">카카오톡으로 로그인하기</Button>
-      </form> : <Button className="min-h-[44px] bg-[#FEE500] text-[#191919]" disabled>카카오톡으로 로그인하기</Button>}
+        <Button size="lg" type="submit" variant="kakao">카카오톡으로 로그인하기</Button>
+      </form> : <Button disabled size="lg" variant="kakao">카카오톡으로 로그인하기</Button>}
     </CardContent>
   </Card>;
 }

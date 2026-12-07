@@ -2,6 +2,7 @@ import { formatKstDate } from "@/domains/shared/kst-date";
 import { PublicQuoteActions } from "@/components/public-quote-actions";
 import { getPublicSalesQuote } from "@/lib/store";
 import { formatNumber, formatWon } from "@/domains/shared/money";
+import { MajuLogoMark } from "@/components/brand/maju-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +13,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
     return (
       <main className="grid min-h-screen place-items-center bg-slate-100 px-4 py-10 text-slate-950">
         <section className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center shadow-sm sm:px-10">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-teal-700 text-lg font-black text-white" aria-hidden="true">
-            M
-          </div>
+          <MajuLogoMark className="mx-auto" size="md" />
           <p className="mt-4 text-sm font-bold tracking-wide text-teal-700">MAJU</p>
           <h1 className="mt-5 text-2xl font-black tracking-tight">견적서를 확인할 수 없습니다</h1>
           <p className="mt-3 text-sm font-medium leading-6 text-slate-600">

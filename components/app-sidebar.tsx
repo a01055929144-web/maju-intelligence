@@ -7,6 +7,7 @@ import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { MouseEventHandler, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { MajuLogo, MajuLogoMark } from "@/components/brand/maju-logo";
 
 export type AppSidebarItem = {
   readonly active: string;
@@ -48,7 +49,6 @@ export function AppSidebar({ active, brand, context, groups, homeHref, previewCo
   const pathname = usePathname();
   const admin = variant === "admin";
   const asideTone = admin ? "border-violet-950 bg-[#2E1065]" : "border-slate-800 bg-[#111827]";
-  const accentTone = admin ? "bg-violet-300 text-violet-950" : "bg-teal-600 text-white";
   useEffect(() => {
     if (sidebarMemory.collapsed !== undefined) return;
     try {
@@ -113,7 +113,7 @@ export function AppSidebar({ active, brand, context, groups, homeHref, previewCo
           {collapsed ? (
             <>
               <Link className="flex items-center justify-center" href={scopedHref(homeHref)} title={brand}>
-                <span className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-semibold ${accentTone}`}>M</span>
+                <MajuLogoMark tone={admin ? "admin" : "default"} />
               </Link>
               <button aria-label="사이드바 펼치기" className="hidden h-8 w-8 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white lg:inline-flex" onClick={() => setCollapsed(false)} type="button">
                 <PanelLeftOpen className="h-4 w-4" />
@@ -122,11 +122,7 @@ export function AppSidebar({ active, brand, context, groups, homeHref, previewCo
           ) : (
             <div className="flex w-full items-center justify-between gap-2">
               <Link className="flex min-w-0 items-center gap-3" href={scopedHref(homeHref)}>
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${accentTone}`}>M</span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold">{brand}</span>
-                  {context ? <span className="block truncate text-xs font-medium text-white/60">{context}</span> : null}
-                </span>
+                <MajuLogo caption={context || undefined} onDark tone={admin ? "admin" : "default"} wordmark={brand} />
               </Link>
               <button aria-label="사이드바 접기" className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white lg:inline-flex" onClick={() => setCollapsed(true)} type="button">
                 <PanelLeftClose className="h-4 w-4" />
@@ -229,7 +225,7 @@ function isItemSelected(item: AppSidebarItem, pathname: string | null, currentSe
   if (!pathname) return activeFallback === item.active;
   const [hrefWithoutHash] = item.href.split("#");
   const [hrefPath = "/", hrefQuery = ""] = hrefWithoutHash.split("?");
-  if ((hrefPath === "/revenue/pricing" || hrefPath === "/dashboard") && pathname !== hrefPath) return false;
+  if ((hrefPath === "/revenue/pricing" || hrefPath === "/dashboard" || hrefPath === "/admin") && pathname !== hrefPath) return false;
   // 11/3: 설정 하위 탭(권역·호차·문자 발송·보안·고급)은 왼쪽 '회사 정보'를 켭니다. 직원은 '직원·권한'.
   if (hrefPath === "/dashboard/settings/company" && pathname.startsWith("/dashboard/settings/") && !pathname.startsWith("/dashboard/settings/staff")) return true;
   if (hrefPath === "/" ? pathname !== "/" : pathname !== hrefPath && !pathname.startsWith(`${hrefPath}/`)) return false;
