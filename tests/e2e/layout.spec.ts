@@ -69,13 +69,13 @@ for (const width of [1440, 390]) {
       await expect(page.getByText("합성 중앙식당", { exact: true }).first()).toBeVisible();
       expect(await collectLayoutProblems(page)).toEqual([]);
       await page.getByRole("link", { name: "합성 중앙식당", exact: true }).first().click();
-      page.once("dialog", (dialog) => dialog.accept());
       await page.getByRole("button", { name: "멈추기" }).click();
+      await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "멈추기" }).click();
       await expect(page.getByText("현재 상태는 바뀌지 않았습니다.", { exact: false })).toBeVisible();
       await expect(page.getByRole("button", { name: "멈추기" })).toBeVisible();
       failStatusChange = false;
-      page.once("dialog", (dialog) => dialog.accept());
       await page.getByRole("button", { name: "멈추기" }).click();
+      await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "멈추기" }).click();
       await expect(page.getByRole("button", { name: "풀기" })).toBeVisible();
       expect(await collectLayoutProblems(page)).toEqual([]);
       await page.screenshot({ path: testInfo.outputPath(`admin-stores-${width}.png`), fullPage: true });

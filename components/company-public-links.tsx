@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 // CX-140: 고객사 공개 링크 표(고객사 화면·마주 관리자 화면 공용). 문서당 1개, 조회수·마지막 열람·만료일 표시.
 export type CompanyLink = { id: string; documentId: string; title: string; publicUrl: string; expiresAt: string; viewCount: number;
@@ -21,11 +22,12 @@ async function call(companyId: string | undefined, body: Record<string, unknown>
 }
 
 export function CompanyLinksTable({ companyId, overview, onChanged, compact = false }: { companyId?: string; overview: CompanyLinkOverview; onChanged: () => void; compact?: boolean }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [pick, setPick] = useState(overview.defaultDocumentId ?? "");
   const run = async (body: Record<string, unknown>, ok: string, confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
+    if (confirmText && !(await confirm({ body: confirmText, confirmLabel: "끊기" }))) return;
     setBusy(true); setMessage("");
     try { await call(companyId, body); setMessage(ok); onChanged(); } catch (error) { setMessage(error instanceof Error ? error.message : "처리하지 못했습니다."); } finally { setBusy(false); }
   };
@@ -40,7 +42,7 @@ export function CompanyLinksTable({ companyId, overview, onChanged, compact = fa
     { key: "expires", label: "만료일", value: (l) => l.expiresAt, sortable: true, render: (l) => <span className="text-xs">{day(l.expiresAt)}</span> },
     { key: "actions", label: "관리", value: () => "", exportable: false, render: (l) => l.duplicateCount > 1 ? <Button className="text-xs text-rose-700" size="inline" variant="link" disabled={busy} onClick={() => run({ action: "revoke", linkId: l.id }, "링크를 끊었습니다.", "이 링크를 끊으면 이미 퍼진 이 주소는 열리지 않습니다. 계속할까요?")} type="button">끊기</Button> : null }
   ];
-  return <div className="space-y-3">
+  return <div className="space-y-3">{confirmDialog}
     <div className="flex flex-wrap items-end gap-2">
       <label className="grid gap-1 text-xs font-bold text-slate-600">기본 단가표
         <select className="h-11 min-w-48 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900" value={pick} onChange={e => setPick(e.target.value)} disabled={busy || !overview.documents.length}>

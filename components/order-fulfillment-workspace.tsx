@@ -6,6 +6,7 @@ import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { Button } from "./ui/button";
 import { EmptyState, ErrorState, LoadingState } from "./ui/state";
 import { Chip } from "@/components/ui/chip";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 type View = "summary" | "purchase" | "picking" | "loading" | "supplier";
 const labels: Record<View, string> = { summary: "선주문 집계", purchase: "사입표", picking: "피킹표", loading: "상차표", supplier: "매입처 발주서" };
@@ -19,6 +20,7 @@ export function fulfillmentImageFilename(deliveryDate: string, label: string, su
 }
 
 export function OrderFulfillmentWorkspace({ companyId, canDispatch = true, preview = false }: { companyId: string; canDispatch?: boolean; preview?: boolean }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [deliveryDate, setDeliveryDate] = useState("");
   const [overview, setOverview] = useState<FulfillmentOverview | null>(null);
   const [items, setItems] = useState<FulfillmentLine[] | null>(null);
@@ -46,7 +48,7 @@ export function OrderFulfillmentWorkspace({ companyId, canDispatch = true, previ
 
   async function dispatchAll() {
     const orderIds = appOrderIds;
-    if (!orderIds.length || !window.confirm(`${orderIds.length}건을 출고 확정할까요? 전표·원장·재고가 함께 반영됩니다.`)) return;
+    if (!orderIds.length || !(await confirm({ body: `${orderIds.length}건을 출고 확정할까요? 전표·원장·재고가 함께 반영됩니다.`, confirmLabel: "출고 확정", tone: "default" }))) return;
     setDispatching(true); setError("");
     try {
       const response = await fetch("/api/orders/fulfillment", {
@@ -76,7 +78,7 @@ export function OrderFulfillmentWorkspace({ companyId, canDispatch = true, previ
     { key: "quantity", label: "합계 수량", align: "right", total: true, value: (row) => row.quantity, render: (row) => `${row.quantity.toLocaleString("ko-KR")} ${row.unit}` },
   ];
 
-  return <section className="space-y-4">
+  return <section className="space-y-4">{confirmDialog}
     <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
       <div className="flex flex-wrap items-end gap-2"><label className="text-sm font-bold text-slate-700">배송일<input className="maju-input mt-1 block h-11" onChange={(event) => setDeliveryDate(event.target.value)} type="date" value={deliveryDate} /></label>
         <Button className="min-h-11" onClick={() => void load()} variant="outline">새로고침</Button></div>
