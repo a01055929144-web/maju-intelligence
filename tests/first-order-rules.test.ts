@@ -34,7 +34,7 @@ describe("firstOrderFooterNote", () => {
     expect(firstOrderFooterNote({ deliveryDate: "2026-12-07", today: "2026-12-07", subtotal: 1, policy: policy({ minimumAmount: 0, cutoffDaysBefore: 0, cutoffTime: "09:30" }) })?.text)
       .toBe("오늘 배송 가능 · 오늘 오전 9시 30분 마감");
     expect(firstOrderFooterNote({ deliveryDate: "2026-12-10", today: "2026-12-06", subtotal: 1, policy: policy({ minimumAmount: 0, cutoffDaysBefore: 2 }) })?.text)
-      .toBe("12/10 배송 가능 · 12/8 밤 11시 마감");
+      .toBe("12/10 배송 가능 · 모레 밤 11시 마감");
   });
 });
 
@@ -66,4 +66,19 @@ it("매장 홈 마감 한 줄과 체크리스트 단계", () => {
   expect(firstOrderStage({ hasAddress: false, hasOrder: false })).toBe("address");
   expect(firstOrderStage({ hasAddress: true, hasOrder: false })).toBe("order");
   expect(firstOrderStage({ hasAddress: false, hasOrder: true })).toBeNull();
+});
+
+import { cutoffFailureText, josa, koreanDay, nextDeliveryDay } from "../domains/order/first-order-rules";
+it("조사·날짜·다음 배송일·마감 실패 문구", () => {
+  expect(josa("11월 정기 단가표", "은", "는")).toBe("는");
+  expect(josa("시험유통", "이", "가")).toBe("이");
+  expect(koreanDay("2026-11-30")).toBe("11월 30일");
+  expect(koreanDay("")).toBe("");
+  const days = [{ date: "2026-12-08", ok: false }, { date: "2026-12-09", ok: true }, { date: "2026-12-10", ok: true }];
+  expect(nextDeliveryDay(days, "2026-12-08")).toBe("2026-12-09");
+  expect(nextDeliveryDay(days, "2026-12-10")).toBeNull();
+  expect(nextDeliveryDay(undefined, "2026-12-08")).toBeNull();
+  expect(cutoffFailureText({ policy: policy(), deliveryDate: "2026-12-08", nextDay: "2026-12-09", today: "2026-12-07" }))
+    .toBe("마감(밤 11시)이 지나 내일 배송은 어려워요. 모레 배송으로 보낼까요?");
+  expect(cutoffFailureText({ policy: policy(), deliveryDate: "2026-12-08", nextDay: null, today: "2026-12-07" })).toContain("다른 배송일을 골라 주세요");
 });
