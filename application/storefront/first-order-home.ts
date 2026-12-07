@@ -4,7 +4,7 @@ import { cutoffLine, firstOrderStage } from "../../domains/order/first-order-rul
 
 /** R32 FO-3: 매장 홈 체크리스트에 필요한 값. 읽기만 한다. 주문한 적이 있으면 null(기존 홈 그대로). */
 export type FirstOrderHome = {
-  stage: "address" | "order"; companyName: string; confirmed: boolean; phone: string | null; cutoffLine: string | null;
+  stage: "address" | "order"; allProductsHref: string | null; companyName: string; confirmed: boolean; phone: string | null; cutoffLine: string | null;
   document: { title: string; itemCount?: number; validUntil: string; canOrder: boolean; orderHref: string } | null;
 };
 
@@ -23,7 +23,7 @@ export async function readFirstOrderHome(account: StorePortalAccount, today: str
       phone = storefront?.companyPhone ?? null;
       if (storefront?.canOrder && storefront.nextDeliveryDate) line = cutoffLine({ deliveryDate: storefront.nextDeliveryDate, policy: storefront.policy, today });
     } catch { /* 전화·마감 안내는 없어도 홈은 보인다 */ }
-    return { stage, companyName: account.companyName ?? "유통사", confirmed: account.relation?.confirmed ?? true, phone, cutoffLine: line,
+    return { stage, allProductsHref: account.catalogHref ?? null, companyName: account.companyName ?? "유통사", confirmed: account.relation?.confirmed ?? true, phone, cutoffLine: line,
       document: document ? { title: document.title, itemCount: document.itemCount, validUntil: document.validUntil, canOrder: document.canOrder, orderHref } : null };
   } catch { return null; }
 }
