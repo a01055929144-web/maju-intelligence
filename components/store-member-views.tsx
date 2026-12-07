@@ -15,10 +15,11 @@ import type { readStorePaymentStatus } from "@/lib/store/07-store-payment-status
 import { EmptyState, ErrorState } from "./ui/state";
 import { StoreSettlementAccountCard } from "./store-settlement-account-card";
 import type { storeHomeOrderSummary } from "@/domains/order/store-home-order-summary";
+import { buttonClass } from "@/components/ui/button";
 
 const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" });
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
-const linkClass = "inline-flex min-h-11 items-center rounded-lg border px-3 underline";
+const linkClass = buttonClass({ variant: "outline", size: "touch" });
 
 export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, latestPriceSheet, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
   account?: StorePortalAccount;

@@ -8,7 +8,7 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const variants = {
   default: "bg-teal-700 text-white shadow-none hover:bg-teal-800",
-  outline: "border border-slate-300/80 bg-white text-slate-800 shadow-none hover:border-slate-400 hover:bg-slate-50 aria-pressed:border-teal-600 aria-pressed:bg-teal-50 aria-pressed:text-teal-800",
+  outline: "border border-slate-300/80 bg-white text-slate-800 shadow-none hover:border-slate-400 hover:bg-slate-50 aria-pressed:border-teal-600 aria-pressed:bg-teal-50 aria-pressed:text-teal-800 aria-[current=true]:border-teal-600 aria-[current=true]:bg-teal-50 aria-[current=true]:text-teal-800",
   ghost: "text-slate-700 hover:bg-slate-100 hover:text-slate-950",
   accent: "border border-teal-200 bg-teal-50 text-teal-800 shadow-none hover:border-teal-300 hover:bg-teal-100",
   danger: "border border-rose-200 bg-white text-rose-700 shadow-none hover:border-rose-300 hover:bg-rose-50",
@@ -27,16 +27,13 @@ const sizes = {
   icon: "h-11 w-11 sm:h-9 sm:w-9"
 };
 
+const base = "inline-flex items-center justify-center gap-2 rounded-md font-semibold transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/30 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50";
+
+/** 링크(<Link>)를 버튼 모양으로 보여 줄 때 — 공용 버튼과 같은 모양. */
+export function buttonClass({ variant = "default", size = "default", className }: { variant?: ButtonProps["variant"]; size?: ButtonProps["size"]; className?: string } = {}) {
+  return cn(base, variants[variant ?? "default"], sizes[size ?? "default"], className);
+}
+
 export function Button({ className, variant = "default", size = "default", ...props }: ButtonProps) {
-  return (
-    <button
-      className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-md font-semibold transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/30 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
-        variants[variant],
-        sizes[size],
-        className
-      )}
-      {...props}
-    />
-  );
+  return <button className={buttonClass({ variant, size, className })} {...props} />;
 }
