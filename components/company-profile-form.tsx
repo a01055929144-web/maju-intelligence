@@ -8,6 +8,7 @@ import { formatPhoneNumber } from "@/lib/phone";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Lock, MapPin, Plus, Trash2 } from "lucide-react";
 import { INVITE_CODE_EXPIRY_DAYS, formatInviteCode, inviteCodeStatus } from "@/domains/store/invite-code";
+import { Button } from "@/components/ui/button";
 import {
   type CompanyProfileField,
   type CompanyProfileSection,
@@ -501,7 +502,7 @@ function FieldInput({
               <input className="h-9 rounded-md border border-slate-200 px-2 text-xs" disabled={readOnly} onChange={(event) => update(index, { name: event.target.value })} placeholder="이름" value={row.name || ""} />
               <input className="h-9 rounded-md border border-slate-200 px-2 text-xs" disabled={readOnly} onChange={(event) => update(index, { phone: event.target.value })} placeholder="연락처" value={row.phone || ""} />
               <input className="h-9 rounded-md border border-slate-200 px-2 text-xs" disabled={readOnly} onChange={(event) => update(index, { hours: event.target.value })} placeholder="상담 시간" value={row.hours || ""} />
-              <button aria-label="담당자 삭제" className="grid h-9 w-9 place-items-center rounded-md border border-slate-200 text-slate-500" disabled={readOnly} onClick={() => onChange(rows.filter((_, i) => i !== index))} type="button"><Trash2 className="h-3.5 w-3.5" /></button>
+              <Button aria-label="담당자 삭제" className="grid w-9 place-items-center text-slate-500" variant="outline" disabled={readOnly} onClick={() => onChange(rows.filter((_, i) => i !== index))} type="button"><Trash2 className="h-3.5 w-3.5" /></Button>
             </div>
           ))}
           {!readOnly && rows.length < 5 ? (

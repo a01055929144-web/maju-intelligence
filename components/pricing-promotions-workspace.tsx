@@ -246,7 +246,7 @@ function PromotionDrawer({ audienceEnabled, companyId, initialAudience, kind, on
   return <section aria-label={`${kind} ${promo ? "수정" : "등록"}`} className="w-full space-y-3" role="region">
     {confirmDialog}
     <form className="mx-auto w-full max-w-3xl space-y-3" onSubmit={(e) => { e.preventDefault(); void save(new FormData(e.currentTarget)); }}>
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><h1 className="text-xl font-black">{kind} {promo ? "수정" : "등록"}</h1><p className="text-sm text-slate-600">상품과 가격·기간·노출 대상을 확인한 뒤 저장하세요.</p></div><button className="min-h-[44px] rounded-lg border px-4" onClick={onClose} type="button">목록으로</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h1 className="text-xl font-black">{kind} {promo ? "수정" : "등록"}</h1><p className="text-sm text-slate-600">상품과 가격·기간·노출 대상을 확인한 뒤 저장하세요.</p></div><Button variant="outline" onClick={onClose} type="button">목록으로</Button></div>
       {error ? <Notice kind="error">{error}</Notice> : null}
       <label className="block text-sm font-bold">상품 검색
         <input aria-label="상품 검색" className={`${field} mt-1`} onChange={(e) => { setQuery(e.target.value); void search(e.target.value); }} placeholder="상품명·분류" />

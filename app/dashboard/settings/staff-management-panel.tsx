@@ -818,26 +818,26 @@ export function StaffManagementPanel({
                       value={row.employeePhone}
                       onChange={(event) => updateInviteRow(row.id, { employeePhone: event.target.value })}
                     />
-                    <button
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-slate-200 bg-white text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
+                    <Button
+                      className="grid w-10 shrink-0 place-items-center text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40" variant="outline"
                       disabled={inviteRows.length <= 1}
                       onClick={() => removeInviteRow(row.id)}
                       title="이 줄 삭제"
                       type="button"
                     >
                       <Minus className="h-4 w-4" />
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>
-              <button
-                className="inline-flex h-9 w-fit items-center gap-1.5 rounded-md border border-dashed border-slate-300 bg-white px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              <Button
+                className="w-fit border-dashed text-slate-600" variant="outline"
                 onClick={addInviteRow}
                 type="button"
               >
                 <Plus className="h-3.5 w-3.5" />
                 연락처 추가
-              </button>
+              </Button>
               <select
                 aria-label="초대할 직원의 담당 업무"
                 className="h-11 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium outline-none transition focus:border-teal-400 focus:ring-2 focus:ring-teal-100"

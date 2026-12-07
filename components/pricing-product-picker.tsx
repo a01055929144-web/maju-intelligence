@@ -7,6 +7,7 @@ import { buildFolderTree, orderByFolder, toFolderOrder, type FolderOrder } from 
 import { inFolder } from "@/domains/pricing/margin-tree";
 import { formatWon } from "@/domains/shared/money";
 import { SearchInput } from "@/components/ui/search-input";
+import { Button } from "@/components/ui/button";
 
 /** 폴더 끌어 담기: 끌 때 담을 상품 id(최대 300개)를 실어 보낸다. 종이(PricingDocPaper)가 같은 이름으로 받는다. */
 export const FOLDER_DRAG = "application/x-maju-products";
@@ -188,7 +189,7 @@ export function PricingProductPicker({
                       </td>
                       <td className="truncate p-1.5" title={`${item.spec} ${item.unit}`}>{item.spec} {item.unit}</td>
                       <td className="p-1.5 text-right font-bold">{price ? price.price.toLocaleString() : "…"}</td>
-                      <td className="p-1.5 text-right">{inDoc ? <span className="text-xs font-bold">담김</span> : <button aria-label={`${label} 담기`} className="rounded bg-teal-700 px-1.5 py-0.5 font-bold text-white disabled:bg-slate-300" disabled={busy || !price} onClick={() => price && onAdd([price])} type="button">+</button>}</td>
+                      <td className="p-1.5 text-right">{inDoc ? <span className="text-xs font-bold">담김</span> : <Button aria-label={`${label} 담기`} className="px-1.5 py-0.5 disabled:bg-slate-300" disabled={busy || !price} onClick={() => price && onAdd([price])} type="button">+</Button>}</td>
                     </tr>
                   );
                 })}
@@ -197,10 +198,10 @@ export function PricingProductPicker({
             </table>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 p-2 text-xs">
-            <button className="rounded border border-slate-300 px-2 py-1 font-bold" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">이전</button>
+            <Button variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">이전</Button>
             <span>{page}/{pages} · {filtered.length.toLocaleString()}개</span>
-            <button className="rounded border border-slate-300 px-2 py-1 font-bold" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} type="button">다음</button>
-            <button className="ml-auto rounded bg-teal-700 px-3 py-1.5 font-bold text-white disabled:bg-slate-300" disabled={busy || !chosen.length} onClick={() => { onAdd(chosen); setPicked(new Set()); }} type="button">선택 {chosen.length}개 담기</button>
+            <Button variant="outline" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} type="button">다음</Button>
+            <Button className="ml-auto disabled:bg-slate-300" disabled={busy || !chosen.length} onClick={() => { onAdd(chosen); setPicked(new Set()); }} type="button">선택 {chosen.length}개 담기</Button>
           </div>
         </>
       ) : (
