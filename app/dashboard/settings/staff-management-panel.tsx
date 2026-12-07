@@ -1,5 +1,6 @@
 "use client";
 
+import { SortableTh } from "@/components/sortable-th";
 import { kstToday } from "@/domains/shared/kst-date";
 import { Fragment, useEffect, useState } from "react";
 import { Clock, Copy, Loader2, Minus, Plus, Send, Share2, ShieldCheck, Trash2, Users } from "lucide-react";
@@ -117,7 +118,6 @@ export function StaffManagementPanel({
   // 11/3: 표 헤더를 눌러 오름차순·내림차순 정렬(공통 표 형식).
   const [sort, setSort] = useState<{ key: StaffSortKey; direction: "asc" | "desc" }>({ direction: "asc", key: "name" });
   const toggleSort = (key: StaffSortKey) => setSort((current) => ({ direction: current.key === key && current.direction === "asc" ? "desc" : "asc", key }));
-  const sortMark = (key: StaffSortKey) => (sort.key === key ? (sort.direction === "asc" ? " ▲" : " ▼") : "");
   const acceptedCount = invitations.filter((invitation) => invitation.status === "accepted").length;
   const acceptedWithoutIdentityCount = invitations.filter((invitation) => invitation.status === "accepted" && !invitation.acceptedBy).length;
   const unmatchedAcceptedCount = invitations.filter((invitation) => invitation.status === "accepted" && invitation.matchedCustomerCount === 0).length;
@@ -569,11 +569,11 @@ export function StaffManagementPanel({
                 </colgroup>
                 <thead>
                   <tr className="whitespace-nowrap border-b border-slate-200 bg-slate-50 text-left text-xs font-black uppercase tracking-wide text-slate-500">
-                    <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("name")} type="button">직원{sortMark("name")}</button></th>
-                    <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("phone")} type="button">연락처{sortMark("phone")}</button></th>
-                    <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("role")} type="button">직책{sortMark("role")}</button></th>
-                    <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("status")} type="button">상태{sortMark("status")}</button></th>
-                    <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("expires")} type="button">유효기간{sortMark("expires")}</button></th>
+                    <SortableTh active={sort.key === "name"} className="px-3 py-2.5 font-black" direction={sort.direction} label="직원" onClick={() => toggleSort("name")} />
+                    <SortableTh active={sort.key === "phone"} className="px-3 py-2.5 font-black" direction={sort.direction} label="연락처" onClick={() => toggleSort("phone")} />
+                    <SortableTh active={sort.key === "role"} className="px-3 py-2.5 font-black" direction={sort.direction} label="직책" onClick={() => toggleSort("role")} />
+                    <SortableTh active={sort.key === "status"} className="px-3 py-2.5 font-black" direction={sort.direction} label="상태" onClick={() => toggleSort("status")} />
+                    <SortableTh active={sort.key === "expires"} className="px-3 py-2.5 font-black" direction={sort.direction} label="유효기간" onClick={() => toggleSort("expires")} />
                     <th className="px-3 py-2.5">배정 매칭</th>
                     <th className="px-3 py-2.5">초대 링크</th>
                     <th className="px-3 py-2.5 text-right">관리</th>
@@ -659,8 +659,8 @@ export function StaffManagementPanel({
                             <div className="mt-1.5 flex flex-wrap gap-1">
                               {!invitation.membershipOnly ? (
                                 <>
-                              <button
-                                className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              <Button
+                                className="gap-1 text-xs" size="sm" variant="outline"
                                 disabled={!canManageMembers}
                                 onClick={() => copyText(invitation.inviteUrl, "초대 링크를 복사했습니다.")}
                                 title="링크 복사"
@@ -668,9 +668,9 @@ export function StaffManagementPanel({
                               >
                                 <Copy className="h-3 w-3" />
                                 복사
-                              </button>
-                              <button
-                                className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              </Button>
+                              <Button
+                                className="gap-1 text-xs" size="sm" variant="outline"
                                 disabled={!canManageMembers}
                                 onClick={() => shareInvite(invitation)}
                                 title="링크 공유"
@@ -678,13 +678,13 @@ export function StaffManagementPanel({
                               >
                                 <Share2 className="h-3 w-3" />
                                 공유
-                              </button>
+                              </Button>
                                 </>
                               ) : null}
                             <span className="mt-1 block text-xs font-black text-teal-700">{expanded ? "편집 닫기" : "연결 확인·편집"}</span>
                               {invitation.acceptedBy ? (
-                                <button
-                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                <Button
+                                  className="gap-1 text-xs" size="sm" variant="outline"
                                   disabled={!canManageMembers}
                                   onClick={() => copyText(invitation.acceptedBy || "", "직원 고유 ID를 복사했습니다.")}
                                   title="고유 ID 복사"
@@ -692,51 +692,51 @@ export function StaffManagementPanel({
                                 >
                                   <Copy className="h-3 w-3" />
                                   ID
-                                </button>
+                                </Button>
                               ) : null}
                             </div>
                           </td>
                           <td className="px-3 py-3">
                             {invitation.membershipOnly ? (
-                              <button
-                                className="inline-flex h-8 items-center rounded-md border border-teal-200 bg-teal-50 px-2.5 text-xs font-black text-teal-800 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-40"
+                              <Button
+                                className="text-xs" size="sm" variant="outline"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => setExpandedId(expanded ? "" : invitation.id)}
                                 type="button"
                               >
                                 {expanded ? "연결 닫기" : "연결 복구"}
-                              </button>
+                              </Button>
                             ) : null}
                             {invitation.membershipOnly ? (
-                              <button
-                                className="ml-1 mt-1 inline-flex h-8 items-center rounded-md border border-rose-200 bg-white px-2.5 text-xs font-black text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              <Button
+                                className="ml-1 mt-1 text-xs" size="sm" variant="danger"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => deleteStaff(invitation)}
                                 title="이 회사에서 계정 연결을 끊습니다(카카오 연결 포함)"
                                 type="button"
                               >
                                 연결 해제
-                              </button>
+                              </Button>
                             ) : (
                               <div className="flex justify-end gap-1">
-                              <button
-                                className="inline-flex h-8 items-center whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              <Button
+                                className="whitespace-nowrap text-xs" size="sm" variant="outline"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => updateStaff(invitation, { status: invitation.status === "revoked" ? "pending" : "revoked" })}
                                 title={invitation.status === "revoked" ? "직원 접근을 다시 허용합니다" : "초대와 직원 접근을 해제합니다"}
                                 type="button"
                               >
                                 {savingId === invitation.id ? "저장 중" : invitation.status === "revoked" ? "재활성화" : "비활성화"}
-                              </button>
-                              <button
-                                className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              </Button>
+                              <Button
+                                className="gap-1 text-xs" size="sm" variant="danger"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => deleteStaff(invitation)}
                                 title="직원 기록을 영구 삭제"
                                 type="button"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              </Button>
                               </div>
                             )}
                           </td>
