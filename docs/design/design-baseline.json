@@ -2,7 +2,7 @@
   "updatedAt": "2026-12-07",
   "totals": {
     "raw-button": 505,
-    "raw-table": 41,
+    "raw-table": 40,
     "hex-color": 188,
     "banned-color": 65,
     "small-text": 60,
@@ -107,9 +107,6 @@
       "raw-table": 1
     },
     "app/revenue/contacts/page.tsx": {
-      "raw-table": 1
-    },
-    "app/revenue/pipeline/page.tsx": {
       "raw-table": 1
     },
     "app/revenue/pricing/explanation/error.tsx": {

@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Banknote, CircleDollarSign, ExternalLink, FileText, Percent, ReceiptText, Route, Search, TrendingUp } from "lucide-react";
+import { ArrowRight, Banknote, CircleDollarSign, FileText, Percent, ReceiptText, Route, Search, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { PipelineCandidatesTable } from "@/components/pipeline-candidates-table";
 import { Progress } from "@/components/ui/progress";
 import { SalesWorkspaceNav } from "@/components/sales-workspace-nav";
-import { SalesQuoteAcceptButton } from "@/components/sales-quote-accept-button";
+import { SalesQuotesTable } from "@/components/sales-quotes-table";
 import { customerHasCapability, getAdminSession, getCustomerSession, resolvePageCompanyId } from "@/lib/auth";
-import { isQuotePricingPending } from "@/lib/quote-pricing-retry";
 import { getRevenuePipeline, listSalesQuotes, type RevenuePipeline, type SalesQuoteListItem } from "@/lib/store";
 import { formatNumber, formatWon } from "@/domains/shared/money";
 
@@ -198,14 +197,6 @@ export default async function RevenuePipelinePage({ searchParams }: { searchPara
   );
 }
 
-const quoteStatusPresentation: Record<SalesQuoteListItem["status"], { className: string; label: string }> = {
-  accepted: { className: "bg-emerald-50 text-emerald-800", label: "수락" },
-  cancelled: { className: "bg-slate-100 text-slate-600", label: "취소" },
-  draft: { className: "bg-slate-100 text-slate-700", label: "초안" },
-  expired: { className: "bg-amber-50 text-amber-800", label: "만료" },
-  rejected: { className: "bg-rose-50 text-rose-700", label: "거절" },
-  sent: { className: "bg-teal-50 text-teal-700", label: "발송" }
-};
 
 function SalesQuoteLedger({
   companyId,
@@ -288,57 +279,7 @@ function SalesQuoteLedger({
         </div>
       ) : null}
       {quotes.length ? (
-        <div className="overflow-x-auto">
-          <table className="min-w-[920px] w-full border-collapse text-left">
-            <thead className="bg-slate-50 text-xs font-semibold text-slate-500">
-              <tr>
-                <th className="px-4 py-3">견적번호</th>
-                <th className="px-4 py-3">수신처·제목</th>
-                <th className="px-4 py-3">담당자</th>
-                <th className="px-4 py-3 text-right">판매 합계</th>
-                <th className="px-4 py-3">유효기간</th>
-                <th className="px-4 py-3">상태</th>
-                <th className="px-4 py-3 text-right">고객용</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {quotes.map((quote) => {
-                const status = quoteStatusPresentation[quote.status];
-                const publicAvailable = quote.publicEnabled && quote.status !== "expired" && quote.status !== "cancelled";
-                return (
-                  <tr className="align-middle hover:bg-slate-50/70" key={quote.id}>
-                    <td className="px-4 py-3">
-                      <p className="font-mono text-xs font-semibold text-slate-700">{quote.quoteNumber}</p>
-                      <p className="mt-1 text-xs text-slate-400">{formatKoreanDate(quote.createdAt)}</p>
-                    </td>
-                    <td className="max-w-[260px] px-4 py-3">
-                      <p className="truncate text-sm font-semibold text-slate-950">{quote.recipientName || "수신처 미입력"}</p>
-                      <p className="mt-1 truncate text-xs text-slate-500">{quote.title}</p>
-                    </td>
-                    <td className="px-4 py-3 text-sm font-medium text-slate-600">{quote.createdByName || "담당자 미기록"}</td>
-                    <td className="px-4 py-3 text-right text-sm font-bold text-slate-950">{formatWon(quote.totalSales)}</td>
-                    <td className="px-4 py-3 text-sm font-medium text-slate-600">{formatKoreanDate(quote.validUntil)}</td>
-                    <td className="px-4 py-3"><Badge className={status.className}>{status.label}</Badge></td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex justify-end gap-2">
-                        {quote.status === "sent" ? <SalesQuoteAcceptButton quoteId={quote.id} /> : null}
-                        {isQuotePricingPending(quote) ? <SalesQuoteAcceptButton mode="apply" quoteId={quote.id} /> : null}
-                        <Link className="maju-button-secondary min-h-9 justify-center" href={`/revenue/pipeline/quotes/${quote.id}${companyId ? `?companyId=${encodeURIComponent(companyId)}` : ""}`}>
-                          {quote.status === "draft" ? "이어서 작성" : "수정"}
-                        </Link>
-                        {publicAvailable ? (
-                          <Link className="maju-button-secondary min-h-9 justify-center" href={`/quote/${quote.publicToken}`} target="_blank">
-                            열기 <ExternalLink className="h-3.5 w-3.5" />
-                          </Link>
-                        ) : <span className="self-center text-xs font-semibold text-slate-400">공유 종료</span>}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <SalesQuotesTable companyId={companyId} quotes={quotes} />
       ) : (
         <div className="px-5 py-12 text-center">
           <p className="font-semibold text-slate-950">{hasFilters ? "조건에 맞는 견적이 없습니다." : "아직 저장된 견적이 없습니다."}</p>
@@ -394,12 +335,6 @@ function getSeoulDateKey(date: Date) {
     timeZone: "Asia/Seoul",
     year: "numeric"
   }).format(date);
-}
-
-function formatKoreanDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "확인 필요";
-  return new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "Asia/Seoul" }).format(date);
 }
 
 function PipelineBasisPanel({
