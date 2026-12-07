@@ -226,7 +226,7 @@ export default async function StorePage({ searchParams }: {
     `${homeHref}&document=${encodeURIComponent(documentKey(document.href))}`;
   // R32 FO-3: 플래그가 켜진 회사의 첫 주문 전 매장만 체크리스트 홈(주문한 적이 있으면 null → 기존 홈).
   const firstOrder = !selected || view !== "home" || requestedDocument ? null
-    : fixture === "fo3-address" || fixture === "fo3-order" ? { stage: fixture === "fo3-address" ? "address" as const : "order" as const, companyName: "합성 유통", confirmed: false, phone: "0200000000", cutoffLine: "오늘 밤 11시까지 주문하면 내일 도착",
+    : fixture === "fo3-address" || fixture === "fo3-order" ? { stage: fixture === "fo3-address" ? "address" as const : "order" as const, companyName: "합성 유통", confirmed: false, phone: "0200000000", cutoffLine: "오늘 밤 11시까지 주문하면 내일 도착", catalogHref: null,
       document: fixture === "fo3-order" ? { title: "합성 단가표", itemCount: 24, validUntil: "2099-12-31", canOrder: true, orderHref: "/store?view=order#synthetic-fo3" } : null }
     : isFeatureEnabled("FIRST_ORDER_V2", selected.companyId) ? await readFirstOrderHome(selected, today) : null;
   const home = selected ? <StorePortal accounts={[selected]} loginEnabled memberView documentHref={documentHref} firstOrder={firstOrder} /> : null;

@@ -81,6 +81,9 @@ export function koreanDay(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${Number(value.slice(5, 7))}월 ${Number(value.slice(8, 10))}일` : "";
 }
 
+/** 단가표 기간이 지났는지. 가격을 숨긴 문서(showPrice=false)는 기간과 상관없으므로 여기서 판단하지 않는다. */
+export const isPricePeriodExpired = (validUntil: string, today: string) => Boolean(validUntil) && validUntil < today;
+
 /** 마감 지남으로 주문이 실패했을 때 카드 문구. 다음 배송일이 있으면 제안한다. */
 export function cutoffFailureText(input: { policy: DeliveryPolicy; deliveryDate: string; nextDay: string | null; today: string }) {
   const { policy, deliveryDate, nextDay, today } = input;
