@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 
 // CX-140: 고객사 공개 링크 표(고객사 화면·마주 관리자 화면 공용). 문서당 1개, 조회수·마지막 열람·만료일 표시.
 export type CompanyLink = { id: string; documentId: string; title: string; publicUrl: string; expiresAt: string; viewCount: number;
@@ -34,7 +35,7 @@ export function CompanyLinksTable({ companyId, overview, onChanged, compact = fa
           {!overview.documents.length ? <option value="">게시한 단가표가 없습니다</option> : null}
           {overview.documents.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
         </select></label>
-      <button className="min-h-11 rounded-lg bg-slate-950 px-4 text-sm font-black text-white disabled:opacity-50" disabled={busy || !pick} onClick={() => run({ action: "set-default", documentId: pick }, "기본 단가표를 지정했습니다.")} type="button">기본 단가표 지정</button>
+      <Button disabled={busy || !pick} onClick={() => run({ action: "set-default", documentId: pick }, "기본 단가표를 지정했습니다.")} type="button">기본 단가표 지정</Button>
       {!defaultHasLink ? <button className="min-h-11 rounded-lg border border-teal-700 px-4 text-sm font-black text-teal-800 disabled:opacity-50" disabled={busy || !overview.documents.length} onClick={() => run({ action: "ensure" }, "기본 단가표 링크를 만들었습니다.")} type="button">링크 만들기</button> : null}
     </div>
     {!overview.defaultPinned && overview.documents.length ? <p className="text-xs font-semibold text-slate-500">지정하지 않아 가장 최근 게시한 단가표를 기본으로 씁니다.</p> : null}

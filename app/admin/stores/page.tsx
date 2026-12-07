@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAdminSession } from "@/lib/auth";
 import { getAdminStoreDirectory } from "@/lib/admin-store-directory";
 import { hasFeatureRollout } from "@/lib/feature-flags";
+import { Button } from "@/components/ui/button";
 
 export default async function AdminStoresPage({ searchParams }: { searchParams: Promise<{ duplicate?: string; q?: string; storeId?: string; view?: string }> }) {
   const session = await getAdminSession();
@@ -45,7 +46,7 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
         {params.view === "members" ? <input name="view" type="hidden" value="members" /> : null}
         <input aria-label="매장 검색" className="h-11 min-w-0 rounded-lg border border-slate-300 px-3 text-sm" defaultValue={params.q} name="q" placeholder="매장명, 사업자번호, 주소, 유통사 검색" />
         <label className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-bold"><input defaultChecked={params.duplicate === "1"} name="duplicate" type="checkbox" value="1" />중복 의심만</label>
-        <button className="min-h-11 rounded-lg bg-slate-950 px-4 text-sm font-black text-white" type="submit">조회</button>
+        <Button type="submit">조회</Button>
       </form>
       {!stores ? <Notice kind="error" text="매장 목록 조회에 실패했습니다. 0건과 구분해 표시합니다." /> : null}
       {stores && params.view === "members" ? <AdminStoreMemberDirectoryTable rows={memberRows} /> : null}

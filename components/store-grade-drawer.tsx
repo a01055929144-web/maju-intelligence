@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { gradeChipClass, STORE_GRADE_COLORS, type StoreGradeColor } from "@/domains/pricing/store-grade";
+import { Button } from "@/components/ui/button";
 
 // CC-32c: 매장 등급 관리 서랍 — 회사가 직접 만드는 등급(VIP·일반·신규 …)의 이름·색·순서·보관. 스위치 STORE_GRADES를 켠 회사에만 보인다.
 export type StoreGrade = { id: string; name: string; color: StoreGradeColor; sortOrder: number; storeCount: number };
@@ -29,7 +30,7 @@ export function StoreGradeDrawer({ companyId, grades, onChanged }: { companyId: 
     <button className="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700" onClick={() => setOpen(true)} type="button">매장 등급 관리</button>
     {open ? <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={() => setOpen(false)}>
       <section aria-label="매장 등급 관리" aria-modal="true" className="h-full w-full max-w-md space-y-3 overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog">
-        <div className="flex items-center justify-between"><h2 className="text-lg font-black">매장 등급</h2><button className="min-h-[44px] rounded-lg border px-4" onClick={() => setOpen(false)} type="button">닫기</button></div>
+        <div className="flex items-center justify-between"><h2 className="text-lg font-black">매장 등급</h2><Button variant="outline" onClick={() => setOpen(false)} type="button">닫기</Button></div>
         <p className="text-xs text-slate-500">VIP·일반·신규처럼 회사가 직접 만드는 매장 분류입니다. 카탈로그(가격 묶음)와 따로 관리하며, 쓰는 매장이 없을 때만 보관할 수 있습니다.</p>
         {error ? <p className="rounded border border-rose-300 bg-rose-50 p-2 text-sm text-rose-800" role="alert">{error}</p> : null}
         <ul className="space-y-1.5">{grades.map((g) => <li className="flex items-center gap-2 rounded-lg border border-slate-200 p-2" key={g.id}>

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/state";
 import type { DeliveryRouteUnit } from "@/domains/delivery/route-unit";
 import type { VehicleMaster } from "@/domains/delivery/vehicle-master";
 import type { CompanyStaffMemberOption, DeliveryTerritoryItem } from "@/lib/store";
+import { Button } from "@/components/ui/button";
 
 type Draft = {
   id?: string;
@@ -156,7 +157,7 @@ export function RouteUnitManagementPanel({
             <h2 className="text-2xl font-black text-slate-950">호차 · 배송 직원 · 차량</h2>
             <p className="mt-2 text-sm font-semibold text-slate-500">호차에 기본 기사와 실물 차량을 연결합니다. 기존 값은 자동으로 바꾸거나 지우지 않습니다.</p>
           </div>
-          {!routeUnits.length ? <button className="min-h-11 rounded-lg bg-teal-700 px-4 text-sm font-bold text-white disabled:opacity-50" disabled={!canManage || saving} onClick={() => void createFirstRouteUnit()} type="button"><Plus className="mr-1 inline h-4 w-4" />1호차 만들기</button> : null}
+          {!routeUnits.length ? <Button disabled={!canManage || saving} onClick={() => void createFirstRouteUnit()} type="button"><Plus className="mr-1 inline h-4 w-4" />1호차 만들기</Button> : null}
         </div>
 
         <div className="overflow-x-auto p-4">
@@ -172,7 +173,7 @@ export function RouteUnitManagementPanel({
                   <td className="border-b border-slate-100 p-2"><select aria-label={`${unit.name} 기본 기사`} className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2" disabled={!canManage} onChange={(event) => change({ defaultDriverStaffMemberId: event.target.value })} value={current.defaultDriverStaffMemberId}><option value="">미지정</option>{initialStaff.map((staff) => <option key={staff.id} value={staff.id}>{staff.name}</option>)}</select></td>
                   <td className="border-b border-slate-100 p-2"><select aria-label={`${unit.name} 차량`} className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2" disabled={!canManage} onChange={(event) => change({ currentVehicleId: event.target.value })} value={current.currentVehicleId}><option value="">미지정</option>{vehicles.filter((vehicle) => vehicle.status === "active").map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.plateNumber} · {vehicle.name}</option>)}</select></td>
                   <td className="border-b border-slate-100 p-2"><label className="flex min-h-11 items-center gap-2 font-bold"><input checked={current.isActive} disabled={!canManage} onChange={(event) => change({ isActive: event.target.checked })} type="checkbox" />{current.isActive ? "활성" : "비활성"}</label></td>
-                  <td className="border-b border-slate-100 p-2 text-right"><button className="min-h-11 rounded-lg bg-teal-700 px-3 font-bold text-white disabled:opacity-50" disabled={!canManage || saving} onClick={() => void submit(false, current)} type="button"><Save className="mr-1 inline h-4 w-4" />저장</button></td>
+                  <td className="border-b border-slate-100 p-2 text-right"><Button size="sm" disabled={!canManage || saving} onClick={() => void submit(false, current)} type="button"><Save className="mr-1 inline h-4 w-4" />저장</Button></td>
                 </tr>;
               })}</tbody>
             </table>
@@ -213,7 +214,7 @@ export function RouteUnitManagementPanel({
           <h2 className="text-2xl font-black text-slate-950">권역의 운행 단위와 현재 차량</h2>
           <p className="mt-2 text-sm font-semibold text-slate-500">호차는 권역과 기사를 묶고, 실물 차량은 필요할 때 교체합니다. 차량을 바꿔도 거래처 배정과 오늘 코스는 바뀌지 않습니다.</p>
         </div>
-        <button className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700" disabled={!canManage} onClick={() => setDraft(EMPTY_DRAFT)} type="button">새 호차</button>
+        <Button variant="outline" disabled={!canManage} onClick={() => setDraft(EMPTY_DRAFT)} type="button">새 호차</Button>
       </div>
 
       <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(420px,1.1fr)]">
@@ -262,7 +263,7 @@ export function RouteUnitManagementPanel({
           </label>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
             <p aria-live="polite" className={`text-sm font-semibold ${message.includes("못") || message.includes("아닙니다") ? "text-rose-700" : "text-slate-600"}`}>{message}</p>
-            <button className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50" disabled={!canManage || saving || !draft.name.trim() || !draft.territoryId} onClick={() => void submit()} type="button"><Save className="mr-1 inline h-4 w-4" />{saving ? "저장 중" : "호차 저장"}</button>
+            <Button disabled={!canManage || saving || !draft.name.trim() || !draft.territoryId} onClick={() => void submit()} type="button"><Save className="mr-1 inline h-4 w-4" />{saving ? "저장 중" : "호차 저장"}</Button>
           </div>
         </div>
       </div>
