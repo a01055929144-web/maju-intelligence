@@ -1,8 +1,8 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "banned-color": 490,
-    "large-radius": 412,
+    "banned-color": 487,
+    "large-radius": 409,
     "raw-button": 1158,
     "small-text": 394,
     "raw-table": 46,
@@ -124,7 +124,7 @@
       "small-text": 2,
       "hex-color": 4,
       "banned-color": 5,
-      "large-radius": 8
+      "large-radius": 7
     },
     "app/dashboard/page.tsx": {
       "hex-color": 1
@@ -208,7 +208,7 @@
     "app/mobile/join/page.tsx": {
       "hex-color": 1,
       "banned-color": 2,
-      "large-radius": 4
+      "large-radius": 3
     },
     "app/mobile/register/page.tsx": {
       "small-text": 1,
@@ -237,7 +237,7 @@
       "raw-table": 3
     },
     "app/quote/[token]/page.tsx": {
-      "large-radius": 6,
+      "large-radius": 5,
       "raw-table": 1
     },
     "app/reports/[id]/error.tsx": {
@@ -324,7 +324,6 @@
     "components/app-sidebar.tsx": {
       "small-text": 1,
       "hex-color": 2,
-      "banned-color": 3,
       "raw-button": 3
     },
     "components/app-state-screen.tsx": {

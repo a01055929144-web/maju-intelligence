@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OAuthLoginButtons } from "@/components/oauth-login-buttons";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { CORE_HOME_HREF } from "@/lib/feature-modules";
+import { MajuLogo } from "@/components/brand/maju-logo";
 
 async function resolvePostLoginPath() {
   const response = await fetchWithTimeout("/api/customer/workspaces").catch(() => null);
@@ -71,13 +72,7 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
           <div className="absolute -right-20 -top-16 h-64 w-64 rounded-full border-[48px] border-teal-400/10" />
           <div className="absolute bottom-24 right-10 h-40 w-40 rounded-full bg-teal-400/5 blur-2xl" />
           <div className="relative">
-            <div className="flex items-center gap-3">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-teal-600 text-base font-semibold text-white">M</span>
-              <div>
-                <p className="text-base font-bold">MAJU</p>
-                <p className="text-xs font-medium text-slate-400">Sales & delivery operations</p>
-              </div>
-            </div>
+            <MajuLogo caption="Sales & delivery operations" onDark size="md" />
             <h1 className="mt-16 text-[36px] font-bold leading-[1.18] tracking-[-0.045em]">
               <span className="block">회사의 영업과 배송을</span>
               <span className="block">하나의 운영 체계로.</span>

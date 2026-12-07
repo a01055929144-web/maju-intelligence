@@ -15,6 +15,11 @@ const BASELINE_PATH = join(ROOT, "docs/design/design-baseline.json");
 // 인쇄 A4 문서는 인쇄 규칙을 따른다(DESIGN_SYSTEM 2절 예외).
 const EXEMPT = [/pricing-document-preview/, /print/i];
 
+// 문서에 적힌 예외만(DESIGN_SYSTEM 1-1): MAJU 관리자 보라는 로고·왼쪽 메뉴 안에서만.
+const ALLOW = {
+  "banned-color": [/^components\/brand\//, /^components\/app-sidebar\.tsx$/]
+};
+
 export const RULES = {
   "small-text": {
     label: "12px 미만 임의 글자 크기(text-[11px] 등)",
@@ -84,6 +89,8 @@ function scan() {
       const rel = relative(ROOT, file);
       if (EXEMPT.some((re) => re.test(rel))) continue;
       const counts = countViolations(readFileSync(file, "utf8"));
+      const relPosix = rel.split(sep).join("/");
+      for (const [key, patterns] of Object.entries(ALLOW)) if (patterns.some((re) => re.test(relPosix))) delete counts[key];
       if (isUiPrimitive(rel)) {
         delete counts["raw-button"];
         delete counts["raw-table"];
