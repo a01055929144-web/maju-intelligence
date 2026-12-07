@@ -11,10 +11,13 @@ import { ErrorState } from "./ui/state";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { CardButton } from "@/components/ui/card-button";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { CommonDataTable } from "@/components/common-data-table";
 
 // CC-19b: 카탈로그(가격 묶음) 선택·만들기·비교. 스위치(MARGIN_TEMPLATES)를 켠 회사에만 보인다.
 type Template = { id: string; name: string; storeCount?: number; margin: number; rounding: number; categories: { category: string; margin: number }[] };
 const field = "h-10 rounded-md border border-slate-300 bg-white px-2 text-sm";
+type CatalogRow = { id: string; name: string; margin: number; storeCount: number };
 const asTemplate = (t: Template): MarginTemplate => ({ margin: t.margin, rounding: t.rounding, categories: t.categories, items: [] });
 
 export function PricingMarginTemplates({ companyId, state }: { companyId: string; state: PriceState }) {
@@ -88,15 +91,26 @@ export function PricingMarginTemplates({ companyId, state }: { companyId: string
   return <section aria-label="카탈로그" className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
     {confirmDialog}
     <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-      <div aria-label="보기" className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group">{(["cards", "table"] as const).map((v) => <button aria-pressed={view === v} className={`h-8 px-3 ${view === v ? "bg-slate-800 text-white" : "bg-white text-slate-600"}`} key={v} onClick={() => setView(v)} type="button">{v === "cards" ? "카드" : "표"}</button>)}</div>
+      <div aria-label="보기" className="inline-flex gap-1" role="group">{(["cards", "table"] as const).map((v) => <Chip aria-pressed={view === v} key={v} onClick={() => setView(v)} selected={view === v} type="button">{v === "cards" ? "카드" : "표"}</Chip>)}</div>
       <Chip aria-pressed={byStores} selected={byStores} onClick={() => setByStores(!byStores)} type="button">매장 많은 순</Chip>
     </div>
-    {view === "table" ? <div className="overflow-x-auto rounded-lg border border-slate-200"><table className="w-full text-sm">
-      <thead className="bg-slate-50 text-xs font-black text-slate-600"><tr><th className="px-3 py-2 text-left">카탈로그</th><th className="px-2 py-2 text-right">기본 마진</th><th className="px-2 py-2 text-right">품목</th><th className="px-2 py-2 text-right">매장</th><th className="px-2 py-2 text-right">기본 대비</th></tr></thead>
-      <tbody>
-        <tr className={`cursor-pointer border-t ${selected === "" ? "bg-teal-50" : ""}`} onClick={() => setSelected("")}><td className="px-3 py-2 font-bold">기본 카탈로그 <span className="ml-1 rounded bg-teal-700 px-1.5 py-0.5 text-xs text-white">기본</span></td><td className="px-2 text-right">{state.defaultMargin}%</td><td className="px-2 text-right">{state.items.length.toLocaleString("ko-KR")}</td><td className="px-2 text-right">{defaultStoreCount.toLocaleString("ko-KR")}</td><td className="px-2 text-right">-</td></tr>
-        {shown.map((tp) => <tr aria-selected={selected === tp.id} className={`cursor-pointer border-t ${selected === tp.id ? "bg-teal-50" : ""}`} key={tp.id} onClick={() => setSelected(tp.id)}><td className="px-3 py-2 font-bold">{tp.name}</td><td className="px-2 text-right">{tp.margin}%</td><td className="px-2 text-right">{state.items.length.toLocaleString("ko-KR")}</td><td className="px-2 text-right">{(tp.storeCount ?? 0).toLocaleString("ko-KR")}</td><td className="px-2 text-right tabular-nums">{avgLabel(tp.id)}</td></tr>)}
-      </tbody></table></div> : null}
+    {view === "table" ? <div className="rounded-lg border border-slate-200">
+      <CommonDataTable<CatalogRow>
+        columns={[
+          { key: "name", label: "카탈로그", value: (r) => r.name, sortable: true, searchable: true, render: (r) => <span className="inline-flex items-center gap-1.5"><Button aria-pressed={selected === r.id} className={`font-bold ${selected === r.id ? "text-teal-700" : "text-slate-900"}`} onClick={() => setSelected(r.id)} size="inline" type="button" variant="link">{r.name}</Button>{r.id === "" ? <StatusBadge tone="active">기본</StatusBadge> : null}</span> },
+          { key: "margin", label: "기본 마진", value: (r) => r.margin, align: "right", sortable: true, render: (r) => `${r.margin}%` },
+          { key: "items", label: "품목", value: () => state.items.length, align: "right", render: () => state.items.length.toLocaleString("ko-KR") },
+          { key: "stores", label: "매장", value: (r) => r.storeCount, align: "right", sortable: true, render: (r) => r.storeCount.toLocaleString("ko-KR") },
+          { key: "delta", label: "기본 대비", value: (r) => (r.id ? avgLabel(r.id) : "-"), align: "right" }
+        ]}
+        emptyMessage="카탈로그가 없습니다."
+        filename="카탈로그.csv"
+        rowKey={(r) => r.id || "default"}
+        rows={[{ id: "", name: "기본 카탈로그", margin: state.defaultMargin, storeCount: defaultStoreCount }, ...shown.map((tp) => ({ id: tp.id, name: tp.name, margin: tp.margin, storeCount: tp.storeCount ?? 0 }))]}
+        selectable={false}
+        settingsKey="pricing-margin-templates"
+      />
+    </div> : null}
     <div className={`grid gap-2 sm:grid-cols-2 xl:grid-cols-4 ${view === "table" ? "hidden" : ""}`} role="group" aria-label="카탈로그 선택">
       <CardButton aria-pressed={selected === ""}  onClick={() => setSelected("")} type="button">
         <span className="flex items-center gap-2"><b className="text-sm">기본 카탈로그</b><span className="rounded bg-teal-700 px-1.5 py-0.5 text-xs font-bold text-white">기본</span></span>

@@ -1,9 +1,9 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 467,
+    "raw-button": 466,
     "hex-color": 188,
-    "raw-table": 36
+    "raw-table": 35
   },
   "files": {
     "app/admin/companies/new/workspace.tsx": {
@@ -357,8 +357,7 @@
       "raw-button": 1
     },
     "components/pricing-margin-templates.tsx": {
-      "raw-button": 6,
-      "raw-table": 1
+      "raw-button": 5
     },
     "components/pricing-product-picker.tsx": {
       "raw-button": 8,
