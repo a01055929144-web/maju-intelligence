@@ -56,13 +56,8 @@ export function AdminStoreConnectionActions({ companyId, storeAccountId }: { com
   if (state === "off" || state === "loading") return null;
   if (state === "error" || !data) return <p role="alert" className="text-xs font-bold text-rose-700">매장 연결을 불러오지 못했습니다.</p>;
   const closed = data.status === "closed";
-<<<<<<< HEAD
-  return <section aria-label="매장 연결 관리" className="space-y-2 rounded-lg border border-teal-200 bg-teal-50/50 p-3">
+  return <section aria-label="매장 연결 관리" className="space-y-2 rounded-lg border border-teal-200 bg-teal-50/50 p-3">{confirmDialog}
     <p className="text-xs font-black text-teal-900">매장 연결 관리 · {closed ? "탈퇴 처리됨" : "운영 중"}</p>
-=======
-  return <section aria-label="매장 연결 관리" className="space-y-2 rounded-lg border border-violet-200 bg-violet-50/50 p-3">{confirmDialog}
-    <p className="text-xs font-black text-violet-900">매장 연결 관리 · {closed ? "탈퇴 처리됨" : "운영 중"}</p>
->>>>>>> ccb89470 ([D3-12] 브라우저 확인창(window.confirm) → 화면 안 확인창(useConfirm))
     {data.members.length ? <ul className="space-y-1">{data.members.map(member => <li className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700" key={member.id}>
       <span>{member.name} · {ROLE[member.role] ?? member.role}{member.status === "invited" ? " (초대 중)" : ""}</span>
       <Button className="min-h-11 text-xs text-rose-700 disabled:opacity-50" size="inline" variant="link" disabled={busy}
