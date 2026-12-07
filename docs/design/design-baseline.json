@@ -1,12 +1,12 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "banned-color": 487,
-    "large-radius": 409,
-    "raw-button": 1158,
-    "small-text": 394,
+    "banned-color": 457,
+    "large-radius": 387,
+    "raw-button": 1118,
+    "small-text": 390,
     "raw-table": 46,
-    "hex-color": 209
+    "hex-color": 188
   },
   "files": {
     "app/admin/accounts/managed-accounts-panel.tsx": {
@@ -695,10 +695,6 @@
       "small-text": 2,
       "large-radius": 1
     },
-    "components/oauth-login-buttons.tsx": {
-      "hex-color": 4,
-      "large-radius": 1
-    },
     "components/order-fulfillment-workspace.tsx": {
       "hex-color": 1,
       "raw-button": 1,
@@ -925,16 +921,6 @@
     "components/sales-transaction-table.tsx": {
       "raw-button": 1
     },
-    "components/store-address-management-panel.tsx": {
-      "raw-button": 1
-    },
-    "components/store-auto-order-settings.tsx": {
-      "banned-color": 1
-    },
-    "components/store-delivery-info-sheet.tsx": {
-      "banned-color": 1,
-      "raw-button": 1
-    },
     "components/store-grade-drawer.tsx": {
       "raw-button": 4
     },
@@ -942,88 +928,57 @@
       "raw-button": 2
     },
     "components/store-kakao-entry.tsx": {
-      "hex-color": 10,
       "raw-button": 1
     },
     "components/store-links-workspace.tsx": {
       "raw-button": 12
     },
-    "components/store-member-management-panel.tsx": {
-      "banned-color": 2
-    },
-    "components/store-notification-settings.tsx": {
-      "large-radius": 1
-    },
-    "components/store-order-dock.tsx": {
-      "raw-button": 2
-    },
     "components/store-order-history.tsx": {
       "raw-table": 1
     },
     "components/store-order-receipt-action.tsx": {
-      "raw-button": 3
+      "raw-button": 1
     },
     "components/store-order-settings-workspace.tsx": {
       "small-text": 8,
       "raw-button": 7
     },
     "components/store-phone-link-confirm.tsx": {
-      "raw-button": 2
+      "raw-button": 1
     },
     "components/store-price-search.tsx": {
       "raw-button": 4
     },
     "components/store-price-visibility-panel.tsx": {
-      "large-radius": 2,
       "raw-button": 1
     },
     "components/store-profile-form.tsx": {
       "raw-button": 1
     },
-    "components/store-relation-preview.tsx": {
-      "large-radius": 3
-    },
-    "components/store-signup-badge.tsx": {
-      "large-radius": 1
-    },
     "components/storefront-catalog-panel.tsx": {
-      "banned-color": 4,
-      "raw-button": 5
+      "raw-button": 4
     },
     "components/storefront-workspace.tsx": {
-      "banned-color": 7,
-      "raw-button": 29,
+      "raw-button": 4,
       "raw-table": 1
     },
     "components/storefront/first-order/cart-sheet.tsx": {
-      "hex-color": 2,
-      "large-radius": 1,
       "raw-button": 4
     },
     "components/storefront/first-order/first-order-picker.tsx": {
-      "small-text": 4,
-      "hex-color": 2,
-      "large-radius": 4,
-      "raw-button": 4
+      "raw-button": 1
     },
     "components/storefront/first-order/state-cards.tsx": {
-      "hex-color": 3,
-      "banned-color": 7,
-      "large-radius": 6,
       "raw-button": 2
     },
-    "components/storefront/first-order/store-home-checklist.tsx": {
-      "large-radius": 3
-    },
     "components/storefront/store-category-filter.tsx": {
-      "banned-color": 8,
       "raw-button": 4
     },
     "components/storefront/store-fixed-board-order-list.tsx": {
-      "raw-button": 4
+      "raw-button": 1
     },
     "components/storefront/store-order-grid-card.tsx": {
-      "raw-button": 2
+      "raw-button": 1
     },
     "components/storefront/store-order-table.tsx": {
       "raw-button": 3

@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, GripVertical, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export type FixedBoardItem = { productId: string; name: string; detail?: string };
 
@@ -40,18 +41,18 @@ export function StoreFixedBoardOrderList({ items, disabled = false, onOrderChang
         onDragOver={event => { if (!disabled) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; } }}
         onDragStart={event => { if (disabled) return; dragId.current = item.productId; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.productId); }}
         onDrop={event => { event.preventDefault(); const source = dragId.current; if (source) move(source, item.productId); dragId.current = null; }}>
-        <button aria-describedby={hintId} aria-label={`${item.name} 순서 이동`} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded border text-slate-600" disabled={disabled}
+        <Button aria-describedby={hintId} aria-label={`${item.name} 순서 이동`} className="grid min-w-11 shrink-0 place-items-center text-slate-600" size="touch" variant="outline" disabled={disabled}
           onKeyDown={event => {
             if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             event.preventDefault();
             const target = items[index + (event.key === "ArrowUp" ? -1 : 1)];
             if (target) move(item.productId, target.productId);
-          }} type="button"><GripVertical className="h-5 w-5" /></button>
+          }} type="button"><GripVertical className="h-5 w-5" /></Button>
         <span className="min-w-0 flex-1"><strong className="break-words text-sm">{index + 1}. {item.name}</strong>{item.detail && <span className="block break-words text-xs text-slate-600">{item.detail}</span>}</span>
-        <button aria-label={`${item.name} 위로`} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded border" disabled={disabled || index === 0}
-          onClick={() => move(item.productId, items[index - 1].productId)} type="button"><ChevronUp className="h-4 w-4" /></button>
-        <button aria-label={`${item.name} 아래로`} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded border" disabled={disabled || index === items.length - 1}
-          onClick={() => move(item.productId, items[index + 1].productId)} type="button"><ChevronDown className="h-4 w-4" /></button>
+        <Button aria-label={`${item.name} 위로`} className="grid min-w-11 shrink-0 place-items-center" size="touch" variant="outline" disabled={disabled || index === 0}
+          onClick={() => move(item.productId, items[index - 1].productId)} type="button"><ChevronUp className="h-4 w-4" /></Button>
+        <Button aria-label={`${item.name} 아래로`} className="grid min-w-11 shrink-0 place-items-center" size="touch" variant="outline" disabled={disabled || index === items.length - 1}
+          onClick={() => move(item.productId, items[index + 1].productId)} type="button"><ChevronDown className="h-4 w-4" /></Button>
         {onRemove && <button aria-label={`${item.name} 발주판에서 빼기`} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded border text-rose-700" disabled={disabled}
           onClick={() => onRemove(item.productId)} type="button"><X className="h-4 w-4" /></button>}
       </li>)}</ol>}
