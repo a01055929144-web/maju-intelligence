@@ -3,6 +3,9 @@
 -- 견적 연결과 계약 단가는 건드리지 않는다. 담당자 권한 검사는 호출하는 서버 API가 한다.
 begin;
 
+-- 지정한 연결 표시. 가격 우선순위는 2026-12-07-R35-assigned-sheet-priority.sql에서 쓴다.
+alter table public.customer_pricing_document_links add column assigned_by_staff boolean not null default false;
+
 create function public.assign_customer_price_sheet_v1(
   p_company_id uuid, p_customer_id uuid, p_document_id uuid, p_actor_user_id uuid, p_actor_name text
 ) returns jsonb language plpgsql security invoker set search_path = '' as $$
@@ -29,15 +32,15 @@ begin
 
   select * into v_previous from public.customer_pricing_document_links
     where company_id = p_company_id and customer_id = p_customer_id and document_kind = 'sheet' and active;
-  if v_previous.document_version_id = v_version then
+  if v_previous.document_version_id = v_version and v_previous.assigned_by_staff then
     return jsonb_build_object('linkId', v_previous.id, 'documentVersionId', v_version, 'changed', false);
   end if;
 
   update public.customer_pricing_document_links set active = false, ended_at = clock_timestamp()
     where id = v_previous.id;
   insert into public.customer_pricing_document_links
-    (company_id, customer_id, document_id, document_version_id, document_kind, price_priority)
-    values (p_company_id, p_customer_id, p_document_id, v_version, 'sheet', 2)
+    (company_id, customer_id, document_id, document_version_id, document_kind, price_priority, assigned_by_staff)
+    values (p_company_id, p_customer_id, p_document_id, v_version, 'sheet', 2, true)
     returning id into v_link;
 
   insert into public.admin_audit_logs (actor_user_id, company_id, action, target_type, target_id, metadata)

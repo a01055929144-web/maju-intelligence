@@ -56,6 +56,12 @@ begin
   r := public.assign_customer_price_sheet_v1(c, s, '20000000-0000-4000-8000-000000000001', actor, '합성 담당');
   assert not (r->>'changed')::boolean;
   assert (select count(*) from public.admin_audit_logs) = 1;
+  -- 매장 수락으로 생긴 같은 판 연결은 '지정'으로 다시 만든다
+  update public.customer_pricing_document_links set assigned_by_staff = false where document_kind='sheet';
+  r := public.assign_customer_price_sheet_v1(c, s, '20000000-0000-4000-8000-000000000001', actor, '합성 담당');
+  assert (r->>'changed')::boolean;
+  assert (select assigned_by_staff from public.customer_pricing_document_links where document_kind='sheet' and active);
+  assert not (select assigned_by_staff from public.customer_pricing_document_links where document_kind='quote');
 
   r := public.assign_customer_price_sheet_v1(c, s, '20000000-0000-4000-8000-000000000002', actor, '합성 담당');
   assert (select count(*) from public.customer_pricing_document_links where document_kind='sheet' and active) = 1;
