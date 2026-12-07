@@ -2,7 +2,7 @@
   "updatedAt": "2026-12-07",
   "totals": {
     "raw-button": 518,
-    "raw-table": 45,
+    "raw-table": 44,
     "hex-color": 188,
     "banned-color": 112,
     "large-radius": 28,
@@ -82,8 +82,7 @@
       "raw-button": 1
     },
     "app/insights/page.tsx": {
-      "raw-button": 4,
-      "raw-table": 1
+      "raw-button": 4
     },
     "app/map/fullscreen/page.tsx": {
       "raw-button": 1
