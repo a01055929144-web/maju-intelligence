@@ -131,7 +131,8 @@
 | 직원·기사 휴대폰 | `components/ui/mobile/*` (`MobileShell`·`EmployeeMobileShell`·`BottomNav`·`BottomActionBar`·`BottomSheet`) |
 | 바깥 화면(로그인·공유 링크 `/q` `/s`) | 가운데 카드형 한 가지 |
 
-- 모든 PC 화면 맨 위는 **`PageHeader`**(제목 · 설명 1줄 · 오른쪽 버튼). 화면마다 제목 줄을 직접 만들지 않는다.
+- **화면 제목은 틀이 그린다**: 고객사 화면은 `CustomerAppShell` 머리줄(메뉴 이름), 관리자는 `AdminPageHeader`, 매장은 `StoreAppShell`. 화면 안에서 `<h1>` 제목 줄을 또 만들지 않는다.
+- 틀 머리줄이 없는 화면(바깥 화면·전체 화면 편집기·창 안)만 **`PageHeader`**(제목 · 설명 1줄 · 오른쪽 버튼)를 쓴다.
 - 탭은 `components/ui/tabs.tsx`(밑줄형 기본·칩형 옵션). 도구줄은 `components/ui/toolbar.tsx`. 검색은 `SearchInput`.
 - 빈 화면·로딩·오류·권한 없음은 `components/ui/state.tsx` — 한 줄 안내 + 다음 행동 버튼.
 - 창: 확인은 `ConfirmDialog`, 입력 창은 `Dialog`, 옆에서 여는 상세는 옆 창(D1 공용화), 휴대폰은 `BottomSheet`. 브라우저 `alert`·`confirm` 금지.
