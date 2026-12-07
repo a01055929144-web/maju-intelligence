@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 456,
+    "raw-button": 444,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -55,7 +55,7 @@
       "raw-button": 1
     },
     "app/dashboard/settings/staff-management-panel.tsx": {
-      "raw-button": 15,
+      "raw-button": 3,
       "raw-table": 1
     },
     "app/dashboard/settings/territory-management-panel.tsx": {
