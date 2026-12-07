@@ -60,3 +60,101 @@ PU-1~6은 **플래그 없이** 바로(동작 보존 + 표시 개선). PU-7만 �
 
 ## 5. 보고
 `R33 · PU-n · PR #번호 · head 7자 · CI` 한 줄 + 바뀐 화면 1440·390 캡처(전/후).
+
+## 6. 화면 흐름 · 와이어프레임 · 코드 뼈대 (12/7 12:5x 추가)
+> 캔버스(같은 링크)에 **화면 흐름**(1 파일 → 2 열 확인 → 3 확인할 것 → 4 저장 전 요약 → 5 저장 결과, 조건부: 휴대폰 500행 안내 · 못 맞춘 열만 · 필수 남음 · 되돌리기)과 **와이어프레임 3장**(1 파일 올리기 · 2 열 확인 · 5 저장 결과) 추가. 3·4는 기존 시안(Main·SaveSummary·Mobile).
+> PU-7에 포함: **휴대폰(390 미만 폭 또는 터치 기기)에서 500행 넘는 파일 → "PC 권장 · 그래도 계속" 한 번 안내**(막지 않음). PC→휴대폰 이어하기(서버 임시 보관)는 DB 필요 → 이번 범위 밖.
+
+### 6-1. 파일 배치 (새 파일만, 기존은 연결만)
+```text
+application/pricing/purchase-import-checklist.ts   # 순수 함수: 항목 만들기·판정·남은 개수·막힌 이유 (React·fetch 금지)
+application/pricing/purchase-import-blockers.ts     # PU-4: ②·③ 버튼 막힌 이유 (PU-7도 재사용)
+application/pricing/purchase-import-selection.ts    # PU-2: 선택 유지(가격 2개 그룹 키 기준)
+components/purchase-import/
+  purchase-import-wizard.tsx        # 단계 상태(1~5)만 가짐, 데이터는 기존 workspace 훅에서 받음
+  step-upload.tsx                   # 1 · 와이어프레임 WireUpload
+  step-columns.tsx                  # 2 · WireColumns
+  checklist/checklist-panel.tsx     # 3 · 시안 Main/Mobile (진행 막대 + 카드 목록 + 하단 막힌 이유)
+  checklist/checklist-card.tsx      # 카드 1장(필수/자동 보류/안내 배지, 펼치기)
+  checklist/items/*.tsx             # 항목별 본문: summary-rows · price-conflict · new-product · unit · zero · price-jump · auto-info
+  step-save-summary.tsx             # 4 · 시안 SaveSummary
+  step-result.tsx                   # 5 · WireResult
+  blocking-reasons.tsx              # PU-4 공용
+tests/unit/purchase-import-checklist.test.ts
+tests/unit/purchase-import-blockers.test.ts
+tests/unit/purchase-import-selection.test.ts
+tests/e2e/purchase-import-checklist-v2.spec.ts      # 1440·390, 플래그 ON
+```
+`components/purchase-cost-workspace.tsx`: 플래그 ON이면 `<PurchaseImportWizard …/>`로 바꿔 그리고, **저장·복구·불러오기 함수(save, applyFile, load, restore…)는 그대로 넘김**(동작 복사 금지 — props로 전달). 플래그 OFF면 지금 화면 그대로.
+
+### 6-2. 타입·순수 함수 뼈대
+```ts
+// application/pricing/purchase-import-checklist.ts
+import type { DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
+import type { PurchasePriceConflict } from "@/domains/pricing/purchase-import";
+
+export type ChecklistKind = "required" | "autoHold" | "info";
+export type ChecklistItemId = "summaryRows" | "priceConflict" | "newProduct" | "unit" | "zero" | "priceJump" | "autoInfo";
+export type ChecklistItem = {
+  id: ChecklistItemId;
+  kind: ChecklistKind;        // 필수 / 자동 보류 / 안내 — 화면 배지
+  title: string;              // "같은 날 가격 2개"
+  summary: string;            // "3건 · 현재 매입가로 쓸 줄을 골라 주세요"
+  total: number;              // 해당 건수
+  unresolved: number;         // required: 남은 건수 / autoHold·info: 0 (자동 처리라 막지 않음)
+  rowNumbers: number[];       // 카드 펼침 · 막힌 이유에서 이동할 원본 행
+};
+export const CHECKLIST_ORDER: ChecklistItemId[] = ["summaryRows", "priceConflict", "newProduct", "unit", "zero", "priceJump", "autoInfo"];
+
+export type ChecklistInput = {
+  lines: DatedPurchaseLine[];                       // importedLines
+  summaryRows: number[]; skippedRows: number[];     // 합계 의심·제외
+  conflicts: PurchasePriceConflict[]; conflictChoices: Record<string, string>;   // "hold" | rowNumber
+  unmatched: Array<{ rowId: string; missing: string[]; duplicateSuspect: boolean; notDuplicate?: boolean }>;
+  unitBlankRows: number[]; unitRelinkRows: number[]; unitConversionHoldRows: number[];
+  zeroRows: number[]; zeroAcknowledged: boolean;
+  priceJumpRows: number[]; priceJumpConfirmedRows: number[];
+  futureHoldProductCount: number; undatedReplaceCount: number;
+  updateCurrentPrices: boolean;                     // 이력만 저장이면 priceConflict·zero·priceJump는 info로 내림
+};
+export function buildChecklist(input: ChecklistInput): ChecklistItem[];          // 해당 없는 항목은 빼고 CHECKLIST_ORDER 순서
+export function checklistProgress(items: ChecklistItem[]): { done: number; total: number; requiredLeft: number };
+export function canOpenSaveSummary(items: ChecklistItem[]): boolean;             // requiredLeft === 0
+
+// application/pricing/purchase-import-blockers.ts
+export type BlockingReason = { itemId: ChecklistItemId; text: string; rowNumbers: number[] };   // "중복 의심 2건(신규 탭)"
+export function blockingReasons(items: ChecklistItem[]): BlockingReason[];
+
+// application/pricing/purchase-import-selection.ts  (PU-2)
+export function keepValidConflictChoices(prev: Record<string, string>, conflicts: PurchasePriceConflict[]): Record<string, string>;
+//  └ 지금의 setConflictChoices({}) 세 곳을 이 함수로 바꿈: 남아 있는 그룹·후보 행의 선택만 유지
+
+// 휴대폰 큰 파일 안내 (PU-7)
+export const MOBILE_LARGE_FILE_ROWS = 500;
+export function shouldWarnLargeFileOnMobile(rowCount: number, isNarrowOrTouch: boolean): boolean;
+```
+규칙(단위 시험으로 고정):
+- `required`: priceConflict(현재가 변경 모드) · newProduct(빈 칸 또는 중복 의심) · unit(빈 칸·연결 재확인). `unitConversionHold`는 unit 카드 안 "자동 보류" 줄로만.
+- `autoHold`: zero · priceJump — 기본 보류, 카드에서 [맞음 · 반영]을 누른 행만 반영. **zero도 기본 보류**(PU-5).
+- `info`: summaryRows(자동 제외 결과) · autoInfo(미래 날짜 보류 n · 기준일 없는 기존가 교체 n — 교체는 카드에서 [그대로 두기] 선택 가능하면 넣고, 저장 API가 지원 안 하면 안내만).
+- 이력만 저장(`updateCurrentPrices=false`)이면 priceConflict·zero·priceJump는 `info`("이력에는 모두 저장")로 내려 막지 않음.
+
+### 6-3. 화면 상태(위저드)
+```ts
+type WizardStep = "upload" | "columns" | "checklist" | "summary" | "result";
+// upload  --파일 읽음-->            columns
+// columns --[이대로 맞음](applyFile)--> checklist
+// checklist --canOpenSaveSummary--> summary   (아니면 하단 막힌 이유, 버튼 꺼짐)
+// summary --[다시 확인]-->           checklist
+// summary --[저장하기](save)-->      result
+// result  --[이번 저장 되돌리기](restore, 확인창 1번)--> result(되돌림 표시)
+// 어느 단계든(result 제외) [이번 업로드 취소] = 기존 resetCurrentImport
+```
+- 단계는 URL `?step=` 대신 컴포넌트 상태(새로고침 시 1로) — 업로드 내용이 브라우저 메모리에만 있으므로.
+- 저장 방식 선택은 **summary 단계로 이동**(지금 B 단계 라디오는 플래그 ON에서 숨김). 바꿔도 PU-2 규칙으로 선택 유지.
+- 결과 화면의 "다음 할 일" 4줄은 기존 데이터만 사용(바뀐 판매가 · 영향 문서 · 보류 · 새 상품). 없으면 그 줄 숨김.
+
+### 6-4. e2e 시나리오 (purchase-import-checklist-v2.spec.ts)
+1. 1440: 새 양식(일자·수량) 파일 → 열 확인 자동 → 확인 목록 7종 중 해당 항목만 보임 → 가격 2개 고르기 → 저장 방식 바꿔도 선택 유지 → 필수 0 → 요약 숫자 5칸 → 저장 → 결과 → 되돌리기.
+2. 390: 600행 파일 → "PC 권장" 안내 → [그래도 계속] → 확인 목록 카드 세로 · 하단 막힌 이유 글자 보임 → 이유 누르면 해당 카드로 스크롤.
+3. 플래그 OFF: 기존 `purchase-cost-atomic-batch` 등 그대로 통과.
