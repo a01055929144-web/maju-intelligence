@@ -6,6 +6,7 @@ import { Notice } from "@/components/ui/notice";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { Check, Loader2, Trash2, Upload } from "lucide-react";
 import { digitsOnly, formatKoreanPhoneNumber } from "@/domains/lead/contact-channels";
+import { Button } from "@/components/ui/button";
 import {
   SALES_KIT_FIELD_LABEL,
   SALES_KIT_FIELDS,
@@ -105,9 +106,9 @@ export function SalesKitSettingsPanel() {
                     </label>
                     <CopyTextButton className="shrink-0" label={`/m/${item.code}`} text={`${globalThis.location?.origin || ""}/m/${item.code}`} />
                     {canEdit ? (
-                      <button aria-label={`${item.name} 삭제`} className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600" disabled={busy === item.code} onClick={() => void remove(item.code)} type="button">
+                      <Button aria-label={`${item.name} 삭제`} className="hover:bg-rose-50 hover:text-rose-600" size="icon" variant="ghost" disabled={busy === item.code} onClick={() => void remove(item.code)} type="button">
                         {busy === item.code ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                 )) : <p className="pt-1.5 text-xs font-semibold text-slate-400">없음</p>}

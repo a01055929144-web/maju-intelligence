@@ -1171,14 +1171,14 @@ export function StoreDetail({
                         type={showDraftAccessPassword ? "text" : "password"}
                         value={draftAccessPassword}
                       />
-                      <button
+                      <Button
                         aria-label={showDraftAccessPassword ? "비밀번호 숨기기" : "비밀번호 표시"}
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50"
+                        size="icon" variant="outline"
                         onClick={() => setShowDraftAccessPassword((value) => !value)}
                         type="button"
                       >
                         {showDraftAccessPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
+                      </Button>
                     </div>
                   </label>
                   {/* 적재위치 사진도 바로 아래 "첨부자료"에서 함께 보이므로(2026-08-24 피드백: "출입방법은
@@ -1554,9 +1554,9 @@ function CustomerContactsSection({ customerId }: { readonly customerId: string }
                   ) : null}
                   {contact.memo ? <span className="min-w-0 flex-1 truncate text-xs font-bold text-slate-400">{contact.memo}</span> : null}
                   <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                    <button aria-label="연락처 수정" className="grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-slate-100" onClick={() => startEdit(contact)} type="button">
+                    <Button aria-label="연락처 수정" size="icon" variant="ghost" onClick={() => startEdit(contact)} type="button">
                       <Edit3 className="h-4 w-4" />
-                    </button>
+                    </Button>
                     <button
                       aria-label="연락처 삭제"
                       className="grid h-8 w-8 place-items-center rounded-md text-rose-500 hover:bg-rose-50"

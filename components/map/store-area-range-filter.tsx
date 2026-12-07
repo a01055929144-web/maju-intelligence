@@ -44,11 +44,11 @@ export function StoreAreaRangeFilter({ value, onChange, knownCount, unit, onUnit
     <div className="space-y-2" data-testid="store-area-range-filter">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-bold">면적</span>
-        <button aria-label="면적 초기화" className="grid h-11 w-11 place-items-center rounded-md text-slate-500 hover:bg-slate-100" onClick={() => onChange({})} type="button">↻</button>
+        <Button aria-label="면적 초기화" size="icon" variant="ghost" onClick={() => onChange({})} type="button">↻</Button>
       </div>
       <div className="flex items-center gap-2">
         <strong className="text-sm text-teal-700" data-testid="store-area-range-label">{formatStoreAreaFilterLabel(value, unit)}</strong>
-        <button aria-label="면적 직접 입력" aria-pressed={editing} className="grid h-11 w-11 place-items-center rounded-md text-slate-600 hover:bg-slate-100" onClick={() => setEditing((open) => !open)} type="button">✎</button>
+        <Button aria-label="면적 직접 입력" aria-pressed={editing} size="icon" variant="ghost" onClick={() => setEditing((open) => !open)} type="button">✎</Button>
         <Button aria-label={`${nextUnit === "sqm" ? "㎡" : "평"}로 보기`} variant="outline" onClick={() => { onUnitChange(nextUnit); rememberUnit(nextUnit); }} type="button">{nextUnit === "sqm" ? "↻ ㎡" : "↻ 평"}</Button>
       </div>
       {editing ? (
