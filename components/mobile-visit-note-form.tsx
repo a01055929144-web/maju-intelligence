@@ -55,7 +55,7 @@ export function MobileVisitNoteForm({ customerId, customerName }: { customerId: 
   }
 
   return (
-    <section className="rounded-xl bg-white p-3" id="visit-memo">
+    <section className="rounded-lg bg-white p-3" id="visit-memo">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-700">
           <MessageSquareText className="h-5 w-5" />

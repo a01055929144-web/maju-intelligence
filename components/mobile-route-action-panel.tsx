@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, Camera, CheckCircle2, Copy, MapPinCheck, MapPinned, Phone } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
 import { startKakaoNavi, type GeoPoint } from "@/lib/navigation-links";
+import { Button } from "@/components/ui/button";
 
 export function resolvePhoneActionText(phone: string, phoneLabel: string, hidePhoneNumber: boolean) {
   const text = phone && hidePhoneNumber ? "전화" : phone || phoneLabel;
@@ -86,7 +87,7 @@ export function MobileRouteActionPanel({
     <section id="contact-actions">
       <div className="grid grid-cols-[1fr_1fr_44px] gap-2">
         <button
-          className="mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold shadow-sm"
+          className="mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-lg px-2 text-sm font-bold shadow-sm"
           onClick={() => void openNavigation()}
           type="button"
         >
@@ -95,7 +96,7 @@ export function MobileRouteActionPanel({
         </button>
         <button
           aria-label={phoneAction.ariaLabel}
-          className={`mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold shadow-sm ${phone ? "" : "pointer-events-none opacity-45"}`}
+          className={`mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-lg px-2 text-sm font-bold shadow-sm ${phone ? "" : "pointer-events-none opacity-45"}`}
           disabled={!phone}
           onClick={() => void callStore()}
           type="button"
@@ -103,39 +104,39 @@ export function MobileRouteActionPanel({
           <Phone className="h-4 w-4" />
           {phoneAction.text}
         </button>
-        <button
+        <Button
           aria-label="주소 복사"
-          className="mobile-card-raised grid min-h-14 place-items-center rounded-xl border"
+          className="mobile-card-raised grid place-items-center" size="lg" variant="outline"
           onClick={copyAddress}
           type="button"
         >
           <Copy className="h-4 w-4" />
-        </button>
+        </Button>
         <a
-          className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold"
+          className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-bold"
           href="#loading-position"
         >
           <Camera className="h-4 w-4" />
           적재위치
         </a>
-        <button
-          className="mobile-card-raised col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold disabled:opacity-45"
+        <Button
+          className="mobile-card-raised col-span-2 flex disabled:opacity-45" size="lg" variant="outline"
           disabled={!receiptWorkflowEnabled || !stopId || savingArrival || arrived}
           onClick={() => void markArrived()}
           type="button"
         >
           <MapPinCheck className="h-4 w-4" />
           {arrived ? "도착함" : savingArrival ? "저장 중" : "도착"}
-        </button>
+        </Button>
         <a
-          className="mobile-primary-action col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold shadow-sm"
+          className="mobile-primary-action col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold shadow-sm"
           href="#delivery-proof"
         >
           <CheckCircle2 className="h-4 w-4" />
           배송 완료
         </a>
         <a
-          className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300 px-3 text-sm font-bold text-amber-800"
+          className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-lg border border-amber-300 px-3 text-sm font-bold text-amber-800"
           href="#delivery-status"
           onClick={() => document.getElementById("delivery-status")?.setAttribute("open", "")}
         >

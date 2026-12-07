@@ -230,7 +230,7 @@ export function TodayCourseView({
 
   if (!sourceReady) {
     return (
-      <section className="min-h-[620px] rounded-b-xl bg-[#f6f8fb] p-4">
+      <section className="min-h-[620px] rounded-b-lg bg-[#f6f8fb] p-4">
         <OperationalEmptyState
           actionHref={dataRegistrationHref}
           actionLabel="거래처 등록"
@@ -441,7 +441,7 @@ export function TodayCourseView({
       : "xl:grid-cols-[280px_minmax(0,1fr)_400px]";
 
   return (
-    <section className={`grid min-h-[480px] flex-1 grid-cols-1 overflow-visible rounded-b-xl bg-[#f6f8fb] xl:min-h-0 xl:overflow-hidden ${routeGridColsClassName}`}>
+    <section className={`grid min-h-[480px] flex-1 grid-cols-1 overflow-visible rounded-b-lg bg-[#f6f8fb] xl:min-h-0 xl:overflow-hidden ${routeGridColsClassName}`}>
       <aside className="flex min-h-0 flex-col border-r border-slate-200/80 bg-white xl:h-full">
         {routeLeftPanelCollapsed ? (
           <div className="flex h-full flex-col items-center gap-3 px-2 py-3">
@@ -509,7 +509,7 @@ export function TodayCourseView({
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-slate-950">전체 거래처 보기</p>
-                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">{stores.length}곳</span>
+                  <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700">{stores.length}곳</span>
                 </div>
                 <p className="mt-1 text-xs font-bold text-slate-500">전체 위치 확인용 · 경유 계산은 차량 선택 후 진행</p>
               </button>
@@ -614,9 +614,9 @@ export function TodayCourseView({
             </div>
             {isVehicleScoped ? (
               <div className="grid grid-cols-3 gap-1.5 border-b border-slate-200/80 bg-white p-2">
-                <div className="rounded-md bg-blue-50 px-2 py-2 text-center">
-                  <p className="text-xs font-bold text-blue-600">오늘 예정</p>
-                  <p className="mt-0.5 text-sm font-black text-blue-900">{selectedRouteStoresAll.length}곳</p>
+                <div className="rounded-md bg-teal-50 px-2 py-2 text-center">
+                  <p className="text-xs font-bold text-teal-600">오늘 예정</p>
+                  <p className="mt-0.5 text-sm font-black text-teal-900">{selectedRouteStoresAll.length}곳</p>
                 </div>
                 <div className="rounded-md bg-emerald-50 px-2 py-2 text-center">
                   <p className="text-xs font-bold text-emerald-600">완료</p>
@@ -1219,7 +1219,7 @@ function DeliveryProofPanel({
               <p className="mt-1 text-xs font-medium text-slate-400">{proof.recordedAt}</p>
               {!proof.persisted ? (
                 <div className="mt-2 border-t border-slate-100 pt-2">
-                  <p className="text-xs font-bold leading-5 text-red-600">{proof.failureReason || "서버에 저장되지 않았습니다."}</p>
+                  <p className="text-xs font-bold leading-5 text-rose-600">{proof.failureReason || "서버에 저장되지 않았습니다."}</p>
                   {proof.fileName !== "현장 사진 미첨부" ? (
                     <label className="maju-button-secondary mt-2 flex cursor-pointer justify-center">
                       사진 다시 선택

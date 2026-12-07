@@ -18,6 +18,7 @@ import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import { enqueueOfflineRequest, flushOfflineRequests, listOfflineRequests, removeOfflineRequest, type OfflineQueueItem } from "@/lib/offline-queue";
 import { DELIVERY_ACTIONS, DELIVERY_EVENT_STATUSES, DELIVERY_ISSUE_CAUSES, DELIVERY_OCCURRENCE_STAGES, DELIVERY_RECORD_TYPES, requiresDeliveryIssueCause, requiresDeliveryItems, type DeliveryAction, type DeliveryEventStatus, type DeliveryIssueCause, type DeliveryOccurrenceStage, type DeliveryRecordType } from "@/domains/delivery/issue-causes";
 import type { RouteOrderLine } from "@/application/route/today-route-order-projection";
+import { Button } from "@/components/ui/button";
 
 type DeliveryStatus = DeliveryRecordType;
 type MessageChannel = "kakao" | "sms";
@@ -715,24 +716,24 @@ export function MobileDeliveryProofPanel({
   }, []);
 
   return (
-    <section aria-busy={saving} className={`mobile-card rounded-2xl border p-3 ${files.length ? "has-files" : ""}`} id="delivery-proof">
+    <section aria-busy={saving} className={`mobile-card rounded-lg border p-3 ${files.length ? "has-files" : ""}`} id="delivery-proof">
       <div className="proof-heading flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="mobile-accent-soft grid h-10 w-10 shrink-0 place-items-center rounded-lg">
             <Camera className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <span className="mobile-accent-soft mb-1 inline-flex rounded-full px-2 py-1 text-[11px] font-black">4 · 완료 저장</span>
+            <span className="mobile-accent-soft mb-1 inline-flex rounded-full px-2 py-1 text-xs font-black">4 · 완료 저장</span>
             <p className="truncate font-black">사진 촬영 후 바로 완료</p>
             <p className="mobile-muted mt-1 text-xs font-bold">적치 위치: {loadingPosition || "점주 요청 위치"}</p>
           </div>
         </div>
-        <button aria-label="배송완료 증빙 새로고침" className="mobile-card-raised grid h-11 w-11 shrink-0 place-items-center rounded-lg border" onClick={loadProofs} type="button">
+        <Button aria-label="배송완료 증빙 새로고침" className="mobile-card-raised grid w-11 shrink-0 place-items-center" size="touch" variant="outline" onClick={loadProofs} type="button">
           <RefreshCw className={`h-4 w-4 ${loadingProofs ? "animate-spin" : ""}`} />
-        </button>
+        </Button>
       </div>
 
-      <label className="mobile-primary-action proof-capture mt-3 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition">
+      <label className="mobile-primary-action proof-capture mt-3 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-black transition">
         <input
           accept="image/*"
           {...(quickComplete ? { capture: "environment" as const } : {})}
@@ -751,7 +752,7 @@ export function MobileDeliveryProofPanel({
       {files.length ? <div className="mt-3 grid grid-cols-3 gap-2">{files.map((file, index) => <div className="mobile-card-raised relative rounded-lg border p-2" key={fileKey(file)}><ImageIcon className="mobile-accent h-8 w-8" /><p className="mobile-muted mt-1 truncate pr-7 text-xs font-bold">{file.name}</p><button aria-label={`${file.name} 삭제`} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full" onClick={() => removeFile(index)} type="button"><span className="grid h-7 w-7 place-items-center rounded-full bg-white text-slate-950 ring-1 ring-slate-200"><X className="h-3.5 w-3.5" /></span></button></div>)}</div> : null}
       {fileError ? <p className="mt-2 text-xs font-bold text-rose-600">{fileError}</p> : null}
 
-      {orderLines.length ? <QuantityDisclosure quick={quickComplete}><fieldset className="mobile-card-raised mt-3 rounded-xl border p-3"><legend className="px-1 text-xs font-black">2. 받은 수량</legend><div className="mt-1 space-y-2">{orderLines.map((line, index) => <label className="flex items-center justify-between gap-3 text-sm" key={`${line.productName}-${index}`}><span className="min-w-0 truncate font-semibold">{line.productName}</span><span className="flex shrink-0 items-center gap-1"><input aria-label={`${line.productName} 받은 수량`} className="mobile-input h-11 w-24 rounded-lg border px-2 text-right" min="0" onChange={(event) => setReceivedQuantities((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} step="0.001" type="number" value={receivedQuantities[index] || ""} />{line.unit}</span></label>)}</div></fieldset></QuantityDisclosure> : null}
+      {orderLines.length ? <QuantityDisclosure quick={quickComplete}><fieldset className="mobile-card-raised mt-3 rounded-lg border p-3"><legend className="px-1 text-xs font-black">2. 받은 수량</legend><div className="mt-1 space-y-2">{orderLines.map((line, index) => <label className="flex items-center justify-between gap-3 text-sm" key={`${line.productName}-${index}`}><span className="min-w-0 truncate font-semibold">{line.productName}</span><span className="flex shrink-0 items-center gap-1"><input aria-label={`${line.productName} 받은 수량`} className="mobile-input h-11 w-24 rounded-lg border px-2 text-right" min="0" onChange={(event) => setReceivedQuantities((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} step="0.001" type="number" value={receivedQuantities[index] || ""} />{line.unit}</span></label>)}</div></fieldset></QuantityDisclosure> : null}
 
       {driverRunExperienceEnabled ? <DriverItemIssueEditor onChange={(issue) => {
         setItemName(issue.item);
@@ -763,7 +764,7 @@ export function MobileDeliveryProofPanel({
       }} /> : null}
 
       {files.length ? (
-        <div className="mobile-accent-soft mt-3 flex items-center justify-between rounded-xl border border-teal-200 px-3 py-2 text-xs font-bold">
+        <div className="mobile-accent-soft mt-3 flex items-center justify-between rounded-lg border border-teal-200 px-3 py-2 text-xs font-bold">
           <span>사진 {files.length}장 준비됨</span>
           <span>아래 버튼으로 완료</span>
         </div>
@@ -771,7 +772,7 @@ export function MobileDeliveryProofPanel({
 
       {quickComplete ? <div aria-label="문제 배송" className="mt-3 grid grid-cols-3 gap-2" role="group">
         {([["부재", "other", "other"], ["일부만", "partial", "partial"], ["파손·반품", "damage", "damage"]] as const).map(([label, value]) => (
-          <button aria-pressed={label === "부재" ? absent : deliveryStatus === value && !absent} className={`min-h-14 rounded-xl border text-sm font-black ${(label === "부재" ? absent : deliveryStatus === value && !absent) ? "border-amber-600 bg-amber-50 text-amber-900" : "mobile-card border-slate-200"}`}
+          <button aria-pressed={label === "부재" ? absent : deliveryStatus === value && !absent} className={`min-h-14 rounded-lg border text-sm font-black ${(label === "부재" ? absent : deliveryStatus === value && !absent) ? "border-amber-600 bg-amber-50 text-amber-900" : "mobile-card border-slate-200"}`}
             key={label} onClick={() => {
               const isAbsent = label === "부재";
               const on = isAbsent ? !absent : !(deliveryStatus === value && !absent);
@@ -783,7 +784,7 @@ export function MobileDeliveryProofPanel({
       </div> : null}
       {quickComplete && absent ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">부재입니다. 사진 한 장만 찍으면 저장됩니다.</p> : null}
       {quickComplete && deliveryStatus !== "arrived" && !absent ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">문제 배송입니다. 아래 3번 상태 · 메시지 칸에서 품목·수량(필요하면 원인)을 적고 저장하세요.</p> : null}
-      <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-xl border" id="delivery-status" open={quickComplete && deliveryStatus !== "arrived" && !absent ? true : undefined}>
+      <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-lg border" id="delivery-status" open={quickComplete && deliveryStatus !== "arrived" && !absent ? true : undefined}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black">
           3. 상태 · 메시지 (선택)
           <span className="mobile-accent group-open:hidden">열기</span>
@@ -817,7 +818,7 @@ export function MobileDeliveryProofPanel({
             </div>
           </fieldset> : null}
 
-          {requiresDeliveryItems(deliveryStatus) ? <details className="mobile-card mt-3 rounded-xl border p-3">
+          {requiresDeliveryItems(deliveryStatus) ? <details className="mobile-card mt-3 rounded-lg border p-3">
             <summary className="cursor-pointer text-xs font-black">공급처 · 발생 단계 · 조치 · 처리 상태</summary>
             <input aria-label="공급처" className="mobile-input mt-3 min-h-11 w-full rounded-lg border px-3 text-sm" onChange={(event) => setSupplierName(event.target.value)} placeholder="공급처명 (선택)" value={supplierName} />
             <div className="mt-2 grid grid-cols-2 gap-2">
@@ -830,7 +831,7 @@ export function MobileDeliveryProofPanel({
 
       <MessageTemplateManager compact mode="driver" onSelect={(body) => setMemo(body.replaceAll("{매장명}", customerName))} />
       <textarea
-        className="mobile-input mt-3 min-h-[92px] w-full resize-none rounded-xl border p-3 text-sm font-semibold leading-6 outline-none focus:ring-2 focus:ring-teal-500/20"
+        className="mobile-input mt-3 min-h-[92px] w-full resize-none rounded-lg border p-3 text-sm font-semibold leading-6 outline-none focus:ring-2 focus:ring-teal-500/20"
         onChange={(event) => {
           setMemo(event.target.value);
           // 저장 성공 직후 버튼이 잠겨 있는 상태에서, 메모를 다시 쓰기 시작하면 새로운 기록임을
@@ -860,21 +861,21 @@ export function MobileDeliveryProofPanel({
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-black text-slate-500">점주 발송 문구</p>
           <div className="flex shrink-0 gap-1.5">
-            <button className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-black text-slate-700" onClick={() => void shareOwnerMessage()} type="button">
+            <Button className="px-2.5 text-xs font-black" size="touch" variant="outline" onClick={() => void shareOwnerMessage()} type="button">
               <Send className="h-3.5 w-3.5" />
               공유
-            </button>
-            <button className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-black text-slate-700" onClick={copyOwnerMessage} type="button">
+            </Button>
+            <Button className="px-2.5 text-xs font-black" size="touch" variant="outline" onClick={copyOwnerMessage} type="button">
               <Copy className="h-3.5 w-3.5" />
               복사
-            </button>
+            </Button>
           </div>
         </div>
         <p className="mt-2 whitespace-pre-line rounded-lg bg-slate-50 p-3 text-xs font-bold leading-5 text-slate-700">{ownerMessage}</p>
         {copyMessage ? <p className="mt-2 text-xs font-bold text-teal-700">{copyMessage}</p> : null}
       </div>
 
-      <div className="mobile-card-raised mt-3 rounded-xl border p-3">
+      <div className="mobile-card-raised mt-3 rounded-lg border p-3">
         <p className="text-xs font-black">☎️ 문의 연락처</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <button className={`min-h-11 rounded-lg border px-2 text-xs font-black ${contactMode === "company" ? "mobile-primary-action border-teal-700" : "mobile-card border-slate-200"}`} onClick={() => { setContactMode("company"); window.localStorage.setItem(`maju-contact-mode:${driverName}`, "company"); }} type="button">회사 대표번호</button>
@@ -884,7 +885,7 @@ export function MobileDeliveryProofPanel({
       </div>
         </div>
       </details>
-      <p className="mobile-accent mt-2 flex items-center gap-1.5 text-[11px] font-bold">
+      <p className="mobile-accent mt-2 flex items-center gap-1.5 text-xs font-bold">
         <MapPin className="h-3 w-3 shrink-0" />
         {locationStatus === "granted" && location && geo.status === "unknown" && geo.reason === "inaccurate"
           ? `위치 정확도 낮음 · ${location.accuracy}m · 확인 필요`
@@ -904,13 +905,13 @@ export function MobileDeliveryProofPanel({
         ) : null}
       </p>
 
-      <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-2 mt-3 rounded-2xl border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
+      <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-2 mt-3 rounded-lg border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
       {!isOnline ? <p aria-live="assertive" className="mb-2 rounded-lg bg-amber-100 px-3 py-2 text-center text-xs font-black text-amber-900">오프라인입니다. 사진은 그대로 유지됩니다. 연결 후 같은 버튼을 다시 누르세요.</p> : null}
       {queueConnectionMessage ? <p aria-live="polite" className="mb-2 rounded-lg bg-teal-50 px-3 py-2 text-center text-xs font-black text-teal-800">{queueConnectionMessage}</p> : null}
-      {queuedRequestCount ? <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-800"><p aria-live="polite">전송 대기 {queuedRequestCount.toLocaleString()}건</p>{quickComplete ? <button className="min-h-10 rounded-lg border border-amber-300 bg-white px-3" disabled={!isOnline || retryingQueuedRequests} onClick={() => void retryOfflineQueue()} type="button">{retryingQueuedRequests ? "재전송 중…" : "대기 전송 다시 시도"}</button> : null}</div> : null}
+      {queuedRequestCount ? <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-800"><p aria-live="polite">전송 대기 {queuedRequestCount.toLocaleString()}건</p>{quickComplete ? <Button className="min-h-10 border-amber-300" size="touch" variant="outline" disabled={!isOnline || retryingQueuedRequests} onClick={() => void retryOfflineQueue()} type="button">{retryingQueuedRequests ? "재전송 중…" : "대기 전송 다시 시도"}</Button> : null}</div> : null}
       {quickComplete ? (
         <button
-          className="mobile-primary-action min-h-16 w-full rounded-2xl text-lg font-black disabled:opacity-60"
+          className="mobile-primary-action min-h-16 w-full rounded-lg text-lg font-black disabled:opacity-60"
           disabled={saving || status === "saved"}
           onClick={pressQuickComplete}
           type="button"
@@ -922,11 +923,11 @@ export function MobileDeliveryProofPanel({
         label={status === "saved" ? "완료 · 다음 매장으로 이동" : status === "error" ? "밀어서 실패 단계 재시도" : "밀어서 배송 완료"}
         onConfirm={() => void submit()}
       />)}
-      {saving ? <p aria-live="polite" className="mobile-muted mt-2 text-center text-[11px] font-bold">화면을 닫지 마세요 · {progressLabel || "처리 중"}</p> : null}
+      {saving ? <p aria-live="polite" className="mobile-muted mt-2 text-center text-xs font-bold">화면을 닫지 마세요 · {progressLabel || "처리 중"}</p> : null}
       </div>
 
       {status === "idle" && files.length ? (
-        <p className="mt-2 text-center text-[11px] font-bold text-slate-400">
+        <p className="mt-2 text-center text-xs font-bold text-slate-400">
           {nextCustomerName ? `저장 완료 후 ${nextCustomerName}(으)로 자동 이동합니다.` : "저장 완료 후 오늘 코스를 새로고침합니다."}
         </p>
       ) : null}
@@ -942,7 +943,7 @@ export function MobileDeliveryProofPanel({
       {messageResult ? (
         <div
           aria-live="polite"
-          className={`mt-2 rounded-xl border p-3 ${
+          className={`mt-2 rounded-lg border p-3 ${
             messageOutcome === "sent"
               ? "border-emerald-500/30 bg-emerald-950/30 text-emerald-200"
               : messageOutcome === "failed"
@@ -956,7 +957,7 @@ export function MobileDeliveryProofPanel({
             {messageOutcome === "sent" ? "알림 발송 완료" : messageOutcome === "failed" ? "알림 발송 실패" : "알림 발송 대기"}
           </p>
           <p className="mt-1 text-xs font-bold leading-5">{messageResult}</p>
-          {status === "saved" && nextCustomerName ? <p className="mt-1 text-[11px] font-bold opacity-80">결과 확인 후 {nextCustomerName}(으)로 이동합니다.</p> : null}
+          {status === "saved" && nextCustomerName ? <p className="mt-1 text-xs font-bold opacity-80">결과 확인 후 {nextCustomerName}(으)로 이동합니다.</p> : null}
         </div>
       ) : null}
       {status === "saved" && manualRecipientPhone ? (
@@ -969,13 +970,13 @@ export function MobileDeliveryProofPanel({
         </a>
       ) : null}
 
-      {recentStructuredDelivery ? <section aria-label="최근 구조화 배송 기록" className="mobile-card-raised mt-4 rounded-xl border p-3">
+      {recentStructuredDelivery ? <section aria-label="최근 구조화 배송 기록" className="mobile-card-raised mt-4 rounded-lg border p-3">
         <p className="text-xs font-semibold">최근 기록 · 읽기 전용</p>
         <p className="mobile-muted mt-1 text-xs">{deliveryStatusLabel(recentStructuredDelivery.event_type || "arrived")}{recentStructuredDelivery.cause_code ? ` · ${recentStructuredDelivery.cause_code}` : ""}</p>
         {recentStructuredDelivery.items?.map((item, index) => <p className="mt-1 text-xs" key={`${item.item_name || "품목"}-${index}`}>{item.item_name || "품목 미확인"}{item.quantity != null ? ` · ${item.quantity}` : ""}{item.supplier_name ? ` · ${item.supplier_name}` : ""}</p>)}
         {recentStructuredDelivery.memo ? <p className="mt-2 whitespace-pre-wrap text-xs">{recentStructuredDelivery.memo}</p> : null}
       </section> : null}
-      <details className="delivery-history mobile-card-raised group mt-4 rounded-xl border" id="delivery-history">
+      <details className="delivery-history mobile-card-raised group mt-4 rounded-lg border" id="delivery-history">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black text-slate-600">
           이전 배송 기록
           <span>{deliveryProofAttachments.length + deliveryNotes.length}건</span>
@@ -984,7 +985,7 @@ export function MobileDeliveryProofPanel({
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-black text-slate-500">최근 배송완료 증빙</p>
-          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-blue-700 ring-1 ring-inset ring-blue-100">{deliveryProofAttachments.length}건</span>
+          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">{deliveryProofAttachments.length}건</span>
         </div>
         {loadingProofs ? (
           <LoadingState bare className="rounded-lg bg-white" label="증빙자료를 불러오는 중입니다." />
@@ -997,13 +998,13 @@ export function MobileDeliveryProofPanel({
           <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
             {deliveryProofAttachments.map((item) => (
               <a
-                className="flex items-center gap-3 rounded-lg border border-blue-100 bg-white p-3 transition hover:border-blue-300"
+                className="flex items-center gap-3 rounded-lg border border-teal-100 bg-white p-3 transition hover:border-teal-300"
                 href={item.fileUrl || "#"}
                 key={item.id}
                 rel="noreferrer"
                 target="_blank"
               >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-700">
                   {item.mimeType?.startsWith("video") ? <FileVideo className="h-5 w-5" /> : <ImageIcon className="h-5 w-5" />}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -1020,26 +1021,26 @@ export function MobileDeliveryProofPanel({
       <div className="mt-4 grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-black text-slate-500">최근 배송 메모</p>
-          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-blue-700 ring-1 ring-inset ring-blue-100">{deliveryNotes.length}건</span>
+          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">{deliveryNotes.length}건</span>
         </div>
         {!loadingProofs && !deliveryNotes.length ? <EmptyState bare className="rounded-lg bg-white p-3" message="아직 배송 메모가 없습니다." /> : null}
         {deliveryNotes.length ? (
           <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
             {deliveryNotes.map((item) => (
-              <div className="rounded-lg border border-blue-100 bg-white p-3" key={item.id}>
+              <div className="rounded-lg border border-teal-100 bg-white p-3" key={item.id}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="mb-1 inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-xs font-black text-blue-700 ring-1 ring-inset ring-blue-100">
+                    <span className="mb-1 inline-flex rounded-full bg-teal-50 px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">
                       {item.noteType === "delivery_message" ? "알림" : "배송"}
                     </span>
-                    <p className="truncate text-xs font-black text-blue-700">{item.nextAction || "배송 기록"}</p>
+                    <p className="truncate text-xs font-black text-teal-700">{item.nextAction || "배송 기록"}</p>
                   </div>
-                  <p className="shrink-0 text-[11px] font-bold text-slate-400">{formatHistoryDate(item.createdAt)}</p>
+                  <p className="shrink-0 text-xs font-bold text-slate-400">{formatHistoryDate(item.createdAt)}</p>
                 </div>
                 <p className="mt-2 whitespace-pre-line text-xs font-bold leading-5 text-slate-700">
                   <LinkifiedText text={item.memo} />
                 </p>
-                <p className="mt-2 text-[11px] font-bold text-slate-400">{item.createdByName}</p>
+                <p className="mt-2 text-xs font-bold text-slate-400">{item.createdByName}</p>
               </div>
             ))}
           </div>
@@ -1049,7 +1050,7 @@ export function MobileDeliveryProofPanel({
       <div className="mt-4 grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-black text-slate-500">점주 알림 상태</p>
-          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-teal-700 ring-1 ring-inset ring-teal-100">{messageLogs.length}건</span>
+          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">{messageLogs.length}건</span>
         </div>
         {!loadingProofs && !messageLogs.length ? <EmptyState bare className="rounded-lg bg-white p-3" message="저장된 알림 기록이 없습니다." /> : null}
         {messageLogs.map((log) => (
@@ -1074,7 +1075,7 @@ export function MobileDeliveryProofPanel({
               ) : null}
             </div>
             {log.errorMessage ? <p className="mt-2 text-xs font-bold leading-5 text-rose-600">{log.errorMessage}</p> : null}
-            {log.status === "failed" ? <p className="mt-1 text-[11px] font-semibold text-slate-500">사진과 배송완료 기록은 다시 저장하지 않습니다.</p> : null}
+            {log.status === "failed" ? <p className="mt-1 text-xs font-semibold text-slate-500">사진과 배송완료 기록은 다시 저장하지 않습니다.</p> : null}
           </div>
         ))}
       </div>
@@ -1182,7 +1183,7 @@ function deliveryStatusLabel(status: DeliveryStatus) {
 // quick 모드: 받은 수량은 기본이 주문 수량이라 접어 두고, 다를 때만 [수량 다름]을 눌러 펼친다. 접혀 있어도 값은 그대로 유지된다.
 function QuantityDisclosure({ quick, children }: { quick: boolean; children: React.ReactNode }) {
   if (!quick) return <>{children}</>;
-  return <details className="mt-3 rounded-xl border" data-testid="quantity-differs"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black">수량 다름 <span className="mobile-accent">열기</span></summary>{children}</details>;
+  return <details className="mt-3 rounded-lg border" data-testid="quantity-differs"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black">수량 다름 <span className="mobile-accent">열기</span></summary>{children}</details>;
 }
 function driverStopReason(status: DeliveryStatus) {
   if (status === "partial") return "quantity_short";

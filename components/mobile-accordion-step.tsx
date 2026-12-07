@@ -46,7 +46,7 @@ export function MobileAccordionStep({ children, defaultOpen = false, label, targ
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
       <button aria-expanded={open} className="flex min-h-12 w-full items-center justify-between px-4 text-sm font-black text-slate-800" onClick={toggle} type="button">
         {label}<ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
       </button>
