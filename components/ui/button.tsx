@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "default" | "outline" | "ghost" | "accent" | "danger";
+  variant?: "default" | "outline" | "ghost" | "accent" | "danger" | "kakao";
   size?: "default" | "sm" | "lg" | "icon";
 };
 
@@ -11,15 +11,17 @@ const variants = {
   outline: "border border-slate-300/80 bg-white text-slate-800 shadow-none hover:border-slate-400 hover:bg-slate-50",
   ghost: "text-slate-700 hover:bg-slate-100 hover:text-slate-950",
   accent: "border border-teal-200 bg-teal-50 text-teal-800 shadow-none hover:border-teal-300 hover:bg-teal-100",
-  danger: "border border-rose-200 bg-white text-rose-700 shadow-none hover:border-rose-300 hover:bg-rose-50"
+  danger: "border border-rose-200 bg-white text-rose-700 shadow-none hover:border-rose-300 hover:bg-rose-50",
+  // 카카오 로그인·공유 전용(카카오 규정색)
+  kakao: "bg-kakao text-kakao-ink shadow-none hover:bg-kakao/90"
 };
 
 // 높이 규칙(docs/design/DESIGN_SYSTEM.md 3절): 휴대폰 44px · PC(640px 이상) 40px.
-// sm은 표·도구줄 안(PC 36px), lg는 휴대폰 화면 아래 주 버튼(48px).
+// sm은 표·도구줄 안(PC 36px), lg는 휴대폰 화면 아래 주 버튼·점주 로그인처럼 꼭 눌러야 하는 버튼(화면 축소와 상관없이 실제 48px 이상).
 const sizes = {
   default: "h-11 px-4 text-sm sm:h-10",
   sm: "h-11 px-3 text-sm sm:h-9",
-  lg: "h-12 px-5 text-base",
+  lg: "h-12 min-h-[48px] px-5 text-base",
   icon: "h-11 w-11 sm:h-9 sm:w-9"
 };
 
