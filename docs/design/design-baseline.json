@@ -3,7 +3,7 @@
   "totals": {
     "raw-button": 468,
     "hex-color": 188,
-    "raw-table": 37,
+    "raw-table": 36,
     "small-text": 58,
     "large-radius": 22,
     "banned-color": 49
@@ -175,8 +175,7 @@
       "hex-color": 7
     },
     "components/inventory-workspace.tsx": {
-      "raw-button": 1,
-      "raw-table": 1
+      "raw-button": 1
     },
     "components/kakao-address-map.tsx": {
       "hex-color": 72,

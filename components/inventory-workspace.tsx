@@ -350,29 +350,20 @@ function ConversionPanel({ companyId, conversions, products, onData, reload }: {
         {message && <p className="text-sm text-teal-700">{message}</p>}
       </div>
       <div className="rounded-lg border bg-white">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 text-left">
-              <th className="p-3">상품</th>
-              <th>단위</th>
-              <th>기본 수량</th>
-              <th>상태</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {conversions.map((x) => (
-              <tr key={x.id}>
-                <td className="p-3">{products.find((p) => p.id === x.product_catalog_id)?.name || x.product_catalog_id}</td>
-                <td>
-                  {x.unit_name}
-                  {x.is_base ? " (기본)" : ""}
-                </td>
-                <td>{x.base_quantity}</td>
-                <td>{x.is_confirmed ? "확인" : "미확인"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <CommonDataTable<Conversion>
+          columns={[
+            { key: "product", label: "상품", value: (x) => products.find((p) => p.id === x.product_catalog_id)?.name || x.product_catalog_id, sortable: true, searchable: true },
+            { key: "unit", label: "단위", value: (x) => `${x.unit_name}${x.is_base ? " (기본)" : ""}` },
+            { key: "base", label: "기본 수량", value: (x) => x.base_quantity, align: "right" },
+            { key: "status", label: "상태", value: (x) => (x.is_confirmed ? "확인" : "미확인"), sortable: true }
+          ]}
+          emptyMessage="상품을 고르면 단위 환산이 보입니다."
+          filename="단위-환산.csv"
+          rowKey={(x) => x.id}
+          rows={conversions}
+          selectable={false}
+          settingsKey="inventory-unit-conversions"
+        />
       </div>
     </div>
   );
