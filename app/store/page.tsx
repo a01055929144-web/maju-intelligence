@@ -240,8 +240,8 @@ export default async function StorePage({ searchParams }: {
     deliveryPhotosEnabled={fixture === "s6-history" || Boolean(selected && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", selected.companyId))}
     menu={STORE_VIEWS.map(value => storeHref(value, selected))}
     orders={orders} historyError={historyError} historyDetails={historyDetails} paymentSummary={paymentSummary} paymentError={paymentError} documentView={documentView}
-    latestPriceSheet={latestPriceSheet ? { href: documentHref(latestPriceSheet), title: latestPriceSheet.title, validUntil: latestPriceSheet.validUntil } : undefined}
-    homeOrder={homeSummaryEnabled && scheduleHref ? { error: historyError, href: scheduleHref.replace("/store#", "/store?view=order#"), cutoffRemaining,
+    latestPriceSheet={latestPriceSheet && !firstOrder ? { href: documentHref(latestPriceSheet), title: latestPriceSheet.title, validUntil: latestPriceSheet.validUntil } : undefined}
+    homeOrder={homeSummaryEnabled && scheduleHref && !firstOrder ? { error: historyError, href: scheduleHref.replace("/store#", "/store?view=order#"), cutoffRemaining,
       summary: storeHomeOrderSummary(orders, fixtureTomorrow) } : undefined}
     unifiedMobileShell={unifiedMobileShell} home={<>
       {selected && relation && !relation.confirmed && <StoreRelationPreview companyName={(selected as StorePortalAccount).companyName} products={relation.products ?? []} />}
