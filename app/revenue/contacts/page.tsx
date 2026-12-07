@@ -146,7 +146,7 @@ export default async function SalesContactsPage({
             {companyId ? <input name="companyId" type="hidden" value={companyId} /> : null}
             <label>
               <span className="maju-muted-label">검색</span>
-              <span className="mt-1.5 flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-100">
+              <span className="mt-1.5 flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-100">
                 <Search className="h-4 w-4 text-slate-400" />
                 <input className="min-w-0 flex-1 bg-transparent text-sm outline-none" defaultValue={query} name="q" placeholder="매장명, 주소, 담당자, 메모" type="search" />
               </span>
@@ -155,23 +155,23 @@ export default async function SalesContactsPage({
             <FilterSelect label="지역" name="region" value={region} options={regions} emptyLabel="전체 지역" />
             <label>
               <span className="maju-muted-label">액션 유형</span>
-              <select className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={action} name="action">
+              <select className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={action} name="action">
                 <option value="">전체 액션</option><option value="call">전화</option><option value="dm">DM</option><option value="visit">방문</option><option value="quote">견적</option><option value="hold">보류</option><option value="exclude">제외</option>
               </select>
             </label>
-            <label><span className="maju-muted-label">영업 단계</span><select className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={stage} name="stage"><option value="all">전체 단계</option><option value="contacted">컨택 진행</option><option value="quoted">견적 발행</option><option value="conversion-pending">전환 대기</option><option value="converted">거래처 전환</option></select></label>
-            <label><span className="maju-muted-label">기록 시작일</span><input className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={from} name="from" type="date" /></label>
-            <label><span className="maju-muted-label">기록 종료일</span><input className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={to} name="to" type="date" /></label>
+            <label><span className="maju-muted-label">영업 단계</span><select className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={stage} name="stage"><option value="all">전체 단계</option><option value="contacted">컨택 진행</option><option value="quoted">견적 발행</option><option value="conversion-pending">전환 대기</option><option value="converted">거래처 전환</option></select></label>
+            <label><span className="maju-muted-label">기록 시작일</span><input className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={from} name="from" type="date" /></label>
+            <label><span className="maju-muted-label">기록 종료일</span><input className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={to} name="to" type="date" /></label>
             <label>
               <span className="maju-muted-label">후속 일정</span>
-              <select className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={due} name="due">
+              <select className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={due} name="due">
                 <option value="all">전체 일정</option><option value="overdue">기한 지남</option><option value="today">오늘</option><option value="upcoming">예정</option><option value="none">일정 없음</option>
               </select>
             </label>
             <div className="flex items-end gap-2"><button className="maju-button-primary min-h-11 flex-1 justify-center" type="submit">조회</button><Link className="maju-button-secondary min-h-11 flex-1 justify-center" href={scoped("/revenue/contacts")}>초기화</Link></div>
           </form>
 
-          {loadError ? <div className="m-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">{loadError}</div> : null}
+          {loadError ? <div className="m-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">{loadError}</div> : null}
           {!loadError && visibleItems.length ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1050px] border-collapse text-left">
@@ -196,15 +196,15 @@ function ContactRow({ companyId, customerLedgerHref, item, today }: { companyId?
     <td className="px-4 py-3"><Badge className={actionTone(item.actionType)}>{actionLabel(item.actionType)}</Badge><p className="mt-1.5 text-sm font-semibold text-slate-700">{item.result || item.leadStatus}</p></td>
     <td className="max-w-[360px] px-4 py-3"><p className="line-clamp-3 whitespace-pre-wrap text-sm leading-5 text-slate-700">{stripReminderMarker(item.memo) || "메모 없음"}</p>{item.collateralTypes.length ? <p className="mt-1 text-xs font-semibold text-slate-500">전달: {item.collateralTypes.join(", ")}</p> : null}</td>
     <td className="px-4 py-3 text-sm font-semibold text-slate-700"><span className="inline-flex items-center gap-1"><UserRound className="h-4 w-4 text-slate-400" />{item.actorName || "미기록"}</span></td>
-    <td className="px-4 py-3">{followUpDate ? <div><Badge className={overdue ? "bg-rose-100 text-rose-800" : dueToday ? "bg-amber-100 text-amber-900" : "bg-blue-50 text-blue-700"}>{overdue ? "기한 지남" : dueToday ? "오늘" : "예정"}</Badge><p className={`mt-1.5 text-sm font-bold ${overdue ? "text-rose-700" : "text-slate-800"}`}>{formatKoreanDate(item.followUpAt!)}</p></div> : <span className="text-sm text-slate-400">일정 없음</span>}</td>
+    <td className="px-4 py-3">{followUpDate ? <div><Badge className={overdue ? "bg-rose-100 text-rose-800" : dueToday ? "bg-amber-100 text-amber-900" : "bg-teal-50 text-teal-700"}>{overdue ? "기한 지남" : dueToday ? "오늘" : "예정"}</Badge><p className={`mt-1.5 text-sm font-bold ${overdue ? "text-rose-700" : "text-slate-800"}`}>{formatKoreanDate(item.followUpAt!)}</p></div> : <span className="text-sm text-slate-400">일정 없음</span>}</td>
     <td className="px-4 py-3 text-sm text-slate-600">{formatKoreanDateTime(item.createdAt)}</td>
     <td className="px-4 py-3"><VoidContactButton actionId={item.id} companyId={companyId} /></td>
   </tr>;
 }
 
 function SummaryCard({ icon: Icon, label, tone, value }: { icon: typeof History; label: string; tone: "amber" | "blue" | "rose" | "teal" | "violet"; value: number }) {
-  const tones = { amber: "bg-amber-50 text-amber-800", blue: "bg-blue-50 text-blue-700", rose: "bg-rose-50 text-rose-700", teal: "bg-teal-50 text-teal-800", violet: "bg-violet-50 text-violet-700" };
-  return <div className="maju-section-card flex items-center gap-3 p-4"><span className={`grid h-11 w-11 place-items-center rounded-xl ${tones[tone]}`}><Icon className="h-5 w-5" /></span><div><p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-0.5 text-2xl font-black text-slate-950">{formatNumber(value)}건</p></div></div>;
+  const tones = { amber: "bg-amber-50 text-amber-800", blue: "bg-teal-50 text-teal-700", rose: "bg-rose-50 text-rose-700", teal: "bg-teal-50 text-teal-800", violet: "bg-teal-50 text-teal-700" };
+  return <div className="maju-section-card flex items-center gap-3 p-4"><span className={`grid h-11 w-11 place-items-center rounded-lg ${tones[tone]}`}><Icon className="h-5 w-5" /></span><div><p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-0.5 text-2xl font-black text-slate-950">{formatNumber(value)}건</p></div></div>;
 }
 
 function SalesStage({ customerLedgerHref, item }: { customerLedgerHref: string; item: SalesContactLedgerItem }) {
@@ -213,11 +213,11 @@ function SalesStage({ customerLedgerHref, item }: { customerLedgerHref: string; 
     { done: Boolean(item.quoteIssuedAt), label: "견적" },
     { done: Boolean(item.customerId), label: "전환" }
   ];
-  return <div className="min-w-[180px]"><div className="flex items-center gap-1">{steps.map((step, index) => <span className="contents" key={step.label}>{index ? <span className={`h-px w-3 ${step.done ? "bg-teal-500" : "bg-slate-200"}`} /> : null}<span className={`rounded-full px-2 py-1 text-[11px] font-bold ${step.done ? "bg-teal-50 text-teal-800" : "bg-slate-100 text-slate-400"}`}>{step.label}</span></span>)}</div><p className="mt-1.5 text-xs font-semibold text-slate-500">{item.customerId ? "거래처 전환 완료" : item.quoteIssuedAt ? `전환 대기 · ${quoteStatusLabel(item.quoteStatus)}` : "컨택 진행 중"}</p>{item.customerId ? <Link className="mt-1 inline-block text-xs font-bold text-teal-700" href={customerLedgerHref}>거래처 원장 보기</Link> : null}</div>;
+  return <div className="min-w-[180px]"><div className="flex items-center gap-1">{steps.map((step, index) => <span className="contents" key={step.label}>{index ? <span className={`h-px w-3 ${step.done ? "bg-teal-500" : "bg-slate-200"}`} /> : null}<span className={`rounded-full px-2 py-1 text-xs font-bold ${step.done ? "bg-teal-50 text-teal-800" : "bg-slate-100 text-slate-400"}`}>{step.label}</span></span>)}</div><p className="mt-1.5 text-xs font-semibold text-slate-500">{item.customerId ? "거래처 전환 완료" : item.quoteIssuedAt ? `전환 대기 · ${quoteStatusLabel(item.quoteStatus)}` : "컨택 진행 중"}</p>{item.customerId ? <Link className="mt-1 inline-block text-xs font-bold text-teal-700" href={customerLedgerHref}>거래처 원장 보기</Link> : null}</div>;
 }
 
 function FilterSelect({ emptyLabel, label, name, options, value }: { emptyLabel: string; label: string; name: string; options: string[]; value: string }) {
-  return <label><span className="maju-muted-label">{label}</span><select className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={value} name={name}><option value="">{emptyLabel}</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>;
+  return <label><span className="maju-muted-label">{label}</span><select className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold" defaultValue={value} name={name}><option value="">{emptyLabel}</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>;
 }
 
 function isDueFilter(value?: string): value is DueFilter { return value === "all" || value === "overdue" || value === "today" || value === "upcoming" || value === "none" || value === "action"; }
@@ -226,7 +226,7 @@ function isDateKey(value?: string): value is string { return Boolean(value && /^
 function getRegion(address?: string) { return address?.trim().split(/\s+/).slice(0, 2).join(" ") || undefined; }
 function quoteStatusLabel(value?: SalesContactLedgerItem["quoteStatus"]) { return ({ accepted: "수락", cancelled: "취소", draft: "작성 중", expired: "만료", rejected: "거절", sent: "발송" } as const)[value || "sent"]; }
 function actionLabel(value: string) { return ({ call: "전화", dm: "DM", exclude: "제외", hold: "보류", quote: "견적", visit: "방문" } as Record<string, string>)[value] || value; }
-function actionTone(value: string) { return value === "quote" ? "bg-violet-50 text-violet-700" : value === "exclude" ? "bg-rose-50 text-rose-700" : value === "visit" ? "bg-blue-50 text-blue-700" : "bg-teal-50 text-teal-800"; }
+function actionTone(value: string) { return value === "quote" ? "bg-teal-50 text-teal-700" : value === "exclude" ? "bg-rose-50 text-rose-700" : value === "visit" ? "bg-teal-50 text-teal-700" : "bg-teal-50 text-teal-800"; }
 function stripReminderMarker(value?: string) { return value?.replace(/\n?\[리마인드:\s*\d{4}-\d{2}-\d{2}\]/g, "").trim(); }
 function getSeoulDateKey(date: Date) { return new Intl.DateTimeFormat("sv-SE", { day: "2-digit", month: "2-digit", timeZone: "Asia/Seoul", year: "numeric" }).format(date); }
 function formatKoreanDate(value: string) { return new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeZone: "Asia/Seoul" }).format(new Date(value)); }

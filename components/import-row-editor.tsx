@@ -51,7 +51,7 @@ export function ImportRowEditor({ fields, initialRows, onRowsChange }: ImportRow
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-labelledby="import-preview-title">
+    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white" aria-labelledby="import-preview-title">
       {confirmDialog}
       <div className="flex flex-col gap-4 border-b border-slate-200 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
@@ -62,7 +62,7 @@ export function ImportRowEditor({ fields, initialRows, onRowsChange }: ImportRow
           type="button"
           onClick={restoreAll}
           disabled={changedCellCount === 0}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <RotateCcw aria-hidden="true" className="h-4 w-4" /> 전체 원본 복원
         </button>
@@ -127,7 +127,7 @@ export function ImportRowEditor({ fields, initialRows, onRowsChange }: ImportRow
                 return (
                   <label key={field.key} className="block text-sm font-medium text-slate-700">
                     {field.label}
-                    <input value={row.values[field.key] ?? ""} onChange={(event) => updateCell(row.id, field.key, event.target.value)} className={`mt-1.5 min-h-11 w-full rounded-xl border px-3 py-2 text-base text-slate-950 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-200 ${changed ? "border-amber-400 bg-amber-50" : "border-slate-300 bg-white"}`} />
+                    <input value={row.values[field.key] ?? ""} onChange={(event) => updateCell(row.id, field.key, event.target.value)} className={`mt-1.5 min-h-11 w-full rounded-lg border px-3 py-2 text-base text-slate-950 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-200 ${changed ? "border-amber-400 bg-amber-50" : "border-slate-300 bg-white"}`} />
                     {changed && <span className="mt-1.5 block text-xs font-normal leading-5 text-amber-800">원본: {row.originalValues[field.key] || "(빈 값)"}</span>}
                   </label>
                 );

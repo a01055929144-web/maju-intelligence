@@ -1,51 +1,32 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "banned-color": 457,
-    "large-radius": 387,
     "raw-button": 1118,
-    "small-text": 390,
     "raw-table": 46,
-    "hex-color": 188
+    "hex-color": 188,
+    "banned-color": 302,
+    "large-radius": 193,
+    "small-text": 303
   },
   "files": {
-    "app/admin/accounts/managed-accounts-panel.tsx": {
-      "banned-color": 4,
-      "large-radius": 2
-    },
-    "app/admin/admin-page-header.tsx": {
-      "banned-color": 2
-    },
     "app/admin/billing/plan-settings-workspace.tsx": {
       "raw-button": 3
     },
-    "app/admin/companies/[id]/setup/page.tsx": {
-      "large-radius": 6
-    },
     "app/admin/companies/[id]/setup/workspace.tsx": {
-      "large-radius": 2,
       "raw-button": 2
     },
     "app/admin/companies/company-kind-panel.tsx": {
       "raw-button": 1
     },
     "app/admin/companies/new/workspace.tsx": {
-      "banned-color": 3,
-      "large-radius": 2,
       "raw-button": 1
     },
     "app/admin/companies/workspace.tsx": {
-      "small-text": 8,
-      "banned-color": 4,
       "raw-button": 7,
       "raw-table": 1
     },
-    "app/admin/loading.tsx": {
-      "large-radius": 4
-    },
     "app/admin/login/page.tsx": {
-      "hex-color": 1,
-      "banned-color": 2
+      "hex-color": 1
     },
     "app/admin/map/page.tsx": {
       "banned-color": 11,
@@ -58,9 +39,6 @@
     "app/admin/operations/page.tsx": {
       "raw-button": 1
     },
-    "app/admin/page.tsx": {
-      "banned-color": 2
-    },
     "app/admin/stores/page.tsx": {
       "banned-color": 1,
       "large-radius": 2,
@@ -70,19 +48,13 @@
       "raw-button": 1
     },
     "app/admin/system/page.tsx": {
-      "banned-color": 5,
       "raw-button": 1
     },
     "app/admin/uploads/workspace.tsx": {
-      "banned-color": 8,
       "raw-button": 5
     },
     "app/assistant/error.tsx": {
-      "large-radius": 1,
       "raw-button": 1
-    },
-    "app/assistant/loading.tsx": {
-      "large-radius": 3
     },
     "app/assistant/page.tsx": {
       "raw-button": 1
@@ -99,7 +71,6 @@
       "raw-button": 42
     },
     "app/customers/data/page.tsx": {
-      "small-text": 3,
       "raw-button": 5,
       "raw-table": 1
     },
@@ -121,16 +92,10 @@
       "large-radius": 1
     },
     "app/dashboard/login/page.tsx": {
-      "small-text": 2,
-      "hex-color": 4,
-      "banned-color": 5,
-      "large-radius": 7
+      "hex-color": 4
     },
     "app/dashboard/page.tsx": {
       "hex-color": 1
-    },
-    "app/dashboard/settings/advanced/page.tsx": {
-      "large-radius": 1
     },
     "app/dashboard/settings/leads/distributor-import-save.tsx": {
       "large-radius": 2,
@@ -142,10 +107,6 @@
       "raw-button": 2,
       "raw-table": 1
     },
-    "app/dashboard/settings/role-settings-panel.tsx": {
-      "banned-color": 9,
-      "large-radius": 4
-    },
     "app/dashboard/settings/route-link-check-panel.tsx": {
       "raw-button": 2
     },
@@ -154,46 +115,27 @@
       "raw-button": 6,
       "raw-table": 1
     },
-    "app/dashboard/settings/sales-kpi-settings-panel.tsx": {
-      "large-radius": 1
-    },
     "app/dashboard/settings/security/sensitive-access-log-panel.tsx": {
       "raw-button": 1,
       "raw-table": 1
     },
     "app/dashboard/settings/settings-form.tsx": {
-      "small-text": 8,
-      "banned-color": 6,
       "raw-button": 4
     },
     "app/dashboard/settings/staff-management-panel.tsx": {
-      "small-text": 13,
-      "banned-color": 4,
       "raw-button": 19,
       "raw-table": 1
     },
     "app/dashboard/settings/territory-management-panel.tsx": {
-      "large-radius": 3,
       "raw-button": 7
-    },
-    "app/forgot-password/page.tsx": {
-      "large-radius": 2
     },
     "app/global-error.tsx": {
       "hex-color": 3,
       "raw-button": 1
     },
     "app/insights/page.tsx": {
-      "banned-color": 2,
-      "large-radius": 11,
       "raw-button": 4,
       "raw-table": 1
-    },
-    "app/legal/privacy/page.tsx": {
-      "large-radius": 1
-    },
-    "app/legal/terms/page.tsx": {
-      "large-radius": 1
     },
     "app/map/fullscreen/page.tsx": {
       "raw-button": 2
@@ -221,8 +163,7 @@
       "large-radius": 7
     },
     "app/not-found.tsx": {
-      "hex-color": 1,
-      "large-radius": 2
+      "hex-color": 1
     },
     "app/opengraph-image.tsx": {
       "hex-color": 4
@@ -237,30 +178,15 @@
       "raw-table": 3
     },
     "app/quote/[token]/page.tsx": {
-      "large-radius": 5,
       "raw-table": 1
     },
     "app/reports/[id]/error.tsx": {
-      "large-radius": 1,
       "raw-button": 1
     },
-    "app/reports/[id]/loading.tsx": {
-      "large-radius": 4
-    },
     "app/reports/[id]/report-actions.tsx": {
-      "banned-color": 1,
       "raw-button": 3
     },
-    "app/reset-password/page.tsx": {
-      "large-radius": 1
-    },
-    "app/reset-password/reset-password-form.tsx": {
-      "large-radius": 2
-    },
     "app/revenue/contacts/page.tsx": {
-      "small-text": 1,
-      "banned-color": 10,
-      "large-radius": 9,
       "raw-button": 1,
       "raw-table": 1
     },
@@ -270,41 +196,24 @@
       "raw-button": 1,
       "raw-table": 1
     },
-    "app/revenue/pricing/catalog/page.tsx": {
-      "banned-color": 1
-    },
     "app/revenue/pricing/explanation/error.tsx": {
-      "large-radius": 1,
       "raw-button": 1
     },
     "app/revenue/pricing/explanation/page.tsx": {
-      "banned-color": 14,
-      "large-radius": 7,
       "raw-button": 1
     },
     "app/revenue/transactions/page.tsx": {
       "raw-button": 1
     },
     "app/signup/page.tsx": {
-      "hex-color": 1,
-      "banned-color": 2,
-      "large-radius": 9
+      "hex-color": 1
     },
     "app/workspaces/page.tsx": {
-      "hex-color": 1,
-      "banned-color": 2,
-      "large-radius": 1
-    },
-    "components/admin-app-shell.tsx": {
-      "small-text": 1
+      "hex-color": 1
     },
     "components/admin-billing-workspace.tsx": {
-      "banned-color": 2,
       "raw-button": 6,
       "raw-table": 1
-    },
-    "components/admin-company-links.tsx": {
-      "large-radius": 3
     },
     "components/admin-store-connection-actions.tsx": {
       "banned-color": 14,
@@ -317,8 +226,6 @@
       "raw-button": 1
     },
     "components/admin-test-order-delete.tsx": {
-      "banned-color": 7,
-      "large-radius": 2,
       "raw-button": 3
     },
     "components/app-sidebar.tsx": {
@@ -326,21 +233,15 @@
       "hex-color": 2,
       "raw-button": 3
     },
-    "components/app-state-screen.tsx": {
-      "large-radius": 1
-    },
     "components/base-price-import-mapping-preview.tsx": {
       "large-radius": 4,
       "raw-table": 1
     },
     "components/billing-workspace.tsx": {
-      "large-radius": 1,
       "raw-button": 6,
       "raw-table": 1
     },
     "components/business-document-workspace.tsx": {
-      "banned-color": 6,
-      "large-radius": 14,
       "raw-button": 29,
       "raw-table": 1
     },
@@ -351,8 +252,6 @@
       "raw-button": 2
     },
     "components/churn-risk-alert.tsx": {
-      "small-text": 3,
-      "large-radius": 1,
       "raw-button": 1
     },
     "components/common-category-mapping-workspace.tsx": {
@@ -360,18 +259,12 @@
       "raw-button": 1
     },
     "components/common-data-table.tsx": {
-      "hex-color": 6,
-      "banned-color": 1,
-      "large-radius": 1
+      "hex-color": 6
     },
     "components/company-profile-form.tsx": {
-      "small-text": 11,
-      "large-radius": 1,
       "raw-button": 12
     },
     "components/company-public-links.tsx": {
-      "banned-color": 1,
-      "large-radius": 3,
       "raw-button": 4,
       "raw-table": 1
     },
@@ -379,17 +272,12 @@
       "raw-button": 1
     },
     "components/customer-app-shell.tsx": {
-      "small-text": 3,
-      "large-radius": 3,
       "raw-button": 4
     },
     "components/customer-attachment-upload-panel.tsx": {
-      "small-text": 3,
-      "banned-color": 3,
       "raw-button": 2
     },
     "components/customer-contract-prices.tsx": {
-      "large-radius": 2,
       "raw-button": 3,
       "raw-table": 1
     },
@@ -402,21 +290,11 @@
     "components/customer-store-staff-invite-card.tsx": {
       "raw-button": 3
     },
-    "components/customer-workspace-tabs.tsx": {
-      "banned-color": 2,
-      "large-radius": 1
-    },
     "components/customers/sales-partner-directory.tsx": {
       "raw-button": 1
     },
     "components/dashboard-consistency-check.tsx": {
-      "small-text": 4,
-      "banned-color": 5,
       "raw-button": 1
-    },
-    "components/data-registration-report.tsx": {
-      "small-text": 2,
-      "banned-color": 8
     },
     "components/delivery-history-view.tsx": {
       "small-text": 8,
@@ -439,8 +317,6 @@
       "raw-table": 2
     },
     "components/field-record-panel.tsx": {
-      "banned-color": 3,
-      "large-radius": 1,
       "raw-button": 3
     },
     "components/home-sales-dashboard.tsx": {
@@ -449,12 +325,10 @@
       "large-radius": 19
     },
     "components/import-row-editor.tsx": {
-      "large-radius": 3,
       "raw-button": 3,
       "raw-table": 1
     },
     "components/industry-basket-settings.tsx": {
-      "banned-color": 1,
       "raw-button": 3
     },
     "components/insight-trend-chart.tsx": {
@@ -466,13 +340,10 @@
       "raw-button": 3
     },
     "components/inventory-workspace.tsx": {
-      "banned-color": 1,
-      "large-radius": 11,
       "raw-button": 8,
       "raw-table": 2
     },
     "components/invite-phone-gate.tsx": {
-      "large-radius": 2,
       "raw-button": 1
     },
     "components/kakao-address-map.tsx": {
@@ -505,9 +376,6 @@
     },
     "components/lead-status-select.tsx": {
       "small-text": 1
-    },
-    "components/linkified-text.tsx": {
-      "banned-color": 2
     },
     "components/loading-position-gallery.tsx": {
       "small-text": 1,
@@ -605,9 +473,7 @@
       "raw-button": 31
     },
     "components/message-template-manager.tsx": {
-      "small-text": 1,
       "hex-color": 5,
-      "large-radius": 1,
       "raw-button": 8
     },
     "components/mobile-accordion-step.tsx": {
@@ -691,22 +557,16 @@
     "components/mobile/driver/next-stop-card.tsx": {
       "banned-color": 3
     },
-    "components/my-account-login-card.tsx": {
-      "small-text": 2,
-      "large-radius": 1
-    },
     "components/order-fulfillment-workspace.tsx": {
       "hex-color": 1,
       "raw-button": 1,
       "raw-table": 1
     },
     "components/order-inbox-workspace.tsx": {
-      "large-radius": 1,
       "raw-button": 2,
       "raw-table": 1
     },
     "components/order-live-alert-settings.tsx": {
-      "banned-color": 2,
       "raw-button": 1
     },
     "components/order-push-settings.tsx": {
@@ -725,15 +585,12 @@
       "raw-button": 5
     },
     "components/partners/partner-directory.tsx": {
-      "large-radius": 2,
       "raw-button": 7
     },
     "components/partners/partner-profile-form.tsx": {
-      "large-radius": 1,
       "raw-button": 3
     },
     "components/partners/partner-registration-form.tsx": {
-      "large-radius": 1,
       "raw-button": 3
     },
     "components/permit-leads-view.tsx": {
@@ -751,18 +608,13 @@
     "components/place-link-badges.tsx": {
       "hex-color": 6
     },
-    "components/price-direction-mark.tsx": {
-      "banned-color": 2
-    },
     "components/price-sheets-workspace.tsx": {
-      "large-radius": 2,
       "raw-button": 6
     },
     "components/pricing-catalog-stores.tsx": {
       "large-radius": 1
     },
     "components/pricing-doc-paper.tsx": {
-      "small-text": 1,
       "hex-color": 3,
       "raw-button": 4,
       "raw-table": 2
@@ -771,8 +623,6 @@
       "raw-button": 11
     },
     "components/pricing-documents-workspace.tsx": {
-      "banned-color": 3,
-      "large-radius": 2,
       "raw-button": 22,
       "raw-table": 1
     },
@@ -783,9 +633,7 @@
       "raw-button": 1
     },
     "components/pricing-info-panel.tsx": {
-      "small-text": 4,
       "hex-color": 3,
-      "large-radius": 1,
       "raw-button": 21
     },
     "components/pricing-lead-document-share.tsx": {
@@ -795,14 +643,10 @@
       "raw-button": 1
     },
     "components/pricing-margin-templates.tsx": {
-      "small-text": 3,
-      "large-radius": 4,
       "raw-button": 13,
       "raw-table": 1
     },
     "components/pricing-product-picker.tsx": {
-      "small-text": 1,
-      "large-radius": 1,
       "raw-button": 15,
       "raw-table": 1
     },
@@ -811,11 +655,9 @@
       "raw-table": 1
     },
     "components/pricing-promotions-workspace.tsx": {
-      "large-radius": 1,
       "raw-button": 11
     },
     "components/pricing-sales-price-table.tsx": {
-      "large-radius": 1,
       "raw-button": 13
     },
     "components/pricing-sheet-from-prices.tsx": {
@@ -823,7 +665,6 @@
     },
     "components/pricing-start-gallery.tsx": {
       "hex-color": 3,
-      "large-radius": 2,
       "raw-button": 5
     },
     "components/pricing-store-prices.tsx": {
@@ -832,20 +673,13 @@
       "raw-button": 5
     },
     "components/product-catalog-admin.tsx": {
-      "small-text": 1,
-      "banned-color": 2,
-      "large-radius": 7,
       "raw-button": 36
     },
     "components/product-catalog-workspace.tsx": {
-      "banned-color": 1,
-      "large-radius": 12,
       "raw-button": 13,
       "raw-table": 2
     },
     "components/product-category-manager.tsx": {
-      "small-text": 1,
-      "large-radius": 3,
       "raw-button": 20,
       "raw-table": 1
     },
@@ -853,23 +687,16 @@
       "raw-button": 6
     },
     "components/product-supplier-workspace.tsx": {
-      "large-radius": 4,
       "raw-button": 3
-    },
-    "components/public-pricing-document.tsx": {
-      "banned-color": 1
     },
     "components/public-quote-actions.tsx": {
       "raw-button": 4
     },
     "components/purchase-cost-workspace.tsx": {
-      "small-text": 1,
-      "banned-color": 9,
       "raw-button": 40,
       "raw-table": 1
     },
     "components/purchase-history-panel.tsx": {
-      "banned-color": 2,
       "raw-button": 12,
       "raw-table": 1
     },
@@ -879,8 +706,6 @@
       "raw-table": 1
     },
     "components/region-picker.tsx": {
-      "small-text": 1,
-      "large-radius": 2,
       "raw-button": 1
     },
     "components/route-sequence-action.tsx": {
@@ -896,12 +721,9 @@
       "raw-button": 8
     },
     "components/sales-kit-settings.tsx": {
-      "small-text": 3,
-      "large-radius": 1,
       "raw-button": 2
     },
     "components/sales-quote-accept-button.tsx": {
-      "small-text": 1,
       "raw-button": 1
     },
     "components/sales-route-map-workspace-loader.tsx": {
@@ -992,20 +814,11 @@
       "large-radius": 2,
       "raw-button": 23
     },
-    "components/ui/date-calendar.tsx": {
-      "small-text": 1
-    },
-    "components/ui/dialog.tsx": {
-      "large-radius": 1
-    },
     "components/ui/mobile/bottom-nav.tsx": {
       "small-text": 1
     },
     "components/ui/mobile/bottom-sheet.tsx": {
       "large-radius": 1
-    },
-    "components/ui/notification-list.tsx": {
-      "small-text": 3
     },
     "components/ui/progress.tsx": {
       "hex-color": 1
@@ -1013,11 +826,7 @@
     "components/void-contact-button.tsx": {
       "raw-button": 1
     },
-    "components/workspace-section-nav.tsx": {
-      "small-text": 1
-    },
     "components/workspace-selection-panel.tsx": {
-      "banned-color": 5,
       "raw-button": 1
     }
   }

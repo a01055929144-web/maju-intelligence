@@ -36,7 +36,7 @@ export function InvitePhoneGate({ inviteCode }: { inviteCode: string }) {
         <span className="shrink-0 text-lg font-bold tracking-[0.15em] text-slate-500">010-****-</span>
         <input
           autoComplete="off"
-          className="h-12 w-28 min-w-0 rounded-xl border border-slate-300 px-3 text-center text-lg font-bold tracking-[0.3em]"
+          className="h-12 w-28 min-w-0 rounded-lg border border-slate-300 px-3 text-center text-lg font-bold tracking-[0.3em]"
           placeholder="____"
           id="invite-last-four"
           inputMode="numeric"
@@ -44,7 +44,7 @@ export function InvitePhoneGate({ inviteCode }: { inviteCode: string }) {
           onChange={(event) => setDigits(event.target.value.replace(/\D/g, "").slice(0, 4))}
           value={digits}
         />
-        <button className="ml-auto h-12 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white disabled:opacity-50" disabled={busy || digits.length !== 4} onClick={() => void verify()} type="button">
+        <button className="ml-auto h-12 rounded-lg bg-teal-700 px-4 text-sm font-bold text-white disabled:opacity-50" disabled={busy || digits.length !== 4} onClick={() => void verify()} type="button">
           {busy ? "확인 중" : "확인"}
         </button>
       </div>

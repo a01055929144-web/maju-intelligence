@@ -4,10 +4,10 @@ import { ArrowLeft, Home, MapPin } from "lucide-react";
 export default function NotFound() {
   return (
     <main className="min-h-dvh bg-[#f3f6f8] px-5 py-10 text-slate-950 sm:grid sm:place-items-center">
-      <section className="mx-auto w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_70px_rgba(15,23,42,0.10)]">
+      <section className="mx-auto w-full max-w-xl overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_24px_70px_rgba(15,23,42,0.10)]">
         <div className="border-b border-slate-200 bg-slate-950 px-6 py-5 text-white">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-teal-600">
+            <span className="grid h-10 w-10 place-items-center rounded-lg bg-teal-600">
               <MapPin className="h-5 w-5" />
             </span>
             <div>

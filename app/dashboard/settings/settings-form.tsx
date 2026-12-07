@@ -258,7 +258,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
                   onChange={(event) => updateSection("company", { ownerName: event.target.value })}
                   placeholder="배송 업무를 직접 할 때만 입력"
                 />
-                <span className="block text-[11px] font-semibold text-slate-400">대표자가 직접 배송·현장 업무를 할 때만 라이브 차량과 기사 화면에 사용됩니다.</span>
+                <span className="block text-xs font-semibold text-slate-400">대표자가 직접 배송·현장 업무를 할 때만 라이브 차량과 기사 화면에 사용됩니다.</span>
               </label>
               <CompanyIndustryField label="주력 업종 (리드 기본값)" value={form.businessType} onChange={(businessType) => updateSection("company", { businessType })} />
             </div>
@@ -301,7 +301,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
                     >
                       <span className="block text-sm font-bold text-slate-900">{result.address}</span>
                       {result.jibunAddress && result.jibunAddress !== result.address ? <span className="mt-0.5 block text-xs font-semibold text-slate-500">지번 {result.jibunAddress}</span> : null}
-                      {result.buildingName || result.postalCode ? <span className="mt-0.5 block text-[11px] font-semibold text-slate-400">{[result.buildingName, result.postalCode && `우편번호 ${result.postalCode}`].filter(Boolean).join(" · ")}</span> : null}
+                      {result.buildingName || result.postalCode ? <span className="mt-0.5 block text-xs font-semibold text-slate-400">{[result.buildingName, result.postalCode && `우편번호 ${result.postalCode}`].filter(Boolean).join(" · ")}</span> : null}
                     </button>
                   ))}
                 </div>
@@ -317,7 +317,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
                   type="button"
                 >{value.toLocaleString("ko-KR")}m</button>)}
               </div>
-              <p className="text-[11px] font-semibold text-slate-500">배송 완료와 현장 기록의 위치를 확인하는 기준입니다. 위치를 얻지 못하거나 정확도가 낮으면 저장 후 확인 필요로 표시됩니다.</p>
+              <p className="text-xs font-semibold text-slate-500">배송 완료와 현장 기록의 위치를 확인하는 기준입니다. 위치를 얻지 못하거나 정확도가 낮으면 저장 후 확인 필요로 표시됩니다.</p>
             </fieldset>}
           </div>
           <SectionSaveFooter
@@ -331,7 +331,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
 
         {showHoldModules && show("quote") ? <section className="maju-section-card">
           <div className="maju-card-header">
-            <Badge className="mb-3 w-fit bg-violet-50 text-violet-800 ring-1 ring-inset ring-violet-100">
+            <Badge className="mb-3 w-fit bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100">
               <FileText className="mr-1 h-3.5 w-3.5" />
               견적 정책
             </Badge>
@@ -363,7 +363,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
 
         {show("messagingSender") ? <section className="maju-section-card">
           <div className="maju-card-header">
-            <Badge className="mb-3 w-fit bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-100">
+            <Badge className="mb-3 w-fit bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100">
               <SendHorizonal className="mr-1 h-3.5 w-3.5" />
               문자 발송 설정
             </Badge>
@@ -498,7 +498,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
               <div className="rounded-md border border-teal-200 bg-teal-50 px-3 py-2.5">
                 <p className="text-xs font-bold text-teal-900">텔레그램 그룹에 아래 명령을 메시지로 보내세요.</p>
                 <code className="mt-1.5 block select-all rounded bg-white px-3 py-2 text-sm font-black tracking-wide text-slate-950 ring-1 ring-inset ring-teal-100">{telegramConnectionCommand || telegramConnectionCode}</code>
-                <p className="mt-1.5 text-[11px] font-semibold text-teal-800">명령을 보낸 직후 자동 가져오기를 눌러주세요. 최근 24시간 안에 보낸 명령만 확인합니다.</p>
+                <p className="mt-1.5 text-xs font-semibold text-teal-800">명령을 보낸 직후 자동 가져오기를 눌러주세요. 최근 24시간 안에 보낸 명령만 확인합니다.</p>
               </div>
             ) : null}
             <details className="group rounded-md border border-slate-200 bg-slate-50 text-xs font-semibold leading-5 text-slate-500">
@@ -548,9 +548,9 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
             <CompactStatus icon={<MapPin className="h-4 w-4" />} label="출발지" ok={hasOrigin && hasOriginCoordinates} />
           </div>
           <div className="rounded-lg border border-teal-100 bg-teal-50/70 px-3 py-2.5">
-            <p className="text-[11px] font-black text-primary">현재 출발지</p>
+            <p className="text-xs font-black text-primary">현재 출발지</p>
             <p className="mt-1 break-words text-sm font-black leading-5 text-foreground">{hasOrigin ? form.originAddress : "주소를 입력해주세요"}</p>
-            {hasOrigin && !hasOriginCoordinates ? <p className="mt-1 text-[11px] font-bold text-amber-700">카카오 주소 검색으로 지도 좌표를 확인해주세요.</p> : null}
+            {hasOrigin && !hasOriginCoordinates ? <p className="mt-1 text-xs font-bold text-amber-700">카카오 주소 검색으로 지도 좌표를 확인해주세요.</p> : null}
           </div>
           <details className="group rounded-lg border border-slate-200 bg-white">
             <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between px-3 text-xs font-black text-slate-700 marker:content-none">
@@ -563,7 +563,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
               <QuickLink href="/" label="거래처 관리 · 등록으로 이동" />
             </div>
           </details>
-          <p className="px-1 text-[11px] font-semibold text-slate-400">마지막 수정: {initial.updatedAt}</p>
+          <p className="px-1 text-xs font-semibold text-slate-400">마지막 수정: {initial.updatedAt}</p>
         </div>
       </aside>}
     </form>
@@ -601,7 +601,7 @@ function CompactStatus({ icon, label, ok }: { icon: ReactNode; label: string; ok
         {icon}
         <span className="text-xs font-black">{label}</span>
       </div>
-      <p className="mt-1 text-[11px] font-bold text-slate-500">{ok ? "설정됨" : "확인 필요"}</p>
+      <p className="mt-1 text-xs font-bold text-slate-500">{ok ? "설정됨" : "확인 필요"}</p>
     </div>
   );
 }

@@ -75,7 +75,7 @@ export function PartnerProfileForm({ legacyCustomerSave = false, legacySupplierS
       <section className="space-y-2" aria-label="연락처">
         <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-black">연락처</h4>{editable ? <button className="maju-button-secondary" onClick={() => setContacts((current) => [...current, blankContact()])} type="button"><Plus className="h-4 w-4" /> 행 추가</button> : null}</div>
         {contacts.map((contact, index) => (
-          <div className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2" key={index}>
+          <div className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-2" key={index}>
             <Field label="구분"><input className="maju-input w-full" disabled={!editable} list="partner-contact-roles" onChange={(event) => updateContact(index, { role: event.target.value })} value={contact.role} /></Field>
             <Field label="이름"><input className="maju-input w-full" disabled={!existingEditable || legacyCustomerSave} onChange={(event) => updateContact(index, { name: event.target.value })} value={contact.name} /></Field>
             <Field label={phoneLabel(contact.role)}><input className="maju-input w-full" disabled={!existingEditable} inputMode="tel" onChange={(event) => updateContact(index, { phone: formatPhoneNumber(event.target.value) })} placeholder="010-0000-0000" value={formatPhoneNumber(contact.phone)} /></Field>

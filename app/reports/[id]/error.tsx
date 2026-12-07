@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowLeft, RotateCcw } from "lucide-react";
 export default function ReportError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main className="min-h-screen bg-slate-50 px-3 py-6 sm:px-6 sm:py-10">
-      <section className="mx-auto max-w-2xl rounded-xl border border-rose-200 bg-white px-5 py-10 text-center shadow-sm sm:p-12">
+      <section className="mx-auto max-w-2xl rounded-lg border border-rose-200 bg-white px-5 py-10 text-center shadow-sm sm:p-12">
         <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-700">
           <AlertTriangle className="h-6 w-6" aria-hidden="true" />
         </span>

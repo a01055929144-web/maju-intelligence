@@ -79,7 +79,7 @@ export function SalesKitSettingsPanel() {
   const input = "h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50";
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="sales-kit-title">
+    <section className="rounded-lg border border-slate-200 bg-white p-4" aria-labelledby="sales-kit-title">
       {confirmDialog}
       <h2 className="text-base font-black text-slate-950" id="sales-kit-title">영업 자료</h2>
       <p className="mt-1 text-xs font-semibold text-slate-500">리드에게 보내는 문구 아래에 짧은 링크로 붙습니다. 링크를 연 사람은 파일을 바로 볼 수 있습니다.</p>
@@ -115,7 +115,7 @@ export function SalesKitSettingsPanel() {
             </div>
           );
         })}
-        {kit.materials.length ? <p className="text-[11px] font-semibold text-slate-400">동그라미로 고른 자료가 기본으로 붙습니다.</p> : null}
+        {kit.materials.length ? <p className="text-xs font-semibold text-slate-400">동그라미로 고른 자료가 기본으로 붙습니다.</p> : null}
       </div>
 
       {canEdit ? (
@@ -147,7 +147,7 @@ export function SalesKitSettingsPanel() {
           </label>
         </div>
       </div>
-      <p className="mt-1 text-[11px] font-semibold text-slate-400">비우면 보내는 문구에는 {formatKoreanPhoneNumber(fallbackPhone) || "회사 대표 연락처"}가 쓰일 수 있지만 공개 문서에는 표시되지 않습니다.</p>
+      <p className="mt-1 text-xs font-semibold text-slate-400">비우면 보내는 문구에는 {formatKoreanPhoneNumber(fallbackPhone) || "회사 대표 연락처"}가 쓰일 수 있지만 공개 문서에는 표시되지 않습니다.</p>
       <label className="mt-3 flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700">
         <input
           checked={kit.publicContactEnabled}
@@ -157,7 +157,7 @@ export function SalesKitSettingsPanel() {
         />
         공개 문서에 문의 연락처 표시
       </label>
-      <p className="mt-1 text-[11px] font-semibold text-slate-400">직접 입력한 문의 이름과 연락처만 공개 단가표·견적서에 표시합니다. 기본값은 꺼짐입니다.</p>
+      <p className="mt-1 text-xs font-semibold text-slate-400">직접 입력한 문의 이름과 연락처만 공개 단가표·견적서에 표시합니다. 기본값은 꺼짐입니다.</p>
 
       <fieldset className="mt-4">
         <legend className="text-xs font-black text-slate-600">문구 아래에 기본으로 붙일 항목</legend>

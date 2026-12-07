@@ -116,7 +116,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   };
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1 rounded-2xl border bg-white p-2 shadow-sm">
+      <div className="flex flex-wrap gap-1 rounded-lg border bg-white p-2 shadow-sm">
         {(
           [
             ["balances", "현재고", Boxes],
@@ -125,16 +125,16 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
             ["stocktake", "재고 실사", ClipboardCheck],
           ] as const
         ).map(([id, label, Icon]) => (
-          <button key={id} className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold ${tab === id ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-50"}`} onClick={() => setTab(id)}>
+          <button key={id} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${tab === id ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-50"}`} onClick={() => setTab(id)}>
             <Icon className="h-4 w-4" />
             {label}
           </button>
         ))}
       </div>
-      {message && <div className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">{message}</div>}
+      {message && <div className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">{message}</div>}
       {tab === "balances" && (
         <>
-          <div className="flex flex-wrap gap-2 rounded-xl border bg-white p-3">
+          <div className="flex flex-wrap gap-2 rounded-lg border bg-white p-3">
             <SearchInput className="min-w-[240px] flex-1" onChange={setSearch} placeholder="품목명·품목코드 검색" value={search} />
             {(
               [
@@ -149,7 +149,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
               </button>
             ))}
           </div>
-          <div className="overflow-hidden rounded-2xl border bg-white">
+          <div className="overflow-hidden rounded-lg border bg-white">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500">
                 <tr>
@@ -167,7 +167,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                       <b>{x.name}</b>
                       <div className="text-xs text-slate-400">{x.code || "코드 없음"}</div>
                     </td>
-                    <td className={x.onHand < 0 ? "font-bold text-red-600" : "font-semibold"}>
+                    <td className={x.onHand < 0 ? "font-bold text-rose-600" : "font-semibold"}>
                       {x.onHand.toLocaleString()} {x.baseUnit}
                     </td>
                     <td>{x.averageUnitCost == null ? "—" : money(x.averageUnitCost)}</td>
@@ -190,7 +190,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
       {tab === "issues" && (
         <div className="space-y-2">
           {issues.map((x) => (
-            <div key={`${x.id}-${x.resolveStatus}`} className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-4">
+            <div key={`${x.id}-${x.resolveStatus}`} className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-4">
               <AlertTriangle className="h-5 w-5 text-amber-500" />
               <div className="min-w-0 flex-1">
                 <b>
@@ -209,7 +209,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
               </button>
             </div>
           ))}
-          {!issues.length && <div className="rounded-xl border bg-white p-10 text-center text-slate-500">최근 30일 재고 미연결 전표가 없습니다.</div>}
+          {!issues.length && <div className="rounded-lg border bg-white p-10 text-center text-slate-500">최근 30일 재고 미연결 전표가 없습니다.</div>}
           {issuePage !== null && (
             <button
               className="maju-button-secondary w-full"
@@ -251,7 +251,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
             </div>
             <div className="mt-5 space-y-2">
               {movements.map((m) => (
-                <div key={String(m.id)} className="grid grid-cols-[110px_1fr_auto] gap-3 rounded-xl border p-3 text-sm">
+                <div key={String(m.id)} className="grid grid-cols-[110px_1fr_auto] gap-3 rounded-lg border p-3 text-sm">
                   <span>{String(m.business_date)}</span>
                   <span>
                     {m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} />
@@ -332,7 +332,7 @@ function ConversionPanel({ companyId, conversions, products, onData, reload }: {
   };
   return (
     <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
-      <div className="space-y-3 rounded-2xl border bg-white p-4">
+      <div className="space-y-3 rounded-lg border bg-white p-4">
         <h3 className="font-bold">단위 환산 추가</h3>
         <SearchInput className="w-full" onChange={setProductSearch} placeholder="상품명·품목코드 검색" value={productSearch} />
         <select className="maju-input w-full" value={form.productId} onChange={(e) => void selectProduct(e.target.value)}>
@@ -361,7 +361,7 @@ function ConversionPanel({ companyId, conversions, products, onData, reload }: {
         </button>
         {message && <p className="text-sm text-teal-700">{message}</p>}
       </div>
-      <div className="rounded-2xl border bg-white">
+      <div className="rounded-lg border bg-white">
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-slate-50 text-left">
@@ -443,7 +443,7 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
     }
   };
   return (
-    <div className="space-y-3 rounded-2xl border bg-white p-4">
+    <div className="space-y-3 rounded-lg border bg-white p-4">
       <div className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
         <SearchInput onChange={setSearch} placeholder="품목명·품목코드 검색" value={search} />
         <input className="maju-input" placeholder="실사 사유 (필수)" value={reason} onChange={(e) => setReason(e.target.value)} />

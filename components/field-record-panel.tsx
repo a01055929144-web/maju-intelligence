@@ -89,7 +89,7 @@ export function FieldRecordPanel({ customerId, leadId, targetName }: Props) {
   }
 
   return (
-    <section aria-label="현장 기록" className="mobile-card space-y-3 rounded-xl border p-3">
+    <section aria-label="현장 기록" className="mobile-card space-y-3 rounded-lg border p-3">
       <div>
         <p className="text-sm font-semibold">현장 기록</p>
         <p className="mobile-muted text-xs">{targetName ? `대상: ${targetName}` : "대상: 지금 있는 위치(지도 위치)"} · 사진 1장 이상이어야 방문으로 인정됩니다.</p>
@@ -125,15 +125,15 @@ export function FieldRecordPanel({ customerId, leadId, targetName }: Props) {
         </label>
       </div>
       {!photos.length ? <p className="text-xs font-semibold text-amber-700">사진이 없으면 저장은 되지만 방문으로 인정되지 않습니다.</p> : null}
-      {!mediaCheck.ok ? <p className="text-xs font-semibold text-red-700" role="alert">{mediaCheck.message}</p> : null}
+      {!mediaCheck.ok ? <p className="text-xs font-semibold text-rose-700" role="alert">{mediaCheck.message}</p> : null}
       <label className="block text-xs font-semibold">메모(선택)
         <textarea className="mt-1 w-full rounded-lg border p-2 text-sm" maxLength={500} onChange={(event) => setMemo(event.target.value)} rows={2} value={memo} />
       </label>
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className={geo ? "mobile-muted" : "font-semibold text-red-700"}>{geo ? `위치 확인됨 · 오차 ${Math.round(geo.accuracyM)}m` : geoMessage || "위치 확인 전"}</span>
+        <span className={geo ? "mobile-muted" : "font-semibold text-rose-700"}>{geo ? `위치 확인됨 · 오차 ${Math.round(geo.accuracyM)}m` : geoMessage || "위치 확인 전"}</span>
         <button className="mobile-secondary-action inline-flex min-h-9 items-center gap-1 rounded-lg border px-2 font-semibold" onClick={locate} type="button"><Crosshair aria-hidden="true" className="h-3.5 w-3.5" />위치 다시 확인</button>
       </div>
-      {error ? <p className="flex items-start gap-1 text-xs font-semibold text-red-700" role="alert"><AlertCircle aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />{error}</p> : null}
+      {error ? <p className="flex items-start gap-1 text-xs font-semibold text-rose-700" role="alert"><AlertCircle aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />{error}</p> : null}
       {result ? (
         <p className={`flex items-start gap-1 text-xs font-semibold ${result.countsAsVisit ? "text-teal-700" : "text-amber-700"}`} role="status">
           <CheckCircle2 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
