@@ -1124,4 +1124,6 @@ for (const width of [1440, 390]) test(`same-day price choice survives save-mode 
   await page.getByRole("checkbox", { name: "4행 제외" }).check();
   await expect(preview).toContainText("정리 필요 0개");
   await expect(preview).not.toContainText("선택이 바뀌었어요");
+  await page.getByRole("checkbox", { name: "3행 제외" }).check();
+  await expect(preview).toContainText("1개 선택이 바뀌었어요");
 });
