@@ -153,7 +153,7 @@ export function AdminBillingWorkspace({ initialSubscriptions, loadError = "" }: 
               <p className="mt-1 text-sm font-semibold text-amber-800">구독이 없는 고객사는 이용료 저장으로 체험을 시작하고, 카드 미등록·일시중지 상태도 함께 점검하세요.</p>
             </div>
           </div>
-          <button className="h-10 shrink-0 rounded-md bg-amber-900 px-4 text-sm font-black text-white hover:bg-amber-950" onClick={() => { setStatusFilter(statusCounts.none ? "none" : "pending_card"); setPage(1); }} type="button">{statusCounts.none ? "구독 없음 보기" : "카드 미등록 보기"}</button>
+          <Button className="shrink-0" onClick={() => { setStatusFilter(statusCounts.none ? "none" : "pending_card"); setPage(1); }} type="button">{statusCounts.none ? "구독 없음 보기" : "카드 미등록 보기"}</Button>
         </section>
       ) : (
         <section className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">

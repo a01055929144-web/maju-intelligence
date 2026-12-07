@@ -41,7 +41,7 @@ export const RULES = {
   "raw-button": {
     label: "직접 만든 <button> — 공용 Button 사용",
     // maju-button-primary·secondary·blue CSS 클래스는 공용 Button과 같은 모양(옛 코드 형태)이라 세지 않는다.
-    pattern: /<button\b(?![^>]*\bmaju-button-(?:primary|secondary|blue)\b)/g
+    pattern: /<button\b(?!(?:[^>]|=>)*?\bmaju-button-(?:primary|secondary|blue)\b)/g
   },
   "raw-table": {
     label: "직접 만든 <table> — 목록은 CommonDataTable",

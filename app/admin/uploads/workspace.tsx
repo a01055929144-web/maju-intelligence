@@ -142,7 +142,7 @@ export function AdminUploadsWorkspace({ uploads }: { uploads: UploadHistoryItem[
                 </p>
               </div>
             </div>
-            <Button className="w-fit bg-amber-900 text-white hover:bg-amber-950" onClick={() => { setStatus("needsAction"); setIssueReason("all"); setPage(1); }} type="button">
+            <Button className="w-fit" onClick={() => { setStatus("needsAction"); setIssueReason("all"); setPage(1); }} type="button">
               보완 필요만 보기
             </Button>
           </div>

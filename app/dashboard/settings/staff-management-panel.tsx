@@ -474,7 +474,7 @@ export function StaffManagementPanel({
                 </p>
               </div>
               <Button
-                className="min-h-10 shrink-0 bg-amber-900 text-white hover:bg-amber-950"
+                className="min-h-10 shrink-0"
                 onClick={() => {
                   setListFilter("needs-link");
                   setSearchQuery("");

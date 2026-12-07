@@ -159,7 +159,7 @@ export function AppSidebar({ active, brand, context, groups, homeHref, previewCo
               ) :
               <details className={`group border-b border-white/10 py-3 last:border-b-0 ${group.label === "설정" ? "mt-auto" : ""}`} key={group.label} open={!closedGroups.includes(group.label)}>
                 {!collapsed ? (
-                  <summary className={`mb-2 flex cursor-pointer list-none items-center gap-2 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] ${groupSelected ? "text-white/90" : "text-white/60"}`} onClick={(event) => { event.preventDefault(); toggleGroup(group.label); }}>
+                  <summary className={`mb-2 flex cursor-pointer list-none items-center gap-2 px-2 text-xs font-semibold uppercase tracking-[0.08em] ${groupSelected ? "text-white/90" : "text-white/60"}`} onClick={(event) => { event.preventDefault(); toggleGroup(group.label); }}>
                     <span>{group.label}</span><span className="h-px min-w-0 flex-1 bg-white/10" /><ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" />
                   </summary>
                 ) : null}

@@ -490,10 +490,10 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
               </div>
             </div>
             {selectedCompany ? (
-              <button className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-amber-900 px-4 text-sm font-black text-white hover:bg-amber-950" onClick={() => void copyCompanyId(selectedCompany.id)} type="button">
+              <Button className="shrink-0" onClick={() => void copyCompanyId(selectedCompany.id)} type="button">
                 {copiedCompanyId === selectedCompany.id ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 {copiedCompanyId === selectedCompany.id ? "회사 ID를 복사했습니다" : `${selectedCompany.name} ID 복사`}
-              </button>
+              </Button>
             ) : null}
           </div>
         </section>
