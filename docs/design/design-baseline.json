@@ -1,11 +1,11 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 524,
-    "raw-table": 46,
+    "raw-button": 518,
+    "raw-table": 45,
     "hex-color": 188,
-    "banned-color": 113,
-    "large-radius": 35,
+    "banned-color": 112,
+    "large-radius": 28,
     "small-text": 68
   },
   "files": {
@@ -172,10 +172,6 @@
     },
     "components/company-profile-form.tsx": {
       "raw-button": 4
-    },
-    "components/company-public-links.tsx": {
-      "raw-button": 1,
-      "raw-table": 1
     },
     "components/copy-text-button.tsx": {
       "raw-button": 1
@@ -373,11 +369,6 @@
     "components/partners/new-store-customer-review.tsx": {
       "large-radius": 3,
       "raw-button": 2
-    },
-    "components/partners/new-store-review-v2.tsx": {
-      "banned-color": 1,
-      "large-radius": 7,
-      "raw-button": 5
     },
     "components/partners/partner-directory.tsx": {
       "raw-button": 2
