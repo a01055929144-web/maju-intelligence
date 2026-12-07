@@ -8,6 +8,9 @@ for (const [fixture, heading, button] of [["fo3-address", "배송지만 적으�
     const list = page.getByTestId("store-home-checklist");
     await expect(list.getByRole("heading", { level: 1 })).toContainText(heading);
     await expect(list.getByRole("link", { name: button })).toBeVisible();
+    // 체크리스트 위에 머리말·단가표 카드를 겹쳐 보이지 않는다.
+    await expect(page.getByText("MAJU 매장", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("store-latest-price-sheet")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
     await page.screenshot({ path: info.outputPath(`first-order-home-${fixture}-390.png`) });
   });
