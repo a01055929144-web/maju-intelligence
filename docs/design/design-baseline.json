@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 1081,
+    "raw-button": 1077,
     "raw-table": 46,
     "hex-color": 188,
     "banned-color": 268,
@@ -281,7 +281,7 @@
       "raw-button": 3
     },
     "components/distributor-kakao-drawer.tsx": {
-      "raw-button": 5
+      "raw-button": 4
     },
     "components/erp-partner-directory-toolbar.tsx": {
       "raw-button": 1
@@ -500,9 +500,6 @@
       "banned-color": 4,
       "raw-button": 14
     },
-    "components/mobile-visit-note-form.tsx": {
-      "raw-button": 1
-    },
     "components/order-fulfillment-workspace.tsx": {
       "hex-color": 1,
       "raw-button": 1,
@@ -597,7 +594,7 @@
       "raw-table": 1
     },
     "components/pricing-promotion-basket.tsx": {
-      "raw-button": 8,
+      "raw-button": 6,
       "raw-table": 1
     },
     "components/pricing-promotions-workspace.tsx": {

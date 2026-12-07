@@ -28,6 +28,7 @@ import { MobileMapSheet } from "@/components/mobile-map-sheet";
 import { readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
 import { matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 import { Button } from "@/components/ui/button";
+import { CardButton } from "@/components/ui/card-button";
 
 type LeadResponse = { leads?: PermitLeadItem[]; message?: string };
 type LocationPoint = { latitude: number; longitude: number };
@@ -559,7 +560,7 @@ const taskCardMeta: Record<MobileSalesTaskKind, { label: string; note: string }>
 
 function TaskCard({ count, kind, onClick }: { count: number; kind: MobileSalesTaskKind; onClick: () => void }) {
   const meta = taskCardMeta[kind];
-  return <Button className="mobile-card-raised min-h-24 p-3 text-left" size="touch" variant="outline" onClick={onClick} type="button"><span className="text-2xl font-bold text-teal-700">{count}</span><span className="mt-1 block text-sm font-semibold">{meta.label}</span><span className="mobile-muted mt-1 block text-xs">{meta.note}</span></Button>;
+  return <CardButton className="mobile-card-raised min-h-24" onClick={onClick}><span className="text-2xl font-bold text-teal-700">{count}</span><span className="mt-1 block text-sm font-semibold">{meta.label}</span><span className="mobile-muted mt-1 block text-xs">{meta.note}</span></CardButton>;
 }
 
 function StateMessage({ icon: Icon, spin = false, text }: { icon: typeof MapPin; spin?: boolean; text: string }) { return <div className="mobile-muted mt-3 flex min-h-20 items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--mobile-border)] text-xs font-semibold"><Icon className={`h-4 w-4 ${spin ? "animate-spin" : ""}`} />{text}</div>; }
