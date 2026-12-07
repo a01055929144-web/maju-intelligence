@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { elapsedLabel, firstOrderLinesText, matchChips, reviewFilterOf, type FirstOrderSummary, type ReviewFilter } from "../../domains/order/new-store-review";
@@ -94,7 +95,7 @@ export function NewStoreReviewV2({ companyId = "" }: { companyId?: string }) {
       </ul>
       {selected ? <section aria-label={`${selected.name} 확인`} className="fixed inset-0 z-40 flex-1 overflow-y-auto bg-white p-5 xl:static xl:z-auto xl:rounded-2xl xl:border xl:border-slate-200 xl:p-6">
         <div className="flex flex-col gap-4">
-          <button className="flex h-10 w-fit items-center rounded-[10px] bg-slate-100 px-3 text-sm font-bold text-slate-700 xl:hidden" onClick={() => { setSelected(null); setCandidates([]); }} type="button">← 목록</button>
+          <Button className="w-fit xl:hidden" onClick={() => { setSelected(null); setCandidates([]); }} size="sm" type="button" variant="ghost">← 목록</Button>
           <div><h3 className="text-xl font-extrabold">{selected.name}</h3>
             <p className="mt-1 text-sm text-slate-600">{selected.address || "주소 없음"}{selected.businessNumber ? ` · 사업자번호 ${selected.businessNumber}` : ""}</p></div>
           {order && <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3.5">
