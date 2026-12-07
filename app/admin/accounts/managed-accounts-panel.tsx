@@ -4,6 +4,7 @@ import { useState } from "react";
 import { KeyRound, LockOpen, Plus, Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { usePrompt } from "@/components/ui/confirm-dialog";
 import type { ManagedLoginAccount } from "@/lib/store";
 
 export function ManagedAccountsPanel({ initialAccounts }: { initialAccounts: ManagedLoginAccount[] }) {
@@ -11,6 +12,7 @@ export function ManagedAccountsPanel({ initialAccounts }: { initialAccounts: Man
   const [form, setForm] = useState({ companyId: "", loginId: "", name: "", role: "customer_member" });
   const [message, setMessage] = useState("");
   const [temporaryPassword, setTemporaryPassword] = useState("");
+  const { prompt, promptDialog } = usePrompt();
 
   async function createAccount() {
     const response = await fetch("/api/admin/accounts", {
@@ -22,9 +24,9 @@ export function ManagedAccountsPanel({ initialAccounts }: { initialAccounts: Man
   }
 
   async function runAction(account: ManagedLoginAccount, action: "change_login_id" | "change_name" | "disable" | "reset_password" | "unlock") {
-    const loginId = action === "change_login_id" ? window.prompt("새 아이디", account.loginId)?.trim() : undefined;
+    const loginId = action === "change_login_id" ? await prompt({ title: "아이디 바꾸기", label: "새 아이디", defaultValue: account.loginId, required: true, confirmLabel: "바꾸기" }) : undefined;
     if (action === "change_login_id" && !loginId) return;
-    const name = action === "change_name" ? window.prompt("화면에 보일 이름", account.name)?.trim() : undefined;
+    const name = action === "change_name" ? await prompt({ title: "이름 바꾸기", label: "화면에 보일 이름", defaultValue: account.name, required: true, confirmLabel: "바꾸기" }) : undefined;
     if (action === "change_name" && !name) return;
     const response = await fetch("/api/admin/accounts", {
       method: "PATCH",
@@ -47,6 +49,7 @@ export function ManagedAccountsPanel({ initialAccounts }: { initialAccounts: Man
 
   return (
     <div className="space-y-5">
+      {promptDialog}
       <Card>
         <CardHeader><CardTitle>계정 만들기</CardTitle></CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-5">

@@ -81,7 +81,7 @@
 | `outline` (보조) | 흰 바탕 + slate 테두리 | 나머지 거의 모두 |
 | `ghost` | 바탕 없음 | 표 안 작은 동작, 닫기 |
 | `accent` | 주색 옅게 | 선택·필터 칩 성격 |
-| `danger` (D1 추가) | rose 테두리·글자(채움 아님) | 삭제·취소처럼 되돌리기 어려운 것 — 반드시 확인창(`ConfirmDialog`) |
+| `danger` (D1 추가) | rose 테두리·글자(채움 아님) | 삭제·취소처럼 되돌리기 어려운 것 — 반드시 확인창(`ConfirmDialog`) · 확인창 안의 마지막 "삭제" 버튼만 빨강 채움(공용 부품이 그림) |
 | `link` | 청록 글자(마우스 올리면 밑줄) | 글자 줄 안의 동작(더 보기·선택 해제·주소 확인) — 보통 `size="inline"` |
 
 | 크기(size) | PC | 휴대폰(매장·기사) |
@@ -139,7 +139,7 @@
 - 틀 머리줄이 없는 화면(바깥 화면·전체 화면 편집기·창 안)만 **`PageHeader`**(제목 · 설명 1줄 · 오른쪽 버튼)를 쓴다.
 - 탭은 `components/ui/tabs.tsx`(밑줄형 기본·칩형 옵션). 도구줄은 `components/ui/toolbar.tsx`. 검색은 `SearchInput`.
 - 빈 화면·로딩·오류·권한 없음은 `components/ui/state.tsx` — 한 줄 안내 + 다음 행동 버튼.
-- 창: 확인은 `ConfirmDialog`, 입력 창은 `Dialog`, 옆에서 여는 상세는 옆 창(D1 공용화), 휴대폰은 `BottomSheet`. 브라우저 `alert`·`confirm` 금지.
+- 창: 확인은 `ConfirmDialog`, 한 줄 입력(사유·이름)은 `usePrompt()`, 여러 칸 입력은 `Dialog`, 옆에서 여는 상세는 옆 창(D1 공용화), 휴대폰은 `BottomSheet`. 브라우저 `alert`·`confirm`·`prompt` 금지.
 - 휴대폰 화면: 한 화면에 할 일 하나 · 큰 버튼 하나(12/2 카카오퀵식 결정), 가로 넘침 없음, 누르는 곳 44px 이상.
 
 ## 8. 지키는 방법 (PR마다)
