@@ -35,6 +35,6 @@ export function StoreSignupBadge({ state }: { state?: StoreSignupState }) {
 export function NewSignupsCard({ companyId }: { companyId?: string }) {
   const status = useStoreSignupStatus(companyId);
   if (!status) return null;
-  return <p className="mb-2 inline-flex min-h-11 items-center rounded-lg border border-amber-200 bg-amber-50 px-4 text-sm font-black text-amber-950" role="status">
+  return <p className="mb-2 inline-flex min-h-11 items-center rounded-xl border border-amber-200 bg-amber-50 px-4 text-sm font-black text-amber-950" role="status">
     새로 가입한 매장 {status.newCount}곳 <span className="ml-2 text-xs font-semibold text-amber-800">최근 7일 · 첫 주문 전</span></p>;
 }

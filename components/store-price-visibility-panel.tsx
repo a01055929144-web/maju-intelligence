@@ -34,7 +34,7 @@ export function StorePriceVisibilityPanel({ canManage, initialStores }: {
   };
 
   const pending = stores.filter(item => item.status === "pending" && item.businessStatus !== "registration_pending").length;
-  return <section aria-labelledby="store-price-title" className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+  return <section aria-labelledby="store-price-title" className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div><h2 className="text-lg font-black text-slate-950" id="store-price-title">새 매장 외식업 확인</h2>
         <p className="mt-1 text-sm text-slate-600">고객사가 직접 확인한 매장에만 가격을 공개합니다. 참고 표시는 자동 승인 조건이 아닙니다.</p></div>
@@ -46,7 +46,7 @@ export function StorePriceVisibilityPanel({ canManage, initialStores }: {
     {!loading && canManage && !error && stores.length === 0 ? <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">확인할 매장이 없습니다.</p> : null}
     <div className="mt-4 grid min-w-0 gap-3 lg:grid-cols-2">{stores.map(item => {
       const preopening = item.businessStatus === "registration_pending";
-      return <article className="min-w-0 rounded-lg border border-slate-200 p-4" key={item.id}>
+      return <article className="min-w-0 rounded-xl border border-slate-200 p-4" key={item.id}>
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="break-words font-black text-slate-950">{item.name}</h3>
           <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${item.status === "confirmed" ? "bg-teal-100 text-teal-900" : "bg-slate-100 text-slate-700"}`}>{item.status === "confirmed" ? "가격 공개" : "확인 전"}</span></div>
         <ul className="mt-3 grid gap-1 text-sm text-slate-600">

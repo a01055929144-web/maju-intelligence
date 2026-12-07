@@ -80,7 +80,7 @@ export function StoreMemberManagementPanel({ companyId, storeAccountId }: { comp
       <div className="mt-2 flex flex-wrap gap-2"><CopyTextButton label="링크 복사" text={inviteUrl} />
         {typeof navigator !== "undefined" && "share" in navigator ? <Button onClick={() => void navigator.share({ title: "MAJU 매장 직원 초대", url: inviteUrl }).catch(() => undefined)} variant="outline">카카오톡으로 보내기</Button> : null}</div>
     </div>}
-    {error && <div role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
+    {error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</div>}
     {!result && !error && <p role="status" className="text-sm text-slate-600">구성원 목록을 불러오는 중입니다.</p>}
     {result?.members.length === 0 && <p className="text-sm text-slate-600">등록된 구성원이 없습니다. 직원 초대로 시작해 주세요.</p>}
     <ul className="space-y-2">{result?.members.map(member => <li key={member.id} className="flex min-w-0 flex-col gap-3 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between">

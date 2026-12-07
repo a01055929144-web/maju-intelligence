@@ -724,7 +724,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     <span className="block">{confirmingAfterCutoff ? "새 주문은 마감됐습니다. 이미 보낸 주문의 결과를 확인해 주세요." : cutoff.message}</span>
   </Notice></section>;
   const submitBlocked = infoMissing.length > 0 || !deliveryReady || !pricesReady || !store.canOrder || busy || !summary?.canSubmit || promotionBlocked || productCutoffBlocked || (cutoff?.open === false && !confirmingAfterCutoff);
-  const sharedCartNotice = data?.sharedCartEnabled && <section className="rounded border border-teal-200 bg-teal-50 p-2 text-sm" aria-label="공용 장바구니 안내">
+  const sharedCartNotice = data?.sharedCartEnabled && <section className="rounded border border-blue-200 bg-blue-50 p-2 text-sm" aria-label="공용 장바구니 안내">
       <p className="font-semibold">매장 구성원이 함께 쓰는 장바구니</p>
       <p className="text-xs text-slate-600">다른 구성원의 변경 사항을 15초마다 확인합니다.</p>
       {selected.some(line => sharedLines[line.key]?.updatedByName) && <ul className="mt-1 space-y-1">{selected.flatMap(line => {
@@ -795,12 +795,12 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <h1 className="text-lg font-semibold">{mobileOrder
         ? { order: "주문", cart: "장바구니", confirm: "주문 확인", complete: "접수 완료" }[checkoutStep]
         : store.title}</h1>
-      {store.notice && <p className="mt-2 rounded bg-teal-50 p-2 text-sm">{store.notice}</p>}
+      {store.notice && <p className="mt-2 rounded bg-blue-50 p-2 text-sm">{store.notice}</p>}
       {!store.priceAvailable && <p className="mt-2 rounded bg-amber-50 p-2 text-sm">문서 유효기간이 지났습니다. 품목은 볼 수 있지만 가격과 주문은 잠시 숨겼습니다.</p>}
     </header>}
     {!mobileOrder && !legacyMobileOrder && <nav aria-label="매장 메뉴" className="fixed bottom-0 left-1/2 z-20 grid w-full max-w-xl -translate-x-1/2 grid-cols-5 border-t bg-white text-sm sm:hidden">
       {(["home", "order", "history", "data", "info"] as const).map((item, index) =>
-        <button key={item} className={`min-h-14 ${tab === item ? "font-semibold text-teal-700" : "text-slate-600"}`}
+        <button key={item} className={`min-h-14 ${tab === item ? "font-semibold text-blue-700" : "text-slate-600"}`}
           onClick={() => navigateTab(item)}>{["홈", "주문", "내역", "데이터", "내 정보"][index]}</button>)}</nav>}
       {!(legacyMobileOrder && cartOpen) && messagePanel}
       {!loading && !loadError && data?.memberLogin && !firstOrderV2 && <section className="mx-4 mt-3 flex flex-wrap items-center gap-2 md:mx-6" aria-label="주문 구성원 로그인">
@@ -1064,7 +1064,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">배송 확인</h3><button className="min-h-11 underline" onClick={() => setDeliveryOrderId(null)} type="button">목록으로</button></div>
           <p className="text-sm">주문번호 {order.id} · 배송일 {order.deliveryDate || DELIVERY_CONFIRMATION_NOTICE}</p>
           {order.status === "cancelled" ? <Notice kind="error">취소된 주문입니다.</Notice> : <ol className="grid grid-cols-4 gap-2" aria-label="배송 상태 단계">
-            {steps.map((step, index) => <li className={`rounded border p-2 text-center text-xs ${index <= current ? "border-teal-600 bg-teal-50 font-semibold text-teal-800" : "text-slate-500"}`} key={step} aria-current={index === current ? "step" : undefined}>{storeOrderStatusLabel(step)}</li>)}
+            {steps.map((step, index) => <li className={`rounded border p-2 text-center text-xs ${index <= current ? "border-blue-600 bg-blue-50 font-semibold text-blue-800" : "text-slate-500"}`} key={step} aria-current={index === current ? "step" : undefined}>{storeOrderStatusLabel(step)}</li>)}
           </ol>}
         </section>;
       })()}
