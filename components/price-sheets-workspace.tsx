@@ -134,7 +134,7 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
   return <div className="space-y-4" aria-busy={busy}>
     {error && <ErrorState message={error} />}
     {message && <Notice kind="success">{message}
-      {undoable && state.lastBatch && !state.restored ? <button className="rounded border border-teal-700 px-2 py-1 text-xs font-bold" disabled={busy} onClick={() => { if (state.lastBatch) void run([{ action: "restore", batchId: state.lastBatch }], "직전 반영을 되돌렸습니다.", false); }} type="button">되돌리기</button> : null}</Notice>}
+      {undoable && state.lastBatch && !state.restored ? <Button className="border-teal-700 text-xs" size="sm" variant="outline" disabled={busy} onClick={() => { if (state.lastBatch) void run([{ action: "restore", batchId: state.lastBatch }], "직전 반영을 되돌렸습니다.", false); }} type="button">되돌리기</Button> : null}</Notice>}
 
     <Tabs ariaLabel="가격 관리 보기" className="flex-nowrap" items={tabItems} onChange={selectView} value={view} variant="chip" />
 
@@ -149,7 +149,7 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
     {/* ① 기본 마진 */}
     <section aria-label="회사 기본 마진" className={`rounded-lg border px-3 py-2 ${zeroMargin ? "border-amber-400 bg-amber-50" : "border-slate-200 bg-white"}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-sm font-bold">기본 마진 {state.defaultMargin}% · {state.defaultRounding}원 올림 <InfoTooltip size="sm" text="모든 상품의 판매가 = 매입가 × (1 + 기본 마진). 단가표·견적서·주문 링크가 이 판매가를 씁니다." /> <button className="ml-2 rounded border border-slate-300 px-2 py-1 text-xs font-bold" onClick={() => setShowDefault((v) => !v)} type="button">{showDefault ? "닫기" : "바꾸기"}</button></p>
+      <p className="text-sm font-bold">기본 마진 {state.defaultMargin}% · {state.defaultRounding}원 올림 <InfoTooltip size="sm" text="모든 상품의 판매가 = 매입가 × (1 + 기본 마진). 단가표·견적서·주문 링크가 이 판매가를 씁니다." /> <Button className="ml-2 text-xs" size="sm" variant="outline" onClick={() => setShowDefault((v) => !v)} type="button">{showDefault ? "닫기" : "바꾸기"}</Button></p>
       <PricingSheetFromPrices busy={busy} companyId={companyId} folder={folder} />
       </div>
       {zeroMargin ? <p className="mt-1 text-sm font-bold text-amber-900">지금 기본 마진이 0%라 판매가가 매입가와 같습니다. 먼저 기본 마진을 정해 주세요.</p> : null}

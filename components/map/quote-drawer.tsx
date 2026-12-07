@@ -763,9 +763,9 @@ export function QuoteDrawer({
               PDF/인쇄
             </button>
           </div>
-          <button className="w-full rounded-md border border-dashed border-slate-200 px-3 py-2 text-xs font-black text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600" onClick={resetQuoteDraft} type="button">
+          <Button className="w-full border-dashed text-xs text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600" size="sm" variant="outline" onClick={resetQuoteDraft} type="button">
             저장 초안 초기화
-          </button>
+          </Button>
           {quoteMessage ? <p className="rounded-md bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800">{quoteMessage}</p> : null}
           <p className="text-xs font-semibold text-slate-400">
             매입 상품 원장이 연결되면 매입가를 불러오고, 미매칭 품목은 직접 편집합니다. 거래처용 결과에는 판매가만 표시됩니다.

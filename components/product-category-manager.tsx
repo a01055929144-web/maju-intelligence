@@ -217,7 +217,7 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
             {group ? <span className="rounded bg-teal-100 px-1.5 py-0.5 font-bold text-teal-800">{group.margin}% 지정</span> : eff.from ? <span className="text-slate-500">위 분류 {eff.margin}%</span> : <span className="text-slate-400">기본 {state.defaultMargin}%</span>}
           </span>
           <span className="w-20 text-right">
-            {margins[node.path] ? <button className="rounded bg-teal-700 px-2 py-0.5 text-xs font-bold text-white" disabled={busy} onClick={() => void saveMargin(node.path)} type="button">저장</button> : group ? <Button className="text-xs text-slate-500" size="inline" variant="link" disabled={busy} onClick={() => void clearMargin(node.path)} type="button">지정 해제</Button> : null}
+            {margins[node.path] ? <Button className="py-0.5 text-xs" size="sm" disabled={busy} onClick={() => void saveMargin(node.path)} type="button">저장</Button> : group ? <Button className="text-xs text-slate-500" size="inline" variant="link" disabled={busy} onClick={() => void clearMargin(node.path)} type="button">지정 해제</Button> : null}
           </span>
         </div>
         {expanded ? node.children.map((child) => renderNode(child, depth + 1)) : null}

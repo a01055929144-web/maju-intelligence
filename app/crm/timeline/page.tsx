@@ -1578,7 +1578,7 @@ export default function CrmTimelinePage() {
                   <span className="rounded-md bg-slate-50 px-2 py-1 text-xs font-medium text-slate-500">
                     {customerPageStart.toLocaleString()}-{customerPageEnd.toLocaleString()} / {filteredCustomers.length.toLocaleString()}곳
                   </span>
-                  <button aria-expanded={colEditorOpen} className="min-h-9 rounded-md border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50" onClick={() => setColEditorOpen((open) => !open)} type="button">열 편집</button>
+                  <Button aria-expanded={colEditorOpen} className="min-h-9 text-xs text-slate-600" size="sm" variant="outline" onClick={() => setColEditorOpen((open) => !open)} type="button">열 편집</Button>
                 </div>
                 {colEditorOpen ? (
                   <div className="flex flex-wrap gap-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
@@ -1591,25 +1591,25 @@ export default function CrmTimelinePage() {
                   </div>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-1">
-                  <button
-                    className="min-h-9 rounded-md border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  <Button
+                    className="min-h-9 text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                     disabled={customerPage <= 1}
                     onClick={() => setCustomerPage((page) => Math.max(1, page - 1))}
                     type="button"
                   >
                     이전
-                  </button>
+                  </Button>
                   <span className="px-1 text-xs font-medium text-slate-500">
                     {customerPage.toLocaleString()} / {customerTotalPages.toLocaleString()}
                   </span>
-                  <button
-                    className="min-h-9 rounded-md border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  <Button
+                    className="min-h-9 text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                     disabled={customerPage >= customerTotalPages}
                     onClick={() => setCustomerPage((page) => Math.min(customerTotalPages, page + 1))}
                     type="button"
                   >
                     다음
-                  </button>
+                  </Button>
                   {filteredCustomers.length ? (
                     <>
                       <button

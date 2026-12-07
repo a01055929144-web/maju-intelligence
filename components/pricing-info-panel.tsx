@@ -11,6 +11,7 @@ import { parseDisplay } from "@/domains/pricing/document";
 import { PAYMENT_CYCLE_OPTIONS } from "@/domains/organization/company-profile";
 import { formatPhoneNumber } from "@/lib/phone";
 import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 type Profile = { company?: { name?: string; businessRegistrationNumber?: string; originAddress?: string }; values?: Record<string, unknown>; canEdit?: boolean };
 type Editor = "text" | "phone" | "time" | "number" | "weekdays" | "cycle" | "methods" | "none";
@@ -228,7 +229,7 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
         {control}
         <div className="flex justify-end gap-1.5">
           <button className="rounded px-2 py-1 text-xs text-slate-600" onClick={() => setEditing(null)} type="button">취소</button>
-          <button className="rounded bg-teal-700 px-2.5 py-1 text-xs font-bold text-white" disabled={saving} onClick={() => void save(candidate)} type="button">{saving ? "저장 중" : "저장"}</button>
+          <Button className="px-2.5 text-xs" size="sm" disabled={saving} onClick={() => void save(candidate)} type="button">{saving ? "저장 중" : "저장"}</Button>
         </div>
       </div>
     );
@@ -337,7 +338,7 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
       {message ? <Notice className="text-xs" kind="success">{message}</Notice> : null}
       {zone("header", "위쪽 — 회사명 아래")}
       {zone("footer", "아래쪽 — 주문·배송·결제")}
-      {editable ? <button className="w-full rounded-lg border border-dashed border-slate-300 py-1.5 text-xs font-bold text-slate-700" onClick={addCustom} type="button">+ 기타 정보 추가</button> : null}
+      {editable ? <Button className="w-full border-dashed text-xs" size="sm" variant="outline" onClick={addCustom} type="button">+ 기타 정보 추가</Button> : null}
       {profile === null ? <p className="text-xs text-slate-500">회사 정보를 불러오는 중입니다.</p> : library}
       <fieldset className="space-y-2">
         <legend className="mb-1 text-xs font-black text-teal-700">품목 표</legend>

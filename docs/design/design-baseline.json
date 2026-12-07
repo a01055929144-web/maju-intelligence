@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 504,
+    "raw-button": 473,
     "hex-color": 188,
     "banned-color": 65,
     "raw-table": 38,
@@ -13,7 +13,7 @@
       "raw-button": 1
     },
     "app/admin/companies/workspace.tsx": {
-      "raw-button": 6
+      "raw-button": 4
     },
     "app/admin/login/page.tsx": {
       "hex-color": 1
@@ -22,18 +22,17 @@
       "raw-button": 1
     },
     "app/admin/uploads/workspace.tsx": {
-      "raw-button": 4
+      "raw-button": 2
     },
     "app/crm/summary/page.tsx": {
       "hex-color": 1,
-      "banned-color": 1,
-      "raw-button": 3
+      "banned-color": 1
     },
     "app/crm/timeline/page.tsx": {
-      "raw-button": 17
+      "raw-button": 14
     },
     "app/customers/data/page.tsx": {
-      "raw-button": 3,
+      "raw-button": 1,
       "raw-table": 1
     },
     "app/dashboard/customer-mobile-order-cards.tsx": {
@@ -44,9 +43,6 @@
     },
     "app/dashboard/page.tsx": {
       "hex-color": 1
-    },
-    "app/dashboard/settings/leads/distributor-import-save.tsx": {
-      "raw-button": 1
     },
     "app/dashboard/settings/leads/workspace.tsx": {
       "raw-table": 1
@@ -63,7 +59,7 @@
       "raw-button": 1
     },
     "app/dashboard/settings/staff-management-panel.tsx": {
-      "raw-button": 17,
+      "raw-button": 15,
       "raw-table": 1
     },
     "app/dashboard/settings/territory-management-panel.tsx": {
@@ -199,7 +195,7 @@
       "raw-button": 11
     },
     "components/lead-contact-channels-panel.tsx": {
-      "raw-button": 4
+      "raw-button": 3
     },
     "components/lead-dm-template-settings.tsx": {
       "raw-button": 2
@@ -208,7 +204,7 @@
       "raw-button": 2
     },
     "components/lead-stage-select.tsx": {
-      "raw-button": 2
+      "raw-button": 1
     },
     "components/loading-position-gallery.tsx": {
       "small-text": 1,
@@ -235,7 +231,7 @@
       "raw-table": 1
     },
     "components/map/map-filter-popover.tsx": {
-      "raw-button": 8
+      "raw-button": 6
     },
     "components/map/map-filters-bar.tsx": {
       "raw-button": 5
@@ -247,7 +243,7 @@
       "raw-button": 2
     },
     "components/map/map-place-detail.tsx": {
-      "raw-button": 15
+      "raw-button": 14
     },
     "components/map/map-search-results-panel.tsx": {
       "raw-button": 2
@@ -261,7 +257,7 @@
     },
     "components/map/quote-drawer.tsx": {
       "hex-color": 8,
-      "raw-button": 2,
+      "raw-button": 1,
       "raw-table": 3
     },
     "components/map/vehicle-helpers.tsx": {
@@ -273,7 +269,7 @@
     },
     "components/message-template-manager.tsx": {
       "hex-color": 5,
-      "raw-button": 8
+      "raw-button": 6
     },
     "components/mobile-accordion-step.tsx": {
       "raw-button": 1
@@ -359,7 +355,7 @@
       "hex-color": 6
     },
     "components/price-sheets-workspace.tsx": {
-      "raw-button": 4
+      "raw-button": 2
     },
     "components/pricing-doc-paper.tsx": {
       "hex-color": 3,
@@ -375,7 +371,7 @@
     },
     "components/pricing-info-panel.tsx": {
       "hex-color": 3,
-      "raw-button": 20
+      "raw-button": 18
     },
     "components/pricing-lead-document-share.tsx": {
       "raw-button": 5
@@ -388,7 +384,7 @@
       "raw-table": 1
     },
     "components/pricing-product-picker.tsx": {
-      "raw-button": 9,
+      "raw-button": 8,
       "raw-table": 1
     },
     "components/pricing-promotion-basket.tsx": {
@@ -399,7 +395,7 @@
       "raw-button": 3
     },
     "components/pricing-sales-price-table.tsx": {
-      "raw-button": 3
+      "raw-button": 2
     },
     "components/pricing-start-gallery.tsx": {
       "hex-color": 3,
@@ -416,7 +412,7 @@
       "raw-table": 2
     },
     "components/product-category-manager.tsx": {
-      "raw-button": 9,
+      "raw-button": 8,
       "raw-table": 1
     },
     "components/product-category-picker.tsx": {
@@ -444,7 +440,7 @@
     },
     "components/sales-route-map-workspace.tsx": {
       "hex-color": 13,
-      "raw-button": 20
+      "raw-button": 19
     },
     "components/sales-transaction-matcher.tsx": {
       "raw-button": 1
