@@ -75,6 +75,8 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const [heldCount, setHeldCount] = useState(0);
   const [historyOnlyDefaultEnabled, setHistoryOnlyDefaultEnabled] = useState(false);
   const [updateCurrentPrices, setUpdateCurrentPrices] = useState(false);
+  // readFile은 파일을 읽는 동안(await) 옛 값을 붙들 수 있어, 저장 방식 기본값은 ref로 읽습니다.
+  const historyOnlyDefaultRef = useRef(false);
   const [saveResult, setSaveResult] = useState<PurchaseSaveResult | null>(null);
   const [alignResult, setAlignResult] = useState<AlignResult | null>(null);
   const alignCardRef = useRef<HTMLDivElement>(null);
@@ -332,7 +334,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       if (response.status === 404) return;
       const status = await response.json();
       if (!response.ok) throw new Error(status.message || "날짜별 저장 상태를 확인하지 못했습니다.");
-      if (active) { const historyOnlyOptionEnabled = status.historyOnlyDefaultEnabled === true; setPurchaseDateEnabled(status.enabled === true); setHistoryOnlyDefaultEnabled(historyOnlyOptionEnabled); setUpdateCurrentPrices(historyOnlyOptionEnabled); setDateBatch(status.latestBatch || null); setDateUndatedPrices(Object.fromEntries((status.undatedPrices || []).map((item: { productId: string; cost: number }) => [item.productId, item.cost]))); }
+      if (active) { const historyOnlyOptionEnabled = status.historyOnlyDefaultEnabled === true; setPurchaseDateEnabled(status.enabled === true); setHistoryOnlyDefaultEnabled(historyOnlyOptionEnabled); historyOnlyDefaultRef.current = historyOnlyOptionEnabled; setUpdateCurrentPrices(historyOnlyOptionEnabled); setDateBatch(status.latestBatch || null); setDateUndatedPrices(Object.fromEntries((status.undatedPrices || []).map((item: { productId: string; cost: number }) => [item.productId, item.cost]))); }
       const pending = pendingDateRequest(companyId);
       if (pending) {
         const checked = await fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId, batchId: pending.id })}`, { cache: "no-store" });
@@ -449,7 +451,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       setImportUnitPick([]);
       setImportBulkUnit("");
       setUnitRelinkBlockedRows([]);
-      setConflictChoices({}); setDroppedChoices(0); setUpdateCurrentPrices(historyOnlyDefaultEnabled); setExcludedImportRows(0); setSaveReview(false);
+      setConflictChoices({}); setDroppedChoices(0); setUpdateCurrentPrices(historyOnlyDefaultRef.current); setExcludedImportRows(0); setSaveReview(false);
       setMapping(suggestPurchaseMapping(nextSheet));
       setFileName(file.name);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "엑셀을 읽지 못했습니다."); }
