@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 468,
+    "raw-button": 467,
     "hex-color": 188,
     "raw-table": 36,
     "small-text": 58,
@@ -262,7 +262,7 @@
     },
     "components/mobile-delivery-proof-panel.tsx": {
       "hex-color": 5,
-      "raw-button": 11
+      "raw-button": 10
     },
     "components/mobile-driver-route-workspace.tsx": {
       "raw-button": 2
