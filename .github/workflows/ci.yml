@@ -930,6 +930,9 @@ jobs:
       - name: API authentication boundaries
         run: npm run check:auth-boundaries
 
+      - name: Design rules (ratchet)
+        run: npm run check:design
+
       - name: Dependency security audit
         # Tailwind 3's build-only dependency currently has no non-breaking high-level patch.
         run: npm audit --audit-level=critical
