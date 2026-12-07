@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Building2, CreditCard, FileSpreadsheet, Home, MapPinned, ServerCog, ShieldCheck, Store } from "lucide-react";
+import { Building2, CreditCard, FileSpreadsheet, Home, MapPinned, Palette, ServerCog, ShieldCheck, Store } from "lucide-react";
 import { AppSidebar, type AppSidebarGroup } from "@/components/app-sidebar";
 import type { AdminSession } from "@/lib/auth";
 import { AdminLogoutButton } from "@/app/admin/logout-button";
@@ -19,7 +19,8 @@ const adminNavigation: AppSidebarGroup[] = [
       { active: "billing", href: "/admin/billing", icon: CreditCard, label: "결제 관리" },
       { active: "uploads", href: "/admin/uploads", icon: FileSpreadsheet, label: "가져오기 이력" },
       { active: "accounts", href: "/admin/accounts", icon: ShieldCheck, label: "계정 관리" },
-      { active: "system", href: "/admin/system", icon: ServerCog, label: "시스템 점검" }
+      { active: "system", href: "/admin/system", icon: ServerCog, label: "시스템 점검" },
+      { active: "design", href: "/admin/design", icon: Palette, label: "디자인 규칙" }
     ]
   }
 ];

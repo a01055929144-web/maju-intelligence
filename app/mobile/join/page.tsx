@@ -3,6 +3,7 @@ import { AlertTriangle, Building2, CheckCircle2, UserRound } from "lucide-react"
 import { OAuthLoginButtons } from "@/components/oauth-login-buttons";
 import { InvitePhoneGate } from "@/components/invite-phone-gate";
 import { getStaffInvitationPreview } from "@/lib/store";
+import { MajuLogoMark } from "@/components/brand/maju-logo";
 
 /** 11/3: 카카오톡·문자로 보낸 초대 링크 미리보기에 회사 이름이 보이게 합니다. */
 export async function generateMetadata({ searchParams }: { searchParams?: Promise<{ invite?: string }> }): Promise<Metadata> {
@@ -33,7 +34,7 @@ export default async function MobileStaffJoinPage({ searchParams }: { searchPara
     <main className="grid min-h-screen place-items-center bg-[#111827] px-4 py-6 text-slate-950">
       <section className="w-full max-w-[420px] rounded-[24px] border border-white/10 bg-white p-5 shadow-[0_24px_80px_rgba(0,0,0,0.28)]">
         <header className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-teal-600 text-sm font-semibold text-white">M</span>
+          <MajuLogoMark size="md" />
           <div>
             <p className="text-xs font-medium text-slate-500">MAJU 현장 운영</p>
             <h1 className="text-xl font-bold tracking-[-0.025em]">{joinMode === "company" ? "회사 초대 확인" : "직원 로그인"}</h1>
