@@ -9,6 +9,8 @@ import { SearchInput } from "@/components/ui/search-input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { AlertTriangle, Boxes, ClipboardCheck, Link2Off, RefreshCw, Scale } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
+import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
+import { Button } from "@/components/ui/button";
 
 type Item = {
   id: string;
@@ -151,39 +153,24 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
             ))}
           </div>
           <div className="overflow-hidden rounded-lg border bg-white">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">상품</th>
-                  <th>현재고</th>
-                  <th>평균원가</th>
-                  <th>재고금액</th>
-                  <th>안전재고</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {items.map((x) => (
-                  <tr key={x.id} className="cursor-pointer hover:bg-slate-50" onClick={() => void openItem(x)}>
-                    <td className="px-4 py-3">
-                      <b>{x.name}</b>
-                      <div className="text-xs text-slate-400">{x.code || "코드 없음"}</div>
-                    </td>
-                    <td className={x.onHand < 0 ? "font-bold text-rose-600" : "font-semibold"}>
-                      {x.onHand.toLocaleString()} {x.baseUnit}
-                    </td>
-                    <td>{x.averageUnitCost == null ? "—" : money(x.averageUnitCost)}</td>
-                    <td>{money(x.inventoryValue)}</td>
-                    <td>
-                      {x.safetyStock.toLocaleString()} {x.baseUnit}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <CommonDataTable
+              columns={[
+                { key: "name", label: "상품", value: (x: Item) => x.name, sortable: true, searchable: true, render: (x: Item) => <div><Button className="font-semibold text-slate-900" size="inline" variant="link" onClick={() => void openItem(x)} type="button">{x.name}</Button><div className="text-xs text-slate-500">{x.code || "코드 없음"}</div></div> },
+                { key: "onHand", label: "현재고", value: (x: Item) => x.onHand, align: "right", sortable: true, render: (x: Item) => <span className={`tabular-nums ${x.onHand < 0 ? "font-semibold text-rose-600" : "font-semibold"}`}>{x.onHand.toLocaleString()} {x.baseUnit}</span> },
+                { key: "avg", label: "평균원가", value: (x: Item) => x.averageUnitCost ?? null, align: "right", sortable: true, render: (x: Item) => x.averageUnitCost == null ? "—" : money(x.averageUnitCost) },
+                { key: "value", label: "재고금액", value: (x: Item) => x.inventoryValue, align: "right", sortable: true, total: true, render: (x: Item) => money(x.inventoryValue), totalFormat: (total) => money(total) },
+                { key: "safety", label: "안전재고", value: (x: Item) => x.safetyStock, align: "right", sortable: true, render: (x: Item) => `${x.safetyStock.toLocaleString()} ${x.baseUnit}` }
+              ] satisfies CommonTableColumn<Item>[]}
+              filename="재고.csv"
+              rowKey={(x) => x.id}
+              rows={items}
+              selectable={false}
+              settingsKey="inventory-stock"
+            />
             {nextCursor && (
-              <button className="w-full border-t px-4 py-3 text-sm font-semibold text-teal-700" onClick={() => void load(nextCursor, true)}>
+              <Button className="w-full rounded-none border-0 border-t" onClick={() => void load(nextCursor, true)} type="button" variant="ghost">
                 상품 더 보기
-              </button>
+              </Button>
             )}
           </div>
         </>
