@@ -3,10 +3,7 @@
   "totals": {
     "raw-button": 467,
     "hex-color": 188,
-    "raw-table": 36,
-    "small-text": 58,
-    "large-radius": 22,
-    "banned-color": 49
+    "raw-table": 36
   },
   "files": {
     "app/admin/companies/new/workspace.tsx": {
@@ -235,7 +232,6 @@
       "raw-button": 2
     },
     "components/map/map-side-panel.tsx": {
-      "small-text": 12,
       "raw-button": 6
     },
     "components/map/quick-register-drawer.tsx": {
@@ -322,17 +318,13 @@
       "raw-button": 1
     },
     "components/partners/new-store-customer-review.tsx": {
-      "large-radius": 3,
       "raw-button": 2
     },
     "components/partners/partner-directory.tsx": {
       "raw-button": 2
     },
     "components/permit-leads-view.tsx": {
-      "small-text": 46,
       "hex-color": 1,
-      "banned-color": 49,
-      "large-radius": 19,
       "raw-button": 27,
       "raw-table": 1
     },
