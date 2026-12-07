@@ -1145,3 +1145,16 @@ test("dropped-choice notice clears once the price is chosen again at 390px", asy
   await choices.getByRole("button", { name: /^원본 4행/ }).click();
   await expect(preview).not.toContainText("선택이 바뀌었어요");
 });
+
+test("blocked buttons say why in text and jump to the fix at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await purchaseUpload(page);
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,단가\nERP-1,합성 상품,1kg,봉,150\nERP-1,합성 상품,1kg,봉,220\n");
+  const reasons = page.getByRole("group", { name: "열 확인하려면", exact: true });
+  await reasons.getByRole("button", { name: "같은 날 가격 2개 1건 정리", exact: true }).click();
+  const choices = page.getByRole("region", { name: "상이 단가 선택", exact: true });
+  await expect(choices.getByRole("button", { name: /^원본 2행/ })).toBeFocused();
+  await choices.getByRole("button", { name: /^원본 3행/ }).click();
+  await expect(reasons).toHaveCount(0);
+});
+
