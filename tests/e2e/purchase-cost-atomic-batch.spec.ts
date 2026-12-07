@@ -1099,12 +1099,12 @@ for (const width of [1440, 390]) test(`new Excel template uploads to a dated sav
   await page.setViewportSize({ width, height: 900 });
   const { dateWrites } = await purchaseUpload(page);
   await selectPurchaseCsv(page, `${buildPurchaseTemplateCsv()}
-"ERP-1","합성 상품","1kg","봉","","300","2026-11-04","2"
+"ERP-1","합성 상품","1kg","봉","","300","2026-11-07","2"
 `);
   await expect(page.getByRole("region", { name: "업로드 적용일과 단가 확인" })).toContainText("행별 적용일");
   await page.getByRole("button", { name: /^② 열 정렬/ }).click();
   await page.getByRole("button", { name: "③ 저장 (1건)", exact: true }).click();
   await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(1);
-  expect(dateWrites[0].rows.map(row => [row.priceDate, row.unitPrice, row.quantity])).toEqual([["2026-11-04", 300, 2]]);
+  expect(dateWrites[0].rows.map(row => [row.priceDate, row.unitPrice, row.quantity])).toEqual([["2026-11-07", 300, 2]]);
 });
