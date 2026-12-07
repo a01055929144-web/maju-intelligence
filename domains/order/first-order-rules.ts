@@ -13,10 +13,11 @@ export function cutoffClock(time: string) {
   return `${part} ${h}시${minute ? ` ${minute}분` : ""}`;
 }
 
-function dayWord(day: string, today: string) {
+export function dayWord(day: string, today: string) {
   const diff = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
   if (diff === 0) return "오늘";
   if (diff === 1) return "내일";
+  if (diff === 2) return "모레";
   return `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
 }
 
@@ -62,4 +63,26 @@ export function cutoffLine(input: { deliveryDate: string; policy: DeliveryPolicy
 /** 첫 주문 체크리스트의 현재 단계. 이미 주문한 적이 있으면 null(체크리스트를 보이지 않는다). */
 export function firstOrderStage(input: { hasAddress: boolean; hasOrder: boolean }) {
   return input.hasOrder ? null : input.hasAddress ? "order" as const : "address" as const;
+}
+
+/** 받침 있으면 첫째, 없으면 둘째. 예: josa("단가표", "은", "는") → "은". */
+export function josa(name: string, withFinal: string, without: string) {
+  const code = name.trim().charCodeAt(name.trim().length - 1) - 0xac00;
+  return code >= 0 && code % 28 !== 0 ? withFinal : without;
+}
+
+/** 서버가 준 배송 가능일 목록에서 기준일 다음으로 가능한 날. 없으면 null. */
+export function nextDeliveryDay(days: ReadonlyArray<{ date: string; ok: boolean }> | undefined, after: string) {
+  return [...(days ?? [])].filter((day) => day.ok && day.date > after).sort((a, b) => a.date.localeCompare(b.date))[0]?.date ?? null;
+}
+
+/** "11월 30일". 날짜가 아니면 빈 문자열. */
+export function koreanDay(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${Number(value.slice(5, 7))}월 ${Number(value.slice(8, 10))}일` : "";
+}
+
+/** 마감 지남으로 주문이 실패했을 때 카드 문구. 다음 배송일이 있으면 제안한다. */
+export function cutoffFailureText(input: { policy: DeliveryPolicy; deliveryDate: string; nextDay: string | null; today: string }) {
+  const { policy, deliveryDate, nextDay, today } = input;
+  return `마감(${cutoffClock(policy.cutoffTime)})이 지나 ${dayWord(deliveryDate, today)} 배송은 어려워요.${nextDay ? ` ${dayWord(nextDay, today)} 배송으로 보낼까요?` : " 다른 배송일을 골라 주세요."}`;
 }

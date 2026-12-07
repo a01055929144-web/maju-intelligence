@@ -87,3 +87,50 @@ for (const width of [390, 1440]) test(`FO-1 플래그가 꺼져 있으면 기존
   await expect(page.getByRole("heading", { name: "주문하기" })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`first-order-flag-off-${width}.png`) });
 });
+
+test("FO-4 마감이 지나 주문이 실패하면 다음 배송일 제안과 전화를 보여 준다", async ({ page }, info) => {
+  await setup(page, true, 390, {});
+  const picker = page.getByTestId("first-order-picker");
+  await page.route("**/api/storefront", async (route, request) => {
+    if (request.method() === "PUT") return route.fulfill({ status: 409, json: { message: "주문 마감이 지났습니다." } });
+    return route.fallback();
+  });
+  for (let i = 0; i < 5; i++) await picker.getByRole("button", { name: "합성 양파 더하기" }).click();
+  await picker.getByRole("button", { name: /확인하기/ }).click();
+  await page.getByRole("region", { name: "담은 품목 확인" }).getByRole("button", { name: "주문 보내기" }).click();
+  const card = page.getByTestId("send-failure-card");
+  await expect(card).toContainText("주문을 보내지 못했어요");
+  await expect(card).toContainText("마감(밤 11시)이 지나");
+  await expect(card.getByRole("link", { name: "전화" })).toHaveAttribute("href", "tel:02-000-0000");
+  await page.screenshot({ path: info.outputPath("first-order-send-failure-390.png") });
+});
+
+test("FO-4 인터넷이 끊기면 안내 카드를 보이고 담은 품목은 그대로 둔다", async ({ page, context }, info) => {
+  await setup(page, true, 390, {});
+  const picker = page.getByTestId("first-order-picker");
+  for (let i = 0; i < 5; i++) await picker.getByRole("button", { name: "합성 양파 더하기" }).click();
+  await context.setOffline(true);
+  await expect(page.getByTestId("offline-card")).toContainText("인터넷이 끊겼어요");
+  await picker.getByRole("button", { name: /확인하기/ }).click();
+  await expect(page.getByRole("region", { name: "담은 품목 확인" }).getByRole("button", { name: "주문 보내기" })).toBeDisabled();
+  await page.screenshot({ path: info.outputPath("first-order-offline-390.png") });
+  await context.setOffline(false);
+  await expect(page.getByTestId("offline-card")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "담은 품목 확인" }).getByText("합성 양파 ×5")).toBeVisible();
+});
+
+test("FO-4 단가표 기간이 지나면 안내 카드가 보인다", async ({ page }, info) => {
+  await setup(page, true, 390, {});
+  await page.unroute("**/api/storefront");
+  await page.route("**/api/storefront", route => route.fulfill({ json: {
+    mobileOrderPages: true, firstOrderV2Enabled: true,
+    store: { source: "document", title: "합성 정기 단가표", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 주소", version: 1, validUntil: "2026-11-30",
+      priceAvailable: false, canOrder: false, nextDeliveryDate: null, selectedDeliveryDate: "", notice: "", marketPriceNotice: "",
+      policy: { weekdays: [1], holidays: [], cutoffDaysBefore: 1, cutoffTime: "23:00", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 }, lines: [] },
+    preferences: [], orders: [], historyPage: 1, historyHasMore: false,
+  } }));
+  await page.goto("/store?view=order#synthetic-expired");
+  const card = page.getByTestId("expired-price-card");
+  await expect(card).toContainText("합성 정기 단가표는 11월 30일에 끝났어요");
+  await page.screenshot({ path: info.outputPath("first-order-expired-390.png") });
+});

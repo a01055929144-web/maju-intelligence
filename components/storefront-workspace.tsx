@@ -44,6 +44,8 @@ import { StoreFixedBoardOrderList } from "./storefront/store-fixed-board-order-l
 import { StoreCategoryFilter, storeCategoryMatches } from "./storefront/store-category-filter";
 import { FirstOrderPicker } from "./storefront/first-order/first-order-picker";
 import { CartSheet } from "./storefront/first-order/cart-sheet";
+import { ExpiredPriceCard, OfflineCard } from "./storefront/first-order/state-cards";
+import { cutoffFailureText, dayWord, nextDeliveryDay } from "../domains/order/first-order-rules";
 
 type Product = { key: string; productId: string; promotionId: string | null;
   name: string; category: string; brand: string; spec: string; unit: string;
@@ -864,10 +866,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <SourceToggle onChange={setSource} source={source} />
       <StorefrontCatalogPanel deliveryDate={deliveryDate || undefined} initial={catalog} token={token} />
     </section>}
+    {firstOrderV2 && !store.priceAvailable && <div className="px-5 pt-5"><ExpiredPriceCard title={store.title} validUntil={store.validUntil} onOrder={catalog ? () => setSource("all") : undefined} /></div>}
+    {firstOrderV2 && <div className="px-5 pt-3 empty:hidden"><OfflineCard /></div>}
     {firstOrderV2 && <FirstOrderPicker companyName={store.companyName} title={store.title} phone={store.companyPhone} lines={store.lines.filter(line => !preferences.get(line.productId)?.isHidden || (cart[line.key] ?? 0) > 0)} cart={cart}
       busy={busy} pricesVisible={pricesVisible} subtotal={summary?.knownSubtotal ?? 0} total={summary?.knownTotal ?? 0} estimate={(summary?.marketCount ?? 0) > 0} count={selected.reduce((sum, line) => sum + (cart[line.key] ?? 0), 0)}
       policy={store.policy} deliveryDate={deliveryDate} today={today} onChange={changeQuantity} onConfirm={() => setFirstOrderSheet(true)} step={firstOrderSheet ? 1 : 0} />}
-    {firstOrderV2 && firstOrderSheet && selected.length > 0 && <CartSheet busy={busy} canSend={data?.memberLogin ? store.canOrder && Boolean(summary?.canSubmit) : !submitBlocked} error={message} estimate={(summary?.marketCount ?? 0) > 0}
+    {firstOrderV2 && firstOrderSheet && selected.length > 0 && <CartSheet failure={(cutoff?.open === false && !confirmingAfterCutoff) || /마감/.test(message) ? (() => {
+        const nextDay = nextDeliveryDay(store.deliveryDays, deliveryDate);
+        return { text: cutoffFailureText({ policy: store.policy, deliveryDate, nextDay, today }), phone: store.companyPhone,
+          ...(nextDay ? { nextLabel: dayWord(nextDay, today), onNext: () => { setDeliveryDate(nextDay); setMessage(""); retryKey.current = null; void load(nextDay).catch(() => undefined); } } : {}) };
+      })() : undefined} busy={busy} canSend={data?.memberLogin ? store.canOrder && Boolean(summary?.canSubmit) : !submitBlocked} error={message} estimate={(summary?.marketCount ?? 0) > 0}
       lines={selected.map(line => ({ key: line.key, name: line.name, quantity: cart[line.key], sum: !pricesVisible ? "가격 확인 필요" : line.isMarketPrice || line.unitPrice === null ? "시가" : `${won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}` }))}
       login={data?.memberLogin ?? null} total={won(summary?.knownTotal ?? 0).replace(/원$/, "")} onClose={() => setFirstOrderSheet(false)} onSend={() => void submit()}
       requests={data?.lineRequestsEnabled && !editing ? { values: lineMemos, onChange: (key, next) => setLineMemos(current => ({ ...current, [key]: next })) } : undefined}

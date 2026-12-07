@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { firstOrderFooterNote, matchesFirstOrderQuery, preorderBadge } from "../../../domains/order/first-order-rules";
+import { firstOrderFooterNote, josa, matchesFirstOrderQuery, preorderBadge } from "../../../domains/order/first-order-rules";
 import type { DeliveryPolicy } from "../../../domains/order/order-rules";
 import { storePriceView } from "../../../domains/order/store-price-display";
 import type { ProductCutoffRule } from "../../../domains/order/product-cutoff-label";
@@ -15,8 +15,6 @@ export type FirstOrderLine = {
 };
 
 const won = (value: number) => value.toLocaleString("ko-KR");
-// 받침 있으면 "이", 없으면 "가"
-const subject = (name: string) => { const code = name.trim().charCodeAt(name.trim().length - 1) - 0xac00; return code >= 0 && code % 28 !== 0 ? "이" : "가"; };
 const CHIP = "h-9 shrink-0 rounded-full px-3.5 text-[13px]";
 
 export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title, phone, lines, cart, busy, pricesVisible, subtotal, total, estimate, count, policy, deliveryDate, today, onChange, onConfirm, step = 0 }: {
@@ -39,7 +37,7 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
         <div className="flex min-w-0 items-center gap-2.5">
           <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-[10px] bg-teal-700 text-[15px] font-extrabold text-white">{companyName.slice(0, 1)}</span>
           <div className="min-w-0">
-            <p className="truncate text-xs text-slate-600">{companyName}{subject(companyName)} 보낸 단가표</p>
+            <p className="truncate text-xs text-slate-600">{companyName}{josa(companyName, "이", "가")} 보낸 단가표</p>
             <h1 className="truncate text-lg font-extrabold tracking-tight">{title}</h1>
           </div>
         </div>
