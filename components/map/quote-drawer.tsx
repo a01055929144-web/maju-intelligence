@@ -484,15 +484,15 @@ export function QuoteDrawer({
   return (
     <>
     <div className={`fixed inset-0 z-40 flex bg-slate-950/45 ${isExpanded ? "items-stretch justify-center p-3 sm:p-6" : "justify-end"}`} onClick={requestClose}>
-      <div className={`h-full w-full overflow-y-auto bg-white shadow-2xl ${isExpanded ? "max-w-[1440px] rounded-2xl" : "max-w-lg"}`} onClick={(event) => event.stopPropagation()}>
+      <div className={`h-full w-full overflow-y-auto bg-white shadow-2xl ${isExpanded ? "max-w-[1440px] rounded-lg" : "max-w-lg"}`} onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-2 border-b border-slate-200 p-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-black uppercase tracking-wide text-teal-700">견적서 초안</p>
+            <p className="text-xs font-black uppercase tracking-wide text-teal-700">견적서 초안</p>
             <h3 className="mt-1 truncate text-lg font-black text-slate-950">{subject.name}</h3>
             {subject.industry ? <p className="mt-0.5 text-xs font-bold text-slate-500">{subject.industry} 업종 추천 품목으로 초안을 채웠습니다.</p> : null}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <button className="maju-button-secondary h-8 px-2.5 text-[11px]" onClick={() => setIsExpanded((current) => !current)} type="button">
+            <button className="maju-button-secondary h-8 px-2.5 text-xs" onClick={() => setIsExpanded((current) => !current)} type="button">
               {isExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
               {isExpanded ? "좁게 보기" : "확장해서 보기"}
             </button>
@@ -503,23 +503,23 @@ export function QuoteDrawer({
         </div>
 
         <div className="space-y-3 p-4">
-          <div className="rounded-xl border border-teal-100 bg-teal-50/70 p-3">
+          <div className="rounded-lg border border-teal-100 bg-teal-50/70 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-black text-teal-900">아웃바운드 제안 흐름</p>
               {savedAt ? (
-                <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-teal-800 ring-1 ring-inset ring-teal-100">
+                <span className="rounded-full bg-white px-2 py-0.5 text-xs font-black text-teal-800 ring-1 ring-inset ring-teal-100">
                   저장됨 {new Date(savedAt).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" })}
                 </span>
               ) : null}
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {(subject.outboundNotes?.length ? subject.outboundNotes : buildOutboundItemNotes(subject.industry)).slice(0, 5).map((note) => (
-                <span className="rounded-full bg-white px-2 py-1 text-[11px] font-black text-teal-800 ring-1 ring-inset ring-teal-100" key={note}>
+                <span className="rounded-full bg-white px-2 py-1 text-xs font-black text-teal-800 ring-1 ring-inset ring-teal-100" key={note}>
                   {note}
                 </span>
               ))}
             </div>
-            <p className="mt-2 text-[11px] font-semibold leading-5 text-teal-800">
+            <p className="mt-2 text-xs font-semibold leading-5 text-teal-800">
               메뉴판·리뷰 확인 후 자주 쓰는 품목만 남기고, 단가를 입력한 뒤 DM 문안 복사 또는 PDF 저장으로 현장 영업에 사용합니다.
             </p>
           </div>
@@ -538,7 +538,7 @@ export function QuoteDrawer({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-black text-teal-900">메뉴·리뷰 기반 추천</p>
-                <p className="mt-1 text-[11px] font-semibold text-teal-700">원하는 품목 수를 누르면 현재 목록을 추천 결과로 바꿉니다.</p>
+                <p className="mt-1 text-xs font-semibold text-teal-700">원하는 품목 수를 누르면 현재 목록을 추천 결과로 바꿉니다.</p>
               </div>
               {recommendationBasis ? <span className="rounded-full bg-white px-2 py-1 text-xs font-black text-teal-800 ring-1 ring-inset ring-teal-100">{recommendationBasis}</span> : null}
             </div>
@@ -561,7 +561,7 @@ export function QuoteDrawer({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-black text-slate-800">내부 가격 설정</p>
-                <p className="mt-1 text-[11px] font-semibold text-slate-500">매입가와 이익 정보는 거래처용 파일·공유 문안에서 제외됩니다.</p>
+                <p className="mt-1 text-xs font-semibold text-slate-500">매입가와 이익 정보는 거래처용 파일·공유 문안에서 제외됩니다.</p>
               </div>
               <div className="flex gap-1.5">
                 {QUOTE_MARGIN_PRESETS.map((rate) => (
@@ -576,7 +576,7 @@ export function QuoteDrawer({
                 ))}
               </div>
             </div>
-            {quoteFieldErrors.margin ? <p className="mt-2 text-[11px] font-bold text-rose-700">{quoteFieldErrors.margin}</p> : null}
+            {quoteFieldErrors.margin ? <p className="mt-2 text-xs font-bold text-rose-700">{quoteFieldErrors.margin}</p> : null}
             <label className="mt-3 flex items-center justify-between gap-3 text-xs font-bold text-slate-600">
               견적 유효기간
               <select className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-800" onChange={(event) => setValidDays(Number(event.target.value))} value={validDays}>
@@ -595,7 +595,7 @@ export function QuoteDrawer({
             </div>
             {isExpanded ? <div className="overflow-x-auto">
             <table className="min-w-[920px] w-full border-separate border-spacing-0 text-left text-xs">
-              <thead className="bg-slate-50 text-[11px] font-black text-slate-500">
+              <thead className="bg-slate-50 text-xs font-black text-slate-500">
                 <tr>
                   <th className="border-b border-slate-200 px-2 py-2">상품명</th>
                   <th className="w-24 border-b border-slate-200 px-2 py-2">규격</th>
@@ -765,7 +765,7 @@ export function QuoteDrawer({
             저장 초안 초기화
           </button>
           {quoteMessage ? <p className="rounded-md bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800">{quoteMessage}</p> : null}
-          <p className="text-[11px] font-semibold text-slate-400">
+          <p className="text-xs font-semibold text-slate-400">
             매입 상품 원장이 연결되면 매입가를 불러오고, 미매칭 품목은 직접 편집합니다. 거래처용 결과에는 판매가만 표시됩니다.
           </p>
 

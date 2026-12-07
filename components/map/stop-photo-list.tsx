@@ -9,7 +9,7 @@ export function StopPhotoList({ groups }: { readonly groups: ReadonlyArray<StopP
           <p className="text-xs font-black text-slate-700">{group.routeDate} 배송</p>
           {group.orders.map((order, index) => (
             <div className="mt-1" key={order.orderId ?? "none"}>
-              {group.orders.length > 1 ? <p className="text-[11px] font-bold text-slate-500">{order.orderId ? `주문 ${index + 1}` : "주문 연결 없음"}</p> : null}
+              {group.orders.length > 1 ? <p className="text-xs font-bold text-slate-500">{order.orderId ? `주문 ${index + 1}` : "주문 연결 없음"}</p> : null}
               <div className="flex flex-wrap gap-2">
                 {order.photos.map((photo, photoIndex) => (
                   <a aria-label={`${group.routeDate} 배송 사진 ${photoIndex + 1}`} className="block h-16 w-16 overflow-hidden rounded-md border border-slate-200 bg-slate-100" href={photo.url} key={photo.id} rel="noreferrer" target="_blank">

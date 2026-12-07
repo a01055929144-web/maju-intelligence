@@ -1970,7 +1970,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               <span className={`relative inline-flex h-2 w-2 rounded-full ${liveVehicleSummary.active ? "bg-emerald-600" : "bg-slate-300"}`} />
             </span>
             <span className="whitespace-nowrap"><span className="hidden xl:inline">배송 중 기사 </span>{liveVehicleSummary.active}</span>
-            {liveVehicleSummary.stale ? <span className="hidden rounded-full bg-amber-50 px-1.5 text-[11px] font-semibold text-amber-800 sm:inline">지연 {liveVehicleSummary.stale}</span> : null}
+            {liveVehicleSummary.stale ? <span className="hidden rounded-full bg-amber-50 px-1.5 text-xs font-semibold text-amber-800 sm:inline">지연 {liveVehicleSummary.stale}</span> : null}
           </button>
           {activeView === "map" ? (
             <div aria-label="보기 방식" className="hidden shrink-0 overflow-hidden rounded-lg border border-slate-300 lg:flex" role="group">
@@ -2012,11 +2012,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             >
               <MapPinned className="h-4 w-4" />
             </summary>
-            <div className="absolute right-0 top-12 z-50 w-[min(92vw,420px)] space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-[0_16px_40px_rgba(15,23,42,.18)]">
+            <div className="absolute right-0 top-12 z-50 w-[min(92vw,420px)] space-y-2 rounded-lg border border-slate-200 bg-white p-3 shadow-[0_16px_40px_rgba(15,23,42,.18)]">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold text-slate-900">지도 표시</p>
-                  <p className="mt-0.5 text-[11px] font-medium text-slate-500">리드 레이어와 마커 기준</p>
+                  <p className="mt-0.5 text-xs font-medium text-slate-500">리드 레이어와 마커 기준</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-1">
                   {[{ label: "등급별", value: "grade" }, { label: "차량별", value: "vehicle" }].map((item) => {
@@ -2093,7 +2093,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                   ] as const).map(([mode, label]) => (
                     <button
                       aria-pressed={mapPanelMode === mode}
-                      className={`h-9 rounded-md border px-1 text-[11px] font-semibold transition ${
+                      className={`h-9 rounded-md border px-1 text-xs font-semibold transition ${
                         mapPanelMode === mode
                           ? "border-teal-300 bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100"
                           : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
@@ -2372,7 +2372,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
           >
             <span className="min-w-0">
               <span className="block text-xs font-black text-amber-950">영업 지역 미설정</span>
-              <span className="block truncate text-[11px] font-semibold text-amber-800">지도를 가리지 않고 옆 창에서 지역을 선택할 수 있습니다.</span>
+              <span className="block truncate text-xs font-semibold text-amber-800">지도를 가리지 않고 옆 창에서 지역을 선택할 수 있습니다.</span>
             </span>
             <span className="shrink-0 rounded-md bg-amber-900 px-3 py-1.5 text-xs font-black text-white">지역 선택</span>
           </button>
@@ -2545,7 +2545,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       </section>
 
       {activeView === "map" ? (
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-xl lg:block" ref={mapAreaRef}>
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-lg lg:block" ref={mapAreaRef}>
           <div className={`relative min-h-0 min-w-0 bg-slate-100 lg:absolute ${
             `lg:bottom-0 lg:top-0 ${mapLeftInsetClass} ${mapRightInsetClass}`
           } ${isFullscreen ? "h-full" : "h-[calc(100dvh-10rem)] min-h-[420px] max-h-[720px] lg:h-full lg:min-h-0 lg:max-h-none"}`}>
@@ -2664,14 +2664,14 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                     className="pointer-events-none absolute left-3 z-10 max-w-xs lg:left-auto lg:right-3"
                     style={{ top: mapHeaderHeightPx ? `${mapHeaderHeightPx + 12}px` : "0.75rem" }}
                   >
-                    <div className="pointer-events-auto rounded-xl border border-slate-200 bg-white/95 px-3 py-2.5 shadow-lg">
+                    <div className="pointer-events-auto rounded-lg border border-slate-200 bg-white/95 px-3 py-2.5 shadow-lg">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="flex items-center gap-1.5 text-xs font-black text-slate-950">
                             <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: vehicleColorForId(mainMapRouteVehicleId) }} />
                             <span className="truncate">{mainMapRouteVehicle?.deliveryVehicle || mainMapRouteVehicle?.driverName || "차량"} 경로</span>
                           </p>
-                          <p className="mt-1 text-[11px] font-bold text-slate-500">
+                          <p className="mt-1 text-xs font-bold text-slate-500">
                             {mainMapRouteLoading
                               ? "GPS 경로를 불러오는 중입니다..."
                               : mainMapRouteError
@@ -2701,7 +2701,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                     allStores.length > 0을 조건에 포함해 중복 안내를 피합니다. */}
                 {visibleStores.length === 0 && allStores.length > 0 && allLeadsMapMarkers.length === 0 ? (
                   <div className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 justify-center px-4">
-                    <div className="pointer-events-auto flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-5 py-4 text-center shadow-lg">
+                    <div className="pointer-events-auto flex flex-col items-center gap-2 rounded-lg border border-slate-200 bg-white/95 px-5 py-4 text-center shadow-lg">
                       <p className="text-sm font-black text-slate-800">현재 필터 조건에 맞는 거래처가 없습니다</p>
                       <p className="text-xs font-bold text-slate-500">
                         {selectedVehicle ? `${selectedVehicle.name} · ` : ""}
@@ -3057,7 +3057,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       {mobileSalesAreaOpen ? (
         <div className="fixed inset-0 z-[70] flex items-end bg-slate-950/45 lg:items-center lg:justify-center lg:p-6" role="dialog" aria-modal="true" aria-label="영업 지역 선택">
           <button className="absolute inset-0" aria-label="영업 지역 선택 닫기" onClick={() => setMobileSalesAreaOpen(false)} type="button" />
-          <section className="relative z-10 max-h-[82dvh] w-full overflow-y-auto rounded-t-3xl bg-white px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl lg:max-w-3xl lg:rounded-2xl lg:p-5">
+          <section className="relative z-10 max-h-[82dvh] w-full overflow-y-auto rounded-t-lg bg-white px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl lg:max-w-3xl lg:rounded-lg lg:p-5">
             <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300" />
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
@@ -3321,7 +3321,7 @@ function PermitLeadMapQuickCard({
 
   return (
     <div
-      className={`absolute top-4 lg:top-[var(--quick-card-top,5rem)] z-30 h-auto overflow-hidden rounded-xl border border-teal-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,.18)] ${positionClassName}`}
+      className={`absolute top-4 lg:top-[var(--quick-card-top,5rem)] z-30 h-auto overflow-hidden rounded-lg border border-teal-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,.18)] ${positionClassName}`}
       style={{
         ["--quick-card-top" as string]: headerOffsetPx ? `${headerOffsetPx + 12}px` : undefined,
         transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`
@@ -3341,25 +3341,25 @@ function PermitLeadMapQuickCard({
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
             <StoreSignupBadge state={storeSignupStatus?.leads[lead.id]} />
             <Badge className={`px-1.5 py-0 text-xs ${permitGradeToneClassName(lead.grade, isPermitLeadUnscored(lead))}`}>{lead.grade || (isPermitLeadUnscored(lead) ? "채점 전" : "-")}</Badge>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-black text-slate-700">{lead.industryPrimary}</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-black text-slate-700">{lead.industryPrimary}</span>
             {typeof lead.distanceKm === "number" ? (
-              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-black text-teal-700">{lead.distanceKm}km</span>
+              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-black text-teal-700">{lead.distanceKm}km</span>
             ) : null}
             {formatStoreArea(lead.storeAreaSqm, areaUnit) ? (
-              <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-black text-indigo-700">
+              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-black text-teal-700">
                 {formatStoreArea(lead.storeAreaSqm, areaUnit)}
               </span>
             ) : null}
             {isOpeningSoon ? (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-black text-emerald-700">개업 임박</span>
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-black text-emerald-700">개업 임박</span>
             ) : null}
             {isNearAnchor ? (
-              <span className="flex items-center gap-0.5 rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-black text-cyan-700 ring-1 ring-inset ring-cyan-100">
-                <Star className="h-2.5 w-2.5 fill-cyan-600 text-cyan-600" />
+              <span className="flex items-center gap-0.5 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">
+                <Star className="h-2.5 w-2.5 fill-teal-600 text-teal-600" />
                 기거래처 근접
               </span>
             ) : null}
-            {isDismissed ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-black text-slate-600">숨김</span> : null}
+            {isDismissed ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-black text-slate-600">숨김</span> : null}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
@@ -3394,7 +3394,7 @@ function PermitLeadMapQuickCard({
       <div className="border-t border-slate-100 bg-slate-50/80 px-3 py-2.5">
         <div className="flex items-start gap-1">
           <p className="flex min-w-0 flex-1 gap-2 text-[13px] font-bold leading-5 text-slate-600">
-            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-500" />
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-500" />
             <span className="line-clamp-2">{lead.address || "주소 확인 필요"}</span>
           </p>
           {lead.address ? (
@@ -3409,7 +3409,7 @@ function PermitLeadMapQuickCard({
             </button>
           ) : null}
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] font-bold text-slate-500">
+        <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-xs font-bold text-slate-500">
           <span className="flex min-w-0 items-center gap-1">
             <Phone className="h-3 w-3 shrink-0 text-slate-400" />
             <span className="min-w-0 flex-1 truncate">{lead.phone || "연락처 미확인"}</span>
@@ -3447,10 +3447,10 @@ function PermitLeadMapQuickCard({
           ) : null}
         </div>
         {lead.nearestAnchor ? (
-          <p className="mt-1.5 text-[11px] font-bold text-slate-400">기준 거래처: {lead.nearestAnchor.name}</p>
+          <p className="mt-1.5 text-xs font-bold text-slate-400">기준 거래처: {lead.nearestAnchor.name}</p>
         ) : null}
         {recommendedDelivery ? (
-          <p className="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-teal-700">
+          <p className="mt-1.5 flex items-center gap-1 text-xs font-bold text-teal-700">
             <Truck className="h-3 w-3 shrink-0" />
             <span className="min-w-0 truncate">
               추천 배송: {recommendedDelivery.driver}
@@ -3465,7 +3465,7 @@ function PermitLeadMapQuickCard({
         <div className="mt-2 flex flex-wrap gap-1">
           <a
             aria-label="네이버에서 검색"
-            className="grid h-6 w-6 place-items-center rounded-full bg-[#03C75A] text-[11px] font-black text-white"
+            className="grid h-6 w-6 place-items-center rounded-full bg-[#03C75A] text-xs font-black text-white"
             href={leadNaverPlaceUrl}
             rel="noreferrer"
             target="_blank"
@@ -3475,7 +3475,7 @@ function PermitLeadMapQuickCard({
           </a>
           <a
             aria-label="카카오맵에서 검색"
-            className="grid h-6 w-6 place-items-center rounded-full bg-[#FEE500] text-[11px] font-black text-slate-900"
+            className="grid h-6 w-6 place-items-center rounded-full bg-[#FEE500] text-xs font-black text-slate-900"
             href={leadKakaoPlaceUrl}
             rel="noreferrer"
             target="_blank"
@@ -3485,7 +3485,7 @@ function PermitLeadMapQuickCard({
           </a>
           <a
             aria-label="구글에서 검색"
-            className="grid h-6 w-6 place-items-center rounded-full bg-white text-[11px] font-black text-[#EA4335] ring-1 ring-inset ring-slate-200"
+            className="grid h-6 w-6 place-items-center rounded-full bg-white text-xs font-black text-[#EA4335] ring-1 ring-inset ring-slate-200"
             href={leadGooglePlaceUrl}
             rel="noreferrer"
             target="_blank"
@@ -3499,7 +3499,7 @@ function PermitLeadMapQuickCard({
             </a>
           ) : null}
         </div>
-        {message ? <p className={`mt-1.5 text-[11px] font-bold ${message.includes("복사했습니다") ? "text-teal-700" : "text-rose-600"}`}>{message}</p> : null}
+        {message ? <p className={`mt-1.5 text-xs font-bold ${message.includes("복사했습니다") ? "text-teal-700" : "text-rose-600"}`}>{message}</p> : null}
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           <button className="maju-button-secondary h-8 justify-center text-xs" onClick={() => onOpenDetail(lead)} type="button">
             <ExternalLink className="h-3.5 w-3.5" />
@@ -3725,7 +3725,7 @@ function Kpi({
     red: "text-rose-600"
   }[tone];
   const accentClass = {
-    blue: "bg-blue-600",
+    blue: "bg-teal-600",
     green: "bg-emerald-600",
     purple: "bg-violet-600",
     red: "bg-rose-600"
@@ -3740,7 +3740,7 @@ function Kpi({
   return (
     <div className={`relative min-w-0 overflow-hidden border-r border-b border-slate-200/80 px-2.5 py-2 last:border-r-0 sm:px-4 sm:py-2.5 ${backgroundClass}`}>
       <span className={`absolute inset-x-0 top-0 h-0.5 ${accentClass}`} />
-      <p className="truncate text-xs font-black text-slate-500 sm:text-[11px]">{label}</p>
+      <p className="truncate text-xs font-black text-slate-500 sm:text-xs">{label}</p>
       <p className={`mt-1 truncate text-[15px] font-black leading-none sm:text-[20px] ${valueClass}`}>{value}</p>
       {helper ? <p className="mt-1.5 truncate text-xs font-bold text-slate-400">{helper}</p> : null}
     </div>
@@ -3783,7 +3783,7 @@ function RouteBasisStrip({
         <span className="text-xs font-black text-slate-500">기준</span>
         {!sourceReady ? (
           <Link
-            className="inline-flex h-7 items-center justify-center rounded-md bg-teal-700 px-2.5 text-[11px] font-black text-white shadow-sm transition hover:bg-teal-800"
+            className="inline-flex h-7 items-center justify-center rounded-md bg-teal-700 px-2.5 text-xs font-black text-white shadow-sm transition hover:bg-teal-800"
             href={dataRegistrationHref}
           >
             마스터 등록
@@ -3807,7 +3807,7 @@ function RouteBasisMetric({ helper, label, tone = "default", value }: { readonly
 
   return (
     <div className="min-w-0 border-b border-r border-slate-100 px-3 py-1.5 last:border-r-0 2xl:border-b-0">
-      <p className="flex min-w-0 items-center gap-1.5 truncate text-[11px] font-black text-slate-400">
+      <p className="flex min-w-0 items-center gap-1.5 truncate text-xs font-black text-slate-400">
         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} />
         <span className="truncate">{label}</span>
       </p>

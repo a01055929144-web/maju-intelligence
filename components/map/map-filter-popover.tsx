@@ -86,7 +86,7 @@ export function MapFilterPopover(p: Props) {
   return (
     <div
       aria-label={MAP_FILTER_POP_TITLES[openKey]}
-      className="absolute z-40 w-[300px] max-w-[calc(100vw-1rem)] rounded-xl border border-slate-200 bg-white p-3 text-[13px] text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,.18)]"
+      className="absolute z-40 w-[300px] max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 bg-white p-3 text-[13px] text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,.18)]"
       ref={p.popRef}
       role="dialog"
       style={{ left: p.left, top: p.top }}
@@ -125,7 +125,7 @@ export function MapFilterPopover(p: Props) {
             <div key={group.title}>
               <div className="mt-1 flex items-center border-b border-slate-100 py-1">
                 <b className="text-xs font-black text-slate-800">{group.title}</b>
-                <span className="ml-auto text-[11px] text-slate-500">{group.helper}</span>
+                <span className="ml-auto text-xs text-slate-500">{group.helper}</span>
               </div>
               {group.items.length ? (
                 group.items.map(([sigungu, count]) => (
@@ -200,7 +200,7 @@ export function MapFilterPopover(p: Props) {
               </button>
             ))}
           </div>
-          <p className="text-[11px] font-black text-slate-500">기간 직접</p>
+          <p className="text-xs font-black text-slate-500">기간 직접</p>
           <div className="flex items-center gap-1.5">
             <input aria-label="인허가일 시작" className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 px-2 text-xs" onChange={(event) => p.date.setStartDraft(event.target.value)} type="date" value={p.date.draft.start} />
             <span className="text-xs text-slate-400">~</span>
@@ -306,7 +306,7 @@ export function MapFilterPopover(p: Props) {
           ) : (
             <p className="text-xs text-slate-400">필터 저장 기능이 꺼져 있습니다.</p>
           )}
-          <p className="pt-1 text-[11px] text-slate-500">{p.more.summary}</p>
+          <p className="pt-1 text-xs text-slate-500">{p.more.summary}</p>
         </div>
       ) : null}
 

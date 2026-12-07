@@ -160,7 +160,7 @@ export function MapLeadFilterStrip(p: StripProps) {
       {/* 지역 필터는 업종과 같은 리드 필터 그룹 안에서 시군구→동 순서로 좁힙니다. */}
       {p.regionOptions.length ? (
         <>
-          <span className="flex shrink-0 items-center gap-1 text-[11px] font-black text-slate-400">
+          <span className="flex shrink-0 items-center gap-1 text-xs font-black text-slate-400">
             <MapPin className="h-3.5 w-3.5" />
             지역
           </span>
@@ -192,23 +192,23 @@ export function MapLeadFilterStrip(p: StripProps) {
         </>
       ) : null}
       <div className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1">
-        <span className="text-[11px] font-black text-slate-400">개시일</span>
+        <span className="text-xs font-black text-slate-400">개시일</span>
         <input
-          className="h-6 rounded border-0 text-[11px] font-bold text-slate-900 outline-none"
+          className="h-6 rounded border-0 text-xs font-bold text-slate-900 outline-none"
           onChange={(event) => p.onChangeOpenDateStartDraft(event.target.value)}
           type="date"
           value={p.openDateDraft.start}
         />
-        <span className="text-[11px] font-bold text-slate-400">~</span>
+        <span className="text-xs font-bold text-slate-400">~</span>
         <input
-          className="h-6 rounded border-0 text-[11px] font-bold text-slate-900 outline-none"
+          className="h-6 rounded border-0 text-xs font-bold text-slate-900 outline-none"
           onChange={(event) => p.onChangeOpenDateEndDraft(event.target.value)}
           type="date"
           value={p.openDateDraft.end}
         />
       </div>
       <button
-        className="h-8 shrink-0 rounded-md bg-teal-700 px-3 text-[11px] font-black text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+        className="h-8 shrink-0 rounded-md bg-teal-700 px-3 text-xs font-black text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
         disabled={p.openDateDraft.start === p.openDateApplied.start && p.openDateDraft.end === p.openDateApplied.end}
         onClick={p.onApplyOpenDate}
         type="button"
@@ -217,14 +217,14 @@ export function MapLeadFilterStrip(p: StripProps) {
       </button>
       {p.filtersActive ? (
         <button
-          className="h-8 shrink-0 rounded-md px-2 text-[11px] font-black text-slate-500 underline decoration-dotted underline-offset-2 hover:text-slate-800"
+          className="h-8 shrink-0 rounded-md px-2 text-xs font-black text-slate-500 underline decoration-dotted underline-offset-2 hover:text-slate-800"
           onClick={p.onReset}
           type="button"
         >
           필터 초기화
         </button>
       ) : null}
-      <span className="ml-auto text-[11px] font-bold text-slate-500">
+      <span className="ml-auto text-xs font-bold text-slate-500">
         {p.allLeadsLoading
           ? "불러오는 중..."
           : p.showDismissed

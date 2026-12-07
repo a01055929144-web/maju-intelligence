@@ -278,7 +278,7 @@ export function DeliveryAssignmentPanel({
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-bold text-slate-950">담당자 · 차량</p>
-          <p className="truncate text-[11px] text-slate-500">차량 {registeredVehicleCount}대{unassignedLiveVehicles.length ? ` · 미연결 GPS ${unassignedLiveVehicles.length}` : ""}</p>
+          <p className="truncate text-xs text-slate-500">차량 {registeredVehicleCount}대{unassignedLiveVehicles.length ? ` · 미연결 GPS ${unassignedLiveVehicles.length}` : ""}</p>
         </div>
         <button
           aria-label="담당자·차량 추가"
@@ -323,7 +323,7 @@ export function DeliveryAssignmentPanel({
               <button
                 aria-label={`${label} ${count}대`}
                 aria-pressed={liveStatusFilter === status}
-                className={`h-7 min-w-0 whitespace-nowrap rounded-md px-1 text-[11px] font-semibold ${liveStatusFilter === status ? "bg-teal-700 text-white shadow-sm" : "bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50"}`}
+                className={`h-7 min-w-0 whitespace-nowrap rounded-md px-1 text-xs font-semibold ${liveStatusFilter === status ? "bg-teal-700 text-white shadow-sm" : "bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50"}`}
                 key={status}
                 onClick={() => setLiveStatusFilter(status)}
                 type="button"
@@ -334,9 +334,9 @@ export function DeliveryAssignmentPanel({
           })}
         </div>
         </div>
-        <div className="flex items-center gap-2 overflow-hidden px-0.5 text-[11px]" aria-label="오늘 배송 현황">
+        <div className="flex items-center gap-2 overflow-hidden px-0.5 text-xs" aria-label="오늘 배송 현황">
           <span className="font-semibold text-slate-400">오늘</span>
-          <span className="font-semibold text-sky-800">예정 {deliverySummary.scheduled}</span>
+          <span className="font-semibold text-teal-800">예정 {deliverySummary.scheduled}</span>
           <span className="font-semibold text-emerald-700">완료 {deliverySummary.completed}</span>
           <span className="font-semibold text-amber-700">대기 {deliverySummary.pending}</span>
           <span className="font-medium text-slate-500">없음 {deliverySummary.noDelivery}</span>
@@ -354,7 +354,7 @@ export function DeliveryAssignmentPanel({
         >
           <div className="min-w-0">
             <p className="text-xs font-bold text-slate-950">전체 담당자</p>
-            <p className="truncate text-[11px] font-medium text-slate-500">거래처 {totalStores}곳 · 모두 표시</p>
+            <p className="truncate text-xs font-medium text-slate-500">거래처 {totalStores}곳 · 모두 표시</p>
           </div>
           <span className="shrink-0 rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">{totalStores}곳</span>
         </button>
@@ -362,7 +362,7 @@ export function DeliveryAssignmentPanel({
       <section aria-labelledby="registered-assignment-heading">
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/60 px-3 py-1.5">
           <h3 className="text-xs font-bold text-slate-800" id="registered-assignment-heading">등록 담당자 · 차량</h3>
-          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">{filteredVehicles.length}개</span>
+          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">{filteredVehicles.length}개</span>
         </div>
       <div className="space-y-1.5 p-2">
         {filteredVehicles.map((vehicle) => {
@@ -398,7 +398,7 @@ export function DeliveryAssignmentPanel({
                       {vehicle.name}
                       <span className="ml-1 text-xs font-medium text-slate-500">{vehicle.isUnassigned ? "자동 그룹" : vehicle.driver}</span>
                     </p>
-                    <span className="shrink-0 text-[11px] font-semibold text-slate-600">{vehicle.stops.length}곳</span>
+                    <span className="shrink-0 text-xs font-semibold text-slate-600">{vehicle.stops.length}곳</span>
                     {vehicle.isUnassigned ? null : (
                       <span
                           aria-label="담당자·배송차 편집"
@@ -422,14 +422,14 @@ export function DeliveryAssignmentPanel({
                     )}
                   </div>
                   <div className="mt-1 flex min-w-0 items-center gap-1.5 pl-[22px]">
-                    <p className="min-w-0 flex-1 truncate text-[11px] text-slate-500" aria-label={`${vehicle.driver || vehicle.name} 오늘 배송 현황`}>
+                    <p className="min-w-0 flex-1 truncate text-xs text-slate-500" aria-label={`${vehicle.driver || vehicle.name} 오늘 배송 현황`}>
                       <span className={`font-semibold ${liveVehicle ? (liveVehicle.displayState === "last_operation" ? "text-slate-500" : liveVehicle.isStale ? "text-amber-700" : "text-emerald-700") : "text-slate-400"}`}>
                         {liveVehicle ? getVehicleStatusLabel(liveVehicle) : "오프라인"}
                       </span>
                       {" · "}
                       {vehicle.stops.length ? (
                         <>
-                          <span className="font-semibold text-sky-800">예정 {vehicle.stops.length}</span>
+                          <span className="font-semibold text-teal-800">예정 {vehicle.stops.length}</span>
                           {" "}<span className="font-semibold text-emerald-700">완료 {completedCount}</span>
                           {" "}<span className="font-semibold text-amber-700">대기 {pendingCount}</span>
                         </>
@@ -469,7 +469,7 @@ export function DeliveryAssignmentPanel({
                     )}
                   </div>
                   {deleteError?.vehicleId === vehicle.id ? (
-                    <p className="mt-1 text-[11px] font-bold leading-4 text-rose-600">{deleteError.message}</p>
+                    <p className="mt-1 text-xs font-bold leading-4 text-rose-600">{deleteError.message}</p>
                   ) : null}
                 </button>
               )}
@@ -480,15 +480,15 @@ export function DeliveryAssignmentPanel({
       </div>
       </section>
       {fieldStaffLiveVehicles.length ? (
-        <section aria-labelledby="field-staff-live-heading" className="border-t-4 border-sky-100 bg-sky-50/60">
-          <span className="block px-3 pt-2 text-xs font-semibold text-sky-900" id="field-staff-live-heading">영업·알바 위치 · {fieldStaffLiveVehicles.length}명</span>
+        <section aria-labelledby="field-staff-live-heading" className="border-t-4 border-teal-100 bg-teal-50/60">
+          <span className="block px-3 pt-2 text-xs font-semibold text-teal-900" id="field-staff-live-heading">영업·알바 위치 · {fieldStaffLiveVehicles.length}명</span>
           <div className="space-y-1 px-3 py-2">
             {fieldStaffLiveVehicles.map((location) => {
               const role = location.locationRole ?? "field";
               return (
-                <button className="flex w-full items-center gap-2 rounded-md border border-sky-200 bg-white p-2 text-left" key={location.id} onClick={() => onSelectLiveVehicle(location)} type="button">
+                <button className="flex w-full items-center gap-2 rounded-md border border-teal-200 bg-white p-2 text-left" key={location.id} onClick={() => onSelectLiveVehicle(location)} type="button">
                   <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: location.isStale ? "#64748b" : (LOCATION_ROLE_COLORS[role] ?? "#64748b") }} />
-                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700">{LOCATION_ROLE_LABELS[role]}</span>
+                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700">{LOCATION_ROLE_LABELS[role]}</span>
                   <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-900">{location.displayName}</span>
                   <span className="text-xs font-medium text-slate-500">{formatVehicleLocationAge(location.lastLocationAt) || "수신 전"}</span>
                 </button>
@@ -502,7 +502,7 @@ export function DeliveryAssignmentPanel({
           <button aria-expanded={unassignedLiveOpen} className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left" onClick={() => setUnassignedLiveOpen((value) => !value)} type="button">
             <span className="min-w-0">
               <span className="block text-xs font-semibold text-amber-900" id="unassigned-live-heading">미연결 라이브 신호 · {unassignedLiveVehicles.length}건</span>
-              <span className="block truncate text-[11px] font-medium text-amber-700">등록 담당자·차량과 아직 연결되지 않은 모바일 위치입니다.</span>
+              <span className="block truncate text-xs font-medium text-amber-700">등록 담당자·차량과 아직 연결되지 않은 모바일 위치입니다.</span>
             </span>
             <ChevronDown className={`h-4 w-4 shrink-0 text-amber-700 transition ${unassignedLiveOpen ? "rotate-180" : ""}`} />
           </button>
@@ -543,7 +543,7 @@ export function DeliveryAssignmentPanel({
               );
             })}
           </div> : null}
-          {connectionError ? <p className="px-3 pb-2 text-[11px] font-bold text-rose-700">{connectionError}</p> : null}
+          {connectionError ? <p className="px-3 pb-2 text-xs font-bold text-rose-700">{connectionError}</p> : null}
         </section>
       ) : null}
       <VehicleMasterManager
@@ -684,14 +684,14 @@ export function VehicleMasterManager({
       <button className="flex w-full items-center justify-between gap-2 text-left" onClick={() => setOpen((value) => !value)} type="button">
         <span>
           <span className="block text-xs font-black text-slate-900">차량 마스터</span>
-          <span className="mt-0.5 block text-[11px] font-bold text-slate-500">차량번호·연료·운행 상태 · {vehicles.length}대</span>
+          <span className="mt-0.5 block text-xs font-bold text-slate-500">차량번호·연료·운행 상태 · {vehicles.length}대</span>
         </span>
         <ChevronDown className={`h-4 w-4 text-slate-500 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? (
         <div className="mt-3 space-y-2">
           {!available ? (
-            <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-bold leading-4 text-amber-800">
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs font-bold leading-4 text-amber-800">
               차량 마스터 DB 준비가 필요합니다. <code>20260920b_delivery_vehicle_master.sql</code> 적용 후 사용할 수 있습니다.
             </div>
           ) : null}
@@ -700,7 +700,7 @@ export function VehicleMasterManager({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-xs font-black text-slate-900">{vehicle.name}</p>
-                  <p className="mt-0.5 text-[11px] font-bold text-slate-500">{vehicle.plateNumber} · {vehicleFuelLabels[vehicle.fuelType]}</p>
+                  <p className="mt-0.5 text-xs font-bold text-slate-500">{vehicle.plateNumber} · {vehicleFuelLabels[vehicle.fuelType]}</p>
                 </div>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-black ${vehicle.status === "active" ? "bg-teal-100 text-teal-800" : vehicle.status === "maintenance" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"}`}>
                   {vehicleStatusLabels[vehicle.status]}
@@ -732,11 +732,11 @@ export function VehicleMasterManager({
               ) : null}
             </div>
           ))}
-          {available && !vehicles.length ? <p className="py-2 text-center text-[11px] font-bold text-slate-500">등록된 차량이 없습니다.</p> : null}
+          {available && !vehicles.length ? <p className="py-2 text-center text-xs font-bold text-slate-500">등록된 차량이 없습니다.</p> : null}
           {canManage && available ? (
             adding || editingId ? (
               <div className="space-y-2 rounded-md border border-teal-200 bg-white p-2.5">
-                <p className="text-[11px] font-black text-slate-800">{editingId ? "차량 정보 수정" : "새 차량 등록"}</p>
+                <p className="text-xs font-black text-slate-800">{editingId ? "차량 정보 수정" : "새 차량 등록"}</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   <input className="h-8 rounded-md border border-slate-200 px-2 text-xs font-bold" onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="차량명" value={draft.name} />
                   <input className="h-8 rounded-md border border-slate-200 px-2 text-xs font-bold" onChange={(event) => setDraft((current) => ({ ...current, plateNumber: event.target.value }))} placeholder="차량번호" value={draft.plateNumber} />
@@ -754,7 +754,7 @@ export function VehicleMasterManager({
               <button className="maju-button-secondary flex h-8 w-full items-center justify-center gap-1 text-xs" onClick={() => { setAdding(true); setEditingId(""); }} type="button"><Plus className="h-3.5 w-3.5" /> 차량 등록</button>
             )
           ) : null}
-          {error ? <p className="text-[11px] font-bold leading-4 text-rose-600">{error}</p> : null}
+          {error ? <p className="text-xs font-bold leading-4 text-rose-600">{error}</p> : null}
         </div>
       ) : null}
     </div>
@@ -808,8 +808,8 @@ export function AddDriverForm({
           </button>
         ))}
       </div>
-      {error ? <p className="text-[11px] font-bold leading-4 text-rose-600">{error}</p> : null}
-      <p className="text-[11px] font-bold leading-4 text-slate-400">거래처 배정은 거래처 관리에서 담당자를 지정하면 이 배송차에 자동으로 묶입니다.</p>
+      {error ? <p className="text-xs font-bold leading-4 text-rose-600">{error}</p> : null}
+      <p className="text-xs font-bold leading-4 text-slate-400">거래처 배정은 거래처 관리에서 담당자를 지정하면 이 배송차에 자동으로 묶입니다.</p>
       <div className="flex items-center justify-end gap-1.5">
         <button className="maju-button-secondary h-8 px-3 text-xs" disabled={saving} onClick={onCancel} type="button">
           취소
@@ -863,11 +863,11 @@ export function VehicleEditForm({
         <span className="font-black text-slate-500">구역</span>
         <input className="h-9 w-full rounded-md border border-slate-200 px-3 text-sm font-bold outline-none transition focus:border-teal-300 focus:ring-2 focus:ring-teal-100" onChange={(event) => setArea(event.target.value)} value={area} />
       </label>
-      <p className="text-[11px] font-bold leading-4 text-slate-400">
+      <p className="text-xs font-bold leading-4 text-slate-400">
         호차명은 이 배송차에 배정된 거래처 전체에 반영되어 저장됩니다. 담당자·구역은 화면 표시값만 바뀝니다.
       </p>
       {!fuelTypeConfigured ? (
-        <p className="rounded-md bg-amber-50 px-2 py-1.5 text-[11px] font-bold leading-4 text-amber-800">
+        <p className="rounded-md bg-amber-50 px-2 py-1.5 text-xs font-bold leading-4 text-amber-800">
           연료 타입 기본값은 경유입니다.
         </p>
       ) : null}
@@ -984,7 +984,7 @@ export function LiveVehicleStatusPanel({
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: dotColor }} />
                   <div className="min-w-0">
-                    <p className="truncate text-[11px] font-black text-slate-900">{vehicle.displayName}</p>
+                    <p className="truncate text-xs font-black text-slate-900">{vehicle.displayName}</p>
                     <p className="mt-0.5 truncate text-xs font-bold text-slate-500">
                       {vehicle.deliveryVehicle || "차량 미배정"} · {currentStore ? `작업 ${currentStore.name}` : "현재 작업 없음"} · {checkedAt}
                       {ageText ? ` · ${ageText}` : ""}
@@ -1108,7 +1108,7 @@ export function VehicleAnalysisModal({
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4" onClick={onClose}>
-      <section className="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+      <section className="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
         <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="min-w-0">
             <p className="text-xs font-black uppercase text-teal-700">운행 기록 분석</p>
@@ -1146,8 +1146,8 @@ export function VehicleAnalysisModal({
             </div>
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
               <p className="text-xs font-black text-slate-950">판단 기준</p>
-              <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">연속 위치 기록이 5분 이상 비거나, GPS 오차가 150m를 넘거나, 비정상 속도로 튄 좌표는 실제 경로에서 제외합니다.</p>
-              <p className="mt-1 text-[11px] font-bold leading-5 text-slate-500">배송 완료 메모는 실제 방문 순서로 표시하며 계획 순서 일치율은 {completionSummary.label}입니다.</p>
+              <p className="mt-1 text-xs font-bold leading-5 text-slate-500">연속 위치 기록이 5분 이상 비거나, GPS 오차가 150m를 넘거나, 비정상 속도로 튄 좌표는 실제 경로에서 제외합니다.</p>
+              <p className="mt-1 text-xs font-bold leading-5 text-slate-500">배송 완료 메모는 실제 방문 순서로 표시하며 계획 순서 일치율은 {completionSummary.label}입니다.</p>
             </div>
             <div className="mt-4 rounded-lg border border-slate-200 bg-white">
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
@@ -1156,13 +1156,13 @@ export function VehicleAnalysisModal({
               </div>
               <div className="max-h-44 overflow-auto p-2">
                 {loading ? (
-                  <p className="rounded-md bg-slate-50 p-3 text-[11px] font-bold text-slate-500">완료 기록을 불러오는 중입니다.</p>
+                  <p className="rounded-md bg-slate-50 p-3 text-xs font-bold text-slate-500">완료 기록을 불러오는 중입니다.</p>
                 ) : completions.length ? (
                   <div className="space-y-1.5">
                     {completions.map((completion) => (
                       <div className="rounded-md border border-slate-100 bg-slate-50 px-2 py-1.5" key={completion.id || `${completion.customerId}-${completion.completedAt}`}>
                         <div className="flex items-center justify-between gap-2">
-                          <p className="min-w-0 truncate text-[11px] font-black text-slate-900">
+                          <p className="min-w-0 truncate text-xs font-black text-slate-900">
                             {completion.actualOrder}. {completion.customerName}
                           </p>
                           <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-black ring-1 ring-inset ${getCompletionOrderClass(completion)}`}>
@@ -1187,7 +1187,7 @@ export function VehicleAnalysisModal({
                     ))}
                   </div>
                 ) : (
-                  <p className="rounded-md bg-slate-50 p-3 text-[11px] font-bold text-slate-500">선택한 날짜의 배송 완료 기록이 없습니다.</p>
+                  <p className="rounded-md bg-slate-50 p-3 text-xs font-bold text-slate-500">선택한 날짜의 배송 완료 기록이 없습니다.</p>
                 )}
               </div>
             </div>
@@ -1195,7 +1195,7 @@ export function VehicleAnalysisModal({
               <p className="text-xs font-black text-slate-950">최근 GPS 기록</p>
               {events.slice(-8).reverse().map((event) => (
                 <div className="rounded-lg border border-slate-100 bg-white p-2" key={event.id}>
-                  <p className="text-[11px] font-black text-slate-900">{new Date(event.recordedAt).toLocaleString("ko-KR")}</p>
+                  <p className="text-xs font-black text-slate-900">{new Date(event.recordedAt).toLocaleString("ko-KR")}</p>
                   <p className="mt-1 text-xs font-bold text-slate-500">
                     가까운 장소 {event.currentCustomerId && event.currentCustomerId === currentStore?.id ? currentStore.name : "운행 경로"} · {event.currentCustomerId ? "배송 업무 중" : "이동 기록"}
                   </p>
