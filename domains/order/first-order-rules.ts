@@ -76,6 +76,11 @@ export function nextDeliveryDay(days: ReadonlyArray<{ date: string; ok: boolean 
   return [...(days ?? [])].filter((day) => day.ok && day.date > after).sort((a, b) => a.date.localeCompare(b.date))[0]?.date ?? null;
 }
 
+/** 단가표 기간이 지났는가. 가격 숨김(showPrice=false) 문서는 기간이 남았으면 지난 것이 아니다. YYYY-MM-DD 문자열 비교. */
+export function priceListExpired(validUntil: string, today: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(validUntil) && validUntil < today;
+}
+
 /** "11월 30일". 날짜가 아니면 빈 문자열. */
 export function koreanDay(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${Number(value.slice(5, 7))}월 ${Number(value.slice(8, 10))}일` : "";

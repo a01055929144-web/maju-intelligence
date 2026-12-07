@@ -82,3 +82,11 @@ it("조사·날짜·다음 배송일·마감 실패 문구", () => {
     .toBe("마감(밤 11시)이 지나 내일 배송은 어려워요. 모레 배송으로 보낼까요?");
   expect(cutoffFailureText({ policy: policy(), deliveryDate: "2026-12-08", nextDay: null, today: "2026-12-07" })).toContain("다른 배송일을 골라 주세요");
 });
+
+it("priceListExpired: 기간이 지난 것만 true (가격 숨김·당일·잘못된 날짜는 false)", async () => {
+  const { priceListExpired } = await import("../domains/order/first-order-rules");
+  expect(priceListExpired("2026-11-30", "2026-12-01")).toBe(true);
+  expect(priceListExpired("2026-12-01", "2026-12-01")).toBe(false);
+  expect(priceListExpired("2026-12-31", "2026-12-01")).toBe(false);
+  expect(priceListExpired("", "2026-12-01")).toBe(false);
+});
