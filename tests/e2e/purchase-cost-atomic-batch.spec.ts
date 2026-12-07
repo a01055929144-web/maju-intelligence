@@ -1108,3 +1108,22 @@ for (const width of [1440, 390]) test(`new Excel template uploads to a dated sav
   await expect.poll(() => dateWrites.length).toBe(1);
   expect(dateWrites[0].rows.map(row => [row.priceDate, row.unitPrice, row.quantity])).toEqual([["2026-11-07", 300, 2]]);
 });
+
+for (const width of [1440, 390]) test(`same-day price choice survives save-mode and exclude toggles at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await purchaseUpload(page, { historyOnlyDefault: true });
+  await page.getByLabel("매입일", { exact: true }).fill("2026-11-09");
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,단가,수량\nERP-1,합성 상품,1kg,봉,150,2\nERP-1,합성 상품,1kg,봉,220,3\nERP-9,합성 다른,1kg,봉,50,1\n");
+  const preview = page.getByRole("region", { name: "업로드 적용일과 단가 확인" });
+  await page.getByRole("radio", { name: "현재 매입가 변경", exact: true }).check();
+  await page.getByRole("region", { name: "상이 단가 선택", exact: true }).getByRole("button", { name: /^원본 3행/ }).click();
+  await expect(preview).toContainText("정리 필요 0개");
+  await page.getByRole("radio", { name: "이력만 저장", exact: true }).check();
+  await page.getByRole("radio", { name: "현재 매입가 변경", exact: true }).check();
+  await expect(preview).toContainText("정리 필요 0개");
+  await page.getByRole("checkbox", { name: "4행 제외" }).check();
+  await expect(preview).toContainText("정리 필요 0개");
+  await expect(preview).not.toContainText("선택이 바뀌었어요");
+  await page.getByRole("checkbox", { name: "3행 제외" }).check();
+  await expect(preview).toContainText("1개 선택이 바뀌었어요");
+});

@@ -25,6 +25,7 @@ import { flagSummaryLines, matchesExcludedCode, type ExcludedCode } from "../dom
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import { currentPurchaseDelta, purchaseCandidateCounts, sameUnitPurchaseGroups } from "@/domains/pricing/purchase-screen-summary";
 import { autoSelectCurrentPurchaseIds } from "@/domains/pricing/purchase-upload-selection";
+import { keepValidConflictChoices } from "@/application/pricing/purchase-import-selection";
 import { buildPurchaseTemplateCsv } from "@/application/pricing/purchase-template";
 import { preparePurchaseImport, matchPurchaseImportLines } from "@/application/pricing/import-purchase-file";
 
@@ -285,6 +286,14 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       return { lines: [], merged: [], conflicts: [], skipped: [], hasDates: false, all: [] as PurchaseImportLine[], savedSkipped: 0, error: cause instanceof Error ? cause.message : "파일과 열 연결을 확인해 주세요." };
     }
   }, [sheet, mapping, vatMode, receiptDate, products, skipRows, savedExcluded]);
+  const [droppedChoices, setDroppedChoices] = useState(0);
+  useEffect(() => {
+    if (!importPreview) return;
+    const kept = keepValidConflictChoices(conflictChoices, importPreview.conflicts);
+    const dropped = Object.keys(conflictChoices).length - Object.keys(kept).length;
+    if (!dropped) return;
+    setConflictChoices(kept); setDroppedChoices(dropped);
+  }, [importPreview, conflictChoices]);
   const unresolvedConflicts = importPreview?.conflicts.filter(group => !conflictChoices[group.key]).length || 0;
   const reviewDates = Array.from(importedLines.reduce((dates, line) => {
     const date = line.purchaseDate || receiptDate;
@@ -420,7 +429,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       setImportUnitPick([]);
       setImportBulkUnit("");
       setUnitRelinkBlockedRows([]);
-      setConflictChoices({}); setUpdateCurrentPrices(historyOnlyDefaultEnabled); setExcludedImportRows(0); setSaveReview(false);
+      setConflictChoices({}); setDroppedChoices(0); setUpdateCurrentPrices(historyOnlyDefaultEnabled); setExcludedImportRows(0); setSaveReview(false);
       setMapping(suggestPurchaseMapping(nextSheet));
       setFileName(file.name);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "엑셀을 읽지 못했습니다."); }
@@ -1049,8 +1058,8 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
     {/* 11/4: 매입일·엑셀 올리기·열 정렬·저장을 한 줄에. 지금 눌러야 할 버튼을 강조합니다. */}
     <header className="sticky top-0 z-20 space-y-2 rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
       {historyOnlyDefaultEnabled && sheet ? <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-slate-200 p-2 text-sm"><legend className="px-1 text-xs font-black text-slate-600">저장 방식</legend>
-        <label className="flex min-h-[44px] items-center gap-2"><input aria-label="이력만 저장" checked={!updateCurrentPrices} name="purchase-save-mode" onChange={() => { setUpdateCurrentPrices(false); setConflictChoices({}); }} type="radio" />이력만 저장 <span className="text-xs text-slate-500">(현재 가격은 그대로)</span></label>
-        <label className="flex min-h-[44px] items-center gap-2"><input aria-label="현재 매입가 변경" checked={updateCurrentPrices} name="purchase-save-mode" onChange={() => { setUpdateCurrentPrices(true); setConflictChoices({}); }} type="radio" />현재 매입가 변경 <span className="text-xs text-slate-500">(기본값 · 판매가도 다시 계산)</span></label>
+        <label className="flex min-h-[44px] items-center gap-2"><input aria-label="이력만 저장" checked={!updateCurrentPrices} name="purchase-save-mode" onChange={() => { setUpdateCurrentPrices(false); }} type="radio" />이력만 저장 <span className="text-xs text-slate-500">(현재 가격은 그대로)</span></label>
+        <label className="flex min-h-[44px] items-center gap-2"><input aria-label="현재 매입가 변경" checked={updateCurrentPrices} name="purchase-save-mode" onChange={() => { setUpdateCurrentPrices(true); }} type="radio" />현재 매입가 변경 <span className="text-xs text-slate-500">(기본값 · 판매가도 다시 계산)</span></label>
       </fieldset> : null}
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-lg font-bold">매입가 업로드</h2>
@@ -1077,13 +1086,14 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
     {sheet ? <section className="maju-section-card min-w-0 space-y-3 p-3 [&_select]:min-h-[44px]"><PurchaseSheetMapper mapping={mapping} onMapping={next => { setMapping(next); setConflictChoices({}); }} onVatMode={next => { setVatMode(next); setConflictChoices({}); }} sheet={sheet} vatMode={vatMode} /><div className="flex flex-wrap items-center gap-2"><button className="maju-button-primary" disabled={!catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || (!historyOnlyDefaultEnabled || updateCurrentPrices) && unresolvedConflicts > 0} onClick={() => void applyFile()} type="button">열 정렬</button><button className="maju-button-secondary" onClick={() => setSheet(null)} type="button">올리기 취소</button></div></section> : null}
     {importPreview ? <section aria-label="업로드 적용일과 단가 확인" className="maju-section-card min-w-0 space-y-3 p-4">
       <h3 className="font-semibold">적용 날짜·중복 단가 확인</h3>
+      {droppedChoices ? <p className="text-sm font-semibold text-amber-800" role="status">{droppedChoices}개 선택이 바뀌었어요. 가격이 2개인 상품이 남아 있으면 다시 골라 주세요.</p> : null}
       <p className="text-sm">{mapping.purchaseDate !== undefined ? "파일의 구매일을 행별 적용일로 사용합니다. 빈 날짜나 잘못된 날짜는 먼저 수정해 주세요." : `구매일 열이 없어 업로드 적용일 ${receiptDate || "(날짜 선택 필요)"}을 사용합니다.`}</p>
       {importPreview.all.length ? <>
         <p className="text-sm">{importPreview.savedSkipped ? `저장된 제외 코드 ${importPreview.savedSkipped}줄 건너뜀 · ` : ""}필요 없는 코드는 줄마다 ‘제외’를 체크하세요. ‘다음에도 제외’까지 체크하면 다음 업로드부터 자동으로 빠집니다.</p>
         <CommonDataTable<PurchaseImportLine> selectable={false} settingsKey="purchase-upload-dates" filename="매입가_적용일.csv" rowKey={line => String(line.rowNumber)} rows={importPreview.all}
           columns={[{ key: "skip", label: "제외", value: line => skipRows.has(line.rowNumber) ? "제외" : "", render: line => matchesExcludedCode(line, savedExcluded)
               ? <span className="text-xs font-semibold text-slate-500">저장된 제외 코드</span>
-              : <span className="inline-flex items-center gap-1">{summaryRows.has(line.rowNumber) ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800" title="상품명이 계·합계로 끝나거나 날짜로 시작하거나 단가가 다른 줄의 100배가 넘어 합계 줄로 보입니다">합계 줄?</span> : null}<input aria-label={`${line.rowNumber}행 제외`} checked={skipRows.has(line.rowNumber)} className="h-5 w-5" onChange={event => { setSkipRows(toggleRow(skipRows, line.rowNumber, event.target.checked)); if (!event.target.checked) setRememberRows(toggleRow(rememberRows, line.rowNumber, false)); setConflictChoices({}); }} type="checkbox" /></span> },
+              : <span className="inline-flex items-center gap-1">{summaryRows.has(line.rowNumber) ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800" title="상품명이 계·합계로 끝나거나 날짜로 시작하거나 단가가 다른 줄의 100배가 넘어 합계 줄로 보입니다">합계 줄?</span> : null}<input aria-label={`${line.rowNumber}행 제외`} checked={skipRows.has(line.rowNumber)} className="h-5 w-5" onChange={event => { setSkipRows(toggleRow(skipRows, line.rowNumber, event.target.checked)); if (!event.target.checked) setRememberRows(toggleRow(rememberRows, line.rowNumber, false)); }} type="checkbox" /></span> },
             { key: "remember", label: "다음에도 제외", value: line => rememberRows.has(line.rowNumber) ? "예" : "", render: line => skipRows.has(line.rowNumber) && line.code.trim()
               ? <input aria-label={`${line.rowNumber}행 이 코드 다음에도 제외`} checked={rememberRows.has(line.rowNumber)} className="h-5 w-5" onChange={event => setRememberRows(toggleRow(rememberRows, line.rowNumber, event.target.checked))} type="checkbox" />
               : <span className="text-xs text-slate-400">{skipRows.has(line.rowNumber) ? "코드 없음" : "-"}</span> },
