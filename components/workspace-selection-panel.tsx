@@ -120,7 +120,7 @@ export function WorkspaceSelectionPanel({ currentCompanyId, workspaces }: Worksp
                 </div>
               </div>
               <div className="flex items-center gap-2 sm:flex-col sm:items-stretch">
-                {/* 12/8: 로그인 직후 현재 회사가 이미 정해져 있어 "사용 중"으로 막히면 들어갈 길이 없었다 → 바로 대시보드로. */}
+                {/* 12/8: 로그인 직후 현재 회사가 이미 정해져 있어 버튼이 막히면 들어갈 길이 없었다 → 바로 대시보드로. */}
                 {isCurrent ? <a aria-disabled={busy || undefined} className={buttonClass({ size: "sm", className: `min-h-11 w-full sm:min-h-9 sm:w-auto ${busy ? "pointer-events-none opacity-50" : ""}` })} href={CORE_HOME_HREF}>
                   이 작업공간으로 계속<ArrowRight className="h-4 w-4" />
                 </a> : <Button className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={busy} onClick={() => selectWorkspace(workspace.companyId)} size="sm">
