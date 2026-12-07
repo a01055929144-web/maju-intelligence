@@ -388,6 +388,7 @@ for (const width of [1280, 390]) {
     const save = review.getByRole("button", { name: "확인한 날짜로 저장", exact: true });
     await expect(review.getByRole("region", { name: "저장 요약", exact: true })).toContainText("새 상품 0개");
     await expect(review.getByRole("region", { name: "저장 요약", exact: true })).toContainText("이력 2행");
+    await expect(review.getByRole("region", { name: "저장 요약", exact: true })).toContainText("판매가 바뀜 0품목 · 영향 문서 0개");
     await expect(review.getByRole("checkbox", { name: /확인했습니다/ })).toHaveCount(0);
     await expect(save).toBeEnabled();
     expect(writes).toHaveLength(0); expect(receipts).toHaveLength(0);

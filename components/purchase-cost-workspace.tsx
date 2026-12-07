@@ -18,7 +18,7 @@ import { MAX_PURCHASE_DATE_BODY_BYTES, buildPurchaseDateRows, holdFuturePrices, 
 import { dateRequestDigest, pendingDateRequest, rememberDateRequest, forgetDateRequest } from "@/lib/pricing/purchase-cost-date-client";
 import type { PurchaseDateBatch } from "@/lib/pricing/purchase-cost-date";
 import { customerErpCode } from "@/domains/product/customer-erp-code";
-import type { PriceState } from "@/domains/pricing/price-rules";
+import type { PriceItem, PriceState } from "@/domains/pricing/price-rules";
 import type { DocumentDraft } from "@/domains/pricing/document";
 import { documentRequest } from "@/lib/pricing/document-client";
 import { flagSummaryLines, matchesExcludedCode, type ExcludedCode } from "../domains/pricing/purchase-excluded-codes";
@@ -29,6 +29,8 @@ import { keepValidConflictChoices } from "@/application/pricing/purchase-import-
 import { BlockingReasons } from "@/components/purchase-import/blocking-reasons";
 import { alignBlockers, saveBlockers, type BlockerTarget } from "@/application/pricing/purchase-import-blockers";
 import { holdZeroPriceRows } from "@/application/pricing/purchase-zero-hold";
+import { countAffectedDocuments, countSalePriceChanges } from "@/application/pricing/purchase-save-impact";
+import { fetchAllPriceItems } from "@/lib/pricing/fetch-all-price-items";
 import { buildPurchaseTemplateCsv } from "@/application/pricing/purchase-template";
 import { preparePurchaseImport, matchPurchaseImportLines } from "@/application/pricing/import-purchase-file";
 
@@ -376,8 +378,18 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const futurePriceHoldProducts = new Set(futurePriceHoldRows.map(line => line.productId || JSON.stringify([line.code, line.rawName, line.spec, line.unit, line.supplier])));
   const futurePriceHoldCatalogIds = new Set(futurePriceHoldRows.flatMap(line => line.productId ? [line.productId] : []));
   const priceJumpHeldProducts = new Set(importedLines.filter(line => priceJumpHeldRows.includes(line.rowNumber)).flatMap(line => line.productId ? [line.productId] : []));
-  const effectivePriceChangeCount = selected.filter(id => !futurePriceHoldCatalogIds.has(id) && !priceJumpHeldProducts.has(id) && candidates[id]
-    && candidates[id].cost !== unique.find(product => product.id === id)?.cost && !historicalPrice(id)).length;
+  const changingProductIds = selected.filter(id => !futurePriceHoldCatalogIds.has(id) && !priceJumpHeldProducts.has(id) && candidates[id]
+    && candidates[id].cost !== unique.find(product => product.id === id)?.cost && !historicalPrice(id));
+  const effectivePriceChangeCount = changingProductIds.length;
+  // 저장 요약을 열 때만 전체 상품을 읽습니다. 아무것도 바꾸지 않습니다.
+  const [impactItems, setImpactItems] = useState<PriceItem[] | "failed" | null>(null);
+  useEffect(() => {
+    if (!saveReview) return;
+    let active = true;
+    setImpactItems(null);
+    fetchAllPriceItems(companyId).then(items => { if (active) setImpactItems(items); }).catch(() => { if (active) setImpactItems("failed"); });
+    return () => { active = false; };
+  }, [saveReview, companyId]);
   const zeroSelectedRows = importedLines.filter(line => dateSelectedRows.includes(line.rowNumber) && line.cost <= 0);
   // 0원은 누르지 않아도 기본 보류(원본 이력은 저장). 다른 자동 보류와 같은 규칙입니다.
   const [zeroHeldCount, setZeroHeldCount] = useState(0);
@@ -1218,6 +1230,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         <section aria-label="저장 요약" className="rounded-lg border border-teal-300 bg-teal-50 p-4 text-teal-950">
           <h3 className="font-semibold">저장 요약</h3>
           <p className="mt-1 font-bold">현재 매입가 바뀜 {effectivePriceChangeCount}품목 (인상 {changeCounts.up} · 인하 {changeCounts.down}) · 새 상품 {unmatched.length}개 · 단위 확인 {unitConversionHolds.length}개 · 가격 급변 {priceJumpReviews.length}개 · 보류 {heldCount}개 · 이력 {importedLines.length}행</p>
+          <p className="mt-1 font-bold">판매가 바뀜 {impactItems === "failed" || !pricing ? "저장 후 확인" : impactItems === null ? "확인 중…" : `${countSalePriceChanges(impactItems, pricing, new Map(changingProductIds.map(id => [id, candidates[id].cost])))}품목`} · 영향 문서 {documentError ? "저장 후 확인" : `${countAffectedDocuments(documents, new Set(changingProductIds))}개`}</p>
           {excludedImportRows ? <p className="mt-1 text-sm">연결되지 않은 원문 {excludedImportRows}행은 제외됩니다.</p> : null}
         </section>
         {usesDateBatch && undatedTargets.length ? <div>
