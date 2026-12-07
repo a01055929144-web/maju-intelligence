@@ -4,9 +4,9 @@
     "raw-button": 513,
     "raw-table": 46,
     "hex-color": 188,
-    "banned-color": 113,
-    "large-radius": 35,
-    "small-text": 68
+    "banned-color": 66,
+    "small-text": 60,
+    "large-radius": 29
   },
   "files": {
     "app/admin/companies/new/workspace.tsx": {
@@ -18,13 +18,6 @@
     },
     "app/admin/login/page.tsx": {
       "hex-color": 1
-    },
-    "app/admin/map/page.tsx": {
-      "banned-color": 11
-    },
-    "app/admin/stores/page.tsx": {
-      "banned-color": 1,
-      "large-radius": 2
     },
     "app/admin/system/industry-backfill-preview.tsx": {
       "raw-button": 1
@@ -134,11 +127,7 @@
       "raw-table": 1
     },
     "components/admin-store-connection-actions.tsx": {
-      "banned-color": 14,
       "raw-button": 5
-    },
-    "components/admin-store-directory-tables.tsx": {
-      "banned-color": 3
     },
     "components/admin-store-status-control.tsx": {
       "raw-button": 1
@@ -396,9 +385,6 @@
     "components/price-sheets-workspace.tsx": {
       "raw-button": 4
     },
-    "components/pricing-catalog-stores.tsx": {
-      "large-radius": 1
-    },
     "components/pricing-doc-paper.tsx": {
       "hex-color": 3,
       "raw-button": 4,
@@ -444,8 +430,6 @@
       "raw-button": 3
     },
     "components/pricing-store-prices.tsx": {
-      "banned-color": 4,
-      "large-radius": 3,
       "raw-button": 3
     },
     "components/product-catalog-admin.tsx": {
@@ -480,12 +464,10 @@
       "raw-button": 1
     },
     "components/sales-area-selector.tsx": {
-      "banned-color": 10,
       "raw-button": 7
     },
     "components/sales-route-map-workspace.tsx": {
       "hex-color": 13,
-      "banned-color": 3,
       "raw-button": 20
     },
     "components/sales-transaction-matcher.tsx": {
@@ -505,9 +487,6 @@
     },
     "components/store-order-receipt-action.tsx": {
       "raw-button": 1
-    },
-    "components/store-order-settings-workspace.tsx": {
-      "small-text": 8
     },
     "components/store-price-visibility-panel.tsx": {
       "raw-button": 1
@@ -545,7 +524,6 @@
     },
     "components/today-course-view.tsx": {
       "hex-color": 2,
-      "banned-color": 1,
       "raw-button": 4
     },
     "components/ui/progress.tsx": {

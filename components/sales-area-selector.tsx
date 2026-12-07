@@ -332,23 +332,23 @@ export function SalesAreaSelector({
         </div>
         <p className="border-t border-slate-100 px-3 py-2 text-xs font-semibold text-slate-400">행정경계: 국가데이터처 SGIS (2025.07.01 기준)</p>
       </div>
-      {snapshot.expansionCandidateEnabled ? <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-3">
-        <p className="text-xs font-black text-violet-950">영업 필요 지역</p>
-        <p className="mt-1 text-xs font-semibold text-violet-700">확장 검토·수동 탐색 전용입니다. 매일 자동 수집 지역과 분리됩니다.</p>
+      {snapshot.expansionCandidateEnabled ? <div className="rounded-lg border border-teal-200 bg-teal-50/60 p-3">
+        <p className="text-xs font-black text-teal-950">영업 필요 지역</p>
+        <p className="mt-1 text-xs font-semibold text-teal-700">확장 검토·수동 탐색 전용입니다. 매일 자동 수집 지역과 분리됩니다.</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {snapshot.expansionCandidateRegions.map((region) => (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-violet-800 ring-1 ring-inset ring-violet-200" key={region.id}>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-teal-800 ring-1 ring-inset ring-teal-200" key={region.id}>
               {region.label}
               {snapshot.canManage ? <button aria-label={`${region.label} 영업 필요 지역 해제`} disabled={busy} onClick={() => void removeArea(region.id)} type="button"><X className="h-3 w-3" /></button> : null}
             </span>
           ))}
-          {!snapshot.expansionCandidateRegions.length ? <span className="text-xs font-semibold text-violet-700">아래 추천 지역에서 추가할 수 있습니다.</span> : null}
+          {!snapshot.expansionCandidateRegions.length ? <span className="text-xs font-semibold text-teal-700">아래 추천 지역에서 추가할 수 있습니다.</span> : null}
         </div>
         {snapshot.recommendations.length ? (
           <div className="mt-2 flex flex-wrap gap-2">
             {snapshot.recommendations.slice(0, 6).map((item) => (
               <button
-                className="rounded-lg border border-violet-200 bg-white px-2.5 py-1.5 text-left text-xs font-bold text-violet-800 hover:bg-violet-100 disabled:opacity-50"
+                className="rounded-lg border border-teal-200 bg-white px-2.5 py-1.5 text-left text-xs font-bold text-teal-800 hover:bg-teal-100 disabled:opacity-50"
                 disabled={!snapshot.canManage || busy || snapshot.expansionCandidateRegions.some((region) => region.label === item.administrativeArea)}
                 key={`expansion-${item.administrativeArea}`}
                 onClick={() => void addArea(item.administrativeArea, "expansion_candidate")}

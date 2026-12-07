@@ -42,7 +42,7 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
         <Summary label="중복 의심" value={stores?.filter((store) => store.duplicateSuspected).length || 0} tone="warn" />
         <Summary label="유통사 연결" value={stores?.reduce((sum, store) => sum + store.connections.length, 0) || 0} />
       </div>
-      <form className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_auto_auto]" method="get">
+      <form className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_auto_auto]" method="get">
         {params.view === "members" ? <input name="view" type="hidden" value="members" /> : null}
         <input aria-label="매장 검색" className="h-11 min-w-0 rounded-lg border border-slate-300 px-3 text-sm" defaultValue={params.q} name="q" placeholder="매장명, 사업자번호, 주소, 유통사 검색" />
         <label className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-bold"><input defaultChecked={params.duplicate === "1"} name="duplicate" type="checkbox" value="1" />중복 의심만</label>
@@ -56,7 +56,7 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
         status: statusLabel(store.status), createdAt: store.createdAt, recentOrderAt: store.recentOrderAt,
       }))} /> : null}
       {stores && !params.view && params.storeId && !selected ? <Notice kind="status" text="선택한 매장을 찾을 수 없습니다. 목록에서 다시 선택해 주세요." /> : null}
-      {selected && !params.view ? <div className="space-y-4"><Link className="inline-flex min-h-11 items-center text-sm font-black text-violet-800 underline" href="/admin/stores">← 매장 목록으로</Link><StoreDetail canChangeStatus={session.role === "super_admin"} store={selected} /></div> : null}
+      {selected && !params.view ? <div className="space-y-4"><Link className="inline-flex min-h-11 items-center text-sm font-black text-teal-800 underline" href="/admin/stores">← 매장 목록으로</Link><StoreDetail canChangeStatus={session.role === "super_admin"} store={selected} /></div> : null}
     </section>
   </main>;
 }
@@ -80,7 +80,7 @@ function Section({ children, empty, icon: Icon, title }: { children: ReactNode; 
 function Row({ text, title }: { text: string; title: string }) { return <div className="min-w-0 rounded-lg border border-slate-200 p-3"><p className="break-words text-sm font-black text-slate-900">{title}</p><p className="mt-1 break-words text-xs font-semibold text-slate-600">{text}</p></div>; }
 function Info({ label, value }: { label: string; value: string }) { return <div className="min-w-0"><p className="text-xs font-bold text-slate-500">{label}</p><p className="mt-1 break-words font-black text-slate-900">{value}</p></div>; }
 function Summary({ label, tone, value }: { label: string; tone?: "warn"; value: number }) { return <Card className={tone ? "border-rose-200 bg-rose-50" : ""}><CardContent className="p-4"><p className="text-xs font-bold text-slate-500">{label}</p><p className="mt-1 text-2xl font-black text-slate-950">{value.toLocaleString()}</p></CardContent></Card>; }
-function Notice({ kind, text }: { kind: "error" | "status"; text: string }) { return <div className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-900" role={kind === "error" ? "alert" : "status"}><AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0" />{text}</div>; }
+function Notice({ kind, text }: { kind: "error" | "status"; text: string }) { return <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-900" role={kind === "error" ? "alert" : "status"}><AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0" />{text}</div>; }
 const statusLabel = (value: string) => ({ active: "활성", suspended: "멈춤", closed: "종료", registration_pending: "개업 준비 중", removed: "내보냄" }[value] || value);
 const roleLabel = (value: string) => ({ owner: "점주", manager: "관리자", staff: "직원" }[value] || value);
 const originLabel = (value: string) => ({ direct: "직접 가입", link: "초대 연결", backfill: "기존 매장 전환" }[value] || value);
