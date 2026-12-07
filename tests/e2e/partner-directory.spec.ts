@@ -55,8 +55,10 @@ for (const width of [1440, 390]) {
     await detail.getByRole("button", { name: "입금 등록" }).click();
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]).toEqual(expect.objectContaining({ action: "record", amount: 50000, paymentMethod: "card", documentId: "d1", memo: "합성 카드 입금" }));
-    page.once("dialog", (dialog) => dialog.accept("합성 입금 취소"));
     await detail.getByRole("button", { name: "취소" }).click();
+    const reverseDialog = page.getByRole("dialog", { name: "입출금 취소" });
+    await reverseDialog.getByRole("textbox", { name: "취소 사유" }).fill("합성 입금 취소");
+    await reverseDialog.getByRole("button", { name: "취소 기록" }).click();
     await expect.poll(() => writes.length).toBe(2);
     expect(writes[1]).toEqual(expect.objectContaining({ action: "reverse", entryId: "e2", reason: "합성 입금 취소" }));
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-07",
   "totals": {
-    "raw-button": 467,
+    "raw-button": 466,
     "hex-color": 188,
     "raw-table": 36
   },
@@ -477,9 +477,6 @@
     },
     "components/ui/progress.tsx": {
       "hex-color": 1
-    },
-    "components/void-contact-button.tsx": {
-      "raw-button": 1
     },
     "components/workspace-selection-panel.tsx": {
       "raw-button": 1
