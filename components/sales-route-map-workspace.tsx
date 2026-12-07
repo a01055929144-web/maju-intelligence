@@ -3713,19 +3713,19 @@ function Kpi({
   const valueClass = {
     blue: "text-slate-950",
     green: "text-emerald-700",
-    purple: "text-violet-700",
+    purple: "text-teal-700",
     red: "text-rose-600"
   }[tone];
   const accentClass = {
     blue: "bg-teal-600",
     green: "bg-emerald-600",
-    purple: "bg-violet-600",
+    purple: "bg-teal-600",
     red: "bg-rose-600"
   }[tone];
   const backgroundClass = {
     blue: "bg-white",
     green: "bg-emerald-50/40",
-    purple: "bg-violet-50/40",
+    purple: "bg-teal-50/40",
     red: "bg-rose-50/40"
   }[tone];
 

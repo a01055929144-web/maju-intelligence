@@ -10,6 +10,7 @@ import { DeliveryCompletionEvent, DeliveryHistoryDay, DeliveryHistoryDriverGroup
 import { RouteMetric, StoreRow } from "@/components/sales-route-map-workspace";
 import { RouteStopsTimeline } from "@/components/route-stops-timeline";
 import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 // 2026-09-07 피드백("매일 배송 경로, 경유, 배송완료 여부 등 히스토리 파악 할 수 있도록 해야해,
 // 달력으로 표기해서 기간 설정을 하고, 특정일자의 배송 일자를 보면 좋을 것 같아") 대응 화면입니다.
@@ -305,9 +306,9 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
       <div className="grid gap-4 xl:grid-cols-[320px_1fr]">
         <div className="maju-section-card p-3">
           <div className="flex items-center justify-between gap-2 px-1 py-1">
-            <button
+            <Button
               aria-label="이전 달"
-              className="maju-hit-slop grid h-8 w-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-50 hover:text-slate-900"
+              size="icon" variant="ghost"
               onClick={() => {
                 const next = cursor.month === 0 ? { month: 11, year: cursor.year - 1 } : { month: cursor.month - 1, year: cursor.year };
                 setVisibleMonth(next.year, next.month);
@@ -315,14 +316,14 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
               type="button"
             >
               <ChevronLeft className="h-4 w-4" />
-            </button>
+            </Button>
             <p className="flex items-center gap-1.5 text-sm font-black text-slate-950">
               <CalendarDays className="h-4 w-4 text-teal-700" />
               {cursor.year}년 {cursor.month + 1}월
             </p>
-            <button
+            <Button
               aria-label="다음 달"
-              className="maju-hit-slop grid h-8 w-8 place-items-center rounded-md text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30"
+              className="disabled:cursor-not-allowed disabled:opacity-30" size="icon" variant="ghost"
               disabled={!canAdvanceMonth}
               onClick={() => {
                 const next = cursor.month === 11 ? { month: 0, year: cursor.year + 1 } : { month: cursor.month + 1, year: cursor.year };
@@ -331,7 +332,7 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
               type="button"
             >
               <ChevronRight className="h-4 w-4" />
-            </button>
+            </Button>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <div className="rounded-lg bg-teal-50 px-3 py-2">

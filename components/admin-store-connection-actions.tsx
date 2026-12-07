@@ -54,40 +54,40 @@ export function AdminStoreConnectionActions({ companyId, storeAccountId }: { com
   if (state === "off" || state === "loading") return null;
   if (state === "error" || !data) return <p role="alert" className="text-xs font-bold text-rose-700">매장 연결을 불러오지 못했습니다.</p>;
   const closed = data.status === "closed";
-  return <section aria-label="매장 연결 관리" className="space-y-2 rounded-lg border border-violet-200 bg-violet-50/50 p-3">
-    <p className="text-xs font-black text-violet-900">매장 연결 관리 · {closed ? "탈퇴 처리됨" : "운영 중"}</p>
+  return <section aria-label="매장 연결 관리" className="space-y-2 rounded-lg border border-teal-200 bg-teal-50/50 p-3">
+    <p className="text-xs font-black text-teal-900">매장 연결 관리 · {closed ? "탈퇴 처리됨" : "운영 중"}</p>
     {data.members.length ? <ul className="space-y-1">{data.members.map(member => <li className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700" key={member.id}>
       <span>{member.name} · {ROLE[member.role] ?? member.role}{member.status === "invited" ? " (초대 중)" : ""}</span>
       <Button className="min-h-11 text-xs text-rose-700 disabled:opacity-50" size="inline" variant="link" disabled={busy}
         onClick={() => void act({ action: "remove_member", memberId: member.id }, `${member.name}님의 매장 연결을 해제합니다. 계속할까요?`, "연결을 해제했습니다.")} type="button">연결 해제</Button>
     </li>)}</ul> : <p className="text-xs font-semibold text-slate-500">연결된 구성원이 없습니다.</p>}
     <div className="flex flex-wrap gap-2">
-      <button className="min-h-11 rounded-lg border border-violet-700 px-3 text-xs font-black text-violet-900 disabled:opacity-50" disabled={busy}
+      <button className="min-h-11 rounded-lg border border-teal-700 px-3 text-xs font-black text-teal-900 disabled:opacity-50" disabled={busy}
         onClick={() => void act({ action: "add_owner" }, "점주 추가 초대 링크를 만듭니다(30분 유효, 링크가 복사됩니다). 계속할까요?", "초대 링크를 만들어 복사했습니다.")} type="button">점주 추가</button>
       {!closed ? <button className="min-h-11 rounded-lg bg-rose-700 px-3 text-xs font-black text-white disabled:opacity-50" disabled={busy}
         onClick={() => void act({ action: "close" }, "매장을 탈퇴 처리하면 모든 구성원이 해제되고 주문 링크가 회수됩니다(주문 기록은 남습니다). 계속할까요?", "매장 탈퇴 처리했습니다.")} type="button">매장 탈퇴 처리</button> : null}
     </div>
-    {!closed ? <div className="space-y-2 border-t border-violet-200 pt-2">
-      <button className="min-h-11 rounded-lg border border-violet-700 px-3 text-xs font-black text-violet-900" onClick={() => setLinkOpen(open => !open)} type="button">강제 연결{linkOpen ? " 닫기" : ""}</button>
+    {!closed ? <div className="space-y-2 border-t border-teal-200 pt-2">
+      <button className="min-h-11 rounded-lg border border-teal-700 px-3 text-xs font-black text-teal-900" onClick={() => setLinkOpen(open => !open)} type="button">강제 연결{linkOpen ? " 닫기" : ""}</button>
       {linkOpen ? <div className="space-y-2">
         <p className="text-xs font-semibold text-slate-600">이미 카카오로 로그인한 적이 있는 사용자만 연결할 수 있습니다(새 계정은 만들지 않습니다). 이름 일부와 전화 뒤 4자리로 찾으세요.</p>
-        <div className="flex gap-2"><input aria-label="사용자 검색" className="h-11 min-w-0 flex-1 rounded-md border border-violet-200 bg-white px-3 text-sm" onChange={event => setQuery(event.target.value)} placeholder="예: 홍길동 1234" value={query} />
-          <button className="min-h-11 rounded-lg bg-violet-800 px-3 text-xs font-black text-white disabled:opacity-50" disabled={busy || query.trim().length < 2} onClick={() => void search()} type="button">찾기</button></div>
+        <div className="flex gap-2"><input aria-label="사용자 검색" className="h-11 min-w-0 flex-1 rounded-md border border-teal-200 bg-white px-3 text-sm" onChange={event => setQuery(event.target.value)} placeholder="예: 홍길동 1234" value={query} />
+          <button className="min-h-11 rounded-lg bg-teal-800 px-3 text-xs font-black text-white disabled:opacity-50" disabled={busy || query.trim().length < 2} onClick={() => void search()} type="button">찾기</button></div>
         {hits && !hits.length ? <p className="text-xs font-semibold text-slate-500">조건에 맞는 사용자가 없습니다.</p> : null}
         {hits?.length ? <ul className="space-y-1" aria-label="검색 결과">{hits.map(hit => <li key={hit.id}><label className="flex min-h-11 items-center gap-2 text-xs font-semibold text-slate-800">
           <input checked={picked === hit.id} name="link-user" onChange={() => setPicked(hit.id)} type="radio" />{hit.name} · {hit.phoneMasked}{hit.lastLoginAt ? ` · 마지막 로그인 ${new Date(hit.lastLoginAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}` : ""}</label></li>)}</ul> : null}
         <label className="grid gap-1 text-xs font-bold text-slate-700">역할
-          <select className="h-11 rounded-md border border-violet-200 bg-white px-2 text-sm" onChange={event => setRole(event.target.value as "owner" | "manager" | "staff")} value={role}>
+          <select className="h-11 rounded-md border border-teal-200 bg-white px-2 text-sm" onChange={event => setRole(event.target.value as "owner" | "manager" | "staff")} value={role}>
             <option value="owner">점주</option><option value="manager">관리자</option><option value="staff">직원</option></select></label>
         {role === "owner" && data.members.some(member => member.role === "owner") ? <p className="text-xs font-bold text-rose-700">현재 점주가 있습니다. 연결하면 현재 점주는 해제되고 새 점주로 교체됩니다.</p> : null}
         <label className="grid gap-1 text-xs font-bold text-slate-700">연결 사유(필수)
-          <textarea className="min-h-20 rounded-md border border-violet-200 bg-white p-2 text-sm" maxLength={500} onChange={event => setReason(event.target.value)} value={reason} /></label>
-        <button className="min-h-11 rounded-lg bg-violet-900 px-3 text-xs font-black text-white disabled:opacity-50" disabled={busy || !picked || reason.trim().length < 2}
+          <textarea className="min-h-20 rounded-md border border-teal-200 bg-white p-2 text-sm" maxLength={500} onChange={event => setReason(event.target.value)} value={reason} /></label>
+        <button className="min-h-11 rounded-lg bg-teal-900 px-3 text-xs font-black text-white disabled:opacity-50" disabled={busy || !picked || reason.trim().length < 2}
           onClick={() => void act({ action: "link_member", userId: picked, role, reason: reason.trim(), replaceOwner: role === "owner" && data.members.some(member => member.role === "owner") },
             role === "owner" && data.members.some(member => member.role === "owner") ? "현재 점주를 해제하고 선택한 사용자를 점주로 교체합니다. 사유가 기록됩니다. 계속할까요?" : "선택한 사용자를 이 매장에 바로 연결합니다. 사유가 기록됩니다. 계속할까요?", "연결했습니다.")} type="button">연결하기</button>
       </div> : null}
     </div> : null}
-    {invite ? <input aria-label="점주 초대 링크" className="h-11 w-full rounded-md border border-violet-200 bg-white px-3 text-xs font-semibold" onFocus={event => event.currentTarget.select()} readOnly value={invite} /> : null}
+    {invite ? <input aria-label="점주 초대 링크" className="h-11 w-full rounded-md border border-teal-200 bg-white px-3 text-xs font-semibold" onFocus={event => event.currentTarget.select()} readOnly value={invite} /> : null}
     {message ? <p role="status" className="text-xs font-bold text-slate-800">{message}</p> : null}
   </section>;
 }

@@ -14,7 +14,7 @@ import { Chip } from "@/components/ui/chip";
 type Store = { id: string; name: string; grade: string | null; gradeId: string | null; priceCount: number };
 type Grade = { id: string; name: string };
 type Row = { productId: string; name: string; category: string; basePrice: number; storePrice: number | null; since: string | null; until: string | null; planned: { price: number; since: string } | null; source: StorePriceSource };
-const badge: Record<StorePriceSource, string> = { 기본: "bg-slate-100 text-slate-600", 매장: "bg-indigo-100 text-indigo-800", 견적: "border border-indigo-400 text-indigo-800" };
+const badge: Record<StorePriceSource, string> = { 기본: "bg-slate-100 text-slate-600", 매장: "bg-teal-100 text-teal-800", 견적: "border border-teal-400 text-teal-800" };
 
 export function PricingStorePrices({ companyId, userKey, storeGradesEnabled = false }: { companyId: string; userKey: string; storeGradesEnabled?: boolean }) {
   const [stores, setStores] = useState<Store[]>([]);
@@ -119,7 +119,7 @@ export function PricingStorePrices({ companyId, userKey, storeGradesEnabled = fa
   ];
 
   return <div className="space-y-3">
-    <div aria-label="매장" className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2">
+    <div aria-label="매장" className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-2">
       <SearchInput aria-label="매장 찾기" className="w-48" onChange={setQ} placeholder="매장 찾기" size="sm" value={q} />
       <select aria-label="매장 선택" className="h-9 min-w-0 max-w-full flex-1 rounded-md border border-slate-300 bg-white px-2 text-sm font-semibold sm:max-w-md" onChange={(e) => { setStore(stores.find((x) => x.id === e.target.value) ?? null); setMessage(""); setError(""); }} value={store?.id ?? ""}>
         <option value="">{stores.length ? "매장을 고르세요" : "매장이 없습니다"}</option>
@@ -138,7 +138,7 @@ export function PricingStorePrices({ companyId, userKey, storeGradesEnabled = fa
           {grades.length ? <label className="flex items-center gap-1 text-xs font-bold text-slate-600">카탈로그<select aria-label="이 매장 카탈로그" className="h-8 rounded border border-slate-300 px-1.5 text-sm" disabled={busy} onChange={(e) => void changeGrade(e.target.value)} value={store.gradeId ?? ""}><option value="">기본</option>{grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label> : null}
           <Chip aria-pressed={onlyStore} selected={onlyStore} onClick={() => setOnlyStore(!onlyStore)} type="button">이 매장만 다른 가격</Chip></div>
         <div className="hidden lg:block"><CommonDataTable columns={columns} emptyMessage="표시할 상품이 없습니다. 가격 관리에서 판매가를 먼저 정해 주세요." filename={`${store.name}-매장가격.csv`} rowKey={(r) => r.productId} rows={visible} settingsKey={`store-prices:${userKey}`} /></div>
-        <ul className="space-y-2 lg:hidden">{visible.map((r) => <li className="rounded-xl border border-slate-200 bg-white p-3" key={r.productId}>
+        <ul className="space-y-2 lg:hidden">{visible.map((r) => <li className="rounded-lg border border-slate-200 bg-white p-3" key={r.productId}>
           <div className="flex items-start justify-between gap-2"><span className="font-bold">{r.name}</span><span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-bold ${badge[r.source]}`}>{r.source}</span></div>
           <p className="text-xs text-slate-500">{r.category || "미분류"} · 기본 {formatWon(r.basePrice)}{r.storePrice !== null ? ` · 차이 ${formatWon(r.storePrice - r.basePrice)}` : ""}</p>
           {r.source === "견적" ? <p className="mt-2 text-sm font-bold">{formatWon(r.storePrice ?? 0)} <span className="text-xs font-normal text-slate-500">견적 가격 — 거래처 상세에서 종료</span></p>
@@ -157,7 +157,7 @@ export function PricingStorePrices({ companyId, userKey, storeGradesEnabled = fa
             <MoneyInput ariaLabel={`${periodRow.name} 예정가`} className="block h-9 w-full rounded border border-slate-300 px-2 text-right text-sm" onCommit={(next) => setPlannedPrice(next === null ? "" : String(next))} placeholder="예정가(원)" value={plannedPrice === "" ? null : Number(plannedPrice)} />
             <button className="maju-button h-9 text-sm" disabled={busy} onClick={() => { const next = parseStorePriceInput(plannedPrice); if (next === undefined || next === null || !plannedFrom) { setError("예정 가격은 시작일과 0 이상의 숫자(원)를 함께 입력해 주세요."); return; } void save(periodRow, next, null, plannedFrom).then(() => setPeriodRow(null)); }} type="button">예정 가격 저장</button></div>}
       </div> : null}
-      </> : <p className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm font-bold text-slate-500">위에서 매장을 고르세요.</p>}
+      </> : <p className="rounded-lg border border-dashed border-slate-300 p-10 text-center text-sm font-bold text-slate-500">위에서 매장을 고르세요.</p>}
     </div>
   </div>;
 }

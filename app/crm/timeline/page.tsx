@@ -3400,13 +3400,13 @@ function AttachmentPreviewModal({
               <LinkIcon className="h-3.5 w-3.5" />
               새창에서 열기
             </a>
-            <button
-              className="grid h-10 w-10 place-items-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50"
+            <Button
+              size="icon" variant="outline"
               onClick={onClose}
               type="button"
             >
               <X className="h-4 w-4" />
-            </button>
+            </Button>
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-auto bg-slate-100 p-3">
