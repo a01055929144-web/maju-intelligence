@@ -25,6 +25,7 @@ import { flagSummaryLines, matchesExcludedCode, type ExcludedCode } from "../dom
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import { currentPurchaseDelta, purchaseCandidateCounts, sameUnitPurchaseGroups } from "@/domains/pricing/purchase-screen-summary";
 import { autoSelectCurrentPurchaseIds } from "@/domains/pricing/purchase-upload-selection";
+import { buildPurchaseTemplateCsv } from "@/application/pricing/purchase-template";
 import { preparePurchaseImport, matchPurchaseImportLines } from "@/application/pricing/import-purchase-file";
 
 // 11/4: 단가 원값(rawCost)과 부가세 포함 여부를 같이 들고, 저장 매입가(cost)는 항상 부가세 별도 기준입니다.
@@ -997,7 +998,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   }
 
   function exportTemplate() {
-    const csv = ["ERP 코드,품목,규격,단위,매입처,매입가", ...unique.map((product) => [customerErpCode(product.code), product.name, product.spec, product.unit, product.supplierName || "", product.cost].map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))].join("\r\n");
+    const csv = buildPurchaseTemplateCsv();
     const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a"); link.href = url; link.download = "매입가_엑셀_양식.csv"; link.click(); URL.revokeObjectURL(url);
   }
@@ -1058,7 +1059,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         <button className={`min-h-[44px] ${sheet ? "maju-button-primary ring-2 ring-teal-300 ring-offset-1" : "maju-button-secondary"}`} disabled={!sheet || !catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || (!historyOnlyDefaultEnabled || updateCurrentPrices) && unresolvedConflicts > 0} onClick={() => void applyFile()} title={sheet ? "아래 표에서 열 이름을 확인한 뒤 누르세요" : "엑셀을 먼저 올려 주세요"} type="button">{`② 열 정렬${historyOnlyDefaultEnabled ? ` (${updateCurrentPrices ? "현재 매입가 변경" : "이력만 저장"})` : ""}`}</button>
         <button className={`maju-button-primary min-h-[44px] ${!sheet && (selected.length || unmatched.length) && !missingTotal ? "ring-2 ring-teal-300 ring-offset-1" : ""}`} disabled={!catalogReady || busy || Boolean(sheet) || unitRelinkBlockedRows.length > 0 || (!usesDateBatch && missingTotal > 0) || suspectCount > 0 || (!selected.length && !unmatched.length && !importedLines.length)} onClick={() => { if (!importedLines.length) { void save(); return; } setSaveReview(true); requestAnimationFrame(() => document.querySelector('[aria-label="저장 전 적용일 확인"]')?.scrollIntoView({ behavior: "smooth", block: "end" })); }} title={cleanupNeeded ? `가격이 다른 상품 ${cleanupNeeded}개를 먼저 정리해 주세요` : unitRelinkBlockedRows.length ? "단위 변경으로 달라진 상품 연결을 다시 확인해 주세요" : missingTotal && !usesDateBatch ? `단위 빈 칸 ${missingTotal}개를 먼저 채워 주세요` : suspectCount ? `중복 의심 ${suspectCount}개는 줄마다 연결 또는 새 상품 맞음을 골라 주세요` : undefined} aria-label={cleanupNeeded ? `정리 필요 ${cleanupNeeded}개` : usesDateBatch ? `③ 저장 (${saveCount}건)` : undefined} aria-describedby={usesDateBatch ? "purchase-save-counts" : undefined} type="button">{busy ? "저장 중…" : cleanupNeeded ? `정리 필요 ${cleanupNeeded}개` : usesDateBatch ? `③ 저장 · 현재가 후보 ${effectivePriceChangeCount}품목 · 전체 이력 ${importedLines.length}행` : `③ 저장 (${saveCount}건)`}</button>
         {usesDateBatch ? <span className="sr-only" id="purchase-save-counts">현재가 후보 품목 수와 저장할 전체 원본 이력 행 수를 함께 표시합니다.</span> : null}
-        <button className="maju-button-secondary h-9 px-2.5 text-xs" onClick={exportTemplate} type="button">엑셀 양식</button>
+        <button className="maju-button-secondary h-9 px-2.5 text-xs" onClick={exportTemplate} type="button">엑셀 양식</button><span className="text-xs text-slate-500">일자는 YYYY-MM-DD · 수량은 숫자 · 단가는 부가세 별도</span>
       </div>
       <p className="text-xs font-semibold text-slate-500">{sheet ? "② 표 맨 위에서 열마다 항목을 확인하고 '열 정렬'을 누르세요." : missingTotal && !usesDateBatch ? `새 상품 ${missingTotal}개에 단위가 비어 있습니다. 단위를 채운 뒤 저장할 수 있습니다.` : unmatched.length || selected.length ? "③ 확인했으면 저장하세요. 새 상품은 상품관리에 등록되고 매입 이력이 쌓입니다." : "같은 품목은 이름·규격으로 맞춰 새로 만들지 않습니다. 저장한 매입은 '매입 이력' 탭에서 날짜별로 볼 수 있습니다."}</p>
     </header>

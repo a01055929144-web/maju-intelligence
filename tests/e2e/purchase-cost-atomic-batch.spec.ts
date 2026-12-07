@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { summarizePurchaseHistory, type PurchaseHistoryRow } from "../../domains/pricing/purchase-receipt";
 import type { PurchaseDateRow } from "../../domains/pricing/purchase-cost-date";
 import * as XLSX from "xlsx";
+import { buildPurchaseTemplateCsv } from "../../application/pricing/purchase-template";
 
 for (const width of [1280, 390]) test(`atomic purchase cost save and restore remain available after reload at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 });
@@ -1092,4 +1093,18 @@ test("괄호 용량과 이중 대괄호 원문을 확인표에서 잃지 않는�
   await expect(preview.getByRole("cell", { name: "가상 1.2KG*6EA", exact: true })).toBeVisible();
   await expect(preview.getByRole("cell", { name: "14KG", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+for (const width of [1440, 390]) test(`new Excel template uploads to a dated save without touching column mapping at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const { dateWrites } = await purchaseUpload(page);
+  await selectPurchaseCsv(page, `${buildPurchaseTemplateCsv()}
+"ERP-1","합성 상품","1kg","봉","","300","2026-11-04","2"
+`);
+  await expect(page.getByRole("region", { name: "업로드 적용일과 단가 확인" })).toContainText("행별 적용일");
+  await page.getByRole("button", { name: /^② 열 정렬/ }).click();
+  await page.getByRole("button", { name: "③ 저장 (1건)", exact: true }).click();
+  await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  await expect.poll(() => dateWrites.length).toBe(1);
+  expect(dateWrites[0].rows.map(row => [row.priceDate, row.unitPrice, row.quantity])).toEqual([["2026-11-04", 300, 2]]);
 });
