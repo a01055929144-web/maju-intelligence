@@ -69,6 +69,7 @@ import {
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import { buildOutboundItemNotes, buildQuoteDraftRows, buildQuoteShareText, escapeHtml, deleteQuoteDraftFromLocal, quoteDraftId, readQuoteDraft, saveQuoteDraftToLocal, type QuoteSubject } from "@/components/map/quote-draft";
 import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 // M8(45-3h): 견적 창. 열 때만 내려받는다. 워크스페이스를 import하지 않는다.
 /** 업종/메뉴 정보를 바탕으로 견적서 초안을 만드는 공용 드로어입니다. 신규 리드 카드·거래처 카드
  * 어디서나 열 수 있고, 저장은 하지 않고 화면에서 편집 후 엑셀로 내려받는 v1입니다. */
@@ -648,9 +649,9 @@ export function QuoteDrawer({
                     </td>
                     <td className="px-2 py-1.5 text-right font-black text-slate-700">{calculateQuoteLine(row).expectedProfit.toLocaleString()}원</td>
                     <td className="px-2 py-1.5 text-center">
-                      <button aria-label="삭제" className="grid h-8 w-8 place-items-center rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600" onClick={() => removeRow(row.id)} type="button">
+                      <Button aria-label="삭제" className="hover:bg-rose-50 hover:text-rose-600" size="icon" variant="ghost" onClick={() => removeRow(row.id)} type="button">
                         <X className="h-3.5 w-3.5" />
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -670,9 +671,9 @@ export function QuoteDrawer({
                           value={row.item}
                         />
                       </div>
-                      <button aria-label={`${row.item || "품목"} 삭제`} className="mt-5 grid h-8 w-8 shrink-0 place-items-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600" onClick={() => removeRow(row.id)} type="button">
+                      <Button aria-label={`${row.item || "품목"} 삭제`} className="mt-5 hover:bg-rose-50 hover:text-rose-600" size="icon" variant="ghost" onClick={() => removeRow(row.id)} type="button">
                         <X className="h-3.5 w-3.5" />
-                      </button>
+                      </Button>
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <label className="text-xs font-black text-slate-500">
