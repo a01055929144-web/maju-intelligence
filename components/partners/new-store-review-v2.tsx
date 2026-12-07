@@ -7,7 +7,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { elapsedLabel, firstOrderLinesText, matchChips, reviewFilterOf, type FirstOrderSummary, type ReviewFilter } from "../../domains/order/new-store-review";
-import { confirmNewStore } from "./new-store-confirm";
+import { confirmNewStore } from "@/application/partners/new-store-confirm";
 import type { PendingStoreCustomerReview } from "@/lib/business-partner-new-stores";
 import type { ReviewCandidate } from "@/lib/pricing/store-customer-review";
 

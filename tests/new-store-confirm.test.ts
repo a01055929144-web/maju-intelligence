@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { confirmNewStore } from "../components/partners/new-store-confirm";
+import { confirmNewStore } from "../application/partners/new-store-confirm";
 
 const run = async (vehicle: string, failVehicle = false) => {
   const calls: Array<[string, Record<string, unknown>]> = [];
