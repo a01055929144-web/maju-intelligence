@@ -14,6 +14,7 @@ MAJU Intelligence — 식자재 유통 회사를 위한 거래처/리드/영업/
 
 - Next.js 15 (App Router), React, TypeScript
 - Tailwind CSS (`maju-section-card`, `maju-card-header`, `maju-stat-card` 등 자체 디자인 시스템 클래스는 `app/globals.css`에 정의)
+- **디자인 고정 규칙: [`docs/design/DESIGN_SYSTEM.md`](design/DESIGN_SYSTEM.md)** (2026-12-07) — 색·글자·버튼·모서리·로고·표 틀·화면 틀. 이 값 밖의 모양 금지.
 - Supabase (Postgres, RLS, Storage) — REST 호출은 `lib/store.ts` 내부 `supabaseRequest` 헬퍼로 통일
 - Vercel Cron (`vercel.json`에 등록된 두 개: `/api/cron/business-status`, `/api/cron/recommend-refresh`)
 - Toss Payments (정기결제/구독)
