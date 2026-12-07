@@ -30,6 +30,7 @@ it("외식업 확인 대기면 회색 안내, 전화 번호가 없으면 전화 
 it("주문 가능한 단가표가 없으면 전체 상품 버튼, 그것도 없으면 단가표 요청 안내와 전화", () => {
   const all = render(home({ document: null, catalogHref: "/store?view=order#all" }));
   expect(all).toContain("전체 상품으로 주문하기");
+  expect(all).toMatch(/<a [^>]*href="\/store\?view=order#all"/);
   const none = render(home({ document: null, catalogHref: null }));
   expect(none).toContain("단가표를 요청해 주세요");
   expect(none).toContain('href="tel:0200000000"');

@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   if ("error" in auth) return auth.error;
   const items = await listPendingStoreCustomerReviews(auth.scope.companyId);
   // R32 FO-5: 새 화면(NEW_STORE_REVIEW_V2)에서만 첫 주문 요약을 함께 준다. 읽기 실패해도 목록은 그대로.
-  const firstOrders = isFeatureEnabled("NEW_STORE_REVIEW_V2", auth.scope.companyId) ? await readNewStoreFirstOrders(auth.scope.companyId, items).catch(() => ({})) : undefined;
+  const firstOrders = isFeatureEnabled("NEW_STORE_REVIEW_V2", auth.scope.companyId) ? await readNewStoreFirstOrders(auth.scope.companyId, items).catch((error) => { console.error("new-store first orders read failed", error); return {}; }) : undefined;
   return json({ items, ...(firstOrders ? { firstOrders } : {}),
     ...(signupIncompleteReviewEnabled(auth.scope.companyId) ? { signupIncompleteAvailable: true, incompleteSignups: [] } : {}) });
 }
