@@ -50,3 +50,16 @@ export function matchesFirstOrderQuery(line: { name: string; spec: string; brand
   const q = query.trim().toLocaleLowerCase("ko-KR");
   return !q || [line.name, line.spec, line.brand ?? ""].some((value) => value.toLocaleLowerCase("ko-KR").includes(q));
 }
+
+/** 매장 홈 마감 안내 한 줄. 예: "오늘 밤 11시까지 주문하면 내일 도착". */
+export function cutoffLine(input: { deliveryDate: string; policy: DeliveryPolicy; today: string }) {
+  const { deliveryDate, policy, today } = input;
+  const cutoff = new Date(`${deliveryDate}T00:00:00Z`);
+  cutoff.setUTCDate(cutoff.getUTCDate() - policy.cutoffDaysBefore);
+  return `${dayWord(cutoff.toISOString().slice(0, 10), today)} ${cutoffClock(policy.cutoffTime)}까지 주문하면 ${dayWord(deliveryDate, today)} 도착`;
+}
+
+/** 첫 주문 체크리스트의 현재 단계. 이미 주문한 적이 있으면 null(체크리스트를 보이지 않는다). */
+export function firstOrderStage(input: { hasAddress: boolean; hasOrder: boolean }) {
+  return input.hasOrder ? null : input.hasAddress ? "order" as const : "address" as const;
+}
