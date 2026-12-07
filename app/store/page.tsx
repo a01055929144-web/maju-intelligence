@@ -260,7 +260,7 @@ export default async function StorePage({ searchParams }: {
       </> : home}
     </>}
   /> : null;
-  return <><meta name="referrer" content="no-referrer" /><PublicStoreTestBanner /><StoreAppShell stores={stores} selectedStore={selected && memberAccounts.length > 1 ? keyOf(selected) : undefined}
+  return <><meta name="referrer" content="no-referrer" /><PublicStoreTestBanner /><StoreAppShell signedIn={memberAccounts.length > 0} stores={stores} selectedStore={selected && memberAccounts.length > 1 ? keyOf(selected) : undefined}
     mobile={selected && (unifiedMobileShell || mobileShellV2) ? { storeName: selected.customerName } : undefined} mobileShellV2={mobileShellV2}>
     {!memberView && addressAccess && <div className="mx-auto max-w-6xl px-5 pt-5"><a className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-teal-700 bg-white px-4 font-medium text-teal-800 sm:w-auto" href="#store-address-management">배송지 주소 확인·수정</a></div>}
     <StorefrontWorkspace key={costAccess && "companyId" in costAccess ? `${costAccess.companyId}:${costAccess.storeAccountId}` : "public"} costAccess={costAccess} storeLogin={storeLogin} memberView={memberView} portal={<StorePortal accounts={accounts} fixture={directFixture} error={portalError} loginEnabled={directFixture ? true : storeMemberSessionEnabled()} view={view} />} />

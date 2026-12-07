@@ -1,0 +1,19 @@
+import { expect, test } from "@playwright/test";
+
+// ST-1(12/7): 매장 로그아웃 — PC는 사이드바 맨 아래, 휴대폰은 '내 매장' 맨 아래. 누르면 매장 로그인만 풀리고 첫 화면으로.
+for (const width of [1440, 390]) test(`ST-1 매장 로그아웃 (${width}px)`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  let calls = 0;
+  await page.route("**/api/store/logout", route => { calls += 1; return route.fulfill({ json: { ok: true } }); });
+  await page.goto("/store?fixture=s1-single&view=info");
+  const button = page.getByRole("button", { name: "로그아웃", exact: true }).filter({ visible: true });
+  await expect(button).toHaveCount(1);
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(width === 390 ? 44 : 36);
+  if (width === 1440) await expect(page.getByRole("button", { name: "이 브라우저의 모든 MAJU 로그인 해제" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath(`st1-store-logout-${width}.png`), fullPage: true });
+  await button.click();
+  await expect(page).toHaveURL(/\/store$/);
+  expect(calls).toBe(1);
+  await expect(page.getByRole("link", { name: "카카오로 로그인" }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});

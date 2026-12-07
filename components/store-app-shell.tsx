@@ -7,10 +7,14 @@ import { ChevronLeft, Store } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { storeNavigationGroups, storeViewFrom } from "@/lib/store-navigation";
 import { BottomNav, MobileShell } from "@/components/ui/mobile";
+import { StoreLogoutButton } from "@/components/store-logout-button";
+import { LogoutAllLink } from "@/components/logout-all-link";
 
 /** 매장 공통 틀: PC 사이드바와, 허용된 회사의 휴대폰 상단·하단 탭. */
-export function StoreAppShell({ children, mobile, mobileShellV2 = false, stores = [], selectedStore }: {
+export function StoreAppShell({ children, mobile, mobileShellV2 = false, signedIn = false, stores = [], selectedStore }: {
   children: ReactNode;
+  /** 매장 로그인 상태면 사이드바 맨 아래에 로그아웃(ST-1). */
+  signedIn?: boolean;
   stores?: Array<{ key: string; name: string; href: string }>;
   selectedStore?: string;
   mobile?: { storeName: string };
@@ -69,7 +73,8 @@ export function StoreAppShell({ children, mobile, mobileShellV2 = false, stores 
     <div className="maju-app-bg min-h-screen text-slate-950">
       <div className="flex min-h-screen flex-col lg:flex-row">
         <div className="max-sm:hidden lg:contents">
-          <AppSidebar active={active} brand="MAJU" context="매장" groups={[...storeGroup, ...groups]} homeHref={groups[0].items[0].href} storageScope="store" variant="customer" />
+          <AppSidebar active={active} brand="MAJU" context="매장" groups={[...storeGroup, ...groups]} homeHref={groups[0].items[0].href} storageScope="store" variant="customer"
+            renderFooter={signedIn ? (collapsed) => <div className={collapsed ? "flex justify-center" : "flex flex-col items-start gap-2"}><StoreLogoutButton compact={collapsed} sidebar />{collapsed ? null : <LogoutAllLink className="text-white/60 hover:text-white" to="/store" />}</div> : undefined} />
         </div>
         <div className={`flex min-w-0 flex-1 flex-col ${mobileShellV2 ? "sm:[&>div>header]:hidden" : ""}`}>
           {mobile && mobileShellV2 ? <MobileShell backHref={active === "home" ? undefined : homeHref} bottom={<div className="sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>} title={<span className="block min-w-0"><span className="block truncate">{title}</span><span className="block truncate text-xs font-normal text-slate-600">{mobile.storeName}</span></span>}>
