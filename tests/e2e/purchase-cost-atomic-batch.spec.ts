@@ -216,6 +216,42 @@ test("반품 행만으로 빈 상품 저장 요청을 보내지 않고 원본 �
   expect(registration.imports).toBe(0);
 });
 
+test("미연결 반품을 보류하고 정상 행을 저장한 뒤 기존 상품에 연결해 한 행만 저장한다", async ({ page }) => {
+  const { dateWrites, registration } = await purchaseUpload(page, { newProducts: true });
+  await selectPurchaseCsv(page, [
+    "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세",
+    "ERP-1,합성 상품,1kg,봉,합성 매입처,2026-11-07,100,2,0",
+    "RETURN-1,미연결 반품,1kg,봉,합성 매입처,2026-11-07,150,-48,0",
+  ].join("\n"));
+  await page.getByRole("button", { name: /^② 열 정렬/ }).click();
+  await page.getByRole("button", { name: /^③ 저장/ }).click();
+  const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
+  await review.getByRole("button", { name: "이 행 보류하고 나머지 저장", exact: true }).click();
+  await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+
+  await expect.poll(() => dateWrites.length).toBe(1);
+  expect(dateWrites[0].rows.map(row => row.selectedSourceRowNumber)).toEqual([2]);
+  expect(registration).toEqual({ imports: 1, standards: 1 });
+  await expect(page.getByRole("status").filter({ hasText: "미연결 반품 1행은 기록·가격에 반영하지 않고" })).toBeVisible();
+  const deferredName = page.locator('[data-unmatched-row-id="3"] input[data-unmatched-name]');
+  await expect(deferredName).toHaveValue("미연결 반품");
+
+  await page.getByRole("button", { name: /^③ 저장/ }).click();
+  await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "보류한 반품 행만 남았습니다" })).toBeVisible();
+  expect(dateWrites).toHaveLength(1);
+
+  await deferredName.fill("합성 상품");
+  await page.getByRole("button", { name: "이 상품으로 연결", exact: true }).click();
+  await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+
+  await expect.poll(() => dateWrites.length).toBe(2);
+  expect(dateWrites[1].rows).toHaveLength(1);
+  expect(dateWrites[1].rows[0]).toMatchObject({ selectedSourceRowNumber: 3, priceSelected: false, priceHeld: true, rawValues: expect.arrayContaining(["미연결 반품", "-48"]) });
+  expect(dateWrites[1].rows[0]).not.toHaveProperty("quantity");
+  expect(registration).toEqual({ imports: 1, standards: 1 });
+});
+
 async function confirmPurchasePriceJumps(page: Page) {
   const confirmations = page.getByRole("region", { name: "급변 매입가 확인", exact: true }).getByRole("button", { name: "맞음", exact: true });
   while (await confirmations.count()) await confirmations.first().click();
