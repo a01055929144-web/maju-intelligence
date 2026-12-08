@@ -1,5 +1,6 @@
 "use client";
 
+import { CardButton } from "@/components/ui/card-button";
 import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Building2, Check, CheckCircle2, ClipboardList, Copy, Eye, EyeOff, FileSpreadsheet, KeyRound, LayoutDashboard, MapPin, Plus, ReceiptText, RefreshCw, Save, Send, Smartphone, Trash2, UploadCloud, UserPlus, Users } from "lucide-react";
@@ -641,10 +642,8 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
             <div key={company.id}>
             {company.companyKind === "internal" && index === 0 ? <p className="mb-1 text-xs font-black text-slate-500">본사</p> : null}
             {company.companyKind !== "internal" && pagedCompanies[index - 1]?.companyKind === "internal" ? <p className="mb-1 mt-3 text-xs font-black text-slate-500">고객사·파일럿</p> : null}
-            <button
-              className={`w-full rounded-lg border p-4 text-left transition ${
-                selectedId === company.id ? "border-primary bg-primary/5" : "border-slate-200 bg-white hover:bg-slate-50"
-              }`}
+            <CardButton
+              aria-pressed={selectedId === company.id} className="p-4"
               type="button"
               onClick={() => selectCompany(company)}
             >
@@ -693,7 +692,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
               <div className="mt-3">
                 <ReadinessMeter readiness={getCompanyReadiness(company)} compact />
               </div>
-            </button>
+            </CardButton>
             </div>
           ))}
           {!filteredCompanies.length ? (

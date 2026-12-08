@@ -1,5 +1,6 @@
 "use client";
 
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { useEffect, useMemo, useState } from "react";
 import { BASKET_INDUSTRIES, type IndustryBasketInput } from "@/domains/pricing/industry-basket";
 import { SearchInput } from "@/components/ui/search-input";
@@ -54,7 +55,7 @@ export function IndustryBasketSettings() {
       <label className="flex min-h-11 items-center gap-2 text-sm"><input checked={row.isCore} onChange={(event) => patch(row.productCatalogId, { isCore: event.target.checked })} type="checkbox" />핵심</label>
       <button className="min-h-11 text-sm font-semibold text-rose-600" onClick={() => setAllRows((current) => current.filter((item) => !(item.industry === industry && item.productCatalogId === row.productCatalogId)))} type="button">빼기</button>
     </div>; })}</div> : <EmptyState bare message="이 업종에 담긴 기본 품목이 없습니다." description="아래에서 품목을 검색해 추가해 주세요." />}
-    <div className="space-y-2 border-t pt-4"><SearchInput aria-label="추가할 품목 검색" onChange={setQuery} placeholder="품목명·코드 검색" value={query} />{query && <div className="max-h-56 overflow-y-auto rounded-md border">{candidates.length ? candidates.map((product) => <button className="flex min-h-11 w-full items-center justify-between border-b px-3 text-left text-sm last:border-0" key={product.id} onClick={() => add(product)} type="button"><span className="truncate">{product.name}</span><span className="ml-3 shrink-0 text-teal-700">추가</span></button>) : <p className="p-3 text-sm text-slate-500">검색 결과가 없습니다.</p>}</div>}</div>
+    <div className="space-y-2 border-t pt-4"><SearchInput aria-label="추가할 품목 검색" onChange={setQuery} placeholder="품목명·코드 검색" value={query} />{query && <div className="max-h-56 overflow-y-auto rounded-md border">{candidates.length ? candidates.map((product) => <ListRowButton className="justify-between rounded-none border-b last:border-0" key={product.id} onClick={() => add(product)} type="button"><span className="truncate">{product.name}</span><span className="ml-3 shrink-0 text-teal-700">추가</span></ListRowButton>) : <p className="p-3 text-sm text-slate-500">검색 결과가 없습니다.</p>}</div>}</div>
     {message && <p className="text-sm" role="status">{message}</p>}
     <div className="flex justify-end"><Button onClick={() => void save()}>이 업종 저장</Button></div>
   </section>;

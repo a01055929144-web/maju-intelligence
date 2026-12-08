@@ -1,4 +1,5 @@
 "use client";
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { formatWon } from "@/domains/shared/money";
 import { MoneyInput } from "@/components/money-input";
 import { SearchInput } from "@/components/ui/search-input";
@@ -299,7 +300,7 @@ export function ProductCatalogAdmin({
         </div>
         {sideTab === "maju-category" ? <p className="border-b bg-slate-50 px-3 py-2 text-xs font-semibold leading-5 text-slate-600">CategoryMatch 연결 전 상품은 미연결로 모아 봅니다. 연결 편집은 SQL 승인 후 제공합니다.</p> : null}
         <div className="max-h-[70vh] overflow-y-auto p-2">
-          {sideFilter ? <button className="mb-1 w-full rounded-lg px-3 py-1.5 text-left text-xs font-bold text-teal-700 hover:bg-teal-50" onClick={() => setSideFilter("")} type="button">← 전체 보기</button> : null}
+          {sideFilter ? <ListRowButton className="mb-1 text-xs font-bold text-teal-700" onClick={() => setSideFilter("")} type="button">← 전체 보기</ListRowButton> : null}
           {sideVisible.map((item) => {
             const label = sideTab === "category" && item.name !== "미분류" ? splitCategory(item.name).slice(-1)[0] : item.name;
             const hasChildren = sideTab === "category" && sideItems.some((x) => x.depth === item.depth + 1 && x.name.startsWith(item.name + " > "));

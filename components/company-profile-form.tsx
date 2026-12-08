@@ -1,5 +1,7 @@
 "use client";
 
+import { TabButton } from "@/components/ui/tab-button";
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { RegionPicker } from "@/components/region-picker";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -231,16 +233,15 @@ export function CompanyProfileForm({ companyId, initialTab = "basic", orderConte
 
       <div className="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 pt-2" role="tablist">
         {sections.map((section) => (
-          <button
-            aria-selected={section.id === current?.id}
-            className={`h-9 shrink-0 rounded-t-md px-3 text-xs font-black ${section.id === current?.id ? "border-b-2 border-teal-700 text-teal-800" : "text-slate-500 hover:text-slate-800"}`}
+          <TabButton
+            selected={section.id === current?.id}
             key={section.id}
             onClick={() => setTab(section.id)}
             role="tab"
             type="button"
           >
             {section.title}
-          </button>
+          </TabButton>
         ))}
       </div>
 
@@ -302,10 +303,10 @@ function AddressSearchInput({ onPick, placeholder, readOnly, value }: { onPick: 
       {results.length ? (
         <div className="mt-1 divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200">
           {results.map((result, index) => (
-            <button className="block w-full px-3 py-2 text-left text-xs hover:bg-teal-50" key={`${result.address}-${index}`} onClick={() => { onPick(result, result.address); setResults([]); setMessage("선택했습니다. 저장을 눌러 주세요."); }} type="button">
+            <ListRowButton className="block rounded-none text-xs" key={`${result.address}-${index}`} onClick={() => { onPick(result, result.address); setResults([]); setMessage("선택했습니다. 저장을 눌러 주세요."); }} type="button">
               <span className="font-bold text-slate-900">{result.address}</span>
               {result.postalCode ? <span className="ml-1 text-slate-500">({result.postalCode})</span> : null}
-            </button>
+            </ListRowButton>
           ))}
         </div>
       ) : null}

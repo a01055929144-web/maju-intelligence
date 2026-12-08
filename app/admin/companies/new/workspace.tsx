@@ -1,5 +1,6 @@
 "use client";
 
+import { CardButton } from "@/components/ui/card-button";
 import Link from "next/link";
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, FileText, Save } from "lucide-react";
@@ -136,7 +137,7 @@ export function CompanyOnboardingWorkspace({ accountCreationEnabled }: { account
       </div>
 
       <ol className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        {STEPS.map((label, index) => <li key={label}><button className={`h-full w-full rounded-lg border p-3 text-left text-sm font-black ${step === index ? "border-teal-500 bg-teal-50 text-teal-950" : "bg-white text-slate-600"}`} onClick={() => setStep(index)} type="button"><span className="mr-2 text-xs">{index + 1}</span>{label}</button></li>)}
+        {STEPS.map((label, index) => <li key={label}><CardButton aria-current={step === index ? "step" : undefined} aria-pressed={step === index} className="h-full text-sm font-black text-slate-600 aria-pressed:text-teal-950" onClick={() => setStep(index)} type="button"><span className="mr-2 text-xs">{index + 1}</span>{label}</CardButton></li>)}
       </ol>
 
       {!accountCreationEnabled ? <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-950">로그인 연동은 기본 OFF입니다. 지금은 민감정보를 제외한 등록안을 임시 저장하고 검토할 수 있으며, 대표 승인 후 플래그를 켜야 고객사 계정이 생성됩니다.</p> : null}

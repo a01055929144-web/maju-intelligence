@@ -1,4 +1,5 @@
 "use client";
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { StoreAreaRangeFilter, readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
 import { formatStoreArea, formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 import { StoreSignupBadge, useStoreSignupStatus } from "@/components/store-signup-badge";
@@ -1847,13 +1848,13 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       {leadQualityMode === "permit" ? <div className="maju-section-card">
         {/* 2026-09-01 피드백: "리드 공급원은 굳이 안보여줘도돼" — 항상 보이던 리드 공급원 카드를
             이 접힌 상세 섹션 안으로 옮겨, 기본 화면에서는 숨기고 필요할 때만 펼쳐 보게 합니다. */}
-        <button className="flex w-full items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 text-left" onClick={() => setUploadOpen((value) => !value)} type="button">
+        <ListRowButton className="justify-between rounded-none border-b border-slate-200 px-4 py-3" onClick={() => setUploadOpen((value) => !value)} type="button">
           <span className="flex items-center gap-2">
             <Upload className="h-4 w-4 text-slate-400" />
             <span className="text-sm font-black text-slate-950">리드 공급원·파일 업로드 상세</span>
           </span>
           <ChevronDown className={`h-4 w-4 text-slate-400 transition ${uploadOpen ? "rotate-180" : ""}`} />
-        </button>
+        </ListRowButton>
         {uploadOpen ? (
           <div className="space-y-3 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2029,7 +2030,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       </div> : null}
 
       <div className="maju-section-card">
-        <button className="flex w-full items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 text-left" onClick={() => setNearbyOpen((value) => !value)} type="button">
+        <ListRowButton className="justify-between rounded-none border-b border-slate-200 px-4 py-3" onClick={() => setNearbyOpen((value) => !value)} type="button">
           <span className="flex items-center gap-2">
             <Crosshair className="h-4 w-4 text-teal-600" />
             <span className="text-sm font-black text-slate-950">거래처 권역에서 후보 찾기</span>
@@ -2038,7 +2039,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             </span>
           </span>
           <ChevronDown className={`h-4 w-4 text-slate-400 transition ${nearbyOpen ? "rotate-180" : ""}`} />
-        </button>
+        </ListRowButton>
         {nearbyOpen ? (
           <div className="space-y-3 p-3">
             <p className="text-xs font-semibold leading-5 text-slate-500">

@@ -1,5 +1,6 @@
 "use client";
 
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Link2 } from "lucide-react";
@@ -156,8 +157,8 @@ export function SalesTransactionMatcher({
                     <ErrorState bare message={customerLoadError} />
                   ) : filteredCustomers.length ? (
                     filteredCustomers.map((customer) => (
-                      <button
-                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs font-bold text-slate-700 hover:bg-teal-50 disabled:opacity-50"
+                      <ListRowButton
+                        className="justify-between gap-2 px-2 text-xs font-bold text-slate-700 disabled:opacity-50"
                         disabled={submittingKey === group.customerKey}
                         key={customer.id}
                         onClick={() => void submitMatch(group.customerKey, customer.id, customer.customerName)}
@@ -168,7 +169,7 @@ export function SalesTransactionMatcher({
                           <span className="mt-0.5 block truncate font-medium text-slate-400">{customer.address || customer.region || "주소 미등록"}</span>
                         </span>
                         {submittingKey === group.customerKey ? <span className="shrink-0 text-teal-600">연결 중…</span> : null}
-                      </button>
+                      </ListRowButton>
                     ))
                   ) : (
                     <EmptyState bare description="상호 일부나 주소로 다시 검색하세요." message="일치하는 거래처가 없습니다." />
