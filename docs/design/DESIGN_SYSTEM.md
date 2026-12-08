@@ -103,6 +103,23 @@
 - **탭 버튼**(12/8 대표 결정): 탭 줄 전체는 `Tabs`, 화면이 탭을 직접 배치할 때는 `components/ui/tab-button.tsx`의 `TabButton` 한 개씩. `variant` 3가지만 — `underline`(화면·섹션 탭, 휴대폰 44·PC 40px) · `segment`(회색 틀 `tabSegmentGroupClass` 안의 2~4칸 보기 전환, 휴대폰 44·PC 36px) · `chip`(칩 모양 탭). 켜짐은 `selected`(`role="tab"`이면 `aria-selected`). 화면 안에서 `border-b-2` 탭·흰 칸 전환을 직접 만들지 않는다.
 - 버튼 줄 순서: 오른쪽 끝이 주 버튼. 드물게 쓰는 동작은 `더보기 ▾`(`DropdownMenu`)로.
 
+### 3-1. 휴대폰(기사·직원) 화면 부품 (12/8 대표 결정)
+
+기사·직원 휴대폰 화면(`MobileShell`·`EmployeeMobileShell`, 어두운/밝은 테마)은 PC 공용 Button 대신 `components/ui/mobile/mobile-button.tsx`만 쓴다. 색은 테마 변수(`--mobile-*`)가 정하므로 화면 안에서 색·높이를 직접 쓰지 않는다.
+
+| 부품 | 쓰는 곳 | 모양 |
+| --- | --- | --- |
+| `MobileButton variant="primary"` | 화면의 주 동작(배송 완료·저장) | 테마 강조색 채움 |
+| `variant="secondary"` | 보조 동작(사진 추가·다시 보기) | 옅은 강조색 + 테두리 |
+| `variant="ghost"` | 글자만(닫기·더보기) | 바탕 없음 |
+| `variant="danger"` | 취소·실패 처리·삭제 | 빨강 테두리·글자(채움 아님) |
+| 크기 `sm` 44 · `md` 48(기본) · `lg` 56 · `xl` 64 | 실제 px(손가락 기준) | |
+| `MobileChip` | 사유·필터·빠른 선택 | 동그란 모양, 44px, 켜짐 `selected` |
+| `MobileCardButton` | 정류장·매장·선택지 카드/줄 | 최소 56px, 골라짐 `selected`(강조색 테두리) |
+
+파일 고르기처럼 label·링크로 그려야 하면 `mobileButtonClass({ variant, size })`. 매장(점주) 휴대폰 화면도 같은 방식으로 다음에 정리한다(대표 예고).
+
+
 ## 4. 모서리·간격·그림자
 
 | 항목 | 값 |
