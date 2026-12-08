@@ -1,5 +1,7 @@
 "use client";
 
+import { CardButton } from "@/components/ui/card-button";
+import { ListRowButton } from "@/components/ui/list-row-button";
 import Link from "next/link";
 import { type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Banknote, Building2, CheckCircle2, ChevronLeft, ChevronRight, Eye, FileText, LinkIcon, MapPin, PackageCheck, PanelLeftClose, PanelLeftOpen, Pencil, Phone, Plus, RefreshCw, Route, Save, Search, Store, X } from "lucide-react";
@@ -1409,9 +1411,9 @@ export default function CrmTimelinePage() {
           */}
           <div className="space-y-3 border-t border-slate-200/80 bg-slate-50/50 p-3">
             {listCollapsed ? (
-              <button
+              <ListRowButton
                 aria-label="거래처 검색·목록 펼치기"
-                className="flex w-full items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-slate-300 hover:bg-slate-50"
+                bordered
                 onClick={() => setListCollapsed(false)}
                 type="button"
               >
@@ -1422,7 +1424,7 @@ export default function CrmTimelinePage() {
                     {selectedCustomer.customerName} 선택됨 · {filteredCustomers.length}/{customers.length}곳
                   </span>
                 </span>
-              </button>
+              </ListRowButton>
             ) : (
             <aside className="overflow-hidden rounded-lg border border-slate-200 bg-white">
               <ErpPartnerDirectoryToolbar
@@ -2042,8 +2044,8 @@ export default function CrmTimelinePage() {
                       {addressResults.length ? (
                         <div className="mt-3 max-h-56 space-y-2 overflow-auto">
                           {addressResults.map((result) => (
-                            <button
-                              className="maju-filter-box w-full bg-white p-3 text-left hover:border-teal-300 hover:bg-teal-50"
+                            <CardButton
+                              
                               key={`${result.address}-${result.longitude}-${result.latitude}`}
                               onClick={() => selectAddress(result)}
                               type="button"
@@ -2053,7 +2055,7 @@ export default function CrmTimelinePage() {
                               <span className="mt-1 block text-xs font-black text-teal-700">
                                 {result.region || "지역 자동 추출"} {result.postalCode ? `· 우편번호 ${result.postalCode}` : ""}
                               </span>
-                            </button>
+                            </CardButton>
                           ))}
                         </div>
                       ) : null}
@@ -2811,8 +2813,8 @@ function FieldRecordTracePanel({
         {items.map((item) => {
           const Icon = item.icon;
           return (
-            <button
-              className="rounded-md border border-slate-200 bg-white p-3 text-left transition hover:border-teal-200 hover:bg-teal-50"
+            <CardButton
+              className="rounded-md"
               key={item.label}
               onClick={item.action}
               type="button"
@@ -2825,7 +2827,7 @@ function FieldRecordTracePanel({
               </div>
               <p className="mt-2 text-sm font-black text-slate-900">{item.label}</p>
               <p className="mt-1 truncate text-xs font-bold text-slate-500">{item.helper}</p>
-            </button>
+            </CardButton>
           );
         })}
       </div>

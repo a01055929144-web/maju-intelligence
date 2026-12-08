@@ -1,5 +1,6 @@
 "use client";
 
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { formatPhoneNumberInput } from "@/lib/phone";
 import { kstToday } from "@/domains/shared/kst-date";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -1715,8 +1716,8 @@ function Onboarding({
                               <p className="px-3 py-2 text-xs font-bold text-slate-400">검색 중...</p>
                             ) : businessNameResults.length ? (
                               businessNameResults.map((result) => (
-                                <button
-                                  className="block w-full border-b border-slate-100 px-3 py-2 text-left last:border-b-0 hover:bg-teal-50"
+                                <ListRowButton
+                                  className="block rounded-none border-b border-slate-100 last:border-b-0"
                                   key={`${result.name}-${result.address}`}
                                   onClick={() => selectBusinessName(result)}
                                   onMouseDown={(event) => event.preventDefault()}
@@ -1724,7 +1725,7 @@ function Onboarding({
                                 >
                                   <span className="block text-sm font-black text-slate-950">{result.name}</span>
                                   <span className="mt-0.5 block text-xs font-bold text-slate-500">{result.roadAddress || result.address || "주소 정보 없음"}</span>
-                                </button>
+                                </ListRowButton>
                               ))
                             ) : (
                               <p className="px-3 py-2 text-xs font-bold text-slate-400">{businessNameSearchMessage || "일치하는 매장을 찾지 못했습니다."}</p>

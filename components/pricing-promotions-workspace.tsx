@@ -1,4 +1,5 @@
 "use client";
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { Notice } from "@/components/ui/notice";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { documentRequest } from "@/lib/pricing/document-client";
@@ -289,7 +290,7 @@ function PromotionDrawer({ audienceEnabled, companyId, initialAudience, kind, on
         {aud !== "all" ? <div className="space-y-2">
           {more ? <label className="flex items-center gap-2 text-sm"><input checked={aud === "except"} onChange={(e) => setAud(e.target.checked ? "except" : "only")} type="checkbox" />고른 대상은 제외하고 나머지에 노출</label> : null}
           <SearchInput aria-label="매장 찾기" onChange={(value) => void searchStores(value)} placeholder="매장 이름 검색" value={storeQuery} />
-          {found.length ? <ul className="max-h-32 divide-y overflow-y-auto rounded border text-sm">{found.map((c) => <li key={c.id}><button className="min-h-[36px] w-full px-2 text-left hover:bg-slate-50 disabled:text-slate-400" disabled={customers.some((x) => x.id === c.id)} onClick={() => setCustomers([...customers, c])} type="button">{c.name}</button></li>)}</ul> : null}
+          {found.length ? <ul className="max-h-32 divide-y overflow-y-auto rounded border text-sm">{found.map((c) => <li key={c.id}><ListRowButton className="px-2 disabled:text-slate-400" disabled={customers.some((x) => x.id === c.id)} onClick={() => setCustomers([...customers, c])} type="button">{c.name}</ListRowButton></li>)}</ul> : null}
           <div className="flex flex-wrap gap-1.5">{customers.map((c) => <button aria-label={`${c.name} 빼기`} className="min-h-[32px] rounded-full border border-teal-700 px-2 text-xs font-bold text-teal-800" key={c.id} onClick={() => setCustomers(customers.filter((x) => x.id !== c.id))} type="button">{c.name} ✕</button>)}</div>
           {more && templates.length ? <div aria-label="카탈로그" className="flex flex-wrap gap-1.5" role="group">{templates.map((t) => <Chip aria-pressed={templateIds.includes(t.id)} selected={templateIds.includes(t.id)} key={t.id} onClick={() => setTemplateIds(templateIds.includes(t.id) ? templateIds.filter((x) => x !== t.id) : [...templateIds, t.id])} type="button">카탈로그 {t.name}</Chip>)}</div> : null}
           {more && grades.length ? <div aria-label="매장 등급" className="flex flex-wrap gap-1.5" role="group">{grades.map((t) => <Chip aria-pressed={gradeIds.includes(t.id)} selected={gradeIds.includes(t.id)} key={t.id} onClick={() => setGradeIds(gradeIds.includes(t.id) ? gradeIds.filter((x) => x !== t.id) : [...gradeIds, t.id])} type="button">등급 {t.name}</Chip>)}</div> : null}

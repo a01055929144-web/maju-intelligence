@@ -1,5 +1,6 @@
 "use client";
 
+import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { RouteStopsTimeline } from "@/components/route-stops-timeline";
 import { DeliveryRouteImportPanel } from "@/components/delivery-route-import-panel";
 import { useEffect, useState } from "react";
@@ -516,8 +517,8 @@ export function TodayCourseView({
                 <p className="mt-1 text-xs font-bold text-slate-500">전체 위치 확인용 · 경유 계산은 차량 선택 후 진행</p>
               </CardButton>
               {vehicles.map((vehicle) => (
-                <button
-                  className={`w-full rounded-md border p-3 text-left transition ${selectedVehicleId === vehicle.id ? "border-emerald-300 bg-emerald-50" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                <CardButton
+                  aria-pressed={selectedVehicleId === vehicle.id} className="rounded-md"
                   key={vehicle.id}
                   onClick={() => onSelectVehicle(vehicle.id)}
                   type="button"
@@ -527,7 +528,7 @@ export function TodayCourseView({
                     <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">{vehicle.stops.length}곳</span>
                   </div>
                   <p className="mt-1 text-xs font-bold text-slate-500">{[vehicle.driver, vehicle.area].filter(Boolean).join(" · ")}</p>
-                </button>
+                </CardButton>
               ))}
             </div>
           </>
@@ -594,25 +595,21 @@ export function TodayCourseView({
                 <PanelLeftClose className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex gap-1.5 border-b border-slate-200/80 bg-slate-50/60 p-2">
-              <button
-                className={`h-9 flex-1 rounded-md text-xs font-semibold transition ${
-                  routeRightPanelTab === "list" ? "bg-white text-slate-950 shadow-sm ring-1 ring-inset ring-slate-200" : "text-slate-500 hover:text-slate-700"
-                }`}
+            <div className="border-b border-slate-200/80 bg-slate-50/60 p-2"><div aria-label="오른쪽 패널 보기" className={tabSegmentGroupClass} role="tablist">
+              <TabButton
+                className="text-xs" selected={routeRightPanelTab === "list"} variant="segment"
                 onClick={() => setRouteRightPanelTab("list")}
                 type="button"
               >
                 거래처 · 경유 {selectedRouteStoresAll.length}곳
-              </button>
-              <button
-                className={`h-9 flex-1 rounded-md text-xs font-semibold transition ${
-                  routeRightPanelTab === "summary" ? "bg-white text-slate-950 shadow-sm ring-1 ring-inset ring-slate-200" : "text-slate-500 hover:text-slate-700"
-                }`}
+              </TabButton>
+              <TabButton
+                className="text-xs" selected={routeRightPanelTab === "summary"} variant="segment"
                 onClick={() => setRouteRightPanelTab("summary")}
                 type="button"
               >
                 요약 · 티맵 계산
-              </button>
+              </TabButton></div>
             </div>
             {isVehicleScoped ? (
               <div className="grid grid-cols-3 gap-1.5 border-b border-slate-200/80 bg-white p-2">

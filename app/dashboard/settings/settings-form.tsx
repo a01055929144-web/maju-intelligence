@@ -1,5 +1,6 @@
 "use client";
 
+import { ListRowButton } from "@/components/ui/list-row-button";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -290,8 +291,8 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
               {addressResults.length ? (
                 <div className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white">
                   {addressResults.map((result, index) => (
-                    <button
-                      className="block w-full px-3 py-2.5 text-left transition hover:bg-teal-50"
+                    <ListRowButton
+                      className="block rounded-none"
                       key={`${result.address}-${index}`}
                       onClick={() => {
                         updateSection("company", { originAddress: result.address, originLat: result.latitude, originLng: result.longitude });
@@ -303,7 +304,7 @@ export function CompanySettingsForm({ hideAside = false, initial, sections, show
                       <span className="block text-sm font-bold text-slate-900">{result.address}</span>
                       {result.jibunAddress && result.jibunAddress !== result.address ? <span className="mt-0.5 block text-xs font-semibold text-slate-500">지번 {result.jibunAddress}</span> : null}
                       {result.buildingName || result.postalCode ? <span className="mt-0.5 block text-xs font-semibold text-slate-400">{[result.buildingName, result.postalCode && `우편번호 ${result.postalCode}`].filter(Boolean).join(" · ")}</span> : null}
-                    </button>
+                    </ListRowButton>
                   ))}
                 </div>
               ) : null}
