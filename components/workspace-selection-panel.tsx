@@ -1,14 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Building2, Loader2, UserRound } from "lucide-react";
+import { ArrowRight, Briefcase, Building2, Crown, Loader2, LogOut, ShieldCheck, Truck, UserRound, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { CORE_HOME_HREF } from "@/lib/feature-modules";
 import type { CustomerWorkspaceSummary } from "@/lib/store";
-import { normalizeWorkspaceRole, workspaceRoleLabels, workspaceTypeLabels } from "@/lib/workspace";
+import { normalizeWorkspaceRole, workspaceRoleLabels, type WorkspaceRole } from "@/lib/workspace";
+
+// 12/8: 역할은 아이콘 + 한 단어로(글 줄이기).
+const roleIcons: Record<WorkspaceRole, LucideIcon> = { owner: Crown, manager: ShieldCheck, sales: Briefcase, driver: Truck, member: UserRound, temporary: UserRound };
+const roleShort: Partial<Record<WorkspaceRole, string>> = { owner: "대표" };
 
 type WorkspaceSelectionPanelProps = {
   currentCompanyId?: string;
@@ -112,32 +116,27 @@ export function WorkspaceSelectionPanel({ currentCompanyId, workspaces }: Worksp
                     <p className="truncate text-sm font-black text-slate-950">{workspace.companyName}</p>
                     {isCurrent ? <Badge className="bg-primary text-primary-foreground">현재</Badge> : null}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-500">
-                    <span>{workspaceTypeLabels[workspace.workspaceType]}</span>
-                    <span className="text-slate-300">/</span>
-                    <span>{workspaceRoleLabels[normalizeWorkspaceRole(workspace.role)]}</span>
-                  </div>
+                  {(() => {
+                    const role = normalizeWorkspaceRole(workspace.role);
+                    const RoleIcon = roleIcons[role] ?? UserRound;
+                    return <p className="mt-1 flex items-center gap-1 text-xs font-bold text-slate-500" title={workspaceRoleLabels[role]}>
+                      <RoleIcon aria-hidden className="h-3.5 w-3.5" />{roleShort[role] ?? workspaceRoleLabels[role]}
+                    </p>;
+                  })()}
                 </div>
               </div>
-              <div className="flex items-center gap-2 sm:flex-col sm:items-stretch">
+              <div className="flex items-center gap-2">
                 {/* 12/8: 로그인 직후 현재 회사가 이미 정해져 있어 버튼이 막히면 들어갈 길이 없었다 → 바로 대시보드로. */}
-                {isCurrent ? <a aria-disabled={busy || undefined} className={buttonClass({ size: "sm", className: `min-h-11 w-full sm:min-h-9 sm:w-auto ${busy ? "pointer-events-none opacity-50" : ""}` })} href={CORE_HOME_HREF}>
-                  이 작업공간으로 계속<ArrowRight className="h-4 w-4" />
-                </a> : <Button className="min-h-11 w-full sm:min-h-9 sm:w-auto" disabled={busy} onClick={() => selectWorkspace(workspace.companyId)} size="sm">
+                {isCurrent ? <a aria-disabled={busy || undefined} className={buttonClass({ size: "sm", className: `min-h-11 flex-1 sm:min-h-9 sm:flex-none ${busy ? "pointer-events-none opacity-50" : ""}` })} href={CORE_HOME_HREF}>
+                  계속<ArrowRight className="h-4 w-4" />
+                </a> : <Button className="min-h-11 flex-1 sm:min-h-9 sm:flex-none" disabled={busy} onClick={() => selectWorkspace(workspace.companyId)} size="sm">
                   {pendingCompanyId === workspace.companyId ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {pendingCompanyId === workspace.companyId ? "전환하는 중" : "이 작업공간 열기"}
+                  {pendingCompanyId === workspace.companyId ? "여는 중" : "열기"}
                   {pendingCompanyId !== workspace.companyId ? <ArrowRight className="h-4 w-4" /> : null}
                 </Button>}
-                <button
-                  className="min-h-11 rounded-md px-3 text-xs font-bold text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
-                  disabled={busy}
-                  onClick={() => leaveWorkspace(workspace)}
-                  type="button"
-                >
-                  {leavingCompanyId === workspace.companyId ? (
-                    <span className="inline-flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" />나가는 중</span>
-                  ) : "나가기"}
-                </button>
+                <Button aria-label={`${workspace.companyName} 나가기`} className="shrink-0 text-slate-400 hover:bg-rose-50 hover:text-rose-600" disabled={busy} onClick={() => leaveWorkspace(workspace)} size="icon" title="나가기" type="button" variant="ghost">
+                  {leavingCompanyId === workspace.companyId ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <LogOut aria-hidden className="h-4 w-4" />}
+                </Button>
               </div>
             </div>
           );
