@@ -2646,13 +2646,13 @@ function CleanupWorkStatus({
           </p>
           <p className="mt-1 text-xs font-bold text-teal-700">필터와 선택 거래처가 URL에 반영되어 새로고침해도 같은 작업 위치로 열립니다.</p>
         </div>
-        <button
-          className="inline-flex h-8 w-fit items-center justify-center rounded-md border border-teal-200 bg-white px-3 text-xs font-black text-teal-800 hover:bg-teal-50"
+        <Button
+          className="w-fit text-xs" size="sm" variant="outline"
           onClick={onClear}
           type="button"
         >
           필터 해제
-        </button>
+        </Button>
       </div>
       <p className="mt-2 text-xs font-bold leading-5 text-teal-800">
         저장하면 조건이 해결된 거래처는 목록에서 빠지고, 다음 보완 대상으로 자동 이동합니다.
@@ -2867,15 +2867,15 @@ function OperationalActionStrip({
             <div className={`h-full rounded-full ${ready ? "bg-emerald-600" : "bg-teal-700"}`} style={{ width: `${progress}%` }} />
           </div>
         </div>
-        <button
-          className="inline-flex h-9 w-fit items-center gap-2 rounded-md bg-white px-3 text-xs font-black text-slate-800 ring-1 ring-inset ring-slate-200 transition hover:bg-slate-50 disabled:cursor-default disabled:opacity-60"
+        <Button
+          className="w-fit text-xs" size="sm" variant="outline"
           disabled={isEditing}
           onClick={onEdit}
           type="button"
         >
           <Pencil className="h-3.5 w-3.5" />
           {isEditing ? "편집 중" : "부족 항목 수정"}
-        </button>
+        </Button>
       </div>
       <div className="mt-3 grid gap-2 lg:grid-cols-3">
         {actionItems.map((item) => (

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { josa, koreanDay } from "../../../domains/order/first-order-rules";
@@ -24,7 +25,7 @@ export function ExpiredPriceCard({ title, validUntil, onOrder }: { title: string
     <span className="self-start rounded-md bg-slate-100 px-2 py-[3px] text-xs font-bold text-slate-700">단가표 기간 지남</span>
     <p className="text-sm font-bold">{title}{josa(title, "은", "는")} {end ? `${end}에 ` : ""}끝났어요</p>
     <p className="text-[13px] text-slate-600">지금 판매가로 바로 주문할 수 있어요. 가격이 바뀐 품목은 표시해 드려요.</p>
-    {onOrder && <button className="flex h-11 items-center justify-center rounded-lg border border-teal-700 text-sm font-bold text-teal-700" onClick={onOrder} type="button">지금 판매가로 주문하기</button>}
+    {onOrder && <Button size="touch" variant="outline" onClick={onOrder} type="button">지금 판매가로 주문하기</Button>}
   </section>;
 }
 
@@ -53,7 +54,7 @@ export function SendFailureCard({ text, nextLabel, onNext, phone }: { text: stri
     <p className="text-sm font-bold text-rose-800">주문을 보내지 못했어요</p>
     <p className="text-[13px] text-rose-900">{text}</p>
     <div className="flex gap-2">
-      {nextLabel && onNext && <button className="h-11 flex-1 rounded-lg bg-rose-700 text-sm font-bold text-white" onClick={onNext} type="button">{nextLabel} 배송으로 바꾸기</button>}
+      {nextLabel && onNext && <Button className="flex-1" size="touch" variant="danger" onClick={onNext} type="button">{nextLabel} 배송으로 바꾸기</Button>}
       {phone && <a className="flex h-11 items-center rounded-lg border border-rose-200 bg-white px-3.5 text-sm font-bold text-rose-800" href={`tel:${phone}`}>전화</a>}
     </div>
   </section>;

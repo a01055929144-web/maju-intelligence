@@ -281,7 +281,7 @@ export default function CustomerDataManagementPage() {
                 </div>
               </details>
               {hasActiveFilters ? <p className="text-xs font-semibold text-slate-500">결과 {filteredUploads.length.toLocaleString()}건</p> : null}
-              {hasActiveFilters ? <button className="ml-auto h-8 rounded-md border border-slate-200 bg-white px-3 text-xs font-black text-slate-600 hover:bg-slate-50" onClick={resetFilters} type="button">초기화</button> : null}
+              {hasActiveFilters ? <Button className="ml-auto text-xs" size="sm" variant="outline" onClick={resetFilters} type="button">초기화</Button> : null}
             </div>
           </div>
           <div>

@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-08",
   "totals": {
-    "raw-button": 401,
+    "raw-button": 374,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -12,9 +12,6 @@
     "app/admin/login/page.tsx": {
       "hex-color": 1
     },
-    "app/admin/system/industry-backfill-preview.tsx": {
-      "raw-button": 1
-    },
     "app/admin/uploads/workspace.tsx": {
       "raw-button": 2
     },
@@ -22,10 +19,9 @@
       "hex-color": 1
     },
     "app/crm/timeline/page.tsx": {
-      "raw-button": 7
+      "raw-button": 5
     },
     "app/customers/data/page.tsx": {
-      "raw-button": 1,
       "raw-table": 1
     },
     "app/dashboard/customer-mobile-order-cards.tsx": {
@@ -41,7 +37,6 @@
       "raw-table": 1
     },
     "app/dashboard/settings/route-unit-management-panel.tsx": {
-      "raw-button": 1,
       "raw-table": 1
     },
     "app/dashboard/settings/security/sensitive-access-log-panel.tsx": {
@@ -84,7 +79,7 @@
       "hex-color": 4
     },
     "app/page.tsx": {
-      "raw-button": 10,
+      "raw-button": 6,
       "raw-table": 3
     },
     "app/quote/[token]/page.tsx": {
@@ -99,12 +94,6 @@
     "components/admin-billing-workspace.tsx": {
       "raw-button": 1,
       "raw-table": 1
-    },
-    "components/admin-store-status-control.tsx": {
-      "raw-button": 1
-    },
-    "components/admin-test-order-delete.tsx": {
-      "raw-button": 2
     },
     "components/app-sidebar.tsx": {
       "hex-color": 2,
@@ -127,7 +116,7 @@
       "hex-color": 6
     },
     "components/company-profile-form.tsx": {
-      "raw-button": 2
+      "raw-button": 1
     },
     "components/copy-text-button.tsx": {
       "raw-button": 1
@@ -136,7 +125,7 @@
       "raw-button": 3
     },
     "components/customer-attachment-upload-panel.tsx": {
-      "raw-button": 2
+      "raw-button": 1
     },
     "components/customer-items-import-drawer.tsx": {
       "raw-button": 1
@@ -173,7 +162,7 @@
       "raw-button": 3
     },
     "components/lead-dm-template-settings.tsx": {
-      "raw-button": 2
+      "raw-button": 1
     },
     "components/lead-favorite-button.tsx": {
       "raw-button": 2
@@ -276,7 +265,7 @@
       "raw-button": 4
     },
     "components/mobile-register-workspace.tsx": {
-      "raw-button": 4
+      "raw-button": 3
     },
     "components/mobile-route-action-panel.tsx": {
       "raw-button": 2
@@ -285,11 +274,11 @@
       "raw-button": 3
     },
     "components/mobile-route-list.tsx": {
-      "raw-button": 2
+      "raw-button": 1
     },
     "components/mobile-sales-workspace.tsx": {
       "hex-color": 2,
-      "raw-button": 14
+      "raw-button": 12
     },
     "components/order-fulfillment-workspace.tsx": {
       "hex-color": 1,
@@ -333,9 +322,6 @@
     "components/pricing-documents-workspace.tsx": {
       "raw-button": 21,
       "raw-table": 1
-    },
-    "components/pricing-folder-move.tsx": {
-      "raw-button": 1
     },
     "components/pricing-info-panel.tsx": {
       "hex-color": 3,
@@ -393,7 +379,6 @@
       "raw-table": 1
     },
     "components/purchase-history-panel.tsx": {
-      "raw-button": 1,
       "raw-table": 1
     },
     "components/purchase-sheet-mapper.tsx": {
@@ -409,20 +394,14 @@
       "hex-color": 13,
       "raw-button": 19
     },
-    "components/store-grade-drawer.tsx": {
-      "raw-button": 2
-    },
     "components/store-grade-manager.tsx": {
-      "raw-button": 2
+      "raw-button": 1
     },
     "components/store-kakao-entry.tsx": {
       "raw-button": 1
     },
     "components/store-order-history.tsx": {
       "raw-table": 1
-    },
-    "components/store-order-receipt-action.tsx": {
-      "raw-button": 1
     },
     "components/store-price-visibility-panel.tsx": {
       "raw-button": 1
@@ -439,9 +418,6 @@
     },
     "components/storefront/first-order/first-order-picker.tsx": {
       "raw-button": 1
-    },
-    "components/storefront/first-order/state-cards.tsx": {
-      "raw-button": 2
     },
     "components/storefront/store-fixed-board-order-list.tsx": {
       "raw-button": 1

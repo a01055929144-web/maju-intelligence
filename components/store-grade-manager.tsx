@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import { useCallback, useState } from "react";
 import { useConfirm } from "./ui/confirm-dialog";
 import { EmptyState, ErrorState, LoadingState } from "./ui/state";
@@ -55,7 +56,7 @@ export function StoreGradeManager({ companyId, onChanged }: { companyId: string;
       <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); void post({ action: "save", name, margin: Number(margin), rounding: 10, categories: [] }); }}>
         <input aria-label="새 카탈로그 이름" className="h-8 min-w-0 flex-1 rounded border border-slate-300 px-1.5 text-sm" maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="카탈로그 이름" value={name} />
         <input aria-label="새 카탈로그 마진(%)" className="h-8 w-16 rounded border border-slate-300 px-1.5 text-right text-sm" inputMode="decimal" onChange={(e) => setMargin(e.target.value)} placeholder="마진%" value={margin} />
-        <button className="h-8 rounded bg-teal-700 px-2 text-xs font-bold text-white disabled:opacity-50" disabled={busy || !name.trim() || margin.trim() === "" || !Number.isFinite(Number(margin))} type="submit">추가</button>
+        <Button className="text-xs" size="sm" disabled={busy || !name.trim() || margin.trim() === "" || !Number.isFinite(Number(margin))} type="submit">추가</Button>
       </form>
       {confirmDialog}
     </div>

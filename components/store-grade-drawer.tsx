@@ -27,7 +27,7 @@ export function StoreGradeDrawer({ companyId, grades, onChanged }: { companyId: 
   }
 
   return <>
-    <button className="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700" onClick={() => setOpen(true)} type="button">매장 등급 관리</button>
+    <Button className="text-xs" size="sm" variant="outline" onClick={() => setOpen(true)} type="button">매장 등급 관리</Button>
     {open ? <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={() => setOpen(false)}>
       <section aria-label="매장 등급 관리" aria-modal="true" className="h-full w-full max-w-md space-y-3 overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog">
         <div className="flex items-center justify-between"><h2 className="text-lg font-black">매장 등급</h2><Button variant="outline" onClick={() => setOpen(false)} type="button">닫기</Button></div>
@@ -37,7 +37,7 @@ export function StoreGradeDrawer({ companyId, grades, onChanged }: { companyId: 
           <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${gradeChipClass[g.color]}`}>{g.name}</span>
           <span className="text-xs text-slate-500">매장 {g.storeCount.toLocaleString("ko-KR")}곳</span>
           <select aria-label={`${g.name} 색`} className="ml-auto h-8 rounded border border-slate-300 px-1 text-xs" disabled={busy} onChange={(e) => void post({ action: "save", id: g.id, name: g.name, color: e.target.value, sortOrder: g.sortOrder })} value={g.color}>{STORE_GRADE_COLORS.map((c) => <option key={c} value={c}>{colorLabel[c]}</option>)}</select>
-          <button aria-label={`${g.name} 보관`} className="h-8 rounded border border-slate-300 px-2 text-xs font-bold text-rose-700 disabled:opacity-50" disabled={busy || g.storeCount > 0} onClick={() => void post({ action: "archive", id: g.id })} title={g.storeCount > 0 ? "쓰는 매장이 있어 보관할 수 없습니다" : "보관"} type="button">보관</button>
+          <Button aria-label={`${g.name} 보관`} className="text-xs" size="sm" variant="danger" disabled={busy || g.storeCount > 0} onClick={() => void post({ action: "archive", id: g.id })} title={g.storeCount > 0 ? "쓰는 매장이 있어 보관할 수 없습니다" : "보관"} type="button">보관</Button>
         </li>)}{!grades.length ? <li className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">아직 매장 등급이 없습니다.</li> : null}</ul>
         <form className="flex flex-wrap items-end gap-2 border-t pt-3" onSubmit={(e) => { e.preventDefault(); void post({ action: "save", name, color, sortOrder: grades.length }).then((ok) => { if (ok) setName(""); }); }}>
           <label className="min-w-0 flex-1 text-sm font-bold">새 등급 이름<input className="mt-1 block h-10 w-full rounded-md border border-slate-300 px-2 text-sm" maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="예: VIP" value={name} /></label>

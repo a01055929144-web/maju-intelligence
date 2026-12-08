@@ -64,7 +64,7 @@ export function LeadDmTemplateSettings({ companyId }: { companyId?: string }) {
     <ul className="grid gap-2 md:grid-cols-3">{LEAD_DM_TEMPLATES[tab].map((t) => <li className="flex flex-col rounded-lg border border-slate-200 p-2" key={t.id}>
       <b className="text-sm">{t.id} · {t.name}</b>
       <p className="mt-1 max-h-40 flex-1 overflow-y-auto whitespace-pre-wrap text-xs text-slate-600">{preview(t.body)}</p>
-      <button className="mt-2 min-h-11 rounded-md border border-teal-700 text-xs font-bold text-teal-800 disabled:opacity-50" disabled={!data.canEdit} onClick={() => { setDraft(t.body); setNotice(null); }} type="button">이 템플릿으로 시작</button></li>)}</ul>
+      <Button className="mt-2 text-xs" size="sm" variant="outline" disabled={!data.canEdit} onClick={() => { setDraft(t.body); setNotice(null); }} type="button">이 템플릿으로 시작</Button></li>)}</ul>
     <div className="flex flex-wrap gap-1">{CHIPS[tab].map((chip) => <button className="rounded bg-slate-100 px-2 py-1 text-xs font-bold text-slate-700" disabled={!data.canEdit} key={chip} onClick={() => insert(chip)} type="button">{chip}</button>)}</div>
     <textarea aria-label={tab === "restaurant" ? "매장용 문구" : "유통사용 문구"} className="min-h-40 w-full rounded-md border border-slate-300 p-2 text-sm leading-6" disabled={!data.canEdit} onChange={(e) => setDraft(e.target.value)} ref={area} value={draft} />
     <div><p className="text-xs font-bold text-slate-500">미리보기(샘플 리드)</p><p className="whitespace-pre-wrap rounded-md bg-slate-50 p-2 text-sm">{preview(draft)}</p></div>
