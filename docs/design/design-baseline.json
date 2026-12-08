@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-08",
   "totals": {
-    "raw-button": 302,
+    "raw-button": 285,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -46,9 +46,6 @@
     "app/dashboard/settings/staff-management-panel.tsx": {
       "raw-button": 3,
       "raw-table": 1
-    },
-    "app/dashboard/settings/territory-management-panel.tsx": {
-      "raw-button": 3
     },
     "app/global-error.tsx": {
       "hex-color": 3,
@@ -147,7 +144,7 @@
       "raw-button": 11
     },
     "components/lead-contact-channels-panel.tsx": {
-      "raw-button": 3
+      "raw-button": 1
     },
     "components/lead-dm-template-settings.tsx": {
       "raw-button": 1
@@ -285,7 +282,7 @@
     },
     "components/pricing-info-panel.tsx": {
       "hex-color": 3,
-      "raw-button": 8
+      "raw-button": 5
     },
     "components/pricing-lead-document-share.tsx": {
       "raw-button": 5
@@ -297,7 +294,6 @@
       "raw-button": 2
     },
     "components/pricing-product-picker.tsx": {
-      "raw-button": 4,
       "raw-table": 1
     },
     "components/pricing-promotion-basket.tsx": {
@@ -318,14 +314,14 @@
       "raw-button": 1
     },
     "components/product-catalog-admin.tsx": {
-      "raw-button": 7
+      "raw-button": 5
     },
     "components/product-catalog-workspace.tsx": {
       "raw-button": 1,
       "raw-table": 2
     },
     "components/product-category-manager.tsx": {
-      "raw-button": 4,
+      "raw-button": 3,
       "raw-table": 1
     },
     "components/product-category-picker.tsx": {
@@ -348,7 +344,7 @@
       "raw-button": 1
     },
     "components/sales-area-selector.tsx": {
-      "raw-button": 5
+      "raw-button": 3
     },
     "components/sales-route-map-workspace.tsx": {
       "hex-color": 13,

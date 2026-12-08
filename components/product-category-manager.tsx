@@ -281,7 +281,7 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
           <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-white">
             <strong>{picked.size}개 선택</strong> →
             <ProductCategoryPicker label="옮길 분류 검색 선택" onChange={setMoveTo} options={selectPaths} value={moveTo} />
-            <button className="min-h-11 rounded bg-teal-500 px-3 py-1 font-bold disabled:opacity-50" disabled={!moveTo.trim()} onClick={applyMove} type="button">옮기기</button>
+            <Button className="min-h-11" disabled={!moveTo.trim()} onClick={applyMove} size="sm" type="button">옮기기</Button>
             <button className="ml-auto text-white/80" onClick={() => setPicked(new Set())} type="button">선택 해제</button>
           </div>
         ) : null}

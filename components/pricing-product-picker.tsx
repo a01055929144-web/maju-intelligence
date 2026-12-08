@@ -215,13 +215,13 @@ export function PricingProductPicker({
                 <span className="block truncate font-bold">{p.displayName}</span>
                 <span className="text-amber-900">{formatWon(p.price)} · {p.endsOn}까지{p.stock !== null ? ` · 재고 ${p.stock}` : ""}</span>
               </span>
-              {added.has(`promo:${p.id}`) ? <span className="font-bold text-slate-500">담김</span> : <button className="rounded bg-amber-600 px-2 py-1 font-bold text-white" disabled={busy} onClick={() => onAddPromotion(p)} type="button">담기</button>}
+              {added.has(`promo:${p.id}`) ? <span className="font-bold text-slate-500">담김</span> : <Button className="px-2.5 text-xs" disabled={busy} onClick={() => onAddPromotion(p)} size="sm" type="button">담기</Button>}
             </div>
           )) : <p className="p-3 text-center text-xs text-slate-500">진행 중인 행사·임박 상품이 없습니다.</p>}
-          {pickedPromos.size ? <button className="w-full rounded-lg bg-amber-600 py-2 text-xs font-bold text-white" disabled={busy} onClick={() => { onAddPromotions(promotions.filter((p) => pickedPromos.has(p.id) && !added.has(`promo:${p.id}`))); setPickedPromos(new Set()); }} type="button">선택 {pickedPromos.size}개 담기</button> : null}
+          {pickedPromos.size ? <Button className="w-full text-xs" size="sm" disabled={busy} onClick={() => { onAddPromotions(promotions.filter((p) => pickedPromos.has(p.id) && !added.has(`promo:${p.id}`))); setPickedPromos(new Set()); }} type="button">선택 {pickedPromos.size}개 담기</Button> : null}
           <div className="flex gap-1.5">
-            <button className="flex-1 rounded-lg border border-dashed border-amber-400 py-2 text-xs font-bold text-amber-900" onClick={() => onOpenLibrary("행사")} type="button">+ 행사 상품 등록</button>
-            <button className="flex-1 rounded-lg border border-dashed border-amber-400 py-2 text-xs font-bold text-amber-900" onClick={() => onOpenLibrary("임박")} type="button">+ 임박 상품 등록</button>
+            <Button className="flex-1 border-dashed text-xs" onClick={() => onOpenLibrary("행사")} size="sm" type="button" variant="outline">+ 행사 상품 등록</Button>
+            <Button className="flex-1 border-dashed text-xs" onClick={() => onOpenLibrary("임박")} size="sm" type="button" variant="outline">+ 임박 상품 등록</Button>
             <Button className="text-xs" size="sm" variant="outline" disabled={busy} onClick={onRefreshPromotions} type="button">새로고침</Button>
           </div>
         </div>

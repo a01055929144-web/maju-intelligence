@@ -228,7 +228,7 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
       <div className="mt-1 space-y-1.5 rounded-md bg-slate-50 p-2">
         {control}
         <div className="flex justify-end gap-1.5">
-          <button className="rounded px-2 py-1 text-xs text-slate-600" onClick={() => setEditing(null)} type="button">취소</button>
+          <Button className="px-2.5 text-xs" size="sm" variant="ghost" onClick={() => setEditing(null)} type="button">취소</Button>
           <Button className="px-2.5 text-xs" size="sm" disabled={saving} onClick={() => void save(candidate)} type="button">{saving ? "저장 중" : "저장"}</Button>
         </div>
       </div>
@@ -314,8 +314,8 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
           <div className="flex min-h-7 items-center gap-2 text-xs">
             <span className={`shrink-0 font-semibold ${c.value ? "" : "text-slate-400"}`}>{c.label}</span>
             <span className="min-w-0 flex-1 truncate text-slate-500" title={c.value}>{c.value || "회사 정보에 없음"}</span>
-            {editable && c.value ? <button disabled={orderFooterAvailable && (ORDER_FOOTER_KEYS as readonly string[]).includes(c.key) && (orderFooter.loading || Boolean(orderFooter.error))} className="shrink-0 font-bold text-teal-700" onClick={() => toggle(c, true)} type="button">+ 넣기</button> : null}
-            {canEditProfile && !c.value && c.editor !== "none" && editing?.key !== c.key ? <button className="shrink-0 font-bold text-teal-700" onClick={() => { setMessage(""); setEditing({ key: c.key, draft: initialDraft(c, profile?.values || {}) }); }} type="button">+ 입력</button> : null}
+            {editable && c.value ? <Button disabled={orderFooterAvailable && (ORDER_FOOTER_KEYS as readonly string[]).includes(c.key) && (orderFooter.loading || Boolean(orderFooter.error))} className="shrink-0 text-xs font-bold" size="inline" variant="link" onClick={() => toggle(c, true)} type="button">+ 넣기</Button> : null}
+            {canEditProfile && !c.value && c.editor !== "none" && editing?.key !== c.key ? <Button className="shrink-0 text-xs font-bold" size="inline" variant="link" onClick={() => { setMessage(""); setEditing({ key: c.key, draft: initialDraft(c, profile?.values || {}) }); }} type="button">+ 입력</Button> : null}
           </div>
           {editing?.key === c.key ? editorFor(c) : null}
         </div>

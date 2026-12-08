@@ -7,6 +7,7 @@ import { KakaoAddressMap, type KakaoSalesAreaStat } from "@/components/kakao-add
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { formatNumber } from "@/domains/shared/money";
 import { isSalesAreaCovered, KOREAN_ADMINISTRATIVE_AREAS, KOREAN_GENERAL_GU_AREAS, KOREAN_PROVINCES } from "@/lib/korean-administrative-areas";
+import { Button } from "@/components/ui/button";
 
 type Region = { areaKind?: "assigned" | "expansion_candidate"; id: string; label: string };
 type Recommendation = { administrativeArea: string; customerCount: number; existingLeadCount: number; recentLeadCount: number };
@@ -288,7 +289,7 @@ export function SalesAreaSelector({
               <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${unrecognized ? "bg-amber-50 text-amber-800" : "bg-teal-50 text-teal-800"}`} key={region.id}>
                 {region.label}{unrecognized ? " · 인식 안 됨" : ""}
                 {snapshot.deliverySyncEnabled && snapshot.canManage ? <button className="rounded-full border border-current px-1.5 py-0.5 text-xs" disabled={busy} onClick={() => void toggleDelivery(region)} type="button">{deliveryDisabled ? "배송함" : "배송 안 함"}</button> : null}
-                {snapshot.canManage ? <button aria-label={`${region.label} 해제`} disabled={busy} onClick={() => void removeArea(region.id)} type="button"><X className="h-3 w-3" /></button> : null}
+                {snapshot.canManage ? <Button aria-label={`${region.label} 해제`} className="h-6 w-6 sm:h-6 sm:w-6" disabled={busy} onClick={() => void removeArea(region.id)} size="icon" type="button" variant="ghost"><X className="h-3 w-3" /></Button> : null}
               </span>
             );
           })}
@@ -340,7 +341,7 @@ export function SalesAreaSelector({
           {snapshot.expansionCandidateRegions.map((region) => (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-teal-800 ring-1 ring-inset ring-teal-200" key={region.id}>
               {region.label}
-              {snapshot.canManage ? <button aria-label={`${region.label} 영업 필요 지역 해제`} disabled={busy} onClick={() => void removeArea(region.id)} type="button"><X className="h-3 w-3" /></button> : null}
+              {snapshot.canManage ? <Button aria-label={`${region.label} 영업 필요 지역 해제`} className="h-6 w-6 sm:h-6 sm:w-6" disabled={busy} onClick={() => void removeArea(region.id)} size="icon" type="button" variant="ghost"><X className="h-3 w-3" /></Button> : null}
             </span>
           ))}
           {!snapshot.expansionCandidateRegions.length ? <span className="text-xs font-semibold text-teal-700">아래 추천 지역에서 추가할 수 있습니다.</span> : null}

@@ -488,7 +488,7 @@ function CategoryRecommendationReview({ companyId, onClose, onUpdated }: {
     <section aria-labelledby="category-review-title" aria-modal="true" className="flex h-full w-full flex-col bg-white shadow-2xl sm:max-h-[calc(100vh-2rem)] sm:max-w-4xl sm:rounded-lg" role="dialog">
       <header className="flex items-start justify-between gap-3 border-b p-4">
         <div><h2 className="text-lg font-black" id="category-review-title">분류 추천 미리보기</h2><p className="mt-1 text-sm text-slate-600">추천은 자동 저장되지 않습니다. 적용할 상품만 남기고 확인해 주세요.</p></div>
-        <button aria-label="분류 추천 검토 닫기" onClick={onClose} type="button"><X /></button>
+        <Button aria-label="분류 추천 검토 닫기" onClick={onClose} size="icon" type="button" variant="ghost"><X /></Button>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3 text-sm">
         <span>추천 {candidates.length}개 · 선택 {chosen.length}개</span>
@@ -649,9 +649,9 @@ function Editor({
               {d.id ? "상품 편집" : "상품 등록"}
             </h2>
           </div>
-          <button aria-label="상품 편집 닫기" type="button" onClick={onClose}>
+          <Button aria-label="상품 편집 닫기" onClick={onClose} size="icon" type="button" variant="ghost">
             <X />
-          </button>
+          </Button>
         </header>
         <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-5 sm:grid-cols-2 lg:grid-cols-4">
           <h3 className="border-b pb-2 text-sm font-black text-slate-800 sm:col-span-2 lg:col-span-4">기본</h3>
