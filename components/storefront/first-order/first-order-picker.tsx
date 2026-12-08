@@ -1,5 +1,6 @@
 "use client";
 
+import { StoreButton, StoreChip, storeCardClass } from "@/components/ui/store/store-button";
 import { useState } from "react";
 import { firstOrderFooterNote, josa, matchesFirstOrderQuery, preorderBadge } from "../../../domains/order/first-order-rules";
 import type { DeliveryPolicy } from "../../../domains/order/order-rules";
@@ -16,7 +17,6 @@ export type FirstOrderLine = {
 };
 
 const won = (value: number) => value.toLocaleString("ko-KR");
-const CHIP = "h-9 shrink-0 rounded-full px-3.5 text-[13px]";
 
 export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title, phone, lines, cart, busy, pricesVisible, subtotal, total, estimate, count, policy, deliveryDate, today, onChange, onConfirm, step = 0 }: {
   companyName: string; title: string; phone?: string | null;
@@ -36,7 +36,7 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
     <header className="space-y-3 border-b border-slate-200 bg-white px-5 pb-3.5 pt-[18px]">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-[10px] bg-teal-700 text-[15px] font-extrabold text-white">{companyName.slice(0, 1)}</span>
+          <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-teal-700 text-[15px] font-extrabold text-white">{companyName.slice(0, 1)}</span>
           <div className="min-w-0">
             <p className="truncate text-xs text-slate-600">{companyName}{josa(companyName, "이", "가")} 보낸 단가표</p>
             <h1 className="truncate text-lg font-extrabold tracking-tight">{title}</h1>
@@ -59,18 +59,18 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
     </header>
 
     <div aria-label="품목 분류" className="flex items-center gap-2 overflow-x-auto px-5 pt-2.5" role="group">
-      {["전체", ...roots].map((name) => <button aria-pressed={category === name} className={`${CHIP} ${category === name ? "bg-slate-900 font-bold text-white" : "border border-slate-200 bg-white text-slate-700"}`}
-        key={name} onClick={() => setCategory(name)} type="button">{name}{name === "전체" ? ` ${lines.length}` : ""}</button>)}
+      {["전체", ...roots].map((name) => <StoreChip
+        key={name} onClick={() => setCategory(name)} selected={category === name}>{name}{name === "전체" ? ` ${lines.length}` : ""}</StoreChip>)}
       <span className="ml-auto shrink-0 text-xs text-slate-600">부가세 포함</span>
     </div>
 
     <ul aria-label="주문 품목" className="flex flex-col gap-2 px-5 pt-2.5">
-      {shown.length === 0 && <li className="rounded-[14px] border border-slate-200 bg-white p-4 text-center text-sm text-slate-600" role="status">찾는 품목이 없어요. 다른 이름으로 검색해 보세요.</li>}
+      {shown.length === 0 && <li className={`${storeCardClass} text-center text-sm text-slate-600`} role="status">찾는 품목이 없어요. 다른 이름으로 검색해 보세요.</li>}
       {shown.map((line) => {
         const quantity = cart[line.key] ?? 0;
         const badge = preorderBadge(line.productCutoff);
         const price = !pricesVisible ? "가격 확인 필요" : line.isMarketPrice ? "시가" : line.unitPrice === null ? "가격 문의" : `${won(storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive)}원`;
-        return <li className="flex items-center gap-3 rounded-[14px] border border-slate-200 bg-white px-3.5 py-3" key={line.key}>
+        return <li className={`${storeCardClass} flex items-center gap-3 py-3`} key={line.key}>
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-1.5 text-[15px] font-bold">{line.name}
               {badge && <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-xs font-bold text-orange-800">{badge}</span>}
@@ -90,9 +90,9 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
 
     <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-xl flex-col gap-2 border-t border-slate-200 bg-white px-5 pb-5 pt-2.5">
       {note && <p className={`text-center text-[13px] font-bold ${note.kind === "short" ? "text-orange-800" : "text-teal-700"}`} data-testid="first-order-note" role="status">{note.text}</p>}
-      <Button className="flex justify-between rounded-[14px] px-[18px] text-base font-extrabold" size="lg" disabled={busy || count === 0} onClick={onConfirm} type="button">
+      <StoreButton className="w-full justify-between" disabled={busy || count === 0} onClick={onConfirm} size="lg">
         <span>{count}개 담음 · 확인하기</span><span>{pricesVisible ? `${won(total)}원${estimate ? " + 시가" : ""}` : ""}</span>
-      </Button>
+      </StoreButton>
     </div>
   </section>;
 }

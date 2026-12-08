@@ -10,6 +10,7 @@ import { Chip } from "@/components/ui/chip";
 import { ListRowButton } from "@/components/ui/list-row-button";
 import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { MobileButton, MobileCardButton, MobileChip } from "@/components/ui/mobile/mobile-button";
+import { StoreButton, StoreChip, storeCardClass } from "@/components/ui/store/store-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 
@@ -47,6 +48,22 @@ const statusRows: { tone: StatusTone; label: string; meaning: string }[] = [
   { tone: "neutral", label: "끝남", meaning: "끝남·비활성·기타" },
   { tone: "promo", label: "행사", meaning: "행사 배지 전용" }
 ];
+
+function StoreSample() {
+  const [category, setCategory] = useState("전체");
+  return (
+    <Section title="5-3. 매장(점주) 화면 부품 — 첫 주문 시안 기준, 실제 px">
+      <div className="mx-auto max-w-sm space-y-3 bg-slate-50 p-4">
+        <div className="flex gap-2 overflow-x-auto">{["전체", "채소", "육류"].map((name) => <StoreChip key={name} onClick={() => setCategory(name)} selected={category === name}>{name}</StoreChip>)}</div>
+        <div className={`${storeCardClass} flex items-center justify-between`}><span className="font-bold">합성 양파 1kg</span><span className="tabular-nums">2,200원</span></div>
+        <div className="grid grid-cols-2 gap-2"><StoreButton variant="soft">더 담기</StoreButton><StoreButton variant="outline">전화</StoreButton></div>
+        <StoreButton className="w-full" variant="danger">다음 배송일로 바꾸기</StoreButton>
+        <StoreButton className="w-full" size="lg" variant="kakao">카카오로 시작하고 주문 보내기</StoreButton>
+        <StoreButton className="w-full justify-between" size="lg"><span>2개 담음 · 확인하기</span><span>4,400원</span></StoreButton>
+      </div>
+    </Section>
+  );
+}
 
 function MobileSample({ theme }: { theme: "dark" | "light" }) {
   const [reason, setReason] = useState("부재");
@@ -197,6 +214,8 @@ export function DesignSample() {
           {(["dark", "light"] as const).map((theme) => <MobileSample key={theme} theme={theme} />)}
         </div>
       </Section>
+
+      <StoreSample />
 
       <Section title="6. 표 틀 — 목록은 모두 공용 표">
         <CommonDataTable columns={columns} filename="견본.csv" phoneCards settingsKey="admin-design-sample" rowKey={(row) => row.id} rows={rows} />

@@ -35,8 +35,8 @@ export const RULES = {
     pattern: /\b(?:bg|text|border|ring|from|via|to|fill|stroke|outline|divide|decoration|accent|caret|shadow)-(?:gray|zinc|neutral|stone|blue|sky|indigo|violet|purple|pink|lime|cyan|red|fuchsia)-\d{2,3}\b/g
   },
   "large-radius": {
-    label: "모서리 rounded-xl·2xl·3xl(쓰는 것은 md·lg·full 3가지)",
-    pattern: /\brounded(?:-[trblse]{1,2})?-(?:xl|2xl|3xl)\b/g
+    label: "모서리 rounded-xl·2xl·3xl·임의값 rounded-[14px] 등(쓰는 것은 md·lg·full 3가지)",
+    pattern: /\brounded(?:-[trblse]{1,2})?-(?:xl|2xl|3xl|\[[^\]]+\])/g
   },
   "raw-button": {
     label: "직접 만든 <button> — 공용 Button 사용",

@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-08",
   "totals": {
-    "raw-button": 325,
+    "raw-button": 321,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -384,9 +384,6 @@
       "raw-table": 1
     },
     "components/storefront/first-order/cart-sheet.tsx": {
-      "raw-button": 4
-    },
-    "components/storefront/first-order/first-order-picker.tsx": {
       "raw-button": 1
     },
     "components/storefront/store-fixed-board-order-list.tsx": {

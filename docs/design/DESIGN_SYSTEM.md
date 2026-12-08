@@ -117,7 +117,24 @@
 | `MobileChip` | 사유·필터·빠른 선택 | 동그란 모양, 44px, 켜짐 `selected` |
 | `MobileCardButton` | 정류장·매장·선택지 카드/줄 | 최소 56px, 골라짐 `selected`(강조색 테두리) |
 
-파일 고르기처럼 label·링크로 그려야 하면 `mobileButtonClass({ variant, size })`. 매장(점주) 휴대폰 화면도 같은 방식으로 다음에 정리한다(대표 예고).
+파일 고르기처럼 label·링크로 그려야 하면 `mobileButtonClass({ variant, size })`.
+
+### 3-2. 매장(점주) 화면 부품 (12/8 대표 결정)
+
+매장 화면(`StoreAppShell`·첫 주문·장바구니·주문 내역)은 `components/ui/store/store-button.tsx`만 쓴다. 첫 주문 시안(R32 FO)의 큰 버튼을 기준으로 하되 모서리는 규칙 3가지만(시안의 14px → `rounded-lg`). 높이는 PC에서도 실제 px.
+
+| 부품 | 쓰는 곳 | 모양 |
+| --- | --- | --- |
+| `StoreButton variant="primary"` | 주문 보내기·확인하기·주문하기 | 청록 채움 |
+| `variant="outline"` | 지금 판매가로 주문·전화 | 흰 바탕 테두리 |
+| `variant="soft"` | 더 담기 같은 가벼운 동작 | 옅은 회색 |
+| `variant="kakao"` | 카카오로 시작·로그인 | 카카오 노랑 |
+| `variant="danger"` | 배송일 바꾸기 같은 실패 회복 | 빨강 테두리·글자 |
+| 크기 `md` 48 · `lg` 56(아래 큰 주문 버튼) | 실제 px | |
+| `StoreChip` | 품목 분류·필터 | 44px, 켜짐 청록 채움 |
+| `storeCardClass` | 단가표 카드·품목 줄·빈 안내 | `rounded-lg` 테두리 카드 |
+
+링크(Link·a)는 `storeButtonClass({ variant, size })`. 화면 안에서 `h-14`·`rounded-[14px]` 같은 값을 새로 만들지 않는다(자동 검사가 `rounded-[…]` 임의값도 막는다).
 
 
 ## 4. 모서리·간격·그림자

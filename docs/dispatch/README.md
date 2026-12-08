@@ -39,7 +39,7 @@ CI 전체 초록 → Ready for review → 병합 (병합은 작성자가 함)
 **디자인 고정 (2026-12-07 대표 결정)**: 화면을 바꾸는 PR은 본문에 아래 3줄을 체크한다. 하나라도 어기면 기능이 맞아도 병합하지 않는다. 기준 = [`docs/design/DESIGN_SYSTEM.md`](../design/DESIGN_SYSTEM.md).
 
 ```
-디자인 규칙: [ ] 공용 부품만(Button·Chip·CardButton·ListRowButton·TabButton·MobileButton·StatusBadge·PageHeader·Tabs·CommonDataTable·state·Dialog)
+디자인 규칙: [ ] 공용 부품만(Button·Chip·CardButton·ListRowButton·TabButton·MobileButton·StoreButton·StatusBadge·PageHeader·Tabs·CommonDataTable·state·Dialog)
             [ ] 문서 값만(임의 색 코드·12px 미만 글자·직접 만든 버튼 색·rounded-xl/2xl·정해지지 않은 높이 없음)
             [ ] 화면 변경 시 PC 1440·390 캡처 전/후
 ```
