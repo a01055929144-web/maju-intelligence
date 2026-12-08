@@ -6,12 +6,12 @@ const companyId = "00000000-0000-4000-8000-0000000000f7";
 const id = (n: number) => `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const shot = (page: Page, name: string) => process.env.PU7_SHOTS ? page.screenshot({ fullPage: true, path: `${process.env.PU7_SHOTS}/${name}.png` }) : Promise.resolve();
 
-async function open(page: Page, documentsGate: Promise<void> = Promise.resolve()) {
+async function open(page: Page, documentsGate: Promise<void> = Promise.resolve(), dateEnabled = true) {
   const products = [["양파", "15kg"], ["대파", "1kg"], ["간장", "1L"], ["깐마늘", "1kg"]].map(([name, spec], index) => ({ id: id(index + 1), code: `ERP-${index + 1}`, name, spec, unit: "봉", cost: 100, priceDate: "2026-11-05", taxType: "taxable" }));
   const writes: Array<{ action: string; batchId: string; rows: PurchaseDateRow[] }> = [];
   let batch: Record<string, unknown> | null = null;
   await page.request.post("/api/admin/login", { data: { email: "ci-admin@example.test", password: "ci-admin-layout-password-2026" } });
-  await page.route("**/api/price-sheets/costs*", route => route.fulfill({ json: { products, changes: [], suppliers: [], batchEnabled: true, latestBatch: null } }));
+  await page.route("**/api/price-sheets/costs*", route => route.fulfill({ json: { products, changes: [], suppliers: [], batchEnabled: dateEnabled, latestBatch: null } }));
   await page.route("**/api/price-sheets/costs/date-batches*", route => {
     if (route.request().method() === "POST") {
       const body = route.request().postDataJSON(); writes.push(body);
@@ -19,7 +19,7 @@ async function open(page: Page, documentsGate: Promise<void> = Promise.resolve()
       batch = { id: body.batchId, status, recalcRunId: null, rowCount: body.rows?.length || 0, historyOnlyProductCount: 1, sourceFileName: body.fileName, receiptDate: body.receiptDate };
       return route.fulfill({ json: { ...batch, batchId: body.batchId } });
     }
-    return route.fulfill({ json: { enabled: true, historyOnlyDefaultEnabled: true, latestBatch: batch, undatedPrices: [] } });
+    return route.fulfill({ json: { enabled: dateEnabled, historyOnlyDefaultEnabled: dateEnabled, latestBatch: batch, undatedPrices: [] } });
   });
   await page.route(/\/api\/price-sheets(?:\?|$)/, route => route.fulfill({ json: { groups: [], categories: [], items: [], defaultMargin: 0, defaultRounding: 10, pendingCount: 0, total: 0, page: 1, pageSize: 50 } }));
   await page.route("**/api/price-sheets/receipts*", route => route.fulfill({ json: { summary: [], rows: [], hasMore: false } }));
@@ -106,6 +106,23 @@ test("이력만 저장은 현재가를 하나도 고르지 않고 새 상품을 
   await expect(page.getByRole("region", { name: "저장 결과" })).toBeVisible();
   expect(writes[0].rows).toHaveLength(4);
   expect(writes[0].rows.some(row => row.priceSelected)).toBe(false);
+});
+
+test("저장 결과를 닫고 직접 고쳐 저장하면 지난 업로드 결과가 다시 뜨지 않는다 at 1440px", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, Promise.resolve(), false);
+  await page.locator('input[type="file"]').setInputFiles({ name: "합성-날짜없음.csv", mimeType: "text/csv", buffer: Buffer.from("ERP 코드,품목,규격,단위,단가,수량\nERP-1,양파,15kg,봉,110,10\n", "utf8") });
+  await page.getByRole("button", { name: "② 열 확인하고 상품 연결", exact: true }).click();
+  await page.getByRole("button", { name: "저장 전 요약 보기" }).click();
+  await page.getByRole("button", { name: "저장하기" }).click();
+  const result = page.getByRole("region", { name: "저장 결과" });
+  await result.getByRole("button", { name: "매입가 목록 보기" }).click();
+  await page.getByRole("navigation", { name: "매입가 보기" }).getByRole("button", { name: "전체", exact: true }).click();
+  await page.getByRole("row").filter({ has: page.getByRole("textbox", { name: "대파 품목명" }) }).getByRole("button", { name: "수정" }).click();
+  await page.getByLabel("대파 변경 후 매입가 수정").fill("130");
+  await page.getByRole("button", { name: /^③ 저장/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "판매가 재계산 완료" })).toBeVisible();
+  await expect(result).toHaveCount(0);
 });
 
 test("휴대폰은 PC 안내와 최근 저장·이력만 보여 준다 at 390px", async ({ page }) => {

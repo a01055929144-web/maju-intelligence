@@ -1062,7 +1062,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         setError(`일부만 저장됐습니다: ${notes.join(" · ") || "매입가 변경 없음"}. ${warnings.join(" · ")}. 저장된 매입가는 다시 올리지 말고 실패 항목만 확인해 주세요.`);
       } else {
         setMessage(`${notes.join(" · ")}${receipt.note}. 표에서 품목·규격·단위·과세를 바로 고칠 수 있습니다.`);
-        setV2Result(pendingResult.current);
+        // 직접 수정 저장(올린 줄 없음)에는 지난 업로드의 결과를 다시 띄우지 않습니다.
+        setV2Result(importedLines.length ? pendingResult.current : null);
         setTab("매입 이력");
       }
     } catch (cause) { setMessage(""); setError(`${notes.length ? `${notes.join(" · ")} 후 멈췄습니다. ` : ""}${cause instanceof Error ? cause.message : "저장하지 못했습니다."}`); await load().catch(() => undefined); }
