@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { Notice, type NoticeKind } from "@/components/ui/notice";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Camera, CheckCircle2, Copy, MapPinCheck, MapPinned, Phone } from "lucide-react";
@@ -86,14 +87,14 @@ export function MobileRouteActionPanel({
   return (
     <section id="contact-actions">
       <div className="grid grid-cols-[1fr_1fr_44px] gap-2">
-        <button
-          className="mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-lg px-2 text-sm font-bold shadow-sm"
+        <MobileButton
+          size="lg"
           onClick={() => void openNavigation()}
           type="button"
         >
           <MapPinned className="h-4 w-4" />
           카카오내비 길 안내
-        </button>
+        </MobileButton>
         <button
           aria-label={phoneAction.ariaLabel}
           className={`mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-lg px-2 text-sm font-bold shadow-sm ${phone ? "" : "pointer-events-none opacity-45"}`}

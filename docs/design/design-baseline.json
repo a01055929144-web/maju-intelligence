@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-08",
   "totals": {
-    "raw-button": 351,
+    "raw-button": 325,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -129,9 +129,6 @@
       "raw-button": 5,
       "raw-table": 2
     },
-    "components/field-record-panel.tsx": {
-      "raw-button": 1
-    },
     "components/import-row-editor.tsx": {
       "raw-button": 2,
       "raw-table": 1
@@ -229,12 +226,9 @@
     },
     "components/mobile-delivery-proof-panel.tsx": {
       "hex-color": 5,
-      "raw-button": 10
-    },
-    "components/mobile-driver-route-workspace.tsx": {
       "raw-button": 2
     },
-    "components/mobile-driver-run-extras.tsx": {
+    "components/mobile-driver-route-workspace.tsx": {
       "raw-button": 1
     },
     "components/mobile-driver-sales-stops.tsx": {
@@ -246,30 +240,24 @@
     "components/mobile-location-reporter.tsx": {
       "raw-button": 2
     },
-    "components/mobile-map-sheet.tsx": {
-      "raw-button": 1
-    },
     "components/mobile-map-summary.tsx": {
       "raw-button": 1
     },
     "components/mobile-quote-builder.tsx": {
-      "raw-button": 4
+      "raw-button": 2
     },
     "components/mobile-register-workspace.tsx": {
       "raw-button": 3
     },
     "components/mobile-route-action-panel.tsx": {
-      "raw-button": 2
+      "raw-button": 1
     },
     "components/mobile-route-bulk-complete.tsx": {
-      "raw-button": 3
-    },
-    "components/mobile-route-list.tsx": {
-      "raw-button": 1
+      "raw-button": 2
     },
     "components/mobile-sales-workspace.tsx": {
       "hex-color": 2,
-      "raw-button": 12
+      "raw-button": 3
     },
     "components/order-fulfillment-workspace.tsx": {
       "hex-color": 1,

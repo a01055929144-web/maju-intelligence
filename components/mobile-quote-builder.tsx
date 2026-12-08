@@ -1,4 +1,5 @@
 "use client";
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { MoneyInput } from "@/components/money-input";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -316,8 +317,8 @@ export function MobileQuoteBuilder({
       </div>
       <div className="mt-3 rounded-lg bg-slate-900 p-3 text-white"><div className="flex justify-between text-xs"><span>판매 합계</span><b>{formatWon(totals.salesAmount)}</b></div><div className="mt-1 flex justify-between text-xs text-slate-300"><span>내부 예상 이익 · 고객 비공개</span><span>{formatWon(totals.expectedProfit)} · {totals.marginRate.toFixed(1)}%</span></div></div>
       {message ? <p className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${messageTone === "success" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>{message}</p> : null}
-      <div className="mt-3 grid grid-cols-2 gap-2"><Button className="mobile-secondary-action disabled:opacity-60" size="lg" variant="outline" disabled={saving||initialQuote?.status==="sent"} onClick={() => void saveQuote("draft")} title={initialQuote?.status==="sent"?"발행한 견적은 임시저장으로 되돌릴 수 없습니다.":undefined} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}임시저장</Button><button className="mobile-primary-action inline-flex min-h-12 items-center justify-center gap-2 rounded-lg text-sm font-semibold disabled:opacity-60" disabled={saving} onClick={() => void saveQuote("sent")} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}{issued ? "수정 저장" : "고객용 발행"}</button></div>
-      {issued ? <div className="mt-2 grid grid-cols-2 gap-2"><button className="mobile-primary-action inline-flex min-h-11 items-center justify-center gap-1 rounded-lg text-xs font-semibold" onClick={() => void shareQuote()} type="button"><Share2 className="h-4 w-4" />공유</button><CopyTextButton className="mobile-secondary-action !h-11 justify-center" label="링크 복사" text={issued.publicUrl} /></div> : null}
+      <div className="mt-3 grid grid-cols-2 gap-2"><Button className="mobile-secondary-action disabled:opacity-60" size="lg" variant="outline" disabled={saving||initialQuote?.status==="sent"} onClick={() => void saveQuote("draft")} title={initialQuote?.status==="sent"?"발행한 견적은 임시저장으로 되돌릴 수 없습니다.":undefined} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}임시저장</Button><MobileButton disabled={saving} onClick={() => void saveQuote("sent")} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}{issued ? "수정 저장" : "고객용 발행"}</MobileButton></div>
+      {issued ? <div className="mt-2 grid grid-cols-2 gap-2"><MobileButton className="text-xs" size="sm" onClick={() => void shareQuote()} type="button"><Share2 className="h-4 w-4" />공유</MobileButton><CopyTextButton className="mobile-secondary-action !h-11 justify-center" label="링크 복사" text={issued.publicUrl} /></div> : null}
     </section>
   );
 }

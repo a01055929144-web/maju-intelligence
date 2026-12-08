@@ -1,4 +1,5 @@
 "use client";
+import { MobileButton, MobileChip } from "@/components/ui/mobile/mobile-button";
 import { formatMoneyInput } from "@/domains/shared/money";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -793,16 +794,14 @@ export function MobileDeliveryProofPanel({
         <div className="border-t border-[var(--mobile-border)] p-3">
           <div className="grid grid-cols-4 gap-2">
             {deliveryStatuses.map((item) => (
-              <button
-                className={`min-h-12 rounded-lg border px-2 text-xs font-black transition ${
-                  deliveryStatus === item.value ? "mobile-primary-action border-teal-700" : "mobile-card border-slate-200"
-                }`}
+              <MobileButton
+                className="text-xs" aria-pressed={deliveryStatus === item.value} variant={deliveryStatus === item.value ? "primary" : "secondary"}
                 key={item.value}
                 onClick={() => setDeliveryStatus(item.value)}
                 type="button"
               >
                 {item.label}
-              </button>
+              </MobileButton>
             ))}
           </div>
 
@@ -814,7 +813,7 @@ export function MobileDeliveryProofPanel({
           {requiresDeliveryIssueCause(deliveryStatus) ? <fieldset className="mt-3">
             <legend className="text-xs font-black">원인 코드 · 한 번 탭</legend>
             <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
-              {DELIVERY_ISSUE_CAUSES.map((cause) => <button className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold ${issueCause === cause ? "mobile-primary-action border-teal-700" : "mobile-card border-slate-200"}`} key={cause} onClick={() => setIssueCause(cause)} type="button">{cause}</button>)}
+              {DELIVERY_ISSUE_CAUSES.map((cause) => <MobileChip className="shrink-0" selected={issueCause === cause} key={cause} onClick={() => setIssueCause(cause)} type="button">{cause}</MobileChip>)}
             </div>
           </fieldset> : null}
 
@@ -826,7 +825,7 @@ export function MobileDeliveryProofPanel({
               <select aria-label="조치" className="mobile-input min-h-11 rounded-lg border px-2 text-sm" onChange={(event) => setDeliveryAction(event.target.value as DeliveryAction | "")} value={deliveryAction}><option value="">조치 선택</option>{DELIVERY_ACTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
             </div>
             {deliveryAction === "deduction" ? <input aria-label="차감 금액" className="mobile-input mt-2 min-h-11 w-full rounded-lg border px-3 text-sm" inputMode="numeric" onChange={(event) => setActionAmount(event.target.value.replace(/[^0-9]/g, ""))} placeholder="차감 금액" value={formatMoneyInput(actionAmount)} /> : null}
-            <div aria-label="처리 상태" className="mt-2 grid grid-cols-3 gap-2">{DELIVERY_EVENT_STATUSES.map((item) => <button aria-pressed={eventStatus === item.value} className={`min-h-10 rounded-lg border text-xs font-bold ${eventStatus === item.value ? "mobile-primary-action" : "mobile-secondary-action"}`} key={item.value} onClick={() => setEventStatus(item.value)} type="button">{item.label}</button>)}</div>
+            <div aria-label="처리 상태" className="mt-2 grid grid-cols-3 gap-2">{DELIVERY_EVENT_STATUSES.map((item) => <MobileButton aria-pressed={eventStatus === item.value} className="text-xs" size="sm" variant={eventStatus === item.value ? "primary" : "secondary"} key={item.value} onClick={() => setEventStatus(item.value)} type="button">{item.label}</MobileButton>)}</div>
           </details> : null}
 
       <MessageTemplateManager compact mode="driver" onSelect={(body) => setMemo(body.replaceAll("{매장명}", customerName))} />
@@ -844,16 +843,14 @@ export function MobileDeliveryProofPanel({
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         {messageChannels.map((item) => (
-          <button
-            className={`min-h-12 rounded-lg border px-2 text-xs font-black transition ${
-              messageChannel === item.value ? "mobile-primary-action border-teal-700 shadow-[0_6px_14px_rgba(15,118,110,0.16)]" : "mobile-card border-slate-200"
-            }`}
+          <MobileButton
+            className="text-xs" aria-pressed={messageChannel === item.value} variant={messageChannel === item.value ? "primary" : "secondary"}
             key={item.value}
             onClick={() => setMessageChannel(item.value)}
             type="button"
           >
             {item.label}
-          </button>
+          </MobileButton>
         ))}
       </div>
 
@@ -878,8 +875,8 @@ export function MobileDeliveryProofPanel({
       <div className="mobile-card-raised mt-3 rounded-lg border p-3">
         <p className="text-xs font-black">☎️ 문의 연락처</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <button className={`min-h-11 rounded-lg border px-2 text-xs font-black ${contactMode === "company" ? "mobile-primary-action border-teal-700" : "mobile-card border-slate-200"}`} onClick={() => { setContactMode("company"); window.localStorage.setItem(`maju-contact-mode:${driverName}`, "company"); }} type="button">회사 대표번호</button>
-          <button className={`min-h-11 rounded-lg border px-2 text-xs font-black disabled:cursor-not-allowed disabled:opacity-50 ${contactMode === "driver" ? "mobile-primary-action border-teal-700" : "mobile-card border-slate-200"}`} disabled={!driverPhone} onClick={() => { setContactMode("driver"); window.localStorage.setItem(`maju-contact-mode:${driverName}`, "driver"); }} type="button">배송기사 연락처</button>
+          <MobileButton className="text-xs" aria-pressed={contactMode === "company"} size="sm" variant={contactMode === "company" ? "primary" : "secondary"} onClick={() => { setContactMode("company"); window.localStorage.setItem(`maju-contact-mode:${driverName}`, "company"); }} type="button">회사 대표번호</MobileButton>
+          <MobileButton className="text-xs" aria-pressed={contactMode === "driver"} size="sm" variant={contactMode === "driver" ? "primary" : "secondary"} disabled={!driverPhone} onClick={() => { setContactMode("driver"); window.localStorage.setItem(`maju-contact-mode:${driverName}`, "driver"); }} type="button">배송기사 연락처</MobileButton>
         </div>
         <p className="mobile-muted mt-2 text-xs font-bold">{contactMode === "driver" ? driverPhone || "관리자가 기사 계정에 연락처를 등록하면 자동 적용됩니다." : notificationPhone || "회사 설정에서 대표번호를 입력하세요."}</p>
       </div>
@@ -910,12 +907,12 @@ export function MobileDeliveryProofPanel({
       {queueConnectionMessage ? <p aria-live="polite" className="mb-2 rounded-lg bg-teal-50 px-3 py-2 text-center text-xs font-black text-teal-800">{queueConnectionMessage}</p> : null}
       {queuedRequestCount ? <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-800"><p aria-live="polite">전송 대기 {queuedRequestCount.toLocaleString()}건</p>{quickComplete ? <Button className="min-h-10 border-amber-300" size="touch" variant="outline" disabled={!isOnline || retryingQueuedRequests} onClick={() => void retryOfflineQueue()} type="button">{retryingQueuedRequests ? "재전송 중…" : "대기 전송 다시 시도"}</Button> : null}</div> : null}
       {quickComplete ? (
-        <button
-          className="mobile-primary-action min-h-16 w-full rounded-lg text-lg font-black disabled:opacity-60"
+        <MobileButton
+          className="w-full" size="xl"
           disabled={saving || status === "saved"}
           onClick={pressQuickComplete}
           type="button"
-        >{saving ? "저장 중…" : status === "saved" ? deliveryStatus === "arrived" ? "완료 · 다음 매장으로 이동" : "상태 저장 · 이 정류장으로 복귀" : status === "error" ? "다시 시도" : absent ? (files.length ? "부재로 저장" : "부재로 저장 (사진 찍기)") : deliveryStatus !== "arrived" ? "문제 배송 저장" : files.length ? "배송 완료 저장" : "배송 완료 (사진 찍기)"}</button>
+        >{saving ? "저장 중…" : status === "saved" ? deliveryStatus === "arrived" ? "완료 · 다음 매장으로 이동" : "상태 저장 · 이 정류장으로 복귀" : status === "error" ? "다시 시도" : absent ? (files.length ? "부재로 저장" : "부재로 저장 (사진 찍기)") : deliveryStatus !== "arrived" ? "문제 배송 저장" : files.length ? "배송 완료 저장" : "배송 완료 (사진 찍기)"}</MobileButton>
       ) : (
       <SlideToConfirm
         busy={saving}
@@ -1063,15 +1060,15 @@ export function MobileDeliveryProofPanel({
                 <p className="mt-1 truncate text-xs font-bold text-slate-600">{log.recipientPhone || "수신번호 확인 필요"} · {log.createdAt}</p>
               </div>
               {log.status === "failed" ? (
-                <button
-                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 text-xs font-black text-teal-800 disabled:opacity-50"
+                <MobileButton
+                  className="shrink-0 text-xs" size="sm" variant="secondary"
                   disabled={Boolean(retryingMessageId)}
                   onClick={() => void retryMessage(log)}
                   type="button"
                 >
                   {retryingMessageId === log.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                   알림만 재전송
-                </button>
+                </MobileButton>
               ) : null}
             </div>
             {log.errorMessage ? <p className="mt-2 text-xs font-bold leading-5 text-rose-600">{log.errorMessage}</p> : null}

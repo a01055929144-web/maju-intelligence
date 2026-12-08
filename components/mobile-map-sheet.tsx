@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BottomSheet } from "@/components/ui/mobile";
@@ -41,7 +42,7 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
       <div className="grid grid-cols-4 gap-1" aria-label="지도 목록 종류">
         <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/today">정류장</Link>
         {([['new', '신규'], ['sales', '영업'], ['reminder', '리마인드']] as const).map(([value, label]) => (
-          <button aria-pressed={filter === value} className={`min-h-10 rounded-lg text-xs font-semibold ${filter === value ? "mobile-primary-action" : "border"}`} key={value} onClick={() => onFilterChange(value)} type="button">{label}</button>
+          <MobileButton aria-pressed={filter === value} className="text-xs" size="sm" variant={filter === value ? "primary" : "secondary"} key={value} onClick={() => onFilterChange(value)} type="button">{label}</MobileButton>
         ))}
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
