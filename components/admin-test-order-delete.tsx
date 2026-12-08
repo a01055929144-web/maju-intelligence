@@ -60,7 +60,7 @@ export function AdminTestOrderDelete({ companies }: { companies: Company[] }) {
           <span className="min-w-0 flex-1"><strong>{order.storeName}</strong> · 배송 {order.deliveryDate} · {order.status} · {order.lineCount}품목 · {order.total.toLocaleString("ko-KR")}원 <span className="text-xs text-slate-500">#{order.id.slice(0, 8)}</span></span>
         </label></li>)}
       </ul>
-      <button className="min-h-11 rounded-lg bg-rose-700 px-4 text-sm font-black text-white disabled:opacity-40" disabled={!selected.length || selected.length > 20} onClick={() => setConfirming(true)} type="button">테스트 주문 삭제 ({selected.length}건)</button>
+      <Button size="touch" variant="danger" disabled={!selected.length || selected.length > 20} onClick={() => setConfirming(true)} type="button">테스트 주문 삭제 ({selected.length}건)</Button>
     </> : null}
     {confirming ? <div role="dialog" aria-modal="true" aria-label="테스트 주문 삭제 확인" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="max-h-full w-full max-w-lg space-y-3 overflow-auto rounded-lg bg-white p-4">
@@ -73,7 +73,7 @@ export function AdminTestOrderDelete({ companies }: { companies: Company[] }) {
         <p className="rounded-lg bg-rose-50 p-2 text-sm font-black text-rose-800">되돌릴 수 없습니다. 주문과 품목·이력·알림·초안 전표가 함께 지워집니다.</p>
         <div className="flex justify-end gap-2">
           <Button className="font-black" variant="outline" disabled={pending} onClick={() => setConfirming(false)} type="button">취소</Button>
-          <button className="min-h-11 rounded-lg bg-rose-700 px-4 text-sm font-black text-white disabled:opacity-40" disabled={pending || reason.trim().length < 2} onClick={() => void remove()} type="button">{pending ? "지우는 중…" : "지우기"}</button>
+          <Button size="touch" variant="danger" disabled={pending || reason.trim().length < 2} onClick={() => void remove()} type="button">{pending ? "지우는 중…" : "지우기"}</Button>
         </div>
       </div>
     </div> : null}

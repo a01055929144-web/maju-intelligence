@@ -3385,25 +3385,25 @@ function DataQualityCard({
                 <span className="rounded-full bg-white px-2 py-1 text-xs font-black text-slate-500">
                   {issuePageStart.toLocaleString()}-{issuePageEnd.toLocaleString()} / {issuePreview.length.toLocaleString()}건
                 </span>
-                <button
-                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                <Button
+                  className="text-xs" size="sm" variant="outline"
                   disabled={currentIssuePage <= 1}
                   onClick={() => setIssuePage((page) => Math.max(1, page - 1))}
                   type="button"
                 >
                   이전
-                </button>
+                </Button>
                 <span className="text-xs font-black text-slate-400">
                   {currentIssuePage.toLocaleString()} / {issueTotalPages.toLocaleString()}
                 </span>
-                <button
-                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                <Button
+                  className="text-xs" size="sm" variant="outline"
                   disabled={currentIssuePage >= issueTotalPages}
                   onClick={() => setIssuePage((page) => Math.min(issueTotalPages, page + 1))}
                   type="button"
                 >
                   다음
-                </button>
+                </Button>
                 <Button className="bg-teal-700 text-white hover:bg-teal-800" onClick={onDownloadIssues} size="sm">
                   <Download className="h-4 w-4" />
                   문제 행 다운로드
@@ -3804,27 +3804,27 @@ function RecentUploadHistoryCard({ uploads }: { uploads: UploadHistoryRow[] }) {
               <span className="rounded-full bg-slate-50 px-2 py-1 text-xs font-black text-slate-500">
                 {pageStart.toLocaleString()}-{pageEnd.toLocaleString()} / {uploads.length.toLocaleString()}
               </span>
-              <button
+              <Button
                 aria-label="등록 이력 이전 페이지"
-                className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="text-xs" size="sm" variant="outline"
                 disabled={currentPage <= 1}
                 onClick={() => setPage((value) => Math.max(1, value - 1))}
                 type="button"
               >
                 이전
-              </button>
+              </Button>
               <span className="text-xs font-black text-slate-400" aria-live="polite">
                 {currentPage.toLocaleString()} / {totalPages.toLocaleString()}
               </span>
-              <button
+              <Button
                 aria-label="등록 이력 다음 페이지"
-                className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="text-xs" size="sm" variant="outline"
                 disabled={currentPage >= totalPages}
                 onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
                 type="button"
               >
                 다음
-              </button>
+              </Button>
             </div>
           ) : null}
         </div>

@@ -508,7 +508,7 @@ function FieldInput({
             </div>
           ))}
           {!readOnly && rows.length < 5 ? (
-            <button className="inline-flex h-8 items-center gap-1 rounded-md border border-dashed border-slate-300 px-3 text-xs font-bold text-slate-600" onClick={() => onChange([...rows, { hours: "", name: "", phone: "" }])} type="button"><Plus className="h-3.5 w-3.5" />담당자 추가</button>
+            <Button className="text-xs" size="sm" variant="outline" onClick={() => onChange([...rows, { hours: "", name: "", phone: "" }])} type="button"><Plus className="h-3.5 w-3.5" />담당자 추가</Button>
           ) : null}
         </div>
       );

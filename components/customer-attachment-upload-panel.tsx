@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, ExternalLink, FileVideo, ImageIcon, Loader2, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -294,13 +295,13 @@ function AttachmentSlot({
         <div className="mt-1.5 space-y-1.5">
           <p className="text-xs font-bold text-rose-600">{errorMessage}</p>
           {retryFiles.length ? (
-            <button
-              className="inline-flex min-h-9 items-center gap-1 rounded-md border border-rose-200 bg-white px-2.5 text-xs font-black text-rose-700 hover:bg-rose-50"
+            <Button
+              className="text-xs" size="sm" variant="danger"
               onClick={() => void uploadFiles(retryFiles)}
               type="button"
             >
               <RefreshCw className="h-3 w-3" /> 실패 {retryFiles.length.toLocaleString()}개만 다시 시도
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}
