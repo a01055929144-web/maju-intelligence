@@ -388,6 +388,7 @@ for (const width of [1280, 390]) {
     const save = review.getByRole("button", { name: "확인한 날짜로 저장", exact: true });
     await expect(review.getByRole("region", { name: "저장 요약", exact: true })).toContainText("새 상품 0개");
     await expect(review.getByRole("region", { name: "저장 요약", exact: true })).toContainText("이력 2행");
+    await expect(review.getByRole("region", { name: "저장 요약", exact: true })).toContainText("판매가 바뀜 0품목 · 영향 문서 0개");
     await expect(review.getByRole("checkbox", { name: /확인했습니다/ })).toHaveCount(0);
     await expect(save).toBeEnabled();
     expect(writes).toHaveLength(0); expect(receipts).toHaveLength(0);
@@ -1175,3 +1176,28 @@ test("zero-price rows are held by default and kept as history at 390px", async (
   expect(dateWrites[0].rows.map(row => [row.unitPrice, row.priceSelected])).toEqual([[0, false]]);
 });
 
+
+for (const width of [1440, 390]) test(`save summary previews changed sale prices and affected documents without writing at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const { writes, dateWrites } = await purchaseUpload(page);
+  const productId = "20000000-0000-4000-8000-000000000001";
+  let pricePosts = 0;
+  let release = () => {};
+  const documentsHeld = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/api\/price-sheets(?:\?|$)/, route => { if (route.request().method() !== "GET") pricePosts++; return route.fulfill({ json: { groups: [], categories: [], defaultMargin: 10, defaultRounding: 10, pendingCount: 0, total: 1, page: 1, pageSize: 50, lastBatch: null, restored: false,
+    items: [{ id: productId, name: "합성 상품", category: "", groupId: null, itemMargin: null, cost: 100, price: 110, appliedCost: 100, appliedMargin: 10, appliedRounding: 10, active: true, directPrice: null }] } }); });
+  await page.route("**/api/pricing-documents*", async route => {
+    await documentsHeld;
+    await route.fulfill({ json: { result: { total: 1, items: [{ id: "50000000-0000-4000-8000-000000000001", content: { kind: "sheet", title: "합성 단가표", lines: [{ productId }] }, recalculation: { changedProductCount: 0 } }] }, manager: true } });
+  });
+  await page.reload();
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-11-07,120\n");
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("button", { name: "③ 저장 전 확인", exact: true }).click();
+  const summary = page.getByRole("region", { name: "저장 요약", exact: true });
+  // 문서 목록을 읽는 중에는 0개로 보이면 안 됩니다.
+  await expect(summary).toContainText("판매가 바뀜 1품목 · 영향 문서 확인 중…");
+  release();
+  await expect(summary).toContainText("판매가 바뀜 1품목 · 영향 문서 1개");
+  expect(writes).toHaveLength(0); expect(dateWrites).toHaveLength(0); expect(pricePosts).toBe(0);
+});
