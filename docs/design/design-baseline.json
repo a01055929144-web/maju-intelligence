@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-08",
   "totals": {
-    "raw-button": 359,
+    "raw-button": 351,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -107,9 +107,6 @@
       "raw-table": 1
     },
     "components/category-health-card.tsx": {
-      "raw-button": 1
-    },
-    "components/churn-risk-alert.tsx": {
       "raw-button": 1
     },
     "components/common-data-table.tsx": {
@@ -225,7 +222,7 @@
     },
     "components/message-template-manager.tsx": {
       "hex-color": 5,
-      "raw-button": 6
+      "raw-button": 3
     },
     "components/mobile-accordion-step.tsx": {
       "raw-button": 1
@@ -307,7 +304,7 @@
     },
     "components/pricing-doc-paper.tsx": {
       "hex-color": 3,
-      "raw-button": 4,
+      "raw-button": 2,
       "raw-table": 2
     },
     "components/pricing-documents-workspace.tsx": {
@@ -413,18 +410,12 @@
     "components/storefront/store-order-table.tsx": {
       "raw-button": 2
     },
-    "components/storefront/storefront-cart-panel.tsx": {
-      "raw-button": 1
-    },
     "components/today-course-view.tsx": {
       "hex-color": 2,
       "raw-button": 1
     },
     "components/ui/progress.tsx": {
       "hex-color": 1
-    },
-    "components/workspace-selection-panel.tsx": {
-      "raw-button": 1
     }
   }
 }

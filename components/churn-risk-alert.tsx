@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { kstToday } from "@/domains/shared/kst-date";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -116,9 +117,9 @@ export function ChurnRiskAlert({
               <p className="mt-0.5 text-xs font-bold text-rose-700">21일 이상 매출 없음 · 방문 우선 추천</p>
             </div>
           </div>
-          <button aria-label="알림 닫기" className="maju-hit-slop shrink-0 p-1 text-rose-400 transition hover:text-rose-700" onClick={handleDismiss} type="button">
+          <Button aria-label="알림 닫기" className="text-rose-400 hover:text-rose-700" size="icon" variant="ghost" onClick={handleDismiss} type="button">
             <X className="h-3.5 w-3.5" />
-          </button>
+          </Button>
         </div>
         <div className="space-y-1.5 p-2.5">
           {topCustomers.map((customer) => (

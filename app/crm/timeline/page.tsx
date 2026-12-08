@@ -1429,14 +1429,14 @@ export default function CrmTimelinePage() {
             <aside className="overflow-hidden rounded-lg border border-slate-200 bg-white">
               <ErpPartnerDirectoryToolbar
                 action={(
-                  <button
+                  <Button
                     aria-label="거래처 검색·목록 접기"
-                    className="maju-button-secondary min-h-11 w-11 px-0 sm:min-h-9 sm:w-9"
+                    size="icon" variant="outline"
                     onClick={() => setListCollapsed(true)}
                     type="button"
                   >
                     <PanelLeftClose className="h-4 w-4" />
-                  </button>
+                  </Button>
                 )}
                 countLabel={`${filteredCustomers.length}/${customers.length}곳`}
                 description="검색 후 등급과 보완 상태로 작업 대상을 좁히세요."

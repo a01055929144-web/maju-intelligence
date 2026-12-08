@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { RouteStopsTimeline } from "@/components/route-stops-timeline";
 import { DeliveryRouteImportPanel } from "@/components/delivery-route-import-panel";
@@ -448,14 +449,14 @@ export function TodayCourseView({
       <aside className="flex min-h-0 flex-col border-r border-slate-200/80 bg-white xl:h-full">
         {routeLeftPanelCollapsed ? (
           <div className="flex h-full flex-col items-center gap-3 px-2 py-3">
-            <button
+            <Button
               aria-label="경유 코스 목록 패널 열기"
-              className="maju-button-secondary h-10 w-10 px-0"
+              size="icon" variant="outline"
               onClick={() => setRouteLeftPanelCollapsed(false)}
               type="button"
             >
               <PanelLeftOpen className="h-4 w-4" />
-            </button>
+            </Button>
             <div className="[writing-mode:vertical-rl] text-xs font-semibold text-slate-500">경유 코스</div>
             <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{vehicles.length}</span>
           </div>
@@ -466,14 +467,14 @@ export function TodayCourseView({
                 <p className="text-sm font-semibold text-slate-950">경유 코스</p>
                 <p className="mt-1 text-xs font-bold text-slate-500">차량을 고른 뒤 경유 거래처를 계산합니다.</p>
               </div>
-              <button
+              <Button
                 aria-label="경유 코스 목록 패널 접기"
-                className="maju-button-secondary h-9 w-9 shrink-0 px-0"
+                size="icon" variant="outline"
                 onClick={() => setRouteLeftPanelCollapsed(true)}
                 type="button"
               >
                 <PanelLeftClose className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
             <div className="border-b border-slate-200/80 empty:hidden [&>section]:rounded-none [&>section]:border-0 [&>section]:shadow-none">
               <RouteStopsTimeline date={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date())} />
@@ -565,14 +566,14 @@ export function TodayCourseView({
       <aside className="min-h-0 border-l border-slate-200/80 bg-white xl:h-full">
         {routePanelCollapsed ? (
           <div className="flex h-full flex-col items-center gap-3 px-2 py-3">
-            <button
+            <Button
               aria-label="경유 코스 패널 열기"
-              className="maju-button-secondary h-10 w-10 px-0"
+              size="icon" variant="outline"
               onClick={() => setRoutePanelCollapsed(false)}
               type="button"
             >
               <PanelLeftOpen className="h-4 w-4" />
-            </button>
+            </Button>
             <div className="[writing-mode:vertical-rl] text-xs font-semibold text-slate-500">경유 코스</div>
             <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{selectedRouteStores.length}</span>
           </div>
@@ -586,14 +587,14 @@ export function TodayCourseView({
                   선택 {selectedRouteStoresAll.length}곳 · 계산 {selectedRouteStores.length}/{tmapWaypointLimit}곳 · 경유 {routeDistanceKm.toLocaleString()}km · {formatMinutes(routeDurationMinutes)}
                 </p>
               </div>
-              <button
+              <Button
                 aria-label="경유 코스 패널 접기"
-                className="maju-button-secondary h-9 w-9 shrink-0 px-0"
+                size="icon" variant="outline"
                 onClick={() => setRoutePanelCollapsed(true)}
                 type="button"
               >
                 <PanelLeftClose className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
             <div className="border-b border-slate-200/80 bg-slate-50/60 p-2"><div aria-label="오른쪽 패널 보기" className={tabSegmentGroupClass} role="tablist">
               <TabButton
