@@ -1,4 +1,6 @@
 "use client";
+import { Chip } from "@/components/ui/chip";
+import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { ListRowButton } from "@/components/ui/list-row-button";
 import { StoreAreaRangeFilter, readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
 import { formatStoreArea, formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
@@ -1672,8 +1674,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     <section className={`${isSalesLeadPage ? "lead-theme-sales" : "lead-theme-new"} flex min-h-[480px] min-w-0 w-full max-w-full flex-1 flex-col gap-2 overflow-x-clip rounded-b-lg bg-[#f6f8fb] p-2 pb-6 sm:p-3 sm:pb-6 ${selectedLead && detailMode === "drawer" ? "lg:pr-[calc(min(46vw,720px)+0.75rem)]" : ""}`}>
       {/* 11/4: 신규/영업 리드는 왼쪽 메뉴 하나(리드)로 합치고, 화면 왼쪽 위 스위치로 전환합니다. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {distributorSales ? <nav aria-label="영업 대상" className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
-          {([["restaurant", "매장"], ["distributor", "유통사"]] as const).map(([id, label]) => <button aria-pressed={targetType === id} className={`min-h-[36px] rounded-md px-3 text-sm font-bold ${targetType === id ? "bg-teal-700 text-white" : "text-slate-600"}`} key={id} onClick={() => setTargetType(id)} type="button">{label}</button>)}
+        {distributorSales ? <nav aria-label="영업 대상" className={`inline-flex ${tabSegmentGroupClass}`}>
+          {([["restaurant", "매장"], ["distributor", "유통사"]] as const).map(([id, label]) => <TabButton role="button" selected={targetType === id} variant="segment" key={id} onClick={() => setTargetType(id)} type="button">{label}</TabButton>)}
         </nav> : null}
         {distributorSales && targetType === "distributor" ? <button className="min-h-[44px] rounded-lg border border-teal-700 bg-white px-3 text-sm font-bold text-teal-800" onClick={() => setKakaoDrawer(true)} type="button">+ 카카오에서 찾기</button> : null}
         {kakaoDrawer ? <DistributorKakaoDrawer buildUrl={withPermitLeadCompanyQuery} onAdded={() => loadLeads()} onClose={() => setKakaoDrawer(false)} /> : null}
@@ -2148,16 +2150,14 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
           <div className="flex flex-wrap items-center gap-1.5">
             <LeadFavoriteFilter active={favoriteOnly} count={favorites.favoriteIds.size} error={favorites.error} onChange={() => setFavoriteOnly((value) => !value)} onRetry={favorites.retry} status={favorites.status} />
             {(["table", "map"] as const).map((mode) => (
-              <button
-                className={`rounded-md border px-3 py-1.5 text-xs font-black transition ${
-                  viewMode === mode ? "border-teal-700 bg-teal-700 text-white" : "border-transparent bg-white text-slate-600 hover:bg-slate-50"
-                }`}
+              <Chip
+                className="text-xs" selected={viewMode === mode}
                 key={mode}
                 onClick={() => setViewMode(mode)}
                 type="button"
               >
                 {mode === "table" ? "표" : "지도"}
-              </button>
+              </Chip>
             ))}
           </div>
           <div className="flex w-full items-center gap-1.5 sm:w-auto">
@@ -3541,7 +3541,7 @@ function PermitLeadDetailPanel({
         </div>
 
         {detailMode === "page" ? (
-          <nav aria-label="매장 상세 탭" className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2" role="tablist">
+          <nav aria-label="매장 상세 탭" className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4" role="tablist">
             {([
               ["overview", "개요"],
               ["delivery", "배송 기록"],
@@ -3549,10 +3549,9 @@ function PermitLeadDetailPanel({
               ["files", "파일"],
               ["changes", "수정 기록"]
             ] as const).map(([key, label]) => (
-              <button
+              <TabButton
                 aria-controls={detailTab === key ? `lead-detail-${key}` : undefined}
-                aria-selected={detailTab === key}
-                className={`min-h-11 shrink-0 rounded-lg px-3 text-sm font-bold ${detailTab === key ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                selected={detailTab === key}
                 id={`lead-tab-${key}`}
                 key={key}
                 onClick={() => setDetailTab(key)}
@@ -3560,7 +3559,7 @@ function PermitLeadDetailPanel({
                 type="button"
               >
                 {label}
-              </button>
+              </TabButton>
             ))}
           </nav>
         ) : null}
