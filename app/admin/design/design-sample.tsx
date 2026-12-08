@@ -1,9 +1,14 @@
 "use client";
 
-import { Plus, Save, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { ChevronRight, Plus, Save, Store, Trash2 } from "lucide-react";
 import { MajuLogo, MajuLogoMark } from "@/components/brand/maju-logo";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { Button } from "@/components/ui/button";
+import { CardButton } from "@/components/ui/card-button";
+import { Chip } from "@/components/ui/chip";
+import { ListRowButton } from "@/components/ui/list-row-button";
+import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 
@@ -41,6 +46,48 @@ const statusRows: { tone: StatusTone; label: string; meaning: string }[] = [
   { tone: "neutral", label: "끝남", meaning: "끝남·비활성·기타" },
   { tone: "promo", label: "행사", meaning: "행사 배지 전용" }
 ];
+
+function ChoiceSample() {
+  const [tab, setTab] = useState("list");
+  const [segment, setSegment] = useState("list");
+  const [row, setRow] = useState("a");
+  const [chip, setChip] = useState("week");
+  return (
+    <Section title="5-1. 칩·탭·목록 줄·눌리는 카드 — 버튼 말고 고르는 것">
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-slate-600">TabButton underline — 화면·섹션 탭</p>
+          <div className="flex border-b border-slate-200" role="tablist" aria-label="견본 밑줄 탭">
+            {[["list", "목록"], ["map", "지도"], ["history", "기록"]].map(([id, label]) => <TabButton key={id} onClick={() => setTab(id)} selected={tab === id}>{label}</TabButton>)}
+          </div>
+          <p className="pt-2 text-xs font-medium text-slate-600">TabButton segment — 2~4칸 보기 전환</p>
+          <div className={tabSegmentGroupClass} role="tablist" aria-label="견본 칸 전환">
+            {[["list", "목록"], ["summary", "요약"]].map(([id, label]) => <TabButton key={id} onClick={() => setSegment(id)} selected={segment === id} variant="segment">{label}</TabButton>)}
+          </div>
+          <p className="pt-2 text-xs font-medium text-slate-600">Chip — 필터·기간 고르기</p>
+          <div className="flex flex-wrap gap-2">
+            {[["today", "오늘"], ["week", "이번 주"], ["month", "이번 달"]].map(([id, label]) => <Chip key={id} onClick={() => setChip(id)} selected={chip === id}>{label}</Chip>)}
+          </div>
+        </div>
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-slate-600">ListRowButton — 목록 줄 전체(가로 배치, 골라진 줄 selected)</p>
+          <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white p-1">
+            {[["a", "합성 매장 A", "서울 중구 · 재연락 3일"], ["b", "합성 매장 B", "의정부 · 견적 전달"]].map(([id, name, sub]) => (
+              <ListRowButton key={id} onClick={() => setRow(id)} selected={row === id}>
+                <Store className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{name}</span><span className="block truncate text-xs text-slate-500">{sub}</span></span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+              </ListRowButton>
+            ))}
+          </div>
+          <ListRowButton bordered><span className="min-w-0 flex-1 font-semibold">bordered — 줄마다 떨어진 목록</span><ChevronRight className="h-4 w-4 text-slate-400" /></ListRowButton>
+          <p className="pt-2 text-xs font-medium text-slate-600">CardButton — 내용이 위아래로 쌓이는 숫자 카드</p>
+          <CardButton className="max-w-xs"><span className="block text-xs text-slate-500">오늘 연락할 매장</span><span className="block text-xl font-bold tabular-nums text-slate-900">12곳</span></CardButton>
+        </div>
+      </div>
+    </Section>
+  );
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -119,6 +166,8 @@ export function DesignSample() {
           </div>
         </div>
       </Section>
+
+      <ChoiceSample />
 
       <Section title="6. 표 틀 — 목록은 모두 공용 표">
         <CommonDataTable columns={columns} filename="견본.csv" phoneCards settingsKey="admin-design-sample" rowKey={(row) => row.id} rows={rows} />
