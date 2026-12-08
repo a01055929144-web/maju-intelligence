@@ -9,6 +9,7 @@ import { CardButton } from "@/components/ui/card-button";
 import { Chip } from "@/components/ui/chip";
 import { ListRowButton } from "@/components/ui/list-row-button";
 import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
+import { MobileButton, MobileCardButton, MobileChip } from "@/components/ui/mobile/mobile-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 
@@ -46,6 +47,28 @@ const statusRows: { tone: StatusTone; label: string; meaning: string }[] = [
   { tone: "neutral", label: "끝남", meaning: "끝남·비활성·기타" },
   { tone: "promo", label: "행사", meaning: "행사 배지 전용" }
 ];
+
+function MobileSample({ theme }: { theme: "dark" | "light" }) {
+  const [reason, setReason] = useState("부재");
+  const [stop, setStop] = useState("1");
+  return (
+    <div className="mobile-theme-shell space-y-3 rounded-lg p-4" data-mobile-theme={theme}>
+      <p className="text-xs font-medium mobile-muted">{theme === "dark" ? "어두운 화면" : "밝은 화면"}</p>
+      {[["1", "합성 매장 A", "서울 중구 · 10:30"], ["2", "합성 매장 B", "의정부 · 11:10"]].map(([id, name, sub]) => (
+        <MobileCardButton key={id} onClick={() => setStop(id)} selected={stop === id}>
+          <span className="block font-bold">{name}</span><span className="block text-xs mobile-muted">{sub}</span>
+        </MobileCardButton>
+      ))}
+      <div className="flex flex-wrap gap-2">{["부재", "주소 다름", "거절"].map((item) => <MobileChip key={item} onClick={() => setReason(item)} selected={reason === item}>{item}</MobileChip>)}</div>
+      <div className="grid grid-cols-2 gap-2">
+        <MobileButton variant="secondary">사진 추가</MobileButton>
+        <MobileButton variant="danger">배송 실패</MobileButton>
+      </div>
+      <MobileButton className="w-full" size="xl">배송 완료</MobileButton>
+      <MobileButton className="w-full" variant="ghost">닫기</MobileButton>
+    </div>
+  );
+}
 
 function ChoiceSample() {
   const [tab, setTab] = useState("list");
@@ -168,6 +191,12 @@ export function DesignSample() {
       </Section>
 
       <ChoiceSample />
+
+      <Section title="5-2. 휴대폰(기사·직원) 화면 부품 — 테마 색을 따른다">
+        <div className="grid gap-4 lg:grid-cols-2">
+          {(["dark", "light"] as const).map((theme) => <MobileSample key={theme} theme={theme} />)}
+        </div>
+      </Section>
 
       <Section title="6. 표 틀 — 목록은 모두 공용 표">
         <CommonDataTable columns={columns} filename="견본.csv" phoneCards settingsKey="admin-design-sample" rowKey={(row) => row.id} rows={rows} />
