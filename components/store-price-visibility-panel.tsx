@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import type { StorePriceVisibilityItem } from "@/lib/store/07-store-price-visibility";
 
@@ -58,10 +59,10 @@ export function StorePriceVisibilityPanel({ canManage, initialStores }: {
           <label className="mt-3 block text-sm font-bold text-slate-700" htmlFor={`memo-${item.id}`}>확인 메모</label>
           <textarea className="mt-1 min-h-20 w-full rounded-lg border border-slate-300 p-2 text-base" id={`memo-${item.id}`} maxLength={500}
             onChange={event => setMemo(current => ({ ...current, [item.id]: event.target.value }))} value={memo[item.id] || ""} />
-          <button className={`mt-2 min-h-11 w-full rounded-lg px-4 font-bold text-white disabled:opacity-50 ${item.status === "confirmed" ? "bg-slate-700" : "bg-teal-700"}`}
+          <Button className="mt-2 w-full" size="touch" variant={item.status === "confirmed" ? "outline" : "default"}
             disabled={!canManage || busy === item.id} onClick={() => void save(item, item.status === "confirmed" ? "cancel" : "confirm")} type="button">
             {item.status === "confirmed" ? "가격 공개 취소" : "외식업 확인 · 가격 공개"}
-          </button>
+          </Button>
         </>}
       </article>;
     })}</div>

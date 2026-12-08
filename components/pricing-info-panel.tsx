@@ -214,7 +214,7 @@ export function PricingInfoPanel({ companyId, content, editable, onContent, orde
       case "cycle": control = <select aria-label={`${candidate.label} 선택`} autoFocus className={input} onChange={(e) => set({ [field]: e.target.value })} value={String(draft[field] || "협의")}>{PAYMENT_CYCLE_OPTIONS.map((o) => <option key={o}>{o}</option>)}</select>; break;
       case "weekdays": {
         const list = (draft[field] as number[]) || [];
-        control = <div className="flex flex-wrap gap-1">{WEEKDAYS.map((d, i) => <button aria-pressed={list.includes(i)} className={`h-7 w-7 rounded text-xs font-bold ${list.includes(i) ? "bg-teal-700 text-white" : "bg-slate-100"}`} key={d} onClick={() => set({ [field]: list.includes(i) ? list.filter((x) => x !== i) : [...list, i].sort() })} type="button">{d}</button>)}</div>;
+        control = <div className="flex flex-wrap gap-1">{WEEKDAYS.map((d, i) => <Chip aria-pressed={list.includes(i)} className="min-w-11 justify-center px-2" selected={list.includes(i)} key={d} onClick={() => set({ [field]: list.includes(i) ? list.filter((x) => x !== i) : [...list, i].sort() })} type="button">{d}</Chip>)}</div>;
         break;
       }
       case "methods": {
