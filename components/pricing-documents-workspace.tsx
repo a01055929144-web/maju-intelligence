@@ -47,7 +47,7 @@ import { PricingLeadDocumentShare } from "./pricing-lead-document-share";
 import { reviewDocumentExtension, publishDocumentExtension, readDocumentExtensionCatalog, readDocumentExtensionPolicy, type ExtensionPolicy, type ExtensionMode, type ExtensionReview } from "@/lib/pricing/document-extension-client";
 import { PricingDocumentExtensionChoice, PricingDocumentExtensionReport } from "./pricing-document-extension";
 import { Dialog } from "./ui/dialog";
-import { useConfirm } from "./ui/confirm-dialog";
+import { useConfirm, usePrompt } from "./ui/confirm-dialog";
 import { countDocumentTaxMismatches, reviewDocumentTaxes } from "@/domains/pricing/document-tax";
 import { Notice } from "./ui/notice";
 import { PricingPromotionBasket } from "./pricing-promotion-basket";
@@ -85,6 +85,7 @@ export function PricingDocumentsWorkspace({
   vatEnabled?: boolean;
 }) {
   const { confirm, confirmDialog } = useConfirm();
+  const { prompt, promptDialog } = usePrompt();
   const [docs, setDocs] = useState<DocumentDraft[]>([]),
     [total, setTotal] = useState(0),
     [page, setPage] = useState(1),
@@ -534,7 +535,7 @@ export function PricingDocumentsWorkspace({
     const entered =
       index === undefined
         ? bulkMargin
-        : window.prompt("마진율(매입가 대비) 0~1000%", bulkMargin);
+        : await prompt({ title: "이 품목 마진율", label: "마진율(매입가 대비) 0~1000%", defaultValue: bulkMargin, required: true, confirmLabel: "적용" });
     if (entered === null) return;
     const rate = Number(entered);
     rows(
@@ -701,6 +702,7 @@ export function PricingDocumentsWorkspace({
   return (
     <div className="min-w-0 max-w-full space-y-5 overflow-x-clip" aria-busy={busy}>
       {confirmDialog}
+      {promptDialog}
       {vatLocked ? <Notice kind="error">포함 행사 가격 문서 편집이 꺼져 있습니다. 관리자에게 설정을 확인해 주세요. 기존 발행본은 미리보기에서 확인할 수 있습니다.</Notice> : null}
       {leadNotice}
       {extension && draft && <aside className="space-y-3 rounded border p-3" aria-label="약속가 연장 편집">

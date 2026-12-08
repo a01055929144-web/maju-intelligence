@@ -2,6 +2,7 @@
 import { Chip } from "@/components/ui/chip";
 import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { ListRowButton } from "@/components/ui/list-row-button";
+import { useConfirm, type ConfirmOptions } from "@/components/ui/confirm-dialog";
 import { StoreAreaRangeFilter, readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
 import { formatStoreArea, formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 import { StoreSignupBadge, useStoreSignupStatus } from "@/components/store-signup-badge";
@@ -164,6 +165,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   readonly onOpenQuote?: (lead: PermitLeadItem) => void;
   readonly stores: StoreRow[];
 }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [leads, setLeads] = useState<PermitLeadItem[]>([]);
   const [queues, setQueues] = useState<PermitLeadQueues | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
@@ -1440,7 +1442,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
 
   async function convertToCustomer(lead: PermitLeadItem): Promise<PermitLeadConvertResult> {
     setActionMessage("");
-    const outcome = await requestPermitLeadConversion(lead);
+    const outcome = await requestPermitLeadConversion(lead, confirm);
     if (outcome.message) setActionMessage(outcome.message);
     if (outcome.ok) void loadLeads();
     return outcome;
@@ -1672,6 +1674,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
 
   return (
     <section className={`${isSalesLeadPage ? "lead-theme-sales" : "lead-theme-new"} flex min-h-[480px] min-w-0 w-full max-w-full flex-1 flex-col gap-2 overflow-x-clip rounded-b-lg bg-[#f6f8fb] p-2 pb-6 sm:p-3 sm:pb-6 ${selectedLead && detailMode === "drawer" ? "lg:pr-[calc(min(46vw,720px)+0.75rem)]" : ""}`}>
+      {confirmDialog}
       {/* 11/4: 신규/영업 리드는 왼쪽 메뉴 하나(리드)로 합치고, 화면 왼쪽 위 스위치로 전환합니다. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {distributorSales ? <nav aria-label="영업 대상" className={`inline-flex ${tabSegmentGroupClass}`}>
@@ -2819,7 +2822,7 @@ export async function requestPermitLeadAction(
 }
 
 /** 리드 → 거래처 전환 요청(담당자 확인 포함). 리드 목록 화면과 지도 상세 드로어가 같이 씁니다. */
-export async function requestPermitLeadConversion(lead: PermitLeadItem): Promise<PermitLeadConvertResult> {
+export async function requestPermitLeadConversion(lead: PermitLeadItem, confirm: (options: ConfirmOptions) => Promise<boolean>): Promise<PermitLeadConvertResult> {
   try {
     const previewResponse = await fetchWithTimeout(withPermitLeadCompanyQuery(`/api/leads/permits/${lead.id}/convert`), { cache: "no-store" }, 12000);
     const preview = previewResponse.ok ? await previewResponse.json().catch(() => null) : null;
@@ -2827,13 +2830,16 @@ export async function requestPermitLeadConversion(lead: PermitLeadItem): Promise
     const leadStaff = preview?.leadStaff?.staffName as string | undefined;
     let assignedStaffMemberId = preview?.recommendation?.assignedStaffMemberId as string | undefined;
     if (leadStaff && territoryStaff && preview?.leadStaff?.staffMemberId !== assignedStaffMemberId) {
-      // shared-ui-exception: 화면 밖 공용 async 함수(리드 목록·지도 상세가 같이 씀)라 useConfirm 훅을 쓸 수 없다. 호출 화면이 확인 창을 넘기도록 바꾸는 건 별도 작업.
-      const useTerritory = window.confirm(
-        `거래처 담당자를 확인해주세요.\n\n권역 기본 담당자: ${territoryStaff} (기본 선택)\n리드 영업 담당자: ${leadStaff}\n\n[확인] 권역 담당자 / [취소] 영업 담당자 선택으로 이동`
-      );
+      // 확인 창은 부르는 화면(리드 목록·지도 상세)의 useConfirm을 받아 화면 안에 띄운다.
+      const useTerritory = await confirm({
+        title: "거래처 담당자 선택",
+        body: `권역 기본 담당자: ${territoryStaff}\n리드 영업 담당자: ${leadStaff}\n\n권역 담당자로 전환하거나, 영업 담당자를 고를 수 있습니다.`,
+        confirmLabel: `권역 담당자(${territoryStaff})로 전환`,
+        cancelLabel: "영업 담당자 고르기",
+        tone: "default"
+      });
       if (!useTerritory) {
-        // shared-ui-exception: 위와 같은 이유(훅 밖 함수)
-        if (!window.confirm(`${leadStaff}님을 거래처 담당자로 선택할까요?`)) return { ok: false, message: "전환을 취소했습니다." };
+        if (!(await confirm({ title: "거래처 담당자 선택", body: `${leadStaff}님을 거래처 담당자로 선택할까요?`, confirmLabel: `${leadStaff}님으로 전환`, cancelLabel: "전환 취소", tone: "default" }))) return { ok: false, message: "전환을 취소했습니다." };
         assignedStaffMemberId = preview.leadStaff.staffMemberId;
       }
     }
@@ -2890,9 +2896,12 @@ export function PermitLeadDetailDrawer({
   readonly onLeadChanged?: (lead: PermitLeadItem) => void;
   readonly onOpenQuote?: (lead: PermitLeadItem) => void;
 }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [current, setCurrent] = useState(lead);
   useEffect(() => setCurrent(lead), [lead]);
   return (
+    <>
+    {confirmDialog}
     <PermitLeadDetailPanel
       areaUnit={areaUnit}
       detailMode="drawer"
@@ -2913,7 +2922,7 @@ export function PermitLeadDetailDrawer({
       }}
       onClose={onClose}
       onConvert={async (target) => {
-        const outcome = await requestPermitLeadConversion(target);
+        const outcome = await requestPermitLeadConversion(target, confirm);
         if (outcome.ok) onConverted?.(target, outcome.customerId);
         return outcome;
       }}
@@ -2923,6 +2932,7 @@ export function PermitLeadDetailDrawer({
       }}
       onOpenQuote={onOpenQuote}
     />
+    </>
   );
 }
 
