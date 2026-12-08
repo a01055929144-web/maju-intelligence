@@ -96,9 +96,9 @@ export function TerritoryManagementPanel({
               <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2" key={`${id}-${index}`}>
                 <span className="w-6 text-center text-xs font-black text-teal-700">{index + 1}</span>
                 <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-700">{staffById.get(id)?.name || "미확인 직원"}</span>
-                <button aria-label="위로" disabled={index === 0} onClick={() => moveStaff(index, -1)} type="button"><ChevronUp className="h-4 w-4" /></button>
-                <button aria-label="아래로" disabled={index === draft.staffMemberIds.length - 1} onClick={() => moveStaff(index, 1)} type="button"><ChevronDown className="h-4 w-4" /></button>
-                <button aria-label="제거" onClick={() => setDraft({ ...draft, staffMemberIds: draft.staffMemberIds.filter((_, current) => current !== index) })} type="button"><X className="h-4 w-4" /></button>
+                <Button aria-label="위로" disabled={index === 0} onClick={() => moveStaff(index, -1)} size="icon" type="button" variant="ghost"><ChevronUp className="h-4 w-4" /></Button>
+                <Button aria-label="아래로" disabled={index === draft.staffMemberIds.length - 1} onClick={() => moveStaff(index, 1)} size="icon" type="button" variant="ghost"><ChevronDown className="h-4 w-4" /></Button>
+                <Button aria-label="제거" onClick={() => setDraft({ ...draft, staffMemberIds: draft.staffMemberIds.filter((_, current) => current !== index) })} size="icon" type="button" variant="ghost"><X className="h-4 w-4" /></Button>
               </div>
             ))}
             <select className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm" disabled={!canManage} onChange={(event) => { const id = event.target.value; if (id && !draft.staffMemberIds.includes(id)) setDraft({ ...draft, staffMemberIds: [...draft.staffMemberIds, id] }); event.target.value = ""; }} defaultValue="">

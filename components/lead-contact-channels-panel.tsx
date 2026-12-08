@@ -641,7 +641,7 @@ export function LeadContactChannelsPanel({
                     <span className="min-w-0 truncate">{line.text}</span>
                   </label>
                   {line.field === "contact" && canEditSalesKit ? (
-                    <button className="min-h-11 shrink-0 px-2 font-black text-teal-700" onClick={() => setContactEditing((open) => !open)} type="button">수정</button>
+                    <Button className="min-h-11 shrink-0 px-2 font-black" onClick={() => setContactEditing((open) => !open)} size="inline" type="button" variant="link">수정</Button>
                   ) : null}
                 </div>
                 {line.field === "contact" && contactEditing ? (
@@ -700,7 +700,7 @@ export function LeadContactChannelsPanel({
             <div className="flex min-w-0 items-center gap-1 px-2">
               <span className={`min-w-0 truncate text-xs font-semibold ${value ? "text-slate-700" : "text-slate-400"}`}>{value || "연락처 없음"}</span>
               {channel === "instagram" || channel === "talktalk" || channel === "email" || channel === "fax" ? (
-                <button className="min-h-11 shrink-0 px-2 text-xs font-black text-teal-700" onClick={() => setEditing(channel === "talktalk" ? "naverTalktalkUrl" : channel === "instagram" ? "instagramUrl" : channel)} type="button">{value ? "수정" : "입력"}</button>
+                <Button className="min-h-11 shrink-0 px-2 text-xs font-black" onClick={() => setEditing(channel === "talktalk" ? "naverTalktalkUrl" : channel === "instagram" ? "instagramUrl" : channel)} size="inline" type="button" variant="link">{value ? "수정" : "입력"}</Button>
               ) : null}
             </div>
             <div className="flex flex-wrap gap-1.5 px-2">
