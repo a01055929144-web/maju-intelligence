@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import type { ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import { formatWon } from "@/domains/shared/money";
@@ -38,7 +39,7 @@ export function StorefrontCartLines<T extends CartPanelLine>({ lines, quantities
       <span className="flex shrink-0 items-center gap-1"><QuantityStepButton aria-label={`${line.name} 장바구니 수량 덜기`} className="rounded" disabled={busy} onStep={() => onStep(line, -1)} repeatEnabled={stepperEnabled} variant="outline">−</QuantityStepButton>
         <span aria-label={`${line.name} 장바구니 수량`} className="min-w-8 text-center font-semibold">{quantity}</span>
         <QuantityStepButton aria-label={`${line.name} 장바구니 수량 더하기`} className="rounded" disabled={busy || cutoffPassed(line)} onStep={() => onStep(line, 1)} repeatEnabled={stepperEnabled} variant="outline">＋</QuantityStepButton>
-        <button aria-label={`${line.name} 장바구니에서 빼기`} className="grid min-h-[44px] min-w-[44px] place-items-center rounded border text-rose-700 disabled:opacity-50" disabled={busy} onClick={() => onRemove(line)} type="button"><Trash2 aria-hidden="true" className="h-4 w-4" /></button></span>
+        <Button aria-label={`${line.name} 장바구니에서 빼기`} className="text-rose-700 sm:h-11 sm:w-11" size="icon" variant="outline" disabled={busy} onClick={() => onRemove(line)} type="button"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button></span>
     </li>;
   })}</ul>;
 }

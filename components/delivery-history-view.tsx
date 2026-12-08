@@ -393,9 +393,9 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
             })}
           </div>
           <div className="mt-2 grid grid-cols-[40px_1fr_40px] gap-2">
-            <button aria-label="이전 날짜" className="maju-button-secondary h-10 px-0" onClick={() => selectDate(shiftDateKey(selectedDate, -1))} type="button">
+            <Button aria-label="이전 날짜" size="icon" variant="outline" onClick={() => selectDate(shiftDateKey(selectedDate, -1))} type="button">
               <ChevronLeft className="mx-auto h-4 w-4" />
-            </button>
+            </Button>
             <input
               aria-label="운행 기록 날짜 선택"
               className="h-10 rounded-md border border-slate-200 bg-white px-3 text-center text-xs font-black text-slate-800 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
@@ -404,9 +404,9 @@ export function DeliveryHistoryView({ companyId, onOpenStore, stores }: Delivery
               type="date"
               value={selectedDate}
             />
-            <button aria-label="다음 날짜" className="maju-button-secondary h-10 px-0 disabled:cursor-not-allowed disabled:opacity-40" disabled={todayIsSelected} onClick={() => selectDate(shiftDateKey(selectedDate, 1))} type="button">
+            <Button aria-label="다음 날짜" size="icon" variant="outline" disabled={todayIsSelected} onClick={() => selectDate(shiftDateKey(selectedDate, 1))} type="button">
               <ChevronRight className="mx-auto h-4 w-4" />
-            </button>
+            </Button>
           </div>
           {!todayIsSelected ? (
             <button
