@@ -98,7 +98,9 @@
 - 버튼 글자는 동작을 말한다("저장", "주문하기", "배송 완료"). "확인"·"OK" 단독 금지.
 - 아이콘은 **lucide-react** 하나만, 크기 16px(`h-4 w-4`, 휴대폰 20px). PC 화면 버튼·제목에 이모지 금지(휴대폰 화면 안내 문구의 담백한 이모지만 허용 — 6차 결정). 행사 🔥·임박 ⏰ 같은 정해진 표시는 배지 컴포넌트 안에서만.
 - **칩**(필터·빠른 선택·기간 고르기): `components/ui/chip.tsx`의 `Chip`(동그란 모양, 휴대폰 44·PC 32px, 켜짐은 `selected`). 동작 버튼을 칩으로 만들지 않는다.
-- **눌리는 카드**(숫자 요약 카드·목록 한 줄 전체): `components/ui/card-button.tsx`의 `CardButton`(내용이 위에서 아래로). 공용 Button은 내용을 가로 가운데로 놓으므로 카드에 쓰지 않는다.
+- **눌리는 카드**(숫자 요약 카드처럼 내용이 위에서 아래로 쌓이는 것): `components/ui/card-button.tsx`의 `CardButton`. 공용 Button은 내용을 가로 가운데로 놓으므로 카드에 쓰지 않는다.
+- **목록 줄 버튼**(12/8 대표 결정): 목록 한 줄 전체를 눌러 상세를 열거나 그 줄을 고를 때 `components/ui/list-row-button.tsx`의 `ListRowButton`. 아이콘·이름·보조 글자·숫자를 **가로로** 놓고 왼쪽 정렬, 높이 최소 44px. 줄끼리 이어지면 기본(테두리 없음), 줄마다 떨어져 있으면 `bordered`. 골라진 줄은 `selected`(청록 옅게, `aria-current`).
+- **탭 버튼**(12/8 대표 결정): 탭 줄 전체는 `Tabs`, 화면이 탭을 직접 배치할 때는 `components/ui/tab-button.tsx`의 `TabButton` 한 개씩. `variant` 3가지만 — `underline`(화면·섹션 탭, 휴대폰 44·PC 40px) · `segment`(회색 틀 `tabSegmentGroupClass` 안의 2~4칸 보기 전환, 휴대폰 44·PC 36px) · `chip`(칩 모양 탭). 켜짐은 `selected`(`role="tab"`이면 `aria-selected`). 화면 안에서 `border-b-2` 탭·흰 칸 전환을 직접 만들지 않는다.
 - 버튼 줄 순서: 오른쪽 끝이 주 버튼. 드물게 쓰는 동작은 `더보기 ▾`(`DropdownMenu`)로.
 
 ## 4. 모서리·간격·그림자
@@ -137,7 +139,7 @@
 
 - **화면 제목은 틀이 그린다**: 고객사 화면은 `CustomerAppShell` 머리줄(메뉴 이름), 관리자는 `AdminPageHeader`, 매장은 `StoreAppShell`. 화면 안에서 `<h1>` 제목 줄을 또 만들지 않는다.
 - 틀 머리줄이 없는 화면(바깥 화면·전체 화면 편집기·창 안)만 **`PageHeader`**(제목 · 설명 1줄 · 오른쪽 버튼)를 쓴다.
-- 탭은 `components/ui/tabs.tsx`(밑줄형 기본·칩형 옵션). 도구줄은 `components/ui/toolbar.tsx`. 검색은 `SearchInput`.
+- 탭은 `components/ui/tabs.tsx`(밑줄형 기본·칩형 옵션), 하나씩 놓을 때는 `TabButton`(3절). 도구줄은 `components/ui/toolbar.tsx`. 검색은 `SearchInput`.
 - 빈 화면·로딩·오류·권한 없음은 `components/ui/state.tsx` — 한 줄 안내 + 다음 행동 버튼.
 - 창: 확인은 `ConfirmDialog`, 한 줄 입력(사유·이름)은 `usePrompt()`, 여러 칸 입력은 `Dialog`, 옆에서 여는 상세는 옆 창(D1 공용화), 휴대폰은 `BottomSheet`. 브라우저 `alert`·`confirm`·`prompt` 금지.
 - 휴대폰 화면: 한 화면에 할 일 하나 · 큰 버튼 하나(12/2 카카오퀵식 결정), 가로 넘침 없음, 누르는 곳 44px 이상.
