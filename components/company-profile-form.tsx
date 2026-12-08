@@ -448,16 +448,16 @@ function FieldInput({
       control = (
         <div className="mt-1 flex flex-wrap gap-1">
           {[1, 2, 3, 4, 5, 6, 0].map((day) => (
-            <button
+            <Chip
               aria-pressed={days.includes(day)}
-              className={`h-8 w-9 rounded-md border text-xs font-bold ${days.includes(day) ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 text-slate-600"}`}
+              className="min-w-11 justify-center px-2" selected={days.includes(day)}
               disabled={readOnly}
               key={day}
               onClick={() => onChange(days.includes(day) ? days.filter((item) => item !== day) : [...days, day])}
               type="button"
             >
               {WEEKDAY_LABELS[day]}
-            </button>
+            </Chip>
           ))}
         </div>
       );

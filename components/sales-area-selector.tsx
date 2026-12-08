@@ -1,5 +1,6 @@
 "use client";
 
+import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MapPin, X } from "lucide-react";
 import { KakaoAddressMap, type KakaoSalesAreaStat } from "@/components/kakao-address-map";
@@ -307,9 +308,9 @@ export function SalesAreaSelector({
             <p className="text-xs font-black text-slate-900">지도에서 지역 선택</p>
             <p className="mt-0.5 text-xs font-semibold text-slate-500">경계를 누르면 지역 정보와 추가·해제 버튼이 열립니다.</p>
           </div>
-          <div className="flex rounded-lg bg-slate-100 p-0.5">
-            <button className={`rounded-md px-2.5 py-1.5 text-xs font-black ${mapMetric === "recentLeads" ? "bg-white text-teal-800 shadow-sm" : "text-slate-500"}`} onClick={() => setMapMetric("recentLeads")} type="button">최근 30일 신규</button>
-            <button className={`rounded-md px-2.5 py-1.5 text-xs font-black ${mapMetric === "customers" ? "bg-white text-teal-800 shadow-sm" : "text-slate-500"}`} onClick={() => setMapMetric("customers")} type="button">거래처 수</button>
+          <div aria-label="지도 표시 기준" className={tabSegmentGroupClass} role="group">
+            <TabButton className="text-xs" role="button" selected={mapMetric === "recentLeads"} variant="segment" onClick={() => setMapMetric("recentLeads")} type="button">최근 30일 신규</TabButton>
+            <TabButton className="text-xs" role="button" selected={mapMetric === "customers"} variant="segment" onClick={() => setMapMetric("customers")} type="button">거래처 수</TabButton>
           </div>
         </div>
         <KakaoAddressMap

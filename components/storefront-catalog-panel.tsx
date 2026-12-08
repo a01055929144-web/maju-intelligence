@@ -1,4 +1,5 @@
 "use client";
+import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { formatWon } from "@/domains/shared/money";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { lastDispatchLabel, type CatalogLine } from "@/domains/pricing/storefront-catalog";
@@ -20,8 +21,8 @@ export async function fetchCatalogPage(token: string, page: number, q: string, r
 
 /** 받은 단가표 | 전체 상품 전환(전체 상품 링크가 있는 매장만 보임). */
 export function SourceToggle({ source, onChange }: { source: "doc" | "all"; onChange: (next: "doc" | "all") => void }) {
-  return <div aria-label="상품 보기" className="inline-flex overflow-hidden rounded-lg border border-slate-300 text-sm font-bold" role="group">
-    {([["doc", "받은 단가표"], ["all", "전체 상품"]] as const).map(([key, label]) => <button aria-pressed={source === key} className={`min-h-[44px] px-4 ${source === key ? "bg-slate-100 text-teal-800" : "bg-white text-slate-600"}`} key={key} onClick={() => onChange(key)} type="button">{label}</button>)}
+  return <div aria-label="상품 보기" className={`inline-flex ${tabSegmentGroupClass}`} role="group">
+    {([["doc", "받은 단가표"], ["all", "전체 상품"]] as const).map(([key, label]) => <TabButton className="sm:h-11" role="button" selected={source === key} variant="segment" key={key} onClick={() => onChange(key)} type="button">{label}</TabButton>)}
   </div>;
 }
 
@@ -59,7 +60,7 @@ export function StorefrontCatalogPanel({ token, initial, deliveryDate }: { token
   return <section aria-label="전체 상품" className="space-y-3">
     <div className="flex flex-wrap items-center gap-2">
       <SearchInput aria-label="상품 검색" className="min-w-0 flex-1" onChange={setQ} placeholder="상품 이름 검색" value={q} />
-      <div aria-label="보기" className="inline-flex overflow-hidden rounded-lg border border-slate-300 text-sm font-bold" role="group">{(["cards", "table"] as const).map((v) => <button aria-pressed={view === v} className={`min-h-[44px] px-3 ${view === v ? "bg-slate-800 text-white" : "bg-white text-slate-600"}`} key={v} onClick={() => setView(v)} type="button">{v === "cards" ? "카드" : "표"}</button>)}</div>
+      <div aria-label="보기" className={`inline-flex ${tabSegmentGroupClass}`} role="group">{(["cards", "table"] as const).map((v) => <TabButton className="sm:h-11" role="button" selected={view === v} variant="segment" key={v} onClick={() => setView(v)} type="button">{v === "cards" ? "카드" : "표"}</TabButton>)}</div>
     </div>
     {categories.length > 1 ? <div aria-label="분류" className="flex flex-wrap gap-1.5" role="group">
       <Chip aria-pressed={category === ""} selected={category === ""} onClick={() => setCategory("")} type="button">전체</Chip>

@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-08",
   "totals": {
-    "raw-button": 367,
+    "raw-button": 359,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -114,12 +114,6 @@
     },
     "components/common-data-table.tsx": {
       "hex-color": 6
-    },
-    "components/company-profile-form.tsx": {
-      "raw-button": 1
-    },
-    "components/copy-text-button.tsx": {
-      "raw-button": 1
     },
     "components/customer-app-shell.tsx": {
       "raw-button": 3
@@ -322,7 +316,7 @@
     },
     "components/pricing-info-panel.tsx": {
       "hex-color": 3,
-      "raw-button": 9
+      "raw-button": 8
     },
     "components/pricing-lead-document-share.tsx": {
       "raw-button": 5
@@ -385,7 +379,7 @@
       "raw-button": 1
     },
     "components/sales-area-selector.tsx": {
-      "raw-button": 7
+      "raw-button": 5
     },
     "components/sales-route-map-workspace.tsx": {
       "hex-color": 13,
@@ -399,12 +393,6 @@
     },
     "components/store-order-history.tsx": {
       "raw-table": 1
-    },
-    "components/store-price-visibility-panel.tsx": {
-      "raw-button": 1
-    },
-    "components/storefront-catalog-panel.tsx": {
-      "raw-button": 2
     },
     "components/storefront-workspace.tsx": {
       "raw-button": 1,
