@@ -1,7 +1,7 @@
 {
   "updatedAt": "2026-12-08",
   "totals": {
-    "raw-button": 374,
+    "raw-button": 367,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -297,15 +297,12 @@
     "components/orders/order-list-detail.tsx": {
       "raw-button": 1
     },
-    "components/partners/new-store-customer-review.tsx": {
-      "raw-button": 2
-    },
     "components/partners/partner-directory.tsx": {
       "raw-button": 2
     },
     "components/permit-leads-view.tsx": {
       "hex-color": 1,
-      "raw-button": 25,
+      "raw-button": 22,
       "raw-table": 1
     },
     "components/place-link-badges.tsx": {
@@ -337,7 +334,7 @@
       "raw-button": 2
     },
     "components/pricing-product-picker.tsx": {
-      "raw-button": 6,
+      "raw-button": 4,
       "raw-table": 1
     },
     "components/pricing-promotion-basket.tsx": {

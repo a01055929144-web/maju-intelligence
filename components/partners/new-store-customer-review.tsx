@@ -1,5 +1,6 @@
 "use client";
 
+import { TabButton } from "@/components/ui/tab-button";
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
@@ -86,8 +87,8 @@ export function NewStoreCustomerReview({ companyId = "" }: { companyId?: string 
     </div>
     <p className="text-xs text-slate-500">출입 비밀번호는 이 확인 목록에 포함되지 않습니다.</p>
     {incompleteAvailable ? <div className="flex gap-2" role="tablist" aria-label="새 매장 확인 단계">
-      <button aria-selected={tab === "registered"} className="min-h-11 rounded-full border px-4 text-sm font-bold" onClick={() => setTab("registered")} role="tab" type="button">매장 등록 완료 {items.length}</button>
-      <button aria-selected={tab === "incomplete"} className="min-h-11 rounded-full border px-4 text-sm font-bold" onClick={() => setTab("incomplete")} role="tab" type="button">가입 미완료 {incompleteSignups.length}</button>
+      <TabButton onClick={() => setTab("registered")} selected={tab === "registered"} variant="chip" role="tab" type="button">매장 등록 완료 {items.length}</TabButton>
+      <TabButton onClick={() => setTab("incomplete")} selected={tab === "incomplete"} variant="chip" role="tab" type="button">가입 미완료 {incompleteSignups.length}</TabButton>
     </div> : null}
     {message ? <p role="status">{message}</p> : null}
     {loading ? <LoadingState bare label="새 매장을 불러오는 중입니다..." /> : null}

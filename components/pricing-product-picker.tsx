@@ -1,5 +1,6 @@
 "use client";
 
+import { TabButton } from "@/components/ui/tab-button";
 import { useEffect, useMemo, useState } from "react";
 import type { CatalogChoice, Promotion } from "@/domains/pricing/document";
 import { filterIndex, type IndexItem } from "@/domains/pricing/catalog-filter";
@@ -119,7 +120,6 @@ export function PricingProductPicker({
   const setFilter = (key: keyof typeof filters, value: string) => setFilters((prev) => ({ ...prev, [key]: value }));
   const chosen = visible.filter((item) => picked.has(item.id) && !added.has(item.id)).map((item) => prices[item.id]).filter((item): item is CatalogChoice => Boolean(item));
   const selectable = visible.filter((item) => !added.has(item.id));
-  const tabClass = (on: boolean) => `flex-1 px-3 py-2 text-sm font-bold ${on ? "border-b-2 border-teal-700 text-teal-800" : "text-slate-500"}`;
   const filterInput = "h-8 min-w-0 rounded border border-slate-300 px-2 text-xs";
   const activeDetail = [filters.code, filters.name, filters.spec, filters.unit].filter(Boolean).length;
 
@@ -130,8 +130,8 @@ export function PricingProductPicker({
   return (
     <aside aria-label="상품 목록" className="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-white lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
       <div className="flex border-b border-slate-200" role="tablist">
-        <button aria-selected={tab === "products"} className={tabClass(tab === "products")} onClick={() => setTab("products")} role="tab" type="button">상품 {index ? index.length.toLocaleString() : ""}</button>
-        <button aria-selected={tab === "promotions"} className={tabClass(tab === "promotions")} onClick={() => setTab("promotions")} role="tab" type="button">행사·임박 {promotions.length || ""}</button>
+        <TabButton className="flex-1" selected={tab === "products"} onClick={() => setTab("products")} role="tab" type="button">상품 {index ? index.length.toLocaleString() : ""}</TabButton>
+        <TabButton className="flex-1" selected={tab === "promotions"} onClick={() => setTab("promotions")} role="tab" type="button">행사·임박 {promotions.length || ""}</TabButton>
       </div>
       {tab === "products" ? (
         <>
