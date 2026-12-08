@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useState } from "react";
 import { AlertTriangle, MoonStar } from "lucide-react";
 
@@ -55,7 +56,7 @@ export function DriverItemIssueEditor({ onChange }: { onChange?: (value: DriverI
     <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-xs font-black"><AlertTriangle className="h-4 w-4" />문제 품목 기록 (선택)</summary>
     <div className="border-t border-[var(--mobile-border)] p-3">
       <input aria-label="문제 품목명" className="mobile-input min-h-11 w-full rounded-lg border px-3 text-sm" onChange={(event) => update({ ...value, item: event.target.value })} placeholder="품목명" value={value.item} />
-      <div aria-label="품목 상태" className="mt-2 grid grid-cols-4 gap-1.5">{choices.map(([status, label]) => <button aria-pressed={value.status === status} className={`min-h-11 rounded-lg border text-xs font-black ${value.status === status ? "mobile-primary-action" : "mobile-secondary-action"}`} key={status} onClick={() => update({ ...value, status })} type="button">{label}</button>)}</div>
+      <div aria-label="품목 상태" className="mt-2 grid grid-cols-4 gap-1.5">{choices.map(([status, label]) => <MobileButton aria-pressed={value.status === status} className="text-xs" size="sm" variant={value.status === status ? "primary" : "secondary"} key={status} onClick={() => update({ ...value, status })} type="button">{label}</MobileButton>)}</div>
       <p className="mobile-muted mt-2 rounded-lg border px-3 py-2 text-xs font-bold">사진은 위의 완료 사진 촬영에서 선택할 수 있습니다.</p>
       <textarea aria-label="문제 품목 메모" className="mobile-input mt-2 min-h-20 w-full rounded-lg border p-3 text-sm" onChange={(event) => update({ ...value, memo: event.target.value })} placeholder="메모 (선택)" value={value.memo} />
       <p className="mt-2 text-xs font-bold text-amber-700">이 기록은 금액이나 전표를 바꾸지 않습니다.</p>

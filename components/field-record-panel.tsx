@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Camera, CheckCircle2, Crosshair } from "lucide-react";
 import {
@@ -142,9 +143,9 @@ export function FieldRecordPanel({ customerId, leadId, targetName }: Props) {
           {result.countsAsVisit ? "기록했습니다. 방문으로 인정됩니다." : "기록했습니다. 사진이 없어 방문으로 인정되지 않습니다."}
         </p>
       ) : null}
-      <button className="mobile-primary-action min-h-12 w-full rounded-lg text-sm font-black disabled:opacity-50" disabled={!canSubmit} onClick={() => void submit()} type="button">
+      <MobileButton className="w-full" disabled={!canSubmit} onClick={() => void submit()} type="button">
         {busy ? "올리는 중…" : "기록 저장"}
-      </button>
+      </MobileButton>
       {needsMaterial ? <p className="text-xs font-semibold text-amber-700">비치한 자료를 1개 이상 선택해 주세요.</p> : null}
     </section>
   );

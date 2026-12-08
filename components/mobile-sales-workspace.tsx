@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton, MobileCardButton, MobileChip } from "@/components/ui/mobile/mobile-button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { kstToday } from "@/domains/shared/kst-date";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -434,9 +435,9 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
             </div>
             <div className="mt-3 grid grid-cols-4 gap-2" aria-label="업무 모드">
               <Link className="mobile-secondary-action grid min-h-10 place-items-center rounded-full border text-xs font-bold" href="/mobile/today">배송</Link>
-              <button className={`min-h-10 rounded-full text-xs font-bold ${view === "new" ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={() => setView("new")} type="button">신규</button>
-              <button className={`min-h-10 rounded-full text-xs font-bold ${view === "sales" ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={() => setView("sales")} type="button">영업</button>
-              <button className={`min-h-10 rounded-full text-xs font-bold ${view === "route" ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={() => { setView("route"); requestLocation(); document.getElementById("lead-map")?.scrollIntoView({ behavior: "smooth" }); }} type="button">가는 길</button>
+              <MobileButton className="rounded-full text-xs" aria-pressed={view === "new"} size="sm" variant={view === "new" ? "primary" : "secondary"} onClick={() => setView("new")} type="button">신규</MobileButton>
+              <MobileButton className="rounded-full text-xs" aria-pressed={view === "sales"} size="sm" variant={view === "sales" ? "primary" : "secondary"} onClick={() => setView("sales")} type="button">영업</MobileButton>
+              <MobileButton className="rounded-full text-xs" aria-pressed={view === "route"} size="sm" variant={view === "route" ? "primary" : "secondary"} onClick={() => { setView("route"); requestLocation(); document.getElementById("lead-map")?.scrollIntoView({ behavior: "smooth" }); }} type="button">가는 길</MobileButton>
             </div>
           </header> : null}
 
@@ -468,13 +469,13 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
             {page === "map" ? <MobileMapSheet areaFilter={areaFilter} areaUnit={areaUnit} filter={view === "new" || view === "reminder" ? view : "sales"} items={visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName, storeAreaSqm: lead.storeAreaSqm }))} knownAreaCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onAreaFilterChange={setAreaFilter} onAreaUnitChange={setAreaUnit} onFilterChange={setView} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
 
             {(!page || page === "leads") ? <section className="mobile-card order-4 rounded-lg border p-3" id="lead-list">
-              <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="매장명·주소·업종 검색" value={query} /></div><button className={`min-h-10 shrink-0 rounded-lg px-3 text-xs font-semibold ${bulkMode ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={() => { setBulkMode((current) => !current); setBulkSelection([]); setBulkMessage(""); }} type="button">{bulkMode ? "선택 취소" : "일괄 변경"}</button></div>
+              <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="매장명·주소·업종 검색" value={query} /></div><MobileButton className="shrink-0 text-xs" aria-pressed={bulkMode} size="sm" variant={bulkMode ? "primary" : "secondary"} onClick={() => { setBulkMode((current) => !current); setBulkSelection([]); setBulkMessage(""); }} type="button">{bulkMode ? "선택 취소" : "일괄 변경"}</MobileButton></div>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <button className={`min-h-10 rounded-lg text-xs font-semibold ${sort === "sales" ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={() => setSort("sales")} type="button">세일즈 추천</button>
-                <button className={`min-h-10 rounded-lg text-xs font-semibold ${sort === "near" ? "mobile-primary-action" : "mobile-secondary-action border"}`} onClick={requestLocation} type="button">가까운 순</button>
+                <MobileButton className="text-xs" aria-pressed={sort === "sales"} size="sm" variant={sort === "sales" ? "primary" : "secondary"} onClick={() => setSort("sales")} type="button">세일즈 추천</MobileButton>
+                <MobileButton className="text-xs" aria-pressed={sort === "near"} size="sm" variant={sort === "near" ? "primary" : "secondary"} onClick={requestLocation} type="button">가까운 순</MobileButton>
               </div>
               <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
-                {([['all','전체'],['new','신규'],['sales','영업'],['contacted','컨택 이력'],['reminder','리마인드']] as const).map(([value,label]) => <button className={`min-h-9 shrink-0 rounded-full px-3 text-xs font-semibold ${view === value ? "mobile-accent-soft" : "border border-[var(--mobile-border)]"}`} key={value} onClick={() => setView(value)} type="button">{label}</button>)}
+                {([['all','전체'],['new','신규'],['sales','영업'],['contacted','컨택 이력'],['reminder','리마인드']] as const).map(([value,label]) => <MobileChip className="shrink-0" selected={view === value} key={value} onClick={() => setView(value)} type="button">{label}</MobileChip>)}
               </div>
 
               {loadState === "loading" ? <StateMessage icon={Loader2} text="영업 후보를 불러오는 중입니다." spin /> : null}
@@ -540,7 +541,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
           {saveMessage ? <p className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${/실패|입력해|필수/.test(saveMessage) ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{saveMessage}</p> : null}
           {conversionFailed ? <Button className="mt-2 w-full" size="touch" variant="danger" onClick={() => { setSaving(true); void convertSelectedLead().then(() => setSaveMessage("거래처 연결을 완료했습니다.")).catch((error) => setSaveMessage(error instanceof Error ? error.message : "거래처 연결 실패 — 다시 시도해 주세요.")).finally(() => setSaving(false)); }} type="button">거래처 연결 다시 시도</Button> : null}
           {convertedCustomerId ? <div className="mt-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs font-semibold text-teal-900"><p>배송지 · {selected.address || "주소 확인 필요"}</p><p className="mt-1">권역·오늘 코스는 지도에서 바로 확인하고 수정할 수 있습니다.</p><Link className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-teal-700 px-3 text-white" href={`/map?view=customers&customerId=${encodeURIComponent(convertedCustomerId)}`}>지도에서 배송 설정</Link></div> : null}
-          <button className="mobile-primary-action mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold disabled:opacity-60" disabled={saving} onClick={() => void saveContact()} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{saving ? "저장 중" : "컨택 기록 저장"}</button>
+          <MobileButton className="mt-4 w-full" disabled={saving} onClick={() => void saveContact()} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{saving ? "저장 중" : "컨택 기록 저장"}</MobileButton>
           <div className="mt-5 border-t border-[var(--mobile-border)] pt-4"><p className="text-sm font-semibold">과거 컨택 전체 흐름</p>{historyLoading ? <StateMessage icon={Loader2} text="이력을 불러오는 중입니다." spin /> : <div className="mt-2 space-y-2">{history.map((item) => <div className="mobile-card-raised rounded-lg border p-3" key={item.id}><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">{getVisitResultDisplayLabel(item.result || item.actionType)}</span><span className="mobile-muted text-xs">{item.createdAt}</span></div><p className="mt-2 whitespace-pre-wrap text-xs leading-5">{item.memo || "메모 없음"}</p>{extractReminderDate(item.memo) ? <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-700"><CalendarClock className="h-3.5 w-3.5" />{extractReminderDate(item.memo)} 재연락</p> : null}<p className="mobile-muted mt-1 text-xs">{item.actorName || "담당자 미확인"}</p></div>)}{history.length === 0 ? <p className="mobile-muted py-4 text-center text-xs">아직 저장된 컨택 이력이 없습니다.</p> : null}</div>}</div>
         </div></BottomSheet> : null}
       </MobileThemeShell>
@@ -574,12 +575,12 @@ function LeadCard({ checked = false, lead, location, onOpen, selectable = false 
   const type = getMobileLeadType(lead);
   const leadDistance = distanceKm(location, lead);
   return (
-    <button aria-pressed={selectable ? checked : undefined} className={`mobile-card-raised flex min-h-14 w-full items-center gap-2 rounded-lg border px-3 py-2 text-left ${checked ? "ring-2 ring-teal-500" : ""}`} onClick={onOpen} type="button">
+    <MobileCardButton aria-pressed={selectable ? checked : undefined} className="flex items-center gap-2 px-3 py-2" selected={checked} onClick={onOpen} type="button">
       {selectable ? <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded border text-xs ${checked ? "border-teal-600 bg-teal-600 text-white" : "border-[var(--mobile-border)]"}`}>{checked ? "✓" : ""}</span> : null}
       <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${type === "new" ? "lead-theme-new bg-[var(--lead-50)] text-[var(--lead-700)]" : "bg-teal-50 text-teal-700"}`}>{type === "new" ? "신규" : "영업"}</span>
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{lead.businessName}</span><span className="mobile-muted block truncate text-xs">{lead.status} · {lead.address || lead.jurisdiction || "주소 확인 필요"}</span></span>
       <span className="shrink-0 text-right"><span className="block text-xs font-semibold">{lead.scoreTotal}점</span>{leadDistance != null ? <span className="mobile-muted block text-xs">{leadDistance.toFixed(1)}km</span> : null}</span>
       <ChevronRight className="mobile-accent h-4 w-4 shrink-0" />
-    </button>
+    </MobileCardButton>
   );
 }

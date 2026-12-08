@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Camera, ClipboardList, History, Map, Target } from "lucide-react";
@@ -90,7 +91,7 @@ export function MobileDriverRouteWorkspace({
 
       <BottomSheet aboveBottomNav height={height} mode="docked" onHeightChange={setHeight} title="지금 할 일">
         {shellV2 ? <div className="mb-3 grid grid-cols-4 gap-1" aria-label="지도 목록 종류">
-          <button aria-pressed="true" className="mobile-primary-action min-h-10 rounded-lg text-xs font-semibold" type="button">정류장</button>
+          <MobileButton aria-pressed="true" className="text-xs" size="sm" type="button">정류장</MobileButton>
           <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=new">신규</Link>
           <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=sales">영업</Link>
           <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=reminder">리마인드</Link>
