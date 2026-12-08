@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { elapsedLabel, firstOrderLinesText, matchChips, reviewFilterOf, type FirstOrderSummary, type ReviewFilter } from "../../domains/order/new-store-review";
+import { PriceSheetAssign, type PriceSheetTarget } from "@/components/partners/price-sheet-assign";
 import { confirmNewStore } from "@/application/partners/new-store-confirm";
 import type { PendingStoreCustomerReview } from "@/lib/business-partner-new-stores";
 import type { ReviewCandidate } from "@/lib/pricing/store-customer-review";
@@ -24,6 +25,8 @@ export function NewStoreReviewV2({ companyId = "" }: { companyId?: string }) {
   const [now, setNow] = useState(0);
   const [vehicles, setVehicles] = useState<string[]>([]), [vehicle, setVehicle] = useState("");
   const [terms, setTerms] = useState<Array<{ id: string; label: string; hidden: boolean }>>([]), [termId, setTermId] = useState("");
+  const [sheets, setSheets] = useState<Array<{ id: string; title: string }>>([]), [sheetId, setSheetId] = useState("");
+  const [assignTarget, setAssignTarget] = useState<PriceSheetTarget | null>(null);
 
   const api = useCallback(async (body?: Record<string, unknown>) => {
     const response = await fetchWithTimeout(body ? "/api/business-partners/new-stores" : `/api/business-partners/new-stores?companyId=${encodeURIComponent(companyId)}`,
@@ -60,8 +63,16 @@ export function NewStoreReviewV2({ companyId = "" }: { companyId?: string }) {
       .catch(() => setTerms([]));
   }, [companyId]);
 
+  // 대표·관리자가 아니면 403이라 칸이 보이지 않는다.
+  useEffect(() => {
+    fetchWithTimeout(`/api/customers/price-sheet?companyId=${encodeURIComponent(companyId)}`, { cache: "no-store" }, 12000)
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload) => setSheets(payload?.sheets ?? []))
+      .catch(() => setSheets([]));
+  }, [companyId]);
+
   const open = async (item: PendingStoreCustomerReview) => {
-    setError(""); setMessage(""); setSelected(item); setCandidates([]); setVehicle(""); setTermId("");
+    setError(""); setMessage(""); setSelected(item); setCandidates([]); setVehicle(""); setTermId(""); setSheetId(""); setAssignTarget(null);
     try { setCandidates((await api({ action: "candidates", storeAccountId: item.storeAccountId })).candidates || []); }
     catch (caught) { setError(caught instanceof Error ? caught.message : "매출처 후보를 불러오지 못했습니다."); }
   };
@@ -70,12 +81,18 @@ export function NewStoreReviewV2({ companyId = "" }: { companyId?: string }) {
     setBusy(true); setError("");
     try {
       if (action === "link_customer") { await api({ action, customerId, storeAccountId: selected.storeAccountId }); setMessage("기존 매출처에 연결했습니다."); }
-      else setMessage(await confirmNewStore(async (url, body) => {
+      else {
+        let customerId = "";
+        setMessage(await confirmNewStore(async (url, body) => {
         const response = await fetchWithTimeout(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 12000);
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.message || "요청을 처리하지 못했습니다.");
+        customerId ||= payload.customerId || "";
         return payload;
       }, { companyId: companyId || undefined, storeAccountId: selected.storeAccountId, vehicle, paymentTermId: termId }));
+        const sheet = sheets.find((item) => item.id === sheetId);
+        if (sheet && customerId) setAssignTarget({ customerId, documentId: sheet.id, storeName: selected.name, title: sheet.title });
+      }
       setSelected(null); setCandidates([]); await load();
     } catch (caught) { setError(caught instanceof Error ? caught.message : "새 매장을 처리하지 못했습니다."); }
     finally { setBusy(false); }
@@ -100,6 +117,7 @@ export function NewStoreReviewV2({ companyId = "" }: { companyId?: string }) {
         <span className={`text-xl font-bold tabular-nums ${step.hot ? "text-amber-800" : ""}`}>{step.count}</span></Button></li>)}
     </ol>
     {message && <p className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800" role="status">{message}</p>}
+    {assignTarget && <PriceSheetAssign companyId={companyId} key={assignTarget.customerId} target={assignTarget} />}
     {loading ? <LoadingState bare label="새 매장을 불러오는 중입니다..." /> : null}
     {!loading && error && !selected ? <ErrorState bare message={error} onRetry={() => void load()} /> : null}
     {!loading && filter === "signup" ? <EmptyState bare message="가입을 시작하고 매장 등록을 기다리는 점주 목록은 아직 준비 중입니다." /> : null}
@@ -141,6 +159,11 @@ export function NewStoreReviewV2({ companyId = "" }: { companyId?: string }) {
             <select className="maju-input" disabled={busy} onChange={(event) => setTermId(event.target.value)} value={termId}>
               <option value="">나중에 정하기</option>
               {terms.map((term) => <option key={term.id} value={term.id}>{term.label}</option>)}
+            </select></label>}
+          {sheets.length > 0 && <label className="flex max-w-xs flex-col gap-1 text-xs font-medium text-slate-600">적용 단가표 (새 매출처로 확인한 뒤 지정)
+            <select className="maju-input" disabled={busy} onChange={(event) => setSheetId(event.target.value)} value={sheetId}>
+              <option value="">지정하지 않기</option>
+              {sheets.map((sheet) => <option key={sheet.id} value={sheet.id}>{sheet.title}</option>)}
             </select></label>}
           {error && <p className="text-sm font-semibold text-rose-700" role="alert">{error}</p>}
           <div className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4">

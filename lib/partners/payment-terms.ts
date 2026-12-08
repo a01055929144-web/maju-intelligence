@@ -29,6 +29,9 @@ export async function updatePaymentTerm(companyId: string, id: string, patch: { 
 }
 
 export async function setCustomerPaymentTerm(companyId: string, customerId: string, termId: string) {
+  // 화면이 열린 사이에 숨긴 선택지는 저장하지 않는다.
+  const visible = await supabaseRequest<unknown[]>(`${table}?company_id=${eq(companyId)}&id=${eq(termId)}&hidden=eq.false&select=id`);
+  if (!visible?.length) throw new PaymentTermError("숨긴 결제 조건이에요. 다시 골라 주세요.", 409);
   const rows = await write<unknown[]>(`normalized_customers?company_id=${eq(companyId)}&id=${eq(customerId)}&select=id`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ payment_term_id: termId }) });
   if (!rows?.length) throw new PaymentTermError("거래처를 찾을 수 없습니다.", 404);
 }
