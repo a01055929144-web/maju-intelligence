@@ -243,7 +243,7 @@ export function DeliveryAssignmentPanel({
           <button
             aria-label={item.label}
             aria-pressed={selectedVehicleId === item.id}
-            className={`hidden h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[10px] text-xs lg:flex ${
+            className={`hidden h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg text-xs lg:flex ${
               selectedVehicleId === item.id ? "border-2 border-teal-700 bg-teal-50 text-teal-800" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             }`}
             key={item.id}
@@ -348,7 +348,7 @@ export function DeliveryAssignmentPanel({
       {liveVehicleDetails}
       <div className="border-b border-slate-100 px-3 py-1.5">
         <CardButton
-          className="flex items-center justify-between gap-3 rounded-[10px] p-2.5" aria-pressed={selectedVehicleId === "all"}
+          className="flex items-center justify-between gap-3 rounded-lg p-2.5" aria-pressed={selectedVehicleId === "all"}
           onClick={() => onSelectVehicle("all")}
           type="button"
         >
@@ -373,7 +373,7 @@ export function DeliveryAssignmentPanel({
           const pendingCount = Math.max(0, vehicle.stops.length - completedCount);
           return (
             <div
-              className={`w-full rounded-[10px] p-2.5 text-left transition ${
+              className={`w-full rounded-lg p-2.5 text-left transition ${
                 selected ? "border-2 border-teal-700 bg-teal-50/60" : "border border-slate-200 bg-white hover:border-slate-300"
               }`}
               key={vehicle.id}

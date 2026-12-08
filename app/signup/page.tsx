@@ -80,7 +80,7 @@ export default function CompanySignupPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#eef1f4] px-4 py-10">
-      <Card className="w-full max-w-lg rounded-[24px] shadow-[0_18px_50px_rgba(15,23,42,.10)]">
+      <Card className="w-full max-w-lg rounded-lg shadow-[0_18px_50px_rgba(15,23,42,.10)]">
         <CardHeader>
           <Badge className="mb-3 w-fit bg-emerald-100 text-slate-950 ring-1 ring-inset ring-emerald-200">
             <Building2 className="mr-1 h-3.5 w-3.5" />

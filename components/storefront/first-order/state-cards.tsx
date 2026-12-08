@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { StoreButton, storeButtonClass } from "@/components/ui/store/store-button";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { josa, koreanDay } from "../../../domains/order/first-order-rules";
@@ -13,7 +13,7 @@ export function NoLinkCard({ loginHref }: { loginHref?: string }) {
   return <section aria-label="링크가 없는 매장" className={CARD} data-testid="no-link-card">
     <h2 className="text-[17px] font-extrabold">거래하는 유통사의 링크로 시작해요</h2>
     <p className="text-[13px] leading-normal text-slate-600">유통사가 문자나 카카오톡으로 보낸 단가표 링크를 눌러 주세요. 이미 가입했다면 바로 로그인하면 돼요.</p>
-    {loginHref ? <Link className="flex h-12 items-center justify-center rounded-lg bg-kakao text-[15px] font-extrabold text-kakao-ink" href={loginHref}>카카오로 로그인</Link>
+    {loginHref ? <Link className={storeButtonClass({ variant: "kakao" })} href={loginHref}>카카오로 로그인</Link>
       : <p className="text-sm text-slate-600" role="status">매장 로그인이 준비 중입니다. 받은 단가표 링크를 이용해 주세요.</p>}
   </section>;
 }
@@ -25,7 +25,7 @@ export function ExpiredPriceCard({ title, validUntil, onOrder }: { title: string
     <span className="self-start rounded-md bg-slate-100 px-2 py-[3px] text-xs font-bold text-slate-700">단가표 기간 지남</span>
     <p className="text-sm font-bold">{title}{josa(title, "은", "는")} {end ? `${end}에 ` : ""}끝났어요</p>
     <p className="text-[13px] text-slate-600">지금 판매가로 바로 주문할 수 있어요. 가격이 바뀐 품목은 표시해 드려요.</p>
-    {onOrder && <Button size="touch" variant="outline" onClick={onOrder} type="button">지금 판매가로 주문하기</Button>}
+    {onOrder && <StoreButton onClick={onOrder} variant="outline">지금 판매가로 주문하기</StoreButton>}
   </section>;
 }
 
@@ -54,8 +54,8 @@ export function SendFailureCard({ text, nextLabel, onNext, phone }: { text: stri
     <p className="text-sm font-bold text-rose-800">주문을 보내지 못했어요</p>
     <p className="text-[13px] text-rose-900">{text}</p>
     <div className="flex gap-2">
-      {nextLabel && onNext && <Button className="flex-1" size="touch" variant="danger" onClick={onNext} type="button">{nextLabel} 배송으로 바꾸기</Button>}
-      {phone && <a className="flex h-11 items-center rounded-lg border border-rose-200 bg-white px-3.5 text-sm font-bold text-rose-800" href={`tel:${phone}`}>전화</a>}
+      {nextLabel && onNext && <StoreButton className="flex-1" onClick={onNext} variant="danger">{nextLabel} 배송으로 바꾸기</StoreButton>}
+      {phone && <a className={storeButtonClass({ variant: "danger", className: "text-sm" })} href={`tel:${phone}`}>전화</a>}
     </div>
   </section>;
 }

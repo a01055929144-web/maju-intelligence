@@ -578,7 +578,7 @@ function IconBadge({
   readonly title: string;
   readonly tone: string;
 }) {
-  const shapeClassName = shape === "square" ? "rounded-[9px]" : "rounded-full";
+  const shapeClassName = shape === "square" ? "rounded-lg" : "rounded-full";
   const sharedClassName = `grid h-7 w-7 shrink-0 place-items-center ${shapeClassName} text-xs font-black ring-1 ring-inset transition hover:scale-105 ${tone} ${className}`;
   if (href) {
     return (

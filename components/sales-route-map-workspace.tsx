@@ -1932,7 +1932,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         )}
         {/* 시안 ⑫ 1줄: 화면 전환(아이콘+이름) | 근무 중 · 보기 방식(3분할/지도+목록/지도만) */}
         <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-1.5 lg:flex lg:flex-1 lg:items-center xl:gap-2">
-          <nav className="maju-toolbar-scroll flex h-10 min-w-0 items-center gap-1 overflow-x-auto rounded-[10px] bg-slate-100 p-1 lg:mr-auto lg:w-max" aria-label="운영 지도 화면">
+          <nav className="maju-toolbar-scroll flex h-10 min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 lg:mr-auto lg:w-max" aria-label="운영 지도 화면">
             {workspaceViews.filter((item) => item.value !== "leads").map((item) => {
               const Icon = item.icon;
               const mapLeadPanelOpen = activeView === "map" && (mapPanelMode === "newLead" || mapPanelMode === "salesLead");

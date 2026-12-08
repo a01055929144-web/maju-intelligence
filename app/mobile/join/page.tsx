@@ -32,7 +32,7 @@ export default async function MobileStaffJoinPage({ searchParams }: { searchPara
 
   return (
     <main className="grid min-h-screen place-items-center bg-[#111827] px-4 py-6 text-slate-950">
-      <section className="w-full max-w-[420px] rounded-[24px] border border-white/10 bg-white p-5 shadow-[0_24px_80px_rgba(0,0,0,0.28)]">
+      <section className="w-full max-w-[420px] rounded-lg border border-white/10 bg-white p-5 shadow-[0_24px_80px_rgba(0,0,0,0.28)]">
         <header className="flex items-center gap-3">
           <MajuLogoMark size="md" />
           <div>

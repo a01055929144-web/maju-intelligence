@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { storeButtonClass, storeCardClass } from "@/components/ui/store/store-button";
 import type { FirstOrderHome } from "../../../application/storefront/first-order-home";
 
 /** R32 FO-3 ② 매장 홈 주문 전 + ②-a 배송지 입력 전. 현재 단계만 큰 버튼으로 보인다. */
-const BIG = "flex h-[52px] items-center justify-center gap-2 rounded-[14px] bg-teal-700 text-base font-extrabold text-white";
+const BIG = storeButtonClass({ size: "lg" });
 const done = <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-50 text-teal-700"><svg fill="none" height="16" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24" width="16"><path d="M5 12l5 5L20 7" /></svg></span>;
 const num = (n: number, active: boolean) => <span aria-hidden="true" className={`box-border flex h-7 w-7 items-center justify-center rounded-full border-2 text-[13px] font-extrabold ${active ? "border-teal-700 text-teal-700" : "border-slate-300 text-slate-500"}`}>{n}</span>;
 const day = (value: string) => `${Number(value.slice(5, 7))}월 ${Number(value.slice(8, 10))}일`;
@@ -37,16 +38,16 @@ export function StoreHomeChecklist({ home, customerName, canManageAddress, addre
     </section> : <>
       {doc && <section aria-label="받은 단가표" className="flex flex-col gap-2">
         <h2 className="text-[15px] font-extrabold">받은 단가표</h2>
-        <Link className="flex items-center gap-3 rounded-[14px] border border-slate-200 bg-white p-3.5" href={doc.orderHref}>
-          <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-teal-700 font-extrabold text-white">{home.companyName.slice(0, 1)}</span>
+        <Link className={`${storeCardClass} flex items-center gap-3`} href={doc.orderHref}>
+          <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-md bg-teal-700 font-extrabold text-white">{home.companyName.slice(0, 1)}</span>
           <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold">{home.companyName} · {doc.title}</span>
             <span className="block text-xs text-slate-500">{doc.itemCount !== undefined ? `${doc.itemCount}개 품목 · ` : ""}{day(doc.validUntil)}까지</span></span>
           <span className="rounded-full bg-teal-50 px-2 py-1 text-xs font-bold text-teal-700">{doc.canOrder ? "주문 가능" : "문서 확인"}</span>
         </Link>
-        {home.phone && <a className="flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white text-sm font-bold" href={`tel:${home.phone}`}>{home.companyName}에 물어보기</a>}
+        {home.phone && <a className={storeButtonClass({ variant: "outline", className: "text-sm" })} href={`tel:${home.phone}`}>{home.companyName}에 물어보기</a>}
       </section>}
       {home.cutoffLine && <p className="text-[13px] text-slate-600">{home.cutoffLine}</p>}
-      <section aria-label="주문 내역" className="rounded-[14px] border border-dashed border-slate-300 p-[18px] text-center">
+      <section aria-label="주문 내역" className="rounded-lg border border-dashed border-slate-300 p-[18px] text-center">
         <p className="text-sm font-bold text-slate-700">아직 주문 내역이 없어요</p>
         <p className="mt-1 text-xs text-slate-500">첫 주문을 보내면 다음부터 한 번에 다시 담을 수 있어요</p>
       </section>
