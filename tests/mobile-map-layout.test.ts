@@ -31,7 +31,7 @@ describe("mobile map layout", () => {
     expect(mobileMapSummarySource).toContain("min-w-0");
     expect(mobileMapSummarySource).toContain("truncate text-sm");
     expect(mobileMapSummarySource).toContain("flex shrink-0 items-center");
-    expect(mobileMapSummarySource).toContain("h-9");
+    expect(mobileMapSummarySource).toContain('size="sm" variant="warning"');
     expect(mobileMapSummarySource).toContain("lg:hidden");
   });
 

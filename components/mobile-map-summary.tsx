@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -35,13 +36,13 @@ export function MobileMapSummary({
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
-        <button
-          className="h-9 rounded-lg bg-amber-100 px-3 text-xs font-black text-amber-900"
+        <MobileButton
+          className="text-xs" size="sm" variant="warning"
           onClick={onOpenSalesArea}
           type="button"
         >
           지역 선택
-        </button>
+        </MobileButton>
         <Button
           aria-controls="map-mobile-filters"
           aria-expanded={controlsOpen}

@@ -50,14 +50,14 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
       value: (line: T) => preferences.get(line.productId)?.isFavorite ? "★" : "☆",
       render: (line: T) => {
         const favorite = preferences.get(line.productId)?.isFavorite === true;
-        return <button aria-label={`${line.name} 즐겨찾기`} aria-pressed={favorite} className="min-h-8 px-1 text-lg" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">{favorite ? "★" : "☆"}</button>;
+        return <Button aria-label={`${line.name} 즐겨찾기`} aria-pressed={favorite} className="min-h-[44px] min-w-[44px] text-lg" size="icon" variant="ghost" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">{favorite ? "★" : "☆"}</Button>;
       },
     }] : []),
     { key: "name", label: "품목", width: 190, wrap: true, value: line => line.name, render: line => <>
-      {catalogMode && <button aria-label={`${line.name} 즐겨찾기`} aria-pressed={preferences.get(line.productId)?.isFavorite === true}
-        className="mr-2 min-h-8 px-1 text-lg" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">
+      {catalogMode && <Button aria-label={`${line.name} 즐겨찾기`} aria-pressed={preferences.get(line.productId)?.isFavorite === true}
+        className="mr-2 min-h-[44px] min-w-[44px] text-lg" size="icon" variant="ghost" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">
         {preferences.get(line.productId)?.isFavorite ? "★" : "☆"}
-      </button>}
+      </Button>}
       <strong className="text-slate-950">{line.name}</strong>{line.badge && <Badge className="ml-1">{line.badge}</Badge>}
       {line.documentKind && <Badge className="ml-1">{line.documentKind === "quote" ? "견적서" : "단가표"}</Badge>}
       {pricesVisible && publicSalesPriceDirection(line.salesPriceDirection) && <Badge className="ml-1">

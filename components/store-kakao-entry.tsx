@@ -1,5 +1,6 @@
 "use client";
 
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
@@ -171,7 +172,7 @@ export function StoreOwnerActivationPanel({ enabled, preopeningEnabled = false, 
           <div className="mt-1 flex gap-2"><SearchInput className="min-w-0 flex-1 max-sm:!h-11" inputProps={{ id: "store-address-search", onKeyDown: event => { if (event.key === "Enter") { event.preventDefault(); void searchAddress(); } } }} value={profile.address} onChange={value => { setProfile(current => ({ ...current, address: value })); setAddressSelected(false); setAddressResults([]); setAddressSearchMessage(""); }} placeholder="도로명 또는 지번 검색" />
             <Button className="min-h-[44px]" disabled={addressSearching} onClick={() => void searchAddress()} type="button">{addressSearching ? "검색 중" : "주소 검색"}</Button></div>
           {addressSearchMessage ? <p role="status">{addressSearchMessage}</p> : null}
-          {addressResults.length ? <div className="max-h-48 overflow-y-auto rounded-md border">{addressResults.map((result, index) => <button className="block min-h-[44px] w-full border-b px-3 text-left" key={`${result.address}-${index}`} onClick={() => { setProfile(current => ({ ...current, address: result.address })); setAddressSelected(true); setAddressResults([]); setAddressSearchMessage("카카오 주소를 선택했습니다."); }} type="button">{result.address}{result.postalCode ? ` (${result.postalCode})` : ""}</button>)}</div> : null}
+          {addressResults.length ? <div className="max-h-48 overflow-y-auto rounded-md border">{addressResults.map((result, index) => <ListRowButton className="block rounded-none border-b" key={`${result.address}-${index}`} onClick={() => { setProfile(current => ({ ...current, address: result.address })); setAddressSelected(true); setAddressResults([]); setAddressSearchMessage("카카오 주소를 선택했습니다."); }} type="button">{result.address}{result.postalCode ? ` (${result.postalCode})` : ""}</ListRowButton>)}</div> : null}
         </div>
         <label className="block text-sm">상세주소 (선택)<input className="mt-1 min-h-[44px] w-full rounded-md border px-3" maxLength={100} value={profile.addressDetail} onChange={event => setProfile(current => ({ ...current, addressDetail: event.target.value }))} placeholder="건물명·층·호수" /></label>
         {!addressSelected ? <p className="text-sm">검색 결과에서 매장 주소를 선택해 주세요.</p> : null}</fieldset>}
