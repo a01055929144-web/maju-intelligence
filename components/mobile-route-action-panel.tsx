@@ -95,16 +95,16 @@ export function MobileRouteActionPanel({
           <MapPinned className="h-4 w-4" />
           카카오내비 길 안내
         </MobileButton>
-        <button
+        <MobileButton
           aria-label={phoneAction.ariaLabel}
-          className={`mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-lg px-2 text-sm font-bold shadow-sm ${phone ? "" : "pointer-events-none opacity-45"}`}
+          className={`px-2 text-sm ${phone ? "" : "pointer-events-none opacity-45"}`} size="lg"
           disabled={!phone}
           onClick={() => void callStore()}
           type="button"
         >
           <Phone className="h-4 w-4" />
           {phoneAction.text}
-        </button>
+        </MobileButton>
         <Button
           aria-label="주소 복사"
           className="mobile-card-raised grid place-items-center" size="lg" variant="outline"

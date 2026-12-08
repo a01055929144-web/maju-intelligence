@@ -256,6 +256,7 @@ body .font-black {
 .mobile-secondary-action { background: var(--mobile-accent-soft) !important; border-color: var(--mobile-border) !important; color: var(--mobile-accent-text) !important; }
 /* 휴대폰(기사·직원) 화면 공용 부품 모양 — components/ui/mobile/mobile-button.tsx만 쓴다(DESIGN_SYSTEM 3-1). */
 .mobile-danger-action { background: transparent !important; border: 1px solid var(--mobile-danger, #be123c) !important; color: var(--mobile-danger, #be123c) !important; }
+.mobile-warning-action { background: transparent !important; border: 1px solid var(--mobile-warning, #c87916) !important; color: var(--mobile-warning, #c87916) !important; }
 .mobile-ghost-action { background: transparent !important; color: var(--mobile-accent-text, #115e59) !important; }
 .mobile-chip { background: var(--mobile-surface, #ffffff); border: 1px solid var(--mobile-border, #c8d2df); color: var(--mobile-text, #172033); }
 .mobile-chip[aria-pressed="true"] { background: var(--mobile-accent-soft, #d9f3ed); border-color: var(--mobile-accent, #087f72); color: var(--mobile-accent-text, #115e59); }

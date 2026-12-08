@@ -51,7 +51,7 @@ export function StoreGradeManager({ companyId, onChanged }: { companyId: string;
       <ul className="divide-y">
         {(items ?? []).map((t) => <li className="flex items-center justify-between gap-2 py-1" key={t.id}>
           <span className="min-w-0 truncate">{t.name} <span className="text-xs text-slate-500">마진 {t.margin}%</span></span>
-          <button className="text-xs font-bold text-rose-700 disabled:opacity-50" disabled={busy} onClick={() => void archive(t)} type="button">보관</button></li>)}
+          <Button className="text-xs text-rose-700" size="inline" variant="link" disabled={busy} onClick={() => void archive(t)} type="button">보관</Button></li>)}
       </ul>
       <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); void post({ action: "save", name, margin: Number(margin), rounding: 10, categories: [] }); }}>
         <input aria-label="새 카탈로그 이름" className="h-8 min-w-0 flex-1 rounded border border-slate-300 px-1.5 text-sm" maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="카탈로그 이름" value={name} />

@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { StoreGradeManager } from "./store-grade-manager";
@@ -115,7 +116,7 @@ export function PricingStorePrices({ companyId, userKey, storeGradesEnabled = fa
     { key: "period", label: "기간·예정", value: (r) => r.until ?? r.planned?.since ?? "", priority: 3, width: 220, sortable: false, render: (r) => r.source === "견적" ? "-" : <span className="flex items-center gap-1.5 text-xs">
       {r.storePrice !== null && r.until ? <span className="rounded bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">~{r.until.slice(5).replace("-", "/")}</span> : null}
       {r.planned ? <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">{r.planned.since.slice(5).replace("-", "/")}부터 {formatWon(r.planned.price)}</span> : null}
-      <button aria-label={`${r.name} 기간·예정 가격`} className="h-7 rounded border border-slate-300 px-2 font-black text-slate-600" disabled={busy} onClick={() => setPeriodRow(r)} type="button">⋯</button></span> },
+      <Button aria-label={`${r.name} 기간·예정 가격`} size="sm" variant="outline" disabled={busy} onClick={() => setPeriodRow(r)} type="button">⋯</Button></span> },
   ];
 
   return <div className="space-y-3">
@@ -151,7 +152,7 @@ export function PricingStorePrices({ companyId, userKey, storeGradesEnabled = fa
         <div className="flex items-start justify-between gap-2"><div><h3 className="text-base font-black">기간·예정 가격</h3><p className="text-xs text-slate-500">{store.name} · {periodRow.name}</p></div><button className="maju-button-secondary h-8 text-xs" onClick={() => setPeriodRow(null)} type="button">닫기</button></div>
         {periodRow.storePrice !== null ? <label className="block text-sm font-bold">끝나는 날<input aria-label={`${periodRow.name} 끝나는 날`} className="mt-1 block h-9 w-full rounded border border-slate-300 px-2" defaultValue={periodRow.until ?? ""} disabled={busy} key={`until-${periodRow.until}`} min={today} onChange={(e) => { if (e.currentTarget.value !== (periodRow.until ?? "")) void save(periodRow, periodRow.storePrice, e.currentTarget.value || null); }} type="date" /><span className="text-xs font-normal text-slate-500">시작일 {periodRow.since ?? "-"} · 비우면 계속 적용</span></label> : <p className="text-xs text-slate-500">이 매장 가격이 없어 끝나는 날은 정할 수 없습니다.</p>}
         {periodRow.planned
-          ? <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm">{periodRow.planned.since}부터 <b>{formatWon(periodRow.planned.price)}</b> 예정 <button className="ml-1 font-bold text-rose-700" disabled={busy} onClick={() => void save(periodRow, null, null, periodRow.planned!.since)} type="button">취소</button></p>
+          ? <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm">{periodRow.planned.since}부터 <b>{formatWon(periodRow.planned.price)}</b> 예정 <Button className="ml-1 text-rose-700" size="inline" variant="link" disabled={busy} onClick={() => void save(periodRow, null, null, periodRow.planned!.since)} type="button">취소</Button></p>
           : <div className="space-y-2"><p className="text-sm font-bold">예정 가격</p>
             <input aria-label={`${periodRow.name} 예정 시작일`} className="block h-9 w-full rounded border border-slate-300 px-2 text-sm" min={new Date(Date.now() + 9 * 3600000 + 86400000).toISOString().slice(0, 10)} onChange={(e) => setPlannedFrom(e.target.value)} type="date" value={plannedFrom} />
             <MoneyInput ariaLabel={`${periodRow.name} 예정가`} className="block h-9 w-full rounded border border-slate-300 px-2 text-right text-sm" onCommit={(next) => setPlannedPrice(next === null ? "" : String(next))} placeholder="예정가(원)" value={plannedPrice === "" ? null : Number(plannedPrice)} />

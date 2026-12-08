@@ -4,14 +4,15 @@ import { cn } from "@/lib/utils";
 // 휴대폰(기사·직원) 화면 공용 버튼(docs/design/DESIGN_SYSTEM.md 3-1, 12/8 대표 결정).
 // 색은 화면 테마 변수(--mobile-*, 어두운/밝은 화면)를 따른다 — 화면 안에서 색을 직접 쓰지 않는다.
 // 크기는 손가락 기준 실제 px: sm 44 · md 48(기본) · lg 56(아래 큰 동작) · xl 64(배송 완료 같은 한 번의 큰 동작).
-export type MobileButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type MobileButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "warning";
 export type MobileButtonSize = "sm" | "md" | "lg" | "xl";
 
 const VARIANT: Record<MobileButtonVariant, string> = {
   primary: "mobile-primary-action",
   secondary: "mobile-secondary-action border",
   ghost: "mobile-ghost-action",
-  danger: "mobile-danger-action"
+  danger: "mobile-danger-action",
+  warning: "mobile-warning-action"
 };
 const SIZE: Record<MobileButtonSize, string> = {
   sm: "min-h-[44px] px-3 text-sm",

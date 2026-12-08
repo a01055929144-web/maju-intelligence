@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -232,14 +233,14 @@ export function MobileRegisterWorkspace() {
                 </span>
               </Button>
             ))}
-            <button
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-xs font-black text-slate-600"
+            <MobileButton
+              className="w-full border-dashed text-xs" variant="secondary"
               onClick={startManualEntry}
               type="button"
             >
               <Plus className="h-3.5 w-3.5" />
               직접 입력
-            </button>
+            </MobileButton>
           </div>
         ) : (
           <p className="mt-3 text-xs font-bold leading-5 text-slate-400">2글자 이상 입력</p>
@@ -272,9 +273,9 @@ function MobileRegisterForm({
 }) {
   return (
     <div className="space-y-4">
-      <button className="flex min-h-11 items-center gap-1 px-1 text-xs font-black text-slate-500" onClick={onBack} type="button">
+      <MobileButton className="gap-1 px-1 text-xs" size="sm" variant="ghost" onClick={onBack} type="button">
         검색으로 돌아가기
-      </button>
+      </MobileButton>
 
       <section className="rounded-lg border border-slate-200 bg-white p-4">
         <p className="text-sm font-black text-slate-950">거래처 정보 확인</p>
@@ -308,9 +309,9 @@ function MobileRegisterForm({
               >
                 취소
               </Button>
-              <button className="h-11 flex-1 rounded-md bg-amber-700 text-xs font-black text-white" disabled={isSaving} onClick={onConfirmDuplicate} type="button">
+              <MobileButton className="flex-1 text-xs" size="sm" variant="warning" disabled={isSaving} onClick={onConfirmDuplicate} type="button">
                 {isSaving ? "등록 중" : "그래도 등록"}
-              </button>
+              </MobileButton>
             </div>
           </div>
         ) : null}

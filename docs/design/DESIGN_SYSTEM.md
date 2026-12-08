@@ -113,6 +113,7 @@
 | `variant="secondary"` | 보조 동작(사진 추가·다시 보기) | 옅은 강조색 + 테두리 |
 | `variant="ghost"` | 글자만(닫기·더보기) | 바탕 없음 |
 | `variant="danger"` | 취소·실패 처리·삭제 | 빨강 테두리·글자(채움 아님) |
+| `variant="warning"` | 확인 필요 동작(권한 다시 요청·그래도 등록·판매 지역 열기) | 주황 테두리·글자(테마 `--mobile-warning`) |
 | 크기 `sm` 44 · `md` 48(기본) · `lg` 56 · `xl` 64 | 실제 px(손가락 기준) | |
 | `MobileChip` | 사유·필터·빠른 선택 | 동그란 모양, 44px, 켜짐 `selected` |
 | `MobileCardButton` | 정류장·매장·선택지 카드/줄 | 최소 56px, 골라짐 `selected`(강조색 테두리) |

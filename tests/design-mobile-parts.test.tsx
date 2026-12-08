@@ -10,6 +10,7 @@ describe("휴대폰(기사·직원) 화면 공용 부품(12/8 대표 결정)", (
     expect(mobileButtonClass({ variant: "secondary", size: "sm" })).toMatch(/mobile-secondary-action.*min-h-\[44px\]/);
     expect(mobileButtonClass({ variant: "danger", size: "lg" })).toContain("mobile-danger-action");
     expect(mobileButtonClass({ size: "xl" })).toContain("min-h-[64px]");
+    expect(mobileButtonClass({ variant: "warning", size: "sm" })).toContain("mobile-warning-action");
     expect(renderToStaticMarkup(<MobileButton>배송 완료</MobileButton>)).toContain('type="button"');
   });
 
@@ -26,6 +27,7 @@ describe("휴대폰(기사·직원) 화면 공용 부품(12/8 대표 결정)", (
     const css = readFileSync("app/globals.css", "utf8");
     expect(css.match(/--mobile-danger:/g)).toHaveLength(2);
     expect(css).toMatch(/\.mobile-danger-action \{[^}]*var\(--mobile-danger/);
+    expect(css).toMatch(/\.mobile-warning-action \{[^}]*var\(--mobile-warning/);
     expect(css).toMatch(/\.mobile-chip\[aria-pressed="true"\]/);
     expect(readFileSync("components/ui/mobile/mobile-button.tsx", "utf8")).not.toMatch(/#[0-9a-f]{3,6}\b|bg-(?:teal|rose|slate)-/i);
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useMemo, useState } from "react";
 import { Camera, CheckCircle2, Loader2, Plus, RefreshCw } from "lucide-react";
 import { LoadingPositionGallery } from "@/components/loading-position-gallery";
@@ -148,7 +149,7 @@ export function MobileLoadingAttachmentPanel({
           <div className="rounded-lg bg-rose-50 p-3 text-rose-700">
             <p className="text-sm font-bold">적재위치 자료를 불러오지 못했습니다.</p>
             <p className="mt-1 text-xs font-semibold leading-5 text-rose-600">연결 상태를 확인한 뒤 다시 불러오세요. 배송 완료 입력은 아래에서 계속할 수 있습니다.</p>
-            <button className="mt-2 min-h-11 rounded-lg bg-white px-4 text-xs font-black shadow-sm ring-1 ring-inset ring-rose-200" onClick={loadAttachments} type="button">다시 불러오기</button>
+            <MobileButton className="mt-2 text-xs" size="sm" variant="danger" onClick={loadAttachments} type="button">다시 불러오기</MobileButton>
           </div>
         ) : null}
         {loadState === "ready" && loadingAttachments.length ? (
