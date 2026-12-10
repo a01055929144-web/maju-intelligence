@@ -236,6 +236,20 @@ for (const width of [1440, 390]) {
       const response = await page.goto("/revenue/pricing/documents", { waitUntil: "domcontentloaded" });
       expect(response?.ok()).toBeTruthy();
       await expect(page.getByText("아직 문서가 없습니다.")).toBeVisible();
+      await expect(page.locator('[aria-label="이름·매장 검색"]:visible')).toHaveCount(1);
+      if (width === 390) {
+        await expect(page.getByRole("button", { name: "상세 필터" })).toBeVisible();
+        await page.getByRole("button", { name: "상세 필터" }).click();
+        const filters = page.getByRole("dialog", { name: "상세 필터" });
+        await expect(filters).toBeVisible();
+        await filters.getByRole("combobox", { name: "문서 상태" }).selectOption("작성중");
+        await page.screenshot({ path: testInfo.outputPath("pricing-sheets-filters-390.png"), fullPage: false });
+        await filters.getByRole("button", { name: "결과 보기" }).click();
+        await expect(page.getByRole("button", { name: "상세 필터 1개 적용 중" })).toBeVisible();
+      } else {
+        await expect(page.getByRole("combobox", { name: "문서 상태" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "상세 필터" })).toBeHidden();
+      }
       await page.screenshot({ path: testInfo.outputPath(`pricing-sheets-${width}.png`), fullPage: false });
       await page.getByRole("button", { name: "+ 단가표" }).first().click();
       await page.getByRole("button", { name: /빈 단가표로 시작/ }).click();
