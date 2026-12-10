@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { SlidersHorizontal } from "lucide-react";
 import { Button } from "./ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { koreaDay, type CatalogChoice, type DocumentDraft, type DocumentKind } from "@/domains/pricing/document";
 import { documentRequest } from "@/lib/pricing/document-client";
 import { useConfirm } from "./ui/confirm-dialog";
+import { Dialog } from "./ui/dialog";
 import { Notice } from "./ui/notice";
 import { SearchInput } from "./ui/search-input";
 import { EmptyState, ErrorState, LoadingState } from "./ui/state";
@@ -39,6 +41,7 @@ export function PricingDocumentSheets({ companyId, manager, onCreate, onOpen, on
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,6 +99,20 @@ export function PricingDocumentSheets({ companyId, manager, onCreate, onOpen, on
     return true;
   });
   const selectedRows = rows.filter((row) => selected.includes(row.id));
+  const activeFilterCount = [kind !== "전체", status !== "전체", scope !== "전체", dateBasis !== "작성일", dateRange !== "전체", dateRange === "기간 지정" && Boolean(from), dateRange === "기간 지정" && Boolean(to)].filter(Boolean).length;
+  const resetFilters = () => {
+    setKind("전체"); setStatus("전체"); setScope("전체"); setDateBasis("작성일"); setDateRange("전체"); setFrom(""); setTo("");
+  };
+  const filterFields = (mobile = false) => <>
+    <div className="flex flex-wrap gap-2">{["전체", "단가표", "견적서", "행사", "임박"].map((item) => <button aria-pressed={kind === item} className={kind === item ? "maju-button-primary" : "maju-button-secondary"} key={item} onClick={() => setKind(item)} type="button">{item}</button>)}</div>
+    <div className={mobile ? "grid gap-3" : "contents"}>
+      <select aria-label="문서 상태" className="maju-input" value={status} onChange={(event) => setStatus(event.target.value)}>{["전체", "작성중", "게시 중", "다시 계산 필요", "만료"].map((item) => <option key={item}>{item}</option>)}</select>
+      <select aria-label="공개 범위" className="maju-input" value={scope} onChange={(event) => setScope(event.target.value)}>{["전체", "회사 공용", "작성자 전용"].map((item) => <option key={item}>{item}</option>)}</select>
+      <select aria-label="날짜 기준" className="maju-input" value={dateBasis} onChange={(event) => setDateBasis(event.target.value)}><option>작성일</option><option>유효기간</option></select>
+      <select aria-label="날짜 범위" className="maju-input" value={dateRange} onChange={(event) => setDateRange(event.target.value)}>{["전체", "오늘", "7일", "30일", "이번 달", "기간 지정"].map((item) => <option key={item}>{item}</option>)}</select>
+      {dateRange === "기간 지정" ? <><input aria-label="시작일" className="maju-input" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /><input aria-label="종료일" className="maju-input" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></> : null}
+    </div>
+  </>;
   async function run(action: () => Promise<void>) {
     setBusy(true); setError(""); setMessage("");
     try { await action(); await load(); }
@@ -200,7 +217,12 @@ export function PricingDocumentSheets({ companyId, manager, onCreate, onOpen, on
     {error ? <ErrorState message={error} onRetry={() => void load().catch(cause => setError(cause instanceof Error ? cause.message : "문서를 불러오지 못했습니다."))} /> : null}
     {message ? <Notice kind="success">{message}</Notice> : null}
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{[["게시 중", rows.filter((row) => row.status === "게시 중").length], ["다시 계산 필요", `${rows.filter((row) => row.stale).length}건 · ${rows.filter((row) => row.stale).reduce((n, row) => n + (row.recalculation?.changedProductCount || 0), 0)}개 품목`], ["이번 주 링크 주문", "–"], ["만료 7일 이내", rows.filter((row) => row.content.validUntil >= today && row.content.validUntil <= addDays(today, 7)).length]].map(([label, value]) => <div className="maju-section-card p-3" key={label}><p className="text-sm text-slate-600">{label}</p><strong>{value}</strong></div>)}</div>
-    <div className="flex flex-wrap gap-2">{["전체", "단가표", "견적서", "행사", "임박"].map((item) => <button aria-pressed={kind === item} className={kind === item ? "maju-button-primary" : "maju-button-secondary"} key={item} onClick={() => setKind(item)} type="button">{item}</button>)}<select aria-label="문서 상태" className="maju-input" value={status} onChange={(event) => setStatus(event.target.value)}>{["전체", "작성중", "게시 중", "다시 계산 필요", "만료"].map((item) => <option key={item}>{item}</option>)}</select><select aria-label="공개 범위" className="maju-input" value={scope} onChange={(event) => setScope(event.target.value)}>{["전체", "회사 공용", "작성자 전용"].map((item) => <option key={item}>{item}</option>)}</select><select aria-label="날짜 기준" className="maju-input" value={dateBasis} onChange={(event) => setDateBasis(event.target.value)}><option>작성일</option><option>유효기간</option></select><select aria-label="날짜 범위" className="maju-input" value={dateRange} onChange={(event) => setDateRange(event.target.value)}>{["전체", "오늘", "7일", "30일", "이번 달", "기간 지정"].map((item) => <option key={item}>{item}</option>)}</select>{dateRange === "기간 지정" ? <><input aria-label="시작일" className="maju-input" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /><input aria-label="종료일" className="maju-input" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></> : null}<SearchInput aria-label="이름·매장 검색" className="w-full sm:w-64" placeholder="이름·매장 검색" value={search} onChange={setSearch} /></div>
+    <div className="flex gap-2 sm:hidden">
+      <SearchInput aria-label="이름·매장 검색" className="min-w-0 flex-1" placeholder="이름·매장 검색" value={search} onChange={setSearch} />
+      <Button aria-label={`상세 필터${activeFilterCount ? ` ${activeFilterCount}개 적용 중` : ""}`} className="shrink-0" onClick={() => setFiltersOpen(true)} type="button"><SlidersHorizontal aria-hidden="true" className="h-4 w-4" />필터{activeFilterCount ? ` ${activeFilterCount}` : ""}</Button>
+    </div>
+    <div className="hidden flex-wrap gap-2 sm:flex">{filterFields()}<SearchInput aria-label="이름·매장 검색" className="w-64" placeholder="이름·매장 검색" value={search} onChange={setSearch} /></div>
+    {filtersOpen ? <Dialog fullScreenOnMobile onClose={() => setFiltersOpen(false)} title="상세 필터"><div className="mt-6 space-y-4">{filterFields(true)}<div className="grid grid-cols-2 gap-2"><Button onClick={resetFilters} type="button">초기화</Button><Button onClick={() => setFiltersOpen(false)} type="button">결과 보기</Button></div></div></Dialog> : null}
     <div className="flex flex-wrap items-center gap-2"><span>선택 {selected.length}건</span><button className="maju-button-secondary" disabled={!selected.length || busy} onClick={() => void run(exportSelected)} type="button">엑셀 내보내기</button><button className="maju-button-secondary" disabled={showArchived || !selected.length || busy} onClick={() => void run(recalculateDocuments)} type="button">다시 계산</button><button className="maju-button-secondary" disabled={showArchived || !selected.length || busy} onClick={() => void run(extend)} type="button">기간 연장</button><button className="maju-button-secondary" disabled={selected.length !== 1} onClick={() => onCopy(selectedRows[0])} type="button">복사</button></div>
     {loading ? <LoadingState label="문서를 불러오는 중입니다." /> : documents.length ? <CommonDataTable selectable={false} columns={columns} phoneCards rows={visible} rowKey={(row) => row.id} settingsKey={`pricing-documents:${companyId}`} emptyMessage="조건에 맞는 문서가 없습니다. 필터를 바꾸거나 새 문서를 작성해 주세요." /> : <EmptyState action={<button className="maju-button-primary" onClick={() => onCreate(manager ? "sheet" : "quote")} type="button">{manager ? "+ 단가표" : "+ 견적서"}</button>} message="아직 문서가 없습니다." description="첫 문서를 작성해 보세요." />}
     <p className="text-sm text-slate-600">작성일은 현재 마지막 수정일을 기준으로 표시합니다. 평균 마진·할인율·주문 집계는 이 문서 원장에 값이 없어 –로 표시합니다.</p>
