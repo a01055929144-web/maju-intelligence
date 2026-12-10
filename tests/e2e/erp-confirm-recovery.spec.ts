@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-for (const state of ["confirmed", "draft", "unavailable"] as const) {
+for (const state of ["confirmed", "draft", "unavailable", "failed-response"] as const) {
   test(`ERP resolves an interrupted confirmation for the same voucher (${state})`, async ({ page }) => {
     expect((await page.request.post("/api/customer/login", {
       data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" },
@@ -23,7 +23,10 @@ for (const state of ["confirmed", "draft", "unavailable"] as const) {
         expect(request.postDataJSON().action).toBe("confirm");
         const first = !calls.includes("confirm");
         calls.push("confirm");
-        return first ? route.abort() : route.fulfill({ json: { document: confirmed } });
+        if (!first) return route.fulfill({ json: { document: confirmed } });
+        return state === "failed-response"
+          ? route.fulfill({ status: 400, json: { message: "확정 후 상세 조회 실패" } })
+          : route.abort();
       }
       if (url.pathname.endsWith("/" + id)) {
         if (!calls.length) return route.fulfill({ json: { document: draft } });
@@ -52,6 +55,6 @@ for (const state of ["confirmed", "draft", "unavailable"] as const) {
     await expect(page.getByRole("button", { name: "수정 저장" })).toBeVisible();
     await expect(confirm).toHaveCount(0);
     expect(calls).toEqual(state === "draft" ? ["confirm", "read", "confirm"]
-      : state === "confirmed" ? ["confirm", "read"] : ["confirm", "read", "read"]);
+      : state === "unavailable" ? ["confirm", "read", "read"] : ["confirm", "read"]);
   });
 }
