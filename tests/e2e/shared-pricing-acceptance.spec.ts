@@ -1,4 +1,28 @@
 import { expect, test } from "@playwright/test";
+
+test("legacy public quote uses mobile cards and keeps the desktop table", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/quote/40000000-0000-4000-8000-000000000001");
+
+  const cards = page.getByRole("list", { name: "견적 품목" });
+  await expect(cards).toBeVisible();
+  await expect(cards.getByRole("listitem")).toHaveCount(2);
+  await expect(cards).toContainText("아주 긴 상품명이 여러 줄에서도 잘리지 않고 읽혀야 하는 합성 테스트 상품");
+  await expect(cards).toContainText("대용량 1kg × 12입 / BOX");
+  await expect(cards).toContainText("3 × 12,500원");
+  await expect(cards).toContainText("37,500원");
+  await expect(page.getByText("부가세").locator("..")).toContainText("3,409원");
+  await expect(page.getByText("총액").locator("..")).toContainText("53,500원");
+  const table = page.locator("table");
+  await expect(table).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(cards).toBeHidden();
+  await expect(table).toBeVisible();
+  await expect(table.getByRole("columnheader")).toHaveCount(5);
+  await expect(table).toContainText("면세 신선 상품");
+});
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { publicDocumentOutput } from "../../domains/pricing/document-share";
 import { lineFromCatalog, type DocumentContent } from "../../domains/pricing/document";

@@ -3,12 +3,27 @@ import { PublicQuoteActions } from "@/components/public-quote-actions";
 import { getPublicSalesQuote } from "@/lib/store";
 import { formatNumber, formatWon } from "@/domains/shared/money";
 import { MajuLogoMark } from "@/components/brand/maju-logo";
+import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
 
 export const dynamic = "force-dynamic";
 
 export default async function PublicQuotePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const quote = await getPublicSalesQuote(token);
+  const quote = isCiLayoutFixturesEnabled() && token === "40000000-0000-4000-8000-000000000001" ? {
+    companyName: "합성 유통",
+    exemptSupplyAmount: 16000,
+    items: [
+      { amount: 37500, productName: "아주 긴 상품명이 여러 줄에서도 잘리지 않고 읽혀야 하는 합성 테스트 상품", quantity: 3, salesUnitPrice: 12500, specification: "대용량 1kg × 12입", supplyAmount: 34091, taxAmount: 3409, taxType: "taxable" as const, totalAmount: 37500, unit: "BOX" },
+      { amount: 16000, productName: "면세 신선 상품", quantity: 2, salesUnitPrice: 8000, supplyAmount: 16000, taxAmount: 0, taxType: "exempt" as const, totalAmount: 16000, unit: "EA" },
+    ],
+    quoteNumber: "Q-CI-MOBILE-001",
+    recipientName: "합성 거래처",
+    title: "공개 견적 모바일 확인",
+    total: 53500,
+    taxAmount: 3409,
+    taxableSupplyAmount: 34091,
+    validUntil: "2099-12-31T00:00:00.000Z",
+  } : await getPublicSalesQuote(token);
   if (!quote) {
     return (
       <main className="grid min-h-screen place-items-center bg-slate-100 px-4 py-10 text-slate-950">
