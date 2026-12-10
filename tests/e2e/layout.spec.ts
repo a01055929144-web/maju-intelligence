@@ -153,6 +153,37 @@ for (const width of [1440, 1920, 390]) test(`상품관리 목록이 가용 폭�
   } finally { await context.close(); }
 });
 
+test("상품관리 모바일은 통합 검색 1칸과 접힌 상세 필터를 사용한다", async ({ browser }, testInfo) => {
+  const baseURL = `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3100}`;
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const login = await context.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } });
+    expect(login.ok()).toBeTruthy();
+    const page = await context.newPage();
+    const products = [
+      { id: "10000000-0000-4000-8000-000000000001", productCode: "ERP-001", name: "합성 양파", specValue: "10", specUnit: "kg", unit: "박스", salesUnit: "박스", purchaseUnit: "박스", purchasePrice: 1000, isActive: true, matchStatus: "matched", linkedSupplierCount: 1, hasUnconfirmedConversion: false, barcodes: ["880000000001"] },
+      { id: "10000000-0000-4000-8000-000000000002", productCode: "ERP-002", name: "합성 감자", specValue: "20", specUnit: "kg", unit: "망", salesUnit: "망", purchaseUnit: "망", purchasePrice: 2000, isActive: true, matchStatus: "matched", linkedSupplierCount: 1, hasUnconfirmedConversion: false, barcodes: ["880000000002"] },
+    ];
+    await page.route("**/api/product-catalog?*", (route) => route.fulfill({ json: { items: products, cutoffAvailable: false } }));
+    await page.goto("/revenue/products", { waitUntil: "domcontentloaded" });
+
+    await expect(page.getByLabel("상품 통합 검색")).toBeVisible();
+    await expect(page.getByLabel("ERP 코드 검색")).toBeHidden();
+    await page.getByLabel("상품 통합 검색").fill("감자");
+    await expect(page.getByText("합성 감자").first()).toBeVisible();
+    await expect(page.getByText("합성 양파")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "상세 필터" }).click();
+    const filters = page.getByRole("dialog", { name: "상세 필터" });
+    await expect(filters.getByLabel("ERP 코드 검색")).toBeVisible();
+    await filters.getByLabel("ERP 코드 검색").fill("ERP-002");
+    await filters.getByRole("button", { name: "상품 보기" }).click();
+    await expect(page.getByRole("button", { name: /상세 필터 1개 적용 중/ })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("product-mobile-filter-390.png"), fullPage: false });
+    expect(await collectLayoutProblems(page)).toEqual([]);
+  } finally { await context.close(); }
+});
+
 for (const width of [1440, 390]) {
   test(`pricing catalog tabs preserve the selected view at ${width}px`, async ({ browser }, testInfo) => {
     const context = await authenticatedContext(browser, "customer", width, 844);

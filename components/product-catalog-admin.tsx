@@ -3,11 +3,12 @@ import { ListRowButton } from "@/components/ui/list-row-button";
 import { formatWon } from "@/domains/shared/money";
 import { MoneyInput } from "@/components/money-input";
 import { SearchInput } from "@/components/ui/search-input";
+import { Dialog } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useEffect, useMemo, useState } from "react";
 import { compareCategoryPath, toFolderOrder, type FolderOrder } from "@/domains/pricing/category-tree";
 import { categoryAncestors, categoryLevelOptions, isUnder, joinCategory, splitCategory, suggestCategory } from "@/domains/pricing/product-category";
-import { Edit3, Loader2, PackagePlus, X } from "lucide-react";
+import { Edit3, Loader2, PackagePlus, SlidersHorizontal, X } from "lucide-react";
 import {
   CommonDataTable,
   type CommonTableColumn,
@@ -56,6 +57,8 @@ export function ProductCatalogAdmin({
   const { confirm, confirmDialog } = useConfirm();
   const [items, setItems] = useState<ProductCatalogAdminItem[]>([]),
     [search, setSearch] = useState({ code: "", name: "", spec: "", unit: "", barcode: "" }),
+    [mobileSearch, setMobileSearch] = useState(""),
+    [mobileFiltersOpen, setMobileFiltersOpen] = useState(false),
     [tax, setTax] = useState<"all" | ProductTaxType>("all"),
     [active, setActive] = useState<"all" | "active" | "inactive">("active"),
     [mapped, setMapped] = useState<"all" | "mapped" | "unmapped">("all"),
@@ -211,6 +214,9 @@ export function ProductCatalogAdmin({
       const recentCutoff = Date.now() - 7 * 86400000;
       return items.filter((i) => {
         const spec = `${i.specValue || ""}${i.specUnit || ""} ${i.salesSpec || ""}`.toLowerCase();
+        const mobileQuery = mobileSearch.trim().toLowerCase();
+        const matchesMobileSearch = !mobileQuery || [i.productCode, i.name, i.managementName, spec, i.salesUnit, i.purchaseUnit, ...(i.barcodes || [])]
+          .some((value) => value?.toLowerCase().includes(mobileQuery));
         const matchesSearch =
           (!search.code || i.productCode?.toLowerCase().includes(search.code.toLowerCase())) &&
           (!search.name || `${i.name} ${i.managementName || ""}`.toLowerCase().includes(search.name.toLowerCase())) &&
@@ -232,14 +238,14 @@ export function ProductCatalogAdmin({
         const matchesSide = !sideFilter || (sideTab === "category"
           ? (sideFilter === "미분류" ? !i.category : Boolean(i.category) && isUnder(i.category!, sideFilter))
           : sideTab === "supplier" ? (sideFilter === "매입처 없음" ? !i.supplierNames?.length : Boolean(i.supplierNames?.includes(sideFilter))) : true);
-        return matchesSearch && matchesView && matchesSide &&
+        return matchesMobileSearch && matchesSearch && matchesView && matchesSide &&
           (tax === "all" || i.taxType === tax) &&
           (active === "all" || (active === "active") === i.isActive) &&
           (mapped === "all" ||
             (mapped === "mapped") === i.linkedSupplierCount > 0);
       });
     },
-    [items, search, tax, active, mapped, view, sideFilter, sideTab],
+    [items, search, mobileSearch, tax, active, mapped, view, sideFilter, sideTab],
   );
   const sideItems = useMemo(() => {
     const counts = new Map<string, number>();
@@ -290,6 +296,22 @@ export function ProductCatalogAdmin({
     { key: "promoPrice", label: "행사가", align: "right", defaultHidden: true, width: 90, value: (i) => i.promotion?.price, render: (i) => (i.promotion ? money(i.promotion.price) : "-") },
     { key: "promo", label: "행사·임박", defaultHidden: true, sortable: false, width: 120, value: () => "", render: (i) => <span className="flex gap-2 text-sm font-bold text-teal-800 underline"><a href={`/revenue/pricing/promotions?new=${encodeURIComponent("행사")}&productId=${i.id}`}>행사 걸기</a><a href={`/revenue/pricing/promotions?new=${encodeURIComponent("임박")}&productId=${i.id}`}>임박 등록</a></span> },
   ], [canManageCategories, companyId, cutoffAvailable, cutoffDrafts, inventoryHistoryEnabled]);
+  const detailedFilterCount = Object.values(search).filter(Boolean).length
+    + Number(view !== "all")
+    + Number(tax !== "all")
+    + Number(active !== "active")
+    + Number(mapped !== "all");
+  const detailedFilters = <>
+    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+      {([['code','ERP 코드'],['name','상품명'],['spec','규격'],['unit','단위'],['barcode','바코드']] as const).map(([key, label]) => <SearchInput aria-label={`${label} 검색`} className="w-full" key={key} onChange={(value) => setSearch((current) => ({ ...current, [key]: value }))} placeholder={`${label} 검색`} value={search[key]} />)}
+    </div>
+    <div className="mt-3 flex flex-wrap gap-2">
+      {([['all','전체'],['recent','방금 추가'],['negative','역마진'],['no-price','판매가 없음'],['no-code','ERP 코드 없음'],['duplicate-code','ERP 코드 중복'],['no-photo','사진 없음'],['promo','행사 중'],['soon','임박'],['no-promo','행사 없음']] as Array<[View,string]>).map(([key, label]) => <Chip selected={view === key} key={key} onClick={() => setView(key)} type="button">{label}</Chip>)}
+      <Filter value={tax} onChange={(v) => setTax(v as typeof tax)} options={[["all", "전체 과세"], ["taxable", "과세"], ["exempt", "면세"]]} />
+      <Filter value={active} onChange={(v) => setActive(v as typeof active)} options={[["all", "전체 상태"], ["active", "판매중"], ["inactive", "판매중지·숨김"]]} />
+      <Filter value={mapped} onChange={(v) => setMapped(v as typeof mapped)} options={[["all", "전체 매핑"], ["mapped", "공급 연결"], ["unmapped", "미연결"]]} />
+    </div>
+  </>;
   return (
     <div className="grid gap-4 lg:grid-cols-[176px_minmax(0,1fr)]">
       <aside className="maju-section-card self-start overflow-hidden lg:sticky lg:top-4">
@@ -351,38 +373,14 @@ export function ProductCatalogAdmin({
             </button>
           </div>
         </div>
-        <div className="grid gap-2 border-b p-4 sm:grid-cols-2 xl:grid-cols-5">
-          {([['code','ERP 코드'],['name','상품명'],['spec','규격'],['unit','단위'],['barcode','바코드']] as const).map(([key, label]) => <SearchInput aria-label={`${label} 검색`} className="w-full" key={key} onChange={(value) => setSearch((current) => ({ ...current, [key]: value }))} placeholder={`${label} 검색`} value={search[key]} />)}
+        <div className="flex gap-2 border-b p-3 sm:hidden">
+          <SearchInput aria-label="상품 통합 검색" className="min-w-0 flex-1" onChange={setMobileSearch} placeholder="상품명·코드·규격·단위·바코드" value={mobileSearch} />
+          <Button aria-label={`상세 필터${detailedFilterCount ? ` ${detailedFilterCount}개 적용 중` : ""}`} className="shrink-0" onClick={() => setMobileFiltersOpen(true)} variant={detailedFilterCount ? "accent" : "outline"}>
+            <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />필터{detailedFilterCount ? ` ${detailedFilterCount}` : ""}
+          </Button>
         </div>
-        <div className="flex flex-wrap gap-2 border-b p-4">
-          {([['all','전체'],['recent','방금 추가'],['negative','역마진'],['no-price','판매가 없음'],['no-code','ERP 코드 없음'],['duplicate-code','ERP 코드 중복'],['no-photo','사진 없음'],['promo','행사 중'],['soon','임박'],['no-promo','행사 없음']] as Array<[View,string]>).map(([key, label]) => <Chip selected={view === key} key={key} onClick={() => setView(key)} type="button">{label}</Chip>)}
-          <Filter
-            value={tax}
-            onChange={(v) => setTax(v as typeof tax)}
-            options={[
-              ["all", "전체 과세"],
-              ["taxable", "과세"],
-              ["exempt", "면세"],
-            ]}
-          />
-          <Filter
-            value={active}
-            onChange={(v) => setActive(v as typeof active)}
-            options={[
-              ["all", "전체 상태"],
-              ["active", "판매중"],
-              ["inactive", "판매중지·숨김"],
-            ]}
-          />
-          <Filter
-            value={mapped}
-            onChange={(v) => setMapped(v as typeof mapped)}
-            options={[
-              ["all", "전체 매핑"],
-              ["mapped", "공급 연결"],
-              ["unmapped", "미연결"],
-            ]}
-          />
+        <div className="hidden border-b p-4 sm:block">
+          {detailedFilters}
         </div>
         {error ? (
           <p className="p-4 text-sm font-semibold text-rose-700" role="alert">
@@ -422,6 +420,13 @@ export function ProductCatalogAdmin({
         onClose={() => setReviewingCategories(false)}
         onUpdated={(updates) => setItems((current) => current.map((item) => updates[item.id] ? { ...item, category: updates[item.id] } : item))}
       /> : null}
+      {mobileFiltersOpen ? <Dialog fullScreenOnMobile onClose={() => setMobileFiltersOpen(false)} title="상세 필터">
+        <div className="mt-4">{detailedFilters}</div>
+        <div className="mt-6 flex justify-between gap-2">
+          <Button onClick={() => { setSearch({ code: "", name: "", spec: "", unit: "", barcode: "" }); setTax("all"); setActive("active"); setMapped("all"); setView("all"); }} variant="ghost">필터 초기화</Button>
+          <Button onClick={() => setMobileFiltersOpen(false)}>상품 보기</Button>
+        </div>
+      </Dialog> : null}
       {confirmDialog}
       </div>
     </div>
