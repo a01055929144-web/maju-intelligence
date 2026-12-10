@@ -93,9 +93,7 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
     const confirmOrRecordUnknown = async () => {
       try { return await post(); }
       catch (error) {
-        if (!(error instanceof ApiResponseError) || error.status >= 500 || error.status === 408) {
-          uncheckedConfirmations.current.add(id);
-        }
+        uncheckedConfirmations.current.add(id);
         throw error;
       }
     };
@@ -106,9 +104,10 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
     }
     try { return await confirmOrRecordUnknown(); }
     catch (error) {
-      if (!uncheckedConfirmations.current.has(id)) throw error;
       const document = await recover();
-      return document.status === "draft" ? confirmOrRecordUnknown() : document;
+      if (document.status !== "draft") return document;
+      if (error instanceof ApiResponseError && error.status < 500 && error.status !== 408) throw error;
+      return confirmOrRecordUnknown();
     }
   };
   const act = async (doc: Doc, action: "confirm" | "cancel" | "return", returnLines?: Array<{ lineId: string; quantity: number }>, reason = "") => {
