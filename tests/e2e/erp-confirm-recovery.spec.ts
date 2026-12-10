@@ -47,7 +47,7 @@ for (const state of ["confirmed", "draft", "unavailable", "failed-response"] as 
     const confirm = page.getByRole("button", { name: "확정", exact: true });
     await confirm.click();
     if (state === "unavailable") {
-      await expect(page.getByRole("alert")).toContainText("같은 전표의 상태를 먼저 확인합니다");
+      await expect(page.getByRole("alert").filter({ hasText: "같은 전표의 상태를 먼저 확인합니다" })).toBeVisible();
       expect(calls).toEqual(["confirm", "read"]);
       await confirm.click();
     }
