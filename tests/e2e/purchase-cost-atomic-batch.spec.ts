@@ -223,7 +223,7 @@ test("미연결 반품을 보류하고 정상 행을 저장한 뒤 기존 상품
     "ERP-1,합성 상품,1kg,봉,합성 매입처,2026-11-07,100,2,0",
     "RETURN-1,미연결 반품,1kg,봉,합성 매입처,2026-11-07,150,-48,0",
   ].join("\n"));
-  await page.getByRole("button", { name: /^② 열 정렬/ }).click();
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
   const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
   await review.getByRole("button", { name: "이 행 보류하고 나머지 저장", exact: true }).click();
