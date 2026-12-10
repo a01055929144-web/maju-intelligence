@@ -29,7 +29,7 @@ it("returns shell permissions without waiting for the latest company-name query"
   const body = await response.json();
 
   expect(response.status).toBe(200);
-  expect(body).toMatchObject({ companyName: "세션 회사명", features: { pricing: true, storeOrdering: true } });
+  expect(body).toMatchObject({ companyName: "세션 회사명", features: { companyMobileV1: true, pricing: true, storeOrdering: true } });
   expect(mocks.settings).not.toHaveBeenCalled();
 });
 
