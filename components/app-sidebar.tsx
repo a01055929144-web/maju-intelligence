@@ -29,6 +29,8 @@ type AppSidebarProps = {
   readonly context: string;
   readonly groups: readonly AppSidebarGroup[];
   readonly homeHref: string;
+  readonly mobileCompactHeader?: boolean;
+  readonly mobileHeaderAction?: ReactNode;
   readonly previewCompanyId?: string;
   readonly renderFooter?: (collapsed: boolean) => ReactNode;
   readonly storageScope?: string;
@@ -40,7 +42,7 @@ type AppSidebarProps = {
 const sidebarMemory: { collapsed?: boolean; closedGroups: Record<string, string[]> } = { closedGroups: {} };
 const COLLAPSED_KEY = "maju:sidebar-collapsed:v1";
 
-export function AppSidebar({ active, brand, context, groups, homeHref, previewCompanyId, renderFooter, storageScope, variant }: AppSidebarProps) {
+export function AppSidebar({ active, brand, context, groups, homeHref, mobileCompactHeader = false, mobileHeaderAction, previewCompanyId, renderFooter, storageScope, variant }: AppSidebarProps) {
   const groupStorageKey = storageScope ? `maju:sidebar-groups:v1:${variant}:${storageScope}` : "";
   const [collapsed, setCollapsedState] = useState(() => sidebarMemory.collapsed ?? false);
   const [closedGroups, setClosedGroups] = useState<string[]>(() => sidebarMemory.closedGroups[groupStorageKey || variant] || []);
@@ -109,7 +111,7 @@ export function AppSidebar({ active, brand, context, groups, homeHref, previewCo
   return (
     <aside className={`shrink-0 border-b text-white transition-[width] duration-75 lg:sticky lg:top-0 lg:h-dvh lg:overflow-hidden lg:border-b-0 lg:border-r ${collapsed ? "lg:w-[72px]" : "lg:w-[256px]"} ${asideTone}`}>
       <div className="flex h-full flex-col">
-        <div className={`border-b border-white/10 ${collapsed ? "flex flex-col items-center gap-2 px-2 py-3" : "px-4 py-4 xl:flex xl:h-[72px] xl:items-center xl:py-0"}`}>
+        <div className={`border-b border-white/10 ${collapsed ? "flex flex-col items-center gap-2 px-2 py-3" : `${mobileCompactHeader ? "px-3 py-1.5" : "px-4 py-4"} lg:px-4 lg:py-4 xl:flex xl:h-[72px] xl:items-center xl:py-0`}`}>
           {collapsed ? (
             <>
               <Link className="flex items-center justify-center" href={scopedHref(homeHref)} title={brand}>
@@ -127,9 +129,12 @@ export function AppSidebar({ active, brand, context, groups, homeHref, previewCo
               <button aria-label="사이드바 접기" className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white lg:inline-flex" onClick={() => setCollapsed(true)} type="button">
                 <PanelLeftClose className="h-4 w-4" />
               </button>
-              <button aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "메뉴 닫기" : "메뉴 열기"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white lg:hidden" onClick={() => setMobileMenuOpen((value) => !value)} type="button">
-                {mobileMenuOpen ? <PanelLeftClose className="h-5 w-5" /> : <PanelLeftOpen className="h-5 w-5" />}
-              </button>
+              <div className="flex shrink-0 items-center gap-1 lg:hidden">
+                {mobileHeaderAction}
+                <button aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "메뉴 닫기" : "메뉴 열기"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white" onClick={() => setMobileMenuOpen((value) => !value)} type="button">
+                  {mobileMenuOpen ? <PanelLeftClose className="h-5 w-5" /> : <PanelLeftOpen className="h-5 w-5" />}
+                </button>
+              </div>
             </div>
           )}
         </div>

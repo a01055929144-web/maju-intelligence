@@ -487,7 +487,7 @@ function splitKnownLayoutDebt(path: string, width: number, problems: string[]) {
 
 async function authenticatedContext(browser: Browser, auth: AuthKind, width: number, height: number) {
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:3100",
+    baseURL: `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3100}`,
     viewport: { width, height }
   });
   const response = await context.request.post(auth === "admin" ? "/api/admin/login" : "/api/customer/login", {
@@ -499,6 +499,58 @@ async function authenticatedContext(browser: Browser, auth: AuthKind, width: num
   expect(response.ok(), `${auth} test login failed: ${response.status()}`).toBeTruthy();
   return context;
 }
+
+async function mockCustomerMobileShell(page: Page, enabled: boolean) {
+  await page.route("**/api/customer/me", (route) => route.fulfill({ json: {
+    companyName: "합성 유통사",
+    features: { companyMobileV1: enabled, pricing: true, storeOrdering: true },
+    session: { companyId: "00000000-0000-4000-8000-000000000001", name: "합성 대표", userId: "synthetic-owner", workspaceRole: "owner" }
+  } }));
+}
+
+test("D-M1 keeps one compact customer header and bottom menu across mobile workspaces", async ({ browser }, testInfo) => {
+  const context = await authenticatedContext(browser, "customer", 390, 844);
+  try {
+    const page = await context.newPage();
+    await mockCustomerMobileShell(page, true);
+    for (const [path, slug] of [["/dashboard", "dashboard"], ["/crm/timeline", "customers"], ["/revenue/pricing/documents", "pricing-documents"]] as const) {
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("navigation", { name: "고객사 모바일 메뉴" })).toBeVisible();
+      await expect(page.locator("main > div > section > header")).toBeHidden();
+      const firstContent = page.locator("main > div > section > div").last().locator(":scope > *").first();
+      await expect(firstContent).toBeVisible();
+      expect((await firstContent.boundingBox())!.y).toBeLessThanOrEqual(72);
+      await page.screenshot({ path: testInfo.outputPath(`d-m1-${slug}-390.png`), fullPage: false });
+    }
+    await page.getByRole("button", { name: "메뉴 열기" }).click();
+    await expect(page.getByRole("link", { name: "기사 화면", exact: true })).toBeVisible();
+  } finally { await context.close(); }
+});
+
+test("D-M1 preserves the old shell when the company mobile flag is off", async ({ browser }) => {
+  const context = await authenticatedContext(browser, "customer", 390, 844);
+  try {
+    const page = await context.newPage();
+    await mockCustomerMobileShell(page, false);
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("navigation", { name: "고객사 모바일 메뉴" })).toHaveCount(0);
+    await expect(page.locator("main > div > section > header")).toBeVisible();
+    await expect(page.getByTitle("기사 화면 열기")).toBeVisible();
+  } finally { await context.close(); }
+});
+
+test("D-M1 preserves the desktop customer header and hides the mobile bottom menu", async ({ browser }, testInfo) => {
+  const context = await authenticatedContext(browser, "customer", 1440, 900);
+  try {
+    const page = await context.newPage();
+    await mockCustomerMobileShell(page, true);
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("main > div > section > header")).toBeVisible();
+    await expect(page.getByTitle("기사 화면 열기")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "고객사 모바일 메뉴" })).toBeHidden();
+    await page.screenshot({ path: testInfo.outputPath("d-m1-dashboard-1440.png"), fullPage: false });
+  } finally { await context.close(); }
+});
 
 async function collectLayoutProblems(page: Page) {
   return page.evaluate(() => {

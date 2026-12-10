@@ -31,6 +31,7 @@ export async function GET(request: Request) {
     },
     capabilities: getWorkspaceCapabilities(workspaceRole),
     features: {
+      companyMobileV1: isFeatureEnabled("COMPANY_MOBILE_V1", session.companyId),
       pricing: isFeatureEnabled("PRICING", session.companyId),
       storeOrdering: isFeatureEnabled("STORE_ORDERING", session.companyId),
       orderFulfillment: orderFulfillmentEnabled(session.companyId),
