@@ -8,6 +8,43 @@ const productId = "50000000-0000-4000-8000-000000001757";
 const orderToken = productId + "." + "a".repeat(32) + "." + "b".repeat(64);
 const loginAccess = { enabled: true, companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: "20000000-0000-4000-8000-000000000001" };
 
+async function expectSupplierOrder(page: Page, store: { customerName: string; deliveryAddress: string }, order: {
+  id: string; deliveryDate: string; status: string; knownTotal: number; requestMemo: string; submittedAt: string; revision: number;
+  lines: Array<{ product_name: string; quantity: number; sales_unit: string; unit_price: number; total_amount: number }>;
+}) {
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  let reads = 0, writes = 0;
+  // Reuse the accepted synthetic order; this verifies UI projection, not DB persistence.
+  await page.route("**/api/orders*", route => {
+    if (route.request().method() !== "GET") { writes++; return route.abort(); }
+    expect(new URL(route.request().url()).searchParams.get("companyId")).toBe(loginAccess.companyId);
+    reads++;
+    return route.fulfill({ json: { hasMore: false, statusCounts: { submitted: 1 }, items: [{
+      ...order, storeAccountId: loginAccess.storeAccountId, customerName: store.customerName, deliveryAddress: store.deliveryAddress,
+      orderedBy: "합성 점주", updatedAt: order.submittedAt, hasMarketPrice: false, supplyAmount: order.knownTotal, taxAmount: 0,
+      loadingPosition: "합성 적재 위치", recipientPhoneLast4: "0000", deliveryPasswordSet: false,
+      lines: order.lines.map(line => ({ name: line.product_name, spec: "", unit: line.sales_unit, quantity: line.quantity,
+        unitPrice: line.unit_price, supply: line.total_amount, tax: 0, total: line.total_amount, promotion: false })),
+    }] } });
+  });
+  await page.goto(`/orders?companyId=${loginAccess.companyId}`);
+  const entry = page.getByRole("button", { name: store.customerName });
+  await expect(entry).toHaveCount(1);
+  await entry.click({ timeout: 10000 });
+  const detail = page.getByRole("dialog", { name: `${store.customerName} 주문 상세`, exact: true });
+  await expect(detail.getByText(order.id, { exact: true })).toBeVisible();
+  await expect(detail).toContainText(order.deliveryDate);
+  for (const line of order.lines) {
+    const row = detail.getByRole("row").filter({ hasText: line.product_name });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText(`${line.quantity}${line.sales_unit}`);
+    await expect(row).toContainText(`${line.total_amount.toLocaleString("ko-KR")}원`);
+  }
+  await expect(detail).toContainText(`${order.knownTotal.toLocaleString("ko-KR")}원`);
+  expect(reads).toBeGreaterThan(0);
+  expect(writes).toBe(0);
+}
+
 test("fixed board keeps two branch orders separate and restores a failed save", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const ids = ["synthetic-onion", "synthetic-carrot", "synthetic-potato"];
@@ -300,6 +337,8 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   await page.screenshot({ path: info.outputPath("modern-order-history-390.png"), fullPage: true });
   console.log("FIRST_ORDER_METRICS " + JSON.stringify(metrics));
   await info.attach("first-order-metrics.json", { body: JSON.stringify(metrics), contentType: "application/json" });
+  await expectSupplierOrder(page, payload.store, payload.orders[0]);
+  await page.screenshot({ path: info.outputPath("same-first-order-supplier-390.png"), fullPage: true });
 });
 
 test("PC store order uses the existing confirmation step", async ({ page, context }, info) => {
@@ -374,6 +413,8 @@ test("PC store order uses the existing confirmation step", async ({ page, contex
   await page.screenshot({ path: info.outputPath("modern-order-history-1440.png"), fullPage: true });
   console.log("FIRST_ORDER_METRICS " + JSON.stringify(metrics));
   await info.attach("first-order-metrics.json", { body: JSON.stringify(metrics), contentType: "application/json" });
+  await expectSupplierOrder(page, payload.store, order);
+  await page.screenshot({ path: info.outputPath("same-first-order-supplier-1440.png"), fullPage: true });
 });
 
 // U7: 적치 위치·배송 연락처가 빠지면 모바일 주문 확인 단계에서 주문 접수 대신 "배송 정보 입력"
