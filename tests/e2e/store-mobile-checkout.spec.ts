@@ -28,7 +28,9 @@ async function expectSupplierOrder(page: Page, store: { customerName: string; de
     }] } });
   });
   await page.goto(`/orders?companyId=${loginAccess.companyId}`);
-  await page.getByRole("button", { name: store.customerName, exact: true }).click();
+  const entry = page.getByRole("button", { name: store.customerName });
+  await expect(entry).toHaveCount(1);
+  await entry.click({ timeout: 10000 });
   const detail = page.getByRole("dialog", { name: `${store.customerName} 주문 상세`, exact: true });
   await expect(detail.getByText(order.id, { exact: true })).toBeVisible();
   await expect(detail).toContainText(order.deliveryDate);
