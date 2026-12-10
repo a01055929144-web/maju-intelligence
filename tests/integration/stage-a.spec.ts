@@ -300,9 +300,10 @@ for (const width of [1280,390]) test(`history-only default retries, reloads and 
 test('real dated multipack receipt saves while current price stays held until conversion is confirmed', async ({page})=>{
   db('seed',0);
   expect((await page.request.post('/api/customer/login',{data:{email:'ci-owner@example.test',password:process.env.STAGE_A_OWNER_PASSWORD!}})).status()).toBe(200);
-  const preview=buildCatalogPreview([{상품명:'검증 다입수 제트',규격:'100g*10EA',단위:'BOX',매입가:100}],{productName:'상품명',spec:'규격',unit:'단위',cost:'매입가'},'합성 매입처');
+  const supplierName='합성 신규 매입처';
+  const preview=buildCatalogPreview([{상품명:'검증 다입수 제트',규격:'100g*10EA',단위:'BOX',매입가:100}],{productName:'상품명',spec:'규격',unit:'단위',cost:'매입가'},supplierName);
   expect(preview.products[0].packQuantity).toBeGreaterThan(1);
-  const imported=await page.request.post('/api/product-catalog/imports',{data:{action:'save-import',companyId:company,fileName:'multipack-check.xlsx',supplierName:'합성 매입처',mapping:{productName:'상품명',cost:'매입가'},products:preview.products,excludedCount:0,warnings:[]}});
+  const imported=await page.request.post('/api/product-catalog/imports',{data:{action:'save-import',companyId:company,fileName:'multipack-check.xlsx',supplierName,mapping:{productName:'상품명',cost:'매입가'},products:preview.products,excludedCount:0,warnings:[]}});
   expect(imported.status()).toBe(200);
   const saved=await imported.json();
   const created=await page.request.post('/api/product-catalog/imports',{data:{action:'create-dated-standards',companyId:company,supplierProductIds:saved.unmatchedSupplierProductIds}});
@@ -310,12 +311,12 @@ test('real dated multipack receipt saves while current price stays held until co
   const mapping=(await created.json()).productMappings[0];
   const result=await page.request.post('/api/price-sheets/costs/date-batches',{data:{action:'save',companyId:company,batchId:randomUUID(),receiptDate:date,fileName:'multipack-check.xlsx',rows:[{
     productId:mapping.productCatalogId,supplierProductId:mapping.supplierProductId,priceDate:date,cost:100,supplierCost:100,
-    selectedSourceRowNumber:2,priceSelected:true,priceHeld:false,lineKey:'multipack',productName:'검증 다입수 제트',spec:'100g*10EA',unit:'BOX',supplierName:'합성 매입처',erpCode:'',
+    selectedSourceRowNumber:2,priceSelected:true,priceHeld:false,lineKey:'multipack',productName:'검증 다입수 제트',spec:'100g*10EA',unit:'BOX',supplierName,erpCode:'',
     unitPrice:100,priceIncludesVat:false,rawValues:['synthetic']
   }]}});
   expect(result.status()).toBe(200);
-  const current=state(); expect(current.products_count).toBe(1); expect(current.unpriced).toBe(1);
-  expect(current.items[0].sales_unit).toBeNull(); expect(current.receipts).toBe(1); expect(current.batches).toBe(1);
+  const current=state(); expect(current.products_count).toBe(1); expect(current.unpriced).toBe(1); expect(current.suppliers_count).toBe(2);
+  expect(current.items[0]).toMatchObject({sales_unit:null,supplier_name:supplierName}); expect(current.receipts).toBe(1); expect(current.batches).toBe(1);
 });
 
 test('confirmed product unit conversion allows the selected current price on PG17', async ({page})=>{

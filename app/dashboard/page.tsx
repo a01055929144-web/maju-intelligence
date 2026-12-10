@@ -95,7 +95,6 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       <CustomerAppShell
         active="dashboard"
         companyName={customerSession?.companyName || homeCompany.name}
-        companyMobileV1={companyMobileV1}
         mode={customerSession ? "customer" : "admin-preview"}
         previewCompanyId={customerSession ? undefined : companyId}
         showHoldModules={showHoldModules}
@@ -168,7 +167,6 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     <CustomerAppShell
       active={initialView === "course" ? "routes-today" : "dashboard"}
       companyName={customerSession?.companyName || company.name}
-      companyMobileV1={companyMobileV1}
       fullBleed
       // 11/4: 신규·영업 리드는 다른 화면과 같은 머리(배지+제목) 간격을 씁니다. 지도만 머리를 숨깁니다.
       hidePageTitle={initialView === "map"}

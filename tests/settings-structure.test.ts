@@ -32,7 +32,7 @@ describe("settings round 3 (11/3 22:54)", () => {
     const shell = readFileSync(resolve(process.cwd(), "app/dashboard/settings/settings-shell.tsx"), "utf8");
     expect(shell.indexOf('"회사 정보"')).toBeLessThan(shell.indexOf('"영업 정보"'));
     const customerShell = readFileSync(resolve(process.cwd(), "components/customer-app-shell.tsx"), "utf8");
-    expect(customerShell).toContain('brand="MAJU" context=""');
+    expect(customerShell).toContain('brand="MAJU" context={customerMobileEnabled ? liveCompanyName : ""}');
     expect(customerShell).toContain("liveCompanyName");
   });
   it("keeps sidebar state in memory between pages", () => {
