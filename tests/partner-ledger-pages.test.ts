@@ -38,18 +38,18 @@ describe("partner ledger paging", () => {
     request.mockResolvedValueOnce([{ opening_balance: 6600 }])
       .mockResolvedValueOnce([{
         ...entry("receipt-1", -2000), source_document_id: null,
-        payment_allocations: [{ document_id: "allocated-sale" }],
+        payment_allocations: [{ document_id: "allocated-sale", allocated_amount: 2000 }],
       }])
       .mockResolvedValueOnce([]);
 
     const result = await getPartnerLedger("company-1", period, true);
     expect(result.entries[0]).toMatchObject({
       amount: -2000, runningBalance: 4600, source_document_id: null,
-      payment_allocations: [{ document_id: "allocated-sale" }],
+      payment_allocations: [{ document_id: "allocated-sale", allocated_amount: 2000 }],
     });
     expect(result.closingBalance).toBe(4600);
     expect(request.mock.calls[1][0]).toContain(
-      "payment_allocations:business_document_payment_allocations!business_document_payment_allocations_ledger_fk(document_id)&company_id=eq.company-1",
+      "payment_allocations:business_document_payment_allocations!business_document_payment_allocations_ledger_fk(document_id,allocated_amount)&company_id=eq.company-1",
     );
   });
 
