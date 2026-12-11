@@ -669,9 +669,12 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   }
 
   /** 새 상품을 상품관리(전체 상품)에 등록합니다. 매입처가 없으면 입력값 → 없으면 '기본 매입처'. */
-  async function createNewProducts(rows: NewRow[], onMapped?: (key: string, productId: string, supplierProductId: string) => void) {
+  async function createNewProducts(
+    rows: (NewRow & { sourceRowNumbers?: number[] })[],
+    onMapped?: (rowNumbers: readonly number[], productId: string, supplierProductId: string) => void,
+  ) {
     let createdCount = 0, categorySuggestedCount = 0;
-    const groups = new Map<string, NewRow[]>();
+    const groups = new Map<string, typeof rows>();
     for (const row of rows) {
       const name = row.supplier || newSupplier.trim() || "기본 매입처";
       const list = groups.get(name) || [];
@@ -680,7 +683,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     const catalogMapping: CatalogMapping = { productName: "상품명", spec: "규격", unit: "단위", cost: "매입가", productCode: "기본코드", date: "일자", quantity: "수량", supplyAmount: "공급가액", vat: "부가세" };
     for (const [supplierName, items] of Array.from(groups.entries())) {
       // Registration may reuse an explicit, unambiguous unit for the same ERP identity.
-      // Original receipt units and callback keys stay untouched, including blank cells.
+      // Registration units are independent of the original and corrected receipt units.
       const registrationUnits = onMapped ? catalogRegistrationUnits(items.map((item) => ({
           code: item.code,
           correctedUnit: item.unit,
@@ -697,6 +700,15 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       });
       const preview = buildCatalogPreview(raw, catalogMapping, supplierName);
       if (!preview.products.length) throw new Error("반품 행만으로 새 상품을 만들지 않습니다. 기존 상품에 연결하거나 정상 매입 행을 함께 확인해 주세요.");
+      const rowsByFingerprint = new Map<string, number[]>();
+      if (onMapped) items.forEach((row, index) => {
+        // Identify linked return rows too. The actual registration preview still excludes returns.
+        const [product] = buildCatalogPreview([{ ...raw[index], 수량: Math.abs(Number(raw[index].수량)) || 1 }], catalogMapping, supplierName).products;
+        if (!product || !row.sourceRowNumbers) return;
+        const rows = rowsByFingerprint.get(product.sourceFingerprint) ?? [];
+        rows.push(...row.sourceRowNumbers);
+        rowsByFingerprint.set(product.sourceFingerprint, rows);
+      });
       const response = await fetch("/api/product-catalog/imports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "save-import", companyId, fileName: fileName || "매입가 반영", supplierName, mapping: catalogMapping, products: preview.products, excludedCount: preview.excludedCount, warnings: preview.warnings }) });
       const saved = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(saved.message || "새 상품 등록에 실패했습니다.");
@@ -705,12 +717,13 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const sourceIds = new Map<string, string>((saved.supplierProductMappings || []).map((item: { sourceFingerprint: string; supplierProductId: string }) => [item.sourceFingerprint, item.supplierProductId]));
       const published = new Set<string>();
       const publishMappings = () => {
-        items.forEach((row, index) => {
-          const fingerprint = buildCatalogPreview([{ ...raw[index], 수량: Math.abs(Number(raw[index].수량)) || 1 }], catalogMapping, supplierName).products[0]?.sourceFingerprint;
-          const supplierId = fingerprint ? sourceIds.get(fingerprint) : undefined;
+        rowsByFingerprint.forEach((rowNumbers, fingerprint) => {
+          const supplierId = sourceIds.get(fingerprint);
           const productId = supplierId ? mapped.get(supplierId) : undefined;
-          const key = purchaseCatalogMappingKey({ code: row.code, rawName: row.rawName, spec: row.fileSpec, supplier: row.supplier, unit: row.unit });
-          if (supplierId && productId && !published.has(key)) { published.add(key); onMapped?.(key, productId, supplierId); }
+          if (supplierId && productId && !published.has(fingerprint)) {
+            published.add(fingerprint);
+            onMapped?.(rowNumbers, productId, supplierId);
+          }
         });
       };
       publishMappings();
@@ -935,17 +948,25 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       // Registration is a separate stage. Publish each confirmed mapping immediately so retries
       // never infer catalog IDs from names or recreate successfully registered products.
       if (mappedLines.some(line => !line.productId)) {
-        const pendingBySource = new Map<string, NewRow>();
+        const pendingBySource = new Map<string, NewRow & { sourceRowNumbers: number[] }>();
         for (const line of mappedLines.filter(line => !line.productId).sort((a, b) => (a.purchaseDate || "").localeCompare(b.purchaseDate || ""))) {
           const editedRow = unmatched.find(row => (row.code ? row.code === line.code
             : row.rawName === line.rawName && row.fileSpec === line.spec) && row.supplier === line.supplier);
-          pendingBySource.set(lineKey(line), editedRow
-            ? { ...editedRow, rowId: String(line.rowNumber), fileUnit: line.sourceUnit ?? line.unit }
-            : { ...line, rowId: String(line.rowNumber), rawName: line.rawName, fileSpec: line.spec, fileUnit: line.sourceUnit ?? line.unit });
+          const key = lineKey(line);
+          const sourceRowNumbers = pendingBySource.get(key)?.sourceRowNumbers ?? [];
+          sourceRowNumbers.push(line.rowNumber);
+          pendingBySource.set(key, {
+            ...(editedRow ?? line),
+            rowId: String(line.rowNumber),
+            fileSpec: editedRow?.fileSpec ?? line.spec,
+            fileUnit: line.sourceUnit ?? line.unit,
+            sourceRowNumbers,
+          });
         }
         const pending = Array.from(pendingBySource.values());
-        await createNewProducts(pending, (key, productId, supplierProductId) => {
-          mappedLines = mappedLines.map(line => lineKey(line) === key ? { ...line, productId, supplierProductId } : line);
+        await createNewProducts(pending, (rowNumbers, productId, supplierProductId) => {
+          const registeredRows = new Set(rowNumbers);
+          mappedLines = mappedLines.map(line => registeredRows.has(line.rowNumber) ? { ...line, productId, supplierProductId } : line);
           setImportedLines([...mappedLines, ...deferredLines].sort((a, b) => a.rowNumber - b.rowNumber));
           setDateMappedIds(current => current.includes(productId) ? current : [...current, productId]);
           setDatePartial("상품 등록 단계가 진행됐습니다. 날짜별 가격·거래 저장은 아직 완료되지 않았습니다. 같은 파일에서 다시 시도해 주세요.");

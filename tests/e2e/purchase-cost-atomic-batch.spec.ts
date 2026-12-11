@@ -747,6 +747,43 @@ for (const width of [1280, 390]) test(`new-product mapping survives failed v2 sa
   await expect(page.getByRole("status").filter({ hasText: "반품 1행은 수량·금액을 포함한 이력으로 보존" })).toContainText("원본 거래 3행 저장과");
 });
 
+test("390px maps a registered BOX product back to its corrected EA receipt and keeps existing products", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const { dateWrites, registration, catalogImports } = await purchaseUpload(page, { mixed: true, failFirstSave: true });
+  await selectPurchaseCsv(page, [
+    "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세",
+    "ERP-5,합성 상품 5,750ml,,합성 매입처,2026-11-06,120,1,12",
+    "ERP-5,합성 상품 5,750ml,BOX,합성 매입처,2026-11-07,120,1,12",
+    "ERP-1,합성 상품,1kg,봉,합성 매입처,2026-11-07,110,1,11",
+  ].join("\n"));
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("button", { name: /^새 상품\/확인 필요 \d+개 검토$/ }).click();
+  await page.getByRole("button", { name: "새 상품 맞음", exact: true }).click();
+  const openReview = page.getByRole("button", { name: "③ 저장 전 확인", exact: true });
+  await expect(openReview).toBeEnabled();
+  await openReview.click();
+  const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
+  await review.getByRole("combobox", { name: "저장 전 일괄 입력할 단위" }).fill("EA");
+  await review.getByRole("button", { name: "빈 단위 모두 넣기", exact: true }).click();
+  await confirmPurchasePriceJumps(page);
+  const save = review.getByRole("button", { name: "확인한 날짜로 저장", exact: true });
+  await save.click();
+  await expect(page.getByRole("alert").filter({ hasText: "합성 원자 저장 실패" })).toBeVisible();
+  expect(registration).toEqual({ imports: 1, standards: 1 });
+  expect(catalogImports).toEqual([{ supplierName: "합성 매입처", products: [expect.objectContaining({ productCode: "ERP-5", rawUnit: "BOX" })] }]);
+  expect(dateWrites).toHaveLength(1);
+  const rows = [...dateWrites[0].rows].sort((a, b) => a.selectedSourceRowNumber - b.selectedSourceRowNumber);
+  expect(rows.map(row => [row.selectedSourceRowNumber, row.erpCode, row.productId, row.unit, row.rawValues[3]])).toEqual([
+    [2, "ERP-5", "20000000-0000-4000-8000-000000000005", "EA", ""],
+    [3, "ERP-5", "20000000-0000-4000-8000-000000000005", "BOX", "BOX"],
+    [4, "ERP-1", "20000000-0000-4000-8000-000000000001", "봉", "봉"],
+  ]);
+  await save.click();
+  await expect(page.getByRole("status").filter({ hasText: "원본 거래 3행 저장과" })).toBeVisible();
+  expect(dateWrites).toEqual([dateWrites[0], dateWrites[0]]);
+  expect(registration).toEqual({ imports: 1, standards: 1 });
+});
+
 test("unresolved catalog mapping reports source rows and never guesses an ID", async ({ page }) => {
   const { dateWrites } = await purchaseUpload(page, { newProducts: true, unresolvedMapping: true });
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-11-07,300\n");
