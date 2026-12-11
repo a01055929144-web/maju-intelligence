@@ -781,7 +781,11 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     setUnmatched((current) => current.flatMap((row) => {
       const rowNumber = Number(row.rowId);
       if (!targets.has(rowNumber)) return [row];
-      return linkedRows.has(rowNumber) ? [] : [{ ...row, unit }];
+      if (linkedRows.has(rowNumber)) return [];
+      const knownSourceUnit = importedLines.find((line) => !targets.has(line.rowNumber) && line.unit.trim()
+        && line.rawName === row.rawName && line.spec === row.fileSpec && line.code === row.code
+        && line.supplier === row.supplier)?.unit;
+      return [{ ...row, unit: knownSourceUnit || unit }];
     }));
     setUnitRelinkBlockedRows(Array.from(blocked));
     if (!checklistV2) setConflictChoices({});
