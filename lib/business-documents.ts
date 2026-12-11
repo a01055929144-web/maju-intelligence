@@ -348,12 +348,12 @@ type PartnerLedgerRow = {
   created_at: string;
   source_document_id: string | null;
   reverses_entry_id: string | null;
-  payment_allocations?: Array<{ document_id: string }>;
+  payment_allocations?: Array<{ document_id: string; allocated_amount: number }>;
 };
 
 async function listPartnerLedgerEntries(filter: string, includeAllocations: boolean) {
   const allocations = includeAllocations
-    ? ",payment_allocations:business_document_payment_allocations!business_document_payment_allocations_ledger_fk(document_id)"
+    ? ",payment_allocations:business_document_payment_allocations!business_document_payment_allocations_ledger_fk(document_id,allocated_amount)"
     : "";
   const query = `partner_ledger_entries?select=id,entry_date,entry_type,amount,supply_amount,tax_amount,payment_method,memo,created_at,source_document_id,reverses_entry_id${allocations}&${filter}&order=entry_date,created_at,id&limit=1000`;
   const rows: PartnerLedgerRow[] = [];
