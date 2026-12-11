@@ -407,9 +407,10 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
     }, 250);
     return () => window.clearTimeout(timer);
   }, [companyId, search]);
-  const selected = products.filter((x) => counts[x.id] !== undefined && counts[x.id] !== "");
+  const lines = Object.entries(counts)
+    .filter(([, quantity]) => quantity !== "")
+    .map(([productId, quantity]) => ({ productId, countedQuantity: Number(quantity) }));
   const post = async () => {
-    const lines = selected.map((product) => ({ productId: product.id, countedQuantity: Number(counts[product.id]) }));
     if (lines.some((line) => !isStocktakeQuantity(line.countedQuantity))) {
       setError(STOCKTAKE_QUANTITY_ERROR);
       return;
@@ -417,7 +418,7 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
     setError("");
     if (
       !(await confirm({
-        body: `상품 ${selected.length}개의 실사를 게시할까요? 게시 후 수정할 수 없습니다.`,
+        body: `상품 ${lines.length}개의 실사를 게시할까요? 게시 후 수정할 수 없습니다.`,
         confirmLabel: "게시",
         title: "재고 실사 게시",
       }))
@@ -448,12 +449,12 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
       <div className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
         <SearchInput onChange={setSearch} placeholder="품목명·품목코드 검색" value={search} />
         <input className="maju-input" placeholder="실사 사유 (필수)" value={reason} onChange={(e) => setReason(e.target.value)} />
-        <button className="maju-button-primary" disabled={busy || !reason.trim() || !selected.length} onClick={() => void post()}>
+        <button className="maju-button-primary" disabled={busy || !reason.trim() || !lines.length} onClick={() => void post()}>
           {busy ? "게시 중…" : "실사 게시"}
         </button>
       </div>
       {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
-      <p className="text-xs text-slate-500">입출고 이력이 없는 상품도 검색해 첫 실사를 시작할 수 있습니다. 검색 결과는 최대 50건입니다.</p>
+      <p className="text-xs text-slate-500">입출고 이력이 없는 상품도 검색해 첫 실사를 시작할 수 있습니다. 검색 결과는 최대 50건입니다. 입력한 실사 수량 {lines.length}건은 검색을 변경해도 유지됩니다.</p>
       <div className="divide-y">
         {products.map((x) => (
           <div key={x.id} className="grid grid-cols-[1fr_140px_140px] items-center gap-3 py-3 text-sm">
