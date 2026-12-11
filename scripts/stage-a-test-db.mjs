@@ -38,6 +38,28 @@ try {
       values('maju-default','ci-owner@example.test',$2,$1,'ci-admin@example.test',$3)
       on conflict(id) do update set customer_password=excluded.customer_password,customer_company_id=excluded.customer_company_id`,[company,process.env.STAGE_A_OWNER_PASSWORD,process.env.STAGE_A_ADMIN_PASSWORD]);
     console.log(JSON.stringify({seededExisting:count,otherCompanySentinel:true}));
+  } else if (action === 'seed-confirm-replay') {
+    const voucher = '50000000-0000-4000-8000-000000000006';
+    const supplierProduct = uuid('4',1);
+    await db.query(`insert into business_documents(id,company_id,document_type,document_number,document_date,
+      supplier_id,partner_name_snapshot,created_by_name,source_type,source_key)
+      values($1,$2,'purchase','PU-2026-000001','2026-12-03',$3,'합성 매입처','CI','manual','SYN-P-01')`,
+      [voucher,company,supplier]);
+    await db.query(`insert into product_unit_conversions(company_id,product_catalog_id,unit_name,base_quantity,is_confirmed)
+      values($1,$2,'BOX',10,true)`,[company,uuid('2',1)]);
+    await db.query(`insert into business_document_lines(company_id,document_id,supplier_product_id,
+      product_name_snapshot,unit_snapshot,tax_type_snapshot,quantity,unit_price)
+      values($1,$2,$3,'합성 품목','BOX','taxable',2,10000)`,[company,voucher,supplierProduct]);
+    console.log(voucher);
+  } else if (action === 'confirm-replay-state') {
+    const voucher = '50000000-0000-4000-8000-000000000006';
+    const { rows: [state] } = await db.query(`select status,
+      (select count(*)::int from partner_ledger_entries l where (l.company_id,l.source_document_id)=(d.company_id,d.id)) as ledger_rows,
+      (select coalesce(sum(l.amount),0)::int from partner_ledger_entries l where (l.company_id,l.source_document_id)=(d.company_id,d.id)) as ledger_amount,
+      (select count(*)::int from inventory_movements m where (m.company_id,m.source_document_id)=(d.company_id,d.id)) as movement_rows,
+      (select coalesce(sum(m.quantity_delta),0)::int from inventory_movements m where (m.company_id,m.source_document_id)=(d.company_id,d.id)) as movement_quantity
+      from business_documents d where company_id=$1 and id=$2`, [company,voucher]);
+    console.log(JSON.stringify(state));
   } else if (action === 'fail-on' || action === 'fail-off') {
     await db.query('update stage_a_failure_control set fail_recalculation=$2 where company_id=$1',[company,action==='fail-on']);
     console.log(JSON.stringify({failureEnabled:action==='fail-on'}));
