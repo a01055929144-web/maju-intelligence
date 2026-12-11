@@ -696,3 +696,72 @@ for (const width of [1440, 390]) test(`CC29-08 detail downloads only its workboo
   await page.screenshot({ path: info.outputPath(`cc29-08-detail-xlsx-denied-${width}.png`), fullPage: width !== 390 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
+
+for (const width of [1440, 390]) test(`linked order detail opens its exact read result and clears blocked transitions at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const firstId = "00000000-0000-4000-8000-0000000000aa";
+  const secondId = "00000000-0000-4000-8000-0000000000bb";
+  const missingId = "00000000-0000-4000-8000-0000000000cc";
+  const deniedId = "00000000-0000-4000-8000-0000000000dd";
+  const mismatchId = "00000000-0000-4000-8000-0000000000ee";
+  const listed = order("list-only", "합성 목록 매장");
+  const first = order(firstId, "합성 링크 첫 매장");
+  const second = { ...order(secondId, "합성 금액 비공개 매장"), knownTotal: undefined, hasMarketPrice: undefined,
+    supplyAmount: undefined, taxAmount: undefined, lines: [{ name: "합성 비공개 품목", spec: "1kg", unit: "봉", quantity: 2, promotion: false }] };
+  const reads: string[] = [];
+  let writes = 0;
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2: true } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/orders*", route => {
+    if (route.request().method() !== "GET") { writes++; return route.abort(); }
+    const params = new URL(route.request().url()).searchParams;
+    const id = params.get("orderId");
+    if (!id) return route.fulfill({ json: { items: [listed], hasMore: false } });
+    expect(params.get("companyId")).toBe("00000000-0000-4000-8000-000000000001");
+    expect(params.has("from")).toBe(false);
+    expect(params.has("status")).toBe(false);
+    reads.push(id);
+    if (id === missingId) return route.fulfill({ status: 404, json: { message: "주문을 찾을 수 없습니다." } });
+    if (id === deniedId) return route.fulfill({ status: 403, json: { message: "주문을 볼 권한이 없습니다." } });
+    return route.fulfill({ json: { items: [id === secondId ? second : first], hasMore: false } });
+  });
+  const detail = (name: string) => page.getByRole(width === 390 ? "dialog" : "region", { name: `${name} 주문 상세`, exact: true });
+  await page.goto(`/orders?orderId=${firstId}`);
+  await expect(detail(first.customerName)).toBeVisible();
+  await expect(detail(first.customerName)).toContainText(firstId);
+  await expect(detail(first.customerName)).not.toContainText(listed.customerName);
+  await expect(detail(first.customerName)).toContainText("1,234,567원");
+  await page.screenshot({ path: info.outputPath(`order-link-exact-${width}.png`), fullPage: width !== 390 });
+
+  await page.goto(`/orders?orderId=${secondId}`);
+  await expect(detail(first.customerName)).toHaveCount(0);
+  await expect(detail(second.customerName)).toBeVisible();
+  await expect(detail(second.customerName)).toContainText(secondId);
+  await expect(detail(second.customerName)).toContainText("금액 정보가 제공되지 않았습니다.");
+  await expect(detail(second.customerName).getByRole("columnheader", { name: "단가", exact: true })).toHaveCount(0);
+  await expect(detail(second.customerName)).not.toContainText("1,234,567원");
+  await page.screenshot({ path: info.outputPath(`order-link-hidden-amounts-${width}.png`), fullPage: width !== 390 });
+
+  for (const [id, message] of [
+    [missingId, "주문을 찾을 수 없습니다."],
+    [deniedId, "주문을 볼 권한이 없습니다."],
+    [mismatchId, "주문을 찾을 수 없습니다."],
+    ["not-a-uuid", "조회할 주문을 다시 선택해 주세요."],
+    ["", "조회할 주문을 다시 선택해 주세요."],
+    [`${firstId}&orderId=${secondId}`, "조회할 주문을 다시 선택해 주세요."],
+  ]) {
+    await page.goto(`/orders?orderId=${id}`);
+    await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
+    await expect(detail(first.customerName)).toHaveCount(0);
+    await expect(detail(second.customerName)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: listed.customerName, exact: true })).toBeVisible();
+  }
+  expect(reads).toEqual([firstId, secondId, missingId, deniedId, mismatchId]);
+  await page.goto("/orders");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: listed.customerName, exact: true }).click();
+  await expect(detail(listed.customerName)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  expect(writes).toBe(0);
+});

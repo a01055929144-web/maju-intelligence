@@ -76,7 +76,14 @@ export async function confirmExistingCustomerLink({
   return true;
 }
 
-export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabled = false, fulfillmentEnabled = false, listExportEnabled = false, preview = false }: { canConfirm: boolean; companyId: string; deliveryPhotosEnabled?: boolean; fulfillmentEnabled?: boolean; listExportEnabled?: boolean; preview?: boolean }) {
+type OrderInboxWorkspaceProps = { canConfirm: boolean; companyId: string; initialOrderId?: string; deliveryPhotosEnabled?: boolean; fulfillmentEnabled?: boolean; listExportEnabled?: boolean; preview?: boolean };
+
+export function OrderInboxWorkspace(props: OrderInboxWorkspaceProps) {
+  // Reset detail and pending requests before displaying a different company or linked order.
+  return <OrderInboxContent key={JSON.stringify([props.companyId, props.initialOrderId])} {...props} />;
+}
+
+function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhotosEnabled = false, fulfillmentEnabled = false, listExportEnabled = false, preview = false }: OrderInboxWorkspaceProps) {
   const { confirm: confirmAction, confirmDialog } = useConfirm();
   const [status, setStatus] = useState("all");
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
@@ -98,6 +105,38 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
   const [review, setReview] = useState<{ order: Order; candidates: Candidate[] | null } | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [historyV2, setHistoryV2] = useState(false);
+  const [detailError, setDetailError] = useState("");
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailAttempt, setDetailAttempt] = useState(0);
+  useEffect(() => {
+    if (initialOrderId === undefined) return;
+    const controller = new AbortController();
+    setSelectedOrder(null);
+    setDetailError("");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(initialOrderId)) {
+      setDetailError("조회할 주문을 다시 선택해 주세요.");
+      return () => controller.abort();
+    }
+    setDetailLoading(true);
+    const params = new URLSearchParams({ companyId, orderId: initialOrderId });
+    void fetch(`/api/orders?${params}`, { cache: "no-store", signal: controller.signal })
+      .then(async response => {
+        const result = await response.json().catch(() => ({})) as { items?: Order[]; message?: string };
+        if (controller.signal.aborted) return;
+        if (!response.ok) throw new Error(result.message || "주문 상세를 불러오지 못했습니다.");
+        const item = result.items?.length === 1 ? result.items[0] : undefined;
+        if (!item || item.id.toLowerCase() !== initialOrderId.toLowerCase())
+          throw new Error("주문을 찾을 수 없습니다.");
+        setSelectedOrder(item);
+      })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        setSelectedOrder(null);
+        setDetailError(error instanceof Error ? error.message : "주문 상세를 불러오지 못했습니다.");
+      })
+      .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
+    return () => controller.abort();
+  }, [companyId, initialOrderId, detailAttempt]);
   useEffect(() => {
     setHistoryV2(false);
     if (preview) return;
@@ -315,6 +354,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
       <Button disabled={!hasMore} onClick={() => setPage(page + 1)} variant="outline">다음</Button>
     </div>}
   </>;
+  const detailAmountsVisible = selectedOrder !== null && hasOrderAmounts(selectedOrder);
   const orderDetail = selectedOrder ? <div className="mt-4 space-y-4 text-sm">
         {listExportEnabled ? <div className="flex flex-wrap justify-end gap-2"><Button className="min-h-11" onClick={() => void downloadWorkbook([selectedOrder])} type="button" variant="outline">이 주문 엑셀</Button><Button className="min-h-11" onClick={() => printOrders([selectedOrder])} type="button" variant="outline">이 주문서 인쇄</Button></div> : null}
         {notice ? <p className="rounded-lg bg-teal-50 p-3 text-teal-800" role="status">{notice}</p> : null}
@@ -340,10 +380,10 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
           <div><dt className="font-semibold">주문자</dt><dd>{selectedOrder.orderedBy}</dd></div>
           <div className="sm:col-span-2"><dt className="font-semibold">요청사항</dt><dd className="whitespace-pre-wrap">{selectedOrder.requestMemo || "없음"}</dd></div>
         </dl>
-        <div className="overflow-x-auto"><table className={amountsVisible ? "w-full min-w-[620px] text-left" : "w-full text-left"}><thead><tr className="border-b"><th className="p-2">품목</th><th className="p-2">수량</th>{amountsVisible ? <><th className="p-2 text-right">단가</th><th className="p-2 text-right">공급가</th><th className="p-2 text-right">세액</th><th className="p-2 text-right">합계</th></> : null}</tr></thead><tbody>
-          {selectedOrder.lines.map((line, index) => <tr className="border-b" key={index}><td className="p-2">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}<OrderLineRequestNote memo={line.memo} memoKind={line.memoKind} memoTags={line.memoTags} /></td><td className="p-2">{line.quantity}{line.unit}</td>{amountsVisible ? <><td className="p-2 text-right">{line.marketPrice || line.unitPrice === null ? "시가" : won(line.unitPrice)}</td><td className="p-2 text-right">{line.supply === null ? "-" : won(line.supply)}</td><td className="p-2 text-right">{line.tax === null ? "-" : won(line.tax)}</td><td className="p-2 text-right">{line.marketPrice || line.total === null ? "시가" : won(line.total)}</td></> : null}</tr>)}
+        <div className="overflow-x-auto"><table className={detailAmountsVisible ? "w-full min-w-[620px] text-left" : "w-full text-left"}><thead><tr className="border-b"><th className="p-2">품목</th><th className="p-2">수량</th>{detailAmountsVisible ? <><th className="p-2 text-right">단가</th><th className="p-2 text-right">공급가</th><th className="p-2 text-right">세액</th><th className="p-2 text-right">합계</th></> : null}</tr></thead><tbody>
+          {selectedOrder.lines.map((line, index) => <tr className="border-b" key={index}><td className="p-2">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}<OrderLineRequestNote memo={line.memo} memoKind={line.memoKind} memoTags={line.memoTags} /></td><td className="p-2">{line.quantity}{line.unit}</td>{detailAmountsVisible ? <><td className="p-2 text-right">{line.marketPrice || line.unitPrice === null ? "시가" : won(line.unitPrice)}</td><td className="p-2 text-right">{line.supply === null ? "-" : won(line.supply)}</td><td className="p-2 text-right">{line.tax === null ? "-" : won(line.tax)}</td><td className="p-2 text-right">{line.marketPrice || line.total === null ? "시가" : won(line.total)}</td></> : null}</tr>)}
         </tbody></table></div>
-        {amountsVisible ? <dl className="ml-auto grid max-w-sm grid-cols-2 gap-2 rounded-lg border p-3"><dt>공급가</dt><dd className="text-right">{won(selectedOrder.supplyAmount)}</dd><dt>세액</dt><dd className="text-right">{won(selectedOrder.taxAmount)}</dd><dt className="font-bold">저장된 주문 합계</dt><dd className="text-right font-bold">{won(selectedOrder.knownTotal)}{selectedOrder.hasMarketPrice ? " + 시가" : ""}</dd></dl> : <p className="text-slate-600">금액 정보가 제공되지 않았습니다. 금액 보기 권한을 확인해 주세요.</p>}
+        {detailAmountsVisible ? <dl className="ml-auto grid max-w-sm grid-cols-2 gap-2 rounded-lg border p-3"><dt>공급가</dt><dd className="text-right">{won(selectedOrder.supplyAmount)}</dd><dt>세액</dt><dd className="text-right">{won(selectedOrder.taxAmount)}</dd><dt className="font-bold">저장된 주문 합계</dt><dd className="text-right font-bold">{won(selectedOrder.knownTotal)}{selectedOrder.hasMarketPrice ? " + 시가" : ""}</dd></dl> : <p className="text-slate-600">금액 정보가 제공되지 않았습니다. 금액 보기 권한을 확인해 주세요.</p>}
         {selectedOrder.lineActivity?.length ? <div><h3 className="font-bold">품목별 작성자</h3><ul className="mt-1 list-disc pl-5" data-testid="line-authors">{selectedOrder.lineActivity.map((item, index) => <li key={index}>{item.name} · {item.addedBy}{item.addedAt ? ` ${kst(item.addedAt)} 추가` : ""}{item.updatedBy ? ` · ${item.updatedBy}${item.updatedAt ? ` ${kst(item.updatedAt)}` : ""} 수량 변경` : ""}</li>)}</ul></div> : null}
         {selectedOrder.history?.length ? <div><h3 className="font-bold">변경 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="order-history">{selectedOrder.history.map((event, index) => <li key={index}>{HISTORY_LABEL[event.kind] ?? event.kind} · {event.by} · {kst(event.at)}{historySummary(event) ? ` · ${historySummary(event)}` : ""}</li>)}</ul></div> : null}
         <div><h3 className="font-bold">상태 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="status-timeline">{buildStatusTimeline(selectedOrder).map((entry, index) => <li key={index}>{entry.label} · {kst(entry.at)}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul></div>
@@ -406,6 +446,8 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
       <div className="flex gap-2"><Button disabled={busyId !== ""} onClick={() => void decide(review.order, "confirm_customer")} size="sm">새 거래처로 확인</Button>
         <Button onClick={() => setReview(null)} size="sm" variant="outline">닫기</Button></div>
     </div> : null}
+    {detailLoading ? <LoadingState label="주문 상세를 불러오는 중입니다..." /> : null}
+    {detailError ? <ErrorState message={detailError} description="주문 목록에서 다시 선택하거나 링크를 확인해 주세요." onRetry={() => setDetailAttempt(value => value + 1)} /> : null}
     {historyV2 ? <div className="xl:[&>[data-order-audience=company]]:grid-cols-[minmax(0,1.5fr)_minmax(380px,0.75fr)]"><OrderListDetail audience="company" detail={orderDetail} list={orderList} onClose={() => setSelectedOrder(null)} title={selectedOrder ? `${selectedOrder.customerName} 주문 상세` : "주문 상세"} /></div> : <>
       {orderList}
       {selectedOrder ? <Dialog fullScreenOnMobile onClose={() => setSelectedOrder(null)} size="lg" title={`${selectedOrder.customerName} 주문 상세`}>{orderDetail}</Dialog> : null}
