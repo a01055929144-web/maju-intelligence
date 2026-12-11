@@ -1,5 +1,6 @@
 "use client";
 
+import { TabButton } from "@/components/ui/tab-button";
 import { useEffect, useMemo, useState } from "react";
 import type { CatalogChoice, Promotion } from "@/domains/pricing/document";
 import { filterIndex, type IndexItem } from "@/domains/pricing/catalog-filter";
@@ -7,6 +8,8 @@ import { buildFolderTree, orderByFolder, toFolderOrder, type FolderOrder } from 
 import { inFolder } from "@/domains/pricing/margin-tree";
 import { formatWon } from "@/domains/shared/money";
 import { SearchInput } from "@/components/ui/search-input";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 
 /** 폴더 끌어 담기: 끌 때 담을 상품 id(최대 300개)를 실어 보낸다. 종이(PricingDocPaper)가 같은 이름으로 받는다. */
 export const FOLDER_DRAG = "application/x-maju-products";
@@ -117,7 +120,6 @@ export function PricingProductPicker({
   const setFilter = (key: keyof typeof filters, value: string) => setFilters((prev) => ({ ...prev, [key]: value }));
   const chosen = visible.filter((item) => picked.has(item.id) && !added.has(item.id)).map((item) => prices[item.id]).filter((item): item is CatalogChoice => Boolean(item));
   const selectable = visible.filter((item) => !added.has(item.id));
-  const tabClass = (on: boolean) => `flex-1 px-3 py-2 text-sm font-bold ${on ? "border-b-2 border-teal-700 text-teal-800" : "text-slate-500"}`;
   const filterInput = "h-8 min-w-0 rounded border border-slate-300 px-2 text-xs";
   const activeDetail = [filters.code, filters.name, filters.spec, filters.unit].filter(Boolean).length;
 
@@ -126,17 +128,17 @@ export function PricingProductPicker({
   }
 
   return (
-    <aside aria-label="상품 목록" className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
+    <aside aria-label="상품 목록" className="flex min-w-0 flex-col rounded-lg border border-slate-200 bg-white lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
       <div className="flex border-b border-slate-200" role="tablist">
-        <button aria-selected={tab === "products"} className={tabClass(tab === "products")} onClick={() => setTab("products")} role="tab" type="button">상품 {index ? index.length.toLocaleString() : ""}</button>
-        <button aria-selected={tab === "promotions"} className={tabClass(tab === "promotions")} onClick={() => setTab("promotions")} role="tab" type="button">행사·임박 {promotions.length || ""}</button>
+        <TabButton className="flex-1" selected={tab === "products"} onClick={() => setTab("products")} role="tab" type="button">상품 {index ? index.length.toLocaleString() : ""}</TabButton>
+        <TabButton className="flex-1" selected={tab === "promotions"} onClick={() => setTab("promotions")} role="tab" type="button">행사·임박 {promotions.length || ""}</TabButton>
       </div>
       {tab === "products" ? (
         <>
           <div className="space-y-1.5 p-2">
             <div className="flex gap-1.5">
               <SearchInput aria-label="추가할 품목 검색" className="flex-1" inputProps={{ maxLength: 100 }} onChange={(value) => setFilter("all", value)} placeholder="코드·상품명·규격·단위 한 번에 찾기" size="sm" value={filters.all} />
-              <button aria-expanded={detail} className={`h-9 shrink-0 rounded-md border px-2 text-xs font-bold ${detail || activeDetail ? "border-teal-600 text-teal-800" : "border-slate-300"}`} onClick={() => setDetail((v) => !v)} type="button">상세{activeDetail ? ` ${activeDetail}` : ""}</button>
+              <Chip aria-expanded={detail} className="shrink-0" selected={Boolean(detail || activeDetail)} onClick={() => setDetail((v) => !v)} type="button">상세{activeDetail ? ` ${activeDetail}` : ""}</Chip>
             </div>
             {tree.length ? <div className="flex gap-1.5">
               <select aria-label="분류 폴더" className="h-8 min-w-0 flex-1 rounded border border-slate-300 px-1 text-xs" onChange={(e) => { setFolder(e.target.value); setFolderMessage(""); }} value={folder}>
@@ -144,7 +146,7 @@ export function PricingProductPicker({
                 {tree.map((node) => <option key={node.path} value={node.path}>{"\u00a0\u00a0".repeat(node.depth)}{node.name} ({node.count})</option>)}
                 {(index || []).some((item) => !item.category) ? <option value={UNSORTED}>미분류 ({(index || []).filter((item) => !item.category).length})</option> : null}
               </select>
-              {folder ? <button className="h-8 shrink-0 rounded bg-teal-700 px-2 text-xs font-bold text-white disabled:bg-slate-300" disabled={busy || !folderAddable.length} onClick={() => void addFolder()} type="button">이 폴더 {folderAddable.length}개 담기</button> : null}
+              {folder ? <Button className="shrink-0 text-xs" size="sm" disabled={busy || !folderAddable.length} onClick={() => void addFolder()} type="button">이 폴더 {folderAddable.length}개 담기</Button> : null}
             </div> : null}
             {folder && folderAddable.length ? <span className="inline-block cursor-grab rounded border border-dashed border-teal-600 px-2 py-1 text-xs font-bold text-teal-800" draggable onDragStart={(e) => { e.dataTransfer.setData(FOLDER_DRAG, JSON.stringify(folderAddable.slice(0, 300).map((item) => item.id))); e.dataTransfer.effectAllowed = "copy"; }} title="끌어서 오른쪽 종이에 놓으면 이 폴더 상품이 담깁니다(위 버튼과 같음)">⠿ 이 폴더를 종이로 끌어 담기</span> : null}
             {folderMessage ? <p className="text-xs font-bold text-teal-800" role="status">{folderMessage}</p> : null}
@@ -153,12 +155,12 @@ export function PricingProductPicker({
                 <input aria-label="상품 코드로 거르기" className={filterInput} onChange={(e) => setFilter("code", e.target.value)} placeholder="상품 코드" value={filters.code} />
                 <input aria-label="상품명으로 거르기" className={filterInput} onChange={(e) => setFilter("name", e.target.value)} placeholder="상품명" value={filters.name} />
                 <input aria-label="규격으로 거르기" className={filterInput} onChange={(e) => setFilter("spec", e.target.value)} placeholder="규격 (예: 1kg)" value={filters.spec} />
-                <button className="h-8 rounded border border-slate-300 text-xs" onClick={() => setFilters({ all: "", code: "", name: "", spec: "", unit: "" })} type="button">조건 지우기</button>
+                <Button className="text-xs" size="sm" variant="outline" onClick={() => setFilters({ all: "", code: "", name: "", spec: "", unit: "" })} type="button">조건 지우기</Button>
               </div>
             ) : null}
             {units.length ? (
               <div className="flex flex-wrap gap-1" role="group" aria-label="단위로 거르기">
-                {units.map(([unit, count]) => <button aria-pressed={filters.unit === unit} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${filters.unit === unit ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600"}`} key={unit} onClick={() => setFilter("unit", filters.unit === unit ? "" : unit)} type="button">{unit} {count}</button>)}
+                {units.map(([unit, count]) => <Chip aria-pressed={filters.unit === unit} selected={filters.unit === unit} key={unit} onClick={() => setFilter("unit", filters.unit === unit ? "" : unit)} type="button">{unit} {count}</Chip>)}
               </div>
             ) : null}
           </div>
@@ -188,7 +190,7 @@ export function PricingProductPicker({
                       </td>
                       <td className="truncate p-1.5" title={`${item.spec} ${item.unit}`}>{item.spec} {item.unit}</td>
                       <td className="p-1.5 text-right font-bold">{price ? price.price.toLocaleString() : "…"}</td>
-                      <td className="p-1.5 text-right">{inDoc ? <span className="text-xs font-bold">담김</span> : <button aria-label={`${label} 담기`} className="rounded bg-teal-700 px-1.5 py-0.5 font-bold text-white disabled:bg-slate-300" disabled={busy || !price} onClick={() => price && onAdd([price])} type="button">+</button>}</td>
+                      <td className="p-1.5 text-right">{inDoc ? <span className="text-xs font-bold">담김</span> : <Button aria-label={`${label} 담기`} className="px-1.5 py-0.5 disabled:bg-slate-300" disabled={busy || !price} onClick={() => price && onAdd([price])} type="button">+</Button>}</td>
                     </tr>
                   );
                 })}
@@ -197,10 +199,10 @@ export function PricingProductPicker({
             </table>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 p-2 text-xs">
-            <button className="rounded border border-slate-300 px-2 py-1 font-bold" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">이전</button>
+            <Button variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">이전</Button>
             <span>{page}/{pages} · {filtered.length.toLocaleString()}개</span>
-            <button className="rounded border border-slate-300 px-2 py-1 font-bold" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} type="button">다음</button>
-            <button className="ml-auto rounded bg-teal-700 px-3 py-1.5 font-bold text-white disabled:bg-slate-300" disabled={busy || !chosen.length} onClick={() => { onAdd(chosen); setPicked(new Set()); }} type="button">선택 {chosen.length}개 담기</button>
+            <Button variant="outline" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} type="button">다음</Button>
+            <Button className="ml-auto disabled:bg-slate-300" disabled={busy || !chosen.length} onClick={() => { onAdd(chosen); setPicked(new Set()); }} type="button">선택 {chosen.length}개 담기</Button>
           </div>
         </>
       ) : (
@@ -213,14 +215,14 @@ export function PricingProductPicker({
                 <span className="block truncate font-bold">{p.displayName}</span>
                 <span className="text-amber-900">{formatWon(p.price)} · {p.endsOn}까지{p.stock !== null ? ` · 재고 ${p.stock}` : ""}</span>
               </span>
-              {added.has(`promo:${p.id}`) ? <span className="font-bold text-slate-500">담김</span> : <button className="rounded bg-amber-600 px-2 py-1 font-bold text-white" disabled={busy} onClick={() => onAddPromotion(p)} type="button">담기</button>}
+              {added.has(`promo:${p.id}`) ? <span className="font-bold text-slate-500">담김</span> : <Button className="px-2.5 text-xs" disabled={busy} onClick={() => onAddPromotion(p)} size="sm" type="button">담기</Button>}
             </div>
           )) : <p className="p-3 text-center text-xs text-slate-500">진행 중인 행사·임박 상품이 없습니다.</p>}
-          {pickedPromos.size ? <button className="w-full rounded-lg bg-amber-600 py-2 text-xs font-bold text-white" disabled={busy} onClick={() => { onAddPromotions(promotions.filter((p) => pickedPromos.has(p.id) && !added.has(`promo:${p.id}`))); setPickedPromos(new Set()); }} type="button">선택 {pickedPromos.size}개 담기</button> : null}
+          {pickedPromos.size ? <Button className="w-full text-xs" size="sm" disabled={busy} onClick={() => { onAddPromotions(promotions.filter((p) => pickedPromos.has(p.id) && !added.has(`promo:${p.id}`))); setPickedPromos(new Set()); }} type="button">선택 {pickedPromos.size}개 담기</Button> : null}
           <div className="flex gap-1.5">
-            <button className="flex-1 rounded-lg border border-dashed border-amber-400 py-2 text-xs font-bold text-amber-900" onClick={() => onOpenLibrary("행사")} type="button">+ 행사 상품 등록</button>
-            <button className="flex-1 rounded-lg border border-dashed border-amber-400 py-2 text-xs font-bold text-amber-900" onClick={() => onOpenLibrary("임박")} type="button">+ 임박 상품 등록</button>
-            <button className="rounded-lg border border-slate-300 px-2 text-xs font-bold" disabled={busy} onClick={onRefreshPromotions} type="button">새로고침</button>
+            <Button className="flex-1 border-dashed text-xs" onClick={() => onOpenLibrary("행사")} size="sm" type="button" variant="outline">+ 행사 상품 등록</Button>
+            <Button className="flex-1 border-dashed text-xs" onClick={() => onOpenLibrary("임박")} size="sm" type="button" variant="outline">+ 임박 상품 등록</Button>
+            <Button className="text-xs" size="sm" variant="outline" disabled={busy} onClick={onRefreshPromotions} type="button">새로고침</Button>
           </div>
         </div>
       )}

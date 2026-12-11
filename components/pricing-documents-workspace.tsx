@@ -47,12 +47,24 @@ import { PricingLeadDocumentShare } from "./pricing-lead-document-share";
 import { reviewDocumentExtension, publishDocumentExtension, readDocumentExtensionCatalog, readDocumentExtensionPolicy, type ExtensionPolicy, type ExtensionMode, type ExtensionReview } from "@/lib/pricing/document-extension-client";
 import { PricingDocumentExtensionChoice, PricingDocumentExtensionReport } from "./pricing-document-extension";
 import { Dialog } from "./ui/dialog";
-import { useConfirm } from "./ui/confirm-dialog";
+import { useConfirm, usePrompt } from "./ui/confirm-dialog";
 import { countDocumentTaxMismatches, reviewDocumentTaxes } from "@/domains/pricing/document-tax";
 import { Notice } from "./ui/notice";
 import { PricingPromotionBasket } from "./pricing-promotion-basket";
 
 const box = "rounded border border-slate-300 px-3 py-2";
+const hiddenVersionsKey = (companyId: string, documentId: string) => `maju:pricing-document-hidden-versions:${companyId}:${documentId}`;
+function readHiddenVersions(companyId: string, documentId: string) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(hiddenVersionsKey(companyId, documentId)) || "[]");
+    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function saveHiddenVersions(companyId: string, documentId: string, ids: string[]) {
+  try { localStorage.setItem(hiddenVersionsKey(companyId, documentId), JSON.stringify(ids)); } catch { /* 개인 브라우저 설정을 저장할 수 없으면 현재 화면에서만 유지 */ }
+}
 type Profile = {
   revision: number;
   content: { companyName: string; businessType: string; contact: string; footer: string };
@@ -85,6 +97,7 @@ export function PricingDocumentsWorkspace({
   vatEnabled?: boolean;
 }) {
   const { confirm, confirmDialog } = useConfirm();
+  const { prompt, promptDialog } = usePrompt();
   const [docs, setDocs] = useState<DocumentDraft[]>([]),
     [total, setTotal] = useState(0),
     [page, setPage] = useState(1),
@@ -92,11 +105,14 @@ export function PricingDocumentsWorkspace({
   const [draft, setDraft] = useState<DocumentDraft | null>(null),
     [dirty, setDirty] = useState(false),
     [versions, setVersions] = useState<DocumentVersion[]>([]),
+    [hiddenVersionIds, setHiddenVersionIds] = useState<string[]>([]),
     [preview, setPreview] = useState<DocumentVersion | null>(null),
     [openPublicQr, setOpenPublicQr] = useState(false),
     [fontScale, setFontScale] = useState(1);
   const currentDraft = useRef(draft);
   currentDraft.current = draft;
+  const documentId = draft?.id;
+  useEffect(() => setHiddenVersionIds(documentId ? readHiddenVersions(companyId, documentId) : []), [companyId, documentId]);
   const [catalog, setCatalog] = useState<CatalogChoice[]>([]),
     [catalogQuery, setCatalogQuery] = useState(""),
     [catalogInput, setCatalogInput] = useState(""),
@@ -534,7 +550,7 @@ export function PricingDocumentsWorkspace({
     const entered =
       index === undefined
         ? bulkMargin
-        : window.prompt("마진율(매입가 대비) 0~1000%", bulkMargin);
+        : await prompt({ title: "이 품목 마진율", label: "마진율(매입가 대비) 0~1000%", defaultValue: bulkMargin, required: true, confirmLabel: "적용" });
     if (entered === null) return;
     const rate = Number(entered);
     rows(
@@ -663,6 +679,17 @@ export function PricingDocumentsWorkspace({
   );
   const latestPublished = versions.reduce<DocumentVersion | null>((latest, version) =>
     !latest || version.version > latest.version ? version : latest, null);
+  const previousVersions = versions.filter(version => version.id !== latestPublished?.id);
+  const hiddenVersions = previousVersions.filter(version => hiddenVersionIds.includes(version.id));
+  const visiblePreviousVersions = previousVersions.filter(version => !hiddenVersionIds.includes(version.id));
+  function setVersionHidden(versionId: string, hidden: boolean) {
+    if (!draft || versionId === latestPublished?.id) return;
+    setHiddenVersionIds(current => {
+      const next = hidden ? Array.from(new Set([...current, versionId])) : current.filter(id => id !== versionId);
+      saveHiddenVersions(companyId, draft.id, next);
+      return next;
+    });
+  }
   const leadNotice = leadContext ? <aside className="pricing-no-print flex flex-wrap items-center gap-2 rounded border p-3 text-sm" aria-label="리드 문서 작성 문맥">
     <p className="mr-auto">{leadContext.name} · {sharingEnabled ? "작성·게시는 전달이 아닙니다. 게시 버전으로 링크를 준비한 뒤 실제 전달을 별도로 기록해 주세요." : "작성·게시 전용입니다. 공개 링크 준비 전이며 아직 전달되지 않았습니다."}</p>
     <a className="inline-flex min-h-[44px] items-center rounded border px-3" href={leadContext.backHref} onClick={event => { if (!discard()) event.preventDefault(); }}>리드 상세로 돌아가기</a>
@@ -701,6 +728,7 @@ export function PricingDocumentsWorkspace({
   return (
     <div className="min-w-0 max-w-full space-y-5 overflow-x-clip" aria-busy={busy}>
       {confirmDialog}
+      {promptDialog}
       {vatLocked ? <Notice kind="error">포함 행사 가격 문서 편집이 꺼져 있습니다. 관리자에게 설정을 확인해 주세요. 기존 발행본은 미리보기에서 확인할 수 있습니다.</Notice> : null}
       {leadNotice}
       {extension && draft && <aside className="space-y-3 rounded border p-3" aria-label="약속가 연장 편집">
@@ -762,14 +790,35 @@ export function PricingDocumentsWorkspace({
               </>}
             />
             {!leadContext && publicSharingAvailable ? <p className="mt-1 text-xs text-slate-500">공개 링크·QR은 최신 발행 버전 기준입니다.{!versions.length ? " 먼저 초안을 저장하고 판매가 버전을 확정해 주세요." : " 작성 중인 변경은 새 버전 확정 후 반영됩니다."}</p> : null}
-            {versions.length ? <div aria-label="발행 버전" className="mt-1 flex w-full flex-wrap items-center gap-2" role="group">
-              <span className="text-sm font-semibold text-slate-600">발행 버전</span>
-              {/* 공개 링크·QR은 위 버튼(최신 발행 버전) 하나로만 만든다. */}
-              {versions.map((v) => (
-                <Button disabled={busy} key={v.id} onClick={() => void task(() => openPublishedPreview(v))} type="button" variant="outline">
-                  버전 {v.version} 미리보기 · {v.publishedAt.slice(0, 10)}
+            {latestPublished ? <div aria-label="발행 버전" className="mt-1 w-full space-y-2" role="group">
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`최신 버전 ${latestPublished.version}`}>
+                <span className="text-sm font-semibold text-slate-600">최신 버전</span>
+                <Button disabled={busy} onClick={() => void task(() => openPublishedPreview(latestPublished))} type="button" variant="outline">
+                  버전 {latestPublished.version} 미리보기 · {latestPublished.publishedAt.slice(0, 10)}
                 </Button>
-              ))}
+              </div>
+              {previousVersions.length ? <details>
+                <summary className="cursor-pointer text-sm font-semibold text-slate-600">이전 버전 ({visiblePreviousVersions.length})</summary>
+                <div className="mt-2 space-y-2">
+                  {visiblePreviousVersions.map(version => <div className="flex flex-wrap items-center gap-2" key={version.id} role="group" aria-label={`이전 버전 ${version.version}`}>
+                    <Button disabled={busy} onClick={() => void task(() => openPublishedPreview(version))} type="button" variant="outline">
+                      버전 {version.version} 미리보기 · {version.publishedAt.slice(0, 10)}
+                    </Button>
+                    <Button disabled={busy} onClick={() => setVersionHidden(version.id, true)} type="button" variant="ghost">목록에서 숨기기</Button>
+                  </div>)}
+                  {!visiblePreviousVersions.length ? <p className="text-sm text-slate-500">표시할 이전 버전이 없습니다.</p> : null}
+                </div>
+              </details> : null}
+              {hiddenVersions.length ? <details>
+                <summary className="cursor-pointer text-sm font-semibold text-slate-600">숨긴 버전 복원 ({hiddenVersions.length})</summary>
+                <div className="mt-2 space-y-2">
+                  {hiddenVersions.map(version => <div className="flex flex-wrap items-center gap-2" key={version.id} role="group" aria-label={`숨긴 버전 ${version.version}`}>
+                    <span className="text-sm text-slate-600">버전 {version.version} · {version.publishedAt.slice(0, 10)}</span>
+                    <Button disabled={busy} onClick={() => setVersionHidden(version.id, false)} type="button" variant="outline">복원</Button>
+                  </div>)}
+                </div>
+              </details> : null}
+              <p className="text-xs text-slate-500">숨김 설정은 이 브라우저의 현재 회사·문서 목록에만 적용되며 발행 원본·공유 링크·주문은 유지됩니다.</p>
             </div> : null}
           </>
         ) : (
@@ -789,7 +838,7 @@ export function PricingDocumentsWorkspace({
       {error && (
         <p
           role="alert"
-          className="pricing-no-print rounded bg-red-50 p-3 text-red-800"
+          className="pricing-no-print rounded bg-rose-50 p-3 text-rose-800"
         >
           {error}
         </p>
@@ -883,7 +932,7 @@ export function PricingDocumentsWorkspace({
                           promotions={promotions.filter((p) => koreaDay() >= p.startsOn && koreaDay() <= p.endsOn && p.stock !== 0 && (draft.content.kind === "quote" || p.allowSheet))}
                         />
                       ) : null}
-                      <div className="min-w-0 rounded-xl bg-slate-100 p-2 sm:p-5">
+                      <div className="min-w-0 rounded-lg bg-slate-100 p-2 sm:p-5">
                         <PricingDocPaper baselines={baselines} content={draft.content} editable={editable} footerFormattingEnabled={footerFormattingEnabled} onContent={change} onDropProducts={(ids) => void task(() => addByIds(ids))} onDropPromotions={(ids) => void task(() => addPromotions(promotions.filter((x) => ids.includes(x.id))))} onQuickAdd={(item) => void task(async () => add([item]))} onQuickSearch={quickSearch} />
                       </div>
                     </div>
@@ -1250,7 +1299,7 @@ export function PricingDocumentsWorkspace({
                 )}
               </div>
               {docView === "doc" ? <PricingInfoPanel orderFooterAvailable={orderFooterAvailable} companyId={companyId} content={draft.content} editable={editable} onContent={change} /> : (
-              <aside className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-3 xl:sticky xl:top-24">
+              <aside className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-3 xl:sticky xl:top-24">
                 <h2 className="text-sm font-black text-slate-900">문서 설정</h2>
                 <div className="grid gap-2">
                   {(
@@ -1354,7 +1403,7 @@ export function PricingDocumentsWorkspace({
             <Button className="min-h-[44px]" variant="outline" disabled={busy} onClick={() => void task(() => exportLines(preview))}>엑셀 내려받기</Button>
             <button className={`${box} bg-slate-900 text-white`} onClick={() => { setPreview(null); setAutoPrint(false); }} type="button">닫기</button>
           </div>
-          {error ? <p role="alert" className="pricing-no-print mx-4 text-red-700">{error} 미리보기를 닫고 버전을 다시 선택하거나 내려받기를 다시 시도해 주세요.</p> : null}
+          {error ? <p role="alert" className="pricing-no-print mx-4 text-rose-700">{error} 미리보기를 닫고 버전을 다시 선택하거나 내려받기를 다시 시도해 주세요.</p> : null}
           <style>{`@media print{.pricing-preview-modal{position:static!important;overflow:visible!important;background:white!important}.pricing-preview-modal>div{max-width:none!important;padding:0!important}}`}</style>
           <div className="mx-auto max-w-[1400px] p-4">
         <PricingDocumentPreview

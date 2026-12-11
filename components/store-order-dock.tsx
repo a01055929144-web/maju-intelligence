@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { MoneyText } from "./ui/mobile";
+import { Button } from "@/components/ui/button";
 
 /** F3: 매장 주문 화면 하단 고정 바 — "n품목 · 합계 [장바구니] [주문하기]". PC·모바일 같은 모양, 스크롤해도 항상 보인다. */
 export function StoreOrderDock({ count, total, marketCount = 0, onCart, onOrder, orderDisabled, orderLabel = "주문하기", showOrderAction = true, className = "" }: {
@@ -10,8 +11,8 @@ export function StoreOrderDock({ count, total, marketCount = 0, onCart, onOrder,
     <div className="mx-auto flex max-w-6xl items-center gap-3">
       <p className="min-w-0 flex-1 text-sm" data-testid="order-dock-summary"><strong>{count}품목</strong> · 합계 <strong>{total === null ? "—" : <MoneyText value={total} />}</strong>
         {marketCount > 0 ? <span className="block text-xs text-amber-800">시세 품목 {marketCount}개 제외</span> : null}</p>
-      <button className="min-h-12 shrink-0 rounded-lg border border-slate-300 px-4 text-[16px] font-bold" onClick={onCart} type="button">장바구니</button>
-      {showOrderAction ? <button className="min-h-12 shrink-0 rounded-lg bg-teal-700 px-5 text-[16px] font-bold text-white disabled:opacity-50" disabled={orderDisabled} onClick={onOrder} type="button">{orderLabel}</button> : null}
+      <Button className="shrink-0 text-[16px]" size="lg" variant="outline" onClick={onCart} type="button">장바구니</Button>
+      {showOrderAction ? <Button className="shrink-0 text-[16px]" size="lg" disabled={orderDisabled} onClick={onOrder} type="button">{orderLabel}</Button> : null}
     </div>
   </div>;
 }

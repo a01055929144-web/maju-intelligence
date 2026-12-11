@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Crosshair, RefreshCw } from "lucide-react";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
@@ -354,17 +355,17 @@ export function MobileLocationReporter({ autoStart = false, delivering, currentC
     // 새 틀: 정상일 때는 아무것도 보이지 않는다. 권한이 막혔을 때만 한 줄과 버튼 하나.
     if (!needsAction || !delivering) return null;
     return (
-      <div className="mt-2 flex max-w-full items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800" role="status">
+      <div className="mt-2 flex max-w-full items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800" role="status">
         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
         <span className="min-w-0 flex-1">{state === "blocked" ? "위치 권한이 필요합니다." : "위치를 보내지 못했습니다."}</span>
-        <button className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-white px-2 ring-1 ring-inset ring-amber-200" onClick={() => { if (isOnline) requestCurrentPosition(true); }} type="button">{state === "blocked" ? "권한 다시 요청" : "다시 보내기"}</button>
+        <MobileButton className="shrink-0 px-2 text-xs" size="sm" variant="warning" onClick={() => { if (isOnline) requestCurrentPosition(true); }} type="button">{state === "blocked" ? "권한 다시 요청" : "다시 보내기"}</MobileButton>
       </div>
     );
   }
 
   return (
     <div
-      className={`mt-2 max-w-full rounded-xl border px-3 py-2 text-xs font-semibold ${
+      className={`mt-2 max-w-full rounded-lg border px-3 py-2 text-xs font-semibold ${
         needsAction ? "border-amber-200 bg-amber-50 text-amber-800" : "border-teal-100 bg-white/90 text-teal-800"
       }`}
     >
@@ -372,14 +373,14 @@ export function MobileLocationReporter({ autoStart = false, delivering, currentC
         {needsAction ? <AlertCircle className="h-3.5 w-3.5 shrink-0" /> : <Crosshair className="h-3.5 w-3.5 shrink-0" />}
         <span className="min-w-0 flex-1 truncate">{currentCustomerName ? `${label} · ${currentCustomerName}` : label}</span>
         {needsAction ? (
-          <button
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md bg-white px-2 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200"
+          <MobileButton
+            className="shrink-0 gap-1 px-2 text-xs" size="sm" variant="warning"
             onClick={() => { if (isOnline) requestCurrentPosition(true); }}
             type="button"
           >
             <RefreshCw className="h-3 w-3" />
             {!isOnline ? "연결 대기" : state === "blocked" ? "권한 재요청" : "지금 전송"}
-          </button>
+          </MobileButton>
         ) : null}
       </div>
       <div className="mt-2">

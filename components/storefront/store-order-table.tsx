@@ -7,6 +7,7 @@ import { publicSalesPriceDirection, type SalesPriceDirection } from "@/domains/p
 import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { Badge } from "../ui/badge";
 import { CommonDataTable, type CommonTableColumn } from "../common-data-table";
+import { Button } from "@/components/ui/button";
 
 const won = formatWon;
 
@@ -49,14 +50,14 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
       value: (line: T) => preferences.get(line.productId)?.isFavorite ? "★" : "☆",
       render: (line: T) => {
         const favorite = preferences.get(line.productId)?.isFavorite === true;
-        return <button aria-label={`${line.name} 즐겨찾기`} aria-pressed={favorite} className="min-h-8 px-1 text-lg" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">{favorite ? "★" : "☆"}</button>;
+        return <Button aria-label={`${line.name} 즐겨찾기`} aria-pressed={favorite} className="min-h-[44px] min-w-[44px] text-lg" size="icon" variant="ghost" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">{favorite ? "★" : "☆"}</Button>;
       },
     }] : []),
     { key: "name", label: "품목", width: 190, wrap: true, value: line => line.name, render: line => <>
-      {catalogMode && <button aria-label={`${line.name} 즐겨찾기`} aria-pressed={preferences.get(line.productId)?.isFavorite === true}
-        className="mr-2 min-h-8 px-1 text-lg" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">
+      {catalogMode && <Button aria-label={`${line.name} 즐겨찾기`} aria-pressed={preferences.get(line.productId)?.isFavorite === true}
+        className="mr-2 min-h-[44px] min-w-[44px] text-lg" size="icon" variant="ghost" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">
         {preferences.get(line.productId)?.isFavorite ? "★" : "☆"}
-      </button>}
+      </Button>}
       <strong className="text-slate-950">{line.name}</strong>{line.badge && <Badge className="ml-1">{line.badge}</Badge>}
       {line.documentKind && <Badge className="ml-1">{line.documentKind === "quote" ? "견적서" : "단가표"}</Badge>}
       {pricesVisible && publicSalesPriceDirection(line.salesPriceDirection) && <Badge className="ml-1">
@@ -82,7 +83,7 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
       render: line => !pricesVisible || !qty(line) ? "—" : line.isMarketPrice ? "배송 때 확정" : line.unitPrice === null ? "—" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, qty(line))) },
     ...(!catalogMode ? [{
       key: "hide", label: "항목 설정", width: 90, priority: 3 as const, sortable: false, value: () => null,
-      render: (line: T) => <button className="min-h-8 text-xs underline" disabled={busy} onClick={() => void onPreference(line.productId, "isHidden")} type="button">{preferences.get(line.productId)?.isHidden ? "다시 표시" : "품목 숨기기"}</button>,
+      render: (line: T) => <Button className="min-h-8 text-xs" size="inline" variant="link" disabled={busy} onClick={() => void onPreference(line.productId, "isHidden")} type="button">{preferences.get(line.productId)?.isHidden ? "다시 표시" : "품목 숨기기"}</Button>,
     }] : []),
   ];
   return <CommonDataTable columns={columns} rows={rows} rowKey={line => line.key} settingsKey={settingsKey} fixedCompact

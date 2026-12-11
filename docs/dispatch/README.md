@@ -36,6 +36,16 @@ CI 전체 초록 → Ready for review → 병합 (병합은 작성자가 함)
 
 `Ponytail:` 줄이 `사용함`이 아닌 PR은 병합하지 않는다(문서만 바꾼 PR은 `해당 없음(문서)`).
 
+**디자인 고정 (2026-12-07 대표 결정)**: 화면을 바꾸는 PR은 본문에 아래 3줄을 체크한다. 하나라도 어기면 기능이 맞아도 병합하지 않는다. 기준 = [`docs/design/DESIGN_SYSTEM.md`](../design/DESIGN_SYSTEM.md).
+
+```
+디자인 규칙: [ ] 공용 부품만(Button·Chip·CardButton·ListRowButton·TabButton·MobileButton·StoreButton·StatusBadge·PageHeader·Tabs·CommonDataTable·state·Dialog)
+            [ ] 문서 값만(임의 색 코드·12px 미만 글자·직접 만든 버튼 색·rounded-xl/2xl·정해지지 않은 높이 없음)
+            [ ] 화면 변경 시 PC 1440·390 캡처 전/후
+```
+
+지시서를 쓸 때(컨트롤타워·각 작업방)도 화면 모양은 이 문서 이름만 가리키고 새 색·크기를 지시하지 않는다.
+
 ## 충돌 방지
 
 1. **작업마다 파일 소유가 지시서에 적혀 있다.** 지시서의 `Files` 밖을 고쳐야 하면 고치지 말고 현황판 "막힘"에 적는다.
@@ -98,6 +108,7 @@ CI 전체 초록 → Ready for review → 병합 (병합은 작성자가 함)
 
 | 차수 | 지시서 | 현황판 |
 | --- | --- | --- |
+| **디자인 고정 규칙 (12/7, 모든 작업)** | [DESIGN_SYSTEM](../design/DESIGN_SYSTEM.md) | 정리 순서 D0 기준·자동 검사 → D1 공용 부품 → D2 화면 틀 → D3 화면 묶음(매장 주문부터) |
 | 빠른 모드 운영 규칙 (11/22) | [문서](2026-11-22-fast-mode-rules.md) | 12:00·18:00 배포 · 승인 대기 보고 |
 | CX-127 매입가 업로드 2차 (11/22) | [지시서](2026-11-22-CX-127-purchase-screen-2nd.md) | #1254 병합 · #1260 진행 |
 | `lib/store.ts` 분리 계획 (11/22) | [지시서](2026-11-22-store-ts-split-plan.md) | 다음 차수 Codex 배정 |

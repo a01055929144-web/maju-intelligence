@@ -81,7 +81,7 @@ export function MapLayerControl({
   return (
     <div
       aria-label="지도 레이어"
-      className={`pointer-events-auto absolute left-3 z-10 hidden max-w-[calc(100%-1.5rem)] items-center gap-1 overflow-x-auto rounded-[10px] bg-white p-1 shadow-[0_2px_8px_rgba(15,23,42,.12)] lg:flex ${className}`}
+      className={`pointer-events-auto absolute left-3 z-10 hidden max-w-[calc(100%-1.5rem)] items-center gap-1 overflow-x-auto rounded-lg bg-white p-1 shadow-[0_2px_8px_rgba(15,23,42,.12)] lg:flex ${className}`}
       style={{ top: headerOffsetPx ? `${headerOffsetPx + 12}px` : "0.75rem" }}
     >
       <button aria-pressed={customersOn} className={layerButtonClass(customersOn)} onClick={onToggleCustomers} title="거래처 레이어 켜기 또는 끄기" type="button">
@@ -121,7 +121,7 @@ export function MapLayerLegend({
     <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex justify-center sm:inset-x-3 sm:bottom-3 lg:hidden">
       <div
         aria-label="지도 마커 범례"
-        className="flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2 text-xs font-bold text-slate-700 shadow-[0_8px_24px_rgba(15,23,42,.16)] backdrop-blur sm:text-[11px] lg:max-w-[calc(100%-640px)] xl:max-w-[calc(100%-700px)]"
+        className="flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-lg border border-slate-200/90 bg-white/95 px-3 py-2 text-xs font-bold text-slate-700 shadow-[0_8px_24px_rgba(15,23,42,.16)] backdrop-blur sm:text-xs lg:max-w-[calc(100%-640px)] xl:max-w-[calc(100%-700px)]"
       >
         <span className="font-black text-slate-500">범례</span>
         <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ backgroundColor: MAP_LAYER_COLORS.customer }} />거래처 {counts.customers}</span>

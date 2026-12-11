@@ -99,8 +99,8 @@ export function ContactEntryPanel({ companyId, userId, leadId, store, targetName
     finally { setBusy(false); }
   }
 
-  if (!leadId) return <section className="mobile-card rounded-xl border p-4"><h2 className="font-bold">현장 컨택</h2><p className="mt-2 text-sm">리드를 선택한 뒤 현장 기록을 열어 주세요.</p><a className="mobile-primary-action mt-3 inline-flex min-h-11 items-center rounded-lg px-4" href="/mobile/leads">리드 목록 열기</a></section>;
-  return <section aria-label="현장 컨택" className="mobile-card space-y-3 rounded-xl border p-3">
+  if (!leadId) return <section className="mobile-card rounded-lg border p-4"><h2 className="font-bold">현장 컨택</h2><p className="mt-2 text-sm">리드를 선택한 뒤 현장 기록을 열어 주세요.</p><a className="mobile-primary-action mt-3 inline-flex min-h-11 items-center rounded-lg px-4" href="/mobile/leads">리드 목록 열기</a></section>;
+  return <section aria-label="현장 컨택" className="mobile-card space-y-3 rounded-lg border p-3">
     <h2 className="font-bold">{targetName ? `${targetName} 현장 컨택` : "현장 컨택"}</h2>
     <label className="mobile-secondary-action flex min-h-11 cursor-pointer items-center justify-center rounded-lg border text-sm font-semibold">매장·자료 사진 {photo ? "✓" : ""}<input accept="image/*" capture="environment" className="sr-only" onChange={(event) => void choose(event.target.files?.[0], setPhoto, true)} type="file" /></label>
     <label className="mobile-secondary-action flex min-h-11 cursor-pointer items-center justify-center rounded-lg border text-sm font-semibold">명함 사진(선택) {card ? "✓" : ""}<input accept="image/*" capture="environment" className="sr-only" onChange={(event) => void choose(event.target.files?.[0], setCard)} type="file" /></label>

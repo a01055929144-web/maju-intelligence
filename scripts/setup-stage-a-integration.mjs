@@ -35,15 +35,23 @@ try {
     'docs/sql-drafts/20261108-purchase-history-only-no-recalc.sql',
     'docs/sql-drafts/2026-11-18-cx89-purchase-history-edits.sql'
   ]) await db.query(sql(path));
+  // Phase A supplies the product tables. Add the ERP foreign-key prerequisites to this disposable schema.
+  await db.query(`create table if not exists public.delivery_territories(company_id uuid not null,id uuid not null);
+    alter table public.delivery_territories add constraint stage_a_erp_territory_scope unique(company_id,id);
+    alter table public.company_members add constraint stage_a_erp_member_scope unique(company_id,id);
+    alter table public.product_catalog add constraint stage_a_erp_catalog_scope unique(company_id,id);
+    alter table public.product_suppliers add constraint stage_a_erp_supplier_scope unique(company_id,id);
+    alter table public.supplier_products add constraint stage_a_erp_supplier_product_scope unique(company_id,id)`);
+  for (const path of [
+    'supabase/migrations/20261016190000_erp_phase_1_documents_ledger.sql',
+    'supabase/migrations/20261016200000_erp_phase_1b_v2.sql',
+    'supabase/migrations/20261016202000_inventory_phase_1.sql'
+  ]) await db.query(sql(path));
   await db.query(`alter table public.app_users add column if not exists password_hash text;
     create table if not exists public.auth_credentials(id text primary key,admin_email text,admin_password text,
       customer_email text,customer_password text,customer_company_id uuid,updated_at timestamptz default now());
     create table if not exists public.login_throttle_attempts(identifier text primary key,failures integer not null default 0,
       first_failure_at timestamptz not null default now(),locked_until timestamptz);
-    create table if not exists public.product_unit_conversions(
-      id uuid primary key default gen_random_uuid(), company_id uuid not null, product_catalog_id uuid not null,
-      unit_name text not null, base_quantity numeric not null check(base_quantity > 0), is_base boolean not null default false,
-      is_confirmed boolean not null default false, source text not null default 'manual');
     create table public.stage_a_failure_control(company_id uuid primary key,fail_recalculation boolean not null default false,fail_receipts boolean not null default false);
     create function public.stage_a_fail_recalculation() returns trigger language plpgsql as $$ begin
       if exists(select 1 from public.stage_a_failure_control where company_id=new.company_id and fail_recalculation)

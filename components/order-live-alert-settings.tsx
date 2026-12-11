@@ -11,9 +11,9 @@ function PreferenceSwitch({ checked, descriptionId, label, onClick }: { checked:
     aria-describedby={descriptionId}
     aria-label={label}
     onClick={onClick}
-    className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-300 bg-white px-2 py-1.5 text-sm font-bold text-slate-700 transition-colors hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+    className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-300 bg-white px-2 py-1.5 text-sm font-bold text-slate-700 transition-colors hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
   >
-    <span aria-hidden="true" className={`relative h-6 w-11 rounded-full transition-colors ${checked ? "bg-indigo-600" : "bg-slate-300"}`}>
+    <span aria-hidden="true" className={`relative h-6 w-11 rounded-full transition-colors ${checked ? "bg-teal-600" : "bg-slate-300"}`}>
       <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${checked ? "translate-x-5" : "translate-x-0.5"}`} />
     </span>
     <span className="min-w-8">{checked ? "켜짐" : "꺼짐"}</span>

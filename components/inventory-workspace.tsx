@@ -8,6 +8,9 @@ import { useCallback, useEffect, useState } from "react";
 import { SearchInput } from "@/components/ui/search-input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { AlertTriangle, Boxes, ClipboardCheck, Link2Off, RefreshCw, Scale } from "lucide-react";
+import { Chip } from "@/components/ui/chip";
+import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
+import { Button } from "@/components/ui/button";
 
 type Item = {
   id: string;
@@ -96,10 +99,26 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
         })
         .catch((e) => setMessage(e.message));
   }, [tab, suffix]);
-  const openItem = async (item: Item) => {
+  const openItem = useCallback(async (item: Item) => {
     setSelected(item);
-    const r = await api<{ movements: InventoryMovement[] }>(`/api/inventory?mode=movements&productId=${item.id}${suffix}`);
+    setMovements([]);
+    const r = await api<{ movements: InventoryMovement[] }>(`/api/inventory?mode=movements&productId=${encodeURIComponent(item.id)}${suffix}`);
     setMovements(r.movements);
+  }, [suffix]);
+  useEffect(() => {
+    const saved = window.history.state?.inventoryMovementReturn as {
+      companyId: string; item: Item; search: string; filter: typeof filter;
+    } | undefined;
+    if (!saved || saved.companyId !== companyId) return;
+    setSearch(saved.search);
+    setFilter(saved.filter);
+    void openItem(saved.item).catch((e) => setMessage(e.message));
+  }, [companyId, openItem]);
+  const closeItem = () => {
+    setSelected(null);
+    if (window.history.state?.inventoryMovementReturn) {
+      window.history.replaceState({ ...window.history.state, inventoryMovementReturn: null }, "");
+    }
   };
   const reapply = async (id: string) => {
     setBusy(true);
@@ -116,7 +135,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   };
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1 rounded-2xl border bg-white p-2 shadow-sm">
+      <div className="flex flex-wrap gap-1 rounded-lg border bg-white p-2 shadow-sm">
         {(
           [
             ["balances", "현재고", Boxes],
@@ -125,16 +144,16 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
             ["stocktake", "재고 실사", ClipboardCheck],
           ] as const
         ).map(([id, label, Icon]) => (
-          <button key={id} className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold ${tab === id ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-50"}`} onClick={() => setTab(id)}>
+          <Chip key={id} className="flex gap-2" selected={tab === id} onClick={() => setTab(id)}>
             <Icon className="h-4 w-4" />
             {label}
-          </button>
+          </Chip>
         ))}
       </div>
-      {message && <div className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">{message}</div>}
+      {message && <div className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">{message}</div>}
       {tab === "balances" && (
         <>
-          <div className="flex flex-wrap gap-2 rounded-xl border bg-white p-3">
+          <div className="flex flex-wrap gap-2 rounded-lg border bg-white p-3">
             <SearchInput className="min-w-[240px] flex-1" onChange={setSearch} placeholder="품목명·품목코드 검색" value={search} />
             {(
               [
@@ -144,45 +163,30 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                 ["tracked", "추적 중"],
               ] as const
             ).map(([id, label]) => (
-              <button key={id} className={`rounded-lg px-3 py-2 text-sm font-semibold ${filter === id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}`} onClick={() => setFilter(id)}>
+              <Chip key={id} selected={filter === id} onClick={() => setFilter(id)}>
                 {label}
-              </button>
+              </Chip>
             ))}
           </div>
-          <div className="overflow-hidden rounded-2xl border bg-white">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">상품</th>
-                  <th>현재고</th>
-                  <th>평균원가</th>
-                  <th>재고금액</th>
-                  <th>안전재고</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {items.map((x) => (
-                  <tr key={x.id} className="cursor-pointer hover:bg-slate-50" onClick={() => void openItem(x)}>
-                    <td className="px-4 py-3">
-                      <b>{x.name}</b>
-                      <div className="text-xs text-slate-400">{x.code || "코드 없음"}</div>
-                    </td>
-                    <td className={x.onHand < 0 ? "font-bold text-red-600" : "font-semibold"}>
-                      {x.onHand.toLocaleString()} {x.baseUnit}
-                    </td>
-                    <td>{x.averageUnitCost == null ? "—" : money(x.averageUnitCost)}</td>
-                    <td>{money(x.inventoryValue)}</td>
-                    <td>
-                      {x.safetyStock.toLocaleString()} {x.baseUnit}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="overflow-hidden rounded-lg border bg-white">
+            <CommonDataTable
+              columns={[
+                { key: "name", label: "상품", value: (x: Item) => x.name, sortable: true, searchable: true, render: (x: Item) => <div><Button className="font-semibold text-slate-900" size="inline" variant="link" onClick={() => void openItem(x)} type="button">{x.name}</Button><div className="text-xs text-slate-500">{x.code || "코드 없음"}</div></div> },
+                { key: "onHand", label: "현재고", value: (x: Item) => x.onHand, align: "right", sortable: true, render: (x: Item) => <span className={`tabular-nums ${x.onHand < 0 ? "font-semibold text-rose-600" : "font-semibold"}`}>{x.onHand.toLocaleString()} {x.baseUnit}</span> },
+                { key: "avg", label: "평균원가", value: (x: Item) => x.averageUnitCost ?? null, align: "right", sortable: true, render: (x: Item) => x.averageUnitCost == null ? "—" : money(x.averageUnitCost) },
+                { key: "value", label: "재고금액", value: (x: Item) => x.inventoryValue, align: "right", sortable: true, total: true, render: (x: Item) => money(x.inventoryValue), totalFormat: (total) => money(total) },
+                { key: "safety", label: "안전재고", value: (x: Item) => x.safetyStock, align: "right", sortable: true, render: (x: Item) => `${x.safetyStock.toLocaleString()} ${x.baseUnit}` }
+              ] satisfies CommonTableColumn<Item>[]}
+              filename="재고.csv"
+              rowKey={(x) => x.id}
+              rows={items}
+              selectable={false}
+              settingsKey="inventory-stock"
+            />
             {nextCursor && (
-              <button className="w-full border-t px-4 py-3 text-sm font-semibold text-teal-700" onClick={() => void load(nextCursor, true)}>
+              <Button className="w-full rounded-none border-0 border-t" onClick={() => void load(nextCursor, true)} type="button" variant="ghost">
                 상품 더 보기
-              </button>
+              </Button>
             )}
           </div>
         </>
@@ -190,7 +194,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
       {tab === "issues" && (
         <div className="space-y-2">
           {issues.map((x) => (
-            <div key={`${x.id}-${x.resolveStatus}`} className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-4">
+            <div key={`${x.id}-${x.resolveStatus}`} className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-4">
               <AlertTriangle className="h-5 w-5 text-amber-500" />
               <div className="min-w-0 flex-1">
                 <b>
@@ -209,7 +213,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
               </button>
             </div>
           ))}
-          {!issues.length && <div className="rounded-xl border bg-white p-10 text-center text-slate-500">최근 30일 재고 미연결 전표가 없습니다.</div>}
+          {!issues.length && <div className="rounded-lg border bg-white p-10 text-center text-slate-500">최근 30일 재고 미연결 전표가 없습니다.</div>}
           {issuePage !== null && (
             <button
               className="maju-button-secondary w-full"
@@ -238,7 +242,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
         />
       )}
       {selected && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40" onClick={() => setSelected(null)}>
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40" onClick={closeItem}>
           <div className="h-full w-full max-w-2xl overflow-y-auto bg-white p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
@@ -247,14 +251,18 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                   현재고 {selected.onHand.toLocaleString()} {selected.baseUnit}
                 </p>
               </div>
-              <button onClick={() => setSelected(null)}>닫기</button>
+              <button onClick={closeItem}>닫기</button>
             </div>
             <div className="mt-5 space-y-2">
               {movements.map((m) => (
-                <div key={String(m.id)} className="grid grid-cols-[110px_1fr_auto] gap-3 rounded-xl border p-3 text-sm">
+                <div key={String(m.id)} className="grid grid-cols-[110px_1fr_auto] gap-3 rounded-lg border p-3 text-sm">
                   <span>{String(m.business_date)}</span>
                   <span>
-                    {m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} />
+                    {m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} onNavigate={() => {
+                      window.history.replaceState({
+                        ...window.history.state, inventoryMovementReturn: { companyId, item: selected, search, filter },
+                      }, "");
+                    }} />
                   </span>
                   <b>{Number(m.quantity_delta).toLocaleString("ko-KR", { signDisplay: "exceptZero" })} {selected.baseUnit}</b>
                 </div>
@@ -267,22 +275,24 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   );
 }
 
-export function InventoryMovementSource({ movement, companyId }: {
+export function InventoryMovementSource({ movement, companyId, onNavigate }: {
   movement: Pick<InventoryMovement, "source_document_id" | "source_document_number_snapshot" | "reason">;
   companyId: string;
+  onNavigate?: () => void;
 }) {
   const { source_document_id: documentId, source_document_number_snapshot: documentNumber, reason } = movement;
   if (!documentId) return documentNumber || reason;
-  return <InventoryDocumentLink companyId={companyId} documentId={documentId} documentNumber={documentNumber || undefined} />;
+  return <InventoryDocumentLink companyId={companyId} documentId={documentId} documentNumber={documentNumber || undefined} onNavigate={onNavigate} />;
 }
 
-function InventoryDocumentLink({ companyId, documentId, documentNumber }: {
+function InventoryDocumentLink({ companyId, documentId, documentNumber, onNavigate }: {
   companyId: string;
   documentId: string;
   documentNumber?: string;
+  onNavigate?: () => void;
 }) {
   return (
-    <Link className="font-semibold text-teal-700 underline" aria-label={documentNumber ? `${documentNumber} 원전표 열기` : undefined} prefetch={false} href={{
+    <Link className="font-semibold text-teal-700 underline" aria-label={documentNumber ? `${documentNumber} 원전표 열기` : undefined} prefetch={false} onNavigate={onNavigate} href={{
       pathname: "/operations/documents",
       query: { documentId, ...(companyId ? { companyId } : {}) },
     }}>
@@ -332,7 +342,7 @@ function ConversionPanel({ companyId, conversions, products, onData, reload }: {
   };
   return (
     <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
-      <div className="space-y-3 rounded-2xl border bg-white p-4">
+      <div className="space-y-3 rounded-lg border bg-white p-4">
         <h3 className="font-bold">단위 환산 추가</h3>
         <SearchInput className="w-full" onChange={setProductSearch} placeholder="상품명·품목코드 검색" value={productSearch} />
         <select className="maju-input w-full" value={form.productId} onChange={(e) => void selectProduct(e.target.value)}>
@@ -361,30 +371,21 @@ function ConversionPanel({ companyId, conversions, products, onData, reload }: {
         </button>
         {message && <p className="text-sm text-teal-700">{message}</p>}
       </div>
-      <div className="rounded-2xl border bg-white">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 text-left">
-              <th className="p-3">상품</th>
-              <th>단위</th>
-              <th>기본 수량</th>
-              <th>상태</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {conversions.map((x) => (
-              <tr key={x.id}>
-                <td className="p-3">{products.find((p) => p.id === x.product_catalog_id)?.name || x.product_catalog_id}</td>
-                <td>
-                  {x.unit_name}
-                  {x.is_base ? " (기본)" : ""}
-                </td>
-                <td>{x.base_quantity}</td>
-                <td>{x.is_confirmed ? "확인" : "미확인"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="rounded-lg border bg-white">
+        <CommonDataTable<Conversion>
+          columns={[
+            { key: "product", label: "상품", value: (x) => products.find((p) => p.id === x.product_catalog_id)?.name || x.product_catalog_id, sortable: true, searchable: true },
+            { key: "unit", label: "단위", value: (x) => `${x.unit_name}${x.is_base ? " (기본)" : ""}` },
+            { key: "base", label: "기본 수량", value: (x) => x.base_quantity, align: "right" },
+            { key: "status", label: "상태", value: (x) => (x.is_confirmed ? "확인" : "미확인"), sortable: true }
+          ]}
+          emptyMessage="상품을 고르면 단위 환산이 보입니다."
+          filename="단위-환산.csv"
+          rowKey={(x) => x.id}
+          rows={conversions}
+          selectable={false}
+          settingsKey="inventory-unit-conversions"
+        />
       </div>
     </div>
   );
@@ -443,7 +444,7 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
     }
   };
   return (
-    <div className="space-y-3 rounded-2xl border bg-white p-4">
+    <div className="space-y-3 rounded-lg border bg-white p-4">
       <div className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
         <SearchInput onChange={setSearch} placeholder="품목명·품목코드 검색" value={search} />
         <input className="maju-input" placeholder="실사 사유 (필수)" value={reason} onChange={(e) => setReason(e.target.value)} />

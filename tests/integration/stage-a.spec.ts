@@ -111,7 +111,7 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
       if(chosen<188)await conflicts.getByRole('button',{name:'다음',exact:true}).click();
     }
     await expect(preview).toContainText('정리 필요 0개');
-    await page.getByRole('button',{name:/^② 열 정렬/}).click();
+    await page.getByRole('button',{name:/^② 열 확인하고 상품 연결/}).click();
     await page.getByRole('button',{name:/③ 저장/}).click();
     const review=page.getByRole('region',{name:'저장 전 적용일 확인',exact:true});
     await expect(review).toContainText('매입 이력 3417행');
@@ -263,7 +263,7 @@ for (const width of [1280,390]) test(`history-only default retries, reloads and 
   await expect(preview.getByRole('cell',{name:'2026-11-02',exact:true}).first()).toBeVisible();
   await receiptDateInput.fill('2026-11-01');
   await expect(preview.getByRole('cell',{name:'2026-11-01',exact:true}).first()).toBeVisible();
-  await page.getByRole('button',{name:/^② 열 정렬/}).click();
+  await page.getByRole('button',{name:/^② 열 확인하고 상품 연결/}).click();
   await page.getByRole('button',{name:/③ 저장/}).click();
   const review=page.getByRole('region',{name:'저장 전 적용일 확인',exact:true});
   await expect(review).toContainText('매입 이력 3389행 · 현재 가격 변경 0품목 · 연결되지 않은 원문 28행 제외');
@@ -300,9 +300,10 @@ for (const width of [1280,390]) test(`history-only default retries, reloads and 
 test('real dated multipack receipt saves while current price stays held until conversion is confirmed', async ({page})=>{
   db('seed',0);
   expect((await page.request.post('/api/customer/login',{data:{email:'ci-owner@example.test',password:process.env.STAGE_A_OWNER_PASSWORD!}})).status()).toBe(200);
-  const preview=buildCatalogPreview([{상품명:'검증 다입수 제트',규격:'100g*10EA',단위:'BOX',매입가:100}],{productName:'상품명',spec:'규격',unit:'단위',cost:'매입가'},'합성 매입처');
+  const supplierName='합성 신규 매입처';
+  const preview=buildCatalogPreview([{상품명:'검증 다입수 제트',규격:'100g*10EA',단위:'BOX',매입가:100}],{productName:'상품명',spec:'규격',unit:'단위',cost:'매입가'},supplierName);
   expect(preview.products[0].packQuantity).toBeGreaterThan(1);
-  const imported=await page.request.post('/api/product-catalog/imports',{data:{action:'save-import',companyId:company,fileName:'multipack-check.xlsx',supplierName:'합성 매입처',mapping:{productName:'상품명',cost:'매입가'},products:preview.products,excludedCount:0,warnings:[]}});
+  const imported=await page.request.post('/api/product-catalog/imports',{data:{action:'save-import',companyId:company,fileName:'multipack-check.xlsx',supplierName,mapping:{productName:'상품명',cost:'매입가'},products:preview.products,excludedCount:0,warnings:[]}});
   expect(imported.status()).toBe(200);
   const saved=await imported.json();
   const created=await page.request.post('/api/product-catalog/imports',{data:{action:'create-dated-standards',companyId:company,supplierProductIds:saved.unmatchedSupplierProductIds}});
@@ -310,12 +311,12 @@ test('real dated multipack receipt saves while current price stays held until co
   const mapping=(await created.json()).productMappings[0];
   const result=await page.request.post('/api/price-sheets/costs/date-batches',{data:{action:'save',companyId:company,batchId:randomUUID(),receiptDate:date,fileName:'multipack-check.xlsx',rows:[{
     productId:mapping.productCatalogId,supplierProductId:mapping.supplierProductId,priceDate:date,cost:100,supplierCost:100,
-    selectedSourceRowNumber:2,priceSelected:true,priceHeld:false,lineKey:'multipack',productName:'검증 다입수 제트',spec:'100g*10EA',unit:'BOX',supplierName:'합성 매입처',erpCode:'',
+    selectedSourceRowNumber:2,priceSelected:true,priceHeld:false,lineKey:'multipack',productName:'검증 다입수 제트',spec:'100g*10EA',unit:'BOX',supplierName,erpCode:'',
     unitPrice:100,priceIncludesVat:false,rawValues:['synthetic']
   }]}});
   expect(result.status()).toBe(200);
-  const current=state(); expect(current.products_count).toBe(1); expect(current.unpriced).toBe(1);
-  expect(current.items[0].sales_unit).toBeNull(); expect(current.receipts).toBe(1); expect(current.batches).toBe(1);
+  const current=state(); expect(current.products_count).toBe(1); expect(current.unpriced).toBe(1); expect(current.suppliers_count).toBe(2);
+  expect(current.items[0]).toMatchObject({sales_unit:null,supplier_name:supplierName}); expect(current.receipts).toBe(1); expect(current.batches).toBe(1);
 });
 
 test('confirmed product unit conversion allows the selected current price on PG17', async ({page})=>{
@@ -328,4 +329,38 @@ test('confirmed product unit conversion allows the selected current price on PG1
   expect(result.status()).toBe(200);
   const current=state(); expect(current.receipts).toBe(1); expect(current.batch).toMatchObject({history_only_product_count:0});
   expect(Number(current.items[0].cost)).toBe(250);
+});
+
+test('lost purchase confirmation response does not duplicate the voucher ledger or inventory movement', async ({page}) => {
+  db('seed',1);
+  const id = db('seed-confirm-replay');
+  const state = () => JSON.parse(db('confirm-replay-state'));
+  expect(state()).toEqual({status:'draft',ledger_rows:0,ledger_amount:0,movement_rows:0,movement_quantity:0});
+
+  await page.goto('/dashboard/login');
+  expect((await page.request.post('/api/customer/login',{
+    data:{email:'ci-owner@example.test',password:process.env.STAGE_A_OWNER_PASSWORD!},
+  })).status()).toBe(200);
+  const url = `/api/business-documents/${id}/actions`;
+  const data = {action:'confirm',companyId:company};
+  await page.route(`**${url}`, async route => {
+    const committed = await route.fetch();
+    expect(committed.status()).toBe(200);
+    await route.abort('connectionreset');
+  }, {times:1});
+  const responseLost = await page.evaluate(async ({url,data}) => {
+    try {
+      await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+      return false;
+    } catch {
+      return true;
+    }
+  }, {url,data});
+  expect(responseLost).toBe(true);
+  const recorded = {status:'confirmed',ledger_rows:1,ledger_amount:22000,movement_rows:1,movement_quantity:20};
+  expect(state()).toEqual(recorded);
+
+  const retry = await page.request.post(url,{data});
+  expect(retry.status()).toBe(400);
+  expect(state()).toEqual(recorded);
 });

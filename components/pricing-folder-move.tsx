@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
@@ -24,6 +25,6 @@ export function PricingFolderMove({ companyId, folder, busy, onMoved, onError }:
     <label className="min-w-[240px] flex-1 text-sm font-bold">폴더 이름·경로 (예: 식품 &gt; 채소)
       <input className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm font-normal" maxLength={100} onChange={(e) => setTo(e.target.value)} value={to} />
     </label>
-    <button className="min-h-[44px] rounded-lg border border-teal-700 px-4 text-sm font-bold text-teal-800 disabled:opacity-50" disabled={busy || working || !to.trim() || to.trim() === folder} type="submit">폴더 이동</button>
+    <Button size="touch" variant="outline" disabled={busy || working || !to.trim() || to.trim() === folder} type="submit">폴더 이동</Button>
   </form>{confirmDialog}</>;
 }

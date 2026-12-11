@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const companyId = "00000000-0000-4000-8000-000000000001";
 const items = [
-  { orderId: "00000000-0000-4000-8000-000000000101", customerName: "합성 동부 식당", deliveryDate: "2026-11-18", territory: "동부", vehicle: "1호차", requestMemo: "파손 주의", productId: "p1", productName: "양파", specification: "15kg", unit: "망", quantity: 3, marketPrice: false, trackingEnabled: true, supplierNames: [], mode: "inventory", source: "app", supplier: "매입처 미등록" },
+  { orderId: "00000000-0000-4000-8000-000000000101", customerName: "합성 동부 식당", deliveryDate: "2026-11-18", territory: "동부", vehicle: "1호차", requestMemo: "파손 주의 · [급함] 작은 양파", productId: "p1", productName: "양파", specification: "15kg", unit: "망", quantity: 3, marketPrice: false, trackingEnabled: true, supplierNames: [], mode: "inventory", source: "app", supplier: "매입처 미등록" },
   { orderId: "00000000-0000-4000-8000-000000000101", customerName: "합성 동부 식당", deliveryDate: "2026-11-18", territory: "동부", vehicle: "1호차", requestMemo: "", productId: "p2", productName: "감자", specification: "10kg", unit: "박스", quantity: 1, marketPrice: false, trackingEnabled: true, supplierNames: [], mode: "inventory", source: "app", supplier: "매입처 미등록" },
   { orderId: "excel:b1:r1", customerName: "합성 서부 식당", deliveryDate: "2026-11-18", territory: "서부", vehicle: "2호차", requestMemo: "", productId: "p1", productName: "양파", specification: "1kg", unit: "봉", quantity: 5, marketPrice: false, trackingEnabled: false, supplierNames: [], mode: "purchase", source: "excel", supplier: "매입처 미등록" },
   { orderId: "excel:b1:r2", customerName: "합성 남부 식당", deliveryDate: "2026-11-18", territory: "서부", vehicle: "2호차", requestMemo: "", productId: "p1", productName: "양파", specification: "1kg", unit: "봉", quantity: 2, marketPrice: false, trackingEnabled: false, supplierNames: [], mode: "purchase", source: "excel", supplier: "매입처 미등록" },
@@ -24,7 +24,6 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
     dispatched = true;
     return route.fulfill({ json: { orders: body.orderIds.map((orderId) => ({ orderId, status: "in_delivery" })) } });
   });
-  page.on("dialog", (dialog) => void dialog.accept());
 
   await page.goto(`/orders/fulfillment?companyId=${companyId}`);
   await expect(page.getByRole("heading", { name: "출고 준비" })).toBeVisible();
@@ -51,6 +50,7 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
   await expect(printPaper).toContainText("양파 15kg 3망");
   await expect(printPaper).toContainText("감자 10kg 1박스");
   await expect(printPaper).toContainText("양파 1kg 5봉");
+  await expect(printPaper).toContainText("파손 주의 · [급함] 작은 양파");
   const eastRows = printPaper.locator("tbody tr").filter({ hasText: "합성 동부 식당" });
   await expect(eastRows).toHaveCount(2);
   await expect(eastRows.nth(0).locator("td").nth(3)).toHaveText("1");
@@ -64,9 +64,10 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
 
   const dispatch = page.getByRole("button", { name: "출고 확정", exact: true });
   await expect(dispatch).toBeEnabled();
-  await dispatch.click();
+  const confirmDispatch = () => page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "출고 확정" }).click();
+  await dispatch.click(); await confirmDispatch();
   await expect(page.getByRole("alert").filter({ hasText: "합성 재고 부족" })).toBeVisible();
-  await dispatch.click();
+  await dispatch.click(); await confirmDispatch();
   await expect(page.getByText("확인된 주문이 없습니다.", { exact: true })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("1건 출고를 확정했습니다.");
   await expect(page.getByText("선택한 배송일에 출고할 확인 완료 주문이 없습니다.", { exact: false })).toBeVisible();

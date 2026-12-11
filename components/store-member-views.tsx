@@ -15,10 +15,12 @@ import type { readStorePaymentStatus } from "@/lib/store/07-store-payment-status
 import { EmptyState, ErrorState } from "./ui/state";
 import { StoreSettlementAccountCard } from "./store-settlement-account-card";
 import type { storeHomeOrderSummary } from "@/domains/order/store-home-order-summary";
+import { buttonClass } from "@/components/ui/button";
+import { StoreLogoutButton } from "./store-logout-button";
 
 const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" });
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
-const linkClass = "inline-flex min-h-11 items-center rounded-lg border px-3 underline";
+const linkClass = buttonClass({ variant: "outline", size: "touch" });
 
 export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, latestPriceSheet, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
   account?: StorePortalAccount;
@@ -142,6 +144,8 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
             </div>}
             {account.connectionEnabled && <p className="pt-2"><Link className="inline-flex min-h-11 items-center text-sm font-bold text-rose-700 underline"
               href={`/store/connection?${new URLSearchParams({ companyId: account.companyId, storeAccountId: account.storeAccountId })}`}>매장 탈퇴</Link></p>}
+            {/* ST-1: 휴대폰은 아래 메뉴에 자리가 없어 '내 매장' 맨 아래에 둔다(PC는 사이드바). */}
+            <div className="border-t border-slate-200 pt-4 lg:hidden"><StoreLogoutButton /></div>
           </>}
         </section>
       )}

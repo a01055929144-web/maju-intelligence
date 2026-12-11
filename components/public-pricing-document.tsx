@@ -181,7 +181,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
   const separateScreenTable = desktopTable !== safeDocument || filtered;
   const end = safeDocument && /^(\d{4})-(\d{2})-(\d{2})$/.exec(safeDocument.validUntil);
   const until = end ? `${Number(end[2])}월 ${Number(end[3])}일까지` : "";
-  const companyColor = safeDocument?.theme === "blue" ? "text-blue-700" : safeDocument?.theme === "green" ? "text-emerald-700" : "text-slate-800";
+  const companyColor = safeDocument?.theme === "blue" ? "text-teal-700" : safeDocument?.theme === "green" ? "text-emerald-700" : "text-slate-800";
   const firstPricedLine = safeDocument?.lines.find(line => line.price !== null);
   const deliveryHighlights = orderFooter?.status === "available"
     ? orderFooter.items.filter(item => (ORDER_FOOTER_KEYS as readonly string[]).includes(item.key)).slice(0, 2)

@@ -395,7 +395,7 @@ export function OrderInboxWorkspace({ canConfirm, companyId, deliveryPhotosEnabl
     </form>
     {!canConfirm && <p className="text-sm text-slate-600">{preview ? "관리자 미리보기입니다. 확인 처리는 고객사 계정에서 합니다." : "주문 관리는 대표·관리자가 합니다. 이 계정은 보기만 할 수 있습니다."}</p>}
     {notice && !selectedOrder && <p className="rounded-lg bg-teal-50 p-3 text-sm text-teal-800" role="status">{notice}</p>}
-    {review ? <div aria-label="거래처 확인" className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm" role="region">
+    {review ? <div aria-label="거래처 확인" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm" role="region">
       <p className="font-bold">{review.order.customerName} — 처음 거래하는 매장입니다. 같은 거래처가 이미 있는지 확인해 주세요.</p>
       <p className="text-slate-600">확인하기 전에는 이 매장 주문을 확인·배송 처리할 수 없습니다. 기존 거래처에 연결하면 접수된 주문도 그 거래처로 옮겨지고, 자동으로 만든 거래처는 중복으로 표시됩니다.</p>
       {review.candidates === null ? <LoadingState bare label="후보를 찾는 중입니다..." /> : review.candidates.length ? <ul className="divide-y rounded border bg-white">

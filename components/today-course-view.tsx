@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { RouteStopsTimeline } from "@/components/route-stops-timeline";
 import { DeliveryRouteImportPanel } from "@/components/delivery-route-import-panel";
 import { useEffect, useState } from "react";
@@ -26,6 +28,8 @@ import type { GeoPoint } from "@/lib/navigation-links";
 import { estimateFuelCostWon, formatDistanceKmLabel, formatMinutes, getStoreTotals, gradeBadgeClass, readLocalJson, roundToSix, saveLocalJson } from "@/lib/route-map-utils";
 import type { DeliveryVehicle } from "@/lib/store";
 import type { RouteOrderLinkStatus } from "@/application/route/today-route-order-projection";
+import { CardButton } from "@/components/ui/card-button";
+import { Chip } from "@/components/ui/chip";
 import {
   CourseSummary,
   DeliveryProof,
@@ -230,7 +234,7 @@ export function TodayCourseView({
 
   if (!sourceReady) {
     return (
-      <section className="min-h-[620px] rounded-b-xl bg-[#f6f8fb] p-4">
+      <section className="min-h-[620px] rounded-b-lg bg-[#f6f8fb] p-4">
         <OperationalEmptyState
           actionHref={dataRegistrationHref}
           actionLabel="거래처 등록"
@@ -441,18 +445,18 @@ export function TodayCourseView({
       : "xl:grid-cols-[280px_minmax(0,1fr)_400px]";
 
   return (
-    <section className={`grid min-h-[480px] flex-1 grid-cols-1 overflow-visible rounded-b-xl bg-[#f6f8fb] xl:min-h-0 xl:overflow-hidden ${routeGridColsClassName}`}>
+    <section className={`grid min-h-[480px] flex-1 grid-cols-1 overflow-visible rounded-b-lg bg-[#f6f8fb] xl:min-h-0 xl:overflow-hidden ${routeGridColsClassName}`}>
       <aside className="flex min-h-0 flex-col border-r border-slate-200/80 bg-white xl:h-full">
         {routeLeftPanelCollapsed ? (
           <div className="flex h-full flex-col items-center gap-3 px-2 py-3">
-            <button
+            <Button
               aria-label="경유 코스 목록 패널 열기"
-              className="maju-button-secondary h-10 w-10 px-0"
+              size="icon" variant="outline"
               onClick={() => setRouteLeftPanelCollapsed(false)}
               type="button"
             >
               <PanelLeftOpen className="h-4 w-4" />
-            </button>
+            </Button>
             <div className="[writing-mode:vertical-rl] text-xs font-semibold text-slate-500">경유 코스</div>
             <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{vehicles.length}</span>
           </div>
@@ -463,14 +467,14 @@ export function TodayCourseView({
                 <p className="text-sm font-semibold text-slate-950">경유 코스</p>
                 <p className="mt-1 text-xs font-bold text-slate-500">차량을 고른 뒤 경유 거래처를 계산합니다.</p>
               </div>
-              <button
+              <Button
                 aria-label="경유 코스 목록 패널 접기"
-                className="maju-button-secondary h-9 w-9 shrink-0 px-0"
+                size="icon" variant="outline"
                 onClick={() => setRouteLeftPanelCollapsed(true)}
                 type="button"
               >
                 <PanelLeftClose className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
             <div className="border-b border-slate-200/80 empty:hidden [&>section]:rounded-none [&>section]:border-0 [&>section]:shadow-none">
               <RouteStopsTimeline date={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date())} />
@@ -502,20 +506,20 @@ export function TodayCourseView({
               </div>
             </div>
             <div className="space-y-2 p-3 xl:min-h-0 xl:flex-1 xl:overflow-auto">
-              <button
-                className={`w-full rounded-md border p-3 text-left transition ${selectedVehicleId === "all" ? "border-teal-300 bg-teal-50 ring-1 ring-teal-100" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+              <CardButton
+                 aria-pressed={selectedVehicleId === "all"}
                 onClick={() => onSelectVehicle("all")}
                 type="button"
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-slate-950">전체 거래처 보기</p>
-                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">{stores.length}곳</span>
+                  <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700">{stores.length}곳</span>
                 </div>
                 <p className="mt-1 text-xs font-bold text-slate-500">전체 위치 확인용 · 경유 계산은 차량 선택 후 진행</p>
-              </button>
+              </CardButton>
               {vehicles.map((vehicle) => (
-                <button
-                  className={`w-full rounded-md border p-3 text-left transition ${selectedVehicleId === vehicle.id ? "border-emerald-300 bg-emerald-50" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                <CardButton
+                  aria-pressed={selectedVehicleId === vehicle.id} className="rounded-md"
                   key={vehicle.id}
                   onClick={() => onSelectVehicle(vehicle.id)}
                   type="button"
@@ -525,7 +529,7 @@ export function TodayCourseView({
                     <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">{vehicle.stops.length}곳</span>
                   </div>
                   <p className="mt-1 text-xs font-bold text-slate-500">{[vehicle.driver, vehicle.area].filter(Boolean).join(" · ")}</p>
-                </button>
+                </CardButton>
               ))}
             </div>
           </>
@@ -562,14 +566,14 @@ export function TodayCourseView({
       <aside className="min-h-0 border-l border-slate-200/80 bg-white xl:h-full">
         {routePanelCollapsed ? (
           <div className="flex h-full flex-col items-center gap-3 px-2 py-3">
-            <button
+            <Button
               aria-label="경유 코스 패널 열기"
-              className="maju-button-secondary h-10 w-10 px-0"
+              size="icon" variant="outline"
               onClick={() => setRoutePanelCollapsed(false)}
               type="button"
             >
               <PanelLeftOpen className="h-4 w-4" />
-            </button>
+            </Button>
             <div className="[writing-mode:vertical-rl] text-xs font-semibold text-slate-500">경유 코스</div>
             <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{selectedRouteStores.length}</span>
           </div>
@@ -583,40 +587,36 @@ export function TodayCourseView({
                   선택 {selectedRouteStoresAll.length}곳 · 계산 {selectedRouteStores.length}/{tmapWaypointLimit}곳 · 경유 {routeDistanceKm.toLocaleString()}km · {formatMinutes(routeDurationMinutes)}
                 </p>
               </div>
-              <button
+              <Button
                 aria-label="경유 코스 패널 접기"
-                className="maju-button-secondary h-9 w-9 shrink-0 px-0"
+                size="icon" variant="outline"
                 onClick={() => setRoutePanelCollapsed(true)}
                 type="button"
               >
                 <PanelLeftClose className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
-            <div className="flex gap-1.5 border-b border-slate-200/80 bg-slate-50/60 p-2">
-              <button
-                className={`h-9 flex-1 rounded-md text-xs font-semibold transition ${
-                  routeRightPanelTab === "list" ? "bg-white text-slate-950 shadow-sm ring-1 ring-inset ring-slate-200" : "text-slate-500 hover:text-slate-700"
-                }`}
+            <div className="border-b border-slate-200/80 bg-slate-50/60 p-2"><div aria-label="오른쪽 패널 보기" className={tabSegmentGroupClass} role="tablist">
+              <TabButton
+                className="text-xs" selected={routeRightPanelTab === "list"} variant="segment"
                 onClick={() => setRouteRightPanelTab("list")}
                 type="button"
               >
                 거래처 · 경유 {selectedRouteStoresAll.length}곳
-              </button>
-              <button
-                className={`h-9 flex-1 rounded-md text-xs font-semibold transition ${
-                  routeRightPanelTab === "summary" ? "bg-white text-slate-950 shadow-sm ring-1 ring-inset ring-slate-200" : "text-slate-500 hover:text-slate-700"
-                }`}
+              </TabButton>
+              <TabButton
+                className="text-xs" selected={routeRightPanelTab === "summary"} variant="segment"
                 onClick={() => setRouteRightPanelTab("summary")}
                 type="button"
               >
                 요약 · 티맵 계산
-              </button>
+              </TabButton></div>
             </div>
             {isVehicleScoped ? (
               <div className="grid grid-cols-3 gap-1.5 border-b border-slate-200/80 bg-white p-2">
-                <div className="rounded-md bg-blue-50 px-2 py-2 text-center">
-                  <p className="text-xs font-bold text-blue-600">오늘 예정</p>
-                  <p className="mt-0.5 text-sm font-black text-blue-900">{selectedRouteStoresAll.length}곳</p>
+                <div className="rounded-md bg-teal-50 px-2 py-2 text-center">
+                  <p className="text-xs font-bold text-teal-600">오늘 예정</p>
+                  <p className="mt-0.5 text-sm font-black text-teal-900">{selectedRouteStoresAll.length}곳</p>
                 </div>
                 <div className="rounded-md bg-emerald-50 px-2 py-2 text-center">
                   <p className="text-xs font-bold text-emerald-600">완료</p>
@@ -642,10 +642,8 @@ export function TodayCourseView({
                     <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{routeOriginLabel}</span>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button
-                      className={`h-10 rounded-md border px-3 text-xs font-semibold transition ${
-                        routeOriginMode === "company" ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-white"
-                      }`}
+                    <Chip
+                       selected={routeOriginMode === "company"}
                       onClick={() => {
                         setRouteOriginMode("company");
                         setRouteSequence(null);
@@ -653,16 +651,14 @@ export function TodayCourseView({
                       type="button"
                     >
                       회사 출발지
-                    </button>
-                    <button
-                      className={`h-10 rounded-md border px-3 text-xs font-semibold transition ${
-                        routeOriginMode === "current" ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                      }`}
+                    </Chip>
+                    <Chip
+                       selected={routeOriginMode === "current"}
                       onClick={useCurrentLocationAsOrigin}
                       type="button"
                     >
                       현위치 출발
-                    </button>
+                    </Chip>
                   </div>
                   <p className="mt-2 truncate text-xs font-bold text-slate-500" title={routeOriginAddress || currentLocationMessage}>
                     {currentLocationMessage || (routeOriginMode === "current" ? routeOriginAddress || "현위치를 먼저 확인하세요." : originMarker?.address || "회사 출발지 확인 필요")}
@@ -996,7 +992,7 @@ export function TodayCourseView({
                           <span className="block truncate text-sm font-semibold text-slate-950">{store.name}</span>
                           <span className="mt-1 block truncate text-xs font-bold text-slate-500">{store.address || store.region}</span>
                           <span className="mt-2 block text-xs font-bold text-slate-400">출발지 기준 {formatDistanceKmLabel(store.distanceKm)} · {formatMinutes(store.durationMinutes || 0)} · 매출 {formatNumber(store.expectedRevenue)}만원</span>
-                          {store.orderIds?.length ? <span className="mt-1 block text-xs font-semibold text-violet-700">주문 {store.orderIds.length}건 · revision {Math.max(...Object.values(store.orderRevisions || {}))}</span> : null}
+                          {store.orderIds?.length ? <span className="mt-1 block text-xs font-semibold text-teal-700">주문 {store.orderIds.length}건 · revision {Math.max(...Object.values(store.orderRevisions || {}))}</span> : null}
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-2">
                           <span className={gradeBadgeClass(store.grade)}>{store.grade}</span>
@@ -1141,16 +1137,14 @@ function DeliveryProofPanel({
           { label: "카톡 발송 대기", value: "kakao" },
           { label: "문자 발송 대기", value: "sms" }
         ].map((item) => (
-          <button
-            className={`h-9 rounded-md border px-3 text-xs font-semibold transition ${
-              messageChannel === item.value ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
+          <Chip
+             selected={messageChannel === item.value}
             key={item.value}
             onClick={() => setMessageChannel(item.value as DeliveryProof["messageChannel"])}
             type="button"
           >
             {item.label}
-          </button>
+          </Chip>
         ))}
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
@@ -1159,16 +1153,14 @@ function DeliveryProofPanel({
           { label: "부분배송", value: "partial" },
           { label: "이슈발생", value: "issue" }
         ].map((item) => (
-          <button
-            className={`h-9 rounded-md border px-2 text-xs font-semibold transition ${
-              deliveryStatus === item.value ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
+          <Chip
+             selected={deliveryStatus === item.value}
             key={item.value}
             onClick={() => setDeliveryStatus(item.value as DeliveryProof["deliveryStatus"])}
             type="button"
           >
             {item.label}
-          </button>
+          </Chip>
         ))}
       </div>
       <textarea
@@ -1219,7 +1211,7 @@ function DeliveryProofPanel({
               <p className="mt-1 text-xs font-medium text-slate-400">{proof.recordedAt}</p>
               {!proof.persisted ? (
                 <div className="mt-2 border-t border-slate-100 pt-2">
-                  <p className="text-xs font-bold leading-5 text-red-600">{proof.failureReason || "서버에 저장되지 않았습니다."}</p>
+                  <p className="text-xs font-bold leading-5 text-rose-600">{proof.failureReason || "서버에 저장되지 않았습니다."}</p>
                   {proof.fileName !== "현장 사진 미첨부" ? (
                     <label className="maju-button-secondary mt-2 flex cursor-pointer justify-center">
                       사진 다시 선택

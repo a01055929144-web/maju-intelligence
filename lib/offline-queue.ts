@@ -1,4 +1,4 @@
-export type OfflineQueueKind = "delivery_completion" | "field_record";
+export type OfflineQueueKind = "delivery_completion" | "driver_stop_outcome" | "field_record";
 
 export type OfflineQueueItem<T = unknown> = {
   createdAt: string;

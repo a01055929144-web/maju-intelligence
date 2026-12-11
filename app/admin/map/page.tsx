@@ -37,9 +37,9 @@ export default async function AdminMapPage({ searchParams }: { searchParams: Pro
       <main className="min-h-screen maju-app-bg">
         <AdminPageHeader active="map" badge="Admin Map" session={session} subtitle="회사별 집계만 표시하는 관리자 전용 현황판입니다" title="지도·현황" />
         <section className="mx-auto max-w-7xl px-4 py-6">
-          <Card className="border-violet-200 bg-white shadow-none">
+          <Card className="border-teal-200 bg-white shadow-none">
             <CardContent className="flex flex-col items-start gap-3 p-6 sm:flex-row sm:items-center">
-              <span className="rounded-xl bg-violet-100 p-3 text-violet-700"><ShieldCheck className="h-6 w-6" /></span>
+              <span className="rounded-lg bg-teal-100 p-3 text-teal-700"><ShieldCheck className="h-6 w-6" /></span>
               <div><h2 className="font-bold text-slate-950">서버 검증 전 비활성화</h2><p className="mt-1 text-sm leading-6 text-slate-600">회사별 집계와 관리자 권한 검증이 완료된 환경에서만 이 화면을 켭니다. 현재는 개별 매장 위치를 포함한 어떤 지도 데이터도 조회하지 않습니다.</p></div>
             </CardContent>
           </Card>
@@ -84,7 +84,7 @@ export default async function AdminMapPage({ searchParams }: { searchParams: Pro
     <main className="min-h-screen maju-app-bg">
       <AdminPageHeader active="map" badge="Admin Map" session={session} subtitle="개별 매장 위치 없이 회사별 구 단위 집계만 확인합니다" title="지도·현황" />
       <section className="mx-auto max-w-7xl space-y-4 px-4 py-4">
-        <form className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4" method="get">
+        <form className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4" method="get">
           <FilterSelect label="고객사 구분" name="businessType" value={businessType}><option value="">전체 구분</option>{businessTypes.map((item) => <option key={item} value={item}>{item}</option>)}</FilterSelect>
           <FilterSelect label="고객사" name="companyId" value={params.companyId || ""}><option value="">전체 고객사</option>{matchingCompanies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}</FilterSelect>
           <FilterSelect label="시도" name="province" value={province}>{KOREAN_PROVINCES.map((item) => <option key={item} value={item}>{item}</option>)}</FilterSelect>
@@ -94,7 +94,7 @@ export default async function AdminMapPage({ searchParams }: { searchParams: Pro
         </form>
 
         <nav aria-label="지도 보기" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {(Object.keys(viewLabels) as AdminMapView[]).map((item) => <Link className={`rounded-xl border px-3 py-3 text-center text-sm font-bold ${item === view ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-violet-300"}`} href={mapHref({ ...preserved, view: item })} key={item}>{viewLabels[item]}</Link>)}
+          {(Object.keys(viewLabels) as AdminMapView[]).map((item) => <Link className={`rounded-lg border px-3 py-3 text-center text-sm font-bold ${item === view ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-teal-300"}`} href={mapHref({ ...preserved, view: item })} key={item}>{viewLabels[item]}</Link>)}
         </nav>
 
         <div className="grid gap-3 sm:grid-cols-3">
@@ -105,13 +105,13 @@ export default async function AdminMapPage({ searchParams }: { searchParams: Pro
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <Card className="overflow-hidden border-slate-200 shadow-sm">
-            <CardHeader><CardTitle className="flex items-center gap-2 text-base"><MapPinned className="h-5 w-5 text-violet-600" />{province} 구 단위 {viewLabels[view]}</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2 text-base"><MapPinned className="h-5 w-5 text-teal-600" />{province} 구 단위 {viewLabels[view]}</CardTitle></CardHeader>
             <CardContent className="overflow-hidden p-0">
               <AdminAreaKakaoMap district={district} hrefForDistrict={`${districtHref}${districtHref.includes("?") ? "&" : "?"}district=`} province={province} stats={overview.areas} view={view} />
             </CardContent>
           </Card>
           <Card className="border-slate-200 shadow-sm">
-            <CardHeader><Badge className="w-fit bg-violet-100 text-violet-800">선택 지역</Badge><CardTitle className="text-xl">{selectedArea?.administrativeArea || province}</CardTitle></CardHeader>
+            <CardHeader><Badge className="w-fit bg-teal-100 text-teal-800">선택 지역</Badge><CardTitle className="text-xl">{selectedArea?.administrativeArea || province}</CardTitle></CardHeader>
             <CardContent className="grid grid-cols-2 gap-3 text-sm">
               <Detail label="영업권 회사" value={selectedArea?.territoryCount || 0} />
               <Detail label="영업 지역 회사" value={selectedArea?.salesCount || 0} />
@@ -138,7 +138,7 @@ function FilterSelect({ children, label, name, value }: { children: React.ReactN
 }
 
 function SummaryCard({ icon: Icon, label, value }: { icon: typeof Building2; label: string; value: number }) {
-  return <Card className="border-slate-200 shadow-sm"><CardContent className="flex items-center gap-3 p-4"><span className="rounded-lg bg-violet-100 p-2 text-violet-700"><Icon className="h-5 w-5" /></span><div><p className="text-xs font-bold text-slate-500">{label}</p><p className="text-xl font-black text-slate-950">{value.toLocaleString()}</p></div></CardContent></Card>;
+  return <Card className="border-slate-200 shadow-sm"><CardContent className="flex items-center gap-3 p-4"><span className="rounded-lg bg-teal-100 p-2 text-teal-700"><Icon className="h-5 w-5" /></span><div><p className="text-xs font-bold text-slate-500">{label}</p><p className="text-xl font-black text-slate-950">{value.toLocaleString()}</p></div></CardContent></Card>;
 }
 
 function Detail({ className = "", label, value }: { className?: string; label: string; value: number }) {

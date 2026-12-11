@@ -333,6 +333,30 @@ test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장�
   await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
 });
 
+test("기사 새 틀: 부재 전송 실패는 재접속 뒤 같은 거래처와 사유를 대기 내역에서 다시 확인한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/customer-operations**", (route) => route.request().method() === "POST" ? route.fulfill({ json: { note: { id: "note-1" } } }) : route.fulfill({ json: { notes: [], attachments: [], messageLogs: [] } }));
+  await page.route("**/api/customer-attachments/upload", (route) => route.fulfill({ json: { attachment: { id: "att-1", attachmentType: "delivery_proof", fileName: "a.png" }, persisted: true, uploaded: true } }));
+  await page.route("**/api/customer-messages/send", (route) => route.fulfill({ json: { sent: false, log: { id: "m1", status: "pending" } } }));
+  let unavailable = true;
+  await page.route("**/api/mobile/driver-stop-outcomes", (route) => unavailable
+    ? route.fulfill({ status: 503, json: { message: "temporary" } })
+    : route.fulfill({ json: { ok: true, status: "problem" } }));
+
+  await page.goto("/mobile/today?fixture=r22&shell=on");
+  await page.getByRole("group", { name: "문제 배송" }).getByRole("button", { name: "부재" }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "부재로 저장 (사진 찍기)" }).click()]);
+  await chooser.setFiles({ name: "absent.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("테스트 거래처 01 · 부재 · 전송 대기", { exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText("테스트 거래처 01 · 부재 · 전송 대기", { exact: true })).toBeVisible();
+  unavailable = false;
+  await page.getByRole("button", { name: "대기 전송 다시 시도" }).click();
+  await expect(page.getByText("테스트 거래처 01 · 부재 · 전송 대기", { exact: true })).toHaveCount(0);
+});
+
 test("기사 새 틀: [일부만] 저장 뒤 같은 정류장으로 돌아온다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();

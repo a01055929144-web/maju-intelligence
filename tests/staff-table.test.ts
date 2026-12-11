@@ -8,7 +8,7 @@ describe("staff table (11/3 23:44 feedback)", () => {
     expect(panel).not.toContain("StaffSignal");
     expect(panel).toContain('toggleSort("name")');
     expect(panel).toContain("InlineTextCell");
-    expect(panel).toContain(">직책{sortMark");
+    expect(panel).toContain('<SortableTh active={sort.key === "role"}');
   });
   it("shares invites through KakaoTalk first and names the company in link previews", () => {
     expect(panel).toContain("shareToKakao");

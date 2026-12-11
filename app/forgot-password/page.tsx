@@ -54,7 +54,7 @@ export default function ForgotPasswordPage() {
         <CardContent>
           {submitted ? (
             <div className="space-y-3" aria-live="polite" role="status">
-              <div className="rounded-xl bg-emerald-50 px-4 py-4 text-sm font-bold leading-6 text-emerald-800">
+              <div className="rounded-lg bg-emerald-50 px-4 py-4 text-sm font-bold leading-6 text-emerald-800">
                 <CheckCircle2 className="mb-2 h-5 w-5" />
                 {message}
               </div>
@@ -70,7 +70,7 @@ export default function ForgotPasswordPage() {
               <input
                 autoComplete="email"
                 autoFocus
-                className="h-12 w-full rounded-xl border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+                className="h-12 w-full rounded-lg border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
                 name="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}

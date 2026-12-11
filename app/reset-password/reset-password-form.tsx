@@ -61,7 +61,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <input
         autoComplete="new-password"
         autoFocus
-        className="h-12 w-full rounded-xl border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+        className="h-12 w-full rounded-lg border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
         name="newPassword"
         value={newPassword}
         onChange={(event) => setNewPassword(event.target.value)}
@@ -74,7 +74,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       />
       <input
         autoComplete="new-password"
-        className="h-12 w-full rounded-xl border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+        className="h-12 w-full rounded-lg border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
         name="newPasswordConfirm"
         value={newPasswordConfirm}
         onChange={(event) => setNewPasswordConfirm(event.target.value)}

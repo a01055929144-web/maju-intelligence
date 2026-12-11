@@ -80,9 +80,9 @@ export default function CompanySignupPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#eef1f4] px-4 py-10">
-      <Card className="w-full max-w-lg rounded-[24px] shadow-[0_18px_50px_rgba(15,23,42,.10)]">
+      <Card className="w-full max-w-lg rounded-lg shadow-[0_18px_50px_rgba(15,23,42,.10)]">
         <CardHeader>
-          <Badge className="mb-3 w-fit bg-lime-100 text-slate-950 ring-1 ring-inset ring-lime-200">
+          <Badge className="mb-3 w-fit bg-emerald-100 text-slate-950 ring-1 ring-inset ring-emerald-200">
             <Building2 className="mr-1 h-3.5 w-3.5" />
             회사 계정 등록
           </Badge>
@@ -91,11 +91,11 @@ export default function CompanySignupPage() {
         </CardHeader>
         <CardContent>
           <div className="mb-4 grid gap-2 sm:grid-cols-2">
-            <Link className="flex min-h-14 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50" href="/dashboard/login">
+            <Link className="flex min-h-14 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50" href="/dashboard/login">
               <LogIn className="h-4 w-4 shrink-0 text-teal-700" />
               <span>기존 회사 운영자<br /><span className="text-xs font-medium text-slate-500">로그인하기</span></span>
             </Link>
-            <Link className="flex min-h-14 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50" href="/mobile/join">
+            <Link className="flex min-h-14 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50" href="/mobile/join">
               <Users className="h-4 w-4 shrink-0 text-teal-700" />
               <span>직원으로 초대받음<br /><span className="text-xs font-medium text-slate-500">초대 가입하기</span></span>
             </Link>
@@ -108,7 +108,7 @@ export default function CompanySignupPage() {
           </div>
           <form aria-busy={loading} className="space-y-2.5" onSubmit={handleSubmit}>
             <input
-              className="h-12 w-full rounded-xl border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-12 w-full rounded-lg border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
               value={companyName}
               onChange={(event) => setCompanyName(event.target.value)}
               placeholder="회사명"
@@ -116,7 +116,7 @@ export default function CompanySignupPage() {
             />
             <div>
               <input
-                className={`h-12 w-full rounded-xl border bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring ${businessNumberInvalid ? "border-destructive" : "border-input"}`}
+                className={`h-12 w-full rounded-lg border bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring ${businessNumberInvalid ? "border-destructive" : "border-input"}`}
                 value={businessRegistrationNumber}
                 onChange={(event) => setBusinessRegistrationNumber(formatBusinessNumberInput(event.target.value))}
                 placeholder="사업자등록번호 (예: 123-45-67890)"
@@ -127,7 +127,7 @@ export default function CompanySignupPage() {
             </div>
             <input
               autoComplete="name"
-              className="h-12 w-full rounded-xl border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-12 w-full rounded-lg border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
               name="ownerName"
               value={ownerName}
               onChange={(event) => setOwnerName(event.target.value)}
@@ -136,7 +136,7 @@ export default function CompanySignupPage() {
             />
             <input
               autoComplete="username"
-              className="h-12 w-full rounded-xl border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-12 w-full rounded-lg border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
               name="email"
               value={ownerEmail}
               onChange={(event) => setOwnerEmail(event.target.value)}
@@ -146,7 +146,7 @@ export default function CompanySignupPage() {
             />
             <input
               autoComplete="new-password"
-              className="h-12 w-full rounded-xl border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-12 w-full rounded-lg border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
               name="password"
               value={ownerPassword}
               onChange={(event) => setOwnerPassword(event.target.value)}
@@ -157,7 +157,7 @@ export default function CompanySignupPage() {
             />
             <input
               autoComplete="new-password"
-              className="h-12 w-full rounded-xl border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-12 w-full rounded-lg border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
               name="passwordConfirm"
               value={ownerPasswordConfirm}
               onChange={(event) => setOwnerPasswordConfirm(event.target.value)}
@@ -167,7 +167,7 @@ export default function CompanySignupPage() {
               required
             />
 
-            <div className="space-y-1.5 rounded-xl border border-input bg-slate-50 p-3">
+            <div className="space-y-1.5 rounded-lg border border-input bg-slate-50 p-3">
               <label className="flex items-start gap-2 text-xs font-bold text-slate-700">
                 <input
                   className="mt-0.5 h-4 w-4 shrink-0"

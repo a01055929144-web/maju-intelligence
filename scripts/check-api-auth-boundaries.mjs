@@ -28,6 +28,7 @@ const publicRoutes = new Map([
   ["leads/permits/sync/route.ts", "retired endpoint that always returns HTTP 410"],
   ["public/quotes/[token]/route.ts", "token-based public quote lookup validates UUID and expiry while excluding cost and margin fields"],
   ["staff/invite-preview/route.ts", "rate-limited invite preview required before sign-in"],
+  ["store/logout/route.ts", "clears the store session cookie only (ST-1: admin and customer sessions stay signed in); same-origin only"],
   ["store/accounts/activate/route.ts", "default-OFF one-time owner token plus explicit terms acceptance; stores proof only in a signed HttpOnly cookie before Kakao OAuth"],
   ["store/members/accept/route.ts", "default-OFF same-origin one-time member invite token; stores proof only in a signed HttpOnly cookie before Kakao OAuth"],
   ["store/profile/route.ts", "default-OFF STORE_DIRECT_SIGNUP_ENABLED; signed Kakao store session cookie; same-origin POST creates only the caller's own profile; GET lists only the caller's own profiles"],

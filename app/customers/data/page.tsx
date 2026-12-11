@@ -11,6 +11,8 @@ import { DashboardConsistencyCheck } from "@/components/dashboard-consistency-ch
 import { SortableTh } from "@/components/sortable-th";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { useTableSort } from "@/lib/use-table-sort";
+import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 type UploadHistoryItem = {
   id: string;
@@ -165,8 +167,8 @@ export default function CustomerDataManagementPage() {
         {uploads.length ? `${(page - 1) * pageSize + 1}-${(page - 1) * pageSize + uploads.length}` : "0"}
       </span>
       <span className="px-1 text-xs font-black text-slate-600">{page}페이지</span>
-      <button className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 disabled:opacity-40" disabled={page <= 1 || !uploadsLoaded} onClick={() => setPage((value) => Math.max(1, value - 1))} type="button">이전</button>
-      <button className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-600 disabled:opacity-40" disabled={!hasMore || !uploadsLoaded} onClick={() => setPage((value) => value + 1)} type="button">다음</button>
+      <Button className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline" disabled={page <= 1 || !uploadsLoaded} onClick={() => setPage((value) => Math.max(1, value - 1))} type="button">이전</Button>
+      <Button className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline" disabled={!hasMore || !uploadsLoaded} onClick={() => setPage((value) => value + 1)} type="button">다음</Button>
     </div>
   );
 
@@ -257,15 +259,15 @@ export default function CustomerDataManagementPage() {
                   { key: "running", label: "처리 중", count: runningCount },
                   { key: "completed", label: "완료", count: completedCount }
                 ] as const).map((item) => (
-                  <button
+                  <Chip
                     aria-pressed={statusFilter === item.key}
-                    className={`h-9 rounded-md px-3 text-xs font-black transition ${statusFilter === item.key ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
+                     selected={statusFilter === item.key}
                     key={item.key}
                     onClick={() => { setStatusFilter(item.key); setPage(1); }}
                     type="button"
                   >
                     {item.label} {item.count.toLocaleString()}
-                  </button>
+                  </Chip>
                 ))}
                 </div>
               </div>
@@ -279,7 +281,7 @@ export default function CustomerDataManagementPage() {
                 </div>
               </details>
               {hasActiveFilters ? <p className="text-xs font-semibold text-slate-500">결과 {filteredUploads.length.toLocaleString()}건</p> : null}
-              {hasActiveFilters ? <button className="ml-auto h-8 rounded-md border border-slate-200 bg-white px-3 text-xs font-black text-slate-600 hover:bg-slate-50" onClick={resetFilters} type="button">초기화</button> : null}
+              {hasActiveFilters ? <Button className="ml-auto text-xs" size="sm" variant="outline" onClick={resetFilters} type="button">초기화</Button> : null}
             </div>
           </div>
           <div>
@@ -307,9 +309,9 @@ export default function CustomerDataManagementPage() {
                       </Badge>
                     </div>
                     <dl className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-3 text-center">
-                      <div><dt className="text-[11px] font-semibold text-slate-500">처리 건수</dt><dd className="mt-1 text-sm font-bold text-slate-900">{upload.rows.toLocaleString()}행</dd></div>
-                      <div><dt className="text-[11px] font-semibold text-slate-500">품질점수</dt><dd className="mt-1 text-sm font-bold text-slate-900">{upload.qualityScore}점</dd></div>
-                      <div><dt className="text-[11px] font-semibold text-slate-500">중복</dt><dd className={`mt-1 text-sm font-bold ${upload.duplicateCount > 0 ? "text-amber-700" : "text-slate-900"}`}>{upload.duplicateCount}건</dd></div>
+                      <div><dt className="text-xs font-semibold text-slate-500">처리 건수</dt><dd className="mt-1 text-sm font-bold text-slate-900">{upload.rows.toLocaleString()}행</dd></div>
+                      <div><dt className="text-xs font-semibold text-slate-500">품질점수</dt><dd className="mt-1 text-sm font-bold text-slate-900">{upload.qualityScore}점</dd></div>
+                      <div><dt className="text-xs font-semibold text-slate-500">중복</dt><dd className={`mt-1 text-sm font-bold ${upload.duplicateCount > 0 ? "text-amber-700" : "text-slate-900"}`}>{upload.duplicateCount}건</dd></div>
                     </dl>
                     {upload.status === "failed" && (
                       <Link className="flex h-10 w-full items-center justify-center rounded-md bg-rose-600 px-3 text-xs font-bold text-white transition hover:bg-rose-700" href={dataRegistrationHref}>

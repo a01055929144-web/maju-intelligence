@@ -12,6 +12,7 @@ describe("session cookie isolation", () => {
     ["app/api/company-signup/route.ts", []],
     ["app/api/customer/logout/route.ts", ["clearCustomerSession"]],
     ["app/api/admin/logout/route.ts", ["clearAdminSession"]],
+    ["app/api/store/logout/route.ts", ["clearStoreSession"]],
     ["app/api/auth/logout-all/route.ts", ["clearAdminSession", "clearCustomerSession", "clearStoreSession"]],
   ])("%s clears only %j", (path, expected) => {
     expect(clears(src(path))).toEqual(expected);

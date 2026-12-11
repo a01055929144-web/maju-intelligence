@@ -8,6 +8,8 @@ import { SearchInput } from "./ui/search-input";
 import { EmptyState, ErrorState, LoadingState } from "./ui/state";
 import { formatWon } from "@/domains/shared/money";
 import type { StorePriceKind, StorePricePage, StorePriceRow } from "@/domains/pricing/store-price-search";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 
 const labels: Record<StorePriceKind, string> = { sheet: "받은 단가표", quote: "받은 견적서", catalog: "전체 상품" };
 const priceText = (row: StorePriceRow) => row.price !== null ? formatWon(row.price)
@@ -66,9 +68,9 @@ export function StorePriceSearch({ companyId, storeAccountId, documents }: {
     <h3 id="store-price-search-title" className="text-lg font-semibold">품목 단가 확인</h3>
     <div role="group" aria-label="가격 출처" className="flex flex-wrap gap-2">
       {(["sheet", "quote", "catalog"] as const).map(value =>
-        <button key={value} type="button" aria-pressed={kind === value}
-          className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${kind === value ? "border-teal-700 bg-teal-50 text-teal-900" : "border-slate-200 text-slate-700"}`}
-          onClick={() => { if (kind === value) return; setKind(value); setDocumentKey(""); reset(); }}>{labels[value]}</button>)}
+        <Chip key={value} type="button" aria-pressed={kind === value}
+           selected={kind === value}
+          onClick={() => { if (kind === value) return; setKind(value); setDocumentKey(""); reset(); }}>{labels[value]}</Chip>)}
     </div>
     {available.length > 0 && <label className="block text-sm font-medium">문서
       <select value={requested} onChange={event => { setDocumentKey(event.target.value); reset(); }}
@@ -81,7 +83,7 @@ export function StorePriceSearch({ companyId, storeAccountId, documents }: {
     {!hasSource ? <EmptyState bare message={`${labels[kind]}가 없습니다.`} />
       : error ? <div className="space-y-2">
         <ErrorState bare message={error === "forbidden" ? "이 매장의 단가를 볼 수 없습니다." : "단가를 불러오지 못했습니다."} />
-        {error === "read" && <button type="button" className="min-h-11 rounded-lg border px-3" onClick={() => { reset(page); retry(attempt + 1); }}>다시 시도</button>}
+        {error === "read" && <Button type="button" variant="outline" onClick={() => { reset(page); retry(attempt + 1); }}>다시 시도</Button>}
       </div> : !result ? <LoadingState bare label="단가를 불러오는 중입니다." />
       : result.rows.length === 0 ? <EmptyState bare message="검색 조건에 맞는 품목이 없습니다." />
       : <>
@@ -96,8 +98,8 @@ export function StorePriceSearch({ companyId, storeAccountId, documents }: {
         </li>)}</ul>
       </>}
     {result && (page > 1 || result.hasMore) && <div className="flex justify-between gap-2">
-      <button type="button" disabled={page === 1} onClick={() => reset(page - 1)} className="min-h-11 rounded-lg border px-3 disabled:opacity-50">이전</button>
-      <button type="button" disabled={!result.hasMore} onClick={() => reset(page + 1)} className="min-h-11 rounded-lg border px-3 disabled:opacity-50">다음</button>
+      <Button type="button" disabled={page === 1} onClick={() => reset(page - 1)} variant="outline">이전</Button>
+      <Button type="button" disabled={!result.hasMore} onClick={() => reset(page + 1)} variant="outline">다음</Button>
     </div>}
   </section>;
 }

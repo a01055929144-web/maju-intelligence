@@ -7,6 +7,7 @@ import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { MouseEventHandler, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { MajuLogo, MajuLogoMark } from "@/components/brand/maju-logo";
 
 export type AppSidebarItem = {
   readonly active: string;
@@ -28,6 +29,8 @@ type AppSidebarProps = {
   readonly context: string;
   readonly groups: readonly AppSidebarGroup[];
   readonly homeHref: string;
+  readonly mobileCompactHeader?: boolean;
+  readonly mobileHeaderAction?: ReactNode;
   readonly previewCompanyId?: string;
   readonly renderFooter?: (collapsed: boolean) => ReactNode;
   readonly storageScope?: string;
@@ -39,7 +42,7 @@ type AppSidebarProps = {
 const sidebarMemory: { collapsed?: boolean; closedGroups: Record<string, string[]> } = { closedGroups: {} };
 const COLLAPSED_KEY = "maju:sidebar-collapsed:v1";
 
-export function AppSidebar({ active, brand, context, groups, homeHref, previewCompanyId, renderFooter, storageScope, variant }: AppSidebarProps) {
+export function AppSidebar({ active, brand, context, groups, homeHref, mobileCompactHeader = false, mobileHeaderAction, previewCompanyId, renderFooter, storageScope, variant }: AppSidebarProps) {
   const groupStorageKey = storageScope ? `maju:sidebar-groups:v1:${variant}:${storageScope}` : "";
   const [collapsed, setCollapsedState] = useState(() => sidebarMemory.collapsed ?? false);
   const [closedGroups, setClosedGroups] = useState<string[]>(() => sidebarMemory.closedGroups[groupStorageKey || variant] || []);
@@ -48,7 +51,6 @@ export function AppSidebar({ active, brand, context, groups, homeHref, previewCo
   const pathname = usePathname();
   const admin = variant === "admin";
   const asideTone = admin ? "border-violet-950 bg-[#2E1065]" : "border-slate-800 bg-[#111827]";
-  const accentTone = admin ? "bg-violet-300 text-violet-950" : "bg-teal-600 text-white";
   useEffect(() => {
     if (sidebarMemory.collapsed !== undefined) return;
     try {
@@ -109,11 +111,11 @@ export function AppSidebar({ active, brand, context, groups, homeHref, previewCo
   return (
     <aside className={`shrink-0 border-b text-white transition-[width] duration-75 lg:sticky lg:top-0 lg:h-dvh lg:overflow-hidden lg:border-b-0 lg:border-r ${collapsed ? "lg:w-[72px]" : "lg:w-[256px]"} ${asideTone}`}>
       <div className="flex h-full flex-col">
-        <div className={`border-b border-white/10 ${collapsed ? "flex flex-col items-center gap-2 px-2 py-3" : "px-4 py-4 xl:flex xl:h-[72px] xl:items-center xl:py-0"}`}>
+        <div className={`border-b border-white/10 ${collapsed ? "flex flex-col items-center gap-2 px-2 py-3" : `${mobileCompactHeader ? "px-3 py-1.5" : "px-4 py-4"} lg:px-4 lg:py-4 xl:flex xl:h-[72px] xl:items-center xl:py-0`}`}>
           {collapsed ? (
             <>
               <Link className="flex items-center justify-center" href={scopedHref(homeHref)} title={brand}>
-                <span className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-semibold ${accentTone}`}>M</span>
+                <MajuLogoMark tone={admin ? "admin" : "default"} />
               </Link>
               <button aria-label="사이드바 펼치기" className="hidden h-8 w-8 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white lg:inline-flex" onClick={() => setCollapsed(false)} type="button">
                 <PanelLeftOpen className="h-4 w-4" />
@@ -122,18 +124,17 @@ export function AppSidebar({ active, brand, context, groups, homeHref, previewCo
           ) : (
             <div className="flex w-full items-center justify-between gap-2">
               <Link className="flex min-w-0 items-center gap-3" href={scopedHref(homeHref)}>
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${accentTone}`}>M</span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold">{brand}</span>
-                  {context ? <span className="block truncate text-xs font-medium text-white/60">{context}</span> : null}
-                </span>
+                <MajuLogo caption={context || undefined} onDark tone={admin ? "admin" : "default"} wordmark={brand} />
               </Link>
               <button aria-label="사이드바 접기" className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white lg:inline-flex" onClick={() => setCollapsed(true)} type="button">
                 <PanelLeftClose className="h-4 w-4" />
               </button>
-              <button aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "메뉴 닫기" : "메뉴 열기"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white lg:hidden" onClick={() => setMobileMenuOpen((value) => !value)} type="button">
-                {mobileMenuOpen ? <PanelLeftClose className="h-5 w-5" /> : <PanelLeftOpen className="h-5 w-5" />}
-              </button>
+              <div className="flex shrink-0 items-center gap-1 lg:hidden">
+                {mobileHeaderAction}
+                <button aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? "메뉴 닫기" : "메뉴 열기"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white" onClick={() => setMobileMenuOpen((value) => !value)} type="button">
+                  {mobileMenuOpen ? <PanelLeftClose className="h-5 w-5" /> : <PanelLeftOpen className="h-5 w-5" />}
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -163,7 +164,7 @@ export function AppSidebar({ active, brand, context, groups, homeHref, previewCo
               ) :
               <details className={`group border-b border-white/10 py-3 last:border-b-0 ${group.label === "설정" ? "mt-auto" : ""}`} key={group.label} open={!closedGroups.includes(group.label)}>
                 {!collapsed ? (
-                  <summary className={`mb-2 flex cursor-pointer list-none items-center gap-2 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] ${groupSelected ? "text-white/90" : "text-white/60"}`} onClick={(event) => { event.preventDefault(); toggleGroup(group.label); }}>
+                  <summary className={`mb-2 flex cursor-pointer list-none items-center gap-2 px-2 text-xs font-semibold uppercase tracking-[0.08em] ${groupSelected ? "text-white/90" : "text-white/60"}`} onClick={(event) => { event.preventDefault(); toggleGroup(group.label); }}>
                     <span>{group.label}</span><span className="h-px min-w-0 flex-1 bg-white/10" /><ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" />
                   </summary>
                 ) : null}
@@ -229,7 +230,7 @@ function isItemSelected(item: AppSidebarItem, pathname: string | null, currentSe
   if (!pathname) return activeFallback === item.active;
   const [hrefWithoutHash] = item.href.split("#");
   const [hrefPath = "/", hrefQuery = ""] = hrefWithoutHash.split("?");
-  if ((hrefPath === "/revenue/pricing" || hrefPath === "/dashboard") && pathname !== hrefPath) return false;
+  if ((hrefPath === "/revenue/pricing" || hrefPath === "/dashboard" || hrefPath === "/admin") && pathname !== hrefPath) return false;
   // 11/3: 설정 하위 탭(권역·호차·문자 발송·보안·고급)은 왼쪽 '회사 정보'를 켭니다. 직원은 '직원·권한'.
   if (hrefPath === "/dashboard/settings/company" && pathname.startsWith("/dashboard/settings/") && !pathname.startsWith("/dashboard/settings/staff")) return true;
   if (hrefPath === "/" ? pathname !== "/" : pathname !== hrefPath && !pathname.startsWith(`${hrefPath}/`)) return false;

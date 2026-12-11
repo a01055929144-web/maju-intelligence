@@ -248,6 +248,7 @@ export async function POST(request: NextRequest) {
         ...(orderMember && isFeatureEnabled("MOBILE_SHELL_V2", store.companyId) ? { mobileShellV2: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_LINE_REQUESTS", store.companyId) ? { lineRequestsEnabled: true } : {}),
         ...(orderQuantityStepperEnabled(store.companyId) ? { quantityStepperEnabled: true } : {}),
+        ...(isFeatureEnabled("FIRST_ORDER_V2", store.companyId) ? { firstOrderV2Enabled: true } : {}),
         ...(orderMember && oneOrderPerDay ? { oneOrderPerDay: true } : {}),
         ...(fixedOrderBoardEnabled ? { fixedOrderBoardEnabled: true } : {}),
         ...(memberManagement ? { memberManagement } : {}),

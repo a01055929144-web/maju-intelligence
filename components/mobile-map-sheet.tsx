@@ -1,11 +1,13 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BottomSheet } from "@/components/ui/mobile";
 import type { SheetHeight } from "@/components/ui/mobile/bottom-sheet";
 import { StoreAreaRangeFilter } from "@/components/map/store-area-range-filter";
 import { formatStoreArea, formatStoreAreaFilterLabel, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
+import { Button } from "@/components/ui/button";
 
 export type MobileMapSheetItem = {
   address?: string;
@@ -40,12 +42,12 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
       <div className="grid grid-cols-4 gap-1" aria-label="지도 목록 종류">
         <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/today">정류장</Link>
         {([['new', '신규'], ['sales', '영업'], ['reminder', '리마인드']] as const).map(([value, label]) => (
-          <button aria-pressed={filter === value} className={`min-h-10 rounded-lg text-xs font-semibold ${filter === value ? "mobile-primary-action" : "border"}`} key={value} onClick={() => onFilterChange(value)} type="button">{label}</button>
+          <MobileButton aria-pressed={filter === value} className="text-xs" size="sm" variant={filter === value ? "primary" : "secondary"} key={value} onClick={() => onFilterChange(value)} type="button">{label}</MobileButton>
         ))}
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <button aria-pressed={sort === "near"} className="min-h-10 rounded-lg border text-xs font-semibold" onClick={() => onSortChange("near")} type="button">가까운 순</button>
-        <button aria-pressed={sort === "sales"} className="min-h-10 rounded-lg border text-xs font-semibold" onClick={() => onSortChange("sales")} type="button">추천 순</button>
+        <Button aria-pressed={sort === "near"} className="min-h-10 text-xs" size="touch" variant="outline" onClick={() => onSortChange("near")} type="button">가까운 순</Button>
+        <Button aria-pressed={sort === "sales"} className="min-h-10 text-xs" size="touch" variant="outline" onClick={() => onSortChange("sales")} type="button">추천 순</Button>
       </div>
       <details className="mt-2 rounded-lg border p-2">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-1 text-sm font-semibold">
@@ -55,13 +57,13 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
       </details>
       <div className="mt-3 space-y-2">
         {items.slice(0, limit).map((item) => (
-          <button aria-current={item.id === selectedId ? "true" : undefined} className="min-h-14 w-full rounded-lg border px-3 text-left" key={item.id} onClick={() => onOpen(item.id)} type="button">
+          <Button aria-current={item.id === selectedId ? "true" : undefined} className="w-full text-left" size="lg" variant="outline" key={item.id} onClick={() => onOpen(item.id)} type="button">
             <span className="block text-sm font-semibold">{item.name}</span>
             <span className="block truncate text-xs text-slate-500">{[item.address || "주소 확인 필요", formatStoreArea(item.storeAreaSqm, areaUnit)].filter(Boolean).join(" · ")}</span>
-          </button>
+          </Button>
         ))}
       </div>
-      {items.length > limit ? <button className="mt-3 min-h-11 w-full rounded-lg border text-sm font-semibold" onClick={() => setLimit((value) => value + 30)} type="button">더 보기</button> : null}
+      {items.length > limit ? <Button className="mt-3 w-full" size="touch" variant="outline" onClick={() => setLimit((value) => value + 30)} type="button">더 보기</Button> : null}
       {!items.length ? <p className="mt-3 rounded-lg border border-dashed p-3 text-center text-xs text-slate-500">표시할 목록이 없습니다.</p> : null}
     </BottomSheet>
   );

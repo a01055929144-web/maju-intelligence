@@ -38,6 +38,28 @@ try {
       values('maju-default','ci-owner@example.test',$2,$1,'ci-admin@example.test',$3)
       on conflict(id) do update set customer_password=excluded.customer_password,customer_company_id=excluded.customer_company_id`,[company,process.env.STAGE_A_OWNER_PASSWORD,process.env.STAGE_A_ADMIN_PASSWORD]);
     console.log(JSON.stringify({seededExisting:count,otherCompanySentinel:true}));
+  } else if (action === 'seed-confirm-replay') {
+    const voucher = '50000000-0000-4000-8000-000000000006';
+    const supplierProduct = uuid('4',1);
+    await db.query(`insert into business_documents(id,company_id,document_type,document_number,document_date,
+      supplier_id,partner_name_snapshot,created_by_name,source_type,source_key)
+      values($1,$2,'purchase','PU-2026-000001','2026-12-03',$3,'합성 매입처','CI','manual','SYN-P-01')`,
+      [voucher,company,supplier]);
+    await db.query(`insert into product_unit_conversions(company_id,product_catalog_id,unit_name,base_quantity,is_confirmed)
+      values($1,$2,'BOX',10,true)`,[company,uuid('2',1)]);
+    await db.query(`insert into business_document_lines(company_id,document_id,supplier_product_id,
+      product_name_snapshot,unit_snapshot,tax_type_snapshot,quantity,unit_price)
+      values($1,$2,$3,'합성 품목','BOX','taxable',2,10000)`,[company,voucher,supplierProduct]);
+    console.log(voucher);
+  } else if (action === 'confirm-replay-state') {
+    const voucher = '50000000-0000-4000-8000-000000000006';
+    const { rows: [state] } = await db.query(`select status,
+      (select count(*)::int from partner_ledger_entries l where (l.company_id,l.source_document_id)=(d.company_id,d.id)) as ledger_rows,
+      (select coalesce(sum(l.amount),0)::int from partner_ledger_entries l where (l.company_id,l.source_document_id)=(d.company_id,d.id)) as ledger_amount,
+      (select count(*)::int from inventory_movements m where (m.company_id,m.source_document_id)=(d.company_id,d.id)) as movement_rows,
+      (select coalesce(sum(m.quantity_delta),0)::int from inventory_movements m where (m.company_id,m.source_document_id)=(d.company_id,d.id)) as movement_quantity
+      from business_documents d where company_id=$1 and id=$2`, [company,voucher]);
+    console.log(JSON.stringify(state));
   } else if (action === 'fail-on' || action === 'fail-off') {
     await db.query('update stage_a_failure_control set fail_recalculation=$2 where company_id=$1',[company,action==='fail-on']);
     console.log(JSON.stringify({failureEnabled:action==='fail-on'}));
@@ -58,11 +80,13 @@ try {
       (select count(*)::int from purchase_cost_date_batches_v2 where company_id=$1) batches,
       (select count(*)::int from price_recalc_runs where company_id=$1) price_runs,
       (select count(*)::int from purchase_receipt_correction_events where company_id=$1) corrections,
+      (select count(*)::int from product_suppliers where company_id=$1) suppliers_count,
       (select purchase_price from product_catalog where company_id=$2 limit 1) other_cost`,[company,other])).rows[0];
     const batch = (await db.query('select id,status,row_count,history_only_product_count,recalc_run_id from purchase_cost_date_batches_v2 where company_id=$1 order by created_at desc,id desc limit 1',[company])).rows[0] || null;
-    const products = (await db.query(`select sp.supplier_code code,c.product_code catalog_code,c.id,c.purchase_price cost,c.purchase_price_date::text date,c.purchase_unit,c.sales_unit,c.purchase_to_sales_ratio ratio,
+    const products = (await db.query(`select sp.supplier_code code,s.name supplier_name,c.product_code catalog_code,c.id,c.purchase_price cost,c.purchase_price_date::text date,c.purchase_unit,c.sales_unit,c.purchase_to_sales_ratio ratio,
       coalesce(pi.price,0) price from product_catalog c join supplier_product_matches m on m.company_id=c.company_id and m.product_catalog_id=c.id and m.match_status in ('auto','confirmed')
       join supplier_products sp on sp.company_id=m.company_id and sp.id=m.supplier_product_id
+      join product_suppliers s on s.company_id=sp.company_id and s.id=sp.supplier_id
       left join pricing_items pi on pi.company_id=c.company_id and pi.product_id=c.id where c.company_id=$1 order by sp.supplier_code`,[company])).rows;
     console.log(JSON.stringify({...counts,batch,items:products}));
   } else if (action === 'verify-source') {

@@ -98,7 +98,7 @@ export function RouteSequenceAction({
         </Button>
       </div>
       {isLoading ? (
-        <div className="flex items-center gap-2 rounded-md bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800" role="status">
+        <div className="flex items-center gap-2 rounded-md bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800" role="status">
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
           선택한 {uniqueDestinations.length}곳의 거리와 최적 순서를 계산하고 있습니다.
         </div>

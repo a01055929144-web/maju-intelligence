@@ -10,6 +10,8 @@ import { CustomerAppShell } from "@/components/customer-app-shell";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { SectionHeader } from "@/components/section-header";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
+import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 type TimelineItem = {
   id: string;
@@ -109,7 +111,7 @@ function businessStatusToneClassName(status: string | undefined) {
 
 function gradeClassName(grade: string) {
   if (grade === "A") return "bg-emerald-100 text-emerald-800";
-  if (grade === "B") return "bg-blue-100 text-blue-800";
+  if (grade === "B") return "bg-teal-100 text-teal-800";
   return "bg-slate-100 text-slate-700";
 }
 
@@ -547,12 +549,8 @@ export default function CrmSummaryPage() {
               <SearchInput aria-label="거래처 검색" className="w-full lg:max-w-md" onChange={(value) => { setTableSearch(value); setTablePage(1); }} placeholder="상호명, 대표자, 연락처, 사업자번호 검색" value={tableSearch} />
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="사업자 상태 필터">
                 {(["all", "정상", "휴업", "폐업", "확인 필요"] as const).map((status) => (
-                  <button
-                    className={`rounded-md border px-2.5 py-1.5 text-xs font-black transition ${
-                      statusFilter === status
-                        ? "border-teal-700 bg-teal-700 text-white shadow-[0_6px_14px_rgba(15,118,110,0.16)]"
-                        : "border-transparent bg-white text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
-                    }`}
+                  <Chip
+                     selected={statusFilter === status}
                     key={status}
                     onClick={() => {
                       setStatusFilter(status);
@@ -561,7 +559,7 @@ export default function CrmSummaryPage() {
                     type="button"
                   >
                     {status === "all" ? "전체" : status} {statusCounts[status].toLocaleString()}
-                  </button>
+                  </Chip>
                 ))}
               </div>
             </div>
@@ -569,8 +567,8 @@ export default function CrmSummaryPage() {
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="text-xs font-black text-slate-700">검색 결과 {filteredRows.length.toLocaleString()}곳</span>
                 {tableSearch.trim() || statusFilter !== "all" ? (
-                  <button
-                    className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-black text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
+                  <Button
+                    className="px-2.5 text-xs text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800" size="sm" variant="outline"
                     onClick={() => {
                       setTableSearch("");
                       setStatusFilter("all");
@@ -579,7 +577,7 @@ export default function CrmSummaryPage() {
                     type="button"
                   >
                     검색·필터 초기화
-                  </button>
+                  </Button>
                 ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -603,25 +601,25 @@ export default function CrmSummaryPage() {
               <span className="rounded-md bg-white px-2 py-1.5 text-xs font-black text-slate-500">
                 {tablePageStart.toLocaleString()}-{tablePageEnd.toLocaleString()} / {filteredRows.length.toLocaleString()}곳
               </span>
-              <button
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              <Button
+                className="px-2.5 text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                 disabled={currentTablePage <= 1}
                 onClick={() => setTablePage((page) => Math.max(1, page - 1))}
                 type="button"
               >
                 이전
-              </button>
+              </Button>
               <span className="px-1 text-xs font-black text-slate-400">
                 {currentTablePage.toLocaleString()} / {tableTotalPages.toLocaleString()}
               </span>
-              <button
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              <Button
+                className="px-2.5 text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                 disabled={currentTablePage >= tableTotalPages}
                 onClick={() => setTablePage((page) => Math.min(tableTotalPages, page + 1))}
                 type="button"
               >
                 다음
-              </button>
+              </Button>
               </div>
             </div>
           </div>
@@ -662,9 +660,9 @@ export default function CrmSummaryPage() {
                     </span>
                     <span className="mt-0.5 flex items-center gap-1">
                       <Badge className={`px-1.5 py-0 text-xs ${gradeClassName(customer.grade)}`}>{customer.grade}</Badge>
-                      {customer.address ? <span className="truncate text-[11px] font-bold text-slate-400">{customer.address}</span> : null}
+                      {customer.address ? <span className="truncate text-xs font-bold text-slate-400">{customer.address}</span> : null}
                     </span>
-                    <span className={`mt-1 block text-[11px] font-black ${primaryAction.filter === "all" ? "text-teal-700" : "text-amber-700"}`}>
+                    <span className={`mt-1 block text-xs font-black ${primaryAction.filter === "all" ? "text-teal-700" : "text-amber-700"}`}>
                       다음 · {primaryAction.label}
                     </span>
                   </span>
@@ -753,7 +751,7 @@ export default function CrmSummaryPage() {
                     <MobileCustomerField label="사업자번호" value={customer.businessNumber ? formatBusinessRegistrationNumber(customer.businessNumber) : "미등록"} />
                     <MobileCustomerField label="메모" value={summaryEntry?.latestMemo || "메모 없음"} />
                   </span>
-                  <span className="flex items-center gap-2 border-t border-slate-100 pt-3 text-[11px] font-black">
+                  <span className="flex items-center gap-2 border-t border-slate-100 pt-3 text-xs font-black">
                     <span className={customer.businessLicenseFileUrl ? "text-emerald-700" : "text-slate-400"}>사업자등록증 {customer.businessLicenseFileUrl ? "등록" : "미등록"}</span>
                     <span className="text-slate-300">·</span>
                     <span className={summaryEntry?.loadingPositionPhotoUrl ? "text-teal-700" : "text-slate-400"}>적재위치 {summaryEntry?.loadingPositionPhotoUrl ? "등록" : "미등록"}</span>
@@ -799,7 +797,7 @@ function MiniLedgerMetric({ label, tone, value }: { label: string; tone: "ready"
 
   return (
     <div className={`maju-stat-card min-w-32 px-4 py-3 ${toneClassName}`}>
-      <p className="text-[11px] font-black opacity-70">{label}</p>
+      <p className="text-xs font-black opacity-70">{label}</p>
       <p className="mt-1 text-xl font-black leading-none">{value}</p>
     </div>
   );
@@ -816,11 +814,11 @@ function MobileCustomerField({ label, value }: { label: string; value: string })
 
 function SummaryCard({ label, value, helper, tone = "slate" }: { helper: string; label: string; tone?: "slate" | "primary" | "emerald" | "blue" | "violet"; value: string }) {
   const toneClassName = {
-    blue: "text-blue-700",
+    blue: "text-teal-700",
     emerald: "text-emerald-700",
     primary: "text-teal-800",
     slate: "text-slate-950",
-    violet: "text-violet-700"
+    violet: "text-slate-950"
   }[tone];
 
   return (

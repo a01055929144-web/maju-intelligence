@@ -50,7 +50,7 @@ export function NotificationList({ busyId = null, canIgnore = () => true, canPro
   return (
     <section aria-label="알림">
       <p className="mb-2 flex items-center gap-2 text-xs font-bold text-slate-500" role="status">
-        {unread ? <span aria-hidden="true" className="rounded-full bg-teal-700 px-2 py-0.5 text-[11px] font-black text-white">{unread > 99 ? "99+" : unread}</span> : null}
+        {unread ? <span aria-hidden="true" className="rounded-full bg-teal-700 px-2 py-0.5 text-xs font-black text-white">{unread > 99 ? "99+" : unread}</span> : null}
         안 읽은 알림 {unread.toLocaleString("ko-KR")}건 · 전체 {sorted.length.toLocaleString("ko-KR")}건
       </p>
       {groups.map((group) => (
@@ -58,7 +58,7 @@ export function NotificationList({ busyId = null, canIgnore = () => true, canPro
           {groupByType ? (
             <h3 className="mb-1 flex items-center gap-2 text-sm font-black text-slate-900" id={`notification-group-${group.type}`}>
               {titles[group.type] ?? group.type}
-              {unreadCount(group.rows) ? <span aria-label={`안 읽은 ${unreadCount(group.rows)}건`} className="rounded-full bg-teal-700 px-2 py-0.5 text-[11px] font-black text-white">{unreadCount(group.rows)}</span> : null}
+              {unreadCount(group.rows) ? <span aria-label={`안 읽은 ${unreadCount(group.rows)}건`} className="rounded-full bg-teal-700 px-2 py-0.5 text-xs font-black text-white">{unreadCount(group.rows)}</span> : null}
             </h3>
           ) : null}
       <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
@@ -70,7 +70,7 @@ export function NotificationList({ busyId = null, canIgnore = () => true, canPro
           return (
             <li className={`p-3 ${status === "new" ? "bg-teal-50/40" : ""}`} data-status={status} key={item.id}>
               <div className="flex items-start gap-2">
-                <span className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-black ${STATUS_CLASS[status]}`}>{STATUS_LABEL[status]}</span>
+                <span className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-xs font-black ${STATUS_CLASS[status]}`}>{STATUS_LABEL[status]}</span>
                 <div className="min-w-0 flex-1">
                   <p className={`text-sm text-slate-950 ${status === "new" ? "font-black" : "font-bold"}`}>{titles[item.notificationType] ?? item.notificationType}{item.subject ? ` · ${item.subject}` : ""}</p>
                   <p className="mt-0.5 text-xs font-semibold text-slate-500">{formatKstDate(item.createdAt, "datetime")}</p>

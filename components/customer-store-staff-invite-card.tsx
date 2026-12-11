@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { CopyTextButton } from "./copy-text-button";
 import { shareToKakao } from "@/lib/kakao-share";
+import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 type Invite = { id: string; displayName: string; phoneLast4: string; expiresAt: string; status: "pending" | "joined" | "cancelled" | "expired" };
 type State = { storeReady: boolean; invites: Invite[] };
 const statusText = { pending: "초대 대기", joined: "가입 완료", cancelled: "회수됨", expired: "기간 지남" };
 
 export function CustomerStoreStaffInviteCard({ customerId }: { customerId: string }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [state, setState] = useState<State | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -47,7 +50,7 @@ export function CustomerStoreStaffInviteCard({ customerId }: { customerId: strin
   }
 
   async function cancel(inviteId: string) {
-    if (busy || !window.confirm("이 직원 초대를 회수할까요? 전달한 링크도 사용할 수 없게 됩니다.")) return;
+    if (busy || !(await confirm({ body: "이 직원 초대를 회수할까요? 전달한 링크도 사용할 수 없게 됩니다.", confirmLabel: "초대 회수" }))) return;
     setBusy(true); setError("");
     try {
       const response = await fetch(url, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ inviteId }) });
@@ -58,7 +61,7 @@ export function CustomerStoreStaffInviteCard({ customerId }: { customerId: strin
   }
 
   if (!state && !error) return null;
-  return <section aria-label="매장 직원 사전 등록" className="mt-3 space-y-3 rounded-lg border bg-white p-3">
+  return <section aria-label="매장 직원 사전 등록" className="mt-3 space-y-3 rounded-lg border bg-white p-3">{confirmDialog}
     <h4 className="text-sm font-semibold">매장 직원 사전 등록</h4>
     <p className="text-sm text-slate-600">직원 이름과 휴대폰을 먼저 등록하고 전용 링크를 카카오톡으로 전달하세요. 직원의 카카오 번호가 등록 번호와 같아야 연결됩니다.</p>
     {state && !state.storeReady && <p className="text-sm text-amber-800">점주가 매장을 먼저 개통해야 직원이 초대를 수락하고 사용할 수 있습니다.</p>}
@@ -75,7 +78,7 @@ export function CustomerStoreStaffInviteCard({ customerId }: { customerId: strin
     {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
     {state?.invites.length ? <ul className="space-y-2">{state.invites.map(invite => <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm" key={invite.id}>
       <span>{invite.displayName} · 휴대폰 끝 {invite.phoneLast4} · {statusText[invite.status]}</span>
-      {invite.status === "pending" && <button className="min-h-11 rounded-lg border px-3" disabled={busy} onClick={() => void cancel(invite.id)} type="button">초대 회수</button>}
+      {invite.status === "pending" && <Button variant="outline" disabled={busy} onClick={() => void cancel(invite.id)} type="button">초대 회수</Button>}
     </li>)}</ul> : state ? <p className="text-sm text-slate-600">등록된 직원이 없습니다.</p> : null}
   </section>;
 }

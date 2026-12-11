@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -20,6 +21,7 @@ import { Notice } from "@/components/ui/notice";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { formatUploadSizeMb, MAX_UPLOAD_SIZE_BYTES } from "@/lib/upload-limits";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
+import { Button } from "@/components/ui/button";
 
 type ExternalBusinessResult = {
   address: string;
@@ -196,12 +198,12 @@ export function MobileRegisterWorkspace() {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl bg-teal-700 p-4 text-white shadow-[0_16px_36px_rgba(15,118,110,0.22)]">
+      <section className="rounded-lg bg-teal-700 p-4 text-white shadow-[0_16px_36px_rgba(15,118,110,0.22)]">
         <p className="text-xs font-black text-white/70">빠른 등록</p>
         <h1 className="mt-1 text-2xl font-black leading-tight">매장을 검색하세요.</h1>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4">
+      <section className="rounded-lg border border-slate-200 bg-white p-4">
         <SearchInput
           aria-label="매장명·지역 검색"
           className="min-h-11 w-full"
@@ -216,8 +218,8 @@ export function MobileRegisterWorkspace() {
             {!isSearching && searchMessage ? <ErrorState bare message={searchMessage} /> : null}
             {!isSearching && !searchMessage && !results.length ? <EmptyState bare message="결과 없음" /> : null}
             {results.map((result) => (
-              <button
-                className="flex min-h-[72px] w-full items-start gap-3 rounded-lg border border-slate-200 bg-white p-3 text-left transition hover:border-teal-200 hover:bg-teal-50"
+              <Button
+                className="flex min-h-[72px] w-full items-start gap-3 p-3 text-left hover:border-teal-200 hover:bg-teal-50" size="touch" variant="outline"
                 key={`${result.name}-${result.address}`}
                 onClick={() => selectResult(result)}
                 type="button"
@@ -229,16 +231,16 @@ export function MobileRegisterWorkspace() {
                   <span className="block truncate text-sm font-black text-slate-950">{result.name}</span>
                   <span className="mt-0.5 block truncate text-xs font-bold text-slate-500">{result.roadAddress || result.address || "주소 확인 필요"}</span>
                 </span>
-              </button>
+              </Button>
             ))}
-            <button
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-xs font-black text-slate-600"
+            <MobileButton
+              className="w-full border-dashed text-xs" variant="secondary"
               onClick={startManualEntry}
               type="button"
             >
               <Plus className="h-3.5 w-3.5" />
               직접 입력
-            </button>
+            </MobileButton>
           </div>
         ) : (
           <p className="mt-3 text-xs font-bold leading-5 text-slate-400">2글자 이상 입력</p>
@@ -271,11 +273,11 @@ function MobileRegisterForm({
 }) {
   return (
     <div className="space-y-4">
-      <button className="flex min-h-11 items-center gap-1 px-1 text-xs font-black text-slate-500" onClick={onBack} type="button">
+      <MobileButton className="gap-1 px-1 text-xs" size="sm" variant="ghost" onClick={onBack} type="button">
         검색으로 돌아가기
-      </button>
+      </MobileButton>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4">
+      <section className="rounded-lg border border-slate-200 bg-white p-4">
         <p className="text-sm font-black text-slate-950">거래처 정보 확인</p>
         <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">상호명만 필수입니다.</p>
 
@@ -293,36 +295,36 @@ function MobileRegisterForm({
             <p className="text-xs font-black text-amber-900">이름이 같은 거래처가 이미 있습니다.</p>
             <ul className="mt-1.5 space-y-0.5">
               {duplicateMatches.map((match) => (
-                <li className="text-[11px] font-bold text-amber-800" key={match.customerName + match.address}>
+                <li className="text-xs font-bold text-amber-800" key={match.customerName + match.address}>
                   · {match.customerName}
                   {match.address ? ` (${match.address})` : ""}
                 </li>
               ))}
             </ul>
             <div className="mt-2 flex gap-2">
-              <button
-                className="h-11 flex-1 rounded-md bg-white text-xs font-bold text-slate-700 ring-1 ring-inset ring-slate-200"
+              <Button
+                className="flex-1 text-xs" size="sm" variant="outline"
                 onClick={onCancelDuplicate}
                 type="button"
               >
                 취소
-              </button>
-              <button className="h-11 flex-1 rounded-md bg-amber-700 text-xs font-black text-white" disabled={isSaving} onClick={onConfirmDuplicate} type="button">
+              </Button>
+              <MobileButton className="flex-1 text-xs" size="sm" variant="warning" disabled={isSaving} onClick={onConfirmDuplicate} type="button">
                 {isSaving ? "등록 중" : "그래도 등록"}
-              </button>
+              </MobileButton>
             </div>
           </div>
         ) : null}
 
-        <button
-          className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-700 text-sm font-black text-white disabled:opacity-60"
+        <Button
+          className="mt-4 flex w-full font-black disabled:opacity-60" size="lg"
           disabled={!draft.customerName.trim() || isSaving}
           onClick={onSave}
           type="button"
         >
           {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {isSaving ? "저장 중" : "거래처로 등록"}
-        </button>
+        </Button>
       </section>
     </div>
   );
@@ -391,7 +393,7 @@ function MobileRegisterAttachmentStep({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border border-teal-200 bg-teal-50 p-4">
+      <section className="rounded-lg border border-teal-200 bg-teal-50 p-4">
         <div className="flex items-center gap-2 text-teal-800">
           <CheckCircle2 className="h-5 w-5" />
           <p className="font-black">{customerName} 등록 완료</p>
@@ -418,12 +420,12 @@ function MobileRegisterAttachmentStep({
       ))}
 
       <div className="grid gap-2">
-        <Link className="flex min-h-12 items-center justify-center rounded-xl bg-teal-700 px-3 py-2 text-sm font-black text-white" href="/mobile/today">
+        <Link className="flex min-h-12 items-center justify-center rounded-lg bg-teal-700 px-3 py-2 text-sm font-black text-white" href="/mobile/today">
           오늘 코스로 이동
         </Link>
-        <button className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-sm font-black text-slate-700" onClick={onRegisterAnother} type="button">
+        <Button className="flex font-black" size="lg" variant="outline" onClick={onRegisterAnother} type="button">
           다른 매장 등록하기
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -489,16 +491,16 @@ function AttachmentSlotUploader({
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4">
+    <section className="rounded-lg border border-slate-200 bg-white p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="font-black text-slate-950">{label}</p>
           <p className="mt-1 text-xs font-semibold leading-5 text-slate-500">{description}</p>
         </div>
-        {existingItems.length ? <span className="shrink-0 rounded-full bg-teal-50 px-2 py-1 text-[11px] font-black text-teal-800">{existingItems.length}개 등록됨</span> : null}
+        {existingItems.length ? <span className="shrink-0 rounded-full bg-teal-50 px-2 py-1 text-xs font-black text-teal-800">{existingItems.length}개 등록됨</span> : null}
       </div>
 
-      <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-blue-300 bg-blue-50 px-4 py-3 text-sm font-black text-blue-800 transition hover:bg-blue-100">
+      <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-teal-300 bg-teal-50 px-4 py-3 text-sm font-black text-teal-800 transition hover:bg-teal-100">
         <input
           accept={accept}
           className="hidden"
@@ -523,7 +525,7 @@ function AttachmentSlotUploader({
         <div className="mt-3 grid gap-2">
           {existingItems.map((item) => (
             <a
-              className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-2.5 transition hover:border-blue-200 hover:bg-blue-50"
+              className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-2.5 transition hover:border-teal-200 hover:bg-teal-50"
               href={item.fileUrl || "#"}
               key={item.id}
               rel="noreferrer"

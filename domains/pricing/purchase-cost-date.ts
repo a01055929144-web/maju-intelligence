@@ -39,6 +39,10 @@ export function buildPurchaseDateRows(lines: readonly DatedPurchaseLine[], selec
     productName: line.name, spec: line.spec, unit: line.unit, supplierName: line.supplier, erpCode: line.code,
     quantity: line.quantity, unitPrice: line.rawCost, priceIncludesVat: line.vatIncluded, taxType: line.taxType,
     supplyAmount: line.supplyAmount, vatAmount: line.vatAmount, totalAmount: line.totalAmount, rawValues: line.raw }));
+  // Keep a linked return as a structured receipt row, but never let it create or update the current purchase price.
+  for (const row of rows) if (typeof row.quantity === "number" && row.quantity < 0) {
+    if (row.priceSelected) { row.priceSelected = false; row.priceHeld = true; }
+  }
   if (!validPurchaseDateRows(rows)) throw new Error("저장할 원본 거래행을 확인해 주세요. 최대 5,000행까지 가능합니다.");
   return rows;
 }

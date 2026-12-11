@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PermitLeadType } from "@/domains/lead/map-filters";
+import { usePrompt } from "@/components/ui/confirm-dialog";
 import { hasStoreAreaFilter, type StoreAreaFilter } from "@/domains/lead/store-area";
 import { parseMapFilterPresetFilters, type MapFilterPresetFilters } from "@/lib/map-filter-presets";
 
@@ -18,6 +19,7 @@ type Params = {
 
 export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadType, setExcludeClosedStores, setGradeFilter }: Params) {
   // 필터 칩 팝오버(한 번에 하나만 열림). left/top은 필터 줄 기준 px.
+  const { prompt, promptDialog } = usePrompt();
   const [mapFilterPop, setMapFilterPop] = useState<"" | MapFilterPopKey>("");
   const [mapFilterPopLeft, setMapFilterPopLeft] = useState(0);
   const [mapFilterPopTop, setMapFilterPopTop] = useState(48);
@@ -97,7 +99,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
   }, [mapFilterPresets, setExcludeClosedStores, setGradeFilter]);
 
   const saveCurrentMapFilterPreset = useCallback(async () => {
-    const name = window.prompt("저장할 지도 필터 이름을 입력해주세요.")?.trim();
+    const name = (await prompt({ title: "지도 필터 저장", label: "필터 이름", placeholder: "예: 강남 신규 매장", required: true, confirmLabel: "저장" }))?.trim();
     if (!name) return;
     setMapFilterPresetBusy(true);
     try {
@@ -121,7 +123,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
     } finally {
       setMapFilterPresetBusy(false);
     }
-  }, [excludeClosedStores, gradeFilter, loadMapFilterPresets, mapLeadAreaRange, mapLeadIndustryFilter, mapLeadReminderOnly, mapLeadStageFilter, mapLeadTypeFilter]);
+  }, [excludeClosedStores, gradeFilter, loadMapFilterPresets, mapLeadAreaRange, mapLeadIndustryFilter, mapLeadReminderOnly, mapLeadStageFilter, mapLeadTypeFilter, prompt]);
 
   const removeSelectedMapFilterPreset = useCallback(async () => {
     if (!selectedMapFilterPresetId) return;
@@ -142,7 +144,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
       applyMapFilterPreset, leadFiltersActive, mapFilterPop, mapFilterPopLeft, mapFilterPopRef, mapFilterPopTop, mapFilterPresetBusy, mapFilterPresetEnabled, mapFilterPresets,
       mapLeadAreaRange, mapLeadIndustryFilter, mapLeadOpenDateEnd, mapLeadOpenDateEndDraft, mapLeadOpenDateStart, mapLeadOpenDateStartDraft,
       mapLeadRegionDong, mapLeadRegionSigungu, mapLeadReminderOnly, mapLeadStageFilter, mapLeadTypeFilter,
-      removeSelectedMapFilterPreset, resetLeadFilters, saveCurrentMapFilterPreset, selectedMapFilterPresetId, selectMapLeadRegionSigungu,
+      promptDialog, removeSelectedMapFilterPreset, resetLeadFilters, saveCurrentMapFilterPreset, selectedMapFilterPresetId, selectMapLeadRegionSigungu,
       setMapFilterPop, setMapFilterPopLeft, setMapFilterPopTop, setMapLeadAreaRange, setMapLeadIndustryFilter, setMapLeadOpenDateEnd,
       setMapLeadOpenDateEndDraft, setMapLeadOpenDateStart, setMapLeadOpenDateStartDraft, setMapLeadRegionDong, setMapLeadRegionSigungu,
       setMapLeadReminderOnly, setMapLeadStageFilter, setMapLeadTypeFilter, setShowClosedLeadsOnMap, setShowDismissedLeadsOnMap, setShowRejectedLeadsOnMap,
@@ -152,7 +154,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
       applyMapFilterPreset, leadFiltersActive, mapFilterPop, mapFilterPopLeft, mapFilterPopTop, mapFilterPresetBusy, mapFilterPresetEnabled, mapFilterPresets,
       mapLeadAreaRange, mapLeadIndustryFilter, mapLeadOpenDateEnd, mapLeadOpenDateEndDraft, mapLeadOpenDateStart, mapLeadOpenDateStartDraft,
       mapLeadRegionDong, mapLeadRegionSigungu, mapLeadReminderOnly, mapLeadStageFilter, mapLeadTypeFilter,
-      removeSelectedMapFilterPreset, resetLeadFilters, saveCurrentMapFilterPreset, selectedMapFilterPresetId, selectMapLeadRegionSigungu,
+      promptDialog, removeSelectedMapFilterPreset, resetLeadFilters, saveCurrentMapFilterPreset, selectedMapFilterPresetId, selectMapLeadRegionSigungu,
       showClosedLeadsOnMap, showDismissedLeadsOnMap, showRejectedLeadsOnMap
     ]
   );

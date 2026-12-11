@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { purchaseHistoryMoments, summarizePurchaseHistory, type PurchaseHistoryItem, type PurchaseHistoryMoment, type PurchaseHistoryRow } from "@/domains/pricing/purchase-receipt";
 import { SortableTh } from "@/components/sortable-th";
 import { useTableSort } from "@/lib/use-table-sort";
+import { Button } from "@/components/ui/button";
 
 const money = formatWon;
 
@@ -156,14 +157,14 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: 
               {sortedItems.map((item) => (
                 <Fragment key={item.key}>
                   <tr className="border-t border-slate-100 hover:bg-slate-50">
-                    <td className="px-3 py-2 font-semibold"><button className="min-h-11 text-left underline-offset-2 hover:underline" onClick={() => {
+                    <td className="px-3 py-2 font-semibold"><Button className="min-h-11 text-left" size="inline" variant="link" onClick={() => {
                       if (open === item.key) { setOpen(""); return; }
                       void loadProductHistory(item, item.productId || null);
-                    }} type="button">{item.name}</button></td>
+                    }} type="button">{item.name}</Button></td>
                     <td className="px-3 py-2 text-slate-600">{[item.spec, item.unit || "단위 미지정"].filter(Boolean).join(" · ")}</td>
                     <td className="px-3 py-2 text-slate-600">{item.supplier || "매입처 미지정"}</td>
                     {(() => { const moments = purchaseHistoryMoments(item.entries, batch?.receiptDate); return <><td className="px-3 py-2">{moment(moments.upload)}</td><td className="px-3 py-2">{moment(moments.recent)}</td><td className="px-3 py-2">{moment(moments.previous)}</td></>; })()}
-                    <td className={`px-3 py-2 text-right font-semibold ${item.direction === "up" ? "text-rose-600" : item.direction === "down" ? "text-blue-600" : "text-slate-400"}`}>{item.changeAmount ? <>{item.direction === "up" ? "▲" : "▼"} {money(Math.abs(item.changeAmount))}{item.changeRate != null ? <span className="ml-1">({Math.abs(item.changeRate)}%)</span> : null}</> : "-"}</td>
+                    <td className={`px-3 py-2 text-right font-semibold ${item.direction === "up" ? "text-rose-600" : item.direction === "down" ? "text-teal-600" : "text-slate-400"}`}>{item.changeAmount ? <>{item.direction === "up" ? "▲" : "▼"} {money(Math.abs(item.changeAmount))}{item.changeRate != null ? <span className="ml-1">({Math.abs(item.changeRate)}%)</span> : null}</> : "-"}</td>
                     <td className="px-3 py-2 text-right text-slate-500">{item.minCost === item.maxCost ? money(item.minCost) : `${money(item.minCost)} ~ ${money(item.maxCost)}`}</td>
                     <td className="px-3 py-2 text-right">{item.totalQuantity ? `${item.totalQuantity.toLocaleString("ko-KR")}${item.unit ? ` ${item.unit}` : ""}` : "-"}</td>
                     <td className="px-3 py-2 text-right text-slate-500">{item.count}</td>
@@ -175,7 +176,7 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: 
                           {(detail?.key === item.key ? summarizePurchaseHistory(detail.rows).find((group) => group.key === item.key)?.entries || [] : []).map((entry, index, entries) => {
                             const prev = entries[index + 1];
                             const diff = prev ? entry.cost - prev.cost : 0;
-                            return <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs" key={entry.id || `${entry.date}-${index}`}>{entry.date.slice(5)} · <b>{money(entry.cost)}</b>{entry.corrected ? " · 정정됨" : ""}{diff ? <span className={diff > 0 ? " text-rose-600" : " text-blue-600"}> {diff > 0 ? "+" : ""}{diff.toLocaleString("ko-KR")}</span> : null}{entry.quantity ? ` · ${entry.quantity.toLocaleString("ko-KR")}${item.unit ? item.unit : ""}` : ""}{canCorrect && entry.correctable && entry.id ? <><button aria-label={`${entry.date} ${item.name} 매입 기록 정정`} className="min-h-11 rounded border px-2" onClick={() => { setEditing({ action: "correct", id: entry.id!, receiptDate: entry.date, productName: item.name, supplier: item.supplier, spec: item.spec, unit: item.unit, quantity: entry.quantity == null ? "" : String(entry.quantity), cost: String(entry.cost), revision: entry.correctionRevision || 0 }); setProductId(""); setProductChoices([]); setProductQuery(""); setReason(""); }} type="button">정정</button><button aria-label={`${entry.date} ${item.name} 매입 기록 삭제`} className="min-h-11 rounded border border-rose-200 px-2 text-rose-700" onClick={() => { setEditing({ action: "delete", id: entry.id!, receiptDate: entry.date, productName: item.name, supplier: item.supplier, spec: item.spec, unit: item.unit, quantity: entry.quantity == null ? "" : String(entry.quantity), cost: String(entry.cost), revision: entry.correctionRevision || 0 }); setReason(""); }} type="button">삭제</button></> : null}</span>;
+                            return <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs" key={entry.id || `${entry.date}-${index}`}>{entry.date.slice(5)} · <b>{money(entry.cost)}</b>{entry.corrected ? " · 정정됨" : ""}{diff ? <span className={diff > 0 ? " text-rose-600" : " text-teal-600"}> {diff > 0 ? "+" : ""}{diff.toLocaleString("ko-KR")}</span> : null}{entry.quantity ? ` · ${entry.quantity.toLocaleString("ko-KR")}${item.unit ? item.unit : ""}` : ""}{canCorrect && entry.correctable && entry.id ? <><Button aria-label={`${entry.date} ${item.name} 매입 기록 정정`} variant="outline" onClick={() => { setEditing({ action: "correct", id: entry.id!, receiptDate: entry.date, productName: item.name, supplier: item.supplier, spec: item.spec, unit: item.unit, quantity: entry.quantity == null ? "" : String(entry.quantity), cost: String(entry.cost), revision: entry.correctionRevision || 0 }); setProductId(""); setProductChoices([]); setProductQuery(""); setReason(""); }} type="button">정정</Button><Button aria-label={`${entry.date} ${item.name} 매입 기록 삭제`} size="touch" variant="danger" onClick={() => { setEditing({ action: "delete", id: entry.id!, receiptDate: entry.date, productName: item.name, supplier: item.supplier, spec: item.spec, unit: item.unit, quantity: entry.quantity == null ? "" : String(entry.quantity), cost: String(entry.cost), revision: entry.correctionRevision || 0 }); setReason(""); }} type="button">삭제</Button></> : null}</span>;
                           })}
                           {detail?.key === item.key && detail.loading ? <span className="text-xs text-slate-500">품목 이력을 불러오는 중입니다.</span> : null}
                           {detail?.key === item.key && detail.hasMore ? <button className="maju-button-secondary min-h-11" onClick={() => void loadProductHistory(item, item.productId || null, detail.page + 1)} type="button">이 품목 이력 더 보기</button> : null}

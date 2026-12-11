@@ -203,6 +203,7 @@ body .font-black {
   --mobile-accent-text: #ccfbf1;
   --mobile-on-accent: #062b28;
   --mobile-warning: #f7b955;
+  --mobile-danger: #fda4af;
   background: var(--mobile-bg);
   color: var(--mobile-text);
   color-scheme: dark;
@@ -220,6 +221,7 @@ body .font-black {
   --mobile-accent-text: #115e59;
   --mobile-on-accent: #ffffff;
   --mobile-warning: #c87916;
+  --mobile-danger: #be123c;
   background: var(--mobile-bg);
   color: var(--mobile-text);
   color-scheme: light;
@@ -252,6 +254,14 @@ body .font-black {
 .mobile-primary-action { background: var(--mobile-accent) !important; color: var(--mobile-on-accent) !important; }
 .mobile-primary-action:hover { filter: brightness(.94); }
 .mobile-secondary-action { background: var(--mobile-accent-soft) !important; border-color: var(--mobile-border) !important; color: var(--mobile-accent-text) !important; }
+/* 휴대폰(기사·직원) 화면 공용 부품 모양 — components/ui/mobile/mobile-button.tsx만 쓴다(DESIGN_SYSTEM 3-1). */
+.mobile-danger-action { background: transparent !important; border: 1px solid var(--mobile-danger, #be123c) !important; color: var(--mobile-danger, #be123c) !important; }
+.mobile-warning-action { background: transparent !important; border: 1px solid var(--mobile-warning, #c87916) !important; color: var(--mobile-warning, #c87916) !important; }
+.mobile-ghost-action { background: transparent !important; color: var(--mobile-accent-text, #115e59) !important; }
+.mobile-chip { background: var(--mobile-surface, #ffffff); border: 1px solid var(--mobile-border, #c8d2df); color: var(--mobile-text, #172033); }
+.mobile-chip[aria-pressed="true"] { background: var(--mobile-accent-soft, #d9f3ed); border-color: var(--mobile-accent, #087f72); color: var(--mobile-accent-text, #115e59); }
+.mobile-card-button { background: var(--mobile-surface, #ffffff); border: 1px solid var(--mobile-border, #c8d2df); color: var(--mobile-text, #172033); }
+.mobile-card-button[aria-pressed="true"], .mobile-card-button[aria-current="true"] { border-color: var(--mobile-accent, #087f72); box-shadow: inset 0 0 0 1px var(--mobile-accent, #087f72); }
 .mobile-input { background: var(--mobile-surface-raised) !important; border-color: var(--mobile-border) !important; color: var(--mobile-text) !important; }
 .mobile-input::placeholder { color: var(--mobile-muted) !important; }
 .mobile-theme-shell input,.mobile-theme-shell textarea,.mobile-theme-shell select { background: var(--mobile-surface-raised); border-color: var(--mobile-border); color: var(--mobile-text); }
@@ -322,19 +332,19 @@ select {
   }
 
   .maju-button {
-    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition duration-150;
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition duration-150;
   }
 
   .maju-button-primary {
-    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-teal-700 px-3.5 text-sm font-semibold text-white shadow-none transition duration-150 hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/30 focus-visible:ring-offset-2 active:translate-y-px;
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md bg-teal-700 px-4 text-sm font-semibold text-white shadow-none transition duration-150 hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/30 focus-visible:ring-offset-2 active:translate-y-px;
   }
 
   .maju-button-secondary {
-    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300/80 bg-white px-3.5 text-sm font-semibold text-slate-700 shadow-none transition duration-150 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/20 focus-visible:ring-offset-2 active:translate-y-px;
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300/80 bg-white px-4 text-sm font-semibold text-slate-800 shadow-none transition duration-150 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/20 focus-visible:ring-offset-2 active:translate-y-px;
   }
 
   .maju-button-blue {
-    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3.5 text-sm font-semibold text-teal-800 shadow-none transition duration-150 hover:border-teal-300 hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/20 focus-visible:ring-offset-2 active:translate-y-px;
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md border border-teal-200 bg-teal-50 px-4 text-sm font-semibold text-teal-800 shadow-none transition duration-150 hover:border-teal-300 hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/20 focus-visible:ring-offset-2 active:translate-y-px;
   }
 
   .maju-nav-item {

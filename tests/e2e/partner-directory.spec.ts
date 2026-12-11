@@ -31,6 +31,21 @@ for (const width of [1440, 390]) {
     for (const name of ["등록", "엑셀 올리기", "전표 쓰기"]) await expect(toolbar.getByText(name)).toBeVisible();
     const list = page.getByRole("region", { name: "매출처 목록" });
     await expect(list).toBeVisible();
+    const filterTools = list.locator('[data-compact-mobile-filters="true"]');
+    await expect(filterTools).toBeVisible();
+    if (width === 390) {
+      await filterTools.getByRole("searchbox", { name: "표 검색" }).fill("합성거래처 02");
+      const result = filterTools.locator("span.shrink-0");
+      await expect(result).toContainText("검색 결과 1 / 전체 2");
+      const [searchBox, resultBox] = await Promise.all([
+        filterTools.getByRole("searchbox", { name: "표 검색" }).boundingBox(),
+        result.boundingBox()
+      ]);
+      expect(searchBox).not.toBeNull();
+      expect(resultBox).not.toBeNull();
+      expect(Math.abs(searchBox!.y - resultBox!.y)).toBeLessThan(12);
+      await filterTools.getByRole("button", { name: "검색어 지우기" }).click();
+    }
     const detail = page.getByRole("region", { name: "매출처 상세" });
     await list.getByRole("button", { name: /^합성거래처 02/ }).first().click();
     await expect(detail).toContainText("합성거래처 02");
@@ -55,8 +70,10 @@ for (const width of [1440, 390]) {
     await detail.getByRole("button", { name: "입금 등록" }).click();
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]).toEqual(expect.objectContaining({ action: "record", amount: 50000, paymentMethod: "card", documentId: "d1", memo: "합성 카드 입금" }));
-    page.once("dialog", (dialog) => dialog.accept("합성 입금 취소"));
     await detail.getByRole("button", { name: "취소" }).click();
+    const reverseDialog = page.getByRole("dialog", { name: "입출금 취소" });
+    await reverseDialog.getByRole("textbox", { name: "취소 사유" }).fill("합성 입금 취소");
+    await reverseDialog.getByRole("button", { name: "취소 기록" }).click();
     await expect.poll(() => writes.length).toBe(2);
     expect(writes[1]).toEqual(expect.objectContaining({ action: "reverse", entryId: "e2", reason: "합성 입금 취소" }));
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -68,7 +85,9 @@ for (const width of [1440, 390]) {
     const toolbar = page.getByRole("toolbar", { name: "매입처 작업" });
     await expect(toolbar).toBeVisible();
     for (const name of ["등록", "엑셀 올리기", "전표 쓰기"]) await expect(toolbar.getByText(name)).toBeVisible();
-    await expect(page.getByRole("region", { name: "매입처 목록" })).toBeVisible();
+    const list = page.getByRole("region", { name: "매입처 목록" });
+    await expect(list).toBeVisible();
+    await expect(list.locator('[data-compact-mobile-filters="true"]')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 }
