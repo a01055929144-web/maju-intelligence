@@ -61,7 +61,8 @@ export async function savePurchaseDateBatch(companyId: string, batchId: string, 
   const safeRows = holdFuturePrices(holdUnitMismatchedPrices(rows, units, confirmedSupplierProducts, confirmedProductUnits), today).map(row => unconfirmedPacks.has(row.productId) && row.priceSelected
     ? { ...row, priceSelected: false, priceHeld: true, replaceUndatedCurrent: undefined, expectedPurchasePrice: undefined }
     : row);
-  const result = await supabaseRequest<{ batchId: string; recalcRunId: string | null; status: "completed" | "restored"; rowCount: number; historyOnlyProductCount: number }>("rpc/save_purchase_cost_date_batch_v2", {
+  const rpc = safeRows.some(row => row.recoveryId) ? "save_purchase_cost_recovery_batch_v2" : "save_purchase_cost_date_batch_v2";
+  const result = await supabaseRequest<{ batchId: string; recalcRunId: string | null; status: "completed" | "restored"; rowCount: number; historyOnlyProductCount: number }>(`rpc/${rpc}`, {
     method: "POST", body: JSON.stringify({ p_company: companyId, p_batch: batchId, p_default_receipt_date: date,
       p_rows: safeRows, p_actor_name: actor, p_source_file_name: fileName })
   });
@@ -74,6 +75,8 @@ export function restorePurchaseDateBatch(companyId: string, batchId: string, act
 }
 export function purchaseDateError(error: unknown) {
   const message = error instanceof Error ? error.message : "";
+  if (message.includes("purchase_recovery_already_saved")) return "이미 저장된 복구 행이 포함되어 있습니다. 미저장 행을 다시 내려받아 올려 주세요.";
+  if (message.includes("invalid_purchase_recovery_rows")) return "미저장 행만 내려받아 올려 주세요. 일반 매입 행과 복구 행은 따로 저장해 주세요.";
   if (message.includes("purchase_date_unit_conversion_pending")) return "매입처 단위와 판매 단위의 환산을 먼저 확인해 주세요. 확인 전에는 해당 상품의 가격을 반영하지 않았습니다.";
   if (message.includes("purchase_receipt_lines_amounts")) return "단가·수량이 음수인 행(반품 등)이 있어 저장하지 못했습니다. 반품 행을 빼고 다시 올려 주세요.";
   if (message.includes("purchase_cost_date_batch_conflict")) return "같은 요청 번호의 내용이 달라졌습니다. 목록과 원본 파일을 다시 확인해 주세요.";

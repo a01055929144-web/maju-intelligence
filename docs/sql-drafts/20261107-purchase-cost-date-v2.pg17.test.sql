@@ -313,3 +313,4 @@ do $$ begin
   then raise exception 'function privilege mismatch'; end if;
 end $$;
 rollback;
+\ir 2026-12-12-purchase-import-recovery-save.pg17.test.sql
