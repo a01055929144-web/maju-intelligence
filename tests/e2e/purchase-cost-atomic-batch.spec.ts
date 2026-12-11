@@ -248,7 +248,7 @@ test("미연결 반품을 보류하고 정상 행을 저장한 뒤 기존 상품
   await expect.poll(() => dateWrites.length).toBe(2);
   expect(dateWrites[1].rows).toHaveLength(1);
   expect(dateWrites[1].rows[0]).toMatchObject({ selectedSourceRowNumber: 3, priceSelected: false, priceHeld: true, rawValues: expect.arrayContaining(["미연결 반품", "-48"]) });
-  expect(dateWrites[1].rows[0]).not.toHaveProperty("quantity");
+  expect(dateWrites[1].rows[0]).toHaveProperty("quantity", -48);
   expect(registration).toEqual({ imports: 1, standards: 1 });
 });
 
@@ -676,14 +676,13 @@ for (const width of [1280, 390]) test(`new-product mapping survives failed v2 sa
   expect(dateWrites[0].rows.every(row => row.supplierProductId === "40000000-0000-4000-8000-000000000001")).toBe(true);
   expect(dateWrites[0].rows).toHaveLength(3);
   expect(new Set(dateWrites[0].rows.map(row => row.selectedSourceRowNumber)).size).toBe(3);
-  expect(dateWrites[0].rows[2]).not.toHaveProperty("quantity");
-  expect(dateWrites[0].rows[2]).toMatchObject({ priceSelected: false, priceHeld: true, rawValues: expect.arrayContaining(["합성 상품 원본", "-48"]) });
+  expect(dateWrites[0].rows[2]).toMatchObject({ quantity: -48, priceSelected: false, priceHeld: true, rawValues: expect.arrayContaining(["합성 상품 원본", "-48"]) });
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(2);
   expect(dateWrites[1]).toEqual(dateWrites[0]);
   expect(registration).toEqual({ imports: 1, standards: 1 });
   expect(writes).toHaveLength(0); expect(receipts).toHaveLength(0);
-  await expect(page.getByRole("status").filter({ hasText: "반품 1행은 원문만 보존" })).toContainText("원본 거래 3행 저장과");
+  await expect(page.getByRole("status").filter({ hasText: "반품 1행은 수량·금액을 포함한 이력으로 보존" })).toContainText("원본 거래 3행 저장과");
 });
 
 test("unresolved catalog mapping reports source rows and never guesses an ID", async ({ page }) => {
