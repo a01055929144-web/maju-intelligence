@@ -60,7 +60,12 @@ type RecentStructuredDelivery = {
   status?: DeliveryEventStatus;
 };
 type MessageOutcome = "failed" | "idle" | "pending" | "sent";
-type QueuedDeliveryCompletion = { body: Record<string, unknown> };
+type QueuedDeliveryRequest = {
+  body: Record<string, unknown>;
+  companyId?: string;
+  endpoint?: "/api/mobile/driver-stop-outcomes" | "/api/routes/delivery-completions";
+  summary?: string;
+};
 type MessageLog = {
   createdAt: string;
   errorMessage?: string;
@@ -172,6 +177,7 @@ export function MobileDeliveryProofPanel({
   const [isOnline, setIsOnline] = useState(true);
   const [queueConnectionMessage, setQueueConnectionMessage] = useState("");
   const [queuedRequestCount, setQueuedRequestCount] = useState(0);
+  const [queuedRequestSummaries, setQueuedRequestSummaries] = useState<string[]>([]);
   const [retryingQueuedRequests, setRetryingQueuedRequests] = useState(false);
   const [progressLabel, setProgressLabel] = useState("");
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
@@ -208,15 +214,17 @@ export function MobileDeliveryProofPanel({
   const deliveryNotes = useMemo(() => notes.filter((item) => item.noteType === "delivery" || item.noteType === "delivery_message"), [notes]);
 
   async function refreshOfflineQueue(flush = false, reconnected = false, initialAutomaticRetry = false, reportStorageError = false) {
-    const matchesCompany = (item: OfflineQueueItem<QueuedDeliveryCompletion>) => item.payload?.body?.companyId === companyId;
-    const readQueue = () => listOfflineRequests<QueuedDeliveryCompletion>("delivery_completion", matchesCompany)
+    const matchesCompany = (item: OfflineQueueItem<QueuedDeliveryRequest>) =>
+      ["delivery_completion", "driver_stop_outcome"].includes(item.kind)
+      && (item.payload?.companyId || item.payload?.body?.companyId) === companyId;
+    const readQueue = () => listOfflineRequests<QueuedDeliveryRequest>(undefined, matchesCompany)
       .catch((error) => { if (reportStorageError) throw error; return []; });
     const items = await readQueue();
     let permanentFailure = "";
     let accessFailure = "";
     if (flush && navigator.onLine) {
       await flushOfflineRequests(items, async (item) => {
-        const response = await fetchWithTimeout("/api/routes/delivery-completions", {
+        const response = await fetchWithTimeout(item.payload.endpoint || "/api/routes/delivery-completions", {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.payload.body),
         }, 15000).catch(() => null);
         if (!response?.ok) {
@@ -236,8 +244,10 @@ export function MobileDeliveryProofPanel({
         return true;
       });
     }
-    const remainingCount = (await readQueue()).length;
+    const remaining = await readQueue();
+    const remainingCount = remaining.length;
     setQueuedRequestCount(remainingCount);
+    setQueuedRequestSummaries(remaining.map((item) => item.payload.summary).filter((summary): summary is string => Boolean(summary)));
     if (flush && items.length && remainingCount === 0) router.refresh();
     if (accessFailure) {
       setQueueConnectionMessage(`${accessFailure} 전송 대기 ${remainingCount.toLocaleString()}건은 보관했습니다.`);
@@ -517,9 +527,14 @@ export function MobileDeliveryProofPanel({
           setStatus("error");
           return;
         }
-        const queued: OfflineQueueItem<QueuedDeliveryCompletion> = {
+        const queued: OfflineQueueItem<QueuedDeliveryRequest> = {
           createdAt: new Date().toISOString(), id: progress.completionEventId, idempotencyKey: progress.completionEventId,
-          kind: "delivery_completion", payload: { body: completionBody },
+          kind: "delivery_completion", payload: {
+            body: completionBody,
+            companyId,
+            endpoint: "/api/routes/delivery-completions",
+            summary: `${customerName} · 배송 완료`,
+          },
         };
         const savedOffline = await enqueueOfflineRequest(queued).then(() => true).catch(() => false);
         if (savedOffline) {
@@ -552,8 +567,32 @@ export function MobileDeliveryProofPanel({
       }, 15000).catch(() => null);
       const outcomePayload = await outcomeResponse?.json().catch(() => null) as { message?: string } | null;
       if (!outcomeResponse?.ok) {
-        setErrorDetail(outcomePayload?.message || "일부·문제 배송을 유통사에 알리지 못했습니다. 다시 시도해 주세요.");
-        setSaving(false); setProgressLabel(""); setStatus("error"); return;
+        if (!deliveryCompletionRetryable(outcomeResponse)) {
+          setErrorDetail(outcomePayload?.message || "일부·문제 배송을 유통사에 알리지 못했습니다. 다시 시도해 주세요.");
+          setSaving(false); setProgressLabel(""); setStatus("error"); return;
+        }
+        const outcomeKey = `${progress.completionEventId}:stop-outcome`;
+        const savedOffline = await enqueueOfflineRequest<QueuedDeliveryRequest>({
+          createdAt: new Date().toISOString(), id: outcomeKey, idempotencyKey: outcomeKey, kind: "driver_stop_outcome",
+          payload: {
+            body: {
+              stopId: driverStopId,
+              outcome: deliveryStatus === "partial" ? "partial" : "problem",
+              reasonCode: absent ? "absent" : driverStopReason(deliveryStatus),
+              detail: stopReasonDetail,
+              attachmentIds: savedAttachments.map(item => item.id),
+            },
+            companyId,
+            endpoint: "/api/mobile/driver-stop-outcomes",
+            summary: `${customerName} · ${absent ? "부재" : deliveryStatusLabel(deliveryStatus)} · 전송 대기`,
+          },
+        }).then(() => true).catch(() => false);
+        if (!savedOffline) {
+          setErrorDetail("일부·문제 배송 전송과 기기 보관에 모두 실패했습니다. 같은 버튼을 다시 눌러 주세요.");
+          setSaving(false); setProgressLabel(""); setStatus("error"); return;
+        }
+        await refreshOfflineQueue();
+        setMessageResult("연결되면 일부·문제 배송 상태를 자동 전송합니다.");
       }
     }
     setProgressLabel("알림 처리 중");
@@ -905,7 +944,7 @@ export function MobileDeliveryProofPanel({
       <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-2 mt-3 rounded-lg border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
       {!isOnline ? <p aria-live="assertive" className="mb-2 rounded-lg bg-amber-100 px-3 py-2 text-center text-xs font-black text-amber-900">오프라인입니다. 사진은 그대로 유지됩니다. 연결 후 같은 버튼을 다시 누르세요.</p> : null}
       {queueConnectionMessage ? <p aria-live="polite" className="mb-2 rounded-lg bg-teal-50 px-3 py-2 text-center text-xs font-black text-teal-800">{queueConnectionMessage}</p> : null}
-      {queuedRequestCount ? <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-800"><p aria-live="polite">전송 대기 {queuedRequestCount.toLocaleString()}건</p>{quickComplete ? <Button className="min-h-10 border-amber-300" size="touch" variant="outline" disabled={!isOnline || retryingQueuedRequests} onClick={() => void retryOfflineQueue()} type="button">{retryingQueuedRequests ? "재전송 중…" : "대기 전송 다시 시도"}</Button> : null}</div> : null}
+      {queuedRequestCount ? <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-800"><div><p aria-live="polite">전송 대기 {queuedRequestCount.toLocaleString()}건</p>{queuedRequestSummaries.length ? <ul aria-label="배송 전송 대기 내역" className="mt-1 space-y-0.5 font-bold">{queuedRequestSummaries.map((summary, index) => <li key={`${summary}:${index}`}>{summary}</li>)}</ul> : null}</div>{quickComplete ? <Button className="min-h-10 border-amber-300" size="touch" variant="outline" disabled={!isOnline || retryingQueuedRequests} onClick={() => void retryOfflineQueue()} type="button">{retryingQueuedRequests ? "재전송 중…" : "대기 전송 다시 시도"}</Button> : null}</div> : null}
       {quickComplete ? (
         <MobileButton
           className="w-full" size="xl"
