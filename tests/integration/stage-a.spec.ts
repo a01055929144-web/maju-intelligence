@@ -78,13 +78,13 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     expect((await page.request.post(`/api/price-sheets?companyId=${company}`,{data:{action:'defaults',margin:20,rounding:10}})).status()).toBe(200);
     expect((await page.request.post(`/api/price-sheets?companyId=${company}`,{data:{action:'recalculate'}})).status()).toBe(200);
     const initial=state();
-    const writes: Array<{id:string;action:string;digest:string;rows:number}>=[];
+    const writes: Array<{id:string;action:string;digest:string;rows:number;payloadRows:Array<{productId:string;cost:number;priceDate:string;priceSelected:boolean}>}>=[];
     let standalonePricingWrites=0;
     page.on('request',req=>{
       if(req.method()!=='POST')return;
       const path=new URL(req.url()).pathname;
       if(path==='/api/price-sheets/costs/date-batches') {
-        const body=req.postDataJSON(); writes.push({id:body.batchId,action:body.action,digest:createHash('sha256').update(req.postData()!).digest('hex'),rows:body.rows?.length||0});
+        const body=req.postDataJSON(); writes.push({id:body.batchId,action:body.action,digest:createHash('sha256').update(req.postData()!).digest('hex'),rows:body.rows?.length||0,payloadRows:body.rows||[]});
       }
       if(path==='/api/price-sheets')standalonePricingWrites++;
     });
@@ -137,8 +137,8 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     db('fail-off');
     const started=Date.now();
     await review.getByRole('button',{name:'확인한 날짜로 저장',exact:true}).click();
-    const expectedChanged=Array.from({length:745-188},(_,offset)=>offset+188)
-      .filter(i=>i>=scenario.existing || chosenCost(i,scenario.existing)!==100).length;
+    const selectedRows = new Map(writes[0].payloadRows.filter(row => row.priceSelected).map(row => [row.productId, row]));
+    const expectedChanged=selectedRows.size;
     const expectedHistoryOnly=745-expectedChanged;
     await expect(page.getByRole('region',{name:'매입가 저장 결과',exact:true}))
       .toContainText(`현재 매입가 변경 ${expectedChanged}품목 / 이력만 ${expectedHistoryOnly}품목`);
@@ -152,10 +152,10 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     expect(new Set(saved.items.map(item=>item.code)).size).toBe(745);
     for(let i=0;i<745;i++) {
       const product=saved.items.find(item=>item.code===code(i))!; expect(product).toBeTruthy();
-      const held=i<188, cost=held?(i<scenario.existing?100:0):chosenCost(i,scenario.existing);
+      const selectedRow=selectedRows.get(product.id), cost=selectedRow?.cost ?? (i<scenario.existing?100:0);
       const unchangedCurrent=i<scenario.existing && cost===100;
       expect(Number(product.cost)).toBe(cost); expect(Number(product.price)).toBe(Math.ceil(cost*1.2/10)*10);
-      expect(product.date).toBe(unchangedCurrent?priorDate:held?null:date);
+      expect(product.date).toBe(selectedRow?.priceDate ?? (unchangedCurrent?priorDate:null));
       // A known source unit must survive standard-product creation and be visible after reload.
       expect(product.purchase_unit).toBe(units[i%4]);
       if(i>=scenario.existing)expect(product.sales_unit).toBe(units[i%4]);

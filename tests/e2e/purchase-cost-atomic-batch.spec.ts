@@ -113,7 +113,7 @@ async function purchaseUpload(page: Page, options: { recovery?: boolean; count?:
         const chosen = group.find(row => row.priceDate === latest && row.priceSelected);
         return !chosen || (options.currentDate && latest < options.currentDate) || (options.undatedCurrent && !chosen.replaceUndatedCurrent);
       }).length;
-      if (options.mixed || options.blankUnit || options.newProducts) {
+      if (options.mixed || options.blankUnit || options.newProducts || options.recovery) {
         if (body.action === "save") {
           beforePrices = structuredClone(products);
           for (const [id, group] of Array.from(groups)) {
@@ -144,7 +144,7 @@ async function purchaseUpload(page: Page, options: { recovery?: boolean; count?:
   });
   await page.route("**/api/price-sheets/receipts*", route => {
     if (route.request().method() === "POST") receipts.push(route.request().postDataJSON());
-    if ((options.mixed || options.blankUnit || options.newProducts) && route.request().method() === "GET") {
+    if ((options.mixed || options.blankUnit || options.newProducts || options.recovery) && route.request().method() === "GET") {
       const params = new URL(route.request().url()).searchParams;
       const rows = params.has("productId") ? historyRows.filter(row => row.product_catalog_id === params.get("productId")) : historyRows;
       return route.fulfill({ json: params.has("summary") ? { summary: summarizePurchaseHistory(rows), canCorrect: true } : { rows, hasMore: false, canCorrect: true } });
