@@ -389,7 +389,7 @@ test('recovered CSV survives reload and a new batch keeps real PG17 receipt and 
     action: 'save', companyId: company, batchId: keptBatch, receiptDate: date, fileName: 'normal.csv',
     rows: [{ productId: '20000000-0000-4000-8000-000000000001', priceDate: date, cost: 100,
       selectedSourceRowNumber: 2, priceSelected: false, priceHeld: true, productName: '합성 기존 품목 1',
-      lineKey: 'same-day-normal', spec: '1kg', unit: 'EA', erpCode: 'ERP-0001', quantity: 1, unitPrice: 100,
+      lineKey: 'same-day-normal', spec: '1kg', unit: 'EA', supplierName: '', erpCode: 'ERP-0001', quantity: 1, unitPrice: 100,
       priceIncludesVat: false, rawValues: [date] }]
   } });
   expect(kept.status(), await kept.text()).toBe(200);
