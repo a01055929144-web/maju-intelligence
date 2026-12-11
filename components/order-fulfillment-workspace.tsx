@@ -74,6 +74,7 @@ export function OrderFulfillmentWorkspace({ companyId, canDispatch = true, previ
     { key: "vehicle", label: "호차", value: (row) => row.vehicle }, { key: "mode", label: "처리", value: (row) => modeLabel[row.mode] },
     { key: "product", label: "품목", value: (row) => `${row.productName} ${row.specification}`.trim() },
     { key: "supplier", label: "매입처", value: (row) => row.mode === "inventory" ? "-" : row.supplier },
+    { key: "requests", label: "품목별 요청", value: (row) => row.requests.join(" / ") || "-" },
     { key: "stores", label: "매장", align: "right", value: (row) => row.storeCount },
     { key: "quantity", label: "합계 수량", align: "right", total: true, value: (row) => row.quantity, render: (row) => `${row.quantity.toLocaleString("ko-KR")} ${row.unit}` },
   ];

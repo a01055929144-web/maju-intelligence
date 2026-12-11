@@ -30,6 +30,7 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
   await expect(page.getByRole("textbox", { name: "배송일", exact: true })).toHaveValue("2026-12-01");
   await expect(page.getByText("확인된 주문 1건", { exact: true })).toBeVisible();
   await expect(page.getByText("확인 필요 2건", { exact: true })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "양파 15kg" })).toContainText("합성 동부 식당: 파손 주의 · [급함] 작은 양파");
   await expect(page.getByRole("link", { name: "주문 관리에서 확인" })).toHaveAttribute("href", `/orders?companyId=${companyId}`);
   await expect(page.getByRole("link", { name: "주문 관리로", exact: true })).toHaveAttribute("href", `/orders?companyId=${companyId}`);
   await expect(page.getByText("양파 15kg", { exact: true })).toBeVisible();
