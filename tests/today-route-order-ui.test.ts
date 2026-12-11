@@ -33,4 +33,12 @@ describe("route order UI boundaries", () => {
     expect(proofPanel).toContain("위치 정확도 낮음 · ${location.accuracy}m · 확인 필요");
     expect(proofPanel).toContain("router.refresh()");
   });
+
+  it("gives mobile route rows named move buttons and disables the list ends", () => {
+    const mobileList = readFileSync("components/mobile-route-list.tsx", "utf8");
+    expect(mobileList).toContain('aria-label={`${stop.name} 위로 이동`}');
+    expect(mobileList).toContain('aria-label={`${stop.name} 아래로 이동`}');
+    expect(mobileList).toContain("disabled={saving || index === 0}");
+    expect(mobileList).toContain("disabled={saving || index === stops.length - 1}");
+  });
 });
