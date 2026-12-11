@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { toPublicStorefront } from "../../lib/pricing/storefront-public";
 import { publicDocumentOutput } from "../../domains/pricing/document-share";
 import { lineFromCatalog, type DocumentContent } from "../../domains/pricing/document";
+import type { CatalogLine } from "../../domains/pricing/storefront-catalog";
 import { monthDayLabel, weekdayLabel } from "../../domains/order/order-rules";
 
 const productId = "50000000-0000-4000-8000-000000001757";
@@ -150,14 +151,14 @@ for (const width of [390, 1440]) test(`direct decimal quantity keeps the grid an
   await page.screenshot({ path: info.outputPath(`decimal-quantity-cart-${width}.png`), fullPage: true });
 });
 
-async function openSharedOrder(page: Page, context: BrowserContext, token: string, productName: string, signIn: () => void) {
+async function openSharedOrder(page: Page, context: BrowserContext, token: string, productName: string, signIn: () => void, fixture?: { content: DocumentContent; catalog: CatalogLine[] }) {
   const metrics = { scope: "synthetic-modern-checkout-mocked-api-oauth-and-activation", width: page.viewportSize()!.width, publicLinkMs: 0, loginMs: 0, productDisplayMs: 0, searchMs: 0, quantityTotalMs: 0 };
   let member = false, intents = 0;
-  const content: DocumentContent = { kind: "sheet", title: "합성 첫 주문 단가표", companyName: "합성 유통", contact: "", recipient: "", footer: "", validUntil: "2099-12-31", theme: "blue", layout: "table", showPrice: true, showBrand: true, showSpec: true,
+  const content: DocumentContent = fixture?.content ?? { kind: "sheet", title: "합성 첫 주문 단가표", companyName: "합성 유통", contact: "", recipient: "", footer: "", validUntil: "2099-12-31", theme: "blue", layout: "table", showPrice: true, showBrand: true, showSpec: true,
     display: { columns: 1, promoLayout: "table", info: [], productWidth: 65, priceIncludesTax: false },
     lines: [lineFromCatalog({ id: productId, name: productName, displayName: productName, brand: "", spec: "10kg", unit: "망", price: 12000, taxType: "exempt" })] };
-  const document = publicDocumentOutput({ id: "synthetic-version", documentId: "synthetic-document", version: 1, revision: 1, publishedAt: "2099-01-01T00:00:00Z", content, unavailablePromotions: [] });
-  await page.route("**/api/pricing-documents/public", route => route.fulfill({ json: { document, expiresAt: "2099-12-31T00:00:00Z", orderEntry: { available: true, shopping: true, member, cartScope: "synthetic-modern", itemKeys: ["a".repeat(32)] } } }));
+  const document = publicDocumentOutput({ id: "synthetic-version", documentId: "synthetic-document", version: 1, revision: 1, publishedAt: "2099-01-01T00:00:00Z", content, unavailablePromotions: [] }, fixture ? "2099-01-05" : undefined);
+  await page.route("**/api/pricing-documents/public", route => route.fulfill({ json: { document, expiresAt: "2099-12-31T00:00:00Z", orderEntry: { available: true, shopping: true, member, cartScope: "synthetic-modern", itemKeys: content.lines.map((_, index) => (index + 10).toString(16).padStart(32, "a")) } } }));
   await page.route("**/api/pricing-documents/order-intent", route => {
     expect(route.request().postDataJSON()).toEqual({ token: "synthetic-modern-document" });
     intents++;
@@ -166,8 +167,8 @@ async function openSharedOrder(page: Page, context: BrowserContext, token: strin
   await page.route("**/api/storefront/catalog", route => {
     const input = route.request().postDataJSON();
     expect(input.token).toBe(token);
-    const matches = !input.q || productName.includes(input.q);
-    return route.fulfill({ json: { page: 1, hasMore: false, marketPriceNotice: "", lines: matches ? [{ productId, name: productName, category: "농산", brand: "", spec: "10kg", unit: "망", isMarket: false, taxType: "exempt", price: 12000, todayBasePrice: null, lastDispatch: null, badge: "" }] : [] } });
+    const catalog: CatalogLine[] = fixture?.catalog ?? [{ productId, name: productName, category: "농산", brand: "", spec: "10kg", unit: "망", isMarket: false, taxType: "exempt", price: 12000, todayBasePrice: null, lastDispatch: null, badge: "" }];
+    return route.fulfill({ json: { page: 1, hasMore: false, marketPriceNotice: "", lines: catalog.filter(line => !input.q || line.name.includes(input.q)) } });
   });
   // API responses and provider/activation UI are synthetic; the app public button,
   // intent handling, return navigation, catalog, confirmation, and history are exercised.
@@ -180,6 +181,17 @@ async function openSharedOrder(page: Page, context: BrowserContext, token: strin
   });
   const started = performance.now();
   await page.goto("/pricing-document#synthetic-modern-document");
+  if (fixture) {
+    for (const line of fixture.content.lines) {
+      const row = page.viewportSize()!.width < 768
+        ? page.getByRole("list", { name: "단가표 품목", exact: true }).getByRole("listitem").filter({ hasText: line.displayName })
+        : page.getByRole("row").filter({ hasText: line.displayName });
+      await expect(row).toHaveCount(1);
+      await expect(row).toContainText(line.price.toLocaleString("ko-KR"));
+    }
+    for (const line of fixture.catalog.filter(item => !fixture.content.lines.some(published => published.productId === item.productId)))
+      await expect(page.getByText(line.name, { exact: true })).toHaveCount(0);
+  }
   const start = page.getByRole("button", { name: "카카오로 시작", exact: true });
   await expect(start).toHaveCount(1);
   await expect(start).toBeVisible();
@@ -482,4 +494,74 @@ test("protected delivery address follows the verified-store DTO at 390px", async
     else await expect(page.locator("body")).not.toContainText(protectedAddress);
   }
   expect(submits).toBe(0);
+});
+
+// Values match the read-only production-definition PG17 matrix (ordinary/fixed gross × equal/higher).
+for (const width of [1440, 390]) test(`one sales link keeps two approved owners' confirmation prices identical at ${width}px`, async ({ browser }, info) => {
+  const catalog: CatalogLine[] = ["일반 약속 동일가", "일반 약속 고가", "발행 행사 동일가", "발행 행사 고가", "로그인 후 전체 상품"].map((name, index) => ({
+    productId: `30000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`, name, category: "농산", brand: "", spec: "1kg", unit: "EA",
+    isMarket: false, taxType: index >= 2 && index < 4 ? "taxable" : "exempt", price: index === 4 ? 1200 : index % 2 ? 900 : 700,
+    priceIncludesTax: index >= 2 && index < 4, badge: index >= 2 && index < 4 ? "행사" : "", todayBasePrice: null, lastDispatch: null,
+  }));
+  const content: DocumentContent = { kind: "sheet", title: "합성 고정 영업 단가표", companyName: "합성 유통 A", contact: "", recipient: "", footer: "",
+    validUntil: "2099-12-31", theme: "blue", layout: "table", showPrice: true, showBrand: true, showSpec: true, priceContract: "promotion-gross-v1",
+    display: { columns: 1, promoLayout: "table", info: [], productWidth: 65, priceIncludesTax: false },
+    lines: catalog.slice(0, 4).map((line, index) => ({ ...lineFromCatalog({ id: line.productId, name: line.name, displayName: line.name, brand: "", spec: line.spec, unit: line.unit,
+      price: line.price!, taxType: line.taxType }), priceIncludesTax: line.priceIncludesTax,
+      promotionId: index >= 2 ? `d0000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}` : null,
+      badge: index >= 2 ? "행사" as const : "" as const,
+      startsOn: index >= 2 ? "2099-01-01" : null, endsOn: index >= 2 ? "2099-12-31" : null })),
+  };
+  const confirmations: string[][] = [];
+  for (const owner of [1, 2]) {
+    const context = await browser.newContext({ baseURL: String(info.project.use.baseURL), viewport: { width, height: 900 } });
+    try {
+      const page = await context.newPage();
+      await page.clock.setFixedTime(new Date("2099-01-05T09:00:00+09:00"));
+      let signedIn = false, submits = 0;
+      await page.route("**/api/storefront", route => {
+        if (route.request().method() !== "POST") { submits++; return route.abort(); }
+        expect(route.request().postDataJSON().token).toBe(orderToken);
+        return route.fulfill({ json: { mobileOrderPages: true, mobileShellV2: true, quantityStepperEnabled: true,
+          store: { source: "catalog", title: content.title, companyName: content.companyName, customerName: "합성 A 지점", deliveryAddress: "합성 배송지 1층",
+            version: 1, validUntil: content.validUntil, priceAvailable: signedIn, canOrder: signedIn,
+            nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05", notice: "", marketPriceNotice: "",
+            policy: { weekdays: [0,1,2,3,4,5,6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
+            lines: [] }, ...(!signedIn ? { memberLogin: loginAccess } : {}), orders: [], preferences: [], historyPage: 1, historyHasMore: false } });
+      });
+      await openSharedOrder(page, context, orderToken, catalog[0].name, () => { signedIn = true; }, { content, catalog });
+      await expect(page.getByText(catalog[0].name, { exact: true })).toBeVisible();
+      for (const line of catalog) {
+        const quantity = page.getByRole("textbox", { name: `${line.name} 수량`, exact: true });
+        await quantity.fill("1"); await quantity.blur();
+      }
+      if (width === 390) await page.getByRole("button", { name: "장바구니", exact: true }).click();
+      const cart = width === 390 ? page.getByRole("dialog", { name: "장바구니", exact: true }) : page.getByRole("complementary", { name: "장바구니" });
+      if (width === 390) {
+        const amounts: string[] = [];
+        for (const line of catalog) {
+          const row = cart.getByRole("listitem").filter({ hasText: `${line.name} · ${line.unit}` });
+          await expect(row).toHaveCount(1);
+          await expect(row.getByLabel(`${line.name} 수량`, { exact: true })).toHaveText("1");
+          await expect(row.locator("strong")).toHaveText(`${line.price!.toLocaleString("ko-KR")}원`);
+          amounts.push(await row.locator("strong").innerText());
+        }
+        confirmations.push(amounts);
+      } else {
+        const amounts = cart.getByTestId("cart-line-amount");
+        await expect(amounts).toHaveText(["700원 × 1 = 700원", "900원 × 1 = 900원", "700원 × 1 = 700원", "900원 × 1 = 900원", "1,200원 × 1 = 1,200원"]);
+        confirmations.push(await amounts.allTextContents());
+      }
+      await cart.getByRole("button", { name: "주문 확인으로", exact: true }).click();
+      const confirm = page.getByRole("region", { name: "주문 확인", exact: true });
+      await expect(confirm).toContainText("합성 배송지 1층");
+      await expect(confirm).toContainText("합계 4,400원");
+      await expect(confirm.getByRole("button", { name: "주문 접수", exact: true })).toBeEnabled();
+      expect(submits).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+      await page.screenshot({ path: info.outputPath(`sales-link-owner-${owner}-confirm-${width}.png`), fullPage: true });
+    } finally { await context.close(); }
+  }
+  expect(confirmations[0]).toEqual(confirmations[1]);
+  await info.attach("same-branch-owner-prices.json", { body: JSON.stringify({ width, scope: "synthetic-provider-and-session", confirmations, submitted: 0 }), contentType: "application/json" });
 });
