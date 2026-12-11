@@ -45,6 +45,21 @@ describe("ingestErpFile", () => {
     expect(kind === "sales" ? runSales : runPurchase).toHaveBeenCalledOnce();
   });
 
+  it("preserves the processing error when recording failure also fails", async () => {
+    const original = new Error("processing failed");
+    const deps = {
+      claim: vi.fn().mockResolvedValue({ id: "run-1", claimed: true }),
+      runSales: vi.fn().mockRejectedValue(original),
+      runPurchase: vi.fn(),
+      complete: vi.fn(),
+      fail: vi.fn().mockRejectedValue(new Error("history unavailable")),
+    };
+
+    await expect(ingestErpFile(input, deps)).rejects.toBe(original);
+    expect(deps.fail).toHaveBeenCalledWith("run-1");
+    expect(deps.complete).not.toHaveBeenCalled();
+  });
+
   it("marks a claimed execution failed so a later claim may retry", async () => {
     const deps = { claim: vi.fn().mockResolvedValue({ id: "run-1", claimed: true }), runSales: vi.fn().mockRejectedValue(new Error("failed")), runPurchase: vi.fn(), complete: vi.fn(), fail: vi.fn() };
     await expect(ingestErpFile(input, deps)).rejects.toThrow("failed");
