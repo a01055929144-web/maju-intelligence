@@ -137,7 +137,7 @@ export function PartnerDirectory<Row extends PartnerRow>({ companyId = "", extra
         <section aria-label={`${labels.name} 목록`} className="maju-section-card min-w-0 overflow-hidden">
           <ErpPartnerDirectoryToolbar countLabel={`${rows.length}곳`} description="표시 상호를 눌러 상세를 엽니다. 열은 [열 편집]에서 바꿉니다." error={loadError || undefined} onRetry={loadError ? () => window.location.reload() : undefined} title={`${labels.name} 목록`} />
           <div className="p-3">
-            <CommonDataTable columns={columns} emptyMessage={`등록된 ${labels.name}가 없습니다.`} filename={`${labels.name}.csv`} rowKey={(row) => row.id} rows={[...rows]} selectable={false} settingsKey={`partners:${partnerType}`} />
+            <CommonDataTable columns={columns} compactMobileFilters emptyMessage={`등록된 ${labels.name}가 없습니다.`} filename={`${labels.name}.csv`} rowKey={(row) => row.id} rows={[...rows]} selectable={false} settingsKey={`partners:${partnerType}`} />
           </div>
         </section>
         {partnerPagesV2 ? null : <section aria-label={`${labels.name} 상세`} className="maju-section-card min-w-0 scroll-mt-4" ref={detailRef}>{detail}</section>}

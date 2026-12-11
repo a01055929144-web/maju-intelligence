@@ -36,7 +36,7 @@ for (const sample of [
           runningBalance: sample.total, source_document_id: sample.id },
         { id: "allocated-entry", entry_date: "2026-12-03", entry_type: sample.entryType, amount: -sample.paid,
           runningBalance: sample.total - sample.paid, source_document_id: null,
-          payment_allocations: [{ document_id: sample.id }], memo: "합성 배분" },
+          payment_allocations: [{ document_id: sample.id, allocated_amount: sample.paid }], memo: "합성 배분" },
         { id: "unlinked-entry", entry_date: "2026-12-03", entry_type: sample.entryType, amount: -1,
           runningBalance: sample.total - sample.paid - 1, source_document_id: null, payment_allocations: [], memo: "합성 미배분" },
       ],
@@ -50,6 +50,7 @@ for (const sample of [
     const allocated = page.getByRole("row").filter({ hasText: "합성 배분" });
     const unlinked = page.getByRole("row").filter({ hasText: "합성 미배분" });
     await expect(unlinked.getByRole("button")).toHaveCount(0);
+    await expect(allocated.getByText(`배분 ${sample.paid.toLocaleString("ko-KR")}원`, { exact: true })).toBeVisible();
     await allocated.getByRole("button", { name: "배분 전표 열기", exact: true }).click();
     await expect(page.getByRole("heading", { name: sample.number, exact: true })).toBeVisible();
   });

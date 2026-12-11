@@ -342,6 +342,40 @@ test('confirmed product unit conversion allows the selected current price on PG1
   expect(Number(current.items[0].cost)).toBe(250);
 });
 
+test('lost purchase confirmation response does not duplicate the voucher ledger or inventory movement', async ({page}) => {
+  db('seed',1);
+  const id = db('seed-confirm-replay');
+  const state = () => JSON.parse(db('confirm-replay-state'));
+  expect(state()).toEqual({status:'draft',ledger_rows:0,ledger_amount:0,movement_rows:0,movement_quantity:0});
+
+  await page.goto('/dashboard/login');
+  expect((await page.request.post('/api/customer/login',{
+    data:{email:'ci-owner@example.test',password:process.env.STAGE_A_OWNER_PASSWORD!},
+  })).status()).toBe(200);
+  const url = `/api/business-documents/${id}/actions`;
+  const data = {action:'confirm',companyId:company};
+  await page.route(`**${url}`, async route => {
+    const committed = await route.fetch();
+    expect(committed.status()).toBe(200);
+    await route.abort('connectionreset');
+  }, {times:1});
+  const responseLost = await page.evaluate(async ({url,data}) => {
+    try {
+      await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+      return false;
+    } catch {
+      return true;
+    }
+  }, {url,data});
+  expect(responseLost).toBe(true);
+  const recorded = {status:'confirmed',ledger_rows:1,ledger_amount:22000,movement_rows:1,movement_quantity:20};
+  expect(state()).toEqual(recorded);
+
+  const retry = await page.request.post(url,{data});
+  expect(retry.status()).toBe(400);
+  expect(state()).toEqual(recorded);
+});
+
 test('recovered CSV survives reload and a new batch keeps real PG17 receipt and master counts', async ({page}) => {
   db('seed', 1);
   db('install-recovery-replacement');
