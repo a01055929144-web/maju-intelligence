@@ -115,7 +115,12 @@ for (const width of [1440, 390]) test(`전표 목록에서 여러 건을 한 번
   await expect(page.getByText("2건을 삭제했습니다.")).toBeVisible();
   expect(removed).toEqual(new Set(["draft-1", "confirmed-1"]));
   expect(cancelBodies).toEqual([expect.objectContaining({ action: "cancel", reason: "합성 삭제" })]);
-  await page.getByLabel("삭제한 전표 보기").check();
+  if (width === 390) {
+    await page.getByRole("button", { name: "조회 조건", exact: true }).click();
+    const filters = page.getByRole("dialog", { name: "조회 조건" });
+    await filters.getByLabel("삭제한 전표 보기").check();
+    await filters.getByRole("button", { name: "결과 보기" }).click();
+  } else await page.getByLabel("삭제한 전표 보기").check();
   await expect(page.getByText("P-SYN-1")).toBeVisible();
   const cancelledStatus = width === 390
     ? page.locator("li").filter({ hasText: "P-SYN-1" }).getByText("취소", { exact: true })
