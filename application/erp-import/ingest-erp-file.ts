@@ -38,7 +38,11 @@ export async function ingestErpFile(input: Input, dependencies: Dependencies) {
       ? await dependencies.runSales({ ...input, kind, fileHash })
       : await dependencies.runPurchase({ ...input, kind, fileHash });
   } catch (error) {
-    await dependencies.fail(execution.id);
+    try {
+      await dependencies.fail(execution.id);
+    } catch {
+      // History is best-effort here; preserve the original processing failure.
+    }
     throw error;
   }
   // A history write failure must not make an already processed file eligible for replay.
