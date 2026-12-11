@@ -777,6 +777,9 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       return { ...edited, productId: matched?.id, supplierProductId: matched?.supplierProductId };
     });
     setImportedLines(next);
+    setUnmatched((current) => current.map((row) => (
+      targets.has(Number(row.rowId)) ? { ...row, unit } : row
+    )));
     setUnitRelinkBlockedRows(Array.from(blocked));
     if (!checklistV2) setConflictChoices({});
     setSaveReview(false);
