@@ -28,10 +28,14 @@ function newDocument(initialPartner?: InitialPartner): Doc {
   return { id: "", documentType: isCustomer ? "sale" : "purchase", documentNumber: "저장 시 자동 채번", documentDate: today(), status: "draft", ...(initialPartner ? (isCustomer ? { customerId: initialPartner.id } : { supplierId: initialPartner.id }) : {}), partnerName: "", totalAmount: 0, taxAmount: 0, createdAt: "", lines: [emptyLine()] };
 }
 
+class ApiResponseError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers || {}) } });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.message || "요청을 처리하지 못했습니다.");
+  if (!response.ok) throw new ApiResponseError(body.message || "요청을 처리하지 못했습니다.", response.status);
   return body as T;
 }
 
@@ -48,6 +52,8 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
   const [editor, setEditor] = useState<Doc | null>(() => initialDocument ?? (initialPartner ? newDocument(initialPartner) : null));
   const [message, setMessage] = useState(initialMessage);
   const [busy, setBusy] = useState(false);
+  const [confirmationError, setConfirmationError] = useState<{ id: string; message: string }>();
+  const uncheckedConfirmations = useRef(new Set<string>());
   const load = useCallback(async () => {
     const query = new URLSearchParams({ ...(companyId ? { companyId } : {}), ...(includeCancelled ? { includeCancelled: "true" } : {}), ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)) });
     const result = await api<{ items: Doc[] }>(`/api/business-documents?${query}`);
@@ -56,17 +62,76 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
   useEffect(() => { void Promise.all([load(), api<Options>(`/api/business-documents${suffix}${suffix ? "&" : "?"}mode=options`).then(setOptions)]).catch((e) => setMessage(e.message)); }, [load, suffix]);
 
   const openNew = (type: "sale" | "purchase" = "sale") => setEditor(newDocument(initialPartner && (type === "sale") === (initialPartner.type === "customer") ? initialPartner : undefined));
+  const readDocument = async (id: string) => {
+    const { document } = await api<{ document: Doc }>(`/api/business-documents/${encodeURIComponent(id)}${suffix}`);
+    if (document?.id !== id || !["draft", "confirmed", "cancelled"].includes(document.status)) {
+      throw new Error("전표 상태를 확인하지 못했습니다.");
+    }
+    return document;
+  };
   const openDocument = async (documentId: string) => {
     setBusy(true); setMessage("");
-    try { const result = await api<{ document: Doc }>(`/api/business-documents/${encodeURIComponent(documentId)}${suffix}`); setEditor(result.document); }
+    try { setEditor(await readDocument(documentId)); }
     catch (e) { setMessage(e instanceof Error ? e.message : "전표를 열지 못했습니다."); } finally { setBusy(false); }
+  };
+  const confirmDocument = async (id: string) => {
+    const post = async () => {
+      const { document } = await api<{ document: Doc }>(`/api/business-documents/${encodeURIComponent(id)}/actions${suffix}`, {
+        method: "POST", body: JSON.stringify({ action: "confirm", companyId }),
+      });
+      if (document?.id !== id || document.status !== "confirmed") throw new Error("확정 응답을 확인하지 못했습니다.");
+      uncheckedConfirmations.current.delete(id);
+      return document;
+    };
+    const recover = async () => {
+      const document = await readDocument(id).catch(() => {
+        throw new Error("확정 상태를 조회하지 못했습니다. 다시 확정을 누르면 같은 전표의 상태를 먼저 확인합니다.");
+      });
+      uncheckedConfirmations.current.delete(id);
+      return document;
+    };
+    const confirmOrRecordUnknown = async () => {
+      try { return await post(); }
+      catch (error) {
+        uncheckedConfirmations.current.add(id);
+        throw error;
+      }
+    };
+
+    if (uncheckedConfirmations.current.has(id)) {
+      const document = await recover();
+      return document.status === "draft" ? confirmOrRecordUnknown() : document;
+    }
+    try { return await confirmOrRecordUnknown(); }
+    catch (error) {
+      const document = await recover();
+      if (document.status !== "draft") return document;
+      if (error instanceof ApiResponseError && error.status < 500 && error.status !== 408) throw error;
+      return confirmOrRecordUnknown();
+    }
   };
   const act = async (doc: Doc, action: "confirm" | "cancel" | "return", returnLines?: Array<{ lineId: string; quantity: number }>, reason = "") => {
     setBusy(true); setMessage("작업 진행 중입니다…");
+    setConfirmationError(undefined);
     try {
+      if (action === "confirm") {
+        const document = await confirmDocument(doc.id);
+        setEditor(document);
+        setMessage(document.status === "confirmed" ? "전표를 확정했습니다." : "이미 취소된 전표입니다.");
+        await load().catch(() => setMessage("전표 상태를 확인했습니다. 목록을 다시 조회해 주세요."));
+        return;
+      }
       const result = await api<{ document: Doc }>(`/api/business-documents/${doc.id}/actions${suffix}`, { method: "POST", body: JSON.stringify({ action, reason, companyId, returnLines }) });
       setEditor(result.document); setMessage(action === "return" ? "반품 전표 초안을 만들었습니다." : "처리했습니다."); await load();
-    } catch (e) { setMessage(e instanceof Error ? e.message : "처리하지 못했습니다."); } finally { setBusy(false); }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "처리하지 못했습니다.";
+      if (action === "confirm") {
+        setConfirmationError({ id: doc.id, message: uncheckedConfirmations.current.has(doc.id)
+          ? "확정 여부를 확인하지 못했습니다. 다시 확정을 누르면 같은 전표의 상태를 먼저 확인합니다."
+          : message });
+        setMessage("");
+      } else setMessage(message);
+    } finally { setBusy(false); }
   };
   const deleteDocument = async (doc: Doc, reason: string) => {
     if (doc.status === "draft") await api(`/api/business-documents/${doc.id}${suffix}`, { method: "DELETE" });
@@ -147,7 +212,7 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
         <CommonDataTable columns={columns} emptyMessage="조건에 맞는 전표가 없습니다." filename="전표.csv" phoneCards rowKey={(doc) => doc.id} rows={documents} selectable={cancellationEnabled} selection={cancellationEnabled ? { selected, onChange: setSelected } : undefined} settingsKey="business-documents" />
       </div>
     </> : <LedgerPanel companyId={companyId} options={options} openingDocument={busy} onOpenDocument={openDocument} initialTarget={ledgerTarget} />}
-    {editor && <DocumentEditor key={editor.id} busy={busy} cancellationEnabled={cancellationEnabled} companyId={companyId} doc={editor} options={options} returnEnabled={returnEnabled} onAct={act} onOpenDocument={openDocument} onClose={() => setEditor(null)} onOpenLedger={tab === "documents" ? (target) => {
+    {editor && <DocumentEditor key={`${editor.id}:${editor.status}`} busy={busy} confirmationError={confirmationError?.id === editor.id ? confirmationError.message : undefined} cancellationEnabled={cancellationEnabled} companyId={companyId} doc={editor} options={options} returnEnabled={returnEnabled} onAct={act} onOpenDocument={openDocument} onClose={() => setEditor(null)} onOpenLedger={tab === "documents" ? (target) => {
       setLedgerTarget(target);
       setEditor(null);
       setTab("ledger");
@@ -155,7 +220,7 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
   </div>;
 }
 
-function DocumentEditor({ busy, cancellationEnabled, companyId, doc, options, returnEnabled, onAct, onOpenDocument, onClose, onOpenLedger, onDelete, onSaved }: { busy: boolean; cancellationEnabled: boolean; companyId: string; doc: Doc; options: Options; returnEnabled: boolean; onAct: (doc: Doc, action: "confirm" | "cancel" | "return", returnLines?: Array<{ lineId: string; quantity: number }>, reason?: string) => Promise<void>; onOpenDocument: (documentId: string) => Promise<void>; onClose: () => void; onOpenLedger?: (target: LedgerTarget) => void; onDelete: (doc: Doc) => Promise<void>; onSaved: (doc: Doc) => Promise<void> }) {
+function DocumentEditor({ busy, cancellationEnabled, companyId, confirmationError, doc, options, returnEnabled, onAct, onOpenDocument, onClose, onOpenLedger, onDelete, onSaved }: { busy: boolean; cancellationEnabled: boolean; companyId: string; confirmationError?: string; doc: Doc; options: Options; returnEnabled: boolean; onAct: (doc: Doc, action: "confirm" | "cancel" | "return", returnLines?: Array<{ lineId: string; quantity: number }>, reason?: string) => Promise<void>; onOpenDocument: (documentId: string) => Promise<void>; onClose: () => void; onOpenLedger?: (target: LedgerTarget) => void; onDelete: (doc: Doc) => Promise<void>; onSaved: (doc: Doc) => Promise<void> }) {
   const { confirm, confirmDialog } = useConfirm();
   const { prompt, promptDialog } = usePrompt();
   const [form, setForm] = useState({ ...doc, lines: doc.lines?.length ? doc.lines : [emptyLine()] });
@@ -233,7 +298,7 @@ function DocumentEditor({ busy, cancellationEnabled, companyId, doc, options, re
   return <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40">{confirmDialog}{promptDialog}<div className="flex h-full w-full max-w-5xl flex-col bg-white shadow-2xl">
     <header className="flex items-center justify-between border-b px-5 py-4"><div><div className="text-xs font-semibold text-teal-700">{labels[form.documentType]}</div><h2 className="text-xl font-bold">{form.documentNumber}</h2></div><button aria-label="닫기" onClick={onClose}><X /></button></header>
     <div className="flex-1 space-y-5 overflow-y-auto p-5">
-      {error && <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
+      {(error || confirmationError) && <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error || confirmationError}</div>}
       {originalDocumentId && <button className="maju-button-secondary" disabled={busy || saving} onClick={() => void onOpenDocument(originalDocumentId)} type="button">원전표 열기</button>}
       {isConfirmed && <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-slate-50 p-3 text-sm"><b>재고</b>{inventoryStatus.map((x) => <span key={x.resolve_status} className={`rounded-full px-2 py-1 text-xs font-semibold ${x.resolve_status === "ok" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>{x.resolve_status === "ok" ? "반영" : x.resolve_status === "pending_application" ? "반영 대기" : x.resolve_status} {Number(x.line_count)}줄</span>)}{inventoryStatus.some((x) => x.resolve_status !== "ok") && <button className="maju-button-secondary ml-auto" onClick={async () => { try { const result = await api<{ status: typeof inventoryStatus }>(`/api/inventory/documents/${form.id}${companyId ? `?companyId=${companyId}` : ""}`, { method: "POST", body: JSON.stringify({ companyId }) }); setInventoryStatus(result.status); } catch (e) { setError(e instanceof Error ? e.message : "재고를 재반영하지 못했습니다."); } }}>재고 재반영</button>}</div>}
       <div className="grid gap-3 md:grid-cols-3"><label className="text-sm font-semibold">거래일<input disabled={!canEdit} className="maju-input mt-1 w-full" type="date" value={form.documentDate} onChange={(e) => setForm({ ...form, documentDate: e.target.value })} /></label><label className="text-sm font-semibold">{isSale ? "매출처" : "매입처"}<select disabled={!canEdit || Boolean(form.originalDocumentId)} className="maju-input mt-1 w-full" value={isSale ? form.customerId || "" : form.supplierId || ""} onChange={(e) => setForm({ ...form, ...(isSale ? { customerId: e.target.value } : { supplierId: e.target.value }) })}><option value="">선택</option>{(isSale ? options.customers : options.suppliers).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label className="text-sm font-semibold">메모<input disabled={!canEdit} className="maju-input mt-1 w-full" value={form.memo || ""} onChange={(e) => setForm({ ...form, memo: e.target.value })} /></label></div>
