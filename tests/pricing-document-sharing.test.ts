@@ -106,7 +106,9 @@ beforeEach(() => {
       }
       if (init?.method === "PATCH") {
         if (failBinding && table.endsWith("share_links")) { failBinding = false; throw new Error("synthetic lost binding response"); }
-        rows.filter(matches).forEach(r => Object.assign(r, JSON.parse(String(init.body)))); return;
+        const updated = rows.filter(matches);
+        updated.forEach(r => Object.assign(r, JSON.parse(String(init.body))));
+        return new Headers(init.headers).get("Prefer") === "return=representation" ? updated : undefined;
       }
       return rows.filter(matches);
     }
@@ -838,4 +840,44 @@ it("CX-137: 긴 주소로 한 번 열면 조회수 1", async () => {
   expect((await publicPost(request({ token: token(p.publicUrl) }))).status).toBe(200);
   expect(viewCalls()).toEqual([expect.objectContaining({ p_share_link_id: p.shareLinkId })]);
   expect(shortResolveCalls()).toHaveLength(0);
+});
+
+for (const kind of ["quote", "sheet"] as const) it(`public ${kind} QR reuses its URL and issued version, extending only to the latest published deadline`, async () => {
+  vi.stubEnv("PUBLIC_DOCUMENT_ORDER_ENTRY_ENABLED", "true");
+  vi.stubEnv("FEATURE_COMPANY_LINK_UNIFY_COMPANY_IDS", company);
+  content = { ...content, kind, validUntil: "2098-12-31" };
+  const first = await service.execute<import("../domains/pricing/document-share").PreparedDocumentShare>(scope, { ...prepare, leadId: null });
+  const original = { ...links[0] };
+  linkedContent = { ...content, validUntil: "2099-12-31" };
+  const again = await service.execute<import("../domains/pricing/document-share").PreparedDocumentShare>(scope,
+    { ...prepare, leadId: null, idempotencyKey: "40000000-0000-4000-8000-00000000000d" });
+  expect(again).toMatchObject({ shareLinkId: first.shareLinkId, publicUrl: first.publicUrl,
+    documentVersionId: first.documentVersionId, expiresAt: publicDocumentLinkExpiry(linkedContent.validUntil) });
+  expect(links).toEqual([{ ...original, expires_at: again.expiresAt }]);
+  expect(content.validUntil).toBe("2098-12-31");
+  const retry = await service.execute<import("../domains/pricing/document-share").PreparedDocumentShare>(scope, { ...prepare, leadId: null });
+  expect(retry).toEqual(again);
+  const patches = mocks.db.mock.calls.filter(([, init]) => init?.method === "PATCH").length;
+  linkedContent = { ...linkedContent, validUntil: "2098-12-31" };
+  expect((await service.execute<import("../domains/pricing/document-share").PreparedDocumentShare>(scope,
+    { ...prepare, leadId: null })).expiresAt).toBe(again.expiresAt);
+  expect(mocks.db.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(patches);
+
+  expect(sends).toEqual([]); expect(actions).toEqual([]);
+  const patch = mocks.db.mock.calls.find(([, init]) => init?.method === "PATCH");
+  expect(patch?.[0]).toContain(`company_id=eq.${company}`);
+  expect(patch?.[0]).toContain("lead_id=is.null&send_id=is.null&revoked_at=is.null&expires_at=eq.");
+  expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ expires_at: again.expiresAt });
+});
+it("public QR renewal never reports success after a concurrent revocation or expiry update", async () => {
+  vi.stubEnv("PUBLIC_DOCUMENT_ORDER_ENTRY_ENABLED", "true");
+  vi.stubEnv("FEATURE_COMPANY_LINK_UNIFY_COMPANY_IDS", company);
+  content = { ...content, validUntil: "2098-12-31" };
+  await service.execute(scope, { ...prepare, leadId: null });
+  linkedContent = { ...content, validUntil: "2099-12-31" };
+  const db = mocks.db.getMockImplementation()!;
+  mocks.db.mockImplementation((url, init) => init?.method === "PATCH" ? Promise.resolve([]) : db(url, init));
+  await expect(service.execute(scope, { ...prepare, leadId: null,
+    idempotencyKey: "40000000-0000-4000-8000-00000000000e" })).rejects.toMatchObject({ status: 409 });
+  expect(links[0].expires_at).toBe(publicDocumentLinkExpiry(content.validUntil));
 });
