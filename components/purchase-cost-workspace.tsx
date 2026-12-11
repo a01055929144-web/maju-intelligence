@@ -939,8 +939,11 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       if (mappedLines.some(line => !line.productId)) {
         const pendingBySource = new Map<string, NewRow>();
         for (const line of mappedLines.filter(line => !line.productId).sort((a, b) => (a.purchaseDate || "").localeCompare(b.purchaseDate || ""))) {
-          const editedRow = unmatched.find(row => row.rawName === line.rawName && row.fileSpec === line.spec && row.fileUnit === line.unit && row.code === line.code && row.supplier === line.supplier);
-          pendingBySource.set(lineKey(line), editedRow || { ...line, rowId: String(line.rowNumber), rawName: line.rawName, fileSpec: line.spec, fileUnit: line.unit });
+          const editedRow = unmatched.find(row => row.rawName === line.rawName && row.fileSpec === line.spec
+            && row.code === line.code && row.supplier === line.supplier);
+          pendingBySource.set(lineKey(line), editedRow
+            ? { ...editedRow, rowId: String(line.rowNumber), fileUnit: line.unit }
+            : { ...line, rowId: String(line.rowNumber), rawName: line.rawName, fileSpec: line.spec, fileUnit: line.unit });
         }
         const pending = Array.from(pendingBySource.values());
         await createNewProducts(pending, (key, productId, supplierProductId) => {
