@@ -105,3 +105,6 @@ begin
 end $$;
 select 'public_document_order_expiry_09_PG17_pass';
 select 'public_document_entry_09_PG17_pass';
+
+-- Same isolated PG17 job; no shared workflow changes.
+\ir public-qr-expiry-09.pg17.test.sql
