@@ -595,7 +595,7 @@ export function QuoteDrawer({
                 {catalogLoading ? "불러오는 중" : catalog.length ? `원장 ${catalog.length}개 다시 매칭` : "매입 원장 불러오기"}
               </button>
             </div>
-            {isExpanded ? <div className="overflow-x-auto">
+            {isExpanded ? <div className="hidden overflow-x-auto md:block">
             <table className="min-w-[920px] w-full border-separate border-spacing-0 text-left text-xs">
               <thead className="bg-slate-50 text-xs font-black text-slate-500">
                 <tr>
@@ -657,8 +657,8 @@ export function QuoteDrawer({
                 ))}
               </tbody>
             </table>
-            </div> : (
-              <div className="divide-y divide-slate-100">
+            </div> : null}
+              <div className={`divide-y divide-slate-100 ${isExpanded ? "md:hidden" : ""}`}>
                 {rows.map((row) => (
                   <div className="space-y-2.5 p-3" key={row.id}>
                     <div className="flex items-start gap-2">
@@ -698,7 +698,6 @@ export function QuoteDrawer({
                   </div>
                 ))}
               </div>
-            )}
             <button className="flex w-full items-center justify-center gap-1.5 border-t border-slate-200 py-2 text-xs font-black text-teal-700 hover:bg-teal-50/50" onClick={addRow} type="button">
               <Plus className="h-3.5 w-3.5" />
               품목 추가
