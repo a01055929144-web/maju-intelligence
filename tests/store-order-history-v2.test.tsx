@@ -13,7 +13,8 @@ const order = {
   id: "synthetic-order", delivery_date: "2026-12-02", status: "delivered", known_total: 1000,
   submitted_at: "2026-12-01T00:00:00Z", has_market_price: false,
   lines: [{ id: "line", product_name: "합성 양파", specification: "1kg", sales_unit: "봉", quantity: 2, unit_price: 500, total_amount: 1000 }],
-  document: { id: "synthetic-document", revision: 2, documentNumber: "합성 전표", totalAmount: 1000, lines: [],
+  document: { id: "synthetic-document", revision: 2, documentNumber: "합성 전표", totalAmount: 1000,
+    lines: [{ id: "document-line", name: "합성 양파", specification: "1kg", unit: "봉", quantity: 2, unitPrice: 500, lineAmount: 1000 }],
     receipt: { status: "confirmed" as const, revision: 1, confirmedAt: "2026-12-01T00:00:00Z", memberName: "합성 점주" } },
   purchaseCost: "PRIVATE_PURCHASE_COST", internalMemo: "PRIVATE_COMPANY_MEMO",
 };
@@ -44,7 +45,7 @@ it("projects store cards and change badge without company-only data/actions", ()
   expect(html).toContain("변경됨"); expect(html).toContain("주문 상세");
   expect(html).not.toContain("<table"); expect(html).not.toMatch(/PRIVATE_|매입가|배송 출발|거래처 확인/);
   const detail = renderToStaticMarkup(<StoreOrderDetail {...scope} order={order} />);
-  expect(detail).toContain("합성 양파"); expect(detail).toContain("기존 수령 확인");
+  expect(detail).toContain("합성 양파"); expect(detail).toContain("합성 양파 · 1kg · 2 봉"); expect(detail).toContain("기존 수령 확인");
   expect(detail).not.toMatch(/PRIVATE_|매입가|배송 출발|거래처 확인/);
 });
 it("has an empty-state next action and shares the same company/store detail container", () => {
