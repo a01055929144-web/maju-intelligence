@@ -59,7 +59,8 @@ for (const sample of [
       data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" },
     })).ok()).toBeTruthy();
     const partnerId = "10000000-0000-4000-8000-000000000002";
-    const documentId = "10000000-0000-4000-8000-000000000003";
+    const documentId = sample.type === "purchase"
+      ? "00000000-0000-0000-0000-000000000006" : "00000000-0000-0000-0000-000000000007";
     const date = "2026-12-03";
     const partner = { id: partnerId, name: sample.partnerName };
     const document = {
@@ -72,8 +73,7 @@ for (const sample of [
       const url = new URL(route.request().url());
       if (url.pathname.endsWith("/" + documentId)) return route.fulfill({ json: { document } });
       if (url.searchParams.get("mode") === "options") return route.fulfill({ json: {
-        customers: sample.partnerType === "customer" ? [partner] : [],
-        suppliers: sample.partnerType === "supplier" ? [partner] : [], products: [], supplierProducts: [],
+        customers: [], suppliers: [], products: [], supplierProducts: [],
       } });
       return route.fulfill({ json: { items: [document] } });
     });
@@ -89,7 +89,9 @@ for (const sample of [
     await page.getByRole("button", { name: "열기", exact: true }).click();
     await page.getByRole("button", { name: "거래처원장 보기", exact: true }).click();
     await expect(page.getByLabel("원장 거래처 구분")).toHaveValue(sample.partnerType);
-    await expect(page.getByLabel("원장 거래처", { exact: true })).toHaveValue(partnerId);
+    const ledgerPartner = page.getByLabel("원장 거래처", { exact: true });
+    await expect(ledgerPartner).toHaveValue(partnerId);
+    await expect(ledgerPartner.locator("option:checked")).toHaveText(sample.partnerName);
     await expect(page.getByLabel("원장 시작일")).toHaveValue(date);
     await expect(page.getByLabel("원장 종료일")).toHaveValue(date);
 
