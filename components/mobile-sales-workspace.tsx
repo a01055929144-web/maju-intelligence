@@ -42,6 +42,7 @@ type RecentStructuredOffer = {
 
 const collateralOptions = ["명함", "견적서", "단가표", "카탈로그", "샘플"] as const;
 const COLLATERAL_STORAGE_KEY = "maju:mobile-sales:last-collateral:v1";
+const MAP_EXPLORER_STORAGE_KEY = "maju:mobile-map:explorer:v1";
 const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").then((module) => module.KakaoAddressMap), {
   loading: () => <div className="mobile-muted grid h-[260px] place-items-center text-xs font-semibold">지도를 불러오는 중입니다.</div>,
   ssr: false
@@ -53,6 +54,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [view, setView] = useState<ViewMode>(initialMode);
+  const [mapExplorerRestored, setMapExplorerRestored] = useState(false);
   const [sort, setSort] = useState<MobileLeadSort>("sales");
   const [areaFilter, setAreaFilter] = useState<StoreAreaFilter>({});
   const [areaUnit, setAreaUnit] = useState<StoreAreaUnit>("pyeong");
@@ -110,6 +112,18 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   useEffect(() => {
     setAreaUnit(readStoredStoreAreaUnit());
   }, []);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(MAP_EXPLORER_STORAGE_KEY) || "null") as { query?: unknown; view?: unknown } | null;
+      if (typeof saved?.query === "string") setQuery(saved.query);
+      if (typeof saved?.view === "string" && ["all", "new", "sales", "route", "contacted", "reminder", "follow_up", "sms", "dm", "visit"].includes(saved.view)) setView(saved.view as ViewMode);
+    } catch { /* 손상되거나 막힌 세션 저장소는 기본 탐색 상태로 복구합니다. */ }
+    setMapExplorerRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!mapExplorerRestored) return;
+    try { window.sessionStorage.setItem(MAP_EXPLORER_STORAGE_KEY, JSON.stringify({ query, view })); } catch { /* 저장소가 막혀도 현재 탭 탐색은 유지합니다. */ }
+  }, [mapExplorerRestored, query, view]);
   useEffect(() => {
     if (canAccessSales) void loadLeads();
     else { setLeads([]); setLoadState("ready"); }
