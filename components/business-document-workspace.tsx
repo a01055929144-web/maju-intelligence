@@ -3,10 +3,12 @@ import { formatWon } from "@/domains/shared/money";
 import { kstDateKey, kstToday } from "@/domains/shared/kst-date";
 import { MoneyInput } from "@/components/money-input";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
+import { Button } from "@/components/ui/button";
 import { useConfirm, usePrompt } from "@/components/ui/confirm-dialog";
+import { Dialog } from "@/components/ui/dialog";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FilePlus2, Printer, RotateCcw, Search, Trash2, WalletCards, X } from "lucide-react";
+import { FilePlus2, Printer, RotateCcw, Search, SlidersHorizontal, Trash2, WalletCards, X } from "lucide-react";
 import { calculateErpLine, calculateErpTotals, type ErpTaxType } from "@/domains/erp/business-document";
 import { createPartnerPaymentAttempt, findCompanyPartnerPaymentAttempt, getPaymentAttemptStorage, loadPartnerPaymentAttempt, removePartnerPaymentAttempt, savePartnerPaymentAttempt, type PartnerPaymentAttempt } from "@/domains/erp/payment-attempt";
 
@@ -48,6 +50,7 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
   const [options, setOptions] = useState<Options>({ customers: [], suppliers: [], products: [], supplierProducts: [] });
   const [filters, setFilters] = useState({ dateFrom: "", dateTo: "", type: "", status: "", partnerId: initialPartner?.id || "" });
   const [includeCancelled, setIncludeCancelled] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<Doc | null>(() => initialDocument ?? (initialPartner ? newDocument(initialPartner) : null));
   const [message, setMessage] = useState(initialMessage);
@@ -59,6 +62,19 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
     const result = await api<{ items: Doc[] }>(`/api/business-documents?${query}`);
     setDocuments(result.items);
   }, [companyId, filters, includeCancelled]);
+  const activeFilterCount = Object.values(filters).filter(Boolean).length + Number(includeCancelled);
+  const resetFilters = () => {
+    setFilters({ dateFrom: "", dateTo: "", type: "", status: "", partnerId: "" });
+    setIncludeCancelled(false);
+  };
+  const filterFields = (mobile = false) => <>
+    <input aria-label="조회 시작일" className="maju-input" type="date" value={filters.dateFrom} onChange={(e) => setFilters({ ...filters, dateFrom: e.target.value })} />
+    <input aria-label="조회 종료일" className="maju-input" type="date" value={filters.dateTo} onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })} />
+    <select aria-label="전표 유형" className="maju-input" value={filters.type} onChange={(e) => setFilters({ ...filters, type: e.target.value })}><option value="">유형 전체</option><option value="sale">매출</option><option value="purchase">매입</option><option value="sale_return">매출 반품</option><option value="purchase_return">매입 반품</option></select>
+    <select aria-label="전표 상태" className="maju-input" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}><option value="">상태 전체</option><option value="draft">작성중</option><option value="confirmed">확정</option><option value="cancelled">취소</option></select>
+    <select aria-label="거래처 필터" className="maju-input" value={filters.partnerId} onChange={(e) => setFilters({ ...filters, partnerId: e.target.value })}><option value="">거래처 전체</option><optgroup label="매출처">{options.customers.map((partner) => <option key={`customer-${partner.id}`} value={partner.id}>{partner.name}</option>)}</optgroup><optgroup label="매입처">{options.suppliers.map((partner) => <option key={`supplier-${partner.id}`} value={partner.id}>{partner.name}</option>)}</optgroup></select>
+    <div className={`flex items-center gap-2 ${mobile ? "justify-between" : ""}`}>{cancellationEnabled ? <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input checked={includeCancelled} onChange={(event) => setIncludeCancelled(event.target.checked)} type="checkbox" /> 삭제한 전표 보기</label> : null}{mobile ? null : <button className="maju-button-secondary" onClick={() => void load()}><Search className="h-4 w-4" /> 조회</button>}</div>
+  </>;
   useEffect(() => { void Promise.all([load(), api<Options>(`/api/business-documents${suffix}${suffix ? "&" : "?"}mode=options`).then(setOptions)]).catch((e) => setMessage(e.message)); }, [load, suffix]);
 
   const openNew = (type: "sale" | "purchase" = "sale") => setEditor(newDocument(initialPartner && (type === "sale") === (initialPartner.type === "customer") ? initialPartner : undefined));
@@ -199,14 +215,9 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
     </div>
     {message && <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{message}</div>}
     {tab === "documents" ? <>
-      <div className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 md:grid-cols-6">
-        <input className="maju-input" type="date" value={filters.dateFrom} onChange={(e) => setFilters({ ...filters, dateFrom: e.target.value })} />
-        <input className="maju-input" type="date" value={filters.dateTo} onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })} />
-        <select className="maju-input" value={filters.type} onChange={(e) => setFilters({ ...filters, type: e.target.value })}><option value="">유형 전체</option><option value="sale">매출</option><option value="purchase">매입</option><option value="sale_return">매출 반품</option><option value="purchase_return">매입 반품</option></select>
-        <select className="maju-input" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}><option value="">상태 전체</option><option value="draft">작성중</option><option value="confirmed">확정</option><option value="cancelled">취소</option></select>
-        <select aria-label="거래처 필터" className="maju-input" value={filters.partnerId} onChange={(e) => setFilters({ ...filters, partnerId: e.target.value })}><option value="">거래처 전체</option><optgroup label="매출처">{options.customers.map((partner) => <option key={`customer-${partner.id}`} value={partner.id}>{partner.name}</option>)}</optgroup><optgroup label="매입처">{options.suppliers.map((partner) => <option key={`supplier-${partner.id}`} value={partner.id}>{partner.name}</option>)}</optgroup></select>
-        <div className="flex items-center gap-2">{cancellationEnabled ? <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input checked={includeCancelled} onChange={(event) => setIncludeCancelled(event.target.checked)} type="checkbox" /> 삭제한 전표 보기</label> : null}<button className="maju-button-secondary" onClick={() => void load()}><Search className="h-4 w-4" /> 조회</button></div>
-      </div>
+      <div className="flex gap-2 sm:hidden"><Button className="flex-1" onClick={() => setFiltersOpen(true)} type="button"><SlidersHorizontal aria-hidden="true" className="h-4 w-4" />조회 조건{activeFilterCount ? ` ${activeFilterCount}` : ""}</Button><Button onClick={() => void load()} type="button"><Search aria-hidden="true" className="h-4 w-4" />조회</Button></div>
+      <div className="hidden gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid md:grid-cols-6">{filterFields()}</div>
+      {filtersOpen ? <Dialog fullScreenOnMobile onClose={() => setFiltersOpen(false)} title="조회 조건"><div className="mt-6 grid gap-3">{filterFields(true)}<div className="grid grid-cols-2 gap-2"><Button onClick={resetFilters} type="button">초기화</Button><Button onClick={() => { setFiltersOpen(false); void load(); }} type="button">결과 보기</Button></div></div></Dialog> : null}
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         {cancellationEnabled && selected.size ? <div className="flex flex-wrap items-center gap-2 border-b border-teal-300 bg-teal-50 px-3 py-2 text-sm"><b>선택 {selected.size}건</b><button className="maju-button-secondary h-8 text-xs text-rose-700" disabled={busy} onClick={() => void removeDocuments(Array.from(selected))} type="button">선택 삭제</button><button className="ml-auto text-xs font-bold underline" onClick={() => setSelected(new Set())} type="button">선택 해제</button></div> : null}
         <CommonDataTable columns={columns} emptyMessage="조건에 맞는 전표가 없습니다." filename="전표.csv" phoneCards rowKey={(doc) => doc.id} rows={documents} selectable={cancellationEnabled} selection={cancellationEnabled ? { selected, onChange: setSelected } : undefined} settingsKey="business-documents" />
