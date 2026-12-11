@@ -102,6 +102,7 @@ export function CommonDataTable<Row>({
   rowKey,
   rows,
   categoryKey,
+  compactMobileFilters = false,
   facets,
   majorOrder,
   selection: selectionProp,
@@ -141,6 +142,8 @@ export function CommonDataTable<Row>({
   majorOrder?: readonly string[];
   /** 화면별 선택 필터(예: 매장 등급·카탈로그). 값이 같은 줄끼리 묶는다. */
   facets?: Array<{ key: string; label: string; value: (row: Row) => string | null | undefined }>;
+  /** 휴대폰에서 검색·선택 필터를 한 줄로 유지한다. 거래처처럼 목록 공간을 우선하는 화면만 켠다. */
+  compactMobileFilters?: boolean;
   /** 줄 선택(체크 열 + 머리 전체 선택). 없으면 체크 열 없음. */
   selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void };
   /** CC-38: 1열 선택 상자(기본 켜짐). selection을 주면 그것을 쓰고, 없으면 표가 내부 상태로 선택하며 일괄 도구 띠를 보여 준다. 읽기 전용 표 등 꼭 필요할 때만 끈다. */
@@ -497,15 +500,15 @@ export function CommonDataTable<Row>({
   const totals = displayColumns.map((item) => item.column.total ? sortedRows.reduce((sum, row) => sum + Number(item.column.value(row) || 0), 0) : null);
 
   return <div className="common-data-table relative">
-    {searchColumns.length || categoryKey || facets?.length ? <div className="common-data-table-tools flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white p-3">
-      {searchColumns.length ? <SearchInput aria-label="표 검색" className="w-56" inputProps={{ "data-table-search": "" }} onChange={setQueryInput} placeholder={`검색 (${searchColumns.map((column) => column.label).join("·")})`} size="sm" value={queryInput} /> : null}
+    {searchColumns.length || categoryKey || facets?.length ? <div className={`common-data-table-tools flex items-center gap-2 border-b border-slate-200 bg-white p-3 ${compactMobileFilters ? "flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible" : "flex-wrap"}`} data-compact-mobile-filters={compactMobileFilters || undefined}>
+      {searchColumns.length ? <SearchInput aria-label="표 검색" className={compactMobileFilters ? "w-56 flex-1 max-sm:min-w-40" : "w-56"} inputProps={{ "data-table-search": "" }} onChange={setQueryInput} placeholder={`검색 (${searchColumns.map((column) => column.label).join("·")})`} size="sm" value={queryInput} /> : null}
       {categoryKey ? <div aria-label="대분류" className="flex flex-wrap gap-1.5" role="group">
         <Chip aria-pressed={!major} selected={!major} onClick={() => { setMajor(""); setMinor(""); setPage(1); }} type="button">전체 {rows.length.toLocaleString("ko-KR")}</Chip>
         {majorCounts.map((item) => <Chip aria-pressed={major === item.key} selected={major === item.key} key={item.key} onClick={() => { setMajor(item.key); setMinor(""); setPage(1); }} type="button">{item.key} {item.count.toLocaleString("ko-KR")}</Chip>)}
       </div> : null}
       {categoryKey && major && minorCounts.length > 1 ? <select aria-label="중분류" className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" onChange={(event) => { setMinor(event.target.value); setPage(1); }} value={minor}><option value="">중분류 전체</option>{minorCounts.map((item) => <option key={item.key} value={item.key}>{item.key} ({item.count})</option>)}</select> : null}
       {(facets ?? []).map((facet) => <select aria-label={facet.label} className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" key={facet.key} onChange={(event) => { setFacetSel({ ...facetSel, [facet.key]: event.target.value }); setPage(1); }} value={facetSel[facet.key] ?? ""}><option value="">{facet.label} 전체</option>{countByKey(rows.map((row) => facet.value(row) || "없음")).map((item) => <option key={item.key} value={item.key}>{item.key} ({item.count})</option>)}</select>)}
-      {filtering ? <span className="text-xs font-bold text-slate-500">검색 결과 {sortedRows.length.toLocaleString("ko-KR")} / 전체 {rows.length.toLocaleString("ko-KR")}</span> : null}
+      {filtering ? <span className="shrink-0 text-xs font-bold text-slate-500"><span className={compactMobileFilters ? "sr-only sm:not-sr-only" : ""}>검색 결과 </span>{sortedRows.length.toLocaleString("ko-KR")} / <span className={compactMobileFilters ? "sr-only sm:not-sr-only" : ""}>전체 </span>{rows.length.toLocaleString("ko-KR")}</span> : null}
     </div> : null}
     <div className="common-data-table-tools relative flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 p-3">
       <label className="flex items-center gap-2 text-xs font-bold text-slate-600">보기 <select className="rounded-md border border-slate-200 bg-white px-2 py-1" value={pageSize} onChange={(event) => { const size = Number(event.target.value); setPageSize(size); setPage(1); try { localStorage.setItem(`${storageKey}:size`, JSON.stringify(size)); } catch { /* private browsing */ } }}>{pageSizes.map((size) => <option key={size} value={size}>{size === PAGE_SIZE_ALL ? "전체" : `${size}개`}</option>)}</select>{autoHidden.length ? <span className="ml-2 font-medium text-slate-500">열 {autoHidden.length}개 숨김 · <Button size="inline" variant="link" onClick={() => setEditorOpen(true)} type="button">숨긴 항목 설정</Button></span> : null}</label>
