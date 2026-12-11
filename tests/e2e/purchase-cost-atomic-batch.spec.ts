@@ -209,9 +209,12 @@ test("반품 행만으로 빈 상품 저장 요청을 보내지 않고 원본 �
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nRETURN-1,반품 합성 상품,1kg,봉,합성 매입처,2026-11-07,150,-48,0\n");
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
-  await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장" }).click();
-
-  await expect(page.getByRole("alert").filter({ hasText: "반품 행만으로 새 상품을 만들지 않습니다" })).toBeVisible();
+  const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
+  const blockers = review.locator('section[aria-label="저장 차단 오류 행"]');
+  await expect(blockers).toContainText("거래 저장 차단 오류 1행 · 바로 저장 가능 0행");
+  await expect(blockers).toContainText("원본 2행 · 반품 합성 상품 · 미연결 반품");
+  await expect(blockers.getByRole("button", { name: "저장 가능한 정상 행 없음" })).toBeDisabled();
+  await expect(review.getByRole("button", { name: "확인한 날짜로 저장" })).toBeDisabled();
   await expect(page.getByLabel("1행 품목", { exact: true })).toHaveValue("반품 합성 상품");
   expect(registration.imports).toBe(0);
 });
@@ -226,19 +229,29 @@ test("미연결 반품을 보류하고 정상 행을 저장한 뒤 기존 상품
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
   const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
-  await review.getByRole("button", { name: "이 행 보류하고 나머지 저장", exact: true }).click();
+  const blockers = review.locator('section[aria-label="저장 차단 오류 행"]');
+  await expect(blockers).toContainText("거래 저장 차단 오류 1행 · 바로 저장 가능 1행 · 보류 0행");
+  await expect(blockers).toContainText("원본 3행 · 미연결 반품 · 미연결 반품 · 기존 상품 연결 필요");
+  await expect(review.getByRole("button", { name: "확인한 날짜로 저장", exact: true })).toBeDisabled();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    blockers.getByRole("button", { name: "미저장 행만 내려받기", exact: true }).click()
+  ]);
+  expect(download.suggestedFilename()).toContain("매입가_미저장행_");
+  await blockers.getByRole("button", { name: "오류 1행 보류하고 정상 1행 저장", exact: true }).click();
+  await expect(blockers.getByRole("button", { name: "오류 행 보류 취소", exact: true })).toBeVisible();
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
 
   await expect.poll(() => dateWrites.length).toBe(1);
   expect(dateWrites[0].rows.map(row => row.selectedSourceRowNumber)).toEqual([2]);
   expect(registration).toEqual({ imports: 1, standards: 1 });
-  await expect(page.getByRole("status").filter({ hasText: "미연결 반품 1행은 기록·가격에 반영하지 않고" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "오류 1행은 기록·가격에 반영하지 않고" })).toBeVisible();
   const deferredName = page.locator('[data-unmatched-row-id="3"] input[data-unmatched-name]');
   await expect(deferredName).toHaveValue("미연결 반품");
 
   await page.getByRole("button", { name: /^③ 저장/ }).click();
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "보류한 반품 행만 남았습니다" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "보류한 오류 행만 남았습니다" })).toBeVisible();
   expect(dateWrites).toHaveLength(1);
 
   await deferredName.fill("합성 상품");
