@@ -772,14 +772,17 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const matched = matchByAlias(aliasKey(line.rawName, line.spec, unit), line.supplier, products)
         || matchCostImportRow(edited, products)
         || matchCostImportRow({ ...edited, supplier: "" }, unique);
-      const identityChanged = matched?.id !== line.productId;
+      const identityChanged = Boolean(line.productId) && matched?.id !== line.productId;
       if (identityChanged) blocked.add(line.rowNumber); else blocked.delete(line.rowNumber);
       return { ...edited, productId: matched?.id, supplierProductId: matched?.supplierProductId };
     });
     setImportedLines(next);
-    setUnmatched((current) => current.map((row) => (
-      targets.has(Number(row.rowId)) ? { ...row, unit } : row
-    )));
+    const linkedRows = new Set(next.flatMap((line) => line.productId ? [line.rowNumber] : []));
+    setUnmatched((current) => current.flatMap((row) => {
+      const rowNumber = Number(row.rowId);
+      if (!targets.has(rowNumber)) return [row];
+      return linkedRows.has(rowNumber) ? [] : [{ ...row, unit }];
+    }));
     setUnitRelinkBlockedRows(Array.from(blocked));
     if (!checklistV2) setConflictChoices({});
     setSaveReview(false);
