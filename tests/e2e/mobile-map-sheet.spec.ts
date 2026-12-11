@@ -58,3 +58,14 @@ test("M2 모바일 지도는 다른 탭에서 돌아와도 검색어와 방문 �
   await expect(page.getByRole("button", { name: /테스트 매장 01/ })).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("maju:mobile-map:explorer:v1") || "null"))).toEqual({ query: "테스트 매장 02", view: "visit" });
 });
+
+test("M3 모바일 코스는 정류장 이름으로 이동 버튼을 읽고 끝 행을 비활성화한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.goto("/mobile/today?fixture=r22");
+  await page.getByRole("button", { name: "전체 코스 보기 · 순서 변경" }).click();
+
+  await expect(page.getByRole("button", { name: "테스트 거래처 01 위로 이동" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "테스트 거래처 01 아래로 이동" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "테스트 거래처 01 길게 눌러 순서 이동" })).toBeEnabled();
+});
