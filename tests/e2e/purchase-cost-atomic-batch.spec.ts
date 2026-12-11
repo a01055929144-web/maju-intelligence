@@ -3,6 +3,7 @@ import { summarizePurchaseHistory, type PurchaseHistoryRow } from "../../domains
 import type { PurchaseDateRow } from "../../domains/pricing/purchase-cost-date";
 import * as XLSX from "xlsx";
 import { buildPurchaseTemplateCsv } from "../../application/pricing/purchase-template";
+import { readFile } from "node:fs/promises";
 
 for (const width of [1280, 390]) test(`atomic purchase cost save and restore remain available after reload at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 });
@@ -62,7 +63,7 @@ for (const width of [1280, 390]) test(`atomic purchase cost save and restore rem
 
 
 // Date UI contracts use only synthetic catalog/receipt/batch responses, never an operating DB.
-async function purchaseUpload(page: Page, options: { count?: number; currentDate?: string; supported?: boolean; multipleSuppliers?: boolean; linkedSupplierConflict?: boolean; newProducts?: boolean; failFirstSave?: boolean; failFirstLink?: boolean; unresolvedMapping?: boolean; undatedCurrent?: boolean; loseFirstResponse?: boolean; failFirstSaveThenReload?: boolean; newerLatestBatch?: boolean; mixed?: boolean; historyOnlyDefault?: boolean; blankUnit?: boolean } = {}) {
+async function purchaseUpload(page: Page, options: { recovery?: boolean; count?: number; currentDate?: string; supported?: boolean; multipleSuppliers?: boolean; linkedSupplierConflict?: boolean; newProducts?: boolean; failFirstSave?: boolean; failFirstLink?: boolean; unresolvedMapping?: boolean; undatedCurrent?: boolean; loseFirstResponse?: boolean; failFirstSaveThenReload?: boolean; newerLatestBatch?: boolean; mixed?: boolean; historyOnlyDefault?: boolean; blankUnit?: boolean } = {}) {
   const companyId = "00000000-0000-4000-8000-000000000001";
   const products = Array.from({ length: options.mixed ? 5 : options.linkedSupplierConflict ? 2 : options.count || 1 }, (_, index) => ({ id: `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
     code: options.linkedSupplierConflict ? `ERP-${index ? "B" : "A"}` : `ERP-${index + 1}`, name: options.linkedSupplierConflict ? "합성 상품" : index ? `합성 상품 ${index + 1}` : "합성 상품", spec: options.mixed ? ["1kg", "500g", "2kg", "1kg", "750ml"][index] : "1kg", unit: options.blankUnit ? "" : options.mixed ? ["봉", "EA", "BOX", "봉", "병"][index] : "봉", cost: 100, priceDate: options.undatedCurrent ? undefined : options.currentDate || "2026-11-05" })).flatMap(product => options.multipleSuppliers ? [
@@ -79,6 +80,8 @@ async function purchaseUpload(page: Page, options: { count?: number; currentDate
   const receipts: Array<{ lines: Array<{ rawCost: number; purchaseDate: string; rowNumber: number }> }> = [];
   let linkAttempts = 0;
   let linkSaved = false;
+  const recoveryId = "70000000-0000-4000-8000-000000000001";
+  let recoveryRows: Array<Record<string, unknown>> = [];
   await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } });
   await page.route("**/api/price-sheets/costs*", route => {
     if (route.request().method() === "POST") {
@@ -95,7 +98,13 @@ async function purchaseUpload(page: Page, options: { count?: number; currentDate
   await page.route("**/api/price-sheets/costs/date-batches*", route => {
     if (options.supported === false) return route.fulfill({ status: 404, json: {} });
     if (route.request().method() === "POST") {
-      const body = route.request().postDataJSON(); dateWrites.push(body);
+      const body = route.request().postDataJSON();
+      if (body.action === "save-recovery") {
+        recoveryRows = body.recoveryRows.map((row: Record<string, unknown>) => ({ ...row, id: recoveryId, status: "pending", createdAt: "2026-12-11T00:00:00Z" }));
+        return route.fulfill({ json: { rows: recoveryRows } });
+      }
+      if (body.action === "resolve-recovery") { recoveryRows = []; return route.fulfill({ json: { resolved: 1 } }); }
+      dateWrites.push(body);
       if ((options.failFirstSave || options.failFirstSaveThenReload) && dateWrites.length === 1) return route.fulfill({ status: 409, json: { message: "합성 원자 저장 실패" } });
       const groups = new Map<string, PurchaseDateRow[]>();
       for (const row of (body.rows || []) as PurchaseDateRow[]) { const group = groups.get(row.productId) || []; group.push(row); groups.set(row.productId, group); }
@@ -104,7 +113,7 @@ async function purchaseUpload(page: Page, options: { count?: number; currentDate
         const chosen = group.find(row => row.priceDate === latest && row.priceSelected);
         return !chosen || (options.currentDate && latest < options.currentDate) || (options.undatedCurrent && !chosen.replaceUndatedCurrent);
       }).length;
-      if (options.mixed || options.blankUnit || options.newProducts) {
+      if (options.mixed || options.blankUnit || options.newProducts || options.recovery) {
         if (body.action === "save") {
           beforePrices = structuredClone(products);
           for (const [id, group] of Array.from(groups)) {
@@ -124,7 +133,9 @@ async function purchaseUpload(page: Page, options: { count?: number; currentDate
       if (options.loseFirstResponse && dateWrites.length === 1) return route.abort("failed");
       return route.fulfill({ json: { batchId: body.batchId, status: dateBatch.status, recalcRunId: null, rowCount: dateBatch.rowCount, historyOnlyProductCount } });
     }
-    if (new URL(route.request().url()).searchParams.has("batchId")) return route.fulfill({ json: { enabled: true, batch: dateBatch } });
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("recovery") === "pending") return route.fulfill({ json: { enabled: options.recovery === true, rows: recoveryRows } });
+    if (params.has("batchId")) return route.fulfill({ json: { enabled: true, batch: dateBatch } });
     return route.fulfill({ json: { enabled: true, historyOnlyDefaultEnabled: options.historyOnlyDefault === true, maxRows: 5000, latestBatch: options.newerLatestBatch && dateBatch ? { ...dateBatch, id: "50000000-0000-4000-8000-000000000099", rowCount: 99 } : dateBatch, undatedPrices: options.undatedCurrent ? [{ productId: products[0].id, cost: 100 }] : [] } });
   });
   await page.route(/\/api\/price-sheets(?:\?|$)/, route => {
@@ -133,7 +144,7 @@ async function purchaseUpload(page: Page, options: { count?: number; currentDate
   });
   await page.route("**/api/price-sheets/receipts*", route => {
     if (route.request().method() === "POST") receipts.push(route.request().postDataJSON());
-    if ((options.mixed || options.blankUnit || options.newProducts) && route.request().method() === "GET") {
+    if ((options.mixed || options.blankUnit || options.newProducts || options.recovery) && route.request().method() === "GET") {
       const params = new URL(route.request().url()).searchParams;
       const rows = params.has("productId") ? historyRows.filter(row => row.product_catalog_id === params.get("productId")) : historyRows;
       return route.fulfill({ json: params.has("summary") ? { summary: summarizePurchaseHistory(rows), canCorrect: true } : { rows, hasMore: false, canCorrect: true } });
@@ -167,7 +178,8 @@ async function purchaseUpload(page: Page, options: { count?: number; currentDate
   });
   await page.goto(`/revenue/pricing?companyId=${companyId}`);
   await expect(page.getByRole("button", { name: "① 엑셀 올리기", exact: true })).toBeVisible();
-  return { writes, receipts, dateWrites, registration, catalogImports, pricingCommands };
+  return { writes, receipts, dateWrites, registration, catalogImports, pricingCommands,
+    savedHistory: () => historyRows, registeredSuppliers: () => new Set(catalogImports.map(item => item.supplierName)).size };
 }
 async function saveReviewButton(page: Page, count: number) {
   await expect(page.locator("#purchase-save-counts")).toContainText(`저장 ${count}건`);
@@ -209,9 +221,12 @@ test("반품 행만으로 빈 상품 저장 요청을 보내지 않고 원본 �
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nRETURN-1,반품 합성 상품,1kg,봉,합성 매입처,2026-11-07,150,-48,0\n");
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
-  await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장" }).click();
-
-  await expect(page.getByRole("alert").filter({ hasText: "반품 행만으로 새 상품을 만들지 않습니다" })).toBeVisible();
+  const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
+  const blockers = review.locator('section[aria-label="저장 차단 오류 행"]');
+  await expect(blockers).toContainText("거래 저장 차단 오류 1행 · 바로 저장 가능 0행");
+  await expect(blockers).toContainText("원본 2행 · 반품 합성 상품 · 미연결 반품");
+  await expect(blockers.getByRole("button", { name: "저장 가능한 정상 행 없음" })).toBeDisabled();
+  await expect(review.getByRole("button", { name: "확인한 날짜로 저장" })).toBeDisabled();
   await expect(page.getByLabel("1행 품목", { exact: true })).toHaveValue("반품 합성 상품");
   expect(registration.imports).toBe(0);
 });
@@ -226,19 +241,29 @@ test("미연결 반품을 보류하고 정상 행을 저장한 뒤 기존 상품
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
   const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
-  await review.getByRole("button", { name: "이 행 보류하고 나머지 저장", exact: true }).click();
+  const blockers = review.locator('section[aria-label="저장 차단 오류 행"]');
+  await expect(blockers).toContainText("거래 저장 차단 오류 1행 · 바로 저장 가능 1행 · 보류 0행");
+  await expect(blockers).toContainText("원본 3행 · 미연결 반품 · 미연결 반품 · 기존 상품 연결 필요");
+  await expect(review.getByRole("button", { name: "확인한 날짜로 저장", exact: true })).toBeDisabled();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    blockers.getByRole("button", { name: "미저장 행만 내려받기", exact: true }).click()
+  ]);
+  expect(download.suggestedFilename()).toContain("매입가_미저장행_");
+  await blockers.getByRole("button", { name: "오류 1행 보류하고 정상 1행 저장", exact: true }).click();
+  await expect(blockers.getByRole("button", { name: "오류 행 보류 취소", exact: true })).toBeVisible();
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
 
   await expect.poll(() => dateWrites.length).toBe(1);
   expect(dateWrites[0].rows.map(row => row.selectedSourceRowNumber)).toEqual([2]);
   expect(registration).toEqual({ imports: 1, standards: 1 });
-  await expect(page.getByRole("status").filter({ hasText: "미연결 반품 1행은 기록·가격에 반영하지 않고" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "오류 1행은 기록·가격에 반영하지 않고" })).toBeVisible();
   const deferredName = page.locator('[data-unmatched-row-id="3"] input[data-unmatched-name]');
   await expect(deferredName).toHaveValue("미연결 반품");
 
   await page.getByRole("button", { name: /^③ 저장/ }).click();
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "보류한 반품 행만 남았습니다" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "보류한 오류 행만 남았습니다" })).toBeVisible();
   expect(dateWrites).toHaveLength(1);
 
   await deferredName.fill("합성 상품");
@@ -250,6 +275,43 @@ test("미연결 반품을 보류하고 정상 행을 저장한 뒤 기존 상품
   expect(dateWrites[1].rows[0]).toMatchObject({ selectedSourceRowNumber: 3, priceSelected: false, priceHeld: true, rawValues: expect.arrayContaining(["미연결 반품", "-48"]) });
   expect(dateWrites[1].rows[0]).toHaveProperty("quantity", -48);
   expect(registration).toEqual({ imports: 1, standards: 1 });
+});
+
+test("미저장 반품을 새로고침 뒤 내려받아 수정 행만 저장하고 해결한다", async ({ page }) => {
+  const { dateWrites, registration, registeredSuppliers, savedHistory } = await purchaseUpload(page, { recovery: true });
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nRETURN-1,미연결 반품,1kg,봉,,2026-11-07,150,-48,0\n");
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("button", { name: /^③ 저장/ }).click();
+  await page.getByRole("button", { name: "오류 행 복구 이력에 보관", exact: true }).click();
+
+  await page.reload();
+  const recovery = page.getByRole("region", { name: "미저장 행 복구", exact: true });
+  await expect(recovery).toContainText("원본 2행");
+  const [download] = await Promise.all([page.waitForEvent("download"), recovery.getByRole("button", { name: "미저장 행만 내려받기" }).click()]);
+  const saved = await readFile(await download.path(), "utf8");
+  const corrected = saved.replaceAll("미연결 반품", "합성 상품");
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "미저장행-수정.csv", mimeType: "text/csv", buffer: Buffer.from(corrected) });
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("button", { name: /^③ 저장/ }).click();
+  await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+
+  await expect.poll(() => dateWrites.length).toBe(1);
+  expect(dateWrites[0].rows).toMatchObject([{ recoveryId: "70000000-0000-4000-8000-000000000001", quantity: -48 }]);
+  expect(registration).toEqual({ imports: 0, standards: 0 });
+  expect(registeredSuppliers()).toBe(0);
+  expect(savedHistory()).toHaveLength(1);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "미저장 행 복구", exact: true })).toHaveCount(0);
+
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "미저장행-수정.csv", mimeType: "text/csv", buffer: Buffer.from(corrected) });
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("button", { name: /^③ 저장/ }).click();
+  await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  await expect.poll(() => dateWrites.length).toBe(2);
+  expect(registration).toEqual({ imports: 0, standards: 0 });
+  expect(registeredSuppliers()).toBe(0);
+  expect(savedHistory()).toHaveLength(1);
+  expect(new Set(savedHistory().map(row => `${row.product_catalog_id}|${row.receipt_date}|${row.line_key}`)).size).toBe(1);
 });
 
 async function confirmPurchasePriceJumps(page: Page) {
@@ -676,6 +738,7 @@ for (const width of [1280, 390]) test(`new-product mapping survives failed v2 sa
   expect(dateWrites[0].rows.every(row => row.supplierProductId === "40000000-0000-4000-8000-000000000001")).toBe(true);
   expect(dateWrites[0].rows).toHaveLength(3);
   expect(new Set(dateWrites[0].rows.map(row => row.selectedSourceRowNumber)).size).toBe(3);
+  expect(dateWrites[0].rows.map(row => [row.unit, row.rawValues[3]])).toEqual([["봉", "봉"], ["봉", "봉"], ["봉", "봉"]]);
   expect(dateWrites[0].rows[2]).toMatchObject({ quantity: -48, priceSelected: false, priceHeld: true, rawValues: expect.arrayContaining(["합성 상품 원본", "-48"]) });
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(2);
@@ -683,6 +746,43 @@ for (const width of [1280, 390]) test(`new-product mapping survives failed v2 sa
   expect(registration).toEqual({ imports: 1, standards: 1 });
   expect(writes).toHaveLength(0); expect(receipts).toHaveLength(0);
   await expect(page.getByRole("status").filter({ hasText: "반품 1행은 수량·금액을 포함한 이력으로 보존" })).toContainText("원본 거래 3행 저장과");
+});
+
+test("390px maps a registered BOX product back to its corrected EA receipt and keeps existing products", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const { dateWrites, registration, catalogImports } = await purchaseUpload(page, { mixed: true, failFirstSave: true });
+  await selectPurchaseCsv(page, [
+    "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세",
+    "ERP-5,합성 상품 5,750ml,,합성 매입처,2026-11-06,120,1,12",
+    "ERP-5,합성 상품 5,750ml,BOX,합성 매입처,2026-11-07,120,1,12",
+    "ERP-1,합성 상품,1kg,봉,합성 매입처,2026-11-07,110,1,11",
+  ].join("\n"));
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("button", { name: /^새 상품\/확인 필요 \d+개 검토$/ }).click();
+  await page.getByRole("button", { name: "새 상품 맞음", exact: true }).click();
+  const openReview = page.getByRole("button", { name: "③ 저장 전 확인", exact: true });
+  await expect(openReview).toBeEnabled();
+  await openReview.click();
+  const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
+  await review.getByRole("combobox", { name: "저장 전 일괄 입력할 단위" }).fill("EA");
+  await review.getByRole("button", { name: "빈 단위 모두 넣기", exact: true }).click();
+  await confirmPurchasePriceJumps(page);
+  const save = review.getByRole("button", { name: "확인한 날짜로 저장", exact: true });
+  await save.click();
+  await expect(page.getByRole("alert").filter({ hasText: "합성 원자 저장 실패" })).toBeVisible();
+  expect(registration).toEqual({ imports: 1, standards: 1 });
+  expect(catalogImports).toEqual([{ supplierName: "합성 매입처", products: [expect.objectContaining({ productCode: "ERP-5", rawUnit: "BOX" })] }]);
+  expect(dateWrites).toHaveLength(1);
+  const rows = [...dateWrites[0].rows].sort((a, b) => a.selectedSourceRowNumber - b.selectedSourceRowNumber);
+  expect(rows.map(row => [row.selectedSourceRowNumber, row.erpCode, row.productId, row.unit, row.rawValues[3]])).toEqual([
+    [2, "ERP-5", "20000000-0000-4000-8000-000000000005", "EA", ""],
+    [3, "ERP-5", "20000000-0000-4000-8000-000000000005", "BOX", "BOX"],
+    [4, "ERP-1", "20000000-0000-4000-8000-000000000001", "봉", "봉"],
+  ]);
+  await save.click();
+  await expect(page.getByRole("status").filter({ hasText: "원본 거래 3행 저장과" })).toBeVisible();
+  expect(dateWrites).toEqual([dateWrites[0], dateWrites[0]]);
+  expect(registration).toEqual({ imports: 1, standards: 1 });
 });
 
 test("unresolved catalog mapping reports source rows and never guesses an ID", async ({ page }) => {
@@ -708,12 +808,11 @@ test("blank product mapping points to the source row and retries after editing",
   await review.getByRole("button", { name: "원본 2행 연결 입력", exact: true }).click();
   const input = page.locator('[data-unmatched-row-id="2"] input[data-unmatched-name]');
   await input.fill("");
-  await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
-  const alert = page.getByRole("alert").filter({ hasText: "상품 연결 입력이 필요한 원본 행" }).first();
-  await expect(alert).toContainText("상품 연결 입력이 필요한 원본 행: 2");
-  await expect(alert).not.toContainText("5,000");
+  await expect(review.getByRole("status", { name: "저장 차단 오류 행", exact: true })).toContainText("원본 2행 · 합성 상품 · 오류 열 품목 · 품목 입력 필요");
+  await expect(review.getByRole("button", { name: "확인한 날짜로 저장", exact: true })).toBeDisabled();
   expect(dateWrites).toHaveLength(0);
   await input.fill("합성 상품 수정");
+  await expect(review.getByRole("status", { name: "저장 차단 오류 행", exact: true })).toHaveCount(0);
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(1);
 });
