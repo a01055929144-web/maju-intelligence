@@ -198,6 +198,7 @@ for (const width of [1440, 390]) for (const kind of ["sheet", "quote"] as const)
     await page.screenshot({ path: info.outputPath(`${kind}-spec-${width}.png`), fullPage: true });
     if (width === 1440) await page.pdf({ path: info.outputPath(`${kind}-spec-a4.pdf`), format: "A4", printBackground: true });
     await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+    await page.getByText("이전 버전 (1)", { exact: true }).click();
     await page.getByRole("button", { name: /버전 1 미리보기/ }).click();
     expect((await page.getByRole("dialog", { name: "미리보기", exact: true }).locator(".pricing-paper").allTextContents()).join("")).not.toContain("18L");
     const oldPreview = page.getByRole("dialog", { name: "미리보기", exact: true });
