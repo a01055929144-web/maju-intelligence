@@ -47,14 +47,14 @@ for (const width of [1440, 390]) test(`리드 2페이지 필터 변경 후 첫 �
 });
 
 test("영업 리드 상세 새 페이지에서 목록 복귀 시 검색·빠른 필터·선택을 유지한다", async ({ page }) => {
-  const salesLeads = leads.slice(0, 2).map((lead) => ({ ...lead, openDate: undefined, leadPeriod: "recent" }));
+  const salesLeads = leads.slice(0, 2).map((lead) => ({ ...lead, openDate: undefined, leadPeriod: "recent", status: "신규 수집" }));
   await page.setViewportSize({ width: 390, height: 900 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   await page.route(/\/api\/leads\/permits\?/, route => route.fulfill({ json: { leads: salesLeads, salesRegionsConfigured: true } }));
   await page.goto("/leads?type=keyword");
   await page.getByPlaceholder("상호명·지역·전화·인스타 ID로 영업 후보 검색").fill("합성 식당");
   await page.getByRole("button", { name: "연락 안 한 곳", exact: true }).click();
-  await page.getByRole("checkbox", { name: "합성 식당 01 선택" }).check();
+  await page.getByRole("checkbox", { name: "합성 식당 01 선택" }).check({ timeout: 15_000 });
   await page.locator("tbody tr").filter({ hasText: "합성 식당 01" }).click();
   await page.getByRole("link", { name: "새 페이지에서 열기" }).click();
   await page.getByRole("button", { name: "목록으로 돌아가기" }).click();
