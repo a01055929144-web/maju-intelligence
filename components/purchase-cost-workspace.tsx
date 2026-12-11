@@ -43,7 +43,7 @@ import { recoveryCsv, type PurchaseImportRecoveryRow } from "@/domains/pricing/p
 // 11/4: 단가 원값(rawCost)과 부가세 포함 여부를 같이 들고, 저장 매입가(cost)는 항상 부가세 별도 기준입니다.
 // rawName·fileSpec·fileUnit 은 엑셀 원문 그대로(원문 연결용), name·spec·unit 은 고친 값(상품관리에 저장).
 type DatedProduct = CostProduct & { priceDate?: string };
-type NewRow = CostImportRow & { purchaseDate?: string; rowId: string; quantity?: number; rawCost?: number; taxType?: "taxable" | "exempt"; vatIncluded?: boolean; rawName: string; fileSpec: string; fileUnit: string; notDuplicate?: boolean };
+type NewRow = CostImportRow & { purchaseDate?: string; rowId: string; quantity?: number; rawCost?: number; taxType?: "taxable" | "exempt"; vatIncluded?: boolean; rawName: string; fileSpec: string; fileUnit: string; catalogUnitEdit?: string; notDuplicate?: boolean };
 /** 신규 상품은 단위와 과세 구분을 확정해야 합니다. 규격은 비워도 됩니다. */
 const missingFields = (row: NewRow) => [!row.unit.trim() ? "단위" : "", !row.name.trim() ? "품목" : "", !row.taxType ? "과세 구분" : ""].filter(Boolean);
 type LinkInput = { productId: string; rawName: string; spec: string; unit: string; cost: number; supplierName: string };
@@ -670,7 +670,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
 
   /** 새 상품을 상품관리(전체 상품)에 등록합니다. 매입처가 없으면 입력값 → 없으면 '기본 매입처'. */
   async function createNewProducts(
-    rows: (NewRow & { sourceRowNumbers?: number[] })[],
+    rows: (NewRow & { sourceRowNumbers?: number[]; transactionUnit?: string })[],
     onMapped?: (rowNumbers: readonly number[], productId: string, supplierProductId: string) => void,
   ) {
     let createdCount = 0, categorySuggestedCount = 0;
@@ -686,13 +686,13 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       // Registration units are independent of the original and corrected receipt units.
       const registrationUnits = onMapped ? catalogRegistrationUnits(items.map((item) => ({
           code: item.code,
-          correctedUnit: item.unit,
+          correctedUnit: item.transactionUnit ?? item.unit,
           originalUnit: item.fileUnit,
           rawName: item.rawName,
           spec: item.fileSpec,
         }))) : [];
       const raw = items.map((row, index) => {
-        const unit = registrationUnits[index] ?? row.unit;
+        const unit = row.catalogUnitEdit?.trim() || (registrationUnits[index] ?? row.unit);
         const tax = catalogTaxEvidence(row.taxType!);
         return { 상품명: row.name, 규격: row.spec,
           단위: unit, 매입가: row.cost, 기본코드: row.code, 일자: row.purchaseDate, 수량: row.quantity ?? "",
@@ -768,7 +768,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   function applyBulkUnit(target: "picked" | "empty") {
     const unit = bulkUnit.trim().toLocaleUpperCase("en-US");
     if (!unit) { setError("넣을 단위를 입력해 주세요."); return; }
-    setUnmatched((current) => current.map((row, index) => (target === "picked" ? rowPick.includes(index) : !row.unit.trim()) ? { ...row, unit } : row));
+    setUnmatched((current) => current.map((row, index) => (target === "picked" ? rowPick.includes(index) : !row.unit.trim()) ? { ...row, unit, catalogUnitEdit: unit } : row));
     setRowPick([]);
   }
 
@@ -796,7 +796,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const knownSourceUnit = importedLines.find((line) => !targets.has(line.rowNumber) && line.unit.trim()
         && (row.code ? line.code === row.code : line.rawName === row.rawName && line.spec === row.fileSpec)
         && line.supplier === row.supplier)?.unit;
-      return [{ ...row, unit: knownSourceUnit || unit }];
+      return [{ ...row, unit: row.catalogUnitEdit ?? (knownSourceUnit || unit) }];
     }));
     setUnitRelinkBlockedRows(Array.from(blocked));
     if (!checklistV2) setConflictChoices({});
@@ -896,7 +896,9 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   }
 
   function updateNewRow(index: number, patch: Partial<NewRow>) {
-    setUnmatched((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)));
+    setUnmatched((current) => current.map((row, rowIndex) => rowIndex === index
+      ? { ...row, ...patch, catalogUnitEdit: patch.unit ?? row.catalogUnitEdit }
+      : row));
   }
 
   /** 11/4: 표에서 품목·규격·단위·과세를 바로 고칩니다(상품관리와 같은 원장). */
@@ -948,7 +950,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       // Registration is a separate stage. Publish each confirmed mapping immediately so retries
       // never infer catalog IDs from names or recreate successfully registered products.
       if (mappedLines.some(line => !line.productId)) {
-        const pendingBySource = new Map<string, NewRow & { sourceRowNumbers: number[] }>();
+        const pendingBySource = new Map<string, NewRow & { sourceRowNumbers: number[]; transactionUnit: string }>();
         for (const line of mappedLines.filter(line => !line.productId).sort((a, b) => (a.purchaseDate || "").localeCompare(b.purchaseDate || ""))) {
           const editedRow = unmatched.find(row => (row.code ? row.code === line.code
             : row.rawName === line.rawName && row.fileSpec === line.spec) && row.supplier === line.supplier);
@@ -960,6 +962,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
             rowId: String(line.rowNumber),
             fileSpec: editedRow?.fileSpec ?? line.spec,
             fileUnit: line.sourceUnit ?? line.unit,
+            transactionUnit: line.unit,
             sourceRowNumbers,
           });
         }

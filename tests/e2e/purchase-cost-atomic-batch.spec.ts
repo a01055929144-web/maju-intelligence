@@ -738,6 +738,7 @@ for (const width of [1280, 390]) test(`new-product mapping survives failed v2 sa
   expect(dateWrites[0].rows.every(row => row.supplierProductId === "40000000-0000-4000-8000-000000000001")).toBe(true);
   expect(dateWrites[0].rows).toHaveLength(3);
   expect(new Set(dateWrites[0].rows.map(row => row.selectedSourceRowNumber)).size).toBe(3);
+  expect(dateWrites[0].rows.map(row => [row.unit, row.rawValues[3]])).toEqual([["봉", "봉"], ["봉", "봉"], ["봉", "봉"]]);
   expect(dateWrites[0].rows[2]).toMatchObject({ quantity: -48, priceSelected: false, priceHeld: true, rawValues: expect.arrayContaining(["합성 상품 원본", "-48"]) });
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(2);
