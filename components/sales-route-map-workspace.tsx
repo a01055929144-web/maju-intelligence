@@ -366,6 +366,15 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   // 서버 렌더와 첫 클라이언트 렌더는 같은 기본 탭을 사용하고, 마운트 뒤 URL 딥링크를 반영합니다.
   // history도 정식 탭이므로 ?view=history를 누락하지 않습니다.
   const [activeView, setActiveView] = useState<WorkspaceView>(initialView);
+  useEffect(() => {
+    if (initialView === "leads") return;
+    const restoreViewFromUrl = () => {
+      const view = new URLSearchParams(window.location.search).get("view");
+      setActiveView(view === "customers" || view === "course" || view === "history" ? view : "map");
+    };
+    window.addEventListener("popstate", restoreViewFromUrl);
+    return () => window.removeEventListener("popstate", restoreViewFromUrl);
+  }, [initialView]);
   const [excludeClosedStores, setExcludeClosedStores] = useState(false);
   // 거래 종료(수동 표시) 거래처는 기본으로 목록·지도에서 숨긴다. 필터 "거래 종료 거래처 보기"로 다시 본다.
   const [showTerminatedStores, setShowTerminatedStores] = useState(false);
@@ -1943,6 +1952,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               return (
                 <button
                   aria-current={selected ? "page" : undefined}
+                  aria-label={item.label}
                   className={`flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] transition sm:px-3 ${
                     selected ? "bg-white font-bold text-teal-800 shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900"
                   }`}
