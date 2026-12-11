@@ -289,7 +289,7 @@ test("미저장 반품을 새로고침 뒤 내려받아 수정 행만 저장하�
   await expect(recovery).toContainText("원본 2행");
   const [download] = await Promise.all([page.waitForEvent("download"), recovery.getByRole("button", { name: "미저장 행만 내려받기" }).click()]);
   const saved = await readFile(await download.path(), "utf8");
-  const corrected = saved.replace("미연결 반품", "합성 상품");
+  const corrected = saved.replaceAll("미연결 반품", "합성 상품");
   await page.locator('input[type="file"]').first().setInputFiles({ name: "미저장행-수정.csv", mimeType: "text/csv", buffer: Buffer.from(corrected) });
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
@@ -310,6 +310,7 @@ test("미저장 반품을 새로고침 뒤 내려받아 수정 행만 저장하�
   await expect.poll(() => dateWrites.length).toBe(2);
   expect(registration).toEqual({ imports: 1, standards: 1 });
   expect(registeredSuppliers()).toBe(1);
+  expect(savedHistory()).toHaveLength(1);
   expect(new Set(savedHistory().map(row => `${row.product_catalog_id}|${row.receipt_date}|${row.line_key}`)).size).toBe(1);
 });
 

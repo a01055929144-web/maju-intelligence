@@ -1527,7 +1527,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         <ul className="space-y-1">{blockingImportRows.map(({ row, fields, reasons }) => <li key={row.rowId}>원본 {row.rowId}행 · {row.rawName || row.name || "품목명 없음"}{fields.length ? ` · 오류 열 ${fields.join(" · ")}` : ""} · {reasons.join(" · ")}</li>)}</ul>
         <p>현재 매입가만 보류되는 행은 거래 이력 저장 대상이므로 이 오류 수에 포함하지 않습니다.</p>
         <div className="flex flex-wrap gap-2">
-          <Button className="min-h-[44px]" disabled={busy || !blockingUndeferredRows.length || (!recoveryEnabled && saveableImportCount === 0)} onClick={() => void deferBlockingImportRows()} type="button">{saveableImportCount === 0 ? "오류 행 복구 이력에 보관" : `오류 ${blockingImportRows.length}행 보류하고 정상 ${saveableImportCount}행 저장`}</Button>
+          <Button className="min-h-[44px]" disabled={busy || !blockingUndeferredRows.length || (!recoveryEnabled && saveableImportCount === 0)} onClick={() => void deferBlockingImportRows()} type="button">{saveableImportCount === 0 ? recoveryEnabled ? "오류 행 복구 이력에 보관" : "저장 가능한 정상 행 없음" : `오류 ${blockingImportRows.length}행 보류하고 정상 ${saveableImportCount}행 저장`}</Button>
           <button className="maju-button-secondary min-h-[44px]" onClick={() => openUnmatchedRow(blockingRowNumbers[0])} type="button">첫 오류 행 수정</button>
           {!recoveryEnabled ? <button className="maju-button-secondary min-h-[44px]" onClick={() => downloadDeferredRows(blockingImportRows)} type="button">미저장 행만 내려받기</button> : null}
           {deferredReturnRows.length ? <button className="maju-button-secondary min-h-[44px]" onClick={() => setDeferredReturnRows([])} type="button">오류 행 보류 취소</button> : null}
