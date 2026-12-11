@@ -47,6 +47,11 @@ import {
   tmapWaypointLimit
 } from "./sales-route-map-workspace";
 
+export function resolveCourseSelectedStoreId(selectedId: string, orderedStoreIds: readonly string[]) {
+  if (selectedId && orderedStoreIds.includes(selectedId)) return selectedId;
+  return orderedStoreIds[0] || "";
+}
+
 export function TodayCourseView({
   completedStoreIds,
   dataRegistrationHref,
@@ -103,7 +108,7 @@ export function TodayCourseView({
   // 전체 거래처 목록과 경유 추가/해제가 계산 요약보다 먼저 눈에 들어오게 합니다.
   const [routeRightPanelTab, setRouteRightPanelTab] = useState<"list" | "summary">("list");
   const [routeQuery, setRouteQuery] = useState("");
-  const [routeSelectedStoreId, setRouteSelectedStoreId] = useState("");
+  const [routeSelectedStoreId, setRouteSelectedStoreId] = useState(selectedStoreId);
   const [selectedRouteStoreIds, setSelectedRouteStoreIds] = useState<string[]>([]);
   const [routeOriginMode, setRouteOriginMode] = useState<"company" | "current">("company");
   const [currentLocationOrigin, setCurrentLocationOrigin] = useState("");
@@ -206,7 +211,7 @@ export function TodayCourseView({
       return;
     }
     setSelectedRouteStoreIds(orderedStores.slice(0, tmapWaypointLimit).map((store) => store.id));
-    setRouteSelectedStoreId(orderedStores[0]?.id || "");
+    setRouteSelectedStoreId((current) => resolveCourseSelectedStoreId(current, orderedStores.map((store) => store.id)));
   }, [isVehicleScoped, orderedStoreIds, selectedVehicleId]);
 
   useEffect(() => {
