@@ -116,6 +116,11 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     const review=page.getByRole('region',{name:'저장 전 적용일 확인',exact:true});
     await expect(review).toContainText('매입 이력 3417행');
     await expect(review).toContainText('단위 미기재 1552행');
+    if (!scenario.existing) {
+      await review.getByRole('combobox',{name:'저장 전 일괄 입력할 단위',exact:true}).fill('EA');
+      await review.getByRole('button',{name:'빈 단위 모두 넣기',exact:true}).click();
+      await expect(review.getByRole('status',{name:'저장 차단 오류 행',exact:true})).toHaveCount(0);
+    }
     const priceJumps=page.getByRole('region',{name:'급변 매입가 확인',exact:true});
     while(await priceJumps.getByRole('button',{name:'맞음',exact:true}).count())
       await priceJumps.getByRole('button',{name:'맞음',exact:true}).first().click();
