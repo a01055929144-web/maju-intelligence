@@ -68,7 +68,9 @@ try {
       left join pricing_items pi on pi.company_id=c.company_id and pi.product_id=c.id where c.company_id=$1 order by sp.supplier_code`,[company])).rows;
     console.log(JSON.stringify({...counts,batch,items:products}));
   } else if (action === 'verify-source') {
-    const expected = JSON.parse(readFileSync(0,'utf8'));
+    const verification = JSON.parse(readFileSync(0,'utf8'));
+    const expected = verification.rows;
+    const filledUnit = verification.filledUnit || '';
     const rows = (await db.query(`select source_row_number,receipt_date::text,erp_code,quantity,unit_price,unit_cost_ex_vat,supply_amount,vat_amount,total_amount,raw_values,unit
       from purchase_receipt_lines where company_id=$1 order by source_row_number`,[company])).rows;
     assert.equal(rows.length,3417);
@@ -77,7 +79,7 @@ try {
       assert.equal(row.erp_code,value[0]); assert.equal(Number(row.unit_price),value[5]);
       assert.equal(Number(row.quantity),value[6]); assert.equal(Number(row.supply_amount),value[7]);
       assert.equal(Number(row.vat_amount),value[8]); assert.equal(Number(row.total_amount),value[9]);
-      assert.deepEqual(row.raw_values,value.map(String)); assert.equal(row.unit ?? '',value[3]);
+      assert.deepEqual(row.raw_values,value.map(String)); assert.equal(row.unit ?? '',value[3] || filledUnit);
     });
     console.log(JSON.stringify({verifiedOriginalRows:rows.length,allRawValuesAndAmountsPreserved:true}));
   } else throw new Error('Unsupported isolated test operation');

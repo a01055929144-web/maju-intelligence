@@ -151,7 +151,7 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     expect(saved.products_count).toBe(745); expect(saved.receipts).toBe(3417); expect(saved.batches).toBe(1);
     expect(saved.batch).toMatchObject({id:writes[0].id,status:'completed',row_count:3417,history_only_product_count:expectedHistoryOnly});
     expect(saved.batch!.recalc_run_id).toBeTruthy();
-    expect(JSON.parse(db('verify-source',undefined,file.rows))).toMatchObject({verifiedOriginalRows:3417,allRawValuesAndAmountsPreserved:true});
+    expect(JSON.parse(db('verify-source',undefined,{rows:file.rows,filledUnit:scenario.existing?'':'EA'}))).toMatchObject({verifiedOriginalRows:3417,allRawValuesAndAmountsPreserved:true});
     expect(saved.items).toHaveLength(745);
     expect(new Set(saved.items.map(item=>item.code)).size).toBe(745);
     for(let i=0;i<745;i++) {
