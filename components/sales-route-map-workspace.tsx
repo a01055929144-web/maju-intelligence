@@ -1866,6 +1866,17 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     const selectedLead = leadsForRightPanel.find((lead) => lead.id === leadId);
     if (selectedLead) setMapLeadTypeFilter(getPermitLeadType(selectedLead));
   }
+  function closeLeadDetail() {
+    const leadId = detailLeadId;
+    setDetailLeadId("");
+    if (!leadId) return;
+    // 상세가 열린 동안 브라우저 기록 이동으로 URL의 pin이 빠져도, 닫은 뒤에는 보던 리드를
+    // 다시 지도 선택으로 돌려놓습니다. 검색어는 건드리지 않아 같은 결과 맥락을 유지합니다.
+    setPreviewStoreId("");
+    setSelectedId("");
+    setPreviewLeadId(leadId);
+    setMapFocusId(leadId);
+  }
   // 상세 ← →의 순서 = 지금 왼쪽 목록 순서(필터·정렬 반영). 목록에 없는 리드의 상세면 화살표는 꺼진다.
   const detailLeadIndex = detailLeadId ? leadsForRightPanel.findIndex((lead) => lead.id === detailLeadId) : -1;
   const detailPreviousId = detailLeadIndex > 0 ? leadsForRightPanel[detailLeadIndex - 1].id : "";
@@ -3021,7 +3032,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
           hasPrevious={Boolean(detailPreviousId)}
           onNext={() => { if (detailNextId) selectLeadFromList(detailNextId); }}
           onPrevious={() => { if (detailPreviousId) selectLeadFromList(detailPreviousId); }}
-          onClose={() => setDetailLeadId("")}
+          onClose={closeLeadDetail}
           onConverted={(lead) => {
             setLeadRadiusResult((current) => (current ? { ...current, leads: current.leads.filter((item) => item.id !== lead.id) } : current));
             setAllLeadsForMap((current) => current.filter((item) => item.id !== lead.id));

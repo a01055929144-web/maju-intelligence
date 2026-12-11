@@ -33,6 +33,17 @@ it("지도 작업 화면: 목록·마커 선택은 열린 상세도 바꾸고, �
   expect(source).toContain("leadsForRightPanel[detailLeadIndex + 1]");
 });
 
+it("리드 상세를 닫으면 검색 맥락은 유지하고 현재 리드를 지도 선택으로 복원한다", () => {
+  const source = readFileSync("components/sales-route-map-workspace.tsx", "utf8");
+  const close = source.slice(source.indexOf("function closeLeadDetail()"), source.indexOf("const detailLeadIndex"));
+  expect(close).toContain('const leadId = detailLeadId');
+  expect(close).toContain('setDetailLeadId("")');
+  expect(close).toContain("setPreviewLeadId(leadId)");
+  expect(close).toContain("setMapFocusId(leadId)");
+  expect(close).not.toContain("setQuery(");
+  expect(source).toContain("onClose={closeLeadDetail}");
+});
+
 it("상세 창 래퍼는 이전/다음 속성을 패널까지 넘긴다(안 넘기면 화살표가 항상 꺼짐)", () => {
   const source = readFileSync("components/permit-leads-view.tsx", "utf8");
   const drawer = source.slice(source.indexOf("export function PermitLeadDetailDrawer"));
