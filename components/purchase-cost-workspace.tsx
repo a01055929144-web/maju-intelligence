@@ -12,7 +12,7 @@ import { PurchaseHistoryPanel } from "@/components/purchase-history-panel";
 import type { PurchaseHistoryItem } from "@/domains/pricing/purchase-receipt";
 import { PurchaseSheetMapper } from "@/components/purchase-sheet-mapper";
 import { aliasKey, findDuplicateSuspects, matchByAlias, matchCostImportRow, mergePurchaseLinesForCatalog, supplierLinkTargets, type CostImportRow, type CostProduct, type PurchaseCostCandidate } from "@/domains/pricing/purchase-cost";
-import { buildPurchaseSheet, catalogTaxEvidence, COMMON_UNITS, costExcludingVat, parsePurchaseLines, suggestPurchaseMapping, type PurchaseImportLine, type PurchasePriceConflict, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
+import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, COMMON_UNITS, costExcludingVat, parsePurchaseLines, suggestPurchaseMapping, type PurchaseImportLine, type PurchasePriceConflict, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
 import { buildCatalogPreview, type CatalogMapping } from "@/domains/product/catalog-import";
 import { MAX_PURCHASE_DATE_BODY_BYTES, buildPurchaseDateRows, holdFuturePrices, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
 import { dateRequestDigest, pendingDateRequest, rememberDateRequest, forgetDateRequest } from "@/lib/pricing/purchase-cost-date-client";
@@ -681,17 +681,15 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     for (const [supplierName, items] of Array.from(groups.entries())) {
       // Registration may reuse an explicit, unambiguous unit for the same ERP identity.
       // Original receipt units and callback keys stay untouched, including blank cells.
-      const sourceUnits = new Map<string, Set<string>>();
-      const identity = (row: NewRow) => JSON.stringify([row.code || row.rawName || row.name, row.fileSpec ?? row.spec]);
-      if (onMapped) for (const row of items) {
-        const unit = (row.fileUnit || row.unit || "").trim();
-        if (!unit) continue;
-        const values = sourceUnits.get(identity(row)) || new Set<string>();
-        values.add(unit); sourceUnits.set(identity(row), values);
-      }
-      const raw = items.map((row) => {
-        const known = sourceUnits.get(identity(row));
-        const unit = row.unit || (known?.size === 1 ? Array.from(known)[0] : "");
+      const registrationUnits = onMapped ? catalogRegistrationUnits(items.map((item) => ({
+          code: item.code,
+          correctedUnit: item.unit,
+          originalUnit: item.fileUnit,
+          rawName: item.rawName,
+          spec: item.fileSpec,
+        }))) : [];
+      const raw = items.map((row, index) => {
+        const unit = registrationUnits[index] ?? row.unit;
         const tax = catalogTaxEvidence(row.taxType!);
         return { 상품명: row.name, 규격: row.spec,
           단위: unit, 매입가: row.cost, 기본코드: row.code, 일자: row.purchaseDate, 수량: row.quantity ?? "",

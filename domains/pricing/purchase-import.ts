@@ -22,6 +22,36 @@ export type PurchaseImportFieldKey = (typeof PURCHASE_IMPORT_FIELDS)[number]["ke
 export type PurchaseImportMapping = Partial<Record<PurchaseImportFieldKey, number>>;
 export type VatMode = "auto" | "included" | "excluded";
 
+export type PurchaseCatalogUnitEvidence = {
+  code?: string;
+  correctedUnit?: string;
+  originalUnit?: string;
+  rawName: string;
+  spec: string;
+};
+
+/** 거래 보정 단위와 별개로, 같은 ERP 품목의 명시된 원문 단위를 상품 기본 단위로 보존합니다. */
+export function catalogRegistrationUnits(rows: readonly PurchaseCatalogUnitEvidence[]) {
+  const identity = (row: PurchaseCatalogUnitEvidence) => JSON.stringify([
+    row.code || row.rawName,
+    row.code ? "" : row.spec,
+  ]);
+  const sourceUnits = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const unit = (row.originalUnit || "").trim();
+    if (!unit) continue;
+    const units = sourceUnits.get(identity(row)) || new Set<string>();
+    units.add(unit);
+    sourceUnits.set(identity(row), units);
+  }
+  return rows.map((row) => {
+    const units = sourceUnits.get(identity(row));
+    return units?.size === 1
+      ? Array.from(units)[0]
+      : (row.correctedUnit || row.originalUnit || "").trim();
+  });
+}
+
 const norm = (value: unknown) => String(value ?? "").normalize("NFKC").toLowerCase().replace(/[\s_\-./()[\]]/g, "");
 
 const CAPACITY_TOKEN = /\d+(?:[.,]\d+)?\s*(?:ml|kg|l|g)\b/gi;

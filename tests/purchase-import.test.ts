@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
-import { buildPurchaseSheet, catalogTaxEvidence, mergeDuplicateLines, parsePurchaseLines, purchaseSpecification, splitNameSpec, suggestPurchaseMapping } from "../domains/pricing/purchase-import";
+import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, mergeDuplicateLines, parsePurchaseLines, purchaseSpecification, splitNameSpec, suggestPurchaseMapping } from "../domains/pricing/purchase-import";
 import { matchCostImportRow, supplierLinkTargets } from "../domains/pricing/purchase-cost";
 import { buildPurchaseReceiptRows } from "../domains/pricing/purchase-receipt";
 
@@ -14,6 +14,16 @@ const matrix = [
 ];
 
 describe("purchase import", () => {
+  it("keeps an explicit ERP source unit for the catalog while a blank transaction uses its correction", () => {
+    const rows = [
+      { code: "ERP-0002", rawName: "합성 상품 2", spec: "1kg", originalUnit: "BOX", correctedUnit: "BOX" },
+      { code: "ERP-0002", rawName: "합성 상품 2", spec: "1kg", originalUnit: "", correctedUnit: "EA" },
+    ];
+
+    expect(catalogRegistrationUnits(rows)).toEqual(["BOX", "BOX"]);
+    expect(rows[1]).toMatchObject({ originalUnit: "", correctedUnit: "EA" });
+  });
+
   it("finds the real header row below a title row and suggests columns", () => {
     const sheet = buildPurchaseSheet(matrix);
     expect(sheet.headerRowNumber).toBe(2);
