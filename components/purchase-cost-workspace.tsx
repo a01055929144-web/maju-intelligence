@@ -785,7 +785,6 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     }));
     setUnitRelinkBlockedRows(Array.from(blocked));
     if (!checklistV2) setConflictChoices({});
-    setSaveReview(false);
   }
 
   /** V2: 열 확인 뒤에 가격 2개를 고르거나 바꿉니다. 그 품목의 최신 날짜일 때만 현재가 후보가 바뀝니다. */

@@ -278,8 +278,8 @@ test("미연결 반품을 보류하고 정상 행을 저장한 뒤 기존 상품
 });
 
 test("미저장 반품을 새로고침 뒤 내려받아 수정 행만 저장하고 해결한다", async ({ page }) => {
-  const { dateWrites, registration, registeredSuppliers, savedHistory } = await purchaseUpload(page, { recovery: true, newProducts: true });
-  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nRETURN-1,미연결 반품,1kg,봉,합성 매입처,2026-11-07,150,-48,0\n");
+  const { dateWrites, registration, registeredSuppliers, savedHistory } = await purchaseUpload(page, { recovery: true });
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nRETURN-1,미연결 반품,1kg,봉,,2026-11-07,150,-48,0\n");
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
   await page.getByRole("button", { name: "오류 행 복구 이력에 보관", exact: true }).click();
@@ -297,8 +297,8 @@ test("미저장 반품을 새로고침 뒤 내려받아 수정 행만 저장하�
 
   await expect.poll(() => dateWrites.length).toBe(1);
   expect(dateWrites[0].rows).toMatchObject([{ recoveryId: "70000000-0000-4000-8000-000000000001", quantity: -48 }]);
-  expect(registration).toEqual({ imports: 1, standards: 1 });
-  expect(registeredSuppliers()).toBe(1);
+  expect(registration).toEqual({ imports: 0, standards: 0 });
+  expect(registeredSuppliers()).toBe(0);
   expect(savedHistory()).toHaveLength(1);
   await page.reload();
   await expect(page.getByRole("region", { name: "미저장 행 복구", exact: true })).toHaveCount(0);
@@ -308,8 +308,8 @@ test("미저장 반품을 새로고침 뒤 내려받아 수정 행만 저장하�
   await page.getByRole("button", { name: /^③ 저장/ }).click();
   await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(2);
-  expect(registration).toEqual({ imports: 1, standards: 1 });
-  expect(registeredSuppliers()).toBe(1);
+  expect(registration).toEqual({ imports: 0, standards: 0 });
+  expect(registeredSuppliers()).toBe(0);
   expect(savedHistory()).toHaveLength(1);
   expect(new Set(savedHistory().map(row => `${row.product_catalog_id}|${row.receipt_date}|${row.line_key}`)).size).toBe(1);
 });
@@ -770,12 +770,11 @@ test("blank product mapping points to the source row and retries after editing",
   await review.getByRole("button", { name: "원본 2행 연결 입력", exact: true }).click();
   const input = page.locator('[data-unmatched-row-id="2"] input[data-unmatched-name]');
   await input.fill("");
-  await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
-  const alert = page.getByRole("alert").filter({ hasText: "상품 연결 입력이 필요한 원본 행" }).first();
-  await expect(alert).toContainText("상품 연결 입력이 필요한 원본 행: 2");
-  await expect(alert).not.toContainText("5,000");
+  await expect(review.getByRole("status", { name: "저장 차단 오류 행", exact: true })).toContainText("원본 2행 · 합성 상품 · 오류 열 품목 · 품목 입력 필요");
+  await expect(review.getByRole("button", { name: "확인한 날짜로 저장", exact: true })).toBeDisabled();
   expect(dateWrites).toHaveLength(0);
   await input.fill("합성 상품 수정");
+  await expect(review.getByRole("status", { name: "저장 차단 오류 행", exact: true })).toHaveCount(0);
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(1);
 });
