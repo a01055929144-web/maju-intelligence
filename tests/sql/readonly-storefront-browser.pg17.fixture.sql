@@ -9,3 +9,8 @@ end $$;
 \ir ../../supabase/migrations/20261102114601_pricing_p1.sql
 \ir pricing-p2-fixture.sql
 \ir ../../supabase/migrations/20261102114602_pricing_p2_store_ordering.sql
+
+-- Current customer-bound storefront reads use the existing service-only audience RPC.
+create table public.margin_templates(id uuid primary key,company_id uuid not null references public.companies(id),unique(company_id,id));
+alter table public.normalized_customers add column margin_template_id uuid;
+\ir ../../docs/sql-drafts/20261112-CC-29a-promotion-audience.sql
