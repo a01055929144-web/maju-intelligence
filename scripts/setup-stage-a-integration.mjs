@@ -33,7 +33,8 @@ try {
     'docs/sql-drafts/20261105-purchase-receipt-corrections.sql',
     'docs/sql-drafts/20261107-purchase-cost-date-v2.sql',
     'docs/sql-drafts/20261108-purchase-history-only-no-recalc.sql',
-    'docs/sql-drafts/2026-11-18-cx89-purchase-history-edits.sql'
+    'docs/sql-drafts/2026-11-18-cx89-purchase-history-edits.sql',
+    'docs/sql-drafts/2026-12-11-P1-purchase-import-recovery.sql'
   ]) await db.query(sql(path));
   // Phase A supplies the product tables. Add the ERP foreign-key prerequisites to this disposable schema.
   await db.query(`create table if not exists public.delivery_territories(company_id uuid not null,id uuid not null);

@@ -70,6 +70,24 @@ try {
     await db.query(`insert into product_unit_conversions(company_id,product_catalog_id,unit_name,base_quantity,is_confirmed,source)
       values($1,$2,'BOX',10,true,'manual')`,[company,uuid('2',1)]);
     console.log(JSON.stringify({confirmedUnit:true}));
+  } else if (action === 'install-recovery-replacement') {
+    // Run only for the final recovery test so earlier contracts use their original fixture.
+    await db.query("alter table public.purchase_receipt_lines add column if not exists source text not null default 'upload', add column if not exists invalidated_reason text");
+    for (const path of ['2026-11-17-purchase-date-replace.sql', '2026-12-12-purchase-import-recovery-save.sql']) {
+      await db.query(readFileSync(`docs/sql-drafts/${path}`, 'utf8'));
+    }
+    await db.query("notify pgrst, 'reload schema'");
+  } else if (action === 'recovery-state') {
+    const result = await db.query(`select
+      (select count(*)::int from purchase_receipt_lines where company_id=$1) as receipts,
+      (select count(*)::int from purchase_receipt_effective where company_id=$1) as effective,
+      (select count(*)::int from product_catalog where company_id=$1) as products,
+      (select count(*)::int from product_suppliers where company_id=$1) as suppliers,
+      (select count(*)::int from supplier_products where company_id=$1) as supplier_products,
+      (select count(*)::int from purchase_cost_date_batches_v2 where company_id=$1) as batches,
+      (select jsonb_agg(jsonb_build_object('id', id, 'status', status, 'batch', resolved_batch_id) order by source_row_number)
+         from purchase_cost_import_pending_rows where company_id=$1) as recovery`, [company]);
+    console.log(JSON.stringify(result.rows[0]));
   } else if (action === 'state') {
     const counts = (await db.query(`select
       (select count(*)::int from product_catalog where company_id=$1) products_count,
@@ -90,7 +108,9 @@ try {
       left join pricing_items pi on pi.company_id=c.company_id and pi.product_id=c.id where c.company_id=$1 order by sp.supplier_code`,[company])).rows;
     console.log(JSON.stringify({...counts,batch,items:products}));
   } else if (action === 'verify-source') {
-    const expected = JSON.parse(readFileSync(0,'utf8'));
+    const verification = JSON.parse(readFileSync(0,'utf8'));
+    const expected = verification.rows;
+    const filledUnit = verification.filledUnit || '';
     const rows = (await db.query(`select source_row_number,receipt_date::text,erp_code,quantity,unit_price,unit_cost_ex_vat,supply_amount,vat_amount,total_amount,raw_values,unit
       from purchase_receipt_lines where company_id=$1 order by source_row_number`,[company])).rows;
     assert.equal(rows.length,3417);
@@ -99,7 +119,7 @@ try {
       assert.equal(row.erp_code,value[0]); assert.equal(Number(row.unit_price),value[5]);
       assert.equal(Number(row.quantity),value[6]); assert.equal(Number(row.supply_amount),value[7]);
       assert.equal(Number(row.vat_amount),value[8]); assert.equal(Number(row.total_amount),value[9]);
-      assert.deepEqual(row.raw_values,value.map(String)); assert.equal(row.unit ?? '',value[3]);
+      assert.deepEqual(row.raw_values,value.map(String)); assert.equal(row.unit ?? '',value[3] || filledUnit);
     });
     console.log(JSON.stringify({verifiedOriginalRows:rows.length,allRawValuesAndAmountsPreserved:true}));
   } else throw new Error('Unsupported isolated test operation');
