@@ -83,10 +83,8 @@ export async function POST(request: NextRequest) {
     if (input.action !== "save" || !validDate(input.receiptDate) || typeof input.fileName !== "string" || !input.fileName.trim() || input.fileName.length > 255 || !validPurchaseDateRows(input.rows))
       return NextResponse.json({ message: "원본 거래행과 상품·단가 선택을 확인해 주세요. 최대 5,000행까지 저장할 수 있습니다." }, { status: 400 });
     // The SQL RPC owns recalculation and rollback. Never issue a second pricing command here.
-    const result = await savePurchaseDateBatch(companyId, input.batchId, input.receiptDate, input.fileName, actor, input.rows);
-    const recoveryIds = Array.from(new Set(input.rows.flatMap(row => row.recoveryId ? [row.recoveryId] : [])));
-    if (recoveryIds.length && purchaseImportRecoveryEnabled(companyId))
-      await resolvePendingPurchaseImportRows(companyId, recoveryIds, input.batchId);
-    return NextResponse.json(result);
+    if (input.rows.some(row => row.recoveryId) && !purchaseImportRecoveryEnabled(companyId))
+      return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 });
+    return NextResponse.json(await savePurchaseDateBatch(companyId, input.batchId, input.receiptDate, input.fileName, actor, input.rows));
   } catch (error) { return NextResponse.json({ message: purchaseDateError(error) }, { status: 409 }); }
 }

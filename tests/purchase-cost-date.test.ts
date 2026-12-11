@@ -69,11 +69,12 @@ it("idempotently confirms a recovery row already resolved by the completed batch
   vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", companyId);
   vi.stubEnv("FEATURE_PURCHASE_IMPORT_RECOVERY_COMPANY_IDS", companyId);
   const recoveryId = "40000000-0000-4000-8000-000000000001";
-  mocks.db.mockResolvedValueOnce([{ id: batchId, status: "completed", rows: [{ recoveryId }] }]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: recoveryId }]);
+  mocks.db.mockResolvedValueOnce([{ id: batchId, status: "completed", rows: [{ recoveryId }] }]).mockResolvedValueOnce([{ id: recoveryId }]);
   const response = await post({ action: "resolve-recovery", companyId, batchId, recoveryIds: [recoveryId] });
   expect(response.status).toBe(200); expect(await response.json()).toEqual({ resolved: 1 });
-  expect(mocks.db.mock.calls[1][0]).toContain("status=eq.pending");
-  expect(mocks.db.mock.calls[2][0]).toContain(`resolved_batch_id=eq.${batchId}`);
+  expect(mocks.db.mock.calls[1][0]).toContain("status=eq.resolved");
+  expect(mocks.db.mock.calls).toHaveLength(2);
+  expect(mocks.db.mock.calls[1][0]).toContain(`resolved_batch_id=eq.${batchId}`);
 });
 it("passes 3417 original transactions and amounts to one RPC with 745 price selections", async () => {
   const lines = fixture();
