@@ -577,6 +577,7 @@ for (const width of [1440, 390]) test(`footer size, bold and linebreaks survive 
     await preview.getByRole("button", { name: "닫기", exact: true }).click();
   }
   expect(JSON.stringify(publications[0])).toBe(original);
+  await page.getByText("이전 버전 (3)", { exact: true }).click();
   await page.getByRole("button", { name: /버전 1 미리보기/ }).click();
   const old = page.getByRole("dialog", { name: "미리보기", exact: true }); await expect(old.locator("[data-document-footer]").first()).toHaveText("기존 비고");
   await old.getByRole("button", { name: "닫기", exact: true }).click();
