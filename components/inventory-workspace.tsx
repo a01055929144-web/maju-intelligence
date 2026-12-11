@@ -99,10 +99,26 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
         })
         .catch((e) => setMessage(e.message));
   }, [tab, suffix]);
-  const openItem = async (item: Item) => {
+  const openItem = useCallback(async (item: Item) => {
     setSelected(item);
-    const r = await api<{ movements: InventoryMovement[] }>(`/api/inventory?mode=movements&productId=${item.id}${suffix}`);
+    setMovements([]);
+    const r = await api<{ movements: InventoryMovement[] }>(`/api/inventory?mode=movements&productId=${encodeURIComponent(item.id)}${suffix}`);
     setMovements(r.movements);
+  }, [suffix]);
+  useEffect(() => {
+    const saved = window.history.state?.inventoryMovementReturn as {
+      companyId: string; item: Item; search: string; filter: typeof filter;
+    } | undefined;
+    if (!saved || saved.companyId !== companyId) return;
+    setSearch(saved.search);
+    setFilter(saved.filter);
+    void openItem(saved.item).catch((e) => setMessage(e.message));
+  }, [companyId, openItem]);
+  const closeItem = () => {
+    setSelected(null);
+    if (window.history.state?.inventoryMovementReturn) {
+      window.history.replaceState({ ...window.history.state, inventoryMovementReturn: null }, "");
+    }
   };
   const reapply = async (id: string) => {
     setBusy(true);
@@ -226,7 +242,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
         />
       )}
       {selected && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40" onClick={() => setSelected(null)}>
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40" onClick={closeItem}>
           <div className="h-full w-full max-w-2xl overflow-y-auto bg-white p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
@@ -235,14 +251,18 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                   현재고 {selected.onHand.toLocaleString()} {selected.baseUnit}
                 </p>
               </div>
-              <button onClick={() => setSelected(null)}>닫기</button>
+              <button onClick={closeItem}>닫기</button>
             </div>
             <div className="mt-5 space-y-2">
               {movements.map((m) => (
                 <div key={String(m.id)} className="grid grid-cols-[110px_1fr_auto] gap-3 rounded-lg border p-3 text-sm">
                   <span>{String(m.business_date)}</span>
                   <span>
-                    {m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} />
+                    {m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} onNavigate={() => {
+                      window.history.replaceState({
+                        ...window.history.state, inventoryMovementReturn: { companyId, item: selected, search, filter },
+                      }, "");
+                    }} />
                   </span>
                   <b>{Number(m.quantity_delta).toLocaleString("ko-KR", { signDisplay: "exceptZero" })} {selected.baseUnit}</b>
                 </div>
@@ -255,22 +275,24 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   );
 }
 
-export function InventoryMovementSource({ movement, companyId }: {
+export function InventoryMovementSource({ movement, companyId, onNavigate }: {
   movement: Pick<InventoryMovement, "source_document_id" | "source_document_number_snapshot" | "reason">;
   companyId: string;
+  onNavigate?: () => void;
 }) {
   const { source_document_id: documentId, source_document_number_snapshot: documentNumber, reason } = movement;
   if (!documentId) return documentNumber || reason;
-  return <InventoryDocumentLink companyId={companyId} documentId={documentId} documentNumber={documentNumber || undefined} />;
+  return <InventoryDocumentLink companyId={companyId} documentId={documentId} documentNumber={documentNumber || undefined} onNavigate={onNavigate} />;
 }
 
-function InventoryDocumentLink({ companyId, documentId, documentNumber }: {
+function InventoryDocumentLink({ companyId, documentId, documentNumber, onNavigate }: {
   companyId: string;
   documentId: string;
   documentNumber?: string;
+  onNavigate?: () => void;
 }) {
   return (
-    <Link className="font-semibold text-teal-700 underline" aria-label={documentNumber ? `${documentNumber} 원전표 열기` : undefined} prefetch={false} href={{
+    <Link className="font-semibold text-teal-700 underline" aria-label={documentNumber ? `${documentNumber} 원전표 열기` : undefined} prefetch={false} onNavigate={onNavigate} href={{
       pathname: "/operations/documents",
       query: { documentId, ...(companyId ? { companyId } : {}) },
     }}>
