@@ -178,7 +178,8 @@ async function purchaseUpload(page: Page, options: { recovery?: boolean; count?:
   });
   await page.goto(`/revenue/pricing?companyId=${companyId}`);
   await expect(page.getByRole("button", { name: "① 엑셀 올리기", exact: true })).toBeVisible();
-  return { writes, receipts, dateWrites, registration, catalogImports, pricingCommands };
+  return { writes, receipts, dateWrites, registration, catalogImports, pricingCommands,
+    savedHistory: () => historyRows, registeredSuppliers: () => new Set(catalogImports.map(item => item.supplierName)).size };
 }
 async function saveReviewButton(page: Page, count: number) {
   await expect(page.locator("#purchase-save-counts")).toContainText(`저장 ${count}건`);
@@ -277,7 +278,7 @@ test("미연결 반품을 보류하고 정상 행을 저장한 뒤 기존 상품
 });
 
 test("미저장 반품을 새로고침 뒤 내려받아 수정 행만 저장하고 해결한다", async ({ page }) => {
-  const { dateWrites } = await purchaseUpload(page, { recovery: true, newProducts: true });
+  const { dateWrites, registration, registeredSuppliers, savedHistory } = await purchaseUpload(page, { recovery: true, newProducts: true });
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nRETURN-1,미연결 반품,1kg,봉,합성 매입처,2026-11-07,150,-48,0\n");
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
@@ -296,8 +297,20 @@ test("미저장 반품을 새로고침 뒤 내려받아 수정 행만 저장하�
 
   await expect.poll(() => dateWrites.length).toBe(1);
   expect(dateWrites[0].rows).toMatchObject([{ recoveryId: "70000000-0000-4000-8000-000000000001", quantity: -48 }]);
+  expect(registration).toEqual({ imports: 1, standards: 1 });
+  expect(registeredSuppliers()).toBe(1);
+  expect(savedHistory()).toHaveLength(1);
   await page.reload();
   await expect(page.getByRole("region", { name: "미저장 행 복구", exact: true })).toHaveCount(0);
+
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "미저장행-수정.csv", mimeType: "text/csv", buffer: Buffer.from(corrected) });
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("button", { name: /^③ 저장/ }).click();
+  await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  await expect.poll(() => dateWrites.length).toBe(2);
+  expect(registration).toEqual({ imports: 1, standards: 1 });
+  expect(registeredSuppliers()).toBe(1);
+  expect(new Set(savedHistory().map(row => `${row.product_catalog_id}|${row.receipt_date}|${row.line_key}`)).size).toBe(1);
 });
 
 async function confirmPurchasePriceJumps(page: Page) {
