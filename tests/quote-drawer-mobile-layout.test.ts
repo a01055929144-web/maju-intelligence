@@ -7,6 +7,7 @@ describe("staff quote drawer responsive item editor", () => {
   it("keeps the expanded table on desktop and reuses cards on mobile", () => {
     expect(source).toContain('isExpanded ? <div className="hidden overflow-x-auto md:block">');
     expect(source).toContain('className={`divide-y divide-slate-100 ${isExpanded ? "md:hidden" : ""}`}');
+    expect(source).toContain('aria-label="견적 품목 카드 편집"');
     expect(source).toContain('grid grid-cols-3 gap-2');
     expect(source).toContain('규격·단위는 확장 보기에서 편집');
   });

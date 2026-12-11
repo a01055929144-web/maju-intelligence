@@ -658,9 +658,9 @@ export function QuoteDrawer({
               </tbody>
             </table>
             </div> : null}
-              <div className={`divide-y divide-slate-100 ${isExpanded ? "md:hidden" : ""}`}>
+              <div aria-label="견적 품목 카드 편집" className={`divide-y divide-slate-100 ${isExpanded ? "md:hidden" : ""}`} role="list">
                 {rows.map((row) => (
-                  <div className="space-y-2.5 p-3" key={row.id}>
+                  <div className="space-y-2.5 p-3" key={row.id} role="listitem">
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
                         <label className="text-xs font-black text-slate-500">상품명</label>
