@@ -10,6 +10,18 @@ describe("CX-66 fulfillment read model", () => {
     expect(rows).toMatchObject([{ quantity: 5, storeCount: 2, mode: "inventory" }]);
   });
 
+  it("keeps each store request on the matching product summary row", () => {
+    const rows = aggregateFulfillment(buildFulfillmentLines([
+      { orderId: "o1", customerName: "가게 A", deliveryDate: "2026-11-18", territory: "동부", vehicle: "1호차", requestMemo: "[급함] 작은 양파", productId: "p1", productName: "양파", specification: "15kg", unit: "망", quantity: 2, marketPrice: false, trackingEnabled: true, supplierNames: [] },
+      { orderId: "o1", customerName: "가게 A", deliveryDate: "2026-11-18", territory: "동부", vehicle: "1호차", requestMemo: "껍질 없는 것", productId: "p1", productName: "양파", specification: "1kg", unit: "봉", quantity: 1, marketPrice: false, trackingEnabled: true, supplierNames: [] },
+    ]));
+
+    expect(rows.map((row) => [row.specification, row.unit, row.requests])).toEqual([
+      ["15kg", "망", ["가게 A: [급함] 작은 양파"]],
+      ["1kg", "봉", ["가게 A: 껍질 없는 것"]],
+    ]);
+  });
+
   it("keeps market and purchase lines in order targets without inventing stock state", () => {
     const lines = buildFulfillmentLines([
       { orderId: "o1", customerName: "가게", deliveryDate: "2026-11-18", territory: "권역 미배정", vehicle: "호차 미배정", requestMemo: "", productId: "p1", productName: "꽃게", specification: "", unit: "kg", quantity: 1, marketPrice: true, trackingEnabled: true, supplierNames: ["수산시장"] },
