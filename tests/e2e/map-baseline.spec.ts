@@ -20,13 +20,12 @@ test.use({ viewport: { width: 1440, height: 900 } });
 for (const width of [390, 1440]) test(`직원 견적 서랍 확장 편집 (${width}px)`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
-  await page.route(/\/api\/leads\/permits\?/, route => route.fulfill({ json: { leads: [lead("30000000-0000-4000-8000-000000000091", "합성 견적 매장")], salesRegionsConfigured: true } }));
+  await page.route(/\/api\/leads\/permits\?/, route => route.fulfill({ json: { leads: [{ ...lead("30000000-0000-4000-8000-000000000091", "합성 견적 매장"), status: "견적 요청" }], salesRegionsConfigured: true } }));
   await page.route("**/api/customer/settings", route => route.fulfill({ json: {} }));
   await page.goto("/map");
 
   await salesCount(page).click();
-  await page.getByRole("button", { name: "합성 견적 매장", exact: true }).click();
-  await page.getByRole("button", { name: "견적서", exact: true }).click();
+  await page.getByRole("button", { name: "견적 작성", exact: true }).click();
   await expect(page.getByText("견적서 초안", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "확장해서 보기", exact: true }).click();
 
