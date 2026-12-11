@@ -35,8 +35,14 @@ export async function savePendingPurchaseImportRows(companyId: string, digest: s
 }
 
 export async function resolvePendingPurchaseImportRows(companyId: string, ids: string[], batchId: string) {
-  const resolved = await supabaseRequest<Array<{ id: string }>>(`purchase_cost_import_pending_rows?select=id&company_id=eq.${encodeURIComponent(companyId)}&id=in.(${ids.map(id => encodeURIComponent(id)).join(",")})&status=eq.pending`, {
+  const batches = await supabaseRequest<Array<{ id: string; status: string; rows: Array<{ recoveryId?: string }> }>>(
+    `purchase_cost_date_batches_v2?select=id,status,rows&company_id=eq.${encodeURIComponent(companyId)}&id=eq.${batchId}&status=eq.completed&limit=1`);
+  const storedIds = new Set((batches[0]?.rows || []).flatMap(row => row.recoveryId ? [row.recoveryId] : []));
+  const verified = ids.filter(id => storedIds.has(id));
+  if (!verified.length) return 0;
+  const resolved = await supabaseRequest<Array<{ id: string }>>(`purchase_cost_import_pending_rows?select=id&company_id=eq.${encodeURIComponent(companyId)}&id=in.(${verified.map(id => encodeURIComponent(id)).join(",")})&status=eq.pending`, {
     method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ status: "resolved", resolved_batch_id: batchId, resolved_at: new Date().toISOString() })
   });
-  return resolved.length;
+  const alreadyResolved = await supabaseRequest<Array<{ id: string }>>(`purchase_cost_import_pending_rows?select=id&company_id=eq.${encodeURIComponent(companyId)}&id=in.(${verified.map(id => encodeURIComponent(id)).join(",")})&status=eq.resolved&resolved_batch_id=eq.${batchId}`);
+  return new Set([...resolved.map(row => row.id), ...alreadyResolved.map(row => row.id)]).size;
 }

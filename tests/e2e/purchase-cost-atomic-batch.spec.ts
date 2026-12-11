@@ -3,6 +3,7 @@ import { summarizePurchaseHistory, type PurchaseHistoryRow } from "../../domains
 import type { PurchaseDateRow } from "../../domains/pricing/purchase-cost-date";
 import * as XLSX from "xlsx";
 import { buildPurchaseTemplateCsv } from "../../application/pricing/purchase-template";
+import { readFile } from "node:fs/promises";
 
 for (const width of [1280, 390]) test(`atomic purchase cost save and restore remain available after reload at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 });
@@ -62,7 +63,7 @@ for (const width of [1280, 390]) test(`atomic purchase cost save and restore rem
 
 
 // Date UI contracts use only synthetic catalog/receipt/batch responses, never an operating DB.
-async function purchaseUpload(page: Page, options: { count?: number; currentDate?: string; supported?: boolean; multipleSuppliers?: boolean; linkedSupplierConflict?: boolean; newProducts?: boolean; failFirstSave?: boolean; failFirstLink?: boolean; unresolvedMapping?: boolean; undatedCurrent?: boolean; loseFirstResponse?: boolean; failFirstSaveThenReload?: boolean; newerLatestBatch?: boolean; mixed?: boolean; historyOnlyDefault?: boolean; blankUnit?: boolean } = {}) {
+async function purchaseUpload(page: Page, options: { recovery?: boolean; count?: number; currentDate?: string; supported?: boolean; multipleSuppliers?: boolean; linkedSupplierConflict?: boolean; newProducts?: boolean; failFirstSave?: boolean; failFirstLink?: boolean; unresolvedMapping?: boolean; undatedCurrent?: boolean; loseFirstResponse?: boolean; failFirstSaveThenReload?: boolean; newerLatestBatch?: boolean; mixed?: boolean; historyOnlyDefault?: boolean; blankUnit?: boolean } = {}) {
   const companyId = "00000000-0000-4000-8000-000000000001";
   const products = Array.from({ length: options.mixed ? 5 : options.linkedSupplierConflict ? 2 : options.count || 1 }, (_, index) => ({ id: `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
     code: options.linkedSupplierConflict ? `ERP-${index ? "B" : "A"}` : `ERP-${index + 1}`, name: options.linkedSupplierConflict ? "합성 상품" : index ? `합성 상품 ${index + 1}` : "합성 상품", spec: options.mixed ? ["1kg", "500g", "2kg", "1kg", "750ml"][index] : "1kg", unit: options.blankUnit ? "" : options.mixed ? ["봉", "EA", "BOX", "봉", "병"][index] : "봉", cost: 100, priceDate: options.undatedCurrent ? undefined : options.currentDate || "2026-11-05" })).flatMap(product => options.multipleSuppliers ? [
@@ -79,6 +80,8 @@ async function purchaseUpload(page: Page, options: { count?: number; currentDate
   const receipts: Array<{ lines: Array<{ rawCost: number; purchaseDate: string; rowNumber: number }> }> = [];
   let linkAttempts = 0;
   let linkSaved = false;
+  const recoveryId = "70000000-0000-4000-8000-000000000001";
+  let recoveryRows: Array<Record<string, unknown>> = [];
   await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } });
   await page.route("**/api/price-sheets/costs*", route => {
     if (route.request().method() === "POST") {
@@ -95,7 +98,13 @@ async function purchaseUpload(page: Page, options: { count?: number; currentDate
   await page.route("**/api/price-sheets/costs/date-batches*", route => {
     if (options.supported === false) return route.fulfill({ status: 404, json: {} });
     if (route.request().method() === "POST") {
-      const body = route.request().postDataJSON(); dateWrites.push(body);
+      const body = route.request().postDataJSON();
+      if (body.action === "save-recovery") {
+        recoveryRows = body.recoveryRows.map((row: Record<string, unknown>) => ({ ...row, id: recoveryId, status: "pending", createdAt: "2026-12-11T00:00:00Z" }));
+        return route.fulfill({ json: { rows: recoveryRows } });
+      }
+      if (body.action === "resolve-recovery") { recoveryRows = []; return route.fulfill({ json: { resolved: 1 } }); }
+      dateWrites.push(body);
       if ((options.failFirstSave || options.failFirstSaveThenReload) && dateWrites.length === 1) return route.fulfill({ status: 409, json: { message: "합성 원자 저장 실패" } });
       const groups = new Map<string, PurchaseDateRow[]>();
       for (const row of (body.rows || []) as PurchaseDateRow[]) { const group = groups.get(row.productId) || []; group.push(row); groups.set(row.productId, group); }
@@ -124,7 +133,9 @@ async function purchaseUpload(page: Page, options: { count?: number; currentDate
       if (options.loseFirstResponse && dateWrites.length === 1) return route.abort("failed");
       return route.fulfill({ json: { batchId: body.batchId, status: dateBatch.status, recalcRunId: null, rowCount: dateBatch.rowCount, historyOnlyProductCount } });
     }
-    if (new URL(route.request().url()).searchParams.has("batchId")) return route.fulfill({ json: { enabled: true, batch: dateBatch } });
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("recovery") === "pending") return route.fulfill({ json: { enabled: options.recovery === true, rows: recoveryRows } });
+    if (params.has("batchId")) return route.fulfill({ json: { enabled: true, batch: dateBatch } });
     return route.fulfill({ json: { enabled: true, historyOnlyDefaultEnabled: options.historyOnlyDefault === true, maxRows: 5000, latestBatch: options.newerLatestBatch && dateBatch ? { ...dateBatch, id: "50000000-0000-4000-8000-000000000099", rowCount: 99 } : dateBatch, undatedPrices: options.undatedCurrent ? [{ productId: products[0].id, cost: 100 }] : [] } });
   });
   await page.route(/\/api\/price-sheets(?:\?|$)/, route => {
@@ -263,6 +274,30 @@ test("미연결 반품을 보류하고 정상 행을 저장한 뒤 기존 상품
   expect(dateWrites[1].rows[0]).toMatchObject({ selectedSourceRowNumber: 3, priceSelected: false, priceHeld: true, rawValues: expect.arrayContaining(["미연결 반품", "-48"]) });
   expect(dateWrites[1].rows[0]).toHaveProperty("quantity", -48);
   expect(registration).toEqual({ imports: 1, standards: 1 });
+});
+
+test("미저장 반품을 새로고침 뒤 내려받아 수정 행만 저장하고 해결한다", async ({ page }) => {
+  const { dateWrites } = await purchaseUpload(page, { recovery: true, newProducts: true });
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nRETURN-1,미연결 반품,1kg,봉,합성 매입처,2026-11-07,150,-48,0\n");
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("button", { name: /^③ 저장/ }).click();
+  await page.getByRole("button", { name: "오류 행 복구 이력에 보관", exact: true }).click();
+
+  await page.reload();
+  const recovery = page.getByRole("region", { name: "미저장 행 복구", exact: true });
+  await expect(recovery).toContainText("원본 2행");
+  const [download] = await Promise.all([page.waitForEvent("download"), recovery.getByRole("button", { name: "미저장 행만 내려받기" }).click()]);
+  const saved = await readFile(await download.path(), "utf8");
+  const corrected = saved.replace("미연결 반품", "합성 상품");
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "미저장행-수정.csv", mimeType: "text/csv", buffer: Buffer.from(corrected) });
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("button", { name: /^③ 저장/ }).click();
+  await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+
+  await expect.poll(() => dateWrites.length).toBe(1);
+  expect(dateWrites[0].rows).toMatchObject([{ recoveryId: "70000000-0000-4000-8000-000000000001", quantity: -48 }]);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "미저장 행 복구", exact: true })).toHaveCount(0);
 });
 
 async function confirmPurchasePriceJumps(page: Page) {

@@ -139,6 +139,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const [recoveryEnabled, setRecoveryEnabled] = useState(false);
   const [pendingRecoveryRows, setPendingRecoveryRows] = useState<PurchaseImportRecoveryRow[]>([]);
   const [uploadedRecoveryIds, setUploadedRecoveryIds] = useState<string[]>([]);
+  const [recoveryIdByRow, setRecoveryIdByRow] = useState<Record<number, string>>({});
   const [newSupplier, setNewSupplier] = useState("");
   const [tab, setTab] = useState("전체");
   const [unmatchedFocus, setUnmatchedFocus] = useState<{ rowNumber: number } | null>(null);
@@ -502,8 +503,10 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const digest = await crypto.subtle.digest("SHA-256", buffer);
       setSourceDigest(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""));
       const recoveryColumn = nextSheet.columns.find(column => column.header === "MAJU 복구 ID")?.index;
-      setUploadedRecoveryIds(recoveryColumn === undefined ? [] : nextSheet.rows
-        .map(row => String(row.cells[recoveryColumn] || "").trim()).filter(id => /^[0-9a-f-]{36}$/i.test(id)));
+      const recoveryRows = recoveryColumn === undefined ? [] : nextSheet.rows.map(row => ({ row: row.rowNumber,
+        id: String(row.cells[recoveryColumn] || "").trim() })).filter(item => /^[0-9a-f-]{36}$/i.test(item.id));
+      setUploadedRecoveryIds(recoveryRows.map(item => item.id));
+      setRecoveryIdByRow(Object.fromEntries(recoveryRows.map(item => [item.row, item.id])));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "엑셀을 읽지 못했습니다."); }
   }
 
@@ -955,7 +958,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         return replaceUndatedCurrent && row.priceSelected && target ? { ...row, replaceUndatedCurrent: true, expectedPurchasePrice: target.previous } : row;
       });
       const returnRows = mappedLines.filter(line => typeof line.quantity === "number" && line.quantity < 0);
-      const rows = allRows;
+      const rows = allRows.map(row => recoveryIdByRow[row.selectedSourceRowNumber]
+        ? { ...row, recoveryId: recoveryIdByRow[row.selectedSourceRowNumber] } : row);
       const payload = { action: "save", companyId, receiptDate, fileName: fileName || "매입가 반영", rows };
       const digest = await dateRequestDigest(payload);
       let pending;
