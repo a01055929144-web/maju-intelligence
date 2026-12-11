@@ -271,6 +271,11 @@ export async function readStorefront(
       )
       .map((item) => [item.id, item]),
   );
+  const promotionAudience = new Map(await Promise.all(
+    Array.from(livePromotions.keys()).map(async id => [id, await supabaseRequest<boolean>("rpc/promotion_applies_to", {
+      method: "POST", body: JSON.stringify({ p_company: company, p_promotion: id, p_customer: link.customer_id }),
+    })] as const),
+  ));
   const recentByProduct = new Map(
     recentPrices.map((item) => [item.product_id, item]),
   );
@@ -326,7 +331,7 @@ export async function readStorefront(
     const key = `${item.product_catalog_id}:${item.sales_unit}`;
     if (!agreementByProduct.has(key)) agreementByProduct.set(key, item);
   }
-  const visibleLines = version.content.lines.filter(line => line.visible && activeProductIds.has(line.productId) && (!line.promotionId || livePromotions.has(line.promotionId)));
+  const visibleLines = version.content.lines.filter(line => line.visible && activeProductIds.has(line.productId) && (!line.promotionId || (livePromotions.has(line.promotionId) && promotionAudience.get(line.promotionId) === true)));
   const comparable = priceAvailable && settings.show_storefront_price_direction === true && visibleLines.some(line => !marketIds.has(line.productId) && !agreementByProduct.has(`${line.productId}:${line.unit}`));
   const priceDirections = await readPublishedPriceDirections(company, comparable, version);
   const priceIncludesTax = parseDisplay(version.content.display).priceIncludesTax;
