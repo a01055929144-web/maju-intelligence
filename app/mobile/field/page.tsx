@@ -38,7 +38,7 @@ export default async function MobileFieldPage({ searchParams }: { searchParams?:
       </header>
       {/* 화면을 연 동안 위치를 보낸다(대표 결정). 같은 화면의 기록 위치와 지도 위치가 함께 쌓인다. */}
       {contactEnabled || isFeatureEnabled("MOBILE_SHELL_V2", session.companyId) ? null : <MobileLocationReporter autoStart />}
-      {contactEnabled ? <ContactEntryPanel leadId={lead ? leadId : undefined} store={lead?.latitude != null && lead?.longitude != null ? { lat: Number(lead.latitude), lng: Number(lead.longitude) } : null} targetName={lead?.business_name} holidays={holidays} />
+      {contactEnabled ? <ContactEntryPanel key={`${session.companyId}:${session.userId}:${leadId ?? ""}`} leadId={lead ? leadId : undefined} store={lead?.latitude != null && lead?.longitude != null ? { lat: Number(lead.latitude), lng: Number(lead.longitude) } : null} targetName={lead?.business_name} holidays={holidays} />
         : <FieldRecordPanel customerId={customerId} leadId={leadId} targetName={params.name?.slice(0, 40)} />}
     </main>
   );
