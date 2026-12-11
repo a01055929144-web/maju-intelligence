@@ -53,6 +53,18 @@ import { Notice } from "./ui/notice";
 import { PricingPromotionBasket } from "./pricing-promotion-basket";
 
 const box = "rounded border border-slate-300 px-3 py-2";
+const hiddenVersionsKey = (companyId: string, documentId: string) => `maju:pricing-document-hidden-versions:${companyId}:${documentId}`;
+function readHiddenVersions(companyId: string, documentId: string) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(hiddenVersionsKey(companyId, documentId)) || "[]");
+    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function saveHiddenVersions(companyId: string, documentId: string, ids: string[]) {
+  try { localStorage.setItem(hiddenVersionsKey(companyId, documentId), JSON.stringify(ids)); } catch { /* 개인 브라우저 설정을 저장할 수 없으면 현재 화면에서만 유지 */ }
+}
 type Profile = {
   revision: number;
   content: { companyName: string; businessType: string; contact: string; footer: string };
@@ -93,11 +105,14 @@ export function PricingDocumentsWorkspace({
   const [draft, setDraft] = useState<DocumentDraft | null>(null),
     [dirty, setDirty] = useState(false),
     [versions, setVersions] = useState<DocumentVersion[]>([]),
+    [hiddenVersionIds, setHiddenVersionIds] = useState<string[]>([]),
     [preview, setPreview] = useState<DocumentVersion | null>(null),
     [openPublicQr, setOpenPublicQr] = useState(false),
     [fontScale, setFontScale] = useState(1);
   const currentDraft = useRef(draft);
   currentDraft.current = draft;
+  const documentId = draft?.id;
+  useEffect(() => setHiddenVersionIds(documentId ? readHiddenVersions(companyId, documentId) : []), [companyId, documentId]);
   const [catalog, setCatalog] = useState<CatalogChoice[]>([]),
     [catalogQuery, setCatalogQuery] = useState(""),
     [catalogInput, setCatalogInput] = useState(""),
@@ -664,6 +679,17 @@ export function PricingDocumentsWorkspace({
   );
   const latestPublished = versions.reduce<DocumentVersion | null>((latest, version) =>
     !latest || version.version > latest.version ? version : latest, null);
+  const previousVersions = versions.filter(version => version.id !== latestPublished?.id);
+  const hiddenVersions = previousVersions.filter(version => hiddenVersionIds.includes(version.id));
+  const visiblePreviousVersions = previousVersions.filter(version => !hiddenVersionIds.includes(version.id));
+  function setVersionHidden(versionId: string, hidden: boolean) {
+    if (!draft || versionId === latestPublished?.id) return;
+    setHiddenVersionIds(current => {
+      const next = hidden ? Array.from(new Set([...current, versionId])) : current.filter(id => id !== versionId);
+      saveHiddenVersions(companyId, draft.id, next);
+      return next;
+    });
+  }
   const leadNotice = leadContext ? <aside className="pricing-no-print flex flex-wrap items-center gap-2 rounded border p-3 text-sm" aria-label="리드 문서 작성 문맥">
     <p className="mr-auto">{leadContext.name} · {sharingEnabled ? "작성·게시는 전달이 아닙니다. 게시 버전으로 링크를 준비한 뒤 실제 전달을 별도로 기록해 주세요." : "작성·게시 전용입니다. 공개 링크 준비 전이며 아직 전달되지 않았습니다."}</p>
     <a className="inline-flex min-h-[44px] items-center rounded border px-3" href={leadContext.backHref} onClick={event => { if (!discard()) event.preventDefault(); }}>리드 상세로 돌아가기</a>
@@ -764,14 +790,35 @@ export function PricingDocumentsWorkspace({
               </>}
             />
             {!leadContext && publicSharingAvailable ? <p className="mt-1 text-xs text-slate-500">공개 링크·QR은 최신 발행 버전 기준입니다.{!versions.length ? " 먼저 초안을 저장하고 판매가 버전을 확정해 주세요." : " 작성 중인 변경은 새 버전 확정 후 반영됩니다."}</p> : null}
-            {versions.length ? <div aria-label="발행 버전" className="mt-1 flex w-full flex-wrap items-center gap-2" role="group">
-              <span className="text-sm font-semibold text-slate-600">발행 버전</span>
-              {/* 공개 링크·QR은 위 버튼(최신 발행 버전) 하나로만 만든다. */}
-              {versions.map((v) => (
-                <Button disabled={busy} key={v.id} onClick={() => void task(() => openPublishedPreview(v))} type="button" variant="outline">
-                  버전 {v.version} 미리보기 · {v.publishedAt.slice(0, 10)}
+            {latestPublished ? <div aria-label="발행 버전" className="mt-1 w-full space-y-2" role="group">
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`최신 버전 ${latestPublished.version}`}>
+                <span className="text-sm font-semibold text-slate-600">최신 버전</span>
+                <Button disabled={busy} onClick={() => void task(() => openPublishedPreview(latestPublished))} type="button" variant="outline">
+                  버전 {latestPublished.version} 미리보기 · {latestPublished.publishedAt.slice(0, 10)}
                 </Button>
-              ))}
+              </div>
+              {previousVersions.length ? <details>
+                <summary className="cursor-pointer text-sm font-semibold text-slate-600">이전 버전 ({visiblePreviousVersions.length})</summary>
+                <div className="mt-2 space-y-2">
+                  {visiblePreviousVersions.map(version => <div className="flex flex-wrap items-center gap-2" key={version.id} role="group" aria-label={`이전 버전 ${version.version}`}>
+                    <Button disabled={busy} onClick={() => void task(() => openPublishedPreview(version))} type="button" variant="outline">
+                      버전 {version.version} 미리보기 · {version.publishedAt.slice(0, 10)}
+                    </Button>
+                    <Button disabled={busy} onClick={() => setVersionHidden(version.id, true)} type="button" variant="ghost">목록에서 숨기기</Button>
+                  </div>)}
+                  {!visiblePreviousVersions.length ? <p className="text-sm text-slate-500">표시할 이전 버전이 없습니다.</p> : null}
+                </div>
+              </details> : null}
+              {hiddenVersions.length ? <details>
+                <summary className="cursor-pointer text-sm font-semibold text-slate-600">숨긴 버전 복원 ({hiddenVersions.length})</summary>
+                <div className="mt-2 space-y-2">
+                  {hiddenVersions.map(version => <div className="flex flex-wrap items-center gap-2" key={version.id} role="group" aria-label={`숨긴 버전 ${version.version}`}>
+                    <span className="text-sm text-slate-600">버전 {version.version} · {version.publishedAt.slice(0, 10)}</span>
+                    <Button disabled={busy} onClick={() => setVersionHidden(version.id, false)} type="button" variant="outline">복원</Button>
+                  </div>)}
+                </div>
+              </details> : null}
+              <p className="text-xs text-slate-500">숨김 설정은 이 브라우저의 현재 회사·문서 목록에만 적용되며 발행 원본·공유 링크·주문은 유지됩니다.</p>
             </div> : null}
           </>
         ) : (
