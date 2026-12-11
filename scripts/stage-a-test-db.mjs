@@ -48,6 +48,24 @@ try {
     await db.query(`insert into product_unit_conversions(company_id,product_catalog_id,unit_name,base_quantity,is_confirmed,source)
       values($1,$2,'BOX',10,true,'manual')`,[company,uuid('2',1)]);
     console.log(JSON.stringify({confirmedUnit:true}));
+  } else if (action === 'install-recovery-replacement') {
+    // Run only for the final recovery test so earlier contracts use their original fixture.
+    await db.query("alter table public.purchase_receipt_lines add column if not exists source text not null default 'upload', add column if not exists invalidated_reason text");
+    for (const path of ['2026-11-17-purchase-date-replace.sql', '2026-12-12-purchase-import-recovery-save.sql']) {
+      await db.query(readFileSync(`docs/sql-drafts/${path}`, 'utf8'));
+    }
+    await db.query("notify pgrst, 'reload schema'");
+  } else if (action === 'recovery-state') {
+    const result = await db.query(`select
+      (select count(*)::int from purchase_receipt_lines where company_id=$1) as receipts,
+      (select count(*)::int from purchase_receipt_effective where company_id=$1) as effective,
+      (select count(*)::int from product_catalog where company_id=$1) as products,
+      (select count(*)::int from product_suppliers where company_id=$1) as suppliers,
+      (select count(*)::int from supplier_products where company_id=$1) as supplier_products,
+      (select count(*)::int from purchase_cost_date_batches_v2 where company_id=$1) as batches,
+      (select jsonb_agg(jsonb_build_object('id', id, 'status', status, 'batch', resolved_batch_id) order by source_row_number)
+         from purchase_cost_import_pending_rows where company_id=$1) as recovery`, [company]);
+    console.log(JSON.stringify(result.rows[0]));
   } else if (action === 'state') {
     const counts = (await db.query(`select
       (select count(*)::int from product_catalog where company_id=$1) products_count,

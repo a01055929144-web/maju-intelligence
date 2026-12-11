@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import * as XLSX from 'xlsx';
 import { buildCatalogPreview } from '../../domains/product/catalog-import';
@@ -339,4 +340,76 @@ test('confirmed product unit conversion allows the selected current price on PG1
   expect(result.status()).toBe(200);
   const current=state(); expect(current.receipts).toBe(1); expect(current.batch).toMatchObject({history_only_product_count:0});
   expect(Number(current.items[0].cost)).toBe(250);
+});
+
+test('recovered CSV survives reload and a new batch keeps real PG17 receipt and master counts', async ({page}) => {
+  db('seed', 1);
+  db('install-recovery-replacement');
+  const endpoint = '/api/price-sheets/costs/date-batches';
+  const login = await page.request.post('/api/customer/login', {
+    data: { email: 'ci-owner@example.test', password: process.env.STAGE_A_OWNER_PASSWORD! }
+  });
+  expect(login.status()).toBe(200);
+  const keptBatch = randomUUID();
+  const kept = await page.request.post(endpoint, { data: {
+    action: 'save', companyId: company, batchId: keptBatch, receiptDate: date, fileName: 'normal.csv',
+    rows: [{ productId: '20000000-0000-4000-8000-000000000001', priceDate: date, cost: 100,
+      selectedSourceRowNumber: 2, priceSelected: false, priceHeld: true, productName: '합성 기존 품목 1',
+      lineKey: 'same-day-normal', spec: '1kg', unit: 'EA', erpCode: 'ERP-0001', quantity: 1, unitPrice: 100,
+      priceIncludesVat: false, rawValues: [date] }]
+  } });
+  expect(kept.status(), await kept.text()).toBe(200);
+  const headers = ['ERP 코드', '품목', '규격', '단위', '매입처', '구매일', '단가', '수량', '부가세'];
+  const park = async (rowNumber: number) => {
+    const response = await page.request.post(endpoint, { data: {
+      action: 'save-recovery', companyId: company, sourceDigest: 'f'.repeat(64),
+      recoveryRows: [{ sourceFileName: 'normal.csv', sourceSheetName: '', sourceHeaders: headers,
+        sourceRowNumber: rowNumber, rawValues: ['', '수정 전 미연결 상품', '1kg', 'EA', '합성 매입처', date, '100', '1', '0'],
+        errorColumns: ['품목'], reasons: ['상품 연결 필요'] }]
+    } });
+    expect(response.status(), await response.text()).toBe(200);
+    return (await response.json()).rows[0].id as string;
+  };
+  const recoveryId = await park(3);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`/revenue/pricing?companyId=${company}`);
+  await page.reload();
+  const recovery = page.getByRole('region', { name: '미저장 행 복구', exact: true });
+  await expect(recovery).toContainText('원본 3행');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), recovery.getByRole('button', { name: '미저장 행만 내려받기' }).click()
+  ]);
+  const original = await readFile((await download.path())!, 'utf8');
+  const corrected = original.replace('"","수정 전 미연결 상품"', '"ERP-0001","합성 기존 품목 1"');
+  expect(corrected).not.toBe(original);
+  const untouchedId = await park(4);
+
+  const upload = async () => {
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: 'corrected-only.csv', mimeType: 'text/csv', buffer: Buffer.from(corrected)
+    });
+    await page.getByRole('button', { name: /^② 열 확인하고 상품 연결/ }).click();
+    await page.getByRole('button', { name: /^③ 저장/ }).click();
+    const [response] = await Promise.all([
+      page.waitForResponse(r => new URL(r.url()).pathname === endpoint && r.request().method() === 'POST'
+        && r.request().postDataJSON().action === 'save'),
+      page.getByRole('region', { name: '저장 전 적용일 확인' }).getByRole('button', { name: '확인한 날짜로 저장', exact: true }).click()
+    ]);
+    expect(response.status(), await response.text()).toBe(200);
+    expect(response.request().postDataJSON().rows).toMatchObject([{ recoveryId }]);
+    return { payload: await response.json(), requestId: response.request().postDataJSON().batchId };
+  };
+  const first = await upload();
+  await expect(page.getByText(/같은 날짜의 기존 매입 이력은 유지했습니다/)).toBeVisible();
+  await page.reload();
+  await expect(recovery).toContainText('원본 4행');
+  await expect(recovery).not.toContainText('원본 3행');
+  const second = await upload();
+  expect(second.requestId).not.toBe(first.requestId);
+  expect(second.payload).toMatchObject({ batchId: first.payload.batchId, replayedRequestBatchId: second.requestId });
+  expect(JSON.parse(db('recovery-state'))).toEqual({
+    receipts: 2, effective: 2, products: 1, suppliers: 1, supplier_products: 1, batches: 2,
+    recovery: [{ id: recoveryId, status: 'resolved', batch: first.payload.batchId },
+      { id: untouchedId, status: 'pending', batch: null }]
+  });
 });
