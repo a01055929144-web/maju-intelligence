@@ -76,9 +76,11 @@ it("keeps future effective rows as history without promoting the selected price 
   expect(holdFuturePrices(rows, "2026-11-21")).toMatchObject([{ priceDate: "2099-11-20", priceSelected: false, priceHeld: true }]);
 });
 it("keeps a linked return raw row without promoting its price", () => {
-  const line = { ...fixture(1, 1)[0], quantity: -48, raw: ["RETURN-1", "반품 상품", "-48"] };
+  const line = { ...fixture(1, 1)[0], quantity: -48, supplyAmount: -14_400, vatAmount: -1_440, totalAmount: -15_840,
+    raw: ["RETURN-1", "반품 상품", "-48", "-14400", "-1440", "-15840"] };
   const [row] = buildPurchaseDateRows([line], [line.rowNumber], []);
-  expect(row).toMatchObject({ quantity: undefined, priceSelected: false, priceHeld: true, rawValues: ["RETURN-1", "반품 상품", "-48"] });
+  expect(row).toMatchObject({ quantity: -48, supplyAmount: -14_400, vatAmount: -1_440, totalAmount: -15_840,
+    priceSelected: false, priceHeld: true, rawValues: ["RETURN-1", "반품 상품", "-48", "-14400", "-1440", "-15840"] });
   expect(validPurchaseDateRows([row])).toBe(true);
 });
 it("holds blank and unverified units but accepts confirmed conversion contracts", () => {
