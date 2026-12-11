@@ -21,6 +21,7 @@ import { Chip } from "@/components/ui/chip";
 // CC-20: 행사·임박 독립 화면. 데이터·명령은 기존 pricing_promotions API(documentRequest) 그대로, DB 변경 없음.
 type Kind = "행사" | "임박";
 type Status = "active" | "upcoming" | "ended";
+type AudienceCustomer = { id: string; name: string; manager?: string; vehicle?: string };
 const field = "h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm";
 
 function statusOf(x: Promotion, today: string): Status {
@@ -171,29 +172,38 @@ function PromotionDrawer({ audienceEnabled, companyId, initialAudience, kind, on
   const [pickedName, setPickedName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [more, setMore] = useState(initialAudience === "except");
+  const [more, setMore] = useState(false);
   const [aud, setAud] = useState<Audience>(initialAudience);
-  const [customers, setCustomers] = useState<Array<{ id: string; name: string }>>([]);
+  const [customers, setCustomers] = useState<AudienceCustomer[]>([]);
   const [templateIds, setTemplateIds] = useState<string[]>([]);
   const [templates, setTemplates] = useState<Array<{ id: string; name: string }>>([]);
   const [gradeIds, setGradeIds] = useState<string[]>([]);
   const [grades, setGrades] = useState<Array<{ id: string; name: string }>>([]);
-  const [found, setFound] = useState<Array<{ id: string; name: string }>>([]);
+  const [found, setFound] = useState<AudienceCustomer[]>([]);
   const [storeQuery, setStoreQuery] = useState("");
+  const [managerFilter, setManagerFilter] = useState("");
+  const [vehicleFilter, setVehicleFilter] = useState("");
+  const [audienceFilters, setAudienceFilters] = useState<{ managers: string[]; vehicles: string[] }>({ managers: [], vehicles: [] });
   const audienceCall = async (query: Record<string, string>) => {
     const res = await fetch(`/api/promotion-audience?${new URLSearchParams({ companyId, ...query })}`, { cache: "no-store" });
-    const data = await res.json().catch(() => ({})) as { message?: string; templates?: Array<{ id: string; name: string }>; grades?: Array<{ id: string; name: string }>; customers?: Array<{ id: string; name: string }>; selected?: { customers: Array<{ id: string; name: string }>; templateIds: string[]; gradeIds?: string[] } | null };
+    const data = await res.json().catch(() => ({})) as { message?: string; templates?: Array<{ id: string; name: string }>; grades?: Array<{ id: string; name: string }>; customers?: AudienceCustomer[]; filters?: { managers: string[]; vehicles: string[] }; selected?: { customers: AudienceCustomer[]; templateIds: string[]; gradeIds?: string[] } | null };
     if (!res.ok) throw new Error(data.message || "노출 대상을 불러오지 못했습니다.");
     return data;
   };
   useEffect(() => {
     if (!audienceEnabled) return;
-    audienceCall(promo && initialAudience !== "all" ? { promotionId: promo.id } : {}).then((data) => {
+    audienceCall({ filters: "1", ...(promo && initialAudience !== "all" ? { promotionId: promo.id } : {}) }).then((data) => {
       setTemplates(data.templates ?? []); setGrades(data.grades ?? []);
+      setAudienceFilters(data.filters ?? { managers: [], vehicles: [] });
       if (data.selected) { setCustomers(data.selected.customers); setTemplateIds(data.selected.templateIds); setGradeIds(data.selected.gradeIds ?? []); }
     }).catch((e) => setError(e instanceof Error ? e.message : "노출 대상을 불러오지 못했습니다."));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const searchStores = async (q: string) => { setStoreQuery(q); if (!q.trim()) return setFound([]); try { setFound((await audienceCall({ q })).customers ?? []); } catch (e) { setError(e instanceof Error ? e.message : "매장을 찾지 못했습니다."); } };
+  const searchStores = async (q: string, manager = managerFilter, vehicle = vehicleFilter) => {
+    setStoreQuery(q);
+    if (!q.trim() && !manager && !vehicle) return setFound([]);
+    try { setFound((await audienceCall({ ...(q.trim() ? { q } : {}), ...(manager ? { manager } : {}), ...(vehicle ? { vehicle } : {}) })).customers ?? []); }
+    catch (e) { setError(e instanceof Error ? e.message : "매장을 찾지 못했습니다."); }
+  };
   const search = async (q: string) => {
     try { setChoices((await documentRequest<{ items: CatalogChoice[] }>(companyId, "catalog", { search: q })).result.items); }
     catch (e) { setError(e instanceof Error ? e.message : "상품을 찾지 못했습니다."); }
@@ -211,6 +221,8 @@ function PromotionDrawer({ audienceEnabled, companyId, initialAudience, kind, on
     : choices, [folder, index, query, choices]);
 
   async function save(form: FormData) {
+    const audienceTargetCount = customers.length + templateIds.length + gradeIds.length;
+    if (audienceEnabled && aud === "except" && !(await confirm({ title: `제외 대상 ${audienceTargetCount}개 확인`, body: `선택한 거래처 ${customers.length}곳${audienceTargetCount > customers.length ? `과 묶음·등급 ${audienceTargetCount - customers.length}개` : ""}을 제외하고 나머지 매장에 노출합니다.`, confirmLabel: "확인하고 저장" }))) return;
     setBusy(true); setError("");
     try {
       if (taxLoading || (taxType !== "taxable" && taxType !== "exempt")) throw new Error("원상품 과세·면세를 확인한 뒤 다시 저장해 주세요.");
@@ -286,15 +298,28 @@ function PromotionDrawer({ audienceEnabled, companyId, initialAudience, kind, on
       {audienceEnabled ? <fieldset className="space-y-2 rounded border border-slate-200 p-3">
         <legend className="px-1 text-sm font-bold">노출 대상</legend>
         <label className="flex items-center gap-2 text-sm"><input checked={aud === "all"} name="audience" onChange={() => setAud("all")} type="radio" />전체 매장</label>
-        <label className="flex items-center gap-2 text-sm"><input checked={aud !== "all"} name="audience" onChange={() => setAud("only")} type="radio" />특정 매장만</label>
+        <label className="flex items-center gap-2 text-sm"><input checked={aud === "only"} name="audience" onChange={() => setAud("only")} type="radio" />선택 매장만</label>
+        <label className="flex items-center gap-2 text-sm"><input checked={aud === "except"} name="audience" onChange={() => setAud("except")} type="radio" />선택 매장 제외</label>
         {aud !== "all" ? <div className="space-y-2">
-          {more ? <label className="flex items-center gap-2 text-sm"><input checked={aud === "except"} onChange={(e) => setAud(e.target.checked ? "except" : "only")} type="checkbox" />고른 대상은 제외하고 나머지에 노출</label> : null}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-sm font-bold">담당자
+              <select aria-label="담당자 필터" className={`${field} mt-1`} onChange={(e) => { setManagerFilter(e.target.value); void searchStores(storeQuery, e.target.value, vehicleFilter); }} value={managerFilter}>
+                <option value="">담당자 전체</option>{audienceFilters.managers.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-bold">호차
+              <select aria-label="호차 필터" className={`${field} mt-1`} onChange={(e) => { setVehicleFilter(e.target.value); void searchStores(storeQuery, managerFilter, e.target.value); }} value={vehicleFilter}>
+                <option value="">호차 전체</option>{audienceFilters.vehicles.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </label>
+          </div>
           <SearchInput aria-label="매장 찾기" onChange={(value) => void searchStores(value)} placeholder="매장 이름 검색" value={storeQuery} />
-          {found.length ? <ul className="max-h-32 divide-y overflow-y-auto rounded border text-sm">{found.map((c) => <li key={c.id}><ListRowButton className="px-2 disabled:text-slate-400" disabled={customers.some((x) => x.id === c.id)} onClick={() => setCustomers([...customers, c])} type="button">{c.name}</ListRowButton></li>)}</ul> : null}
+          {found.length ? <ul className="max-h-32 divide-y overflow-y-auto rounded border text-sm">{found.map((c) => <li key={c.id}><ListRowButton className="px-2 disabled:text-slate-400" disabled={customers.some((x) => x.id === c.id)} onClick={() => setCustomers([...customers, c])} type="button"><span>{c.name}</span>{c.manager || c.vehicle ? <span className="ml-2 text-xs text-slate-500">{[c.manager, c.vehicle].filter(Boolean).join(" · ")}</span> : null}</ListRowButton></li>)}</ul> : null}
           <div className="flex flex-wrap gap-1.5">{customers.map((c) => <button aria-label={`${c.name} 빼기`} className="min-h-[32px] rounded-full border border-teal-700 px-2 text-xs font-bold text-teal-800" key={c.id} onClick={() => setCustomers(customers.filter((x) => x.id !== c.id))} type="button">{c.name} ✕</button>)}</div>
           {more && templates.length ? <div aria-label="카탈로그" className="flex flex-wrap gap-1.5" role="group">{templates.map((t) => <Chip aria-pressed={templateIds.includes(t.id)} selected={templateIds.includes(t.id)} key={t.id} onClick={() => setTemplateIds(templateIds.includes(t.id) ? templateIds.filter((x) => x !== t.id) : [...templateIds, t.id])} type="button">카탈로그 {t.name}</Chip>)}</div> : null}
           {more && grades.length ? <div aria-label="매장 등급" className="flex flex-wrap gap-1.5" role="group">{grades.map((t) => <Chip aria-pressed={gradeIds.includes(t.id)} selected={gradeIds.includes(t.id)} key={t.id} onClick={() => setGradeIds(gradeIds.includes(t.id) ? gradeIds.filter((x) => x !== t.id) : [...gradeIds, t.id])} type="button">등급 {t.name}</Chip>)}</div> : null}
           {customers.length + templateIds.length + gradeIds.length === 0 ? <p className="text-xs text-rose-700">대상을 하나 이상 골라 주세요.</p> : null}
+          {aud === "except" && customers.length + templateIds.length + gradeIds.length > 0 ? <p className="text-xs text-slate-600" role="status">저장 전 제외 대상 {customers.length + templateIds.length + gradeIds.length}개를 확인합니다. 담당자·호차는 찾기 필터일 뿐, 이후 배정 변경으로 제외 대상이 자동으로 바뀌지 않습니다.</p> : null}
         </div> : null}
       </fieldset> : null}
       <Button aria-expanded={more} className="min-h-[44px] text-sm text-slate-600" size="inline" variant="link" onClick={() => setMore(!more)} type="button">더보기</Button>
