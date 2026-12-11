@@ -52,6 +52,16 @@ export function catalogRegistrationUnits(rows: readonly PurchaseCatalogUnitEvide
   });
 }
 
+export function purchaseCatalogMappingKey(row: {
+  code?: string;
+  rawName: string;
+  spec: string;
+  supplier?: string;
+  unit: string;
+}) {
+  return JSON.stringify([row.rawName, row.spec, row.unit, row.code || "", row.supplier || ""]);
+}
+
 const norm = (value: unknown) => String(value ?? "").normalize("NFKC").toLowerCase().replace(/[\s_\-./()[\]]/g, "");
 
 const CAPACITY_TOKEN = /\d+(?:[.,]\d+)?\s*(?:ml|kg|l|g)\b/gi;

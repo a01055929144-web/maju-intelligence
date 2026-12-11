@@ -12,7 +12,7 @@ import { PurchaseHistoryPanel } from "@/components/purchase-history-panel";
 import type { PurchaseHistoryItem } from "@/domains/pricing/purchase-receipt";
 import { PurchaseSheetMapper } from "@/components/purchase-sheet-mapper";
 import { aliasKey, findDuplicateSuspects, matchByAlias, matchCostImportRow, mergePurchaseLinesForCatalog, supplierLinkTargets, type CostImportRow, type CostProduct, type PurchaseCostCandidate } from "@/domains/pricing/purchase-cost";
-import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, COMMON_UNITS, costExcludingVat, parsePurchaseLines, suggestPurchaseMapping, type PurchaseImportLine, type PurchasePriceConflict, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
+import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, COMMON_UNITS, costExcludingVat, parsePurchaseLines, purchaseCatalogMappingKey, suggestPurchaseMapping, type PurchaseImportLine, type PurchasePriceConflict, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
 import { buildCatalogPreview, type CatalogMapping } from "@/domains/product/catalog-import";
 import { MAX_PURCHASE_DATE_BODY_BYTES, buildPurchaseDateRows, holdFuturePrices, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
 import { dateRequestDigest, pendingDateRequest, rememberDateRequest, forgetDateRequest } from "@/lib/pricing/purchase-cost-date-client";
@@ -709,7 +709,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
           const fingerprint = buildCatalogPreview([{ ...raw[index], 수량: Math.abs(Number(raw[index].수량)) || 1 }], catalogMapping, supplierName).products[0]?.sourceFingerprint;
           const supplierId = fingerprint ? sourceIds.get(fingerprint) : undefined;
           const productId = supplierId ? mapped.get(supplierId) : undefined;
-          const key = JSON.stringify([row.rawName, row.fileSpec, row.fileUnit, row.code, row.supplier]);
+          const key = purchaseCatalogMappingKey({ code: row.code, rawName: row.rawName, spec: row.fileSpec, supplier: row.supplier, unit: row.unit });
           if (supplierId && productId && !published.has(key)) { published.add(key); onMapped?.(key, productId, supplierId); }
         });
       };
@@ -930,7 +930,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     if (emptyNames.length) { setError(`상품 연결 입력이 필요한 원본 행: ${emptyNames.join(", ")}. 품목을 입력한 뒤 같은 요청으로 다시 시도해 주세요.`); return; }
     setBusy(true); setError(""); setMessage("");
     let mappedLines = historyOnly ? activeLines.filter(line => line.productId) : activeLines;
-    const lineKey = (line: PurchaseImportLine) => JSON.stringify([line.rawName, line.spec, line.unit, line.code, line.supplier]);
+    const lineKey = (line: PurchaseImportLine) => purchaseCatalogMappingKey(line);
     try {
       // Registration is a separate stage. Publish each confirmed mapping immediately so retries
       // never infer catalog IDs from names or recreate successfully registered products.

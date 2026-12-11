@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
-import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, mergeDuplicateLines, parsePurchaseLines, purchaseSpecification, splitNameSpec, suggestPurchaseMapping } from "../domains/pricing/purchase-import";
+import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, mergeDuplicateLines, parsePurchaseLines, purchaseCatalogMappingKey, purchaseSpecification, splitNameSpec, suggestPurchaseMapping } from "../domains/pricing/purchase-import";
 import { matchCostImportRow, supplierLinkTargets } from "../domains/pricing/purchase-cost";
 import { buildPurchaseReceiptRows } from "../domains/pricing/purchase-receipt";
 
@@ -42,6 +42,10 @@ describe("purchase import", () => {
       rawName: row.rawName,
       spec: row.spec,
     })))).toEqual(["BOX", "BOX"]);
+    expect(purchaseCatalogMappingKey(corrected)).toBe(purchaseCatalogMappingKey({
+      ...corrected,
+      sourceUnit: "BOX",
+    }));
   });
 
   it("finds the real header row below a title row and suggests columns", () => {
