@@ -38,6 +38,7 @@ import { ChecklistPanel, CheckRows, type CheckRow } from "@/components/purchase-
 import { PurchaseMobileHome } from "@/components/purchase-import/checklist/mobile-home";
 import { ResultStep, SaveSummaryStep, StepHeader } from "@/components/purchase-import/checklist/steps";
 import type { SummaryCard } from "@/components/purchase-import/checklist/summary-cards";
+import { recoveryCsv, type PurchaseImportRecoveryRow } from "@/domains/pricing/purchase-import-recovery";
 
 // 11/4: 단가 원값(rawCost)과 부가세 포함 여부를 같이 들고, 저장 매입가(cost)는 항상 부가세 별도 기준입니다.
 // rawName·fileSpec·fileUnit 은 엑셀 원문 그대로(원문 연결용), name·spec·unit 은 고친 값(상품관리에 저장).
@@ -134,6 +135,10 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const [fileName, setFileName] = useState("");
   const [sourceSheetName, setSourceSheetName] = useState("");
   const [sourceHeaders, setSourceHeaders] = useState<string[]>([]);
+  const [sourceDigest, setSourceDigest] = useState("");
+  const [recoveryEnabled, setRecoveryEnabled] = useState(false);
+  const [pendingRecoveryRows, setPendingRecoveryRows] = useState<PurchaseImportRecoveryRow[]>([]);
+  const [uploadedRecoveryIds, setUploadedRecoveryIds] = useState<string[]>([]);
   const [newSupplier, setNewSupplier] = useState("");
   const [tab, setTab] = useState("전체");
   const [unmatchedFocus, setUnmatchedFocus] = useState<{ rowNumber: number } | null>(null);
@@ -204,6 +209,14 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     return fresh;
   }, [companyId]);
   useEffect(() => { void load().catch((cause) => setError(cause instanceof Error ? cause.message : "매입가를 불러오지 못했습니다.")); }, [load]);
+  const loadRecoveryRows = useCallback(async () => {
+    const response = await fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId, recovery: "pending" })}`, { cache: "no-store" });
+    if (!response.ok) { setRecoveryEnabled(false); return; }
+    const payload = await response.json() as { enabled?: boolean; rows?: PurchaseImportRecoveryRow[] };
+    setRecoveryEnabled(payload.enabled === true);
+    setPendingRecoveryRows(Array.isArray(payload.rows) ? payload.rows : []);
+  }, [companyId]);
+  useEffect(() => { void loadRecoveryRows(); }, [loadRecoveryRows]);
   async function reloadCatalog() {
     setError("");
     try { await load(); }
@@ -486,6 +499,11 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       setFileName(file.name);
       setSourceSheetName(workbook.SheetNames[0] || "");
       setSourceHeaders(nextSheet.columns.map(column => column.header));
+      const digest = await crypto.subtle.digest("SHA-256", buffer);
+      setSourceDigest(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""));
+      const recoveryColumn = nextSheet.columns.find(column => column.header === "MAJU 복구 ID")?.index;
+      setUploadedRecoveryIds(recoveryColumn === undefined ? [] : nextSheet.rows
+        .map(row => String(row.cells[recoveryColumn] || "").trim()).filter(id => /^[0-9a-f-]{36}$/i.test(id)));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "엑셀을 읽지 못했습니다."); }
   }
 
@@ -949,7 +967,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         if (!checked.ok) throw new Error(previous.message || "이전 저장 결과를 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
         if (previous.batch?.status === "completed" || previous.batch?.status === "restored") {
           forgetDateRequest(companyId); setSaveReview(false);
-          setMessage(`이전 요청의 원본 거래 ${previous.batch.rowCount}행은 이미 ${previous.batch.status === "completed" ? "저장 완료" : "복구 완료"}됐습니다. 이력 전용 ${previous.batch.historyOnlyProductCount}품목은 현재가를 유지했습니다. 이번 추가 쓰기는 실행하지 않았습니다. 목록과 이력을 먼저 확인해 주세요.`);
+          const recoveryNote = previous.batch.status === "completed" ? await resolveUploadedRecoveryRows(pending.id) : "";
+          setMessage(`이전 요청의 원본 거래 ${previous.batch.rowCount}행은 이미 ${previous.batch.status === "completed" ? "저장 완료" : "복구 완료"}됐습니다. 이력 전용 ${previous.batch.historyOnlyProductCount}품목은 현재가를 유지했습니다. 이번 추가 쓰기는 실행하지 않았습니다. 목록과 이력을 먼저 확인해 주세요.${recoveryNote}`);
           if (pending.digest === digest) {
             setImportedLines(deferredLines); setUnmatched(deferredUnmatched); setCandidates({}); setSelected([]); setDatePartial("");
             if (deferredLines.length) setTab("신규");
@@ -969,6 +988,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "날짜별 저장에 실패했습니다.");
       if (result.status !== "completed" || result.batchId !== id || result.rowCount !== rows.length || !Number.isSafeInteger(result.historyOnlyProductCount) || result.historyOnlyProductCount < 0 || result.historyOnlyProductCount > new Set(rows.map(row => row.productId)).size || !(result.recalcRunId === null || typeof result.recalcRunId === "string")) throw new Error("저장 완료 상태를 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
+      const recoveryNote = await resolveUploadedRecoveryRows(id);
       setDateBatch({ id, status: "completed", recalcRunId: result.recalcRunId, rowCount: result.rowCount, historyOnlyProductCount: result.historyOnlyProductCount, sourceFileName: fileName || "매입가 반영", receiptDate });
       forgetDateRequest(companyId);
       setImportedLines(deferredLines); setUnmatched(deferredUnmatched); setCandidates({}); setSelected([]); setPriceJumpHeldRows([]); setDatePartial(""); setSaveReview(false); setHistoryKey(value => value + 1);
@@ -976,7 +996,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       setSaveResult({ currentCount, historyOnlyCount: result.historyOnlyProductCount });
       setV2Result(pendingResult.current);
       setTab(deferredLines.length ? "신규" : "매입 이력");
-      setMessage(`${deferredLines.length ? `정상 ${result.rowCount}행을 저장했습니다. 오류 ${deferredLines.length}행은 기록·가격에 반영하지 않고 이 화면에 보존했습니다. 상품을 연결하거나 입력을 고친 뒤 남은 행만 저장해 주세요. 같은 파일 전체 재업로드는 하지 마세요. ` : ""}${returnRows.length ? `반품 ${returnRows.length}행은 수량·금액을 포함한 이력으로 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${result.rowCount}행 저장과 판매가 재계산을 한 요청으로 완료했습니다.${result.recalcRunId ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length && !historyOnly ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""} 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다. 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.`);
+      setMessage(`${deferredLines.length ? `정상 ${result.rowCount}행을 저장했습니다. 오류 ${deferredLines.length}행은 기록·가격에 반영하지 않고 이 화면에 보존했습니다. 상품을 연결하거나 입력을 고친 뒤 남은 행만 저장해 주세요. 같은 파일 전체 재업로드는 하지 마세요. ` : ""}${returnRows.length ? `반품 ${returnRows.length}행은 수량·금액을 포함한 이력으로 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${result.rowCount}행 저장과 판매가 재계산을 한 요청으로 완료했습니다.${result.recalcRunId ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length && !historyOnly ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""} 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다. 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.${recoveryNote}`);
       await load().catch(() => setError("저장은 완료됐지만 목록을 불러오지 못했습니다. 목록을 새로고침해 주세요."));
     } catch (cause) {
       const unresolvedRows = mappedLines.filter(line => !line.productId).map(line => line.rowNumber);
@@ -1145,6 +1165,46 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     link.download = `매입가_미저장행_${fileName.replace(/\.[^.]+$/, "") || "복구"}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  function downloadPendingRows(rows: PurchaseImportRecoveryRow[]) {
+    const url = URL.createObjectURL(new Blob([`\ufeff${recoveryCsv(rows)}`], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "매입가_미저장행_복구.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function deferBlockingImportRows() {
+    if (!blockingImportRows.length) return;
+    setBusy(true); setError("");
+    try {
+      if (recoveryEnabled) {
+        const recoveryRows = blockingImportRows.map(({ row, fields, reasons }) => {
+          const original = importedLines.find(line => line.rowNumber === Number(row.rowId));
+          return { sourceFileName: fileName, sourceSheetName, sourceHeaders, sourceRowNumber: Number(row.rowId),
+            rawValues: original?.raw || [], errorColumns: fields, reasons };
+        });
+        const response = await fetch("/api/price-sheets/costs/date-batches", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "save-recovery", companyId, sourceDigest, recoveryRows }) });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.message || "미저장 행 이력을 보관하지 못했습니다.");
+        setPendingRecoveryRows(current => [...(payload.rows || []), ...current.filter(item => !(payload.rows || []).some((saved: PurchaseImportRecoveryRow) => saved.id === item.id))]);
+      }
+      setDeferredReturnRows(current => Array.from(new Set([...current, ...blockingRowNumbers])));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "미저장 행 이력을 보관하지 못했습니다."); }
+    finally { setBusy(false); }
+  }
+
+  async function resolveUploadedRecoveryRows(batchId: string) {
+    if (!recoveryEnabled || !uploadedRecoveryIds.length) return "";
+    const response = await fetch("/api/price-sheets/costs/date-batches", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "resolve-recovery", companyId, batchId, recoveryIds: uploadedRecoveryIds }) });
+    if (!response.ok) return " 미저장 행 해결 표시는 완료하지 못했습니다. 저장된 거래를 다시 올리지 말고 이력에서 확인해 주세요.";
+    setUploadedRecoveryIds([]);
+    await loadRecoveryRows();
+    return " 미저장 행 해결 표시도 완료했습니다.";
   }
 
   const columns = useMemo<CommonTableColumn<CostProduct>[]>(() => [
@@ -1391,6 +1451,12 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         <button className="maju-button-secondary h-9 px-2.5 text-xs" onClick={exportTemplate} type="button">엑셀 양식</button><span className="text-xs text-slate-500">일자는 YYYY-MM-DD · 수량은 숫자 · 단가는 부가세 별도</span>
       </div>
       {importedLines.length ? <p className="text-xs font-semibold text-slate-700" id="purchase-save-counts">저장 {saveCount}건{usesDateBatch ? ` · 현재가 후보 ${effectivePriceChangeCount}품목 · 전체 이력 ${importedLines.length}행` : ""}</p> : null}
+      {recoveryEnabled && pendingRecoveryRows.length ? <section aria-label="미저장 행 복구" className="maju-section-card space-y-2 p-4">
+        <h3 className="font-semibold">미저장 행 {pendingRecoveryRows.length}개</h3>
+        <p className="text-sm">새로고침 뒤에도 남은 원본 행입니다. 내려받아 오류 열만 수정한 뒤 같은 화면에서 다시 올려 주세요.</p>
+        <ul className="text-sm">{pendingRecoveryRows.slice(0, 20).map(row => <li key={row.id}>원본 {row.sourceRowNumber}행 · {row.rawValues[1] || row.rawValues[0] || "품목명 없음"}{row.errorColumns.length ? ` · 오류 열 ${row.errorColumns.join(" · ")}` : ""} · {row.reasons.join(" · ")}</li>)}</ul>
+        <div className="flex flex-wrap gap-2"><Button className="min-h-[44px]" onClick={() => downloadPendingRows(pendingRecoveryRows)} type="button">미저장 행만 내려받기</Button><button className="maju-button-secondary min-h-[44px]" onClick={() => fileInput.current?.click()} type="button">수정 파일 다시 올리기</button></div>
+      </section> : null}
       <BlockingReasons lead="올리고 저장하려면" onGo={goToBlocker} reasons={!catalogReady && error ? [{ target: "catalog", text: "상품 목록 다시 불러오기" }] : []} />
       <BlockingReasons lead="열 확인하려면" onGo={goToBlocker} reasons={alignReasons} />
       <BlockingReasons lead="저장하려면" onGo={goToBlocker} reasons={saveReasons} />
@@ -1457,12 +1523,12 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         <ul className="space-y-1">{blockingImportRows.map(({ row, fields, reasons }) => <li key={row.rowId}>원본 {row.rowId}행 · {row.rawName || row.name || "품목명 없음"}{fields.length ? ` · 오류 열 ${fields.join(" · ")}` : ""} · {reasons.join(" · ")}</li>)}</ul>
         <p>현재 매입가만 보류되는 행은 거래 이력 저장 대상이므로 이 오류 수에 포함하지 않습니다.</p>
         <div className="flex flex-wrap gap-2">
-          <Button className="min-h-[44px]" disabled={!blockingUndeferredRows.length || saveableImportCount === 0} onClick={() => setDeferredReturnRows(current => Array.from(new Set([...current, ...blockingRowNumbers])))} type="button">{saveableImportCount === 0 ? "저장 가능한 정상 행 없음" : `오류 ${blockingImportRows.length}행 보류하고 정상 ${saveableImportCount}행 저장`}</Button>
+          <Button className="min-h-[44px]" disabled={busy || !blockingUndeferredRows.length || (!recoveryEnabled && saveableImportCount === 0)} onClick={() => void deferBlockingImportRows()} type="button">{saveableImportCount === 0 ? "오류 행 복구 이력에 보관" : `오류 ${blockingImportRows.length}행 보류하고 정상 ${saveableImportCount}행 저장`}</Button>
           <button className="maju-button-secondary min-h-[44px]" onClick={() => openUnmatchedRow(blockingRowNumbers[0])} type="button">첫 오류 행 수정</button>
-          <button className="maju-button-secondary min-h-[44px]" onClick={() => downloadDeferredRows(blockingImportRows)} type="button">미저장 행만 내려받기</button>
+          {!recoveryEnabled ? <button className="maju-button-secondary min-h-[44px]" onClick={() => downloadDeferredRows(blockingImportRows)} type="button">미저장 행만 내려받기</button> : null}
           {deferredReturnRows.length ? <button className="maju-button-secondary min-h-[44px]" onClick={() => setDeferredReturnRows([])} type="button">오류 행 보류 취소</button> : null}
         </div>
-        <p className="text-xs">내려받은 파일은 현재 화면 복구용입니다. 새로고침 뒤 조회 가능한 이력은 별도 저장 계약이 필요합니다.</p>
+        <p className="text-xs">{recoveryEnabled ? "보류한 행은 회사 복구 이력에 저장되며 새로고침 뒤에도 다시 내려받을 수 있습니다." : "내려받은 파일은 현재 화면 복구용입니다. 새로고침 뒤 조회 가능한 이력은 별도 저장 계약이 필요합니다."}</p>
       </section> : null}
       {unitConversionHolds.length ? <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
         <p className="font-semibold">단위 확인 대상 {unitConversionHolds.length}행 · 서버에서 검증된 환산이 없으면 원본 이력만 저장하고 현재 매입가는 보류합니다.</p>

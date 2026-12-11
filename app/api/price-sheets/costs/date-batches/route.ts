@@ -4,7 +4,9 @@ import { canManagePriceSheets } from "@/domains/pricing/access";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { MAX_PURCHASE_DATE_BODY_BYTES, validDate, validId, validPurchaseDateRows } from "../../../../../domains/pricing/purchase-cost-date";
+import { validPendingPurchaseImportRows } from "../../../../../domains/pricing/purchase-import-recovery";
 import { getPurchaseDateBatch, purchaseDateEnabled, purchaseDateError, purchaseHistoryOnlyDefaultEnabled, restorePurchaseDateBatch, savePurchaseDateBatch, undatedPurchasePrices } from "../../../../../lib/pricing/purchase-cost-date";
+import { listPendingPurchaseImportRows, purchaseImportRecoveryEnabled, resolvePendingPurchaseImportRows, savePendingPurchaseImportRows } from "../../../../../lib/pricing/purchase-import-recovery";
 export const dynamic = "force-dynamic";
 async function scope(request: NextRequest, companyId?: string) {
   // OFF before session inspection, schema reads, or any RPC.
@@ -19,6 +21,10 @@ export async function GET(request: NextRequest) {
   const checked = await scope(request, request.nextUrl.searchParams.get("companyId") || undefined);
   if (checked.error) return checked.error;
   try {
+    if (request.nextUrl.searchParams.get("recovery") === "pending") {
+      if (!purchaseImportRecoveryEnabled(checked.auth!.companyId!)) return NextResponse.json({ enabled: false, rows: [] });
+      return NextResponse.json({ enabled: true, rows: await listPendingPurchaseImportRows(checked.auth!.companyId!) }, { headers: { "Cache-Control": "no-store" } });
+    }
     const batchId = request.nextUrl.searchParams.get("batchId");
     if (batchId) {
       if (!validId(batchId)) return NextResponse.json({ message: "저장 요청 번호를 확인해 주세요." }, { status: 400 });
@@ -56,10 +62,23 @@ export async function POST(request: NextRequest) {
   const input = body as Record<string, unknown>;
   const checked = await scope(request, typeof input.companyId === "string" ? input.companyId : undefined);
   if (checked.error) return checked.error;
-  if (!validId(input.batchId)) return NextResponse.json({ message: "저장 요청 번호를 확인해 주세요." }, { status: 400 });
   const companyId = checked.auth!.companyId!;
   const actor = (checked.auth!.customerSession?.name || checked.auth!.adminSession?.name || "운영자").slice(0, 100);
   try {
+    if (input.action === "save-recovery") {
+      if (!purchaseImportRecoveryEnabled(companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 });
+      if (typeof input.sourceDigest !== "string" || !/^[a-f0-9]{64}$/.test(input.sourceDigest) || !validPendingPurchaseImportRows(input.recoveryRows))
+        return NextResponse.json({ message: "미저장 원본 행을 확인해 주세요." }, { status: 400 });
+      return NextResponse.json({ rows: await savePendingPurchaseImportRows(companyId, input.sourceDigest, input.recoveryRows) });
+    }
+    if (input.action === "resolve-recovery") {
+      if (!purchaseImportRecoveryEnabled(companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 });
+      const ids = Array.isArray(input.recoveryIds) ? input.recoveryIds.filter((id): id is string => validId(id)) : [];
+      if (!ids.length || ids.length > 5000 || !validId(input.batchId)) return NextResponse.json({ message: "해결한 행을 확인해 주세요." }, { status: 400 });
+      const resolved = await resolvePendingPurchaseImportRows(companyId, ids, input.batchId);
+      return NextResponse.json({ resolved });
+    }
+    if (!validId(input.batchId)) return NextResponse.json({ message: "저장 요청 번호를 확인해 주세요." }, { status: 400 });
     if (input.action === "restore") return NextResponse.json(await restorePurchaseDateBatch(companyId, input.batchId, actor));
     if (input.action !== "save" || !validDate(input.receiptDate) || typeof input.fileName !== "string" || !input.fileName.trim() || input.fileName.length > 255 || !validPurchaseDateRows(input.rows))
       return NextResponse.json({ message: "원본 거래행과 상품·단가 선택을 확인해 주세요. 최대 5,000행까지 저장할 수 있습니다." }, { status: 400 });
