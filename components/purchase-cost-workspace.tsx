@@ -644,7 +644,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
           next[matched.id] = { purchaseDate: date, cost: line.cost, method: "엑셀", quantity: line.quantity, rawCost: line.rawCost, source: fileName, supplierProductId: matched.supplierProductId, taxType: line.taxType, vatIncluded: line.vatIncluded, ...(fileNote ? { fileNote } : {}) };
           if (purchasePriceJump(current?.cost || 0, line.cost)) priceJumps.push(line.rowNumber);
         }
-        else missing.push({ ...row, purchaseDate: date, rowId: String(line.rowNumber), fileSpec: line.spec, fileUnit: line.unit, quantity: line.quantity, rawCost: line.rawCost, rawName: line.rawName, taxType: line.taxType, vatIncluded: line.vatIncluded });
+        else missing.push({ ...row, purchaseDate: date, rowId: String(line.rowNumber), fileSpec: line.spec, fileUnit: line.sourceUnit ?? line.unit, quantity: line.quantity, rawCost: line.rawCost, rawName: line.rawName, taxType: line.taxType, vatIncluded: line.vatIncluded });
       }
       const touched = new Set(Array.from(matchedRows.values()).flatMap(product => product ? [product.id] : []));
       setCandidates(current => ({ ...Object.fromEntries(Object.entries(current).filter(([id]) => !touched.has(id))), ...next }));
@@ -819,7 +819,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   }
 
   function newRowFrom(line: DatedPurchaseLine): NewRow {
-    return { code: line.code, cost: line.cost, name: line.name, spec: line.spec, supplier: line.supplier, unit: line.unit, purchaseDate: line.purchaseDate, rowId: String(line.rowNumber), fileSpec: line.spec, fileUnit: line.unit, quantity: line.quantity, rawCost: line.rawCost, rawName: line.rawName, taxType: line.taxType, vatIncluded: line.vatIncluded };
+    return { code: line.code, cost: line.cost, name: line.name, spec: line.spec, supplier: line.supplier, unit: line.unit, purchaseDate: line.purchaseDate, rowId: String(line.rowNumber), fileSpec: line.spec, fileUnit: line.sourceUnit ?? line.unit, quantity: line.quantity, rawCost: line.rawCost, rawName: line.rawName, taxType: line.taxType, vatIncluded: line.vatIncluded };
   }
 
   /** V2: 단위를 바꿔 연결이 달라진 행은 연결을 풀고 새 상품 목록에서 다시 고릅니다. */
@@ -940,8 +940,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
           const editedRow = unmatched.find(row => (row.code ? row.code === line.code
             : row.rawName === line.rawName && row.fileSpec === line.spec) && row.supplier === line.supplier);
           pendingBySource.set(lineKey(line), editedRow
-            ? { ...editedRow, rowId: String(line.rowNumber), fileUnit: line.unit }
-            : { ...line, rowId: String(line.rowNumber), rawName: line.rawName, fileSpec: line.spec, fileUnit: line.unit });
+            ? { ...editedRow, rowId: String(line.rowNumber), fileUnit: line.sourceUnit ?? line.unit }
+            : { ...line, rowId: String(line.rowNumber), rawName: line.rawName, fileSpec: line.spec, fileUnit: line.sourceUnit ?? line.unit });
         }
         const pending = Array.from(pendingBySource.values());
         await createNewProducts(pending, (key, productId, supplierProductId) => {

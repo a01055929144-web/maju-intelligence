@@ -24,6 +24,26 @@ describe("purchase import", () => {
     expect(rows[1]).toMatchObject({ originalUnit: "", correctedUnit: "EA" });
   });
 
+  it("keeps the parsed source unit separate from a later transaction correction", () => {
+    const sheet = buildPurchaseSheet([
+      ["ERP 코드", "품목", "규격", "단위", "단가"],
+      ["ERP-0002", "합성 상품 2", "1kg", "", "100"],
+      ["ERP-0002", "합성 상품 2", "1kg", "BOX", "100"],
+    ]);
+    const parsed = parsePurchaseLines(sheet, suggestPurchaseMapping(sheet), "excluded").lines;
+    const corrected = { ...parsed[0], unit: "EA" };
+
+    expect(corrected).toMatchObject({ sourceUnit: "", unit: "EA" });
+    expect(parsed[1]).toMatchObject({ sourceUnit: "BOX", unit: "BOX" });
+    expect(catalogRegistrationUnits([corrected, parsed[1]].map((row) => ({
+      code: row.code,
+      correctedUnit: row.unit,
+      originalUnit: row.sourceUnit,
+      rawName: row.rawName,
+      spec: row.spec,
+    })))).toEqual(["BOX", "BOX"]);
+  });
+
   it("finds the real header row below a title row and suggests columns", () => {
     const sheet = buildPurchaseSheet(matrix);
     expect(sheet.headerRowNumber).toBe(2);

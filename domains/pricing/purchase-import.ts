@@ -218,6 +218,8 @@ export type PurchaseImportLine = {
   name: string;
   spec: string;
   unit: string;
+  /** 파일에서 읽은 단위. 화면에서 거래 단위를 보정해도 상품 기본 단위 근거로 보존합니다. */
+  sourceUnit?: string;
   supplier: string;
   rawCost: number;
   quantity?: number;
@@ -253,7 +255,8 @@ export function parsePurchaseLines(sheet: PurchaseSheet, mapping: PurchaseImport
       skipped.push(row.rowNumber);
       continue;
     }
-    const { name, spec, unit } = splitNameSpec(rawName, read(row.cells, "spec"), read(row.cells, "unit"));
+    const sourceUnit = read(row.cells, "unit");
+    const { name, spec, unit } = splitNameSpec(rawName, read(row.cells, "spec"), sourceUnit);
     const purchaseDate = toPurchaseDate(read(row.cells, "purchaseDate"));
     if (mapping.purchaseDate !== undefined && !purchaseDate) {
       dateIssues.push(row.rowNumber);
@@ -279,6 +282,7 @@ export function parsePurchaseLines(sheet: PurchaseSheet, mapping: PurchaseImport
       rawCost,
       rowNumber: row.rowNumber,
       spec,
+      sourceUnit: sourceUnit || unit,
       supplier: read(row.cells, "supplier"),
       supplyAmount,
       taxType,
