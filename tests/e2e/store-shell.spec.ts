@@ -194,7 +194,7 @@ for (const width of [1440, 390]) {
     await page.goto("/store?fixture=s6-history&view=history");
     await page.getByText("주문 상세", { exact: true }).click();
     await expect(page.getByText("전표 합성-명세서-001 · 11,100원")).toBeVisible();
-    await expect(page.getByText("합성 양파 · 10kg · 1망")).toBeVisible();
+    await expect(page.getByText("합성 양파 · 10kg · 1 망")).toBeVisible();
     await expect(page.getByText("배송이 완료되었습니다. 사진과 받은 수량을 확인해 주세요.")).toBeVisible();
     await expect(page.getByRole("button", { name: "수량 맞음" })).toBeVisible();
     await page.getByRole("button", { name: "수량 다름" }).click();
