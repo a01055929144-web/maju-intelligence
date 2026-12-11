@@ -533,7 +533,13 @@ test("D-M1 keeps one compact customer header and bottom menu across mobile works
       await expect(page.locator("main > div > section > header")).toBeHidden();
       const firstContent = page.locator("main > div > section > div").last().locator(":scope > *").first();
       await expect(firstContent).toBeVisible();
-      expect((await firstContent.boundingBox())!.y).toBeLessThanOrEqual(72);
+      if (slug === "pricing-documents") {
+        const subnav = page.getByRole("navigation", { name: "가격 관리" });
+        await expect(subnav).toBeVisible();
+        expect((await subnav.boundingBox())!.y).toBeLessThanOrEqual(72);
+        expect(await subnav.evaluate((element) => getComputedStyle(element.parentElement!).overflowX)).toBe("auto");
+        await expect(page.getByTestId("customer-mobile-nav-fade")).toBeVisible();
+      } else expect((await firstContent.boundingBox())!.y).toBeLessThanOrEqual(72);
       await page.screenshot({ path: testInfo.outputPath(`d-m1-${slug}-390.png`), fullPage: false });
     }
     await page.getByRole("button", { name: "메뉴 열기" }).click();
