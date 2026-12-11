@@ -783,7 +783,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       if (!targets.has(rowNumber)) return [row];
       if (linkedRows.has(rowNumber)) return [];
       const knownSourceUnit = importedLines.find((line) => !targets.has(line.rowNumber) && line.unit.trim()
-        && line.rawName === row.rawName && line.spec === row.fileSpec && line.code === row.code
+        && (row.code ? line.code === row.code : line.rawName === row.rawName && line.spec === row.fileSpec)
         && line.supplier === row.supplier)?.unit;
       return [{ ...row, unit: knownSourceUnit || unit }];
     }));
@@ -939,8 +939,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       if (mappedLines.some(line => !line.productId)) {
         const pendingBySource = new Map<string, NewRow>();
         for (const line of mappedLines.filter(line => !line.productId).sort((a, b) => (a.purchaseDate || "").localeCompare(b.purchaseDate || ""))) {
-          const editedRow = unmatched.find(row => row.rawName === line.rawName && row.fileSpec === line.spec
-            && row.code === line.code && row.supplier === line.supplier);
+          const editedRow = unmatched.find(row => (row.code ? row.code === line.code
+            : row.rawName === line.rawName && row.fileSpec === line.spec) && row.supplier === line.supplier);
           pendingBySource.set(lineKey(line), editedRow
             ? { ...editedRow, rowId: String(line.rowNumber), fileUnit: line.unit }
             : { ...line, rowId: String(line.rowNumber), rawName: line.rawName, fileSpec: line.spec, fileUnit: line.unit });
