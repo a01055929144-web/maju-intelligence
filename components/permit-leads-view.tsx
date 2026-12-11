@@ -3534,6 +3534,14 @@ function PermitLeadDetailPanel({
               <LeadStageSelect lead={lead} onAction={onAction} />
             </div>
             <LeadRouteStopButton leadId={lead.id} />
+            {linkedCustomerId ? (
+              <a
+                className="maju-button-secondary mt-2 inline-flex min-h-11 items-center"
+                href={withPermitLeadCompanyQuery(`/crm/timeline?section=ledger&customerId=${encodeURIComponent(linkedCustomerId)}`)}
+              >
+                연결된 거래처 보기
+              </a>
+            ) : null}
           </div>
           <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
             <button aria-label="이전 매장" className="maju-button-secondary h-8 px-2 text-xs" disabled={!hasPrevious} onClick={onPrevious} type="button"><ArrowLeft className="h-4 w-4" /></button>

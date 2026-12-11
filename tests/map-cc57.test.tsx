@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { MapListRow } from "../components/map/map-list-row";
+import { PermitLeadDetailDrawer } from "../components/permit-leads-view";
 import { PlaceLinkBadges } from "../components/place-link-badges";
+import type { PermitLeadItem } from "../lib/store";
 
 it("지도 링크 배지: 순서 K → N → G, 목록·상세가 같은 부품", () => {
   const html = renderToStaticMarkup(<PlaceLinkBadges places={{ google: "https://g.test", kakao: "https://k.test", naver: "https://n.test" }} />);
@@ -35,4 +37,20 @@ it("상세 창 래퍼는 이전/다음 속성을 패널까지 넘긴다(안 넘�
   const source = readFileSync("components/permit-leads-view.tsx", "utf8");
   const drawer = source.slice(source.indexOf("export function PermitLeadDetailDrawer"));
   for (const prop of ["hasNext={hasNext}", "hasPrevious={hasPrevious}", "onNext={onNext}", "onPrevious={onPrevious}"]) expect(drawer).toContain(prop);
+});
+
+it("연결된 리드는 지도 상세에서 기존 거래처 원장으로 이동할 수 있다", () => {
+  const lead: PermitLeadItem = {
+    id: "lead-1", businessName: "가짜 매장", isActive: true, leadPeriod: "recent",
+    industryPrimary: "음식점", industryTags: [], isTargetIndustry: true,
+    isTemporaryOperation: false, isTemporaryOperationSuspected: false, isDuplicate: false,
+    matchedCustomerId: "customer-1", status: "new", nextActionReasons: [],
+    scoreTotal: 0, scoreBreakdown: {}, grade: null,
+    createdAt: "2026-12-11T00:00:00.000Z", updatedAt: "2026-12-11T00:00:00.000Z"
+  };
+  const render = (item: PermitLeadItem) => renderToStaticMarkup(
+    <PermitLeadDetailDrawer areaUnit="pyeong" lead={item} onClose={() => undefined} />
+  );
+  expect(render(lead)).toContain('href="/crm/timeline?section=ledger&amp;customerId=customer-1"');
+  expect(render({ ...lead, matchedCustomerId: undefined })).not.toContain("연결된 거래처 보기");
 });
