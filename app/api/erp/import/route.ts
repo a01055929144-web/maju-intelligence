@@ -124,6 +124,7 @@ export async function POST(request: NextRequest) {
         const preview = await previewDeliveryImport(deliveryRequest("POST", {
           deliveryDate: date, runId: fileHash, sheet: sheet.rows, source: "manual",
         }));
+        if (!preview) throw new Error("erp_sales_preview_failed");
         if (!preview.ok) {
           if (preview.status === 400) throw new ImportRequestError("판매 파일의 원본 행과 배송일을 확인해 주세요.");
           throw new Error("erp_sales_preview_failed");
@@ -139,6 +140,7 @@ export async function POST(request: NextRequest) {
           deliveryDate: date, filename: file.name, fileHash, rows,
           confirmations: [{ driverName, customerIds: [...new Set(rows.map(row => row.customerId))] }],
         }));
+        if (!saved) throw new Error("erp_sales_confirm_failed");
         if (!saved.ok) {
           if (saved.status === 400 || saved.status === 403) throw new ImportRequestError("코스 담당자와 매장 연결을 확인해 주세요.", saved.status);
           throw new Error("erp_sales_confirm_failed");
