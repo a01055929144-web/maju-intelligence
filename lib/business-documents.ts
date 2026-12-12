@@ -351,37 +351,53 @@ type PartnerLedgerRow = {
   payment_allocations?: Array<{ document_id: string; allocated_amount: number }>;
 };
 
+type PartnerLedgerCursor = Pick<PartnerLedgerRow, "id" | "entry_date" | "created_at">;
+
+async function* partnerLedgerPages<Row extends PartnerLedgerCursor>(select: string, filter: string) {
+  const query = "partner_ledger_entries?select=" + select + "&" + filter + "&order=entry_date,created_at,id&limit=1000";
+  let after = "";
+  // PostgREST can return fewer rows than requested even when another page exists.
+  while (true) {
+    const page = await supabaseRequest<Row[]>(query + after);
+    const last = page.at(-1);
+    if (!last) return;
+    const date = enc(last.entry_date);
+    const created = enc(last.created_at);
+    const cursor = "&or=(entry_date.gt." + date + ",and(entry_date.eq." + date + ",created_at.gt." + created
+      + "),and(entry_date.eq." + date + ",created_at.eq." + created + ",id.gt." + enc(last.id) + "))";
+    if (cursor === after) throw new Error("다음 원장 내역을 불러오지 못했습니다.");
+    yield page;
+    after = cursor;
+  }
+}
+
 async function listPartnerLedgerEntries(filter: string, includeAllocations: boolean) {
   const allocations = includeAllocations
     ? ",payment_allocations:business_document_payment_allocations!business_document_payment_allocations_ledger_fk(document_id,allocated_amount)"
     : "";
-  const query = `partner_ledger_entries?select=id,entry_date,entry_type,amount,supply_amount,tax_amount,payment_method,memo,created_at,source_document_id,reverses_entry_id${allocations}&${filter}&order=entry_date,created_at,id&limit=1000`;
+  const select = "id,entry_date,entry_type,amount,supply_amount,tax_amount,payment_method,memo,created_at,source_document_id,reverses_entry_id" + allocations;
   const rows: PartnerLedgerRow[] = [];
-  let after = "";
-  // PostgREST can return fewer rows than requested even when another page exists.
-  while (true) {
-    const page = await supabaseRequest<PartnerLedgerRow[]>(query + after);
-    const last = page.at(-1);
-    if (!last) return rows;
-    const date = enc(last.entry_date);
-    const created = enc(last.created_at);
-    const cursor = `&or=(entry_date.gt.${date},and(entry_date.eq.${date},created_at.gt.${created}),and(entry_date.eq.${date},created_at.eq.${created},id.gt.${enc(last.id)}))`;
-    if (cursor === after) throw new Error("다음 원장 내역을 불러오지 못했습니다.");
-    rows.push(...page);
-    after = cursor;
+  for await (const page of partnerLedgerPages<PartnerLedgerRow>(select, filter)) rows.push(...page);
+  return rows;
+}
+
+async function getPartnerLedgerOpeningBalance(filter: string) {
+  let balance = BigInt(0);
+  for await (const page of partnerLedgerPages<PartnerLedgerCursor & { amount: string }>("id,entry_date,created_at,amount::text", filter)) {
+    for (const row of page) balance += BigInt(row.amount);
   }
+  const amount = Number(balance);
+  if (!Number.isSafeInteger(amount)) throw new Error("기초잔액이 지원되는 금액 범위를 초과했습니다.");
+  return amount;
 }
 
 export async function getPartnerLedger(companyId: string, input: { partnerType: "customer" | "supplier"; partnerId: string; dateFrom: string; dateTo: string }, includeAllocations = false) {
   const column = input.partnerType === "customer" ? "customer_id" : "supplier_id";
   const base = `company_id=eq.${enc(companyId)}&partner_type=eq.${input.partnerType}&${column}=eq.${enc(input.partnerId)}`;
-  const [openingRows, rows] = await Promise.all([
-    supabaseRequest<Array<{ opening_balance: number | null }>>(
-      `partner_ledger_entries?select=opening_balance:amount.sum()&${base}&entry_date=lt.${enc(input.dateFrom)}`,
-    ),
-    listPartnerLedgerEntries(`${base}&entry_date=gte.${enc(input.dateFrom)}&entry_date=lte.${enc(input.dateTo)}`, includeAllocations),
+  const [openingBalance, rows] = await Promise.all([
+    getPartnerLedgerOpeningBalance(base + "&entry_date=lt." + enc(input.dateFrom)),
+    listPartnerLedgerEntries(base + "&entry_date=gte." + enc(input.dateFrom) + "&entry_date=lte." + enc(input.dateTo), includeAllocations),
   ]);
-  const openingBalance = Number(openingRows[0]?.opening_balance || 0);
   let runningBalance = openingBalance;
   const entries = rows.map((row) => ({ ...row, amount: Number(row.amount), runningBalance: (runningBalance += Number(row.amount)) }));
   return { openingBalance, entries, closingBalance: runningBalance };
