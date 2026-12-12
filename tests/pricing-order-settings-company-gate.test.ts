@@ -44,7 +44,7 @@ it("returns only scoped weekday fallback and server preview time without changin
  expect(JSON.stringify(body)).not.toContain("PRIVATE-CANARY");expect(db.mock.calls.every(([path,options])=>path.includes("company_id=eq."+company)&&(!options||!options.method||options.method==="GET"))).toBe(true);
 });
 
-it("saves one approved store due rule and clears the approval", async()=>{
+it("saves one agreed store due rule and clears the agreement", async()=>{
  const customerResponse=await POST(new NextRequest("https://test/api/pricing-order-settings",{method:"POST",body:JSON.stringify({
   action:"customer",customerId:"10000000-0000-4000-8000-000000000001",weekdays:null,cutoffDaysBefore:null,
   cutoffTime:null,minimumAmount:null,minimumPolicy:null,deliveryFee:null,paymentDueRule:"15일"
