@@ -59,7 +59,15 @@ export function NewStoreCustomerReview({ companyId = "" }: { companyId?: string 
     setError("");
     try {
       setSelected(item);
-      setCandidates((await api({ action: "candidates", storeAccountId: item.storeAccountId })).candidates || []);
+      const result = await api({ action: "candidates", storeAccountId: item.storeAccountId });
+      if (result.autoLinked) {
+        setSelected(null);
+        setCandidates([]);
+        setMessage("같은 사업자번호의 기존 매출처에 자동 연결했습니다.");
+        await load();
+        return;
+      }
+      setCandidates(result.candidates || []);
     } catch (caught) {
       setSelected(null);
       setError(caught instanceof Error ? caught.message : "매출처 후보를 불러오지 못했습니다.");
