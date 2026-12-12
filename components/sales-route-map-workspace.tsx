@@ -37,6 +37,7 @@ import { MobileMapSummary } from "@/components/mobile-map-summary";
 import { SalesAreaSelector, type SalesAreaSelectorSnapshot } from "@/components/sales-area-selector";
 import { isClosedLead } from "@/lib/leads";
 import {
+  appendMapLeadServerFilters,
   filterMapLeads,
   getPermitLeadOpenDate,
   getPermitLeadType,
@@ -46,6 +47,7 @@ import {
   parseLeadRegion,
   scopeLeadsByStatus,
   summarizeMapLeadVisibility,
+  type MapLeadServerStatus,
   type LeadOpenDateFilterMode,
   type PermitLeadType
 } from "@/domains/lead/map-filters";
@@ -439,6 +441,10 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     setAllLeadsLoadState,
     beginAllLeadsRequest
   } = useAllLeadsState();
+  const [allLeadsResultTotal, setAllLeadsResultTotal] = useState(0);
+  const [mapLeadIndustryOptionsByStatus, setMapLeadIndustryOptionsByStatus] = useState<Record<MapLeadServerStatus, Array<[string, number]>>>({ active: [], dismissed: [], rejected: [] });
+  const [allLeadsForSearch, setAllLeadsForSearch] = useState<PermitLeadItem[]>([]);
+  const [leadSearchRequestKey, setLeadSearchRequestKey] = useState("");
   const beginRadiusRequest = useLatestRequest();
   const {
     mapSalesRegionsConfigured,
@@ -460,6 +466,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     setMapLeadReminderOnly, setMapLeadStageFilter, setMapLeadTypeFilter, setShowClosedLeadsOnMap, setShowDismissedLeadsOnMap, setShowRejectedLeadsOnMap,
     showClosedLeadsOnMap, showDismissedLeadsOnMap, showRejectedLeadsOnMap
   } = useMapFilters({ excludeClosedStores, gradeFilter, initialLeadType, setExcludeClosedStores, setGradeFilter });
+  const beginLeadSearchRequest = useLatestRequest();
   const [showOutsideSalesAreaOnMap, setShowOutsideSalesAreaOnMap] = useState(false);
   // 리드 보기 3가지(활성 / 거절함 / 숨김=제외, CC-50): 거절함·숨김은 서로 겹치지 않는다.
   const resetLeadView = () => {
@@ -476,6 +483,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     setShowRejectedLeadsOnMap(next);
     if (next) setShowDismissedLeadsOnMap(false);
   };
+  const mapLeadServerStatus: MapLeadServerStatus = showDismissedLeadsOnMap ? "dismissed" : showRejectedLeadsOnMap ? "rejected" : "active";
   // CC-21: 유통사 영업을 켠 회사만 "매장|유통사" 전환이 보인다(서버가 distributorSales로 알려 줌).
   const [mapDistributorSales, setMapDistributorSales] = useState(distributorSales);
   const [mapTargetType, setMapTargetType] = useState<"restaurant" | "distributor">("restaurant");
@@ -722,9 +730,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     setAllLeadsLoadState("loading");
     const signal = beginAllLeadsRequest();
     try {
-      // 숨김(제외) 리드도 함께 받아와서, "활성/숨김" 토글로 클라이언트에서 바로 전환할 수 있게
-      // 합니다(2026-08-24 피드백: 숨김 처리한 거래처도 나중에 다시 볼 수 있어야 함).
       const params = new URLSearchParams({ excludeExcluded: "false" });
+      appendMapLeadServerFilters(params, mapLeadServerStatus, mapLeadIndustryFilter);
       if (showOutsideSalesAreaOnMap) params.set("includeOutsideSalesArea", "true");
       if (mapTargetType === "distributor") params.set("targetType", "distributor");
       if (mapLeadAreaRange.minSqm !== undefined) params.set("storeAreaMin", String(mapLeadAreaRange.minSqm));
@@ -737,11 +744,27 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         return;
       }
       setMapDistributorSales(payload.distributorSales === true);
-      setAllLeadsForMap(Array.isArray(payload.leads) ? payload.leads : []);
+      const leads = Array.isArray(payload.leads) ? payload.leads : [];
+      setAllLeadsForMap(leads);
+      const total = Number(payload.total);
+      setAllLeadsResultTotal(Number.isFinite(total) ? Math.max(leads.length, total) : leads.length);
       setMapSalesRegionsConfigured(payload.salesRegionsConfigured !== false);
       setAllLeadsLoadState("ready");
     } catch {
       if (!signal.aborted) setAllLeadsLoadState("error");
+    }
+  }
+
+  async function loadAllLeadsForSearch(params: URLSearchParams, requestKey: string) {
+    const signal = beginLeadSearchRequest();
+    setLeadSearchRequestKey(requestKey);
+    try {
+      const response = await fetch(withPermitLeadCompanyQuery(`/api/leads/permits?${params.toString()}`), { cache: "no-store", signal });
+      const payload = await response.json().catch(() => null);
+      if (signal.aborted || !response.ok || !payload) return;
+      setAllLeadsForSearch(Array.isArray(payload.leads) ? payload.leads : []);
+    } catch {
+      // 전역 검색은 거래처·미등록 검색을 막지 않는다. 다음 검색 조건 변경 때 다시 시도한다.
     }
   }
 
@@ -776,14 +799,21 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   // 데이터로 새로고침됩니다.
   useEffect(() => {
     if (showAllLeadsOnMap) void loadAllLeadsForMap();
-  }, [showAllLeadsOnMap, showOutsideSalesAreaOnMap, mapLeadAreaRange, mapTargetType]);
+  }, [showAllLeadsOnMap, showOutsideSalesAreaOnMap, mapLeadAreaRange, mapTargetType, mapLeadServerStatus, mapLeadIndustryFilter]);
   // 검색창에서 "기거래처·리드·미등록 매장"을 한 번에 찾을 수 있어야 한다는 피드백(2026-08-24: "검색창에도
   // 검색하면 기거래처랑, 리드랑, 다른 거래처 검색까지 다양하게 진행하면 될 것 같아")에 맞춰, "리드 전체
   // 보기"를 켜지 않은 상태에서 검색만 하더라도 리드 데이터를 미리 불러와 검색 결과에 포함시킵니다.
   useEffect(() => {
-    if (query.trim().length >= 2 && allLeadsLoadState === "idle") void loadAllLeadsForMap();
+    if (query.trim().length < 2) return;
+    const params = new URLSearchParams({ excludeExcluded: "false", mapStatus: "active" });
+    if (showOutsideSalesAreaOnMap) params.set("includeOutsideSalesArea", "true");
+    if (mapTargetType === "distributor") params.set("targetType", "distributor");
+    if (mapLeadAreaRange.minSqm !== undefined) params.set("storeAreaMin", String(mapLeadAreaRange.minSqm));
+    if (mapLeadAreaRange.maxSqm !== undefined) params.set("storeAreaMax", String(mapLeadAreaRange.maxSqm));
+    const requestKey = params.toString();
+    if (requestKey !== leadSearchRequestKey) void loadAllLeadsForSearch(params, requestKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  }, [query, showOutsideSalesAreaOnMap, mapLeadAreaRange, mapTargetType, leadSearchRequestKey]);
 
   // 지도 위 리드 카드에서 바로 "관심 없음"으로 숨길 수 있게 합니다(2026-08-24 피드백: "관심 없으면
   // 숨김처리 하면 좋을 것 같네"). 신규 리드 탭의 runLeadAction과 같은 액션 API를 쓰지만, 이 컴포넌트
@@ -800,6 +830,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       // 목록에서 완전히 지우지 않고 상태만 "제외"로 바꿔둡니다 — "숨김 리드" 필터로 다시 볼 수 있고,
       // 나중에 복구도 가능합니다(2026-08-24 피드백).
       setAllLeadsForMap((current) => current.map((item) => (item.id === lead.id ? { ...item, status: "제외" } : item)));
+      setAllLeadsForSearch((current) => current.map((item) => (item.id === lead.id ? { ...item, status: "제외" } : item)));
       setLeadRadiusResult((current) => (current ? { ...current, leads: current.leads.filter((item) => item.id !== lead.id) } : current));
       setPreviewLeadId("");
     } catch {
@@ -834,6 +865,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       const payload = (await response.json().catch(() => null)) as { message?: string } | null;
       if (!response.ok) return { ok: false, message: payload?.message || "단계 변경에 실패했습니다." };
       setAllLeadsForMap((current) => current.map((lead) => (lead.id === leadId ? { ...lead, status } : lead)));
+      setAllLeadsForSearch((current) => current.map((lead) => (lead.id === leadId ? { ...lead, status } : lead)));
       setLeadRadiusResult((current) => current
         ? { ...current, leads: current.leads.map((lead) => (lead.id === leadId ? { ...lead, status } : lead)) }
         : current);
@@ -868,11 +900,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   const leadMatches = useMemo(() => {
     const keyword = query.trim().toLowerCase();
     if (keyword.length < 2) return [];
-    return allLeadsForMap
+    return allLeadsForSearch
       .filter((lead) => !isHiddenLeadStatus(lead.status))
       .filter((lead) => `${lead.businessName} ${lead.address || ""} ${lead.industryPrimary || ""}`.toLowerCase().includes(keyword) || phoneDigitsMatch(lead.phone, keyword))
       .slice(0, 30);
-  }, [allLeadsForMap, query]);
+  }, [allLeadsForSearch, query]);
   // 검색어가 바뀌면 이전 검색 결과에 대한 체크 선택은 의미가 없으므로 함께 초기화합니다.
   useEffect(() => {
     setSelectedResultIds(new Set());
@@ -1060,7 +1092,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   const mapLeadStatusScopeLabel = showDismissedLeadsOnMap ? "숨김 리드" : showRejectedLeadsOnMap ? "거절한 리드" : "활성 리드(거절·제외 제외)";
   // 지도 "리드 전체"용 업종 빠른 선택 옵션(개수 많은 순, 상위 12개) — 활성/숨김 범위 기준이라
   // 토글을 바꾸면 옵션 목록도 그 범위에 맞게 갱신됩니다.
-  const mapLeadIndustryOptions = useMemo(() => {
+  const currentMapLeadIndustryOptions = useMemo(() => {
     const counts = new Map<string, number>();
     statusScopedLeadsForMap.forEach((lead) => {
       const industry = lead.industryPrimary || "미분류";
@@ -1068,6 +1100,13 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     });
     return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 30);
   }, [statusScopedLeadsForMap]);
+  useEffect(() => {
+    if (mapLeadIndustryFilter) return;
+    setMapLeadIndustryOptionsByStatus((current) => ({ ...current, [mapLeadServerStatus]: currentMapLeadIndustryOptions }));
+  }, [currentMapLeadIndustryOptions, mapLeadIndustryFilter, mapLeadServerStatus]);
+  const mapLeadIndustryOptions = mapLeadIndustryFilter && mapLeadIndustryOptionsByStatus[mapLeadServerStatus].length
+    ? mapLeadIndustryOptionsByStatus[mapLeadServerStatus]
+    : currentMapLeadIndustryOptions;
   // 지도 "리드 전체"용 지역(시군구) 빠른 선택 옵션 — 네이버 부동산처럼 검색창 아래에서 시군구를
   // 고르면 그 안의 동만 다시 추려 보여줍니다.
   const mapLeadRegionOptions = useMemo(() => {
@@ -1252,11 +1291,12 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     }),
     [filteredAllLeadsForMap, showAllLeadsOnMap, leadRadiusOpen, leadRadiusResult, leadRadiusMapMarkers, allLeadsMapMarkers]
   );
+  const allLeadsPartial = allLeadsResultTotal > allLeadsForMap.length;
   // 우측 목록은 원본 조회 결과가 아니라 실제 생성된 지도 마커 ID를 기준으로 만듭니다. 반경과 전체
   // 보기를 함께 켠 경우 두 집합을 합치고, 주소가 없어 마커를 만들 수 없는 리드는 목록에서도 제외합니다.
   const detailLead = useMemo(
-    () => (detailLeadId ? [...(leadRadiusResult?.leads || []), ...allLeadsForMap].find((lead) => lead.id === detailLeadId) || null : null),
-    [detailLeadId, leadRadiusResult, allLeadsForMap]
+    () => (detailLeadId ? [...(leadRadiusResult?.leads || []), ...allLeadsForMap, ...allLeadsForSearch].find((lead) => lead.id === detailLeadId) || null : null),
+    [detailLeadId, leadRadiusResult, allLeadsForMap, allLeadsForSearch]
   );
   const leadsForRightPanel = useMemo(() => {
     const visibleLeadIds = new Set([...leadRadiusMapMarkers, ...allLeadsMapMarkers].map((marker) => marker.id));
@@ -2546,9 +2586,10 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             totalCount={statusScopedLeadsForMap.length}
           />
         ) : null}
-        {activeView === "map" && allLeadsLoadState === "ready" && filteredAllLeadsForMap.length > 0 ? (
+        {activeView === "map" && allLeadsLoadState === "ready" && (filteredAllLeadsForMap.length > 0 || allLeadsPartial) ? (
           <p className="px-3 pb-2 text-xs font-medium text-slate-600" role="status">
-            {mapLeadStatusScopeLabel} 기준 · 필터 결과 {mapLeadVisibility.filtered.toLocaleString()}곳 · 지도 표시 {mapLeadVisibility.displayed.toLocaleString()}곳
+            {mapLeadStatusScopeLabel} 기준 · 필터 결과 {mapLeadVisibility.filtered.toLocaleString()}곳 · 마커 후보 {mapLeadVisibility.displayed.toLocaleString()}곳
+            {allLeadsPartial ? ` · 조회 한도 ${allLeadsForMap.length.toLocaleString()}/${allLeadsResultTotal.toLocaleString()}곳` : ""}
             {mapLeadVisibility.missingAddress ? ` · 위치 미확인 ${mapLeadVisibility.missingAddress.toLocaleString()}곳` : ""}
             {mapLeadVisibility.missingDate ? ` · 개시일 미확인 ${mapLeadVisibility.missingDate.toLocaleString()}곳` : ""}
             {mapLeadVisibility.outsideRadius ? ` · 반경 밖 ${mapLeadVisibility.outsideRadius.toLocaleString()}곳` : ""}
@@ -2783,12 +2824,14 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                     lead={
                       leadRadiusResult?.leads.find((lead) => lead.id === previewLeadId) ||
                       allLeadsForMap.find((lead) => lead.id === previewLeadId) ||
+                      allLeadsForSearch.find((lead) => lead.id === previewLeadId) ||
                       null
                     }
                     onClose={() => setPreviewLeadId("")}
                     onConverted={() => {
                       setLeadRadiusResult((current) => (current ? { ...current, leads: current.leads.filter((lead) => lead.id !== previewLeadId) } : current));
                       setAllLeadsForMap((current) => current.filter((lead) => lead.id !== previewLeadId));
+                      setAllLeadsForSearch((current) => current.filter((lead) => lead.id !== previewLeadId));
                       setPreviewLeadId("");
                     }}
                     onDismiss={dismissLeadFromMap}
