@@ -303,6 +303,7 @@ test("미저장 반품을 새로고침 뒤 내려받아 수정 행만 저장하�
   await page.reload();
   await expect(page.getByRole("region", { name: "미저장 행 복구", exact: true })).toHaveCount(0);
 
+  await expect(page.getByRole("textbox", { name: "합성 상품 품목명", exact: true })).toHaveValue("합성 상품");
   await page.locator('input[type="file"]').first().setInputFiles({ name: "미저장행-수정.csv", mimeType: "text/csv", buffer: Buffer.from(corrected) });
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
