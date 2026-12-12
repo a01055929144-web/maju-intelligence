@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
         }));
         const saved = await confirmDeliveryImport(deliveryRequest("PUT", {
           deliveryDate: date, filename: file.name, fileHash, rows,
-          confirmations: [{ driverName, customerIds: [...new Set(rows.map(row => row.customerId))] }],
+          confirmations: [{ driverName, customerIds: Array.from(new Set(rows.map(row => row.customerId))) }],
         }));
         if (!saved) throw new Error("erp_sales_confirm_failed");
         if (!saved.ok) {
