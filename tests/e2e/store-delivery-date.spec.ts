@@ -195,7 +195,8 @@ for (const width of [1440, 390]) test(`CX-150 B 확인 단계 가능일·가격 
   await expect(choices.getByRole("button", { name: "11/28(토)", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(confirm).toContainText("합계 3,300원");
   await expect(confirm.getByRole("button", { name: "주문 접수", exact: true })).toBeEnabled();
-  await confirm.getByRole("button", { name: "달력에서 찾기", exact: true }).click();
+  await expect(confirm.getByRole("button", { name: "배송일 변경", exact: true })).toHaveText("달력에서 찾기");
+  await confirm.getByRole("button", { name: "배송일 변경", exact: true }).click();
   await expect(confirm.locator('[data-day="2026-11-27"]')).toBeDisabled();
   await expect(confirm.locator('[data-day="2026-11-27"]')).toContainText("휴무");
   await confirm.locator('[data-day="2026-11-30"]').click();
