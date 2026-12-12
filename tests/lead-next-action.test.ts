@@ -39,4 +39,12 @@ describe("lead list presentation", () => {
     expect(leadPriorityBadge({ naverTalktalkUrl: "https://talk.naver.com/ct/test" }).label).toBe("2순위 · DM·톡톡");
     expect(formatLeadOpenDateAge("2026-10-20", new Date("2026-10-25T00:30:00+09:00"))).toBe("5일 전");
   });
+
+  it("sorts the shared priority bonus before the contact channel", () => {
+    const leads = [
+      { businessName: "문자 가능", phone: "01011112222", priorityBonus: 0 },
+      { businessName: "방문 필요", priorityBonus: 10 }
+    ];
+    expect([...leads].sort(compareLeadListDefault).map((lead) => lead.businessName)).toEqual(["방문 필요", "문자 가능"]);
+  });
 });

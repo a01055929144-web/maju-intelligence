@@ -11,6 +11,7 @@ export type LeadListSortSource = LeadChannelSource & {
   businessName: string;
   openDate?: string | null;
   permitDate?: string | null;
+  priorityBonus?: number;
 };
 
 export function leadPriorityBadge(source: LeadChannelSource) {
@@ -24,6 +25,8 @@ function openDateValue(source: LeadListSortSource): string {
 
 /** 기본 목록은 연락 성공 가능성이 높은 채널을 우선하고, 같은 순위에서는 최근 개업 매장을 먼저 둡니다. */
 export function compareLeadListDefault(a: LeadListSortSource, b: LeadListSortSource): number {
+  const bonus = (b.priorityBonus || 0) - (a.priorityBonus || 0);
+  if (bonus) return bonus;
   const priority = leadContactPriorityRank(a) - leadContactPriorityRank(b);
   if (priority) return priority;
   const date = openDateValue(b).localeCompare(openDateValue(a));
