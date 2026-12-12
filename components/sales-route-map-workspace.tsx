@@ -86,7 +86,7 @@ export type { QuoteDraft, QuoteSubject };
 import { getLeadInstagramHandle, getLeadInstagramSearchUrl, buildLeadDmScript, getPermitLeadQuoteSubject, isPermitLeadUnscored, PERMIT_LEAD_TYPE_LABEL } from "@/components/map/lead-helpers";
 export { normalizeLeadSearchToken, normalizeInstagramHandleValue, getLeadInstagramHandle, getLeadInstagramSearchUrl, getLeadInstagramSearchTokens, permitLeadActionLabel, buildLeadDmScript, getPermitLeadTableAction, getPermitLeadQuoteSubject, PERMIT_PERIOD_OPTIONS, PERMIT_PERIOD_BADGE_LABEL, PERMIT_ACTION_OPTIONS, isPermitLeadUnscored, PERMIT_LEAD_TYPE_LABEL, PERMIT_LEAD_TYPE_DESCRIPTION, formatLeadOpenDateFilterLabel } from "@/components/map/lead-helpers";
 export type { LeadDmSettings, PermitLeadActionIntent } from "@/components/map/lead-helpers";
-import { useLatestRequest } from "@/hooks/use-latest-request";
+import { isCurrentRequestScope, useLatestRequest } from "@/hooks/use-latest-request";
 // 옛 경로 다시 내보내기(다른 화면이 워크스페이스에서 가져오던 이름).
 export { getLeadConfidence, permitGradeToneClassName };
 export type { StoreRow };
@@ -446,6 +446,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   const [allLeadsForSearch, setAllLeadsForSearch] = useState<PermitLeadItem[]>([]);
   const [leadSearchRequestKey, setLeadSearchRequestKey] = useState("");
   const leadSearchLoadingKeyRef = useRef("");
+  const leadSearchScopeRef = useRef("");
   const beginRadiusRequest = useLatestRequest();
   const {
     mapSalesRegionsConfigured,
@@ -762,7 +763,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     try {
       const response = await fetch(withPermitLeadCompanyQuery(`/api/leads/permits?${params.toString()}`), { cache: "no-store", signal });
       const payload = await response.json().catch(() => null);
-      if (signal.aborted || !response.ok || !payload) return;
+      if (!isCurrentRequestScope(signal, requestKey, leadSearchScopeRef.current) || !response.ok || !payload) return;
       setAllLeadsForSearch(Array.isArray(payload.leads) ? payload.leads : []);
       setLeadSearchRequestKey(requestKey);
     } catch {
@@ -815,6 +816,14 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     if (mapLeadAreaRange.minSqm !== undefined) params.set("storeAreaMin", String(mapLeadAreaRange.minSqm));
     if (mapLeadAreaRange.maxSqm !== undefined) params.set("storeAreaMax", String(mapLeadAreaRange.maxSqm));
     const requestKey = params.toString();
+    if (requestKey !== leadSearchScopeRef.current) {
+      leadSearchScopeRef.current = requestKey;
+      if (requestKey === leadSearchRequestKey) {
+        beginLeadSearchRequest();
+        leadSearchLoadingKeyRef.current = "";
+        return;
+      }
+    }
     if (requestKey !== leadSearchRequestKey && requestKey !== leadSearchLoadingKeyRef.current) void loadAllLeadsForSearch(params, requestKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, showOutsideSalesAreaOnMap, mapLeadAreaRange, mapTargetType, leadSearchRequestKey]);
