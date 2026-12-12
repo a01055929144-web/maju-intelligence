@@ -14,6 +14,7 @@ const dependencies: Record<string, unknown> = {
   "./ui/button": { Button: "button" },
   "./ui/card": { Card: "div", CardContent: "div", CardHeader: "div", CardTitle: "h2" },
   "./ui/search-input": { SearchInput },
+  "@/components/ui/list-row-button": { ListRowButton: "button" },
   "@/lib/store/public-owner-test-mode": { publicOwnerTestModeRequested },
 };
 function loadComponent(file: string) {

@@ -1,0 +1,38 @@
+name: order-push-cron
+
+# CC29-12: 새 주문 웹 푸시 발송기를 5분마다 깨운다(Vercel 크론은 하루 1회라 GitHub 예약을 쓴다).
+# 값은 GitHub Secret CRON_SECRET(Vercel Production 의 CRON_SECRET 과 같은 값) 하나만 쓰고,
+# 응답 본문·헤더·비밀값은 로그에 남기지 않는다. 실패하면(HTTP 4xx/5xx) 이 워크플로가 실패로 남는다.
+# 켜기: 이 워크플로를 병합한 뒤 Secret 을 넣으면 시작된다. Secret 이 없으면 아무것도 호출하지 않고 성공으로 끝난다.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: order-push-cron
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Call the order push dispatcher
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET is not set; skipping."
+            exit 0
+          fi
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 60 \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            https://maju-intelligence.vercel.app/api/cron/order-push)
+          echo "order-push responded with HTTP ${status}"
+          case "$status" in
+            2??) exit 0 ;;
+            *) exit 1 ;;
+          esac

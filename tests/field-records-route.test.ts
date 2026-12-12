@@ -75,7 +75,7 @@ describe("CX-135 현장 기록 업로드 구조(파일은 함수 본문을 거�
     vi.stubEnv("FEATURE_FIELD_RECORDS_COMPANY_IDS", company);
     mocks.auth.mockResolvedValue({ ok: true, companyId: company, customerSession: { userId: user, companyMemberId: "member-1" } });
     mocks.scoped.mockReturnValue(false);
-    mocks.capability.mockReturnValue(false);
+    mocks.capability.mockImplementation((_scope, capability) => capability === "capture_field_updates");
     mocks.access.mockResolvedValue(true);
     mocks.sign.mockResolvedValue("https://signed.test/a");
     mocks.storage.mockImplementation(async (path: string) => {
@@ -140,6 +140,16 @@ describe("CX-135 현장 기록 업로드 구조(파일은 함수 본문을 거�
       { kind: "photo", mime_type: "image/jpeg", size_bytes: 5 * MB, storage_path: `${folder()}/1.jpg` },
       { duration_seconds: 28, kind: "video", mime_type: "video/mp4", size_bytes: 40 * MB, storage_path: `${folder()}/2.mp4` }
     ]);
+  });
+
+  it("리드 기록 권한이 없으면 업로드·기록·목록을 모두 거부하고 저장소와 DB를 건드리지 않는다", async () => {
+    mocks.capability.mockReturnValue(false);
+    expect((await UPLOAD_URLS(json("/api/field-records/upload-urls", { idempotencyKey: KEY, files: [photo5] }))).status).toBe(403);
+    expect((await POST(json("/api/field-records", record({ media: [] })))).status).toBe(403);
+    expect((await GET(new NextRequest("https://fixture.test/api/field-records"))).status).toBe(403);
+    expect(mocks.capability).toHaveBeenCalledWith(expect.anything(), "capture_field_updates");
+    expect(mocks.storage).not.toHaveBeenCalled();
+    expect(mocks.db).not.toHaveBeenCalled();
   });
 
   it("올리지 않은 경로는 거부한다(저장소에 객체가 없거나 크기·종류를 확인할 수 없을 때)", async () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2, Star } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export function LeadFavoriteButton({ busy, leadName, onToggle, starred }: {
   busy: boolean;
@@ -36,7 +37,7 @@ export function LeadFavoriteFilter({ active, count, error, onChange, onRetry, st
   if (status === "error") return (
     <span className="flex items-center gap-1.5 text-xs font-bold text-rose-700" role="alert">
       {error || "즐겨찾기를 불러오지 못했습니다."}
-      <button className="min-h-[44px] rounded-md border border-rose-200 bg-white px-2" onClick={onRetry} type="button">다시 시도</button>
+      <Button className="border-rose-200" variant="outline" onClick={onRetry} type="button">다시 시도</Button>
     </span>
   );
   return (

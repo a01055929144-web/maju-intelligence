@@ -1,6 +1,9 @@
 import type { DocumentContent, PrintLine } from "./document";
 
 export type SalesPriceDirection = "up" | "down" | "flat";
+export type PublishedPriceDirectionMap = ReadonlyMap<string, SalesPriceDirection> & {
+  previousPrices?: ReadonlyMap<string, number>; previousPublishedAt?: string;
+};
 export function publicSalesPriceDirection(value: unknown): SalesPriceDirection | null {
   return value === "up" || value === "down" || value === "flat" ? value : null;
 }
@@ -26,6 +29,7 @@ function index(lines: readonly PrintLine[]) {
 /** Compare immutable published selling prices, never source costs or live margin inputs. */
 export function publishedPriceDirections(current: DocumentContent, previous: DocumentContent | null) {
   const result = new Map<string, SalesPriceDirection>();
+  const previousPrices = new Map<string, number>();
   if (!previous || current.showPrice !== true || previous.showPrice !== true || current.kind !== previous.kind
     || (current.recipient ?? "") !== (previous.recipient ?? "")
     || !Array.isArray(current.lines) || !Array.isArray(previous.lines)) return result;
@@ -34,7 +38,8 @@ export function publishedPriceDirections(current: DocumentContent, previous: Doc
     const old = before.get(key);
     if (!line || !old || line.taxType !== old.taxType || (line.spec || "").trim() !== (old.spec || "").trim()) continue;
     const direction = salesPriceDirection(line.price, old.price);
-    if (direction) result.set(key, direction);
+    if (direction) { result.set(key, direction); previousPrices.set(key, old.price); }
   }
+  if (result.size) Object.assign(result, { previousPrices });
   return result;
 }

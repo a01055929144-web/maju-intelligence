@@ -304,7 +304,7 @@ export function DashboardConsistencyCheck({ companyId }: { readonly companyId?: 
             {missingAddressExamples.length ? (
               <div className="maju-filter-box mt-3 border-amber-200 bg-amber-50 p-3">
                 <p className="text-xs font-black text-amber-900">주소 보완 대상</p>
-                <p className="mt-0.5 text-[11px] font-bold text-amber-700">눌러서 거래처 관리에서 바로 보완하세요.</p>
+                <p className="mt-0.5 text-xs font-bold text-amber-700">눌러서 거래처 관리에서 바로 보완하세요.</p>
                 <div className="mt-2 space-y-1">
                   {missingAddressExamples.slice(0, 4).map((customer) =>
                     customer.customerId ? (
@@ -327,7 +327,7 @@ export function DashboardConsistencyCheck({ companyId }: { readonly companyId?: 
             {duplicateCustomerExamples.length ? (
               <div className="maju-filter-box mt-3 border-rose-200 bg-rose-50 p-3">
                 <p className="text-xs font-black text-rose-900">거래처 중복 의심</p>
-                <p className="mt-0.5 text-[11px] font-bold text-rose-700">레코드를 눌러 거래처 관리에서 바로 비교하세요.</p>
+                <p className="mt-0.5 text-xs font-bold text-rose-700">레코드를 눌러 거래처 관리에서 바로 비교하세요.</p>
                 <div className="mt-2 space-y-2">
                   {duplicateCustomerExamples.slice(0, 4).map((group) => (
                     <div key={group.customerName} className="min-w-0">
@@ -337,7 +337,7 @@ export function DashboardConsistencyCheck({ companyId }: { readonly companyId?: 
                       <div className="mt-1 flex flex-wrap gap-1">
                         {group.customers.slice(0, 6).map((customer, index) => (
                           <Link
-                            className="truncate rounded border border-rose-200 bg-white px-2 py-0.5 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
+                            className="truncate rounded border border-rose-200 bg-white px-2 py-0.5 text-xs font-bold text-rose-800 hover:bg-rose-100"
                             href={buildCustomerRecordHref(companyId, customer.id)}
                             key={customer.id}
                           >
@@ -351,15 +351,15 @@ export function DashboardConsistencyCheck({ companyId }: { readonly companyId?: 
               </div>
             ) : null}
             {roadPendingRouteCount > 0 ? (
-              <div className="maju-filter-box mt-3 border-blue-200 bg-blue-50 p-3">
+              <div className="maju-filter-box mt-3 border-teal-200 bg-teal-50 p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-black text-blue-950">티맵 거리 계산 필요</p>
-                    <p className="mt-1 text-xs font-bold leading-5 text-blue-800">
+                    <p className="text-xs font-black text-teal-950">티맵 거리 계산 필요</p>
+                    <p className="mt-1 text-xs font-bold leading-5 text-teal-800">
                       {roadPendingRouteCount.toLocaleString()}곳은 티맵 도로 계산 전입니다. 코스 화면에서 거리 계산을 실행하세요.
                     </p>
                   </div>
-                  <Badge className="shrink-0 bg-blue-600 text-white">{cachedRouteCount.toLocaleString()}곳 완료</Badge>
+                  <Badge className="shrink-0 bg-teal-600 text-white">{cachedRouteCount.toLocaleString()}곳 완료</Badge>
                 </div>
               </div>
             ) : null}
@@ -560,7 +560,7 @@ function CoreConsistencyTile({
 
   return (
     <div className={`rounded-lg border px-3 py-3 ${toneClassName}`}>
-      <p className="text-[11px] font-black uppercase tracking-wide opacity-70">{label}</p>
+      <p className="text-xs font-black uppercase tracking-wide opacity-70">{label}</p>
       <p className="mt-1 text-xl font-black leading-tight">{value}</p>
       <p className="mt-1 truncate text-xs font-bold opacity-75" title={helper}>{helper}</p>
     </div>

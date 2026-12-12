@@ -6,6 +6,7 @@ import { getAdminSession } from "@/lib/auth";
 import { getManagedCompanyAccounts } from "@/lib/store";
 import { AdminPageHeader } from "../admin-page-header";
 import { getStageFQueue } from "./stage-f-read";
+import { Button } from "@/components/ui/button";
 
 export default async function AdminOperationsPage({ searchParams }: { searchParams: Promise<{ companyId?: string }> }) {
   const session = await getAdminSession();
@@ -40,7 +41,7 @@ export default async function AdminOperationsPage({ searchParams }: { searchPara
                       {companies.map((company) => <option key={company.id} value={company.id}>{company.name} · {company.id}</option>)}
                     </select>
                   </label>
-                  <button className="h-11 rounded-md bg-slate-950 px-4 text-sm font-semibold text-white" type="submit">조회</button>
+                  <Button type="submit">조회</Button>
                 </form>
               </CardContent>
             </Card>

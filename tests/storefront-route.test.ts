@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/pricing/store-order-delivery-feature", () => import("../lib/pricing/store-order-delivery-feature"));
 vi.mock("@/lib/pricing/store-order-delivery-producer", () => import("../lib/pricing/store-order-delivery-producer"));
 const eligibility = vi.hoisted(() => vi.fn());
+const deliveryInfo = vi.hoisted(() => vi.fn());
 vi.mock("../lib/pricing/store-delivery-eligibility", () => ({ getStoreDeliveryEligibility: eligibility, storeAddressVerificationEnabled: () => mocks.addressVerification }));
 const mocks = vi.hoisted(() => ({ read: vi.fn(), member: vi.fn(), orderContext: vi.fn(), details: vi.fn(), db: vi.fn(), enabled: true, memberEnabled: true, memberCompany: true, addressVerification: true }));
 vi.mock("@/lib/store/07-store-portal", () => ({ listStorePortalOrders: mocks.details }));
@@ -11,6 +13,7 @@ vi.mock("@/lib/pricing/store-order-member", () => ({ getStoreOrderActor: mocks.m
 vi.mock("@/lib/auth", () => ({ storeMemberSessionEnabled: () => mocks.memberEnabled }));
 vi.mock("@/lib/store/07-store-member-feature", () => ({ isStoreMemberCompanyAllowlisted: () => mocks.memberCompany }));
 vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.db }));
+vi.mock("@/lib/pricing/store-delivery-info-read", () => ({ readCustomerDeliveryInfo: deliveryInfo }));
 vi.mock("@/lib/pricing/storefront", () => ({ readStorefront: mocks.read }));
 vi.mock("@/lib/pricing/feature", () => ({
   priceSheetsEnabled: () => mocks.enabled,
@@ -83,6 +86,19 @@ it("enables cutoff guidance only for the verified token company, never a caller-
   vi.stubEnv("STORE_ORDER_CUTOFF_GUIDANCE_ENABLED", "false");
   expect((await read("verified-company")).orderCutoffGuidance).toBeUndefined();
 });
+it("enables the quantity stepper only for the verified token company", async () => {
+  vi.stubEnv("FEATURE_ORDER_QUANTITY_STEPPER_COMPANY_IDS", "verified-company");
+  mocks.memberEnabled = false; mocks.db.mockResolvedValue([]);
+  const read = async (companyId: string) => {
+    mocks.read.mockResolvedValue({ companyId, customerId: "customer", priceAvailable: false, lines: [], policy: { weekdays: [], holidays: [] } });
+    return (await POST(new NextRequest("https://store.example.test/api/storefront", { method: "POST", headers: { origin: "https://store.example.test" },
+      body: JSON.stringify({ token: "signed", companyId: "verified-company", quantityStepperEnabled: true }) }))).json();
+  };
+  expect((await read("other-company")).quantityStepperEnabled).toBeUndefined();
+  expect((await read("verified-company")).quantityStepperEnabled).toBe(true);
+  vi.stubEnv("FEATURE_ORDER_QUANTITY_STEPPER_COMPANY_IDS", "");
+  expect((await read("verified-company")).quantityStepperEnabled).toBeUndefined();
+});
 afterEach(() => vi.unstubAllEnvs());
 it("reads adjusted promotion stock only for the verified token company and document promotions", async () => {
   const companyId = "00000000-0000-4000-8000-000000000001", promo = "70000000-0000-4000-8000-000000000001";
@@ -126,6 +142,7 @@ function request(overrides = {}, origin = "https://store.example.test") {
 beforeEach(() => {
   vi.clearAllMocks();
   eligibility.mockResolvedValue({eligible:true,reason:"eligible",territoryId:"10000000-0000-4000-8000-000000000001",weekdays:[0,1,2,3,4,5,6],baseAddress:"합성",addressDetail:"주소"});
+  deliveryInfo.mockResolvedValue({ missing: [] });
   mocks.addressVerification = true;
   mocks.enabled = true;
   mocks.memberEnabled = true;
@@ -145,6 +162,19 @@ it.each(["outside_area","address_unknown","territory_unconfigured","ambiguous_ar
   expect((await PUT(request({addressSelected:true,address:"forged",territoryId:"forged",deliverySnapshot:{deliveryAddressSnapshot:"forged"}}))).status).toBe(422);
   expect(eligibility).toHaveBeenCalledExactlyOnceWith("verified-company","verified-customer");expect(mocks.db).not.toHaveBeenCalled();
 });
+it("U7: 적치 위치·배송 연락처가 빠진 매장은 서버가 422로 막고 주문 함수를 부르지 않는다", async () => {
+  mocks.read.mockResolvedValue({ companyId: "verified-company", customerId: "verified-customer", canOrder: true });
+  mocks.member.mockResolvedValue({ storeAccountId: "verified-store", memberId: "verified-member", authUserId: "verified-user" });
+  deliveryInfo.mockResolvedValue({ missing: [{ key: "accessNote", label: "적치 위치" }, { key: "deliveryContactPhone", label: "배송 연락처" }] });
+  const response = await PUT(request());
+  expect(response.status).toBe(422);
+  const result = await response.json();
+  expect(result.code).toBe("delivery_info_missing");
+  expect(result.message).toContain("적치 위치");
+  expect(result.message).toContain("배송 연락처");
+  expect(deliveryInfo).toHaveBeenCalledWith("verified-company", "verified-customer");
+  expect(mocks.db).not.toHaveBeenCalled();
+});
 it("keeps order submission dormant before any link or DB read", async () => {
   mocks.enabled = false;
   expect((await PUT(request())).status).toBe(404);
@@ -157,6 +187,17 @@ it("rejects signed links whose company is no longer eligible before order RPC", 
     404,
   );
   expect(mocks.read).toHaveBeenCalledWith(body.token, body.deliveryDate);
+  expect(mocks.db).not.toHaveBeenCalled();
+});
+it("accepts three-decimal quantities without floating point multiplication rejecting them", async () => {
+  mocks.read.mockResolvedValue({ companyId: "verified-company", customerId: "verified-customer" });
+  mocks.member.mockResolvedValue({ storeAccountId: "verified-store", memberId: "verified-member", authUserId: "verified-user" });
+  mocks.db.mockResolvedValue({ id: "saved" });
+  expect((await PUT(request({ lines: [{ productId, quantity: 1.001 }] }))).status).toBe(200);
+  expect(JSON.parse(mocks.db.mock.calls[0][1].body).p_lines).toEqual([{ productId, quantity: 1.001 }]);
+});
+it("rejects quantities beyond three decimal places before order RPC", async () => {
+  expect((await PUT(request({ lines: [{ productId, quantity: 1.0001 }] }))).status).toBe(400);
   expect(mocks.db).not.toHaveBeenCalled();
 });
 it("takes order scope and prices only from the verified token RPC", async () => {
@@ -251,14 +292,24 @@ it("returns the 02 delivery DTO from the existing PUT while retaining the result
 
 const viewScope = { companyId: "00000000-0000-4000-8000-000000000001", customerId: "20000000-0000-4000-8000-000000000001" };
 const viewMember = { ...viewScope, status: "active", role: "owner", storeAccountId: "30000000-0000-4000-8000-000000000001", memberId: "40000000-0000-4000-8000-000000000001", authUserId: "50000000-0000-4000-8000-000000000001" };
-async function view() {
-  mocks.read.mockResolvedValue({ ...viewScope, priceAvailable: false, lines: [], policy: { weekdays: [], holidays: [] } });
+async function view(store = { ...viewScope, priceAvailable: false, lines: [], policy: { weekdays: [], holidays: [] } }) {
+  mocks.read.mockResolvedValue(store);
   mocks.db.mockResolvedValue([]);
   return POST(new NextRequest("https://store.example.test/api/storefront", {
     method: "POST", headers: { origin: "https://store.example.test" },
     body: JSON.stringify({ token: "signed", companyId: "forged", customerId: "forged", role: "owner" }),
   }));
 }
+it("enables the shared mobile shell only for a verified member in an allowed company", async () => {
+  vi.stubEnv("FEATURE_MOBILE_SHELL_V2_COMPANY_IDS", viewScope.companyId);
+  mocks.orderContext.mockResolvedValue(viewMember);
+  expect((await (await view()).json()).mobileShellV2).toBe(true);
+  vi.stubEnv("FEATURE_MOBILE_SHELL_V2_COMPANY_IDS", "other-company");
+  expect((await (await view()).json()).mobileShellV2).toBeUndefined();
+  mocks.orderContext.mockResolvedValue(null);
+  vi.stubEnv("FEATURE_MOBILE_SHELL_V2_COMPANY_IDS", viewScope.companyId);
+  expect((await (await view()).json()).mobileShellV2).toBeUndefined();
+});
 it.each(["owner", "manager"])("returns a verified same-store management link only for %s", async role => {
   mocks.orderContext.mockResolvedValue({ ...viewMember, role });
   const response = await view();
@@ -287,7 +338,17 @@ it("keeps public viewing readable and withholds the entry on a membership lookup
   mocks.orderContext.mockRejectedValue(new Error("private lookup failure"));
   const response = await view();
   expect(response.status).toBe(200);
-  expect((await response.json()).memberManagement).toEqual({ message: expect.stringContaining("다시 확인") });
+  const result = await response.json();
+  expect(result.memberManagement).toEqual({ message: expect.stringContaining("다시 확인") });
+  expect(result.store).not.toHaveProperty("deliveryAddress");
+});
+
+it("returns the delivery address only to a verified active member of the same store", async () => {
+  const store = { ...viewScope, deliveryAddress: "합성 상세 배송지", priceAvailable: false, lines: [], policy: { weekdays: [], holidays: [] } };
+  mocks.orderContext.mockResolvedValue(null);
+  expect((await (await view(store)).json()).store).not.toHaveProperty("deliveryAddress");
+  mocks.orderContext.mockResolvedValue(viewMember);
+  expect((await (await view(store)).json()).store.deliveryAddress).toBe("합성 상세 배송지");
 });
 
 async function historyRead() {

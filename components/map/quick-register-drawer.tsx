@@ -20,19 +20,17 @@ const CustomerAttachmentUploadPanel = dynamic(
 
 export function QuickRegisterDrawer({
   driverOptions,
-  onAddDriver,
-  onAddVehicle,
   onClose,
   onRegistered,
   result,
+  vehicleOptionLabels,
   vehicleOptions
 }: {
   driverOptions?: string[];
-  onAddDriver?: (driverName: string, fuelType?: "gasoline" | "diesel") => Promise<{ ok: boolean; message?: string }>;
-  onAddVehicle?: (vehicleName: string) => Promise<{ ok: boolean; message?: string }>;
   onClose: () => void;
   onRegistered: () => void;
   result: ExternalBusinessResult;
+  vehicleOptionLabels?: Readonly<Record<string, string>>;
   vehicleOptions?: string[];
 }) {
   const [customerName, setCustomerName] = useState(result.name);
@@ -180,20 +178,20 @@ export function QuickRegisterDrawer({
               <div className="grid grid-cols-2 gap-2">
                 <label className="block space-y-1.5">
                   <span className="text-xs font-black text-slate-500">담당자</span>
-                  <DriverSelectField driverOptions={driverOptions || []} onAddDriver={onAddDriver} onChange={setDeliveryManager} value={deliveryManager} />
+                  <DriverSelectField driverOptions={driverOptions || []} onChange={setDeliveryManager} value={deliveryManager} />
                 </label>
                 <label className="block space-y-1.5">
                   <span className="text-xs font-black text-slate-500">배송차</span>
                   <DriverSelectField
                     driverOptions={vehicleOptions || []}
                     entityLabel="배송차"
-                    onAddDriver={onAddVehicle}
+                    optionLabels={vehicleOptionLabels}
                     onChange={setDeliveryVehicle}
                     value={deliveryVehicle}
                   />
                 </label>
               </div>
-              <p className="rounded-md bg-blue-50 px-3 py-2 text-xs font-bold leading-5 text-blue-800">
+              <p className="rounded-md bg-teal-50 px-3 py-2 text-xs font-bold leading-5 text-teal-800">
                 사업자등록번호는 지금 없어도 됩니다. 저장 후 사업자등록증을 업로드해 보완할 수 있습니다.
               </p>
               {saveError ? <p className="text-xs font-bold text-rose-600">{saveError}</p> : null}

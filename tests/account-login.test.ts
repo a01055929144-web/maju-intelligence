@@ -36,11 +36,45 @@ describe("WO-21 account login rules", () => {
   it("puts login id first, keeps Kakao as simple login, and drops the recent email fill", () => {
     const login = readFileSync(resolve(process.cwd(), "app/dashboard/login/page.tsx"), "utf8");
     expect(login).toContain("운영 계정");
+    expect(login).toContain("아이디 또는 이메일로 로그인");
     expect(login).toContain("카카오로 간편 로그인");
     expect(login).toContain("<OAuthLoginButtons />");
     expect(login).not.toContain("채우기");
     expect(login).not.toContain("maju_recent_customer_login");
     expect(login).toContain("최근 사용");
+  });
+
+  it("keeps existing email-only accounts usable during the login-id transition", () => {
+    const store = readFileSync(resolve(process.cwd(), "lib/store.ts"), "utf8");
+    const adminLogin = readFileSync(resolve(process.cwd(), "app/admin/login/page.tsx"), "utf8");
+    expect(store).toContain("login_id.eq.${encodeURIComponent(normalized)},email.eq.${encodeURIComponent(normalized)}");
+    expect(store).toContain("loginId: row.login_id || row.email || normalized");
+    expect(store).not.toContain("if (!row?.login_id || !row.password_hash) return null");
+    expect(adminLogin).toContain("아이디 또는 이메일");
+  });
+
+  it("keeps legacy-cookie reads separate from the writable upgrade boundary", () => {
+    const auth = readFileSync(resolve(process.cwd(), "lib/auth.ts"), "utf8");
+    expect(auth).toContain("session.sessionVersion !== undefined && state.sessionVersion !== session.sessionVersion");
+    expect(auth).toContain("session.sessionVersion === undefined && state.sessionVersion !== 1");
+    expect(auth).toContain("claimLegacyCustomerSessionUpgrade(session.userId)");
+    expect(auth).toContain("sessionToStore = {\n      ...sessionToStore,");
+  });
+
+  it("lists passwordless Kakao accounts and reuses temporary-password issuance", () => {
+    const store = readFileSync(resolve(process.cwd(), "lib/store.ts"), "utf8");
+    const panel = readFileSync(resolve(process.cwd(), "app/admin/accounts/managed-accounts-panel.tsx"), "utf8");
+    expect(store).toContain("select=id,email,login_id,name,password_hash,role,status,session_version");
+    expect(store).not.toContain("&login_id=not.is.null&order=name.asc");
+    expect(panel).toContain('account.hasPassword ? "재설정" : "임시 비밀번호 발급"');
+  });
+
+  it("ships a read-only readiness check that never prints account values", () => {
+    const script = readFileSync(resolve(process.cwd(), "scripts/check-account-login-readiness.mjs"), "utf8");
+    expect(script).toContain("select=password_hash,login_id,kakao_user_id");
+    expect(script).not.toMatch(/select=[^\n`]*(email|name|phone)/);
+    expect(script).not.toMatch(/method:\s*["'](?:POST|PATCH|PUT|DELETE)/);
+    expect(script).toContain("account: index + 1");
   });
 
   it("does not ship a default administrator id or password", () => {

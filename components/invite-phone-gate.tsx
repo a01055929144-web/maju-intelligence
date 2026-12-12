@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { OAuthLoginButtons } from "@/components/oauth-login-buttons";
+import { Button } from "@/components/ui/button";
 
 /** 초대받은 휴대폰 번호 끝 4자리를 확인한 뒤 카카오로 계속합니다. */
 export function InvitePhoneGate({ inviteCode }: { inviteCode: string }) {
@@ -36,7 +37,7 @@ export function InvitePhoneGate({ inviteCode }: { inviteCode: string }) {
         <span className="shrink-0 text-lg font-bold tracking-[0.15em] text-slate-500">010-****-</span>
         <input
           autoComplete="off"
-          className="h-12 w-28 min-w-0 rounded-xl border border-slate-300 px-3 text-center text-lg font-bold tracking-[0.3em]"
+          className="h-12 w-28 min-w-0 rounded-lg border border-slate-300 px-3 text-center text-lg font-bold tracking-[0.3em]"
           placeholder="____"
           id="invite-last-four"
           inputMode="numeric"
@@ -44,9 +45,9 @@ export function InvitePhoneGate({ inviteCode }: { inviteCode: string }) {
           onChange={(event) => setDigits(event.target.value.replace(/\D/g, "").slice(0, 4))}
           value={digits}
         />
-        <button className="ml-auto h-12 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white disabled:opacity-50" disabled={busy || digits.length !== 4} onClick={() => void verify()} type="button">
+        <Button className="ml-auto" size="lg" disabled={busy || digits.length !== 4} onClick={() => void verify()} type="button">
           {busy ? "확인 중" : "확인"}
-        </button>
+        </Button>
       </div>
       {message ? <p className="text-sm font-bold text-rose-700" role="alert">{message}</p> : null}
     </div>

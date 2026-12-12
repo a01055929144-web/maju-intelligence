@@ -29,7 +29,8 @@ describe("order route consumer", () => {
 
     expect(result.orderRefsByCustomerId["customer-a"]).toMatchObject({
       orderIds: ["order-a", "order-b"],
-      orderRevisions: { "order-a": 1, "order-b": 2 }
+      orderRevisions: { "order-a": 1, "order-b": 2 },
+      orderDeliveryDates: { "order-a": "2026-11-08", "order-b": "2026-11-08" }
     });
     expect(result.visibleCustomerIds).toEqual(["manual-customer", "customer-a"]);
   });
@@ -53,6 +54,13 @@ describe("order route consumer", () => {
     const result = build([{ ...baseOrder, deliveryDate: "2026-11-09" }]);
     expect(result.orderRefsByCustomerId).toEqual({});
     expect(result.visibleCustomerIds).toEqual(["manual-customer"]);
+  });
+
+  it("includes overdue confirmed orders only when the route projection requests them", () => {
+    const candidate = { ...baseOrder, deliveryDate: "2026-11-07" };
+    expect(build([candidate]).orderRefsByCustomerId).toEqual({});
+    const result = buildOrderRouteConsumer({ companyId: "company-a", deliveryDate: "2026-11-08", candidates: [candidate], existingCustomerIds: [], includeOverdue: true });
+    expect(result.orderRefsByCustomerId["customer-a"].orderDeliveryDates).toEqual({ "order-a": "2026-11-07" });
   });
 
   it("blocks automatic route inclusion when destination snapshots disagree", () => {

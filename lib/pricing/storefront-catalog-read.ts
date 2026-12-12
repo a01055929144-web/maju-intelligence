@@ -6,22 +6,23 @@ const PAGE = 50;
 type Product = { id: string; canonical_name: string | null; purchase_product_name: string | null; sales_product_name: string | null; category: string | null; brand_name: string | null; sales_spec: string | null; sales_unit: string | null; order_pricing_mode: string | null; purchase_price_date: string | null; tax_type: string | null };
 type Recent = { product_id: string; unit_price: number; document_date: string };
 
-export async function readStorefrontCatalogPage(store: { companyId: string; customerId: string; marketPriceNotice: string }, page: number, q: string, priceSearch = false, receivedOnly = false) {
-  const company = store.companyId, customer = store.customerId, today = koreaDay();
+export async function readStorefrontCatalogPage(store: { companyId: string; customerId: string; marketPriceNotice: string }, page: number, q: string, priceSearch = false, receivedOnly = false, deliveryDate?: string, productIds?: string[]) {
+  // U1: 가격·행사·계약단가는 "선택한 배송일" 기준(주문 저장과 같은 날짜). 시세 품목의 오늘 기준가만 오늘 기준.
+  const company = store.companyId, customer = store.customerId, today = koreaDay(), priceDay = deliveryDate ?? today;
   // CX-149: 매장 홈 "받은 단가표 품목" 목록 — 받은 단가표에 있는 상품만 조회 단계에서 남긴다(가격은 아래에서 self_order_price_v2로만).
   // shortcut: id in (...)는 URL 길이 때문에 250개까지, 그보다 많은 단가표는 서버 쪽 페이지 함수로 옮길 때.
   const received = receivedOnly ? await supabaseRequest<Array<{ product_id: string; badge: string; ends_on: string | null }>>("rpc/received_document_products_v1", {
-    method: "POST", body: JSON.stringify({ p_company: company, p_customer: customer, p_date: today }) }) : [];
+    method: "POST", body: JSON.stringify({ p_company: company, p_customer: customer, p_date: today }) }) : [];   // 받은 단가표 품목 목록은 오늘 기준(배송일 기준으로 하면 단가표가 끝난 날 배송은 0건이 된다). 가격만 배송일 기준.
   if (receivedOnly && !received.length) return { lines: [] as CatalogLine[], page, hasMore: false, marketPriceNotice: store.marketPriceNotice };
   const receivedBy = new Map(received.slice(0, 250).map(row => [row.product_id, row]));
-  const filter = `company_id=eq.${company}&is_active=is.true${receivedOnly ? `&id=in.(${Array.from(receivedBy.keys()).join(",")})` : ""}${q ? `&or=(${["canonical_name", "sales_product_name", "purchase_product_name", ...(priceSearch ? ["sales_spec"] : [])].map((column) => `${column}.ilike.*${encodeURIComponent(q)}*`).join(",")})` : ""}`;
+  const filter = `company_id=eq.${company}&is_active=is.true${receivedOnly ? `&id=in.(${Array.from(receivedBy.keys()).join(",")})` : ""}${productIds?.length ? `&id=in.(${productIds.join(",")})` : ""}${q ? `&or=(${["canonical_name", "sales_product_name", "purchase_product_name", "category", ...(priceSearch ? ["sales_spec"] : [])].map((column) => `${column}.ilike.*${encodeURIComponent(q)}*`).join(",")})` : ""}`;
   const products = await supabaseRequest<Product[]>(`product_catalog?select=id,canonical_name,purchase_product_name,sales_product_name,category,brand_name,sales_spec,sales_unit,order_pricing_mode,purchase_price_date,tax_type&${filter}&order=category,canonical_name,id&limit=${PAGE + 1}&offset=${(page - 1) * PAGE}`);
   const hasMore = products.length > PAGE;
   const shown = products.slice(0, PAGE);
   const ids = shown.map(p => p.id).join(",");
   const agreements = priceSearch && ids ? await supabaseRequest<Array<{ product_catalog_id: string; sales_unit: string; unit_price: number }>>(
     `customer_price_agreements?company_id=eq.${company}&customer_id=eq.${customer}&product_catalog_id=in.(${ids})&status=eq.active` +
-    `&effective_from=lte.${today}&or=(effective_until.is.null,effective_until.gte.${today})` +
+    `&effective_from=lte.${priceDay}&or=(effective_until.is.null,effective_until.gte.${priceDay})` +
     "&select=product_catalog_id,sales_unit,unit_price&order=effective_from.desc,id.desc",
   ) : [];
   const prices = await Promise.all(shown.map(async p => {
@@ -30,7 +31,7 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
     try {
       // CX-148b: 주문 저장과 같은 가격 함수(받은 단가표 → 카탈로그 → 기본가). 화면 가격과 주문 가격이 갈라지지 않게 여기서 따로 계산하지 않는다.
       const priced = await supabaseRequest<Array<{ price: number | null; includes_tax: boolean | null }>>("rpc/self_order_price_v2", {
-        method: "POST", body: JSON.stringify({ p_company: company, p_customer: customer, p_product: p.id, p_date: today, p_include_promise: true }),
+        method: "POST", body: JSON.stringify({ p_company: company, p_customer: customer, p_product: p.id, p_date: priceDay, p_include_promise: true }),
       });
       return { price: priceOrNull(priced[0]?.price), includesTax: priced[0]?.includes_tax === true };
     } catch (error) {
@@ -46,7 +47,7 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
     const price = prices[index].price;
     const last = recentBy.get(p.id);
     return {
-      productId: p.id, name: (p.sales_product_name || p.canonical_name || p.purchase_product_name || "").trim(), category: (p.category ?? "").split(">")[0].trim() || "미분류", brand: p.brand_name ?? "", spec: p.sales_spec ?? "", unit: p.sales_unit ?? "", isMarket, taxType: p.tax_type === "exempt" ? "exempt" as const : "taxable" as const,
+      productId: p.id, name: (p.sales_product_name || p.canonical_name || p.purchase_product_name || "").trim(), category: p.category?.trim() || "미분류", brand: p.brand_name ?? "", spec: p.sales_spec ?? "", unit: p.sales_unit ?? "", isMarket, taxType: p.tax_type === "exempt" ? "exempt" as const : "taxable" as const,
       price: isMarket ? null : price,
       ...(receivedBy.get(p.id)?.badge ? { badge: receivedBy.get(p.id)!.badge, ...(receivedBy.get(p.id)!.ends_on ? { endsOn: receivedBy.get(p.id)!.ends_on! } : {}) } : {}),
       ...(!isMarket && prices[index].includesTax && p.tax_type === "taxable" ? { priceIncludesTax: true } : {}),

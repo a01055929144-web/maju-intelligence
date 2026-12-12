@@ -1,5 +1,6 @@
 "use client";
 
+import { SortableTh } from "@/components/sortable-th";
 import { kstToday } from "@/domains/shared/kst-date";
 import { Fragment, useEffect, useState } from "react";
 import { Clock, Copy, Loader2, Minus, Plus, Send, Share2, ShieldCheck, Trash2, Users } from "lucide-react";
@@ -19,6 +20,7 @@ import type { StaffInvitation } from "@/lib/store";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import {
   getDefaultTemporaryExpiry,
+  getTemporaryExpiryDays,
   legacyRoleToStaffAccess,
   STAFF_DUTIES,
   STAFF_DUTY_LABELS,
@@ -92,11 +94,9 @@ export function StaffManagementPanel({
   const [inviteVehicle, setInviteVehicle] = useState("");
   const [staffAccessByInvitationId, setStaffAccessByInvitationId] = useState<Record<string, StaffAccessRecord>>({});
   const [expandedId, setExpandedId] = useState("");
-  // 거래처에 실제 등록된 담당자명/배송차량 목록입니다. 화면에서 "+ 새 담당자/배송차 추가"로 입력한
-  // 이름은 거래처에 저장되는 값이 아니라 이 직원의 배정 기준(override)으로만 쓰이므로 서버에 다시
-  // 등록할 필요 없이 이 세션의 선택지 목록에만 더해서 바로 고를 수 있게 합니다.
-  const [managerChoices, setManagerChoices] = useState(managerOptions);
-  const [vehicleChoices, setVehicleChoices] = useState(vehicleOptions);
+  // 직원과 차량 설정에 등록된 값만 배정 선택지로 사용합니다.
+  const managerChoices = managerOptions;
+  const vehicleChoices = vehicleOptions;
   // 기본 4개(배송기사/영업직원/현장관리자/일반직원)는 권한 체계와 연결돼 있어 항상 고정으로
   // 제공되고, 회사가 직접 추가한 담당 업무 이름표만 이 상태로 관리됩니다(추가/삭제 가능).
   const [jobTitles, setJobTitles] = useState(initialJobTitles);
@@ -118,7 +118,6 @@ export function StaffManagementPanel({
   // 11/3: 표 헤더를 눌러 오름차순·내림차순 정렬(공통 표 형식).
   const [sort, setSort] = useState<{ key: StaffSortKey; direction: "asc" | "desc" }>({ direction: "asc", key: "name" });
   const toggleSort = (key: StaffSortKey) => setSort((current) => ({ direction: current.key === key && current.direction === "asc" ? "desc" : "asc", key }));
-  const sortMark = (key: StaffSortKey) => (sort.key === key ? (sort.direction === "asc" ? " ▲" : " ▼") : "");
   const acceptedCount = invitations.filter((invitation) => invitation.status === "accepted").length;
   const acceptedWithoutIdentityCount = invitations.filter((invitation) => invitation.status === "accepted" && !invitation.acceptedBy).length;
   const unmatchedAcceptedCount = invitations.filter((invitation) => invitation.status === "accepted" && invitation.matchedCustomerCount === 0).length;
@@ -155,6 +154,12 @@ export function StaffManagementPanel({
     return sort.direction === "asc" ? result : -result;
   });
   const pagedInvitations = sortedInvitations.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const temporaryExpiryDays = Object.values(staffAccessByInvitationId).flatMap((record) => {
+    if (record.permissionRole !== "temporary") return [];
+    const days = getTemporaryExpiryDays(record.expiresOn, kstToday());
+    return days === null ? [] : [days];
+  });
+  const nearestTemporaryExpiry = temporaryExpiryDays.length ? Math.min(...temporaryExpiryDays) : null;
 
   useEffect(() => {
     if (!staffAccessV2Enabled) return;
@@ -435,7 +440,7 @@ export function StaffManagementPanel({
     <section className="maju-section-card">
       <div className="maju-card-header flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Badge className="mb-3 w-fit bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-100">
+          <Badge className="mb-3 w-fit bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100">
             <Users className="mr-1 h-3.5 w-3.5" />
             직원 관리
           </Badge>
@@ -447,6 +452,16 @@ export function StaffManagementPanel({
 
       <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-3">
+          {nearestTemporaryExpiry !== null ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3" role="status">
+              <p className="text-sm font-black text-amber-950">
+                임시 직원 권한 {formatNumber(temporaryExpiryDays.length)}건이 3일 안에 만료됩니다.
+              </p>
+              <p className="mt-1 text-xs font-bold leading-5 text-amber-800">
+                가장 빠른 만료는 {nearestTemporaryExpiry === 0 ? "오늘" : `${formatNumber(nearestTemporaryExpiry)}일 후`}입니다. 직원 권한에서 만료일을 확인해 주세요.
+              </p>
+            </div>
+          ) : null}
           {needsAttentionCount > 0 ? (
             <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="status">
               <div>
@@ -459,7 +474,7 @@ export function StaffManagementPanel({
                 </p>
               </div>
               <Button
-                className="min-h-10 shrink-0 bg-amber-900 text-white hover:bg-amber-950"
+                className="min-h-10 shrink-0"
                 onClick={() => {
                   setListFilter("needs-link");
                   setSearchQuery("");
@@ -515,25 +530,25 @@ export function StaffManagementPanel({
               <span className="rounded-full bg-white px-2 py-1 text-xs font-black text-slate-500">
                 {formatNumber(pageStart)}-{formatNumber(pageEnd)} / {formatNumber(filteredInvitations.length)}명
               </span>
-              <button
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              <Button
+                className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                 disabled={currentPage <= 1}
                 onClick={() => setPage((value) => Math.max(1, value - 1))}
                 type="button"
               >
                 이전
-              </button>
+              </Button>
               <span className="text-xs font-black text-slate-400">
                 {formatNumber(currentPage)} / {formatNumber(totalPages)}
               </span>
-              <button
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              <Button
+                className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                 disabled={currentPage >= totalPages}
                 onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
                 type="button"
               >
                 다음
-              </button>
+              </Button>
               </div>
             </div>
           ) : null}
@@ -553,12 +568,12 @@ export function StaffManagementPanel({
                   <col className="w-[150px]" />
                 </colgroup>
                 <thead>
-                  <tr className="whitespace-nowrap border-b border-slate-200 bg-slate-50 text-left text-[11px] font-black uppercase tracking-wide text-slate-500">
-                    <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("name")} type="button">직원{sortMark("name")}</button></th>
-                    <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("phone")} type="button">연락처{sortMark("phone")}</button></th>
-                    <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("role")} type="button">직책{sortMark("role")}</button></th>
-                    <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("status")} type="button">상태{sortMark("status")}</button></th>
-                    <th className="px-3 py-2.5"><button className="font-black" onClick={() => toggleSort("expires")} type="button">유효기간{sortMark("expires")}</button></th>
+                  <tr className="whitespace-nowrap border-b border-slate-200 bg-slate-50 text-left text-xs font-black uppercase tracking-wide text-slate-500">
+                    <SortableTh active={sort.key === "name"} className="px-3 py-2.5 font-black" direction={sort.direction} label="직원" onClick={() => toggleSort("name")} />
+                    <SortableTh active={sort.key === "phone"} className="px-3 py-2.5 font-black" direction={sort.direction} label="연락처" onClick={() => toggleSort("phone")} />
+                    <SortableTh active={sort.key === "role"} className="px-3 py-2.5 font-black" direction={sort.direction} label="직책" onClick={() => toggleSort("role")} />
+                    <SortableTh active={sort.key === "status"} className="px-3 py-2.5 font-black" direction={sort.direction} label="상태" onClick={() => toggleSort("status")} />
+                    <SortableTh active={sort.key === "expires"} className="px-3 py-2.5 font-black" direction={sort.direction} label="유효기간" onClick={() => toggleSort("expires")} />
                     <th className="px-3 py-2.5">배정 매칭</th>
                     <th className="px-3 py-2.5">초대 링크</th>
                     <th className="px-3 py-2.5 text-right">관리</th>
@@ -609,7 +624,7 @@ export function StaffManagementPanel({
                             <Badge className={`whitespace-nowrap ${invitation.status === "accepted" ? "bg-emerald-100 text-emerald-800" : invitation.status === "revoked" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}`}>
                               {getStatusLabel(invitation.status)}
                             </Badge>
-                            {expired ? <p className="mt-1 text-[11px] font-black text-rose-600">기간 만료</p> : null}
+                            {expired ? <p className="mt-1 text-xs font-black text-rose-600">기간 만료</p> : null}
                           </td>
                           <td className="px-3 py-3 text-xs font-bold text-slate-500">
                             <span className="flex items-center gap-1">
@@ -635,17 +650,17 @@ export function StaffManagementPanel({
                           </td>
                           <td className="max-w-[220px] px-3 py-3">
                             {invitation.membershipOnly ? (
-                              <div className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-bold leading-4 text-amber-800">
+                              <div className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-bold leading-4 text-amber-800">
                                 가입됨 · 배정 기준을 저장해 연결하세요.
                               </div>
                             ) : (
-                              <p className="truncate rounded-md bg-slate-50 px-2 py-1 font-mono text-[11px] font-bold text-slate-500">{invitation.inviteUrl}</p>
+                              <p className="truncate rounded-md bg-slate-50 px-2 py-1 font-mono text-xs font-bold text-slate-500">{invitation.inviteUrl}</p>
                             )}
                             <div className="mt-1.5 flex flex-wrap gap-1">
                               {!invitation.membershipOnly ? (
                                 <>
-                              <button
-                                className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              <Button
+                                className="gap-1 text-xs" size="sm" variant="outline"
                                 disabled={!canManageMembers}
                                 onClick={() => copyText(invitation.inviteUrl, "초대 링크를 복사했습니다.")}
                                 title="링크 복사"
@@ -653,9 +668,9 @@ export function StaffManagementPanel({
                               >
                                 <Copy className="h-3 w-3" />
                                 복사
-                              </button>
-                              <button
-                                className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              </Button>
+                              <Button
+                                className="gap-1 text-xs" size="sm" variant="outline"
                                 disabled={!canManageMembers}
                                 onClick={() => shareInvite(invitation)}
                                 title="링크 공유"
@@ -663,13 +678,13 @@ export function StaffManagementPanel({
                               >
                                 <Share2 className="h-3 w-3" />
                                 공유
-                              </button>
+                              </Button>
                                 </>
                               ) : null}
-                            <span className="mt-1 block text-[11px] font-black text-teal-700">{expanded ? "편집 닫기" : "연결 확인·편집"}</span>
+                            <span className="mt-1 block text-xs font-black text-teal-700">{expanded ? "편집 닫기" : "연결 확인·편집"}</span>
                               {invitation.acceptedBy ? (
-                                <button
-                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                <Button
+                                  className="gap-1 text-xs" size="sm" variant="outline"
                                   disabled={!canManageMembers}
                                   onClick={() => copyText(invitation.acceptedBy || "", "직원 고유 ID를 복사했습니다.")}
                                   title="고유 ID 복사"
@@ -677,51 +692,51 @@ export function StaffManagementPanel({
                                 >
                                   <Copy className="h-3 w-3" />
                                   ID
-                                </button>
+                                </Button>
                               ) : null}
                             </div>
                           </td>
                           <td className="px-3 py-3">
                             {invitation.membershipOnly ? (
-                              <button
-                                className="inline-flex h-8 items-center rounded-md border border-teal-200 bg-teal-50 px-2.5 text-[11px] font-black text-teal-800 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-40"
+                              <Button
+                                className="text-xs" size="sm" variant="outline"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => setExpandedId(expanded ? "" : invitation.id)}
                                 type="button"
                               >
                                 {expanded ? "연결 닫기" : "연결 복구"}
-                              </button>
+                              </Button>
                             ) : null}
                             {invitation.membershipOnly ? (
-                              <button
-                                className="ml-1 mt-1 inline-flex h-8 items-center rounded-md border border-rose-200 bg-white px-2.5 text-[11px] font-black text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              <Button
+                                className="ml-1 mt-1 text-xs" size="sm" variant="danger"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => deleteStaff(invitation)}
                                 title="이 회사에서 계정 연결을 끊습니다(카카오 연결 포함)"
                                 type="button"
                               >
                                 연결 해제
-                              </button>
+                              </Button>
                             ) : (
                               <div className="flex justify-end gap-1">
-                              <button
-                                className="inline-flex h-8 items-center whitespace-nowrap rounded-md border border-slate-200 bg-white px-2 text-[11px] font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              <Button
+                                className="whitespace-nowrap text-xs" size="sm" variant="outline"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => updateStaff(invitation, { status: invitation.status === "revoked" ? "pending" : "revoked" })}
                                 title={invitation.status === "revoked" ? "직원 접근을 다시 허용합니다" : "초대와 직원 접근을 해제합니다"}
                                 type="button"
                               >
                                 {savingId === invitation.id ? "저장 중" : invitation.status === "revoked" ? "재활성화" : "비활성화"}
-                              </button>
-                              <button
-                                className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-black text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              </Button>
+                              <Button
+                                className="gap-1 text-xs" size="sm" variant="danger"
                                 disabled={!canManageMembers || savingId === invitation.id}
                                 onClick={() => deleteStaff(invitation)}
                                 title="직원 기록을 영구 삭제"
                                 type="button"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              </Button>
                               </div>
                             )}
                           </td>
@@ -735,8 +750,6 @@ export function StaffManagementPanel({
                                 canEdit={canManageMembers}
                                 invitation={invitation}
                                 managerOptions={managerChoices}
-                                onAddManagerOption={(name) => setManagerChoices((current) => (current.includes(name) ? current : [...current, name].sort((a, b) => a.localeCompare(b, "ko"))))}
-                                onAddVehicleOption={(name) => setVehicleChoices((current) => (current.includes(name) ? current : [...current, name].sort((a, b) => a.localeCompare(b, "ko"))))}
                                 onSave={(patch) => saveAssignment(invitation, patch)}
                                 saving={savingId === invitation.id}
                                 vehicleOptions={vehicleChoices}
@@ -805,26 +818,26 @@ export function StaffManagementPanel({
                       value={row.employeePhone}
                       onChange={(event) => updateInviteRow(row.id, { employeePhone: event.target.value })}
                     />
-                    <button
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-slate-200 bg-white text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
+                    <Button
+                      className="grid w-10 shrink-0 place-items-center text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40" variant="outline"
                       disabled={inviteRows.length <= 1}
                       onClick={() => removeInviteRow(row.id)}
                       title="이 줄 삭제"
                       type="button"
                     >
                       <Minus className="h-4 w-4" />
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>
-              <button
-                className="inline-flex h-9 w-fit items-center gap-1.5 rounded-md border border-dashed border-slate-300 bg-white px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              <Button
+                className="w-fit border-dashed text-slate-600" variant="outline"
                 onClick={addInviteRow}
                 type="button"
               >
                 <Plus className="h-3.5 w-3.5" />
                 연락처 추가
-              </button>
+              </Button>
               <select
                 aria-label="초대할 직원의 담당 업무"
                 className="h-11 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium outline-none transition focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
@@ -882,7 +895,7 @@ export function StaffManagementPanel({
                   ) : null}
                 </div>
               ) : null}
-              <p className="-mt-1 text-xs font-bold text-blue-800">선택한 업무가 입력한 모든 직원에게 적용됩니다.</p>
+              <p className="-mt-1 text-xs font-bold text-teal-800">선택한 업무가 입력한 모든 직원에게 적용됩니다.</p>
               <Button
                 className="h-12 bg-teal-700 font-black hover:bg-teal-800"
                 disabled={!inviteRows.some((row) => row.employeeName.trim()) || creating}
@@ -1033,8 +1046,6 @@ function StaffAssignmentEditor({
   canEdit,
   invitation,
   managerOptions,
-  onAddManagerOption,
-  onAddVehicleOption,
   onSave,
   saving,
   vehicleOptions
@@ -1042,8 +1053,6 @@ function StaffAssignmentEditor({
   canEdit: boolean;
   invitation: StaffInvitation;
   managerOptions: string[];
-  onAddManagerOption: (name: string) => void;
-  onAddVehicleOption: (name: string) => void;
   onSave: (patch: { employeeName: string; assignedManagerName: string; assignedVehicle: string }) => void;
   saving: boolean;
   vehicleOptions: string[];
@@ -1065,7 +1074,7 @@ function StaffAssignmentEditor({
   return (
     <div className={`mt-2 grid gap-2 ${invitation.status === "accepted" ? "sm:grid-cols-[1fr_1fr_1fr_auto]" : "sm:grid-cols-[minmax(0,1fr)_auto]"}`}>
       <label className="grid gap-1">
-        <span className="text-[11px] font-bold text-slate-500">직원 이름</span>
+        <span className="text-xs font-bold text-slate-500">직원 이름</span>
         <input
           className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-bold outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
           onChange={(event) => setEmployeeName(event.target.value)}
@@ -1076,26 +1085,16 @@ function StaffAssignmentEditor({
         compact
         driverOptions={managerOptions}
         entityLabel="담당자"
-        onAddDriver={async (name) => {
-          const trimmed = name.trim();
-          if (!trimmed) return { ok: false, message: "담당자명을 입력하세요." };
-          onAddManagerOption(trimmed);
-          return { ok: true };
-        }}
         onChange={setManagerName}
+        settingsHref={null}
         value={managerName}
       /> : null}
       {invitation.status === "accepted" ? <DriverSelectField
         compact
         driverOptions={vehicleOptions}
         entityLabel="배송차량"
-        onAddDriver={async (name) => {
-          const trimmed = name.trim();
-          if (!trimmed) return { ok: false, message: "배송차량명을 입력하세요." };
-          onAddVehicleOption(trimmed);
-          return { ok: true };
-        }}
         onChange={setVehicle}
+        settingsHref={null}
         value={vehicle}
       /> : null}
       <Button

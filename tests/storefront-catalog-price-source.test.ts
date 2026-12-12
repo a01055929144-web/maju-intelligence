@@ -6,7 +6,7 @@ import { readStorefrontCatalogPage } from "../lib/pricing/storefront-catalog-rea
 
 const company = "00000000-0000-4000-8000-000000000001", customer = "20000000-0000-4000-8000-000000000001";
 const egg = "30000000-0000-4000-8000-000000000001", butter = "30000000-0000-4000-8000-000000000002", market = "30000000-0000-4000-8000-000000000003";
-const product = (id: string, name: string, tax: string, mode = "fixed") => ({ id, canonical_name: name, purchase_product_name: null, sales_product_name: name, category: "식자재", brand_name: null,
+const product = (id: string, name: string, tax: string, mode = "fixed", category: string | null = "식자재") => ({ id, canonical_name: name, purchase_product_name: null, sales_product_name: name, category, brand_name: null,
   sales_spec: "", sales_unit: "EA", order_pricing_mode: mode, purchase_price_date: null, tax_type: tax });
 const priced: Record<string, { price: number | null; includes_tax: boolean }> = {
   [egg]: { price: 5500, includes_tax: false }, [butter]: { price: 7535, includes_tax: true }, [market]: { price: null, includes_tax: false } };
@@ -35,6 +35,16 @@ describe("CX-148b: 화면 가격은 주문 저장과 같은 가격 함수(self_o
     expect(calls.some(path => path.includes("margin_template_price_v1") || path.startsWith("pricing_p0_effective"))).toBe(false);
     const body = JSON.parse(String(db.mock.calls.find(call => call[0] === "rpc/self_order_price_v2")![1].body));
     expect(body).toMatchObject({ p_company: company, p_customer: customer, p_include_promise: true });
+  });
+
+  it("U1: 가격·계약단가·받은 단가표 조회는 선택한 배송일 기준이다(오늘이 아니다)", async () => {
+    agreements = [{ product_catalog_id: egg, sales_unit: "EA", unit_price: 5000 }];
+    await readStorefrontCatalogPage({ companyId: company, customerId: customer, marketPriceNotice: "" }, 1, "", true, false, "2099-01-06", [egg]);
+    const bodies = db.mock.calls.filter(call => call[0] === "rpc/self_order_price_v2").map(call => JSON.parse(String(call[1].body)));
+    expect(bodies.length).toBeGreaterThan(0);
+    expect(bodies.every(body => body.p_date === "2099-01-06")).toBe(true);
+    expect(String(db.mock.calls.find(call => String(call[0]).startsWith("customer_price_agreements?"))![0])).toContain("effective_from=lte.2099-01-06");
+    expect(String(db.mock.calls.find(call => String(call[0]).startsWith("product_catalog?"))![0])).toContain(`id=in.(${egg})`);
   });
 
   it("시세 품목은 가격 없음, 매장 계약가(price-search)는 계속 우선", async () => {
@@ -86,5 +96,40 @@ describe("CX-149: 받은 단가표 품목만(receivedOnly) — 상품 조회 단
     await readStorefrontCatalogPage(store, 1, "");
     expect(db.mock.calls.some(call => call[0] === "rpc/received_document_products_v1")).toBe(false);
     expect(String(db.mock.calls.find(call => String(call[0]).startsWith("product_catalog?"))![0])).not.toContain("id=in.");
+  });
+
+  it("분류 이름으로도 받은 단가표와 전체 상품을 찾는다", async () => {
+    await readStorefrontCatalogPage(store, 1, "농산", true);
+    const query = String(db.mock.calls.find(call => String(call[0]).startsWith("product_catalog?"))![0]);
+    expect(query).toContain("category.ilike.*%EB%86%8D%EC%82%B0*");
+  });
+
+  it("받은 단가표와 전체 상품 모두 저장된 대분류·하위 분류를 자르지 않고 전달한다", async () => {
+    db.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === "rpc/received_document_products_v1") return [{ product_id: egg, badge: "", ends_on: null }];
+      if (path.startsWith("product_catalog?")) return [product(egg, "합성 상추", "exempt", "fixed", "농산 > 채소류 > 엽채류")];
+      if (path === "rpc/self_order_price_v2") return [priced[JSON.parse(String(init?.body)).p_product]];
+      return [];
+    });
+
+    const received = await readStorefrontCatalogPage(store, 1, "", false, true);
+    const all = await readStorefrontCatalogPage(store, 1, "");
+    expect(received.lines[0].category).toBe("농산 > 채소류 > 엽채류");
+    expect(all.lines[0].category).toBe("농산 > 채소류 > 엽채류");
+  });
+
+  it("다른 매장은 받은 품목과 가격을 자기 customer_id로 다시 조회한다", async () => {
+    const secondCustomer = "20000000-0000-4000-8000-000000000002";
+    db.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === "rpc/received_document_products_v1") return [{ product_id: egg, badge: "", ends_on: null }];
+      if (path.startsWith("product_catalog?")) return [product(egg, "합성 상추", "exempt", "fixed", "농산 > 채소류")];
+      if (path === "rpc/self_order_price_v2") return [priced[JSON.parse(String(init?.body)).p_product]];
+      return [];
+    });
+
+    await readStorefrontCatalogPage({ ...store, customerId: secondCustomer }, 1, "", false, true);
+    for (const call of db.mock.calls.filter(call => String(call[0]).startsWith("rpc/"))) {
+      expect(JSON.parse(String(call[1].body))).toMatchObject({ p_company: company, p_customer: secondCustomer });
+    }
   });
 });

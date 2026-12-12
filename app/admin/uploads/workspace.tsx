@@ -12,6 +12,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { EmptyState } from "@/components/ui/state";
 import { formatNumber } from "@/domains/shared/money";
 import { UploadHistoryItem } from "@/lib/store";
+import { Chip } from "@/components/ui/chip";
 
 const statusCopy = {
   all: "전체",
@@ -116,12 +117,12 @@ export function AdminUploadsWorkspace({ uploads }: { uploads: UploadHistoryItem[
   return (
     <div className="space-y-4">
       {runningUploads.length ? (
-        <div aria-live="polite" className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sky-950">
+        <div aria-live="polite" className="rounded-lg border border-teal-200 bg-teal-50 p-4 text-teal-950">
           <div className="flex items-start gap-3">
-            <LoaderCircle className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-sky-700" />
+            <LoaderCircle className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-teal-700" />
             <div>
               <p className="font-black">데이터 처리 중 · {formatNumber(runningUploads.length)}건</p>
-              <p className="mt-1 text-sm font-semibold leading-6 text-sky-800">
+              <p className="mt-1 text-sm font-semibold leading-6 text-teal-800">
                 파일을 저장하고 분석 결과를 만드는 중입니다. 완료되면 상태와 품질 점수가 이 목록에 반영됩니다.
               </p>
             </div>
@@ -141,7 +142,7 @@ export function AdminUploadsWorkspace({ uploads }: { uploads: UploadHistoryItem[
                 </p>
               </div>
             </div>
-            <Button className="w-fit bg-amber-900 text-white hover:bg-amber-950" onClick={() => { setStatus("needsAction"); setIssueReason("all"); setPage(1); }} type="button">
+            <Button className="w-fit" onClick={() => { setStatus("needsAction"); setIssueReason("all"); setPage(1); }} type="button">
               보완 필요만 보기
             </Button>
           </div>
@@ -199,10 +200,8 @@ export function AdminUploadsWorkspace({ uploads }: { uploads: UploadHistoryItem[
         </label>
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 xl:flex-wrap xl:overflow-visible xl:pb-0">
           {(Object.keys(statusCopy) as UploadStatusFilter[]).map((key) => (
-            <button
-              className={`h-11 shrink-0 rounded-md border px-3 text-sm font-black transition ${
-                status === key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-white text-foreground hover:bg-muted"
-              }`}
+            <Chip
+              className="shrink-0" selected={status === key}
               key={key}
               onClick={() => {
                 setStatus(key);
@@ -212,7 +211,7 @@ export function AdminUploadsWorkspace({ uploads }: { uploads: UploadHistoryItem[
               type="button"
             >
               {statusCopy[key]}
-            </button>
+            </Chip>
           ))}
         </div>
         <Button className="h-11 gap-2" disabled={!filteredUploads.length} onClick={downloadCsv} type="button" variant="outline">
@@ -250,25 +249,25 @@ export function AdminUploadsWorkspace({ uploads }: { uploads: UploadHistoryItem[
           <span className="rounded-full bg-white px-2 py-1 text-xs font-black text-muted-foreground">
             {formatNumber(pageStart)}-{formatNumber(pageEnd)} / {formatNumber(filteredUploads.length)}건
           </span>
-          <button
-            className="min-h-11 rounded-md border border-border bg-white px-3 py-2 text-xs font-black text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+          <Button
+            className="border-border text-xs text-foreground hover:bg-muted disabled:opacity-40" size="sm" variant="outline"
             disabled={currentPage <= 1}
             onClick={() => setPage((value) => Math.max(1, value - 1))}
             type="button"
           >
             이전
-          </button>
+          </Button>
           <span className="text-xs font-black text-muted-foreground">
             {formatNumber(currentPage)} / {formatNumber(totalPages)}
           </span>
-          <button
-            className="min-h-11 rounded-md border border-border bg-white px-3 py-2 text-xs font-black text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+          <Button
+            className="border-border text-xs text-foreground hover:bg-muted disabled:opacity-40" size="sm" variant="outline"
             disabled={currentPage >= totalPages}
             onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
             type="button"
           >
             다음
-          </button>
+          </Button>
         </div>
         <div className="text-left text-xs font-bold text-muted-foreground sm:text-right">
           {activeCompany ? (
@@ -338,7 +337,7 @@ function UploadMobileCard({ upload }: { upload: UploadHistoryItem }) {
   const companyQuery = `companyId=${encodeURIComponent(upload.companyId)}`;
 
   return (
-    <article className={`rounded-lg border bg-white p-4 shadow-sm ${upload.status === "failed" ? "border-rose-200" : upload.status === "running" ? "border-sky-200" : "border-border"}`}>
+    <article className={`rounded-lg border bg-white p-4 shadow-sm ${upload.status === "failed" ? "border-rose-200" : upload.status === "running" ? "border-teal-200" : "border-border"}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="break-words font-black text-slate-950">{upload.filename}</p>
@@ -357,7 +356,7 @@ function UploadMobileCard({ upload }: { upload: UploadHistoryItem }) {
         ))}
       </div>
       {upload.status === "running" ? (
-        <div className="mt-3 flex items-center gap-2 rounded-md bg-sky-50 px-3 py-2 text-xs font-bold leading-5 text-sky-800">
+        <div className="mt-3 flex items-center gap-2 rounded-md bg-teal-50 px-3 py-2 text-xs font-bold leading-5 text-teal-800">
           <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" />
           저장·분석 작업을 진행하고 있습니다.
         </div>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, RotateCcw, X } from "lucide-react";
 import { KakaoAddressMap, KakaoMapMarker, KakaoRoutePoint } from "@/components/kakao-address-map";
+import { Button } from "@/components/ui/button";
 
 type FullscreenMapPayload = {
   focusedMarkerId?: string;
@@ -76,9 +77,9 @@ export default function FullscreenMapPage() {
             <div className="max-w-md rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <p className="text-lg font-black">표시할 지도 데이터가 없습니다.</p>
               <p className="mt-2 text-sm font-bold leading-6 text-slate-500">원래 지도 화면으로 돌아가 전체화면 버튼을 다시 눌러주세요.</p>
-              <button className="mt-4 inline-flex h-11 items-center gap-2 rounded-md bg-slate-900 px-4 text-sm font-black text-white hover:bg-slate-800" onClick={() => window.location.reload()} type="button">
+              <Button className="mt-4" onClick={() => window.location.reload()} type="button">
                 <RotateCcw className="h-4 w-4" /> 다시 불러오기
-              </button>
+              </Button>
             </div>
           </div>
         )}

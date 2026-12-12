@@ -27,9 +27,9 @@ export function RouteStopsTimeline({ date }: { readonly date: string }) {
             {group.stops.map((stop) => {
               const arrived = stopClock(stop.arrivedAt), done = stopClock(stop.completedAt);
               return (
-                <li className={`rounded-md border px-2 py-1.5 text-xs ${stop.dashed ? "border-dashed border-sky-400 bg-sky-50/50" : "border-slate-200 bg-white"}`} key={stop.id}>
+                <li className={`rounded-md border px-2 py-1.5 text-xs ${stop.dashed ? "border-dashed border-teal-400 bg-teal-50/50" : "border-slate-200 bg-white"}`} key={stop.id}>
                   <span className="font-black text-slate-900">{stop.order}. {stop.name}</span>
-                  {stop.dashed ? <span className="ml-1 rounded bg-sky-100 px-1 font-bold text-sky-800">영업 · 단가표</span> : null}
+                  {stop.dashed ? <span className="ml-1 rounded bg-teal-100 px-1 font-bold text-teal-800">영업 · 단가표</span> : null}
                   <span className="ml-2 font-bold text-slate-600">{STOP_STATUS_LABEL[stop.status]}</span>
                   {arrived || done ? <span className="ml-2 text-slate-500">{arrived ? `도착 ${arrived}` : ""}{arrived && done ? " · " : ""}{done ? `완료 ${done}` : ""}</span> : null}
                   {stop.photoCount ? <span className="ml-2 text-slate-500">사진 {stop.photoCount}장</span> : null}

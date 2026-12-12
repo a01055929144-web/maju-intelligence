@@ -18,6 +18,13 @@ function embeddedProduct(row: BalanceRow) {
   return Array.isArray(row.product_catalog) ? row.product_catalog[0] : row.product_catalog;
 }
 
+async function listConfirmedInventoryBaseUnits(scope: string) {
+  const units = await supabaseRequest<Array<{ product_catalog_id: string; unit_name: string }>>(
+    `product_unit_conversions?select=product_catalog_id,unit_name&${scope}&is_base=eq.true&is_confirmed=eq.true`,
+  );
+  return new Map(units.map((unit) => [unit.product_catalog_id, unit.unit_name]));
+}
+
 export async function listInventory(companyId: string, input: { cursor?: string; search?: string; filter?: InventoryFilter } = {}) {
   const filter = input.filter || "all";
   const search = input.search?.trim() || "";
@@ -32,7 +39,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
   ];
   if (input.cursor) query.push(`product_catalog_id=gt.${enc(input.cursor)}`);
   if (filter === "negative") query.push("on_hand_quantity=lt.0");
-  if (filter === "in_stock") query.push("on_hand_quantity=neq.0");
+  if (filter === "in_stock") query.push("on_hand_quantity=gt.0");
   if (trackedSettings) query.push(`product_catalog_id=in.(${trackedSettings.slice(0, INVENTORY_PAGE_SIZE).map((setting) => enc(setting.product_catalog_id)).join(",")})`);
   if (search) {
     const term = search.replace(/[(),]/g, " ").trim();
@@ -42,16 +49,20 @@ export async function listInventory(companyId: string, input: { cursor?: string;
   const hasMore = trackedSettings ? trackedSettings.length > INVENTORY_PAGE_SIZE : balances.length > INVENTORY_PAGE_SIZE;
   balances = balances.slice(0, INVENTORY_PAGE_SIZE);
   const productIds = balances.map((row) => row.product_catalog_id);
-  const settings = trackedSettings?.slice(0, INVENTORY_PAGE_SIZE) || (productIds.length ? await supabaseRequest<Array<{ product_catalog_id: string; tracking_enabled: boolean; safety_stock_quantity: number }>>(
-    `product_inventory_settings?select=product_catalog_id,tracking_enabled,safety_stock_quantity&company_id=eq.${enc(companyId)}&product_catalog_id=in.(${productIds.map(enc).join(",")})`,
-  ) : []);
+  const scope = `company_id=eq.${enc(companyId)}&product_catalog_id=in.(${productIds.map(enc).join(",")})`;
+  const [settings, baseUnitById] = await Promise.all([
+    trackedSettings?.slice(0, INVENTORY_PAGE_SIZE) || (productIds.length ? supabaseRequest<Array<{ product_catalog_id: string; tracking_enabled: boolean; safety_stock_quantity: number }>>(
+      `product_inventory_settings?select=product_catalog_id,tracking_enabled,safety_stock_quantity&${scope}`,
+    ) : []),
+    productIds.length ? listConfirmedInventoryBaseUnits(scope) : new Map<string, string>(),
+  ]);
   const settingById = new Map(settings.map((setting) => [setting.product_catalog_id, setting]));
   const items = balances.map((balance) => {
     const product = embeddedProduct(balance); const setting = settingById.get(balance.product_catalog_id);
     return {
       id: balance.product_catalog_id, code: product?.product_code || null,
       name: product?.canonical_name || product?.purchase_product_name || "이름 없는 상품",
-      baseUnit: product?.sales_unit || "EA", onHand: Number(balance.on_hand_quantity || 0),
+      baseUnit: baseUnitById.get(balance.product_catalog_id) || product?.sales_unit || "EA", onHand: Number(balance.on_hand_quantity || 0),
       inventoryValue: Number(balance.inventory_value || 0), averageUnitCost: balance.average_unit_cost == null ? null : Number(balance.average_unit_cost),
       negativeCostEstimate: Boolean(balance.negative_cost_estimate), safetyStock: Number(setting?.safety_stock_quantity || 0),
       trackingEnabled: setting?.tracking_enabled ?? true, updatedAt: balance.updated_at || null,
@@ -64,7 +75,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
 export async function listInventoryMovements(companyId: string, productId: string) {
   if (process.env.CI_LAYOUT_FIXTURES === "enabled" && process.env.VERCEL_ENV !== "production") return inventoryMovementFixtures;
   const rows = await supabaseRequest<Array<InventoryMovementRow>>(
-    `inventory_movements?select=id,movement_type,quantity_delta,value_delta,unit_cost,business_date,source_document_number_snapshot,reason,actor_name,created_at,business_documents!inventory_movements_document_fk(partner_name_snapshot)&company_id=eq.${enc(companyId)}&product_catalog_id=eq.${enc(productId)}&order=created_at.desc&limit=200`,
+    `inventory_movements?select=id,movement_type,quantity_delta,value_delta,unit_cost,business_date,source_document_id,source_document_number_snapshot,reason,actor_name,created_at,business_documents!inventory_movements_document_fk(partner_name_snapshot)&company_id=eq.${enc(companyId)}&product_catalog_id=eq.${enc(productId)}&order=created_at.desc&limit=200`,
   );
   return rows.map(({ business_documents, ...row }) => ({
     ...row,
@@ -73,12 +84,12 @@ export async function listInventoryMovements(companyId: string, productId: strin
 }
 
 type InventoryMovementDocument = { partner_name_snapshot: string };
-export type InventoryMovement = { id: string; movement_type: string; quantity_delta: number; value_delta: number; unit_cost: number | null; business_date: string; source_document_number_snapshot: string | null; reason: string | null; actor_name: string | null; created_at: string; store_name: string | null };
+export type InventoryMovement = { id: string; movement_type: string; quantity_delta: number; value_delta: number; unit_cost: number | null; business_date: string; source_document_id: string | null; source_document_number_snapshot: string | null; reason: string | null; actor_name: string | null; created_at: string; store_name: string | null };
 type InventoryMovementRow = Omit<InventoryMovement, "store_name"> & { business_documents: InventoryMovementDocument | InventoryMovementDocument[] | null };
 const embeddedDocument = (value: InventoryMovementRow["business_documents"]) => Array.isArray(value) ? value[0] : value;
 const inventoryMovementFixtures: InventoryMovement[] = [
-  { id: "movement-1", movement_type: "sale_out", quantity_delta: -4, value_delta: -48000, unit_cost: 12000, business_date: "2026-11-17", source_document_number_snapshot: "매출-20261117-001", reason: null, actor_name: "CI 담당자", created_at: "2026-11-17T01:00:00Z", store_name: "테스트 한식당" },
-  { id: "movement-2", movement_type: "purchase_in", quantity_delta: 10, value_delta: 90000, unit_cost: 9000, business_date: "2026-11-16", source_document_number_snapshot: "매입-20261116-001", reason: null, actor_name: "CI 담당자", created_at: "2026-11-16T01:00:00Z", store_name: null },
+  { id: "movement-1", movement_type: "sale_out", quantity_delta: -4, value_delta: -48000, unit_cost: 12000, business_date: "2026-11-17", source_document_id: null, source_document_number_snapshot: "매출-20261117-001", reason: null, actor_name: "CI 담당자", created_at: "2026-11-17T01:00:00Z", store_name: "테스트 한식당" },
+  { id: "movement-2", movement_type: "purchase_in", quantity_delta: 10, value_delta: 90000, unit_cost: 9000, business_date: "2026-11-16", source_document_id: null, source_document_number_snapshot: "매입-20261116-001", reason: null, actor_name: "CI 담당자", created_at: "2026-11-16T01:00:00Z", store_name: null },
 ];
 
 export async function searchStocktakeProducts(companyId: string, search = "") {
@@ -91,16 +102,20 @@ export async function searchStocktakeProducts(companyId: string, search = "") {
   const term = search.trim().replace(/[(),]/g, " ");
   if (term) productQuery.push(`or=(canonical_name.ilike.*${enc(term)}*,purchase_product_name.ilike.*${enc(term)}*,product_code.ilike.*${enc(term)}*)`);
   const products = await supabaseRequest<ProductRow[]>(`product_catalog?${productQuery.join("&")}`);
-  const productIds = products.map((product) => product.id);
-  const balances = productIds.length ? await supabaseRequest<Array<{ product_catalog_id: string; on_hand_quantity: number }>>(
-    `inventory_balances?select=product_catalog_id,on_hand_quantity&company_id=eq.${enc(companyId)}&product_catalog_id=in.(${productIds.map(enc).join(",")})`,
-  ) : [];
+  if (!products.length) return [];
+  const scope = `company_id=eq.${enc(companyId)}&product_catalog_id=in.(${products.map((product) => enc(product.id)).join(",")})`;
+  const [balances, baseUnitById] = await Promise.all([
+    supabaseRequest<Array<{ product_catalog_id: string; on_hand_quantity: number }>>(
+      `inventory_balances?select=product_catalog_id,on_hand_quantity&${scope}`,
+    ),
+    listConfirmedInventoryBaseUnits(scope),
+  ]);
   const onHandById = new Map(balances.map((balance) => [balance.product_catalog_id, Number(balance.on_hand_quantity || 0)]));
   return products.map((product) => ({
     id: product.id,
     code: product.product_code,
     name: product.canonical_name || product.purchase_product_name,
-    baseUnit: product.sales_unit || "EA",
+    baseUnit: baseUnitById.get(product.id) || product.sales_unit || "EA",
     onHand: onHandById.get(product.id) || 0,
   }));
 }
@@ -133,6 +148,18 @@ export async function saveUnitConversion(companyId: string, input: { id?: string
 export async function getDocumentInventoryStatus(companyId: string, documentId: string) {
   return rpc<Array<{ resolve_status: string; line_count: number }>>("inventory_document_status", { p_company_id: companyId, p_document_id: documentId });
 }
+export async function getRecordedDocumentInventoryStatus(companyId: string, documentId: string) {
+  const status = await getDocumentInventoryStatus(companyId, documentId);
+  if (!status.some((entry) => entry.resolve_status === "ok")) return status;
+
+  const movements = await supabaseRequest<Array<{ id: string }>>(
+    `inventory_movements?select=id&company_id=eq.${enc(companyId)}&source_document_id=eq.${enc(documentId)}&limit=1`,
+  );
+  return movements.length ? status : status.map((entry) => entry.resolve_status === "ok"
+    ? { ...entry, resolve_status: "pending_application" }
+    : entry);
+}
+
 export async function reapplyDocumentInventory(companyId: string, documentId: string, actorName: string) {
   await rpc("reapply_inventory_for_document", { p_company_id: companyId, p_document_id: documentId, p_actor_name: actorName });
   return getDocumentInventoryStatus(companyId, documentId);
@@ -153,7 +180,7 @@ export async function listInventoryIssues(companyId: string, page = 0) {
     `business_documents?select=id,document_number,document_date,partner_name_snapshot&company_id=eq.${enc(companyId)}&status=eq.confirmed&document_date=gte.${enc(since.toISOString().slice(0, 10))}&order=document_date.desc,id.desc&limit=${ISSUE_PAGE_SIZE + 1}&offset=${offset}`,
   );
   const hasMore = documents.length > ISSUE_PAGE_SIZE; const pageDocuments = documents.slice(0, ISSUE_PAGE_SIZE);
-  const statuses = await mapWithConcurrency(pageDocuments, 5, async (document) => ({ document, status: await getDocumentInventoryStatus(companyId, document.id) }));
+  const statuses = await mapWithConcurrency(pageDocuments, 5, async (document) => ({ document, status: await getRecordedDocumentInventoryStatus(companyId, document.id) }));
   return {
     items: statuses.flatMap(({ document, status }) => status.filter((entry) => entry.resolve_status !== "ok").map((entry) => ({ ...document, resolveStatus: entry.resolve_status, lineCount: Number(entry.line_count) }))),
     hasMore, nextPage: hasMore ? page + 1 : null,

@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { StoreGradeManager } from "./store-grade-manager";
@@ -8,12 +9,13 @@ import { gradeChipClass } from "@/domains/pricing/store-grade";
 import { parseStorePriceInput, priceDifference, type StorePriceSource } from "@/domains/pricing/store-price";
 import { formatWon } from "@/domains/shared/money";
 import { SearchInput } from "@/components/ui/search-input";
+import { Chip } from "@/components/ui/chip";
 
 // CC-30b: 매장 가격 — 왼쪽 매장 목록(검색·등급·"매장 가격 N개"), 오른쪽 이 매장의 상품별 가격표. "이 매장 가격" 칸을 고치면(Enter·칸 밖 클릭) 바로 저장, 비우면 끝내기.
 type Store = { id: string; name: string; grade: string | null; gradeId: string | null; priceCount: number };
 type Grade = { id: string; name: string };
 type Row = { productId: string; name: string; category: string; basePrice: number; storePrice: number | null; since: string | null; until: string | null; planned: { price: number; since: string } | null; source: StorePriceSource };
-const badge: Record<StorePriceSource, string> = { 기본: "bg-slate-100 text-slate-600", 매장: "bg-indigo-100 text-indigo-800", 견적: "border border-indigo-400 text-indigo-800" };
+const badge: Record<StorePriceSource, string> = { 기본: "bg-slate-100 text-slate-600", 매장: "bg-teal-100 text-teal-800", 견적: "border border-teal-400 text-teal-800" };
 
 export function PricingStorePrices({ companyId, userKey, storeGradesEnabled = false }: { companyId: string; userKey: string; storeGradesEnabled?: boolean }) {
   const [stores, setStores] = useState<Store[]>([]);
@@ -114,11 +116,11 @@ export function PricingStorePrices({ companyId, userKey, storeGradesEnabled = fa
     { key: "period", label: "기간·예정", value: (r) => r.until ?? r.planned?.since ?? "", priority: 3, width: 220, sortable: false, render: (r) => r.source === "견적" ? "-" : <span className="flex items-center gap-1.5 text-xs">
       {r.storePrice !== null && r.until ? <span className="rounded bg-slate-100 px-1.5 py-0.5 font-bold text-slate-700">~{r.until.slice(5).replace("-", "/")}</span> : null}
       {r.planned ? <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">{r.planned.since.slice(5).replace("-", "/")}부터 {formatWon(r.planned.price)}</span> : null}
-      <button aria-label={`${r.name} 기간·예정 가격`} className="h-7 rounded border border-slate-300 px-2 font-black text-slate-600" disabled={busy} onClick={() => setPeriodRow(r)} type="button">⋯</button></span> },
+      <Button aria-label={`${r.name} 기간·예정 가격`} size="sm" variant="outline" disabled={busy} onClick={() => setPeriodRow(r)} type="button">⋯</Button></span> },
   ];
 
   return <div className="space-y-3">
-    <div aria-label="매장" className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2">
+    <div aria-label="매장" className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-2">
       <SearchInput aria-label="매장 찾기" className="w-48" onChange={setQ} placeholder="매장 찾기" size="sm" value={q} />
       <select aria-label="매장 선택" className="h-9 min-w-0 max-w-full flex-1 rounded-md border border-slate-300 bg-white px-2 text-sm font-semibold sm:max-w-md" onChange={(e) => { setStore(stores.find((x) => x.id === e.target.value) ?? null); setMessage(""); setError(""); }} value={store?.id ?? ""}>
         <option value="">{stores.length ? "매장을 고르세요" : "매장이 없습니다"}</option>
@@ -135,9 +137,9 @@ export function PricingStorePrices({ companyId, userKey, storeGradesEnabled = fa
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-base font-black">{store.name}{storeGradesEnabled && gradeOf[store.id] && gradeById.get(gradeOf[store.id]) ? <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${gradeChipClass[gradeById.get(gradeOf[store.id])!.color]}`}>{gradeById.get(gradeOf[store.id])!.name}</span> : null}</h2>
           {storeGradesEnabled ? <label className="flex items-center gap-1 text-xs font-bold text-slate-600">매장 등급<select aria-label="이 매장 등급" className="h-8 rounded border border-slate-300 px-1.5 text-sm" disabled={busy} onChange={(e) => void assignGrade(e.target.value)} value={gradeOf[store.id] ?? ""}><option value="">없음</option>{storeGrades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label> : null}
           {grades.length ? <label className="flex items-center gap-1 text-xs font-bold text-slate-600">카탈로그<select aria-label="이 매장 카탈로그" className="h-8 rounded border border-slate-300 px-1.5 text-sm" disabled={busy} onChange={(e) => void changeGrade(e.target.value)} value={store.gradeId ?? ""}><option value="">기본</option>{grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label> : null}
-          <button aria-pressed={onlyStore} className={`min-h-[32px] rounded-full border px-3 text-xs font-bold ${onlyStore ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 bg-white text-slate-600"}`} onClick={() => setOnlyStore(!onlyStore)} type="button">이 매장만 다른 가격</button></div>
+          <Chip aria-pressed={onlyStore} selected={onlyStore} onClick={() => setOnlyStore(!onlyStore)} type="button">이 매장만 다른 가격</Chip></div>
         <div className="hidden lg:block"><CommonDataTable columns={columns} emptyMessage="표시할 상품이 없습니다. 가격 관리에서 판매가를 먼저 정해 주세요." filename={`${store.name}-매장가격.csv`} rowKey={(r) => r.productId} rows={visible} settingsKey={`store-prices:${userKey}`} /></div>
-        <ul className="space-y-2 lg:hidden">{visible.map((r) => <li className="rounded-xl border border-slate-200 bg-white p-3" key={r.productId}>
+        <ul className="space-y-2 lg:hidden">{visible.map((r) => <li className="rounded-lg border border-slate-200 bg-white p-3" key={r.productId}>
           <div className="flex items-start justify-between gap-2"><span className="font-bold">{r.name}</span><span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-bold ${badge[r.source]}`}>{r.source}</span></div>
           <p className="text-xs text-slate-500">{r.category || "미분류"} · 기본 {formatWon(r.basePrice)}{r.storePrice !== null ? ` · 차이 ${formatWon(r.storePrice - r.basePrice)}` : ""}</p>
           {r.source === "견적" ? <p className="mt-2 text-sm font-bold">{formatWon(r.storePrice ?? 0)} <span className="text-xs font-normal text-slate-500">견적 가격 — 거래처 상세에서 종료</span></p>
@@ -150,13 +152,13 @@ export function PricingStorePrices({ companyId, userKey, storeGradesEnabled = fa
         <div className="flex items-start justify-between gap-2"><div><h3 className="text-base font-black">기간·예정 가격</h3><p className="text-xs text-slate-500">{store.name} · {periodRow.name}</p></div><button className="maju-button-secondary h-8 text-xs" onClick={() => setPeriodRow(null)} type="button">닫기</button></div>
         {periodRow.storePrice !== null ? <label className="block text-sm font-bold">끝나는 날<input aria-label={`${periodRow.name} 끝나는 날`} className="mt-1 block h-9 w-full rounded border border-slate-300 px-2" defaultValue={periodRow.until ?? ""} disabled={busy} key={`until-${periodRow.until}`} min={today} onChange={(e) => { if (e.currentTarget.value !== (periodRow.until ?? "")) void save(periodRow, periodRow.storePrice, e.currentTarget.value || null); }} type="date" /><span className="text-xs font-normal text-slate-500">시작일 {periodRow.since ?? "-"} · 비우면 계속 적용</span></label> : <p className="text-xs text-slate-500">이 매장 가격이 없어 끝나는 날은 정할 수 없습니다.</p>}
         {periodRow.planned
-          ? <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm">{periodRow.planned.since}부터 <b>{formatWon(periodRow.planned.price)}</b> 예정 <button className="ml-1 font-bold text-rose-700" disabled={busy} onClick={() => void save(periodRow, null, null, periodRow.planned!.since)} type="button">취소</button></p>
+          ? <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm">{periodRow.planned.since}부터 <b>{formatWon(periodRow.planned.price)}</b> 예정 <Button className="ml-1 text-rose-700" size="inline" variant="link" disabled={busy} onClick={() => void save(periodRow, null, null, periodRow.planned!.since)} type="button">취소</Button></p>
           : <div className="space-y-2"><p className="text-sm font-bold">예정 가격</p>
             <input aria-label={`${periodRow.name} 예정 시작일`} className="block h-9 w-full rounded border border-slate-300 px-2 text-sm" min={new Date(Date.now() + 9 * 3600000 + 86400000).toISOString().slice(0, 10)} onChange={(e) => setPlannedFrom(e.target.value)} type="date" value={plannedFrom} />
             <MoneyInput ariaLabel={`${periodRow.name} 예정가`} className="block h-9 w-full rounded border border-slate-300 px-2 text-right text-sm" onCommit={(next) => setPlannedPrice(next === null ? "" : String(next))} placeholder="예정가(원)" value={plannedPrice === "" ? null : Number(plannedPrice)} />
             <button className="maju-button h-9 text-sm" disabled={busy} onClick={() => { const next = parseStorePriceInput(plannedPrice); if (next === undefined || next === null || !plannedFrom) { setError("예정 가격은 시작일과 0 이상의 숫자(원)를 함께 입력해 주세요."); return; } void save(periodRow, next, null, plannedFrom).then(() => setPeriodRow(null)); }} type="button">예정 가격 저장</button></div>}
       </div> : null}
-      </> : <p className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm font-bold text-slate-500">위에서 매장을 고르세요.</p>}
+      </> : <p className="rounded-lg border border-dashed border-slate-300 p-10 text-center text-sm font-bold text-slate-500">위에서 매장을 고르세요.</p>}
     </div>
   </div>;
 }

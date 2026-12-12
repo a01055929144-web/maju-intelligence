@@ -14,6 +14,7 @@ const majuSans = Noto_Sans_KR({
 });
 
 export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
   metadataBase: new URL(siteUrl),
   title: "MAJU",
   description: "식자재 유통사의 영업·주문·배송을 한 화면에서 관리하는 MAJU입니다.",

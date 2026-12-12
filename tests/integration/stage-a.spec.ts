@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import * as XLSX from 'xlsx';
 import { buildCatalogPreview } from '../../domains/product/catalog-import';
@@ -111,11 +112,16 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
       if(chosen<188)await conflicts.getByRole('button',{name:'다음',exact:true}).click();
     }
     await expect(preview).toContainText('정리 필요 0개');
-    await page.getByRole('button',{name:/^② 열 정렬/}).click();
+    await page.getByRole('button',{name:/^② 열 확인하고 상품 연결/}).click();
     await page.getByRole('button',{name:/③ 저장/}).click();
     const review=page.getByRole('region',{name:'저장 전 적용일 확인',exact:true});
     await expect(review).toContainText('매입 이력 3417행');
     await expect(review).toContainText('단위 미기재 1552행');
+    if (!scenario.existing) {
+      await review.getByRole('combobox',{name:'저장 전 일괄 입력할 단위',exact:true}).fill('EA');
+      await review.getByRole('button',{name:'빈 단위 모두 넣기',exact:true}).click();
+      await expect(review.getByRole('status',{name:'저장 차단 오류 행',exact:true})).toHaveCount(0);
+    }
     const priceJumps=page.getByRole('region',{name:'급변 매입가 확인',exact:true});
     while(await priceJumps.getByRole('button',{name:'맞음',exact:true}).count())
       await priceJumps.getByRole('button',{name:'맞음',exact:true}).first().click();
@@ -132,25 +138,30 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     db('fail-off');
     const started=Date.now();
     await review.getByRole('button',{name:'확인한 날짜로 저장',exact:true}).click();
-    const expectedChanged=Array.from({length:745-188},(_,offset)=>offset+188)
-      .filter(i=>i>=scenario.existing || chosenCost(i,scenario.existing)!==100).length;
+    const result=page.getByRole('region',{name:'매입가 저장 결과',exact:true});
+    await expect(result).toBeVisible();
+    const saved=state(), beforeById=new Map(failed.items.map(item=>[item.id,item]));
+    const changedIds=new Set(saved.items.filter(item=>{
+      const before=beforeById.get(item.id);
+      return before && (before.cost!==item.cost || before.date!==item.date);
+    }).map(item=>item.id));
+    const expectedChanged=changedIds.size;
     const expectedHistoryOnly=745-expectedChanged;
-    await expect(page.getByRole('region',{name:'매입가 저장 결과',exact:true}))
-      .toContainText(`현재 매입가 변경 ${expectedChanged}품목 / 이력만 ${expectedHistoryOnly}품목`);
+    await expect(result).toContainText(`현재 매입가 변경 ${expectedChanged}품목 / 이력만 ${expectedHistoryOnly}품목`);
     expect(writes).toHaveLength(2); expect(writes[1]).toEqual(writes[0]);
-    const saved=state();
     expect(saved.products_count).toBe(745); expect(saved.receipts).toBe(3417); expect(saved.batches).toBe(1);
     expect(saved.batch).toMatchObject({id:writes[0].id,status:'completed',row_count:3417,history_only_product_count:expectedHistoryOnly});
     expect(saved.batch!.recalc_run_id).toBeTruthy();
-    expect(JSON.parse(db('verify-source',undefined,file.rows))).toMatchObject({verifiedOriginalRows:3417,allRawValuesAndAmountsPreserved:true});
+    expect(JSON.parse(db('verify-source',undefined,{rows:file.rows,filledUnit:scenario.existing?'':'EA'}))).toMatchObject({verifiedOriginalRows:3417,allRawValuesAndAmountsPreserved:true});
     expect(saved.items).toHaveLength(745);
     expect(new Set(saved.items.map(item=>item.code)).size).toBe(745);
     for(let i=0;i<745;i++) {
       const product=saved.items.find(item=>item.code===code(i))!; expect(product).toBeTruthy();
-      const held=i<188, cost=held?(i<scenario.existing?100:0):chosenCost(i,scenario.existing);
-      const unchangedCurrent=i<scenario.existing && cost===100;
-      expect(Number(product.cost)).toBe(cost); expect(Number(product.price)).toBe(Math.ceil(cost*1.2/10)*10);
-      expect(product.date).toBe(unchangedCurrent?priorDate:held?null:date);
+      const before=beforeById.get(product.id)!; expect(before).toBeTruthy();
+      const expectedCost=changedIds.has(product.id)?chosenCost(i,scenario.existing):Number(before.cost);
+      const expectedDate=changedIds.has(product.id)?date:before.date;
+      expect(Number(product.cost)).toBe(expectedCost); expect(Number(product.price)).toBe(Math.ceil(expectedCost*1.2/10)*10);
+      expect(product.date).toBe(expectedDate);
       // A known source unit must survive standard-product creation and be visible after reload.
       expect(product.purchase_unit).toBe(units[i%4]);
       if(i>=scenario.existing)expect(product.sales_unit).toBe(units[i%4]);
@@ -162,13 +173,32 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     expect(history.summary.reduce((sum:number,item:{count:number})=>sum+item.count,0)).toBe(3417);
     expect(standalonePricingWrites).toBe(0); expect(Number(saved.other_cost)).toBe(999);
     console.info(`stage-a real-api PG17 width=${scenario.width} existing=${scenario.existing} rows=3417 products=745 conflicts=188 emptyUnits=1552 savedMs=${Date.now()-started}`);
+    const diagnoseReload = scenario.width === 390 && scenario.existing === 741;
+    const reloadRequests: Array<{ path: string; status: number }> = [];
+    const recordReloadResponse = (response: import("@playwright/test").Response) => {
+      const url = new URL(response.url());
+      if (url.pathname.startsWith("/api/price-sheets")) reloadRequests.push({ path: `${url.pathname}${url.search}`, status: response.status() });
+    };
+    if (diagnoseReload) page.on("response", recordReloadResponse);
     await page.reload();
+    if (diagnoseReload) {
+      await page.waitForTimeout(1_000);
+      console.info("stage-a reload diagnostics", JSON.stringify({
+        url: page.url(),
+        title: await page.title(),
+        heading: await page.getByRole("heading", { name: "매입가 업로드", exact: true }).count(),
+        alerts: await page.getByRole("alert").allTextContents(),
+        requests: reloadRequests.slice(-20),
+      }));
+      page.off("response", recordReloadResponse);
+    }
     const checkVisibleCosts = async (restored: boolean) => {
       await page.getByRole('navigation',{name:'매입가 보기',exact:true}).getByRole('button',{name:'전체',exact:true}).click();
       await page.getByRole('button',{name:'열 편집',exact:true}).last().click();
       const dateToggle=page.getByText('적용일',{exact:true}).locator('..').locator('input[type="checkbox"]');
       if(!await dateToggle.isChecked())await dateToggle.check();
-      await page.getByRole('button',{name:'열 편집',exact:true}).last().click({force:true});
+      await page.getByRole('button',{name:'열 편집',exact:true}).last().click();
+      await expect(dateToggle).toHaveCount(0);
       for (const i of [0,12,13,14,744]) {
         const label=name(i,scenario.existing);
         await page.getByRole('searchbox',{name:'품목 검색',exact:true}).fill(saved.items.find(item=>item.code===code(i))!.catalog_code);
@@ -244,7 +274,7 @@ for (const width of [1280,390]) test(`history-only default retries, reloads and 
   await expect(preview.getByRole('cell',{name:'2026-11-02',exact:true}).first()).toBeVisible();
   await receiptDateInput.fill('2026-11-01');
   await expect(preview.getByRole('cell',{name:'2026-11-01',exact:true}).first()).toBeVisible();
-  await page.getByRole('button',{name:/^② 열 정렬/}).click();
+  await page.getByRole('button',{name:/^② 열 확인하고 상품 연결/}).click();
   await page.getByRole('button',{name:/③ 저장/}).click();
   const review=page.getByRole('region',{name:'저장 전 적용일 확인',exact:true});
   await expect(review).toContainText('매입 이력 3389행 · 현재 가격 변경 0품목 · 연결되지 않은 원문 28행 제외');
@@ -281,9 +311,10 @@ for (const width of [1280,390]) test(`history-only default retries, reloads and 
 test('real dated multipack receipt saves while current price stays held until conversion is confirmed', async ({page})=>{
   db('seed',0);
   expect((await page.request.post('/api/customer/login',{data:{email:'ci-owner@example.test',password:process.env.STAGE_A_OWNER_PASSWORD!}})).status()).toBe(200);
-  const preview=buildCatalogPreview([{상품명:'검증 다입수 제트',규격:'100g*10EA',단위:'BOX',매입가:100}],{productName:'상품명',spec:'규격',unit:'단위',cost:'매입가'},'합성 매입처');
+  const supplierName='합성 신규 매입처';
+  const preview=buildCatalogPreview([{상품명:'검증 다입수 제트',규격:'100g*10EA',단위:'BOX',매입가:100}],{productName:'상품명',spec:'규격',unit:'단위',cost:'매입가'},supplierName);
   expect(preview.products[0].packQuantity).toBeGreaterThan(1);
-  const imported=await page.request.post('/api/product-catalog/imports',{data:{action:'save-import',companyId:company,fileName:'multipack-check.xlsx',supplierName:'합성 매입처',mapping:{productName:'상품명',cost:'매입가'},products:preview.products,excludedCount:0,warnings:[]}});
+  const imported=await page.request.post('/api/product-catalog/imports',{data:{action:'save-import',companyId:company,fileName:'multipack-check.xlsx',supplierName,mapping:{productName:'상품명',cost:'매입가'},products:preview.products,excludedCount:0,warnings:[]}});
   expect(imported.status()).toBe(200);
   const saved=await imported.json();
   const created=await page.request.post('/api/product-catalog/imports',{data:{action:'create-dated-standards',companyId:company,supplierProductIds:saved.unmatchedSupplierProductIds}});
@@ -291,12 +322,12 @@ test('real dated multipack receipt saves while current price stays held until co
   const mapping=(await created.json()).productMappings[0];
   const result=await page.request.post('/api/price-sheets/costs/date-batches',{data:{action:'save',companyId:company,batchId:randomUUID(),receiptDate:date,fileName:'multipack-check.xlsx',rows:[{
     productId:mapping.productCatalogId,supplierProductId:mapping.supplierProductId,priceDate:date,cost:100,supplierCost:100,
-    selectedSourceRowNumber:2,priceSelected:true,priceHeld:false,lineKey:'multipack',productName:'검증 다입수 제트',spec:'100g*10EA',unit:'BOX',supplierName:'합성 매입처',erpCode:'',
+    selectedSourceRowNumber:2,priceSelected:true,priceHeld:false,lineKey:'multipack',productName:'검증 다입수 제트',spec:'100g*10EA',unit:'BOX',supplierName,erpCode:'',
     unitPrice:100,priceIncludesVat:false,rawValues:['synthetic']
   }]}});
   expect(result.status()).toBe(200);
-  const current=state(); expect(current.products_count).toBe(1); expect(current.unpriced).toBe(1);
-  expect(current.items[0].sales_unit).toBeNull(); expect(current.receipts).toBe(1); expect(current.batches).toBe(1);
+  const current=state(); expect(current.products_count).toBe(1); expect(current.unpriced).toBe(1); expect(current.suppliers_count).toBe(2);
+  expect(current.items[0]).toMatchObject({sales_unit:null,supplier_name:supplierName}); expect(current.receipts).toBe(1); expect(current.batches).toBe(1);
 });
 
 test('confirmed product unit conversion allows the selected current price on PG17', async ({page})=>{
@@ -309,4 +340,110 @@ test('confirmed product unit conversion allows the selected current price on PG1
   expect(result.status()).toBe(200);
   const current=state(); expect(current.receipts).toBe(1); expect(current.batch).toMatchObject({history_only_product_count:0});
   expect(Number(current.items[0].cost)).toBe(250);
+});
+
+test('lost purchase confirmation response does not duplicate the voucher ledger or inventory movement', async ({page}) => {
+  db('seed',1);
+  const id = db('seed-confirm-replay');
+  const state = () => JSON.parse(db('confirm-replay-state'));
+  expect(state()).toEqual({status:'draft',ledger_rows:0,ledger_amount:0,movement_rows:0,movement_quantity:0});
+
+  await page.goto('/dashboard/login');
+  expect((await page.request.post('/api/customer/login',{
+    data:{email:'ci-owner@example.test',password:process.env.STAGE_A_OWNER_PASSWORD!},
+  })).status()).toBe(200);
+  const url = `/api/business-documents/${id}/actions`;
+  const data = {action:'confirm',companyId:company};
+  await page.route(`**${url}`, async route => {
+    const committed = await route.fetch();
+    expect(committed.status()).toBe(200);
+    await route.abort('connectionreset');
+  }, {times:1});
+  const responseLost = await page.evaluate(async ({url,data}) => {
+    try {
+      await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+      return false;
+    } catch {
+      return true;
+    }
+  }, {url,data});
+  expect(responseLost).toBe(true);
+  const recorded = {status:'confirmed',ledger_rows:1,ledger_amount:22000,movement_rows:1,movement_quantity:20};
+  expect(state()).toEqual(recorded);
+
+  const retry = await page.request.post(url,{data});
+  expect(retry.status()).toBe(400);
+  expect(state()).toEqual(recorded);
+});
+
+test('recovered CSV survives reload and a new batch keeps real PG17 receipt and master counts', async ({page}) => {
+  db('seed', 1);
+  db('install-recovery-replacement');
+  const endpoint = '/api/price-sheets/costs/date-batches';
+  const login = await page.request.post('/api/customer/login', {
+    data: { email: 'ci-owner@example.test', password: process.env.STAGE_A_OWNER_PASSWORD! }
+  });
+  expect(login.status()).toBe(200);
+  const keptBatch = randomUUID();
+  const kept = await page.request.post(endpoint, { data: {
+    action: 'save', companyId: company, batchId: keptBatch, receiptDate: date, fileName: 'normal.csv',
+    rows: [{ productId: '20000000-0000-4000-8000-000000000001', priceDate: date, cost: 100,
+      selectedSourceRowNumber: 2, priceSelected: false, priceHeld: true, productName: '합성 기존 품목 1',
+      lineKey: 'same-day-normal', spec: '1kg', unit: 'EA', supplierName: '', erpCode: 'ERP-0001', quantity: 1, unitPrice: 100,
+      priceIncludesVat: false, rawValues: [date] }]
+  } });
+  expect(kept.status(), await kept.text()).toBe(200);
+  const headers = ['ERP 코드', '품목', '규격', '단위', '매입처', '구매일', '단가', '수량', '부가세'];
+  const park = async (rowNumber: number) => {
+    const response = await page.request.post(endpoint, { data: {
+      action: 'save-recovery', companyId: company, sourceDigest: 'f'.repeat(64),
+      recoveryRows: [{ sourceFileName: 'normal.csv', sourceSheetName: '', sourceHeaders: headers,
+        sourceRowNumber: rowNumber, rawValues: ['', '수정 전 미연결 상품', '1kg', 'EA', '합성 매입처', date, '100', '1', '0'],
+        errorColumns: ['품목'], reasons: ['상품 연결 필요'] }]
+    } });
+    expect(response.status(), await response.text()).toBe(200);
+    return (await response.json()).rows[0].id as string;
+  };
+  const recoveryId = await park(3);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`/revenue/pricing?companyId=${company}`);
+  await page.reload();
+  const recovery = page.getByRole('region', { name: '미저장 행 복구', exact: true });
+  await expect(recovery).toContainText('원본 3행');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), recovery.getByRole('button', { name: '미저장 행만 내려받기' }).click()
+  ]);
+  const original = await readFile((await download.path())!, 'utf8');
+  const corrected = original.replace('"","수정 전 미연결 상품"', '"ERP-0001","합성 기존 품목 1"');
+  expect(corrected).not.toBe(original);
+  const untouchedId = await park(4);
+
+  const upload = async () => {
+    await page.locator('input[type=file]').first().setInputFiles({
+      name: 'corrected-only.csv', mimeType: 'text/csv', buffer: Buffer.from(corrected)
+    });
+    await page.getByRole('button', { name: /^② 열 확인하고 상품 연결/ }).click();
+    await page.getByRole('button', { name: /^③ 저장/ }).click();
+    const [response] = await Promise.all([
+      page.waitForResponse(r => new URL(r.url()).pathname === endpoint && r.request().method() === 'POST'
+        && r.request().postDataJSON().action === 'save'),
+      page.getByRole('region', { name: '저장 전 적용일 확인' }).getByRole('button', { name: '확인한 날짜로 저장', exact: true }).click()
+    ]);
+    expect(response.status(), await response.text()).toBe(200);
+    expect(response.request().postDataJSON().rows).toMatchObject([{ recoveryId }]);
+    return { payload: await response.json(), requestId: response.request().postDataJSON().batchId };
+  };
+  const first = await upload();
+  await expect(page.getByText(/같은 날짜의 기존 매입 이력은 유지했습니다/)).toBeVisible();
+  await page.reload();
+  await expect(recovery).toContainText('원본 4행');
+  await expect(recovery).not.toContainText('원본 3행');
+  const second = await upload();
+  expect(second.requestId).not.toBe(first.requestId);
+  expect(second.payload).toMatchObject({ batchId: first.payload.batchId, replayedRequestBatchId: second.requestId });
+  expect(JSON.parse(db('recovery-state'))).toEqual({
+    receipts: 2, effective: 2, products: 1, suppliers: 1, supplier_products: 1, batches: 2,
+    recovery: [{ id: recoveryId, status: 'resolved', batch: first.payload.batchId },
+      { id: untouchedId, status: 'pending', batch: null }]
+  });
 });

@@ -7,10 +7,12 @@ import { MobileDriverRunExtras } from "@/components/mobile-driver-run-extras";
 import { MobileDriverSalesStops } from "@/components/mobile-driver-sales-stops";
 import { MobileDeliveryProofPanel } from "@/components/mobile-delivery-proof-panel";
 import { MobileLocationReporter } from "@/components/mobile-location-reporter";
+import { NextStopCardHeader, nextStopState } from "@/components/mobile/driver/next-stop-card";
 import { MobileLoadingAttachmentPanel } from "@/components/mobile-loading-attachment-panel";
 import { MobileThemeShell } from "@/components/mobile-theme-shell";
 import { MobileRouteList } from "@/components/mobile-route-list";
 import { MobileRouteActionPanel } from "@/components/mobile-route-action-panel";
+import { MobileStoreAccessPassword } from "@/components/mobile-store-access-password";
 import { MobileVisitNoteForm } from "@/components/mobile-visit-note-form";
 import { loadTodayRouteOrderProjection } from "@/application/route/today-route-order-projection";
 import { isLegacyDeliveryOwner } from "@/domains/organization/staff-access";
@@ -20,12 +22,17 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { usableStoredPoint } from "@/domains/customer/coordinates";
 import { summarizeDriverDay, type DriverDaySummaryStop } from "@/domains/delivery/driver-day-summary";
 import { getCompanySettings, getCustomerMapSummaries, getDeliveryCompletionEvents, getTodayRoutePlan, supabaseRequest } from "@/lib/store";
+import { isStoreAccessPasswordReadEnabled } from "@/lib/store/07-store-access-password-feature";
 import { normalizeWorkspaceRole, workspaceRoleLabels } from "@/lib/workspace";
+import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
+import { MobileLegacyHashRedirect } from "@/components/mobile-legacy-hash-redirect";
 
-export default async function MobileTodayPage({ searchParams }: { searchParams?: Promise<{ customer?: string }> }) {
+export default async function MobileTodayPage({ searchParams }: { searchParams?: Promise<{ customer?: string; fixture?: string; shell?: string }> }) {
   const resolvedSearchParams = await searchParams;
   const session = await getCustomerSession();
   if (!session) redirect("/mobile/join");
+  // 권한 설정을 켠 사람이 "배송 앱" 권한 없이 배송 화면을 주소로 열면 영업 화면으로 보낸다(켜기 전에는 그대로).
+  if (session.rolePermissionGroup && !(session.rolePermissions ?? []).includes("delivery_app") && !session.routeUnitName?.trim()) redirect("/mobile/map");
 
   const deliveryOwner = isLegacyDeliveryOwner({
     assignedVehicle: session.assignedVehicle,
@@ -44,7 +51,8 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   ]);
   const orderProjection = await loadTodayRouteOrderProjection(session.companyId, routePlan, deliveryDate);
   const projectedRoutePlan = orderProjection.routePlan;
-  const sourceReady = projectedRoutePlan.source === "supabase";
+  const ciFixture = isCiLayoutFixturesEnabled() && resolvedSearchParams?.fixture === "r22";
+  const sourceReady = projectedRoutePlan.source === "supabase" || ciFixture;
   const normalizedDriverName = driverName.trim();
   const allStops = sourceReady ? projectedRoutePlan.groups.flatMap((group) => group.stops) : [];
   // 2026-08-28 피드백 대응: 데스크톱에서 확정한 순서(order 필드, route_plan_confirmations 반영)를
@@ -63,20 +71,44 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
       : []
   ).map((stop) => {
     const destination = destinationById.get(stop.id);
-    const searchAddress = destination?.address || stop.address || stop.region;
+    const orderDestination = stop.deliveryDestination;
+    const searchAddress = orderDestination?.address || destination?.address || stop.address || stop.region;
     return {
       ...stop,
-      address: [searchAddress, destination?.addressDetail].filter(Boolean).join(" "),
+      address: [searchAddress, orderDestination?.addressDetail || destination?.addressDetail].filter(Boolean).join(" "),
+      loadingPosition: orderDestination?.loadingPosition || stop.loadingPosition,
+      name: orderDestination?.customerName || stop.name,
       navigationAddress: searchAddress,
-      navigationPoint: usableStoredPoint(destination?.storedCoordinate, searchAddress)
+      navigationPoint: usableStoredPoint(destination?.storedCoordinate, searchAddress),
+      phone: undefined
     };
   }).sort((a, b) => a.order - b.order);
-  const isPersonalized = myStops.length > 0;
+  const isPersonalized = myStops.length > 0 || ciFixture;
   // 2026-08-28 피드백 대응(담당자 이름이 정확히 안 맞으면 엉뚱한 거래처 목록이 뜸): 예전에는
   // 담당자 이름이 매칭되지 않으면 이 기사님과 무관한, 매출 상위 권역의 아무 거래처 6곳을 그냥
   // 보여줘서 실제 내 코스인 것처럼 착각하기 쉬웠습니다. 이제는 매칭된 코스가 없으면 목록을
   // 비워서 아래의 "오늘 배정된 코스가 없습니다" 안내로 명확히 차단합니다.
-  const todayStops = isPersonalized ? myStops : [];
+  const todayStops = ciFixture ? [{
+    address: "서울특별시 강남구 테헤란로 1 2층 주방 앞",
+    deliveryVehicle: "CI 배송차량",
+    distanceKm: 1.2,
+    durationMinutes: 8,
+    id: "10000000-0000-4000-8000-000000000001",
+    industry: "한식",
+    loadingPosition: "후문 냉장고 옆",
+    name: "테스트 거래처 01",
+    navigationAddress: "서울특별시 강남구 테헤란로 1",
+    navigationPoint: { lat: 37.501, lng: 127.039 },
+    order: 1,
+    orderIds: ["40000000-0000-4000-8000-000000000001"],
+    orderLines: [{ productName: "깐양파", quantity: 2, specification: "10kg", unit: "망" }, { productName: "냉동 대파", quantity: 3, specification: "1kg", unit: "봉" }],
+    orderRequestMemos: ["후문 도착 전에 연락해 주세요."],
+    orderRevisions: { "40000000-0000-4000-8000-000000000001": 2 },
+    region: "서울특별시 강남구",
+    score: 80,
+    status: "today",
+    expectedRevenue: 1000000
+  }] : isPersonalized ? myStops : [];
   // 직원 화면에서는 담당 거래처 수만 노출합니다. routePlan.totalStops는 회사 전체 건수이므로
   // 배정이 0건인 직원에게 폴백으로 보여주면 데이터 범위 정책을 우회해 전체 규모가 노출됩니다.
   const myRegions = Array.from(new Set(myStops.map((stop) => stop.region)));
@@ -91,7 +123,9 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
       : "거래처 등록 필요";
   // 2026-08-28 피드백 대응: 담당 코스가 없을 때 회사 전체 거리/시간(routePlan.totalDistanceKm 등)을
   // 보여주면 "이게 내 오늘 거리구나"라고 착각할 수 있어, 매칭된 코스가 없을 때는 0으로 표시합니다.
-  const completedCustomerIds = new Set(completionEvents.map((event) => event.customerId));
+  // 완료 표시 = 주문 완료 기준(CC29-03 규칙): 그날 주문이 있는데 배송 완료가 아니면 완료로 세지 않는다.
+  const completedCustomerIds = new Set(completionEvents.filter((event) => !event.orderPending).map((event) => event.customerId));
+  const needsCheckCustomerIds = new Set(completionEvents.filter((event) => event.orderPending).map((event) => event.customerId));
   const selectedStop = todayStops.find((stop) => stop.id === resolvedSearchParams?.customer) || todayStops.find((stop) => !completedCustomerIds.has(stop.id)) || todayStops[0];
   const selectedStopIndex = selectedStop ? todayStops.findIndex((stop) => stop.id === selectedStop.id) : -1;
   const nextPendingStop = selectedStopIndex >= 0
@@ -103,10 +137,16 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   const roleLabel = workspaceRoleLabels[workspaceRole];
   const receiptWorkflowEnabled = isFeatureEnabled("DRIVER_RECEIPT_WORKFLOW", session.companyId);
   const runExperienceEnabled = isFeatureEnabled("DRIVER_RUN_EXPERIENCE", session.companyId);
+  const fixtureShell = ciFixture && ["off", "on"].includes(resolvedSearchParams?.shell || "")
+    ? resolvedSearchParams?.shell === "on"
+    : undefined;
+  const mobileShellV2 = fixtureShell ?? (ciFixture || isFeatureEnabled("MOBILE_SHELL_V2", session.companyId));
+  const stopCardDetailsEnabled = runExperienceEnabled || ciFixture;
   const routeStops = (receiptWorkflowEnabled || runExperienceEnabled) && session.companyMemberId ? await supabaseRequest<DriverDaySummaryStop[]>(
     `delivery_route_stops?select=id,customer_id,status,stop_type&company_id=eq.${encodeURIComponent(session.companyId)}&driver_member_id=eq.${encodeURIComponent(session.companyMemberId)}&route_date=eq.${deliveryDate}&order=stop_order.asc`,
   ).catch(() => []) : [];
   const routeStopByCustomer = new Map(routeStops.filter(stop => stop.stop_type === "delivery" && ["planned", "arrived"].includes(stop.status) && stop.customer_id).map(stop => [stop.customer_id!, stop.id]));
+  if (ciFixture) routeStopByCustomer.set("10000000-0000-4000-8000-000000000001", "50000000-0000-4000-8000-000000000001");
   const stopIds = routeStops.map((stop) => stop.id);
   const stopPhotos = runExperienceEnabled && stopIds.length ? await supabaseRequest<Array<{ id: string }>>(
     `delivery_route_stop_photos?select=id&company_id=eq.${encodeURIComponent(session.companyId)}&stop_id=in.(${stopIds.map(encodeURIComponent).join(",")})&limit=1000`,
@@ -117,20 +157,24 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
     <main className="min-h-screen bg-slate-100 text-slate-950">
       <MobileThemeShell>
       <section className="mobile-app-frame mx-auto min-h-screen w-full max-w-[480px] shadow-[0_20px_80px_rgba(0,0,0,0.28)]">
+        <MobileLegacyHashRedirect enabled={mobileShellV2} />
         <MobileDriverRouteWorkspace
+          canAccessSales={!deliveryOwner}
+          rolePermissions={session.rolePermissionGroup ? session.rolePermissions : undefined}
           driverName={driverName}
           selectedStopId={selectedStop?.id}
           stops={todayStops.map((stop) => ({ address: stop.navigationAddress, completed: completedCustomerIds.has(stop.id), id: stop.id, name: stop.name, order: stop.order, point: stop.navigationPoint, region: stop.region }))}
+          shellV2={mobileShellV2}
           vehicleLabel={selectedStop?.deliveryVehicle}
         >
         <div className="space-y-3 pb-3">
           <MobileDriverSalesStops enabled={isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)} undoEnabled={runExperienceEnabled} />
-          {runExperienceEnabled ? <MobileDriverRunExtras {...daySummary} /> : null}
+          {runExperienceEnabled && !mobileShellV2 ? <MobileDriverRunExtras {...daySummary} /> : null}
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0"><p className="truncate text-sm font-bold">{driverName}</p><p className="truncate text-xs font-semibold text-slate-500">{session.companyName}</p></div>
             <Badge className="whitespace-nowrap bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100">{roleLabel}</Badge>
           </div>
-          <MobileLocationReporter autoStart={todayStops.length > 0} currentCustomerId={selectedStop?.id} currentCustomerName={selectedStop?.name} deliveryVehicle={selectedStop?.deliveryVehicle} />
+          <MobileLocationReporter {...(mobileShellV2 ? { delivering: todayStops.some((stop) => !completedCustomerIds.has(stop.id)) } : { autoStart: todayStops.length > 0 })} currentCustomerId={selectedStop?.id} currentCustomerName={selectedStop?.name} deliveryVehicle={selectedStop?.deliveryVehicle} />
           {!sourceReady ? (
             <MobileOperationalEmptyState />
           ) : null}
@@ -149,7 +193,19 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
           <MobileRouteList atomicOrderEnabled={runExperienceEnabled} completedCustomerIds={Array.from(completedCustomerIds)} driverName={driverName} initialStops={todayStops} routeArea={routeArea} selectedStopId={selectedStop?.id} />
 
           {selectedStop ? (
-            <section className="mobile-card scroll-mt-24 overflow-hidden rounded-xl border" id="selected-customer">
+            <section className="mobile-card scroll-mt-24 overflow-hidden rounded-lg border" id="selected-customer">
+              {mobileShellV2 ? (
+                <NextStopCardHeader
+                  address={selectedStop.address || selectedStop.region || ""}
+                  badge={<Badge className="shrink-0 bg-white text-teal-800 ring-1 ring-inset ring-teal-200">{selectedStop.industry || "업종"}</Badge>}
+                  distanceKm={selectedStop.distanceKm}
+                  itemCount={selectedStop.orderLines?.length}
+                  loadingPosition={selectedStop.loadingPosition}
+                  name={selectedStop.name}
+                  orderCount={selectedStop.orderIds?.length}
+                  state={nextStopState({ completed: selectedStopCompleted, needsCheck: needsCheckCustomerIds.has(selectedStop.id) })}
+                />
+              ) : (
               <div className="border-b border-[var(--mobile-border)] px-3 py-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -157,25 +213,43 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
               {selectedStopCompleted ? "배송완료 · 기록 확인 가능" : "다음 배송 · 처리 대기"}
             </p>
                     <h2 className="mt-1 truncate text-xl font-bold">{selectedStop.name}</h2>
-                    {selectedStop.orderIds?.length ? <p className="mt-1 text-xs font-semibold text-violet-300">주문 {selectedStop.orderIds.length}건 · revision {Math.max(...Object.values(selectedStop.orderRevisions || {}))}</p> : null}
-                    <p className="mobile-muted mt-1 truncate text-xs font-bold">{selectedStop.address || selectedStop.region} · {selectedStop.distanceKm || 0}km</p>
+                    {selectedStop.orderIds?.length ? <p className="mt-1 text-xs font-semibold text-teal-300">주문 {selectedStop.orderIds.length}건{mobileShellV2 ? "" : ` · revision ${Math.max(...Object.values(selectedStop.orderRevisions || {}))}`}</p> : null}
+                    <p className="mobile-muted mt-1 text-xs font-bold">{selectedStop.address || selectedStop.region} · {selectedStop.distanceKm || 0}km</p>
                   </div>
                   <Badge className="shrink-0 bg-white text-teal-800 ring-1 ring-inset ring-teal-200">{selectedStop.industry || "업종"}</Badge>
                 </div>
               </div>
+              )}
               <div className="p-3">
-                <p className="mb-2 text-[11px] font-bold tracking-tight text-slate-400" aria-label="현장 실행 순서">
+                {mobileShellV2 ? null : <p className="mb-2 text-xs font-bold tracking-tight text-slate-400" aria-label="현장 실행 순서">
                   코스 선택 <span aria-hidden="true">→</span> 지도·전화 <span aria-hidden="true">→</span> 적재 확인 <span aria-hidden="true">→</span> 완료 저장
-                </p>
+                </p>}
                 <MobileRouteActionPanel
                   address={selectedStop.address || selectedStop.region || selectedStop.name}
                   customerId={selectedStop.id}
                   customerName={selectedStop.name}
                   distanceKm={selectedStop.distanceKm}
                   durationMinutes={selectedStop.durationMinutes}
-                  phone={selectedStop.phone}
+                  hidePhoneNumber={Boolean(session.rolePermissionGroup && !session.rolePermissions?.includes("customer_contacts"))}
                   point={selectedStop.navigationPoint}
+                  receiptWorkflowEnabled={receiptWorkflowEnabled}
+                  stopId={routeStopByCustomer.get(selectedStop.id)}
                 />
+                <dl className="mt-3 grid gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+                  <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">배송 연락처</dt><dd className="text-right font-semibold">위 전화 버튼에서 권한 확인</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">적치 위치</dt><dd className="text-right font-semibold">{selectedStop.loadingPosition || "없음"}</dd></div>
+                  <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">출입 비밀번호</dt><dd className="text-right font-semibold"><MobileStoreAccessPassword enabled={isStoreAccessPasswordReadEnabled(session.companyId)} stopId={routeStopByCustomer.get(selectedStop.id)} /></dd></div>
+                  {stopCardDetailsEnabled ? <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">요청사항</dt><dd className="max-w-[65%] text-right font-semibold">{selectedStop.orderRequestMemos?.join(" · ") || "없음"}</dd></div> : null}
+                </dl>
+                {selectedStop.orderLines?.length ? (
+                  <section className="mt-3" aria-label="주문 품목">
+                    <h3 className="text-sm font-black">주문 품목 · 수량</h3>
+                    <ul className="mt-2 divide-y rounded-lg border bg-white px-3">
+                      {selectedStop.orderLines.map((line, index) => <li className="flex justify-between gap-3 py-2 text-sm" key={`${line.productName}-${line.specification || ""}-${index}`}><span>{line.productName}{line.specification ? ` · ${line.specification}` : ""}</span><strong className="shrink-0">{line.quantity.toLocaleString("ko-KR")}{line.unit}</strong></li>)}
+                    </ul>
+                  </section>
+                ) : selectedStop.orderIds?.length ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">주문 품목을 불러오지 못했습니다.</p> : null}
+                {stopCardDetailsEnabled ? nextPendingStop ? <Link className="mobile-primary-action mt-3 flex min-h-12 items-center justify-center rounded-lg px-3 text-sm font-bold shadow-sm" href={`/mobile/today?customer=${encodeURIComponent(nextPendingStop.id)}#selected-customer`}>다음 정류장 · {nextPendingStop.name}</Link> : <span aria-disabled="true" className="mt-3 flex min-h-12 items-center justify-center rounded-lg border bg-slate-50 px-3 text-sm font-bold text-slate-400">다음 정류장 없음</span> : null}
               </div>
             </section>
           ) : null}
@@ -198,13 +272,15 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                 deliveryIssueMessage={companySettings.deliveryIssueMessage}
                 deliveryPartialMessage={companySettings.deliveryPartialMessage}
                 deliveryDate={deliveryDate}
+                geofenceRadiusM={companySettings.fieldGeofenceRadiusM}
                 loadingPosition={selectedStop.loadingPosition}
                 nextCustomerId={nextPendingStop?.id}
                 nextCustomerName={nextPendingStop?.name}
                 notificationPhone={companySettings.notificationPhone}
                 notificationSenderName={companySettings.notificationSenderName}
-                orderCompletionEnabled={isFeatureEnabled("STAGE_D_ORDER_COMPLETION", session.companyId)}
+                quickComplete={mobileShellV2} storePoint={selectedStop.navigationPoint} orderCompletionEnabled={isFeatureEnabled("STAGE_D_ORDER_COMPLETION", session.companyId)}
                 orderIds={selectedStop.orderIds || []}
+                orderLines={selectedStop.orderLines || []}
                 orderRevisions={selectedStop.orderRevisions || {}}
                 driverName={driverName}
                 driverPhone={session.operationalPhone}
@@ -214,7 +290,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                 structuredRecordsEnabled={areStructuredFieldRecordsEnabled(session.companyId)}
               />
             </section>
-              <details className="mobile-card group mt-3 rounded-xl border">
+              <details className="mobile-card group mt-3 rounded-lg border">
                 <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-semibold text-slate-600">
                   추가 방문 메모
                   <span className="text-teal-700 group-open:hidden">선택 입력</span>
@@ -233,7 +309,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
 }
 function MobileOperationalEmptyState() {
   return (
-    <section className="rounded-xl border border-dashed border-teal-200 bg-teal-50/70 p-4">
+    <section className="rounded-lg border border-dashed border-teal-200 bg-teal-50/70 p-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white text-teal-700 shadow-sm ring-1 ring-inset ring-teal-100">
           <Building2 className="h-5 w-5" />

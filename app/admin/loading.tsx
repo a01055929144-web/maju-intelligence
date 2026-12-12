@@ -16,13 +16,13 @@ export default function AdminLoading() {
         <span className="sr-only">운영 현황을 불러오는 중</span>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[0, 1, 2, 3].map((item) => (
-            <div className="h-28 animate-pulse rounded-xl border border-slate-200 bg-white" key={item} />
+            <div className="h-28 animate-pulse rounded-lg border border-slate-200 bg-white" key={item} />
           ))}
         </div>
-        <div className="h-36 animate-pulse rounded-xl border border-slate-200 bg-white" />
+        <div className="h-36 animate-pulse rounded-lg border border-slate-200 bg-white" />
         <div className="grid gap-5 lg:grid-cols-2">
-          <div className="h-72 animate-pulse rounded-xl border border-slate-200 bg-white" />
-          <div className="h-72 animate-pulse rounded-xl border border-slate-200 bg-white" />
+          <div className="h-72 animate-pulse rounded-lg border border-slate-200 bg-white" />
+          <div className="h-72 animate-pulse rounded-lg border border-slate-200 bg-white" />
         </div>
       </section>
     </main>

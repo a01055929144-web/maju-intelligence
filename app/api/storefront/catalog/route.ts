@@ -20,15 +20,21 @@ const sameOrigin = (request: NextRequest) => {
 export async function POST(request: NextRequest) {
   if (!priceSheetsEnabled() || !storeOrderingEnabled()) return unavailable();
   if (!sameOrigin(request)) return NextResponse.json({ message: "같은 화면에서 다시 시도해 주세요." }, { status: 403, headers });
-  const body = await request.json().catch(() => null) as { token?: unknown; page?: unknown; q?: unknown; received?: unknown } | null;
+  const body = await request.json().catch(() => null) as { token?: unknown; page?: unknown; q?: unknown; received?: unknown; deliveryDate?: unknown; productIds?: unknown } | null;
   if (!body || typeof body.token !== "string" || body.token.length > 200) return unavailable();
   const page = body.page === undefined ? 1 : Number(body.page);
   const q = typeof body.q === "string" ? body.q.trim().slice(0, 60).replace(/[%*,()]/g, " ") : "";
   if (!Number.isSafeInteger(page) || page < 1 || page > 1000) return NextResponse.json({ message: "페이지를 확인해 주세요." }, { status: 400, headers });
+  // U1: 가격은 선택한 배송일 기준. productIds는 장바구니 품목만 다시 값 매길 때(최대 100개).
+  const deliveryDate = typeof body.deliveryDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.deliveryDate) && !Number.isNaN(Date.parse(body.deliveryDate)) ? body.deliveryDate : undefined;
+  if (body.deliveryDate !== undefined && !deliveryDate) return NextResponse.json({ message: "배송일을 확인해 주세요." }, { status: 400, headers });
+  const productIds = Array.isArray(body.productIds) ? body.productIds : undefined;
+  if (productIds && (productIds.length > 100 || !productIds.every((id) => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))))
+    return NextResponse.json({ message: "품목을 확인해 주세요." }, { status: 400, headers });
   try {
     const store = await readStorefront(body.token);
     if (!store || !isFeatureEnabled("STORE_CATALOG_LINK", store.companyId)) return unavailable();
-    return NextResponse.json(await readStorefrontCatalogPage(store, page, q, false, body.received === true), { headers });
+    return NextResponse.json(await readStorefrontCatalogPage(store, page, q, false, body.received === true, deliveryDate, productIds as string[] | undefined), { headers });
   } catch (error) {
     console.error("storefront catalog failed", error);
     return NextResponse.json({ message: "전체 상품을 불러오지 못했습니다." }, { status: 500, headers });

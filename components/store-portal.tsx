@@ -5,35 +5,52 @@ import { storeDirectSignupEnabled } from "@/lib/store/11-store-direct-signup";
 import { StoreDirectSignup } from "./store-direct-signup";
 import { StoreInformationPanel } from "./store-information-panel";
 import { StoreSettlementAccountCard } from "./store-settlement-account-card";
+import { documentExpiryNotice } from "@/domains/pricing/document-expiry";
+import { koreaDay } from "@/domains/pricing/document";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { NoLinkCard } from "./storefront/first-order/state-cards";
+import { StoreHomeChecklist } from "./storefront/first-order/store-home-checklist";
+import type { FirstOrderHome } from "../application/storefront/first-order-home";
+import { buttonClass } from "@/components/ui/button";
 
-export function StorePortal({ accounts, error = false, fixture, loginEnabled, view = "home", memberView = false, documentHref }: { accounts: StorePortalAccount[] | null; error?: boolean; fixture?: string; loginEnabled: boolean; view?: string; memberView?: boolean; documentHref?: (document: StorePortalAccount["documents"][number]) => string }) {
+export function StorePortal({ accounts, error = false, fixture, loginEnabled, view = "home", memberView = false, documentHref, firstOrder }: { accounts: StorePortalAccount[] | null; error?: boolean; fixture?: string; loginEnabled: boolean; view?: string; memberView?: boolean; documentHref?: (document: StorePortalAccount["documents"][number]) => string; firstOrder?: FirstOrderHome | null }) {
   const directSignup = storeDirectSignupEnabled() || Boolean(fixture); // fixture는 CI 전용(page.tsx가 CI 픽스처 모드에서만 넘긴다)
+  const today = koreaDay();
+  const storeNoLinkV2 = isFeatureEnabled("FIRST_ORDER_V2"); // 링크 없는 방문자는 회사를 알 수 없어 전역 스위치만 본다
   const industries = Array.from(new Set((accounts || []).map((account) => account.businessType).filter(Boolean)));
   return <section className="space-y-4" aria-label="매장 홈">
+    {/* R32 FO-3: 첫 주문 전 체크리스트 홈은 안내가 그 안에 있으므로 머리말·업종 칩을 겹쳐 보이지 않는다. */}
+    {firstOrder && view === "home" ? null : <>
     <div><h1 className="text-xl font-semibold sm:hidden">MAJU 매장</h1><p className="text-sm text-slate-600">받은 견적서·단가표를 확인하고 주문과 원가관리를 이어가세요.</p></div>
     {industries.length ? <div aria-label="연결 유통사 업종" className="flex flex-wrap gap-2">{industries.map((industry) => <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-700" key={industry}>{industry}</span>)}</div> : null}
-    {error ? <Card><CardContent className="space-y-2 pt-4"><p role="alert">매장 정보를 불러오지 못했습니다.</p><Link className="inline-flex min-h-[44px] items-center underline" href="/store">다시 시도</Link></CardContent></Card> : accounts === null ? <Card><CardHeader><CardTitle>카카오로 시작</CardTitle></CardHeader><CardContent className="space-y-3">
+    </>}
+    {error ? <Card><CardContent className="space-y-2 pt-4"><p role="alert">매장 정보를 불러오지 못했습니다.</p><Link className="inline-flex min-h-[44px] items-center underline" href="/store">다시 시도</Link></CardContent></Card> : accounts === null ? (storeNoLinkV2 ? <NoLinkCard loginHref={loginEnabled ? "/api/auth/kakao/start?storePortal=1" : undefined} /> : <Card><CardHeader><CardTitle>카카오로 시작</CardTitle></CardHeader><CardContent className="space-y-3">
       <p className="text-sm text-slate-600">{directSignup ? "카카오로 시작하세요. 처음이면 매장 정보를 입력하고 바로 시작할 수 있어요." : "이미 가입한 점주·직원은 카카오로 로그인하세요. 첫 가입은 받은 견적서·단가표 링크에서 진행합니다."}</p>
-      {loginEnabled ? <Link className="maju-button-primary inline-flex min-h-[44px] items-center justify-center px-4" href="/api/auth/kakao/start?storePortal=1">{directSignup ? "카카오로 시작" : "카카오로 로그인"}</Link> : <p role="status" className="text-sm">매장 로그인이 준비 중입니다. 받은 문서 링크를 이용해 주세요.</p>}
-    </CardContent></Card> : accounts.length === 0 && directSignup ? <StoreDirectSignup fixture={fixture} /> : accounts.length === 0 ? <Card><CardContent className="space-y-2 pt-4">
+      {loginEnabled ? <Link className={buttonClass({ size: "touch" })} href="/api/auth/kakao/start?storePortal=1">{directSignup ? "카카오로 시작" : "카카오로 로그인"}</Link> : <p role="status" className="text-sm">매장 로그인이 준비 중입니다. 받은 문서 링크를 이용해 주세요.</p>}
+    </CardContent></Card>) : accounts.length === 0 && directSignup ? <StoreDirectSignup fixture={fixture} /> : accounts.length === 0 ? <Card><CardContent className="space-y-2 pt-4">
       <p role="status">이 계정에 연결된 매장이 없습니다.</p><p className="text-sm text-slate-600">받은 견적서·단가표 링크에서 매장 가입을 완료하거나 점주에게 구성원 초대를 요청해 주세요.</p>
     </CardContent></Card> : accounts.map(account => {
       const scope = new URLSearchParams({ companyId: account.companyId, storeAccountId: account.storeAccountId });
       if (view === "info") return <StoreInformationPanel key={`${account.companyId}:${account.storeAccountId}`} {...account} />;
+      if (firstOrder && view === "home") return <StoreHomeChecklist key={`${account.companyId}:${account.storeAccountId}`} home={firstOrder} customerName={account.customerName} canManageAddress={account.canManageAddress}
+        addressHref={memberView ? `/store?view=info&${scope}#store-address-management` : `/store?${scope}#store-address-management`} />;
       return <Card key={`${account.companyId}:${account.storeAccountId}`}><CardHeader><CardTitle>{account.customerName}</CardTitle></CardHeader><CardContent className="space-y-4">
         <StoreSettlementAccountCard account={account.settlementAccount} />
         <div className="flex flex-wrap gap-2">
-          {account.hasCostAccess && <Link className="maju-button-primary inline-flex min-h-[44px] items-center justify-center px-4" href={memberView ? `/store?view=data&${scope}` : `/store?${scope}`}>원가관리</Link>}
-          {account.canManageAddress && <Link className="inline-flex min-h-[44px] items-center rounded-lg border px-4" href={memberView ? `/store?view=info&${scope}#store-address-management` : `/store?${scope}#store-address-management`}>배송지 주소</Link>}
-          {account.canManageMembers && <Link className="inline-flex min-h-[44px] items-center rounded-lg border px-4" href={`/store/members?${scope}`}>구성원</Link>}
+          {account.hasCostAccess && <Link className={buttonClass({ size: "touch" })} href={memberView ? `/store?view=data&${scope}` : `/store?${scope}`}>원가관리</Link>}
+          {account.canManageAddress && <Link className={buttonClass({ variant: "outline", size: "touch" })} href={memberView ? `/store?view=info&${scope}#store-address-management` : `/store?${scope}#store-address-management`}>배송지 주소</Link>}
+          {account.canManageMembers && <Link className={buttonClass({ variant: "outline", size: "touch" })} href={`/store/members?${scope}`}>구성원</Link>}
         </div>
         <div><h2 className="font-semibold">견적서·단가표와 주문</h2>
-          {account.documents.length ? <ul className="mt-2 space-y-2">{account.documents.map(document => <li key={document.href}>
+          {account.documents.length ? <ul className="mt-2 space-y-2">{account.documents.map(document => {
+            const expiry = documentExpiryNotice(document.validUntil, today);
+            return <li key={document.href}>
             <Link className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-lg border p-3 underline" href={documentHref?.(document) ?? document.href}>
               <span>{document.kind === "quote" ? "견적서" : "단가표"} · {document.title}{document.industry ? ` · ${document.industry}` : ""}</span>
               <span className="text-sm">{document.canOrder ? "문서 확인·주문" : "문서 확인"}</span>
             </Link>
-          </li>)}</ul> : <p role="status" className="mt-2 text-sm text-slate-600">연결된 문서가 없습니다. 유통사에서 받은 공개 링크를 열거나 담당자에게 문서 공유를 요청해 주세요.</p>}
+            {expiry && ["today", "tomorrow", "soon"].includes(expiry.level) ? <p className="mt-1 text-sm font-semibold text-amber-800" role="status">{expiry.label} · {expiry.endsFrom}부터 끝납니다.</p> : null}
+          </li>})}</ul> : <p role="status" className="mt-2 text-sm text-slate-600">연결된 문서가 없습니다. 유통사에서 받은 공개 링크를 열거나 담당자에게 문서 공유를 요청해 주세요.</p>}
         </div>
       </CardContent></Card>;
     })}

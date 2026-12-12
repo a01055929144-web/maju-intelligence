@@ -3,13 +3,17 @@
 import { RowNumber } from "@/components/ui/row-number";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { SearchInput } from "@/components/ui/search-input";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { QuantityStepButton } from "@/components/ui/quantity-step-button";
+import { stepOrderQuantity } from "@/domains/order/quantity-step";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Download, Pin, Printer, RotateCcw, Settings2 } from "lucide-react";
 import { gridTsv, moveGridCell, nextEditableCell, parseEditorNumber, rangeKeys, type GridCell, type GridMoveKey } from "@/lib/common-data-table";
 import { autoHiddenKeys, BULK_BATCH_SIZE, chunk, shortenCategoryPath, COMMON_TABLE_PAGE_SIZES, countByKey, downloadableColumns, matchesQuery, COMMON_COLUMN_DRAG_MIN_PX, dragBoundary, normalizeColumnState, PAGE_SIZE_ALL, pctsFromPx, pickPageSize, redistributePct, rowNumber, setColumnWidth, VIRTUAL_THRESHOLD, visibleRange, type CommonColumnState } from "@/lib/common-data-table";
+import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
-const ROW_HEIGHT = 40;
-const COMPACT_ROW_HEIGHT = 32;
+const ROW_HEIGHT_REM = 2;
+const rowHeightPx = () => ROW_HEIGHT_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
 const LEAD_SELECT_PX = 40;
 const LEAD_NUMBER_PX = 48;
 
@@ -33,24 +37,50 @@ export type CommonTableColumn<Row> = {
   weight?: number;
   /** CC-41: 값이 "A > B > C" 분류 경로. 한 줄 말줄임(마지막 분류 남김) + 마우스를 올리면 전체. */
   path?: boolean;
+  /** 이 열은 두 줄 제한 없이 전체 글자를 줄바꿈한다. */
+  wrap?: boolean;
   /** CC-53: 이 열은 숫자 입력 칸(예: 수량). 칸을 벗어나거나 Enter(아래 칸으로 이동)·Tab에서 값이 바뀌었으면 onChange를 부른다. 잘못된 값·Esc는 원래 값으로 되돌린다. render를 주면 render가 우선. 값은 value(row)를 보여 준다. */
-  editor?: { type: "number"; ariaLabel: (row: Row) => string; onChange: (row: Row, value: number | null) => void; min?: number; max?: number; integer?: boolean; disabled?: (row: Row) => boolean };
+  editor?: { type: "number"; ariaLabel: (row: Row) => string; onChange: (row: Row, value: number | null) => void; min?: number; max?: number; integer?: boolean; validate?: (value: number) => boolean; invalidMessage?: string; disabled?: (row: Row) => boolean; live?: boolean; /** Verified company opt-in, quantity columns only. Existing editors remain unchanged. */ stepper?: boolean };
   /** CC-53: 합계 칸 표시 모양(예: 원 단위). 없으면 숫자만. total: true인 열에 쓴다. */
   totalFormat?: (total: number) => string;
 };
 
 function NumberCellInput<Row>({ column, row }: { column: CommonTableColumn<Row> & { editor: NonNullable<CommonTableColumn<Row>["editor"]> }; row: Row }) {
   const editor = column.editor;
+  const descriptionId = useId();
+  const errorId = useId();
   const raw = column.value(row);
   const shown = raw === null || raw === undefined ? "" : String(raw);
   const [draft, setDraft] = useState(shown);
-  useEffect(() => setDraft(shown), [shown]);
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => { setDraft(shown); setInvalid(false); }, [shown]);
   function commit() {
     const parsed = parseEditorNumber(draft, editor);
-    if (!parsed.ok) { setDraft(shown); return; }
+    if (!parsed.ok) { setDraft(shown); setInvalid(true); return; }
     if (String(parsed.value ?? "") !== shown) editor.onChange(row, parsed.value);
   }
-  return <input aria-label={editor.ariaLabel(row)} className="h-8 w-full min-w-0 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" disabled={editor.disabled?.(row)} inputMode={editor.integer ? "numeric" : "decimal"} onBlur={commit} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setDraft(shown); }} type="text" value={draft} />;
+  const input = <input aria-describedby={invalid && editor.invalidMessage ? errorId : undefined} aria-invalid={invalid || undefined} aria-label={editor.ariaLabel(row)} className={`${editor.stepper ? "h-11 min-w-11 flex-1" : "h-8 min-w-0"} w-full rounded border border-slate-300 bg-white px-2 text-right tabular-nums`} disabled={editor.disabled?.(row)} inputMode={editor.integer ? "numeric" : "decimal"} onBlur={commit} onChange={(event) => {
+    const next = event.target.value; setDraft(next); setInvalid(false);
+    const parsed = editor.live ? parseEditorNumber(next, editor) : null;
+    if (parsed?.ok && parsed.value !== null && String(parsed.value) !== shown) editor.onChange(row, parsed.value);
+  }} onKeyDown={(event) => { if (event.key === "Escape") { setDraft(shown); setInvalid(false); } }} type="text" value={draft} />;
+  const feedback = invalid && editor.invalidMessage ? <span className="basis-full text-xs text-rose-700" id={errorId} role="alert">{editor.invalidMessage}</span> : null;
+  if (!editor.stepper) return <>{input}{feedback}</>;
+  const parsed = parseEditorNumber(draft, editor);
+  const step = (direction: -1 | 1) => {
+    if (editor.disabled?.(row) || !parsed.ok) return;
+    const next = stepOrderQuantity(parsed.value, direction, editor.min ?? 0, editor.max ?? 100000);
+    if (next === null || !parseEditorNumber(String(next), editor).ok || next === parsed.value) return;
+    // Cutoff/promotion guards in the parent may refuse a step; only its accepted value is authoritative.
+    setDraft(shown); editor.onChange(row, next);
+  };
+  return <div className="flex flex-wrap items-center gap-1">
+    <span className="sr-only" id={descriptionId}>{editor.ariaLabel(row)}</span>
+    <QuantityStepButton repeatEnabled aria-label="수량 줄이기" aria-describedby={descriptionId} disabled={editor.disabled?.(row) || !parsed.ok || Number(draft) <= (editor.min ?? 0)} onStep={() => step(-1)} variant="outline">−</QuantityStepButton>
+    {input}
+    <QuantityStepButton repeatEnabled aria-label="수량 늘리기" aria-describedby={descriptionId} disabled={editor.disabled?.(row) || !parsed.ok || Number(draft) >= (editor.max ?? 100000)} onStep={() => step(1)} variant="outline">＋</QuantityStepButton>
+    {feedback}
+  </div>;
 }
 
 function editorCell<Row>(column: CommonTableColumn<Row>, row: Row) {
@@ -63,6 +93,8 @@ export function CommonDataTable<Row>({
   error,
   filename = "목록.csv",
   exportAllColumns = false,
+  exportOverride,
+  printOverride,
   loading = false,
   groupBy,
   pageSizeMode = "list",
@@ -70,6 +102,7 @@ export function CommonDataTable<Row>({
   rowKey,
   rows,
   categoryKey,
+  compactMobileFilters = false,
   facets,
   majorOrder,
   selection: selectionProp,
@@ -89,6 +122,9 @@ export function CommonDataTable<Row>({
   filename?: string;
   /** 선택 내려받기에 화면에서 숨긴 열까지 포함한다. */
   exportAllColumns?: boolean;
+  /** 주면 기본 CSV 내려받기·브라우저 인쇄 대신 이 동작을 쓴다(CSV 버튼은 숨김). 선택한 줄이 있으면 그 줄, 없으면 걸러진 전체를 넘긴다. */
+  exportOverride?: { onExport: (rows: Row[]) => void | Promise<void>; selectedLabel?: string };
+  printOverride?: { label: string; onPrint: (rows: Row[]) => void | Promise<void> };
   loading?: boolean;
   /** 오류 칸의 "다시 시도" 버튼. 안 주면 버튼 없이 오류 문구만. */
   onRetry?: () => void;
@@ -96,6 +132,8 @@ export function CommonDataTable<Row>({
   pageSizeMode?: keyof typeof COMMON_TABLE_PAGE_SIZES;
   /** 휴대폰(≤640px)에서 표 대신 카드로 보여준다. 기본 꺼짐(기존 화면 유지), 화면별로 켠다. */
   phoneCards?: boolean;
+  /** @deprecated 모든 공용 표가 촘촘한 줄 높이를 사용한다. 기존 호출 호환용. */
+  fixedCompact?: boolean;
   rowKey: (row: Row) => string;
   rows: Row[];
   /** 상품 계열: 대분류 칩(개수 포함) + 중분류 선택을 표 위에 둔다. */
@@ -104,6 +142,8 @@ export function CommonDataTable<Row>({
   majorOrder?: readonly string[];
   /** 화면별 선택 필터(예: 매장 등급·카탈로그). 값이 같은 줄끼리 묶는다. */
   facets?: Array<{ key: string; label: string; value: (row: Row) => string | null | undefined }>;
+  /** 휴대폰에서 검색·선택 필터를 한 줄로 유지한다. 거래처처럼 목록 공간을 우선하는 화면만 켠다. */
+  compactMobileFilters?: boolean;
   /** 줄 선택(체크 열 + 머리 전체 선택). 없으면 체크 열 없음. */
   selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void };
   /** CC-38: 1열 선택 상자(기본 켜짐). selection을 주면 그것을 쓰고, 없으면 표가 내부 상태로 선택하며 일괄 도구 띠를 보여 준다. 읽기 전용 표 등 꼭 필요할 때만 끈다. */
@@ -121,7 +161,6 @@ export function CommonDataTable<Row>({
   const [page, setPage] = useState(1);
   const pageSizes = COMMON_TABLE_PAGE_SIZES[pageSizeMode];
   const [pageSize, setPageSize] = useState<number>(pageSizes[0]);
-  const [compact, setCompact] = useState(false);
   const [innerSelected, setInnerSelected] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState<{ label: string; done: number; total: number; running: boolean } | null>(null);
   const [failedKeys, setFailedKeys] = useState<Set<string>>(new Set());
@@ -129,7 +168,6 @@ export function CommonDataTable<Row>({
   const selection = selectionProp ?? (selectable ? { selected: innerSelected as ReadonlySet<string>, onChange: setInnerSelected } : undefined);
   const leadCount = (selection ? 1 : 0) + (numbered ? 1 : 0);
   const lead = (selection ? LEAD_SELECT_PX : 0) + (numbered ? LEAD_NUMBER_PX : 0);
-  const rowHeight = compact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT;
   const [availableWidth, setAvailableWidth] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [queryInput, setQueryInput] = useState("");
@@ -152,7 +190,6 @@ export function CommonDataTable<Row>({
   }, [phoneCards]);
 
   useEffect(() => {
-    try { setCompact(localStorage.getItem(`${storageKey}:density`) === "compact"); } catch { /* 보통 */ }
     try { setPageSize(pickPageSize(pageSizes, JSON.parse(localStorage.getItem(`${storageKey}:size`) || "null"))); } catch { /* 기본 개수 */ }
   }, [pageSizes, storageKey]);
   useEffect(() => {
@@ -275,8 +312,9 @@ export function CommonDataTable<Row>({
   const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageRows = pageSize === PAGE_SIZE_ALL ? sortedRows : sortedRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  // 500줄 이상은 보이는 줄만 그린다(줄 높이 40px 고정). 묶음 머리줄이 있으면 높이가 달라 쓰지 않는다.
-  const virtual = !groupBy && !mobile && pageRows.length > VIRTUAL_THRESHOLD;
+  // 500줄 이상은 보이는 줄만 그린다(기존 h-8과 같은 2rem). 묶음 머리줄이 있으면 높이가 달라 쓰지 않는다.
+  // ponytail: 44px quantity controls can wrap in narrow columns; fixed-height virtual offsets cannot represent them.
+  const virtual = !groupBy && !mobile && !columns.some(column => column.editor?.stepper) && pageRows.length > VIRTUAL_THRESHOLD;
   useEffect(() => {
     if (!virtual) return;
     const node = wrapRef.current;
@@ -290,12 +328,12 @@ export function CommonDataTable<Row>({
       const top = (parent ?? document.documentElement).getBoundingClientRect().top;
       const viewport = parent ? parent.clientHeight : window.innerHeight;
       const body = node.querySelector("tbody")?.getBoundingClientRect().top ?? 0;
-      setWindowRange(visibleRange(pageRows.length, rowHeight, Math.max(0, (parent ? top : 0) - body), viewport));
+      setWindowRange(visibleRange(pageRows.length, rowHeightPx(), Math.max(0, (parent ? top : 0) - body), viewport));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
     update(); target.addEventListener("scroll", schedule, { passive: true }); window.addEventListener("resize", schedule);
     return () => { if (frame) cancelAnimationFrame(frame); target.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); };
-  }, [virtual, pageRows.length, rowHeight]);
+  }, [virtual, pageRows.length]);
   const renderRows = virtual ? pageRows.slice(windowRange.start, windowRange.end) : pageRows;
   const rowOffset = virtual ? windowRange.start : 0;
 
@@ -320,6 +358,10 @@ export function CommonDataTable<Row>({
     setFailedKeys(failed); setProgress({ label, done, total: keys.length, running: false });
   }
 
+  const rowsFor = (onlySelected: boolean) => (onlySelected && selection ? sortedRows.filter((row) => selection.selected.has(rowKey(row))) : sortedRows);
+  const exportClick = (onlySelected: boolean) => (exportOverride ? void exportOverride.onExport(rowsFor(onlySelected)) : downloadCsv(onlySelected));
+  const printClick = (onlySelected: boolean) => (printOverride ? void printOverride.onPrint(rowsFor(onlySelected)) : window.print());
+  const printLabel = printOverride?.label ?? "인쇄";
   function downloadCsv(onlySelected = false) {
     const escape = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
     const numberOf = new Map(sortedRows.map((row, index) => [rowKey(row), index + 1]));
@@ -421,7 +463,7 @@ export function CommonDataTable<Row>({
       if (mod && key !== "Home" && key !== "End") return;
       event.preventDefault();
       if (!cursor) { anchorRef.current = 0; goTo(here); return; }
-      const step = Math.max(1, Math.floor((wrapRef.current?.clientHeight || 400) / rowHeight) - 1);
+      const step = Math.max(1, Math.floor((wrapRef.current?.clientHeight || 400) / rowHeightPx()) - 1);
       const result = moveGridCell(here, key as GridMoveKey, gridSize, { ctrl: mod, pageStep: step });
       if (result.overflow === "next" && currentPage < totalPages) { setPage((value) => value + 1); anchorRef.current = 0; goTo({ row: 0, col: here.col }); return; }
       if (result.overflow === "prev" && currentPage > 1 && pageSize !== PAGE_SIZE_ALL) { setPage((value) => value - 1); anchorRef.current = pageSize - 1; goTo({ row: pageSize - 1, col: here.col }); return; }
@@ -458,48 +500,47 @@ export function CommonDataTable<Row>({
   const totals = displayColumns.map((item) => item.column.total ? sortedRows.reduce((sum, row) => sum + Number(item.column.value(row) || 0), 0) : null);
 
   return <div className="common-data-table relative">
-    {searchColumns.length || categoryKey || facets?.length ? <div className="common-data-table-tools flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white p-3">
-      {searchColumns.length ? <SearchInput aria-label="표 검색" className="w-56" inputProps={{ "data-table-search": "" }} onChange={setQueryInput} placeholder={`검색 (${searchColumns.map((column) => column.label).join("·")})`} size="sm" value={queryInput} /> : null}
+    {searchColumns.length || categoryKey || facets?.length ? <div className={`common-data-table-tools flex items-center gap-2 border-b border-slate-200 bg-white p-3 ${compactMobileFilters ? "flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible" : "flex-wrap"}`} data-compact-mobile-filters={compactMobileFilters || undefined}>
+      {searchColumns.length ? <SearchInput aria-label="표 검색" className={compactMobileFilters ? "w-56 flex-1 max-sm:min-w-40" : "w-56"} inputProps={{ "data-table-search": "" }} onChange={setQueryInput} placeholder={`검색 (${searchColumns.map((column) => column.label).join("·")})`} size="sm" value={queryInput} /> : null}
       {categoryKey ? <div aria-label="대분류" className="flex flex-wrap gap-1.5" role="group">
-        <button aria-pressed={!major} className={`min-h-8 rounded-full border px-3 text-xs font-bold ${!major ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 text-slate-700"}`} onClick={() => { setMajor(""); setMinor(""); setPage(1); }} type="button">전체 {rows.length.toLocaleString("ko-KR")}</button>
-        {majorCounts.map((item) => <button aria-pressed={major === item.key} className={`min-h-8 rounded-full border px-3 text-xs font-bold ${major === item.key ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 text-slate-700"}`} key={item.key} onClick={() => { setMajor(item.key); setMinor(""); setPage(1); }} type="button">{item.key} {item.count.toLocaleString("ko-KR")}</button>)}
+        <Chip aria-pressed={!major} selected={!major} onClick={() => { setMajor(""); setMinor(""); setPage(1); }} type="button">전체 {rows.length.toLocaleString("ko-KR")}</Chip>
+        {majorCounts.map((item) => <Chip aria-pressed={major === item.key} selected={major === item.key} key={item.key} onClick={() => { setMajor(item.key); setMinor(""); setPage(1); }} type="button">{item.key} {item.count.toLocaleString("ko-KR")}</Chip>)}
       </div> : null}
       {categoryKey && major && minorCounts.length > 1 ? <select aria-label="중분류" className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" onChange={(event) => { setMinor(event.target.value); setPage(1); }} value={minor}><option value="">중분류 전체</option>{minorCounts.map((item) => <option key={item.key} value={item.key}>{item.key} ({item.count})</option>)}</select> : null}
       {(facets ?? []).map((facet) => <select aria-label={facet.label} className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs" key={facet.key} onChange={(event) => { setFacetSel({ ...facetSel, [facet.key]: event.target.value }); setPage(1); }} value={facetSel[facet.key] ?? ""}><option value="">{facet.label} 전체</option>{countByKey(rows.map((row) => facet.value(row) || "없음")).map((item) => <option key={item.key} value={item.key}>{item.key} ({item.count})</option>)}</select>)}
-      {filtering ? <span className="text-xs font-bold text-slate-500">검색 결과 {sortedRows.length.toLocaleString("ko-KR")} / 전체 {rows.length.toLocaleString("ko-KR")}</span> : null}
+      {filtering ? <span className="shrink-0 text-xs font-bold text-slate-500"><span className={compactMobileFilters ? "sr-only sm:not-sr-only" : ""}>검색 결과 </span>{sortedRows.length.toLocaleString("ko-KR")} / <span className={compactMobileFilters ? "sr-only sm:not-sr-only" : ""}>전체 </span>{rows.length.toLocaleString("ko-KR")}</span> : null}
     </div> : null}
-    <div className="common-data-table-tools flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 p-3">
-      <label className="flex items-center gap-2 text-xs font-bold text-slate-600">보기 <select className="rounded-md border border-slate-200 bg-white px-2 py-1" value={pageSize} onChange={(event) => { const size = Number(event.target.value); setPageSize(size); setPage(1); try { localStorage.setItem(`${storageKey}:size`, JSON.stringify(size)); } catch { /* private browsing */ } }}>{pageSizes.map((size) => <option key={size} value={size}>{size === PAGE_SIZE_ALL ? "전체" : `${size}개`}</option>)}</select>{autoHidden.length ? <span className="ml-2 font-medium text-slate-500">열 {autoHidden.length}개 숨김 · <button className="font-bold text-teal-700 underline" onClick={() => setEditorOpen(true)} type="button">열 편집</button></span> : null}</label>
+    <div className="common-data-table-tools relative flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 p-3">
+      <label className="flex items-center gap-2 text-xs font-bold text-slate-600">보기 <select className="rounded-md border border-slate-200 bg-white px-2 py-1" value={pageSize} onChange={(event) => { const size = Number(event.target.value); setPageSize(size); setPage(1); try { localStorage.setItem(`${storageKey}:size`, JSON.stringify(size)); } catch { /* private browsing */ } }}>{pageSizes.map((size) => <option key={size} value={size}>{size === PAGE_SIZE_ALL ? "전체" : `${size}개`}</option>)}</select>{autoHidden.length ? <span className="ml-2 font-medium text-slate-500">열 {autoHidden.length}개 숨김 · <Button size="inline" variant="link" onClick={() => setEditorOpen(true)} type="button">숨긴 항목 설정</Button></span> : null}</label>
       <div className="flex flex-wrap gap-2">
-        <div aria-label="줄 높이" className="inline-flex overflow-hidden rounded-md border border-slate-300 text-xs font-bold" role="group">{(["보통", "촘촘"] as const).map((label) => { const on = (label === "촘촘") === compact; return <button aria-pressed={on} className={`h-9 px-3 ${on ? "bg-slate-800 text-white" : "bg-white text-slate-600"}`} key={label} onClick={() => { setCompact(label === "촘촘"); try { localStorage.setItem(`${storageKey}:density`, label === "촘촘" ? "compact" : "normal"); } catch { /* private browsing */ } }} type="button">{label}</button>; })}</div>
-        <button className="maju-button-secondary h-9 text-xs" onClick={() => downloadCsv()} type="button"><Download className="h-3.5 w-3.5" /> 엑셀 내려받기</button>
-        <button className="maju-button-secondary h-9 text-xs" onClick={() => window.print()} type="button"><Printer className="h-3.5 w-3.5" /> 인쇄</button>
+        <button className="maju-button-secondary h-9 text-xs" onClick={() => exportClick(false)} type="button"><Download className="h-3.5 w-3.5" /> 엑셀 내려받기</button>
+        <button className="maju-button-secondary h-9 text-xs" onClick={() => printClick(false)} type="button"><Printer className="h-3.5 w-3.5" /> {printLabel}</button>
         <button className="maju-button-secondary h-9 text-xs" onClick={() => setEditorOpen((value) => !value)} type="button"><Settings2 className="h-3.5 w-3.5" /> 열 편집</button>
       </div>
-    </div>
-    {editorOpen ? <div className="common-data-table-tools absolute right-3 top-14 z-30 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+    {editorOpen ? <div className="common-data-table-tools absolute right-3 top-full z-30 w-72 rounded-lg border border-slate-200 bg-white p-3 shadow-xl">
       <div className="mb-2 flex items-center justify-between"><b className="text-sm">열 편집</b><button className="text-xs font-bold text-teal-700" onClick={() => save(defaults)} type="button"><RotateCcw className="mr-1 inline h-3 w-3" />기본으로</button></div>
       <p className="mb-2 text-xs text-slate-500">끌어서 순서를 바꾸세요. 열 너비는 머리글 오른쪽 끝을 끌거나 ←→ 키로 바꿉니다.</p>
       {columnState.map((state) => { const column = columns.find((item) => item.key === state.key)!; return <div className="flex items-center gap-2 border-t border-slate-100 py-2 text-sm" draggable key={state.key} onDragStart={(event) => event.dataTransfer.setData("text/plain", state.key)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => move(event.dataTransfer.getData("text/plain"), state.key)}>
         <span className="cursor-grab text-slate-400">⋮⋮</span><input checked={!state.hidden} onChange={() => save(columnState.map((item) => item.key === state.key ? { ...item, hidden: !item.hidden } : item))} type="checkbox" /><span className="flex-1">{column.label}</span><button aria-label={`${column.label} 고정`} className={state.pinned ? "text-teal-700" : "text-slate-300"} onClick={() => save(columnState.map((item) => item.key === state.key ? { ...item, pinned: !item.pinned } : item))} type="button"><Pin className="h-4 w-4" /></button>
       </div>; })}
     </div> : null}
+    </div>
     {internalSelection && selection && selection.selected.size ? <div aria-label="일괄 도구" className="common-data-table-tools flex flex-wrap items-center gap-2 border-b border-teal-300 bg-teal-50 px-3 py-2 text-sm" role="group">
       <b>선택 {selection.selected.size.toLocaleString("ko-KR")}개<span className="ml-1 text-xs font-normal text-slate-600">(걸러진 {sortedRows.length.toLocaleString("ko-KR")}줄 중)</span></b>
-      <button className="maju-button-secondary h-8 text-xs" onClick={() => downloadCsv(true)} type="button"><Download className="h-3.5 w-3.5" /> {exportAllColumns ? "선택 엑셀 · 전체 열" : "엑셀 내려받기"}</button>
-      <button className="maju-button-secondary h-8 text-xs" onClick={() => window.print()} type="button"><Printer className="h-3.5 w-3.5" /> 인쇄</button>
+      <button className="maju-button-secondary h-8 text-xs" onClick={() => exportClick(true)} type="button"><Download className="h-3.5 w-3.5" /> {exportOverride ? exportOverride.selectedLabel ?? "선택 엑셀 내려받기" : exportAllColumns ? "선택 엑셀 · 전체 열" : "엑셀 내려받기"}</button>
+      <button className="maju-button-secondary h-8 text-xs" onClick={() => printClick(true)} type="button"><Printer className="h-3.5 w-3.5" /> {printOverride ? `선택 ${printLabel}` : "인쇄"}</button>
       {(bulkActions ?? []).map((action) => <button className="maju-button-secondary h-8 text-xs" disabled={progress?.running} key={action.label} onClick={() => { const keys = Array.from(selection.selected); if (action.run) void runInBatches(action.label, keys, action.run); else action.onClick?.(keys); }} type="button">{action.label}</button>)}
       {progress ? <span aria-live="polite" className={`text-xs font-bold ${!progress.running && failedKeys.size ? "text-rose-700" : "text-slate-700"}`} role="status">{progress.label}: {progress.total.toLocaleString("ko-KR")}개 중 {progress.done.toLocaleString("ko-KR")}개 {progress.running ? "진행 중" : "완료"}{!progress.running && failedKeys.size ? ` · 실패 ${failedKeys.size.toLocaleString("ko-KR")}개(빨간 줄)` : ""}</span> : null}
-      <button className="ml-auto text-xs font-bold text-slate-600 underline" onClick={() => selection.onChange(new Set())} type="button">선택 해제</button>
+      <Button className="ml-auto text-xs text-slate-600" size="inline" variant="link" onClick={() => selection.onChange(new Set())} type="button">선택 해제</Button>
     </div> : null}
     {mobile ? null : <div className={`${scrolls ? "overflow-x-auto " : ""}outline-none`} onClick={onGridClick} onKeyDown={onGridKeyDown} ref={wrapRef} tabIndex={0}>
       <table aria-colcount={displayColumns.length + leadCount} aria-rowcount={sortedRows.length + 1} className="w-full table-fixed border-separate border-spacing-0 text-sm" style={scrolls ? { minWidth: customPct ? displayColumns.length * COMMON_COLUMN_DRAG_MIN_PX + lead : totalNeed + lead } : undefined}>
         <colgroup>{selection ? <col style={{ width: LEAD_SELECT_PX }} /> : null}{numbered ? <col style={{ width: LEAD_NUMBER_PX }} /> : null}{displayColumns.map((item, index) => <col key={item.key} style={{ width: pcts ? `${pcts[index]}%` : scrolls ? needOf(item) : `${((needOf(item) * (item.column.weight ?? 1)) / (weightedNeed || 1)) * 100}%` }} />)}</colgroup>
         <thead className="sticky top-[var(--maju-table-sticky-top,0px)] z-20 bg-slate-50 shadow-[0_1px_0_#cbd5e1]"><tr>{selection ? <th className="sticky left-0 z-20 border-b border-slate-300 bg-slate-50 px-2 py-3"><input aria-label={`걸러진 ${sortedRows.length.toLocaleString("ko-KR")}줄 전체 선택`} checked={sortedRows.length > 0 && sortedRows.every((row) => selection.selected.has(rowKey(row)))} onChange={(event) => { const next = new Set(selection.selected); sortedRows.forEach((row) => event.target.checked ? next.add(rowKey(row)) : next.delete(rowKey(row))); selection.onChange(next); }} type="checkbox" /></th> : null}{numbered ? <th className="sticky z-20 border-b border-slate-300 bg-slate-50 px-2 py-3 text-right text-xs font-black text-slate-500" style={{ left: selection ? LEAD_SELECT_PX : 0 }}>번호</th> : null}{displayColumns.map((item, index) => <th className={`border-b border-slate-300 px-3 py-3 text-xs font-black text-slate-600 ${item.column.align === "right" ? "text-right" : item.column.align === "center" ? "text-center" : "text-left"} ${item.pinned ? "sticky z-20 bg-slate-50" : "relative"}`} data-col={item.key} key={item.key} onClick={() => item.column.sortable !== false && toggleSort(item.key)} style={item.pinned ? { left: lead + displayColumns.slice(0, index).filter((value) => value.pinned).reduce((sum, value) => sum + (value.width ?? value.column.width ?? 160), 0) } : undefined}><button disabled={item.column.sortable === false} type="button">{item.column.label}{item.column.sortable === false ? "" : sort?.key === item.key ? sort.direction === "asc" ? " ↑" : " ↓" : " ↕"}</button>{index < displayColumns.length - 1 ? <span aria-label={`${item.column.label} 열 너비 조절`} aria-orientation="vertical" className="common-data-table-tools absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none after:absolute after:right-0 after:top-1/4 after:h-1/2 after:w-px after:bg-slate-300 hover:bg-teal-100 hover:after:bg-teal-600 focus:bg-teal-200 focus:outline-none" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => fitColumn(event, item.key)} onKeyDown={(event) => resizeByKey(event, item.key)} onPointerDown={(event) => startResize(event, item.key)} role="separator" tabIndex={0} /> : null}</th>)}</tr></thead>
-        <tbody>{virtual && windowRange.start > 0 ? <tr aria-hidden="true" style={{ height: windowRange.start * rowHeight }}><td colSpan={displayColumns.length + leadCount} /></tr> : null}{renderRows.flatMap((row, rowIndex) => {
+        <tbody>{virtual && windowRange.start > 0 ? <tr aria-hidden="true" style={{ height: `${windowRange.start * ROW_HEIGHT_REM}rem` }}><td colSpan={displayColumns.length + leadCount} /></tr> : null}{renderRows.flatMap((row, rowIndex) => {
           const group = groupBy?.(row); const groupRow = group && group.key !== lastGroup ? <tr className="common-data-table-group" key={`group:${group.key}`}><td className="border-y-[2.5px] border-slate-700 bg-slate-100 px-3 py-2 font-black" colSpan={displayColumns.length}>■ {group.label}</td></tr> : null; if (group) lastGroup = group.key;
-          return [groupRow, <tr aria-rowindex={pageBase + rowOffset + rowIndex + 2} className={`${compact ? "h-8" : "h-10"} ${failedKeys.has(rowKey(row)) ? "bg-rose-100" : "odd:bg-white even:bg-slate-50/60"}`} key={rowKey(row)}>{selection ? <td className="sticky left-0 z-10 border-b border-slate-200 bg-inherit px-2"><input aria-label="줄 선택" checked={selection.selected.has(rowKey(row))} onChange={(event) => { const next = new Set(selection.selected); event.target.checked ? next.add(rowKey(row)) : next.delete(rowKey(row)); selection.onChange(next); }} type="checkbox" /></td> : null}{numbered ? <td className="sticky z-10 border-b border-slate-200 bg-inherit px-2 text-right" style={{ left: selection ? LEAD_SELECT_PX : 0 }}><RowNumber value={rowNumber(currentPage, pageSize, rowOffset + rowIndex)} /></td> : null}{displayColumns.map((item, columnIndex) => <td className={`border-b border-slate-200 px-3 ${virtual || compact ? "py-1" : "py-2.5"} ${item.column.align === "right" ? "text-right tabular-nums" : item.column.align === "center" ? "text-center" : ""} ${item.pinned ? "sticky z-10 bg-inherit" : ""} ${cursor?.row === rowOffset + rowIndex && cursor.col === columnIndex ? "ring-2 ring-inset ring-teal-700" : ""}`} aria-colindex={columnIndex + leadCount + 1} aria-current={cursor?.row === rowOffset + rowIndex && cursor.col === columnIndex ? "true" : undefined} data-cell={`${rowOffset + rowIndex}:${columnIndex}`} data-col={item.key} key={item.key} style={item.pinned ? { left: lead + displayColumns.slice(0, columnIndex).filter((value) => value.pinned).reduce((sum, value) => sum + (value.width ?? value.column.width ?? 160), 0) } : undefined} title={typeof item.column.value(row) === "string" ? String(item.column.value(row)) : undefined}><div className={item.column.path ? "truncate" : virtual ? "max-h-8 overflow-hidden" : "line-clamp-2 break-words"} title={item.column.path ? String(item.column.value(row) ?? "") : undefined}>{item.column.editor && !item.column.render ? editorCell(item.column, row) : item.column.render ? item.column.render(row, (pageSize === PAGE_SIZE_ALL ? 0 : (currentPage - 1) * pageSize) + rowOffset + rowIndex) : item.column.path ? shortenCategoryPath(String(item.column.value(row) ?? "")) || "-" : item.column.value(row) ?? "-"}</div></td>)}</tr>];
-        })}{virtual && windowRange.end < pageRows.length ? <tr aria-hidden="true" style={{ height: (pageRows.length - windowRange.end) * rowHeight }}><td colSpan={displayColumns.length + leadCount} /></tr> : null}{!pageRows.length ? <tr><td className="px-4 py-12 text-center font-bold text-slate-500" colSpan={displayColumns.length + leadCount}>{stateView}</td></tr> : null}</tbody>
+          return [groupRow, <tr aria-rowindex={pageBase + rowOffset + rowIndex + 2} className={`h-8 ${failedKeys.has(rowKey(row)) ? "bg-rose-100" : "odd:bg-white even:bg-slate-50/60"}`} key={rowKey(row)}>{selection ? <td className="sticky left-0 z-10 border-b border-slate-200 bg-inherit px-2"><input aria-label="줄 선택" checked={selection.selected.has(rowKey(row))} onChange={(event) => { const next = new Set(selection.selected); event.target.checked ? next.add(rowKey(row)) : next.delete(rowKey(row)); selection.onChange(next); }} type="checkbox" /></td> : null}{numbered ? <td className="sticky z-10 border-b border-slate-200 bg-inherit px-2 text-right" style={{ left: selection ? LEAD_SELECT_PX : 0 }}><RowNumber value={rowNumber(currentPage, pageSize, rowOffset + rowIndex)} /></td> : null}{displayColumns.map((item, columnIndex) => <td className={`border-b border-slate-200 px-3 py-1 ${item.column.align === "right" ? "text-right tabular-nums" : item.column.align === "center" ? "text-center" : ""} ${item.pinned ? "sticky z-10 bg-inherit" : ""} ${cursor?.row === rowOffset + rowIndex && cursor.col === columnIndex ? "ring-2 ring-inset ring-teal-700" : ""}`} aria-colindex={columnIndex + leadCount + 1} aria-current={cursor?.row === rowOffset + rowIndex && cursor.col === columnIndex ? "true" : undefined} data-cell={`${rowOffset + rowIndex}:${columnIndex}`} data-col={item.key} key={item.key} style={item.pinned ? { left: lead + displayColumns.slice(0, columnIndex).filter((value) => value.pinned).reduce((sum, value) => sum + (value.width ?? value.column.width ?? 160), 0) } : undefined} title={typeof item.column.value(row) === "string" ? String(item.column.value(row)) : undefined}><div className={item.column.editor?.stepper || item.column.wrap ? "break-words whitespace-normal" : item.column.path ? "truncate" : virtual ? "max-h-8 overflow-hidden" : "line-clamp-2 break-words"} title={item.column.path ? String(item.column.value(row) ?? "") : undefined}>{item.column.editor && !item.column.render ? editorCell(item.column, row) : item.column.render ? item.column.render(row, (pageSize === PAGE_SIZE_ALL ? 0 : (currentPage - 1) * pageSize) + rowOffset + rowIndex) : item.column.path ? shortenCategoryPath(String(item.column.value(row) ?? "")) || "-" : item.column.value(row) ?? "-"}</div></td>)}</tr>];
+        })}{virtual && windowRange.end < pageRows.length ? <tr aria-hidden="true" style={{ height: `${(pageRows.length - windowRange.end) * ROW_HEIGHT_REM}rem` }}><td colSpan={displayColumns.length + leadCount} /></tr> : null}{!pageRows.length ? <tr><td className="px-4 py-12 text-center font-bold text-slate-500" colSpan={displayColumns.length + leadCount}>{stateView}</td></tr> : null}</tbody>
         {totals.some((value) => value !== null) ? <tfoot><tr className="font-black">{leadCount ? <td className="border-t-4 border-double border-slate-900 px-3 py-3" colSpan={leadCount}>합계</td> : null}<td className="border-t-4 border-double border-slate-900 px-3 py-3">{leadCount ? "" : "합계"}</td>{displayColumns.slice(1).map((item, index) => <td className="border-t-4 border-double border-slate-900 px-3 py-3 text-right" key={item.key}>{totals[index + 1] === null || totals[index + 1] === undefined ? "" : (item.column.totalFormat ?? ((value: number) => value.toLocaleString("ko-KR")))(totals[index + 1] as number)}</td>)}</tr>{totalNote ? <tr><td className="px-3 pb-2 text-right text-xs font-normal text-slate-600" colSpan={displayColumns.length + leadCount}>{totalNote}</td></tr> : null}</tfoot> : null}
       </table>
     </div>}
@@ -511,7 +552,7 @@ export function CommonDataTable<Row>({
       </li>)}
       {!pageRows.length ? <li className="px-4 py-10 text-center text-sm font-bold text-slate-500">{stateView}</li> : null}
     </ul> : null}
-    <div className="common-data-table-tools flex items-center justify-between border-t border-slate-200 p-3 text-xs font-bold text-slate-500"><span>{sortedRows.length ? (pageSize === PAGE_SIZE_ALL ? `전체 ${sortedRows.length}` : `${(currentPage - 1) * pageSize + 1}-${Math.min(currentPage * pageSize, sortedRows.length)} / ${sortedRows.length}`) : "0건"}{selection && sortedRows.length > pageRows.length ? <button className="ml-3 font-bold text-teal-700 underline" onClick={() => selection.onChange(new Set(sortedRows.map(rowKey)))} type="button">필터된 {sortedRows.length.toLocaleString("ko-KR")}개 모두 선택</button> : null}</span><div className="flex items-center gap-2"><button disabled={currentPage <= 1} onClick={() => setPage((value) => value - 1)} type="button">이전</button><span>{currentPage} / {totalPages}</span><button disabled={currentPage >= totalPages} onClick={() => setPage((value) => value + 1)} type="button">다음</button></div></div>
+    <div className="common-data-table-tools flex items-center justify-between border-t border-slate-200 p-3 text-xs font-bold text-slate-500"><span>{sortedRows.length ? (pageSize === PAGE_SIZE_ALL ? `전체 ${sortedRows.length}` : `${(currentPage - 1) * pageSize + 1}-${Math.min(currentPage * pageSize, sortedRows.length)} / ${sortedRows.length}`) : "0건"}{selection && sortedRows.length > pageRows.length ? <Button className="ml-3" size="inline" variant="link" onClick={() => selection.onChange(new Set(sortedRows.map(rowKey)))} type="button">필터된 {sortedRows.length.toLocaleString("ko-KR")}개 모두 선택</Button> : null}</span><div className="flex items-center gap-2"><button disabled={currentPage <= 1} onClick={() => setPage((value) => value - 1)} type="button">이전</button><span>{currentPage} / {totalPages}</span><button disabled={currentPage >= totalPages} onClick={() => setPage((value) => value + 1)} type="button">다음</button></div></div>
     {helpOpen ? <div aria-label="표 단축키" className="common-data-table-tools fixed bottom-4 right-4 z-50 w-80 rounded-lg border border-slate-300 bg-white p-4 text-xs shadow-xl" role="dialog">
       <div className="mb-2 flex items-center justify-between"><b className="text-sm">표 단축키</b><button aria-label="단축키 닫기" onClick={() => setHelpOpen(false)} type="button">✕</button></div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">

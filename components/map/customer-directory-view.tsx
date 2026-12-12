@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { estimateFuelCostWon, gradeBadgeClass, type RevenueGrade } from "@/lib/route-map-utils";
 import { businessStatusClass, getBusinessStatusLabel, type StoreRow } from "@/components/map/map-row-helpers";
 import { FuelPriceByType } from "@/components/map/map-place-helpers";
+import { CardButton } from "@/components/ui/card-button";
 
 export function CustomerDirectoryView({
   dataRegistrationHref,
@@ -124,8 +125,8 @@ export function CustomerDirectoryView({
           </button>
           {helpText ? (
             <details className="group relative" onClick={(event) => event.stopPropagation()}>
-              <summary aria-label={`${label} 설명`} className="grid h-5 w-5 cursor-pointer list-none place-items-center rounded-full text-[11px] font-black text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">ⓘ</summary>
-              <span className="absolute left-0 top-6 z-30 block w-64 rounded-lg border border-slate-200 bg-white p-3 text-left text-[11px] font-semibold leading-5 text-slate-600 shadow-xl">{helpText}</span>
+              <summary aria-label={`${label} 설명`} className="grid h-5 w-5 cursor-pointer list-none place-items-center rounded-full text-xs font-black text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">ⓘ</summary>
+              <span className="absolute left-0 top-6 z-30 block w-64 rounded-lg border border-slate-200 bg-white p-3 text-left text-xs font-semibold leading-5 text-slate-600 shadow-xl">{helpText}</span>
             </details>
           ) : null}
         </span>
@@ -245,7 +246,7 @@ export function CustomerDirectoryView({
   }
 
   return (
-    <section className="flex min-h-[480px] flex-1 flex-col overflow-visible rounded-b-xl bg-[#f6f8fb] p-4 pb-6">
+    <section className="flex min-h-[480px] flex-1 flex-col overflow-visible rounded-b-lg bg-[#f6f8fb] p-4 pb-6">
       <div className="grid shrink-0 gap-3 lg:grid-cols-3">
         <DirectoryStat label="거래처" value={`${stores.length}곳`} />
         <DirectoryStat label="A등급" value={`${gradeCounts.A}곳`} />
@@ -274,12 +275,12 @@ export function CustomerDirectoryView({
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-rose-100 bg-white px-3 py-2" key={groupKey}>
                   <div className="min-w-0">
                     <p className="truncate text-xs font-black text-slate-950">{sorted[0].name}</p>
-                    <p className="truncate text-[11px] font-bold text-slate-500">
+                    <p className="truncate text-xs font-bold text-slate-500">
                       {sorted[0].address || sorted[0].region} · {group.length}건 중복 · 기준 레코드는 자동으로 정보가 더 많은 쪽을 선택합니다
                     </p>
                   </div>
                   <button
-                    className="maju-button-secondary h-8 shrink-0 px-3 text-[11px]"
+                    className="maju-button-secondary h-8 shrink-0 px-3 text-xs"
                     disabled={mergingKey === groupKey}
                     onClick={() => setPendingMergeGroup(group)}
                     type="button"
@@ -336,7 +337,7 @@ export function CustomerDirectoryView({
               ))}
             </select>
             <button
-              className="maju-button-secondary h-8 shrink-0 px-3 text-[11px]"
+              className="maju-button-secondary h-8 shrink-0 px-3 text-xs"
               onClick={() => {
                 const allVisibleSelected = sortedStores.length > 0 && sortedStores.every((store) => selectedStoreIds.has(store.id));
                 setSelectedStoreIds(allVisibleSelected ? new Set() : new Set(sortedStores.map((store) => store.id)));
@@ -375,7 +376,7 @@ export function CustomerDirectoryView({
                 ))}
               </select>
               <button
-                className="maju-button-primary h-8 shrink-0 px-3 text-[11px] disabled:cursor-not-allowed disabled:opacity-60"
+                className="maju-button-primary h-8 shrink-0 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-60"
                 disabled={bulkApplying || (!bulkTargetManager.trim() && !bulkTargetVehicle.trim())}
                 onClick={runBulkReassign}
                 type="button"
@@ -383,7 +384,7 @@ export function CustomerDirectoryView({
                 {bulkApplying ? "이동 중..." : `${selectedStoreIds.size.toLocaleString()}곳 이동`}
               </button>
               <button
-                className="maju-button-secondary h-8 shrink-0 px-3 text-[11px]"
+                className="maju-button-secondary h-8 shrink-0 px-3 text-xs"
                 disabled={bulkApplying}
                 onClick={() => {
                   setSelectedStoreIds(new Set());
@@ -462,7 +463,7 @@ export function CustomerDirectoryView({
                     >
                       비밀번호
                     </th> : null}
-                    {showMoreDirectoryColumns ? <th className="w-[150px] px-4 py-3">적재 위치</th> : null}
+                    {showMoreDirectoryColumns ? <th className="w-[150px] px-4 py-3">적치 위치</th> : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -508,13 +509,13 @@ export function CustomerDirectoryView({
                       <td className="border-r border-slate-100 px-4 py-3">
                         <span className={businessStatusClass(store.businessStatus)}>{getBusinessStatusLabel(store.businessStatus)}</span>
                         {store.relationshipStatus === "거래종료" ? (
-                          <span className="ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-black text-slate-700">거래 종료</span>
+                          <span className="ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-xs font-black text-slate-700">거래 종료</span>
                         ) : null}
                       </td>
                       {showMoreDirectoryColumns ? <td className="max-w-[110px] truncate border-r border-slate-100 px-4 py-3 font-bold text-slate-500">{store.accessMethodType || "미등록"}</td> : null}
                       {showMoreDirectoryColumns ? <td className="border-r border-slate-100 px-4 py-3">
                         {store.hasAccessPassword ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-black text-emerald-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-black text-emerald-700">
                             <Lock className="h-3 w-3" /> 등록됨
                           </span>
                         ) : (
@@ -576,16 +577,14 @@ export function DirectoryStat({
   // 눌러 바로 아래 목록을 그 조건으로 필터링할 수 있게 클릭 가능한 버튼 형태를 추가로 지원합니다.
   if (onClick) {
     return (
-      <button
-        className={`maju-stat-card w-full px-4 py-3 text-left transition hover:border-teal-300 hover:shadow-sm ${
-          active ? "border-teal-400 ring-1 ring-inset ring-teal-300" : ""
-        }`}
+      <CardButton
+        className="maju-stat-card px-4 py-3 hover:border-teal-300 hover:shadow-sm" aria-pressed={active}
         onClick={onClick}
         title={title}
         type="button"
       >
         {content}
-      </button>
+      </CardButton>
     );
   }
   return (
@@ -608,7 +607,7 @@ export function OperationalEmptyState({
 }) {
   return (
     <div className="grid h-full min-h-[520px] place-items-center px-4 text-center">
-      <div className="max-w-xl rounded-xl border border-dashed border-teal-200 bg-teal-50/60 px-4 py-8 shadow-[0_8px_22px_rgba(15,118,110,0.08)]">
+      <div className="max-w-xl rounded-lg border border-dashed border-teal-200 bg-teal-50/60 px-4 py-8 shadow-[0_8px_22px_rgba(15,118,110,0.08)]">
         <div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-white text-teal-700 shadow-sm ring-1 ring-inset ring-teal-100">
           <Store className="h-5 w-5" />
         </div>

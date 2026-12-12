@@ -1,4 +1,10 @@
 "use client";
+import { Chip } from "@/components/ui/chip";
+import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
+import { ListRowButton } from "@/components/ui/list-row-button";
+import { useConfirm, type ConfirmOptions } from "@/components/ui/confirm-dialog";
+import { StoreAreaRangeFilter, readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
+import { formatStoreArea, formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 import { StoreSignupBadge, useStoreSignupStatus } from "@/components/store-signup-badge";
 import { copyText } from "@/lib/copy-text";
 import { kstToday } from "@/domains/shared/kst-date";
@@ -159,6 +165,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   readonly onOpenQuote?: (lead: PermitLeadItem) => void;
   readonly stores: StoreRow[];
 }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [leads, setLeads] = useState<PermitLeadItem[]>([]);
   const [queues, setQueues] = useState<PermitLeadQueues | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
@@ -189,7 +196,9 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   const [statusFilter, setStatusFilter] = useState("");
   // 11/4: 지도에서 쓰던 핵심 필터(영업 지역·규모·리마인드)를 리드 목록에도 둡니다.
   const [regionFilter, setRegionFilter] = useState("");
-  const [sizeFilter, setSizeFilter] = useState<"" | "small" | "medium" | "large" | "unknown">("");
+  const [areaFilter, setAreaFilter] = useState<StoreAreaFilter>({});
+  const [areaUnit, setAreaUnit] = useState<StoreAreaUnit>("pyeong");
+  useEffect(() => { setAreaUnit(readStoredStoreAreaUnit()); }, []);
   const [reminderOnly, setReminderOnly] = useState(false);
   const [gradeFilter, setGradeFilter] = useState("");
   const [hasPhoneOnly, setHasPhoneOnly] = useState(false);
@@ -334,6 +343,12 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   const [keywordVolumeLoading, setKeywordVolumeLoading] = useState(false);
   const [keywordVolumeConfigured, setKeywordVolumeConfigured] = useState(true);
   const filterStateReadyRef = useRef(false);
+  const [selectionRestored, setSelectionRestored] = useState(false);
+  const selectionStorageKey = useMemo(() => {
+    if (typeof window === "undefined") return "";
+    const companyId = new URLSearchParams(window.location.search).get("companyId") || "default";
+    return `maju:permit-leads:selection:${companyId}:${leadQualityMode}`;
+  }, [leadQualityMode]);
 
   type LeadTableSortKey = "businessName" | "priority" | "grade" | "industryPrimary" | "instagram" | "nextAction" | "openDate" | "phone" | "review" | "status";
   const [tableSortKey, setTableSortKey] = useState<LeadTableSortKey | null>(null);
@@ -355,7 +370,10 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     try {
       const saved = JSON.parse(window.sessionStorage.getItem(storageKey) || "null") as null | {
         actionFilter?: string;
+        areaFilter?: StoreAreaFilter;
+        businessHoursFilter?: "" | "available" | "break";
         excludeExcluded?: boolean;
+        favoriteOnly?: boolean;
         gradeFilter?: string;
         hasInstagramOnly?: boolean;
         hasPhoneOnly?: boolean;
@@ -371,15 +389,23 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         openDateStart?: string;
         openDateYear?: string;
         periodFilter?: "all" | PermitLeadPeriod;
+        regionFilter?: string;
+        reminderOnly?: boolean;
         showAdvancedFilters?: boolean;
+        showClosedOrNonTarget?: boolean;
         showExistingCustomers?: boolean;
+        showOutsideSalesArea?: boolean;
         showTemporaryOperations?: boolean;
         statusFilter?: string;
+        storeSignupOnly?: boolean;
         tableSearch?: string;
       };
       if (saved) {
         setActionFilter(saved.actionFilter || "");
+        setAreaFilter(saved.areaFilter || {});
+        setBusinessHoursFilter(saved.businessHoursFilter || "");
         setExcludeExcluded(saved.excludeExcluded ?? true);
+        setFavoriteOnly(Boolean(saved.favoriteOnly));
         setGradeFilter(saved.gradeFilter || "");
         setHasInstagramOnly(Boolean(saved.hasInstagramOnly));
         setHasPhoneOnly(Boolean(saved.hasPhoneOnly));
@@ -395,10 +421,15 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         setOpenDateStart(saved.openDateStart || "");
         setOpenDateYear(saved.openDateYear || "");
         setPeriodFilter(saved.periodFilter || "all");
+        setRegionFilter(saved.regionFilter || "");
+        setReminderOnly(Boolean(saved.reminderOnly));
         setShowAdvancedFilters(Boolean(saved.showAdvancedFilters));
+        setShowClosedOrNonTarget(Boolean(saved.showClosedOrNonTarget));
         setShowExistingCustomers(Boolean(saved.showExistingCustomers));
+        setShowOutsideSalesArea(Boolean(saved.showOutsideSalesArea));
         setShowTemporaryOperations(Boolean(saved.showTemporaryOperations));
         setStatusFilter(saved.statusFilter || "");
+        setStoreSignupOnly(Boolean(saved.storeSignupOnly));
         setTableSearch(saved.tableSearch || "");
       }
     } catch {
@@ -416,7 +447,10 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       `maju:permit-leads:filters:${leadQualityMode}`,
       JSON.stringify({
         actionFilter,
+        areaFilter,
+        businessHoursFilter,
         excludeExcluded,
+        favoriteOnly,
         gradeFilter,
         hasInstagramOnly,
         hasPhoneOnly,
@@ -432,14 +466,19 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         openDateStart,
         openDateYear,
         periodFilter,
+        regionFilter,
+        reminderOnly,
         showAdvancedFilters,
+        showClosedOrNonTarget,
         showExistingCustomers,
+        showOutsideSalesArea,
         showTemporaryOperations,
         statusFilter,
+        storeSignupOnly,
         tableSearch
       })
     );
-  }, [actionFilter, excludeExcluded, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, industryFilter, kakaoMatchFilter, leadQualityMode, openDateEnd, openDateFilterMode, openDateMonth, openDateStart, openDateYear, periodFilter, showAdvancedFilters, showExistingCustomers, showTemporaryOperations, statusFilter, tableSearch, uncontactedOnly]);
+  }, [actionFilter, areaFilter, businessHoursFilter, excludeExcluded, favoriteOnly, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, industryFilter, kakaoMatchFilter, leadQualityMode, openDateEnd, openDateFilterMode, openDateMonth, openDateStart, openDateYear, periodFilter, regionFilter, reminderOnly, showAdvancedFilters, showClosedOrNonTarget, showExistingCustomers, showOutsideSalesArea, showTemporaryOperations, statusFilter, storeSignupOnly, tableSearch, uncontactedOnly]);
 
   const geocodableStores = useMemo(() => stores.filter((store) => store.address?.trim()), [stores]);
   // quoteDraftRevision은 localStorage 변경 이벤트를 React 메모 갱신으로 연결하는 의도적인 트리거입니다.
@@ -703,7 +742,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       .filter((lead) => isPermitLeadInOpenDateFilter(lead, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd))
       .filter((lead) => !actionFilter || !["오늘 문자", "오늘 DM"].includes(actionFilter) || displayLeadNextAction(lead) === actionFilter)
       .filter((lead) => !regionFilter || getLeadSigunguLabel(lead.address) === regionFilter)
-      .filter((lead) => !sizeFilter || getLeadSizeBucket(lead.storeAreaSqm) === sizeFilter)
+      .filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, areaFilter))
       .filter((lead) => !reminderOnly || Boolean(lead.followUpAt && lead.followUpAt.slice(0, 10) <= kstToday()))
       .filter((lead) => !hasPhoneOnly || isMobilePhoneNumber(lead.phone))
       .filter((lead) => !hasInstagramOnly || Boolean(getLeadInstagramHandle(lead)))
@@ -735,7 +774,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               return text.includes(keyword) || (normalizedKeyword && normalizeLeadSearchToken(text).includes(normalizedKeyword));
             })
       );
-  }, [actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, leadTypeFilter, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, sizeFilter, reminderOnly]);
+  }, [actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, leadTypeFilter, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, areaFilter, reminderOnly]);
   const regionOptions = useMemo(() => {
     const counts = new Map<string, number>();
     leads.forEach((lead) => { const label = getLeadSigunguLabel(lead.address); if (label) counts.set(label, (counts.get(label) || 0) + 1); });
@@ -854,7 +893,9 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     setLeadPage(1);
   }, [
     actionFilter,
+    areaFilter,
     excludeExcluded,
+    favoriteOnly,
     gradeFilter,
     hasInstagramOnly,
     hasPhoneOnly,
@@ -867,10 +908,12 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     openDateStart,
     openDateYear,
     periodFilter,
+    regionFilter,
     showExistingCustomers,
     showTemporaryOperations,
     showNearbyOnly,
     statusFilter,
+    storeSignupOnly,
     tableSearch
   ]);
 
@@ -878,6 +921,30 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     const visibleIds = new Set(sortedLeads.map((lead) => lead.id));
     setSelectedLeadIds((current) => current.filter((id) => visibleIds.has(id)));
   }, [sortedLeads]);
+
+  // 새 페이지에서 상세를 열었다 돌아오면 목록이 다시 만들어지므로 현재 회사의 선택만 복원합니다.
+  useEffect(() => {
+    if (loadState !== "ready" || selectionRestored || !selectionStorageKey) return;
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(selectionStorageKey) || "[]") as unknown;
+      const visibleIds = new Set(sortedLeads.map((lead) => lead.id));
+      if (Array.isArray(saved)) {
+        setSelectedLeadIds(saved.filter((id): id is string => typeof id === "string" && visibleIds.has(id)));
+      }
+    } catch {
+      // 손상된 세션 값은 선택 없음으로 취급합니다.
+    }
+    setSelectionRestored(true);
+  }, [loadState, selectionRestored, selectionStorageKey, sortedLeads]);
+
+  useEffect(() => {
+    if (!selectionRestored || !selectionStorageKey) return;
+    try {
+      window.sessionStorage.setItem(selectionStorageKey, JSON.stringify(selectedLeadIds));
+    } catch {
+      // 저장소가 차단되어도 현재 화면의 선택은 그대로 사용할 수 있습니다.
+    }
+  }, [selectedLeadIds, selectionRestored, selectionStorageKey]);
 
   useEffect(() => {
     if (!selectedLeadIds.length) setBulkNextActionDate("");
@@ -930,7 +997,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       showNearbyOnly ||
       tableSearch ||
       regionFilter ||
-      sizeFilter ||
+      hasStoreAreaFilter(areaFilter) ||
       reminderOnly ||
       businessHoursFilter ||
       showOutsideSalesArea ||
@@ -968,7 +1035,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     setShowNearbyOnly(false);
     setTableSearch("");
     setRegionFilter("");
-    setSizeFilter("");
+    setAreaFilter({});
     setReminderOnly(false);
     setBusinessHoursFilter("");
     setShowOutsideSalesArea(false);
@@ -1429,7 +1496,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
 
   async function convertToCustomer(lead: PermitLeadItem): Promise<PermitLeadConvertResult> {
     setActionMessage("");
-    const outcome = await requestPermitLeadConversion(lead);
+    const outcome = await requestPermitLeadConversion(lead, confirm);
     if (outcome.message) setActionMessage(outcome.message);
     if (outcome.ok) void loadLeads();
     return outcome;
@@ -1605,7 +1672,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     showNearbyOnly,
     Boolean(tableSearch),
     Boolean(regionFilter),
-    Boolean(sizeFilter),
+    hasStoreAreaFilter(areaFilter),
     reminderOnly,
     Boolean(businessHoursFilter),
     showOutsideSalesArea,
@@ -1650,8 +1717,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
           </button>
           {helpText ? (
             <details className="group relative" onClick={(event) => event.stopPropagation()}>
-              <summary aria-label={`${label} 설명`} className="grid h-5 w-5 cursor-pointer list-none place-items-center rounded-full text-[11px] font-black text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">ⓘ</summary>
-              <span className="absolute left-0 top-6 z-30 block w-64 rounded-lg border border-slate-200 bg-white p-3 text-left text-[11px] font-semibold leading-5 text-slate-600 shadow-xl">{helpText}</span>
+              <summary aria-label={`${label} 설명`} className="grid h-5 w-5 cursor-pointer list-none place-items-center rounded-full text-xs font-black text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">ⓘ</summary>
+              <span className="absolute left-0 top-6 z-30 block w-64 rounded-lg border border-slate-200 bg-white p-3 text-left text-xs font-semibold leading-5 text-slate-600 shadow-xl">{helpText}</span>
             </details>
           ) : null}
         </span>
@@ -1660,11 +1727,12 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   }
 
   return (
-    <section className={`${isSalesLeadPage ? "lead-theme-sales" : "lead-theme-new"} flex min-h-[480px] min-w-0 w-full max-w-full flex-1 flex-col gap-2 overflow-x-clip rounded-b-xl bg-[#f6f8fb] p-2 pb-6 sm:p-3 sm:pb-6 ${selectedLead && detailMode === "drawer" ? "lg:pr-[calc(min(46vw,720px)+0.75rem)]" : ""}`}>
+    <section className={`${isSalesLeadPage ? "lead-theme-sales" : "lead-theme-new"} flex min-h-[480px] min-w-0 w-full max-w-full flex-1 flex-col gap-2 overflow-x-clip rounded-b-lg bg-[#f6f8fb] p-2 pb-6 sm:p-3 sm:pb-6 ${selectedLead && detailMode === "drawer" ? "lg:pr-[calc(min(46vw,720px)+0.75rem)]" : ""}`}>
+      {confirmDialog}
       {/* 11/4: 신규/영업 리드는 왼쪽 메뉴 하나(리드)로 합치고, 화면 왼쪽 위 스위치로 전환합니다. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {distributorSales ? <nav aria-label="영업 대상" className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
-          {([["restaurant", "매장"], ["distributor", "유통사"]] as const).map(([id, label]) => <button aria-pressed={targetType === id} className={`min-h-[36px] rounded-md px-3 text-sm font-bold ${targetType === id ? "bg-teal-700 text-white" : "text-slate-600"}`} key={id} onClick={() => setTargetType(id)} type="button">{label}</button>)}
+        {distributorSales ? <nav aria-label="영업 대상" className={`inline-flex ${tabSegmentGroupClass}`}>
+          {([["restaurant", "매장"], ["distributor", "유통사"]] as const).map(([id, label]) => <TabButton role="button" selected={targetType === id} variant="segment" key={id} onClick={() => setTargetType(id)} type="button">{label}</TabButton>)}
         </nav> : null}
         {distributorSales && targetType === "distributor" ? <button className="min-h-[44px] rounded-lg border border-teal-700 bg-white px-3 text-sm font-bold text-teal-800" onClick={() => setKakaoDrawer(true)} type="button">+ 카카오에서 찾기</button> : null}
         {kakaoDrawer ? <DistributorKakaoDrawer buildUrl={withPermitLeadCompanyQuery} onAdded={() => loadLeads()} onClose={() => setKakaoDrawer(false)} /> : null}
@@ -1677,13 +1745,13 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             return (
               <button
                 aria-current={current ? "page" : undefined}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-black transition ${current ? (item.sales ? "bg-emerald-700 text-white" : "bg-violet-700 text-white") : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-black transition ${current ? (item.sales ? "bg-emerald-700 text-white" : "lead-theme-new bg-[var(--lead-700)] text-white") : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
                 key={item.type}
                 onClick={() => { if (!current) window.location.assign(withPermitLeadCompanyQuery(`/leads?type=${item.type}`)); }}
                 type="button"
               >
                 {item.label}
-                {typeof item.count === "number" ? <span className={`text-[11px] font-bold ${current ? "text-white/80" : "text-slate-400"}`}>{item.count.toLocaleString()}</span> : null}
+                {typeof item.count === "number" ? <span className={`text-xs font-bold ${current ? "text-white/80" : "text-slate-400"}`}>{item.count.toLocaleString()}</span> : null}
               </button>
             );
           })}
@@ -1786,7 +1854,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             {keywordSweepBusy ? "탐색 중" : "영업리드 추가 탐색"}
           </button>
         </div>
-        {keywordSweepBusy ? <LoadingState className="mt-2 !justify-start !border-0 !bg-blue-50 !px-3 !py-2 !text-blue-700" label="기준점별 매장을 검색하고 중복 거래처를 제외하는 중입니다..." /> : null}
+        {keywordSweepBusy ? <LoadingState className="mt-2 !justify-start !border-0 !bg-teal-50 !px-3 !py-2 !text-teal-700" label="기준점별 매장을 검색하고 중복 거래처를 제외하는 중입니다..." /> : null}
         {!kakaoKeywordSearchConfigured && sourceStatus ? (
           <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">KAKAO_REST_KEY가 설정되지 않아 영업리드 확장 탐색을 쓸 수 없습니다.</p>
         ) : null}
@@ -1839,19 +1907,19 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       {leadQualityMode === "permit" ? <div className="maju-section-card">
         {/* 2026-09-01 피드백: "리드 공급원은 굳이 안보여줘도돼" — 항상 보이던 리드 공급원 카드를
             이 접힌 상세 섹션 안으로 옮겨, 기본 화면에서는 숨기고 필요할 때만 펼쳐 보게 합니다. */}
-        <button className="flex w-full items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 text-left" onClick={() => setUploadOpen((value) => !value)} type="button">
+        <ListRowButton className="justify-between rounded-none border-b border-slate-200 px-4 py-3" onClick={() => setUploadOpen((value) => !value)} type="button">
           <span className="flex items-center gap-2">
             <Upload className="h-4 w-4 text-slate-400" />
             <span className="text-sm font-black text-slate-950">리드 공급원·파일 업로드 상세</span>
           </span>
           <ChevronDown className={`h-4 w-4 text-slate-400 transition ${uploadOpen ? "rotate-180" : ""}`} />
-        </button>
+        </ListRowButton>
         {uploadOpen ? (
           <div className="space-y-3 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-slate-500">신규리드는 공공 인허가와 업로드 파일에서 들어오고, 영업리드는 외부 정보 보강 후 우선순위를 정합니다.</p>
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`rounded-full px-2.5 py-1 text-[11px] font-black ring-1 ring-inset ${
+                <span className={`rounded-full px-2.5 py-1 text-xs font-black ring-1 ring-inset ${
                   keywordVolumeSourceConfigured && googleReviewsSourceConfigured
                     ? "bg-teal-50 text-teal-700 ring-teal-100"
                     : "bg-amber-50 text-amber-800 ring-amber-100"
@@ -1928,7 +1996,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                 {govChainRunning || seoulChainRunning ? "이어서 훑는 중 (누르면 중단)" : "끊어서 이어서 계속 수집"}
               </button>
               <button
-                className="text-[11px] font-bold text-slate-400 underline decoration-dotted underline-offset-2 hover:text-slate-600"
+                className="text-xs font-bold text-slate-400 underline decoration-dotted underline-offset-2 hover:text-slate-600"
                 onClick={() => setShowSourceDetails((value) => !value)}
                 type="button"
               >
@@ -1936,7 +2004,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               </button>
             </div>
             {govChainRunning || seoulChainRunning || govChainRounds > 0 || seoulChainRounds > 0 ? (
-              <p className="text-[11px] font-bold text-teal-700">
+              <p className="text-xs font-bold text-teal-700">
                 영업 지역 공공데이터 {govChainRounds}회 커서 진행(수집 {govChainTotals.fetched.toLocaleString()}·신규 {govChainTotals.inserted.toLocaleString()})
                 {" · "}
                 서울시 공공데이터 {seoulChainRounds}회 구간 진행(수집 {seoulChainTotals.fetched.toLocaleString()}·신규 {seoulChainTotals.inserted.toLocaleString()})
@@ -1944,7 +2012,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               </p>
             ) : null}
             {showSourceDetails ? (
-              <p className="text-[11px] font-semibold leading-4 text-slate-400">
+              <p className="text-xs font-semibold leading-4 text-slate-400">
                 &quot;영업 지역 공공데이터&quot;는 행정안전부 음식점 조회서비스에서 회사 영업 지역에 해당하는 시군구의 최신 100행을 먼저 확인하고,
                 미완료 지역은 저장된 커서부터 다음 실행에 이어갑니다(GOV_RESTAURANT_API_KEY 필요). &quot;서울시 공공데이터&quot;는 서울 열린데이터광장에서
                 가져오며 좌표를 직접 변환합니다(SEOUL_OPENDATA_API_KEY 필요). 미설정된 소스는 건너뜁니다.
@@ -1955,7 +2023,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               <div className="flex flex-wrap gap-2 rounded-md bg-slate-50 p-3 text-xs font-bold text-slate-600">
                 <span>총 {uploadResult.total.toLocaleString()}행</span>
                 <span className="text-emerald-700">신규 {uploadResult.inserted.toLocaleString()}</span>
-                <span className="text-blue-700">갱신 {uploadResult.updated.toLocaleString()}</span>
+                <span className="text-teal-700">갱신 {uploadResult.updated.toLocaleString()}</span>
                 <span className="text-slate-500">기존 거래처 중복 {uploadResult.duplicates.toLocaleString()}</span>
                 <span className="text-slate-500">비활성 제외 {uploadResult.excludedInactive.toLocaleString()}</span>
                 <span className="text-slate-500">비대상 업종 제외 {uploadResult.excludedNonTarget.toLocaleString()}</span>
@@ -1990,7 +2058,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                   <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-teal-800">
                     <span className="text-slate-500">전국 공공데이터 ·</span>
                     <span className="text-emerald-700">신규 {govSyncResult.ingest.inserted.toLocaleString()}</span>
-                    <span className="text-blue-700">갱신 {govSyncResult.ingest.updated.toLocaleString()}</span>
+                    <span className="text-teal-700">갱신 {govSyncResult.ingest.updated.toLocaleString()}</span>
                     <span className="text-slate-400">중복 {govSyncResult.ingest.duplicates.toLocaleString()}</span>
                     {govSyncResult.ingest.classifiedAsSalesLead ? (
                       <span className="text-slate-400" title="개업일(인허가일)이 90일보다 오래됐거나 확인되지 않아 신규 리드로는 인정하지 않지만, 리드 자체는 그대로 쌓여 영업리드(검색량·리뷰 기반 타겟팅)로 분류된 건수입니다.">
@@ -2004,7 +2072,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                   <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-teal-800">
                     <span className="text-slate-500">서울시 공공데이터 ·</span>
                     <span className="text-emerald-700">신규 {seoulSyncResult.ingest.inserted.toLocaleString()}</span>
-                    <span className="text-blue-700">갱신 {seoulSyncResult.ingest.updated.toLocaleString()}</span>
+                    <span className="text-teal-700">갱신 {seoulSyncResult.ingest.updated.toLocaleString()}</span>
                     <span className="text-slate-400">중복 {seoulSyncResult.ingest.duplicates.toLocaleString()}</span>
                     {seoulSyncResult.ingest.classifiedAsSalesLead ? (
                       <span className="text-slate-400" title="개업일(인허가일)이 90일보다 오래됐거나 확인되지 않아 신규 리드로는 인정하지 않지만, 리드 자체는 그대로 쌓여 영업리드(검색량·리뷰 기반 타겟팅)로 분류된 건수입니다.">
@@ -2021,16 +2089,16 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       </div> : null}
 
       <div className="maju-section-card">
-        <button className="flex w-full items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 text-left" onClick={() => setNearbyOpen((value) => !value)} type="button">
+        <ListRowButton className="justify-between rounded-none border-b border-slate-200 px-4 py-3" onClick={() => setNearbyOpen((value) => !value)} type="button">
           <span className="flex items-center gap-2">
             <Crosshair className="h-4 w-4 text-teal-600" />
             <span className="text-sm font-black text-slate-950">거래처 권역에서 후보 찾기</span>
-            <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-black text-teal-700 ring-1 ring-inset ring-teal-100">
+            <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">
               {isSalesLeadPage ? "방문 동선과 가까운 영업 후보" : "기존 거래처 반경 안 신규 개업"}
             </span>
           </span>
           <ChevronDown className={`h-4 w-4 text-slate-400 transition ${nearbyOpen ? "rotate-180" : ""}`} />
-        </button>
+        </ListRowButton>
         {nearbyOpen ? (
           <div className="space-y-3 p-3">
             <p className="text-xs font-semibold leading-5 text-slate-500">
@@ -2127,28 +2195,26 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-black text-slate-950">{leadPageCopy.resultLabel}</p>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-black ${isSalesLeadPage ? "bg-emerald-50 text-emerald-700" : "bg-violet-50 text-violet-700"}`}>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-black ${isSalesLeadPage ? "bg-emerald-50 text-emerald-700" : "lead-theme-new bg-[var(--lead-50)] text-[var(--lead-700)]"}`}>
                 {filteredLeads.length.toLocaleString()}곳
               </span>
               {activeFilterCount ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-black text-slate-500">필터 {activeFilterCount}개 적용</span> : null}
             </div>
-            <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+            <p className="mt-0.5 text-xs font-semibold text-slate-500">
               {isSalesLeadPage ? "우선순위를 검토하고 바로 연락하거나 후속 일정을 관리하세요." : "개업 시점과 업종을 좁혀 먼저 확인할 매장을 선별하세요."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <LeadFavoriteFilter active={favoriteOnly} count={favorites.favoriteIds.size} error={favorites.error} onChange={() => setFavoriteOnly((value) => !value)} onRetry={favorites.retry} status={favorites.status} />
             {(["table", "map"] as const).map((mode) => (
-              <button
-                className={`rounded-md border px-3 py-1.5 text-xs font-black transition ${
-                  viewMode === mode ? "border-teal-700 bg-teal-700 text-white" : "border-transparent bg-white text-slate-600 hover:bg-slate-50"
-                }`}
+              <Chip
+                className="text-xs" selected={viewMode === mode}
                 key={mode}
                 onClick={() => setViewMode(mode)}
                 type="button"
               >
                 {mode === "table" ? "표" : "지도"}
-              </button>
+              </Chip>
             ))}
           </div>
           <div className="flex w-full items-center gap-1.5 sm:w-auto">
@@ -2170,7 +2236,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         ) : null}
         {leadQualityMode === "keyword" && keywordVolumeLoading ? <LoadingState className="mx-3 mt-2 !justify-start !border-0 !bg-emerald-50 !px-3 !py-2 !text-emerald-700" label="검색량과 리뷰 신호를 확인해 영업리드 추천 순서를 계산하는 중입니다..." /> : null}
         {!salesRegionsConfigured ? (
-          <div className="mx-3 mt-2 space-y-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <div className="mx-3 mt-2 space-y-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
             <div>
               <p className="text-sm font-black text-amber-950">영업할 지역을 골라 주세요</p>
               <p className="mt-1 text-xs font-semibold text-amber-800">현재는 기존 리드를 전체 표시합니다. 지역을 고르면 해당 지역 리드만 보이고 매일 새 리드가 들어옵니다.</p>
@@ -2214,9 +2280,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             <select aria-label="단계" className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-950 outline-none focus:border-teal-300 focus:ring-2 focus:ring-teal-100" onChange={(event) => { setStatusFilter(event.target.value); if (event.target.value) setActionFilter(""); }} value={statusFilter}>
               <option value="">단계 전체</option><option value="검토 필요">검토 필요</option><option value="방문 대상">방문 대상</option><option value="DM 발송">DM 발송</option><option value="연락 완료">연락 완료</option><option value="미팅 예정">미팅 예정</option><option value="견적 요청">견적 요청</option><option value="견적 발송">견적 발송</option><option value={QUOTE_FOLLOW_UP_STATUS_FILTER}>견적 후속</option><option value="재연락 예정">재연락 예정</option>
             </select>
-            <select aria-label="규모" className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-950 outline-none focus:border-teal-300 focus:ring-2 focus:ring-teal-100" onChange={(event) => setSizeFilter(event.target.value as typeof sizeFilter)} value={sizeFilter}>
-              <option value="">규모 전체</option><option value="small">소형 (15평 미만)</option><option value="medium">중형 (15~40평)</option><option value="large">대형 (40평 이상)</option><option value="unknown">면적 미확인</option>
-            </select>
+            <details className="relative col-span-2 w-full lg:w-auto"><summary className="flex h-9 cursor-pointer list-none items-center rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-950" data-testid="lead-area-chip">{formatStoreAreaFilterLabel(areaFilter, areaUnit)}</summary><div className="static z-30 mt-1 w-full rounded-lg border border-slate-200 bg-white p-3 shadow-lg lg:absolute lg:right-0 lg:w-72"><StoreAreaRangeFilter knownCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onChange={setAreaFilter} onUnitChange={setAreaUnit} unit={areaUnit} value={areaFilter} /></div></details>
             <button
               aria-expanded={showAdvancedFilters}
               className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded-md border px-2.5 text-xs font-black ${advancedFilterCount ? "border-teal-600 bg-teal-50 text-teal-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
@@ -2230,14 +2294,14 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
           </div>
           {openDateFilterMode === "custom" ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-black text-slate-500">인허가일</span>
+              <span className="text-xs font-black text-slate-500">인허가일</span>
               <input className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-900" onChange={(event) => setOpenDateStart(event.target.value)} type="date" value={openDateStart} />
-              <span className="text-[11px] font-bold text-slate-400">~</span>
+              <span className="text-xs font-bold text-slate-400">~</span>
               <input className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-900" onChange={(event) => setOpenDateEnd(event.target.value)} type="date" value={openDateEnd} />
             </div>
           ) : null}
           <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5">
-            <span className="shrink-0 text-[11px] font-black text-slate-400">빠른 보기</span>
+            <span className="shrink-0 text-xs font-black text-slate-400">빠른 보기</span>
             {!isSalesLeadPage ? <LeadQuickFilterChip active={periodFilter === "today"} count={summary?.todayNew} label="오늘 신규" onClick={() => { setOpenDateFilterMode("all"); setPeriodFilter((value) => value === "today" ? "all" : "today"); }} /> : null}
             {isSalesLeadPage ? <LeadQuickFilterChip active={actionFilter === "오늘 문자"} count={visibleLeadSummary.call} label="오늘 문자" onClick={() => toggleActionChip("오늘 문자")} /> : null}
             {isSalesLeadPage ? <LeadQuickFilterChip active={actionFilter === "오늘 DM"} count={visibleLeadSummary.dm} label="오늘 DM" onClick={() => toggleActionChip("오늘 DM")} /> : null}
@@ -2252,7 +2316,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             <LeadQuickFilterChip active={businessHoursFilter === "available"} label="지금 방문 가능" onClick={() => setBusinessHoursFilter((value) => value === "available" ? "" : "available")} />
             <LeadQuickFilterChip active={businessHoursFilter === "break"} label="오늘 브레이크" onClick={() => setBusinessHoursFilter((value) => value === "break" ? "" : "break")} />
             {hasActiveLeadFilters ? (
-              <button className="ml-auto shrink-0 rounded-md px-2 py-1 text-[11px] font-black text-slate-500 hover:bg-slate-100 hover:text-slate-800" onClick={clearLeadFilters} type="button">
+              <button className="ml-auto shrink-0 rounded-md px-2 py-1 text-xs font-black text-slate-500 hover:bg-slate-100 hover:text-slate-800" onClick={clearLeadFilters} type="button">
                 필터 초기화
               </button>
             ) : null}
@@ -2260,7 +2324,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
           {showAdvancedFilters ? (
             <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-3 text-xs font-bold text-slate-600 md:grid-cols-3">
               <div className="space-y-2">
-                <p className="text-[11px] font-black text-slate-400">연락 수단</p>
+                <p className="text-xs font-black text-slate-400">연락 수단</p>
                 <div className="flex flex-wrap gap-x-3 gap-y-1.5">
                   <label className="flex items-center gap-1.5"><input checked={hasTalktalkOnly} onChange={(event) => setHasTalktalkOnly(event.target.checked)} type="checkbox" />톡톡</label>
                   <label className="flex items-center gap-1.5"><input checked={hasEmailOnly} onChange={(event) => setHasEmailOnly(event.target.checked)} type="checkbox" />이메일</label>
@@ -2274,7 +2338,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                 </select>
               </div>
               <div className="space-y-2">
-                <p className="text-[11px] font-black text-slate-400">우선순위</p>
+                <p className="text-xs font-black text-slate-400">우선순위</p>
                 <select aria-label="추천 등급" className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-950 outline-none focus:border-teal-300 focus:ring-2 focus:ring-teal-100 w-full" onChange={(event) => setGradeFilter(event.target.value)} value={gradeFilter}>
                   <option value="">추천 등급 전체</option><option value="A">A등급</option><option value="B">B등급</option><option value="C">C등급</option>
                 </select>
@@ -2284,7 +2348,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                 </select>
               </div>
               <div className="space-y-1.5">
-                <p className="text-[11px] font-black text-slate-400">함께 표시</p>
+                <p className="text-xs font-black text-slate-400">함께 표시</p>
                 <label className="flex items-center gap-1.5"><input checked={showOutsideSalesArea} onChange={(event) => setShowOutsideSalesArea(event.target.checked)} type="checkbox" />영업 지역 밖</label>
                 <label className="flex items-center gap-1.5"><input checked={showExistingCustomers} onChange={(event) => setShowExistingCustomers(event.target.checked)} type="checkbox" />기존 거래처</label>
                 <label className="flex items-center gap-1.5"><input checked={!excludeExcluded} onChange={(event) => setExcludeExcluded(!event.target.checked)} type="checkbox" />제외 처리한 리드</label>
@@ -2340,8 +2404,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                     {selectedLeads.length ? (
                       <span className="flex flex-wrap items-center gap-1">
                         <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-inset ring-teal-100">전화 {selectedLeadSummary.phone.toLocaleString()}</span>
-                        <span className="rounded-full bg-pink-50 px-2 py-0.5 text-xs font-semibold text-pink-700 ring-1 ring-inset ring-pink-100">인스타 {selectedLeadSummary.instagram.toLocaleString()}</span>
-                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-inset ring-blue-100">견적 {selectedLeadSummary.quoteRequested.toLocaleString()}</span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">인스타 {selectedLeadSummary.instagram.toLocaleString()}</span>
+                        <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-inset ring-teal-100">견적 {selectedLeadSummary.quoteRequested.toLocaleString()}</span>
                       </span>
                     ) : null}
                     <button className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50" onClick={toggleAllVisibleLeads} type="button">
@@ -2419,10 +2483,10 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                     견적 요청
                   </button>
                   {selectedLeads.length ? (
-                    <label className="flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-black text-slate-500">
+                    <label className="flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-500">
                       후속일
                       <input
-                        className="h-6 w-[112px] border-0 bg-transparent p-0 text-[11px] font-bold text-slate-800 outline-none focus:ring-0"
+                        className="h-6 w-[112px] border-0 bg-transparent p-0 text-xs font-bold text-slate-800 outline-none focus:ring-0"
                         disabled={Boolean(bulkActionBusy)}
                         onChange={(event) => setBulkNextActionDate(event.target.value)}
                         type="date"
@@ -2459,18 +2523,18 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                     <Download className="h-3.5 w-3.5" />
                     CSV
                   </button>
-                  <button className="rounded-md px-2 py-1 text-[11px] font-black text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50" disabled={!selectedLeadIds.length || Boolean(bulkActionBusy)} onClick={() => setSelectedLeadIds([])} type="button">
+                  <button className="rounded-md px-2 py-1 text-xs font-black text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50" disabled={!selectedLeadIds.length || Boolean(bulkActionBusy)} onClick={() => setSelectedLeadIds([])} type="button">
                     선택 해제
                   </button>
                 </div> : null}
                 {isSalesLeadPage && selectedLeads.length ? (
-                  <p className="bg-slate-50/70 px-3 pb-2 text-[11px] font-bold text-slate-400">
+                  <p className="bg-slate-50/70 px-3 pb-2 text-xs font-bold text-slate-400">
                     선택한 리드는 현재 필터 화면 기준으로 처리됩니다. 전화·DM·견적·재연락 기록은 영업 이력에 저장됩니다.
                   </p>
                 ) : null}
                 {isSalesLeadPage && bulkActionBusy ? (
                   <LoadingState
-                    className="!justify-start !rounded-none !border-x-0 !border-b-0 !bg-blue-50 !px-3 !py-2 !text-blue-700"
+                    className="!justify-start !rounded-none !border-x-0 !border-b-0 !bg-teal-50 !px-3 !py-2 !text-teal-700"
                     label={bulkActionBusy === "quote" ? "선택한 리드에 견적 요청을 기록하는 중입니다..." : bulkActionBusy === "quoteFollowUp" ? "견적 후속 일정을 기록하는 중입니다..." : "선택한 리드의 영업 이력을 저장하는 중입니다..."}
                   />
                 ) : null}
@@ -2561,7 +2625,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                         <td className="min-w-[240px] max-w-[340px] border-r border-slate-100 px-3 py-2">
                           <div className="flex min-w-0 items-center gap-1.5">
                             <span
-                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${getPermitLeadType(lead) === "new" ? "bg-violet-500" : "bg-emerald-500"}`}
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${getPermitLeadType(lead) === "new" ? "lead-theme-new bg-[var(--lead-500)]" : "bg-emerald-500"}`}
                               title={`${PERMIT_LEAD_TYPE_LABEL[getPermitLeadType(lead)]} · ${PERMIT_LEAD_TYPE_DESCRIPTION[getPermitLeadType(lead)]}`}
                             />
                             <p className="truncate font-bold text-slate-950">{lead.businessName}</p>
@@ -2612,8 +2676,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                         </td> : null}
                         {showMoreLeadColumns ? <td className="whitespace-nowrap border-r border-slate-100 px-3 py-2">
                           <a
-                            className={`inline-flex max-w-[96px] items-center gap-1 truncate rounded-full px-2 py-0.5 text-[11px] font-black transition ${
-                              instagramHandle ? "bg-pink-50 text-pink-800 hover:bg-pink-100" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                            className={`inline-flex max-w-[96px] items-center gap-1 truncate rounded-full px-2 py-0.5 text-xs font-black transition ${
+                              instagramHandle ? "bg-slate-100 text-slate-800 hover:bg-slate-200" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
                             }`}
                             href={instagramSearchUrl}
                             onClick={(event) => event.stopPropagation()}
@@ -2636,14 +2700,14 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                         </td>
                         <td className="max-w-[160px] border-r border-slate-100 px-3 py-2 text-xs text-slate-600">
                           {lead.lastContactAt ? (
-                            <><p className="font-bold text-slate-800">{new Date(lead.lastContactAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} · {lead.lastContactChannel || "연락"}</p><p className="mt-0.5 truncate text-[11px] text-slate-400" title={lead.lastContactSummary}>{lead.lastContactSummary || "내용 없음"}</p></>
+                            <><p className="font-bold text-slate-800">{new Date(lead.lastContactAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} · {lead.lastContactChannel || "연락"}</p><p className="mt-0.5 truncate text-xs text-slate-400" title={lead.lastContactSummary}>{lead.lastContactSummary || "내용 없음"}</p></>
                           ) : <span className="font-semibold text-slate-300">연락 전</span>}
                         </td>
                         {showMoreLeadColumns ? <td className="whitespace-nowrap border-r border-slate-100 px-3 py-2 text-right">
                           {lead.rating || lead.reviewCount ? (
                             <>
                               <p className="font-black text-teal-700">{lead.rating ? `★${lead.rating.toFixed(1)}` : "평점 미확인"}</p>
-                              <p className="mt-0.5 text-[11px] font-bold text-slate-400">
+                              <p className="mt-0.5 text-xs font-bold text-slate-400">
                                 {lead.reviewCount ? `리뷰 ${lead.reviewCount.toLocaleString()}건` : "리뷰 미확인"}
                                 {leadQualityMode === "keyword" && keywordVolumeOf(lead) > 0 ? ` · 매력도 ${businessAttractivenessOf(lead).toLocaleString()}` : ""}
                               </p>
@@ -2667,7 +2731,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                             const extraBadge = lead.leadPeriod === "today"
                               ? { tone: "bg-emerald-50 text-emerald-700", label: PERMIT_PERIOD_BADGE_LABEL[lead.leadPeriod] }
                               : lead.status === "견적 발송"
-                                ? { tone: "bg-blue-50 text-blue-700", label: "발송됨" }
+                                ? { tone: "bg-teal-50 text-teal-700", label: "발송됨" }
                                 : lead.status === "재연락 예정"
                                   ? { tone: "bg-amber-50 text-amber-700", label: "후속 예정" }
                                   : quoteDraft
@@ -2676,12 +2740,12 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                             return (
                               <div className="flex flex-nowrap items-center gap-1 overflow-hidden">
                                 {lead.isTemporaryOperationSuspected ? (
-                                  <span className="shrink-0 truncate rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800">{lead.status}</span>
+                                  <span className="shrink-0 truncate rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-800">{lead.status}</span>
                                 ) : (
                                   <LeadStageSelect compact lead={lead} onAction={runLeadAction} />
                                 )}
                                 {extraBadge ? (
-                                  <span className={`shrink-0 truncate rounded-full px-2 py-0.5 text-[11px] font-black ${extraBadge.tone}`}>{extraBadge.label}</span>
+                                  <span className={`shrink-0 truncate rounded-full px-2 py-0.5 text-xs font-black ${extraBadge.tone}`}>{extraBadge.label}</span>
                                 ) : null}
                               </div>
                             );
@@ -2740,13 +2804,15 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
 
       {selectedLead ? (
         <PermitLeadDetailPanel
+          areaUnit={areaUnit}
           detailMode={detailMode}
+          listType={leadQualityMode}
           lead={selectedLead}
           intent={selectedLeadIntent}
           onAction={runLeadAction}
           onClose={() => {
             if (detailMode === "page") {
-              window.location.assign(withPermitLeadCompanyQuery("/leads?type=permit"));
+              window.location.assign(withPermitLeadCompanyQuery(`/leads?type=${leadQualityMode}`));
               return;
             }
             setSelectedLead(null);
@@ -2811,7 +2877,7 @@ export async function requestPermitLeadAction(
 }
 
 /** 리드 → 거래처 전환 요청(담당자 확인 포함). 리드 목록 화면과 지도 상세 드로어가 같이 씁니다. */
-export async function requestPermitLeadConversion(lead: PermitLeadItem): Promise<PermitLeadConvertResult> {
+export async function requestPermitLeadConversion(lead: PermitLeadItem, confirm: (options: ConfirmOptions) => Promise<boolean>): Promise<PermitLeadConvertResult> {
   try {
     const previewResponse = await fetchWithTimeout(withPermitLeadCompanyQuery(`/api/leads/permits/${lead.id}/convert`), { cache: "no-store" }, 12000);
     const preview = previewResponse.ok ? await previewResponse.json().catch(() => null) : null;
@@ -2819,13 +2885,16 @@ export async function requestPermitLeadConversion(lead: PermitLeadItem): Promise
     const leadStaff = preview?.leadStaff?.staffName as string | undefined;
     let assignedStaffMemberId = preview?.recommendation?.assignedStaffMemberId as string | undefined;
     if (leadStaff && territoryStaff && preview?.leadStaff?.staffMemberId !== assignedStaffMemberId) {
-      // shared-ui-exception: 화면 밖 공용 async 함수(리드 목록·지도 상세가 같이 씀)라 useConfirm 훅을 쓸 수 없다. 호출 화면이 확인 창을 넘기도록 바꾸는 건 별도 작업.
-      const useTerritory = window.confirm(
-        `거래처 담당자를 확인해주세요.\n\n권역 기본 담당자: ${territoryStaff} (기본 선택)\n리드 영업 담당자: ${leadStaff}\n\n[확인] 권역 담당자 / [취소] 영업 담당자 선택으로 이동`
-      );
+      // 확인 창은 부르는 화면(리드 목록·지도 상세)의 useConfirm을 받아 화면 안에 띄운다.
+      const useTerritory = await confirm({
+        title: "거래처 담당자 선택",
+        body: `권역 기본 담당자: ${territoryStaff}\n리드 영업 담당자: ${leadStaff}\n\n권역 담당자로 전환하거나, 영업 담당자를 고를 수 있습니다.`,
+        confirmLabel: `권역 담당자(${territoryStaff})로 전환`,
+        cancelLabel: "영업 담당자 고르기",
+        tone: "default"
+      });
       if (!useTerritory) {
-        // shared-ui-exception: 위와 같은 이유(훅 밖 함수)
-        if (!window.confirm(`${leadStaff}님을 거래처 담당자로 선택할까요?`)) return { ok: false, message: "전환을 취소했습니다." };
+        if (!(await confirm({ title: "거래처 담당자 선택", body: `${leadStaff}님을 거래처 담당자로 선택할까요?`, confirmLabel: `${leadStaff}님으로 전환`, cancelLabel: "전환 취소", tone: "default" }))) return { ok: false, message: "전환을 취소했습니다." };
         assignedStaffMemberId = preview.leadStaff.staffMemberId;
       }
     }
@@ -2859,6 +2928,7 @@ export async function requestPermitLeadConversion(lead: PermitLeadItem): Promise
 
 /** 지도 화면에서 신규·영업 리드 상세를 거래처 상세처럼 옆 창으로 엽니다(대표 요청 10-29). */
 export function PermitLeadDetailDrawer({
+  areaUnit,
   hasNext,
   hasPrevious,
   lead,
@@ -2869,6 +2939,7 @@ export function PermitLeadDetailDrawer({
   onOpenQuote,
   onPrevious
 }: {
+  readonly areaUnit: StoreAreaUnit;
   /** CC-57: 이전/다음 리드 이동(지도 목록 순서). 안 주면 화살표는 꺼져 있다. */
   readonly hasNext?: boolean;
   readonly hasPrevious?: boolean;
@@ -2880,10 +2951,14 @@ export function PermitLeadDetailDrawer({
   readonly onLeadChanged?: (lead: PermitLeadItem) => void;
   readonly onOpenQuote?: (lead: PermitLeadItem) => void;
 }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [current, setCurrent] = useState(lead);
   useEffect(() => setCurrent(lead), [lead]);
   return (
+    <>
+    {confirmDialog}
     <PermitLeadDetailPanel
+      areaUnit={areaUnit}
       detailMode="drawer"
       hasNext={hasNext}
       hasPrevious={hasPrevious}
@@ -2902,7 +2977,7 @@ export function PermitLeadDetailDrawer({
       }}
       onClose={onClose}
       onConvert={async (target) => {
-        const outcome = await requestPermitLeadConversion(target);
+        const outcome = await requestPermitLeadConversion(target, confirm);
         if (outcome.ok) onConverted?.(target, outcome.customerId);
         return outcome;
       }}
@@ -2912,13 +2987,16 @@ export function PermitLeadDetailDrawer({
       }}
       onOpenQuote={onOpenQuote}
     />
+    </>
   );
 }
 
 const NO_DOCUMENT_ENTRY: LeadDocumentEntryAccess = { canCreateQuote: false, canCreateSheet: false };
 
 function PermitLeadDetailPanel({
+  areaUnit = "pyeong",
   detailMode = "drawer",
+  listType = "permit",
   documentEntry = NO_DOCUMENT_ENTRY,
   hasNext = false,
   hasPrevious = false,
@@ -2932,7 +3010,9 @@ function PermitLeadDetailPanel({
   onLeadUpdated,
   onOpenQuote
 }: {
+  readonly areaUnit?: StoreAreaUnit;
   readonly detailMode?: "drawer" | "page";
+  readonly listType?: "permit" | "keyword";
   readonly documentEntry?: LeadDocumentEntryAccess;
   readonly hasNext?: boolean;
   readonly hasPrevious?: boolean;
@@ -3472,14 +3552,14 @@ function PermitLeadDetailPanel({
               <Badge className={`px-1.5 py-0 text-xs ${permitGradeToneClassName(lead.grade, isPermitLeadUnscored(lead))}`}>{lead.grade ? `${lead.grade}등급` : isPermitLeadUnscored(lead) ? "채점 전" : "등급 미달"}</Badge>
               <span
                 className={`rounded-full px-1.5 py-0.5 text-xs font-semibold ${
-                  getPermitLeadType(lead) === "new" ? "bg-violet-50 text-violet-700" : "bg-emerald-50 text-emerald-700"
+                  getPermitLeadType(lead) === "new" ? "lead-theme-new bg-[var(--lead-50)] text-[var(--lead-700)]" : "bg-emerald-50 text-emerald-700"
                 }`}
                 title={PERMIT_LEAD_TYPE_DESCRIPTION[getPermitLeadType(lead)]}
               >
                 {PERMIT_LEAD_TYPE_LABEL[getPermitLeadType(lead)]}
               </span>
               <span className="text-xs font-semibold text-slate-500">{PERMIT_PERIOD_BADGE_LABEL[lead.leadPeriod]}</span>
-              <span className="rounded-full bg-blue-50 px-1.5 py-0.5 text-xs font-black text-blue-700">{leadPriorityBadge(lead).label}</span>
+              <span className="rounded-full bg-teal-50 px-1.5 py-0.5 text-xs font-black text-teal-700">{leadPriorityBadge(lead).label}</span>
               {/* 11/4: '영업 우선순위' 카드는 배지로 줄였습니다. 이유는 마우스를 올리면 보입니다. */}
               <span className="rounded-full bg-teal-50 px-1.5 py-0.5 text-xs font-black text-teal-700" title={[...confidence.reasons, ...lead.nextActionReasons].join("\n") || undefined}>우선순위 {confidence.score}점 · {confidence.label}</span>
               {getPermitLeadRecommendationTags(lead).slice(0, 3).map((tag) => <span className="rounded-full bg-white px-1.5 py-0.5 text-xs font-bold text-teal-800 ring-1 ring-inset ring-teal-200" key={tag}>{tag}</span>)}
@@ -3505,17 +3585,26 @@ function PermitLeadDetailPanel({
               {lead.industryPrimary}
               {lead.permitStatus ? ` · ${lead.permitStatus}` : ""}
               {getPermitLeadOpenDate(lead) ? ` · 인허가 ${getPermitLeadOpenDate(lead)}` : ""}
+              {formatStoreArea(lead.storeAreaSqm, areaUnit) ? ` · 면적 ${formatStoreArea(lead.storeAreaSqm, areaUnit)}` : ""}
             </p>
             <div className="mt-2">
               <LeadStageSelect lead={lead} onAction={onAction} />
             </div>
             <LeadRouteStopButton leadId={lead.id} />
+            {linkedCustomerId ? (
+              <a
+                className="maju-button-secondary mt-2 inline-flex min-h-11 items-center"
+                href={withPermitLeadCompanyQuery(`/crm/timeline?section=ledger&customerId=${encodeURIComponent(linkedCustomerId)}`)}
+              >
+                연결된 거래처 보기
+              </a>
+            ) : null}
           </div>
           <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
             <button aria-label="이전 매장" className="maju-button-secondary h-8 px-2 text-xs" disabled={!hasPrevious} onClick={onPrevious} type="button"><ArrowLeft className="h-4 w-4" /></button>
             <button aria-label="다음 매장" className="maju-button-secondary h-8 px-2 text-xs" disabled={!hasNext} onClick={onNext} type="button"><ArrowRight className="h-4 w-4" /></button>
             {detailMode === "drawer" ? (
-              <a aria-label="새 페이지에서 열기" className="maju-button-secondary h-8 px-2 text-xs" href={withPermitLeadCompanyQuery(`/leads/${encodeURIComponent(lead.id)}`)} title="새 페이지에서 열기">
+              <a aria-label="새 페이지에서 열기" className="maju-button-secondary h-8 px-2 text-xs" href={withPermitLeadCompanyQuery(`/leads/${encodeURIComponent(lead.id)}?type=${listType}`)} title="새 페이지에서 열기">
                 <ExternalLink className="h-4 w-4" />
               </a>
             ) : null}
@@ -3527,7 +3616,7 @@ function PermitLeadDetailPanel({
         </div>
 
         {detailMode === "page" ? (
-          <nav aria-label="매장 상세 탭" className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2" role="tablist">
+          <nav aria-label="매장 상세 탭" className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4" role="tablist">
             {([
               ["overview", "개요"],
               ["delivery", "배송 기록"],
@@ -3535,10 +3624,9 @@ function PermitLeadDetailPanel({
               ["files", "파일"],
               ["changes", "수정 기록"]
             ] as const).map(([key, label]) => (
-              <button
+              <TabButton
                 aria-controls={detailTab === key ? `lead-detail-${key}` : undefined}
-                aria-selected={detailTab === key}
-                className={`min-h-11 shrink-0 rounded-lg px-3 text-sm font-bold ${detailTab === key ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                selected={detailTab === key}
                 id={`lead-tab-${key}`}
                 key={key}
                 onClick={() => setDetailTab(key)}
@@ -3546,7 +3634,7 @@ function PermitLeadDetailPanel({
                 type="button"
               >
                 {label}
-              </button>
+              </TabButton>
             ))}
           </nav>
         ) : null}
@@ -3556,7 +3644,7 @@ function PermitLeadDetailPanel({
               {detailActionMessage}
             </p>
           ) : null}
-          <div aria-label="연락 채널 바로가기" className="flex flex-wrap items-stretch justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2">
+          <div aria-label="연락 채널 바로가기" className="flex flex-wrap items-stretch justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2">
             <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
               {([
                 ["visit", "방문", lead.address, Boolean(lead.address), false],
@@ -3569,8 +3657,8 @@ function PermitLeadDetailPanel({
               ] as Array<[LeadContactChannelTarget, string, string, boolean, boolean]>).map(([channel, label, value, available, editable]) => {
                 const content = (
                   <>
-                    <span className="block text-[11px] font-black text-slate-900">{label}</span>
-                    <span className={`block max-w-32 truncate text-[10px] font-bold ${value ? "text-slate-600" : editable ? "text-teal-700" : "text-slate-400"}`}>
+                    <span className="block text-xs font-black text-slate-900">{label}</span>
+                    <span className={`block max-w-32 truncate text-xs font-bold ${value ? "text-slate-600" : editable ? "text-teal-700" : "text-slate-400"}`}>
                       {value || (editable ? "[입력]" : <span aria-hidden="true">&nbsp;</span>)}
                     </span>
                   </>
@@ -3615,7 +3703,7 @@ function PermitLeadDetailPanel({
           <LeadContactChannelsPanel lead={lead} onAction={onAction} onLeadUpdated={onLeadUpdated} requestedChannel={requestedContactChannel} />
 
           {convertedCustomerId ? (
-            <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3">
+            <div className="rounded-lg border border-teal-200 bg-teal-50/50 p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-sm font-black text-slate-950">{matchedExistingCustomer ? "기존 거래처 정보 이어서 보완" : "거래처 등록 이어서 완료"}</p>
@@ -3665,7 +3753,7 @@ function PermitLeadDetailPanel({
             </div>
           ) : null}
 
-          <div className="rounded-xl border border-slate-200 bg-white p-3">
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-black text-slate-950">인스타</p>
               <div className="flex shrink-0 gap-1.5">
@@ -3676,7 +3764,7 @@ function PermitLeadDetailPanel({
             <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
               <input
                 aria-label="인스타 아이디"
-                className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-900 outline-none placeholder:text-slate-400 focus:border-pink-300 focus:ring-2 focus:ring-pink-100"
+                className="h-9 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                 onChange={(event) => setInstagramDraft(event.target.value)}
                 placeholder="@아이디 또는 instagram.com/아이디"
                 value={instagramDraft}
@@ -3701,14 +3789,14 @@ function PermitLeadDetailPanel({
               }}
               saving={instagramSaving}
             />
-            {instagramSaveMessage ? <p className="mt-2 text-[11px] font-bold text-pink-700">{instagramSaveMessage}</p> : null}
-            {copyMessage ? <p className="mt-2 text-[11px] font-bold text-pink-700">{copyMessage}</p> : null}
+            {instagramSaveMessage ? <p className="mt-2 text-xs font-bold text-teal-700">{instagramSaveMessage}</p> : null}
+            {copyMessage ? <p className="mt-2 text-xs font-bold text-teal-700">{copyMessage}</p> : null}
           </div>
 
           {intentGuide ? (
-            <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3">
-              <p className="text-sm font-black text-blue-950">{intentGuide.title}</p>
-              <p className="mt-1 text-xs font-semibold leading-5 text-blue-800">{intentGuide.description}</p>
+            <div className="rounded-lg border border-teal-100 bg-teal-50/70 p-3">
+              <p className="text-sm font-black text-teal-950">{intentGuide.title}</p>
+              <p className="mt-1 text-xs font-semibold leading-5 text-teal-800">{intentGuide.description}</p>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {intent === "call" ? (
                   <>
@@ -3736,10 +3824,10 @@ function PermitLeadDetailPanel({
                 ) : null}
                 {intent === "followup" ? (
                   <>
-                    <label className="col-span-2 text-[11px] font-black text-blue-900">
+                    <label className="col-span-2 text-xs font-black text-teal-900">
                       재연락일
                       <input
-                        className="mt-1 h-8 w-full rounded-lg border border-blue-200 bg-white px-3 text-xs font-bold text-slate-800 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                        className="mt-1 h-8 w-full rounded-lg border border-teal-200 bg-white px-3 text-xs font-bold text-slate-800 outline-none transition focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
                         onChange={(event) => setNextActionDate(event.target.value)}
                         type="date"
                         value={nextActionDate}
@@ -3771,12 +3859,12 @@ function PermitLeadDetailPanel({
                 ) : null}
               </div>
               {intent === "followup" && !nextActionDate ? (
-                <p className="mt-2 text-[11px] font-semibold text-blue-700">재연락일을 선택하면 바로 후속 기록을 남길 수 있습니다.</p>
+                <p className="mt-2 text-xs font-semibold text-teal-700">재연락일을 선택하면 바로 후속 기록을 남길 수 있습니다.</p>
               ) : null}
             </div>
           ) : null}
 
-          <div className="rounded-xl border border-slate-200 bg-white p-3">
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
             {/* 11/4: 지도 링크는 상호 옆 K·N·G로 옮기고, 의미 없던 '이력 기록' 버튼은 뺐습니다. */}
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-black text-slate-950">외부 정보</p>
@@ -3802,7 +3890,7 @@ function PermitLeadDetailPanel({
                 <p className="text-xs font-black text-slate-900">
                   {lead.kakaoMatchedName || lead.businessName}
                 </p>
-                <p className="mt-0.5 text-[11px] font-semibold text-slate-600">
+                <p className="mt-0.5 text-xs font-semibold text-slate-600">
                   {lead.kakaoMatchedAddress || "매칭 주소 확인 필요"}
                   {typeof lead.kakaoMatchDistanceM === "number" ? ` · 약 ${lead.kakaoMatchDistanceM.toLocaleString()}m` : ""}
                 </p>
@@ -3830,11 +3918,11 @@ function PermitLeadDetailPanel({
                 </div>
               </div>
             ) : null}
-            {externalInfoMessage ? <p className="mt-2 rounded-md bg-slate-50 px-2 py-1.5 text-[11px] font-bold text-slate-600">{externalInfoMessage}</p> : null}
+            {externalInfoMessage ? <p className="mt-2 rounded-md bg-slate-50 px-2 py-1.5 text-xs font-bold text-slate-600">{externalInfoMessage}</p> : null}
           </div>
 
           {documentEntry.canCreateQuote || documentEntry.canCreateSheet ? (
-            <div className="rounded-xl border border-teal-100 bg-white p-3">
+            <div className="rounded-lg border border-teal-100 bg-white p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-black text-slate-950">정식 영업 문서</p>
@@ -3857,7 +3945,7 @@ function PermitLeadDetailPanel({
             </div>
           ) : null}
 
-          {onOpenQuote ? <div className="rounded-xl border border-teal-100 bg-white p-3">
+          {onOpenQuote ? <div className="rounded-lg border border-teal-100 bg-white p-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-black text-slate-950">현장 임시 견적</p>
@@ -3896,7 +3984,7 @@ function PermitLeadDetailPanel({
             </div>
           </div> : null}
 
-          <section className="rounded-xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-600" aria-labelledby="lead-business-identity-title">
+          <section className="rounded-lg border border-slate-200 bg-white p-3 text-xs font-bold text-slate-600" aria-labelledby="lead-business-identity-title">
             <h4 className="mb-1 text-sm font-black text-slate-950" id="lead-business-identity-title">기본 정보</h4>
             <PermitDetailRow label="주소" value={lead.address || "확인 필요"} />
             <PermitDetailRow label="전화" value={lead.phone || "확인 필요"} />
@@ -3934,11 +4022,11 @@ function PermitLeadDetailPanel({
             {lead.isDuplicate || lead.excludeReason ? <p className="mt-2 rounded-lg bg-amber-50 px-2 py-1.5 text-xs font-bold text-amber-800">제외 사유: {lead.excludeReason}</p> : null}
           </section>
 
-          <div className="scroll-mt-20 rounded-xl border border-slate-200 bg-white p-3" ref={historySectionRef}>
+          <div className="scroll-mt-20 rounded-lg border border-slate-200 bg-white p-3" ref={historySectionRef}>
             <button aria-expanded={historyOpen} className="flex w-full items-start justify-between gap-3 text-left" onClick={() => setHistoryOpen((value) => !value)} type="button">
               <div>
                 <p className="text-sm font-black text-slate-950">최근 영업 이력</p>
-                <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                <p className="mt-0.5 text-xs font-semibold text-slate-500">
                   {actionHistory.length ? `${actionHistory.length.toLocaleString()}건 기록됨` : "아직 기록 없음"}
                 </p>
               </div>
@@ -3961,7 +4049,7 @@ function PermitLeadDetailPanel({
                         <span className="truncate text-xs font-black text-slate-950">{action.result || permitLeadActionLabel(action.actionType)}</span>
                         <span className="shrink-0 text-xs font-bold text-slate-400">{action.createdAt}</span>
                       </div>
-                      <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-slate-600">
+                      <p className="mt-1 flex items-center gap-1 text-xs font-bold text-slate-600">
                         <UserCheck className="h-3 w-3 text-teal-600" />
                         컨택 담당 · {action.actorName || "담당자 미기록"}
                       </p>
@@ -3986,17 +4074,17 @@ function PermitLeadDetailPanel({
             ) : null}
           </div>
 
-          <details className="rounded-xl border border-slate-200 bg-white p-3">
+          <details className="rounded-lg border border-slate-200 bg-white p-3">
             <summary className="cursor-pointer text-sm font-black text-slate-800">수정 기록</summary>
             <div className="mt-2"><LeadChangeHistory leadId={lead.id} /></div>
           </details>
 
-          {isLeadBusinessHoursDraftEnabled() ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="text-sm font-black text-amber-950">영업시간·브레이크타임</p><p className="mt-1 text-[11px] font-semibold text-amber-800">현재 · {formatLeadBusinessHours(lead.businessHourIntervals || [])}</p><p className="mt-1 text-[11px] font-semibold text-amber-800">빠른 입력 예: 매일 15:00~17:00 브레이크 · 월 휴무</p><input className="mt-2 h-9 w-full rounded-lg border border-amber-200 bg-white px-3 text-xs font-bold" onChange={(event) => setBusinessHoursDraft(event.target.value)} value={businessHoursDraft} /><button className="maju-button-secondary mt-2 h-8 text-xs" disabled={businessHoursSaving || !businessHoursDraft.trim()} onClick={() => void saveBusinessHours()} type="button">{businessHoursSaving ? "저장 중" : "저장"}</button>{businessHoursMessage ? <p className="mt-2 text-[11px] font-bold text-amber-900">{businessHoursMessage}</p> : null}</div> : null}
-          <div className="scroll-mt-20 rounded-xl border border-slate-200 bg-white p-3" ref={resultSectionRef}>
+          {isLeadBusinessHoursDraftEnabled() ? <div className="rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-sm font-black text-amber-950">영업시간·브레이크타임</p><p className="mt-1 text-xs font-semibold text-amber-800">현재 · {formatLeadBusinessHours(lead.businessHourIntervals || [])}</p><p className="mt-1 text-xs font-semibold text-amber-800">빠른 입력 예: 매일 15:00~17:00 브레이크 · 월 휴무</p><input className="mt-2 h-9 w-full rounded-lg border border-amber-200 bg-white px-3 text-xs font-bold" onChange={(event) => setBusinessHoursDraft(event.target.value)} value={businessHoursDraft} /><button className="maju-button-secondary mt-2 h-8 text-xs" disabled={businessHoursSaving || !businessHoursDraft.trim()} onClick={() => void saveBusinessHours()} type="button">{businessHoursSaving ? "저장 중" : "저장"}</button>{businessHoursMessage ? <p className="mt-2 text-xs font-bold text-amber-900">{businessHoursMessage}</p> : null}</div> : null}
+          <div className="scroll-mt-20 rounded-lg border border-slate-200 bg-white p-3" ref={resultSectionRef}>
             <button aria-expanded={resultOpen} className="flex w-full items-start justify-between gap-3 text-left" onClick={() => setResultOpen((value) => !value)} type="button">
               <div>
                 <p className="text-sm font-black text-slate-950">영업 결과 기록</p>
-                <p className="mt-0.5 text-[11px] font-semibold leading-4 text-slate-500">{resultOpen ? "통화, DM, 방문 결과를 저장합니다." : "메모와 다음 액션일을 기록할 때 펼치세요."}</p>
+                <p className="mt-0.5 text-xs font-semibold leading-4 text-slate-500">{resultOpen ? "통화, DM, 방문 결과를 저장합니다." : "메모와 다음 액션일을 기록할 때 펼치세요."}</p>
               </div>
               <span className="flex shrink-0 items-center gap-2 text-slate-400">
                 <CalendarDays className="h-4 w-4" />
@@ -4005,7 +4093,7 @@ function PermitLeadDetailPanel({
             </button>
             {resultOpen ? (
               <div className="mt-3 grid grid-cols-2 gap-2">
-              <label className="col-span-2 text-[11px] font-black text-slate-500">
+              <label className="col-span-2 text-xs font-black text-slate-500">
                 다음 액션일
                 <input
                   className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 outline-none focus:border-teal-500"
@@ -4043,7 +4131,7 @@ function PermitLeadDetailPanel({
         {detailMode === "page" && detailTab !== "overview" ? (
           <section aria-labelledby={`lead-tab-${detailTab}`} className="space-y-3 p-4 pb-24" id={`lead-detail-${detailTab}`} role="tabpanel">
             {detailTab === "delivery" ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="rounded-lg border border-slate-200 bg-white p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h4 className="font-black text-slate-950">배송 기록</h4>
@@ -4072,9 +4160,9 @@ function PermitLeadDetailPanel({
                 {deliveryHistory.length ? (
                   <div className="mt-3 space-y-2">
                     {deliveryHistory.map((note) => (
-                      <article className="rounded-lg border border-blue-100 bg-blue-50/50 p-3" key={note.id}>
+                      <article className="rounded-lg border border-teal-100 bg-teal-50/50 p-3" key={note.id}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="flex items-center gap-1.5 text-sm font-black text-blue-950"><Truck className="h-4 w-4 text-blue-700" />배송 메모</p>
+                          <p className="flex items-center gap-1.5 text-sm font-black text-teal-950"><Truck className="h-4 w-4 text-teal-700" />배송 메모</p>
                           <time className="text-xs font-bold text-slate-500">{note.createdAt}</time>
                         </div>
                         <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{note.memo}</p>
@@ -4091,7 +4179,7 @@ function PermitLeadDetailPanel({
               </div>
             ) : null}
             {detailTab === "sales" ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="rounded-lg border border-slate-200 bg-white p-4">
                 <h4 className="font-black text-slate-950">영업 기록</h4>
                 {historyState === "loading" ? <p className="mt-2 text-sm text-slate-500">기록을 불러오는 중입니다.</p> : null}
                 {historyState === "error" ? <p className="mt-2 text-sm text-rose-700">기록을 불러오지 못했습니다.</p> : null}
@@ -4099,7 +4187,7 @@ function PermitLeadDetailPanel({
                 <div className="mt-3 space-y-2">
                   {actionHistory.map((action) => (
                     <article className="rounded-lg bg-slate-50 p-3 text-sm" key={action.id}>
-                      <p className="font-bold text-slate-900">{action.result || permitLeadActionLabel(action.actionType)}{action.memo?.startsWith("단가표 전달 · 기사") ? <span className="ml-2 rounded-md bg-teal-100 px-1.5 py-0.5 text-[11px] font-black text-teal-800">기사 전달</span> : null}</p>
+                      <p className="font-bold text-slate-900">{action.result || permitLeadActionLabel(action.actionType)}{action.memo?.startsWith("단가표 전달 · 기사") ? <span className="ml-2 rounded-md bg-teal-100 px-1.5 py-0.5 text-xs font-black text-teal-800">기사 전달</span> : null}</p>
                       <p className="mt-1 text-xs text-slate-500">{action.createdAt} · {action.actorName || "담당자 미기록"}</p>
                       {action.memo ? <p className="mt-2 whitespace-pre-wrap text-slate-700">{action.memo}</p> : null}
                     </article>
@@ -4109,7 +4197,7 @@ function PermitLeadDetailPanel({
               </div>
             ) : null}
             {detailTab === "files" ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="rounded-lg border border-slate-200 bg-white p-4">
                 <h4 className="font-black text-slate-950">파일·사진</h4>
                 {(convertedCustomerId || lead.matchedCustomerId)
                   ? <CustomerAttachmentUploadPanel customerId={convertedCustomerId || lead.matchedCustomerId || ""} customerName={lead.businessName} />
@@ -4117,7 +4205,7 @@ function PermitLeadDetailPanel({
               </div>
             ) : null}
             {detailTab === "changes" ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="rounded-lg border border-slate-200 bg-white p-4">
                 <h4 className="font-black text-slate-950">수정 기록</h4>
                 <div className="mt-2"><LeadChangeHistory leadId={lead.id} /></div>
               </div>
@@ -4238,14 +4326,14 @@ function PermitLeadQueueCard({
     tone === "teal"
       ? "border-teal-100 bg-teal-50/70 text-teal-800"
       : tone === "pink"
-        ? "border-pink-100 bg-pink-50/70 text-pink-800"
+        ? "border-slate-200 bg-slate-100/70 text-slate-800"
         : tone === "amber"
           ? "border-amber-100 bg-amber-50/70 text-amber-800"
-          : "border-blue-100 bg-blue-50/70 text-blue-800";
+          : "border-teal-100 bg-teal-50/70 text-teal-800";
 
   return (
     <button
-      className="group flex min-h-[104px] flex-col rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md"
+      className="group flex min-h-[104px] flex-col rounded-lg border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-md"
       onClick={onFocus}
       type="button"
     >
@@ -4256,9 +4344,9 @@ function PermitLeadQueueCard({
         </span>
         <span className="truncate text-sm font-black text-slate-950">{title}</span>
         </span>
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-black text-slate-600">{leads.length.toLocaleString()}곳</span>
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-black text-slate-600">{leads.length.toLocaleString()}곳</span>
       </span>
-      <span className="mt-1 truncate text-[11px] font-semibold text-slate-500">{description}</span>
+      <span className="mt-1 truncate text-xs font-semibold text-slate-500">{description}</span>
       <span className="mt-2 space-y-1">
         {leads.slice(0, 1).map((lead) => {
           const confidence = getLeadConfidence(lead);
@@ -4270,7 +4358,7 @@ function PermitLeadQueueCard({
                   {confidence.reasons.length ? `우선순위 근거 · ${confidence.reasons.slice(0, 2).join(" · ")}` : "우선순위 근거 확인 필요"}
                 </span>
               </span>
-              <span className="shrink-0 text-[11px] font-black text-teal-700" title={`리드 신뢰도 ${confidence.score}점 · ${confidence.label}`}>{confidence.score}</span>
+              <span className="shrink-0 text-xs font-black text-teal-700" title={`리드 신뢰도 ${confidence.score}점 · ${confidence.label}`}>{confidence.score}</span>
             </span>
           );
         })}
@@ -4303,7 +4391,7 @@ function LeadSourceStatusCard({
     <div className={`rounded-lg border px-3 py-2.5 ${toneClassName}`}>
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 truncate text-xs font-black text-slate-950">{title}</p>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-black">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/80 px-2 py-0.5 text-xs font-black">
           <span className={`h-1.5 w-1.5 rounded-full ${dotClassName}`} />
           {status}
         </span>
@@ -4327,7 +4415,7 @@ function LeadQuickFilterChip({
   return (
     <button
       aria-pressed={active}
-      className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-black ring-1 ring-inset transition ${
+      className={`shrink-0 rounded-full px-3 py-1 text-xs font-black ring-1 ring-inset transition ${
         active ? "bg-teal-700 text-white ring-teal-700" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50"
       }`}
       onClick={onClick}
@@ -4346,8 +4434,3 @@ function getLeadSigunguLabel(address?: string | null) {
   return `${province} ${tokens[1]}`;
 }
 
-function getLeadSizeBucket(sqm?: number) {
-  if (!sqm || sqm <= 0) return "unknown";
-  const pyeong = sqm / 3.3058;
-  return pyeong < 15 ? "small" : pyeong < 40 ? "medium" : "large";
-}

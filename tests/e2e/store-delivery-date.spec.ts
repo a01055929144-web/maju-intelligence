@@ -1,14 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openDeliveryCalendar } from "./delivery-day";
 import { deliveryDayState, deliveryGuide, kstDateTime, nextDeliveryDate, ORDER_HORIZON_DAYS, type DeliveryPolicy } from "../../domains/order/order-rules";
 
 // CX-145 P1-1: 장바구니 배송일 — 홍곱창 규칙(월~토 배송, D일 23:59까지 주문하면 D+1 배송)을 모바일 390에서 시계를 고정해 확인한다.
 const policyBase: DeliveryPolicy = { weekdays: [1, 2, 3, 4, 5, 6], cutoffDaysBefore: 1, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0, holidays: [] };
 const productId = "50000000-0000-4000-8000-000000000150";
 
-async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"] = []) {
+async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"] = [], withOpenOrder = false, mobileOrderPages = false, failFirst = false) {
   const now = new Date(`${at}+09:00`);
   const policy = { ...policyBase, holidays };
   const placed: Array<Record<string, unknown>> = [];
+  let failedOnce = false;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(now);
   const order = { id: "synthetic-order", deliveryDate: "", status: "submitted", knownTotal: 2200, requestMemo: "", marketPricePending: false, submittedAt: now.toISOString(), revision: 1, authorLabel: "합성 점주 · 점주",
@@ -16,6 +18,7 @@ async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"
   await page.route("**/api/storefront", route => {
     const input = route.request().postDataJSON();
     if (route.request().method() === "PUT") {
+      if (failFirst && !failedOnce) { failedOnce = true; return route.fulfill({ status: 500, json: { message: "합성 접수 실패" } }); }
       placed.push(input);
       expect(deliveryDayState(String(input.deliveryDate), policy, now).ok).toBe(true);
       order.deliveryDate = String(input.deliveryDate);
@@ -33,7 +36,7 @@ async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"
         return state.ok ? { date, ok: true } : { date, ok: false, reason: state.reason };
       }), notice: "", marketPriceNotice: "", policy,
       lines: [{ key: `${productId}:`, productId, promotionId: null, name: "합성 양파", category: "농산", brand: "", spec: "", unit: "봉", badge: "", taxType: "exempt", unitPrice: 2200, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
-      orders: placed.length ? [order] : [], preferences: [], historyPage: 1, historyHasMore: false } });
+      orders: withOpenOrder ? [{ ...order, id: "open-order", deliveryDate: selected, authorLabel: "합성 직원 · 직원", lines: ["합성 양파", "합성 대파"].map((name, index) => ({ product_id: `open-${index}`, promotion_id: null, product_name: name, quantity: index + 2, sales_unit: "봉", unit_price: 1000, total_amount: (index + 2) * 1000 })) }] : placed.length ? [order] : [], ...(withOpenOrder ? { oneOrderPerDay: true } : {}), mobileOrderPages, preferences: [], historyPage: 1, historyHasMore: false } });
   });
   await page.goto("/store?view=order#synthetic-delivery");
   return { placed };
@@ -63,6 +66,7 @@ test("CX-145 P1-1 토요일 밤은 일요일 배송 없음 → 월요일, 마감
   await setup(page, "2026-11-28T22:00:00");
   await expect(page.getByTestId("delivery-guide")).toHaveText("오늘 주문하면 모레 배송 (11/29(일) 밤 11:59 마감)");
   await expect(page.getByTestId("delivery-date")).toHaveText("11/30(월)");
+  await openDeliveryCalendar(page);
   await expect(page.locator('[data-day="2026-11-29"]')).toBeDisabled();
 });
 
@@ -70,6 +74,7 @@ test("CX-145 P1-1 휴무일·마감 지난 날·배송 없는 날은 고를 수 
   const { placed } = await setup(page, "2026-11-25T22:29:00", [{ kind: "date", date: "2026-11-27" }]);
   await expect(page.getByTestId("delivery-date")).toHaveText("11/26(목)");
   const cell = (day: string) => page.locator(`[data-day="${day}"]`);
+  await openDeliveryCalendar(page);
   await expect(cell("2026-11-25")).toBeDisabled(); await expect(cell("2026-11-25")).toContainText("마감");
   await expect(cell("2026-11-27")).toBeDisabled(); await expect(cell("2026-11-27")).toContainText("휴무");
   await expect(cell("2026-11-29")).toBeDisabled(); await expect(cell("2026-11-29")).toContainText("배송 없음");
@@ -87,4 +92,73 @@ test("CX-145 P1-1 버튼이 꺼질 때는 이유를 한 줄로 보여 준다", a
   await setup(page, "2026-11-25T22:29:00");
   await expect(page.getByTestId("submit-disabled-reason")).toHaveText("품목을 담아 주세요.");
   await expect(page.getByRole("button", { name: "후결제로 주문 신청", exact: true })).toBeDisabled();
+});
+
+test("PC 3단계 주문은 실패 때 확인을 유지하고 성공 뒤 내역만 보인다", async ({ page }) => {
+  const { placed } = await setup(page, "2026-11-25T22:29:00", [], false, true, true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const cart = page.getByRole("complementary", { name: "장바구니" });
+  await expect(cart).toBeVisible();
+  await expect(page.getByRole("region", { name: "주문 요약" })).toBeHidden();
+  const primary = cart.getByRole("button", { name: "주문 확인으로" });
+  await expect(primary).toHaveCount(1);
+  await expect(primary).toBeDisabled();
+  await expect(page.getByTestId("submit-disabled-reason")).toHaveText("품목을 담아 주세요.");
+  await page.getByRole("button", { name: "격자형", exact: true }).click();
+  await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
+  await expect(primary).toBeEnabled();
+  await primary.click();
+  const confirm = page.getByRole("region", { name: "주문 확인" });
+  await expect(confirm).toContainText("합성 양파 · 1봉");
+  await confirm.getByRole("button", { name: "주문 접수" }).click();
+  await expect(page.getByText("합성 접수 실패", { exact: true })).toBeVisible();
+  await expect(confirm).toContainText("합성 양파 · 1봉");
+  await confirm.getByRole("button", { name: "주문 접수" }).click();
+  await expect(page.getByRole("heading", { name: "주문 내역", exact: true })).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+  expect(placed).toHaveLength(1);
+});
+
+// F3·U4·U5 (관제탑 11/30): 하단 고정 바, 접힌 배송일 달력, 이미 주문된 품목 구분 — PC 1440·390
+for (const width of [1440, 390]) test(`F3·U4·U5 하단 고정 바·배송일 한 줄·이미 주문된 품목 (${width}px)`, async ({ page }) => {
+  const { placed } = await setup(page, "2026-11-25T22:29:00", [], true);
+  await page.setViewportSize({ width, height: 800 });
+  // U4: 달력은 접혀 있고 한 줄 "11/26(목) [변경]"
+  await expect(page.getByTestId("delivery-date")).toHaveText("11/26(목)");
+  await expect(page.locator("[data-day]")).toHaveCount(0);
+  await page.getByRole("button", { name: "배송일 변경" }).click();
+  await expect(page.locator('[data-day="2026-11-28"]')).toBeVisible();
+  await page.getByRole("button", { name: "배송일 변경" }).click();
+  await expect(page.locator("[data-day]")).toHaveCount(0);
+  // U5: 이미 주문된 2품목이 위에, 새로 담는 품목은 따로
+  const existing = page.getByTestId("open-order-lines");
+  await expect(existing).toContainText("이미 주문된 2품목");
+  await expect(existing).toContainText("합성 대파 · 3봉");
+  if (width === 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
+  await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
+  await expect(page.getByText("새로 담는 품목", { exact: true })).toBeVisible();
+  // F3: 하단 고정 바의 합계·장바구니와 화면 크기별 단일 주문 행동
+  const cartSummary = width === 1440
+    ? page.getByRole("complementary", { name: "장바구니" })
+    : page.getByRole("region", { name: "주문 요약" });
+  await expect(cartSummary).toContainText(width === 1440 ? "확정된 품목 합계" : "1품목 · 합계");
+  await expect(cartSummary).toBeInViewport();
+  if (width === 1440) expect((await cartSummary.boundingBox())!.width).toBeGreaterThanOrEqual(320);
+  await expect(page.getByLabel("합성 양파 장바구니 수량", { exact: true })).toHaveText("1");
+  const remove = page.getByRole("button", { name: "합성 양파 장바구니에서 빼기", exact: true });
+  expect((await remove.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.getByRole("button", { name: "합성 양파 장바구니 수량 더하기" }).click();
+  await expect(page.getByTestId("cart-line-amount")).toHaveText("2,200원 × 2 = 4,400원");
+  await page.getByRole("button", { name: "합성 양파 장바구니 수량 덜기" }).click();
+  await remove.click();
+  await expect(cartSummary).toContainText(width === 1440 ? "품목을 담아 주세요." : "0품목");
+  const orderAction = width === 1440
+    ? page.getByRole("button", { name: "후결제로 주문 신청", exact: true })
+    : cartSummary.getByRole("button", { name: "주문하기" });
+  await expect(orderAction).toBeDisabled();
+  await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
+  await orderAction.click();
+  await expect(page.getByRole("heading", { name: "주문 내역", exact: true })).toBeVisible();
+  expect(placed).toHaveLength(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });

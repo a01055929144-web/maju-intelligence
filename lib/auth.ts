@@ -12,12 +12,15 @@ import { staffSessionObservationRepository } from "./store/07-session-observatio
 import type { StaffDuty } from "@/domains/organization/staff-access";
 import { accountLoginV2Enabled } from "./account-login-feature";
 import { rolePermissionsAllowCapability, type RoleGroupKey, type RolePermissionKey } from "../domains/organization/role-settings";
+import { resolveDisplayName } from "./display-name";
+import { claimLegacyCustomerSessionUpgrade } from "./store/07-account-login";
 
 export type AdminSession = {
   email: string;
   role: "super_admin" | "operator";
   appRole: Extract<AppUserRole, "maju_super_admin" | "maju_operator">;
   name: string;
+  loginId?: string;
   mustChangePassword?: boolean;
   sessionVersion?: number;
   userId?: string;
@@ -31,6 +34,7 @@ export type CustomerSession = {
   email: string;
   role: "owner" | "member";
   name: string;
+  loginId?: string;
   userId?: string;
   mustChangePassword?: boolean;
   sessionVersion?: number;
@@ -61,6 +65,8 @@ export type CustomerSession = {
   // 호차/실물 차량은 화면 표시용입니다. 거래처 권한 판정은 기존 담당자·권역 기준을 유지합니다.
   routeUnitName?: string;
   vehicleDisplayName?: string;
+  // 차량 마스터의 차량 이름(번호판 없이). 거래처 "배송차" 칸이 이 이름으로 저장돼 배송 완료 매칭에 씁니다.
+  vehicleName?: string;
 };
 
 export type StoreSession = {
@@ -257,18 +263,23 @@ export async function getAdminSession(options: { allowPasswordChange?: boolean }
 
 export async function getCustomerSession(options: { allowPasswordChange?: boolean } = {}) {
   const cookieStore = await cookies();
-  const session = decodeSession<CustomerSession>(cookieStore.get(CUSTOMER_COOKIE_NAME)?.value);
-  if (!session?.userId) return session;
+  const decodedSession = decodeSession<CustomerSession>(cookieStore.get(CUSTOMER_COOKIE_NAME)?.value);
+  if (!decodedSession?.userId) return decodedSession;
+  let session: CustomerSession = decodedSession;
+  const userId = decodedSession.userId;
 
   try {
     if (accountLoginV2Enabled()) {
-      const state = await getAppUserAccountState(session.userId);
-      if (!state || state.status !== "active" || state.sessionVersion !== session.sessionVersion) return null;
+      const state = await getAppUserAccountState(userId);
+      if (!state || state.status !== "active") return null;
+      if (session.sessionVersion !== undefined && state.sessionVersion !== session.sessionVersion) return null;
+      if (session.sessionVersion === undefined && state.sessionVersion !== 1) return null;
       if (state.mustChangePassword && !options.allowPasswordChange) return null;
+      session = { ...session, mustChangePassword: state.mustChangePassword };
     }
-    const membership = await getActiveCustomerMembership({ companyId: session.companyId, userId: session.userId });
+    const membership = await getActiveCustomerMembership({ companyId: session.companyId, userId });
     if (!membership.active) return null;
-    const staffAccess = await getStaffAccessState({ companyId: session.companyId, userId: session.userId });
+    const staffAccess = await getStaffAccessState({ companyId: session.companyId, userId });
     if (!staffAccess.active) return null;
     const workspaceRole = normalizeWorkspaceRole(membership.role || session.workspaceRole);
     const role: CustomerSession["role"] = workspaceRole === "owner" ? "owner" : "member";
@@ -288,6 +299,7 @@ export async function getCustomerSession(options: { allowPasswordChange?: boolea
       operationalPhone: membership.userPhone || session.operationalPhone,
       routeUnitName: membership.routeUnitName,
       vehicleDisplayName: membership.vehicleDisplayName,
+      vehicleName: membership.vehicleName,
       role,
       workspaceRole
     };
@@ -445,9 +457,9 @@ export function getCustomerOperationalName(session: CustomerSession | null) {
   const candidates = [session.invitedEmployeeName, session.operationalDisplayName, session.assignedManagerName, session.name];
   for (const candidate of candidates) {
     const normalized = candidate?.trim();
-    if (normalized && !/^(개인 사용자|직원|모바일 직원|배송기사|모바일 담당자)$/.test(normalized)) return normalized;
+    if (normalized && !normalized.includes("@") && !/^(개인 사용자|직원|모바일 직원|배송기사|모바일 담당자)$/.test(normalized)) return normalized;
   }
-  return session.companyName?.trim() || "이름 미등록 직원";
+  return resolveDisplayName({ loginId: session.loginId });
 }
 
 export async function validateAdminCredentials(email: string, password: string): Promise<AdminSession | null> {
@@ -460,6 +472,7 @@ export async function validateAdminCredentials(email: string, password: string):
       return {
         appRole: account.role as AdminSession["appRole"],
         email: account.email || account.loginId,
+        loginId: account.loginId,
         mustChangePassword: account.mustChangePassword,
         name: account.name,
         role: account.role === "maju_super_admin" ? "super_admin" : "operator",
@@ -508,6 +521,7 @@ export async function validateCustomerCredentials(email: string, password: strin
       companyId: workspace.companyId,
       companyName: workspace.companyName,
       email: account.email || account.loginId,
+      loginId: account.loginId,
       mustChangePassword: account.mustChangePassword,
       name: account.name,
       role: workspaceRole === "owner" ? "owner" : "member",
@@ -594,7 +608,7 @@ export async function setCustomerSession(session: CustomerSession, options?: { r
       });
     }
     sessionToStore = {
-      ...session,
+      ...sessionToStore,
       appSessionId: session.appSessionId || randomBytes(16).toString("hex"),
       observationDeviceHash: createHash("sha256").update(`${deviceId}.${getSecret()}`).digest("hex")
     };
@@ -606,6 +620,15 @@ export async function setCustomerSession(session: CustomerSession, options?: { r
     path: "/",
     maxAge: options?.remember ? 60 * 60 * 24 * 400 : 60 * 60 * 8
   });
+}
+
+export async function upgradeLegacyCustomerSession(session: CustomerSession): Promise<CustomerSession> {
+  if (!accountLoginV2Enabled() || !session.userId || session.sessionVersion !== undefined) return session;
+  const sessionVersion = await claimLegacyCustomerSessionUpgrade(session.userId);
+  if (!sessionVersion) return session;
+  const upgraded = { ...session, sessionVersion };
+  await setCustomerSession(upgraded);
+  return upgraded;
 }
 
 export async function setStoreSession(authUserId: string) {

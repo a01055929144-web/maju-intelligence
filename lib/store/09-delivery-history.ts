@@ -1,6 +1,8 @@
 import { kstDateKey } from "../../domains/shared/kst-date";
 import type { CustomerMapSummaryItem, CustomerMasterItem, DeliveryCompletionEvent, DeliveryHistoryDay, DeliveryHistoryDriverGroup, DeliveryHistoryFollowUpStatus } from "../store";
 import { getCustomerMapSummaries, getCustomerMaster, getRouteOrderConfirmationMap } from "../store";
+import { markNeedsCheck } from "../../domains/delivery/stop-order-completion";
+import { deliveryLocationNeedsReview } from "../../domains/field/geofence";
 import { isProductionStoreConfigured, supabaseRequest } from "./00-core";
 
 const toKstDateKey = (iso: string): string => kstDateKey(iso);
@@ -57,7 +59,9 @@ export async function getDeliveryCompletionEvents(
       return true;
     });
 
-    return filtered.map((row, index) => {
+    // 같은 날 주문이 있는 거래처는 주문이 배송 완료일 때만 완료(지도 체크와 주문 상태를 맞춘다). 조회 실패 시 메모 기준 그대로.
+    const ordersByCustomer = await readOrderStatusesByCustomer(companyId, options.date || toKstDateKey(new Date().toISOString()), Array.from(new Set(filtered.map((row) => row.customer_id))));
+    return markNeedsCheck(filtered.map((row, index) => {
       const stop = stopByCustomerId.get(row.customer_id);
       return {
         actualOrder: index + 1,
@@ -71,13 +75,28 @@ export async function getDeliveryCompletionEvents(
         plannedOrder: stop?.order && stop.order < 10000 ? stop.order : undefined,
         statusLabel: extractDeliveryStatus(row.memo)
       };
-    });
+    }), ordersByCustomer);
   } catch {
     return [];
   }
 }
 
+async function readOrderStatusesByCustomer(companyId: string, deliveryDate: string, customerIds: string[]) {
+  const byCustomer = new Map<string, Array<{ status: string }>>();
+  if (!customerIds.length) return byCustomer;
+  try {
+    const orders = await supabaseRequest<Array<{ customer_id: string; status: string }>>(
+      `store_orders?select=customer_id,status&company_id=eq.${encodeURIComponent(companyId)}&delivery_date=eq.${encodeURIComponent(deliveryDate)}&customer_id=in.(${customerIds.join(",")})&limit=1000`
+    );
+    for (const order of orders) byCustomer.set(order.customer_id, [...(byCustomer.get(order.customer_id) || []), { status: order.status }]);
+  } catch {
+    // 주문 조회 실패는 기존처럼 메모 기준으로 둔다.
+  }
+  return byCustomer;
+}
+
 function summarizeDeliveryMemo(memo: string) {
+  if (deliveryLocationNeedsReview(memo)) return "위치 확인 필요";
   return memo
     .split(/\r?\n/)
     .map((line) => line.trim())

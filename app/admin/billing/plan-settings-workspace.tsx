@@ -3,6 +3,7 @@ import { MoneyInput } from "@/components/money-input";
 
 import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 type PlanDraft = {
   code: string;
@@ -67,7 +68,7 @@ export function AdminPlanSettingsWorkspace() {
             <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4" key={plan.id}>
               <div className="mb-3 flex items-center justify-between gap-3">
                 <p className="font-black text-slate-900">요금제 {index + 1}</p>
-                <button aria-label={`요금제 ${index + 1} 삭제`} className="grid h-9 w-9 place-items-center rounded-md border border-slate-200 bg-white text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40" disabled={plans.length === 1} onClick={() => setPlans((current) => current.filter((_, planIndex) => planIndex !== index))} type="button"><Trash2 className="h-4 w-4" /></button>
+                <Button aria-label={`요금제 ${index + 1} 삭제`} className="grid w-9 place-items-center text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40" variant="outline" disabled={plans.length === 1} onClick={() => setPlans((current) => current.filter((_, planIndex) => planIndex !== index))} type="button"><Trash2 className="h-4 w-4" /></Button>
               </div>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 <PlanInput label="요금제 코드" onChange={(value) => updatePlan(index, "code", value)} placeholder="예: 대표 승인 코드" value={plan.code} />

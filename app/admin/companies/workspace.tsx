@@ -1,5 +1,6 @@
 "use client";
 
+import { CardButton } from "@/components/ui/card-button";
 import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Building2, Check, CheckCircle2, ClipboardList, Copy, Eye, EyeOff, FileSpreadsheet, KeyRound, LayoutDashboard, MapPin, Plus, ReceiptText, RefreshCw, Save, Send, Smartphone, Trash2, UploadCloud, UserPlus, Users } from "lucide-react";
@@ -8,15 +9,16 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { SearchInput } from "@/components/ui/search-input";
 import { EmptyState } from "@/components/ui/state";
-import { SortableTh } from "@/components/sortable-th";
 import { formatNumber } from "@/domains/shared/money";
 import { formatPhoneNumber } from "@/lib/phone";
 import { copyText } from "@/lib/copy-text";
 import { CompanyKindPanel } from "./company-kind-panel";
 import { DistributorIndustryManager } from "./distributor-industry-manager";
 import type { CompanyKind, DirectStaffAccountResult, ManagedCompanyAccount, ManagedCompanyAccountInput, StaffInvitation, UploadHistoryItem } from "@/lib/store";
-import { useTableSort } from "@/lib/use-table-sort";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
+import { Chip } from "@/components/ui/chip";
+import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 type Props = {
   defaultCompanyId: string;
@@ -489,10 +491,10 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
               </div>
             </div>
             {selectedCompany ? (
-              <button className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-amber-900 px-4 text-sm font-black text-white hover:bg-amber-950" onClick={() => void copyCompanyId(selectedCompany.id)} type="button">
+              <Button className="shrink-0" onClick={() => void copyCompanyId(selectedCompany.id)} type="button">
                 {copiedCompanyId === selectedCompany.id ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 {copiedCompanyId === selectedCompany.id ? "회사 ID를 복사했습니다" : `${selectedCompany.name} ID 복사`}
-              </button>
+              </Button>
             ) : null}
           </div>
         </section>
@@ -584,7 +586,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
             </Button>
           </div>
           <div aria-label="회사 구분" className="mt-3 flex flex-wrap gap-1.5" role="group">
-            {([["all", "모든 구분"], ["customer", "고객사"], ["pilot", "파일럿"], ["internal", "본사"]] as const).map(([id, label]) => <button aria-pressed={kindFilter === id} className={`min-h-[36px] rounded-full border px-3 text-xs font-black ${kindFilter === id ? "border-primary bg-primary text-white" : "border-slate-200 bg-white text-slate-600"}`} key={id} onClick={() => { setKindFilter(id); setCompanyPage(1); }} type="button">{label} {id === "all" ? companies.length : companies.filter((c) => c.companyKind === id).length}</button>)}
+            {([["all", "모든 구분"], ["customer", "고객사"], ["pilot", "파일럿"], ["internal", "본사"]] as const).map(([id, label]) => <Chip aria-pressed={kindFilter === id} selected={kindFilter === id} key={id} onClick={() => { setKindFilter(id); setCompanyPage(1); }} type="button">{label} {id === "all" ? companies.length : companies.filter((c) => c.companyKind === id).length}</Chip>)}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <CompanyFilterButton active={companyFilter === "all"} count={companies.length} label="전체" onClick={() => { setCompanyFilter("all"); setCompanyPage(1); }} />
@@ -613,25 +615,25 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
             <span className="rounded-full bg-white px-2 py-1 text-xs font-black text-muted-foreground">
               {formatNumber(companyPageStart)}-{formatNumber(companyPageEnd)} / {formatNumber(filteredCompanies.length)}곳
             </span>
-            <button
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            <Button
+              className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
               disabled={currentCompanyPage <= 1}
               onClick={() => setCompanyPage((page) => Math.max(1, page - 1))}
               type="button"
             >
               이전
-            </button>
+            </Button>
             <span className="text-xs font-black text-muted-foreground">
               {formatNumber(currentCompanyPage)} / {formatNumber(companyTotalPages)}
             </span>
-            <button
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            <Button
+              className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
               disabled={currentCompanyPage >= companyTotalPages}
               onClick={() => setCompanyPage((page) => Math.min(companyTotalPages, page + 1))}
               type="button"
             >
               다음
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -640,10 +642,8 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
             <div key={company.id}>
             {company.companyKind === "internal" && index === 0 ? <p className="mb-1 text-xs font-black text-slate-500">본사</p> : null}
             {company.companyKind !== "internal" && pagedCompanies[index - 1]?.companyKind === "internal" ? <p className="mb-1 mt-3 text-xs font-black text-slate-500">고객사·파일럿</p> : null}
-            <button
-              className={`w-full rounded-lg border p-4 text-left transition ${
-                selectedId === company.id ? "border-primary bg-primary/5" : "border-slate-200 bg-white hover:bg-slate-50"
-              }`}
+            <CardButton
+              aria-pressed={selectedId === company.id} className="p-4"
               type="button"
               onClick={() => selectCompany(company)}
             >
@@ -692,7 +692,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
               <div className="mt-3">
                 <ReadinessMeter readiness={getCompanyReadiness(company)} compact />
               </div>
-            </button>
+            </CardButton>
             </div>
           ))}
           {!filteredCompanies.length ? (
@@ -846,7 +846,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
                     <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-white px-3 py-2">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-black text-muted-foreground">로그인 이메일</p>
+                        <p className="text-xs font-black text-muted-foreground">로그인 이메일</p>
                         <p className="truncate font-mono text-sm font-bold text-slate-900">{directResult.email}</p>
                       </div>
                       <Button type="button" variant="outline" onClick={() => copyDirectResultField("email", directResult.email)}>
@@ -855,7 +855,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
                     </div>
                     <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-white px-3 py-2">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-black text-muted-foreground">임시 비밀번호</p>
+                        <p className="text-xs font-black text-muted-foreground">임시 비밀번호</p>
                         <p className="truncate font-mono text-sm font-bold text-slate-900">{directResult.temporaryPassword}</p>
                       </div>
                       <Button type="button" variant="outline" onClick={() => copyDirectResultField("password", directResult.temporaryPassword)}>
@@ -929,12 +929,12 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
                           {getInvitationStatusLabel(invitation.status)}
                         </Badge>
                       </div>
-                      <div className="mt-3 rounded-md bg-slate-50 px-2 py-2 font-mono text-[11px] font-bold text-slate-600">
+                      <div className="mt-3 rounded-md bg-slate-50 px-2 py-2 font-mono text-xs font-bold text-slate-600">
                         {invitation.inviteUrl}
                       </div>
                       <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
                         <label className="block space-y-1.5">
-                          <span className="text-[11px] font-black text-muted-foreground">직원 업무 구분</span>
+                          <span className="text-xs font-black text-muted-foreground">직원 업무 구분</span>
                           <select
                             className="h-9 w-full rounded-md border border-input bg-white px-2 text-xs font-bold outline-none focus:ring-2 focus:ring-ring"
                             disabled={updatingStaffId === invitation.id}
@@ -1260,7 +1260,7 @@ function AdminSummaryCard({ helper, icon: Icon, label, value }: { helper: string
 function AdminQueueMetric({ label, tone = "default", value }: { label: string; tone?: "default" | "warning"; value: string }) {
   return (
     <div className={`min-w-24 rounded-lg border px-3 py-2 ${tone === "warning" ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-slate-50"}`}>
-      <p className={`text-[11px] font-black ${tone === "warning" ? "text-amber-700" : "text-slate-500"}`}>{label}</p>
+      <p className={`text-xs font-black ${tone === "warning" ? "text-amber-700" : "text-slate-500"}`}>{label}</p>
       <p className={`mt-1 text-sm font-black ${tone === "warning" ? "text-amber-950" : "text-slate-950"}`}>{value}</p>
     </div>
   );
@@ -1300,7 +1300,7 @@ function CompanyFilterButton({
 
 function ListStatusBadge({ label, ok }: { label: string; ok: boolean }) {
   return (
-    <span className={`rounded-md px-2 py-1 text-[11px] font-black ${ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+    <span className={`rounded-md px-2 py-1 text-xs font-black ${ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
       {label} {ok ? "완료" : "필요"}
     </span>
   );
@@ -1452,7 +1452,7 @@ function CompanyDiagnosticPanel({ diagnostic, error, loading, onRun }: {
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-[11px] font-semibold text-muted-foreground">
+            <p className="mt-3 text-xs font-semibold text-muted-foreground">
               {new Date(diagnostic.checkedAt).toLocaleString("ko-KR")} · {formatNumber(diagnostic.latencyMs)}ms · {diagnostic.source === "supabase" ? "실서버 원장" : "원장 미연결"}
             </p>
           </div>
@@ -1474,77 +1474,16 @@ function DiagnosticMetric({ label, value }: { label: string; value: string }) {
 // 2026-09-01 피드백: "서비스 내에 모든 표헤더들은 클릭하면 오름차순/내림차순으로 정렬되도록 만들어" —
 // 정렬 상태(useState)를 이 표에만 두려고 별도 컴포넌트로 뽑았습니다.
 function RecentCompanyUploadsTable({ uploads }: { readonly uploads: UploadHistoryItem[] }) {
-  type UploadSortKey = "createdAt" | "duplicateCount" | "filename" | "qualityScore" | "rows" | "status";
-  const { sortDirection, sortKey, sortedRows, toggleSort } = useTableSort<UploadHistoryItem, UploadSortKey>(uploads, {
-    createdAt: (a, b) => a.createdAt.localeCompare(b.createdAt),
-    duplicateCount: (a, b) => a.duplicateCount - b.duplicateCount,
-    filename: (a, b) => a.filename.localeCompare(b.filename, "ko"),
-    qualityScore: (a, b) => a.qualityScore - b.qualityScore,
-    rows: (a, b) => a.rows - b.rows,
-    status: (a, b) => a.status.localeCompare(b.status)
-  });
-
-  return (
-    <div className="w-full min-w-0 max-w-full overflow-x-auto">
-      <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
-        <thead>
-          <tr className="text-left text-xs font-black text-slate-500">
-            <SortableTh active={sortKey === "filename"} className="border-b border-slate-100 px-4 py-3" direction={sortDirection} label="파일명" onClick={() => toggleSort("filename")} />
-            <th className="border-b border-slate-100 px-4 py-3">올린 사람</th>
-            <SortableTh active={sortKey === "status"} className="border-b border-slate-100 px-4 py-3" direction={sortDirection} label="상태" onClick={() => toggleSort("status")} />
-            <SortableTh
-              active={sortKey === "rows"}
-              className="border-b border-slate-100 px-4 py-3 text-right"
-              direction={sortDirection}
-              label="처리 행"
-              onClick={() => toggleSort("rows")}
-            />
-            <SortableTh
-              active={sortKey === "qualityScore"}
-              className="border-b border-slate-100 px-4 py-3 text-right"
-              direction={sortDirection}
-              label="품질"
-              onClick={() => toggleSort("qualityScore")}
-            />
-            <SortableTh
-              active={sortKey === "duplicateCount"}
-              className="border-b border-slate-100 px-4 py-3 text-right"
-              direction={sortDirection}
-              label="중복"
-              onClick={() => toggleSort("duplicateCount")}
-            />
-            <SortableTh active={sortKey === "createdAt"} className="border-b border-slate-100 px-4 py-3" direction={sortDirection} label="업로드 시점" onClick={() => toggleSort("createdAt")} />
-          </tr>
-        </thead>
-        <tbody>
-          {sortedRows.map((upload) => (
-            <tr key={upload.id} className="font-bold text-slate-800">
-              <td className="border-b border-slate-100 px-4 py-3">{upload.filename}</td>
-              <td className="border-b border-slate-100 px-4 py-3">
-                <span className={`rounded-md px-2 py-1 text-xs font-black ${upload.uploadSource === "admin" ? "bg-indigo-100 text-indigo-800" : "bg-sky-100 text-sky-800"}`}>
-                  {upload.uploadSource === "admin" ? upload.actorName || "MAJU 관리자" : "고객사 직접"}
-                </span>
-              </td>
-              <td className="border-b border-slate-100 px-4 py-3">
-                <span className={`rounded-md px-2 py-1 text-xs font-black ${upload.status === "completed" ? "bg-emerald-100 text-emerald-800" : upload.status === "failed" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}`}>
-                  {upload.status === "completed" ? "완료" : upload.status === "failed" ? "실패" : "진행중"}
-                </span>
-              </td>
-              <td className="border-b border-slate-100 px-4 py-3 text-right">{formatNumber(upload.rows)}</td>
-              <td className="border-b border-slate-100 px-4 py-3 text-right">{upload.qualityScore}%</td>
-              <td className="border-b border-slate-100 px-4 py-3 text-right">{formatNumber(upload.duplicateCount)}</td>
-              <td className="border-b border-slate-100 px-4 py-3 text-xs text-slate-500">{upload.createdAt}</td>
-            </tr>
-          ))}
-          {!uploads.length ? (
-            <tr>
-              <td className="px-4 py-6" colSpan={7}><EmptyState bare message="아직 업로드 이력이 없습니다." description="거래처 마스터 또는 매출 거래내역을 업로드하면 이곳에 표시됩니다." /></td>
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-    </div>
-  );
+  const columns: CommonTableColumn<UploadHistoryItem>[] = [
+    { key: "filename", label: "파일명", value: (upload) => upload.filename, sortable: true, searchable: true, render: (upload) => <span className="font-semibold text-slate-800">{upload.filename}</span> },
+    { key: "source", label: "올린 사람", value: (upload) => upload.uploadSource === "admin" ? upload.actorName || "MAJU 관리자" : "고객사 직접", render: (upload) => <StatusBadge tone="active">{upload.uploadSource === "admin" ? upload.actorName || "MAJU 관리자" : "고객사 직접"}</StatusBadge> },
+    { key: "status", label: "상태", value: (upload) => upload.status === "completed" ? "완료" : upload.status === "failed" ? "실패" : "진행중", sortable: true, render: (upload) => <StatusBadge tone={upload.status === "completed" ? "success" : upload.status === "failed" ? "danger" : "warning"}>{upload.status === "completed" ? "완료" : upload.status === "failed" ? "실패" : "진행중"}</StatusBadge> },
+    { key: "rows", label: "처리 행", value: (upload) => upload.rows, align: "right", sortable: true, render: (upload) => <span className="tabular-nums">{formatNumber(upload.rows)}</span> },
+    { key: "quality", label: "품질", value: (upload) => upload.qualityScore, align: "right", sortable: true, render: (upload) => `${upload.qualityScore}%` },
+    { key: "duplicates", label: "중복", value: (upload) => upload.duplicateCount, align: "right", sortable: true, render: (upload) => <span className="tabular-nums">{formatNumber(upload.duplicateCount)}</span> },
+    { key: "createdAt", label: "업로드 시점", value: (upload) => upload.createdAt, sortable: true, render: (upload) => <span className="text-xs text-slate-500">{upload.createdAt}</span> }
+  ];
+  return <CommonDataTable columns={columns} emptyMessage="아직 업로드 이력이 없습니다. 거래처 마스터 또는 매출 거래내역을 업로드하면 이곳에 표시됩니다." filename="업로드-이력.csv" rowKey={(upload) => upload.id} rows={uploads} selectable={false} settingsKey="admin-company-uploads" />;
 }
 
 function Field({
@@ -1575,7 +1514,7 @@ function Field({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
-      {help ? <span className="block text-[11px] font-medium leading-4 text-muted-foreground">{help}</span> : null}
+      {help ? <span className="block text-xs font-medium leading-4 text-muted-foreground">{help}</span> : null}
     </label>
   );
 }

@@ -6,14 +6,19 @@ import Link from "next/link";
 import { ChevronLeft, Store } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { storeNavigationGroups, storeViewFrom } from "@/lib/store-navigation";
-import { BottomNav } from "@/components/ui/mobile";
+import { BottomNav, MobileShell } from "@/components/ui/mobile";
+import { StoreLogoutButton } from "@/components/store-logout-button";
+import { LogoutAllLink } from "@/components/logout-all-link";
 
 /** 매장 공통 틀: PC 사이드바와, 허용된 회사의 휴대폰 상단·하단 탭. */
-export function StoreAppShell({ children, mobile, stores = [], selectedStore }: {
+export function StoreAppShell({ children, mobile, mobileShellV2 = false, signedIn = false, stores = [], selectedStore }: {
   children: ReactNode;
+  /** 매장 로그인 상태면 사이드바 맨 아래에 로그아웃(ST-1). */
+  signedIn?: boolean;
   stores?: Array<{ key: string; name: string; href: string }>;
   selectedStore?: string;
   mobile?: { storeName: string };
+  mobileShellV2?: boolean;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
@@ -68,18 +73,20 @@ export function StoreAppShell({ children, mobile, stores = [], selectedStore }: 
     <div className="maju-app-bg min-h-screen text-slate-950">
       <div className="flex min-h-screen flex-col lg:flex-row">
         <div className="max-sm:hidden lg:contents">
-          <AppSidebar active={active} brand="MAJU" context="매장" groups={[...storeGroup, ...groups]} homeHref={groups[0].items[0].href} storageScope="store" variant="customer" />
+          <AppSidebar active={active} brand="MAJU" context="매장" groups={[...storeGroup, ...groups]} homeHref={groups[0].items[0].href} storageScope="store" variant="customer"
+            renderFooter={signedIn ? (collapsed) => <div className={collapsed ? "flex shrink-0 justify-center" : "flex shrink-0 flex-col items-start gap-2"}><StoreLogoutButton compact={collapsed} sidebar />{collapsed ? null : <LogoutAllLink className="text-white/60 hover:text-white" to="/store" />}</div> : undefined} />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className={`flex min-w-0 flex-1 flex-col ${mobileShellV2 ? "sm:[&>div>header]:hidden" : ""}`}>
+          {mobile && mobileShellV2 ? <MobileShell backHref={active === "home" ? undefined : homeHref} bottom={<div className="sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>} title={<span className="block min-w-0"><span className="block truncate">{title}</span><span className="block truncate text-xs font-normal text-slate-600">{mobile.storeName}</span></span>}>
+            <div className="w-full pb-[calc(4.5rem+env(safe-area-inset-bottom))] max-sm:[&>main>header]:hidden max-sm:[&>main>nav]:hidden sm:pb-0">{children}</div>
+          </MobileShell> : <>
           {mobile && <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b border-slate-200 bg-white px-2 sm:hidden">
             {active !== "home" ? <Link aria-label="뒤로" className="grid h-11 w-11 place-items-center" href={homeHref}><ChevronLeft aria-hidden className="h-5 w-5" /></Link> : <span className="w-2" />}
             <div className="min-w-0"><h1 className="truncate text-lg font-bold">{title}</h1><p className="truncate text-xs text-slate-600">{mobile.storeName}</p></div>
           </header>}
-          <header className="sticky top-0 z-20 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur max-sm:hidden">
-            <div className="flex items-center px-4 py-3 xl:h-[72px] xl:py-0"><h1 className="text-xl font-bold">MAJU 매장</h1></div>
-          </header>
-          <div className={`w-full sm:px-4 sm:py-4 lg:px-6 lg:py-5 ${mobile ? "pb-20 sm:pb-4" : ""}`}>{children}</div>
+          <div className={`w-full ${mobile ? "pb-20 sm:pb-0" : ""}`}>{children}</div>
           {mobile && <div className="fixed inset-x-0 bottom-0 z-30 sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>}
+          </>}
         </div>
       </div>
     </div>

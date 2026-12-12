@@ -59,13 +59,44 @@ export function receiveStoreOrderWithSaleDocument(companyId: string, orderId: st
   );
 }
 
-type OrderSaleDocument = { source_id: string; source_key: string; customer_id: string; document_number: string; status: "draft" | "confirmed" };
+type OrderSaleDocumentReceipt = { status: "confirmed" | "disputed"; confirmedAt: string };
+type OrderSaleDocument = {
+  id: string;
+  source_id: string;
+  source_key: string;
+  customer_id: string;
+  document_number: string;
+  revision: number;
+  status: "draft" | "confirmed";
+  receipt?: OrderSaleDocumentReceipt;
+};
+
+type OrderSaleDocumentReceiptRow = {
+  document_id: string;
+  revision: number;
+  status: "confirmed" | "disputed";
+  confirmed_at: string;
+};
 
 export async function readOrderSaleDocuments(companyId: string, orderIds: string[]) {
   if (!orderIds.length) return new Map<string, OrderSaleDocument>();
   const rows = await supabaseRequest<OrderSaleDocument[]>(
     `business_documents?company_id=eq.${encodeURIComponent(companyId)}&document_type=eq.sale&source_type=eq.order&status=in.(draft,confirmed)` +
-    `&source_id=in.(${orderIds.map(encodeURIComponent).join(",")})&select=source_id,source_key,customer_id,document_number,status`,
+    `&source_id=in.(${orderIds.map(encodeURIComponent).join(",")})&select=id,source_id,source_key,customer_id,document_number,revision,status`,
   );
-  return new Map(rows.filter(row => row.source_key === `order:${row.source_id}`).map(row => [row.source_id, row]));
+  const linked = rows.filter(row => row.source_key === `order:${row.source_id}`);
+  if (!linked.length) return new Map<string, OrderSaleDocument>();
+  const receipts = await supabaseRequest<OrderSaleDocumentReceiptRow[]>(
+    `business_document_receipts?company_id=eq.${encodeURIComponent(companyId)}` +
+    `&document_id=in.(${linked.map(row => encodeURIComponent(row.id)).join(",")})` +
+    `&select=document_id,revision,status,confirmed_at`,
+  );
+  const currentReceipts = new Map(receipts.map(receipt => [`${receipt.document_id}:${receipt.revision}`, receipt]));
+  return new Map(linked.map(row => {
+    const receipt = row.status === "confirmed" ? currentReceipts.get(`${row.id}:${row.revision}`) : undefined;
+    return [row.source_id, receipt ? {
+      ...row,
+      receipt: { status: receipt.status, confirmedAt: receipt.confirmed_at },
+    } : row];
+  }));
 }

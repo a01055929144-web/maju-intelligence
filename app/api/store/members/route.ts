@@ -68,7 +68,8 @@ export async function DELETE(request: NextRequest) {
   try {
     if (!sameOrigin(request)) return NextResponse.json({ message: "같은 화면에서 다시 시도해 주세요." }, { status: 403 });
     const body = await request.json() as Record<string, unknown>;
-    if (!uuid.test(String(body.companyId)) || !uuid.test(String(body.storeAccountId)) || !uuid.test(String(body.targetMemberId)))
+    if (!uuid.test(String(body.companyId)) || !uuid.test(String(body.storeAccountId)) ||
+      !(uuid.test(String(body.targetMemberId)) || /^account:[0-9a-f-]{36}$/i.test(String(body.targetMemberId))))
       return NextResponse.json({ message: "구성원 정보를 확인해 주세요." }, { status: 400 });
     if (!isStoreMemberCompanyAllowlisted(String(body.companyId))) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 });
     const member = await getStoreMemberContext({ companyId: String(body.companyId), storeAccountId: String(body.storeAccountId) });
@@ -76,7 +77,12 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "구성원을 내보낼 권한이 없습니다." }, { status: 403 });
     if (isFeatureEnabled("STORE_PROFILE_INVITATIONS", member.companyId)) {
       if (member.role !== "owner") return NextResponse.json({ message: "점주만 구성원을 내보낼 수 있습니다." }, { status: 403 });
-      await removeStoreProfileMember({ authUserId: member.authUserId, companyId: member.companyId,
+      if (String(body.targetMemberId).startsWith("account:")) {
+        const accountMemberId = String(body.targetMemberId).slice(8);
+        if (!uuid.test(accountMemberId)) return NextResponse.json({ message: "구성원 정보를 확인해 주세요." }, { status: 400 });
+        await removeStoreMember({ actorMemberId: member.memberId, companyId: member.companyId,
+          storeAccountId: member.storeAccountId, targetMemberId: accountMemberId });
+      } else await removeStoreProfileMember({ authUserId: member.authUserId, companyId: member.companyId,
         storeAccountId: member.storeAccountId, targetMemberId: String(body.targetMemberId) });
     } else await removeStoreMember({ actorMemberId: member.memberId, companyId: member.companyId,
       storeAccountId: member.storeAccountId, targetMemberId: String(body.targetMemberId) });

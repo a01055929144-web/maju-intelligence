@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { DocumentDraft, DocumentKind } from "@/domains/pricing/document";
 import { DOCUMENT_PRESETS, type DocumentPreset } from "@/domains/pricing/document-presets";
+import { Chip } from "@/components/ui/chip";
 
 /**
  * 11/4: 새 문서 시작 화면(시안 Start) — 빈 문서 · 우리 문서 복사 · MAJU 추천 중 하나를 고릅니다.
@@ -31,16 +32,16 @@ export function PricingStartGallery({ kind, loadDocuments, manager, onBlank, onC
 
   const label = current === "sheet" ? "단가표" : "견적서";
   const copies = (documents || []).slice(0, 6);
-  const card = "flex min-h-24 flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-teal-500 hover:shadow-sm";
+  const card = "flex min-h-24 flex-col items-start gap-1 rounded-lg border border-slate-200 bg-white p-3 text-left hover:border-teal-500 hover:shadow-sm";
 
   return (
     <div aria-label="새 문서 시작" aria-modal="true" className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-slate-900/40 p-3 sm:p-8" role="dialog">
-      <div className="w-full max-w-4xl space-y-5 rounded-2xl bg-slate-50 p-4 shadow-xl sm:p-6">
+      <div className="w-full max-w-4xl space-y-5 rounded-lg bg-slate-50 p-4 shadow-xl sm:p-6">
         <header className="flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-lg font-black">새 {label} 만들기</h2>
           <span className="inline-flex overflow-hidden rounded-md border border-slate-300" role="group" aria-label="문서 종류">
             {(manager ? (["sheet", "quote"] as const) : (["quote"] as const)).map((value) => (
-              <button aria-pressed={current === value} className={`h-9 px-3 text-sm font-bold ${current === value ? "bg-teal-700 text-white" : "bg-white text-slate-700"}`} key={value} onClick={() => setCurrent(value)} type="button">{value === "sheet" ? "단가표" : "견적서"}</button>
+              <Chip aria-pressed={current === value} selected={current === value} key={value} onClick={() => setCurrent(value)} type="button">{value === "sheet" ? "단가표" : "견적서"}</Chip>
             ))}
           </span>
           <button className="maju-button-secondary h-9 px-3" onClick={onClose} type="button">닫기</button>

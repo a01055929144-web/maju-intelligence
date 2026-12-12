@@ -1,5 +1,7 @@
 "use client";
 
+import { TabButton } from "@/components/ui/tab-button";
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { RegionPicker } from "@/components/region-picker";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -8,6 +10,8 @@ import { formatPhoneNumber } from "@/lib/phone";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Lock, MapPin, Plus, Trash2 } from "lucide-react";
 import { INVITE_CODE_EXPIRY_DAYS, formatInviteCode, inviteCodeStatus } from "@/domains/store/invite-code";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import {
   type CompanyProfileField,
   type CompanyProfileSection,
@@ -206,7 +210,7 @@ export function CompanyProfileForm({ companyId, initialTab = "basic", orderConte
   const editable = data.canEdit;
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white" id="company-profile">
+    <section className="rounded-lg border border-slate-200 bg-white" id="company-profile">
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
         <div className="min-w-0 flex-1">
           <p className="text-base font-black text-slate-950">회사 정보</p>
@@ -216,12 +220,12 @@ export function CompanyProfileForm({ companyId, initialTab = "basic", orderConte
           </p>
         </div>
         <div className="w-44">
-          <p className="text-[11px] font-bold text-slate-600">입력 {progress.filled}/{progress.total} · 채울수록 리드가 정확해집니다</p>
+          <p className="text-xs font-bold text-slate-600">입력 {progress.filled}/{progress.total} · 채울수록 리드가 정확해집니다</p>
           <div className="mt-1 h-1.5 rounded-full bg-slate-100"><div className="h-1.5 rounded-full bg-teal-600" style={{ width: `${Math.round((progress.filled / progress.total) * 100)}%` }} /></div>
         </div>
         {editable ? (
           <div className="flex items-center gap-2">
-            {dirty ? <span className="text-[11px] font-bold text-amber-700">저장 안 됨</span> : null}
+            {dirty ? <span className="text-xs font-bold text-amber-700">저장 안 됨</span> : null}
             <button className="maju-button-primary h-9 px-4 text-xs" disabled={saving} onClick={() => void save()} type="button">{saving ? "저장 중" : "저장"}</button>
           </div>
         ) : null}
@@ -229,16 +233,15 @@ export function CompanyProfileForm({ companyId, initialTab = "basic", orderConte
 
       <div className="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 pt-2" role="tablist">
         {sections.map((section) => (
-          <button
-            aria-selected={section.id === current?.id}
-            className={`h-9 shrink-0 rounded-t-md px-3 text-xs font-black ${section.id === current?.id ? "border-b-2 border-teal-700 text-teal-800" : "text-slate-500 hover:text-slate-800"}`}
+          <TabButton
+            selected={section.id === current?.id}
             key={section.id}
             onClick={() => setTab(section.id)}
             role="tab"
             type="button"
           >
             {section.title}
-          </button>
+          </TabButton>
         ))}
       </div>
 
@@ -247,7 +250,7 @@ export function CompanyProfileForm({ companyId, initialTab = "basic", orderConte
       {current ? (
         <div className="grid min-w-0 gap-3 p-4 md:grid-cols-2 [&>*]:min-w-0">
           {current.description ? <p className="text-xs font-semibold text-slate-500 md:col-span-2">{current.description}</p> : null}
-          {current.id === "basic" ? <label className="text-[11px] font-black text-slate-600">사업자등록번호<input aria-label="사업자등록번호" className="mt-1 block h-9 w-full rounded-md border border-slate-200 px-3 text-xs font-semibold disabled:bg-slate-50 disabled:text-slate-600" disabled={!editable || !data.canEditLocked} inputMode="numeric" maxLength={12} onChange={(event) => setBusinessNumber(event.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="000-00-00000" value={businessNumber.length > 5 ? `${businessNumber.slice(0, 3)}-${businessNumber.slice(3, 5)}-${businessNumber.slice(5)}` : businessNumber.length > 3 ? `${businessNumber.slice(0, 3)}-${businessNumber.slice(3)}` : businessNumber} />{!data.canEditLocked ? <span className="block text-slate-500">대표만 수정할 수 있습니다.</span> : null}</label> : null}
+          {current.id === "basic" ? <label className="text-xs font-black text-slate-600">사업자등록번호<input aria-label="사업자등록번호" className="mt-1 block h-9 w-full rounded-md border border-slate-200 px-3 text-xs font-semibold disabled:bg-slate-50 disabled:text-slate-600" disabled={!editable || !data.canEditLocked} inputMode="numeric" maxLength={12} onChange={(event) => setBusinessNumber(event.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="000-00-00000" value={businessNumber.length > 5 ? `${businessNumber.slice(0, 3)}-${businessNumber.slice(3, 5)}-${businessNumber.slice(5)}` : businessNumber.length > 3 ? `${businessNumber.slice(0, 3)}-${businessNumber.slice(3)}` : businessNumber} />{!data.canEditLocked ? <span className="block text-slate-500">대표만 수정할 수 있습니다.</span> : null}</label> : null}
           {current.id === "basic" && basics ? (
             <CompanyBasicsFields basics={basics} onChange={setBasics} readOnly={!editable} />
           ) : null}
@@ -296,14 +299,14 @@ function AddressSearchInput({ onPick, placeholder, readOnly, value }: { onPick: 
         <SearchInput aria-label={placeholder || "주소 검색"} className="flex-1" inputProps={{ disabled: readOnly, onKeyDown: (event) => { if (event.key === "Enter") { event.preventDefault(); void run(); } } }} onChange={(next) => { onPick(null, next); setResults([]); }} placeholder={placeholder} size="sm" value={value} />
         {!readOnly ? <button className="maju-button-secondary h-9 shrink-0 px-3 text-xs" disabled={busy} onClick={() => void run()} type="button"><MapPin className="h-3.5 w-3.5" />{busy ? "검색 중" : "주소 검색"}</button> : null}
       </div>
-      {message ? <p className="mt-1 text-[11px] font-semibold text-slate-500">{message}</p> : null}
+      {message ? <p className="mt-1 text-xs font-semibold text-slate-500">{message}</p> : null}
       {results.length ? (
         <div className="mt-1 divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200">
           {results.map((result, index) => (
-            <button className="block w-full px-3 py-2 text-left text-xs hover:bg-teal-50" key={`${result.address}-${index}`} onClick={() => { onPick(result, result.address); setResults([]); setMessage("선택했습니다. 저장을 눌러 주세요."); }} type="button">
+            <ListRowButton className="block rounded-none text-xs" key={`${result.address}-${index}`} onClick={() => { onPick(result, result.address); setResults([]); setMessage("선택했습니다. 저장을 눌러 주세요."); }} type="button">
               <span className="font-bold text-slate-900">{result.address}</span>
               {result.postalCode ? <span className="ml-1 text-slate-500">({result.postalCode})</span> : null}
-            </button>
+            </ListRowButton>
           ))}
         </div>
       ) : null}
@@ -315,18 +318,18 @@ function CompanyBasicsFields({ basics, onChange, readOnly }: { basics: CompanyBa
   return (
     <>
       <div>
-        <p className="text-[11px] font-black text-slate-600">회사명<span className="text-rose-600">*</span></p>
+        <p className="text-xs font-black text-slate-600">회사명<span className="text-rose-600">*</span></p>
         <input className="mt-1 h-9 w-full rounded-md border border-slate-200 px-3 text-xs font-semibold disabled:bg-slate-50" disabled={readOnly} onChange={(event) => onChange({ ...basics, name: event.target.value })} value={basics.name} />
       </div>
       <div>
-        <p className="text-[11px] font-black text-slate-600">출발지(창고) 주소</p>
+        <p className="text-xs font-black text-slate-600">출발지(창고) 주소</p>
         <AddressSearchInput
           onPick={(result, text) => onChange(result ? { ...basics, originAddress: result.address, originLat: result.latitude, originLng: result.longitude } : { ...basics, originAddress: text, originLat: undefined, originLng: undefined })}
           placeholder="도로명 주소로 검색"
           readOnly={readOnly}
           value={basics.originAddress}
         />
-        <p className="mt-1 text-[11px] font-medium text-slate-500">지도·배송 코스의 출발점입니다.</p>
+        <p className="mt-1 text-xs font-medium text-slate-500">지도·배송 코스의 출발점입니다.</p>
       </div>
     </>
   );
@@ -349,13 +352,13 @@ function FieldInput({
   const wide = ["textarea", "contacts", "checks", "checksOther", "tags"].includes(field.type);
   const inputClass = "mt-1 h-9 w-full rounded-md border border-slate-200 px-3 text-xs font-semibold disabled:bg-slate-50 disabled:text-slate-600";
   const label = (
-    <p className="flex items-center gap-1 text-[11px] font-black text-slate-600">
+    <p className="flex items-center gap-1 text-xs font-black text-slate-600">
       {field.label}
       {field.required ? <span className="text-rose-600">*</span> : null}
       {readOnly && field.locked && !canEditLocked ? <Lock aria-label="대표만 변경" className="h-3 w-3 text-slate-400" /> : null}
     </p>
   );
-  const hint = field.hint ? <p className="mt-1 text-[11px] font-medium text-slate-500">{field.hint}</p> : null;
+  const hint = field.hint ? <p className="mt-1 text-xs font-medium text-slate-500">{field.hint}</p> : null;
 
   let control: ReactNode = null;
   switch (field.type) {
@@ -378,7 +381,7 @@ function FieldInput({
             readOnly={readOnly}
             value={String(value ?? "")}
           />
-          {postcode ? <p className="mt-1 text-[11px] font-semibold text-slate-500">우편번호 {postcode}</p> : null}
+          {postcode ? <p className="mt-1 text-xs font-semibold text-slate-500">우편번호 {postcode}</p> : null}
         </>
       );
       break;
@@ -390,16 +393,16 @@ function FieldInput({
         <div className="mt-1 space-y-1.5">
           <div className="flex flex-wrap gap-1">
             {options.map((option) => (
-              <button
+              <Chip
                 aria-pressed={selected.includes(option)}
-                className={`h-8 rounded-full border px-3 text-xs font-bold ${selected.includes(option) ? "border-teal-700 bg-teal-50 text-teal-800" : "border-slate-200 text-slate-600"}`}
+                 selected={selected.includes(option)}
                 disabled={readOnly}
                 key={option}
                 onClick={() => onChange(selected.includes(option) ? selected.filter((item) => item !== option) : [...selected, option])}
                 type="button"
               >
                 {option}
-              </button>
+              </Chip>
             ))}
           </div>
           <input
@@ -427,15 +430,15 @@ function FieldInput({
       control = (
         <div className="mt-1 flex gap-1.5">
           {[true, false].map((option) => (
-            <button
-              className={`h-8 rounded-md border px-3 text-xs font-bold ${Boolean(value) === option ? "border-teal-700 bg-teal-50 text-teal-800" : "border-slate-200 text-slate-600"}`}
+            <Chip
+               selected={Boolean(value) === option}
               disabled={readOnly}
               key={String(option)}
               onClick={() => onChange(option)}
               type="button"
             >
               {option ? "가능" : "불가"}
-            </button>
+            </Chip>
           ))}
         </div>
       );
@@ -445,16 +448,16 @@ function FieldInput({
       control = (
         <div className="mt-1 flex flex-wrap gap-1">
           {[1, 2, 3, 4, 5, 6, 0].map((day) => (
-            <button
+            <Chip
               aria-pressed={days.includes(day)}
-              className={`h-8 w-9 rounded-md border text-xs font-bold ${days.includes(day) ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 text-slate-600"}`}
+              className="min-w-11 justify-center px-2" selected={days.includes(day)}
               disabled={readOnly}
               key={day}
               onClick={() => onChange(days.includes(day) ? days.filter((item) => item !== day) : [...days, day])}
               type="button"
             >
               {WEEKDAY_LABELS[day]}
-            </button>
+            </Chip>
           ))}
         </div>
       );
@@ -465,16 +468,16 @@ function FieldInput({
       control = (
         <div className="mt-1 flex flex-wrap gap-1">
           {(field.options || []).map((option) => (
-            <button
+            <Chip
               aria-pressed={selected.includes(option)}
-              className={`h-8 rounded-full border px-3 text-xs font-bold ${selected.includes(option) ? "border-teal-700 bg-teal-50 text-teal-800" : "border-slate-200 text-slate-600"}`}
+               selected={selected.includes(option)}
               disabled={readOnly}
               key={option}
               onClick={() => onChange(selected.includes(option) ? selected.filter((item) => item !== option) : [...selected, option])}
               type="button"
             >
               {option}
-            </button>
+            </Chip>
           ))}
         </div>
       );
@@ -501,11 +504,11 @@ function FieldInput({
               <input className="h-9 rounded-md border border-slate-200 px-2 text-xs" disabled={readOnly} onChange={(event) => update(index, { name: event.target.value })} placeholder="이름" value={row.name || ""} />
               <input className="h-9 rounded-md border border-slate-200 px-2 text-xs" disabled={readOnly} onChange={(event) => update(index, { phone: event.target.value })} placeholder="연락처" value={row.phone || ""} />
               <input className="h-9 rounded-md border border-slate-200 px-2 text-xs" disabled={readOnly} onChange={(event) => update(index, { hours: event.target.value })} placeholder="상담 시간" value={row.hours || ""} />
-              <button aria-label="담당자 삭제" className="grid h-9 w-9 place-items-center rounded-md border border-slate-200 text-slate-500" disabled={readOnly} onClick={() => onChange(rows.filter((_, i) => i !== index))} type="button"><Trash2 className="h-3.5 w-3.5" /></button>
+              <Button aria-label="담당자 삭제" className="grid w-9 place-items-center text-slate-500" variant="outline" disabled={readOnly} onClick={() => onChange(rows.filter((_, i) => i !== index))} type="button"><Trash2 className="h-3.5 w-3.5" /></Button>
             </div>
           ))}
           {!readOnly && rows.length < 5 ? (
-            <button className="inline-flex h-8 items-center gap-1 rounded-md border border-dashed border-slate-300 px-3 text-xs font-bold text-slate-600" onClick={() => onChange([...rows, { hours: "", name: "", phone: "" }])} type="button"><Plus className="h-3.5 w-3.5" />담당자 추가</button>
+            <Button className="text-xs" size="sm" variant="outline" onClick={() => onChange([...rows, { hours: "", name: "", phone: "" }])} type="button"><Plus className="h-3.5 w-3.5" />담당자 추가</Button>
           ) : null}
         </div>
       );
@@ -575,7 +578,7 @@ function StoreInviteCodes({ companyId }: { companyId?: string }) {
       <p className="text-xs font-black text-slate-800">매장 초대코드</p>
       <p className="text-xs font-semibold text-slate-500">매장이 MAJU에 가입한 뒤 이 코드를 입력하면 우리 회사와 연결됩니다. 첫 주문은 주문 확인에서 거래처를 확인합니다.</p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-[11px] font-black text-slate-600">만료
+        <label className="text-xs font-black text-slate-600">만료
           <select aria-label="초대코드 만료" className="mt-1 block h-9 rounded-md border border-slate-200 px-2 text-xs font-semibold" onChange={(event) => setDays(Number(event.target.value))} value={days}>
             {INVITE_CODE_EXPIRY_DAYS.map((d) => <option key={d} value={d}>{d === 365 ? "1년" : `${d}일`}</option>)}
           </select>
@@ -597,7 +600,7 @@ function StoreInviteCodes({ companyId }: { companyId?: string }) {
             <li className="flex flex-wrap items-center gap-2 py-2" key={code.id}>
               <span className="font-semibold text-slate-800">{code.createdAt.slice(0, 10)} 발급 · {code.expiresAt.slice(0, 10)}까지</span>
               <span className="text-slate-600">{INVITE_STATUS_LABEL[status]} · 연결 매장 {code.storeCount}곳</span>
-              {status === "active" ? <button className="ml-auto text-xs font-bold text-rose-700 underline" disabled={busy} onClick={() => void send({ action: "revoke", id: code.id })} type="button">회수</button> : null}
+              {status === "active" ? <Button className="ml-auto text-xs text-rose-700" size="inline" variant="link" disabled={busy} onClick={() => void send({ action: "revoke", id: code.id })} type="button">회수</Button> : null}
             </li>); })}
         </ul>
       ) : <EmptyState bare message="아직 발급한 초대코드가 없습니다." />}

@@ -86,7 +86,7 @@ import { classifyTemporaryPermitLead, resolveTemporaryLeadIngestStatus } from ".
 import { normalizeDoNotContactValue } from "../domains/lead/outreach-governance";
 import { computePermitLeadPeriod, resolvePermitLeadStatus, type PermitLeadActionType, type PermitLeadPeriod } from "../domains/lead/permit-lead-state";
 export { computePermitLeadPeriod, resolvePermitLeadStatus, type PermitLeadActionType, type PermitLeadPeriod } from "../domains/lead/permit-lead-state";
-import { getStoreAreaSqmFilterBounds, mergePendingInsertStoreArea, storeAreaWriteFields, type StoreAreaRange } from "../domains/lead/store-area";
+import { mergePendingInsertStoreArea, storeAreaWriteFields, type StoreAreaFilter } from "../domains/lead/store-area";
 import {
   LEAD_CONTACT_ACTION_TYPES,
   normalizeEmailInput,
@@ -95,6 +95,7 @@ import {
   type LeadContactFilterChannel
 } from "../domains/lead/contact-channels";
 import { displayLeadNextAction } from "../domains/lead/next-action";
+import { permitMapFilterParam } from "./store/05-permit-map-filters";
 export { classifyPermitLeadIndustry } from "../domains/lead/industry-classification";
 import {
   extractLeadAdministrativeArea,
@@ -233,7 +234,7 @@ export type ExcelMappingPreset = {
   erpName?: string;
   mapping: ColumnMapping;
   presetName: string;
-  uploadType: "customer-master" | "sales-analysis";
+  uploadType: "customer-master" | "sales-analysis" | "delivery-route";
   updatedAt?: string;
 };
 export type CompanySettings = {
@@ -257,6 +258,7 @@ export type CompanySettings = {
   workspaceType?: "personal" | "company";
   defaultQuoteMarginPercent?: number;
   defaultQuoteValidDays?: number;
+  fieldGeofenceRadiusM?: 300 | 500 | 1000;
 };
 export type CompanySettingsInput = {
   businessType?: string;
@@ -274,6 +276,7 @@ export type CompanySettingsInput = {
   telegramChatId?: string;
   defaultQuoteMarginPercent?: number;
   defaultQuoteValidDays?: number;
+  fieldGeofenceRadiusM?: 300 | 500 | 1000;
   section?: "company" | "messaging" | "quotes" | "telegram";
 };
 export type CustomerMasterItem = {
@@ -584,6 +587,7 @@ export type AppUserLoginCredential = {
 export type ManagedLoginAccount = Omit<AppUserLoginCredential, "passwordHash"> & {
   companyId?: string;
   companyName?: string;
+  hasPassword: boolean;
   workspaceRole?: string;
 };
 export type ManagedLoginAccountInput = {
@@ -742,6 +746,8 @@ export type DeliveryCompletionEvent = {
   deliveryVehicle?: string;
   id: string;
   memoSnippet?: string;
+  /** 그날 주문이 있는데 배송 완료가 아님: 사진·메모만 저장된 상태(지도에서 "확인 필요"). */
+  orderPending?: boolean;
   plannedOrder?: number;
   statusLabel?: string;
 };
@@ -1041,11 +1047,12 @@ export async function getAppUserLoginCredential(identifier: string): Promise<App
     `app_users?select=id,email,login_id,login_locked_until,name,password_hash,role,status,session_version,must_change_password&or=(login_id.eq.${encodeURIComponent(normalized)},email.eq.${encodeURIComponent(normalized)})&limit=1`
   ).catch(() => []);
   const row = rows[0];
-  if (!row?.login_id || !row.password_hash) return null;
+  if (!row?.password_hash) return null;
   return {
     email: row.email || "",
     id: row.id,
-    loginId: row.login_id,
+    // 전환 기간에는 아직 login_id를 발급받지 않은 기존 이메일 계정도 잠그지 않습니다.
+    loginId: row.login_id || row.email || normalized,
     loginLockedUntil: row.login_locked_until || undefined,
     mustChangePassword: Boolean(row.must_change_password),
     name: row.name,
@@ -1081,15 +1088,17 @@ export async function listManagedLoginAccounts(): Promise<ManagedLoginAccount[]>
     login_id: string | null;
     must_change_password: boolean | null;
     name: string;
+    password_hash: string | null;
     role: AppUserLoginCredential["role"];
     session_version: number | null;
     status: string | null;
     company_members: Array<{ company_id: string; role: string; companies: { name: string | null } | null }> | null;
-  }>>("app_users?select=id,email,login_id,name,role,status,session_version,must_change_password,company_members(company_id,role,companies(name))&login_id=not.is.null&order=name.asc");
+  }>>("app_users?select=id,email,login_id,name,password_hash,role,status,session_version,must_change_password,company_members(company_id,role,companies(name))&role=in.(maju_super_admin,maju_operator,customer_owner,customer_member)&status=eq.active&order=name.asc");
   return rows.map((row) => ({
     email: row.email || "",
     id: row.id,
     loginId: row.login_id || "",
+    hasPassword: Boolean(row.password_hash),
     mustChangePassword: Boolean(row.must_change_password),
     name: row.name,
     role: row.role,
@@ -1139,6 +1148,7 @@ export async function createManagedLoginAccount(input: ManagedLoginAccountInput)
       email: "",
       id: userId,
       loginId,
+      hasPassword: true,
       mustChangePassword: true,
       name: input.name.trim(),
       role: input.role,
@@ -2517,10 +2527,11 @@ export async function getCompanyStaffInvitations(companyId: string, options: { i
     )}&order=created_at.desc`
   ));
 
-  const invitations = rows.map(toStaffInvitation);
+  let invitations = rows.map(toStaffInvitation);
   // 실제 회사 가입 계정(company_members)은 살아 있지만 과거 정리 과정에서 초대 행이 없어진
   // 직원도 설정 화면에서 빠지지 않게 합칩니다. 배정 기준을 저장하면 updateStaffInvitation이
   // 정상 accepted 초대 행으로 복구하므로 라이브 위치와 담당자 연결도 다시 관리할 수 있습니다.
+  const membershipToday = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
   const activeMembers = await supabaseRequest<
     Array<{
       created_at?: string | null;
@@ -2529,10 +2540,18 @@ export async function getCompanyStaffInvitations(companyId: string, options: { i
       app_users: { name: string | null; phone: string | null; status: string | null } | null;
     }>
   >(
-    `company_members?select=user_id,role,created_at,app_users(name,phone,status)&company_id=eq.${encodeURIComponent(companyId)}&status=eq.active&order=created_at.desc`
-  ).catch(() => []);
+    `company_members?select=user_id,role,created_at,app_users(name,phone,status)&company_id=eq.${encodeURIComponent(companyId)}&status=eq.active&or=(membership_expires_at.is.null,membership_expires_at.gte.${membershipToday})&order=created_at.desc`
+  ).catch(() => null);
+  const activeMembersByUserId = new Map((activeMembers || []).map((member) => [member.user_id, member]));
+  if (activeMembers) {
+    invitations = invitations.filter((invitation) => invitation.status !== "accepted" || !invitation.acceptedBy || activeMembersByUserId.has(invitation.acceptedBy));
+    invitations.forEach((invitation) => {
+      const member = invitation.acceptedBy ? activeMembersByUserId.get(invitation.acceptedBy) : undefined;
+      if (member) invitation.employeeName = member.app_users?.name?.trim() || "이름 미등록 직원";
+    });
+  }
   const invitedUserIds = new Set(invitations.map((invitation) => invitation.acceptedBy).filter(Boolean));
-  activeMembers.forEach((member) => {
+  (activeMembers || []).forEach((member) => {
     if (!member.user_id || invitedUserIds.has(member.user_id) || member.app_users?.status === "inactive") return;
     invitations.push({
       acceptedBy: member.user_id,
@@ -2888,6 +2907,7 @@ export async function getActiveCustomerMembership(input: { companyId: string; us
   invitedEmployeeName?: string;
   routeUnitName?: string;
   vehicleDisplayName?: string;
+  vehicleName?: string;
   userPhone?: string;
   role?: StaffInvitation["role"] | "owner" | "member";
 }> {
@@ -2928,6 +2948,7 @@ export async function getActiveCustomerMembership(input: { companyId: string; us
     companyOwnerName: member.companies?.owner_name?.trim() || undefined,
     routeUnitName: routeUnitDisplay.routeUnitName,
     vehicleDisplayName: routeUnitDisplay.vehicleDisplayName,
+    vehicleName: routeUnitDisplay.vehicleName,
     userPhone: member.app_users?.phone?.trim() || undefined,
     role: member.role || "member"
   };
@@ -4889,7 +4910,9 @@ export { getDeliveryCompletionEvents, getDeliveryHistoryForDate, getDeliveryHist
 export { LEAD_DNC_WRITE_ENABLED, listActiveLeadDoNotContacts, listLeadContactFieldSources, recordLeadContactFieldSource, registerLeadDoNotContact, releaseLeadDoNotContact } from "./store/09-lead-contact-governance";
 export { buildLeadEnrichmentEventOutcome, shouldAutoApplyKakaoPhone, shouldClearKakaoPhoneOnReject } from "./store/09-lead-enrichment-outcome";
 export { createCustomerAttachmentSignedUrl, getCustomerAttachmentOwnerByStoragePath, uploadCustomerAttachmentFile } from "./store/09-customer-attachment-files";
+export { toCustomerAttachmentItem } from "./store/09-customer-attachment-mapping";
 import { createCustomerAttachmentSignedUrl } from "./store/09-customer-attachment-files";
+import { toCustomerAttachmentItem } from "./store/09-customer-attachment-mapping";
 import { buildLeadEnrichmentEventOutcome, shouldAutoApplyKakaoPhone, shouldClearKakaoPhoneOnReject } from "./store/09-lead-enrichment-outcome";
 export type { ActiveLeadDoNotContact } from "./store/09-lead-contact-governance";
 const toKstDateKey = (iso: string): string => kstDateKey(iso);
@@ -7143,14 +7166,14 @@ export async function ingestPermitLeadRows(
     if (existingId) {
       updates.push({
         id: existingId,
-        payload: { ...payload, ...storeAreaWriteFields(row.storeAreaSqm, "update", process.env.LEAD_STORE_AREA_ENABLED === "true") },
+        payload: { ...payload, ...storeAreaWriteFields(row.storeAreaSqm, "update", true) },
         sourceRecordKey,
         row
       });
     } else {
       const insertPayload = {
         ...payload,
-        ...storeAreaWriteFields(row.storeAreaSqm, "insert", process.env.LEAD_STORE_AREA_ENABLED === "true")
+        ...storeAreaWriteFields(row.storeAreaSqm, "insert", true)
       };
       const pendingIndex = pendingInsertByFingerprint.get(canonicalFingerprint);
       if (pendingIndex !== undefined) {
@@ -7158,9 +7181,7 @@ export async function ingestPermitLeadRows(
         const pending = inserts[pendingIndex];
         pending.sourceRecords.push({ sourceRecordKey, row });
         if (!pending.payload.phone && row.phone) pending.payload.phone = row.phone;
-        if (process.env.LEAD_STORE_AREA_ENABLED === "true") {
-          pending.payload.store_area_sqm = mergePendingInsertStoreArea(pending.payload.store_area_sqm, row.storeAreaSqm);
-        }
+        pending.payload.store_area_sqm = mergePendingInsertStoreArea(pending.payload.store_area_sqm, row.storeAreaSqm);
       } else {
         pendingInsertByFingerprint.set(canonicalFingerprint, inserts.length);
         inserts.push({ payload: insertPayload, sourceRecords: [{ sourceRecordKey, row }] });
@@ -8298,6 +8319,8 @@ export type PermitLeadFilters = {
   hasPhone?: boolean;
   contactChannel?: LeadContactFilterChannel;
   industry?: string;
+  mapStatus?: import("./store/05-permit-map-filters").PermitMapStatus;
+  mapIndustries?: string[];
   limit?: number;
   offset?: number;
   /** 전체 건수(count=exact) 조회를 건너뛴다. 건수를 안 쓰는 호출(액션 큐)용. */
@@ -8308,7 +8331,7 @@ export type PermitLeadFilters = {
   includeExistingCustomers?: boolean;
   includeTemporaryOperations?: boolean;
   leadId?: string;
-  storeAreaRange?: StoreAreaRange;
+  storeAreaFilter?: StoreAreaFilter;
 };
 
 export function permitLeadContactChannelParams(channel?: PermitLeadFilters["contactChannel"]): string[] {
@@ -8385,20 +8408,23 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   if (filters.leadId) params.push(`id=eq.${encodeURIComponent(filters.leadId)}`);
   if (filters.period && filters.period !== "all") params.push(`lead_period=eq.${encodeURIComponent(filters.period)}`);
   if (filters.industry) params.push(`industry_primary=eq.${encodeURIComponent(filters.industry)}`);
+  const mapFilter = permitMapFilterParam(filters.mapStatus, filters.mapIndustries, filters.includeExistingCustomers, filters.includeTemporaryOperations);
+  if (mapFilter) params.push(mapFilter);
   if (filters.action) params.push(`next_action=eq.${encodeURIComponent(filters.action)}`);
   if (filters.status) params.push(`status=eq.${encodeURIComponent(filters.status)}`);
   if (filters.grade) params.push(`grade=eq.${encodeURIComponent(filters.grade)}`);
   if (filters.targetType) params.push(`target_type=eq.${filters.targetType}`);
   if (filters.hasPhone) params.push("phone=not.is.null");
   params.push(...permitLeadContactChannelParams(filters.contactChannel));
-  if (process.env.LEAD_STORE_AREA_ENABLED === "true" && filters.storeAreaRange) {
-    const bounds = getStoreAreaSqmFilterBounds(filters.storeAreaRange);
-    if (bounds.min !== undefined) params.push(`store_area_sqm=gte.${bounds.min}`);
-    if (bounds.max !== undefined) params.push(`store_area_sqm=lte.${bounds.max}`);
+  if (filters.storeAreaFilter) {
+    if (filters.storeAreaFilter.minSqm !== undefined) params.push(`store_area_sqm=gte.${filters.storeAreaFilter.minSqm}`);
+    if (filters.storeAreaFilter.maxSqm !== undefined) params.push(`store_area_sqm=lte.${filters.storeAreaFilter.maxSqm}`);
   }
-  if (filters.excludeExcluded) params.push(`status=neq.제외`);
-  if (!filters.includeExistingCustomers && filters.status !== "기존 거래처") params.push(`status=neq.${encodeURIComponent("기존 거래처")}`);
-  if (!filters.includeTemporaryOperations && filters.status !== "임시 영업") params.push(`status=neq.${encodeURIComponent("임시 영업")}`);
+  if (!filters.mapStatus) {
+    if (filters.excludeExcluded) params.push(`status=neq.제외`);
+    if (!filters.includeExistingCustomers && filters.status !== "기존 거래처") params.push(`status=neq.${encodeURIComponent("기존 거래처")}`);
+    if (!filters.includeTemporaryOperations && filters.status !== "임시 영업") params.push(`status=neq.${encodeURIComponent("임시 영업")}`);
+  }
   // 영업 지역은 매장(음식점) 영업용이다 — 유통사 리드는 행정구역이 없으니 지역 필터로 숨기지 않는다.
   if (!filters.includeOutsideSalesArea && filters.targetType !== "distributor") {
     const salesAreas = await getCompanySalesAdministrativeAreas(companyId);
@@ -8414,7 +8440,7 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   const offset = Math.max(0, filters.offset || 0);
 
   const rows = await supabaseRequest<PermitLeadRow[]>(
-    `business_permit_leads?select=*&${params.join("&")}&order=score_total.desc,permit_date.desc.nullslast&limit=${limit}&offset=${offset}`
+    `business_permit_leads?select=*&${params.join("&")}&order=score_total.desc,permit_date.desc.nullslast${mapFilter ? ",id.asc" : ""}&limit=${limit}&offset=${offset}`
   ).catch(() => []);
 
   let leads = await attachLatestLeadEnrichmentMetadata(companyId, rows.map(toPermitLeadItem));
@@ -8657,14 +8683,6 @@ export async function getAppUserMobilePhone(userId: string): Promise<string> {
   const rows = await supabaseRequest<Array<{ phone: string | null }>>(`app_users?select=phone&id=eq.${encodeURIComponent(userId)}&limit=1`).catch(() => []);
   const digits = (rows[0]?.phone || "").replace(/\D/g, "").replace(/^82/, "0");
   return /^01[016789]\d{7,8}$/.test(digits) ? digits.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") : "";
-}
-
-export async function getAppUserLoginMethods(userId: string): Promise<{ kakao: boolean; loginId: string }> {
-  if (!isProductionStoreConfigured() || !userId) return { kakao: false, loginId: "" };
-  const rows = await supabaseRequest<Array<{ kakao_user_id: string | null; login_id: string | null }>>(
-    `app_users?select=kakao_user_id,login_id&id=eq.${encodeURIComponent(userId)}&limit=1`
-  ).catch(() => []);
-  return { kakao: Boolean(rows[0]?.kakao_user_id), loginId: rows[0]?.login_id || "" };
 }
 
 /** 잘못 남긴 컨택 기록을 '취소됨'으로 표시하고(삭제하지 않음) 리드의 최근 연락 요약을 다시 계산합니다. */
@@ -10254,27 +10272,6 @@ export async function getRouteOrderConfirmationMap(companyId: string, date?: str
   return readRouteOrderConfirmationMap(supabaseRequest, companyId, today);
 }
 
-export async function saveRouteOrderConfirmation(companyId: string | undefined, driverName: string, customerIds: string[], confirmedBy?: string) {
-  const resolvedCompanyId = companyId || getDefaultCompanyId();
-  if (!isProductionStoreConfigured()) return { persisted: false };
-  const today = toKstDateKey(new Date().toISOString());
-  await supabaseRequest("route_plan_confirmations?on_conflict=company_id,driver_name,route_date", {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify([
-      {
-        company_id: resolvedCompanyId,
-        driver_name: driverName.trim(),
-        route_date: today,
-        customer_ids: customerIds,
-        confirmed_by: confirmedBy || null,
-        updated_at: new Date().toISOString()
-      }
-    ])
-  });
-  return { persisted: true };
-}
-
 export async function getTodayRoutePlan(companyId?: string, options?: { assignmentKeys?: CustomerAssignmentScope }): Promise<RoutePlan> {
   const resolvedCompanyId = companyId || getDefaultCompanyId();
   const [routeCache, customerMaster, routeOrderConfirmations] = await Promise.all([
@@ -10405,6 +10402,12 @@ export async function saveDeliveryRouteUnit(
     );
   }
 
+  // 호차 이름이 바뀌면 거래처의 배송차 값(호차 이름 문자열)도 같이 바꿔야 배송 완료 매칭이 안 깨진다.
+  const previousName = options.id
+    ? (await supabaseRequest<Array<{ name: string }>>(
+        `delivery_route_units?select=name&company_id=eq.${encodeURIComponent(companyId)}&id=eq.${encodeURIComponent(options.id)}&limit=1`
+      ).catch(() => []))[0]?.name?.trim()
+    : undefined;
   try {
     const body = {
       company_id: companyId,
@@ -10440,6 +10443,16 @@ export async function saveDeliveryRouteUnit(
     }
     throw error;
   }
+  if (previousName && previousName !== normalized.name.trim()) {
+    try {
+      await supabaseRequest(
+        `normalized_customers?company_id=eq.${encodeURIComponent(companyId)}&delivery_vehicle=eq.${encodeURIComponent(previousName)}`,
+        { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ delivery_vehicle: normalized.name.trim() }) }
+      );
+    } catch {
+      throw new Error(`호차 이름은 바꿨지만 거래처의 배송차 값(${previousName})을 따라 바꾸지 못했습니다. 아래 미연결 점검에서 해당 거래처를 다시 지정해 주세요.`);
+    }
+  }
   return listDeliveryRouteUnits(companyId);
 }
 
@@ -10458,7 +10471,8 @@ export async function getStaffRouteUnitDisplay(companyId: string, companyMemberI
   const vehicle = vehicles[0];
   return {
     routeUnitName: unit.name,
-    vehicleDisplayName: vehicle ? `${vehicle.plate_number} · ${vehicle.name}` : undefined
+    vehicleDisplayName: vehicle ? `${vehicle.plate_number} · ${vehicle.name}` : undefined,
+    vehicleName: vehicle?.name?.trim() || undefined
   };
 }
 
@@ -11614,18 +11628,24 @@ export async function getCompanySettings(companyId?: string, fallbackName = "마
     workspace_type?: string | null;
     default_quote_margin_percent?: number | null;
     default_quote_valid_days?: number | null;
+    field_geofence_radius_m?: number | null;
   };
   let rows: CompanyRow[];
 
   try {
     rows = await supabaseRequest<Array<CompanyRow>>(
-      `companies?select=id,name,business_registration_number,business_type,delivery_complete_message,delivery_issue_message,delivery_partial_message,notification_phone,notification_sender_name,owner_name,origin_address,origin_lat,origin_lng,sms_sender_phone,status,telegram_chat_id,workspace_type,default_quote_margin_percent,default_quote_valid_days,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
+      `companies?select=id,name,business_registration_number,business_type,delivery_complete_message,delivery_issue_message,delivery_partial_message,notification_phone,notification_sender_name,owner_name,origin_address,origin_lat,origin_lng,sms_sender_phone,status,telegram_chat_id,workspace_type,default_quote_margin_percent,default_quote_valid_days,field_geofence_radius_m,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
     );
   } catch (error) {
     if (!isMissingTelegramChatIdColumnError(error) && !isMissingColumnError(error)) throw error;
-    rows = await supabaseRequest<Array<CompanyRow>>(
-      `companies?select=id,name,business_type,owner_name,origin_address,status,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
-    ).catch(() => []);
+    const message = error instanceof Error ? error.message : String(error);
+    rows = /field_geofence_radius_m/i.test(message)
+      ? await supabaseRequest<Array<CompanyRow>>(
+          `companies?select=id,name,business_registration_number,business_type,delivery_complete_message,delivery_issue_message,delivery_partial_message,notification_phone,notification_sender_name,owner_name,origin_address,origin_lat,origin_lng,sms_sender_phone,status,telegram_chat_id,workspace_type,default_quote_margin_percent,default_quote_valid_days,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
+        ).catch(() => [])
+      : await supabaseRequest<Array<CompanyRow>>(
+          `companies?select=id,name,business_type,owner_name,origin_address,status,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
+        ).catch(() => []);
   }
 
   const row = rows[0];
@@ -11657,7 +11677,8 @@ export async function getCompanySettings(companyId?: string, fallbackName = "마
     updatedAt: new Date(row.updated_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
     workspaceType: row.workspace_type === "personal" ? "personal" : "company",
     defaultQuoteMarginPercent: row.default_quote_margin_percent == null ? 12 : Number(row.default_quote_margin_percent),
-    defaultQuoteValidDays: row.default_quote_valid_days == null ? 14 : Number(row.default_quote_valid_days)
+    defaultQuoteValidDays: row.default_quote_valid_days == null ? 14 : Number(row.default_quote_valid_days),
+    fieldGeofenceRadiusM: [300, 500, 1000].includes(Number(row.field_geofence_radius_m)) ? Number(row.field_geofence_radius_m) as 300 | 500 | 1000 : undefined
   };
 }
 
@@ -11692,7 +11713,8 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
           owner_name: input.ownerName?.trim() || null,
           origin_address: input.originAddress?.trim() || null,
           origin_lat: typeof input.originLat === "number" && Number.isFinite(input.originLat) ? input.originLat : null,
-          origin_lng: typeof input.originLng === "number" && Number.isFinite(input.originLng) ? input.originLng : null
+          origin_lng: typeof input.originLng === "number" && Number.isFinite(input.originLng) ? input.originLng : null,
+          ...(input.fieldGeofenceRadiusM === undefined ? {} : { field_geofence_radius_m: input.fieldGeofenceRadiusM })
         };
 
   if (!payload.name) throw new Error("회사명은 필수입니다.");
@@ -11717,6 +11739,7 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
         telegramChatId: (payload.telegram_chat_id as string) || undefined,
         defaultQuoteMarginPercent: typeof payload.default_quote_margin_percent === "number" ? payload.default_quote_margin_percent : 12,
         defaultQuoteValidDays: typeof payload.default_quote_valid_days === "number" ? payload.default_quote_valid_days : 14,
+        fieldGeofenceRadiusM: typeof payload.field_geofence_radius_m === "number" ? payload.field_geofence_radius_m as 300 | 500 | 1000 : undefined,
         status: "active",
         updatedAt: "서버 저장 미확인"
       }
@@ -11740,6 +11763,7 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
     telegram_chat_id?: string | null;
     default_quote_margin_percent?: number | null;
     default_quote_valid_days?: number | null;
+    field_geofence_radius_m?: number | null;
     status: string;
     updated_at: string;
   };
@@ -11777,6 +11801,9 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
       throw new Error(
         "견적 기본 설정을 저장할 수 없습니다. supabase/migrations/20261009012401_sales_quote_operations.sql을 먼저 실행하세요."
       );
+    }
+    if (payload.field_geofence_radius_m != null) {
+      throw new Error("위치 확인 반경 설정을 준비 중입니다. SQL 적용 뒤 다시 시도해주세요.");
     }
     const {
       notification_phone: _notificationPhone,
@@ -11817,6 +11844,7 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
       telegramChatId: row.telegram_chat_id || undefined,
       defaultQuoteMarginPercent: row.default_quote_margin_percent == null ? 12 : Number(row.default_quote_margin_percent),
       defaultQuoteValidDays: row.default_quote_valid_days == null ? 14 : Number(row.default_quote_valid_days),
+      fieldGeofenceRadiusM: [300, 500, 1000].includes(Number(row.field_geofence_radius_m)) ? Number(row.field_geofence_radius_m) as 300 | 500 | 1000 : undefined,
       status: row.status,
       updatedAt: new Date(row.updated_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })
     }
@@ -12733,26 +12761,6 @@ function toCustomerNoteItem(row: {
     memo: row.memo,
     nextAction: row.next_action || "",
     noteType: row.note_type
-  };
-}
-
-export function toCustomerAttachmentItem(row: {
-  id: string;
-  attachment_type: string;
-  created_at: string;
-  file_url: string | null;
-  mime_type: string | null;
-  storage_path?: string | null;
-  title: string;
-}): CustomerAttachmentItem {
-  return {
-    id: row.id,
-    attachmentType: row.attachment_type,
-    createdAt: new Date(row.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
-    fileUrl: row.file_url || (row.storage_path ? `/api/customer-attachments/file?path=${encodeURIComponent(row.storage_path)}` : ""),
-    mimeType: row.mime_type || "",
-    storagePath: row.storage_path || undefined,
-    title: row.title
   };
 }
 

@@ -9,14 +9,19 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   const body = (await request.json().catch(() => null)) as null | {
+    address?: string;
+    addressDetail?: string;
     businessNumber?: string;
     companyId?: string;
     contactEmail?: string;
     contactName?: string;
     contactPhone?: string;
+    displayName?: string;
+    isActive?: boolean;
     memo?: string;
     paymentTerms?: string;
     representativeName?: string;
+    taxInvoiceEmail?: string;
   };
   const scope = await getRequestAuthScope(request, body?.companyId);
   if (!scope.ok) {

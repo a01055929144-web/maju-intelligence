@@ -1,5 +1,36 @@
 import { BarChart3, Boxes, Building2, CreditCard, Database, FileSpreadsheet, History, LayoutDashboard, LucideIcon, MapPinned, MessageSquareText, PackageSearch, Route, Settings, Store, Truck, Users } from "lucide-react";
 
+import { isMenuAllowed } from "../domains/organization/permission-gate";
+import type { RolePermissionKey } from "../domains/organization/role-settings";
+
+// 권한별 PC 메뉴(대표 12/2): 권한 설정이 켜진 사람은 이 표의 권한이 있는 메뉴만 보인다. 표에 없는 메뉴(홈 등)는 항상 보인다.
+const MENU_PERMISSIONS: Readonly<Record<string, RolePermissionKey | readonly RolePermissionKey[]>> = {
+  "/leads": "sales_leads_map",
+  "/revenue/contacts": "sales_leads_map",
+  "/map": ["sales_leads_map", "delivery_app"],
+  "/routes/today": "delivery_app",
+  "/map?view=history": "delivery_app",
+  "/dashboard/settings/company": "pc_access",
+  "/dashboard/settings/staff": "manage_staff_permissions",
+  "/": "export_data",
+  "/customers/data": "export_data",
+  "/settings/billing": "manage_staff_permissions",
+  "/revenue/pricing": "cost_prices",
+  "/revenue/pricing/catalog": "quotes_prices",
+  "/revenue/pricing/documents": "quotes_prices",
+  "/revenue/pricing/promotions": "quotes_prices",
+  "/revenue/pricing/documents?tab=profile": "quotes_prices",
+  "/orders": "orders_fulfillment",
+  "/revenue/pricing/links": "orders_fulfillment",
+  "/orders/fulfillment": "orders_fulfillment",
+  "/revenue/products": "quotes_prices",
+  "/crm/timeline": ["customer_contacts", "sales_leads_map"],
+  "/purchasing/suppliers": "cost_prices",
+  "/operations/inventory": "vouchers_money",
+  "/operations/documents": "vouchers_money",
+  "/revenue/transactions": "vouchers_money"
+};
+
 export type CustomerWorkspaceKey =
   | "dashboard"
   | "customers-summary"
@@ -106,8 +137,11 @@ const pricingNavigationGroup: CustomerNavigationGroup = {
   label: "판매",
   items: [
     { active: "revenue", description: "엑셀과 직접 입력으로 매입가 변경", href: "/revenue/pricing", icon: BarChart3, label: "매입가 업로드", workspaceRoles: ["owner", "manager"] },
-    { active: "revenue", description: "카탈로그·행사·임박·매장 가격", href: "/revenue/pricing/catalog", icon: BarChart3, label: "가격 관리", workspaceRoles: ["owner", "manager"] },
-    { active: "revenue", description: "견적서와 단가표 문서", href: "/revenue/pricing/documents", icon: FileSpreadsheet, label: "견적서·단가표", workspaceRoles: ["owner", "manager", "sales"] },
+    { active: "revenue", children: [
+      { active: "revenue", description: "기본 판매가와 상품 카탈로그", href: "/revenue/pricing/catalog", icon: BarChart3, label: "판매가·카탈로그", workspaceRoles: ["owner", "manager"] },
+      { active: "revenue", description: "견적서와 단가표 문서", href: "/revenue/pricing/documents", icon: FileSpreadsheet, label: "견적서·단가표", workspaceRoles: ["owner", "manager", "sales"] },
+      { active: "revenue", description: "행사와 임박 판매가", href: "/revenue/pricing/promotions", icon: BarChart3, label: "행사·임박", workspaceRoles: ["owner", "manager", "sales"] },
+    ], description: "판매가·문서·행사 관리", href: "/revenue/pricing/catalog", icon: BarChart3, label: "가격 관리", workspaceRoles: ["owner", "manager", "sales"] },
     { active: "revenue", description: "로고·회사명·연락처·하단 문구", href: "/revenue/pricing/documents?tab=profile", icon: Settings, label: "인쇄 기본값", workspaceRoles: ["owner", "manager"] }
   ]
 };
@@ -120,22 +154,36 @@ const orderNavigationGroup: CustomerNavigationGroup = {
     { active: "revenue", description: "매장 주문 링크 관리", href: "/revenue/pricing/links", icon: Store, label: "링크 관리", workspaceRoles: ["owner", "manager"] }
   ]
 };
+// 12/1 대표: 주문 관리에서 들어가는 출고 준비가 메뉴에 없음. 출고 준비 기능이 켜진 회사에서만, 페이지 권한(가격 관리자·영업·기사, 대표 12/2 "PC 화면은 일단 다 열기")과 같게 보여 줍니다.
+const fulfillmentNavigationItem: CustomerNavigationItem = { active: "revenue", description: "배송일별 품목 합계·출처별 인쇄", href: "/orders/fulfillment", icon: Truck, label: "출고 준비", workspaceRoles: ["owner", "manager", "sales", "driver"] };
 
-export function getCustomerNavigationGroups(includeHoldModules = false, workspaceRole?: string, pricingEnabled = false, storeOrderingEnabled = false) {
+export function getCustomerNavigationGroups(includeHoldModules = false, workspaceRole?: string, pricingEnabled = false, storeOrderingEnabled = false, newOrderCount?: number | "unavailable", orderFulfillmentEnabled = false, rolePermissions?: readonly RolePermissionKey[]) {
   const [today, sales, routes] = customerNavigationGroups;
   const groups = [today, sales];
   if (pricingEnabled) groups.push(pricingNavigationGroup);
-  if (pricingEnabled && storeOrderingEnabled) groups.push(orderNavigationGroup);
+  if (pricingEnabled && storeOrderingEnabled) groups.push({ ...orderNavigationGroup,
+    items: orderNavigationGroup.items.map(item => item.href !== "/orders" ? item : { ...item,
+      badge: newOrderCount === "unavailable" ? "조회 실패" : typeof newOrderCount === "number" && Number.isInteger(newOrderCount) && newOrderCount > 0
+        ? newOrderCount > 99 ? "99+" : String(newOrderCount) : undefined }).flatMap(item => item.href === "/orders" && orderFulfillmentEnabled ? [item, fulfillmentNavigationItem] : [item]) });
   groups.push(routes);
   const erpItems = [
     ...coreErpItems,
     ...(includeHoldModules ? holdNavigationGroups[0].items : [])
   ];
   if (erpItems.length) groups.push({ label: "ERP", items: erpItems });
+  // 권한 설정이 켜진 사람: 권한이 기준(예전 직책 규칙은 쓰지 않는다). 하위 메뉴도 같은 규칙.
+  if (rolePermissions) {
+    const allowed = (item: CustomerNavigationItem) => isMenuAllowed(MENU_PERMISSIONS[item.href], rolePermissions);
+    return groups.map((group) => ({
+      ...group,
+      items: group.items.filter(allowed).map((item) => item.children ? { ...item, children: item.children.filter(allowed) } : item).filter((item) => !item.children || item.children.length > 0)
+    })).filter((group) => group.items.length > 0);
+  }
   if (!workspaceRole) return groups;
+  const roleAllowed = (item: CustomerNavigationItem) => !item.workspaceRoles || item.workspaceRoles.includes(workspaceRole);
   return groups.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.workspaceRoles || item.workspaceRoles.includes(workspaceRole))
+    items: group.items.filter(roleAllowed).map((item) => item.children ? { ...item, children: item.children.filter(roleAllowed) } : item).filter((item) => !item.children || item.children.length > 0)
   })).filter((group) => group.items.length > 0);
 }
 

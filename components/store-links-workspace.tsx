@@ -10,6 +10,7 @@ import { EmptyState } from "./ui/state";
 import NextLink from "next/link";
 import { copyText as copyToClipboard } from "@/lib/copy-text";
 import { documentOrderQr } from "@/lib/pricing/document-order-qr";
+import { documentExpiryNotice } from "@/domains/pricing/document-expiry";
 
 type Draft = { id: string; content: { title: string }; revision: number };
 type Version = { id: string; version: number; content: { title: string }; publishedAt: string };
@@ -200,21 +201,25 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
   }
   // CC-13: 매장별 링크 표도 공용 표(열 편집·너비·정렬·엑셀). 동작 버튼은 그대로.
   const linkColumns: CommonTableColumn<Link>[] = [
-    { key: "customer", label: "매장", value: (link) => link.customerName, sortable: true, render: (link) => <button className="underline" onClick={() => void showDetail(link)} type="button">{link.customerName}</button> },
+    { key: "customer", label: "매장", value: (link) => link.customerName, sortable: true, render: (link) => <Button size="inline" variant="link" onClick={() => void showDetail(link)} type="button">{link.customerName}</Button> },
     { key: "kind", label: "종류", value: (link) => link.kind === "catalog" ? "전체 상품" : "문서", sortable: true },
     { key: "document", label: "문서", value: (link) => link.kind === "catalog" ? "-" : `${link.documentTitle} v${link.documentVersion ?? ""}`, sortable: true },
     { key: "issued", label: "발행", value: (link) => link.issuedAt, sortable: true, render: (link) => new Date(link.issuedAt).toLocaleDateString("ko-KR") },
     { key: "activity", label: "공유 단계", value: (link) => link.stage, sortable: true, render: (link) => `${link.stage} · 주문 ${link.orderCount}건` },
-    { key: "status", label: "상태", value: (link) => link.revokedAt ? "회수됨" : link.documentValidUntil && link.documentValidUntil < nowDay ? "문서 기간 지남" : "정상", sortable: true },
-    { key: "actions", label: "동작", sortable: false, value: () => "", render: (link) => <span className="flex flex-wrap gap-1"><button className="rounded border px-2 py-1" onClick={() => {
+    { key: "status", label: "상태", value: (link) => {
+      if (link.revokedAt) return "회수됨";
+      const notice = link.documentValidUntil ? documentExpiryNotice(link.documentValidUntil, nowDay) : null;
+      return notice && notice.level !== "active" ? notice.label : "정상";
+    }, sortable: true },
+    { key: "actions", label: "동작", sortable: false, value: () => "", render: (link) => <span className="flex flex-wrap gap-1"><Button size="sm" variant="outline" onClick={() => {
         setCreatedUrl(link.url);
         void copyToClipboard(link.url).then((copied) => setMessage(copied ? "매장 링크를 복사했습니다." : "복사 권한이 없어 링크를 복사하지 못했습니다."))
           .catch(() => setMessage("복사 권한이 없어 위 주소를 직접 복사해 주세요."));
-      }} type="button">복사</button>
-      <button className="rounded border px-2 py-1" disabled={busy} onClick={() => void action({ action: "mark-sent", id: link.id })} title="직접 전달한 뒤에만 누르세요. 자동 발송하지 않습니다." type="button">전달 기록</button>
-      <button className="rounded border px-2 py-1" onClick={() => void documentOrderQr(link.url).then(dataUrl => setQr({ url: link.url, dataUrl })).catch(() => setMessage("QR을 만들지 못했습니다."))} type="button">QR 보기</button>
-      {!link.revokedAt && <><button className="rounded border px-2 py-1" disabled={busy} onClick={() => void action({ action: "set-ordering", id: link.id, canOrder: !link.canOrder })} type="button">{link.canOrder ? "주문 끄기" : "주문 켜기"}</button>
-        <button className="rounded border px-2 py-1" disabled={busy} onClick={() => void action({ action: "revoke", id: link.id })} type="button">회수</button></>}</span> },
+      }} type="button">복사</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void action({ action: "mark-sent", id: link.id })} title="직접 전달한 뒤에만 누르세요. 자동 발송하지 않습니다." type="button">전달 기록</Button>
+      <Button size="sm" variant="outline" onClick={() => void documentOrderQr(link.url).then(dataUrl => setQr({ url: link.url, dataUrl })).catch(() => setMessage("QR을 만들지 못했습니다."))} type="button">QR 보기</Button>
+      {!link.revokedAt && <><Button size="sm" variant="outline" disabled={busy} onClick={() => void action({ action: "set-ordering", id: link.id, canOrder: !link.canOrder })} type="button">{link.canOrder ? "주문 끄기" : "주문 켜기"}</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void action({ action: "revoke", id: link.id })} type="button">회수</Button></>}</span> },
   ];
   return <div className="space-y-6">
     <header><h1 className="text-xl font-semibold">공개 범위 · 매장 링크</h1>
@@ -258,14 +263,14 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
             checked={selectedCustomerIds.includes(item.id)} onChange={(event) => setSelectedCustomerIds((old) =>
               event.target.checked ? [...old, item.id] : old.filter((id) => id !== item.id))} />
             {item.customer_name}</label>)}</div>
-        <button disabled={busy || !issueReady || selectedCustomerIds.length === 0}
-          className="min-h-11 rounded bg-slate-900 px-4 text-white disabled:opacity-50"
-          onClick={() => void action({ action: "create-batch", customerIds: selectedCustomerIds, ...issueBody })}>선택한 {selectedCustomerIds.length}곳 링크 일괄 발급</button>
+        <Button disabled={busy || !issueReady || selectedCustomerIds.length === 0}
+          
+          onClick={() => void action({ action: "create-batch", customerIds: selectedCustomerIds, ...issueBody })}>선택한 {selectedCustomerIds.length}곳 링크 일괄 발급</Button>
         <p className="text-slate-600">한 번에 최대 30곳의 검색 결과를 발급합니다. 각 링크는 해당 매장에만 전달해 주세요.</p>
       </div>}
       <div className="rounded border p-3 text-sm">
-        <button disabled={busy || !issueReady} className="min-h-11 rounded border px-4 disabled:opacity-50"
-          onClick={() => void issueCompanyLinks()}>회사 전체 매장 링크 발급</button>
+        <Button disabled={busy || !issueReady} variant="outline"
+          onClick={() => void issueCompanyLinks()}>회사 전체 매장 링크 발급</Button>
         <p className="mt-2 text-slate-600">50곳씩 처리합니다. 중간에 끊겨 다시 눌러도 활성 링크를 재사용하며 자동 발송은 하지 않습니다.</p>
       </div>
     </section>
@@ -279,10 +284,10 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
       </div>}
       {/* shared-ui-exception: CommonDataTable의 단일 emptyMessage 계약으로 로딩·빈 상태를 표시 */}
       <CommonDataTable columns={detailEnabled ? [{ key: "select", label: "선택", sortable: false, value: () => "", render: (link: Link) => <input aria-label={`${link.customerName} 링크 선택`} checked={selectedLinkIds.includes(link.id)} disabled={Boolean(link.revokedAt)} onChange={event => setSelectedLinkIds(old => event.target.checked ? [...old, link.id] : old.filter(id => id !== link.id))} type="checkbox" /> }, ...linkColumns] : linkColumns} emptyMessage={linksLoaded ? documentFilter || expiredOnly || unreadOnly ? "조건에 맞는 매장 링크가 없습니다." : "표시할 매장 링크가 없습니다. 등록된 거래처와 발행 버전을 확인해 주세요." : "불러오는 중…"} filename="매장링크.csv" rowKey={(link) => link.id} rows={filteredLinks} settingsKey={`store-links:${companyId || "me"}`} />
-      <div className="flex gap-2"><button disabled={page <= 1} className="rounded border px-3 py-2" onClick={() => setPage(page - 1)}>이전</button>
-        <span className="p-2">{page}페이지</span><button disabled={!hasMore} className="rounded border px-3 py-2" onClick={() => setPage(page + 1)}>다음</button></div>
+      <div className="flex gap-2"><Button disabled={page <= 1} variant="outline" onClick={() => setPage(page - 1)}>이전</Button>
+        <span className="p-2">{page}페이지</span><Button disabled={!hasMore} variant="outline" onClick={() => setPage(page + 1)}>다음</Button></div>
     </section>
-    {qr && <section aria-label="링크 QR" className="space-y-2 rounded border p-4"><h2 className="font-semibold">링크 QR</h2><img alt="선택 링크 QR" height={180} src={qr.dataUrl} width={180} /><p className="break-all text-sm">{qr.url}</p><button className="min-h-11 rounded border px-3" onClick={() => setQr(null)}>닫기</button></section>}
+    {qr && <section aria-label="링크 QR" className="space-y-2 rounded border p-4"><h2 className="font-semibold">링크 QR</h2><img alt="선택 링크 QR" height={180} src={qr.dataUrl} width={180} /><p className="break-all text-sm">{qr.url}</p><Button variant="outline" onClick={() => setQr(null)}>닫기</Button></section>}
     {detail && <section aria-label="매장 링크 상세" className="space-y-5 rounded border bg-white p-4"><div><h2 className="font-semibold">{detailEnabled ? "매장 링크 상세" : "열람 기록"}</h2>
       <p className="text-sm text-slate-600">{detail.link.customerName} · {detail.link.documentTitle}{detail.link.documentVersion ? ` v${detail.link.documentVersion}` : ""}</p></div>
       {detailEnabled && <><dl className="grid gap-3 text-sm sm:grid-cols-4">
@@ -298,7 +303,7 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
       <div><h3 className="font-semibold">열람·주문 기록</h3><p className="text-sm text-slate-600">최근 50건 · 연결된 매장 링크 기준</p>
       {detail.events.length ? <ul className="mt-2 divide-y text-sm">{detail.events.map((event) => <li key={event.id} className="break-words py-2">
         {new Date(event.occurred_at).toLocaleString("ko-KR")} · {event.event_type} · {event.actor_name || event.device_class || ""}</li>)}</ul> : <p className="mt-2 text-sm text-slate-600">아직 열람·주문 기록이 없습니다.</p>}</div>
-      <button className="mt-2 rounded border px-3 py-2" onClick={() => setDetail(null)}>닫기</button>
+      <Button className="mt-2" variant="outline" onClick={() => setDetail(null)}>닫기</Button>
     </section>}
     {confirmDialog}
   </div>;

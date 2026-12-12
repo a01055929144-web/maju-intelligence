@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
+import { getRequestAuthScope } from "@/lib/auth";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { canManagePriceSheets } from "@/domains/pricing/access";
 import { orderFulfillmentEnabled } from "@/lib/order-fulfillment-feature";
-import { readOrderFulfillment } from "@/lib/order-fulfillment-read";
+import { readOrderFulfillment, readOrderFulfillmentOverview } from "@/lib/order-fulfillment-read";
 import { dispatchStoreOrders } from "@/lib/order-fulfillment-dispatch";
 
 export const dynamic = "force-dynamic";
@@ -10,16 +11,18 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request: NextRequest) {
   const companyId = request.nextUrl.searchParams.get("companyId") || undefined;
-  const deliveryDate = request.nextUrl.searchParams.get("deliveryDate") || "";
+  const requestedDate = request.nextUrl.searchParams.get("deliveryDate") || "";
   const auth = await getRequestAuthScope(request, companyId);
   if (!auth.ok) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
   if (!auth.companyId || !orderFulfillmentEnabled(auth.companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 });
   const customer = auth.customerSession;
-  if (customer && !canManagePriceSheets(customer) && !["sales", "delivery"].includes(customer.workspaceRole || ""))
+  const legacyCanView = !customer || canManagePriceSheets(customer) || ["sales", "delivery", "driver"].includes(customer.workspaceRole || "");
+  if (!gateByPermission(customer, "orders_fulfillment", legacyCanView, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
     return NextResponse.json({ message: "출고 준비를 볼 권한이 없습니다." }, { status: 403 });
-  if (!DATE.test(deliveryDate)) return NextResponse.json({ message: "배송일을 다시 선택해 주세요." }, { status: 400 });
+  if (requestedDate && !DATE.test(requestedDate)) return NextResponse.json({ message: "배송일을 다시 선택해 주세요." }, { status: 400 });
   try {
-    return NextResponse.json({ items: await readOrderFulfillment(auth.companyId, deliveryDate) }, { headers: { "Cache-Control": "no-store" } });
+    const overview = await readOrderFulfillmentOverview(auth.companyId, requestedDate || undefined);
+    return NextResponse.json({ items: await readOrderFulfillment(auth.companyId, overview.deliveryDate), overview }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ message: "출고 준비 자료를 불러오지 못했습니다. 다시 시도해 주세요." }, { status: 500 });
   }
@@ -34,7 +37,9 @@ export async function POST(request: NextRequest) {
   const auth = await getRequestAuthScope(request, body?.companyId);
   if (!auth.ok) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
   if (!auth.companyId || !orderFulfillmentEnabled(auth.companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 });
-  if (!scopeHasCapability(auth, "manage_sales")) return NextResponse.json({ message: "출고를 확정할 권한이 없습니다." }, { status: 403 });
+  const canDispatch = !auth.customerSession || canManagePriceSheets(auth.customerSession);
+  if (!canDispatch || !gateByPermission(auth.customerSession, "orders_fulfillment", canDispatch, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
+    return NextResponse.json({ message: "출고를 확정할 권한이 없습니다." }, { status: 403 });
   const orderIds = Array.from(new Set(body?.orderIds || []));
   if (!orderIds.length || orderIds.length > 500 || orderIds.some((id) => !UUID.test(id)) || !UUID.test(body?.idempotencyKey || "")) {
     return NextResponse.json({ message: "출고할 주문을 다시 선택해 주세요." }, { status: 400 });
@@ -44,7 +49,7 @@ export async function POST(request: NextRequest) {
       userId: auth.customerSession?.userId,
       name: auth.customerSession?.name || auth.adminSession?.name || "운영자",
     });
-    return NextResponse.json({ items });
+    return NextResponse.json({ items, orders: items });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "";
     const message = detail.includes("amount_mismatch") ? "주문 금액과 작성중 전표가 다릅니다. 전표를 확인해 주세요."

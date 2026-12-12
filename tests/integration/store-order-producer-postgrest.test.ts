@@ -6,6 +6,7 @@ import { toOrderDeliveryCandidates } from "../../application/delivery/store-orde
 import type { StoreOrderDeliveryRow } from "../../application/delivery/store-order-delivery-adapter";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), rest: vi.fn() }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.rest }));
 vi.mock("@/lib/auth", () => ({ storeMemberSessionEnabled: () => true }));
 vi.mock("@/lib/store/07-store-member-context", () => ({ getStoreOrderMemberContext: vi.fn() }));

@@ -36,6 +36,16 @@ CI 전체 초록 → Ready for review → 병합 (병합은 작성자가 함)
 
 `Ponytail:` 줄이 `사용함`이 아닌 PR은 병합하지 않는다(문서만 바꾼 PR은 `해당 없음(문서)`).
 
+**디자인 고정 (2026-12-07 대표 결정)**: 화면을 바꾸는 PR은 본문에 아래 3줄을 체크한다. 하나라도 어기면 기능이 맞아도 병합하지 않는다. 기준 = [`docs/design/DESIGN_SYSTEM.md`](../design/DESIGN_SYSTEM.md).
+
+```
+디자인 규칙: [ ] 공용 부품만(Button·Chip·CardButton·ListRowButton·TabButton·MobileButton·StoreButton·StatusBadge·PageHeader·Tabs·CommonDataTable·state·Dialog)
+            [ ] 문서 값만(임의 색 코드·12px 미만 글자·직접 만든 버튼 색·rounded-xl/2xl·정해지지 않은 높이 없음)
+            [ ] 화면 변경 시 PC 1440·390 캡처 전/후
+```
+
+지시서를 쓸 때(컨트롤타워·각 작업방)도 화면 모양은 이 문서 이름만 가리키고 새 색·크기를 지시하지 않는다.
+
 ## 충돌 방지
 
 1. **작업마다 파일 소유가 지시서에 적혀 있다.** 지시서의 `Files` 밖을 고쳐야 하면 고치지 말고 현황판 "막힘"에 적는다.
@@ -67,7 +77,7 @@ CI 전체 초록 → Ready for review → 병합 (병합은 작성자가 함)
 
 **배포 순서**
 1. 배포 대상 main SHA와 직전 READY 배포를 고정하고 현황판 배포 기록으로 병합을 잠근다. 배포 중 새 코드가 병합되면 현재 배포를 마친 뒤 그 SHA를 다음 배포로 처리한다. 같은 SHA를 두 번 배포하지 않는다.
-2. 대상 코드의 main CI·Stage A 초록과 운영 DB 선행조건을 확인한다. DB가 필요한 기능은 승인·적용 전까지 OFF로 둔다.
+2. 대상 코드의 main CI·Stage A 초록과 운영 DB 선행조건을 확인한다. 배포 직전 `npm run ops:check-schema`의 필수 의존성 누락이 0인지 확인한다(선택 의존성 누락은 명시된 호환 경로가 있을 때만 허용). DB가 필요한 기능은 승인·적용 전까지 OFF로 둔다.
 3. Vercel Production READY·운영 별칭 연결을 확인한다. `/login` `/dashboard` `/leads` `/revenue/pricing` `/revenue/pricing/documents` `/revenue/products` `/store`와 유효한 공개 단가표 링크를 스모크한다. **구독 저장소 분리 이후** `/settings/billing` `/admin/billing`도 확인하고, 비로그인 `/api/billing/status`는 401(500 아님), `/revenue/billing`은 권한 이동 307을 확인한다. 공개 문서는 PC·390px의 주문 마감·배송 요일, 가격·주문 입구와 가로 넘침을 확인한다.
 4. 배포 뒤 서버 오류를 확인하고 회귀면 직전 READY로 즉시 되돌린다. 배포 ID·SHA·포함 PR·확인 결과·미확인 항목을 현황판과 해당 PR에 기록한다. 30분 안의 여러 배포는 현황판 한 줄로 묶을 수 있다.
 
@@ -83,6 +93,8 @@ CI 전체 초록 → Ready for review → 병합 (병합은 작성자가 함)
 
 ## 승인 경계 (모두 공통 · 변경 없음)
 
+- **기능별 운영 스키마 사전 확인**: 기능 스위치를 켜기 전에 해당 코드가 사용하는 운영 DB 표·열·RPC를 읽기 쿼리로 확인한다. 누락된 필수 의존성이 하나라도 있으면 스위치는 OFF로 유지하고, 승인된 SQL 적용 후 다시 확인한다.
+
 - 운영 DB(`fcmdvveqmcgtioelzqun`) 스키마·데이터 변경: SQL 초안 + down + PG17 → 대표 명시 승인 문구 → 적용 → 읽기 검증 → `docs/work-orders/db-approval/` 기록. 적용은 승인 문구를 받은 쪽(컨트롤타워 또는 Claude Code)이 한다(11/11 대표 결정). 같은 함수·테이블을 두 쪽이 동시에 적용하지 않도록 현황판 해당 줄에 `적용 중`을 먼저 적는다.
 - 새 기능은 기본 OFF + 회사 allowlist. 대표 회사 외 활성화·돈 관련 활성화는 대표 승인.
 - 비밀값은 출력 금지, 이름만 `docs/work-orders/owner-change-later.md`.
@@ -96,6 +108,7 @@ CI 전체 초록 → Ready for review → 병합 (병합은 작성자가 함)
 
 | 차수 | 지시서 | 현황판 |
 | --- | --- | --- |
+| **디자인 고정 규칙 (12/7, 모든 작업)** | [DESIGN_SYSTEM](../design/DESIGN_SYSTEM.md) | 정리 순서 D0 기준·자동 검사 → D1 공용 부품 → D2 화면 틀 → D3 화면 묶음(매장 주문부터) |
 | 빠른 모드 운영 규칙 (11/22) | [문서](2026-11-22-fast-mode-rules.md) | 12:00·18:00 배포 · 승인 대기 보고 |
 | CX-127 매입가 업로드 2차 (11/22) | [지시서](2026-11-22-CX-127-purchase-screen-2nd.md) | #1254 병합 · #1260 진행 |
 | `lib/store.ts` 분리 계획 (11/22) | [지시서](2026-11-22-store-ts-split-plan.md) | 다음 차수 Codex 배정 |

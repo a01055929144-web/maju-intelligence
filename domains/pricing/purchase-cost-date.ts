@@ -3,6 +3,7 @@ import type { PurchaseImportLine } from "./purchase-import";
 export const MAX_PURCHASE_DATE_BODY_BYTES = 4_000_000;
 export type DatedPurchaseLine = PurchaseImportLine & { productId?: string; supplierProductId?: string };
 export type PurchaseDateRow = {
+  recoveryId?: string;
   replaceUndatedCurrent?: boolean; expectedPurchasePrice?: number;
   productId: string; supplierProductId?: string; priceDate: string; cost: number; supplierCost?: number;
   selectedSourceRowNumber: number; priceSelected: boolean; priceHeld: boolean; lineKey: string;
@@ -39,6 +40,10 @@ export function buildPurchaseDateRows(lines: readonly DatedPurchaseLine[], selec
     productName: line.name, spec: line.spec, unit: line.unit, supplierName: line.supplier, erpCode: line.code,
     quantity: line.quantity, unitPrice: line.rawCost, priceIncludesVat: line.vatIncluded, taxType: line.taxType,
     supplyAmount: line.supplyAmount, vatAmount: line.vatAmount, totalAmount: line.totalAmount, rawValues: line.raw }));
+  // Keep a linked return as a structured receipt row, but never let it create or update the current purchase price.
+  for (const row of rows) if (typeof row.quantity === "number" && row.quantity < 0) {
+    if (row.priceSelected) { row.priceSelected = false; row.priceHeld = true; }
+  }
   if (!validPurchaseDateRows(rows)) throw new Error("저장할 원본 거래행을 확인해 주세요. 최대 5,000행까지 가능합니다.");
   return rows;
 }
@@ -72,13 +77,14 @@ export function validPurchaseDateRows(value: unknown): value is PurchaseDateRow[
   if (!Array.isArray(value) || !value.length || value.length > 5000) return false;
   const sourceRows = new Set<number>();
   const groups = new Map<string, { selected: number; held: number }>();
-  const keys = new Set(["replaceUndatedCurrent", "expectedPurchasePrice", "productId", "supplierProductId", "priceDate", "cost", "supplierCost", "selectedSourceRowNumber", "priceSelected", "priceHeld", "lineKey", "productName", "spec", "unit", "supplierName", "erpCode", "quantity", "unitPrice", "priceIncludesVat", "taxType", "supplyAmount", "vatAmount", "totalAmount", "rawValues"]);
+  const keys = new Set(["recoveryId", "replaceUndatedCurrent", "expectedPurchasePrice", "productId", "supplierProductId", "priceDate", "cost", "supplierCost", "selectedSourceRowNumber", "priceSelected", "priceHeld", "lineKey", "productName", "spec", "unit", "supplierName", "erpCode", "quantity", "unitPrice", "priceIncludesVat", "taxType", "supplyAmount", "vatAmount", "totalAmount", "rawValues"]);
   for (const row of value) {
     if (!row || typeof row !== "object" || Array.isArray(row) || Object.keys(row).some(key => !keys.has(key))
       || !validId(row.productId) || (row.supplierProductId !== undefined && !validId(row.supplierProductId))
       || (row.replaceUndatedCurrent !== undefined && typeof row.replaceUndatedCurrent !== "boolean")
       || (row.replaceUndatedCurrent === true && (!row.priceSelected || !money(row.expectedPurchasePrice)))
       || (row.expectedPurchasePrice !== undefined && !money(row.expectedPurchasePrice))
+      || (row.recoveryId !== undefined && !validId(row.recoveryId))
       || !validDate(row.priceDate) || !money(row.cost) || !money(row.unitPrice)
       || (row.priceSelected && row.cost <= 0)
       || (row.supplierProductId && !money(row.supplierCost))

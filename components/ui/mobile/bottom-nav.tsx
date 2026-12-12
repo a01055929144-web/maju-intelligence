@@ -26,7 +26,7 @@ export function BottomNav({ ariaLabel, center, items, trackHash = false }: Props
     return () => window.removeEventListener("hashchange", sync);
   }, [trackHash]);
 
-  const itemClass = (active: boolean) => `mobile-bottom-nav-item flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-semibold ${active ? "is-active" : ""}`;
+  const itemClass = (active: boolean) => `mobile-bottom-nav-item flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold ${active ? "is-active" : ""}`;
   const render = (item: BottomNavItem) => {
     const active = item.active ?? (trackHash && hash === item.href);
     return <Link aria-current={active ? "page" : undefined} className={itemClass(Boolean(active))} href={item.href} key={`${item.href}-${item.label}`}>{item.icon}<span>{item.label}</span></Link>;

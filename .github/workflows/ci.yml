@@ -98,6 +98,18 @@ jobs:
           psql --set=ON_ERROR_STOP=1 --file=2026-11-18-CX-66-order-dispatch.pg17.test.sql
           psql --set=ON_ERROR_STOP=1 --file=2026-11-18-CX-66-partial-dispatch-final-cancel.pg17.test.sql
 
+      - name: Verify payment due snapshot on PostgreSQL 17
+        working-directory: docs/sql-drafts
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: payment_due_snapshot_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          createdb "$PGDATABASE"
+          psql --set=ON_ERROR_STOP=1 --file=20261212-payment-due-snapshot.pg17.test.sql
+
       - name: Verify CX-154 customer order cancellation on PostgreSQL 17
         working-directory: docs/sql-drafts
         env:
@@ -109,6 +121,17 @@ jobs:
         run: |
           createdb "$PGDATABASE"
           psql --set=ON_ERROR_STOP=1 --file=2026-11-27-CX-154-customer-order-cancel.pg17.test.sql
+
+      - name: Verify R35 price sheet assignment draft on PostgreSQL 17
+        working-directory: docs/sql-drafts
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: r35_assign_price_sheet_test
+        run: |
+          createdb "$PGDATABASE"
+          psql --set=ON_ERROR_STOP=1 --file=2026-12-07-R35-assign-price-sheet.pg17.test.sql
 
       - name: Verify CX-151 sales area delivery sync on PostgreSQL 17
         env:
@@ -144,6 +167,28 @@ jobs:
         run: |
           createdb "$PGDATABASE"
           psql --set=ON_ERROR_STOP=1 --file=2026-11-16-CX-46c-delivery-route-stops.pg17.test.sql
+
+      - name: Verify CX-162 delivery import draft on PostgreSQL 17
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: cx162_delivery_import_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          createdb "$PGDATABASE"
+          psql --set=ON_ERROR_STOP=1 --file=tests/sql/delivery-route-import-cx162.pg17.test.sql
+
+      - name: Verify R35 payment term options draft on PostgreSQL 17
+        working-directory: docs/sql-drafts
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: r35_payment_terms_test
+        run: |
+          createdb "$PGDATABASE"
+          psql --set=ON_ERROR_STOP=1 --file=2026-12-07-R35-payment-term-options.pg17.test.sql
 
       - name: Verify CX-120 store price v2 draft on PostgreSQL 17
         working-directory: docs/sql-drafts
@@ -667,6 +712,17 @@ jobs:
           cd docs/sql-drafts
           psql --dbname=store_member_removal_test --set=ON_ERROR_STOP=1 --file=20261108-store-member-removal.pg17.test.sql
 
+      - name: Verify customer staff preregistration draft on PostgreSQL 17
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          createdb store_customer_staff_prereg_test
+          cd docs/sql-drafts
+          psql --dbname=store_customer_staff_prereg_test --set=ON_ERROR_STOP=1 --file=2026-12-04-store-customer-staff-prereg.pg17.test.sql
+
       - name: Verify store owner activation draft on PostgreSQL 17
         env:
           PGHOST: 127.0.0.1
@@ -813,6 +869,7 @@ jobs:
           psql --set=ON_ERROR_STOP=1 --file=tests/sql/store-cx60-identity-settings.pg17.test.sql
           psql --set=ON_ERROR_STOP=1 --file=tests/sql/store-profile-delivery-cx71.pg17.test.sql
           psql --set=ON_ERROR_STOP=1 --set=CX75_DELIVERY_SQL="$GITHUB_WORKSPACE/.ci-cx75-delivery/docs/sql-drafts/20261108-09-order-delivery-producer.sql" --file=tests/sql/store-order-core-cx75.pg17.test.sql
+          psql --set=ON_ERROR_STOP=1 --file=tests/sql/store-order-one-per-day-cx157.pg17.test.sql
           psql --set=ON_ERROR_STOP=1 --file=tests/sql/store-order-vat-consistency.pg17.test.sql
           psql --set=ON_ERROR_STOP=1 --file=tests/sql/store-profile-member-invitations-cx77.pg17.test.sql
           createdb store_price_visibility_cx122_test
@@ -907,6 +964,9 @@ jobs:
       - name: API authentication boundaries
         run: npm run check:auth-boundaries
 
+      - name: Design rules (ratchet)
+        run: npm run check:design
+
       - name: Dependency security audit
         # Tailwind 3's build-only dependency currently has no non-breaking high-level patch.
         run: npm audit --audit-level=critical
@@ -939,8 +999,15 @@ jobs:
           PRICE_SHEETS_ENABLED: "true"
           FEATURE_PRICING_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
 
+      # 새 매장 확인 V2는 스위치가 꺼진 기본 설정에서는 건너뛰므로, 켠 서버로 따로 돌린다(V1 시험과 섞지 않는다).
+      - name: New store review V2 checks
+        run: npx playwright test tests/e2e/payment-terms.spec.ts tests/e2e/price-sheet-assign.spec.ts
+        env:
+          CI_LAYOUT_FIXTURES: enabled
+          FEATURE_NEW_STORE_REVIEW_V2: "true"
+
       - name: Responsive layout and route smoke checks
-        run: npm run test:e2e:layout -- tests/e2e/customer-items-import.spec.ts tests/e2e/document-recalculation.spec.ts tests/e2e/pricing-document-extension.spec.ts tests/e2e/pricing-spec-flow.spec.ts tests/e2e/store-member-management.spec.ts tests/e2e/store-member-management-entry.spec.ts tests/e2e/store-shell.spec.ts tests/e2e/store-direct-signup.spec.ts tests/e2e/pricing-document-actions.spec.ts tests/e2e/pricing-document-vat.spec.ts tests/e2e/shared-pricing-acceptance.spec.ts tests/e2e/store-member-journey.spec.ts tests/e2e/store-delivery-date.spec.ts tests/e2e/store-cost-panel.spec.ts tests/e2e/store-cost-upload.spec.ts tests/e2e/store-kakao-entry.spec.ts tests/e2e/supplier-conversion-review.spec.ts tests/e2e/purchase-cost-atomic-batch.spec.ts tests/e2e/purchase-cost-table-cx127.spec.ts tests/e2e/store-delivery-eligibility.spec.ts tests/e2e/store-price-visibility.spec.ts tests/e2e/pricing-paper-columns.spec.ts tests/e2e/order-inbox.spec.ts tests/e2e/order-fulfillment.spec.ts tests/e2e/map-search-panel.spec.ts tests/e2e/search-input-clear.spec.ts tests/e2e/confirm-dialog.spec.ts tests/e2e/map-baseline.spec.ts tests/e2e/lead-contact-channels.spec.ts tests/e2e/lead-contact-server-filter.spec.ts tests/e2e/lead-favorites.spec.ts tests/e2e/lead-reject-flow.spec.ts tests/e2e/delivery-proof-photos.spec.ts tests/e2e/mobile-bottom-nav.spec.ts tests/e2e/gov-sync-overview.spec.ts tests/e2e/lead-route-stop.spec.ts tests/e2e/route-stops-history.spec.ts tests/e2e/partner-directory.spec.ts tests/e2e/customer-business-identity.spec.ts tests/e2e/store-connection.spec.ts tests/e2e/cx56-new-screen-regression.spec.ts tests/e2e/cx65-driver-run-experience.spec.ts tests/e2e/cx79-lead-status-sync.spec.ts tests/e2e/product-inventory-history.spec.ts tests/e2e/common-category-mapping.spec.ts
+        run: npm run test:e2e:layout -- tests/e2e/customer-items-import.spec.ts tests/e2e/document-recalculation.spec.ts tests/e2e/pricing-document-extension.spec.ts tests/e2e/pricing-spec-flow.spec.ts tests/e2e/store-member-management.spec.ts tests/e2e/store-member-management-entry.spec.ts tests/e2e/store-shell.spec.ts tests/e2e/store-logout.spec.ts tests/e2e/store-direct-signup.spec.ts tests/e2e/pricing-document-actions.spec.ts tests/e2e/pricing-document-vat.spec.ts tests/e2e/shared-pricing-acceptance.spec.ts tests/e2e/store-member-journey.spec.ts tests/e2e/store-delivery-date.spec.ts tests/e2e/store-cost-panel.spec.ts tests/e2e/store-cost-upload.spec.ts tests/e2e/store-kakao-entry.spec.ts tests/e2e/supplier-conversion-review.spec.ts tests/e2e/purchase-cost-atomic-batch.spec.ts tests/e2e/purchase-cost-table-cx127.spec.ts tests/e2e/purchase-import-checklist-v2.spec.ts tests/e2e/store-delivery-eligibility.spec.ts tests/e2e/store-price-visibility.spec.ts tests/e2e/pricing-paper-columns.spec.ts tests/e2e/order-inbox.spec.ts tests/e2e/order-fulfillment.spec.ts tests/e2e/r23-order-status-cross-flow.spec.ts tests/e2e/map-search-panel.spec.ts tests/e2e/search-input-clear.spec.ts tests/e2e/confirm-dialog.spec.ts tests/e2e/map-baseline.spec.ts tests/e2e/lead-contact-channels.spec.ts tests/e2e/lead-contact-server-filter.spec.ts tests/e2e/lead-favorites.spec.ts tests/e2e/lead-reject-flow.spec.ts tests/e2e/delivery-proof-photos.spec.ts tests/e2e/mobile-bottom-nav.spec.ts tests/e2e/gov-sync-overview.spec.ts tests/e2e/lead-route-stop.spec.ts tests/e2e/route-stops-history.spec.ts tests/e2e/partner-directory.spec.ts tests/e2e/customer-business-identity.spec.ts tests/e2e/store-connection.spec.ts tests/e2e/cx56-new-screen-regression.spec.ts tests/e2e/cx65-driver-run-experience.spec.ts tests/e2e/cx79-lead-status-sync.spec.ts tests/e2e/product-inventory-history.spec.ts tests/e2e/common-category-mapping.spec.ts tests/e2e/store-mobile-checkout.spec.ts tests/e2e/design-sample.spec.ts
         env:
           CI_LAYOUT_FIXTURES: enabled
           PRICING_DOCUMENT_FOOTER_FORMAT_ENABLED: "true"

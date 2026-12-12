@@ -1,20 +1,23 @@
 import { NextResponse } from "next/server";
-import { getCustomerSession } from "@/lib/auth";
+import { getCustomerSession, upgradeLegacyCustomerSession } from "@/lib/auth";
 import { getWorkspaceCapabilities, workspaceRoleLabels, workspaceTypeLabels } from "@/lib/workspace";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { orderFulfillmentEnabled } from "@/lib/order-fulfillment-feature";
 import { getCompanySettings } from "@/lib/store";
 
-export async function GET() {
-  const session = await getCustomerSession();
+export async function GET(request: Request) {
+  let session = await getCustomerSession();
   if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
+  session = await upgradeLegacyCustomerSession(session);
 
   const workspaceRole = session.workspaceRole || (session.role === "owner" ? "owner" : "member");
   const workspaceType = session.workspaceType || "company";
 
-  // 11/3: 회사명을 바꾸면 로그인 정보(쿠키)의 회사명은 예전 값이라, 화면 표시는 DB 최신값을 씁니다.
-  const companyName = await getCompanySettings(session.companyId, session.companyName).then((company) => company.name).catch(() => session.companyName);
+  // 메뉴는 기능·권한을 먼저 그린다. 최신 회사명 조회가 늦어도 판매·주문 묶음을 기다리게 하지 않는다.
+  const shell = request.headers.get("x-maju-shell") === "1" || new URL(request.url).searchParams.get("shell") === "1";
+  const companyName = shell ? session.companyName : await getCompanySettings(session.companyId, session.companyName).then((company) => company.name).catch(() => session.companyName);
 
   return NextResponse.json({
     companyName,
@@ -28,8 +31,11 @@ export async function GET() {
     },
     capabilities: getWorkspaceCapabilities(workspaceRole),
     features: {
+      companyMobileV1: isFeatureEnabled("COMPANY_MOBILE_V1", session.companyId),
       pricing: isFeatureEnabled("PRICING", session.companyId),
-      storeOrdering: isFeatureEnabled("STORE_ORDERING", session.companyId)
+      storeOrdering: isFeatureEnabled("STORE_ORDERING", session.companyId),
+      orderFulfillment: orderFulfillmentEnabled(session.companyId),
+      orderLiveUpdates: isFeatureEnabled("ORDER_LIVE_UPDATES", session.companyId)
     }
   });
 }

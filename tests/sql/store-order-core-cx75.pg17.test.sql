@@ -10,7 +10,7 @@ create schema if not exists storage;
 create table if not exists storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
 \ir ../../supabase/migrations/20260709_customer_operations.sql
 alter table public.customer_notes add constraint cx75_notes_scope_uq unique(company_id,customer_id,id);
-\ir ../../docs/sql-drafts/20261108-stage-d-delivery-snapshot-02.sql
+\ir fixtures/stage-d-delivery-snapshot-02-base.sql
 update public.normalized_customers set address='cx75 synthetic address' where id='20000000-0000-4000-8000-000000000001';
 \i :CX75_DELIVERY_SQL
 \ir store-order-core-cx75-erp-fixture.sql

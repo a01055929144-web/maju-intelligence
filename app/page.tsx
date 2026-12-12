@@ -1,5 +1,6 @@
 "use client";
 
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { formatPhoneNumberInput } from "@/lib/phone";
 import { kstToday } from "@/domains/shared/kst-date";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -1701,8 +1702,8 @@ function Onboarding({
                             {manualBusinessNumber ? (manualBusinessNumberValid ? `${formatBusinessRegistrationNumber(manualBusinessNumber)} 검증 완료` : "유효하지 않은 번호입니다. 10자리와 체크값을 확인하세요.") : "사업자등록번호 10자리를 입력하세요."}
                           </span>
                         ) : null}
-                        {isAddressField ? <span className="block text-xs font-bold text-blue-700">위 거래처명 검색으로 선택하면 자동 반영됩니다. 매장이 검색되지 않으면 직접 입력하세요.</span> : null}
-                        {isBusinessNameField ? <span className="block text-xs font-bold text-blue-700">실제 매장을 검색해 선택하면 카카오 지도 기준 주소·전화·업종이 자동 반영됩니다. 사업자등록증 원본과는 다를 수 있어요.</span> : null}
+                        {isAddressField ? <span className="block text-xs font-bold text-teal-700">위 거래처명 검색으로 선택하면 자동 반영됩니다. 매장이 검색되지 않으면 직접 입력하세요.</span> : null}
+                        {isBusinessNameField ? <span className="block text-xs font-bold text-teal-700">실제 매장을 검색해 선택하면 카카오 지도 기준 주소·전화·업종이 자동 반영됩니다. 사업자등록증 원본과는 다를 수 있어요.</span> : null}
                         {isKakaoSourced ? (
                           <span className="flex items-center gap-1 text-xs font-semibold text-amber-700">
                             <Info className="h-3 w-3 shrink-0" />
@@ -1715,8 +1716,8 @@ function Onboarding({
                               <p className="px-3 py-2 text-xs font-bold text-slate-400">검색 중...</p>
                             ) : businessNameResults.length ? (
                               businessNameResults.map((result) => (
-                                <button
-                                  className="block w-full border-b border-slate-100 px-3 py-2 text-left last:border-b-0 hover:bg-blue-50"
+                                <ListRowButton
+                                  className="block rounded-none border-b border-slate-100 last:border-b-0"
                                   key={`${result.name}-${result.address}`}
                                   onClick={() => selectBusinessName(result)}
                                   onMouseDown={(event) => event.preventDefault()}
@@ -1724,7 +1725,7 @@ function Onboarding({
                                 >
                                   <span className="block text-sm font-black text-slate-950">{result.name}</span>
                                   <span className="mt-0.5 block text-xs font-bold text-slate-500">{result.roadAddress || result.address || "주소 정보 없음"}</span>
-                                </button>
+                                </ListRowButton>
                               ))
                             ) : (
                               <p className="px-3 py-2 text-xs font-bold text-slate-400">{businessNameSearchMessage || "일치하는 매장을 찾지 못했습니다."}</p>
@@ -1792,11 +1793,11 @@ function Onboarding({
       </div>
 
       <aside className="space-y-4">
-        <div className="maju-section-card border-l-4 border-l-violet-600">
-          <div className="maju-card-header flex flex-col gap-3 bg-violet-50/40 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="maju-section-card border-l-4 border-l-teal-600">
+          <div className="maju-card-header flex flex-col gap-3 bg-teal-50/40 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge className="bg-violet-50 text-violet-700">3. 검수</Badge>
+                <Badge className="bg-teal-50 text-teal-700">3. 검수</Badge>
                 <h2 className="text-base font-black text-slate-950">헤더 · 오류 · 저장</h2>
               </div>
               <p className="mt-1 truncate text-xs font-bold text-slate-500">
@@ -1863,8 +1864,8 @@ function Onboarding({
                               : "bg-amber-50 text-amber-700"
                             : tab.tone === "action"
                               ? selected
-                                ? "bg-blue-100 text-blue-800"
-                                : "bg-blue-50 text-blue-700"
+                                ? "bg-teal-100 text-teal-800"
+                                : "bg-teal-50 text-teal-700"
                               : selected
                                 ? "bg-slate-100 text-slate-700"
                                 : "bg-white text-slate-500";
@@ -2528,9 +2529,9 @@ function DataRegistrationFlowCard({
             <h2 className="mt-3 text-lg font-black text-slate-950">데이터가 운영 화면에 반영되는 순서</h2>
             <p className="mt-1 text-sm font-semibold leading-6 text-slate-500">등록 유형 선택부터 저장 확인까지 같은 기준으로 진행합니다.</p>
           </div>
-          <div className={`rounded-lg border px-4 py-3 text-sm ${isComplete ? "border-emerald-200 bg-emerald-50" : "border-blue-200 bg-blue-50"}`}>
-            <p className={`text-xs font-black ${isComplete ? "text-emerald-700" : "text-blue-600"}`}>{isComplete ? "완료 상태" : "현재 진행 단계"}</p>
-            <p className={`mt-1 font-black ${isComplete ? "text-emerald-950" : "text-blue-950"}`}>{currentStep.label}</p>
+          <div className={`rounded-lg border px-4 py-3 text-sm ${isComplete ? "border-emerald-200 bg-emerald-50" : "border-teal-200 bg-teal-50"}`}>
+            <p className={`text-xs font-black ${isComplete ? "text-emerald-700" : "text-teal-600"}`}>{isComplete ? "완료 상태" : "현재 진행 단계"}</p>
+            <p className={`mt-1 font-black ${isComplete ? "text-emerald-950" : "text-teal-950"}`}>{currentStep.label}</p>
           </div>
         </div>
       </div>
@@ -2544,14 +2545,14 @@ function DataRegistrationFlowCard({
                   step.done
                     ? "border-emerald-100 bg-emerald-50"
                     : index === currentIndex
-                      ? "border-blue-200 bg-blue-50 ring-1 ring-blue-100"
+                      ? "border-teal-200 bg-teal-50 ring-1 ring-teal-100"
                       : "border-slate-200 bg-slate-50"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-black ${
-                      step.done ? "bg-emerald-700 text-white" : index === currentIndex ? "bg-blue-700 text-white" : "bg-white text-slate-500"
+                    className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-black ${
+                      step.done ? "bg-emerald-700 text-white" : index === currentIndex ? "bg-teal-700 text-white" : "bg-white text-slate-500"
                     }`}
                   >
                     {step.done ? <Check className="h-3.5 w-3.5" /> : index + 1}
@@ -2561,7 +2562,7 @@ function DataRegistrationFlowCard({
                       step.done
                         ? "bg-emerald-100 text-emerald-800"
                         : index === currentIndex
-                          ? "bg-blue-100 text-blue-800"
+                          ? "bg-teal-100 text-teal-800"
                           : "bg-slate-100 text-slate-500"
                     }`}
                   >
@@ -2569,7 +2570,7 @@ function DataRegistrationFlowCard({
                   </span>
                 </div>
                 <p className="mt-3 text-sm font-black text-slate-950">{step.label}</p>
-                <p className="mt-1 truncate text-xs font-black text-blue-700">{step.value}</p>
+                <p className="mt-1 truncate text-xs font-black text-teal-700">{step.value}</p>
                 <p className="mt-2 line-clamp-2 text-xs font-semibold leading-5 text-slate-500">{step.description}</p>
               </div>
             ))}
@@ -2878,7 +2879,7 @@ function ManualEntryProgress({
           <p className="text-sm font-black text-slate-950">수기 등록 준비 상태</p>
           <p className="mt-1 text-xs font-bold text-slate-500">필수값, 주소, 사업자번호 확인 후 저장합니다.</p>
         </div>
-        <Badge className={ready ? "bg-emerald-700 text-white" : "bg-blue-700 text-white"}>
+        <Badge className={ready ? "bg-emerald-700 text-white" : "bg-teal-700 text-white"}>
           {doneCount}/3 완료
         </Badge>
       </div>
@@ -3022,11 +3023,11 @@ function BulkNextActionPanel({
     <div className="maju-section-card mt-3 overflow-hidden">
       <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_220px]">
         <div className="flex items-center gap-3 p-3">
-          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${nextAction.disabled ? "bg-slate-100 text-slate-500" : "bg-blue-700 text-white"}`}>
+          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${nextAction.disabled ? "bg-slate-100 text-slate-500" : "bg-teal-700 text-white"}`}>
             <Icon className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <Badge className={nextAction.disabled ? "bg-slate-100 text-slate-600" : "bg-blue-50 text-blue-700"}>{nextAction.badge}</Badge>
+            <Badge className={nextAction.disabled ? "bg-slate-100 text-slate-600" : "bg-teal-50 text-teal-700"}>{nextAction.badge}</Badge>
             <p className="mt-1 text-sm font-black text-slate-950">{nextAction.title}</p>
             <p className="mt-1 truncate text-xs font-semibold leading-5 text-slate-500" title={nextAction.body}>{nextAction.body}</p>
           </div>
@@ -3131,8 +3132,8 @@ function ManualValidationPanel({
       </div>
 
       {manualSaveMessage ? (
-        <div className="border-t border-blue-100 bg-blue-50 px-4 py-3">
-          <p className="text-xs font-black text-blue-700">최근 저장 결과</p>
+        <div className="border-t border-teal-100 bg-teal-50 px-4 py-3">
+          <p className="text-xs font-black text-teal-700">최근 저장 결과</p>
           <p className="mt-1 line-clamp-3 text-xs font-bold leading-5 text-slate-800">{manualSaveMessage}</p>
         </div>
       ) : null}
@@ -3188,15 +3189,15 @@ function UploadStatusCard({
       </div>
       <div className="grid grid-cols-3 divide-x divide-slate-100 border-b border-slate-100">
         <div className="px-4 py-3">
-          <p className="text-[11px] font-black text-slate-400">행</p>
+          <p className="text-xs font-black text-slate-400">행</p>
           <p className="mt-1 text-sm font-black text-slate-950">{rows.length}개</p>
         </div>
         <div className="px-4 py-3">
-          <p className="text-[11px] font-black text-slate-400">컬럼</p>
+          <p className="text-xs font-black text-slate-400">컬럼</p>
           <p className="mt-1 text-sm font-black text-slate-950">{headers.length}개</p>
         </div>
         <div className="px-4 py-3">
-          <p className="text-[11px] font-black text-slate-400">필수</p>
+          <p className="text-xs font-black text-slate-400">필수</p>
           <p className="mt-1 text-sm font-black text-slate-950">{mappedRequiredCount}/{requiredCount}</p>
         </div>
       </div>
@@ -3224,14 +3225,14 @@ function RegistrationStatusCard({ status }: { status: RegistrationStatus }) {
       icon: <Clock className="h-5 w-5 text-slate-500" />
     },
     ready: {
-      badge: "bg-blue-100 text-blue-800",
-      border: "border-blue-200 bg-blue-50",
-      icon: <Check className="h-5 w-5 text-blue-700" />
+      badge: "bg-slate-100 text-slate-700",
+      border: "border-slate-200 bg-slate-50",
+      icon: <Check className="h-5 w-5 text-slate-600" />
     },
     running: {
-      badge: "bg-violet-100 text-violet-800",
-      border: "border-violet-200 bg-violet-50",
-      icon: <Activity className="h-5 w-5 animate-pulse text-violet-700" />
+      badge: "bg-teal-100 text-teal-800",
+      border: "border-teal-200 bg-teal-50",
+      icon: <Activity className="h-5 w-5 animate-pulse text-teal-700" />
     },
     success: {
       badge: "bg-emerald-100 text-emerald-800",
@@ -3258,7 +3259,7 @@ function RegistrationStatusCard({ status }: { status: RegistrationStatus }) {
         <Badge className={`shrink-0 ${tone.badge}`}>{status.actionLabel}</Badge>
       </div>
       <div className="bg-white/80 px-4 py-3">
-        <p className="text-[11px] font-black text-slate-400">다음 액션</p>
+        <p className="text-xs font-black text-slate-400">다음 액션</p>
         <p className="mt-1 text-sm font-black leading-5 text-slate-900">{status.nextAction}</p>
       </div>
     </div>
@@ -3268,7 +3269,7 @@ function RegistrationStatusCard({ status }: { status: RegistrationStatus }) {
 function MiniStatus({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 bg-white px-3 py-2.5">
-      <p className="text-[11px] font-black text-slate-400">{label}</p>
+      <p className="text-xs font-black text-slate-400">{label}</p>
       <p className="mt-1 truncate text-sm font-black text-slate-900">{value}</p>
     </div>
   );
@@ -3384,25 +3385,25 @@ function DataQualityCard({
                 <span className="rounded-full bg-white px-2 py-1 text-xs font-black text-slate-500">
                   {issuePageStart.toLocaleString()}-{issuePageEnd.toLocaleString()} / {issuePreview.length.toLocaleString()}건
                 </span>
-                <button
-                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                <Button
+                  className="text-xs" size="sm" variant="outline"
                   disabled={currentIssuePage <= 1}
                   onClick={() => setIssuePage((page) => Math.max(1, page - 1))}
                   type="button"
                 >
                   이전
-                </button>
+                </Button>
                 <span className="text-xs font-black text-slate-400">
                   {currentIssuePage.toLocaleString()} / {issueTotalPages.toLocaleString()}
                 </span>
-                <button
-                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                <Button
+                  className="text-xs" size="sm" variant="outline"
                   disabled={currentIssuePage >= issueTotalPages}
                   onClick={() => setIssuePage((page) => Math.min(issueTotalPages, page + 1))}
                   type="button"
                 >
                   다음
-                </button>
+                </Button>
                 <Button className="bg-teal-700 text-white hover:bg-teal-800" onClick={onDownloadIssues} size="sm">
                   <Download className="h-4 w-4" />
                   문제 행 다운로드
@@ -3465,9 +3466,9 @@ function DataQualityCard({
           </div>
         )}
         {summary.duplicateCandidates > 0 ? (
-          <div className="mt-3 rounded-md border border-blue-100 bg-blue-50 px-3 py-2">
-            <p className="text-xs font-black text-blue-900">중복 후보 {summary.duplicateCandidates.toLocaleString()}개</p>
-            <p className="mt-1 text-xs font-bold leading-5 text-blue-700">기존 거래처 업데이트인지 신규 등록인지 확인하세요.</p>
+          <div className="mt-3 rounded-md border border-teal-100 bg-teal-50 px-3 py-2">
+            <p className="text-xs font-black text-teal-900">중복 후보 {summary.duplicateCandidates.toLocaleString()}개</p>
+            <p className="mt-1 text-xs font-bold leading-5 text-teal-700">기존 거래처 업데이트인지 신규 등록인지 확인하세요.</p>
           </div>
         ) : null}
         {hasRows ? (
@@ -3490,7 +3491,7 @@ function DataQualityCard({
 function QualityMetric({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-white px-4 py-3">
-      <p className="text-[11px] font-black text-slate-400">{label}</p>
+      <p className="text-xs font-black text-slate-400">{label}</p>
       <p className="mt-1 text-sm font-black text-slate-950">{value}</p>
     </div>
   );
@@ -3592,7 +3593,7 @@ function SaveReadinessPanel({
               key={item.label}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-black text-slate-400">{index + 1}차 확인</span>
+                <span className="text-xs font-black text-slate-400">{index + 1}차 확인</span>
                 <Badge className={persisted ? "bg-white text-emerald-800 ring-1 ring-inset ring-emerald-200" : "bg-white text-slate-500 ring-1 ring-inset ring-slate-200"}>
                   {persisted ? "확인 가능" : "저장 후 확인"}
                 </Badge>
@@ -3650,8 +3651,8 @@ function SaveResultSummary({
     ready: {
       badge: "저장 가능",
       body: "저장 실행을 누르면 원장 저장과 리포트 갱신을 함께 시도합니다.",
-      className: "border-blue-200 bg-blue-50",
-      icon: <Check className="h-4 w-4 text-blue-700" />,
+      className: "border-teal-200 bg-teal-50",
+      icon: <Check className="h-4 w-4 text-teal-700" />,
       title: "저장 실행 준비가 끝났습니다."
     }
   }[mode];
@@ -3709,7 +3710,7 @@ function MappingPresetCard({
   onSave: () => void;
 }) {
   return (
-    <div className="mb-4 rounded-md border border-indigo-100 bg-indigo-50/60 p-3">
+    <div className="mb-4 rounded-md border border-teal-100 bg-teal-50/60 p-3">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-black text-slate-950">ERP 매핑 프리셋</p>
@@ -3717,7 +3718,7 @@ function MappingPresetCard({
             {message || `${templateLabel}의 현재 컬럼 연결을 저장해 다음 업로드에 재사용합니다.`}
           </p>
         </div>
-        {canLoad ? <Badge className="shrink-0 bg-indigo-100 text-indigo-700">저장됨</Badge> : <Badge className="shrink-0 bg-white text-slate-500">없음</Badge>}
+        {canLoad ? <Badge className="shrink-0 bg-teal-100 text-teal-700">저장됨</Badge> : <Badge className="shrink-0 bg-white text-slate-500">없음</Badge>}
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
         <Button size="sm" variant="outline" className="bg-white" onClick={onSave} disabled={!canSave}>
@@ -3803,27 +3804,27 @@ function RecentUploadHistoryCard({ uploads }: { uploads: UploadHistoryRow[] }) {
               <span className="rounded-full bg-slate-50 px-2 py-1 text-xs font-black text-slate-500">
                 {pageStart.toLocaleString()}-{pageEnd.toLocaleString()} / {uploads.length.toLocaleString()}
               </span>
-              <button
+              <Button
                 aria-label="등록 이력 이전 페이지"
-                className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="text-xs" size="sm" variant="outline"
                 disabled={currentPage <= 1}
                 onClick={() => setPage((value) => Math.max(1, value - 1))}
                 type="button"
               >
                 이전
-              </button>
+              </Button>
               <span className="text-xs font-black text-slate-400" aria-live="polite">
                 {currentPage.toLocaleString()} / {totalPages.toLocaleString()}
               </span>
-              <button
+              <Button
                 aria-label="등록 이력 다음 페이지"
-                className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="text-xs" size="sm" variant="outline"
                 disabled={currentPage >= totalPages}
                 onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
                 type="button"
               >
                 다음
-              </button>
+              </Button>
             </div>
           ) : null}
         </div>

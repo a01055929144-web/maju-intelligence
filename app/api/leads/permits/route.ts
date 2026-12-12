@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { getCompanySalesAdministrativeAreas, getPermitLeadQueues, ingestPermitLeadRows, listPermitLeads, PermitLeadIngestRow, PermitLeadPeriod } from "@/lib/store";
-import { isStoreAreaRange } from "@/domains/lead/store-area";
+import { parseStoreAreaFilterParams } from "@/domains/lead/store-area";
 import { leadDocumentEntryAccess } from "@/domains/lead/document-entry";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { isLeadContactFilterChannel } from "@/domains/lead/contact-channels";
+import { splitMultiFilter } from "@/domains/lead/map-filters";
 
 export const dynamic = "force-dynamic";
 // 리드가 많은 회사는 목록 + 액션 큐 조회가 10초 기본값을 넘겼다(11/11 시간 초과 6건). 조회를 줄인 뒤에도 안전 여유로 30초.
@@ -22,6 +23,16 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const period = (params.get("period") || "all") as PermitLeadPeriod | "all";
   const industry = params.get("industry") || undefined;
+  const requestedMapStatus = params.get("mapStatus");
+  if (requestedMapStatus && !["active", "dismissed", "rejected"].includes(requestedMapStatus)) {
+    return NextResponse.json({ message: "지원하지 않는 지도 리드 상태입니다." }, { status: 400 });
+  }
+  const mapStatus = requestedMapStatus as "active" | "dismissed" | "rejected" | null;
+  const requestedMapIndustries = params.getAll("mapIndustry");
+  const mapIndustries = Array.from(new Set(requestedMapIndustries.flatMap((value) => value ? splitMultiFilter(value) : ["미분류"])));
+  if (mapIndustries.length > 30 || mapIndustries.some((value) => value.length > 100)) {
+    return NextResponse.json({ message: "지도 업종은 30개 이하로 선택해 주세요." }, { status: 400 });
+  }
   const action = params.get("action") || undefined;
   const grade = params.get("grade") || undefined;
   const hasPhone = params.get("hasPhone") === "true";
@@ -53,15 +64,15 @@ export async function GET(request: NextRequest) {
   // CC-21: 유통사 리드는 DISTRIBUTOR_SALES가 켜진 회사(비브)만 본다. 꺼진 회사는 요청값과 관계없이 매장(restaurant)만.
   const distributorSales = isFeatureEnabled("DISTRIBUTOR_SALES", scope.companyId);
   const targetType = !distributorSales ? "restaurant" as const : leadId ? undefined : params.get("targetType") === "distributor" ? "distributor" as const : "restaurant" as const;
-  const requestedStoreAreaRange = params.get("storeArea");
-  const storeAreaRange = process.env.LEAD_STORE_AREA_ENABLED === "true" && isStoreAreaRange(requestedStoreAreaRange)
-    ? requestedStoreAreaRange
-    : undefined;
+  // 면적 필터: storeAreaMin/storeAreaMax(㎡). 옛 storeArea=lte10 등은 같은 범위로 읽는다.
+  const storeAreaFilter = parseStoreAreaFilterParams(params.get("storeAreaMin"), params.get("storeAreaMax"), params.get("storeArea"));
 
   const [{ leads, total }, queues, salesAreas] = await Promise.all([
     listPermitLeads(scope.companyId!, {
       period,
       industry,
+      mapStatus: mapStatus || undefined,
+      mapIndustries: mapIndustries.includes("all") ? undefined : mapIndustries,
       action,
       grade,
       hasPhone,
@@ -73,7 +84,7 @@ export async function GET(request: NextRequest) {
       includeExistingCustomers: Boolean(leadId) || includeExistingCustomers,
       includeTemporaryOperations: Boolean(leadId) || includeTemporaryOperations,
       leadId,
-      storeAreaRange,
+      storeAreaFilter,
       targetType
     }),
     getPermitLeadQueues(scope.companyId!),

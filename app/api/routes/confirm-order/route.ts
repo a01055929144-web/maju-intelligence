@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
-import { saveRouteOrderConfirmation } from "@/lib/store";
+import { saveRouteOrderConfirmation } from "@/domains/route/infrastructure/route-confirmation";
 
 // 2026-08-28 피드백 대응: 데스크톱(코스 탭)에서 배송담당자별로 확정한 오늘 방문 순서를 서버에
 // 저장합니다. 저장된 값은 getTodayRoutePlan을 통해 모바일(기사님 휴대폰) 코스 화면에도 반영됩니다.

@@ -57,13 +57,13 @@ export default async function AdminCompanySetupPage({ params }: { params: Promis
           <Badge className="bg-slate-900 text-white">{completedCount}/9 확인</Badge>
         </div>
 
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
           <p className="flex items-center gap-2 font-black"><LockKeyhole className="h-4 w-4" /> 관리자 대행 설정 원칙</p>
           <p className="mt-1">임시 비밀번호는 발급 순간에만 표시하고 감사 로그에는 남기지 않습니다. 약관·개인정보·위치·결제 동의는 고객이 직접 완료해야 합니다.</p>
         </div>
 
         {!salesAreaConfigured ? (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold leading-6 text-rose-900">
+          <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm font-bold leading-6 text-rose-900">
             영업 지역이 없어 리드 수집 대상이 0곳입니다. 아래 1단계에서 담당 시·군·구를 저장하면 나머지 초기 설정을 이어갈 수 있습니다.
           </div>
         ) : null}
@@ -82,9 +82,9 @@ export default async function AdminCompanySetupPage({ params }: { params: Promis
                 </div>
               </div>
             );
-            if (locked) return <div aria-disabled="true" className="rounded-xl border border-slate-200 bg-slate-50 p-4 opacity-70" key={step.label}>{content}</div>;
+            if (locked) return <div aria-disabled="true" className="rounded-lg border border-slate-200 bg-slate-50 p-4 opacity-70" key={step.label}>{content}</div>;
             return (
-              <Link key={step.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-teal-400 hover:shadow-md" href={withCompany(step.href)}>
+              <Link key={step.label} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition hover:border-teal-400 hover:shadow-md" href={withCompany(step.href)}>
                 {content}
               </Link>
             );
@@ -95,10 +95,10 @@ export default async function AdminCompanySetupPage({ params }: { params: Promis
         <div id="lead-dm"><LeadDmTemplateSettings companyId={company.id} /></div>
         <div id="lead-import">
           {!salesAreaConfigured && !distributorSales
-            ? <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm font-bold text-slate-500">영업 지역을 저장하면 엑셀 가져오기 대행을 진행할 수 있습니다.</p>
+            ? <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm font-bold text-slate-500">영업 지역을 저장하면 엑셀 가져오기 대행을 진행할 수 있습니다.</p>
             : canShowLeadWorkspaceSettings(company.id, distributorSales)
               ? <LeadWorkspaceSettings companyId={company.id} initialTab="import" />
-              : <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm font-bold text-slate-600">WO-4 기능 플래그를 켠 고객사에서 리드 칸·엑셀 가져오기·유통사 탭이 표시됩니다.</p>}
+              : <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm font-bold text-slate-600">WO-4 기능 플래그를 켠 고객사에서 리드 칸·엑셀 가져오기·유통사 탭이 표시됩니다.</p>}
         </div>
 
         <p className="rounded-lg border border-slate-200 bg-white p-4 text-xs font-bold leading-5 text-muted-foreground">

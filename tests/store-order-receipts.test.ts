@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const mocks = vi.hoisted(() => ({ context: vi.fn(), enabled: vi.fn(), db: vi.fn() }));
+const mocks = vi.hoisted(() => ({ context: vi.fn(), enabled: vi.fn(), db: vi.fn(), upload: vi.fn() }));
 vi.mock("@/lib/store/07-store-member-context", () => ({ getStoreMemberContext: mocks.context }));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: mocks.enabled }));
-vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.db }));
+vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.db, uploadCustomerAttachmentFile: mocks.upload }));
 import { POST } from "../app/api/store/order-receipts/route";
 
 const ids = {
@@ -17,12 +17,19 @@ const request = (patch: Record<string, unknown> = {}, origin = "https://test") =
   method: "POST", headers: { origin, "Content-Type": "application/json" },
   body: JSON.stringify({ ...ids, revision: 2, status: "confirmed", ...patch }),
 });
+const issueRequest = () => {
+  const form = new FormData();
+  Object.entries({ ...ids, revision: 2, status: "disputed", memo: "양파 1망 부족" }).forEach(([key, value]) => form.set(key, String(value)));
+  form.set("photo", new File([new Uint8Array([1, 2, 3])], "difference.jpg", { type: "image/jpeg" }));
+  return new NextRequest("https://test/api/store/order-receipts", { method: "POST", headers: { origin: "https://test" }, body: form });
+};
 
 describe("store order receipts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.enabled.mockReturnValue(true);
     mocks.context.mockResolvedValue({ companyId: ids.companyId, storeAccountId: ids.storeAccountId, memberId: "50000000-0000-4000-8000-000000000001" });
+    mocks.upload.mockResolvedValue({ attachment: { id: "70000000-0000-4000-8000-000000000001" }, persisted: true, uploaded: true });
     mocks.db.mockResolvedValueOnce([{ customer_id: "60000000-0000-4000-8000-000000000001" }])
       .mockResolvedValueOnce([{ id: ids.orderId }]).mockResolvedValueOnce([{ id: ids.documentId }])
       .mockResolvedValueOnce({ id: "receipt" });
@@ -55,5 +62,16 @@ describe("store order receipts", () => {
     expect((await POST(request({ status: "disputed", memo: "" }))).status).toBe(400);
     expect(mocks.context).not.toHaveBeenCalled();
     expect(mocks.db).not.toHaveBeenCalled();
+  });
+
+  it("stores a quantity-difference photo and notifies the customer order inbox contract", async () => {
+    const response = await POST(issueRequest());
+    expect(response.status).toBe(200);
+    expect(mocks.upload).toHaveBeenCalledWith(expect.objectContaining({ attachmentType: "delivery_proof", customerId: "60000000-0000-4000-8000-000000000001" }));
+    expect(JSON.parse(mocks.db.mock.calls[3][1].body)).toMatchObject({
+      p_status: "disputed", p_memo: "양파 1망 부족", p_photo_attachment_id: "70000000-0000-4000-8000-000000000001",
+    });
+    expect(mocks.db.mock.calls[4][0]).toContain("company_notifications");
+    expect(JSON.parse(mocks.db.mock.calls[4][1].body)).toMatchObject({ notification_type: "delivery_quantity_difference", order_id: ids.orderId });
   });
 });

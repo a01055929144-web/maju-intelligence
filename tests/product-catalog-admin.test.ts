@@ -80,4 +80,12 @@ describe("product catalog admin presentation", () => {
     expect(workspaceSource).toContain("canManageCategories={canManageCategories}");
     expect(workspaceSource).toContain('canManageCategories ? ([["categories", "분류·마진"]] as const) : []');
   });
+
+  it("keeps one mobile search entry and moves detailed product filters into a dialog", () => {
+    expect(adminSource).toContain('aria-label="상품 통합 검색"');
+    expect(adminSource).toContain('placeholder="상품명·코드·규격·단위·바코드"');
+    expect(adminSource).toContain('title="상세 필터"');
+    expect(adminSource).toContain('className="hidden border-b p-4 sm:block"');
+    expect(adminSource).toContain("matchesMobileSearch && matchesSearch");
+  });
 });

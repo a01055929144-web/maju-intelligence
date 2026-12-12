@@ -3,6 +3,7 @@ import "server-only";
 import { createHash, randomBytes } from "crypto";
 import type { StoreAccountRole } from "../../domains/organization/store-cost-access";
 import { supabaseRequest } from "../store";
+import { acceptCustomerStaffInvite, getPreparedCustomerStaffInvite } from "./07-store-customer-staff-invite";
 
 const INVITE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -16,6 +17,8 @@ export type PreparedStoreMemberInvitation = {
   role: Exclude<StoreAccountRole, "owner">;
   storeName?: string;
   storeAccountId: string;
+  customerInvite?: boolean;
+  expectedPhone?: string;
 };
 
 export type StoreMemberListItem = {
@@ -47,13 +50,18 @@ async function getStoreProfileId(companyId: string, storeAccountId: string) {
 export async function listStoreProfileMembers(input: { companyId: string; storeAccountId: string }): Promise<StoreMemberListItem[]> {
   const profileId = await getStoreProfileId(input.companyId, input.storeAccountId);
   if (!profileId) throw new Error("store_profile_not_found");
-  const [members, invitations] = await Promise.all([
-    supabaseRequest<Array<{ app_users: { name: string | null } | null; id: string; joined_at: string; role: StoreAccountRole }>>(
-      `store_profile_members?select=id,role,joined_at,app_users(name)&store_profile_id=eq.${encodeURIComponent(profileId)}&status=eq.active&order=role.asc,joined_at.asc`),
+  const [members, invitations, accountMembers] = await Promise.all([
+    supabaseRequest<Array<{ app_users: { name: string | null } | null; auth_user_id: string; id: string; joined_at: string; role: StoreAccountRole }>>(
+      `store_profile_members?select=id,auth_user_id,role,joined_at,app_users(name)&store_profile_id=eq.${encodeURIComponent(profileId)}&status=eq.active&order=role.asc,joined_at.asc`),
     supabaseRequest<Array<{ display_name: string; expires_at: string; id: string; role: Exclude<StoreAccountRole, "owner"> }>>(
       `store_profile_member_invitations?select=id,role,display_name,expires_at&store_profile_id=eq.${encodeURIComponent(profileId)}&consumed_at=is.null&cancelled_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&order=created_at.asc`),
+    supabaseRequest<Array<{ app_users: { name: string | null } | null; auth_user_id: string; id: string; joined_at: string; role: StoreAccountRole }>>(
+      `store_account_members?select=id,auth_user_id,role,joined_at,app_users(name)&company_id=eq.${encodeURIComponent(input.companyId)}&store_account_id=eq.${encodeURIComponent(input.storeAccountId)}&status=eq.active`),
   ]);
   return [...members.map(row => ({ id: row.id, joinedAt: row.joined_at, name: row.app_users?.name?.trim() || "이름 없음", role: row.role, status: "active" as const })),
+    ...accountMembers.filter(row => !members.some(member => member.auth_user_id === row.auth_user_id))
+      .map(row => ({ id: `account:${row.id}`, joinedAt: row.joined_at, name: row.app_users?.name?.trim() || "이름 없음",
+        role: row.role, status: "active" as const })),
     ...invitations.map(row => ({ id: `invite:${row.id}`, joinedAt: null, name: row.display_name, role: row.role, status: "invited" as const }))];
 }
 
@@ -86,6 +94,8 @@ export async function createStoreMemberInvitation(input: {
 
 export async function getPreparedStoreMemberInvitation(token: string): Promise<PreparedStoreMemberInvitation | null> {
   if (!INVITE_TOKEN.test(token)) return null;
+  const customerInvite = await getPreparedCustomerStaffInvite(token);
+  if (customerInvite) return customerInvite;
   const profileInvitations = await supabaseRequest<Array<{ display_name: string; id: string; role: string; store_profile_id: string;
     store_profiles: { store_name: string } | null }>>(
     `store_profile_member_invitations?select=id,store_profile_id,role,display_name,store_profiles(store_name)&invite_token_hash=eq.${hashToken(token)}` +
@@ -110,11 +120,17 @@ export async function getPreparedStoreMemberInvitation(token: string): Promise<P
 export async function acceptStoreMemberInvitation(input: {
   authUserId: string;
   companyId: string;
+  customerInvite?: boolean;
+  kakaoPhone?: string;
   profileId?: string;
   storeAccountId: string;
   token: string;
 }) {
   if (!INVITE_TOKEN.test(input.token)) throw new Error("store_invitation_invalid");
+  if (input.customerInvite) {
+    if (!input.kakaoPhone) throw new Error("store_invitation_phone_required");
+    return acceptCustomerStaffInvite(input.token, input.authUserId, input.kakaoPhone);
+  }
   if (input.profileId) return supabaseRequest<Record<string, unknown>>("rpc/accept_store_profile_member_invitation_v1", {
     method: "POST", body: JSON.stringify({ p_auth_user_id: input.authUserId, p_invite_token_hash: hashToken(input.token) })
   });

@@ -3,6 +3,19 @@ import { describe, expect, it } from "vitest";
 import { customerNavigationGroups, flattenCustomerNavigationItems, getCustomerNavigationGroups, holdNavigationGroups } from "../lib/customer-navigation";
 
 describe("customer navigation", () => {
+  it("shows only the order inbox's pending company-notification badge without mutating shared navigation", () => {
+    const order = (count?: number | "unavailable", role = "owner") => flattenCustomerNavigationItems(getCustomerNavigationGroups(false, role, true, true, count)).find(item => item.href === "/orders");
+    expect(order(2)?.badge).toBe("2");
+    expect(order(1)?.badge).toBe("1");
+    expect(order(100)?.badge).toBe("99+");
+    expect(order(0)?.badge).toBeUndefined();
+    expect(order(-1)?.badge).toBeUndefined();
+    expect(order(Number.NaN)?.badge).toBeUndefined();
+    expect(order("unavailable")?.badge).toBe("조회 실패");
+    expect(order(2, "driver")).toBeUndefined();
+    expect(order()?.badge).toBeUndefined();
+    expect(flattenCustomerNavigationItems(getCustomerNavigationGroups(false, "owner", true, true, 2)).find(item => item.href === "/revenue/pricing/links")?.badge).toBeUndefined();
+  });
   it("keeps today separate above the core groups", () => {
     expect(customerNavigationGroups.map((group) => group.label)).toEqual(["홈", "영업", "물류", "설정"]);
     expect(customerNavigationGroups[0].items.map((item) => item.label)).toEqual(["홈"]);
@@ -37,6 +50,7 @@ describe("customer navigation", () => {
     const pricing = getCustomerNavigationGroups(false, "owner", true, false);
     const hrefs = flattenCustomerNavigationItems(pricing).map((item) => item.href);
     expect(hrefs).toContain("/revenue/pricing/documents");
+    expect(hrefs).toContain("/revenue/pricing/promotions");
     expect(hrefs).toContain("/revenue/pricing");
     expect(hrefs).toContain("/revenue/products");
     expect(hrefs).not.toContain("/revenue/pricing/links");
@@ -49,6 +63,15 @@ describe("customer navigation", () => {
     expect(enabled.find((group) => group.label === "ERP")?.items[0].label).toBe("상품관리");
     expect(getCustomerNavigationGroups(false, "driver", true, true).map((group) => group.label)).not.toContain("주문");
     expect(getCustomerNavigationGroups(false, "driver", true, true).map((group) => group.label)).not.toContain("판매");
+  });
+
+  it("keeps price management as three role-aware child destinations", () => {
+    const owner = getCustomerNavigationGroups(false, "owner", true, false).find((group) => group.label === "판매")?.items.find((item) => item.label === "가격 관리");
+    expect(owner?.children?.map((item) => item.label)).toEqual(["판매가·카탈로그", "견적서·단가표", "행사·임박"]);
+    const sales = flattenCustomerNavigationItems(getCustomerNavigationGroups(false, "sales", true, false)).map((item) => item.label);
+    expect(sales).toContain("견적서·단가표");
+    expect(sales).toContain("행사·임박");
+    expect(sales).not.toContain("판매가·카탈로그");
   });
 
   it("keeps the three core ERP directories visible without the hold switch", () => {
@@ -71,4 +94,14 @@ describe("customer navigation", () => {
   it("does not expose the future group messaging placeholder", () => {
     expect(flattenCustomerNavigationItems().map((item) => item.label)).not.toContain("단체메시지");
   });
+
+  it("shows 출고 준비 under 주문 right after 주문 관리 only when the fulfillment feature is on", () => {
+    const hrefs = (enabled: boolean, role = "owner") => flattenCustomerNavigationItems(getCustomerNavigationGroups(false, role, true, true, undefined, enabled)).map((item) => item.href);
+    expect(hrefs(false)).not.toContain("/orders/fulfillment");
+    const on = hrefs(true);
+    expect(on.indexOf("/orders/fulfillment")).toBe(on.indexOf("/orders") + 1);
+    expect(hrefs(true, "sales")).toContain("/orders/fulfillment");
+    expect(hrefs(true, "driver")).toContain("/orders/fulfillment");
+  });
 });
+

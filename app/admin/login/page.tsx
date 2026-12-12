@@ -46,9 +46,9 @@ export default function AdminLoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#111827] px-4 py-10">
-      <Card className="w-full max-w-md rounded-[24px] shadow-[0_24px_80px_rgba(0,0,0,.28)]">
+      <Card className="w-full max-w-md rounded-lg shadow-[0_24px_80px_rgba(0,0,0,.28)]">
         <CardHeader>
-          <Badge className="mb-3 w-fit bg-lime-100 text-slate-950 ring-1 ring-inset ring-lime-200">
+          <Badge className="mb-3 w-fit bg-emerald-100 text-slate-950 ring-1 ring-inset ring-emerald-200">
             <ShieldCheck className="mr-1 h-3.5 w-3.5" />
             MAJU Admin
           </Badge>
@@ -58,7 +58,7 @@ export default function AdminLoginPage() {
         <CardContent>
           <form className="space-y-4" onSubmit={handleSubmit}>
             <label className="space-y-1.5">
-              <span className="text-xs font-bold text-muted-foreground">{accountLoginEnabled ? "아이디" : "이메일"}</span>
+              <span className="text-xs font-bold text-muted-foreground">{accountLoginEnabled ? "아이디 또는 이메일" : "이메일"}</span>
               <input
                 autoComplete="username"
                 className="h-11 w-full rounded-lg border border-input bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-ring"

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { pickDeliveryDay } from "./delivery-day";
+import { openDeliveryCalendar, pickDeliveryDay } from "./delivery-day";
 import { storeTab } from "./store-tab";
 const company = "00000000-0000-4000-8000-000000000001";
 
@@ -23,7 +23,7 @@ for (const width of [1440, 390]) test(`CX-116 shows and enforces product cutoffs
   if (width === 1440) await page.getByRole("button", { name: "격자형" }).click();
   await expect(page.getByText("이 상품 0일 전 12:00 마감").first()).toBeVisible();
   await page.getByRole("button", { name: "합성 마감 품목 수량 늘리기" }).click();
-  await expect(page.getByLabel("합성 마감 품목 수량", { exact: true })).toHaveText("1");
+  await expect(page.getByLabel("합성 마감 품목 수량", { exact: true })).toHaveValue("1");
   passed = true;
   await pickDeliveryDay(page, "2099-01-02");
   await expect(page.getByText("마감 지남 — 다음 배송일로").first()).toBeVisible();
@@ -175,7 +175,7 @@ for (const width of [1440, 390]) {
     const products = [
       { id: "10000000-0000-4000-8000-000000000001", name: "합성 생선", category: "수산", price: 12000, direction: "up" },
       { id: "10000000-0000-4000-8000-000000000002", name: "합성 고기", category: "축산", price: 9000, direction: "down" },
-      { id: "10000000-0000-4000-8000-000000000003", name: "합성 채소", category: "농산", price: 4000, direction: "flat" },
+      { id: "10000000-0000-4000-8000-000000000003", name: "합성 채소", category: "농산 > 채소류 > 엽채류", price: 4000, direction: "flat" },
       { id: "10000000-0000-4000-8000-000000000004", name: "합성 기타", category: "", price: 6000, direction: "flat" },
     ];
     let releaseDate: (() => void) | undefined, failDate = true;
@@ -219,16 +219,20 @@ for (const width of [1440, 390]) {
     await expect(rows).toHaveCount(4);
     await categories.getByRole("button", { name: "농산", exact: true }).click();
     await expect(rows).toHaveCount(1); await expect(rows).toContainText("합성 채소");
+    await page.getByRole("searchbox", { name: "상품 검색" }).fill("합성 생선");
+    await expect(categories.getByRole("button", { name: "전체", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveCount(1); await expect(rows).toContainText("합성 생선");
+    await page.getByRole("searchbox", { name: "상품 검색" }).fill("");
     await categories.getByRole("button", { name: "미분류", exact: true }).click();
     await expect(rows).toHaveCount(1); await expect(rows).toContainText("합성 기타");
     await categories.getByRole("button", { name: "전체", exact: true }).click();
     await page.getByLabel("정렬", { exact: true }).selectOption("price");
-    await expect(rows.locator("strong")).toHaveText(["합성 채소", "합성 기타", "합성 고기", "합성 생선"]);
+    await expect(rows.locator("strong.break-words")).toHaveText(["합성 채소", "합성 기타", "합성 고기", "합성 생선"]);
     await page.getByRole("button", { name: "내림차순으로 변경", exact: true }).click();
-    await expect(rows.locator("strong")).toHaveText(["합성 생선", "합성 고기", "합성 기타", "합성 채소"]);
+    await expect(rows.locator("strong.break-words")).toHaveText(["합성 생선", "합성 고기", "합성 기타", "합성 채소"]);
     await page.getByLabel("정렬", { exact: true }).selectOption("name");
     await page.getByRole("button", { name: "오름차순으로 변경", exact: true }).click();
-    await expect(rows.locator("strong")).toHaveText(["합성 고기", "합성 기타", "합성 생선", "합성 채소"]);
+    await expect(rows.locator("strong.break-words")).toHaveText(["합성 고기", "합성 기타", "합성 생선", "합성 채소"]);
     await categories.getByRole("button", { name: "수산", exact: true }).click();
     await expect(page.getByText("합성 생선")).toBeVisible();
     await expect(page.getByText("합성 고기")).toHaveCount(0);
@@ -237,9 +241,18 @@ for (const width of [1440, 390]) {
       await expect(page.getByRole("columnheader", { name: /품목/ })).toBeVisible();
       await page.getByRole("button", { name: "격자형", exact: true }).click();
     } else await expect(page.getByRole("button", { name: "표형", exact: true })).toBeHidden();
-    await rows.getByRole("button", { name: "즐겨찾기", exact: true }).click();
+    await rows.getByRole("button", { name: "합성 생선 즐겨찾기", exact: true }).click();
     await views.getByRole("button", { name: "즐겨찾기", exact: true }).click();
     await expect(rows).toHaveCount(1);
+    await views.getByRole("button", { name: "자주 주문한 품목", exact: true }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(rows.filter({ hasText: "합성 채소" })).toHaveCount(1);
+    await expect(rows.filter({ hasText: "합성 생선" })).toHaveCount(1);
+    await views.getByRole("button", { name: "최근 주문", exact: true }).click();
+    const recent = page.getByRole("region", { name: "최근 주문 다시 담기", exact: true });
+    await expect(recent).toContainText("2품목");
+    await recent.getByRole("button", { name: "다시 담기", exact: true }).click();
+    await expect(rows).toHaveCount(4);
     await storeTab(page, "내역").click();
     await expect(page.getByRole("table").getByRole("listitem")).toHaveText(["합성 생선 1개 · 12,000원", "합성 채소 1개 · 4,000원"]);
     await expect(page.getByRole("table")).toContainText("16,000원");
@@ -247,8 +260,8 @@ for (const width of [1440, 390]) {
     await expect(rows).toHaveCount(4);
     await expect(categories.getByRole("button", { name: "전체", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(views.getByRole("button", { name: "전체", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByLabel("합성 생선 수량", { exact: true })).toHaveText("1");
-    await expect(page.getByLabel("합성 채소 수량", { exact: true })).toHaveText("1");
+    await expect(page.getByLabel("합성 생선 수량", { exact: true })).toHaveValue("1");
+    await expect(page.getByLabel("합성 채소 수량", { exact: true })).toHaveValue("1");
     const submit = page.getByRole("button", { name: "후결제로 주문 신청", exact: true });
     await expect(submit).toBeEnabled();
     await pickDeliveryDay(page, secondDay);
@@ -298,8 +311,8 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "주문 품목 전체 보기", exact: true }).click();
     await expect(rows).toHaveCount(4);
     await expect(page.getByRole("status")).toContainText("이 발행 문서의 주문 가능 품목 전체");
-    await expect(page.getByLabel("합성 생선 수량", { exact: true })).toHaveText("0");
-    await expect(page.getByLabel("합성 채소 수량", { exact: true })).toHaveText("1");
+    await expect(page.getByLabel("합성 생선 수량", { exact: true })).toHaveValue("0");
+    await expect(page.getByLabel("합성 채소 수량", { exact: true })).toHaveValue("1");
     await page.goto("/store?products=all#synthetic-catalog-link");
     const restoredRows = width === 1440 ? page.getByRole("table").locator("tbody tr") : rows;
     await expect(restoredRows).toHaveCount(4);
@@ -425,6 +438,7 @@ for (const width of [1440, 390]) test(`store order waits for delivery date price
   await oldResponse;
   await expect(page.getByTestId("delivery-date")).toContainText("1/7");
   await expect(page.getByText("확정된 품목 합계 2,000원", { exact: true })).toBeVisible();
+  await openDeliveryCalendar(page);
   await expect(page.locator('[data-day="2099-01-06"]')).toBeEnabled();
   await pickDeliveryDay(page, secondDay);
   await expect(page.getByTestId("delivery-date")).toContainText("1/6");
@@ -514,13 +528,13 @@ for (const width of [1440, 390]) test(`CX-74 server-clock cutoff closes without 
     await page.getByRole('dialog', { name: '장바구니' }).getByRole('button', { name: '닫기', exact: true }).click();
   }
   await expect(banner).toContainText('주문 마감이 지났습니다');
-  await expect(page.getByLabel('Synthetic product 수량', { exact: true })).toHaveText('1');
+  await expect(page.getByLabel('Synthetic product 수량', { exact: true })).toHaveValue('1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   await page.screenshot({ path: info.outputPath(`cx74-cutoff-closed-${width}.png`), fullPage: true });
   serverNow = '2026-11-18T13:01:00Z';
   await pickDeliveryDay(page, nextDay);
   await expect(banner).toContainText('2026-11-19 22:00');
-  await expect(page.getByLabel('Synthetic product 수량', { exact: true })).toHaveText('1');
+  await expect(page.getByLabel('Synthetic product 수량', { exact: true })).toHaveValue('1');
   if (width === 390) await page.getByRole('button', { name: '장바구니 확인 · 1개 품목', exact: true }).click();
   await expect(submit).toBeEnabled();
   await submit.click();
@@ -635,7 +649,7 @@ for (const width of [1440, 390]) test(`CX-74 adjusted promotion remaining and lo
   expect((await refresh.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   state = 'unknown'; await refresh.click();
   await expect(page.getByRole('button', { name: '잔량 행사 수량 늘리기', exact: true })).toBeDisabled();
-  await expect(page.getByLabel('잔량 행사 수량', { exact: true })).toHaveText('2');
+  await expect(page.getByLabel('잔량 행사 수량', { exact: true })).toHaveValue('2');
   if (width === 390) await page.getByRole('button', { name: '장바구니 확인 · 1개 품목', exact: true }).click();
   await expect(page.getByRole('button', { name: '후결제로 주문 신청', exact: true })).toBeDisabled();
   expect(submitted).toHaveLength(0);

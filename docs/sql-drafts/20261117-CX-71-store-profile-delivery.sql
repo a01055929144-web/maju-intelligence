@@ -16,6 +16,7 @@ alter table public.store_profiles add column tax_invoice_email text
   check (tax_invoice_email is null or (length(tax_invoice_email) between 3 and 254 and tax_invoice_email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'));
 alter table public.store_profiles add column receive_method text
   check (receive_method is null or receive_method in ('door','inside','dawn'));
+-- 대표 결정(2026-11-30): 암호화하지 않는다. service_role 전용 테이블 권한과 전용 읽기 함수로 노출을 제한한다.
 alter table public.store_profiles add column access_password text
   check (access_password is null or length(access_password) between 1 and 100);
 alter table public.store_profiles add column access_password_updated_at timestamptz;
@@ -75,7 +76,8 @@ begin
   if p_changes?'receiveMethod' and nullif(btrim(p_changes->>'receiveMethod'),'') is not null
     and btrim(p_changes->>'receiveMethod')<>all(array['door','inside','dawn'])
   then raise exception 'store_profile_receive_method_invalid'; end if;
-  if p_changes?'accessPassword' and (nullif(p_changes->>'accessPassword','') is null or length(p_changes->>'accessPassword')>100)
+  if p_changes?'accessPassword' and (jsonb_typeof(p_changes->'accessPassword')<>'string'
+    or length(p_changes->>'accessPassword') not between 1 and 100)
   then raise exception 'store_profile_access_password_invalid'; end if;
 
   base_changes := p_changes - array['taxInvoiceEmail','receiveMethod','accessPassword'];
@@ -86,7 +88,7 @@ begin
     tax_invoice_email=case when p_changes?'taxInvoiceEmail' then nullif(btrim(p_changes->>'taxInvoiceEmail'),'') else tax_invoice_email end,
     receive_method=case when p_changes?'receiveMethod' then nullif(btrim(p_changes->>'receiveMethod'),'') else receive_method end,
     access_password=case when p_changes?'accessPassword' then p_changes->>'accessPassword' else access_password end,
-    access_password_updated_at=case when p_changes?'accessPassword' and access_password is distinct from p_changes->>'accessPassword' then clock_timestamp() else access_password_updated_at end,
+    access_password_updated_at=case when p_changes?'accessPassword' then clock_timestamp() else access_password_updated_at end,
     updated_at=clock_timestamp()
     where id=p_store_profile returning * into profile;
   after_safe:=jsonb_build_object('taxInvoiceEmail',profile.tax_invoice_email,'receiveMethod',profile.receive_method);

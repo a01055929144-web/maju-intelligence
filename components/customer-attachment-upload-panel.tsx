@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, ExternalLink, FileVideo, ImageIcon, Loader2, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +23,7 @@ const slots = [
   { accept: "image/*,.pdf", description: "계약서 원본 또는 사본", key: "contract", label: "계약서", recommended: false, required: false },
   { accept: "image/*,.pdf", description: "필요 시 마스킹 후 보관", key: "identity_document", label: "신분증", recommended: false, required: false },
   { accept: "image/*,.pdf", description: "정산 계좌 확인", key: "bank_account", label: "통장사본", recommended: true, required: false },
-  { accept: "image/*,video/*", description: "후문, 냉장고, 적재 위치", key: "loading_position", label: "배송 적재위치", recommended: true, required: false }
+  { accept: "image/*,video/*", description: "후문, 냉장고, 적치 위치", key: "loading_position", label: "배송 적치 위치", recommended: true, required: false }
 ];
 
 export function CustomerAttachmentUploadPanel({ customerId, customerName }: { customerId: string; customerName: string }) {
@@ -99,7 +100,7 @@ export function CustomerAttachmentUploadPanel({ customerId, customerName }: { cu
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> 필수 누락: {missingRequiredSlots.map((slot) => slot.label).join(", ")}을 등록해야 원장 서류가 완료됩니다.
         </p>
       ) : loadState === "ready" && missingRecommendedSlots.length ? (
-        <p className="mt-3 flex items-start gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold leading-5 text-blue-800">
+        <p className="mt-3 flex items-start gap-1.5 rounded-md border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-bold leading-5 text-teal-800">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> 운영 보완 권장: {missingRecommendedSlots.map((slot) => slot.label).join(", ")}
         </p>
       ) : loadState === "ready" ? (
@@ -285,22 +286,22 @@ function AttachmentSlot({
         {saveState === "saving" ? `${uploadCount.toLocaleString()}개 업로드 중` : "+ 파일 업로드"}
       </label>
       {saveState === "saved" ? (
-        <p className="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-slate-700">
+        <p className="mt-1.5 flex items-center gap-1 text-xs font-bold text-slate-700">
           <CheckCircle2 className="h-3 w-3" />
           {uploadCount.toLocaleString()}개 업로드 완료
         </p>
       ) : <span className="mt-1.5 h-[16px]" aria-hidden="true" />}
       {saveState === "error" ? (
         <div className="mt-1.5 space-y-1.5">
-          <p className="text-[11px] font-bold text-rose-600">{errorMessage}</p>
+          <p className="text-xs font-bold text-rose-600">{errorMessage}</p>
           {retryFiles.length ? (
-            <button
-              className="inline-flex min-h-9 items-center gap-1 rounded-md border border-rose-200 bg-white px-2.5 text-[11px] font-black text-rose-700 hover:bg-rose-50"
+            <Button
+              className="text-xs" size="sm" variant="danger"
               onClick={() => void uploadFiles(retryFiles)}
               type="button"
             >
               <RefreshCw className="h-3 w-3" /> 실패 {retryFiles.length.toLocaleString()}개만 다시 시도
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}

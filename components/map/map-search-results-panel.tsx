@@ -2,6 +2,7 @@
 import { MAP_LAYER_COLORS } from "@/domains/route/map-layer-colors";
 import { useState } from "react";
 import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 // M2a: 지도 검색 결과를 검색창 아래 떠 있는 목록 대신 오른쪽 패널(휴대폰은 지도 아래)에 묶음으로 보여 준다.
 // 묶음 4개: 거래처 → 영업 리드 → 신규 리드 → 카카오 미등록 매장.
@@ -63,7 +64,7 @@ export function MapSearchResultsPanel(props: Props) {
         onMouseLeave={() => props.onHover?.(null)}
       >
         <div className="flex min-w-0 items-center gap-2">
-          {row.pin ? <span aria-label={`지도 번호 ${row.pin}`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 px-1 text-[11px] font-black text-white">{row.pin}</span> : null}
+          {row.pin ? <span aria-label={`지도 번호 ${row.pin}`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 px-1 text-xs font-black text-white">{row.pin}</span> : null}
           {selectable ? <input aria-label={`${row.name} 선택`} checked={selectedIds.has(row.id)} className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-teal-600" onChange={() => props.onToggle(row.id)} type="checkbox" /> : null}
           <div className="min-w-0">
             {props.onFocusRow ? <button
@@ -73,7 +74,7 @@ export function MapSearchResultsPanel(props: Props) {
               type="button"
             >{row.name}</button> : <p className="truncate text-sm font-semibold text-slate-950">{row.name}</p>}
             <p className="mt-0.5 truncate text-xs font-bold text-slate-500">{[row.address || "주소 정보 없음", row.industry].filter(Boolean).join(" · ")}</p>
-            <span className="mt-0.5 inline-block rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">{row.chip}</span>
+            <span className="mt-0.5 inline-block rounded-full bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-600">{row.chip}</span>
           </div>
         </div>
         <button className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs" onClick={() => onAction(row.id)} type="button">{action}</button>
@@ -85,7 +86,7 @@ export function MapSearchResultsPanel(props: Props) {
     <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
       <h2 className="truncate text-sm font-black text-slate-900">검색 결과 {total.toLocaleString()} <span className="font-semibold text-slate-500">“{props.query.trim()}”</span></h2>
       {props.onFitAll && total > 0 ? <button className="maju-button-secondary ml-auto h-8 shrink-0 px-2.5 text-xs" onClick={props.onFitAll} type="button">결과 전체 보기</button> : null}
-      <button aria-label="검색 결과 닫기" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100" onClick={props.onClose} type="button"><X className="h-4 w-4" /></button>
+      <Button aria-label="검색 결과 닫기" size="icon" variant="ghost" onClick={props.onClose} type="button"><X className="h-4 w-4" /></Button>
     </header>
     <div className="min-h-0 flex-1 overflow-y-auto">
       {customers.length ? group("customers", "거래처", customers, "지도에서 보기", props.onOpenCustomer) : null}

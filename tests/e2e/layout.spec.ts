@@ -69,13 +69,13 @@ for (const width of [1440, 390]) {
       await expect(page.getByText("합성 중앙식당", { exact: true }).first()).toBeVisible();
       expect(await collectLayoutProblems(page)).toEqual([]);
       await page.getByRole("link", { name: "합성 중앙식당", exact: true }).first().click();
-      page.once("dialog", (dialog) => dialog.accept());
       await page.getByRole("button", { name: "멈추기" }).click();
+      await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "멈추기" }).click();
       await expect(page.getByText("현재 상태는 바뀌지 않았습니다.", { exact: false })).toBeVisible();
       await expect(page.getByRole("button", { name: "멈추기" })).toBeVisible();
       failStatusChange = false;
-      page.once("dialog", (dialog) => dialog.accept());
       await page.getByRole("button", { name: "멈추기" }).click();
+      await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "멈추기" }).click();
       await expect(page.getByRole("button", { name: "풀기" })).toBeVisible();
       expect(await collectLayoutProblems(page)).toEqual([]);
       await page.screenshot({ path: testInfo.outputPath(`admin-stores-${width}.png`), fullPage: true });
@@ -122,6 +122,65 @@ for (const width of [1440, 390]) test(`상품별 주문 마감 입력·일괄 �
     await editor.getByRole("button", { name: "저장", exact: true }).click();
     expect(saved[2]).toMatchObject({ orderCutoffDaysBefore: 1, orderCutoffTime: "10:30" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
+  } finally { await context.close(); }
+});
+
+for (const width of [1440, 1920, 390]) test(`상품관리 목록이 가용 폭을 우선 사용한다 (${width}px)`, async ({ browser }, testInfo) => {
+  const baseURL = `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3100}`;
+  const context = await browser.newContext({ baseURL, viewport: { width, height: 900 } });
+  try {
+    const login = await context.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } });
+    expect(login.ok()).toBeTruthy();
+    const page = await context.newPage();
+    const items = Array.from({ length: 20 }, (_, index) => ({
+      id: `10000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      productCode: `ERP-${String(index + 1).padStart(4, "0")}`,
+      name: `합성 긴 상품명 ${index + 1} 냉장 유통 전용`, managementName: `관리명 ${index + 1}`,
+      category: "농산 > 채소류 > 조미채소", spec: "10kg", unit: "박스", salesUnit: "박스", purchaseUnit: "박스",
+      purchasePrice: 10_000 + index, salesPrice: 12_000 + index, isActive: true, matchStatus: "matched",
+      linkedSupplierCount: 1, supplierNames: ["합성 매입처"], hasUnconfirmedConversion: false, barcodes: [], onHand: 30 - index,
+      promotion: index === 0 ? { badge: "행사", price: 11_000, startsOn: "2099-01-01", endsOn: "2099-01-31" } : null,
+    }));
+    await page.route("**/api/product-catalog?*", (route) => route.fulfill({ json: { items, cutoffAvailable: false } }));
+    await page.goto("/revenue/products", { waitUntil: "domcontentloaded" });
+    const table = page.locator(".common-data-table");
+    await expect(table.getByRole("button", { name: /합성 긴 상품명 1 냉장 유통 전용/ })).toBeVisible();
+    if (width >= 1440) await expect(table.getByRole("columnheader", { name: /^상태/ })).toBeVisible();
+    if (width === 1920) await expect(table.getByRole("columnheader", { name: /^ERP 코드/ })).toBeVisible();
+    if (width === 390) expect(await table.evaluate((node) => { const wrap = node.querySelector("table")?.parentElement; return Boolean(wrap && wrap.scrollWidth > wrap.clientWidth); })).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`product-list-width-${width}.png`), fullPage: true });
+    expect(await collectLayoutProblems(page)).toEqual([]);
+  } finally { await context.close(); }
+});
+
+test("상품관리 모바일은 통합 검색 1칸과 접힌 상세 필터를 사용한다", async ({ browser }, testInfo) => {
+  const baseURL = `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3100}`;
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const login = await context.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } });
+    expect(login.ok()).toBeTruthy();
+    const page = await context.newPage();
+    const products = [
+      { id: "10000000-0000-4000-8000-000000000001", productCode: "ERP-001", name: "합성 양파", specValue: "10", specUnit: "kg", unit: "박스", salesUnit: "박스", purchaseUnit: "박스", purchasePrice: 1000, isActive: true, matchStatus: "matched", linkedSupplierCount: 1, hasUnconfirmedConversion: false, barcodes: ["880000000001"] },
+      { id: "10000000-0000-4000-8000-000000000002", productCode: "ERP-002", name: "합성 감자", specValue: "20", specUnit: "kg", unit: "망", salesUnit: "망", purchaseUnit: "망", purchasePrice: 2000, isActive: true, matchStatus: "matched", linkedSupplierCount: 1, hasUnconfirmedConversion: false, barcodes: ["880000000002"] },
+    ];
+    await page.route("**/api/product-catalog?*", (route) => route.fulfill({ json: { items: products, cutoffAvailable: false } }));
+    await page.goto("/revenue/products", { waitUntil: "domcontentloaded" });
+
+    await expect(page.getByLabel("상품 통합 검색")).toBeVisible();
+    await expect(page.getByLabel("ERP 코드 검색")).toBeHidden();
+    await page.getByLabel("상품 통합 검색").fill("감자");
+    await expect(page.getByText("합성 감자").first()).toBeVisible();
+    await expect(page.getByText("합성 양파")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "상세 필터" }).click();
+    const filters = page.getByRole("dialog", { name: "상세 필터" });
+    await expect(filters.getByLabel("ERP 코드 검색")).toBeVisible();
+    await filters.getByLabel("ERP 코드 검색").fill("ERP-002");
+    await filters.getByRole("button", { name: "상품 보기" }).click();
+    await expect(page.getByRole("button", { name: /상세 필터 1개 적용 중/ })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("product-mobile-filter-390.png"), fullPage: false });
+    expect(await collectLayoutProblems(page)).toEqual([]);
   } finally { await context.close(); }
 });
 
@@ -177,6 +236,20 @@ for (const width of [1440, 390]) {
       const response = await page.goto("/revenue/pricing/documents", { waitUntil: "domcontentloaded" });
       expect(response?.ok()).toBeTruthy();
       await expect(page.getByText("아직 문서가 없습니다.")).toBeVisible();
+      await expect(page.locator('[aria-label="이름·매장 검색"]:visible')).toHaveCount(1);
+      if (width === 390) {
+        await expect(page.getByRole("button", { name: "상세 필터" })).toBeVisible();
+        await page.getByRole("button", { name: "상세 필터" }).click();
+        const filters = page.getByRole("dialog", { name: "상세 필터" });
+        await expect(filters).toBeVisible();
+        await filters.getByRole("combobox", { name: "문서 상태" }).selectOption("작성중");
+        await page.screenshot({ path: testInfo.outputPath("pricing-sheets-filters-390.png"), fullPage: false });
+        await filters.getByRole("button", { name: "결과 보기" }).click();
+        await expect(page.getByRole("button", { name: "상세 필터 1개 적용 중" })).toBeVisible();
+      } else {
+        await expect(page.getByRole("combobox", { name: "문서 상태" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "상세 필터" })).toBeHidden();
+      }
       await page.screenshot({ path: testInfo.outputPath(`pricing-sheets-${width}.png`), fullPage: false });
       await page.getByRole("button", { name: "+ 단가표" }).first().click();
       await page.getByRole("button", { name: /빈 단가표로 시작/ }).click();
@@ -224,10 +297,11 @@ for (const width of [1440, 390]) {
       await expect(page.getByRole("heading", { name: "매입가 업로드" }).last()).toBeVisible();
       await page.getByRole("button", { name: "엑셀 올리기" }).click();
       await page.locator('input[type="file"]').setInputFiles({ name: "매입가.csv", mimeType: "text/csv", buffer: Buffer.from("ERP 코드,품목,규격,단위,매입처,매입가\nERP-1,양파,10kg,박스,한빛유통,12000\n") });
-      await page.getByRole("button", { name: "② 열 정렬" }).click();
+      await page.getByRole("button", { name: "② 열 확인하고 상품 연결" }).click();
       await expect.poll(async () => (await page.locator('[role="status"],[role="alert"]').allTextContents()).join(" | ")).toContain("변경 후보 1개");
       expect(saved).toHaveLength(0);
-      await page.getByRole("button", { name: "③ 저장 (1건)" }).click();
+      await expect(page.locator("#purchase-save-counts")).toContainText("저장 1건");
+      await page.getByRole("button", { name: "③ 저장 전 확인" }).click();
       const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
       await expect(review.getByRole("region", { name: "저장 요약", exact: true })).toContainText("현재 매입가 바뀜 1품목");
       await expect(review.getByRole("checkbox", { name: /확인했습니다/ })).toHaveCount(0);
@@ -239,7 +313,7 @@ for (const width of [1440, 390]) {
       expect(saved[0].cost).toBe(12000);
       await page.getByRole("button", { name: "엑셀 올리기" }).click();
       await page.locator('input[type="file"]').setInputFiles({ name: "규격확인.csv", mimeType: "text/csv", buffer: Buffer.from("품목,단위,매입가\n미림 5L,병,5000\n") });
-      await page.getByRole("button", { name: "② 열 정렬" }).click();
+      await page.getByRole("button", { name: "② 열 확인하고 상품 연결" }).click();
       await expect(page.getByText("규격이 다른 상품", { exact: false }).first()).toBeVisible();
       await expect(page.getByText(/중복 의심 1개/).first()).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`purchase-cost-${width}.png`), fullPage: false });
@@ -358,7 +432,7 @@ for (const viewport of [
       const page = await context.newPage();
       const response = await page.goto("/login/preview", { waitUntil: "domcontentloaded" });
       expect(response?.ok()).toBeTruthy();
-      await expect(page.getByPlaceholder("아이디")).toBeVisible();
+      await expect(page.getByPlaceholder("아이디 또는 이메일")).toBeVisible();
       await expect(page.getByRole("link", { name: /카카오로 계속/ })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`wo-21-login-${viewport.width}.png`), fullPage: true });
       expect(await collectLayoutProblems(page)).toEqual([]);
@@ -427,7 +501,7 @@ function splitKnownLayoutDebt(path: string, width: number, problems: string[]) {
 
 async function authenticatedContext(browser: Browser, auth: AuthKind, width: number, height: number) {
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:3100",
+    baseURL: `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3100}`,
     viewport: { width, height }
   });
   const response = await context.request.post(auth === "admin" ? "/api/admin/login" : "/api/customer/login", {
@@ -439,6 +513,64 @@ async function authenticatedContext(browser: Browser, auth: AuthKind, width: num
   expect(response.ok(), `${auth} test login failed: ${response.status()}`).toBeTruthy();
   return context;
 }
+
+async function mockCustomerMobileShell(page: Page, enabled: boolean) {
+  await page.route("**/api/customer/me", (route) => route.fulfill({ json: {
+    companyName: "합성 유통사",
+    features: { companyMobileV1: enabled, pricing: true, storeOrdering: true },
+    session: { companyId: "00000000-0000-4000-8000-000000000001", name: "합성 대표", userId: "synthetic-owner", workspaceRole: "owner" }
+  } }));
+}
+
+test("D-M1 keeps one compact customer header and bottom menu across mobile workspaces", async ({ browser }, testInfo) => {
+  const context = await authenticatedContext(browser, "customer", 390, 844);
+  try {
+    const page = await context.newPage();
+    await mockCustomerMobileShell(page, true);
+    for (const [path, slug] of [["/dashboard", "dashboard"], ["/crm/timeline", "customers"], ["/revenue/pricing/documents", "pricing-documents"]] as const) {
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("navigation", { name: "고객사 모바일 메뉴" })).toBeVisible();
+      await expect(page.locator("main > div > section > header")).toBeHidden();
+      const firstContent = page.locator("main > div > section > div").last().locator(":scope > *").first();
+      await expect(firstContent).toBeVisible();
+      if (slug === "pricing-documents") {
+        const subnav = page.getByRole("navigation", { name: "가격 관리" });
+        await expect(subnav).toBeVisible();
+        expect((await subnav.boundingBox())!.y).toBeLessThanOrEqual(72);
+        expect(await subnav.evaluate((element) => getComputedStyle(element.parentElement!).overflowX)).toBe("auto");
+        await expect(page.getByTestId("customer-mobile-nav-fade")).toBeVisible();
+      } else expect((await firstContent.boundingBox())!.y).toBeLessThanOrEqual(72);
+      await page.screenshot({ path: testInfo.outputPath(`d-m1-${slug}-390.png`), fullPage: false });
+    }
+    await page.getByRole("button", { name: "메뉴 열기" }).click();
+    await expect(page.getByRole("link", { name: "기사 화면", exact: true })).toBeVisible();
+  } finally { await context.close(); }
+});
+
+test("D-M1 preserves the old shell when the company mobile flag is off", async ({ browser }) => {
+  const context = await authenticatedContext(browser, "customer", 390, 844);
+  try {
+    const page = await context.newPage();
+    await mockCustomerMobileShell(page, false);
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("navigation", { name: "고객사 모바일 메뉴" })).toHaveCount(0);
+    await expect(page.locator("main > div > section > header")).toBeVisible();
+    await expect(page.getByTitle("기사 화면 열기")).toBeVisible();
+  } finally { await context.close(); }
+});
+
+test("D-M1 preserves the desktop customer header and hides the mobile bottom menu", async ({ browser }, testInfo) => {
+  const context = await authenticatedContext(browser, "customer", 1440, 900);
+  try {
+    const page = await context.newPage();
+    await mockCustomerMobileShell(page, true);
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("main > div > section > header")).toBeVisible();
+    await expect(page.getByTitle("기사 화면 열기")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "고객사 모바일 메뉴" })).toBeHidden();
+    await page.screenshot({ path: testInfo.outputPath("d-m1-dashboard-1440.png"), fullPage: false });
+  } finally { await context.close(); }
+});
 
 async function collectLayoutProblems(page: Page) {
   return page.evaluate(() => {
@@ -575,6 +707,13 @@ for (const viewport of viewports) {
           await expect(page.getByText("CI 화면 점검 회사 초기 설정")).toBeVisible();
         }
         await page.waitForTimeout(500);
+        if (route.slug === "mobile-today") {
+          const sheet = page.getByRole("dialog", { name: "지금 할 일" });
+          const box = await sheet.boundingBox();
+          expect(box).not.toBeNull();
+          expect(box!.width).toBeLessThanOrEqual(Math.min(480, viewport.width) + 1);
+          expect(Math.abs(box!.x - (viewport.width - box!.width) / 2)).toBeLessThanOrEqual(1);
+        }
 
         const screenshotPath = testInfo.outputPath(`${route.slug}-${viewport.width}.png`);
         await page.screenshot({ path: screenshotPath, fullPage: false });

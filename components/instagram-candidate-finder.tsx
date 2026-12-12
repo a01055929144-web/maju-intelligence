@@ -77,7 +77,7 @@ export function InstagramCandidateFinder({
   }
 
   return (
-    <div className="mt-3 rounded-lg border border-pink-100 bg-white p-2.5">
+    <div className="mt-3 rounded-lg border border-rose-100 bg-white p-2.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <button className="maju-button-primary h-8 px-2 text-xs disabled:opacity-50" disabled={state === "loading"} onClick={() => void findCandidates()} type="button">
           {state === "loading" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
@@ -103,14 +103,14 @@ export function InstagramCandidateFinder({
             <li className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 px-2 py-1.5" key={candidate.handle}>
               <span className="text-xs font-black text-slate-900">@{candidate.handle}</span>
               {candidate.nameMatched ? <span className="rounded-full bg-teal-50 px-1.5 py-0.5 text-xs font-black text-teal-700">상호 일치</span> : null}
-              {candidate.regionMatched ? <span className="rounded-full bg-blue-50 px-1.5 py-0.5 text-xs font-black text-blue-700">지역 일치</span> : null}
+              {candidate.regionMatched ? <span className="rounded-full bg-teal-50 px-1.5 py-0.5 text-xs font-black text-teal-700">지역 일치</span> : null}
               <span className="text-xs font-semibold text-slate-500">언급 {candidate.mentions}건</span>
               <span className="ml-auto flex gap-1">
-                <a className="maju-button-secondary h-7 px-2 text-[11px]" href={`https://www.instagram.com/${encodeURIComponent(candidate.handle)}/`} rel="noreferrer" target="_blank">
+                <a className="maju-button-secondary h-7 px-2 text-xs" href={`https://www.instagram.com/${encodeURIComponent(candidate.handle)}/`} rel="noreferrer" target="_blank">
                   <ExternalLink className="h-3 w-3" />
                   프로필 확인
                 </a>
-                <button className="maju-button-primary h-7 px-2 text-[11px] disabled:opacity-50" disabled={saving} onClick={() => onPick(candidate.handle)} type="button">
+                <button className="maju-button-primary h-7 px-2 text-xs disabled:opacity-50" disabled={saving} onClick={() => onPick(candidate.handle)} type="button">
                   이 계정 저장
                 </button>
               </span>
@@ -118,7 +118,7 @@ export function InstagramCandidateFinder({
           ))}
         </ul>
       ) : null}
-      {state === "done" && candidates.length ? <p className="mt-1.5 text-[11px] font-semibold text-slate-500">자동 후보는 틀릴 수 있어요. 프로필에서 상호·주소를 확인하고 저장하세요.</p> : null}
+      {state === "done" && candidates.length ? <p className="mt-1.5 text-xs font-semibold text-slate-500">자동 후보는 틀릴 수 있어요. 프로필에서 상호·주소를 확인하고 저장하세요.</p> : null}
       {state === "done" && !candidates.length ? <EmptyState bare className="mt-2" message={message || "인스타 계정 후보가 없습니다."} /> : null}
       {state === "error" && message ? <Notice className="mt-2 text-xs" kind="error" onRetry={() => void findCandidates()}>{message}</Notice> : null}
       {state !== "error" && !(state === "done" && !candidates.length) && message ? <Notice className="mt-2 text-xs" kind="error">{message}</Notice> : null}

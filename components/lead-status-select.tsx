@@ -58,7 +58,7 @@ export function LeadStatusSelect({ leadId, value, companyId }: { leadId: string;
           </option>
         ))}
       </select>
-      {error ? <span className="mt-1 block text-[11px] font-bold text-rose-600">{error}</span> : null}
+      {error ? <span className="mt-1 block text-xs font-bold text-rose-600">{error}</span> : null}
     </label>
   );
 }

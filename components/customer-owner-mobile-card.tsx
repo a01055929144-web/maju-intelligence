@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 
 type State = { registered: boolean; last4: string | null; notices: Array<{ id: string; kind: "declined" | "owner_conflict"; phoneLast4: string; createdAt: string }> };
 const noticeText = { declined: "점주가 \"내 매장이 아님\"이라고 답했습니다. 번호가 맞는지 확인해 주세요.", owner_conflict: "이미 다른 점주가 연결돼 있어 자동 연결하지 않았습니다. 점주 확인이 필요합니다." } as const;
@@ -32,12 +33,12 @@ export function CustomerOwnerMobileCard({ customerId }: { customerId: string }) 
     <div className="flex flex-wrap gap-2">
       <input aria-label="점주 휴대폰" autoComplete="off" className="min-h-11 w-48 rounded-lg border px-3" inputMode="tel" maxLength={13} onChange={event => setValue(event.target.value)} placeholder="010-0000-0000" value={value} />
       <button className="maju-button-primary min-h-11 px-4 text-sm disabled:opacity-50" disabled={!valid} onClick={() => send({ ownerMobile: value }, "저장했습니다.")} type="button">저장</button>
-      {state.registered ? <button className="min-h-11 rounded-lg border px-4 text-sm" onClick={() => send({ ownerMobile: null }, "삭제했습니다.")} type="button">번호 삭제</button> : null}
+      {state.registered ? <Button size="touch" variant="outline" onClick={() => send({ ownerMobile: null }, "삭제했습니다.")} type="button">번호 삭제</Button> : null}
     </div>
     {value && !valid ? <p className="text-sm text-rose-700">010으로 시작하는 휴대폰 번호 11자리를 입력해 주세요.</p> : null}
     {message ? <p role="status" className="text-sm text-slate-700">{message}</p> : null}
     {state.notices.length ? <ul aria-label="점주 연결 알림" className="space-y-2">{state.notices.map(notice => <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900" key={notice.id}>
       <span>{noticeText[notice.kind]} (번호 끝 {notice.phoneLast4})</span>
-      <button className="min-h-11 rounded-lg border bg-white px-3" onClick={() => send({ resolveNoticeId: notice.id }, "확인 처리했습니다.")} type="button">확인했어요</button></li>)}</ul> : null}
+      <Button size="touch" variant="outline" onClick={() => send({ resolveNoticeId: notice.id }, "확인 처리했습니다.")} type="button">확인했어요</Button></li>)}</ul> : null}
   </section>;
 }

@@ -12,8 +12,8 @@ vi.mock("../lib/pricing/store-link-token", () => ({
 import { readStorefront } from "../lib/pricing/storefront";
 import { toPublicStorefront } from "../lib/pricing/storefront-public";
 it.each([
-  { stored: "농산 > 채소류 > 엽채류", expected: "농산" },
-  { stored: " 수산 > 어류 > 선어 ", expected: "수산" },
+  { stored: "농산 > 채소류 > 엽채류", expected: "농산 > 채소류 > 엽채류" },
+  { stored: " 수산 > 어류 > 선어 ", expected: "수산 > 어류 > 선어" },
   { stored: null, expected: "미분류" },
 ])("matches contract prices and parses the stored category ($stored)", async ({ stored, expected }) => {
   const seen: string[] = [];
@@ -37,6 +37,7 @@ it.each([
           id: "version",
           version: 1,
           content: {
+            kind: "sheet",
             showPrice: true,
             validUntil: "2099-12-31",
             lines: [
@@ -101,7 +102,7 @@ it.each([
     spec: "18L",
     category: expected,
   });
-  expect(toPublicStorefront(store!).lines[0]).toMatchObject({ spec: "18L", category: expected });
+  expect(toPublicStorefront(store!).lines[0]).toMatchObject({ spec: "18L", category: expected, documentKind: "sheet" });
   expect(seen.some((path) => /purchase_receipt|supplier_cost/.test(path))).toBe(false);
   expect(
     seen.find((path) => path.startsWith("customer_price_agreements?")),

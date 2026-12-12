@@ -1,8 +1,10 @@
 "use client";
 
+import { CardButton } from "@/components/ui/card-button";
+import { ListRowButton } from "@/components/ui/list-row-button";
 import Link from "next/link";
 import { type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Banknote, Building2, CheckCircle2, ChevronLeft, ChevronRight, Copy, Eye, FileText, LinkIcon, MapPin, PackageCheck, PanelLeftClose, PanelLeftOpen, Pencil, Phone, Plus, RefreshCw, Route, Save, Search, Store, X } from "lucide-react";
+import { AlertTriangle, Banknote, Building2, CheckCircle2, ChevronLeft, ChevronRight, Eye, FileText, LinkIcon, MapPin, PackageCheck, PanelLeftClose, PanelLeftOpen, Pencil, Phone, Plus, RefreshCw, Route, Save, Search, Store, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { SearchInput } from "@/components/ui/search-input";
@@ -13,6 +15,9 @@ import { SalesPartnerDirectory } from "@/components/customers/sales-partner-dire
 import { BusinessIdentityFields, businessIdentityBlocked } from "@/components/partners/business-identity-fields";
 import { businessIdentityNotice } from "@/domains/partner/business-identity-notice";
 import { CustomerAppShell } from "@/components/customer-app-shell";
+import { CopyTextButton } from "@/components/copy-text-button";
+import { CustomerStoreStaffInviteCard } from "@/components/customer-store-staff-invite-card";
+import { CustomerOwnerMobileCard } from "@/components/customer-owner-mobile-card";
 import { ErpPartnerDirectoryToolbar } from "@/components/erp-partner-directory-toolbar";
 import { LinkifiedText } from "@/components/linkified-text";
 import { SectionHeader } from "@/components/section-header";
@@ -21,9 +26,11 @@ import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { getCustomerRevenueGrade } from "@/lib/customer/domain/customer-grade";
 import { isStoreVisibleByStatus, relationshipLabel } from "@/domains/customer/relationship-filter";
 import { formatNumber, formatWon } from "@/domains/shared/money";
-import { copyText } from "@/lib/copy-text";
+import { shareToKakao } from "@/lib/kakao-share";
 import { reportClientRenderTiming } from "@/lib/performance-timing";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
+import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 type TimelineItem = {
   id: string;
@@ -554,6 +561,7 @@ export default function CrmTimelinePage() {
   const [isBusinessStatusChecking, setIsBusinessStatusChecking] = useState(false);
   const [businessStatusMessage, setBusinessStatusMessage] = useState("");
   const [activationUrl, setActivationUrl] = useState("");
+  const [activationExpiresAt, setActivationExpiresAt] = useState("");
   const [inviteStatus, setInviteStatus] = useState<{ openCount: number; lastOpenedAt: string | null; signedUp: boolean; expired: boolean } | null>(null);
   const [activationMessage, setActivationMessage] = useState("");
   const [isCreatingActivation, setIsCreatingActivation] = useState(false);
@@ -597,6 +605,7 @@ export default function CrmTimelinePage() {
     setAddressResults([]);
     setAddressSearchMessage("");
     setActivationUrl("");
+    setActivationExpiresAt("");
     setActivationMessage("");
     setDetailTab(workspaceSection === "history" ? "history" : "ledger");
   }, [hasCustomers, operationFilter, selectedCustomer, workspaceSection]);
@@ -1157,19 +1166,10 @@ export default function CrmTimelinePage() {
   async function shareActivationLink() {
     if (!activationUrl) return;
     const text = `${selectedCustomer.customerName || "매장"} 점주님, 카카오로 간단히 가입하고 주문하세요.`;
+    if (await shareToKakao({ title: "MAJU 매장 점주 초대", description: text, buttonTitle: "초대 수락하기", url: activationUrl })) return;
     try {
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") { await navigator.share({ title: "카카오 초대", text, url: activationUrl }); return; }
-    } catch { return; /* 공유창을 닫은 경우 */ }
-    await copyActivationLink();
-  }
-
-  async function copyActivationLink(url = activationUrl) {
-    if (!url) return;
-    if (await copyText(url)) {
-      setActivationMessage("점주 개통 링크를 복사했습니다. 30분 안에 점주에게 전달하세요.");
-    } else {
-      setActivationMessage("자동 복사에 실패했습니다. 아래 링크를 길게 눌러 직접 복사하세요.");
-    }
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") await navigator.share({ title: "MAJU 매장 점주 초대", text, url: activationUrl });
+    } catch { /* 공유창을 닫은 경우 */ }
   }
 
   async function createStoreOwnerActivation() {
@@ -1177,6 +1177,7 @@ export default function CrmTimelinePage() {
     setIsCreatingActivation(true);
     setActivationMessage("");
     setActivationUrl("");
+    setActivationExpiresAt("");
     try {
       const response = await fetchWithTimeout("/api/store/accounts/provision", {
         method: "POST",
@@ -1193,7 +1194,8 @@ export default function CrmTimelinePage() {
             : "점주 개통 링크를 만들지 못했습니다. 잠시 후 다시 시도하세요.");
       }
       setActivationUrl(payload.activationUrl);
-      await copyActivationLink(payload.activationUrl);
+      setActivationExpiresAt(typeof payload.expiresAt === "string" ? payload.expiresAt : "");
+      setActivationMessage("초대 링크가 준비됐습니다. 점주에게 전달해 주세요.");
       refreshInviteStatus(selectedCustomer.id);
     } catch (error) {
       setActivationMessage(error instanceof Error ? error.message : "점주 개통 링크를 만들지 못했습니다.");
@@ -1369,7 +1371,7 @@ export default function CrmTimelinePage() {
       <section className="w-full">
         <WorkspaceSectionNav
           items={[
-            { active: workspaceSection === "partners", description: "매입처와 같은 틀(목록 · 기본 정보 · 품목/단가 · 전표 · 원장 · 메모)로 봅니다.", href: withCompanyQuery("/crm/timeline?section=partners"), icon: Building2, label: "통합 화면" },
+            { active: workspaceSection === "partners", description: "매입처와 같은 틀(목록 · 기본 정보 · 품목/단가 · 전표 · 원장 · 메모)로 봅니다.", href: withCompanyQuery(`/crm/timeline?section=partners${selectedCustomer.id ? `&customerId=${encodeURIComponent(selectedCustomer.id)}` : ""}`), icon: Building2, label: "통합 화면" },
             { active: workspaceSection === "list", description: "거래처를 검색하고 등급·보완 항목으로 좁힙니다.", href: withCompanyQuery("/crm/timeline?section=list"), icon: Search, label: "목록" },
             { active: workspaceSection === "ledger", description: "사업자정보, 배송 기준값, 첨부자료를 수정합니다.", href: withCompanyQuery("/crm/timeline?section=ledger"), icon: Pencil, label: "원장" },
             { active: workspaceSection === "history", description: "상담 메모, 방문 기록, 다음 액션을 누적합니다.", href: withCompanyQuery("/crm/timeline?section=history"), icon: FileText, label: "기록" },
@@ -1380,7 +1382,13 @@ export default function CrmTimelinePage() {
         />
 
         {workspaceSection === "partners" && clientReady ? (
-          <SalesPartnerDirectory companyId={adminCompanyId || ""} customers={customers} query={(path, customerId) => withCompanyQuery(customerId ? `${path}${path.includes("?") ? "&" : "?"}customerId=${encodeURIComponent(customerId)}` : path)} />
+          <SalesPartnerDirectory
+            companyId={adminCompanyId || ""}
+            customers={customers}
+            onSelect={jumpToCustomer}
+            query={(path, customerId) => withCompanyQuery(customerId ? `${path}${path.includes("?") ? "&" : "?"}customerId=${encodeURIComponent(customerId)}` : path)}
+            selectedId={selectedCustomer.id}
+          />
         ) : null}
 
         {workspaceSection === "products" || workspaceSection === "transactions" ? (
@@ -1409,9 +1417,9 @@ export default function CrmTimelinePage() {
           */}
           <div className="space-y-3 border-t border-slate-200/80 bg-slate-50/50 p-3">
             {listCollapsed ? (
-              <button
+              <ListRowButton
                 aria-label="거래처 검색·목록 펼치기"
-                className="flex w-full items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-slate-300 hover:bg-slate-50"
+                bordered
                 onClick={() => setListCollapsed(false)}
                 type="button"
               >
@@ -1422,19 +1430,19 @@ export default function CrmTimelinePage() {
                     {selectedCustomer.customerName} 선택됨 · {filteredCustomers.length}/{customers.length}곳
                   </span>
                 </span>
-              </button>
+              </ListRowButton>
             ) : (
             <aside className="overflow-hidden rounded-lg border border-slate-200 bg-white">
               <ErpPartnerDirectoryToolbar
                 action={(
-                  <button
+                  <Button
                     aria-label="거래처 검색·목록 접기"
-                    className="maju-button-secondary min-h-11 w-11 px-0 sm:min-h-9 sm:w-9"
+                    size="icon" variant="outline"
                     onClick={() => setListCollapsed(true)}
                     type="button"
                   >
                     <PanelLeftClose className="h-4 w-4" />
-                  </button>
+                  </Button>
                 )}
                 countLabel={`${filteredCustomers.length}/${customers.length}곳`}
                 description="검색 후 등급과 보완 상태로 작업 대상을 좁히세요."
@@ -1459,18 +1467,14 @@ export default function CrmTimelinePage() {
                     <p className="maju-muted-label px-2 pb-1">매출 등급</p>
                     <div className="grid grid-cols-4 gap-1.5">
                       {(["all", "A", "B", "C"] as const).map((grade) => (
-                        <button
-                          className={`h-9 rounded-md border text-xs font-semibold transition ${
-                            gradeFilter === grade
-                              ? "border-teal-700 bg-teal-700 text-white shadow-[0_6px_14px_rgba(15,118,110,0.16)]"
-                              : "border-transparent bg-slate-50 text-slate-600 hover:border-teal-100 hover:bg-teal-50 hover:text-teal-800"
-                          }`}
+                        <Chip
+                           selected={gradeFilter === grade}
                           key={grade}
                           onClick={() => setGradeFilter(grade)}
                           type="button"
                         >
                           {grade === "all" ? "전체" : `${grade}등급`}
-                        </button>
+                        </Chip>
                       ))}
                     </div>
                   </div>
@@ -1529,9 +1533,9 @@ export default function CrmTimelinePage() {
                   >
                     {bulkManagerSubmitting ? "변경 중..." : "일괄 변경"}
                   </button>
-                  <button className="h-8 shrink-0 px-2 text-xs font-bold text-teal-700 hover:underline" onClick={() => setBulkSelectedIds(new Set())} type="button">
+                  <Button className="shrink-0 text-xs" size="inline" variant="link" onClick={() => setBulkSelectedIds(new Set())} type="button">
                     선택 해제
-                  </button>
+                  </Button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 border-t border-teal-100 pt-2">
                   <label className="text-xs font-semibold text-teal-900" htmlFor="bulk-customer-grade">
@@ -1582,7 +1586,7 @@ export default function CrmTimelinePage() {
                   <span className="rounded-md bg-slate-50 px-2 py-1 text-xs font-medium text-slate-500">
                     {customerPageStart.toLocaleString()}-{customerPageEnd.toLocaleString()} / {filteredCustomers.length.toLocaleString()}곳
                   </span>
-                  <button aria-expanded={colEditorOpen} className="min-h-9 rounded-md border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50" onClick={() => setColEditorOpen((open) => !open)} type="button">열 편집</button>
+                  <Button aria-expanded={colEditorOpen} className="min-h-9 text-xs text-slate-600" size="sm" variant="outline" onClick={() => setColEditorOpen((open) => !open)} type="button">열 편집</Button>
                 </div>
                 {colEditorOpen ? (
                   <div className="flex flex-wrap gap-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
@@ -1595,43 +1599,43 @@ export default function CrmTimelinePage() {
                   </div>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-1">
-                  <button
-                    className="min-h-9 rounded-md border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  <Button
+                    className="min-h-9 text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                     disabled={customerPage <= 1}
                     onClick={() => setCustomerPage((page) => Math.max(1, page - 1))}
                     type="button"
                   >
                     이전
-                  </button>
+                  </Button>
                   <span className="px-1 text-xs font-medium text-slate-500">
                     {customerPage.toLocaleString()} / {customerTotalPages.toLocaleString()}
                   </span>
-                  <button
-                    className="min-h-9 rounded-md border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  <Button
+                    className="min-h-9 text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline"
                     disabled={customerPage >= customerTotalPages}
                     onClick={() => setCustomerPage((page) => Math.min(customerTotalPages, page + 1))}
                     type="button"
                   >
                     다음
-                  </button>
+                  </Button>
                   {filteredCustomers.length ? (
                     <>
-                      <button
-                        className="min-h-9 rounded-md border border-teal-100 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      <Button
+                        className="text-xs" size="sm" variant="outline"
                         disabled={!pagedCustomers.length}
                         onClick={() => selectBulkCustomers("page")}
                         type="button"
                       >
                         현재 페이지 선택
-                      </button>
-                      <button
-                        className="min-h-9 rounded-md border border-teal-200 bg-white px-3 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      </Button>
+                      <Button
+                        className="text-xs" size="sm" variant="outline"
                         disabled={!filteredCustomers.length}
                         onClick={() => selectBulkCustomers("filtered")}
                         type="button"
                       >
                         필터 전체 선택
-                      </button>
+                      </Button>
                     </>
                   ) : null}
                 </div>
@@ -1761,22 +1765,22 @@ export default function CrmTimelinePage() {
                             <p className="truncate text-xs font-black text-slate-900">삭제 후보 · {customer.customerName}</p>
                             <p className="mt-0.5 min-h-8 break-words text-xs font-bold leading-4 text-slate-500">{customer.address || "주소 미등록"}</p>
                             <div className="mt-2 flex flex-wrap gap-1.5">
-                            <button
-                              className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                            <Button
+                              className="text-xs" size="sm" variant="danger"
                               onClick={() => jumpToCustomer(customer.id)}
                               type="button"
                             >
                               후보 먼저 보기
-                            </button>
+                            </Button>
                             {customer.id ? (
-                              <button
-                                className="rounded-md border border-rose-300 bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-900 hover:bg-rose-200 disabled:cursor-not-allowed disabled:opacity-60"
+                              <Button
+                                className="text-xs" size="sm" variant="danger"
                                 disabled={mergingCustomerId === customer.id}
                                 onClick={() => void mergeDuplicateIntoSelected(customer.id as string, customer.address || customer.customerName)}
                                 type="button"
                               >
                                 {mergingCustomerId === customer.id ? "병합 중..." : "현재 거래처에 병합"}
-                              </button>
+                              </Button>
                             ) : null}
                             </div>
                           </div>
@@ -1826,11 +1830,11 @@ export default function CrmTimelinePage() {
                       className="maju-button-secondary min-h-11 w-full hover:border-teal-300 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-60 sm:h-8 sm:min-h-0 sm:w-auto"
                       disabled={isCreatingActivation || !activationBusinessNumberReady}
                       onClick={() => void createStoreOwnerActivation()}
-                      title={activationBusinessNumberReady ? "이 거래처의 점주 개통 링크 만들기" : "사업자번호 10자리 등록 후 개통할 수 있습니다."}
+                      title={activationBusinessNumberReady ? "이 거래처의 점주 초대 링크 만들기" : "사업자번호 10자리 등록 후 초대할 수 있습니다."}
                       type="button"
                     >
                       <Store className="h-3.5 w-3.5" />
-                      {isCreatingActivation ? "개통 링크 만드는 중..." : activationBusinessNumberReady ? "매장 점주 개통 링크 만들기" : "사업자번호 10자리 등록 후 개통"}
+                      {isCreatingActivation ? "초대 링크 만드는 중..." : activationBusinessNumberReady ? "점주 초대" : "사업자번호 10자리 등록 후 초대"}
                     </button>
                   ) : null}
                   <button
@@ -1851,7 +1855,7 @@ export default function CrmTimelinePage() {
                     코스 보기
                   </Link>
                   <button
-                    className="maju-button-secondary h-8 hover:border-blue-300 hover:bg-blue-50"
+                    className="maju-button-secondary h-8 hover:border-teal-300 hover:bg-teal-50"
                     onClick={() => setIsEditing((value) => !value)}
                     type="button"
                   >
@@ -1872,20 +1876,12 @@ export default function CrmTimelinePage() {
               {storeOwnerActivationEnabled && (activationUrl || activationMessage) ? (
                 <div className={`mt-2 rounded-md border p-3 ${activationUrl ? "border-teal-200 bg-teal-50" : "border-rose-200 bg-rose-50"}`} role={activationUrl ? "status" : "alert"}>
                   <p className={`text-xs font-bold leading-5 ${activationUrl ? "text-teal-900" : "text-rose-800"}`}>{activationMessage}</p>
+                  {activationUrl && activationExpiresAt ? <p className="mt-1 text-xs font-semibold text-teal-900">{new Date(activationExpiresAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}까지 유효합니다.</p> : null}
                   {activationUrl ? (
-                    <div className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row">
-                      <input
-                        aria-label="점주 개통 링크"
-                        className="h-11 min-w-0 flex-1 rounded-md border border-teal-200 bg-white px-3 text-sm font-semibold text-slate-800 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
-                        onFocus={(event) => event.currentTarget.select()}
-                        readOnly
-                        value={activationUrl}
-                      />
-                      <button className="maju-button-primary min-h-11 w-full shrink-0 sm:w-auto" onClick={() => void copyActivationLink()} type="button">
-                        <Copy className="h-4 w-4" />
-                        링크 복사
-                      </button>
-                      <button className="maju-button-secondary min-h-11 w-full shrink-0 sm:w-auto" onClick={() => void shareActivationLink()} type="button">카카오톡 공유</button>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <input aria-label="점주 개통 링크" className="h-11 min-w-0 w-full rounded-md border border-teal-200 bg-white px-3 text-sm sm:flex-1" onFocus={(event) => event.currentTarget.select()} readOnly value={activationUrl} />
+                      <CopyTextButton className="min-h-11" label="링크 복사" text={activationUrl} />
+                      <button className="maju-button-secondary min-h-11" onClick={() => void shareActivationLink()} type="button">카카오톡으로 보내기</button>
                     </div>
                   ) : null}
                   {activationUrl && inviteStatus ? (
@@ -1895,6 +1891,9 @@ export default function CrmTimelinePage() {
                   ) : null}
                 </div>
               ) : null}
+
+              {selectedCustomer.id && <><CustomerOwnerMobileCard customerId={selectedCustomer.id} />
+                <CustomerStoreStaffInviteCard customerId={selectedCustomer.id} /></>}
 
               <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70">
                 <div className="grid gap-0 sm:grid-cols-2 xl:grid-cols-4">
@@ -1972,12 +1971,8 @@ export default function CrmTimelinePage() {
                     const Icon = tab.icon;
                     const selected = detailTab === tab.id;
                     return (
-                      <button
-                        className={`group flex h-9 min-w-[104px] items-center justify-center gap-2 rounded-md border px-3 text-sm font-black transition ${
-                          selected
-                            ? "border-teal-700 bg-teal-700 text-white shadow-sm"
-                            : "border-transparent bg-white text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-950"
-                        }`}
+                      <Chip
+                        className="group flex min-w-[104px] gap-2" selected={selected}
                         key={tab.id}
                         onClick={() => setDetailTab(tab.id)}
                         title={`${tab.label} · ${tab.helper}`}
@@ -1985,7 +1980,7 @@ export default function CrmTimelinePage() {
                       >
                         <Icon className={`h-4 w-4 shrink-0 ${selected ? "text-white" : "text-slate-400"}`} />
                         <span className="truncate">{tab.label}</span>
-                      </button>
+                      </Chip>
                     );
                   })}
                 </div>
@@ -2055,8 +2050,8 @@ export default function CrmTimelinePage() {
                       {addressResults.length ? (
                         <div className="mt-3 max-h-56 space-y-2 overflow-auto">
                           {addressResults.map((result) => (
-                            <button
-                              className="maju-filter-box w-full bg-white p-3 text-left hover:border-teal-300 hover:bg-teal-50"
+                            <CardButton
+                              
                               key={`${result.address}-${result.longitude}-${result.latitude}`}
                               onClick={() => selectAddress(result)}
                               type="button"
@@ -2066,7 +2061,7 @@ export default function CrmTimelinePage() {
                               <span className="mt-1 block text-xs font-black text-teal-700">
                                 {result.region || "지역 자동 추출"} {result.postalCode ? `· 우편번호 ${result.postalCode}` : ""}
                               </span>
-                            </button>
+                            </CardButton>
                           ))}
                         </div>
                       ) : null}
@@ -2145,8 +2140,8 @@ export default function CrmTimelinePage() {
                           {territories.filter((item) => item.isActive).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </select>
                         {!draftCustomer.deliveryTerritoryId && recommendedTerritory ? (
-                          <button
-                            className="w-fit text-xs font-black text-teal-700 underline underline-offset-2"
+                          <Button
+                            className="w-fit text-xs" size="inline" variant="link"
                             onClick={() => {
                               const firstStaff = recommendedTerritory.defaultStaff.slice().sort((a, b) => a.priority - b.priority)[0];
                               setDraftCustomer((current) => current ? { ...current, deliveryTerritoryId: recommendedTerritory.id, deliveryTerritoryName: recommendedTerritory.name, assignedStaffMemberId: current.assignedStaffMemberId || firstStaff?.staffMemberId, deliveryManager: current.deliveryManager || firstStaff?.staffName } : current);
@@ -2154,7 +2149,7 @@ export default function CrmTimelinePage() {
                             type="button"
                           >
                             주소 추천: {recommendedTerritory.name} · 확인 후 적용
-                          </button>
+                          </Button>
                         ) : null}
                       </label>
                       <EditableField label="출발지 거리(km)" value={String(draftCustomer.deliveryKm)} onChange={(value) => updateDraft("deliveryKm", value)} />
@@ -2479,7 +2474,7 @@ export default function CrmTimelinePage() {
                         <p className="mt-2 text-sm font-bold leading-6 text-slate-700">
                           <LinkifiedText text={note.memo} />
                         </p>
-                        {note.nextAction ? <p className="mt-2 text-xs font-black text-blue-700">다음 액션: {note.nextAction}</p> : null}
+                        {note.nextAction ? <p className="mt-2 text-xs font-black text-teal-700">다음 액션: {note.nextAction}</p> : null}
                       </div>
                     ))
                   ) : (
@@ -2520,12 +2515,12 @@ export default function CrmTimelinePage() {
                             <p className="truncate text-sm font-black text-slate-950">{item.leadName}</p>
                             <p className="mt-1 text-xs font-bold text-slate-400">{item.visitedAt}</p>
                           </div>
-                          <Badge className="bg-blue-50 text-blue-700">{resultLabels[item.result] || item.result}</Badge>
+                          <Badge className="bg-teal-50 text-teal-700">{resultLabels[item.result] || item.result}</Badge>
                         </div>
                         <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm font-bold leading-6 text-slate-700">{item.memo || "메모 없음"}</p>
-                        <div className="mt-3 rounded-md border border-blue-100 bg-blue-50 px-3 py-2">
-                          <p className="text-[11px] font-black uppercase tracking-wide text-blue-500">다음 액션</p>
-                          <p className="mt-1 text-xs font-black leading-5 text-blue-800">{item.nextAction || "미정"}</p>
+                        <div className="mt-3 rounded-md border border-teal-100 bg-teal-50 px-3 py-2">
+                          <p className="text-xs font-black uppercase tracking-wide text-teal-500">다음 액션</p>
+                          <p className="mt-1 text-xs font-black leading-5 text-teal-800">{item.nextAction || "미정"}</p>
                         </div>
                       </div>
                     ))
@@ -2655,15 +2650,15 @@ function CleanupWorkStatus({
           <p className="mt-1 text-sm font-black text-slate-950">
             {filterLabel} · {progressLabel}건
           </p>
-          <p className="mt-1 text-[11px] font-bold text-teal-700">필터와 선택 거래처가 URL에 반영되어 새로고침해도 같은 작업 위치로 열립니다.</p>
+          <p className="mt-1 text-xs font-bold text-teal-700">필터와 선택 거래처가 URL에 반영되어 새로고침해도 같은 작업 위치로 열립니다.</p>
         </div>
-        <button
-          className="inline-flex h-8 w-fit items-center justify-center rounded-md border border-teal-200 bg-white px-3 text-xs font-black text-teal-800 hover:bg-teal-50"
+        <Button
+          className="w-fit text-xs" size="sm" variant="outline"
           onClick={onClear}
           type="button"
         >
           필터 해제
-        </button>
+        </Button>
       </div>
       <p className="mt-2 text-xs font-bold leading-5 text-teal-800">
         저장하면 조건이 해결된 거래처는 목록에서 빠지고, 다음 보완 대상으로 자동 이동합니다.
@@ -2708,27 +2703,27 @@ function LedgerListStatusStrip({
   return (
     <div
       className={`mt-3 rounded-md border px-3 py-2 ${
-        hasCustomers ? "border-slate-200 bg-white" : isError ? "border-red-200 bg-red-50" : "border-amber-200 bg-amber-50"
+        hasCustomers ? "border-slate-200 bg-white" : isError ? "border-rose-200 bg-rose-50" : "border-amber-200 bg-amber-50"
       }`}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-2">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${hasCustomers ? "bg-emerald-500" : isError ? "bg-red-500" : "bg-amber-500"}`} />
-          <p className={`truncate text-xs font-black ${hasCustomers ? "text-slate-700" : isError ? "text-red-900" : "text-amber-900"}`}>
+          <span className={`h-2 w-2 shrink-0 rounded-full ${hasCustomers ? "bg-emerald-500" : isError ? "bg-rose-500" : "bg-amber-500"}`} />
+          <p className={`truncate text-xs font-black ${hasCustomers ? "text-slate-700" : isError ? "text-rose-900" : "text-amber-900"}`}>
             {sourceLabel} · {secondaryLabel}
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {chips.length ? (
             chips.map((chip) => (
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-black text-slate-700" key={chip}>
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-black text-slate-700" key={chip}>
                 {chip}
               </span>
             ))
           ) : (
             <span
-              className={`rounded-full px-2.5 py-1 text-[11px] font-black ${
-                hasCustomers ? "bg-emerald-50 text-emerald-700" : isError ? "bg-white text-red-800" : "bg-white text-amber-800"
+              className={`rounded-full px-2.5 py-1 text-xs font-black ${
+                hasCustomers ? "bg-emerald-50 text-emerald-700" : isError ? "bg-white text-rose-800" : "bg-white text-amber-800"
               }`}
             >
               전체 원장 기준
@@ -2742,17 +2737,17 @@ function LedgerListStatusStrip({
 
 function OperationsLoadState({ error, loading, onRetry }: { error: string; loading: boolean; onRetry: () => void }) {
   return (
-    <div className={`m-3 rounded-md border p-3 ${loading ? "border-slate-200 bg-slate-50" : "border-red-200 bg-red-50"}`}>
+    <div className={`m-3 rounded-md border p-3 ${loading ? "border-slate-200 bg-slate-50" : "border-rose-200 bg-rose-50"}`}>
       <div className="flex items-start gap-2">
-        {loading ? <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-slate-500" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />}
+        {loading ? <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-slate-500" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />}
         <div className="min-w-0">
-          <p className={`text-sm font-black ${loading ? "text-slate-700" : "text-red-900"}`}>
+          <p className={`text-sm font-black ${loading ? "text-slate-700" : "text-rose-900"}`}>
             {loading ? "첨부·메모 기록을 확인하고 있습니다." : "첨부·메모 기록을 불러오지 못했습니다."}
           </p>
           {!loading ? (
             <>
-              <p className="mt-1 text-xs font-bold leading-5 text-red-700">조회 실패는 자료가 0개이거나 미등록이라는 뜻이 아닙니다.</p>
-              {error ? <p className="mt-1 break-words text-[11px] font-semibold text-red-600">{error}</p> : null}
+              <p className="mt-1 text-xs font-bold leading-5 text-rose-700">조회 실패는 자료가 0개이거나 미등록이라는 뜻이 아닙니다.</p>
+              {error ? <p className="mt-1 break-words text-xs font-semibold text-rose-600">{error}</p> : null}
               <button className="maju-button-secondary mt-3 h-9 px-3 text-xs" onClick={onRetry} type="button">
                 다시 시도
               </button>
@@ -2824,8 +2819,8 @@ function FieldRecordTracePanel({
         {items.map((item) => {
           const Icon = item.icon;
           return (
-            <button
-              className="rounded-md border border-slate-200 bg-white p-3 text-left transition hover:border-teal-200 hover:bg-teal-50"
+            <CardButton
+              className="rounded-md"
               key={item.label}
               onClick={item.action}
               type="button"
@@ -2838,7 +2833,7 @@ function FieldRecordTracePanel({
               </div>
               <p className="mt-2 text-sm font-black text-slate-900">{item.label}</p>
               <p className="mt-1 truncate text-xs font-bold text-slate-500">{item.helper}</p>
-            </button>
+            </CardButton>
           );
         })}
       </div>
@@ -2864,29 +2859,29 @@ function OperationalActionStrip({
   const ready = completeCount === totalCount;
 
   return (
-    <div className={`mt-4 rounded-md border p-4 ${ready ? "border-emerald-100 bg-emerald-50/70" : "border-blue-100 bg-blue-50/70"}`}>
+    <div className={`mt-4 rounded-md border p-4 ${ready ? "border-emerald-100 bg-emerald-50/70" : "border-teal-100 bg-teal-50/70"}`}>
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge className={ready ? "bg-emerald-700 text-white" : "bg-blue-700 text-white"}>{ready ? "운영 준비 완료" : "운영 보완 필요"}</Badge>
+            <Badge className={ready ? "bg-emerald-700 text-white" : "bg-teal-700 text-white"}>{ready ? "운영 준비 완료" : "운영 보완 필요"}</Badge>
             <span className="text-sm font-black text-slate-950">{completeCount}/{totalCount} 항목 완료 · {progress}%</span>
           </div>
           <p className="mt-1 text-xs font-bold leading-5 text-slate-600">
             {ready ? "이 거래처는 원장, 배송, 첨부, 메모 기준이 준비되어 있습니다." : "부족한 항목부터 보완하면 지도, 배송, 히스토리 품질이 좋아집니다."}
           </p>
           <div className="mt-3 h-2 max-w-md overflow-hidden rounded-full bg-white">
-            <div className={`h-full rounded-full ${ready ? "bg-emerald-600" : "bg-blue-700"}`} style={{ width: `${progress}%` }} />
+            <div className={`h-full rounded-full ${ready ? "bg-emerald-600" : "bg-teal-700"}`} style={{ width: `${progress}%` }} />
           </div>
         </div>
-        <button
-          className="inline-flex h-9 w-fit items-center gap-2 rounded-md bg-white px-3 text-xs font-black text-slate-800 ring-1 ring-inset ring-slate-200 transition hover:bg-slate-50 disabled:cursor-default disabled:opacity-60"
+        <Button
+          className="w-fit text-xs" size="sm" variant="outline"
           disabled={isEditing}
           onClick={onEdit}
           type="button"
         >
           <Pencil className="h-3.5 w-3.5" />
           {isEditing ? "편집 중" : "부족 항목 수정"}
-        </button>
+        </Button>
       </div>
       <div className="mt-3 grid gap-2 lg:grid-cols-3">
         {actionItems.map((item) => (
@@ -2941,7 +2936,7 @@ function PriorityTile({
   value: string;
 }) {
   const toneClassName = {
-    blue: "bg-blue-50/80 text-blue-800",
+    blue: "bg-teal-50/80 text-teal-800",
     emerald: "bg-emerald-50/80 text-emerald-800",
     slate: "bg-slate-50/80 text-slate-800"
   }[tone];
@@ -3199,7 +3194,7 @@ function PlaceLinksPanel({ customer, onEdit }: { customer: CustomerView; onEdit:
             <div className="mt-3 grid gap-2 md:grid-cols-2">
               {updateTargets.map((target, index) => (
                 <div key={target} className="maju-filter-box flex items-center gap-2 bg-slate-50 px-3 py-2">
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-teal-100 text-[11px] font-black text-teal-800">{index + 1}</span>
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-black text-teal-800">{index + 1}</span>
                   <span className="text-xs font-black text-slate-700">{target}</span>
                 </div>
               ))}
@@ -3238,9 +3233,9 @@ function PlaceLinksPanel({ customer, onEdit }: { customer: CustomerView; onEdit:
 function PlaceInfoMetric({ helper, label, value }: { helper?: string; label: string; value: string }) {
   return (
     <div className="maju-stat-card px-3 py-2">
-      <p className="text-[11px] font-black text-slate-400">{label}</p>
+      <p className="text-xs font-black text-slate-400">{label}</p>
       <p className="mt-1 truncate text-sm font-black text-slate-900">{value}</p>
-      {helper ? <p className="mt-1 text-[11px] font-bold text-teal-700">{helper}</p> : null}
+      {helper ? <p className="mt-1 text-xs font-bold text-teal-700">{helper}</p> : null}
     </div>
   );
 }
@@ -3340,7 +3335,7 @@ function AttachmentRow({
   const statusClassName = storagePath
     ? "bg-emerald-50 text-emerald-800 ring-emerald-100"
     : url
-      ? "bg-blue-50 text-blue-800 ring-blue-100"
+      ? "bg-teal-50 text-teal-800 ring-teal-100"
       : "bg-amber-50 text-amber-800 ring-amber-100";
   // 이미지·PDF·영상은 화면에서 바로 미리보기가 가능합니다. 그 외 형식은 새창 링크만 제공합니다.
   const canPreviewInline = /^image\/|^video\/|^application\/pdf/.test(mimeType);
@@ -3361,7 +3356,7 @@ function AttachmentRow({
         <div className="flex items-center gap-1.5">
           {canPreviewInline ? (
             <button
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 text-xs font-black text-blue-700 hover:bg-blue-100"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-teal-200 bg-teal-50 px-2.5 text-xs font-black text-teal-700 hover:bg-teal-100"
               onClick={() => onPreview?.({ mimeType, title: label, url })}
               type="button"
             >
@@ -3413,13 +3408,13 @@ function AttachmentPreviewModal({
               <LinkIcon className="h-3.5 w-3.5" />
               새창에서 열기
             </a>
-            <button
-              className="grid h-10 w-10 place-items-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50"
+            <Button
+              size="icon" variant="outline"
               onClick={onClose}
               type="button"
             >
               <X className="h-4 w-4" />
-            </button>
+            </Button>
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-auto bg-slate-100 p-3">
