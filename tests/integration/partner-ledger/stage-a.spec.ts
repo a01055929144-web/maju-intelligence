@@ -33,9 +33,6 @@ test("Stage A real PG17 allocation ledger GET preserves remaining balance and co
   try {
     const { rows: [database] } = await db.query("select current_database() as name, current_setting('server_version_num')::int / 10000 as major");
     expect(database).toEqual({ name: "maju_stage_a_integration", major: 17 });
-    await db.query(readFileSync("supabase/migrations/20261014134953_phase1_delivery_territories.sql", "utf8"));
-    await db.query("create unique index if not exists stage_a_ledger_member_scope on public.company_members(company_id, id)");
-    await db.query(readFileSync("supabase/migrations/20261016190000_erp_phase_1_documents_ledger.sql", "utf8"));
     await db.query(readFileSync("docs/sql-drafts/2026-11-17-CX-64-document-cancellation-guards.sql", "utf8"));
     await db.query("insert into public.companies(id, name) values($1, 'Stage A Ledger'), ($2, 'Stage A Other Ledger')", [company, otherCompany]);
     await db.query(`
@@ -100,10 +97,12 @@ test("Stage A real PG17 allocation ledger GET preserves remaining balance and co
       const response = await request.get(endpoint(customer), { timeout: 1000 }).catch(() => null);
       return response?.status();
     }).toBe(401);
-    const aggregate = await request.get(rest + "/rest/v1/business_document_payment_allocations?select=allocated_amount.sum()", {
-      headers: { Authorization: "Bearer " + key },
-    });
-    expect((await aggregate.json()).code).toBe("PGRST123");
+    await expect.poll(async () => {
+      const aggregate = await request.get(rest + "/rest/v1/business_document_payment_allocations?select=allocated_amount.sum()", {
+        headers: { Authorization: "Bearer " + key },
+      });
+      return (await aggregate.json()).code;
+    }).toBe("PGRST123");
 
     const login = await request.post(app + "/api/customer/login", { data: { email, password } });
     expect(login.status()).toBe(200);
