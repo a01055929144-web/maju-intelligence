@@ -17,6 +17,7 @@ import { StoreCostPanel, type StoreCostAccess } from "./store-cost-panel";
 import { StoreDeliveryInfoSheet } from "./store-delivery-info-sheet";
 import { StoreKakaoLoginPanel, type StoreKakaoLogin } from "./store-kakao-entry";
 import { Badge } from "./ui/badge";
+import { Chip } from "./ui/chip";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { BottomActionBar } from "./ui/mobile/bottom-action-bar";
 import { StoreOrderDock } from "./store-order-dock";
@@ -335,10 +336,18 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     const sequence = ++loadSequence.current;
     setLoading(true); setLoadError("");
     try {
-      const response = await fetch(endpoint, { method: "POST", cache: "no-store",
+      let response = await fetch(endpoint, { method: "POST", cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, deliveryDate: day, historyPage }) });
-      const result = await response.json() as Response;
+      let result = await response.json() as Response;
+      // A missing/invalid default never makes tomorrow orderable: reload the first server-approved date for its prices.
+      const firstAllowed = result.store?.deliveryDays?.filter(item => item.ok).sort((a, b) => a.date.localeCompare(b.date))[0]?.date;
+      if (response.ok && result.mobileOrderPages && !day && firstAllowed &&
+        !result.store.deliveryDays?.some(item => item.ok && item.date === result.store.selectedDeliveryDate)) {
+        response = await fetch(endpoint, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token, deliveryDate: firstAllowed, historyPage }) });
+        result = await response.json() as Response;
+      }
       if (sequence !== loadSequence.current) return;
       if (!response.ok) {
         if (response.status === 404 || response.status === 403) { setData(null); setCart({}); setEditing(null); setMemo(""); retryKey.current = null; }
@@ -500,12 +509,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   } catch { /* The server returns a field-level order error on submission. */ }
   // CX-145 P1-1: 날짜 상태는 서버가 준 deliveryDays를 쓴다. 서버가 안 준 경우(예전 응답·시험 데이터)만 같은 도메인 함수로 계산한다.
   const dayRule = (day: string): { ok: true } | { ok: false; reason: "weekday" | "holiday" | "cutoff" | "range" } => {
-    if (store?.deliveryDays?.length) {
+    if (store?.deliveryDays) {
       const found = store.deliveryDays.find(item => item.date === day);
       return !found ? { ok: false, reason: "range" } : found.ok ? { ok: true } : { ok: false, reason: found.reason ?? "cutoff" };
     }
     return store && store.policy.weekdays.length ? deliveryDayState(day, store.policy, new Date(0), 1e6) : { ok: false, reason: "weekday" };
   };
+  const confirmationDayState = deliveryDate ? dayRule(deliveryDate) : null;
+  const nearbyDeliveryDays = store?.deliveryDays?.filter(item => item.ok).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4) ?? [];
   const dayStateFor = (day: string) => { const state = dayRule(day); return state.ok ? state : { ok: false as const, reason: DELIVERY_REASON_LABEL[state.reason] }; };
   const promotionState = (line: Product): PromotionAvailability | null => data?.promotionAvailability && line.promotionId
     ? data.promotionAvailability[line.promotionId] ?? { state: "unavailable" } : null;
@@ -905,8 +916,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           delivery={<>
             <p className="text-sm font-semibold" data-testid="delivery-guide">{store.deliveryGuide ?? deliveryGuide(store.policy).text}</p>
             <p className="flex flex-wrap items-center gap-2 text-sm">배송 요청일: <strong data-testid="delivery-date">{deliveryDate ? `${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)})` : "선택 안 함"}</strong>
-              <Button aria-expanded={dateOpen} aria-label="배송일 변경" size="touch" variant="outline" disabled={busy} onClick={() => setDateOpen(open => !open)} type="button">{dateOpen ? "접기" : "변경"}</Button></p></>} />
-        {dateOpen || !deliveryDate ? <DateCalendar disabled={busy} label="배송일 달력" today={kstDateTime(new Date()).date} value={deliveryDate}
+              {!data?.mobileOrderPages && <Button aria-expanded={dateOpen} aria-label="배송일 변경" size="touch" variant="outline" disabled={busy} onClick={() => setDateOpen(open => !open)} type="button">{dateOpen ? "접기" : "변경"}</Button>}</p></>} />
+        {!data?.mobileOrderPages && (dateOpen || !deliveryDate) ? <DateCalendar disabled={busy} label="배송일 달력" today={kstDateTime(new Date()).date} value={deliveryDate}
           stateOf={dayStateFor}
           onChange={day => { setDeliveryDate(day); setDateOpen(false); retryKey.current = null; void load(day).catch(() => undefined); }} /> : null}
       </section>}
@@ -1026,9 +1037,17 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {desktop && <Button variant="outline" onClick={() => setCheckoutStep("order")} type="button">품목 목록으로</Button>}
       {!deliveryReady ? <Notice kind="error">{deliveryEligibilityMessage(blockReason)}</Notice> : <>
         <p className="text-sm font-semibold" data-testid="delivery-guide">{store.deliveryGuide ?? deliveryGuide(store.policy).text}</p>
-        <p className="flex items-center gap-2 text-sm">배송 요청일: <strong>{deliveryDate ? `${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)})` : "선택 안 함"}</strong>
-          <Button aria-expanded={dateOpen} aria-label="배송일 변경" size="touch" variant="outline" disabled={busy} onClick={() => setDateOpen(open => !open)} type="button">{dateOpen ? "접기" : "변경"}</Button></p>
-        {dateOpen || !deliveryDate ? <DateCalendar disabled={busy} label="배송일 달력" today={kstDateTime(new Date()).date} value={deliveryDate} stateOf={dayStateFor}
+        <p className="text-sm">배송 요청일: <strong>{deliveryDate && dayRule(deliveryDate).ok ? `${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)})` : "배송 가능일 확인 필요"}</strong></p>
+        <div aria-label="가까운 배송 가능일" className="flex flex-wrap gap-2" role="group">
+          {nearbyDeliveryDays.map(item => <Chip disabled={busy || loading} key={item.date} selected={deliveryDate === item.date}
+            onClick={() => { setDeliveryDate(item.date); setDateOpen(false); retryKey.current = null; void load(item.date).catch(() => undefined); }}>
+            {monthDayLabel(item.date)}({weekdayLabel(item.date)})
+          </Chip>)}
+        </div>
+        {store.deliveryDays && nearbyDeliveryDays.length === 0 && <Notice kind="error">지금은 주문할 수 있는 배송일이 없습니다. 배송 설정을 담당자에게 확인해 주세요.</Notice>}
+        {confirmationDayState && !confirmationDayState.ok && <Notice kind="error">선택한 배송일은 {DELIVERY_REASON_LABEL[confirmationDayState.reason]}입니다. 다른 가능일을 골라 주세요.</Notice>}
+        <Button aria-expanded={dateOpen} aria-label="배송일 변경" size="touch" variant="outline" disabled={busy || loading} onClick={() => setDateOpen(open => !open)} type="button">{dateOpen ? "달력 접기" : "달력에서 찾기"}</Button>
+        {dateOpen ? <DateCalendar disabled={busy || loading} label="배송일 달력" today={kstDateTime(new Date()).date} value={deliveryDate} stateOf={dayStateFor}
           onChange={day => { setDeliveryDate(day); setDateOpen(false); retryKey.current = null; void load(day).catch(() => undefined); }} /> : null}
       </>}
       {openOrderNotice}
@@ -1044,7 +1063,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {summary && <div className="rounded bg-slate-50 p-3 text-sm"><p>공급가 {won(summary.taxableSupply + summary.exemptSupply)}</p><p>부가세 {won(summary.tax)}</p><p className="font-semibold">합계 <MoneyText value={summary.knownTotal} /></p></div>}
       {infoMissing.length > 0 && <Notice kind="error">배송 정보를 먼저 입력해 주세요 — 빠진 항목: {infoMissing.map(item => item.label).join(", ")}</Notice>}
       {infoMissing.length > 0 && memberScope && <Button className="min-h-12 w-full" onClick={() => setDeliverySheet(true)} type="button">배송 정보 입력</Button>}
-      <Button className="min-h-12 w-full" disabled={infoMissing.length > 0 || !deliveryReady || !pricesReady || !summary?.canSubmit || busy || promotionBlocked || productCutoffBlocked} onClick={() => void submit()} type="button">{busy ? "접수 중" : "주문 접수"}</Button>
+      <Button className="min-h-12 w-full" disabled={infoMissing.length > 0 || !deliveryReady || !confirmationDayState?.ok || !pricesReady || !summary?.canSubmit || busy || promotionBlocked || productCutoffBlocked} onClick={() => void submit()} type="button">{busy ? "접수 중" : "주문 접수"}</Button>
     </section>}
     {mobileOrder && checkoutStep === "complete" && completedOrder && <section aria-label="접수 완료" className="space-y-4 p-4 text-center">
       <h2 className="text-xl font-bold">{completedOrder.merged ? "기존 주문에 추가됐습니다" : "주문이 접수됐습니다"}</h2>
