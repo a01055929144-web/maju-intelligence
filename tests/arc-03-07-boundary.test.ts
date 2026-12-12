@@ -51,14 +51,14 @@ describe("ARC-03 / ARC-07 ownership boundary", () => {
     expect(conversionFinalizeDraft).toMatch(/rollback;[\s\S]*재현 시나리오 A/);
   });
 
-  it("reuses a pending payment payload until success or explicit reset", () => {
-    expect(documentWorkspace).toContain("let attempt = pendingPayment.current");
+  it("reuses a pending payment payload until confirmed success", () => {
+    expect(documentWorkspace).toContain("let attempt = loadPartnerPaymentAttempt(storage, target) ?? pendingPayment.current");
     expect(documentWorkspace).toContain("pendingPayment.current = attempt");
     expect(documentWorkspace).toContain("const storage = getPaymentAttemptStorage()");
     expect(documentWorkspace).not.toContain("window.sessionStorage");
     expect(documentWorkspace).toContain("savePartnerPaymentAttempt(storage, attempt)");
-    expect(documentWorkspace).toMatch(/await api\("\/api\/partner-ledger"[\s\S]*discardPayment\(\);[\s\S]*await load\(\)/);
-    expect(documentWorkspace).toContain("이 등록을 취소하고 새로 시작");
+    expect(documentWorkspace).toMatch(/await api<\{ entry\?: unknown \}>\("\/api\/partner-ledger"[\s\S]*removePartnerPaymentAttempt\(storage, attempt\);[\s\S]*await load\(\)/);
+    expect(documentWorkspace).not.toContain("이 등록을 취소하고 새로 시작");
     expect(documentWorkspace).toMatch(/pendingAttempt[\s\S]*미완료/);
     expect(documentWorkspace).not.toMatch(/idempotencyKey:\s*crypto\.randomUUID\(\)/);
   });

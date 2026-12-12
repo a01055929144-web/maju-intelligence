@@ -63,6 +63,6 @@ export default async function BusinessDocumentsPage({ searchParams }: { searchPa
     {preview && <input name="companyId" type="hidden" value={companyId} />}
     <label className="text-sm font-semibold">매장 주문 ID<input className="maju-input mt-1 block w-72 max-w-full" defaultValue={orderId} name="orderId" required /></label>
     <button className="maju-button-secondary" type="submit">연결 매출전표 열기</button>
-  </form><BusinessDocumentWorkspace key={documentId || orderId} initialDocument={linkedDocument ?? undefined} initialMessage={lookupMessage} cancellationEnabled={businessDocumentCancellationEnabled(companyId)} companyId={preview ? companyId : ""} initialPartner={partnerType && partnerId ? { id: partnerId, type: partnerType } : undefined} returnEnabled={erpOrderDocumentsEnabled(companyId)} /></section></CustomerAppShell>;
+  </form><BusinessDocumentWorkspace key={documentId || orderId} initialDocument={linkedDocument ?? undefined} initialMessage={lookupMessage} cancellationEnabled={businessDocumentCancellationEnabled(companyId)} companyId={preview ? companyId : ""} ledgerCompanyId={companyId} initialPartner={partnerType && partnerId ? { id: partnerId, type: partnerType } : undefined} returnEnabled={erpOrderDocumentsEnabled(companyId)} /></section></CustomerAppShell>;
 }
 
