@@ -17,14 +17,16 @@ alter table public.business_documents
   add column payment_due_date date,
   add constraint business_documents_payment_due_shape check (
     (payment_due_rule_snapshot is null and payment_due_date is null)
-    or (payment_due_rule_snapshot in ('7일', '15일', '월말') and payment_due_date is not null)
+    or (payment_due_rule_snapshot is not null
+      and payment_due_rule_snapshot in ('7일', '15일', '월말')
+      and payment_due_date is not null)
   );
 
 create function public.snapshot_business_document_payment_due()
 returns trigger language plpgsql security invoker set search_path = '' as $$
 declare v_rule text;
 begin
-  if old.status = 'draft' and new.status = 'confirmed'
+  if old.status = 'draft' and new.status = 'confirmed' and old.confirmed_at is null
     and new.document_type = 'sale' and new.customer_id is not null then
     select coalesce(r.payment_due_rule, s.payment_due_rule) into v_rule
     from public.store_order_settings s
