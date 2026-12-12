@@ -8,7 +8,7 @@ const source = readFileSync(
 
 describe("product common category tab", () => {
   it("keeps the third tab behind the existing category flag", () => {
-    expect(source).toContain('categoriesEnabled ? <button');
+    expect(source).toContain('categoriesEnabled ? <Chip');
     expect(source).toContain("마주 공통 카테고리");
     expect(source).toContain("공통 카테고리 미연결");
   });

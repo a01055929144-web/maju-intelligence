@@ -4,7 +4,7 @@ export type NextStopState = "next" | "done" | "check";
 
 // 상태 색 4개 원칙: 다음/진행 파랑 · 완료 초록 · 확인 필요 주황(대기 회색은 목록에서). 카카오퀵식 "다음 정류장" 카드 머리.
 const TONE: Record<NextStopState, { band: string; label: string; text: string }> = {
-  next: { band: "bg-sky-50 border-sky-200", label: "다음 정류장", text: "text-sky-800" },
+  next: { band: "bg-teal-50 border-teal-200", label: "다음 정류장", text: "text-teal-800" },
   done: { band: "bg-emerald-50 border-emerald-200", label: "배송완료 · 기록 확인 가능", text: "text-emerald-800" },
   check: { band: "bg-amber-50 border-amber-200", label: "확인 필요 · 사진·메모는 저장됨, 주문 완료 안 됨", text: "text-amber-900" },
 };

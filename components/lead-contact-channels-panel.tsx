@@ -39,6 +39,8 @@ import { buildOutreachChannelText, OUTREACH_TEXT_CHANNEL_LABEL, OUTREACH_TEXT_CH
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import type { PermitLeadItem } from "@/lib/store";
 import { LEAD_DM_TEMPLATES } from "@/domains/lead/dm-template";
+import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 import {
   buildLeadDmScript,
 
@@ -540,9 +542,9 @@ export function LeadContactChannelsPanel({
 
   function sentButton(channel: LeadContactChannel) {
     return (
-      <button
+      <Chip
         aria-label={`${LEAD_CONTACT_CHANNEL_LABELS[channel]} 보냈음 기록`}
-        className={`inline-flex min-h-11 items-center gap-1 rounded-lg border px-3 text-xs font-black disabled:opacity-50 ${sentChannels.includes(channel) ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-500 hover:border-teal-400 hover:text-teal-700"}`}
+        className="gap-1 disabled:opacity-50" selected={sentChannels.includes(channel)}
         disabled={Boolean(recording)}
         onClick={() => void recordSent(channel)}
         title="보냈으면 눌러 기록"
@@ -550,12 +552,12 @@ export function LeadContactChannelsPanel({
       >
         {recording === channel ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
         보냈음
-      </button>
+      </Chip>
     );
   }
 
   return (
-    <section aria-label="영업 채널" className="rounded-xl border border-slate-200 bg-white p-3">
+    <section aria-label="영업 채널" className="rounded-lg border border-slate-200 bg-white p-3">
       {isOutreachPolicyPromptVisible(policyState) ? (
         <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2" role="alert">
           <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
@@ -579,15 +581,15 @@ export function LeadContactChannelsPanel({
       ) : null}
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-black text-slate-950">영업 채널</p>
-        <span className="text-[11px] font-bold text-slate-500">먼저: {LEAD_CONTACT_CHANNEL_LABELS[primary]}</span>
+        <span className="text-xs font-bold text-slate-500">먼저: {LEAD_CONTACT_CHANNEL_LABELS[primary]}</span>
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-black text-slate-600">보낼 문구 <span className="font-semibold text-slate-400">· 이번에만 고쳐도 됨</span></span>
-        <button className="inline-flex min-h-11 items-center gap-1 rounded-md border border-slate-200 px-2.5 text-xs font-black text-slate-700 hover:border-teal-400 hover:text-teal-700" onClick={() => void copyMessage()} type="button">
+        <span className="text-xs font-black text-slate-600">보낼 문구 <span className="font-semibold text-slate-400">· 이번에만 고쳐도 됨</span></span>
+        <Button className="px-2.5 text-xs hover:border-teal-400 hover:text-teal-700" size="sm" variant="outline" onClick={() => void copyMessage()} type="button">
           <Copy className="h-3.5 w-3.5" />
           문구 복사
-        </button>
+        </Button>
       </div>
       <label className="block">
         <span className="sr-only">보낼 문구</span>
@@ -622,7 +624,7 @@ export function LeadContactChannelsPanel({
             </button>
           ) : null}
         </div>
-        {selectedPriceSheetUrl ? <p className="mt-1 truncate text-[11px] font-semibold text-teal-800">▶ 단가표 {selectedPriceSheetUrl}</p> : null}
+        {selectedPriceSheetUrl ? <p className="mt-1 truncate text-xs font-semibold text-teal-800">▶ 단가표 {selectedPriceSheetUrl}</p> : null}
       </div>
       <div className="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-2">
         {effectiveKitLines.length ? (
@@ -639,7 +641,7 @@ export function LeadContactChannelsPanel({
                     <span className="min-w-0 truncate">{line.text}</span>
                   </label>
                   {line.field === "contact" && canEditSalesKit ? (
-                    <button className="min-h-11 shrink-0 px-2 font-black text-teal-700" onClick={() => setContactEditing((open) => !open)} type="button">수정</button>
+                    <Button className="min-h-11 shrink-0 px-2 font-black" onClick={() => setContactEditing((open) => !open)} size="inline" type="button" variant="link">수정</Button>
                   ) : null}
                 </div>
                 {line.field === "contact" && contactEditing ? (
@@ -653,7 +655,7 @@ export function LeadContactChannelsPanel({
             ))}
           </ul>
         ) : (
-          <p className="text-[11px] font-semibold text-slate-500">
+          <p className="text-xs font-semibold text-slate-500">
             단가표·주문 링크·연락처를 문구 아래에 붙이려면 <a className="font-black text-teal-700 underline-offset-2 hover:underline" href="/dashboard/settings/sales">회사 정보 › 영업 정보</a>에서 설정하세요.
           </p>
         )}
@@ -666,18 +668,18 @@ export function LeadContactChannelsPanel({
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-2" id={channel === "kakao" ? "lead-contact-channel-kakao" : undefined} key={channel}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-black text-slate-800">{OUTREACH_TEXT_CHANNEL_LABEL[channel]}</span>
-                {channel === "sms" ? <span className={`text-[10px] font-black ${formatted.longSms ? "text-amber-700" : "text-slate-500"}`}>{formatted.longSms ? "장문 문자" : `${formatted.bytes} bytes`}</span> : null}
+                {channel === "sms" ? <span className={`text-xs font-black ${formatted.longSms ? "text-amber-700" : "text-slate-500"}`}>{formatted.longSms ? "장문 문자" : `${formatted.bytes} bytes`}</span> : null}
               </div>
               <div className="mt-1 flex gap-1.5">
                 <button className="maju-button-secondary min-h-11 flex-1 px-2 text-xs" onClick={() => void copyMessage(formatted.text)} type="button"><Copy className="h-3.5 w-3.5" />복사</button>
-                <button
-                  className={`maju-button-secondary min-h-11 flex-1 px-2 text-xs ${sentTextChannels.includes(channel) ? "border-teal-600 bg-teal-600 text-white" : ""}`}
+                <Chip
+                  className="maju-button-secondary flex-1" selected={sentTextChannels.includes(channel)}
                   disabled={Boolean(recordingTextChannel)}
                   onClick={() => void recordTextSent(channel)}
                   type="button"
                 >
                   {recordingTextChannel === channel ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}보냈음
-                </button>
+                </Chip>
               </div>
             </div>
           );
@@ -693,12 +695,12 @@ export function LeadContactChannelsPanel({
           >
             <div className="flex items-center gap-1.5 px-2">
               <span className="text-xs font-black text-slate-900">{LEAD_CONTACT_CHANNEL_LABELS[channel]}</span>
-              {channel === primary ? <span className="rounded-full bg-teal-700 px-1.5 py-0.5 text-[10px] font-black text-white">먼저</span> : null}
+              {channel === primary ? <span className="rounded-full bg-teal-700 px-1.5 py-0.5 text-xs font-black text-white">먼저</span> : null}
             </div>
             <div className="flex min-w-0 items-center gap-1 px-2">
               <span className={`min-w-0 truncate text-xs font-semibold ${value ? "text-slate-700" : "text-slate-400"}`}>{value || "연락처 없음"}</span>
               {channel === "instagram" || channel === "talktalk" || channel === "email" || channel === "fax" ? (
-                <button className="min-h-11 shrink-0 px-2 text-xs font-black text-teal-700" onClick={() => setEditing(channel === "talktalk" ? "naverTalktalkUrl" : channel === "instagram" ? "instagramUrl" : channel)} type="button">{value ? "수정" : "입력"}</button>
+                <Button className="min-h-11 shrink-0 px-2 text-xs font-black" onClick={() => setEditing(channel === "talktalk" ? "naverTalktalkUrl" : channel === "instagram" ? "instagramUrl" : channel)} size="inline" type="button" variant="link">{value ? "수정" : "입력"}</Button>
               ) : null}
             </div>
             <div className="flex flex-wrap gap-1.5 px-2">
@@ -717,11 +719,11 @@ export function LeadContactChannelsPanel({
           </div>
         ))}
       </div>
-      <p className="mt-1 text-[11px] font-semibold text-slate-500">팩스 자동 전송은 팩스 서비스 연결 후 제공됩니다. 지금은 문구를 복사해 사무실 팩스·팩스 앱으로 직접 보낸 뒤 기록해 주세요.</p>
+      <p className="mt-1 text-xs font-semibold text-slate-500">팩스 자동 전송은 팩스 서비스 연결 후 제공됩니다. 지금은 문구를 복사해 사무실 팩스·팩스 앱으로 직접 보낸 뒤 기록해 주세요.</p>
       {dmSettings?.canEdit ? (
         <div className="mt-1.5">
-          <button
-            className="text-[11px] font-bold text-teal-700 underline-offset-2 hover:underline"
+          <Button
+            className="text-xs" size="inline" variant="link"
             onClick={() => {
               setDmSettingsDraft({ excluded: dmSettings.excluded, template: dmSettings.template, distributorTemplate: dmSettings.distributorTemplate || LEAD_DM_TEMPLATES.distributor[0].body });
               setDmSettingsOpen((open) => !open);
@@ -729,10 +731,10 @@ export function LeadContactChannelsPanel({
             type="button"
           >
             {dmSettingsOpen ? "기본 문구 닫기" : isDistributorLead ? "유통사용 기본 문구 설정" : "기본 문구·제외 품목 설정"}
-          </button>
+          </Button>
           {dmSettingsOpen ? (
             <div className="mt-1.5 rounded-lg border border-slate-200 bg-white p-2">
-              <p className="text-[11px] font-semibold leading-4 text-slate-500">{"{상호} {업종} {품목}"}은 매장마다 자동으로 바뀝니다. 결제 조건은 &lsquo;협의&rsquo;로 쓰는 것을 권장합니다.</p>
+              <p className="text-xs font-semibold leading-4 text-slate-500">{"{상호} {업종} {품목}"}은 매장마다 자동으로 바뀝니다. 결제 조건은 &lsquo;협의&rsquo;로 쓰는 것을 권장합니다.</p>
               <textarea
                 aria-label="기본 DM 문구"
                 className="mt-1 w-full resize-y rounded-md border border-slate-200 p-2 text-xs leading-5"
@@ -755,7 +757,7 @@ export function LeadContactChannelsPanel({
         </div>
       ) : null}
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-500">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500">
         <span>출처 {leadSourceLabel(lead.source)} · {new Date(lead.createdAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}{fieldSources.length ? ` · ${Array.from(new Set(fieldSources.map((item) => item.fieldName))).join("·")}` : ""}</span>
         <button aria-busy={recordingSourceDisclosure} className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-black text-slate-600 hover:bg-slate-100 disabled:opacity-50" disabled={recordingSourceDisclosure} onClick={() => void copySourceDisclosure()} title="상대가 연락처 출처를 물으면 이 답변을 복사해 보내세요" type="button">
           {recordingSourceDisclosure ? <Loader2 className="h-3 w-3 animate-spin" /> : <Copy className="h-3 w-3" />}
@@ -765,7 +767,7 @@ export function LeadContactChannelsPanel({
 
       <details className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
         <summary className="min-h-11 cursor-pointer py-3 text-xs font-black text-amber-950">영업 수칙 다시 보기</summary>
-        <ul className="list-disc space-y-1 pb-2 pl-5 text-[11px] font-semibold leading-5 text-amber-900">
+        <ul className="list-disc space-y-1 pb-2 pl-5 text-xs font-semibold leading-5 text-amber-900">
           {SALES_OUTREACH_RULES.map((rule) => <li key={rule}>{rule}</li>)}
         </ul>
       </details>
@@ -786,12 +788,12 @@ export function LeadContactChannelsPanel({
           ] as Array<[LeadContactChannel, string | undefined]>).filter(([, value]) => Boolean(value)).map(([channel, value]) => {
             const active = dncState.entries.find((entry) => entry.channel === channel);
             return (
-              <div className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-red-100 bg-white px-2" key={channel}>
-                <span className="text-[11px] font-bold text-slate-700">
+              <div className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-rose-100 bg-white px-2" key={channel}>
+                <span className="text-xs font-bold text-slate-700">
                   {LEAD_CONTACT_CHANNEL_LABELS[channel]}{active ? ` · ${active.maskedValue}` : ""}
                 </span>
                 <button
-                  className="maju-button-secondary min-h-9 px-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="maju-button-secondary min-h-9 px-2 text-xs disabled:cursor-not-allowed disabled:opacity-50"
                   disabled={!dncState.enabled || dncState.loading || savingDnc === channel || Boolean(active && !dncState.canRelease)}
                   onClick={() => {
                     if (active) { setReleaseTarget(active); setReleaseReason(""); }

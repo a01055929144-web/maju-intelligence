@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/state";
 import { formatNumber } from "@/domains/shared/money";
 import { SortableTh } from "@/components/sortable-th";
 import { useTableSort } from "@/lib/use-table-sort";
+import { Button } from "@/components/ui/button";
 
 // 2026-09-01: MAJU 운영자가 고객사별 월 이용료(원)를 설정하는 화면입니다. 이 값이 0원이면
 // lib/store.ts의 chargeDueSubscriptions()가 해당 구독을 자동으로 건너뛰므로, 새 고객사는 여기서
@@ -37,7 +38,7 @@ const statusLabels: Record<AdminSubscriptionRow["status"], string> = {
 };
 
 const statusTone: Record<AdminSubscriptionRow["status"], string> = {
-  none: "bg-violet-50 text-violet-800",
+  none: "bg-teal-50 text-teal-800",
   pending_card: "bg-amber-50 text-amber-800",
   active: "bg-emerald-50 text-emerald-800",
   paused: "bg-slate-100 text-slate-700",
@@ -152,7 +153,7 @@ export function AdminBillingWorkspace({ initialSubscriptions, loadError = "" }: 
               <p className="mt-1 text-sm font-semibold text-amber-800">구독이 없는 고객사는 이용료 저장으로 체험을 시작하고, 카드 미등록·일시중지 상태도 함께 점검하세요.</p>
             </div>
           </div>
-          <button className="h-10 shrink-0 rounded-md bg-amber-900 px-4 text-sm font-black text-white hover:bg-amber-950" onClick={() => { setStatusFilter(statusCounts.none ? "none" : "pending_card"); setPage(1); }} type="button">{statusCounts.none ? "구독 없음 보기" : "카드 미등록 보기"}</button>
+          <Button className="shrink-0" onClick={() => { setStatusFilter(statusCounts.none ? "none" : "pending_card"); setPage(1); }} type="button">{statusCounts.none ? "구독 없음 보기" : "카드 미등록 보기"}</Button>
         </section>
       ) : (
         <section className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
@@ -295,7 +296,7 @@ function BillingMobileCard({ drafts, onSave, row, saved, saving, setDrafts }: { 
   return <article className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
     <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate font-black text-slate-950">{row.companyName}</p><p className="mt-1 text-xs font-semibold text-slate-500">{row.cardNumberMasked || "등록된 카드 없음"}</p></div><Badge className={statusTone[row.status]}>{statusLabels[row.status]}</Badge></div>
     <div className="mt-4 grid grid-cols-2 gap-2 text-sm"><div className="rounded-md bg-slate-50 p-3"><p className="text-xs font-bold text-slate-500">다음 청구일</p><p className="mt-1 font-black">{row.nextBillingDate || "미정"}</p></div><div className="rounded-md bg-slate-50 p-3"><p className="text-xs font-bold text-slate-500">최근 결제</p><p className="mt-1 font-black">{row.lastPaymentStatus === "succeeded" ? "성공" : row.lastPaymentStatus ? "실패" : "내역 없음"}</p></div></div>
-    <label className="mt-4 block text-xs font-bold text-slate-500">월 이용료</label><div className="mt-1 flex gap-2"><MoneyInput ariaLabel={`${row.companyName} 월 이용료`} className="h-11 min-w-0 flex-1 rounded-md border border-slate-200 px-3 text-right font-bold outline-none focus:border-teal-500" onCommit={(next) => setDrafts((current) => ({ ...current, [row.companyId]: next === null ? "" : String(next) }))} value={draftAmount(drafts, row)} /><button className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-teal-700 px-4 text-sm font-black text-white disabled:opacity-60" disabled={saving} onClick={() => onSave(row.companyId)} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}저장</button></div>
+    <label className="mt-4 block text-xs font-bold text-slate-500">월 이용료</label><div className="mt-1 flex gap-2"><MoneyInput ariaLabel={`${row.companyName} 월 이용료`} className="h-11 min-w-0 flex-1 rounded-md border border-slate-200 px-3 text-right font-bold outline-none focus:border-teal-500" onCommit={(next) => setDrafts((current) => ({ ...current, [row.companyId]: next === null ? "" : String(next) }))} value={draftAmount(drafts, row)} /><Button className="font-black disabled:opacity-60" disabled={saving} onClick={() => onSave(row.companyId)} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}저장</Button></div>
     {saved ? <p aria-live="polite" className="mt-2 text-xs font-bold text-emerald-700">월 이용료 저장 완료</p> : drafts[row.companyId] !== undefined ? <p className="mt-2 text-xs font-bold text-amber-700">저장하지 않은 변경이 있습니다.</p> : null}
   </article>;
 }

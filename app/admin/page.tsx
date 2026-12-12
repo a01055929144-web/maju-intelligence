@@ -102,7 +102,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
           <CardContent className="grid gap-0 p-0 lg:grid-cols-3">
             {operations.map((item) => (
               <Link key={item.label} className="group flex min-h-32 items-start gap-3 border-b border-slate-200 p-4 last:border-b-0 hover:bg-slate-50 lg:border-b-0 lg:border-r lg:last:border-r-0" href={item.href}>
-                <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${item.tone === "warning" ? "bg-amber-100 text-amber-800" : item.tone === "info" ? "bg-sky-100 text-sky-800" : "bg-emerald-100 text-emerald-800"}`}>
+                <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${item.tone === "warning" ? "bg-amber-100 text-amber-800" : item.tone === "info" ? "bg-teal-100 text-teal-800" : "bg-emerald-100 text-emerald-800"}`}>
                   {item.tone === "warning" ? <AlertTriangle className="h-4 w-4" /> : item.tone === "normal" ? <CheckCircle2 className="h-4 w-4" /> : <Activity className="h-4 w-4" />}
                 </span>
                 <span className="min-w-0 flex-1">

@@ -13,12 +13,24 @@ const order = {
   id: "synthetic-order", delivery_date: "2026-12-02", status: "delivered", known_total: 1000,
   submitted_at: "2026-12-01T00:00:00Z", has_market_price: false,
   lines: [{ id: "line", product_name: "합성 양파", specification: "1kg", sales_unit: "봉", quantity: 2, unit_price: 500, total_amount: 1000 }],
-  document: { id: "synthetic-document", revision: 2, documentNumber: "합성 전표", totalAmount: 1000, lines: [],
+  document: { id: "synthetic-document", revision: 2, documentNumber: "합성 전표", totalAmount: 1000,
+    lines: [{ id: "document-line", name: "합성 양파", specification: "1kg", unit: "봉", quantity: 2, unitPrice: 500, lineAmount: 1000 }],
     receipt: { status: "confirmed" as const, revision: 1, confirmedAt: "2026-12-01T00:00:00Z", memberName: "합성 점주" } },
   purchaseCost: "PRIVATE_PURCHASE_COST", internalMemo: "PRIVATE_COMPANY_MEMO",
 };
 const scope = { companyId: "synthetic-company", storeAccountId: "synthetic-store", deliveryPhotosEnabled: true };
 beforeEach(() => { state.enabled = false; });
+it("shows only the server-projected item-added notice and its occurrence time in the current detail", () => {
+  const changedOrder = { ...order, changeNotice: { type: "item_added" as const, occurredAt: "2026-12-03T06:07:00Z" } };
+  const html = renderToStaticMarkup(<StoreOrderDetail {...scope} order={changedOrder} />);
+  expect(html).toContain('aria-label="품목 추가 안내"');
+  expect(html).toContain("유통사가 주문에 품목을 추가했습니다.");
+  expect(html).toContain('<time dateTime="2026-12-03T06:07:00Z">26. 12. 3. 오후 3:07</time>');
+  expect(html).toContain("아래 품목과 수량을 확인해 주세요.");
+  expect(html).toContain("합성 양파");
+  expect(html).not.toMatch(/PRIVATE_|읽음|알림 보내기/);
+  expect(renderToStaticMarkup(<StoreOrderDetail {...scope} order={order} />)).not.toContain('aria-label="품목 추가 안내"');
+});
 it("preserves the legacy table, wording, delivery steps and receipt revision when OFF", () => {
   const html = renderToStaticMarkup(<StoreOrderHistory {...scope} orders={[order]} />);
   expect(html).toContain("<table"); expect(html).toContain("주문 상세");
@@ -33,7 +45,7 @@ it("projects store cards and change badge without company-only data/actions", ()
   expect(html).toContain("변경됨"); expect(html).toContain("주문 상세");
   expect(html).not.toContain("<table"); expect(html).not.toMatch(/PRIVATE_|매입가|배송 출발|거래처 확인/);
   const detail = renderToStaticMarkup(<StoreOrderDetail {...scope} order={order} />);
-  expect(detail).toContain("합성 양파"); expect(detail).toContain("기존 수령 확인");
+  expect(detail).toContain("합성 양파"); expect(detail).toContain("합성 양파 · 1kg · 2 봉"); expect(detail).toContain("기존 수령 확인");
   expect(detail).not.toMatch(/PRIVATE_|매입가|배송 출발|거래처 확인/);
 });
 it("has an empty-state next action and shares the same company/store detail container", () => {

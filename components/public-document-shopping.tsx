@@ -7,6 +7,7 @@ import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { Button } from "./ui/button";
 import { MobileListRow, MoneyText } from "./ui/mobile";
 import { SearchInput } from "./ui/search-input";
+import { PriceDirectionMark } from "./price-direction-mark";
 
 export type ShoppingRow = PublicDocumentOutput["lines"][number] & { itemKey: string | null; rowKey: number };
 
@@ -31,7 +32,7 @@ export function PublicShoppingRows({ rows, quantities, change }: {
   const columns: CommonTableColumn<ShoppingRow>[] = [
     { key: "name", label: "품목", value: row => row.displayName, render: row => <>{row.displayName}{row.badge && <span className="ml-2 text-xs">{row.badge}</span>}</> },
     { key: "spec", label: "규격 · 단위", value: row => [row.spec, row.unit].filter(Boolean).join(" · ") },
-    { key: "price", label: "단가", align: "right", value: row => row.price === null ? "—" : formatWon(row.price) },
+    { key: "price", label: "단가", align: "right", value: row => row.price === null ? "—" : formatWon(row.price), render: row => row.price === null ? "—" : <>{formatWon(row.price)}<PriceDirectionMark direction={row.salesPriceDirection} /></> },
     { key: "quantity", label: "수량", value: quantity, editor: {
       type: "number", min: 0, max: 9999, integer: true, ariaLabel: row => `${row.displayName} 수량`,
       disabled: row => !row.itemKey, onChange: (row, value) => { if (row.itemKey) change(row.itemKey, value ?? 0); },
@@ -42,7 +43,7 @@ export function PublicShoppingRows({ rows, quantities, change }: {
     <div className="hidden md:block"><CommonDataTable rows={rows} columns={columns} rowKey={row => String(row.rowKey)} settingsKey="cx70-public-document" /></div>
     <ul aria-label="단가표 품목" className="rounded border bg-white md:hidden">{rows.map(row => <li key={row.rowKey}>
       <MobileListRow title={row.displayName} subtitle={[row.spec, row.unit, row.badge].filter(Boolean).join(" · ")}
-        trailing={row.price !== null && <MoneyText value={row.price} />} />
+        trailing={row.price !== null && <><MoneyText value={row.price} /><PriceDirectionMark direction={row.salesPriceDirection} /></>} />
       {row.itemKey && <div className="flex justify-end px-3 pb-2">{control(row)}</div>}
     </li>)}</ul>
   </div>;

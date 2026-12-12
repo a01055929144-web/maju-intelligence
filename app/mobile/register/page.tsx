@@ -26,7 +26,7 @@ export default async function MobileRegisterPage() {
         </header>
 
         <div className="flex-1 space-y-3 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4">
-          <section aria-label="등록 순서" className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-center text-[11px] font-black text-slate-600">
+          <section aria-label="등록 순서" className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-center text-xs font-black text-slate-600">
             <span className="flex min-w-0 flex-col items-center gap-1"><Search className="h-4 w-4 text-teal-700" />1. 매장 검색</span>
             <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
             <span className="flex min-w-0 flex-col items-center gap-1"><CheckCircle2 className="h-4 w-4 text-teal-700" />2. 정보 확인</span>

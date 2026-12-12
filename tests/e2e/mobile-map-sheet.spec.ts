@@ -29,6 +29,7 @@ for (const width of [1440, 390]) test(`매장 면적은 같은 결과를 평과 
   ] } }));
 
   await page.goto("/mobile/map?fixture=m2&tab=new");
+  await expect(page.getByRole("button", { name: /작은 합성 매장.*6평/ })).toBeVisible();
   await page.getByText("매장 면적", { exact: true }).click();
   const filter = page.getByTestId("store-area-range-filter");
   await expect(filter.getByText("면적 정보 있는 매장 2곳 중")).toBeVisible();
@@ -40,6 +41,31 @@ for (const width of [1440, 390]) test(`매장 면적은 같은 결과를 평과 
   await expect(page.getByRole("button", { name: /작은 합성 매장/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /큰 합성 매장/ })).toHaveCount(1);
   await filter.getByRole("button", { name: "㎡로 보기" }).click();
-  await expect(page.getByRole("button", { name: /큰 합성 매장/ })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /큰 합성 매장.*100㎡/ })).toHaveCount(1);
   if (width === 390) expect((await filter.getByLabel("최소 면적").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
+test("M2 모바일 지도는 다른 탭에서 돌아와도 검색어와 방문 목록을 복원한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => sessionStorage.setItem("maju:mobile-map:explorer:v1", JSON.stringify({ query: "테스트 매장 02", view: "visit" })));
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+
+  await page.goto("/mobile/leads?fixture=m2");
+  await page.goto("/mobile/map?fixture=m2");
+
+  await expect(page).toHaveURL(/\/mobile\/map/);
+  await expect(page.getByRole("button", { name: /테스트 매장 02/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /테스트 매장 01/ })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("maju:mobile-map:explorer:v1") || "null"))).toEqual({ query: "테스트 매장 02", view: "visit" });
+});
+
+test("M3 모바일 코스는 정류장 이름으로 이동 버튼을 읽고 끝 행을 비활성화한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.goto("/mobile/today?fixture=r22");
+  await page.getByRole("button", { name: "전체 코스 보기 · 순서 변경" }).click();
+
+  await expect(page.getByRole("button", { name: "테스트 거래처 01 위로 이동" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "테스트 거래처 01 아래로 이동" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "테스트 거래처 01 길게 눌러 순서 이동" })).toBeEnabled();
 });

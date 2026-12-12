@@ -262,7 +262,7 @@ try {
       if (table.startsWith("rpc/")) {
         const b = JSON.parse(raw || "{}");
         const name = table.slice(4);
-        if (readonlySmoke && !["record_storefront_view","store_recent_dispatch_prices"].includes(name)) throw new Error("Readonly smoke forbids mutation RPC");
+        if (readonlySmoke && !["record_storefront_view","store_recent_dispatch_prices","promotion_applies_to"].includes(name)) throw new Error("Readonly smoke forbids mutation RPC");
         const calls = {
           place_store_order: [
             "select place_store_order($1,$2,$3,$4,$5,$6,$7) value",
@@ -279,6 +279,10 @@ try {
           record_storefront_view: [
             "select record_storefront_view($1,$2) value",
             [b.p_token_hash, b.p_device_class],
+          ],
+          promotion_applies_to: [
+            "select promotion_applies_to($1,$2,$3) value",
+            [b.p_company, b.p_promotion, b.p_customer],
           ],
           store_recent_dispatch_prices: [
             "select * from store_recent_dispatch_prices($1,$2,$3)",

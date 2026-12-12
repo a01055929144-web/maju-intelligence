@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mkdir, readFile } from "node:fs/promises";
-import { documentOutput, printPages, lineFromCatalog, parseDocument, type DocumentContent, type DocumentVersion } from "../../domains/pricing/document";
+import { documentOutput, printPages, lineFromCatalog, parseDocument, type DocumentContent, type DocumentVersion, type Promotion } from "../../domains/pricing/document";
 import { documentRequestError } from "../../lib/pricing/document-request-error";
 
 for (const width of [1440, 390]) test(`draft save failures preserve revision19 and edits at ${width}px`, async ({ page }) => {
@@ -303,7 +303,7 @@ for (const width of [1440, 390]) test(`promotion tax: inherit, explicitly correc
     return route.fulfill({ json: { result, manager: true } });
   });
   await page.goto(`/revenue/pricing/promotions?new=행사&productId=${product.id}`);
-  const create = page.getByRole("dialog", { name: "행사 등록", exact: true });
+  const create = page.getByRole("region", { name: "행사 등록", exact: true });
   await expect(create.getByRole("combobox", { name: "행사 과세·면세", exact: true })).toHaveValue("exempt");
   await create.getByRole("spinbutton", { name: "행사 매입가", exact: true }).fill("1000");
   await create.getByRole("spinbutton", { name: "마진(%)", exact: true }).fill("10");
@@ -312,7 +312,7 @@ for (const width of [1440, 390]) test(`promotion tax: inherit, explicitly correc
   await expect(create).not.toBeVisible();
   expect(writes[0].expected).toBe(0); expect(writes[0].content.taxType).toBe("exempt");
   await page.getByRole("button", { name: "수정", exact: true }).first().click();
-  const edit = page.getByRole("dialog", { name: "행사 수정", exact: true });
+  const edit = page.getByRole("region", { name: "행사 수정", exact: true });
   await expect(edit.getByRole("combobox", { name: "행사 과세·면세", exact: true })).toHaveValue("taxable");
   const apply = edit.getByRole("button", { name: "원상품 세금 구분 반영", exact: true });
   await expect(apply).toBeVisible(); expect(writes).toHaveLength(1);
@@ -577,10 +577,60 @@ for (const width of [1440, 390]) test(`footer size, bold and linebreaks survive 
     await preview.getByRole("button", { name: "닫기", exact: true }).click();
   }
   expect(JSON.stringify(publications[0])).toBe(original);
+  await page.getByText("이전 버전 (3)", { exact: true }).click();
   await page.getByRole("button", { name: /버전 1 미리보기/ }).click();
   const old = page.getByRole("dialog", { name: "미리보기", exact: true }); await expect(old.locator("[data-document-footer]").first()).toHaveText("기존 비고");
   await old.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("button", { name: "← 문서 목록", exact: true }).click(); await page.getByRole("button", { name: "비고 서식 합성 문서", exact: true }).click();
   await expect(font).toHaveValue("16"); await expect(bold).toHaveAttribute("aria-pressed", "true"); await expect(noteInput).toHaveValue(note);
 });
+});
+
+const inlineDocumentId = "10000000-0000-4000-8000-000000000001";
+const inlineExisting = { id: "20000000-0000-4000-8000-000000000001", name: "기존 초안 품목", displayName: "기존 초안 품목", brand: "", spec: "1kg", unit: "박스", price: 12000, cost: 9000, taxType: "exempt" as const };
+const inlinePromoted = { ...inlineExisting, id: "20000000-0000-4000-8000-000000000002", name: "합성 새 행사", displayName: "합성 새 행사" };
+const inlineContent: DocumentContent = { kind: "sheet", title: "초안 유지 문서", companyName: "합성", contact: "", recipient: "", footer: "", validUntil: "2099-12-31", theme: "blue", layout: "table", showPrice: true, showBrand: true, showSpec: true, lines: [lineFromCatalog(inlineExisting)] };
+
+for (const width of [1440, 390]) test(`registering a promotion keeps the current document draft at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1000 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  let saved: Promotion | null = null;
+  await page.route("**/api/pricing-documents/catalog-index*", route => route.fulfill({ json: { items: [inlinePromoted] } }));
+  await page.route("**/api/pricing-documents*", async route => {
+    const url = new URL(route.request().url());
+    const action = url.searchParams.get("action") || "list";
+    if (route.request().method() === "POST" && action === "save-promotion") {
+      const body = route.request().postDataJSON() as { id: string; content: Omit<Promotion, "id" | "revision" | "price"> & { margin: number } };
+      saved = { ...body.content, id: body.id, revision: 1, price: 11250 };
+    }
+    let result: unknown = [];
+    if (action === "list") result = { items: [{ id: inlineDocumentId, revision: 1, content: inlineContent, updatedAt: "2026-12-04T00:00:00Z", recalculation: { publishedAt: null, needsRecalculation: false, changedProductCount: 0 } }], total: 1 };
+    if (action === "profile") result = { revision: 0, content: { companyName: "합성", contact: "", footer: "" } };
+    if (action === "promotions") result = saved ? [saved] : [];
+    if (action === "catalog") result = { items: [inlineExisting, inlinePromoted], total: 2 };
+    return route.fulfill({ json: { result, manager: true } });
+  });
+
+  await page.goto("/revenue/pricing/documents");
+  await page.getByRole("button", { name: "초안 유지 문서", exact: true }).click();
+  await page.getByRole("tab", { name: /행사/ }).click();
+  await page.getByRole("button", { name: "+ 행사 상품 등록" }).click();
+  const basket = page.getByRole("region", { name: /상품 담기/ });
+  await basket.getByRole("checkbox", { name: "합성 새 행사 선택" }).check();
+  await basket.getByRole("button", { name: "선택 1개 담기" }).click();
+  await basket.getByRole("button", { name: /1개 행사 등록/ }).click();
+
+  await expect(page.getByRole("dialog", { name: /행사 상품 등록/ })).toHaveCount(0);
+  if (width === 390) {
+    await page.getByRole("button", { name: "더보기", exact: true }).click();
+    await page.getByRole("menuitem", { name: "표로 보기", exact: true }).click();
+  } else {
+    await page.getByRole("tab", { name: "표", exact: true }).click();
+  }
+  await expect(page.getByLabel("품목 1 노출 상품명")).toHaveValue("기존 초안 품목");
+  await expect(page.getByLabel("품목 1 판매가")).toHaveValue("12,000");
+  await expect(page.getByLabel("품목 2 노출 상품명")).toHaveValue("합성 새 행사");
+  const promotionRow = page.getByRole("row").filter({ has: page.getByLabel("품목 2 노출 상품명") });
+  await expect(promotionRow.getByRole("button", { name: "삭제", exact: true })).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 });

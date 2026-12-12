@@ -9,7 +9,9 @@ import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { canManagePriceSheets } from "@/domains/pricing/access";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { PricingDocumentsWorkspace } from "@/components/pricing-documents-workspace";
+import { PricingTabs } from "@/components/pricing-tabs";
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { resolveDocumentEntry } from "@/application/pricing/document-entry";
 import { findDocumentEntryLead } from "@/lib/pricing/document-entry";
@@ -36,12 +38,11 @@ export default async function DocumentsPage({
     admin,
     query?.companyId,
   );
+  const legacyAllowed = !customer || canManagePriceSheets(customer) || customer.workspaceRole === "sales";
   if (
     !companyId ||
     !isFeatureEnabled("PRICING", companyId) ||
-    (customer &&
-      !canManagePriceSheets(customer) &&
-      customer.workspaceRole !== "sales")
+    (customer && !gateByPermission(customer, "quotes_prices", legacyAllowed, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
   )
     notFound();
   const preview = Boolean(admin && !customer);
@@ -49,7 +50,7 @@ export default async function DocumentsPage({
   const entry = await resolveDocumentEntry({ companyId, manager, preview }, query || {}, findDocumentEntryLead);
   if (!entry) notFound();
   return (
-    <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="견적서·단가표" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
+    <CustomerAppShell headerNav={<PricingTabs active="documents" previewCompanyId={preview ? companyId : undefined} showCatalog={manager} showStorePrices={false} />} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="견적서·단가표" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
     <main className="w-full p-4">
       <Suspense fallback={null}>
         <PricingDocumentsWorkspace
@@ -64,6 +65,7 @@ export default async function DocumentsPage({
           publicSharingAvailable={publicDocumentOrderEntryEnabled(companyId)}
           storeLinksEnabled={storeOrderingEnabled() && isFeatureEnabled("STORE_ORDERING", companyId)}
           manager={manager}
+          promotionAudienceEnabled={isFeatureEnabled("PROMOTION_AUDIENCE", companyId)}
           vatEnabled={documentVatEnabled(companyId)}
         />
       </Suspense>

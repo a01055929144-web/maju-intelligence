@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { StoreOrderDetail } from "../components/orders/store-order-detail";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { issueDocumentShareToken } from "../lib/pricing/document-share-token";
 import { issueStoreLinkToken } from "../lib/pricing/store-link-token";
@@ -149,4 +152,172 @@ it("recognizes document members only within the verified issuing company", async
   expect(await hasAllowedStorePortalMembership("verified-user", companyId)).toBe(true);
   expect(await hasAllowedStorePortalMembership("verified-user", storeAccountId)).toBe(false);
   expect(mocks.db.mock.calls.at(-1)?.[0]).toContain(`company_id=eq.${storeAccountId}`);
+});
+
+describe("store item-added notice projection", () => {
+  const scope = { companyId, storeAccountId };
+  const orderId = "00000000-0000-4000-8000-000000000091";
+  const occurredAt = "2026-12-03T01:00:00Z";
+  let order: { id: string; store_account_id: string | null; revision: number | undefined; status: string };
+  let events: Array<{ company_id: string; order_id: string; revision: number; kind: string; added: unknown; created_at: string }>;
+  beforeEach(() => {
+    vi.stubEnv("STORE_ORDER_HISTORY_V2_ENABLED", "true");
+    vi.stubEnv("FEATURE_STORE_ORDER_HISTORY_V2_COMPANY_IDS", companyId);
+    mocks.feature.mockReturnValue(false); // The ERP document flag must not suppress notices.
+    mocks.member.mockImplementation(async requested => requested.companyId === companyId && requested.storeAccountId === storeAccountId ? scope : null);
+    order = { id: orderId, store_account_id: storeAccountId, revision: 3, status: "submitted" };
+    events = [{ company_id: companyId, order_id: orderId, revision: 3, kind: "customer_added", added: 1, created_at: occurredAt }];
+    mocks.db.mockImplementation(async (path: string, init?: RequestInit) => {
+      expect(init).toBeUndefined();
+      expect(path).toContain(`company_id=eq.${companyId}`);
+      if (path.startsWith("store_accounts?")) {
+        expect(path).toContain(`id=eq.${storeAccountId}`);
+        return [{ customer_id: customerId }];
+      }
+      if (path.startsWith("store_orders?")) {
+        expect(path).toContain(`customer_id=eq.${customerId}`);
+        expect(path).toContain(`or=(store_account_id.eq.${storeAccountId},store_account_id.is.null)`);
+        return [order];
+      }
+      if (path.startsWith("store_order_change_events?")) {
+        expect(path).toContain("kind=eq.customer_added&detail->>added=gt.0");
+        expect(path).toContain(`or=(and(order_id.eq.${orderId},revision.eq.3))`);
+        expect(path).toContain("select=company_id,order_id,revision,kind,added:detail->added,created_at");
+        expect(path).not.toMatch(/actor|note|select=.*\bdetail,/);
+        return events;
+      }
+      throw new Error("Unexpected notice read: " + path.split("?")[0]);
+    });
+  });
+  it("projects only the current order's type and timestamp with ERP OFF", async () => {
+    const [result] = await listStorePortalOrders(scope);
+    expect(result).toEqual({ id: orderId, status: "submitted", changeNotice: { type: "item_added", occurredAt } });
+    expect(result).not.toHaveProperty("revision");
+    expect(result).not.toHaveProperty("store_account_id");
+  });
+  it.each([
+    { company_id: "another-company" }, { order_id: "another-order" }, { revision: 2 },
+    { added: 0 }, { added: -1 }, { added: "1" }, { created_at: "invalid" }, { kind: "driver_delivery_completed" },
+  ])("omits unverified or increment-only events: %j", async mismatch => {
+    events = [{ ...events[0], ...mismatch }];
+    expect((await listStorePortalOrders(scope))[0]).not.toHaveProperty("changeNotice");
+  });
+  it.each(["flag", "allowlist"])("makes no event query when %s is OFF", async mode => {
+    if (mode === "flag") vi.stubEnv("STORE_ORDER_HISTORY_V2_ENABLED", "false");
+    else vi.stubEnv("FEATURE_STORE_ORDER_HISTORY_V2_COMPANY_IDS", "another-company");
+    expect((await listStorePortalOrders(scope))[0]).not.toHaveProperty("changeNotice");
+    expect(mocks.db.mock.calls.some(([path]) => path.startsWith("store_order_change_events?"))).toBe(false);
+  });
+  it.each(["another-store", null])("does not read notices for another or unbound account: %s", async account => {
+    order.store_account_id = account;
+    expect((await listStorePortalOrders(scope))[0]).not.toHaveProperty("changeNotice");
+    expect(mocks.db.mock.calls.some(([path]) => path.startsWith("store_order_change_events?"))).toBe(false);
+  });
+  it("does not infer a missing current revision", async () => {
+    order.revision = undefined;
+    expect((await listStorePortalOrders(scope))[0]).not.toHaveProperty("changeNotice");
+    expect(mocks.db.mock.calls.some(([path]) => path.startsWith("store_order_change_events?"))).toBe(false);
+  });
+  it.each([{ companyId: "another-company", storeAccountId }, { companyId, storeAccountId: "another-store" }])(
+    "does not query without membership in the requested scope: %j", async requested => {
+      expect(await listStorePortalOrders(requested)).toEqual([]);
+      expect(mocks.db).not.toHaveBeenCalled();
+    });
+});
+
+// T7 uses the real portal projection and delivery reader against synthetic Data API rows.
+describe("T7 verified store delivery projection", () => {
+  const scope = { companyId, storeAccountId };
+  const orderId = "00000000-0000-4000-8000-000000000081";
+  const completedAt = "2026-12-01T01:00:00Z";
+  let completedRevision: number, eventCustomer: string, attachmentCustomer: string, eventTime: string;
+  let currentRevision: number | undefined;
+  let confirmedIds: string[], relations: boolean, status: string;
+  beforeEach(() => {
+    currentRevision = 3; completedRevision = 3; eventCustomer = customerId; attachmentCustomer = customerId;
+    eventTime = completedAt; confirmedIds = [customerId]; relations = true; status = "delivered";
+    vi.stubEnv("STORE_ORDER_HISTORY_V2_ENABLED", "true");
+    vi.stubEnv("FEATURE_STORE_ORDER_HISTORY_V2_COMPANY_IDS", companyId);
+    mocks.feature.mockReturnValue(false); // ERP documents OFF must not suppress delivery reads.
+    mocks.member.mockImplementation(async requested => requested.companyId === companyId && requested.storeAccountId === storeAccountId ? scope : null);
+    mocks.db.mockImplementation(async (path: string) => {
+      expect(path).toContain(`company_id=eq.${companyId}`);
+      if (path.startsWith("store_accounts?")) {
+        expect(path).toContain(`id=eq.${storeAccountId}`);
+        return [{ customer_id: customerId }];
+      }
+      if (path.startsWith("store_orders?")) {
+        expect(path).toContain(`customer_id=eq.${customerId}`);
+        expect(path).toContain(`or=(store_account_id.eq.${storeAccountId},store_account_id.is.null)`);
+        return [{ id: orderId, revision: currentRevision, delivery_date: "2026-12-01", status, known_total: 1000,
+          submitted_at: "2026-11-30T01:00:00Z", updated_at: "2099-12-31T01:00:00Z", has_market_price: false }];
+      }
+      if (path.startsWith("store_order_delivery_completion_orders_09?")) return relations ? [{ completed_revision: completedRevision, completion_event_id: "private-event", order_id: orderId }] : [];
+      if (path.startsWith("store_order_delivery_completions_09?")) return [{ completed_at: eventTime, completion_event_id: "private-event", customer_id: eventCustomer, note_id: "private-note" }];
+      if (path.startsWith("store_order_delivery_completion_attachments_09?")) return [{ attachment_id: "private-attachment", completion_event_id: "private-event", customer_id: attachmentCustomer }];
+      if (path.startsWith("normalized_customers?")) return [{ id: customerId, delivery_vehicle: "1호차" }];
+      if (path.startsWith("route_plan_confirmations?")) return [{ customer_ids: confirmedIds }];
+      throw new Error("Unexpected T7 read: " + path.split("?")[0]);
+    });
+  });
+  it("renders the same verified order completion and vehicle with ERP documents OFF, without internal IDs", async () => {
+    const orders = await listStorePortalOrders(scope, true);
+    expect(orders).toHaveLength(1);
+    expect(orders[0].deliveryStatus).toEqual({ completedAt, confirmedVehicle: "1호차" });
+    expect(orders[0]).not.toHaveProperty("revision");
+    expect(JSON.stringify(orders)).not.toMatch(/private-event|private-note|private-attachment|completionEventId|orderRevision/);
+    const html = renderToStaticMarkup(createElement(StoreOrderDetail, { ...scope, deliveryPhotosEnabled: false, order: orders[0] }));
+    expect(html).toContain("배송 완료 시각"); expect(html).toContain("26. 12. 1."); expect(html).toContain("오전 10:00");
+    expect(html).toContain("확정 호차"); expect(html).toContain("1호차"); expect(html).not.toContain("2099");
+    expect(mocks.db.mock.calls.every(([, init]) => init === undefined)).toBe(true);
+    expect(mocks.db.mock.calls.some(([path]) => path.startsWith("business_documents?"))).toBe(false);
+  });
+  it.each(["flag", "allowlist"])("does not read or expose completion data when %s is OFF", async mode => {
+    if (mode === "flag") vi.stubEnv("STORE_ORDER_HISTORY_V2_ENABLED", "false");
+    else vi.stubEnv("FEATURE_STORE_ORDER_HISTORY_V2_COMPANY_IDS", "different-company");
+    const orders = await listStorePortalOrders(scope);
+    expect(orders[0]).not.toHaveProperty("deliveryStatus"); expect(orders[0]).not.toHaveProperty("revision");
+    expect(mocks.db.mock.calls.some(([path]) => path.startsWith("store_order_delivery_"))).toBe(false);
+    expect(mocks.db.mock.calls.find(([path]) => path.startsWith("store_orders?"))![0]).not.toContain(",revision");
+  });
+  it.each([
+    { companyId: "different-company", storeAccountId },
+    { companyId, storeAccountId: "different-store" },
+  ])("does not query another company/account without membership: %j", async requested => {
+    expect(await listStorePortalOrders(requested)).toEqual([]);
+    expect(mocks.db).not.toHaveBeenCalled();
+  });
+  it("does not default a missing current revision", async () => {
+    currentRevision = undefined;
+    await expect(listStorePortalOrders(scope)).rejects.toThrow("delivery revision unavailable");
+    expect(mocks.db.mock.calls.some(([path]) => path.startsWith("store_order_delivery_"))).toBe(false);
+  });
+  it("rejects a completion for a previous order revision", async () => {
+    completedRevision = 2;
+    await expect(listStorePortalOrders(scope)).rejects.toThrow("completion scope mismatch");
+  });
+  it.each(["event", "attachment"])("rejects another store's %s proof", async kind => {
+    if (kind === "event") eventCustomer = "different-customer";
+    else attachmentCustomer = "different-customer";
+    await expect(listStorePortalOrders(scope)).rejects.toThrow(kind === "event" ? "completion scope mismatch" : "completion proof mismatch");
+  });
+  it("does not invent a confirmed vehicle from the current customer setting", async () => {
+    confirmedIds = [];
+    const orders = await listStorePortalOrders(scope);
+    expect(orders[0].deliveryStatus).toEqual({ completedAt });
+  });
+  it("does not substitute updated_at when a completion is absent or the order is not delivered", async () => {
+    relations = false;
+    const orders = await listStorePortalOrders(scope);
+    expect(orders[0]).not.toHaveProperty("deliveryStatus");
+    const html = renderToStaticMarkup(createElement(StoreOrderDetail, { ...scope, deliveryPhotosEnabled: false, order: orders[0] }));
+    expect(html).not.toContain("배송 완료 시각"); expect(html).not.toContain("확정 호차");
+    mocks.db.mockClear(); status = "received"; relations = true;
+    expect((await listStorePortalOrders(scope))[0]).not.toHaveProperty("deliveryStatus");
+    expect(mocks.db.mock.calls.some(([path]) => path.startsWith("store_order_delivery_"))).toBe(false);
+  });
+  it("rejects an invalid completion time instead of showing an inferred date", async () => {
+    eventTime = "invalid";
+    await expect(listStorePortalOrders(scope)).rejects.toThrow("completion scope mismatch");
+  });
 });

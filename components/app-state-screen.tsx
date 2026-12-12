@@ -30,7 +30,7 @@ export function AppStateScreen({ description, heading, headingRef, onRetry, tone
       <section
         aria-atomic="true"
         aria-live={isLoading ? "polite" : "assertive"}
-        className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm"
+        className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 text-center shadow-sm"
         role={isLoading ? "status" : "alert"}
       >
         <div className={`mx-auto grid h-12 w-12 place-items-center rounded-full ${isLoading ? "bg-teal-50 text-teal-700" : tone === "error" ? "bg-rose-50 text-rose-600" : "bg-amber-50 text-amber-700"}`}>

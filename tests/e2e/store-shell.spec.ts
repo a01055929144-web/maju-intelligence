@@ -6,7 +6,7 @@ const storefront = {
   orders: [], preferences: [], historyPage: 1, historyHasMore: false,
 };
 
-for (const width of [1440, 390]) test(`CX-153 shared store shell at ${width}px`, async ({ page }) => {
+for (const width of [1440, 1920, 390]) test(`CX-153 shared store shell at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.route("**/api/store/information?**", route => route.fulfill({ json: {
     businessRegistrationNumber: "0000000000", canEdit: true, phone: "",
@@ -25,8 +25,11 @@ for (const width of [1440, 390]) test(`CX-153 shared store shell at ${width}px`,
     await expect(page.getByRole("heading", { name: "원가관리", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "내 매장", exact: true })).toHaveAttribute("aria-current", "page");
   } else {
+    await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "데이터", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "매장 정보", exact: true })).toBeVisible();
+    const workspace = page.getByTestId("store-member-workspace");
+    expect((await workspace.boundingBox())!.width).toBeGreaterThan(width - 360);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
@@ -47,13 +50,78 @@ for (const width of [1440, 1920, 390]) test(`store shell navigation keeps token 
     await expect(sidebar).toBeVisible();
     await sidebar.click();
   }
-  // 사이드바 이동은 ?view=를 붙이고, 하단 탭은 주소를 건드리지 않는다. 어느 쪽이든 기존 쿼리와 #토큰은 남는다(토큰이 사라지면 매장 인증이 풀린다).
-  await expect(page).toHaveURL(phone ? /\/store\?keep=1#synthetic-shell-token$/ : /\/store\?(?=.*keep=1)(?=.*view=order).*#synthetic-shell-token$/);
+  // 사이드바와 하단 탭 모두 ?view=를 기록하되 기존 쿼리와 #토큰은 남긴다(토큰이 사라지면 매장 인증이 풀린다).
+  await expect(page).toHaveURL(/\/store\?(?=.*keep=1)(?=.*view=order).*#synthetic-shell-token$/);
   await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
 });
 
-for (const width of [1440, 390]) {
+for (const width of [1440, 1920, 390]) test(`FO-01 received product entry returns home once at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const phone = width <= 640;
+  await page.route("**/api/storefront", route => route.fulfill({ json: {
+    ...storefront, store: { ...storefront.store, source: "catalog" }, mobileOrderPages: !phone,
+    preferences: [{ productId: "product", isFavorite: true, isHidden: false, willNotOrder: false }],
+    orders: [{ id: "past-order", deliveryDate: "2099-01-01", status: "accepted", knownTotal: 1000, requestMemo: "", marketPricePending: false, submittedAt: "2098-12-01T00:00:00.000Z", revision: 1,
+      lines: [{ product_id: "product", promotion_id: null, product_name: "합성 미림", quantity: 1, unit_price: 1000, total_amount: 1000 }] }],
+  } }));
+  await page.route("**/api/storefront/catalog", route => route.fulfill({ json: { page: 1, hasMore: false, marketPriceNotice: "", lines: [
+    { productId: "product", name: "합성 미림", category: "공산품 > 조미료", brand: "", spec: "18L", unit: "통", isMarket: false, taxType: "exempt", price: 1000, todayBasePrice: null, lastDispatch: null, badge: "" },
+  ] } }));
+  await page.goto("/store?products=all&view=order#synthetic-home-token");
+  await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
+  if (!phone) {
+    await expect(page.getByRole("button", { name: "합성 미림 즐겨찾기", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "격자형", exact: true }).click();
+  }
+  const products = page.getByRole("list", { name: "주문 품목" });
+  const favorite = products.getByRole("button", { name: "합성 미림 즐겨찾기", exact: true });
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "false");
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "합성 미림 수량 늘리기" }).click();
+  for (const view of ["즐겨찾기", "자주 주문한 품목"]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("합성 미림 수량", { exact: true })).toHaveValue("1");
+  }
+  const navigation = page.getByRole("navigation", { name: phone ? "매장 메뉴" : "주요 작업공간" });
+  const home = navigation.getByRole(phone ? "button" : "link", { name: "홈", exact: true });
+  await home.click();
+  await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  await expect(page.getByText("18L · 통", { exact: true })).toHaveCount(0);
+  const order = navigation.getByRole(phone ? "button" : "link", { name: "주문", exact: true });
+  await order.click();
+  await expect(phone ? page.getByTestId("order-dock-summary") : page.getByRole("complementary", { name: "장바구니" })).toContainText(phone ? "1품목" : "합성 미림");
+  await home.click();
+  await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  if (!phone) {
+    await expect(page).toHaveURL(/(?=.*products=all)(?=.*view=home).*#synthetic-home-token$/);
+    await expect(home).toHaveAttribute("aria-current", "page");
+    await page.reload();
+    await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
+for (const width of [1440, 390]) test(`CC29-14 home shows only verified route progress at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.clock.setFixedTime(new Date("2099-01-05T09:00:00+09:00"));
+  await page.route("**/api/storefront", route => route.fulfill({ json: {
+    ...storefront, mobileOrderPages: true,
+    orders: [{ id: "today-order", deliveryDate: "2099-01-05", status: "in_delivery", knownTotal: 1000,
+      requestMemo: "", marketPricePending: false, submittedAt: "2099-01-04T00:00:00.000Z", revision: 1,
+      routeProgress: { vehicleName: "1호차", stopsBefore: 2, etaMinutes: 16 },
+      lines: [{ product_id: "product", promotion_id: null, product_name: "합성 미림", quantity: 1, unit_price: 1000, total_amount: 1000 }] }],
+  } }));
+  await page.goto("/store?view=home#synthetic-route-progress");
+  await expect(page.getByRole("region", { name: "오늘 배송" })).toContainText("1호차 · 2곳 전 · 약 16분 · 배송 중 · 1품목");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
+for (const width of [1440, 1920, 390]) {
   test(`S-1 member menus open without a storefront token at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/storefront", () => { throw new Error("Member views must not request a storefront token"); });
@@ -73,6 +141,7 @@ for (const width of [1440, 390]) {
     await page.goto("/store?fixture=s1-single");
     const nav = page.getByRole("navigation", { name: width === 390 ? "매장 메뉴" : "주요 작업공간" });
     await expect(page.getByRole("heading", { name: "홈", exact: true })).toBeVisible();
+    if (width > 640) await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(0);
     const links = width === 390 ? [
       ["주문", "합성 주문 문서 · 주문하기"], ["주문 내역", "접수됨 · 11,100원"], ["내 매장", "구성원 관리"],
     ] : [
@@ -125,7 +194,7 @@ for (const width of [1440, 390]) {
     await page.goto("/store?fixture=s6-history&view=history");
     await page.getByText("주문 상세", { exact: true }).click();
     await expect(page.getByText("전표 합성-명세서-001 · 11,100원")).toBeVisible();
-    await expect(page.getByText("합성 양파 · 10kg · 1망")).toBeVisible();
+    await expect(page.getByText("합성 양파 · 10kg · 1 망")).toBeVisible();
     await expect(page.getByText("배송이 완료되었습니다. 사진과 받은 수량을 확인해 주세요.")).toBeVisible();
     await expect(page.getByRole("button", { name: "수량 맞음" })).toBeVisible();
     await page.getByRole("button", { name: "수량 다름" }).click();
@@ -285,6 +354,14 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("합성 대파", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "수령 확인" })).toBeVisible();
     await expect(page.getByRole("list", { name: "배송 단계" }).locator('[aria-current="step"]')).toContainText("배송 완료");
+    const delivery = page.getByRole("region", { name: "배송 현황", exact: true });
+    await expect(delivery.getByText("배송 완료 시각", { exact: true })).toBeVisible();
+    await expect(delivery).toContainText("26. 11. 18. 오후 7:00");
+    await expect(delivery.getByText("확정 호차", { exact: true })).toBeVisible();
+    await expect(delivery.getByText("1호차", { exact: true })).toBeVisible();
+    await delivery.scrollIntoViewIfNeeded();
+    await expect(delivery).toBeInViewport();
+    await page.screenshot({ path: info.outputPath(`T7-delivery-completion-${width}.png`), fullPage: width !== 390 });
     await expect(page.getByRole("img", { name: /배송/ })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
     await page.screenshot({ path: info.outputPath(`S-6-history-${width}.png`) });
@@ -294,8 +371,14 @@ for (const width of [1440, 390]) {
 test("S-4 desktop opens received documents with industry filters and expiry", async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/store?fixture=s4-documents");
+  const latest = page.getByTestId("store-latest-price-sheet");
+  await expect(latest).toContainText("합성 가 매장");
+  await expect(latest).toContainText("합성 농산 단가표");
+  await expect(latest).toContainText("유효기간");
+  await expect(latest).not.toContainText("합성 기간 지난 단가표");
+  await expect(latest.getByRole("link", { name: "단가표 열기" })).toHaveAttribute("href", /document=issued-synthetic-s4-valid/);
   await expect(page.getByRole("heading", { name: "받은 단가표", exact: true })).toBeVisible();
-  await expect(page.getByText("합성 농산 단가표", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "합성 농산 단가표", exact: true })).toBeVisible();
   await expect(page.getByText(/8개 품목/)).toBeVisible();
   await expect(page.getByText(/1일 후 만료 · 단가표가 .*부터 끝납니다/).last()).toBeVisible();
   await expect(page.getByText(/기간 지남 · 유효기간 2000-01-01/)).toBeVisible();
@@ -307,13 +390,19 @@ test("S-4 desktop opens received documents with industry filters and expiry", as
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
   await page.screenshot({ path: info.outputPath("S-4-received-documents-1440.png") });
   await page.getByRole("navigation", { name: "단가표 업종" }).getByRole("link", { name: "주류" }).click();
-  await expect(page.getByText("합성 농산 단가표", { exact: true })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "합성 농산 단가표", exact: true })).toBeHidden();
   await expect(page.getByText("합성 기간 지난 단가표", { exact: true })).toBeVisible();
 });
 
 test("S-4 leaves the mobile member home available", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/store?fixture=s4-documents");
+  const latest = page.getByTestId("store-latest-price-sheet");
+  await expect(latest).toContainText("합성 가 매장");
+  await expect(latest).toContainText("합성 농산 단가표");
+  await expect(latest).toContainText("유효기간");
+  await expect(latest).not.toContainText("합성 기간 지난 단가표");
+  await expect(latest.getByRole("link", { name: "단가표 열기" })).toHaveAttribute("href", /document=issued-synthetic-s4-valid/);
   await expect(page.getByRole("heading", { name: "받은 단가표", exact: true })).toBeHidden();
   await expect(page.getByRole("heading", { name: "견적서·단가표와 주문" })).toBeVisible();
   await expect(page.getByText(/1일 후 만료 · .*부터 끝납니다/).first()).toBeVisible();
@@ -358,10 +447,11 @@ for (const width of [1440, 390]) test(`CX-63 searches prices and handles access 
     if (kind === "catalog" && query.get("q") === "권한") return route.fulfill({ status: 404, json: {} });
     const rows = query.get("q") === "없는 품목" ? [] : [{
       id: "synthetic-price", name: kind === "quote" ? "합성 견적 양파" : "합성 양파", spec: "10kg", unit: "박스",
+      category: kind === "catalog" ? "농산 > 채소" : undefined, source: kind,
       price: kind === "catalog" ? null : 12000,
       recent: kind === "catalog" ? { date: "2026-11-12", price: 9800 } : null,
     }];
-    return route.fulfill({ json: { rows, hasMore: false } });
+    return route.fulfill({ json: { rows, hasMore: false, supplierName: "합성 공급사", industry: kind === "catalog" ? "식자재" : "", source: kind } });
   });
   await page.goto("/store?fixture=cx63-price-search");
   const search = page.getByRole("region", { name: "품목 단가 확인" });
@@ -372,6 +462,13 @@ for (const width of [1440, 390]) test(`CX-63 searches prices and handles access 
   await expect(search.getByText("합성 견적 양파", { exact: true }).filter({ visible: true })).toBeVisible();
   await search.getByRole("button", { name: "전체 상품" }).click();
   await expect(search.getByText(/최근 출고가/).filter({ visible: true })).toBeVisible();
+  await expect(search.getByText("합성 공급사 · 식자재 · 전체 상품", { exact: true })).toBeVisible();
+  if (width === 390) await expect(search.getByText(/농산 > 채소 · 전체 상품 · 10kg · 박스/).filter({ visible: true })).toBeVisible();
+  else {
+    await expect(search.getByRole("columnheader", { name: "분류" })).toBeVisible();
+    await expect(search.getByRole("columnheader", { name: "출처" })).toBeVisible();
+    await expect(search.getByText("농산 > 채소", { exact: true }).filter({ visible: true })).toBeVisible();
+  }
   const input = search.getByRole("searchbox", { name: "품목명 또는 규격 검색" });
   await input.fill("없는 품목");
   await expect(search.getByText("검색 조건에 맞는 품목이 없습니다.")).toBeVisible();
@@ -380,11 +477,11 @@ for (const width of [1440, 390]) test(`CX-63 searches prices and handles access 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
 
-// CC29-08: characterize the existing photo boundary without changing its shared UI.
-// Empty and failed reads currently render no photo state; missing guidance remains a follow-up.
-for (const width of [1440, 390]) test(`CC29-08 delivery photo failures preserve the receipt at ${width}px`, async ({ page }, info) => {
+// CC29-08: keep receipt data while empty/failed photo reads can be retried.
+for (const width of [1440, 390]) test(`CC29-08 delivery photo states retry without changing the receipt at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 900 });
-  let result: "photos" | "empty" | "http-error" | "network-error" = "photos";
+  let result: "photos" | "empty" | "http-error" | "network-error" | "malformed" | "unsafe-url" = "photos";
+  let photoReads = 0;
   const photoUrl = "https://synthetic-photo.invalid/delivery.svg";
   await page.route(photoUrl, route => route.fulfill({ contentType: "image/svg+xml", body:
     '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="teal"/></svg>',
@@ -396,11 +493,14 @@ for (const width of [1440, 390]) test(`CC29-08 delivery photo failures preserve 
     expect(query.get("companyId")).toBe("00000000-0000-4000-8000-000000000001");
     expect(query.get("storeAccountId")).toBe("20000000-0000-4000-8000-000000000001");
     expect(query.get("orderId")).toBe("synthetic-delivered");
+    photoReads++;
     if (result === "network-error") return route.abort("failed");
     if (result === "http-error") return route.fulfill({ status: 503, json: { message: "synthetic-private-storage-error" } });
+    if (result === "malformed") return route.fulfill({ json: { photos: null, message: "synthetic-private-storage-error" } });
+    if (result === "unsafe-url") return route.fulfill({ json: { photos: [{ id: "unsafe", sortOrder: 1, url: "javascript:void(0)" }] } });
     return route.fulfill({ json: { photos: result === "empty" ? [] : [{ id: "synthetic-photo", sortOrder: 1, url: photoUrl }] } });
   });
-  for (const state of ["photos", "empty", "http-error", "network-error"] as const) {
+  for (const state of ["photos", "empty", "http-error", "network-error", "malformed", "unsafe-url"] as const) {
     result = state;
     const completed = state === "network-error"
       ? page.waitForEvent("requestfailed", request => request.url().includes("/api/store/order-delivery-photos?"))
@@ -416,8 +516,15 @@ for (const width of [1440, 390]) test(`CC29-08 delivery photo failures preserve 
       await expect(photos.getByRole("link")).toHaveCount(1);
       await expect.poll(() => photos.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     } else {
-      await expect(photos).toHaveCount(0);
-      await expect(page.getByRole("link", { name: /^배송 사진 / })).toHaveCount(0);
+      await expect(photos).toBeVisible();
+      if (state === "empty") {
+        await expect(photos.getByText("표시할 배송 사진이 없습니다.", { exact: true })).toBeVisible();
+        await expect(photos.getByRole("alert")).toHaveCount(0);
+      } else {
+        await expect(photos.getByRole("alert")).toContainText("배송 사진을 불러오지 못했습니다.");
+        await expect(photos.getByText("표시할 배송 사진이 없습니다.", { exact: true })).toHaveCount(0);
+      }
+      await expect(photos.getByRole("link")).toHaveCount(0);
     }
     await expect(page.getByText("synthetic-private-storage-error")).toHaveCount(0);
     const receipt = page.getByRole("region", { name: "수령 확인", exact: true });
@@ -428,7 +535,19 @@ for (const width of [1440, 390]) test(`CC29-08 delivery photo failures preserve 
     await receipt.scrollIntoViewIfNeeded();
     await expect(receipt).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+    await photos.scrollIntoViewIfNeeded();
+    await expect(photos).toBeInViewport();
     await page.screenshot({ path: info.outputPath(`cc29-08-photo-${state}-${width}.png`), fullPage: width !== 390 });
+    if (state !== "photos") {
+      const beforeRetry = photoReads;
+      result = "photos";
+      await photos.getByRole("button", { name: state === "empty" ? "사진 다시 확인" : "사진 다시 불러오기", exact: true }).click();
+      await expect(photos.getByRole("link", { name: "배송 사진 1", exact: true })).toHaveAttribute("href", photoUrl);
+      expect(photoReads).toBe(beforeRetry + 1);
+      await expect(photos.getByRole("alert")).toHaveCount(0);
+      await expect(photos.getByRole("button")).toHaveCount(0);
+      await expect(receipt).toContainText("전표 합성-명세서-001 · 11,100원");
+    }
   }
 });
 

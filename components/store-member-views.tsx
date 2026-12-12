@@ -15,12 +15,14 @@ import type { readStorePaymentStatus } from "@/lib/store/07-store-payment-status
 import { EmptyState, ErrorState } from "./ui/state";
 import { StoreSettlementAccountCard } from "./store-settlement-account-card";
 import type { storeHomeOrderSummary } from "@/domains/order/store-home-order-summary";
+import { buttonClass } from "@/components/ui/button";
+import { StoreLogoutButton } from "./store-logout-button";
 
 const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" });
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
-const linkClass = "inline-flex min-h-11 items-center rounded-lg border px-3 underline";
+const linkClass = buttonClass({ variant: "outline", size: "touch" });
 
-export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
+export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, latestPriceSheet, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
   account?: StorePortalAccount;
   autoOrderEnabled?: boolean;
   deliveryPhotosEnabled?: boolean;
@@ -28,6 +30,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
   historyError: boolean;
   historyDetails: boolean;
   homeOrder?: { error: boolean; href: string; cutoffRemaining?: string; summary: ReturnType<typeof storeHomeOrderSummary> };
+  latestPriceSheet?: { href: string; title: string; validUntil: string };
   paymentSummary?: Awaited<ReturnType<typeof readStorePaymentStatus>>;
   paymentError?: boolean;
   home: ReactNode;
@@ -41,7 +44,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
   const current = STORE_VIEWS.indexOf(view);
   const orderDocuments = account?.documents.filter(document => document.canOrder) ?? [];
   return (
-    <main className="mx-auto max-w-6xl space-y-4 p-4 pb-24 sm:pb-4">
+    <main className="w-full space-y-4 px-4 py-4 pb-24 sm:px-5 sm:pb-4 lg:px-6 lg:py-5 xl:px-8" data-testid="store-member-workspace">
 
       {stores.length > 1 && (
         <section aria-label="매장 고르기" className={account ? "space-y-2 sm:hidden" : "space-y-2"}>
@@ -57,6 +60,17 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
             <p className="text-sm text-slate-600">{account.customerName}</p>
             <h2 className="text-xl font-semibold">{items[current].label}</h2>
           </header>
+          {view === "home" && latestPriceSheet && <Card data-testid="store-latest-price-sheet">
+            <CardHeader><CardTitle>최신 유효 단가표</CardTitle></CardHeader>
+            <CardContent className="flex flex-wrap items-end justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm text-slate-600">{account.customerName}</p>
+                <p className="font-semibold">{latestPriceSheet.title}</p>
+                <p className="text-sm text-slate-600">유효기간 {latestPriceSheet.validUntil}</p>
+              </div>
+              <Link className={linkClass} href={latestPriceSheet.href}>단가표 열기</Link>
+            </CardContent>
+          </Card>}
           {view === "home" && homeOrder && <Card data-testid="store-home-order-card">
             <CardHeader><CardTitle>{homeOrder.error ? "주문 현황을 불러오지 못했습니다." : homeOrder.summary
               ? `내일 배송 주문 ${homeOrder.summary.itemCount}품목 합계 ${formatWon(homeOrder.summary.knownTotal)}${homeOrder.summary.hasMarketPrice ? " + 시가" : ""}${homeOrder.cutoffRemaining ? ` · 마감 ${homeOrder.cutoffRemaining}` : ""}`
@@ -130,6 +144,8 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
             </div>}
             {account.connectionEnabled && <p className="pt-2"><Link className="inline-flex min-h-11 items-center text-sm font-bold text-rose-700 underline"
               href={`/store/connection?${new URLSearchParams({ companyId: account.companyId, storeAccountId: account.storeAccountId })}`}>매장 탈퇴</Link></p>}
+            {/* ST-1: 휴대폰은 아래 메뉴에 자리가 없어 '내 매장' 맨 아래에 둔다(PC는 사이드바). */}
+            <div className="border-t border-slate-200 pt-4 lg:hidden"><StoreLogoutButton /></div>
           </>}
         </section>
       )}

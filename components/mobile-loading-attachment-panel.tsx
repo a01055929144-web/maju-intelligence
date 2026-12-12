@@ -1,11 +1,13 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useMemo, useState } from "react";
 import { Camera, CheckCircle2, Loader2, Plus, RefreshCw } from "lucide-react";
 import { LoadingPositionGallery } from "@/components/loading-position-gallery";
 import { openMobileStep } from "@/components/mobile-accordion-step";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { formatUploadSizeMb, MAX_UPLOAD_SIZE_BYTES } from "@/lib/upload-limits";
+import { Button } from "@/components/ui/button";
 
 type Attachment = {
   id: string;
@@ -97,23 +99,23 @@ export function MobileLoadingAttachmentPanel({
   }, [customerId]);
 
   return (
-    <section className="mobile-card rounded-xl border p-3" id="loading-position">
+    <section className="mobile-card rounded-lg border p-3" id="loading-position">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="mobile-accent-soft grid h-10 w-10 shrink-0 place-items-center rounded-lg">
             <Camera className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <span className="mobile-accent-soft inline-flex rounded-full px-2 py-1 text-[11px] font-black">3 · 적재 확인</span>
+            <span className="mobile-accent-soft inline-flex rounded-full px-2 py-1 text-xs font-black">3 · 적재 확인</span>
             <p className="mt-1 truncate font-black">{loadingPosition || "사진/영상 확인"}</p>
           </div>
         </div>
-        <button aria-label="적재위치 자료 새로고침" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500" onClick={loadAttachments} type="button">
+        <Button aria-label="적재위치 자료 새로고침" className="grid w-11 shrink-0 place-items-center text-slate-500" size="touch" variant="outline" onClick={loadAttachments} type="button">
           <RefreshCw className={`h-4 w-4 ${loadState === "loading" ? "animate-spin" : ""}`} />
-        </button>
+        </Button>
       </div>
 
-      <label className="mobile-secondary-action mt-3 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-2 text-sm font-black transition">
+      <label className="mobile-secondary-action mt-3 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-2 text-sm font-black transition">
         <input
           accept="image/*,video/*"
           className="hidden"
@@ -147,7 +149,7 @@ export function MobileLoadingAttachmentPanel({
           <div className="rounded-lg bg-rose-50 p-3 text-rose-700">
             <p className="text-sm font-bold">적재위치 자료를 불러오지 못했습니다.</p>
             <p className="mt-1 text-xs font-semibold leading-5 text-rose-600">연결 상태를 확인한 뒤 다시 불러오세요. 배송 완료 입력은 아래에서 계속할 수 있습니다.</p>
-            <button className="mt-2 min-h-11 rounded-lg bg-white px-4 text-xs font-black shadow-sm ring-1 ring-inset ring-rose-200" onClick={loadAttachments} type="button">다시 불러오기</button>
+            <MobileButton className="mt-2 text-xs" size="sm" variant="danger" onClick={loadAttachments} type="button">다시 불러오기</MobileButton>
           </div>
         ) : null}
         {loadState === "ready" && loadingAttachments.length ? (

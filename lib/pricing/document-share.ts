@@ -15,6 +15,7 @@ import { documentSharePreview } from "../../domains/pricing/industry-basket";
 import { documentShareBrandingEnabled } from "./document-share-branding-feature";
 import { documentExtensionServerEnabled } from "./document-extension-server";
 import { isFeatureEnabled } from "../feature-flags";
+import { readPublishedPriceDirections } from "./storefront-price-direction";
 
 type ShareRow = {
   id: string; company_id: string; document_id: string; document_version_id: string; lead_id: string | null;
@@ -78,15 +79,19 @@ async function activePublicLink(company: string, documentId: string) {
     `document_id=eq.${documentId}&lead_id=is.null&send_id=is.null&revoked_at=is.null&select=${shareFields}&order=created_at.asc&limit=1`));
   return rows[0] ?? null;
 }
-async function reusedShare(row: ShareRow, version: DocumentVersion): Promise<PreparedDocumentShare> {
+async function reusedShare(row: ShareRow): Promise<PreparedDocumentShare> {
   let expiresAt = row.expires_at;
-  const wanted = publicDocumentLinkExpiry(version.content.validUntil);
   if (isFeatureEnabled("COMPANY_LINK_UNIFY", row.company_id)) {
+    const latest = await published(row.company_id, (await latestDocumentShareHead(row)).document_version_id, row.created_by_key);
+    const wanted = publicDocumentLinkExpiry(latest.content.validUntil);
     // 새 게시본의 기간에 맞춰 같은 링크의 만료일만 늘린다(줄이지는 않는다).
     if (Date.parse(wanted) > Date.parse(expiresAt)) {
-      await supabaseRequest(path("pricing_document_share_links", row.company_id, `id=eq.${row.id}&revoked_at=is.null`),
-        { method: "PATCH", body: JSON.stringify({ expires_at: wanted }) });
-      expiresAt = wanted;
+      const updated = await supabaseRequest<Array<{ expires_at: string }>>(path("pricing_document_share_links", row.company_id,
+        `id=eq.${row.id}&document_id=eq.${row.document_id}&lead_id=is.null&send_id=is.null&revoked_at=is.null&expires_at=eq.${encodeURIComponent(row.expires_at)}&select=expires_at`),
+        { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ expires_at: wanted }) });
+      if (updated.length !== 1 || Date.parse(updated[0].expires_at) !== Date.parse(wanted))
+        throw new DocumentSendError("공개 링크 상태가 변경됐습니다. 다시 확인해 주세요.", 409);
+      expiresAt = updated[0].expires_at;
     }
   } else if (Date.parse(expiresAt) <= Date.now())
     throw new DocumentSendError("기간이 지난 공개 링크가 있습니다. 링크 관리에서 회수한 뒤 새로 만들어 주세요.", 409);
@@ -107,6 +112,10 @@ export async function prepareDocumentShare(scope: DocumentScope, input: PrepareD
   if (version.documentId !== input.documentId) throw new DocumentSendError("선택한 문서와 게시 버전이 다릅니다. 다시 확인해 주세요.", 409);
   if (!existing && version.content.validUntil < koreaDay()) missing();
   if (input.leadId !== null) await assertLead(scope.companyId, input.leadId);
+  if (existing && input.leadId === null) {
+    if (existing.revoked_at) missing();
+    return reusedShare(existing);
+  }
   const issued = issueDocumentShareToken(id);
   const preview = input.leadId === null && documentShareBrandingEnabled(scope.companyId)
     ? brandedDocumentSharePreview(version.content)
@@ -117,7 +126,7 @@ export async function prepareDocumentShare(scope: DocumentScope, input: PrepareD
   const expected = { company_id: scope.companyId, document_id: version.documentId, document_version_id: version.id,
     lead_id: input.leadId, idempotency_key: input.idempotencyKey, created_by_key: scope.actor, ttl_days: input.ttlDays };
   // CX-140: 문서당 활성 공개 링크 1개. 이미 있으면 새로 만들지 않고 가장 오래된(이미 퍼진) 링크를 돌려준다.
-  if (!existing && input.leadId === null) { const active = await activePublicLink(scope.companyId, version.documentId); if (active) return reusedShare(active, version); }
+  if (!existing && input.leadId === null) { const active = await activePublicLink(scope.companyId, version.documentId); if (active) return reusedShare(active); }
   if (!existing) try { await supabaseRequest("pricing_document_share_links?on_conflict=company_id,idempotency_key", {
     method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
     body: JSON.stringify({ ...expected, id, token_nonce: issued.nonce, token_hash: issued.hash,
@@ -126,7 +135,7 @@ export async function prepareDocumentShare(scope: DocumentScope, input: PrepareD
     // 동시에 만들면 DB 부분 unique 인덱스가 한쪽을 막는다 → 먼저 만들어진 링크를 돌려준다.
     const active = input.leadId === null && error instanceof Error && /pricing_public_share_link_one_per_document_uq|duplicate key|23505/.test(error.message) ? await activePublicLink(scope.companyId, version.documentId) : null;
     if (!active) throw error;
-    return reusedShare(active, version);
+    return reusedShare(active);
   }
   const saved = existing || (await supabaseRequest<ShareRow[]>(keyPath))[0];
   if (!saved) throw new Error("Share preparation unconfirmed");
@@ -305,7 +314,12 @@ async function resolvePublicDocument(token: string, requester: string) {
   }
   const liveVersion = withLivePromotions(version, promotions);
   const day = koreaDay();
-  const output = publicDocumentOutput(liveVersion, day);
+  const directions = await readPublishedPriceDirections(row.company_id, true, {
+    document_id: version.documentId,
+    version: version.version,
+    content: version.content,
+  });
+  const output = publicDocumentOutput(liveVersion, day, directions);
   const items = publicDocumentShoppingEnabled(row.company_id) && row.lead_id === null
     ? visibleDocumentLines(liveVersion, day).visible.map((line, index) =>
       isId(line.productId) && output.lines[index].price !== null ? {

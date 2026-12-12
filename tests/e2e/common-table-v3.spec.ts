@@ -8,6 +8,13 @@ const rows = Array.from({ length: 12 }, (_, i) => ({ productId: `20000000-0000-4
 test("common table: select + number columns, boundary drag keeps layout, selected rows export", async ({ page }) => {
   page.setDefaultTimeout(15_000);
   await page.setViewportSize({ width: 1440, height: 900 });
+  // 구형 보통 저장값이 어느 사용자 키에 남아 있어도 촘촘한 표로 고정한다.
+  await page.addInitScript(() => {
+    const getItem = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key: string) {
+      return key.endsWith(":density") ? "normal" : getItem.call(this, key);
+    };
+  });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   await page.route("**/api/store-prices*", (route) => {
     const url = new URL(route.request().url());
@@ -17,6 +24,10 @@ test("common table: select + number columns, boundary drag keeps layout, selecte
   await page.getByRole("combobox", { name: "매장 선택" }).selectOption(storeId);
   const table = page.locator("table").first();
   await expect(table.locator("tbody tr").first()).toBeVisible();
+  await expect(page.getByRole("group", { name: "줄 높이" })).toHaveCount(0);
+  await expect(table.locator("tbody tr").first()).toHaveClass(/\bh-8\b/);
+  const rootSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  expect(await table.locator("tbody td[data-col]").first().evaluate(el => parseFloat(getComputedStyle(el).paddingTop))).toBeCloseTo(rootSize / 4, 2);
   await expect(table.locator("thead th").nth(1)).toHaveText("번호");
   await expect(table.locator("tbody tr").first().locator("td").nth(1)).toHaveText("1");
 
@@ -47,4 +58,34 @@ test("common table: select + number columns, boundary drag keeps layout, selecte
   const lines = readFileSync(file, "utf8").replace(/^﻿/, "").trim().split(/\r?\n/);
   expect(lines).toHaveLength(4);
   expect(lines[0].startsWith('"번호"')).toBe(true);
+});
+
+test("common table: compact virtual rows and spacer heights ignore a saved normal density", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    const getItem = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key: string) {
+      return key.endsWith(":density") ? "normal" : key.endsWith(":size") ? "0" : getItem.call(this, key);
+    };
+  });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  const manyRows = Array.from({ length: 600 }, (_, i) => ({ ...rows[i % rows.length], productId: `synthetic-${i}`, source: "견적" }));
+  await page.route("**/api/store-prices*", route => route.fulfill({ json: new URL(route.request().url()).searchParams.has("customerId")
+    ? { rows: manyRows } : { stores: [{ id: storeId, name: "합성 매장", grade: null, gradeId: null, priceCount: 0 }], grades: [] } }));
+  await page.goto("/revenue/pricing/store-prices");
+  await page.getByRole("combobox", { name: "매장 선택" }).selectOption(storeId);
+  const table = page.locator("table").first();
+  await expect(table).toHaveAttribute("aria-rowcount", "601");
+  const rendered = table.locator("tbody tr[aria-rowindex]");
+  await expect(table.locator('tbody tr[aria-hidden="true"]')).toHaveCount(1);
+  await expect.poll(() => rendered.count()).toBeLessThan(600);
+  await expect(rendered.first()).toBeVisible();
+  const rootSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  expect(await rendered.first().evaluate(el => el.getBoundingClientRect().height)).toBeCloseTo(rootSize * 2, 1);
+  const spacer = await table.evaluate(el => ({
+    lastIndex: Number(Array.from(el.querySelectorAll("tbody tr[aria-rowindex]")).at(-1)?.getAttribute("aria-rowindex")),
+    height: (el.querySelector('tbody tr[aria-hidden="true"]') as HTMLElement).style.height,
+  }));
+  expect(spacer.height).toBe(`${(601 - spacer.lastIndex) * 2}rem`);
+  await expect(page.getByRole("group", { name: "줄 높이" })).toHaveCount(0);
 });

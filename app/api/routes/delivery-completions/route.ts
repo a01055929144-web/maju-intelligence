@@ -12,7 +12,9 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null) as OrderDeliveryCompletionCommand | null;
   const scope = await getRequestAuthScope(request, body?.companyId);
   if (!scope.ok || scope.role !== "customer" || !scope.customerSession) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-  if (!isFeatureEnabled("STAGE_D_ORDER_COMPLETION", scope.companyId)) return NextResponse.json({ message: "Not found" }, { status: 404 });
+  if (!isFeatureEnabled("STAGE_D_ORDER_COMPLETION", scope.companyId)) {
+    return NextResponse.json({ message: "배송 완료 기능을 잠시 사용할 수 없습니다." }, { status: 503 });
+  }
 
   const session = scope.customerSession;
   // 호차의 기본 기사로 지정된 사람은 담당 업무에 "배송"이 없어도 배송 완료할 수 있다(12/1 실사용: 대표 계정 duties 비어 403).

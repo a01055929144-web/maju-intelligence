@@ -6,6 +6,8 @@ import { splitMultiFilter, toggleMultiFilter } from "@/domains/lead/map-filters"
 import { StoreAreaRangeFilter } from "@/components/map/store-area-range-filter";
 import type { StoreAreaFilter, StoreAreaUnit } from "@/domains/lead/store-area";
 import type { MapFilterPopKey } from "@/components/map/use-map-filters";
+import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 // M3c: 지도 필터 칩 팝오버(표시만). 상태·저장 필터는 use-map-filters, 규칙은 domains/lead/map-filters.
 export const MAP_FILTER_POP_TITLES: Record<MapFilterPopKey, string> = {
@@ -86,7 +88,7 @@ export function MapFilterPopover(p: Props) {
   return (
     <div
       aria-label={MAP_FILTER_POP_TITLES[openKey]}
-      className="absolute z-40 w-[300px] max-w-[calc(100vw-1rem)] rounded-xl border border-slate-200 bg-white p-3 text-[13px] text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,.18)]"
+      className="absolute z-40 w-[300px] max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 bg-white p-3 text-[13px] text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,.18)]"
       ref={p.popRef}
       role="dialog"
       style={{ left: p.left, top: p.top }}
@@ -125,7 +127,7 @@ export function MapFilterPopover(p: Props) {
             <div key={group.title}>
               <div className="mt-1 flex items-center border-b border-slate-100 py-1">
                 <b className="text-xs font-black text-slate-800">{group.title}</b>
-                <span className="ml-auto text-[11px] text-slate-500">{group.helper}</span>
+                <span className="ml-auto text-xs text-slate-500">{group.helper}</span>
               </div>
               {group.items.length ? (
                 group.items.map(([sigungu, count]) => (
@@ -189,18 +191,18 @@ export function MapFilterPopover(p: Props) {
               ["30", "30일"],
               ["90", "90일"]
             ].map(([days, label]) => (
-              <button
+              <Chip
                 aria-pressed={p.date.preset === days}
-                className={`h-[34px] flex-1 text-xs transition ${p.date.preset === days ? "bg-teal-700 font-bold text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`}
+                className="h-[34px] flex-1" selected={p.date.preset === days}
                 key={label}
                 onClick={() => p.date.onPreset(days ? Number(days) : 0)}
                 type="button"
               >
                 {label}
-              </button>
+              </Chip>
             ))}
           </div>
-          <p className="text-[11px] font-black text-slate-500">기간 직접</p>
+          <p className="text-xs font-black text-slate-500">기간 직접</p>
           <div className="flex items-center gap-1.5">
             <input aria-label="인허가일 시작" className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 px-2 text-xs" onChange={(event) => p.date.setStartDraft(event.target.value)} type="date" value={p.date.draft.start} />
             <span className="text-xs text-slate-400">~</span>
@@ -306,24 +308,24 @@ export function MapFilterPopover(p: Props) {
           ) : (
             <p className="text-xs text-slate-400">필터 저장 기능이 꺼져 있습니다.</p>
           )}
-          <p className="pt-1 text-[11px] text-slate-500">{p.more.summary}</p>
+          <p className="pt-1 text-xs text-slate-500">{p.more.summary}</p>
         </div>
       ) : null}
 
       <div className="mt-3 flex gap-1.5">
         {p.presets.enabled ? (
-          <button
-            className="h-9 flex-1 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+          <Button
+            className="flex-1 text-[13px]" size="sm" variant="outline"
             disabled={p.presets.busy}
             onClick={p.presets.onSave}
             type="button"
           >
             이 조건 저장
-          </button>
+          </Button>
         ) : null}
-        <button className="h-9 flex-1 rounded-lg bg-teal-700 text-[13px] font-bold text-white hover:bg-teal-800" onClick={p.onClose} type="button">
+        <Button className="flex-1 text-[13px]" size="sm" onClick={p.onClose} type="button">
           적용
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ db: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("../lib/store", () => ({ supabaseRequest: mocks.db }));
 
-import { acceptStoreMemberInvitation, createStoreMemberInvitation, getPreparedStoreMemberInvitation, listStoreMembers, removeStoreMember } from "../lib/store/07-store-member-management";
+import { acceptStoreMemberInvitation, createStoreMemberInvitation, getPreparedStoreMemberInvitation, listStoreMembers, listStoreProfileMembers, removeStoreMember } from "../lib/store/07-store-member-management";
 
 describe("store member management", () => {
   beforeEach(() => mocks.db.mockReset());
@@ -41,5 +41,17 @@ describe("store member management", () => {
       id: "member", joinedAt: "2026-11-08T00:00:00Z", name: "매장 직원", role: "staff", status: "active"
     }]);
     expect(mocks.db.mock.calls[0][0]).toContain("company_id=eq.company&store_account_id=eq.store&status=in.(active,invited)");
+  });
+
+  it("shows company-scoped preregistered staff in a profile-mode roster", async () => {
+    mocks.db.mockImplementation(async (path: string) => String(path).startsWith("store_accounts?") ? [{ store_profile_id: "profile" }]
+      : String(path).startsWith("store_profile_members?") ? [{ auth_user_id: "owner", id: "profile-owner", joined_at: "now", role: "owner", app_users: { name: "점주" } }]
+      : String(path).startsWith("store_account_members?") ? [
+        { auth_user_id: "owner", id: "account-owner", joined_at: "now", role: "owner", app_users: { name: "점주" } },
+        { auth_user_id: "staff", id: "account-staff", joined_at: "now", role: "staff", app_users: { name: "직원" } }
+      ] : []);
+    const members = await listStoreProfileMembers({ companyId: "company", storeAccountId: "store" });
+    expect(members).toMatchObject([{ id: "profile-owner" }, { id: "account:account-staff", role: "staff" }]);
+    expect(members).toHaveLength(2);
   });
 });

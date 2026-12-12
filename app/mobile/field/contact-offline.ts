@@ -12,6 +12,10 @@ export function isOwnContact(item: OfflineQueueItem<ContactPayload>, companyId: 
     && item.payload.companyId === companyId && item.payload.userId === userId;
 }
 
+export function hasPendingContactForLead(items: OfflineQueueItem<ContactPayload>[], companyId: string, userId: string, leadId: string) {
+  return items.some((item) => isOwnContact(item, companyId, userId) && item.payload.leadId === leadId);
+}
+
 /** Reuse the same key and Blobs on retry; the server makes the final write idempotent. */
 export async function sendQueuedContact(item: OfflineQueueItem<ContactPayload>, fetchImpl: typeof fetch = fetch): Promise<{ followUpAt: string; phoneLast4?: string }> {
   const { photo, card, leadId, capturedAt, position, memo, phone, person, materials } = item.payload;

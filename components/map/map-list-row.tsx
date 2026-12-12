@@ -70,11 +70,11 @@ export function MapListRow({
             </button>
           </span>
         </div>
-        {error ? <p className="text-[11px] font-bold text-rose-700" role="alert">{error}</p> : null}
+        {error ? <p className="text-xs font-bold text-rose-700" role="alert">{error}</p> : null}
         <div className="flex min-h-6 min-w-0 items-center gap-1.5">
           {badges}
           {icons ? <span className="relative z-10 flex shrink-0">{icons}</span> : null}
-          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-500" title={subTitle}>{subText}</span>
+          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-500" title={subTitle}>{subText}</span>
         </div>
       </div>
     </div>
@@ -87,7 +87,7 @@ export function StageChipSelect({ children, label, onChange, value }: { readonly
     <span className="relative inline-flex items-center">
       <select
         aria-label={label}
-        className="h-6 w-auto max-w-16 cursor-pointer appearance-none truncate rounded-full border border-slate-300 bg-white pl-1.5 pr-4 text-[11px] font-bold text-slate-800 [@media(pointer:coarse)]:h-8"
+        className="h-6 w-auto max-w-16 cursor-pointer appearance-none truncate rounded-full border border-slate-300 bg-white pl-1.5 pr-4 text-xs font-bold text-slate-800 [@media(pointer:coarse)]:h-8"
         onChange={(event) => onChange(event.target.value)}
         value={value}
       >

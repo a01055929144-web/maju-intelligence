@@ -1,6 +1,7 @@
 "use client";
 import { deliveryGuide, type HolidayRule } from "@/domains/order/order-rules";
 import { MoneyInput } from "@/components/money-input";
+import { PAYMENT_DUE_RULE_OPTIONS, type PaymentDueRule } from "@/domains/order/payment-due";
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "./ui/button";
@@ -13,6 +14,7 @@ type Rule = {
   minimum_amount?: number | null;
   minimum_policy?: "block" | "fee" | "notice" | null;
   delivery_fee?: number | null;
+  payment_due_rule?: PaymentDueRule | null;
 };
 type Territory = { id: string; name: string; is_active: boolean };
 type Customer = { id: string; customer_name: string; delivery_territory_id: string | null };
@@ -36,7 +38,7 @@ function PolicyFields({ value, onChange, inherit = false, weekdaysNote }: {
   const weekdays = value.delivery_weekdays ?? [];
   return <div className="grid gap-3 md:grid-cols-3">
     {weekdaysNote ? <p className="md:col-span-3 text-xs font-semibold text-slate-600">{weekdaysNote}</p> : <fieldset className="md:col-span-3">
-      <legend className="mb-1 text-[11px] font-black text-slate-600">배송 요일</legend>
+      <legend className="mb-1 text-xs font-black text-slate-600">배송 요일</legend>
       {inherit && <button className="maju-button-secondary mr-2 h-8 px-3 text-xs" type="button"
         onClick={() => onChange({ ...value, delivery_weekdays: null })}>권역 값 사용</button>}
       <div className="inline-flex flex-wrap gap-1">
@@ -47,21 +49,21 @@ function PolicyFields({ value, onChange, inherit = false, weekdaysNote }: {
           }} />{label}</label>)}
       </div>
     </fieldset>}
-    <label className="text-[11px] font-black text-slate-600">마감일
+    <label className="text-xs font-black text-slate-600">마감일
       <select aria-label="마감일" className="mt-1 w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold" value={value.cutoff_days_before ?? ""}
         onChange={(event) => onChange({ ...value, cutoff_days_before: numberOrNull(event.target.value) })}>
         {inherit && <option value="">상위 설정 사용</option>}
         <option value="0">배송 당일</option><option value="1">배송 1일 앞</option><option value="2">2일 전</option>
       </select>
     </label>
-    <label className="text-[11px] font-black text-slate-600">마감 시각
+    <label className="text-xs font-black text-slate-600">마감 시각
       <input className="mt-1 w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold" type="time" value={value.cutoff_time ?? ""}
         onChange={(event) => onChange({ ...value, cutoff_time: event.target.value || null })} />
     </label>
-    <label className="text-[11px] font-black text-slate-600">최소 주문금액 (원)
+    <label className="text-xs font-black text-slate-600">최소 주문금액 (원)
       <MoneyInput ariaLabel="최소 주문금액 (원)" className="mt-1 w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold" onCommit={(next) => onChange({ ...value, minimum_amount: next })} value={value.minimum_amount ?? null} />
     </label>
-    <label className="text-[11px] font-black text-slate-600">최소 주문 미달 시
+    <label className="text-xs font-black text-slate-600">최소 주문 미달 시
       <select className="mt-1 w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold" value={value.minimum_policy ?? ""}
         onChange={(event) => onChange({ ...value, minimum_policy: event.target.value as Rule["minimum_policy"] })}>
         {inherit && <option value="">상위 설정 사용</option>}
@@ -69,7 +71,7 @@ function PolicyFields({ value, onChange, inherit = false, weekdaysNote }: {
         <option value="notice">안내만</option>
       </select>
     </label>
-    <label className="text-[11px] font-black text-slate-600">배송비 (원)
+    <label className="text-xs font-black text-slate-600">배송비 (원)
       <MoneyInput ariaLabel="배송비 (원)" className="mt-1 w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold" onCommit={(next) => onChange({ ...value, delivery_fee: next })} value={value.delivery_fee ?? null} />
     </label>
   </div>;
@@ -109,7 +111,7 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
   const [customerPreviewReady, setCustomerPreviewReady] = useState("");
   const [customerRule, setCustomerRule] = useState<Rule>({ delivery_weekdays: null,
     cutoff_days_before: null, cutoff_time: null, minimum_amount: null,
-    minimum_policy: null, delivery_fee: null });
+    minimum_policy: null, delivery_fee: null, payment_due_rule: null });
   const [holiday, setHoliday] = useState({ kind: "date", date: "", weekday: 0,
     month: 1, day: 1, territoryId: "", label: "" });
   const [busy, setBusy] = useState(false);
@@ -136,7 +138,7 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
     setCustomerPreviewReady("");
     const empty: Rule = {
       delivery_weekdays: null, cutoff_days_before: null, cutoff_time: null,
-      minimum_amount: null, minimum_policy: null, delivery_fee: null };
+      minimum_amount: null, minimum_policy: null, delivery_fee: null, payment_due_rule: null };
     void fetch(`${url}&customerId=${encodeURIComponent(customerId)}`, { cache: "no-store" })
       .then(async (response) => { if (!response.ok) throw new Error("매장별 예외를 불러오지 못했습니다."); return response.json(); }).then((result: { rule?: Rule | null }) => {
         setCustomerRule(result.rule ?? empty); setCustomerPreviewReady(customerId); })
@@ -174,14 +176,14 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
     finally { setBusy(false); }
   }
   return <div className="space-y-4">
-    <p className="text-xs font-semibold text-slate-500">회사 기본값보다 권역, 권역보다 매장별 예외가 우선합니다. 지금은 후결제 주문만 받습니다.</p>
+    <p className="text-xs font-semibold text-slate-500">MAJU 결제 연동 전까지 실제 주문은 후불로 운영합니다. 신규 매장은 회사 공통값 없이 합의한 7일·15일·월말 조건을 매장별로 지정합니다.</p>
     {message && <p role="status" className="rounded-md bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800">{message}</p>}
     <section className="space-y-3 rounded-lg border border-slate-200 p-4"><h2 className="text-sm font-black text-slate-950">회사 기본값</h2>
       <PolicyFields value={company} onChange={(rule) => setCompany({ ...company, ...rule })} weekdaysNote="배송 요일은 아래 ‘권역별 배송’(매장별 예외는 매장 설정)에서 정합니다. 단가표 하단도 같은 배송 규칙을 따릅니다." />
       <DeliveryPreview value={company} company={company} data={data} />
-      <label className="block text-[11px] font-black text-slate-600">매장 공지<textarea className="mt-1 w-full rounded-md border border-slate-200 p-2 text-xs font-semibold leading-5" value={company.notice}
+      <label className="block text-xs font-black text-slate-600">매장 공지<textarea className="mt-1 w-full rounded-md border border-slate-200 p-2 text-xs font-semibold leading-5" value={company.notice}
         onChange={(event) => setCompany({ ...company, notice: event.target.value })} /></label>
-      <label className="block text-[11px] font-black text-slate-600">시세 품목 안내<textarea className="mt-1 w-full rounded-md border border-slate-200 p-2 text-xs font-semibold leading-5" value={company.marketPriceNotice}
+      <label className="block text-xs font-black text-slate-600">시세 품목 안내<textarea className="mt-1 w-full rounded-md border border-slate-200 p-2 text-xs font-semibold leading-5" value={company.marketPriceNotice}
         onChange={(event) => setCompany({ ...company, marketPriceNotice: event.target.value })} /></label>
       <button type="button" disabled={busy} className="maju-button-primary h-9 px-4 text-xs" onClick={() => void save({
         action: "company", ...{
@@ -218,12 +220,20 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
         onChange={(event) => setCustomerId(event.target.value)}><option value="">거래처 선택</option>
         {customers.map((item) => <option key={item.id} value={item.id}>{item.customer_name}</option>)}</select>
       {customerId && <><PolicyFields value={customerRule} onChange={setCustomerRule} inherit />
+        <label className="block text-xs font-black text-slate-600">후불 결제일
+          <select className="mt-1 min-h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold"
+            value={customerRule.payment_due_rule ?? ""} onChange={(event) => setCustomerRule({ ...customerRule,
+              payment_due_rule: (event.target.value || null) as PaymentDueRule | null })}>
+            <option value="">후불 결제일 합의 필요</option>{PAYMENT_DUE_RULE_OPTIONS.map((option) => <option key={option}>{option}</option>)}
+          </select>
+        </label>
         <DeliveryPreview value={customerRule} parent={data?.territoryRules.find(rule => rule.territory_id === customers.find(item => item.id === customerId)?.delivery_territory_id)} company={company} data={customerPreviewReady === customerId ? data : null} territoryId={customers.find(item => item.id === customerId)?.delivery_territory_id ?? undefined} />
         <button type="button" disabled={busy} className="maju-button-primary h-9 px-4 text-xs"
           onClick={() => void save({ action: "customer", customerId,
             weekdays: customerRule.delivery_weekdays, cutoffDaysBefore: customerRule.cutoff_days_before,
             cutoffTime: customerRule.cutoff_time, minimumAmount: customerRule.minimum_amount,
-            minimumPolicy: customerRule.minimum_policy, deliveryFee: customerRule.delivery_fee })}>매장 예외 저장</button></>}
+            minimumPolicy: customerRule.minimum_policy, deliveryFee: customerRule.delivery_fee,
+            paymentDueRule: customerRule.payment_due_rule })}>매장 예외 저장</button></>}
     </section>
     <section className="space-y-3 rounded-lg border border-slate-200 p-4"><h2 className="text-sm font-black text-slate-950">휴일</h2>
       <div className="grid gap-2 md:grid-cols-3">

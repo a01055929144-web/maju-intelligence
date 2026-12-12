@@ -28,7 +28,7 @@ import type {
   PermitLeadItem,
 } from "@/lib/store";
 import { isSelectableLeadStatus, LEAD_STAGE_OPTIONS, toLeadStageValue } from "@/domains/lead/lead-status";
-import { formatStoreArea } from "@/domains/lead/store-area";
+import { formatStoreArea, type StoreAreaUnit } from "@/domains/lead/store-area";
 import {
   formatDistanceKmLabel,
   formatMinutes,
@@ -158,7 +158,7 @@ export function StoreManagementPanel({
           <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50 px-3 py-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-slate-950">{title}</p>
-              <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">목록 {stores.length.toLocaleString()}곳</p>
+              <p className="mt-0.5 truncate text-xs font-medium text-slate-500">목록 {stores.length.toLocaleString()}곳</p>
             </div>
             {onClearFilter ? (
               <button className="maju-button-secondary ml-auto h-8 shrink-0 px-2 text-xs" onClick={onClearFilter} title="담당자 선택을 풀고 전체 거래처 보기" type="button">
@@ -179,9 +179,9 @@ export function StoreManagementPanel({
         {storesMissingDistance.length > 0 ? (
           <div className="shrink-0 border-b border-slate-200/80 bg-amber-50 px-3 py-1.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-bold leading-4 text-amber-800">거리 미계산 {storesMissingDistance.length}곳</p>
+              <p className="text-xs font-bold leading-4 text-amber-800">거리 미계산 {storesMissingDistance.length}곳</p>
               <button
-                className="maju-button-secondary h-7 shrink-0 px-2 text-[11px] disabled:cursor-not-allowed disabled:opacity-60"
+                className="maju-button-secondary h-7 shrink-0 px-2 text-xs disabled:cursor-not-allowed disabled:opacity-60"
                 disabled={recalculatingDistances}
                 onClick={() => void onRecalculateDistances(storesMissingDistance)}
                 type="button"
@@ -190,7 +190,7 @@ export function StoreManagementPanel({
                 거리 계산
               </button>
             </div>
-            {distanceRecalcError ? <p className="mt-1 text-[11px] font-bold leading-4 text-rose-600">{distanceRecalcError}</p> : null}
+            {distanceRecalcError ? <p className="mt-1 text-xs font-bold leading-4 text-rose-600">{distanceRecalcError}</p> : null}
           </div>
         ) : null}
         <div className="max-h-[calc(100vh-260px)] min-h-0 flex-1 overflow-auto xl:max-h-none">
@@ -245,6 +245,7 @@ export function StoreManagementPanel({
  * (신규 리드 클릭 시 지도 포커스 버그 수정과 같은 focusedMarkerId 경로를 그대로 씁니다), 우선순위·안정도는
  * 이미 카드에도 쓰는 getLeadConfidence 점수를 그대로 재사용합니다(새 산정 로직 없음). */
 export function LeadListPanel({
+  areaUnit,
   collapsed,
   leads,
   loadState,
@@ -258,6 +259,7 @@ export function LeadListPanel({
   tabs,
   title
 }: {
+  readonly areaUnit: StoreAreaUnit;
   readonly collapsed: boolean;
   readonly leads: Array<PermitLeadItem & { distanceKm?: number }>;
   readonly loadState: "idle" | "loading" | "ready" | "error";
@@ -445,7 +447,7 @@ export function LeadListPanel({
           <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50 px-3 py-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-slate-950">{title}</p>
-              <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">목록 {leads.length.toLocaleString()}곳</p>
+              <p className="mt-0.5 truncate text-xs font-medium text-slate-500">목록 {leads.length.toLocaleString()}곳</p>
             </div>
             <button
               aria-label="리드 목록 패널 접기"
@@ -518,10 +520,10 @@ export function LeadListPanel({
               </button>
             </div>
           ) : null}
-          {bulkMessage ? <p className="text-[11px] font-bold text-slate-600" role="status">{bulkMessage}</p> : null}
+          {bulkMessage ? <p className="text-xs font-bold text-slate-600" role="status">{bulkMessage}</p> : null}
           {enrichmentProgress ? (
             <div className="rounded-lg border border-slate-200 bg-white p-2" role="status">
-              <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-700">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
                 <span>{enrichmentProgress.status === "running" ? "외부 정보를 확인하고 있습니다" : enrichmentProgress.status === "cancelled" ? "작업을 취소했습니다" : enrichmentProgress.failed ? "일부 정보를 불러오지 못했습니다" : "외부 정보를 모두 불러왔습니다"}</span>
                 <span className="shrink-0 tabular-nums">{enrichmentProgress.processed}/{enrichmentProgress.total}</span>
               </div>
@@ -529,18 +531,18 @@ export function LeadListPanel({
                 <div className="h-full rounded-full bg-teal-600 transition-[width] duration-300" style={{ width: `${enrichmentProgress.total ? Math.round((enrichmentProgress.processed / enrichmentProgress.total) * 100) : 0}%` }} />
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-slate-500">성공 {enrichmentProgress.succeeded} · 실패 {enrichmentProgress.failed} · 남음 {Math.max(0, enrichmentProgress.total - enrichmentProgress.processed)}</span>
+                <span className="text-xs font-medium text-slate-500">성공 {enrichmentProgress.succeeded} · 실패 {enrichmentProgress.failed} · 남음 {Math.max(0, enrichmentProgress.total - enrichmentProgress.processed)}</span>
                 {enrichmentProgress.status === "running" ? (
-                  <button className="h-7 rounded-md border border-slate-300 px-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50" disabled={!enrichmentProgress.jobId} onClick={() => void cancelLeadEnrichment()} type="button">취소</button>
+                  <button className="h-7 rounded-md border border-slate-300 px-2 text-xs font-bold text-slate-700 hover:bg-slate-50" disabled={!enrichmentProgress.jobId} onClick={() => void cancelLeadEnrichment()} type="button">취소</button>
                 ) : (
                   <span className="flex flex-wrap justify-end gap-1">
-                    {enrichmentProgress.failed ? <button className="h-7 rounded-md border border-rose-200 bg-rose-50 px-2 text-[11px] font-bold text-rose-700 hover:bg-rose-100" onClick={() => void retryLeadEnrichment()} type="button">실패 {enrichmentProgress.failed}곳 다시 시도</button> : null}
+                    {enrichmentProgress.failed ? <button className="h-7 rounded-md border border-rose-200 bg-rose-50 px-2 text-xs font-bold text-rose-700 hover:bg-rose-100" onClick={() => void retryLeadEnrichment()} type="button">실패 {enrichmentProgress.failed}곳 다시 시도</button> : null}
                   </span>
                 )}
               </div>
             </div>
           ) : null}
-          {enrichmentError ? <p className="text-[11px] font-bold text-rose-700" role="alert">{enrichmentError}</p> : null}
+          {enrichmentError ? <p className="text-xs font-bold text-rose-700" role="alert">{enrichmentError}</p> : null}
         </div>
         <div className="max-h-[calc(100vh-260px)] min-h-0 flex-1 overflow-auto xl:max-h-none">
           {sortedLeads.length ? (
@@ -552,7 +554,7 @@ export function LeadListPanel({
                 const openDateShort = openDate ? openDate.slice(5).replace("-", "/") : "";
                 const openDays = openDate ? Math.floor((Date.now() - new Date(`${openDate}T00:00:00+09:00`).getTime()) / 86_400_000) : null;
                 const openDateBadge = openDateShort ? `개업 ${openDateShort}${openDays !== null && openDays >= 0 ? ` · D+${openDays}` : ""}` : "";
-                const storeAreaLabel = formatStoreArea(lead.storeAreaSqm);
+                const storeAreaLabel = formatStoreArea(lead.storeAreaSqm, areaUnit);
                 const rating = typeof lead.rating === "number" || typeof lead.reviewCount === "number"
                   ? `★ ${typeof lead.rating === "number" ? lead.rating.toFixed(1) : "-"}${typeof lead.reviewCount === "number" ? ` · ${lead.reviewCount.toLocaleString()}` : ""}`
                   : "";
@@ -569,7 +571,7 @@ export function LeadListPanel({
                 return (
                   <MapListRow
                     badges={
-                      <span className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] ${lead.grade ? permitGradeToneClassName(lead.grade, false) : "bg-teal-700 text-white"}`} title={confidence.reasons.join(" · ")}>
+                      <span className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs ${lead.grade ? permitGradeToneClassName(lead.grade, false) : "bg-teal-700 text-white"}`} title={confidence.reasons.join(" · ")}>
                         {lead.grade ? `${lead.grade}등급` : `우선 ${confidence.score}`}
                       </span>
                     }

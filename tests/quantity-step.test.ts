@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { stepOrderQuantity } from "../domains/order/quantity-step";
+import { hasOrderQuantityPrecision, stepOrderQuantity } from "../domains/order/quantity-step";
+
+it("shares the exact three-decimal quantity rule with order submission", () => {
+  expect(hasOrderQuantityPrecision(1.001)).toBe(true);
+  expect(hasOrderQuantityPrecision(1.0001)).toBe(false);
+});
 
 it("steps one sale unit without floating-point tails, retains decimals and stops at zero/max", () => {
   expect(stepOrderQuantity("0.7", 1)).toBe(1.7);

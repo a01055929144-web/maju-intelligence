@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, MapPinned, Plus, Save, X } from "lucide-react";
 import { RegionPicker } from "@/components/region-picker";
 import type { CompanyStaffMemberOption, DeliveryTerritoryItem } from "@/lib/store";
+import { Button } from "@/components/ui/button";
+import { CardButton } from "@/components/ui/card-button";
 
 type Draft = { id?: string; name: string; isActive: boolean; areasText: string; staffMemberIds: string[] };
 const EMPTY_DRAFT: Draft = { name: "", isActive: true, areasText: "", staffMemberIds: [] };
@@ -67,21 +69,21 @@ export function TerritoryManagementPanel({
           <h2 className="text-2xl font-black text-slate-950">권역과 기본 담당자</h2>
           <p className="mt-2 text-sm font-semibold text-slate-500">시·군·구를 권역으로 묶고 신규 거래처의 기본 담당자 순서를 정합니다.</p>
         </div>
-        <button className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700" disabled={!canManage} onClick={() => setDraft(EMPTY_DRAFT)} type="button">
+        <Button variant="outline" disabled={!canManage} onClick={() => setDraft(EMPTY_DRAFT)} type="button">
           <Plus className="mr-1 inline h-4 w-4" /> 새 권역
-        </button>
+        </Button>
       </div>
       <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,0.6fr)_minmax(0,1.4fr)]">
         <div className="space-y-2">
           {territories.length ? territories.map((item) => (
-            <button className={`w-full rounded-xl border p-4 text-left transition ${draft.id === item.id ? "border-teal-400 bg-teal-50" : "border-slate-200 bg-white hover:border-slate-300"}`} key={item.id} onClick={() => open(item)} type="button">
+            <CardButton aria-pressed={draft.id === item.id} key={item.id} onClick={() => open(item)} type="button">
               <div className="flex items-center justify-between gap-2"><strong className="text-slate-950">{item.name}</strong><span className={`text-xs font-bold ${item.isActive ? "text-emerald-700" : "text-slate-400"}`}>{item.isActive ? "활성" : "비활성"}</span></div>
               <p className="mt-1 text-sm text-slate-500">{item.areas.length ? item.areas.join(" · ") : "연결된 시·군·구 없음"}</p>
               <p className="mt-2 text-xs font-semibold text-slate-500">기본 담당자 {item.defaultStaff.length}명</p>
-            </button>
-          )) : <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">아직 등록된 권역이 없습니다.</div>}
+            </CardButton>
+          )) : <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">아직 등록된 권역이 없습니다.</div>}
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
           <label className="text-sm font-bold text-slate-700">권역명</label>
           <input className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5" disabled={!canManage} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="예: 강남권" value={draft.name} />
           <label className="mt-4 block text-sm font-bold text-slate-700">포함 시·군·구</label>
@@ -94,9 +96,9 @@ export function TerritoryManagementPanel({
               <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2" key={`${id}-${index}`}>
                 <span className="w-6 text-center text-xs font-black text-teal-700">{index + 1}</span>
                 <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-700">{staffById.get(id)?.name || "미확인 직원"}</span>
-                <button aria-label="위로" disabled={index === 0} onClick={() => moveStaff(index, -1)} type="button"><ChevronUp className="h-4 w-4" /></button>
-                <button aria-label="아래로" disabled={index === draft.staffMemberIds.length - 1} onClick={() => moveStaff(index, 1)} type="button"><ChevronDown className="h-4 w-4" /></button>
-                <button aria-label="제거" onClick={() => setDraft({ ...draft, staffMemberIds: draft.staffMemberIds.filter((_, current) => current !== index) })} type="button"><X className="h-4 w-4" /></button>
+                <Button aria-label="위로" disabled={index === 0} onClick={() => moveStaff(index, -1)} size="icon" type="button" variant="ghost"><ChevronUp className="h-4 w-4" /></Button>
+                <Button aria-label="아래로" disabled={index === draft.staffMemberIds.length - 1} onClick={() => moveStaff(index, 1)} size="icon" type="button" variant="ghost"><ChevronDown className="h-4 w-4" /></Button>
+                <Button aria-label="제거" onClick={() => setDraft({ ...draft, staffMemberIds: draft.staffMemberIds.filter((_, current) => current !== index) })} size="icon" type="button" variant="ghost"><X className="h-4 w-4" /></Button>
               </div>
             ))}
             <select className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm" disabled={!canManage} onChange={(event) => { const id = event.target.value; if (id && !draft.staffMemberIds.includes(id)) setDraft({ ...draft, staffMemberIds: [...draft.staffMemberIds, id] }); event.target.value = ""; }} defaultValue="">
@@ -107,8 +109,8 @@ export function TerritoryManagementPanel({
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
             <p className={`text-sm font-semibold ${message.includes("못") ? "text-rose-700" : "text-slate-600"}`}>{message}</p>
             <div className="flex gap-2">
-              {draft.id && draft.isActive ? <button className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-sm font-bold text-rose-700" disabled={!canManage || saving} onClick={() => save(false)} type="button">비활성화</button> : null}
-              <button className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50" disabled={!canManage || saving || !editing || !draft.name.trim()} onClick={() => save(true)} type="button"><Save className="mr-1 inline h-4 w-4" />{saving ? "저장 중" : "권역 저장"}</button>
+              {draft.id && draft.isActive ? <Button variant="danger" disabled={!canManage || saving} onClick={() => save(false)} type="button">비활성화</Button> : null}
+              <Button  disabled={!canManage || saving || !editing || !draft.name.trim()} onClick={() => save(true)} type="button"><Save className="mr-1 inline h-4 w-4" />{saving ? "저장 중" : "권역 저장"}</Button>
             </div>
           </div>
         </div>

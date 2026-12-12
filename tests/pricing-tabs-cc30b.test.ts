@@ -5,9 +5,10 @@ let rows: Array<{ id: string }> | Error = [];
 vi.mock("../lib/store", () => ({ supabaseRequest: async () => { if (rows instanceof Error) throw rows; return rows; } }));
 
 describe("pricing tabs (CC-30b)", () => {
-  it("the tab bar lists 카탈로그·행사·임박 always and 매장 가격 only when in use or already on that page", () => {
+  it("groups the three price-management destinations and keeps optional store prices", () => {
     const src = readFileSync("components/pricing-tabs.tsx", "utf8");
-    for (const label of ["카탈로그", "행사·임박", "매장 가격"]) expect(src).toContain(label);
+    for (const label of ["판매가·카탈로그", "견적서·단가표", "행사·임박", "매장 가격"]) expect(src).toContain(label);
+    expect(src).toContain('t.key !== "catalog" || showCatalog');
     expect(src).toContain('t.key !== "store-prices" || showStorePrices || active === "store-prices"');
     expect(src).toContain('aria-current={t.key === active ? "page" : undefined}');
     expect(src).toContain("previewCompanyId");
@@ -18,8 +19,8 @@ describe("pricing tabs (CC-30b)", () => {
     rows = []; expect(await companyUsesStorePrices("co")).toBe(false);
     rows = new Error("db down"); expect(await companyUsesStorePrices("co")).toBe(false);
   });
-  it("the three pricing pages render the tabs", () => {
-    for (const [page, tab] of [["catalog", "catalog"], ["promotions", "promotions"], ["store-prices", "store-prices"]])
+  it("the four pricing pages render the tabs", () => {
+    for (const [page, tab] of [["catalog", "catalog"], ["documents", "documents"], ["promotions", "promotions"], ["store-prices", "store-prices"]])
       expect(readFileSync(`app/revenue/pricing/${page}/page.tsx`, "utf8")).toContain(`<PricingTabs active="${tab}"`);
   });
 });

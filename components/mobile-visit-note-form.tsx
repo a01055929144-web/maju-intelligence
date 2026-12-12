@@ -5,6 +5,7 @@ import { CheckCircle2, Loader2, MessageSquareText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
+import { Chip } from "@/components/ui/chip";
 
 const noteTypes = [
   { label: "배송 특이사항", value: "delivery" },
@@ -55,7 +56,7 @@ export function MobileVisitNoteForm({ customerId, customerName }: { customerId: 
   }
 
   return (
-    <section className="rounded-xl bg-white p-3" id="visit-memo">
+    <section className="rounded-lg bg-white p-3" id="visit-memo">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-700">
           <MessageSquareText className="h-5 w-5" />
@@ -81,14 +82,14 @@ export function MobileVisitNoteForm({ customerId, customerName }: { customerId: 
 
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
           {quickMemos.map((item) => (
-            <button
-              className="min-h-11 shrink-0 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
+            <Chip
+              className="bg-slate-50 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
               key={item}
               onClick={() => setMemo(item)}
               type="button"
             >
               {item}
-            </button>
+            </Chip>
           ))}
         </div>
 

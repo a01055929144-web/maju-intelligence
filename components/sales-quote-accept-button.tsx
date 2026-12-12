@@ -37,5 +37,5 @@ export function SalesQuoteAcceptButton({
       setPending(false);
     }
   };
-  return <span className="inline-flex flex-col items-end gap-1">{confirmDialog}<button className="maju-button-primary min-h-9 justify-center" disabled={pending} onClick={accept} type="button">{pending ? "처리 중" : mode === "apply" ? "계약 단가 반영" : "수락 처리"}</button>{message ? <span aria-live="polite" className="max-w-52 text-right text-[11px] font-semibold text-slate-500">{message}</span> : null}</span>;
+  return <span className="inline-flex flex-col items-end gap-1">{confirmDialog}<button className="maju-button-primary min-h-9 justify-center" disabled={pending} onClick={accept} type="button">{pending ? "처리 중" : mode === "apply" ? "계약 단가 반영" : "수락 처리"}</button>{message ? <span aria-live="polite" className="max-w-52 text-right text-xs font-semibold text-slate-500">{message}</span> : null}</span>;
 }

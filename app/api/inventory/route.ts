@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isStocktakeQuantity, STOCKTAKE_QUANTITY_ERROR } from "@/domains/inventory/stocktake-quantity";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, saveUnitConversion, searchStocktakeProducts } from "@/lib/inventory";
 export const dynamic = "force-dynamic";
@@ -27,6 +28,18 @@ export async function POST(request: NextRequest) {
   if (!scopeHasCapability(scope, "manage_sales")) return NextResponse.json({ message: "재고를 관리할 권한이 없습니다." }, { status: 403 });
   if (!body) return NextResponse.json({ message: "입력값을 확인해 주세요." }, { status: 400 });
   const actor = scope.customerSession?.name || scope.adminSession?.name || "운영자";
-  try { if (body.action === "conversion") { await saveUnitConversion(scope.companyId!, body, actor); return NextResponse.json({ ok: true }); } return NextResponse.json({ stocktake: await createAndPostStocktake(scope.companyId!, body, actor) }); }
+  try {
+    if (body.action === "conversion") {
+      await saveUnitConversion(scope.companyId!, body, actor);
+      return NextResponse.json({ ok: true });
+    }
+    if (body.action !== "stocktake" || !Array.isArray(body.lines)) {
+      return NextResponse.json({ message: "실사 입력값을 확인해 주세요." }, { status: 400 });
+    }
+    if (body.lines.some((line) => !isStocktakeQuantity(line?.countedQuantity))) {
+      return NextResponse.json({ message: STOCKTAKE_QUANTITY_ERROR }, { status: 400 });
+    }
+    return NextResponse.json({ stocktake: await createAndPostStocktake(scope.companyId!, body, actor) });
+  }
   catch (e) { return NextResponse.json({ message: e instanceof Error ? e.message : "저장하지 못했습니다." }, { status: 400 }); }
 }
