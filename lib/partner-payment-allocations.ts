@@ -5,7 +5,7 @@ export async function listAllocatableDocuments(companyId: string, partnerType: "
   const column = partnerType === "customer" ? "customer_id" : "supplier_id";
   const type = partnerType === "customer" ? "sale" : "purchase";
   const documents = await supabaseRequest<Array<{ id: string; document_number: string; document_date: string; total_amount: string }>>(
-    `business_documents?select=id,document_number,document_date,total_amount::text&company_id=eq.${company}&${column}=eq.${encodeURIComponent(partnerId)}&document_type=eq.${type}&status=eq.confirmed&order=document_date.desc&limit=200`,
+    `business_documents?select=id,document_number,document_date,total_amount::text&company_id=eq.${company}&${column}=eq.${encodeURIComponent(partnerId)}&document_type=eq.${type}&status=eq.confirmed&order=document_date.desc,id.desc&limit=200`,
   );
   if (!documents.length) return [];
 
