@@ -16,6 +16,12 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(target);
   }
 
+  // The exact read-only view performs signed session and company checks on the server.
+  if ((request.method === "GET" || request.method === "HEAD")
+    && pathname === "/operations/documents" && request.nextUrl.search === "?erpHistory=1") {
+    return NextResponse.next();
+  }
+
   if (isHoldModulePath(pathname)) {
     const companyId = hasCustomerSession
       ? readUnsignedSessionCompanyId(request.cookies.get(CUSTOMER_COOKIE_NAME)?.value)
