@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import { POST as previewDeliveryImport, PUT as confirmDeliveryImport } from "@/app/api/routes/delivery-import/route";
 import { ingestErpFile } from "@/application/erp-import/ingest-erp-file";
 import { importPurchaseFile } from "@/application/pricing/import-purchase-file";
+import { erpFileIngestEnabled } from "@/lib/erp-import/history";
 import { erpFileKind } from "@/domains/erp-import/erp-file-kind";
 import { validDate } from "@/domains/pricing/purchase-cost-date";
 import { canManagePriceSheets } from "@/domains/pricing/access";
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest) {
   const scope = await getRequestAuthScope(request);
   if (!scope.ok || !scope.companyId) return reply("로그인이 필요합니다.", 401);
   const { companyId } = scope;
-  if (!(process.env.ERP_FILE_INGEST_COMPANY_IDS || "").split(",").some(id => id.trim() === companyId)) {
+  if (!erpFileIngestEnabled(companyId)) {
     return reply("사용할 수 없는 기능입니다.", 404);
   }
   const canSell = scopeHasCapability(scope, "manage_customers");
