@@ -1371,7 +1371,7 @@ export default function CrmTimelinePage() {
       <section className="w-full">
         <WorkspaceSectionNav
           items={[
-            { active: workspaceSection === "partners", description: "매입처와 같은 틀(목록 · 기본 정보 · 품목/단가 · 전표 · 원장 · 메모)로 봅니다.", href: withCompanyQuery("/crm/timeline?section=partners"), icon: Building2, label: "통합 화면" },
+            { active: workspaceSection === "partners", description: "매입처와 같은 틀(목록 · 기본 정보 · 품목/단가 · 전표 · 원장 · 메모)로 봅니다.", href: withCompanyQuery(`/crm/timeline?section=partners${selectedCustomer.id ? `&customerId=${encodeURIComponent(selectedCustomer.id)}` : ""}`), icon: Building2, label: "통합 화면" },
             { active: workspaceSection === "list", description: "거래처를 검색하고 등급·보완 항목으로 좁힙니다.", href: withCompanyQuery("/crm/timeline?section=list"), icon: Search, label: "목록" },
             { active: workspaceSection === "ledger", description: "사업자정보, 배송 기준값, 첨부자료를 수정합니다.", href: withCompanyQuery("/crm/timeline?section=ledger"), icon: Pencil, label: "원장" },
             { active: workspaceSection === "history", description: "상담 메모, 방문 기록, 다음 액션을 누적합니다.", href: withCompanyQuery("/crm/timeline?section=history"), icon: FileText, label: "기록" },
@@ -1382,7 +1382,13 @@ export default function CrmTimelinePage() {
         />
 
         {workspaceSection === "partners" && clientReady ? (
-          <SalesPartnerDirectory companyId={adminCompanyId || ""} customers={customers} query={(path, customerId) => withCompanyQuery(customerId ? `${path}${path.includes("?") ? "&" : "?"}customerId=${encodeURIComponent(customerId)}` : path)} />
+          <SalesPartnerDirectory
+            companyId={adminCompanyId || ""}
+            customers={customers}
+            onSelect={jumpToCustomer}
+            query={(path, customerId) => withCompanyQuery(customerId ? `${path}${path.includes("?") ? "&" : "?"}customerId=${encodeURIComponent(customerId)}` : path)}
+            selectedId={selectedCustomer.id}
+          />
         ) : null}
 
         {workspaceSection === "products" || workspaceSection === "transactions" ? (
