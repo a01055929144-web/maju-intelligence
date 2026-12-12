@@ -98,6 +98,18 @@ jobs:
           psql --set=ON_ERROR_STOP=1 --file=2026-11-18-CX-66-order-dispatch.pg17.test.sql
           psql --set=ON_ERROR_STOP=1 --file=2026-11-18-CX-66-partial-dispatch-final-cancel.pg17.test.sql
 
+      - name: Verify payment due snapshot on PostgreSQL 17
+        working-directory: docs/sql-drafts
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: payment_due_snapshot_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          createdb "$PGDATABASE"
+          psql --set=ON_ERROR_STOP=1 --file=20261212-payment-due-snapshot.pg17.test.sql
+
       - name: Verify CX-154 customer order cancellation on PostgreSQL 17
         working-directory: docs/sql-drafts
         env:

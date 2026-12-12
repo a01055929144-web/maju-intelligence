@@ -48,10 +48,10 @@ insert into public.business_documents values
 update public.business_documents set status='confirmed', confirmed_at=clock_timestamp() where status='draft';
 
 do $$ begin
-  assert (select (payment_due_rule_snapshot,payment_due_date) from public.business_documents where id='20000000-0000-4000-8000-000000000001') = row('7일','2026-12-27'::date);
-  assert (select (payment_due_rule_snapshot,payment_due_date) from public.business_documents where id='20000000-0000-4000-8000-000000000002') = row('월말','2028-02-29'::date);
+  assert (select (payment_due_rule_snapshot,payment_due_date) from public.business_documents where id='20000000-0000-4000-8000-000000000001') = row('7일'::text,'2026-12-27'::date);
+  assert (select (payment_due_rule_snapshot,payment_due_date) from public.business_documents where id='20000000-0000-4000-8000-000000000002') = row('월말'::text,'2028-02-29'::date);
   assert (select payment_due_rule_snapshot is null and payment_due_date is null from public.business_documents where id='20000000-0000-4000-8000-000000000003');
-  assert (select (payment_due_rule_snapshot,payment_due_date) from public.business_documents where id='20000000-0000-4000-8000-000000000004') = row('15일','2027-01-04'::date);
+  assert (select (payment_due_rule_snapshot,payment_due_date) from public.business_documents where id='20000000-0000-4000-8000-000000000004') = row('15일'::text,'2027-01-04'::date);
   assert (select payment_due_rule_snapshot is null and payment_due_date is null from public.business_documents where id='20000000-0000-4000-8000-000000000005');
   update public.store_order_settings set payment_due_rule='15일';
   insert into public.store_order_settings values ('00000000-0000-4000-8000-000000000002','7일');

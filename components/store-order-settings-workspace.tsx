@@ -181,7 +181,7 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
     <section className="space-y-3 rounded-lg border border-slate-200 p-4"><h2 className="text-sm font-black text-slate-950">회사 기본값</h2>
       <PolicyFields value={company} onChange={(rule) => setCompany({ ...company, ...rule })} weekdaysNote="배송 요일은 아래 ‘권역별 배송’(매장별 예외는 매장 설정)에서 정합니다. 단가표 하단도 같은 배송 규칙을 따릅니다." />
       <DeliveryPreview value={company} company={company} data={data} />
-      <label className="block text-[11px] font-black text-slate-600">후불 결제일
+      <label className="block text-xs font-black text-slate-600">후불 결제일
         <select className="mt-1 min-h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold"
           value={company.payment_due_rule ?? ""} onChange={(event) => setCompany({ ...company,
             payment_due_rule: (event.target.value || null) as PaymentDueRule | null })}>
@@ -227,7 +227,7 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
         onChange={(event) => setCustomerId(event.target.value)}><option value="">거래처 선택</option>
         {customers.map((item) => <option key={item.id} value={item.id}>{item.customer_name}</option>)}</select>
       {customerId && <><PolicyFields value={customerRule} onChange={setCustomerRule} inherit />
-        <label className="block text-[11px] font-black text-slate-600">후불 결제일
+        <label className="block text-xs font-black text-slate-600">후불 결제일
           <select className="mt-1 min-h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold"
             value={customerRule.payment_due_rule ?? ""} onChange={(event) => setCustomerRule({ ...customerRule,
               payment_due_rule: (event.target.value || null) as PaymentDueRule | null })}>
