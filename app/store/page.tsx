@@ -22,6 +22,7 @@ import { isStoreAddressCompanyEnabled } from "@/lib/store/07-store-address-manag
 import { listStorePortalAccounts, listStorePortalOrders, type StorePortalAccount, type StorePortalOrder } from "@/lib/store/07-store-portal";
 import { isStorePaymentStatusEnabled, readStorePaymentStatus } from "@/lib/store/07-store-payment-status";
 import { StorePortal } from "@/components/store-portal";
+import { readFirstOrderHome } from "@/application/storefront/first-order-home";
 import { StoreRelationPreview } from "@/components/store-relation-preview";
 import { recordStoreActivity, relationHomeEnabled } from "@/lib/store/07-store-activity";
 import { orderCutoffGuidance } from "@/domains/order/order-cutoff-guidance";
@@ -61,7 +62,8 @@ export default async function StorePage({ searchParams }: {
   }
   const rawError = typeof params.error === "string" ? params.error : "";
   const knownErrors = ["store_login_unavailable", "store_membership_required", "store_activation_required",
-    "business_status_verification_required", "missing_kakao_code", "kakao_token_failed", "kakao_user_failed", "kakao_callback_failed"];
+    "store_activation_phone_mismatch", "store_invitation_phone_mismatch", "business_status_verification_required",
+    "missing_kakao_code", "kakao_token_failed", "kakao_user_failed", "kakao_callback_failed"];
   const errorCode = rawError ? (knownErrors.includes(rawError) ? rawError : "unknown") : undefined;
   const scoped = uuid.test(companyId) && uuid.test(storeAccountId);
   let storeLogin: StoreKakaoLogin | null = (scoped || errorCode) && !(costAccess && "companyId" in costAccess)
@@ -87,7 +89,7 @@ export default async function StorePage({ searchParams }: {
   // CX-11 직접 가입 화면 픽스처(CI 전용, 세션·DB 없음): guest=로그인 전, new=로그인했고 매장 없음(입력 폼), profile=가입 직후 홈.
   const directFixture = isCiLayoutFixturesEnabled() && /^store-direct-signup-(guest|new|profile|connected)$/.test(String(params.fixture)) ? String(params.fixture) : undefined;
   if (directFixture) { portalError = false; accounts = directFixture === "store-direct-signup-guest" ? null : directFixture === "store-direct-signup-connected"? [{ companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: "20000000-0000-4000-8000-0000000000c1", customerName: "합성 연결 유통 매장", hasCostAccess: false, canManageMembers: false, canManageAddress: false, documents: [] }] : []; }
-  const fixture = isCiLayoutFixturesEnabled() && (params.fixture === "s1-single" || params.fixture === "s1-multi" || params.fixture === "s6-history" || params.fixture === "s23-payment" || params.fixture === "s4-documents" || params.fixture === "cx63-price-search" || params.fixture === "cx145-catalog-only" || params.fixture === "cx149-received-home" || params.fixture === "x8-order" || params.fixture === "x8-empty") ? params.fixture : null;
+  const fixture = isCiLayoutFixturesEnabled() && (params.fixture === "s1-single" || params.fixture === "fo3-address" || params.fixture === "fo3-order" || params.fixture === "s1-multi" || params.fixture === "s6-history" || params.fixture === "s23-payment" || params.fixture === "s4-documents" || params.fixture === "cx63-price-search" || params.fixture === "cx145-catalog-only" || params.fixture === "cx149-received-home" || params.fixture === "x8-order" || params.fixture === "x8-empty") ? params.fixture : null;
   const fixtureTomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
   const legacyFixture = isCiLayoutFixturesEnabled() && params.fixture === "store-portal-source-document";
   const fixtureAccounts = fixture ? Array.from({ length: fixture === "s1-multi" ? 2 : 1 }, (_, index) => ({
@@ -98,7 +100,7 @@ export default async function StorePage({ searchParams }: {
     customerName: index === 0 ? "합성 가 매장" : "합성 나 매장",
     settlementAccount: { bank: "합성은행", number: "123-456-7890", holder: "합성 유통" },
     hasCostAccess: index === 0, canManageMembers: index === 0,
-    canManageAddress: false,
+    canManageAddress: fixture === "fo3-address",
     documents: fixture === "cx145-catalog-only" || fixture === "cx149-received-home" ? [] : fixture === "cx63-price-search" ? [
       { title: "합성 받은 단가표", kind: "sheet" as const, href: "/store#synthetic-cx63-sheet", canOrder: true, validUntil: "2099-12-31" },
       { title: "합성 받은 견적서", kind: "quote" as const, href: "/pricing-document#synthetic-cx63-quote", canOrder: false, validUntil: "2099-12-31" },
@@ -121,7 +123,7 @@ export default async function StorePage({ searchParams }: {
   const mobileShellV2 = Boolean(selected && isFeatureEnabled("MOBILE_SHELL_V2", selected.companyId));
   // CX-149: 플래그를 켠 회사의 매장 홈은 "받은 단가표 품목 목록 + 담기"로 바로 연다(하단 카드·문서 2열 화면 대신).
   // 주문 화면(전체 상품 링크 토큰)은 해시에 있어 서버가 보지 못하므로 catalogHref로 이동한다. 가격은 주문 화면이 self_order_price_v2로만 받는다.
-  if (selected && view === "home" && !params.document && selected.catalogHref && isFeatureEnabled("STORE_RECEIVED_ORDER_HOME", selected.companyId))
+  if (selected && typeof params.view !== "string" && view === "home" && !params.document && selected.catalogHref && isFeatureEnabled("STORE_RECEIVED_ORDER_HOME", selected.companyId))
     redirect(selected.catalogHref.replace("view=order", "view=order&received=1"));
   const storeHref = (nextView: string, account?: typeof selected) => {
     const next = new URLSearchParams({ view: nextView });
@@ -152,6 +154,7 @@ export default async function StorePage({ searchParams }: {
         { id: "synthetic-line-1", product_name: "합성 양파", specification: "10 kg", sales_unit: "박스", quantity: 1, unit_price: 11100, total_amount: 11100 },
         { id: "synthetic-line-2", product_name: "합성 대파", specification: "1 kg", sales_unit: "단", quantity: 2, unit_price: null, total_amount: null },
       ],
+      deliveryStatus: { completedAt: "2026-11-18T10:00:00.000Z", confirmedVehicle: "1호차" },
       document: { id: "30000000-0000-4000-8000-000000000001", revision: 2, documentNumber: "합성-명세서-001", totalAmount: 11100,
         lines: [{ id: "line-1", name: "합성 양파", specification: "10kg", unit: "망", quantity: 1, unitPrice: 10000, lineAmount: 10000 }, { id: "line-2", name: "배송비", unit: "건", quantity: 1, unitPrice: 1100, lineAmount: 1100 }] },
     }];
@@ -199,6 +202,8 @@ export default async function StorePage({ searchParams }: {
   </div> : null;
   const receivedDocuments = Boolean(selected && view === "home" && !requestedDocument &&
     (fixture === "s4-documents" || isFeatureEnabled("STORE_RECEIVED_DOCUMENTS_HOME", selected.companyId) || relationHomeEnabled(selected.companyId)));
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const latestPriceSheet = selected?.documents.find(document => document.kind === "sheet" && document.validUntil >= today);
   const orderHref = selected?.documents.find(document => document.canOrder && document.href.startsWith("/store#"))?.href;
   const scheduleHref = orderHref ?? selected?.catalogHref;
   let cutoff: string | undefined, cutoffRemaining: string | undefined;
@@ -219,17 +224,24 @@ export default async function StorePage({ searchParams }: {
   }
   const documentHref = (document: { href: string }) =>
     `${homeHref}&document=${encodeURIComponent(documentKey(document.href))}`;
-  const home = selected ? <StorePortal accounts={[selected]} loginEnabled memberView documentHref={documentHref} /> : null;
+  // R32 FO-3: 플래그가 켜진 회사의 첫 주문 전 매장만 체크리스트 홈(주문한 적이 있으면 null → 기존 홈).
+  const firstOrder = !selected || view !== "home" || requestedDocument ? null
+    : fixture === "fo3-address" || fixture === "fo3-order" ? { stage: fixture === "fo3-address" ? "address" as const : "order" as const, companyName: "합성 유통", confirmed: false, phone: "0200000000", cutoffLine: "오늘 밤 11시까지 주문하면 내일 도착", catalogHref: null,
+      document: fixture === "fo3-order" ? { title: "합성 단가표", itemCount: 24, validUntil: "2099-12-31", canOrder: true, orderHref: "/store?view=order#synthetic-fo3" } : null }
+    : isFeatureEnabled("FIRST_ORDER_V2", selected.companyId) ? await readFirstOrderHome(selected, today) : null;
+  const home = selected ? <StorePortal accounts={[selected]} loginEnabled memberView documentHref={documentHref} firstOrder={firstOrder} /> : null;
   const ReceivedDocuments = receivedDocuments ? (await import("@/components/store-received-documents")).StoreReceivedDocuments : null;
   const PriceSearch = selected && view === "home" && !requestedDocument &&
     (fixture === "cx63-price-search" || isFeatureEnabled("STORE_PRICE_SEARCH", selected.companyId))
     ? (await import("@/components/store-price-search")).StorePriceSearch : null;
   const memberView = memberAccounts.length ? <StoreMemberViews
+    autoOrderEnabled={Boolean(selected && isFeatureEnabled("STORE_AUTO_ORDER", selected.companyId))}
     key={selected ? keyOf(selected) : "choose"} account={selected} view={view} stores={stores}
     deliveryPhotosEnabled={fixture === "s6-history" || Boolean(selected && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", selected.companyId))}
     menu={STORE_VIEWS.map(value => storeHref(value, selected))}
     orders={orders} historyError={historyError} historyDetails={historyDetails} paymentSummary={paymentSummary} paymentError={paymentError} documentView={documentView}
-    homeOrder={homeSummaryEnabled && scheduleHref ? { error: historyError, href: scheduleHref.replace("/store#", "/store?view=order#"), cutoffRemaining,
+    latestPriceSheet={latestPriceSheet && !firstOrder ? { href: documentHref(latestPriceSheet), title: latestPriceSheet.title, validUntil: latestPriceSheet.validUntil } : undefined}
+    homeOrder={homeSummaryEnabled && scheduleHref && !firstOrder ? { error: historyError, href: scheduleHref.replace("/store#", "/store?view=order#"), cutoffRemaining,
       summary: storeHomeOrderSummary(orders, fixtureTomorrow) } : undefined}
     unifiedMobileShell={unifiedMobileShell} home={<>
       {selected && relation && !relation.confirmed && <StoreRelationPreview companyName={(selected as StorePortalAccount).companyName} products={relation.products ?? []} />}
@@ -238,7 +250,7 @@ export default async function StorePage({ searchParams }: {
       {selected && ReceivedDocuments ? <>
       <div className="md:hidden">{home}</div>
       <div className="hidden md:block">
-        <ReceivedDocuments account={selected} today={new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })}
+        <ReceivedDocuments account={selected} today={today}
           industry={typeof params.industry === "string" ? params.industry : undefined} cutoff={cutoff}
           cartHref={orderHref?.replace("/store#", "/store?view=order#") ?? selected.catalogHref}
           industryHref={industry => industry ? `${homeHref}&industry=${encodeURIComponent(industry)}` : homeHref}
@@ -248,7 +260,7 @@ export default async function StorePage({ searchParams }: {
       </> : home}
     </>}
   /> : null;
-  return <><meta name="referrer" content="no-referrer" /><PublicStoreTestBanner /><StoreAppShell stores={stores} selectedStore={selected && memberAccounts.length > 1 ? keyOf(selected) : undefined}
+  return <><meta name="referrer" content="no-referrer" /><PublicStoreTestBanner /><StoreAppShell signedIn={memberAccounts.length > 0} stores={stores} selectedStore={selected && memberAccounts.length > 1 ? keyOf(selected) : undefined}
     mobile={selected && (unifiedMobileShell || mobileShellV2) ? { storeName: selected.customerName } : undefined} mobileShellV2={mobileShellV2}>
     {!memberView && addressAccess && <div className="mx-auto max-w-6xl px-5 pt-5"><a className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-teal-700 bg-white px-4 font-medium text-teal-800 sm:w-auto" href="#store-address-management">배송지 주소 확인·수정</a></div>}
     <StorefrontWorkspace key={costAccess && "companyId" in costAccess ? `${costAccess.companyId}:${costAccess.storeAccountId}` : "public"} costAccess={costAccess} storeLogin={storeLogin} memberView={memberView} portal={<StorePortal accounts={accounts} fixture={directFixture} error={portalError} loginEnabled={directFixture ? true : storeMemberSessionEnabled()} view={view} />} />

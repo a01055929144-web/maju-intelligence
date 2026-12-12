@@ -22,7 +22,7 @@ export function OAuthLoginButtons({ inviteCode }: OAuthLoginButtonsProps) {
     <Link
       aria-disabled={moving}
       aria-live="polite"
-      className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#FEE500] px-4 py-3 text-sm font-semibold text-[#191919] shadow-[0_8px_20px_rgba(250,204,21,0.16)] transition ${moving ? "pointer-events-none opacity-70" : "hover:brightness-95"}`}
+      className={`flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-kakao px-4 py-3 text-sm font-semibold text-kakao-ink shadow-[0_8px_20px_rgba(250,204,21,0.16)] transition ${moving ? "pointer-events-none opacity-70" : "hover:brightness-95"}`}
       href={`/api/auth/kakao/start${query}`}
       onClick={(event) => {
         if (moving) {
@@ -41,6 +41,6 @@ export function OAuthLoginButtons({ inviteCode }: OAuthLoginButtonsProps) {
 
 function KakaoMark() {
   return (
-    <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[#191919] text-xs font-black leading-none text-[#FEE500]">K</span>
+    <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-kakao-ink text-xs font-black leading-none text-kakao">K</span>
   );
 }

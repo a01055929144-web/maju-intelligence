@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
+import { TabButton } from "@/components/ui/tab-button";
 
 export type TabItem = { id: string; label: string; disabled?: boolean };
 
@@ -46,25 +47,18 @@ export function Tabs({
       {items.map((item) => {
         const selected = item.id === value;
         return (
-          <button
-            aria-selected={selected}
-            className={cn(
-              "shrink-0 text-sm font-bold disabled:opacity-40",
-              variant === "underline"
-                ? cn("h-10 border-b-2 px-3", selected ? "border-teal-700 text-teal-800" : "border-transparent text-slate-500 hover:text-slate-800")
-                : cn("h-9 rounded-full border px-3", selected ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"),
-            )}
+          <TabButton
             disabled={item.disabled}
             key={item.id}
             onClick={() => onChange(item.id)}
             onKeyDown={(event) => onKeyDown(event, item.id)}
             ref={(node) => { refs.current[item.id] = node; }}
-            role="tab"
+            selected={selected}
             tabIndex={selected ? 0 : -1}
-            type="button"
+            variant={variant}
           >
             {item.label}
-          </button>
+          </TabButton>
         );
       })}
     </div>

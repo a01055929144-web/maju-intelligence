@@ -23,7 +23,7 @@ type PreviewItem = {
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 const clean = (value: unknown) => String(value ?? "").trim();
 
-export function DeliveryRouteImportPanel({ driverName }: { readonly driverName?: string }) {
+export function DeliveryRouteImportPanel({ driverName, onConfirmed }: { readonly driverName?: string; readonly onConfirmed?: () => void }) {
   const [deliveryDate, setDeliveryDate] = useState(today);
   const [filename, setFilename] = useState("");
   const [fileHash, setFileHash] = useState("");
@@ -81,6 +81,7 @@ export function DeliveryRouteImportPanel({ driverName }: { readonly driverName?:
       setState({ kind: "success", message: saved.confirmed
         ? `${deliveryDate} 코스 ${saved.stops}곳을 확정했습니다. 같은 파일은 다시 올려도 중복되지 않습니다.`
         : saved.changeCount ? `이미 확정된 코스는 유지했습니다. 이카운트 변경 ${saved.changeCount}건 — 확인 필요` : "이미 확정된 코스와 같은 내용입니다. 변경 없음" });
+      if (saved.confirmed) onConfirmed?.();
     } catch (error) { setState({ kind: "error", message: error instanceof Error ? error.message : "코스를 확정하지 못했습니다." }); }
     finally { setBusy(false); }
   };

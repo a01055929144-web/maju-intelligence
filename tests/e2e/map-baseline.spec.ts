@@ -17,6 +17,36 @@ const salesCount = (page: Page) => page.getByRole("button", { name: /^영업 \d+
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
+for (const width of [390, 1440]) test(`직원 견적 서랍 확장 편집 (${width}px)`, async ({ page }) => {
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route(/\/api\/leads\/permits\?/, route => route.fulfill({ json: { leads: [lead("30000000-0000-4000-8000-000000000091", "합성 견적 매장")], salesRegionsConfigured: true } }));
+  await page.route("**/api/customer/settings", route => route.fulfill({ json: {} }));
+  await page.goto("/map");
+
+  await salesCount(page).click();
+  await page.getByRole("button", { name: "합성 견적 매장", exact: true }).click();
+  await page.getByRole("button", { name: "임시 견적", exact: true }).click();
+  await expect(page.getByText("견적서 초안", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "확장해서 보기", exact: true }).click();
+  await page.setViewportSize({ width, height: 900 });
+
+  const cards = page.getByRole("list", { name: "견적 품목 카드 편집" });
+  const table = page.locator("table.min-w-\\[920px\\]");
+  if (width === 390) {
+    await expect(cards).toBeVisible();
+    await expect(table).toBeHidden();
+    const firstCard = cards.getByRole("listitem").first();
+    await firstCard.getByLabel("수량").fill("2");
+    await firstCard.getByLabel("판매가").fill("12345");
+    await expect(firstCard).toContainText("24,690원");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  } else {
+    await expect(cards).toBeHidden();
+    await expect(table).toBeVisible();
+    await expect(table.getByRole("columnheader")).toHaveCount(9);
+  }
+});
+
 // R2는 CI 고정 데이터로 재현하지 못했다(11/13 확인): 리드 필터 칸(영업 지역 밖도 보기·유통사/매장)은 첫 리드 응답이 와야
 // 나타나서(mapSalesRegionsConfigured·distributorSales가 응답에서 정해짐) 첫 요청이 끝나기 전에 두 번째 요청을 만들 수 없다.
 // 45-3g에서 요청 순서 도우미(use-map-data)를 만들 때 그 도우미 단위 테스트로 "늦게 온 옛 응답 무시"를 고정한다.
@@ -50,6 +80,26 @@ test("closed leads are hidden on the map unless asked for", async ({ page }) => 
   await page.getByRole("button", { name: "필터 더보기" }).click();
   await page.getByLabel("폐업 리드 포함").check();
   await expect(salesCount(page)).toHaveText(/영업 3/);
+});
+
+test("lead list sorts known store areas and keeps unknown areas last", async ({ page }) => {
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  const body = { leads: [
+    { ...lead("30000000-0000-4000-8000-000000000001", "중간 면적"), storeAreaSqm: 50 },
+    { ...lead("30000000-0000-4000-8000-000000000002", "면적 미확인"), storeAreaSqm: undefined },
+    { ...lead("30000000-0000-4000-8000-000000000003", "작은 면적"), storeAreaSqm: 20 }
+  ], salesRegionsConfigured: true };
+  await page.route(/\/api\/leads\/permits\?/, (route) => route.fulfill({ json: body }));
+  await page.goto("/map");
+  await page.getByRole("navigation", { name: "지도 통합 탐색" }).getByRole("button", { name: "영업 3" }).click();
+
+  const sort = page.getByLabel("정렬 기준");
+  await sort.selectOption("area");
+  const names = page.getByRole("button", { name: /^(작은 면적|중간 면적|면적 미확인)$/ });
+  await expect(names).toHaveText(["작은 면적", "중간 면적", "면적 미확인"]);
+
+  await page.getByRole("button", { name: "오름차순 (누르면 내림차순)" }).click();
+  await expect(names).toHaveText(["중간 면적", "작은 면적", "면적 미확인"]);
 });
 
 // CC-42a-2(M1): 거래처 1곳일 때 지도 위 안내는 거래처 원장이 있어야(sourceReady) 지도가 열려 CI 고정 데이터로는 못 본다 — 0곳은 기존 "거래처 원장 필요" 화면.

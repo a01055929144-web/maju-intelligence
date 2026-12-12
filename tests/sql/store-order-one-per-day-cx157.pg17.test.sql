@@ -544,6 +544,12 @@ end $$;
 \ir store-order-driver-complete-cx164.pg17.test.sql
 -- (8i) N3 회사 새 주문 알림과 웹 푸시 큐를 같은 DB 사건으로 통일
 \ir store-order-company-notification-n3.pg17.test.sql
+-- (8j) N3b 매장 추가·수정·재접수 주문 알림(N3 시험과 같은 준비 상태)
+\ir store-order-change-notification-n3b.pg17.test.sql
+-- (8k) CC29-05 매장 품목 요청사항 저장
+\ir store-line-requests-cc29-05.pg17.test.sql
+-- (8l) CC29-06 매장 공용 장바구니 v2
+\ir store-shared-cart-cc29-06.pg17.test.sql
 
 -- (9) 권한과 down 가드
 do $$ begin

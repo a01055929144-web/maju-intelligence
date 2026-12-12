@@ -76,10 +76,12 @@ describe("delivery completion route", () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
-  it("returns 404 while the company feature is off without calling the use case", async () => {
+  it("returns a retryable response while the company feature is off without calling the use case", async () => {
     mocks.feature.mockReturnValue(false);
 
-    expect((await POST(request())).status).toBe(404);
+    const response = await POST(request());
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ message: "배송 완료 기능을 잠시 사용할 수 없습니다." });
     expect(mocks.complete).not.toHaveBeenCalled();
   });
 
@@ -97,6 +99,17 @@ describe("delivery completion route", () => {
     expect(mocks.complete).not.toHaveBeenCalled();
   });
 
+  it("lets the default driver of a route unit complete even without the delivery duty", async () => {
+    mocks.auth.mockResolvedValueOnce({
+      companyId,
+      customerSession: { companyMemberId: "member-a", duties: [], role: "owner", routeUnitName: "1호차", userId: "user-a", workspaceRole: "owner" },
+      ok: true,
+      role: "customer"
+    });
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.complete.mock.calls[0][1].vehicleKeys).toEqual(["1호차"]);
+  });
+
   it("passes the session actor and command to the completion use case", async () => {
     const response = await POST(request());
 
@@ -108,6 +121,27 @@ describe("delivery completion route", () => {
       staffMemberId: "staff-a",
       vehicleKeys: ["1호차"]
     }, mocks.repository);
+  });
+
+  it("matches the customer delivery vehicle saved by vehicle name, not only plate display or route unit", async () => {
+    mocks.auth.mockResolvedValueOnce({
+      companyId,
+      customerSession: {
+        companyMemberId: "member-a",
+        duties: ["delivery"],
+        role: "staff",
+        routeUnitName: "1호차",
+        userId: "user-a",
+        vehicleDisplayName: "00가0000 · 1톤",
+        vehicleName: "1톤",
+        workspaceRole: "staff"
+      },
+      ok: true,
+      role: "customer"
+    });
+
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.complete.mock.calls[0][1].vehicleKeys).toEqual(["00가0000 · 1톤", "1톤", "1호차"]);
   });
 
   it("maps safe completion conflicts to 409 and unexpected failures to 500", async () => {

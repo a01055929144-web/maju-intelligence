@@ -2,7 +2,7 @@
 // 폐업 판정은 isClosedLead 한 곳(domains/lead/closed-lead.ts)을 그대로 쓴다.
 import { isClosedLead } from "./closed-lead";
 import { toLeadStageValue } from "./lead-status";
-import { isStoreAreaInRange, type StoreAreaRange } from "./store-area";
+import { hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaFilter } from "./store-area";
 
 export type LeadOpenDateFilterMode = "all" | "year" | "month" | "custom" | "missing";
 type LeadDateFields = { readonly openDate?: string | null; readonly permitDate?: string | null };
@@ -140,7 +140,7 @@ export type MapLeadFilterOptions<T> = {
   readonly industry: string;
   readonly stage: string;
   /** 규모 필터는 스위치가 꺼져 있으면 빈 값으로 넘긴다. */
-  readonly areaRange: StoreAreaRange | "";
+  readonly areaRange: StoreAreaFilter;
   readonly reminderOnly: boolean;
   readonly hasReminder: (lead: T) => boolean;
   readonly openDateStart: string;
@@ -150,12 +150,12 @@ export type MapLeadFilterOptions<T> = {
 };
 
 export function filterMapLeads<T extends MapFilterLead>(leads: readonly T[], o: MapLeadFilterOptions<T>): T[] {
-  if ((o.typeFilter === "all" || o.distributorTarget) && !o.industry && !o.stage && !o.areaRange && !o.reminderOnly && !o.openDateStart && !o.openDateEnd && !o.regionSigungu) return leads as T[];
+  if ((o.typeFilter === "all" || o.distributorTarget) && !o.industry && !o.stage && !hasStoreAreaFilter(o.areaRange) && !o.reminderOnly && !o.openDateStart && !o.openDateEnd && !o.regionSigungu) return leads as T[];
   return leads.filter((lead) => {
     if (!matchesMapLeadType(getPermitLeadType(lead), o.typeFilter, o.distributorTarget)) return false;
     if (o.industry && !splitMultiFilter(o.industry).includes(lead.industryPrimary || "미분류")) return false;
     if (o.stage && !splitMultiFilter(o.stage).includes(toLeadStageValue(lead.status))) return false;
-    if (o.areaRange && !isStoreAreaInRange(lead.storeAreaSqm, o.areaRange)) return false;
+    if (!matchesStoreAreaFilter(lead.storeAreaSqm, o.areaRange)) return false;
     if (o.reminderOnly && !o.hasReminder(lead)) return false;
     if (o.openDateStart || o.openDateEnd) {
       if (!isPermitLeadInOpenDateFilter(lead, "custom", "", "", o.openDateStart, o.openDateEnd)) return false;

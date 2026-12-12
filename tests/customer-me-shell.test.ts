@@ -14,7 +14,10 @@ const mocks = vi.hoisted(() => ({
   }))
 }));
 
-vi.mock("@/lib/auth", () => ({ getCustomerSession: mocks.session }));
+vi.mock("@/lib/auth", () => ({
+  getCustomerSession: mocks.session,
+  upgradeLegacyCustomerSession: vi.fn(async (session) => session)
+}));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: mocks.feature }));
 vi.mock("@/lib/store", () => ({ getCompanySettings: mocks.settings }));
 
@@ -26,7 +29,7 @@ it("returns shell permissions without waiting for the latest company-name query"
   const body = await response.json();
 
   expect(response.status).toBe(200);
-  expect(body).toMatchObject({ companyName: "세션 회사명", features: { pricing: true, storeOrdering: true } });
+  expect(body).toMatchObject({ companyName: "세션 회사명", features: { companyMobileV1: true, pricing: true, storeOrdering: true } });
   expect(mocks.settings).not.toHaveBeenCalled();
 });
 

@@ -1,4 +1,5 @@
 "use client";
+import { Chip } from "@/components/ui/chip";
 import { SearchInput } from "@/components/ui/search-input";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -7,6 +8,7 @@ import type { PriceState } from "@/domains/pricing/price-rules";
 import type { PricingCommand } from "@/application/pricing/manage-price-sheets";
 import { CATEGORY_SEP, categoryAncestors, cleanCategory, isUnder, splitCategory } from "@/domains/pricing/product-category";
 import { ProductCategoryPicker } from "./product-category-picker";
+import { Button } from "@/components/ui/button";
 
 type Item = { id: string; code: string; name: string; spec: string; unit: string; category: string; suggestion: string };
 const UNSORTED = "__none__";
@@ -191,7 +193,7 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
     }, `${path}은(는) 이제 위 분류 또는 기본 마진을 씁니다.`);
   }
 
-  if (!items) return <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm">{error ? <p className="text-rose-700" role="alert">{error}</p> : "상품 분류를 불러오는 중…"}</section>;
+  if (!items) return <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm">{error ? <p className="text-rose-700" role="alert">{error}</p> : "상품 분류를 불러오는 중…"}</section>;
 
   const effectiveMargin = (path: string) => {
     const ancestor = categoryAncestors(path).reverse().find((p) => groupFor(p));
@@ -212,24 +214,23 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
           <span className="flex items-center gap-1">
             <input aria-label={`${node.path} 마진율`} className="h-7 w-16 rounded border border-slate-300 px-1.5 text-right text-sm" inputMode="decimal" onChange={(e) => setMargins((prev) => ({ ...prev, [node.path]: e.target.value }))} onKeyDown={(e) => { if (e.key === "Enter") void saveMargin(node.path); }} placeholder={String(eff.margin)} value={margins[node.path] ?? ""} />%
           </span>
-          <span className="w-28 text-[11px]">
+          <span className="w-28 text-xs">
             {group ? <span className="rounded bg-teal-100 px-1.5 py-0.5 font-bold text-teal-800">{group.margin}% 지정</span> : eff.from ? <span className="text-slate-500">위 분류 {eff.margin}%</span> : <span className="text-slate-400">기본 {state.defaultMargin}%</span>}
           </span>
           <span className="w-20 text-right">
-            {margins[node.path] ? <button className="rounded bg-teal-700 px-2 py-0.5 text-xs font-bold text-white" disabled={busy} onClick={() => void saveMargin(node.path)} type="button">저장</button> : group ? <button className="text-xs text-slate-500 underline" disabled={busy} onClick={() => void clearMargin(node.path)} type="button">지정 해제</button> : null}
+            {margins[node.path] ? <Button className="py-0.5 text-xs" size="sm" disabled={busy} onClick={() => void saveMargin(node.path)} type="button">저장</Button> : group ? <Button className="text-xs text-slate-500" size="inline" variant="link" disabled={busy} onClick={() => void clearMargin(node.path)} type="button">지정 해제</Button> : null}
           </span>
         </div>
         {expanded ? node.children.map((child) => renderNode(child, depth + 1)) : null}
       </div>
     );
   };
-  const chip = (on: boolean) => `rounded-full px-3 py-1 text-xs font-bold ${on ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-700"}`;
   const sortedOptions = buildTree(allPaths);
   const flat = (nodes: TreeNode[]): string[] => nodes.flatMap((node) => [node.path, ...flat(node.children)]);
   const selectPaths = flat(sortedOptions);
 
   return (
-    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4" id="product-category-management">
+    <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-4" id="product-category-management">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-black">분류 정리 · 분류별 마진</h2>
@@ -244,8 +245,8 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
         <div className="flex flex-wrap items-center gap-2 bg-slate-50 px-2 py-1.5 text-xs text-slate-600">
           <strong className="text-slate-800">분류별 마진</strong>
           <label className="ml-auto flex items-center gap-1"><input checked={onlyUsed} onChange={(e) => setOnlyUsed(e.target.checked)} type="checkbox" />상품이 있는 분류만</label>
-          <button className="underline" onClick={() => setOpen(new Set(allPaths))} type="button">모두 펼치기</button>
-          <button className="underline" onClick={() => setOpen(new Set())} type="button">접기</button>
+          <Button size="inline" variant="link" onClick={() => setOpen(new Set(allPaths))} type="button">모두 펼치기</Button>
+          <Button size="inline" variant="link" onClick={() => setOpen(new Set())} type="button">접기</Button>
         </div>
         <div className="max-h-[420px] overflow-auto">
           {tree.length ? tree.map((node) => renderNode(node, 0)) : <p className="p-4 text-center text-sm text-slate-500">아직 분류된 상품이 없습니다. 아래에서 「MAJU 추천 채우기」로 시작하세요.</p>}
@@ -265,22 +266,22 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
           {editPreview ? <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950"><strong>{editFrom.replace(/ > /g, " › ")}</strong><span>아래 상품 {editAffected.length}개를</span><strong>{editTo.replace(/ > /g, " › ")}</strong><span>경로로 바꿉니다.</span><button className="maju-button-primary min-h-11" onClick={applyCategoryEdit} type="button">{editAffected.length}개 상품에 적용</button></div> : null}
         </details>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button className={chip(!filter)} onClick={() => setFilter("")} type="button">전체 {items.length}</button>
-          <button className={chip(filter === UNSORTED)} onClick={() => setFilter(filter === UNSORTED ? "" : UNSORTED)} type="button">미분류 {unsortedCount}</button>
-          {sortedOptions.map((node) => <button className={chip(filter === node.path)} key={node.path} onClick={() => setFilter(filter === node.path ? "" : node.path)} type="button">{node.name} {countUnder(node.path)}</button>)}
+          <Chip selected={!filter} onClick={() => setFilter("")} type="button">전체 {items.length}</Chip>
+          <Chip selected={filter === UNSORTED} onClick={() => setFilter(filter === UNSORTED ? "" : UNSORTED)} type="button">미분류 {unsortedCount}</Chip>
+          {sortedOptions.map((node) => <Chip selected={filter === node.path} key={node.path} onClick={() => setFilter(filter === node.path ? "" : node.path)} type="button">{node.name} {countUnder(node.path)}</Chip>)}
           {filter && filter !== UNSORTED && splitCategory(filter).length > 1 ? <span className="text-xs text-teal-800">· {filter}</span> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput aria-label="분류 정리 상품 검색" className="min-w-[200px] flex-1" onChange={setSearch} placeholder="상품명·규격·분류 검색" size="sm" value={search} />
-          <button className="h-9 rounded-md bg-amber-500 px-3 text-sm font-black text-white disabled:bg-slate-300" disabled={!suggestable.length} onClick={fillSuggestions} type="button">MAJU 추천 채우기 ({suggestable.length})</button>
-          <button className="h-9 rounded-md bg-teal-700 px-3 text-sm font-black text-white disabled:bg-slate-300" disabled={busy || !changed.length} onClick={() => void saveDraft()} type="button">확인하고 저장 ({changed.length})</button>
-          {changed.length ? <button className="h-9 px-2 text-sm text-slate-500 underline" onClick={() => setDraft({})} type="button">되돌리기</button> : null}
+          <Button size="sm" disabled={!suggestable.length} onClick={fillSuggestions} type="button">MAJU 추천 채우기 ({suggestable.length})</Button>
+          <Button className="font-black disabled:bg-slate-300" disabled={busy || !changed.length} onClick={() => void saveDraft()} type="button">확인하고 저장 ({changed.length})</Button>
+          {changed.length ? <Button className="h-9 text-sm text-slate-500" size="inline" variant="link" onClick={() => setDraft({})} type="button">되돌리기</Button> : null}
         </div>
         {picked.size ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-white">
             <strong>{picked.size}개 선택</strong> →
             <ProductCategoryPicker label="옮길 분류 검색 선택" onChange={setMoveTo} options={selectPaths} value={moveTo} />
-            <button className="min-h-11 rounded bg-teal-500 px-3 py-1 font-bold disabled:opacity-50" disabled={!moveTo.trim()} onClick={applyMove} type="button">옮기기</button>
+            <Button className="min-h-11" disabled={!moveTo.trim()} onClick={applyMove} size="sm" type="button">옮기기</Button>
             <button className="ml-auto text-white/80" onClick={() => setPicked(new Set())} type="button">선택 해제</button>
           </div>
         ) : null}
@@ -303,7 +304,7 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
                     <td className="block p-1 text-xs text-slate-600 sm:table-cell sm:p-2">{item.spec} {item.unit}</td>
                     <td className="block min-w-0 p-1 sm:table-cell sm:p-2">
                       <ProductCategoryPicker label={`${item.name} 분류 검색 선택`} onChange={(next) => setDraft((prev) => ({ ...prev, [item.id]: next }))} options={selectPaths} value={value} />
-                      {item.suggestion && item.suggestion !== value ? <button className="mt-1 text-left text-xs font-semibold text-amber-700 underline" onClick={() => setDraft((prev) => ({ ...prev, [item.id]: item.suggestion }))} type="button">추천: {item.suggestion.replace(/ > /g, " › ")} 적용</button> : null}
+                      {item.suggestion && item.suggestion !== value ? <Button className="mt-1 text-left text-xs text-amber-700" size="inline" variant="link" onClick={() => setDraft((prev) => ({ ...prev, [item.id]: item.suggestion }))} type="button">추천: {item.suggestion.replace(/ > /g, " › ")} 적용</Button> : null}
                     </td>
                   </tr>
                 );
@@ -313,9 +314,9 @@ export function ProductCategoryManager({ busy, companyId, send, state, task }: {
           </table>
         </div>
         <div className="flex items-center gap-2 text-xs">
-          <button className="rounded border px-2 py-1" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">이전</button>
+          <Button variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} type="button">이전</Button>
           <span>{page}/{pages} · {shown.length}개</span>
-          <button className="rounded border px-2 py-1" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} type="button">다음</button>
+          <Button variant="outline" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} type="button">다음</Button>
           <span className="ml-auto text-slate-500">노란 줄 = 아직 저장 안 한 변경</span>
         </div>
       </div>
@@ -347,7 +348,7 @@ export function ProductCategoryWorkspace({ companyId }: { readonly companyId: st
     setBusy(true);
     void send().catch((cause) => setError(cause instanceof Error ? cause.message : "분류 설정을 불러오지 못했습니다.")).finally(() => setBusy(false));
   }, [send]);
-  if (!state) return <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm" id="product-category-management">{error ? <p className="text-rose-700" role="alert">{error} <button className="underline" onClick={() => void send()} type="button">다시 시도</button></p> : "분류 설정을 불러오는 중…"}</section>;
+  if (!state) return <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm" id="product-category-management">{error ? <p className="text-rose-700" role="alert">{error} <Button size="inline" variant="link" onClick={() => void send()} type="button">다시 시도</Button></p> : "분류 설정을 불러오는 중…"}</section>;
   return <div className="space-y-2">{message ? <p className="rounded-lg bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-900" role="status">{message}</p> : null}{error ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800" role="alert">{error}</p> : null}<ProductCategoryManager busy={busy} companyId={companyId} send={send} state={state} task={task} /></div>;
 }
 

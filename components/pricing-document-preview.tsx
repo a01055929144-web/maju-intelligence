@@ -20,6 +20,8 @@ import { documentRequest } from "@/lib/pricing/document-client";
 import { PricingDocumentOrderQr, type DocumentOrderQr } from "./pricing-document-order-qr";
 import { Button } from "./ui/button";
 import { formatWon } from "@/domains/shared/money";
+import { publishedPriceDirections } from "@/domains/pricing/storefront-price-direction";
+import { PriceDirectionMark } from "./price-direction-mark";
 
 export function pricingPaperStyle(fontScale: number) {
   const tableScale = Math.min(fontScale, 1.15);
@@ -127,7 +129,7 @@ export function PageContent({
                 {promos.map((l, i) => (
                   <tr key={i}>
                     <td className="border-b border-amber-200 p-1 [overflow-wrap:anywhere]"><span className="mr-1 rounded bg-amber-200 px-1">{l.badge}</span>{l.displayName}<span data-document-spec className="block text-xs text-slate-600">{[l.spec, l.unit].filter(Boolean).join(" · ")}</span></td>
-                    <td data-document-price className="border-b border-amber-200 p-1 text-right font-bold">{price(l)}{display.showTaxType ? <span data-document-tax className="block text-xs font-normal">{l.taxType === "exempt" ? "면세" : "과세"}</span> : null}</td>
+                    <td data-document-price className="border-b border-amber-200 p-1 text-right font-bold">{price(l)}<PriceDirectionMark direction={l.salesPriceDirection} />{display.showTaxType ? <span data-document-tax className="block text-xs font-normal">{l.taxType === "exempt" ? "면세" : "과세"}</span> : null}</td>
                     <td className="border-b border-amber-200 p-1 text-xs">{l.endsOn ? `${l.endsOn}까지` : ""}{l.remaining !== null ? ` · 남은 ${l.remaining}` : ""}</td>
                   </tr>
                 ))}
@@ -139,7 +141,7 @@ export function PageContent({
                 <article key={i} className={`rounded bg-white p-2 ${flyer ? "pricing-flyer-promo border-2 border-amber-300 p-3" : ""}`}>
                   <p className={flyer ? "text-lg font-black leading-tight" : "font-bold"}><span className="mr-1 rounded bg-amber-200 px-1 text-xs">{l.badge}</span>{l.displayName}</p>
                   <p data-document-spec className="text-xs">{l.spec} {l.unit}</p>
-                  <p data-document-price className={flyer ? "mt-2 text-2xl font-black tabular-nums" : "font-bold"}>{price(l)}</p>
+                  <p data-document-price className={flyer ? "mt-2 text-2xl font-black tabular-nums" : "font-bold"}>{price(l)}<PriceDirectionMark direction={l.salesPriceDirection} /></p>
                   {display.showTaxType ? <p data-document-tax className="text-xs">{l.taxType === "exempt" ? "면세" : "과세"}</p> : null}
                   <p className="text-xs">{l.endsOn ? `${l.endsOn}까지` : ""}{l.remaining !== null ? ` · 남은 ${l.remaining}` : ""}</p>
                 </article>
@@ -157,7 +159,7 @@ export function PageContent({
               <p data-document-spec className="text-xs">
                 {l.spec} {l.unit}
               </p>
-              {l.price !== null && <p data-document-price className="font-bold">{price(l)}</p>}
+              {l.price !== null && <p data-document-price className="font-bold">{price(l)}<PriceDirectionMark direction={l.salesPriceDirection} /></p>}
               {display.showTaxType ? <p data-document-tax className="text-xs">{l.taxType === "exempt" ? "면세" : "과세"}</p> : null}
             </article>
           ))}
@@ -186,7 +188,7 @@ export function PageContent({
                       {l.spec || l.unit ? <span data-document-spec className="block truncate font-normal text-xs text-slate-600">{[l.spec, l.unit].filter(Boolean).join(" · ")}{l.badge && l.endsOn ? ` · ${l.endsOn}까지` : ""}</span> : l.badge && l.endsOn ? <span className="block truncate font-normal text-xs text-slate-600">{l.endsOn}까지</span> : null}
                       {!indexed && display.showTaxType ? <span data-document-tax className="block font-normal text-xs">{l.taxType === "exempt" ? "면세" : "과세"}</span> : null}
                     </td>
-                    <td data-document-price className="whitespace-nowrap border-b border-l px-1.5 py-1.5 text-right tabular-nums"><span data-document-price-value>{price(l)}</span></td>
+                    <td data-document-price className="whitespace-nowrap border-b border-l px-1.5 py-1.5 text-right tabular-nums"><span data-document-price-value>{price(l)}</span><PriceDirectionMark direction={l.salesPriceDirection} /></td>
                     {indexed ? <td className="border-b p-1.5 text-xs">{display.showTaxType ? <span data-document-tax>{l.taxType === "exempt" ? "면세" : "과세"}</span> : null}</td> : null}
                   </tr>
                 ))}
@@ -216,6 +218,7 @@ export function PageContent({
 
 export function PricingDocumentPreview({
   version,
+  previousVersion,
   refresh,
   fontScale = 1,
   autoPrint = false,
@@ -229,6 +232,7 @@ export function PricingDocumentPreview({
   onQrSaved,
 }: {
   version: DocumentVersion;
+  previousVersion?: DocumentVersion | null;
   refresh?: () => Promise<DocumentVersion>;
   /** 11/4: 글자 크기 100%·115%·130% */
   fontScale?: number;
@@ -281,7 +285,8 @@ export function PricingDocumentPreview({
     finally { setBusy(false); }
   }
   const papers = useRef<Array<HTMLDivElement | null>>([]);
-  const output = documentOutput(current, day),
+  const directions = publishedPriceDirections(current.content, previousVersion?.content ?? null);
+  const output = documentOutput(current, day, directions),
     pages = printPages(output, fontScale, Boolean(qr));
   const alive = useRef(false), autoPrinted = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);

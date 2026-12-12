@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { getCustomerOperationalName, getRequestAuthScope } from "@/lib/auth";
 import { StoreReviewError, confirmNewCustomer, linkExistingCustomer, reviewCandidates } from "../../../lib/pricing/store-customer-review";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -14,6 +15,7 @@ import { orderListExportEnabled } from "@/lib/order-list-export-feature";
 import { isMissingColumnError } from "@/lib/store/00-supabase-helpers";
 import { completeDeliveryErrorMessage, customerAddErrorMessage } from "@/lib/pricing/store-order-error-message";
 import { orderLineRequestsEnabled } from "@/lib/order-line-requests-feature";
+import { readOrderDeliveryStatuses } from "@/application/delivery/order-delivery-status-read";
 
 export const dynamic = "force-dynamic";
 
@@ -137,12 +139,16 @@ async function authorize(request: NextRequest, write: boolean, companyId?: strin
     return unavailable();
   const customer = auth.customerSession;
   // 조회: 대표·관리자·영업. 확인 처리: 대표·관리자. MAJU 관리자 미리보기는 보기만.
-  const canView = !customer || canManagePriceSheets(customer) || customer.workspaceRole === "sales";
-  if (!canView || (write && customer && !canManagePriceSheets(customer)))
+  // 권한 설정이 켜진 사람은 "주문관리 · 출고 준비" 권한이 조회·확인 기준. 꺼져 있으면 기존 규칙.
+  const permissionsOn = process.env.ROLE_PERMISSIONS_ENABLED === "true";
+  const canView = !customer || gateByPermission(customer, "orders_fulfillment", canManagePriceSheets(customer) || customer.workspaceRole === "sales", permissionsOn);
+  const canConfirm = !customer || (canManagePriceSheets(customer) && gateByPermission(customer, "orders_fulfillment", true, permissionsOn));
+  const canViewAmounts = !customer || gateByPermission(customer, "cost_prices", true, permissionsOn);
+  if (!canView || (write && !canConfirm))
     return NextResponse.json({ message: write ? "주문 확인 권한이 없습니다." : "주문을 볼 권한이 없습니다." }, { status: 403 });
   if (write && !customer)
     return NextResponse.json({ message: "고객사 계정으로 확인해 주세요." }, { status: 403 });
-  return { companyId: auth.companyId, customerSession: customer };
+  return { canViewAmounts, companyId: auth.companyId, customerSession: customer };
 }
 
 export async function GET(request: NextRequest) {
@@ -152,14 +158,17 @@ export async function GET(request: NextRequest) {
   const scope = auth.companyId;
   const company = encodeURIComponent(scope);
   const lineRequestsEnabled = orderLineRequestsEnabled(scope);
+  const orderId = params.has("orderId") ? (params.get("orderId") ?? "").toLowerCase() : null;
+  if (orderId !== null && (!UUID.test(orderId) || params.getAll("orderId").length !== 1))
+    return NextResponse.json({ message: "조회할 주문을 다시 선택해 주세요." }, { status: 400 });
   if (params.get("action") === "products") return searchProducts(scope, params.get("q") || "");
   const page = Math.max(1, Math.min(500, Number.parseInt(params.get("page") || "1", 10) || 1));
-  const status = params.get("status") || "all";
-  const storeQuery = (params.get("q") || "").trim();
-  const dateFilter = orderDateFilter(params);
+  const status = orderId ? "all" : params.get("status") || "all";
+  const storeQuery = orderId ? "" : (params.get("q") || "").trim();
+  const dateFilter = orderId ? "" : orderDateFilter(params);
   if (status !== "all" && !isStoreOrderStatus(status))
     return NextResponse.json({ message: "주문 상태를 다시 선택해 주세요." }, { status: 400 });
-  if (!dateFilter) return NextResponse.json({ message: "조회 기간을 다시 선택해 주세요." }, { status: 400 });
+  if (dateFilter === null) return NextResponse.json({ message: "조회 기간을 다시 선택해 주세요." }, { status: 400 });
   if (storeQuery && (storeQuery.length < 2 || storeQuery.length > 50 || /[%*,()]/.test(storeQuery)))
     return NextResponse.json({ message: "매장 이름을 두 글자 이상 입력해 주세요." }, { status: 400 });
   try {
@@ -172,13 +181,15 @@ export async function GET(request: NextRequest) {
       if (!matched.length) return NextResponse.json({ hasMore: false, items: [] }, { headers: { "Cache-Control": "no-store" } });
       customerFilter = `&customer_id=in.(${matched.map((row) => row.id).join(",")})`;
     }
-    const pageSize = orderListExportEnabled(scope) ? EXPORT_PAGE_SIZE : LEGACY_PAGE_SIZE;
-    const orderScope = `company_id=eq.${company}${dateFilter}${customerFilter}`;
+    const pageSize = orderId ? 1 : orderListExportEnabled(scope) ? EXPORT_PAGE_SIZE : LEGACY_PAGE_SIZE;
+    const orderScope = orderId ? `company_id=eq.${company}&id=eq.${orderId}` : `company_id=eq.${company}${dateFilter}${customerFilter}`;
     const [orders, statusRows] = await Promise.all([
       readOrders(`store_orders?${orderScope}${status === "all" ? "" : `&status=eq.${status}`}` +
-        `&order=submitted_at.desc,id.desc&limit=${pageSize + 1}&offset=${(page - 1) * pageSize}`, lineRequestsEnabled),
-      supabaseRequest<Array<{ status: string }>>(`store_orders?${orderScope}&select=status&limit=5000`),
+        `&order=submitted_at.desc,id.desc&limit=${orderId ? 1 : pageSize + 1}&offset=${orderId ? 0 : (page - 1) * pageSize}`, lineRequestsEnabled),
+      orderId ? Promise.resolve([]) : supabaseRequest<Array<{ status: string }>>(`store_orders?${orderScope}&select=status&limit=5000`),
     ]);
+    if (orderId && !orders.length)
+      return NextResponse.json({ message: "주문을 찾을 수 없습니다." }, { status: 404, headers: { "Cache-Control": "no-store" } });
     const items = orders.slice(0, pageSize);
     const customerIds = Array.from(new Set(items.map((order) => order.customer_id)));
     const memberIds = Array.from(new Set(items.map((order) => order.ordered_by_member_id).filter((id): id is string => Boolean(id))));
@@ -207,6 +218,11 @@ export async function GET(request: NextRequest) {
         return new Map([...members, ...more].map((member) => [member.id, `${member.app_users?.name?.trim().slice(0, 80) || "이름 미등록"} · ${MEMBER_ROLE[member.role] || "구성원"}`]));
       })
       : undefined;
+    const deliveryStatuses = isFeatureEnabled("CUSTOMER_ORDER_DELIVERY_STATUS", scope)
+      ? await readOrderDeliveryStatuses(scope, items.filter((order) => order.status === "delivered" && order.delivery_date).map((order) => ({
+          customerId: order.customer_id, deliveryDate: order.delivery_date!, id: order.id, revision: order.revision,
+        }))).catch(() => new Map())
+      : new Map();
     const needsReview = new Set(pending.map((row) => row.id));
     const passwordSet = new Map(profiles.map((row) => [row.id, Boolean(row.store_profiles?.access_password_updated_at)]));
     const customerById = new Map(customers.map((customer) => [customer.id, customer]));
@@ -240,25 +256,29 @@ export async function GET(request: NextRequest) {
           orderedBy: order.ordered_by_member_id ? memberLabel.get(order.ordered_by_member_id) ?? "작성자 확인 필요" : "기존 링크 주문",
           deliveryDate: order.delivery_date,
           status: order.status,
-          knownTotal: order.known_total,
-          hasMarketPrice: order.has_market_price,
+          ...(auth.canViewAmounts ? { knownTotal: order.known_total, hasMarketPrice: order.has_market_price } : {}),
           requestMemo: order.request_memo,
           submittedAt: order.submitted_at,
           updatedAt: order.updated_at,
           revision: order.revision,
-          supplyAmount: order.taxable_supply + order.exempt_supply,
-          taxAmount: order.tax_amount,
+          ...(deliveryStatuses.has(order.id) ? { deliveryStatus: deliveryStatuses.get(order.id) } : {}),
+          ...(auth.canViewAmounts ? { supplyAmount: order.taxable_supply + order.exempt_supply, taxAmount: order.tax_amount } : {}),
           ...(draftReceipt || erpEnabled ? {
              ...(draftReceipt ? { draftReceipt: true } : {}),
             orderDocument: document?.customer_id === order.customer_id
-              ? { status: "status" in document ? document.status : "confirmed", number: document.document_number }
+              ? {
+                  status: "status" in document ? document.status : "confirmed",
+                  number: document.document_number,
+                  ...("receipt" in document && document.receipt ? { receipt: document.receipt } : {}),
+                }
               : { status: "unlinked" },
           } : {}),
           ...(extras ? { needsReconfirm: extras.reconfirm.has(order.id), lineActivity: extras.lineActivity.get(order.id) ?? [], history: extras.history.get(order.id) ?? [] } : {}),
           lines: order.store_order_lines.map((line) => ({
             id: line.id, memo: line.line_memo ?? "", ...(lineRequestsEnabled ? { memoKind: line.memo_kind ?? null, memoTags: line.memo_tags ?? [] } : {}), name: line.product_name, spec: line.specification, unit: line.sales_unit,
-            quantity: line.quantity, unitPrice: line.unit_price, supply: line.supply_amount,
-            tax: line.tax_amount, total: line.total_amount, marketPrice: line.is_market_price,
+            quantity: line.quantity,
+            ...(auth.canViewAmounts ? { unitPrice: line.unit_price, supply: line.supply_amount,
+              tax: line.tax_amount, total: line.total_amount, marketPrice: line.is_market_price } : {}),
             promotion: Boolean(line.promotion_id),
           })),
         };

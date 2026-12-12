@@ -12,24 +12,38 @@ import { PurchaseHistoryPanel } from "@/components/purchase-history-panel";
 import type { PurchaseHistoryItem } from "@/domains/pricing/purchase-receipt";
 import { PurchaseSheetMapper } from "@/components/purchase-sheet-mapper";
 import { aliasKey, findDuplicateSuspects, matchByAlias, matchCostImportRow, mergePurchaseLinesForCatalog, supplierLinkTargets, type CostImportRow, type CostProduct, type PurchaseCostCandidate } from "@/domains/pricing/purchase-cost";
-import { buildPurchaseSheet, catalogTaxEvidence, COMMON_UNITS, costExcludingVat, parsePurchaseLines, suggestPurchaseMapping, type PurchaseImportLine, type PurchasePriceConflict, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
+import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, COMMON_UNITS, costExcludingVat, parsePurchaseLines, purchaseCatalogMappingKey, suggestPurchaseMapping, type PurchaseImportLine, type PurchasePriceConflict, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
 import { buildCatalogPreview, type CatalogMapping } from "@/domains/product/catalog-import";
 import { MAX_PURCHASE_DATE_BODY_BYTES, buildPurchaseDateRows, holdFuturePrices, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
 import { dateRequestDigest, pendingDateRequest, rememberDateRequest, forgetDateRequest } from "@/lib/pricing/purchase-cost-date-client";
 import type { PurchaseDateBatch } from "@/lib/pricing/purchase-cost-date";
 import { customerErpCode } from "@/domains/product/customer-erp-code";
-import type { PriceState } from "@/domains/pricing/price-rules";
+import type { PriceItem, PriceState } from "@/domains/pricing/price-rules";
 import type { DocumentDraft } from "@/domains/pricing/document";
 import { documentRequest } from "@/lib/pricing/document-client";
 import { flagSummaryLines, matchesExcludedCode, type ExcludedCode } from "../domains/pricing/purchase-excluded-codes";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import { currentPurchaseDelta, purchaseCandidateCounts, sameUnitPurchaseGroups } from "@/domains/pricing/purchase-screen-summary";
 import { autoSelectCurrentPurchaseIds } from "@/domains/pricing/purchase-upload-selection";
+import { keepValidConflictChoices } from "@/application/pricing/purchase-import-selection";
+import { BlockingReasons } from "@/components/purchase-import/blocking-reasons";
+import { alignBlockers, saveBlockers, type BlockerTarget } from "@/application/pricing/purchase-import-blockers";
+import { holdZeroPriceRows } from "@/application/pricing/purchase-zero-hold";
+import { countAffectedDocuments, countSalePriceChanges } from "@/application/pricing/purchase-save-impact";
+import { fetchAllPriceItems } from "@/lib/pricing/fetch-all-price-items";
+import { buildPurchaseTemplateCsv } from "@/application/pricing/purchase-template";
+import { preparePurchaseImport, matchPurchaseImportLines } from "@/application/pricing/import-purchase-file";
+import { buildChecklist } from "@/application/pricing/purchase-import-checklist";
+import { ChecklistPanel, CheckRows, type CheckRow } from "@/components/purchase-import/checklist/checklist-panel";
+import { PurchaseMobileHome } from "@/components/purchase-import/checklist/mobile-home";
+import { ResultStep, SaveSummaryStep, StepHeader } from "@/components/purchase-import/checklist/steps";
+import type { SummaryCard } from "@/components/purchase-import/checklist/summary-cards";
+import { recoveryCsv, type PurchaseImportRecoveryRow } from "@/domains/pricing/purchase-import-recovery";
 
 // 11/4: 단가 원값(rawCost)과 부가세 포함 여부를 같이 들고, 저장 매입가(cost)는 항상 부가세 별도 기준입니다.
 // rawName·fileSpec·fileUnit 은 엑셀 원문 그대로(원문 연결용), name·spec·unit 은 고친 값(상품관리에 저장).
 type DatedProduct = CostProduct & { priceDate?: string };
-type NewRow = CostImportRow & { purchaseDate?: string; rowId: string; quantity?: number; rawCost?: number; taxType?: "taxable" | "exempt"; vatIncluded?: boolean; rawName: string; fileSpec: string; fileUnit: string; notDuplicate?: boolean };
+type NewRow = CostImportRow & { purchaseDate?: string; rowId: string; quantity?: number; rawCost?: number; taxType?: "taxable" | "exempt"; vatIncluded?: boolean; rawName: string; fileSpec: string; fileUnit: string; catalogUnitEdit?: string; notDuplicate?: boolean };
 /** 신규 상품은 단위와 과세 구분을 확정해야 합니다. 규격은 비워도 됩니다. */
 const missingFields = (row: NewRow) => [!row.unit.trim() ? "단위" : "", !row.name.trim() ? "품목" : "", !row.taxType ? "과세 구분" : ""].filter(Boolean);
 type LinkInput = { productId: string; rawName: string; spec: string; unit: string; cost: number; supplierName: string };
@@ -51,14 +65,23 @@ const undatedColumns: CommonTableColumn<UndatedTarget>[] = [
   { key: "date", label: "선택 날짜", value: row => row.date }
 ];
 
-export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
+export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { companyId: string; checklistV2?: boolean }) {
+  // R33 PU-7: 스위치가 켜진 회사만 쓰는 확인 → 요약 → 결과 단계의 상태
+  const [v2Step, setV2Step] = useState<"checklist" | "summary">("checklist");
+  const [v2Conflicts, setV2Conflicts] = useState<PurchasePriceConflict[]>([]);
+  const [v2Skipped, setV2Skipped] = useState<PurchaseImportLine[]>([]);
+  const [v2Confirmed, setV2Confirmed] = useState(0);
+  const [v2Result, setV2Result] = useState<{ cards: SummaryCard[]; documents: number; held: number; newProducts: number } | null>(null);
+  const pendingResult = useRef<typeof v2Result>(null);
   const [products, setProducts] = useState<DatedProduct[]>([]);
   const [pricing, setPricing] = useState<PriceState | null>(null);
   const [documents, setDocuments] = useState<DocumentDraft[]>([]);
   const [documentError, setDocumentError] = useState("");
+  const [documentsReady, setDocumentsReady] = useState(false);
   const [candidates, setCandidates] = useState<Record<string, Candidate>>({});
   const [selected, setSelected] = useState<string[]>([]);
   const [unmatched, setUnmatched] = useState<NewRow[]>([]);
+  const [deferredReturnRows, setDeferredReturnRows] = useState<number[]>([]);
   const [sheet, setSheet] = useState<PurchaseSheet | null>(null);
   const [mapping, setMapping] = useState<PurchaseImportMapping>({});
   const [vatMode, setVatMode] = useState<VatMode>("auto");
@@ -69,6 +92,8 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const [heldCount, setHeldCount] = useState(0);
   const [historyOnlyDefaultEnabled, setHistoryOnlyDefaultEnabled] = useState(false);
   const [updateCurrentPrices, setUpdateCurrentPrices] = useState(false);
+  // readFile은 파일을 읽는 동안(await) 옛 값을 붙들 수 있어, 저장 방식 기본값은 ref로 읽습니다.
+  const historyOnlyDefaultRef = useRef(false);
   const [saveResult, setSaveResult] = useState<PurchaseSaveResult | null>(null);
   const [alignResult, setAlignResult] = useState<AlignResult | null>(null);
   const alignCardRef = useRef<HTMLDivElement>(null);
@@ -108,8 +133,16 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const [historyError, setHistoryError] = useState("");
   const [receiptDate, setReceiptDate] = useState(() => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }));
   const [fileName, setFileName] = useState("");
+  const [sourceSheetName, setSourceSheetName] = useState("");
+  const [sourceHeaders, setSourceHeaders] = useState<string[]>([]);
+  const [sourceDigest, setSourceDigest] = useState("");
+  const [recoveryEnabled, setRecoveryEnabled] = useState(false);
+  const [pendingRecoveryRows, setPendingRecoveryRows] = useState<PurchaseImportRecoveryRow[]>([]);
+  const [uploadedRecoveryIds, setUploadedRecoveryIds] = useState<string[]>([]);
+  const [recoveryIdByRow, setRecoveryIdByRow] = useState<Record<number, string>>({});
   const [newSupplier, setNewSupplier] = useState("");
   const [tab, setTab] = useState("전체");
+  const [unmatchedFocus, setUnmatchedFocus] = useState<{ rowNumber: number } | null>(null);
   const [supplier, setSupplier] = useState("");
   const [supplierSearch, setSupplierSearch] = useState("");
   const [method, setMethod] = useState("");
@@ -172,10 +205,19 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       }
       if (all.some(document => !document.recalculation)) throw new Error("문서 가격 상태를 확인하지 못했습니다.");
       setDocuments(all);
+      setDocumentsReady(true);
     } catch { setDocuments([]); setDocumentError("문서 영향을 조회하지 못했습니다. 다시 불러와 주세요."); }
     return fresh;
   }, [companyId]);
   useEffect(() => { void load().catch((cause) => setError(cause instanceof Error ? cause.message : "매입가를 불러오지 못했습니다.")); }, [load]);
+  const loadRecoveryRows = useCallback(async () => {
+    const response = await fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId, recovery: "pending" })}`, { cache: "no-store" });
+    if (!response.ok) { setRecoveryEnabled(false); return; }
+    const payload = await response.json() as { enabled?: boolean; rows?: PurchaseImportRecoveryRow[] };
+    setRecoveryEnabled(payload.enabled === true);
+    setPendingRecoveryRows(Array.isArray(payload.rows) ? payload.rows : []);
+  }, [companyId]);
+  useEffect(() => { void loadRecoveryRows(); }, [loadRecoveryRows]);
   async function reloadCatalog() {
     setError("");
     try { await load(); }
@@ -277,32 +319,26 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const importPreview = useMemo(() => {
     if (!sheet) return null;
     try {
-      const parsed = parsePurchaseLines(sheet, mapping, vatMode);
-      if (!parsed.lines.length && !parsed.dateIssues.length) throw new Error("적용할 품목·단가가 없습니다. 파일과 필수 열을 확인해 주세요.");
-      const dateIssues = parsed.dateIssues;
-      if (dateIssues.length) throw new Error(`구매일을 읽지 못한 원본 ${dateIssues.join(", ")}행을 수정해 주세요. 날짜 오류 행을 생략하고 저장하지 않습니다.`);
-      const hasDates = mapping.purchaseDate !== undefined;
-      const savedOut = (line: PurchaseImportLine) => matchesExcludedCode(line, savedExcluded);
-      const kept = parsed.lines.filter(line => !skipRows.has(line.rowNumber) && !savedOut(line));
-      const all = parsed.lines.map(line => ({ ...line, purchaseDate: hasDates ? line.purchaseDate : receiptDate }));
-      const savedSkipped = parsed.lines.filter(savedOut).length;
-      // 모두 제외했으면 적용은 막고(error) 표(all)는 남겨 체크를 다시 풀 수 있게 한다.
-      if (!kept.length) return { lines: [], merged: [], conflicts: [], skipped: [], hasDates, all, savedSkipped, error: "모든 줄이 제외되었습니다. 제외를 풀거나 다른 파일을 올려 주세요." };
-      const lines: PurchaseImportLine[] = kept.map((line: PurchaseImportLine) => {
-        const date = hasDates ? line.purchaseDate : receiptDate;
-        if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00Z"))) {
-          throw new Error(`${line.rowNumber}행의 적용일을 확인해 주세요. 구매일 열이 있으면 빈 날짜를 업로드 적용일로 대신하지 않습니다.`);
-        }
-        return { ...line, purchaseDate: date };
-      });
-      const merged = mergePurchaseLinesForCatalog(lines, products);
-      return { lines, merged: merged.merged, conflicts: merged.conflicts,
-        skipped: parsed.skipped, hasDates, all, savedSkipped, error: "" };
+      return preparePurchaseImport({ sheet, mapping, vatMode, receiptDate, products, skipRows, excludedCodes: savedExcluded });
     } catch (cause) {
       return { lines: [], merged: [], conflicts: [], skipped: [], hasDates: false, all: [] as PurchaseImportLine[], savedSkipped: 0, error: cause instanceof Error ? cause.message : "파일과 열 연결을 확인해 주세요." };
     }
   }, [sheet, mapping, vatMode, receiptDate, products, skipRows, savedExcluded]);
+  const [droppedChoices, setDroppedChoices] = useState(0);
+  useEffect(() => {
+    if (!importPreview) return;
+    const kept = keepValidConflictChoices(conflictChoices, importPreview.conflicts);
+    const dropped = Object.keys(conflictChoices).length - Object.keys(kept).length;
+    if (!dropped) return;
+    setConflictChoices(kept); setDroppedChoices(count => count + dropped);
+  }, [importPreview, conflictChoices]);
   const unresolvedConflicts = importPreview?.conflicts.filter(group => !conflictChoices[group.key]).length || 0;
+  // 다시 다 고르면(정리 필요가 1개 이상 → 0개) 안내를 지웁니다.
+  const previousUnresolved = useRef(0);
+  useEffect(() => {
+    if (previousUnresolved.current && !unresolvedConflicts) setDroppedChoices(0);
+    previousUnresolved.current = unresolvedConflicts;
+  }, [unresolvedConflicts]);
   const reviewDates = Array.from(importedLines.reduce((dates, line) => {
     const date = line.purchaseDate || receiptDate;
     dates.set(date, (dates.get(date) || 0) + 1);
@@ -331,7 +367,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       if (response.status === 404) return;
       const status = await response.json();
       if (!response.ok) throw new Error(status.message || "날짜별 저장 상태를 확인하지 못했습니다.");
-      if (active) { const historyOnlyOptionEnabled = status.historyOnlyDefaultEnabled === true; setPurchaseDateEnabled(status.enabled === true); setHistoryOnlyDefaultEnabled(historyOnlyOptionEnabled); setUpdateCurrentPrices(historyOnlyOptionEnabled); setDateBatch(status.latestBatch || null); setDateUndatedPrices(Object.fromEntries((status.undatedPrices || []).map((item: { productId: string; cost: number }) => [item.productId, item.cost]))); }
+      if (active) { const historyOnlyOptionEnabled = status.historyOnlyDefaultEnabled === true; setPurchaseDateEnabled(status.enabled === true); setHistoryOnlyDefaultEnabled(historyOnlyOptionEnabled); historyOnlyDefaultRef.current = historyOnlyOptionEnabled; setUpdateCurrentPrices(historyOnlyOptionEnabled); setDateBatch(status.latestBatch || null); setDateUndatedPrices(Object.fromEntries((status.undatedPrices || []).map((item: { productId: string; cost: number }) => [item.productId, item.cost]))); }
       const pending = pendingDateRequest(companyId);
       if (pending) {
         const checked = await fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId, batchId: pending.id })}`, { cache: "no-store" });
@@ -353,11 +389,11 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const unitConversionHolds = useMemo(() => {
     const salesUnits = new Map(unique.map(product => [product.id, product.unit]));
     return importedLines.filter(line => {
-      if (!updateCurrentPrices || !line.productId || !selected.includes(line.productId) || !dateSelectedRows.includes(line.rowNumber)) return false;
+      if ((!updateCurrentPrices && !checklistV2) || !line.productId || !selected.includes(line.productId) || !dateSelectedRows.includes(line.rowNumber)) return false;
       const purchaseUnit = line.unit.trim().toLocaleLowerCase("ko"), salesUnit = (salesUnits.get(line.productId) || "").trim().toLocaleLowerCase("ko");
       return !purchaseUnit || !salesUnit || purchaseUnit !== salesUnit;
     }).map(line => ({ rowNumber: line.rowNumber, productId: line.productId!, name: line.rawName, purchaseUnit: line.unit || "미기재", salesUnit: salesUnits.get(line.productId!) || "미지정" }));
-  }, [dateSelectedRows, importedLines, selected, unique, updateCurrentPrices]);
+  }, [checklistV2, dateSelectedRows, importedLines, selected, unique, updateCurrentPrices]);
   const matchingUnitGroups = useMemo(() => {
     const salesUnits = new Map(unique.map(product => [product.id, product.unit.trim().toLocaleLowerCase("ko")]));
     return sameUnitPurchaseGroups(importedLines, salesUnits);
@@ -375,9 +411,30 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const futurePriceHoldProducts = new Set(futurePriceHoldRows.map(line => line.productId || JSON.stringify([line.code, line.rawName, line.spec, line.unit, line.supplier])));
   const futurePriceHoldCatalogIds = new Set(futurePriceHoldRows.flatMap(line => line.productId ? [line.productId] : []));
   const priceJumpHeldProducts = new Set(importedLines.filter(line => priceJumpHeldRows.includes(line.rowNumber)).flatMap(line => line.productId ? [line.productId] : []));
-  const effectivePriceChangeCount = selected.filter(id => !futurePriceHoldCatalogIds.has(id) && !priceJumpHeldProducts.has(id) && candidates[id]
-    && candidates[id].cost !== unique.find(product => product.id === id)?.cost && !historicalPrice(id)).length;
+  const changingProductIds = selected.filter(id => !futurePriceHoldCatalogIds.has(id) && !priceJumpHeldProducts.has(id) && candidates[id]
+    && candidates[id].cost !== unique.find(product => product.id === id)?.cost && !historicalPrice(id));
+  const effectivePriceChangeCount = changingProductIds.length;
+  // 저장 요약을 열 때만 전체 상품을 읽습니다. 아무것도 바꾸지 않습니다.
+  const [impactItems, setImpactItems] = useState<PriceItem[] | "failed" | null>(null);
+  useEffect(() => {
+    if (!saveReview) return;
+    let active = true;
+    setImpactItems(null);
+    fetchAllPriceItems(companyId).then(items => { if (active) setImpactItems(items); }).catch(() => { if (active) setImpactItems("failed"); });
+    return () => { active = false; };
+  }, [saveReview, companyId]);
   const zeroSelectedRows = importedLines.filter(line => dateSelectedRows.includes(line.rowNumber) && line.cost <= 0);
+  // 0원은 누르지 않아도 기본 보류(원본 이력은 저장). 다른 자동 보류와 같은 규칙입니다.
+  const [zeroHeldCount, setZeroHeldCount] = useState(0);
+  useEffect(() => {
+    if (!zeroSelectedRows.length) return;
+    const result = holdZeroPriceRows(importedLines, dateSelectedRows);
+    setZeroHeldCount(result.zeroCount);
+    setDateSelectedRows(result.selectedRows);
+    setDateHeldRows(current => Array.from(new Set([...current, ...result.heldRows])));
+    setSelected(current => current.filter(id => result.productIds.has(id)));
+  }, [zeroSelectedRows.length, importedLines, dateSelectedRows]);
+  useEffect(() => { if (!importedLines.length) setZeroHeldCount(0); }, [importedLines.length]);
   const invalidSelectedPrices = selected.filter(id => candidates[id] && candidates[id].cost <= 0);
   const undatedTargets = useMemo(() => {
     const latest = new Map<string, string>();
@@ -434,12 +491,22 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       const nextSheet = buildPurchaseSheet(matrix);
       if (!nextSheet.rows.length) throw new Error("파일에 품목이 없습니다.");
       setSheet(nextSheet);
+      setDeferredReturnRows([]);
       setImportUnitPick([]);
       setImportBulkUnit("");
       setUnitRelinkBlockedRows([]);
-      setConflictChoices({}); setUpdateCurrentPrices(historyOnlyDefaultEnabled); setExcludedImportRows(0); setSaveReview(false);
+      setConflictChoices({}); setDroppedChoices(0); setUpdateCurrentPrices(historyOnlyDefaultRef.current); setExcludedImportRows(0); setSaveReview(false);
       setMapping(suggestPurchaseMapping(nextSheet));
       setFileName(file.name);
+      setSourceSheetName(workbook.SheetNames[0] || "");
+      setSourceHeaders(nextSheet.columns.map(column => column.header));
+      const digest = await crypto.subtle.digest("SHA-256", buffer);
+      setSourceDigest(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""));
+      const recoveryColumn = nextSheet.columns.find(column => column.header === "MAJU 복구 ID")?.index;
+      const recoveryRows = recoveryColumn === undefined ? [] : nextSheet.rows.map(row => ({ row: row.rowNumber,
+        id: String(row.cells[recoveryColumn] || "").trim() })).filter(item => /^[0-9a-f-]{36}$/i.test(item.id));
+      setUploadedRecoveryIds(recoveryRows.map(item => item.id));
+      setRecoveryIdByRow(Object.fromEntries(recoveryRows.map(item => [item.row, item.id])));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "엑셀을 읽지 못했습니다."); }
   }
 
@@ -479,9 +546,9 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         if (!response.ok) {
           if (result?.retryable) {
             await load({ documents: false }).catch(() => undefined);
-            throw new Error(`${result.message || "매입처 연결을 끝내지 못했습니다."} 파일은 그대로입니다. ② 열 정렬을 다시 누르면 남은 연결부터 재시도합니다.`);
+            throw new Error(`${result.message || "매입처 연결을 끝내지 못했습니다."} 파일은 그대로입니다. ② 열 확인하고 상품 연결을 다시 누르면 남은 연결부터 재시도합니다.`);
           }
-          throw new Error(result?.message || "매입처 연결에 실패했습니다. 잠시 후 다시 열 정렬을 눌러 주세요.");
+          throw new Error(result?.message || "매입처 연결에 실패했습니다. 잠시 후 다시 열 확인하고 상품 연결을 눌러 주세요.");
         }
         linked += Number(result?.linked || 0);
         setMessage(`매입처 연결 ${Math.min(offset + Number(result?.attempted || 200), targets.length)}/${targets.length}개 처리 중…`);
@@ -505,19 +572,21 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       const { lines, skipped } = importPreview;
       const reconciled = mergePurchaseLinesForCatalog(lines, catalogProducts);
       const unresolved = reconciled.conflicts.filter(group => !conflictChoices[group.key]).length;
-      if ((!historyOnlyDefaultEnabled || updateCurrentPrices) && unresolved) {
+      if (!checklistV2 && (!historyOnlyDefaultEnabled || updateCurrentPrices) && unresolved) {
         setMessage(`${notePrefix}연결 후 같은 상품·적용일의 상이 단가 ${reconciled.conflicts.length}그룹을 확인했습니다. 현재 가격을 바꿀 행을 선택하거나 보류해 주세요.`);
         return;
       }
       void saveRememberedCodes();
-      const matchedRows = new Map(lines.map(line => [line.rowNumber,
-        matchByAlias(aliasKey(line.rawName, line.spec, line.unit), line.supplier, catalogProducts) || matchCostImportRow(line, catalogProducts)]));
+      const matchedRows = matchPurchaseImportLines(lines, catalogProducts);
       const productByLine = new Map<string, string>();
       for (const line of lines) {
         const matched = matchedRows.get(line.rowNumber);
         if (matched && (!line.supplier || matched.supplierProductId)) productByLine.set(`${line.lineKey}|${line.code}|${line.supplier}`, matched.id);
       }
-      if (historyOnlyDefaultEnabled && !updateCurrentPrices) {
+      // V2: 아직 고르지 않은 가격 2개는 일단 보류로 계산하고, 확인 목록에서 고르면 chooseConflict가 바꿉니다.
+      const choices = checklistV2 ? Object.fromEntries(reconciled.conflicts.map(group => [group.key, conflictChoices[group.key] || "hold"])) : conflictChoices;
+      setV2Step("checklist"); setV2Result(null); setV2Confirmed(0); setV2Conflicts(reconciled.conflicts); setV2Skipped(importPreview.all.filter(line => skipRows.has(line.rowNumber)));
+      if (!checklistV2 && historyOnlyDefaultEnabled && !updateCurrentPrices) {
         const matchedLines = lines.flatMap(line => {
           const productId = productByLine.get(`${line.lineKey}|${line.code}|${line.supplier}`);
           return productId ? [{ ...line, productId, supplierProductId: matchedRows.get(line.rowNumber)?.supplierProductId }] : [];
@@ -533,12 +602,12 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         setMessage(`${notePrefix}과거 매입 이력 ${matchedLines.length}행 · 현재 가격 변경 0품목 · 연결되지 않은 ${lines.length - matchedLines.length}행 제외. 같은 품목·날짜의 서로 다른 단가도 원문 이력으로 모두 보존합니다.`);
         return;
       }
-      const held = reconciled.conflicts.filter(group => conflictChoices[group.key] === "hold");
+      const held = reconciled.conflicts.filter(group => choices[group.key] === "hold");
       const merged = [...reconciled.merged, ...reconciled.conflicts.flatMap(group =>
-        group.candidates.filter(line => String(line.rowNumber) === conflictChoices[group.key]))]
+        group.candidates.filter(line => String(line.rowNumber) === choices[group.key]))]
         .sort((a, b) => (b.purchaseDate || "").localeCompare(a.purchaseDate || ""));
       setDateSelectedRows(merged.map(line => line.rowNumber)); setDateHeldRows(held.map(group => group.candidates[0].rowNumber)); setDatePartial(""); setDateMappedIds([]); setDateCreatedCount(0); setReplaceUndatedCurrent(false);
-      setHeldCount(held.length); setFileHasDates(importPreview.hasDates); setFileHadConflicts(importPreview.conflicts.length > 0); setSaveReview(false);
+      setHeldCount(held.length); setFileHasDates(importPreview.hasDates); setFileHadConflicts(importPreview.conflicts.length > 0); setSaveReview(false); setZeroHeldCount(0);
       setExcludedImportRows(0);
       const target = (line: PurchaseImportLine) => matchedRows.get(line.rowNumber)?.id || `${line.code || line.lineKey}|${line.supplier}`;
       const latest = new Map<string, string>();
@@ -575,7 +644,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
           next[matched.id] = { purchaseDate: date, cost: line.cost, method: "엑셀", quantity: line.quantity, rawCost: line.rawCost, source: fileName, supplierProductId: matched.supplierProductId, taxType: line.taxType, vatIncluded: line.vatIncluded, ...(fileNote ? { fileNote } : {}) };
           if (purchasePriceJump(current?.cost || 0, line.cost)) priceJumps.push(line.rowNumber);
         }
-        else missing.push({ ...row, purchaseDate: date, rowId: String(line.rowNumber), fileSpec: line.spec, fileUnit: line.unit, quantity: line.quantity, rawCost: line.rawCost, rawName: line.rawName, taxType: line.taxType, vatIncluded: line.vatIncluded });
+        else missing.push({ ...row, purchaseDate: date, rowId: String(line.rowNumber), fileSpec: line.spec, fileUnit: line.sourceUnit ?? line.unit, quantity: line.quantity, rawCost: line.rawCost, rawName: line.rawName, taxType: line.taxType, vatIncluded: line.vatIncluded });
       }
       const touched = new Set(Array.from(matchedRows.values()).flatMap(product => product ? [product.id] : []));
       setCandidates(current => ({ ...Object.fromEntries(Object.entries(current).filter(([id]) => !touched.has(id))), ...next }));
@@ -583,10 +652,12 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       setSelected(current => Array.from(new Set([...current.filter(id => !touched.has(id)),
         ...autoSelectCurrentPurchaseIds(next, new Map(catalogUnique.map(product => [product.id, product.cost])))])));
       setUnmatched(missing);
+      setDeferredReturnRows([]);
       setRowPick([]);
       setImportedLines(lines.map((line) => ({ ...line, productId: productByLine.get(`${line.lineKey}|${line.code}|${line.supplier}`), supplierProductId: matchedRows.get(line.rowNumber)?.supplierProductId })));
       setSheet(null);
-      if (missing.some((row) => missingFields(row).length)) openFilter("unit", missing);
+      if (checklistV2) { setNewFilter("all"); setFilterIds(null); }
+      else if (missing.some((row) => missingFields(row).length)) openFilter("unit", missing);
       else if (missing.some((row) => findDuplicateSuspects(row, catalogUnique, 1).length)) openFilter("suspect", missing);
       else if (!Object.keys(next).length && missing.length) setTab("신규");
       setAlignResult(alignResultCard({ historyRows: lines.length, priceProducts: Object.keys(next).length, supplierLinks: linkedSuppliers, newProducts: missing.length, suspects: missing.filter((row) => findDuplicateSuspects(row, catalogUnique, 1).length).length, excludedRows: skipped.length }));
@@ -598,35 +669,46 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   }
 
   /** 새 상품을 상품관리(전체 상품)에 등록합니다. 매입처가 없으면 입력값 → 없으면 '기본 매입처'. */
-  async function createNewProducts(rows: NewRow[], onMapped?: (key: string, productId: string, supplierProductId: string) => void) {
+  async function createNewProducts(
+    rows: (NewRow & { sourceRowNumbers?: number[]; transactionUnit?: string })[],
+    onMapped?: (rowNumbers: readonly number[], productId: string, supplierProductId: string) => void,
+  ) {
     let createdCount = 0, categorySuggestedCount = 0;
-    const groups = new Map<string, NewRow[]>();
+    const groups = new Map<string, typeof rows>();
     for (const row of rows) {
       const name = row.supplier || newSupplier.trim() || "기본 매입처";
       const list = groups.get(name) || [];
       list.push(row); groups.set(name, list);
     }
-    const catalogMapping: CatalogMapping = { productName: "상품명", spec: "규격", unit: "단위", cost: "매입가", productCode: "기본코드", quantity: "수량", supplyAmount: "공급가액", vat: "부가세" };
+    const catalogMapping: CatalogMapping = { productName: "상품명", spec: "규격", unit: "단위", cost: "매입가", productCode: "기본코드", date: "일자", quantity: "수량", supplyAmount: "공급가액", vat: "부가세" };
     for (const [supplierName, items] of Array.from(groups.entries())) {
       // Registration may reuse an explicit, unambiguous unit for the same ERP identity.
-      // Original receipt units and callback keys stay untouched, including blank cells.
-      const sourceUnits = new Map<string, Set<string>>();
-      const identity = (row: NewRow) => JSON.stringify([row.code || row.rawName || row.name, row.fileSpec ?? row.spec]);
-      if (onMapped) for (const row of items) {
-        const unit = (row.fileUnit || row.unit || "").trim();
-        if (!unit) continue;
-        const values = sourceUnits.get(identity(row)) || new Set<string>();
-        values.add(unit); sourceUnits.set(identity(row), values);
-      }
-      const raw = items.map((row) => {
-        const known = sourceUnits.get(identity(row));
-        const unit = row.rawName ? row.fileUnit : row.unit;
+      // Registration units are independent of the original and corrected receipt units.
+      const registrationUnits = onMapped ? catalogRegistrationUnits(items.map((item) => ({
+          code: item.code,
+          correctedUnit: item.transactionUnit ?? item.unit,
+          originalUnit: item.fileUnit,
+          rawName: item.rawName,
+          spec: item.fileSpec,
+        }))) : [];
+      const raw = items.map((row, index) => {
+        const unit = row.catalogUnitEdit?.trim() || (registrationUnits[index] ?? row.unit);
         const tax = catalogTaxEvidence(row.taxType!);
-        return { 상품명: row.rawName || row.name, 규격: row.rawName ? row.fileSpec : row.spec,
-          단위: unit || (known?.size === 1 ? Array.from(known)[0] : ""), 매입가: row.cost, 기본코드: row.code, 수량: row.quantity ?? "",
+        return { 상품명: row.name, 규격: row.spec,
+          단위: unit, 매입가: row.cost, 기본코드: row.code, 일자: row.purchaseDate, 수량: row.quantity ?? "",
           공급가액: tax.supplyAmount, 부가세: tax.vat };
       });
       const preview = buildCatalogPreview(raw, catalogMapping, supplierName);
+      if (!preview.products.length) throw new Error("반품 행만으로 새 상품을 만들지 않습니다. 기존 상품에 연결하거나 정상 매입 행을 함께 확인해 주세요.");
+      const rowsByFingerprint = new Map<string, number[]>();
+      if (onMapped) items.forEach((row, index) => {
+        // Identify linked return rows too. The actual registration preview still excludes returns.
+        const [product] = buildCatalogPreview([{ ...raw[index], 수량: Math.abs(Number(raw[index].수량)) || 1 }], catalogMapping, supplierName).products;
+        if (!product || !row.sourceRowNumbers) return;
+        const rows = rowsByFingerprint.get(product.sourceFingerprint) ?? [];
+        rows.push(...row.sourceRowNumbers);
+        rowsByFingerprint.set(product.sourceFingerprint, rows);
+      });
       const response = await fetch("/api/product-catalog/imports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "save-import", companyId, fileName: fileName || "매입가 반영", supplierName, mapping: catalogMapping, products: preview.products, excludedCount: preview.excludedCount, warnings: preview.warnings }) });
       const saved = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(saved.message || "새 상품 등록에 실패했습니다.");
@@ -635,12 +717,13 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       const sourceIds = new Map<string, string>((saved.supplierProductMappings || []).map((item: { sourceFingerprint: string; supplierProductId: string }) => [item.sourceFingerprint, item.supplierProductId]));
       const published = new Set<string>();
       const publishMappings = () => {
-        items.forEach((row, index) => {
-          const fingerprint = buildCatalogPreview([raw[index]], catalogMapping, supplierName).products[0]?.sourceFingerprint;
-          const supplierId = fingerprint ? sourceIds.get(fingerprint) : undefined;
+        rowsByFingerprint.forEach((rowNumbers, fingerprint) => {
+          const supplierId = sourceIds.get(fingerprint);
           const productId = supplierId ? mapped.get(supplierId) : undefined;
-          const key = JSON.stringify([row.rawName, row.fileSpec, row.fileUnit, row.code, row.supplier]);
-          if (supplierId && productId && !published.has(key)) { published.add(key); onMapped?.(key, productId, supplierId); }
+          if (supplierId && productId && !published.has(fingerprint)) {
+            published.add(fingerprint);
+            onMapped?.(rowNumbers, productId, supplierId);
+          }
         });
       };
       publishMappings();
@@ -676,6 +759,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
     } }));
     setSelected((current) => current.includes(productId) ? current : [...current, productId]);
     setUnmatched((current) => current.filter((_, rowIndex) => rowIndex !== index));
+    setDeferredReturnRows((current) => current.filter((rowNumber) => rowNumber !== Number(row.rowId)));
     setRowPick([]);
     setImportedLines((current) => current.map((line) => (line.rawName === row.rawName && line.spec === row.fileSpec && line.unit === row.fileUnit && line.code === row.code && line.supplier === row.supplier ? { ...line, productId } : line)));
     setMessage(`${row.name} → 기존 상품 ${product.name}에 연결했습니다. 저장하면 다음 업로드부터 자동으로 붙습니다.`);
@@ -684,7 +768,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   function applyBulkUnit(target: "picked" | "empty") {
     const unit = bulkUnit.trim().toLocaleUpperCase("en-US");
     if (!unit) { setError("넣을 단위를 입력해 주세요."); return; }
-    setUnmatched((current) => current.map((row, index) => (target === "picked" ? rowPick.includes(index) : !row.unit.trim()) ? { ...row, unit } : row));
+    setUnmatched((current) => current.map((row, index) => (target === "picked" ? rowPick.includes(index) : !row.unit.trim()) ? { ...row, unit, catalogUnitEdit: unit } : row));
     setRowPick([]);
   }
 
@@ -699,14 +783,66 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       const matched = matchByAlias(aliasKey(line.rawName, line.spec, unit), line.supplier, products)
         || matchCostImportRow(edited, products)
         || matchCostImportRow({ ...edited, supplier: "" }, unique);
-      const identityChanged = matched?.id !== line.productId;
+      const identityChanged = Boolean(line.productId) && matched?.id !== line.productId;
       if (identityChanged) blocked.add(line.rowNumber); else blocked.delete(line.rowNumber);
       return { ...edited, productId: matched?.id, supplierProductId: matched?.supplierProductId };
     });
     setImportedLines(next);
+    const linkedRows = new Set(next.flatMap((line) => line.productId ? [line.rowNumber] : []));
+    setUnmatched((current) => current.flatMap((row) => {
+      const rowNumber = Number(row.rowId);
+      if (!targets.has(rowNumber)) return [row];
+      if (linkedRows.has(rowNumber)) return [];
+      const knownSourceUnit = importedLines.find((line) => !targets.has(line.rowNumber) && line.unit.trim()
+        && (row.code ? line.code === row.code : line.rawName === row.rawName && line.spec === row.fileSpec)
+        && line.supplier === row.supplier)?.unit;
+      return [{ ...row, unit: row.catalogUnitEdit ?? (knownSourceUnit || unit) }];
+    }));
     setUnitRelinkBlockedRows(Array.from(blocked));
-    setConflictChoices({});
-    setSaveReview(false);
+    if (!checklistV2) setConflictChoices({});
+  }
+
+  /** V2: 열 확인 뒤에 가격 2개를 고르거나 바꿉니다. 그 품목의 최신 날짜일 때만 현재가 후보가 바뀝니다. */
+  function chooseConflict(group: PurchasePriceConflict, choice: string) {
+    setConflictChoices(current => ({ ...current, [group.key]: choice }));
+    setHeldCount(v2Conflicts.filter(item => (item.key === group.key ? choice : conflictChoices[item.key] || "hold") === "hold").length);
+    const rows = group.candidates.map(line => line.rowNumber), inGroup = new Set(rows);
+    const line = importedLines.find(item => inGroup.has(item.rowNumber) && String(item.rowNumber) === choice);
+    setDateSelectedRows(current => [...current.filter(row => !inGroup.has(row)), ...(line ? [line.rowNumber] : [])]);
+    setDateHeldRows(current => [...current.filter(row => !inGroup.has(row)), ...(choice === "hold" ? [rows[0]] : [])]);
+    setPriceJumpHeldRows(current => current.filter(row => !inGroup.has(row)));
+    const first = importedLines.find(item => inGroup.has(item.rowNumber));
+    if (!first) return;
+    const identity = (item: DatedPurchaseLine) => item.productId || JSON.stringify([item.code, item.rawName, item.spec, item.unit, item.supplier]);
+    if (importedLines.some(item => identity(item) === identity(first) && (item.purchaseDate || "") > (first.purchaseDate || ""))) return;
+    const productId = first.productId;
+    if (!productId) {
+      setUnmatched(current => [...current.filter(row => !inGroup.has(Number(row.rowId))), ...(line ? [newRowFrom(line)] : [])]);
+      setRowPick([]);
+      return;
+    }
+    const current = unique.find(product => product.id === productId);
+    const date = line?.purchaseDate || receiptDate;
+    const next: Record<string, Candidate> = line && !(current?.priceDate && date < current.priceDate)
+      ? { [productId]: { purchaseDate: date, cost: line.cost, method: "엑셀", quantity: line.quantity, rawCost: line.rawCost, source: fileName, supplierProductId: line.supplierProductId, taxType: line.taxType, vatIncluded: line.vatIncluded } }
+      : {};
+    setCandidates(previous => { const rest = { ...previous }; delete rest[productId]; return { ...rest, ...next }; });
+    setSelected(previous => [...previous.filter(id => id !== productId), ...autoSelectCurrentPurchaseIds(next, new Map([[productId, current?.cost || 0]]))]);
+    if (line && next[productId] && purchasePriceJump(current?.cost || 0, line.cost)) setPriceJumpHeldRows(previous => [...previous, line.rowNumber]);
+  }
+
+  function newRowFrom(line: DatedPurchaseLine): NewRow {
+    return { code: line.code, cost: line.cost, name: line.name, spec: line.spec, supplier: line.supplier, unit: line.unit, purchaseDate: line.purchaseDate, rowId: String(line.rowNumber), fileSpec: line.spec, fileUnit: line.sourceUnit ?? line.unit, quantity: line.quantity, rawCost: line.rawCost, rawName: line.rawName, taxType: line.taxType, vatIncluded: line.vatIncluded };
+  }
+
+  /** V2: 단위를 바꿔 연결이 달라진 행은 연결을 풀고 새 상품 목록에서 다시 고릅니다. */
+  function relinkRow(rowNumber: number) {
+    const line = importedLines.find(item => item.rowNumber === rowNumber);
+    if (!line) return;
+    setImportedLines(current => current.map(item => item.rowNumber === rowNumber ? { ...item, productId: undefined, supplierProductId: undefined } : item));
+    setUnmatched(current => [...current.filter(row => row.rowId !== String(rowNumber)), newRowFrom(line)]);
+    setUnitRelinkBlockedRows(current => current.filter(row => row !== rowNumber));
+    setRowPick([]);
   }
 
   function resetCurrentImport() {
@@ -714,6 +850,7 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
     setImportedLines([]);
     setConfirmedUnitGroups([]);
     setUnmatched([]);
+    setDeferredReturnRows([]);
     setCandidates({});
     setSelected([]);
     setImportUnitPick([]);
@@ -734,6 +871,22 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
     if (kind === "unit") window.setTimeout(() => focusNextEmptyUnit(), 50);
   }
 
+  useEffect(() => {
+    if (!unmatchedFocus) return;
+    const row = document.querySelector<HTMLElement>(`[data-unmatched-row-id="${unmatchedFocus.rowNumber}"]`);
+    const input = row?.querySelector<HTMLInputElement>("input[data-unmatched-name]");
+    if (!input) return;
+    row?.scrollIntoView({ block: "center" });
+    input.focus({ preventScroll: true });
+  }, [unmatchedFocus]);
+
+  function openUnmatchedRow(rowNumber: number) {
+    setTab("신규");
+    setNewFilter("all");
+    setFilterIds(null);
+    setUnmatchedFocus({ rowNumber });
+  }
+
   /** 빈 단위 칸으로 바로 이동(엔터·빠른 단위 버튼 뒤). */
   function focusNextEmptyUnit(after?: HTMLElement | null) {
     const inputs = Array.from(document.querySelectorAll<HTMLInputElement>("input[data-unit-input]"));
@@ -743,7 +896,9 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   }
 
   function updateNewRow(index: number, patch: Partial<NewRow>) {
-    setUnmatched((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)));
+    setUnmatched((current) => current.map((row, rowIndex) => rowIndex === index
+      ? { ...row, ...patch, catalogUnitEdit: patch.unit ?? row.catalogUnitEdit }
+      : row));
   }
 
   /** 11/4: 표에서 품목·규격·단위·과세를 바로 고칩니다(상품관리와 같은 원장). */
@@ -778,23 +933,44 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
 
   async function saveDateBatch() {
     if (!purchaseDateEnabled) return;
-    if (importedLines.length > 5000 || unmatched.some(row => !row.name.trim())) { setError("최대 5,000행까지 가능합니다. 새 상품의 품목도 확인해 주세요."); return; }
+    if (importedLines.length > 5000) { setError("최대 5,000행까지 가능합니다."); return; }
+    // V2는 저장 방식을 저장 직전에 고르므로, 이력만 저장의 규칙(연결된 줄만 · 현재가 선택 없음)을 여기서 적용합니다.
+    const historyOnly = checklistV2 && historyOnlyDefaultEnabled && !updateCurrentPrices;
+    const deferred = new Set(deferredReturnRows);
+    const deferredLines = importedLines.filter(line => deferred.has(line.rowNumber) && !line.productId);
+    const activeLines = importedLines.filter(line => !deferred.has(line.rowNumber));
+    const deferredUnmatched = unmatched.filter(row => deferred.has(Number(row.rowId)));
+    if (!activeLines.length) { setError("보류한 오류 행만 남았습니다. 상품을 연결하거나 입력을 고친 뒤 이 행만 저장해 주세요. 같은 파일 전체를 다시 올리면 이미 저장한 행이 중복될 수 있습니다."); return; }
+    const emptyNames = historyOnly ? [] : unmatched.filter(row => !deferred.has(Number(row.rowId)) && !row.name.trim()).map(row => row.rowId);
+    if (emptyNames.length) { setError(`상품 연결 입력이 필요한 원본 행: ${emptyNames.join(", ")}. 품목을 입력한 뒤 같은 요청으로 다시 시도해 주세요.`); return; }
     setBusy(true); setError(""); setMessage("");
-    let mappedLines = importedLines;
-    const lineKey = (line: PurchaseImportLine) => JSON.stringify([line.rawName, line.spec, line.unit, line.code, line.supplier]);
+    let mappedLines = historyOnly ? activeLines.filter(line => line.productId) : activeLines;
+    const lineKey = (line: PurchaseImportLine) => purchaseCatalogMappingKey(line);
     try {
       // Registration is a separate stage. Publish each confirmed mapping immediately so retries
       // never infer catalog IDs from names or recreate successfully registered products.
       if (mappedLines.some(line => !line.productId)) {
-        const pendingBySource = new Map<string, NewRow>();
+        const pendingBySource = new Map<string, NewRow & { sourceRowNumbers: number[]; transactionUnit: string }>();
         for (const line of mappedLines.filter(line => !line.productId).sort((a, b) => (a.purchaseDate || "").localeCompare(b.purchaseDate || ""))) {
-          const editedRow = unmatched.find(row => row.rawName === line.rawName && row.fileSpec === line.spec && row.fileUnit === line.unit && row.code === line.code && row.supplier === line.supplier);
-          pendingBySource.set(lineKey(line), editedRow || { ...line, rowId: String(line.rowNumber), rawName: line.rawName, fileSpec: line.spec, fileUnit: line.unit });
+          const editedRow = unmatched.find(row => (row.code ? row.code === line.code
+            : row.rawName === line.rawName && row.fileSpec === line.spec) && row.supplier === line.supplier);
+          const key = lineKey(line);
+          const sourceRowNumbers = pendingBySource.get(key)?.sourceRowNumbers ?? [];
+          sourceRowNumbers.push(line.rowNumber);
+          pendingBySource.set(key, {
+            ...(editedRow ?? line),
+            rowId: String(line.rowNumber),
+            fileSpec: editedRow?.fileSpec ?? line.spec,
+            fileUnit: line.sourceUnit ?? line.unit,
+            transactionUnit: line.unit,
+            sourceRowNumbers,
+          });
         }
         const pending = Array.from(pendingBySource.values());
-        await createNewProducts(pending, (key, productId, supplierProductId) => {
-          mappedLines = mappedLines.map(line => lineKey(line) === key ? { ...line, productId, supplierProductId } : line);
-          setImportedLines(mappedLines);
+        await createNewProducts(pending, (rowNumbers, productId, supplierProductId) => {
+          const registeredRows = new Set(rowNumbers);
+          mappedLines = mappedLines.map(line => registeredRows.has(line.rowNumber) ? { ...line, productId, supplierProductId } : line);
+          setImportedLines([...mappedLines, ...deferredLines].sort((a, b) => a.rowNumber - b.rowNumber));
           setDateMappedIds(current => current.includes(productId) ? current : [...current, productId]);
           setDatePartial("상품 등록 단계가 진행됐습니다. 날짜별 가격·거래 저장은 아직 완료되지 않았습니다. 같은 파일에서 다시 시도해 주세요.");
         });
@@ -806,18 +982,18 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       // Only validate candidates that still identify a mapped catalog product; the selected
       // source row remains authoritative for registered products.
       const mappedProductIds = new Set(mappedLines.flatMap(line => line.productId ? [line.productId] : []));
-      const edited = selected.some(id => mappedProductIds.has(id) && candidates[id]
+      const edited = !historyOnly && selected.some(id => mappedProductIds.has(id) && candidates[id]
         && (candidates[id].method !== "엑셀" || !mappedLines.some(line => line.productId === id && line.cost === candidates[id].cost)));
       if (edited) throw new Error("같은 상품·적용일의 현재 매입가 후보가 여러 개입니다. 적용할 행을 선택하거나 이번 가격 반영을 보류해 주세요.");
       const priceJumpHeld = new Set(priceJumpHeldRows);
-      const allRows = holdFuturePrices(buildPurchaseDateRows(mappedLines, dateSelectedRows.filter(row => !excluded.has(row) && !priceJumpHeld.has(row)), [...dateHeldRows, ...priceJumpHeldRows, ...Array.from(excluded)]), today).map(row => {
+      const historyHeld = new Map(mappedLines.map(line => [`${line.productId}|${line.purchaseDate}`, line.rowNumber]));
+      const allRows = historyOnly ? buildPurchaseDateRows(mappedLines, [], Array.from(historyHeld.values())) : holdFuturePrices(buildPurchaseDateRows(mappedLines, dateSelectedRows.filter(row => !excluded.has(row) && !priceJumpHeld.has(row)), [...dateHeldRows, ...priceJumpHeldRows, ...Array.from(excluded)]), today).map(row => {
         const target = undatedTargets.find(item => item.productId === row.productId && item.date === row.priceDate);
         return replaceUndatedCurrent && row.priceSelected && target ? { ...row, replaceUndatedCurrent: true, expectedPurchasePrice: target.previous } : row;
       });
-      // 반품(음수 수량) 행은 매입 기록 제약(quantity >= 0)에 걸려 전체 저장이 실패한다. 저장에서 빼고 몇 행인지 알린다.
-      const returnRows = allRows.filter(row => typeof row.quantity === "number" && row.quantity < 0);
-      const rows = allRows.filter(row => !(typeof row.quantity === "number" && row.quantity < 0));
-      if (!rows.length) throw new Error(`저장할 매입 행이 없습니다. 반품(수량 음수) ${returnRows.length}행은 저장하지 않습니다.`);
+      const returnRows = mappedLines.filter(line => typeof line.quantity === "number" && line.quantity < 0);
+      const rows = allRows.map(row => recoveryIdByRow[row.selectedSourceRowNumber]
+        ? { ...row, recoveryId: recoveryIdByRow[row.selectedSourceRowNumber] } : row);
       const payload = { action: "save", companyId, receiptDate, fileName: fileName || "매입가 반영", rows };
       const digest = await dateRequestDigest(payload);
       let pending;
@@ -829,8 +1005,12 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         if (!checked.ok) throw new Error(previous.message || "이전 저장 결과를 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
         if (previous.batch?.status === "completed" || previous.batch?.status === "restored") {
           forgetDateRequest(companyId); setSaveReview(false);
-          setMessage(`이전 요청의 원본 거래 ${previous.batch.rowCount}행은 이미 ${previous.batch.status === "completed" ? "저장 완료" : "복구 완료"}됐습니다. 이력 전용 ${previous.batch.historyOnlyProductCount}품목은 현재가를 유지했습니다. 이번 추가 쓰기는 실행하지 않았습니다. 목록과 이력을 먼저 확인해 주세요.`);
-          if (pending.digest === digest) { setImportedLines([]); setUnmatched([]); setCandidates({}); setSelected([]); setDatePartial(""); }
+          const recoveryNote = previous.batch.status === "completed" ? await resolveUploadedRecoveryRows(pending.id) : "";
+          setMessage(`이전 요청의 원본 거래 ${previous.batch.rowCount}행은 이미 ${previous.batch.status === "completed" ? "저장 완료" : "복구 완료"}됐습니다. 이력 전용 ${previous.batch.historyOnlyProductCount}품목은 현재가를 유지했습니다. 이번 추가 쓰기는 실행하지 않았습니다. 목록과 이력을 먼저 확인해 주세요.${recoveryNote}`);
+          if (pending.digest === digest) {
+            setImportedLines(deferredLines); setUnmatched(deferredUnmatched); setCandidates({}); setSelected([]); setDatePartial("");
+            if (deferredLines.length) setTab("신규");
+          }
           await load(); return;
         }
         if (previous.batch?.status === "processing") throw new Error("이전 저장을 처리 중입니다. 잠시 후 같은 요청으로 다시 시도해 주세요.");
@@ -845,21 +1025,28 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       const response = await fetch("/api/price-sheets/costs/date-batches", { method: "POST", headers: { "Content-Type": "application/json" }, body });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "날짜별 저장에 실패했습니다.");
-      if (result.status !== "completed" || result.batchId !== id || result.rowCount !== rows.length || !Number.isSafeInteger(result.historyOnlyProductCount) || result.historyOnlyProductCount < 0 || result.historyOnlyProductCount > new Set(rows.map(row => row.productId)).size || !(result.recalcRunId === null || typeof result.recalcRunId === "string")) throw new Error("저장 완료 상태를 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
-      setDateBatch({ id, status: "completed", recalcRunId: result.recalcRunId, rowCount: result.rowCount, historyOnlyProductCount: result.historyOnlyProductCount, sourceFileName: fileName || "매입가 반영", receiptDate });
+      const recoverySave = rows.every(row => !!row.recoveryId);
+      const replayedRecovery = recoverySave && result.replayedRequestBatchId === id && typeof result.batchId === "string";
+      if (result.status !== "completed" || (result.batchId !== id && !replayedRecovery) || result.rowCount !== rows.length || !Number.isSafeInteger(result.historyOnlyProductCount) || result.historyOnlyProductCount < 0 || result.historyOnlyProductCount > new Set(rows.map(row => row.productId)).size || !(result.recalcRunId === null || typeof result.recalcRunId === "string")) throw new Error("저장 완료 상태를 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
+      const recoveryNote = await resolveUploadedRecoveryRows(result.batchId);
+      setDateBatch({ id: result.batchId, status: "completed", recalcRunId: result.recalcRunId, rowCount: result.rowCount, historyOnlyProductCount: result.historyOnlyProductCount, sourceFileName: fileName || "매입가 반영", receiptDate });
       forgetDateRequest(companyId);
-      setImportedLines([]); setUnmatched([]); setCandidates({}); setSelected([]); setPriceJumpHeldRows([]); setDatePartial(""); setSaveReview(false); setHistoryKey(value => value + 1);
+      setImportedLines(deferredLines); setUnmatched(deferredUnmatched); setCandidates({}); setSelected([]); setPriceJumpHeldRows([]); setDatePartial(""); setSaveReview(false); setHistoryKey(value => value + 1);
       const currentCount = new Set(rows.map(row => row.productId)).size - result.historyOnlyProductCount;
       setSaveResult({ currentCount, historyOnlyCount: result.historyOnlyProductCount });
-      setTab("매입 이력");
-      setMessage(`${returnRows.length ? `반품(수량 음수) ${returnRows.length}행은 빼고 ` : ""}원본 거래 ${result.rowCount}행 저장과 판매가 재계산을 한 요청으로 완료했습니다.${result.recalcRunId ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""} 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다. 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.`);
+      setV2Result(pendingResult.current);
+      setTab(deferredLines.length ? "신규" : "매입 이력");
+      setMessage(`${deferredLines.length ? `정상 ${result.rowCount}행을 저장했습니다. 오류 ${deferredLines.length}행은 기록·가격에 반영하지 않고 이 화면에 보존했습니다. 상품을 연결하거나 입력을 고친 뒤 남은 행만 저장해 주세요. 같은 파일 전체 재업로드는 하지 마세요. ` : ""}${returnRows.length ? `반품 ${returnRows.length}행은 수량·금액을 포함한 이력으로 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${result.rowCount}행 저장과 판매가 재계산을 한 요청으로 완료했습니다.${result.recalcRunId ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length && !historyOnly ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""}${recoverySave ? " 같은 날짜의 기존 매입 이력은 유지했습니다." : " 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다."} 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.${recoveryNote}`);
       await load().catch(() => setError("저장은 완료됐지만 목록을 불러오지 못했습니다. 목록을 새로고침해 주세요."));
-    } catch (cause) { setError(`${cause instanceof Error ? cause.message : "저장하지 못했습니다."} 연결 미완료 원본 행: ${mappedLines.filter(line => !line.productId).map(line => line.rowNumber).join(", ") || "없음"}. 이 표시는 상품 연결 상태이며 매입 이력 저장 완료를 뜻하지 않습니다. 상품 등록은 별도 단계이며, 날짜별 저장 완료 전인 행은 아래에서 확인하고 같은 요청으로 다시 시도할 수 있습니다.`); }
+    } catch (cause) {
+      const unresolvedRows = mappedLines.filter(line => !line.productId).map(line => line.rowNumber);
+      setError(`${cause instanceof Error ? cause.message : "저장하지 못했습니다."}${unresolvedRows.length ? ` 연결 미완료 원본 행: ${unresolvedRows.join(", ")}. 이 표시는 상품 연결 상태이며 매입 이력 저장 완료를 뜻하지 않습니다. 상품 등록은 별도 단계입니다.` : ""} 입력과 원본 파일은 유지했습니다. 수정한 뒤 같은 요청으로 다시 시도해 주세요.`);
+    }
     finally { setBusy(false); }
   }
 
   async function save() {
-    if (unitRelinkBlockedRows.length) { setError(`단위 변경으로 상품 연결을 다시 확인해야 하는 원본 행이 있습니다: ${unitRelinkBlockedRows.join(", ")}행. 단위 열을 채운 원본 파일을 다시 올려 열 정렬해 주세요.`); return; }
+    if (unitRelinkBlockedRows.length) { setError(`단위 변경으로 상품 연결을 다시 확인해야 하는 원본 행이 있습니다: ${unitRelinkBlockedRows.join(", ")}행. 단위 열을 채운 원본 파일을 다시 올려 열 확인하고 상품 연결을 눌러 주세요.`); return; }
     if (!catalogReady) { setError("상품 목록을 정상적으로 불러온 뒤 적용 날짜와 가격을 다시 확인해 주세요."); return; }
     if (invalidSelectedPrices.length || zeroSelectedRows.length) { setError(`0원 확인: 현재 매입가로 선택된 0원·음수 후보 ${Math.max(invalidSelectedPrices.length, zeroSelectedRows.length)}건을 수정하거나 가격 반영을 보류해 주세요.`); return; }
     if (purchaseDateEnabled && !importedLines.length) { setError("날짜별 저장 사용 중에는 직접 원가 수정을 저장할 수 없습니다. 적용일과 단가가 있는 파일을 올려 날짜별 저장으로 진행해 주세요."); return; }
@@ -871,8 +1058,9 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
     });
     // 11/4: 바뀐 매입가가 없어도 새 상품 등록·매입 기록 보관은 진행합니다(예전에는 버튼이 반응하지 않았음).
     if (!changes.length && !unmatched.length && !importedLines.length) { setMessage("저장할 변경이 없습니다."); return; }
-    if (unmatched.some((row) => !row.notDuplicate && findDuplicateSuspects(row, unique, 1).length)) { setError(`중복 의심 새 상품 ${unmatched.filter((row) => !row.notDuplicate && findDuplicateSuspects(row, unique, 1).length).length}개는 줄마다 '이 상품으로 연결' 또는 '새 상품 맞음'을 골라야 저장할 수 있습니다.`); openFilter("suspect", unmatched); return; }
-    if (unmatched.some((row) => !row.taxType)) { setError("새 상품의 과세 구분을 골라 주세요."); openFilter("unit", unmatched); return; }
+    const activeUnmatched = unmatched.filter((row) => !deferredReturnRows.includes(Number(row.rowId)));
+    if (activeUnmatched.some((row) => !row.notDuplicate && findDuplicateSuspects(row, unique, 1).length)) { setError(`중복 의심 새 상품 ${activeUnmatched.filter((row) => !row.notDuplicate && findDuplicateSuspects(row, unique, 1).length).length}개는 줄마다 '이 상품으로 연결' 또는 '새 상품 맞음'을 골라야 저장할 수 있습니다.`); openFilter("suspect", activeUnmatched); return; }
+    if (activeUnmatched.some((row) => !row.taxType)) { setError("새 상품의 과세 구분을 골라 주세요."); openFilter("unit", activeUnmatched); return; }
     if (usesDateBatch) { await saveDateBatch(); return; }
     if (batchEnabled && changes.length > 100) { setError(`가격 변경 ${changes.length}건은 한 번에 저장할 수 없습니다. 최대 100건씩 선택해 주세요. 새 상품·원본 이력도 아직 저장하지 않았습니다.`); return; }
     if (unmatched.some((row) => missingFields(row).length || !Number.isFinite(row.cost) || row.cost < 0)) { setError("새 상품의 품목·단위·단가·과세 구분을 채워 주세요."); openFilter("unit", unmatched); return; }
@@ -954,6 +1142,8 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         setError(`일부만 저장됐습니다: ${notes.join(" · ") || "매입가 변경 없음"}. ${warnings.join(" · ")}. 저장된 매입가는 다시 올리지 말고 실패 항목만 확인해 주세요.`);
       } else {
         setMessage(`${notes.join(" · ")}${receipt.note}. 표에서 품목·규격·단위·과세를 바로 고칠 수 있습니다.`);
+        // 직접 수정 저장(올린 줄 없음)에는 지난 업로드의 결과를 다시 띄우지 않습니다.
+        setV2Result(importedLines.length ? pendingResult.current : null);
         setTab("매입 이력");
       }
     } catch (cause) { setMessage(""); setError(`${notes.length ? `${notes.join(" · ")} 후 멈췄습니다. ` : ""}${cause instanceof Error ? cause.message : "저장하지 못했습니다."}`); await load().catch(() => undefined); }
@@ -996,9 +1186,65 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   }
 
   function exportTemplate() {
-    const csv = ["ERP 코드,품목,규격,단위,매입처,매입가", ...unique.map((product) => [customerErpCode(product.code), product.name, product.spec, product.unit, product.supplierName || "", product.cost].map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))].join("\r\n");
+    const csv = buildPurchaseTemplateCsv();
     const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a"); link.href = url; link.download = "매입가_엑셀_양식.csv"; link.click(); URL.revokeObjectURL(url);
+  }
+
+  function downloadDeferredRows(rows: typeof blockingImportRows) {
+    const headers = ["원본 파일", "원본 시트", "원본 행", "오류 열", "사유", "저장 상태", ...sourceHeaders];
+    const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const lines = rows.map(({ row, fields, reasons }) => {
+      const original = importedLines.find(line => line.rowNumber === Number(row.rowId));
+      return [fileName, sourceSheetName, row.rowId, fields.join(" · "), reasons.join(" · "), "미저장 · 보류", ...(original?.raw || [])];
+    });
+    const csv = [headers, ...lines].map(line => line.map(csvCell).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `매입가_미저장행_${fileName.replace(/\.[^.]+$/, "") || "복구"}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function downloadPendingRows(rows: PurchaseImportRecoveryRow[]) {
+    const url = URL.createObjectURL(new Blob([`\ufeff${recoveryCsv(rows)}`], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "매입가_미저장행_복구.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function deferBlockingImportRows() {
+    if (!blockingImportRows.length) return;
+    setBusy(true); setError("");
+    try {
+      if (recoveryEnabled) {
+        const recoveryRows = blockingImportRows.map(({ row, fields, reasons }) => {
+          const original = importedLines.find(line => line.rowNumber === Number(row.rowId));
+          return { sourceFileName: fileName, sourceSheetName, sourceHeaders, sourceRowNumber: Number(row.rowId),
+            rawValues: original?.raw || [], errorColumns: fields, reasons };
+        });
+        const response = await fetch("/api/price-sheets/costs/date-batches", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "save-recovery", companyId, sourceDigest, recoveryRows }) });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.message || "미저장 행 이력을 보관하지 못했습니다.");
+        setPendingRecoveryRows(current => [...(payload.rows || []), ...current.filter(item => !(payload.rows || []).some((saved: PurchaseImportRecoveryRow) => saved.id === item.id))]);
+      }
+      setDeferredReturnRows(current => Array.from(new Set([...current, ...blockingRowNumbers])));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "미저장 행 이력을 보관하지 못했습니다."); }
+    finally { setBusy(false); }
+  }
+
+  async function resolveUploadedRecoveryRows(batchId: string) {
+    if (!recoveryEnabled || !uploadedRecoveryIds.length) return "";
+    const response = await fetch("/api/price-sheets/costs/date-batches", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "resolve-recovery", companyId, batchId, recoveryIds: uploadedRecoveryIds }) });
+    if (!response.ok) return " 미저장 행 해결 표시는 완료하지 못했습니다. 저장된 거래를 다시 올리지 말고 이력에서 확인해 주세요.";
+    setUploadedRecoveryIds([]);
+    await loadRecoveryRows();
+    return " 미저장 행 해결 표시도 완료했습니다.";
   }
 
   const columns = useMemo<CommonTableColumn<CostProduct>[]>(() => [
@@ -1018,13 +1264,13 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
       if (candidate && candidate.cost <= 0) return "0원 확인";
       const delta = currentPurchaseDelta(row.cost, candidate);
       if (!delta?.amount) return "-";
-      return <span className={delta.amount > 0 ? "text-rose-600" : "text-blue-600"}>{delta.amount > 0 ? "▲" : "▼"} {money(Math.abs(delta.amount))}{delta.rate != null ? ` (${Math.abs(delta.rate)}%)` : ""}</span>;
+      return <span className={delta.amount > 0 ? "text-rose-600" : "text-teal-600"}>{delta.amount > 0 ? "▲" : "▼"} {money(Math.abs(delta.amount))}{delta.rate != null ? ` (${Math.abs(delta.rate)}%)` : ""}</span>;
     } },
     { key: "quantity", label: "업로드 수량", defaultHidden: true, align: "right", value: (row) => uploadedQuantities.get(row.id) ?? candidates[row.id]?.quantity ?? "", render: (row) => { const quantity = uploadedQuantities.get(row.id) ?? candidates[row.id]?.quantity; return quantity != null ? quantity.toLocaleString("ko-KR") : "-"; } },
     { key: "date", label: "매입일", value: (row) => candidates[row.id]?.purchaseDate || latestHistory.get(row.id)?.latestDate || "-" },
     { key: "status", label: "상태", value: (row) => candidates[row.id]?.reviewOnly ? "확인 필요" : candidates[row.id]?.cost !== undefined && candidates[row.id].cost <= 0 ? "0원 확인" : candidates[row.id] ? selectedIds.has(row.id) ? "현재가 변경" : "이력만" : "현재가 유지" },
     { key: "method", label: "바꾼 방법·근거", defaultHidden: true, value: (row) => candidates[row.id] ? `${candidates[row.id].method} · ${candidates[row.id].source}` : latestHistory.has(row.id) ? "매입 이력" : "-" },
-    { key: "vat", label: "단가 기준", defaultHidden: true, value: (row) => candidates[row.id]?.vatIncluded ? "부가세 포함" : candidates[row.id] ? "부가세 별도" : "-", render: (row) => candidates[row.id] ? <><button aria-label={`${row.name} 부가세 기준 바꾸기`} className={`rounded-full px-2 py-0.5 text-xs font-bold ${candidates[row.id].vatIncluded ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`} disabled={busy} onClick={() => setVatIncluded([row.id], !candidates[row.id].vatIncluded)} title={candidates[row.id].vatIncluded ? `원래 단가 ${money(candidates[row.id].rawCost ?? 0)} → 별도 ${money(candidates[row.id].cost)}` : "누르면 부가세 포함으로 바꿉니다"} type="button">{candidates[row.id].vatIncluded ? "포함" : "별도"}</button>{candidates[row.id].taxType ? <span className={`ml-1 rounded-full px-1.5 py-0.5 text-xs font-bold ${candidates[row.id].taxType === "exempt" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>{candidates[row.id].taxType === "exempt" ? "면세" : "과세"}</span> : null}</> : "-" },
+    { key: "vat", label: "단가 기준", defaultHidden: true, value: (row) => candidates[row.id]?.vatIncluded ? "부가세 포함" : candidates[row.id] ? "부가세 별도" : "-", render: (row) => candidates[row.id] ? <><button aria-label={`${row.name} 부가세 기준 바꾸기`} className={`rounded-full px-2 py-0.5 text-xs font-bold ${candidates[row.id].vatIncluded ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`} disabled={busy} onClick={() => setVatIncluded([row.id], !candidates[row.id].vatIncluded)} title={candidates[row.id].vatIncluded ? `원래 단가 ${money(candidates[row.id].rawCost ?? 0)} → 별도 ${money(candidates[row.id].cost)}` : "누르면 부가세 포함으로 바꿉니다"} type="button">{candidates[row.id].vatIncluded ? "포함" : "별도"}</button>{candidates[row.id].taxType ? <span className={`ml-1 rounded-full px-1.5 py-0.5 text-xs font-bold ${candidates[row.id].taxType === "exempt" ? "bg-emerald-50 text-emerald-700" : "bg-teal-50 text-teal-700"}`}>{candidates[row.id].taxType === "exempt" ? "면세" : "과세"}</span> : null}</> : "-" },
     { key: "tax", label: "과세", defaultHidden: true, value: (row) => row.taxType === "taxable" ? "과세" : row.taxType === "exempt" ? "면세" : "미정" },
     { key: "used", label: "쓰는 곳", defaultHidden: true, value: (row) => (usedBy.get(row.id) || []).map((doc) => doc.content.title).join(", ") || "-", render: (row) => (usedBy.get(row.id) || []).length ? <Link className="text-teal-700 underline" href="/revenue/pricing/documents">{(usedBy.get(row.id) || []).length}개 문서</Link> : "-" },
   ], [busy, candidates, edit, latestHistory, purchaseDateEnabled, selected, selectedIds, uploadedQuantities, usedBy]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1032,9 +1278,40 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
   const missingTotal = unmatched.filter((row) => missingFields(row).length).length;
   const quickUnits = ["EA", "KG", "BOX", "PACK"];
   const suspectCount = unmatched.filter((row) => !row.notDuplicate && findDuplicateSuspects(row, unique, 1).length).length;
+  const blockingImportRows = unmatched.flatMap(row => {
+    const fields = missingFields(row);
+    const reasons = [
+      ...(typeof row.quantity === "number" && row.quantity < 0 ? ["미연결 반품 · 기존 상품 연결 필요"] : []),
+      ...fields.map(field => `${field} 입력 필요`)
+    ];
+    return reasons.length ? [{ row, fields, reasons }] : [];
+  });
+  const blockingRowNumbers = blockingImportRows.map(({ row }) => Number(row.rowId));
+  const blockingUndeferredRows = blockingRowNumbers.filter(rowNumber => !deferredReturnRows.includes(rowNumber));
+  const saveableImportCount = importedLines.filter(line => !blockingRowNumbers.includes(line.rowNumber)).length;
   const unitOptions = Array.from(new Set([...COMMON_UNITS, ...products.map((product) => product.unit).filter(Boolean)]));
   const saveCount = historyOnlyDefaultEnabled && importedLines.length ? importedLines.length : selected.length + unmatched.length;
-  const cleanupNeeded = sheet && (!historyOnlyDefaultEnabled || updateCurrentPrices) ? unresolvedConflicts : 0;
+  const cleanupNeeded = !checklistV2 && sheet && (!historyOnlyDefaultEnabled || updateCurrentPrices) ? unresolvedConflicts : 0;
+  const conflictsBlockAlign = cleanupNeeded > 0;
+  const alignReasons = sheet ? alignBlockers({
+    missingColumns: [...(mapping.name === undefined ? ["품목"] : []), ...(mapping.cost === undefined ? ["단가"] : [])],
+    previewError: importPreview?.error,
+    unresolvedConflicts: cleanupNeeded
+  }) : [];
+  const saveReasons = !sheet && (importedLines.length || unmatched.length || selected.length)
+    ? saveBlockers({ relinkRows: unitRelinkBlockedRows, missingUnits: usesDateBatch ? 0 : missingTotal, suspects: suspectCount }) : [];
+  function goToBlocker(target: BlockerTarget) {
+    if (target === "catalog") { void reloadCatalog(); return; }
+    if (target === "units") openFilter("unit");
+    if (target === "suspects") openFilter("suspect");
+    const selector = { mapping: "#purchase-mapping select", conflicts: '[aria-label="상이 단가 선택"] button[aria-pressed]', relink: "#purchase-relink", units: "#purchase-view-tabs button", suspects: "#purchase-view-tabs button" }[target];
+    // 탭을 바꾼 뒤 그려지도록 한 박자 늦춥니다. 단위 빈 칸은 openFilter가 첫 빈 칸에 다시 초점을 줍니다.
+    window.setTimeout(() => {
+      const element = document.querySelector<HTMLElement>(selector);
+      element?.scrollIntoView({ block: "center" });
+      element?.focus({ preventScroll: true });
+    }, 0);
+  }
   const priceJumpReviews = importedLines.filter(line => priceJumpHeldRows.includes(line.rowNumber)).flatMap(line => {
     const previous = unique.find(product => product.id === line.productId)?.cost;
     if (!previous) return [];
@@ -1042,154 +1319,17 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
     return [{ ...line, previous, ratio }];
   });
 
-  return <div className="min-w-0 space-y-4" aria-busy={busy}>
-    <datalist id="purchase-unit-options">{unitOptions.map((unit) => <option key={unit} value={unit} />)}</datalist>
-    {/* 11/4: 매입일·엑셀 올리기·열 정렬·저장을 한 줄에. 지금 눌러야 할 버튼을 강조합니다. */}
-    <header className="sticky top-0 z-20 space-y-2 rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
-      {historyOnlyDefaultEnabled && sheet ? <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-slate-200 p-2 text-sm"><legend className="px-1 text-xs font-black text-slate-600">저장 방식</legend>
-        <label className="flex min-h-[44px] items-center gap-2"><input aria-label="이력만 저장" checked={!updateCurrentPrices} name="purchase-save-mode" onChange={() => { setUpdateCurrentPrices(false); setConflictChoices({}); }} type="radio" />이력만 저장 <span className="text-xs text-slate-500">(현재 가격은 그대로)</span></label>
-        <label className="flex min-h-[44px] items-center gap-2"><input aria-label="현재 매입가 변경" checked={updateCurrentPrices} name="purchase-save-mode" onChange={() => { setUpdateCurrentPrices(true); setConflictChoices({}); }} type="radio" />현재 매입가 변경 <span className="text-xs text-slate-500">(기본값 · 판매가도 다시 계산)</span></label>
-      </fieldset> : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-lg font-bold">매입가 업로드</h2>
-        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">업로드 적용일<input aria-label="매입일" className="maju-input min-h-[44px] max-w-full" onChange={(event) => changeReceiptDate(event.target.value)} type="date" value={receiptDate} /></label>
-        <button className={`min-h-[44px] ${sheet || importedLines.length ? "maju-button-secondary" : "maju-button-primary"}`} disabled={!catalogReady} onClick={() => fileInput.current?.click()} type="button">① 엑셀 올리기</button>
-        <button className={`min-h-[44px] ${sheet ? "maju-button-primary ring-2 ring-teal-300 ring-offset-1" : "maju-button-secondary"}`} disabled={!sheet || !catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || (!historyOnlyDefaultEnabled || updateCurrentPrices) && unresolvedConflicts > 0} onClick={() => void applyFile()} title={sheet ? "아래 표에서 열 이름을 확인한 뒤 누르세요" : "엑셀을 먼저 올려 주세요"} type="button">{`② 열 정렬${historyOnlyDefaultEnabled ? ` (${updateCurrentPrices ? "현재 매입가 변경" : "이력만 저장"})` : ""}`}</button>
-        <button className={`maju-button-primary min-h-[44px] ${!sheet && (selected.length || unmatched.length) && !missingTotal ? "ring-2 ring-teal-300 ring-offset-1" : ""}`} disabled={!catalogReady || busy || Boolean(sheet) || unitRelinkBlockedRows.length > 0 || (!usesDateBatch && missingTotal > 0) || suspectCount > 0 || (!selected.length && !unmatched.length && !importedLines.length)} onClick={() => { if (!importedLines.length) { void save(); return; } setSaveReview(true); requestAnimationFrame(() => document.querySelector('[aria-label="저장 전 적용일 확인"]')?.scrollIntoView({ behavior: "smooth", block: "end" })); }} title={cleanupNeeded ? `가격이 다른 상품 ${cleanupNeeded}개를 먼저 정리해 주세요` : unitRelinkBlockedRows.length ? "단위 변경으로 달라진 상품 연결을 다시 확인해 주세요" : missingTotal && !usesDateBatch ? `단위 빈 칸 ${missingTotal}개를 먼저 채워 주세요` : suspectCount ? `중복 의심 ${suspectCount}개는 줄마다 연결 또는 새 상품 맞음을 골라 주세요` : undefined} aria-label={cleanupNeeded ? `정리 필요 ${cleanupNeeded}개` : usesDateBatch ? `③ 저장 (${saveCount}건)` : undefined} aria-describedby={usesDateBatch ? "purchase-save-counts" : undefined} type="button">{busy ? "저장 중…" : cleanupNeeded ? `정리 필요 ${cleanupNeeded}개` : usesDateBatch ? `③ 저장 · 현재가 후보 ${effectivePriceChangeCount}품목 · 전체 이력 ${importedLines.length}행` : `③ 저장 (${saveCount}건)`}</button>
-        {usesDateBatch ? <span className="sr-only" id="purchase-save-counts">현재가 후보 품목 수와 저장할 전체 원본 이력 행 수를 함께 표시합니다.</span> : null}
-        <button className="maju-button-secondary h-9 px-2.5 text-xs" onClick={exportTemplate} type="button">엑셀 양식</button>
-      </div>
-      <p className="text-xs font-semibold text-slate-500">{sheet ? "② 표 맨 위에서 열마다 항목을 확인하고 '열 정렬'을 누르세요." : missingTotal && !usesDateBatch ? `새 상품 ${missingTotal}개에 단위가 비어 있습니다. 단위를 채운 뒤 저장할 수 있습니다.` : unmatched.length || selected.length ? "③ 확인했으면 저장하세요. 새 상품은 상품관리에 등록되고 매입 이력이 쌓입니다." : "같은 품목은 이름·규격으로 맞춰 새로 만들지 않습니다. 저장한 매입은 '매입 이력' 탭에서 날짜별로 볼 수 있습니다."}</p>
-    </header>
-    {alignResult ? <div className={`rounded-lg border p-3 text-sm font-bold ${alignResult.ok ? "border-teal-300 bg-teal-50 text-teal-900" : "border-rose-300 bg-rose-50 text-rose-800"}`} ref={alignCardRef} role={alignResult.ok ? "status" : "alert"}>{alignResult.text}</div> : null}
-    {suspectCount > 0 && !sheet ? <p className="rounded border border-rose-200 bg-rose-50 p-2 text-xs font-bold text-rose-800" role="status">새 상품 중 중복 의심 {suspectCount}개가 있습니다. 같은 품목이 또 생기지 않도록 [신규] 탭에서 줄마다 [이 상품으로 연결] 또는 [새 상품 맞음]을 골라야 저장할 수 있습니다.</p> : null}
-    <input accept=".xls,.xlsx,.csv" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void readFile(file); event.target.value = ""; }} ref={fileInput} type="file" />
-    {error ? <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-red-700">{error} <Button className="min-h-[44px]" variant="outline" onClick={() => void reloadCatalog()}>목록 새로고침</Button></p> : null}
-    {batchEnabled && !purchaseDateEnabled ? <p className="text-xs text-slate-600">기존 저장 경로는 한 번에 현재가 최대 100품목입니다. 초과하면 일부만 저장하지 않고 멈춥니다.</p> : null}
-    {recalcPending || (pricing?.pendingCount ?? 0) > 0 ? <button className="maju-button-secondary" disabled={busy} onClick={() => void retryRecalculation()} type="button">판매가 다시 계산{pricing?.pendingCount ? ` (${pricing.pendingCount}개)` : ""}</button> : null}
-    {message ? <p role="status" className="rounded border border-teal-200 bg-teal-50 p-3">{message}{categoryReviewLink && !busy && message.includes("상품관리 미분류에서 확인") ? <> <Link className="font-bold text-teal-700 underline" href={`/revenue/products?category=unsorted&companyId=${encodeURIComponent(companyId)}`}>미분류 상품 보기</Link></> : null}</p> : null}
-    {saveResult ? <section aria-label="매입가 저장 결과" className={`rounded-lg border p-4 ${saveResult.currentCount ? "border-teal-300 bg-teal-50" : "border-amber-300 bg-amber-50"}`}>
-      <p className={`text-xl font-black ${saveResult.currentCount ? "text-teal-900" : "text-amber-900"}`} role={saveResult.currentCount ? "status" : "alert"}>현재 매입가 변경 {saveResult.currentCount}품목 / 이력만 {saveResult.historyOnlyCount}품목</p>
-      {!saveResult.currentCount ? <div className="mt-3 flex flex-wrap items-center gap-3"><p className="mr-auto text-sm font-semibold text-amber-900">현재 매입가가 바뀐 상품이 없습니다. 저장 방식을 확인해 다시 올려 주세요.</p><Button className="min-h-[44px]" onClick={() => { setSaveResult(null); setMessage(""); fileInput.current?.click(); }} type="button">다시 저장</Button></div> : null}
-    </section> : null}
-    {sheet ? <section className="maju-section-card min-w-0 space-y-3 p-3 [&_select]:min-h-[44px]"><PurchaseSheetMapper mapping={mapping} onMapping={next => { setMapping(next); setConflictChoices({}); }} onVatMode={next => { setVatMode(next); setConflictChoices({}); }} sheet={sheet} vatMode={vatMode} /><div className="flex flex-wrap items-center gap-2"><button className="maju-button-primary" disabled={!catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || (!historyOnlyDefaultEnabled || updateCurrentPrices) && unresolvedConflicts > 0} onClick={() => void applyFile()} type="button">열 정렬</button><button className="maju-button-secondary" onClick={() => setSheet(null)} type="button">올리기 취소</button></div></section> : null}
-    {importPreview ? <section aria-label="업로드 적용일과 단가 확인" className="maju-section-card min-w-0 space-y-3 p-4">
-      <h3 className="font-semibold">적용 날짜·중복 단가 확인</h3>
-      <p className="text-sm">{mapping.purchaseDate !== undefined ? "파일의 구매일을 행별 적용일로 사용합니다. 빈 날짜나 잘못된 날짜는 먼저 수정해 주세요." : `구매일 열이 없어 업로드 적용일 ${receiptDate || "(날짜 선택 필요)"}을 사용합니다.`}</p>
-      {importPreview.all.length ? <>
-        <p className="text-sm">{importPreview.savedSkipped ? `저장된 제외 코드 ${importPreview.savedSkipped}줄 건너뜀 · ` : ""}필요 없는 코드는 줄마다 ‘제외’를 체크하세요. ‘다음에도 제외’까지 체크하면 다음 업로드부터 자동으로 빠집니다.</p>
-        <CommonDataTable<PurchaseImportLine> selectable={false} settingsKey="purchase-upload-dates" filename="매입가_적용일.csv" rowKey={line => String(line.rowNumber)} rows={importPreview.all}
-          columns={[{ key: "skip", label: "제외", value: line => skipRows.has(line.rowNumber) ? "제외" : "", render: line => matchesExcludedCode(line, savedExcluded)
-              ? <span className="text-xs font-semibold text-slate-500">저장된 제외 코드</span>
-              : <span className="inline-flex items-center gap-1">{summaryRows.has(line.rowNumber) ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800" title="상품명이 계·합계로 끝나거나 날짜로 시작하거나 단가가 다른 줄의 100배가 넘어 합계 줄로 보입니다">합계 줄?</span> : null}<input aria-label={`${line.rowNumber}행 제외`} checked={skipRows.has(line.rowNumber)} className="h-5 w-5" onChange={event => { setSkipRows(toggleRow(skipRows, line.rowNumber, event.target.checked)); if (!event.target.checked) setRememberRows(toggleRow(rememberRows, line.rowNumber, false)); setConflictChoices({}); }} type="checkbox" /></span> },
-            { key: "remember", label: "다음에도 제외", value: line => rememberRows.has(line.rowNumber) ? "예" : "", render: line => skipRows.has(line.rowNumber) && line.code.trim()
-              ? <input aria-label={`${line.rowNumber}행 이 코드 다음에도 제외`} checked={rememberRows.has(line.rowNumber)} className="h-5 w-5" onChange={event => setRememberRows(toggleRow(rememberRows, line.rowNumber, event.target.checked))} type="checkbox" />
-              : <span className="text-xs text-slate-400">{skipRows.has(line.rowNumber) ? "코드 없음" : "-"}</span> },
-            { key: "code", label: "코드", value: line => line.code || "-" },
-            { key: "rowNumber", label: "원본 행", value: line => line.rowNumber }, { key: "name", label: "품목(원문)", value: line => line.rawName },
-            { key: "spec", label: "규격", value: line => line.spec || "-" }, { key: "unit", label: "단위", value: line => line.unit || "-" },
-            { key: "purchaseDate", label: "적용일", value: line => line.purchaseDate }, { key: "cost", label: "단가(별도)", value: line => line.cost }, { key: "quantity", label: "수량", value: line => line.quantity ?? "-" }]} />
-        {rememberRows.size ? <label className="flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">다음에도 제외할 범위</span>
-          <select aria-label="다음에도 제외할 범위" className="maju-input min-h-[44px]" onChange={event => setRememberScope(event.target.value as "supplier" | "company")} value={rememberScope}><option value="supplier">이 매입처만</option><option value="company">회사 전체</option></select></label> : null}
-      </> : null}
-      {savedExcluded.length ? <details className="text-sm"><summary className="min-h-[44px] cursor-pointer font-semibold">저장된 제외 코드 {savedExcluded.length}개 보기·지우기</summary>
-        <ul className="mt-2 space-y-1">{savedExcluded.map(entry => <li className="flex items-center gap-2" key={entry.id}><span className="font-mono">{entry.code}</span><span className="text-slate-500">{entry.supplierName ? `${entry.supplierName}만` : "회사 전체"}</span>
-          <button aria-label={`${entry.code} 제외 코드 지우기`} className="maju-button-secondary min-h-[44px]" onClick={() => void removeExcluded(entry.id)} type="button">지우기</button></li>)}</ul></details> : null}
-      {importPreview.error ? <p role="alert">{importPreview.error}</p> : <>
-        {historyOnlyDefaultEnabled ? <p className="rounded border border-slate-200 p-3 text-sm text-slate-600">{updateCurrentPrices ? "현재 매입가 변경: 연결된 행의 현재 매입가가 바뀌고 판매가를 다시 계산합니다." : "이력만 저장: 연결된 모든 행은 매입 이력에만 저장되고 현재 매입가·판매가는 바뀌지 않습니다."} (위 선택에서 바꿀 수 있습니다)</p> : null}
-        {importPreview.conflicts.length && (!historyOnlyDefaultEnabled || updateCurrentPrices) ? <><div className="flex flex-wrap items-center gap-2"><p className="mr-auto font-semibold" role="status">가격이 2개인 상품 {importPreview.conflicts.length}개 · 정리 필요 {unresolvedConflicts}개. 원본 행을 하나 고르거나 이번 가격 반영을 보류해 주세요.</p>
-          {unresolvedConflicts ? <button className="maju-button-secondary min-h-[44px]" onClick={() => setConflictChoices(current => ({ ...current, ...Object.fromEntries(importPreview.conflicts.filter(group => !current[group.key]).map(group => [group.key, "hold"])) }))} type="button">미선택 {unresolvedConflicts}개 모두 이번 가격 반영 보류</button> : null}</div>
-          <section aria-label="상이 단가 선택" className="min-w-0"><CommonDataTable<PurchasePriceConflict> phoneCards selectable={false} settingsKey="purchase-upload-conflicts" filename="매입가_충돌.csv" rowKey={group => group.key} rows={importPreview.conflicts}
+  const restoreDisabled = busy || (purchaseDateEnabled ? dateBatch?.status !== "completed" : !(batchEnabled && latestBatch && !latestBatch.restoredAt) && !undo);
+  const restoreLabel = purchaseDateEnabled && dateBatch?.status === "completed" ? "직전 날짜별 매입가·판매가 함께 되돌리기" : batchEnabled && latestBatch && !latestBatch.restoredAt ? "직전 매입가·판매가 함께 되돌리기" : "직전 저장 되돌리기 (현재 화면)";
+  const conflictTable = (conflicts: PurchasePriceConflict[], choose: (key: string, choice: string) => void) => <section aria-label="상이 단가 선택" className="min-w-0"><CommonDataTable<PurchasePriceConflict> phoneCards selectable={false} settingsKey="purchase-upload-conflicts" filename="매입가_충돌.csv" rowKey={group => group.key} rows={conflicts}
             columns={[{ key: "name", label: "품목", value: group => `${group.name} ${group.spec} ${group.unit}` }, { key: "date", label: "적용일", value: group => group.purchaseDate || receiptDate },
               { key: "choice", label: "후보 행", value: group => conflictChoices[group.key] || "선택 필요", render: group => <div className="grid min-w-[220px] gap-2 sm:grid-cols-2">{group.candidates.map(line => {
                 const chosen = conflictChoices[group.key] === String(line.rowNumber);
-                return <button aria-pressed={chosen} className={`${chosen ? "maju-button-primary" : "maju-button-secondary"} min-h-[44px] whitespace-normal text-left text-xs`} key={line.rowNumber} onClick={() => setConflictChoices(current => ({ ...current, [group.key]: String(line.rowNumber) }))} type="button">원본 {line.rowNumber}행 · {line.supplier || "매입처 미지정"}<br />수량 {line.quantity ?? "-"} · {money(line.cost)}</button>;
+                return <button aria-pressed={chosen} className={`${chosen ? "maju-button-primary" : "maju-button-secondary"} min-h-[44px] whitespace-normal text-left text-xs`} key={line.rowNumber} onClick={() => choose(group.key, String(line.rowNumber))} type="button">원본 {line.rowNumber}행 · {line.supplier || "매입처 미지정"}<br />수량 {line.quantity ?? "-"} · {money(line.cost)}</button>;
               })}</div> },
-              { key: "hold", label: "이번 반영", exportable: false, value: group => conflictChoices[group.key] === "hold" ? "보류" : "", render: group => <button aria-pressed={conflictChoices[group.key] === "hold"} className={`${conflictChoices[group.key] === "hold" ? "maju-button-primary" : "maju-button-secondary"} min-h-[44px] whitespace-nowrap`} onClick={() => setConflictChoices(current => ({ ...current, [group.key]: "hold" }))} type="button">이번엔 보류</button> }]} /></section>
-        </> : importPreview.conflicts.length ? <p role="status">상이 단가 {importPreview.conflicts.length}품목의 모든 원문 행을 매입 이력에 보존합니다. 현재 가격 변경은 0품목입니다.</p> : <p>같은 품목·같은 적용일의 상이 단가가 없습니다.</p>}
-      </>}
-    </section> : null}
-    {importedLines.length ? <section aria-label="저장 전 적용일 확인" className="maju-section-card space-y-3 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2"><p>{historyOnlyDefaultEnabled ? <>매입 이력 {importedLines.length}행 · 현재 가격 변경 {effectivePriceChangeCount}품목{excludedImportRows ? ` · 연결되지 않은 원문 ${excludedImportRows}행 제외` : ""}.</> : <>원본 거래 {importedLines.length}행 · 가격 반영 보류 {heldCount + unitConversionHolds.length}그룹. 원본 거래는 선택·보류와 별도로 저장합니다.</>} 완료 전에는 원본 파일을 보관해 주세요.</p>
-        <button className="maju-button-secondary min-h-[44px]" onClick={resetCurrentImport} type="button">이번 업로드 초기화</button>
-      </div>
-      {importedLines.some(line => !line.unit.trim()) ? <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
-        <p className="text-sm font-semibold text-amber-900">단위 미기재 {importedLines.filter(line => !line.unit.trim()).length}행을 이 화면에서 채워 주세요.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <input aria-label="저장 전 일괄 입력할 단위" className="maju-input min-h-[44px] w-32" list="purchase-unit-options" onChange={event => setImportBulkUnit(event.target.value)} placeholder="EA·BOX·KG" value={importBulkUnit} />
-          <button className="maju-button-secondary min-h-[44px]" disabled={!importUnitPick.length || !importBulkUnit.trim()} onClick={() => updateImportedUnits(importUnitPick, importBulkUnit)} type="button">선택 {importUnitPick.length}행에 넣기</button>
-          <button className="maju-button-secondary min-h-[44px]" disabled={!importBulkUnit.trim()} onClick={() => updateImportedUnits(importedLines.filter(line => !line.unit.trim()).map(line => line.rowNumber), importBulkUnit)} type="button">빈 단위 모두 넣기</button>
-        </div>
-      </div> : null}
-      {unitRelinkBlockedRows.length ? <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-800" role="alert">단위 변경으로 상품 연결을 다시 확인해야 하는 원본 행: {unitRelinkBlockedRows.join(", ")}행. 잘못된 상품에 가격이 반영되지 않도록 저장을 막았습니다. 단위 열을 채운 원본 파일을 다시 올려 열 정렬해 주세요.</p> : null}
-      {unitConversionHolds.length ? <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
-        <p className="font-semibold">단위 확인 대상 {unitConversionHolds.length}행 · 서버에서 검증된 환산이 없으면 원본 이력만 저장하고 현재 매입가는 보류합니다.</p>
-        <p>매입 단위를 입력하거나 상품관리에서 환산을 확인한 뒤 다시 반영해 주세요.</p>
-        <ul>{unitConversionHolds.map(row => <li key={row.rowNumber}>원본 {row.rowNumber}행 · {row.name} · 매입 {row.purchaseUnit} → 판매 {row.salesUnit}</li>)}</ul>
-      </div> : null}
-      {priceJumpReviews.length ? <section aria-label="급변 매입가 확인" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-        <p className="font-semibold">단위 확인 {priceJumpReviews.length}품목 · 30% 넘는 급변은 기본 보류했습니다.</p>
-        <ul className="space-y-2">{priceJumpReviews.map(line => <li className="flex flex-wrap items-center gap-2" key={line.rowNumber}><span className="mr-auto">원본 {line.rowNumber}행 · {line.rawName} · {money(line.previous)} → {money(line.cost)} ({line.ratio >= 1 ? `${line.ratio.toFixed(1)}배` : `${Math.round((line.ratio - 1) * 100)}%`})</span><button className="maju-button-secondary min-h-[44px]" onClick={() => setPriceJumpHeldRows(current => current.filter(row => row !== line.rowNumber))} type="button">맞음</button></li>)}</ul>
-      </section> : null}
-      {matchingUnitGroups.length ? <div className="flex flex-wrap items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900" role="status"><span>매입처·품목·단위가 같은 묶음 {matchingUnitGroups.length}개 · 확인 {matchingUnitGroups.filter(group => confirmedUnitGroups.includes(group.key)).length}개 · 미확인 {matchingUnitGroups.filter(group => !confirmedUnitGroups.includes(group.key)).length}개</span><button className="maju-button-secondary min-h-[44px]" disabled={matchingUnitGroups.every(group => confirmedUnitGroups.includes(group.key))} onClick={() => setConfirmedUnitGroups(matchingUnitGroups.map(group => group.key))} type="button">단위 같음 — 한 번에 확인</button><small>서버가 저장 때 단위를 다시 검사합니다. 다른 단위는 환산 확인 전까지 현재가를 보류합니다.</small></div> : null}
-      {zeroSelectedRows.length ? <div className="flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert"><span>0원 확인 · 현재 매입가 후보 {zeroSelectedRows.length}행은 저장할 수 없습니다.</span><button className="maju-button-secondary min-h-[44px]" onClick={() => {
-        const zeroGroups = new Set(zeroSelectedRows.map(line => `${line.productId}|${line.purchaseDate}`));
-        const held = importedLines.filter(line => zeroGroups.has(`${line.productId}|${line.purchaseDate}`));
-        const blockedRows = new Set(held.map(line => line.rowNumber));
-        setDateSelectedRows(current => current.filter(row => !blockedRows.has(row)));
-        setDateHeldRows(current => Array.from(new Set([...current, ...held.filter((line, index) => held.findIndex(other => other.productId === line.productId && other.purchaseDate === line.purchaseDate) === index).map(line => line.rowNumber)])));
-        const remaining = importedLines.filter(line => dateSelectedRows.includes(line.rowNumber) && !blockedRows.has(line.rowNumber));
-        setSelected(current => current.filter(id => remaining.some(line => line.productId === id)));
-      }} type="button">0원 후보 가격 반영 보류 · 이력만 저장</button></div> : null}
-      {futurePriceHoldProducts.size ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900" role="status">미래 적용일 현재가 보류 {futurePriceHoldProducts.size}품목 · 원본 이력은 저장하지만 적용일이 오기 전에는 현재 매입가를 바꾸지 않습니다.</p> : null}
-      {priceChoiceReview.length ? <section aria-label="현재 매입가 선택 결과" className="space-y-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-950">
-        <p className="font-semibold">현재 매입가 후보 {priceChoiceReview.length}그룹 · 원본 행은 모두 이력에 저장합니다.</p>
-        <ul className="space-y-2">{priceChoiceReview.map(({ lines, selected, held }) => <li key={`${lines[0].rowNumber}-${lines[0].purchaseDate}`}>
-          <p>{lines[0].rawName} · {lines[0].purchaseDate || receiptDate} · {held ? "이번 현재가 반영 보류" : selected ? `현재가로 선택: 원본 ${selected.rowNumber}행 · ${selected.supplier || "매입처 미지정"} · ${money(selected.cost)}` : "선택 확인 필요"}</p>
-          <p className="text-xs text-teal-800">이력 저장: {lines.map(line => `원본 ${line.rowNumber}행 ${money(line.cost)}`).join(" · ")}</p>
-        </li>)}</ul>
-      </section> : null}
-      <CommonDataTable<DatedPurchaseLine> selectable={false} settingsKey={`purchase-save-review:${companyId}`} filename="매입가_저장전확인.csv" rowKey={line => String(line.rowNumber)} rows={importedLines}
-        columns={[
-          { key: "pick", label: "선택", width: 56, value: line => importUnitPick.includes(line.rowNumber) ? "선택" : "", render: line => <input aria-label={`${line.rowNumber}행 단위 입력 선택`} checked={importUnitPick.includes(line.rowNumber)} className="h-5 w-5" onChange={event => setImportUnitPick(current => event.target.checked ? Array.from(new Set([...current, line.rowNumber])) : current.filter(rowNumber => rowNumber !== line.rowNumber))} type="checkbox" /> },
-          { key: "rowNumber", label: "원본 행", priority: 3, value: line => line.rowNumber },
-          { key: "name", label: "품목(원문)", width: 140, value: line => line.rawName },
-          { key: "spec", label: "규격", priority: 3, value: line => line.spec || "-" },
-          { key: "unit", label: "단위", width: 120, value: line => line.unit || "", render: line => <input aria-label={`${line.rowNumber}행 단위`} className={`maju-input min-h-[44px] min-w-24 ${line.unit.trim() ? "" : "border-amber-400"}`} list="purchase-unit-options" onChange={event => updateImportedUnits([line.rowNumber], event.target.value)} placeholder="EA·BOX·KG" value={line.unit} /> },
-          { key: "purchaseDate", label: "적용일", priority: 3, value: line => line.purchaseDate || receiptDate },
-          { key: "cost", label: "단가(별도)", priority: 3, value: line => line.cost, render: line => money(line.cost) }
-        ]} />
-      <ul>{reviewDates.map(([date, count]) => <li key={date}>{date || "날짜 없음"} · {count}행</li>)}</ul>
-      {batchEnabled && !usesDateBatch && priceChangeCount > 100 ? <p role="alert">가격 변경 {priceChangeCount}건은 최대 100건을 초과합니다. 저장 전 선택 건수를 줄여 주세요. 새 상품·이력을 먼저 저장하지 않습니다.</p> : null}
-      {dateSaveBlocked ? <p role="status">구매일 기준 저장은 준비 중입니다. 현재 가격일보다 과거인 단가는 현재 매입가에 반영하지 않는 저장 경로가 필요합니다.</p> : null}
-      {datePartial ? <p role="status">{datePartial}</p> : null}
-      {datePartial ? <p>확정 연결 상품 {dateMappedIds.length}개 · 새로 등록한 미가격 상품 {dateCreatedCount}개 · 날짜별 가격 적용 미완료: {importedLines.length}행 · 연결 미완료 {importedLines.filter(line => !line.productId).length}행. 상품 등록 결과와 구분해 확인해 주세요.</p> : null}
-      {saveReview ? <>
-        {usesDateBatch && reviewDates.length ? <p>파일에 있는 날짜({reviewDates.length === 1 ? reviewDates[0][0] : `${reviewDates[0][0]} ~ ${reviewDates[reviewDates.length - 1][0]}`})에 예전에 올린 매입 기록이 있으면 이 파일을 최신본으로 보고 바꿔 넣습니다. 날짜 없이 업로드한 날로 저장된 기록은 그대로 둡니다. 저장 뒤 [되돌리기]로 원래대로 돌릴 수 있습니다.</p> : null}
-        {usesDateBatch && importedLines.some(line => !line.productId) ? <p>연결 미완료 원문 {importedLines.filter(line => !line.productId).length}행은 먼저 상품 연결을 확정합니다. 가격 반영을 보류한 품목도 원문 연결에 필요한 새 미가격 상품이 등록될 수 있습니다.</p> : null}
-        <section aria-label="저장 요약" className="rounded-lg border border-teal-300 bg-teal-50 p-4 text-teal-950">
-          <h3 className="font-semibold">저장 요약</h3>
-          <p className="mt-1 font-bold">현재 매입가 바뀜 {effectivePriceChangeCount}품목 (인상 {changeCounts.up} · 인하 {changeCounts.down}) · 새 상품 {unmatched.length}개 · 단위 확인 {priceJumpReviews.length + unitConversionHolds.length}개 · 보류 {heldCount}개 · 이력 {importedLines.length}행</p>
-          {excludedImportRows ? <p className="mt-1 text-sm">연결되지 않은 원문 {excludedImportRows}행은 제외됩니다.</p> : null}
-        </section>
-        {usesDateBatch && undatedTargets.length ? <div>
-          <p>기준일 미확정 기존가 {undatedTargets.length}품목 · 이전 가격과 선택 날짜를 확인해 주세요.</p>
-          <CommonDataTable selectable={false} rows={undatedTargets} columns={undatedColumns} rowKey={row => row.productId} settingsKey={`purchase-date-undated-confirm:${companyId}`} emptyMessage="확인할 기존가가 없습니다." />
-          <p className="rounded border border-teal-200 bg-teal-50 p-3 font-semibold text-teal-900">현재 매입가 변경을 저장하면 기준일 없는 상품은 이번 적용일의 현재 매입가로 자동 교체합니다.</p>
-        </div> : null}
-        {error ? <p aria-live="assertive" className="rounded border border-red-300 bg-red-50 p-3 text-red-700">{error}</p> : null}
-        {busy || message ? <p aria-live="polite" className="rounded border border-slate-200 bg-slate-50 p-3 text-slate-700">{busy ? (message || "저장 중…") : message}</p> : null}
-        <Button className="min-h-[44px]" disabled={!catalogReady || busy || unitRelinkBlockedRows.length > 0 || dateSaveBlocked || (batchEnabled && !usesDateBatch && priceChangeCount > 100)} onClick={() => void save().catch((cause) => { setBusy(false); setError(`저장 중 화면 오류가 났습니다: ${cause instanceof Error ? cause.message : String(cause)}. 이 문구를 캡처해 담당자에게 보내 주세요. 아무것도 저장되지 않았습니다.`); })}>확인한 날짜로 저장</Button>
-      </> : null}
-    </section> : null}
-    {selected.length && tab !== "신규" ? <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600"><span>선택 {selected.length}개 단가 기준</span><button className="maju-button-secondary h-8 px-2.5 text-xs" disabled={busy} onClick={() => setVatIncluded(selected, true)} type="button">부가세 포함으로</button><button className="maju-button-secondary h-8 px-2.5 text-xs" disabled={busy} onClick={() => setVatIncluded(selected, false)} type="button">부가세 별도로</button><span className="font-semibold text-slate-400">저장되는 매입가는 항상 부가세 별도 금액입니다.</span></div> : null}
-    {(!purchaseDateEnabled || saveResult || documentError) ? <details className="maju-section-card space-y-3 p-4" open={Boolean(documentError || saveResult)}><summary className="min-h-[44px] cursor-pointer font-semibold">영향받는 문서 {affected.length}개 · 자세히</summary><p className="text-sm text-slate-600">확정 전에는 문서와 가격이 바뀌지 않습니다. 저장된 변경은 서버 이력으로 확인합니다. 다시 계산한 초안도 새 버전을 게시할 때까지 표시를 유지합니다.</p><div className="flex flex-wrap gap-2">{documentError ? <span role="alert">{documentError} <button className="underline" type="button" onClick={() => void load().catch(cause => setError(String(cause)))}>다시 시도</button></span> : affected.length ? affected.map(({ document, count, changed }) => <Link className="rounded border p-2 text-sm" href="/revenue/pricing/documents" key={document.id}>{document.content.kind === "sheet" ? "단가표" : "견적서"} · {document.content.title} · {changed ? `${changed}개 품목 다시 계산 필요` : `${count}개 품목 변경 후보`}{changed && count ? ` · 후보 ${count}개` : ""}</Link>) : <span className="text-sm text-slate-500">다시 계산할 문서나 변경 후보와 연결된 문서가 없습니다.</span>}</div></details> : null}
-    <nav aria-label="매입가 보기" className="flex flex-wrap gap-2" title="현재 매입가와 비교한 인상·인하·확인 필요 품목을 각각 봅니다. 신규는 이번 업로드에서 연결되지 않은 품목입니다.">{["인상", "인하", "확인 필요", "신규", "전체", "매입 이력"].map((name) => <button aria-pressed={tab === name} className={tab === name ? "maju-button-primary" : "maju-button-secondary"} key={name} onClick={() => setTab(name)} type="button">{name}{name === "인상" ? ` ${changeCounts.up}` : name === "인하" ? ` ${changeCounts.down}` : name === "확인 필요" ? ` ${changeCounts.review}` : name === "신규" ? ` ${unmatched.length}${missingTotal ? ` · 단위 빈 칸 ${missingTotal}` : ""}${suspectCount ? ` · 중복 의심 ${suspectCount}` : ""}` : ""}</button>)}</nav>
-    {historyError ? <p className="text-sm text-amber-800" role="alert">{historyError}</p> : null}
-    {tab !== "매입 이력" ? <div className="flex flex-wrap items-center gap-2"><SearchInput aria-label="매입처 검색" className="min-h-[44px]" onChange={setSupplierSearch} placeholder="매입처 찾기" value={supplierSearch} /><select aria-label="매입처" className="maju-input min-h-[44px]" onChange={(event) => setSupplier(event.target.value)} value={supplier}><option value="">매입처 전체</option>{supplierNames.filter(name => name === supplier || name.toLocaleLowerCase("ko").includes(supplierSearch.toLocaleLowerCase("ko"))).map(name => <option key={name} value={name}>{name}</option>)}</select><select aria-label="바꾼 방법" className="maju-input min-h-[44px]" onChange={(event) => setMethod(event.target.value)} value={method}><option value="">바꾼 방법 전체</option><option>직접</option><option>엑셀</option><option>매입처</option></select><SearchInput aria-label="품목 검색" className="min-h-[44px]" onChange={setSearch} placeholder="품목·코드 검색" value={search} /><button aria-pressed={sheetOnly} className="maju-button-secondary min-h-[44px]" disabled={Boolean(documentError) && !sheetOnly} onClick={() => setSheetOnly(value => !value)} type="button">단가표 품목만 보기</button><button aria-pressed={emptyOnly || (tab === "신규" && newFilter === "unit")} className="maju-button-secondary min-h-[44px]" onClick={() => { if (missingTotal) { setEmptyOnly(false); openFilter("unit"); } else { setEmptyOnly((value) => !value); setTab("전체"); } }} type="button">단위 빈 칸 {missingTotal + unique.filter((product) => !product.unit).length}개 채우기</button></div> : null}
-    {tab !== "매입 이력" && unknownTaxCount ? <p className="text-xs text-amber-800" role="status">과세 미정 {unknownTaxCount}품목 · <Link className="underline" href={`/revenue/products?companyId=${encodeURIComponent(companyId)}`}>상품관리에서 정하기</Link></p> : null}
-    {tab !== "매입 이력" && tab !== "신규" ? <p className="text-xs text-slate-600">{purchaseDateEnabled ? "변경 후 매입가는 원본 파일에서 선택한 단가입니다. 잘못 읽힌 값은 파일을 고쳐 다시 올려 주세요. 날짜별 저장에서는 직접 원가 수정을 사용할 수 없습니다." : "변경 후 매입가는 업로드한 값입니다. 잘못 읽힌 값은 이 칸에서 고치고 저장하세요. 후보가 없는 품목은 현재가를 유지하며, 직접 수정 버튼으로 바꿀 수 있습니다."} 변동이 없으면 –로 표시합니다.</p> : null}
-    {tab === "매입 이력" ? <PurchaseHistoryPanel batch={dateBatch ? { fileName: dateBatch.sourceFileName, receiptDate: dateBatch.receiptDate, rowCount: dateBatch.rowCount, status: dateBatch.status } : undefined} companyId={companyId} refreshKey={historyKey} restore={{ disabled: busy || (purchaseDateEnabled ? dateBatch?.status !== "completed" : !(batchEnabled && latestBatch && !latestBatch.restoredAt) && !undo), label: purchaseDateEnabled && dateBatch?.status === "completed" ? "직전 날짜별 매입가·판매가 함께 되돌리기" : batchEnabled && latestBatch && !latestBatch.restoredAt ? "직전 매입가·판매가 함께 되돌리기" : "직전 저장 되돌리기 (현재 화면)", run: () => void restore() }} /> : tab === "신규" && unmatched.length ? <section className="maju-section-card min-w-0 space-y-3 p-4">
+              { key: "hold", label: "이번 반영", exportable: false, value: group => conflictChoices[group.key] === "hold" ? "보류" : "", render: group => <button aria-pressed={conflictChoices[group.key] === "hold"} className={`${conflictChoices[group.key] === "hold" ? "maju-button-primary" : "maju-button-secondary"} min-h-[44px] whitespace-nowrap`} onClick={() => choose(group.key, "hold")} type="button">이번엔 보류</button> }]} /></section>;
+  // 함수로 두어 보일 때만 그립니다(행마다 중복 의심을 계산해서 비쌉니다).
+  const newProductEditor = () => <section className="maju-section-card min-w-0 space-y-3 p-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="font-semibold">새 상품 {unmatched.length}개{missingTotal ? <button className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-800" onClick={() => openFilter("unit")} type="button">필수 빈 칸 {missingTotal}개</button> : null}{suspectCount ? <span className="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-black text-rose-700">중복 의심 {suspectCount}개</span> : null}</h2>
@@ -1219,10 +1359,10 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         const suspects = row.notDuplicate ? [] : findDuplicateSuspects(row, unique);
         const twins = unmatched.filter((other, otherIndex) => otherIndex !== index && other.name.replace(/\s+/g, "") === row.name.replace(/\s+/g, "")).length;
         if (newFilter !== "all" && filterIds && !filterIds.includes(row.rowId)) return null;
-        return <tr className={`border-t border-slate-100 align-top ${missingFields(row).length ? "bg-amber-50/60" : suspects.length ? "bg-rose-50/40" : ""}`} key={`${row.rawName}-${index}`}>
+        return <tr className={`border-t border-slate-100 align-top ${missingFields(row).length ? "bg-amber-50/60" : suspects.length ? "bg-rose-50/40" : ""}`} data-unmatched-row-id={row.rowId} key={`${row.rawName}-${index}`}>
           <td className="px-2 py-1.5"><input aria-label={`${row.name} 선택`} checked={rowPick.includes(index)} onChange={() => setRowPick((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index])} type="checkbox" /></td>
           <td className="max-w-[180px] truncate px-2 py-2 text-slate-400" title={row.rawName}>{row.rawName || "-"}</td>
-          <td className="px-2 py-1.5"><input aria-label={`${index + 1}행 품목`} className="h-8 w-full rounded-md border bg-white px-2 text-xs font-semibold min-w-[170px] border-slate-200" onChange={(event) => updateNewRow(index, { name: event.target.value })} value={row.name} />{twins ? <p className="mt-0.5 text-xs font-bold text-rose-600">파일 안에 같은 이름 {twins}개 더 있음(규격·단위 다름)</p> : null}</td>
+          <td className="px-2 py-1.5"><input aria-label={`${index + 1}행 품목`} className="h-8 w-full rounded-md border bg-white px-2 text-xs font-semibold min-w-[170px] border-slate-200" data-unmatched-name onChange={(event) => updateNewRow(index, { name: event.target.value })} value={row.name} />{twins ? <p className="mt-0.5 text-xs font-bold text-rose-600">파일 안에 같은 이름 {twins}개 더 있음(규격·단위 다름)</p> : null}</td>
           <td className="px-2 py-1.5"><input aria-label={`${index + 1}행 규격`} className="h-8 w-full rounded-md border bg-white px-2 text-xs font-semibold min-w-[90px] border-slate-200" onChange={(event) => updateNewRow(index, { spec: event.target.value })} placeholder="없으면 비움" value={row.spec} /></td>
           <td className="px-2 py-1.5"><input aria-label={`${index + 1}행 단위`} className={`h-8 w-full rounded-md border bg-white px-2 text-xs font-semibold min-w-[70px] ${!row.unit.trim() ? "border-amber-400" : "border-slate-200"}`} data-unit-input list="purchase-unit-options" onChange={(event) => updateNewRow(index, { unit: event.target.value.toLocaleUpperCase("en-US") })} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); focusNextEmptyUnit(event.currentTarget); } }} placeholder="EA·BOX·KG" value={row.unit} />{newFilter === "unit" ? <div className="mt-1 flex flex-wrap gap-0.5">{quickUnits.map((unit) => <button className={`rounded px-1.5 py-0.5 text-xs font-black ${row.unit === unit ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-600 hover:bg-teal-50"}`} key={unit} onClick={(event) => { const cell = event.currentTarget.closest("td")?.querySelector<HTMLInputElement>("input[data-unit-input]"); updateNewRow(index, { unit }); window.setTimeout(() => focusNextEmptyUnit(cell), 30); }} type="button">{unit}</button>)}</div> : null}</td>
           <td className="px-2 py-2 text-right">{row.quantity != null ? row.quantity.toLocaleString("ko-KR") : "-"}</td>
@@ -1238,9 +1378,268 @@ export function PurchaseCostWorkspace({ companyId }: { companyId: string }) {
         </tr>;
       })}</tbody></table></div> : <p className="text-sm text-slate-500">새 상품이 없습니다.</p>}
       <Link className="text-xs font-bold text-teal-700 underline" href="/revenue/products">상품관리에서 전체 상품 보기</Link>
-    </section> : <CommonDataTable selectable={false} columns={columns} emptyMessage={tab === "신규" ? "이번 업로드에서 새로 연결할 상품이 없습니다. 엑셀을 올려 확인해 주세요." : "상품이 없습니다. 엑셀을 올리거나 상품관리에서 상품을 등록해 주세요."} exportAllColumns filename="매입가_변경후보.csv" pageSizeMode="order" phoneCards rowKey={(row) => row.id} rows={displayed} settingsKey={`purchase-cost:v3:${companyId}`} />}
-    <div className="flex flex-wrap items-center gap-3 text-sm"><span>상품 {displayed.length}개 · 현재 합 {money(displayed.reduce((sum, row) => sum + row.cost, 0))} · 변경 후 합 {money(displayed.reduce((sum, row) => sum + (candidates[row.id]?.cost ?? row.cost), 0))}</span>{tab !== "매입 이력" ? <button className="maju-button-secondary" disabled={busy || (purchaseDateEnabled ? dateBatch?.status !== "completed" : !(batchEnabled && latestBatch && !latestBatch.restoredAt) && !undo)} onClick={() => void restore()} type="button">{purchaseDateEnabled && dateBatch?.status === "completed" ? "직전 날짜별 매입가·판매가 함께 되돌리기" : batchEnabled && latestBatch && !latestBatch.restoredAt ? "직전 매입가·판매가 함께 되돌리기" : "직전 저장 되돌리기 (현재 화면)"}</button> : null}<Link className="text-teal-700 underline" href="/revenue/pricing/margins">마진 그룹 설정</Link></div>
+    </section>;
+
+  // ── R33 PU-7: 확인할 것 → 저장 전 요약 → 저장 결과 ──
+  let v2View: React.ReactNode = null;
+  if (checklistV2 && !sheet && (importedLines.length || v2Result)) {
+    const saveNow = () => void save().catch((cause) => { setBusy(false); setError(`저장 중 화면 오류가 났습니다: ${cause instanceof Error ? cause.message : String(cause)}. 이 문구를 캡처해 담당자에게 보내 주세요. 아무것도 저장되지 않았습니다.`); });
+    const historyOnly = historyOnlyDefaultEnabled && usesDateBatch && !updateCurrentPrices;
+    const unitBlank = importedLines.filter(line => !line.unit.trim());
+    const unitMismatch = usesDateBatch ? unitConversionHolds.filter(row => row.purchaseUnit !== "미기재") : [];
+    const unitHoldIds = new Set(usesDateBatch ? unitConversionHolds.map(row => row.productId) : []);
+    const zeroRows = importedLines.filter(line => line.cost <= 0);
+    const isSuspect = (row: NewRow) => !row.notDuplicate && findDuplicateSuspects(row, unique, 1).length > 0;
+    const newToFix = unmatched.filter(row => !row.name.trim() || !row.taxType || (!usesDateBatch && (!row.unit.trim() || !Number.isFinite(row.cost) || row.cost < 0)) || isSuspect(row));
+    const canKeepUndated = usesDateBatch && historyOnlyDefaultEnabled && undatedTargets.length > 0;
+    const items = buildChecklist({
+      skippedRows: v2Skipped.length, conflicts: v2Conflicts.length, unresolvedConflicts: v2Conflicts.filter(group => !conflictChoices[group.key]).length,
+      newProducts: unmatched.length, newProductsToFix: newToFix.length, suspects: suspectCount,
+      unitBlankRows: unitBlank.length, unitMismatchRows: unitMismatch.length, relinkRows: unitRelinkBlockedRows.length,
+      zeroRows: zeroRows.length, priceJumpRows: priceJumpReviews.length, priceJumpConfirmed: v2Confirmed,
+      futureHoldProducts: futurePriceHoldProducts.size, undatedReplaceProducts: canKeepUndated && replaceUndatedCurrent ? undatedTargets.length : 0
+    });
+    const changing = historyOnly ? [] : changingProductIds.filter(id => !unitHoldIds.has(id));
+    const up = changing.filter(id => candidates[id].cost > (unique.find(product => product.id === id)?.cost || 0)).length;
+    const affectedDocuments = documents.filter(document => document.content.lines.some(line => changing.includes(line.productId)));
+    const sheetCount = affectedDocuments.filter(document => document.content.kind === "sheet").length;
+    const saleCount = impactItems === "failed" || !pricing ? "저장 후 확인" : impactItems === null ? "확인 중…" : `${countSalePriceChanges(impactItems, pricing, new Map(changing.map(id => [id, candidates[id].cost])))}품목`;
+    const holds = historyOnly ? [] : ([["급변", priceJumpReviews.length], ["단위", unitHoldIds.size], ["0원", zeroRows.length], ["미래", futurePriceHoldProducts.size], ["직접", heldCount]] as const).filter(([, count]) => count);
+    const holdCount = holds.reduce((sum, [, count]) => sum + count, 0);
+    const matchedCount = importedLines.filter(line => line.productId).length;
+    const cards: SummaryCard[] = [
+      { label: "매입 이력", value: `${historyOnly ? matchedCount : importedLines.length}행` },
+      { label: "현재 매입가 바뀜", value: `${changing.length}품목`, note: `인상 ${up} · 인하 ${changing.length - up}`, strong: true },
+      { label: "판매가 바뀜", value: saleCount, strong: true },
+      { label: "영향 문서", value: documentError ? "저장 후 확인" : !documentsReady ? "확인 중…" : `${affectedDocuments.length}개`, note: documentError || !documentsReady ? undefined : `견적서 ${affectedDocuments.length - sheetCount} · 단가표 ${sheetCount}` },
+      { label: "보류 (이력만)", value: `${holdCount}건`, note: holds.map(([name, count]) => `${name} ${count}`).join(" · ") || undefined }
+    ];
+    const dateRange = reviewDates.length ? reviewDates.length === 1 ? reviewDates[0][0] : `${reviewDates[0][0]} ~ ${reviewDates[reviewDates.length - 1][0]}` : receiptDate;
+    const touch = (label: string, onClick: () => void) => <Button onClick={onClick} size="sm" type="button" variant="outline">{label}</Button>;
+    const bodies = {
+      summaryRows: <><CheckRows rows={v2Skipped.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · ${money(line.cost)}` }))} /><p className="text-slate-600">다시 넣으려면 이번 업로드를 취소하고 파일을 다시 올려 ‘제외’를 풀어 주세요.</p></>,
+      priceConflict: <>{v2Conflicts.some(group => !conflictChoices[group.key]) ? touch("남은 것 모두 이번엔 보류", () => setConflictChoices(current => ({ ...Object.fromEntries(v2Conflicts.map(group => [group.key, "hold"])), ...current }))) : null}{conflictTable(v2Conflicts, (key, choice) => { const group = v2Conflicts.find(item => item.key === key); if (group) chooseConflict(group, choice); })}</>,
+      newProduct: unmatched.length ? newProductEditor() : null,
+      unit: <>
+        {unitRelinkBlockedRows.length ? <CheckRows rows={unitRelinkBlockedRows.map(row => ({ key: row, text: `원본 ${row}행 · 단위를 바꿔 상품 연결이 달라졌어요`, action: touch("상품 다시 고르기", () => relinkRow(row)) }))} /> : null}
+        {unitBlank.length ? <>
+          <div className="flex flex-wrap items-center gap-2"><input aria-label="저장 전 일괄 입력할 단위" className="maju-input w-32" list="purchase-unit-options" onChange={event => setImportBulkUnit(event.target.value)} placeholder="EA·BOX·KG" value={importBulkUnit} />{touch("빈 단위 모두 넣기", () => updateImportedUnits(unitBlank.map(line => line.rowNumber), importBulkUnit))}</div>
+          <CheckRows rows={unitBlank.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · 확인 필요`, action: <input aria-label={`${line.rowNumber}행 단위`} className="maju-input w-32" defaultValue="" list="purchase-unit-options" onBlur={event => { if (event.target.value.trim()) updateImportedUnits([line.rowNumber], event.target.value); }} placeholder="EA·BOX·KG" /> }))} />
+        </> : null}
+        <CheckRows rows={unitMismatch.map(row => ({ key: row.rowNumber, text: `원본 ${row.rowNumber}행 · ${row.name} · 매입 ${row.purchaseUnit} → 판매 ${row.salesUnit} · 상품관리에서 환산을 확인하기 전까지 보류` }))} />
+      </>,
+      zero: <><CheckRows rows={zeroRows.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · ${money(line.cost)}` }))} /><p className="text-slate-600">0원은 현재 매입가로 쓸 수 없어요. 바꾸려면 파일의 단가를 고쳐 다시 올려 주세요.</p></>,
+      priceJump: <CheckRows rows={priceJumpReviews.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · ${money(line.previous)} → ${money(line.cost)}`, action: touch("맞음 · 반영", () => { setPriceJumpHeldRows(current => current.filter(row => row !== line.rowNumber)); setV2Confirmed(count => count + 1); }) }))} />,
+      autoInfo: <>
+        {futurePriceHoldProducts.size ? <p>미래 적용일 {futurePriceHoldProducts.size}품목은 이력만 저장하고 현재 매입가는 그대로 둡니다.</p> : null}
+        {canKeepUndated ? <><CommonDataTable selectable={false} rows={undatedTargets} columns={undatedColumns} rowKey={row => row.productId} settingsKey={`purchase-date-undated-confirm:${companyId}`} /><div className="flex flex-wrap gap-2"><Button aria-pressed={replaceUndatedCurrent} onClick={() => setReplaceUndatedCurrent(true)} size="sm" type="button" variant="outline">이번 가격으로 교체</Button><Button aria-pressed={!replaceUndatedCurrent} onClick={() => setReplaceUndatedCurrent(false)} size="sm" type="button" variant="outline">그대로 두기</Button></div></> : null}
+      </>
+    };
+    const todos: CheckRow[] = v2Result ? [
+      ...(recalcPending || (pricing?.pendingCount ?? 0) > 0 ? [{ key: "recalc", text: "판매가 계산이 남아 있어요", action: touch("판매가 다시 계산", () => void retryRecalculation()) }] : []),
+      { key: "price", text: "바뀐 판매가 확인", action: <Link className="font-semibold text-teal-700 underline" href="/revenue/pricing/margins">바뀐 판매가 보기</Link> },
+      ...(v2Result.documents ? [{ key: "documents", text: `영향받은 문서 ${v2Result.documents}개 새 버전 게시`, action: <Link className="font-semibold text-teal-700 underline" href="/revenue/pricing/documents">문서로</Link> }] : []),
+      ...(v2Result.held ? [{ key: "held", text: `보류 ${v2Result.held}건 · 매입 이력에서 확인`, action: touch("매입 이력", () => { setV2Result(null); setTab("매입 이력"); }) }] : []),
+      ...(v2Result.newProducts ? [{ key: "new", text: `새로 등록한 상품 ${v2Result.newProducts}개 · 분류 정하기`, action: <Link className="font-semibold text-teal-700 underline" href={`/revenue/products?category=unsorted&companyId=${encodeURIComponent(companyId)}`}>상품관리</Link> }] : [])
+    ] : [];
+    v2View = <div aria-busy={busy} className="min-w-0 space-y-4">
+      <datalist id="purchase-unit-options">{unitOptions.map((unit) => <option key={unit} value={unit} />)}</datalist>
+      <input accept=".xls,.xlsx,.csv" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) { setV2Result(null); void readFile(file); } event.target.value = ""; }} ref={fileInput} type="file" />
+      {v2Result && !importedLines.length ? null : <StepHeader current={v2Step === "summary" ? 4 : 3} fileName={fileName} title={v2Step === "summary" ? "저장 전 요약" : "확인할 것"} />}
+      {error ? <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error} <Button onClick={() => void reloadCatalog()} size="sm" type="button" variant="outline">목록 새로고침</Button></p> : null}
+      {message ? <p className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm" role="status">{message}</p> : null}
+      {v2Result && !importedLines.length ? <ResultStep
+        cards={saveResult ? v2Result.cards.map(card => card.label === "현재 매입가 바뀜" ? { ...card, value: `${saveResult.currentCount}품목`, note: undefined } : card) : v2Result.cards}
+        onClose={() => setV2Result(null)} onNewFile={() => fileInput.current?.click()} onRestore={() => void restore()} restoreDisabled={restoreDisabled} todos={todos}
+      /> : v2Step === "summary" ? <SaveSummaryStep
+        busy={busy} cards={cards}
+        mode={historyOnlyDefaultEnabled && usesDateBatch ? { historyOnly, onChange: value => setUpdateCurrentPrices(!value) } : undefined}
+        notes={[
+          ["날짜", fileHasDates ? `파일의 날짜(${dateRange})를 씁니다.` : `업로드 적용일 ${receiptDate}로 저장합니다.`],
+          ...(usesDateBatch ? [["같은 날짜 기록", `${dateRange}에 예전에 올린 매입 기록이 있으면 이 파일로 바꿔 넣어요.`] as [string, string]] : []),
+          ["되돌리기", "저장 뒤 한 번에 원래대로 돌릴 수 있어요. 새로 등록한 상품은 남아요."]
+        ]}
+        onBack={() => { setV2Step("checklist"); setSaveReview(false); }}
+        onSave={() => {
+          pendingResult.current = { cards: cards.filter(card => card.label !== "영향 문서").map(card => card.value === "확인 중…" ? { ...card, value: "저장 후 확인" } : card), documents: affectedDocuments.length, held: holdCount, newProducts: historyOnly ? 0 : unmatched.length };
+          saveNow();
+        }}
+        saveDisabled={!catalogReady || busy || dateSaveBlocked || (batchEnabled && !usesDateBatch && priceChangeCount > 100) || (historyOnly && !matchedCount)}
+      >
+        {batchEnabled && !usesDateBatch && priceChangeCount > 100 ? <p className="text-sm text-rose-700" role="alert">가격 변경 {priceChangeCount}건은 한 번에 저장할 수 있는 100건을 넘습니다. 다시 확인에서 보류를 늘려 주세요.</p> : null}
+        {dateSaveBlocked ? <p className="text-sm text-amber-800" role="status">구매일 기준 저장은 준비 중입니다. 업로드 적용일을 오늘로 두고 날짜 열 없이 올려 주세요.</p> : null}
+        {historyOnly && matchedCount < importedLines.length ? <p className="text-sm text-amber-800" role="status">상품에 연결되지 않은 {importedLines.length - matchedCount}행은 이력만 저장에서 제외됩니다.</p> : null}
+        {datePartial ? <p className="text-sm" role="status">{datePartial}</p> : null}
+      </SaveSummaryStep> : <ChecklistPanel bodies={bodies} items={items} onCancel={resetCurrentImport} onNext={() => { setV2Step("summary"); setSaveReview(true); }} />}
+    </div>;
+  }
+
+  const workspace = <div className="min-w-0 space-y-4" aria-busy={busy}>
+    <datalist id="purchase-unit-options">{unitOptions.map((unit) => <option key={unit} value={unit} />)}</datalist>
+    {/* 11/4: 매입일·엑셀 올리기·열 정렬·저장을 한 줄에. 지금 눌러야 할 버튼을 강조합니다. */}
+    <header className="sticky top-0 z-20 space-y-2 rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+      {!checklistV2 && historyOnlyDefaultEnabled && sheet ? <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-slate-200 p-2 text-sm"><legend className="px-1 text-xs font-black text-slate-600">저장 방식</legend>
+        <label className="flex min-h-[44px] items-center gap-2"><input aria-label="이력만 저장" checked={!updateCurrentPrices} name="purchase-save-mode" onChange={() => { setUpdateCurrentPrices(false); }} type="radio" />이력만 저장 <span className="text-xs text-slate-500">(현재 가격은 그대로)</span></label>
+        <label className="flex min-h-[44px] items-center gap-2"><input aria-label="현재 매입가 변경" checked={updateCurrentPrices} name="purchase-save-mode" onChange={() => { setUpdateCurrentPrices(true); }} type="radio" />현재 매입가 변경 <span className="text-xs text-slate-500">(기본값 · 판매가도 다시 계산)</span></label>
+      </fieldset> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto text-lg font-bold">매입가 업로드</h2>
+        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">업로드 적용일<input aria-label="매입일" className="maju-input min-h-[44px] max-w-full" onChange={(event) => changeReceiptDate(event.target.value)} type="date" value={receiptDate} /></label>
+        <button className={`min-h-[44px] ${sheet || importedLines.length ? "maju-button-secondary" : "maju-button-primary"}`} disabled={!catalogReady} onClick={() => fileInput.current?.click()} type="button">① 엑셀 올리기</button>
+        <button className={`min-h-[44px] ${sheet ? "maju-button-primary ring-2 ring-teal-300 ring-offset-1" : "maju-button-secondary"}`} disabled={!sheet || !catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || conflictsBlockAlign} onClick={() => void applyFile()} title={sheet ? "아래 표에서 열 이름을 확인한 뒤 누르세요" : "엑셀을 먼저 올려 주세요"} type="button">{`② 열 확인하고 상품 연결${!checklistV2 && historyOnlyDefaultEnabled ? ` (${updateCurrentPrices ? "현재 매입가 변경" : "이력만 저장"})` : ""}`}</button>
+        <button className={`maju-button-primary min-h-[44px] ${!sheet && (selected.length || unmatched.length) && !missingTotal ? "ring-2 ring-teal-300 ring-offset-1" : ""}`} disabled={!catalogReady || busy || Boolean(sheet) || unitRelinkBlockedRows.length > 0 || (!usesDateBatch && missingTotal > 0) || suspectCount > 0 || (!selected.length && !unmatched.length && !importedLines.length)} onClick={() => { if (!importedLines.length) { void save(); return; } setSaveReview(true); requestAnimationFrame(() => document.querySelector('[aria-label="저장 전 적용일 확인"]')?.scrollIntoView({ behavior: "smooth", block: "end" })); }} title={cleanupNeeded ? `가격이 다른 상품 ${cleanupNeeded}개를 먼저 정리해 주세요` : unitRelinkBlockedRows.length ? "단위 변경으로 달라진 상품 연결을 다시 확인해 주세요" : missingTotal && !usesDateBatch ? `단위 빈 칸 ${missingTotal}개를 먼저 채워 주세요` : suspectCount ? `중복 의심 ${suspectCount}개는 줄마다 연결 또는 새 상품 맞음을 골라 주세요` : undefined} aria-describedby={importedLines.length ? "purchase-save-counts" : undefined} type="button">{busy ? "저장 중…" : cleanupNeeded ? `정리 필요 ${cleanupNeeded}개` : importedLines.length ? "③ 저장 전 확인" : `③ 저장 (${saveCount}건)`}</button>
+        <button className="maju-button-secondary h-9 px-2.5 text-xs" onClick={exportTemplate} type="button">엑셀 양식</button><span className="text-xs text-slate-500">일자는 YYYY-MM-DD · 수량은 숫자 · 단가는 부가세 별도</span>
+      </div>
+      {importedLines.length ? <p className="text-xs font-semibold text-slate-700" id="purchase-save-counts">저장 {saveCount}건{usesDateBatch ? ` · 현재가 후보 ${effectivePriceChangeCount}품목 · 전체 이력 ${importedLines.length}행` : ""}</p> : null}
+      {recoveryEnabled && pendingRecoveryRows.length ? <section aria-label="미저장 행 복구" className="maju-section-card space-y-2 p-4">
+        <h3 className="font-semibold">미저장 행 {pendingRecoveryRows.length}개</h3>
+        <p className="text-sm">새로고침 뒤에도 남은 원본 행입니다. 내려받아 오류 열만 수정한 뒤 같은 화면에서 다시 올려 주세요.</p>
+        <ul className="text-sm">{pendingRecoveryRows.slice(0, 20).map(row => <li key={row.id}>원본 {row.sourceRowNumber}행 · {row.rawValues[1] || row.rawValues[0] || "품목명 없음"}{row.errorColumns.length ? ` · 오류 열 ${row.errorColumns.join(" · ")}` : ""} · {row.reasons.join(" · ")}</li>)}</ul>
+        <div className="flex flex-wrap gap-2"><Button className="min-h-[44px]" onClick={() => downloadPendingRows(pendingRecoveryRows)} type="button">미저장 행만 내려받기</Button><button className="maju-button-secondary min-h-[44px]" onClick={() => fileInput.current?.click()} type="button">수정 파일 다시 올리기</button></div>
+      </section> : null}
+      <BlockingReasons lead="올리고 저장하려면" onGo={goToBlocker} reasons={!catalogReady && error ? [{ target: "catalog", text: "상품 목록 다시 불러오기" }] : []} />
+      <BlockingReasons lead="열 확인하려면" onGo={goToBlocker} reasons={alignReasons} />
+      <BlockingReasons lead="저장하려면" onGo={goToBlocker} reasons={saveReasons} />
+      <p className="text-xs font-semibold text-slate-500">{sheet ? "② 표 맨 위에서 열마다 항목을 확인하고 '열 확인하고 상품 연결'을 누르세요." : missingTotal && !usesDateBatch ? `새 상품 ${missingTotal}개에 단위가 비어 있습니다. 단위를 채운 뒤 저장할 수 있습니다.` : unmatched.length || selected.length ? "③ 확인했으면 저장하세요. 새 상품은 상품관리에 등록되고 매입 이력이 쌓입니다." : "같은 품목은 이름·규격으로 맞춰 새로 만들지 않습니다. 저장한 매입은 '매입 이력' 탭에서 날짜별로 볼 수 있습니다."}</p>
+    </header>
+    {alignResult ? <div className={`rounded-lg border p-3 text-sm font-bold ${alignResult.ok ? "border-teal-300 bg-teal-50 text-teal-900" : "border-rose-300 bg-rose-50 text-rose-800"}`} ref={alignCardRef} role={alignResult.ok ? "status" : "alert"}>{alignResult.text}{unmatched.length ? <> <button className="ml-2 font-bold underline" onClick={() => openFilter("all")} type="button">새 상품/확인 필요 {unmatched.length}개 검토</button></> : null}{excludedImportRows && !importedLines.length ? <> <button className="font-bold underline" onClick={() => fileInput.current?.click()} type="button">원본 수정 후 다시 올리기</button></> : null}</div> : null}
+    {suspectCount > 0 && !sheet ? <p className="rounded border border-rose-200 bg-rose-50 p-2 text-xs font-bold text-rose-800" role="status">새 상품 중 중복 의심 {suspectCount}개가 있습니다. 같은 품목이 또 생기지 않도록 [신규] 탭에서 줄마다 [이 상품으로 연결] 또는 [새 상품 맞음]을 골라야 저장할 수 있습니다.</p> : null}
+    <input accept=".xls,.xlsx,.csv" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void readFile(file); event.target.value = ""; }} ref={fileInput} type="file" />
+    {error ? <p role="alert" className="rounded border border-rose-300 bg-rose-50 p-3 text-rose-700">{error} <Button className="min-h-[44px]" variant="outline" onClick={() => void reloadCatalog()}>목록 새로고침</Button></p> : null}
+    {batchEnabled && !purchaseDateEnabled ? <p className="text-xs text-slate-600">기존 저장 경로는 한 번에 현재가 최대 100품목입니다. 초과하면 일부만 저장하지 않고 멈춥니다.</p> : null}
+    {recalcPending || (pricing?.pendingCount ?? 0) > 0 ? <button className="maju-button-secondary" disabled={busy} onClick={() => void retryRecalculation()} type="button">판매가 다시 계산{pricing?.pendingCount ? ` (${pricing.pendingCount}개)` : ""}</button> : null}
+    {message ? <p role="status" className="rounded border border-teal-200 bg-teal-50 p-3">{message}{categoryReviewLink && !busy && message.includes("상품관리 미분류에서 확인") ? <> <Link className="font-bold text-teal-700 underline" href={`/revenue/products?category=unsorted&companyId=${encodeURIComponent(companyId)}`}>미분류 상품 보기</Link></> : null}</p> : null}
+    {saveResult ? <section aria-label="매입가 저장 결과" className={`rounded-lg border p-4 ${saveResult.currentCount ? "border-teal-300 bg-teal-50" : "border-amber-300 bg-amber-50"}`}>
+      <p className={`text-xl font-black ${saveResult.currentCount ? "text-teal-900" : "text-amber-900"}`} role={saveResult.currentCount ? "status" : "alert"}>현재 매입가 변경 {saveResult.currentCount}품목 / 이력만 {saveResult.historyOnlyCount}품목</p>
+      {!saveResult.currentCount ? <div className="mt-3 flex flex-wrap items-center gap-3"><p className="mr-auto text-sm font-semibold text-amber-900">현재 매입가가 바뀐 상품이 없습니다. 저장 방식을 확인해 다시 올려 주세요.</p><Button className="min-h-[44px]" onClick={() => { setSaveResult(null); setMessage(""); fileInput.current?.click(); }} type="button">다시 저장</Button></div> : null}
+    </section> : null}
+    {sheet ? <section id="purchase-mapping" className="maju-section-card min-w-0 space-y-3 p-3 [&_select]:min-h-[44px]"><PurchaseSheetMapper mapping={mapping} onMapping={next => { setMapping(next); setConflictChoices({}); }} onVatMode={next => { setVatMode(next); setConflictChoices({}); }} sheet={sheet} vatMode={vatMode} /><div className="flex flex-wrap items-center gap-2"><button className="maju-button-primary" disabled={!catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || conflictsBlockAlign} onClick={() => void applyFile()} type="button">열 확인하고 상품 연결</button><button className="maju-button-secondary" onClick={() => setSheet(null)} type="button">올리기 취소</button></div></section> : null}
+    {importPreview ? <section aria-label="업로드 적용일과 단가 확인" className="maju-section-card min-w-0 space-y-3 p-4">
+      <h3 className="font-semibold">적용 날짜·중복 단가 확인</h3>
+      {droppedChoices ? <p className="text-sm font-semibold text-amber-800" role="status">{droppedChoices}개 선택이 바뀌었어요. 가격이 2개인 상품이 남아 있으면 다시 골라 주세요.</p> : null}
+      <p className="text-sm">{mapping.purchaseDate !== undefined ? "파일의 구매일을 행별 적용일로 사용합니다. 빈 날짜나 잘못된 날짜는 먼저 수정해 주세요." : `구매일 열이 없어 업로드 적용일 ${receiptDate || "(날짜 선택 필요)"}을 사용합니다.`}</p>
+      {importPreview.all.length ? <>
+        <p className="text-sm">{importPreview.savedSkipped ? `저장된 제외 코드 ${importPreview.savedSkipped}줄 건너뜀 · ` : ""}필요 없는 코드는 줄마다 ‘제외’를 체크하세요. ‘다음에도 제외’까지 체크하면 다음 업로드부터 자동으로 빠집니다.</p>
+        <CommonDataTable<PurchaseImportLine> selectable={false} settingsKey="purchase-upload-dates" filename="매입가_적용일.csv" rowKey={line => String(line.rowNumber)} rows={importPreview.all}
+          columns={[{ key: "skip", label: "제외", value: line => skipRows.has(line.rowNumber) ? "제외" : "", render: line => matchesExcludedCode(line, savedExcluded)
+              ? <span className="text-xs font-semibold text-slate-500">저장된 제외 코드</span>
+              : <span className="inline-flex items-center gap-1">{summaryRows.has(line.rowNumber) ? <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800" title="상품명이 계·합계로 끝나거나 날짜로 시작하거나 단가가 다른 줄의 100배가 넘어 합계 줄로 보입니다">합계 줄?</span> : null}<input aria-label={`${line.rowNumber}행 제외`} checked={skipRows.has(line.rowNumber)} className="h-5 w-5" onChange={event => { setSkipRows(toggleRow(skipRows, line.rowNumber, event.target.checked)); if (!event.target.checked) setRememberRows(toggleRow(rememberRows, line.rowNumber, false)); }} type="checkbox" /></span> },
+            { key: "remember", label: "다음에도 제외", value: line => rememberRows.has(line.rowNumber) ? "예" : "", render: line => skipRows.has(line.rowNumber) && line.code.trim()
+              ? <input aria-label={`${line.rowNumber}행 이 코드 다음에도 제외`} checked={rememberRows.has(line.rowNumber)} className="h-5 w-5" onChange={event => setRememberRows(toggleRow(rememberRows, line.rowNumber, event.target.checked))} type="checkbox" />
+              : <span className="text-xs text-slate-400">{skipRows.has(line.rowNumber) ? "코드 없음" : "-"}</span> },
+            { key: "code", label: "코드", value: line => line.code || "-" },
+            { key: "rowNumber", label: "원본 행", value: line => line.rowNumber }, { key: "name", label: "품목(원문)", value: line => line.rawName },
+            { key: "spec", label: "규격", value: line => line.spec || "-" }, { key: "unit", label: "단위", value: line => line.unit || "-" },
+            { key: "purchaseDate", label: "적용일", value: line => line.purchaseDate }, { key: "cost", label: "단가(별도)", value: line => line.cost }, { key: "quantity", label: "수량", value: line => line.quantity ?? "-" }]} />
+        {rememberRows.size ? <label className="flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">다음에도 제외할 범위</span>
+          <select aria-label="다음에도 제외할 범위" className="maju-input min-h-[44px]" onChange={event => setRememberScope(event.target.value as "supplier" | "company")} value={rememberScope}><option value="supplier">이 매입처만</option><option value="company">회사 전체</option></select></label> : null}
+      </> : null}
+      {savedExcluded.length ? <details className="text-sm"><summary className="min-h-[44px] cursor-pointer font-semibold">저장된 제외 코드 {savedExcluded.length}개 보기·지우기</summary>
+        <ul className="mt-2 space-y-1">{savedExcluded.map(entry => <li className="flex items-center gap-2" key={entry.id}><span className="font-mono">{entry.code}</span><span className="text-slate-500">{entry.supplierName ? `${entry.supplierName}만` : "회사 전체"}</span>
+          <button aria-label={`${entry.code} 제외 코드 지우기`} className="maju-button-secondary min-h-[44px]" onClick={() => void removeExcluded(entry.id)} type="button">지우기</button></li>)}</ul></details> : null}
+      {importPreview.error ? <p role="alert">{importPreview.error}</p> : <>
+        {!checklistV2 && historyOnlyDefaultEnabled ? <p className="rounded border border-slate-200 p-3 text-sm text-slate-600">{updateCurrentPrices ? "현재 매입가 변경: 연결된 행의 현재 매입가가 바뀌고 판매가를 다시 계산합니다." : "이력만 저장: 연결된 모든 행은 매입 이력에만 저장되고 현재 매입가·판매가는 바뀌지 않습니다."} (위 선택에서 바꿀 수 있습니다)</p> : null}
+        {checklistV2 ? null : importPreview.conflicts.length && (!historyOnlyDefaultEnabled || updateCurrentPrices) ? <><div className="flex flex-wrap items-center gap-2"><p className="mr-auto font-semibold" role="status">가격이 2개인 상품 {importPreview.conflicts.length}개 · 정리 필요 {unresolvedConflicts}개. 원본 행을 하나 고르거나 이번 가격 반영을 보류해 주세요.</p>
+          {unresolvedConflicts ? <button className="maju-button-secondary min-h-[44px]" onClick={() => setConflictChoices(current => ({ ...current, ...Object.fromEntries(importPreview.conflicts.filter(group => !current[group.key]).map(group => [group.key, "hold"])) }))} type="button">미선택 {unresolvedConflicts}개 모두 이번 가격 반영 보류</button> : null}</div>
+          {conflictTable(importPreview.conflicts, (key, choice) => setConflictChoices(current => ({ ...current, [key]: choice })))}
+        </> : importPreview.conflicts.length ? <p role="status">상이 단가 {importPreview.conflicts.length}품목의 모든 원문 행을 매입 이력에 보존합니다. 현재 가격 변경은 0품목입니다.</p> : <p>같은 품목·같은 적용일의 상이 단가가 없습니다.</p>}
+      </>}
+    </section> : null}
+    {importedLines.length ? <section aria-label="저장 전 적용일 확인" className="maju-section-card space-y-3 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2"><p>{historyOnlyDefaultEnabled ? <>매입 이력 {importedLines.length}행 · 현재 가격 변경 {effectivePriceChangeCount}품목{excludedImportRows ? ` · 연결되지 않은 원문 ${excludedImportRows}행 제외` : ""}.</> : <>원본 거래 {importedLines.length}행 · 가격 반영 보류 {heldCount + unitConversionHolds.length}그룹. 원본 거래는 선택·보류와 별도로 저장합니다.</>} 완료 전에는 원본 파일을 보관해 주세요.{excludedImportRows ? <> <button className="font-bold text-teal-700 underline" onClick={() => fileInput.current?.click()} type="button">원본 수정 후 다시 올리기</button></> : null}</p>
+        <button className="maju-button-secondary min-h-[44px]" onClick={resetCurrentImport} type="button">이번 업로드 초기화</button>
+      </div>
+      {importedLines.some(line => !line.unit.trim()) ? <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+        <p className="text-sm font-semibold text-amber-900">단위 미기재 {importedLines.filter(line => !line.unit.trim()).length}행을 이 화면에서 채워 주세요.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input aria-label="저장 전 일괄 입력할 단위" className="maju-input min-h-[44px] w-32" list="purchase-unit-options" onChange={event => setImportBulkUnit(event.target.value)} placeholder="EA·BOX·KG" value={importBulkUnit} />
+          <button className="maju-button-secondary min-h-[44px]" disabled={!importUnitPick.length || !importBulkUnit.trim()} onClick={() => updateImportedUnits(importUnitPick, importBulkUnit)} type="button">선택 {importUnitPick.length}행에 넣기</button>
+          <button className="maju-button-secondary min-h-[44px]" disabled={!importBulkUnit.trim()} onClick={() => updateImportedUnits(importedLines.filter(line => !line.unit.trim()).map(line => line.rowNumber), importBulkUnit)} type="button">빈 단위 모두 넣기</button>
+        </div>
+      </div> : null}
+      {unitRelinkBlockedRows.length ? <p id="purchase-relink" tabIndex={-1} className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-800" role="alert">단위 변경으로 상품 연결을 다시 확인해야 하는 원본 행: {unitRelinkBlockedRows.join(", ")}행. 잘못된 상품에 가격이 반영되지 않도록 저장을 막았습니다. 단위 열을 채운 원본 파일을 다시 올려 열 확인하고 상품 연결을 눌러 주세요.</p> : null}
+      {blockingImportRows.length ? <section aria-label="저장 차단 오류 행" className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="status">
+        <p className="font-semibold">거래 저장 차단 오류 {blockingImportRows.length}행 · 바로 저장 가능 {saveableImportCount}행 · 보류 {deferredReturnRows.length}행</p>
+        <ul className="space-y-1">{blockingImportRows.map(({ row, fields, reasons }) => <li key={row.rowId}>원본 {row.rowId}행 · {row.rawName || row.name || "품목명 없음"}{fields.length ? ` · 오류 열 ${fields.join(" · ")}` : ""} · {reasons.join(" · ")}</li>)}</ul>
+        <p>현재 매입가만 보류되는 행은 거래 이력 저장 대상이므로 이 오류 수에 포함하지 않습니다.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button className="min-h-[44px]" disabled={busy || !blockingUndeferredRows.length || (!recoveryEnabled && saveableImportCount === 0)} onClick={() => void deferBlockingImportRows()} type="button">{saveableImportCount === 0 ? recoveryEnabled ? "오류 행 복구 이력에 보관" : "저장 가능한 정상 행 없음" : `오류 ${blockingImportRows.length}행 보류하고 정상 ${saveableImportCount}행 저장`}</Button>
+          <button className="maju-button-secondary min-h-[44px]" onClick={() => openUnmatchedRow(blockingRowNumbers[0])} type="button">첫 오류 행 수정</button>
+          {!recoveryEnabled ? <button className="maju-button-secondary min-h-[44px]" onClick={() => downloadDeferredRows(blockingImportRows)} type="button">미저장 행만 내려받기</button> : null}
+          {deferredReturnRows.length ? <button className="maju-button-secondary min-h-[44px]" onClick={() => setDeferredReturnRows([])} type="button">오류 행 보류 취소</button> : null}
+        </div>
+        <p className="text-xs">{recoveryEnabled ? "보류한 행은 회사 복구 이력에 저장되며 새로고침 뒤에도 다시 내려받을 수 있습니다." : "내려받은 파일은 현재 화면 복구용입니다. 새로고침 뒤 조회 가능한 이력은 별도 저장 계약이 필요합니다."}</p>
+      </section> : null}
+      {unitConversionHolds.length ? <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+        <p className="font-semibold">단위 확인 대상 {unitConversionHolds.length}행 · 서버에서 검증된 환산이 없으면 원본 이력만 저장하고 현재 매입가는 보류합니다.</p>
+        <p>매입 단위를 입력하거나 상품관리에서 환산을 확인한 뒤 다시 반영해 주세요.</p>
+        <ul>{unitConversionHolds.map(row => <li key={row.rowNumber}>원본 {row.rowNumber}행 · {row.name} · 매입 {row.purchaseUnit} → 판매 {row.salesUnit}</li>)}</ul>
+      </div> : null}
+      {priceJumpReviews.length ? <section aria-label="급변 매입가 확인" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+        <p className="font-semibold">가격 급변 확인 {priceJumpReviews.length}품목 · 30% 넘으면 기본 보류</p>
+        <ul className="space-y-2">{priceJumpReviews.map(line => <li className="flex flex-wrap items-center gap-2" key={line.rowNumber}><span className="mr-auto">원본 {line.rowNumber}행 · {line.rawName} · {money(line.previous)} → {money(line.cost)} ({line.ratio >= 1 ? `${line.ratio.toFixed(1)}배` : `${Math.round((line.ratio - 1) * 100)}%`})</span><button className="maju-button-secondary min-h-[44px]" onClick={() => setPriceJumpHeldRows(current => current.filter(row => row !== line.rowNumber))} type="button">맞음</button></li>)}</ul>
+      </section> : null}
+      {matchingUnitGroups.length ? <div className="flex flex-wrap items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900" role="status"><span>매입처·품목·단위가 같은 묶음 {matchingUnitGroups.length}개 · 확인 {matchingUnitGroups.filter(group => confirmedUnitGroups.includes(group.key)).length}개 · 미확인 {matchingUnitGroups.filter(group => !confirmedUnitGroups.includes(group.key)).length}개</span><button className="maju-button-secondary min-h-[44px]" disabled={matchingUnitGroups.every(group => confirmedUnitGroups.includes(group.key))} onClick={() => setConfirmedUnitGroups(matchingUnitGroups.map(group => group.key))} type="button">단위 같음 — 한 번에 확인</button><small>서버가 저장 때 단위를 다시 검사합니다. 다른 단위는 환산 확인 전까지 현재가를 보류합니다.</small></div> : null}
+      {zeroHeldCount ? <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900" role="status"><span>0원 {zeroHeldCount}행은 기본 보류했습니다 · 이력만 저장하고 현재 매입가는 그대로 둡니다.</span><button className="maju-button-secondary min-h-[44px]" onClick={() => setZeroHeldCount(0)} type="button">반영하지 않음 확인</button></div> : null}
+      {usesDateBatch && replaceUndatedCurrent && undatedTargets.length ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900" role="status">기준일 없는 기존가 자동 교체 {undatedTargets.length}품목 · 저장하면 이번 적용일 가격으로 바뀝니다.</p> : null}
+      {futurePriceHoldProducts.size ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900" role="status">미래 적용일 현재가 보류 {futurePriceHoldProducts.size}품목 · 원본 이력은 저장하지만 적용일이 오기 전에는 현재 매입가를 바꾸지 않습니다.</p> : null}
+      {priceChoiceReview.length ? <section aria-label="현재 매입가 선택 결과" className="space-y-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-950">
+        <p className="font-semibold">현재 매입가 후보 {priceChoiceReview.length}그룹 · 원본 행은 모두 이력에 저장합니다.</p>
+        <ul className="space-y-2">{priceChoiceReview.map(({ lines, selected, held }) => <li key={`${lines[0].rowNumber}-${lines[0].purchaseDate}`}>
+          <p>{lines[0].rawName} · {lines[0].purchaseDate || receiptDate} · {held ? "이번 현재가 반영 보류" : selected ? `현재가로 선택: 원본 ${selected.rowNumber}행 · ${selected.supplier || "매입처 미지정"} · ${money(selected.cost)}` : "선택 확인 필요"}</p>
+          <p className="text-xs text-teal-800">이력 저장: {lines.map(line => `원본 ${line.rowNumber}행 ${money(line.cost)}`).join(" · ")}</p>
+        </li>)}</ul>
+      </section> : null}
+      <CommonDataTable<DatedPurchaseLine> selectable={false} settingsKey={`purchase-save-review:${companyId}`} filename="매입가_저장전확인.csv" rowKey={line => String(line.rowNumber)} rows={importedLines}
+        columns={[
+          { key: "pick", label: "선택", width: 56, value: line => importUnitPick.includes(line.rowNumber) ? "선택" : "", render: line => <input aria-label={`${line.rowNumber}행 단위 입력 선택`} checked={importUnitPick.includes(line.rowNumber)} className="h-5 w-5" onChange={event => setImportUnitPick(current => event.target.checked ? Array.from(new Set([...current, line.rowNumber])) : current.filter(rowNumber => rowNumber !== line.rowNumber))} type="checkbox" /> },
+          { key: "rowNumber", label: "원본 행", priority: 3, value: line => line.rowNumber },
+          { key: "link", label: "상품 연결", width: 176, value: line => line.productId ? "연결됨" : deferredReturnRows.includes(line.rowNumber) ? "오류 보류" : unmatched.some(row => row.rowId === String(line.rowNumber)) ? "연결 입력" : "확인 필요", render: line => line.productId ? "연결됨" : unmatched.some(row => row.rowId === String(line.rowNumber)) ? <div className="flex flex-wrap gap-1"><button aria-label={`원본 ${line.rowNumber}행 연결 입력`} className="maju-button-secondary min-h-[44px] whitespace-nowrap" onClick={() => openUnmatchedRow(line.rowNumber)} type="button">연결 입력</button></div> : "확인 필요" },
+          { key: "name", label: "품목(원문)", width: 140, value: line => line.rawName },
+          { key: "spec", label: "규격", priority: 3, value: line => line.spec || "-" },
+          { key: "unit", label: "단위", width: 120, value: line => line.unit || "", render: line => <input aria-label={`${line.rowNumber}행 단위`} className={`maju-input min-h-[44px] min-w-24 ${line.unit.trim() ? "" : "border-amber-400"}`} list="purchase-unit-options" onChange={event => updateImportedUnits([line.rowNumber], event.target.value)} placeholder="EA·BOX·KG" value={line.unit} /> },
+          { key: "purchaseDate", label: "적용일", priority: 3, value: line => line.purchaseDate || receiptDate },
+          { key: "cost", label: "단가(별도)", priority: 3, value: line => line.cost, render: line => money(line.cost) }
+        ]} />
+      <ul>{reviewDates.map(([date, count]) => <li key={date}>{date || "날짜 없음"} · {count}행</li>)}</ul>
+      {batchEnabled && !usesDateBatch && priceChangeCount > 100 ? <p role="alert">가격 변경 {priceChangeCount}건은 최대 100건을 초과합니다. 저장 전 선택 건수를 줄여 주세요. 새 상품·이력을 먼저 저장하지 않습니다.</p> : null}
+      {dateSaveBlocked ? <p role="status">구매일 기준 저장은 준비 중입니다. 현재 가격일보다 과거인 단가는 현재 매입가에 반영하지 않는 저장 경로가 필요합니다.</p> : null}
+      {datePartial ? <p role="status">{datePartial}</p> : null}
+      {datePartial ? <p>확정 연결 상품 {dateMappedIds.length}개 · 새로 등록한 미가격 상품 {dateCreatedCount}개 · 날짜별 가격 적용 미완료: {importedLines.length}행 · 연결 미완료 {importedLines.filter(line => !line.productId).length}행. 상품 등록 결과와 구분해 확인해 주세요.</p> : null}
+      {saveReview ? <>
+        {usesDateBatch && reviewDates.length ? <p>파일에 있는 날짜({reviewDates.length === 1 ? reviewDates[0][0] : `${reviewDates[0][0]} ~ ${reviewDates[reviewDates.length - 1][0]}`})에 예전에 올린 매입 기록이 있으면 이 파일을 최신본으로 보고 바꿔 넣습니다. 날짜 없이 업로드한 날로 저장된 기록은 그대로 둡니다. 저장 뒤 [되돌리기]로 원래대로 돌릴 수 있습니다.</p> : null}
+        {usesDateBatch && importedLines.some(line => !line.productId) ? <p>연결 미완료 원문 {importedLines.filter(line => !line.productId).length}행은 먼저 상품 연결을 확정합니다. 가격 반영을 보류한 품목도 원문 연결에 필요한 새 미가격 상품이 등록될 수 있습니다.</p> : null}
+        <section aria-label="저장 요약" className="rounded-lg border border-teal-300 bg-teal-50 p-4 text-teal-950">
+          <h3 className="font-semibold">저장 요약</h3>
+          <p className="mt-1 font-bold">현재 매입가 바뀜 {effectivePriceChangeCount}품목 (인상 {changeCounts.up} · 인하 {changeCounts.down}) · 새 상품 {unmatched.length}개 · 단위 확인 {unitConversionHolds.length}개 · 가격 급변 {priceJumpReviews.length}개 · 보류 {heldCount}개 · 이력 {importedLines.length}행</p>
+          <p className="mt-1 font-bold">판매가 바뀜 {impactItems === "failed" || !pricing ? "저장 후 확인" : impactItems === null ? "확인 중…" : `${countSalePriceChanges(impactItems, pricing, new Map(changingProductIds.map(id => [id, candidates[id].cost])))}품목`} · 영향 문서 {documentError ? "저장 후 확인" : !documentsReady ? "확인 중…" : `${countAffectedDocuments(documents, new Set(changingProductIds))}개`}</p>
+          {excludedImportRows ? <p className="mt-1 text-sm">연결되지 않은 원문 {excludedImportRows}행은 제외됩니다.</p> : null}
+        </section>
+        {usesDateBatch && undatedTargets.length ? <div>
+          <p>기준일 미확정 기존가 {undatedTargets.length}품목 · 이전 가격과 선택 날짜를 확인해 주세요.</p>
+          <CommonDataTable selectable={false} rows={undatedTargets} columns={undatedColumns} rowKey={row => row.productId} settingsKey={`purchase-date-undated-confirm:${companyId}`} emptyMessage="확인할 기존가가 없습니다." />
+          <p className="rounded border border-teal-200 bg-teal-50 p-3 font-semibold text-teal-900">현재 매입가 변경을 저장하면 기준일 없는 상품은 이번 적용일의 현재 매입가로 자동 교체합니다.</p>
+        </div> : null}
+        {error ? <p aria-live="assertive" className="rounded border border-rose-300 bg-rose-50 p-3 text-rose-700">{error}</p> : null}
+        {busy || message ? <p aria-live="polite" className="rounded border border-slate-200 bg-slate-50 p-3 text-slate-700">{busy ? (message || "저장 중…") : message}</p> : null}
+        <Button className="min-h-[44px]" disabled={!catalogReady || busy || blockingUndeferredRows.length > 0 || unitRelinkBlockedRows.length > 0 || dateSaveBlocked || (batchEnabled && !usesDateBatch && priceChangeCount > 100)} onClick={() => void save().catch((cause) => { setBusy(false); setError(`저장 중 화면 오류가 났습니다: ${cause instanceof Error ? cause.message : String(cause)}. 이 문구를 캡처해 담당자에게 보내 주세요. 아무것도 저장되지 않았습니다.`); })}>확인한 날짜로 저장</Button>
+      </> : null}
+    </section> : null}
+    {selected.length && tab !== "신규" ? <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600"><span>선택 {selected.length}개 단가 기준</span><button className="maju-button-secondary h-8 px-2.5 text-xs" disabled={busy} onClick={() => setVatIncluded(selected, true)} type="button">부가세 포함으로</button><button className="maju-button-secondary h-8 px-2.5 text-xs" disabled={busy} onClick={() => setVatIncluded(selected, false)} type="button">부가세 별도로</button><span className="font-semibold text-slate-400">저장되는 매입가는 항상 부가세 별도 금액입니다.</span></div> : null}
+    {(!purchaseDateEnabled || saveResult || documentError) ? <details className="maju-section-card space-y-3 p-4" open={Boolean(documentError || saveResult)}><summary className="min-h-[44px] cursor-pointer font-semibold">영향받는 문서 {affected.length}개 · 자세히</summary><p className="text-sm text-slate-600">확정 전에는 문서와 가격이 바뀌지 않습니다. 저장된 변경은 서버 이력으로 확인합니다. 다시 계산한 초안도 새 버전을 게시할 때까지 표시를 유지합니다.</p><div className="flex flex-wrap gap-2">{documentError ? <span role="alert">{documentError} <button className="underline" type="button" onClick={() => void load().catch(cause => setError(String(cause)))}>다시 시도</button></span> : affected.length ? affected.map(({ document, count, changed }) => <Link className="rounded border p-2 text-sm" href="/revenue/pricing/documents" key={document.id}>{document.content.kind === "sheet" ? "단가표" : "견적서"} · {document.content.title} · {changed ? `${changed}개 품목 다시 계산 필요` : `${count}개 품목 변경 후보`}{changed && count ? ` · 후보 ${count}개` : ""}</Link>) : <span className="text-sm text-slate-500">다시 계산할 문서나 변경 후보와 연결된 문서가 없습니다.</span>}</div></details> : null}
+    <nav aria-label="매입가 보기" id="purchase-view-tabs" className="flex flex-wrap gap-2" title="현재 매입가와 비교한 인상·인하·확인 필요 품목을 각각 봅니다. 신규는 이번 업로드에서 연결되지 않은 품목입니다.">{["인상", "인하", "확인 필요", "신규", "전체", "매입 이력"].map((name) => <button aria-pressed={tab === name} className={tab === name ? "maju-button-primary" : "maju-button-secondary"} key={name} onClick={() => setTab(name)} type="button">{name}{name === "인상" ? ` ${changeCounts.up}` : name === "인하" ? ` ${changeCounts.down}` : name === "확인 필요" ? ` ${changeCounts.review}` : name === "신규" ? ` ${unmatched.length}${missingTotal ? ` · 단위 빈 칸 ${missingTotal}` : ""}${suspectCount ? ` · 중복 의심 ${suspectCount}` : ""}` : ""}</button>)}</nav>
+    {historyError ? <p className="text-sm text-amber-800" role="alert">{historyError}</p> : null}
+    {tab !== "매입 이력" ? <div className="flex flex-wrap items-center gap-2"><SearchInput aria-label="매입처 검색" className="min-h-[44px]" onChange={setSupplierSearch} placeholder="매입처 찾기" value={supplierSearch} /><select aria-label="매입처" className="maju-input min-h-[44px]" onChange={(event) => setSupplier(event.target.value)} value={supplier}><option value="">매입처 전체</option>{supplierNames.filter(name => name === supplier || name.toLocaleLowerCase("ko").includes(supplierSearch.toLocaleLowerCase("ko"))).map(name => <option key={name} value={name}>{name}</option>)}</select><select aria-label="바꾼 방법" className="maju-input min-h-[44px]" onChange={(event) => setMethod(event.target.value)} value={method}><option value="">바꾼 방법 전체</option><option>직접</option><option>엑셀</option><option>매입처</option></select><SearchInput aria-label="품목 검색" className="min-h-[44px]" onChange={setSearch} placeholder="품목·코드 검색" value={search} /><button aria-pressed={sheetOnly} className="maju-button-secondary min-h-[44px]" disabled={Boolean(documentError) && !sheetOnly} onClick={() => setSheetOnly(value => !value)} type="button">단가표 품목만 보기</button><button aria-pressed={emptyOnly || (tab === "신규" && newFilter === "unit")} className="maju-button-secondary min-h-[44px]" onClick={() => { if (missingTotal) { setEmptyOnly(false); openFilter("unit"); } else { setEmptyOnly((value) => !value); setTab("전체"); } }} type="button">단위 빈 칸 {missingTotal + unique.filter((product) => !product.unit).length}개 채우기</button></div> : null}
+    {tab !== "매입 이력" && unknownTaxCount ? <p className="text-xs text-amber-800" role="status">과세 미정 {unknownTaxCount}품목 · <Link className="underline" href={`/revenue/products?companyId=${encodeURIComponent(companyId)}`}>상품관리에서 정하기</Link></p> : null}
+    {tab !== "매입 이력" && tab !== "신규" ? <p className="text-xs text-slate-600">{purchaseDateEnabled ? "변경 후 매입가는 원본 파일에서 선택한 단가입니다. 잘못 읽힌 값은 파일을 고쳐 다시 올려 주세요. 날짜별 저장에서는 직접 원가 수정을 사용할 수 없습니다." : "변경 후 매입가는 업로드한 값입니다. 잘못 읽힌 값은 이 칸에서 고치고 저장하세요. 후보가 없는 품목은 현재가를 유지하며, 직접 수정 버튼으로 바꿀 수 있습니다."} 변동이 없으면 –로 표시합니다.</p> : null}
+    {tab === "매입 이력" ? <PurchaseHistoryPanel batch={dateBatch ? { fileName: dateBatch.sourceFileName, receiptDate: dateBatch.receiptDate, rowCount: dateBatch.rowCount, status: dateBatch.status } : undefined} companyId={companyId} refreshKey={historyKey} restore={{ disabled: restoreDisabled, label: restoreLabel, run: () => void restore() }} /> : tab === "신규" && unmatched.length ? newProductEditor() : <CommonDataTable selectable={false} columns={columns} emptyMessage={tab === "신규" ? "이번 업로드에서 새로 연결할 상품이 없습니다. 엑셀을 올려 확인해 주세요." : "상품이 없습니다. 엑셀을 올리거나 상품관리에서 상품을 등록해 주세요."} exportAllColumns filename="매입가_변경후보.csv" pageSizeMode="order" phoneCards rowKey={(row) => row.id} rows={displayed} settingsKey={`purchase-cost:v3:${companyId}`} />}
+    <div className="flex flex-wrap items-center gap-3 text-sm"><span>상품 {displayed.length}개 · 현재 합 {money(displayed.reduce((sum, row) => sum + row.cost, 0))} · 변경 후 합 {money(displayed.reduce((sum, row) => sum + (candidates[row.id]?.cost ?? row.cost), 0))}</span>{tab !== "매입 이력" ? <button className="maju-button-secondary" disabled={restoreDisabled} onClick={() => void restore()} type="button">{restoreLabel}</button> : null}<Link className="text-teal-700 underline" href="/revenue/pricing/margins">마진 그룹 설정</Link></div>
     {purchaseDateEnabled ? <p>날짜별 저장을 사용 중입니다. 직접 원가 수정과 이전 방식 복구는 차단됩니다. 적용일이 있는 파일로 저장하고 날짜별 저장 복구를 이용해 주세요.</p> : null}
     <p className="text-sm text-slate-600">직접 정한 판매가는 그대로 두고, 마진으로 계산하는 상품만 판매가를 다시 계산합니다. 저장 전 후보는 새로고침하면 사라집니다. {batchEnabled ? "원자적으로 저장한 직전 매입가·판매가는 새로고침 뒤에도 함께 되돌릴 수 있습니다." : "매입가 되돌리기는 저장한 화면에서만 가능하며, 새로고침 뒤에는 매입 이력에서 정정해 주세요."}</p>
   </div>;
+  if (!checklistV2) return workspace;
+  return <>
+    <PurchaseMobileHome batch={dateBatch} companyId={companyId} history={history} />
+    <div className="hidden md:block">{v2View || workspace}</div>
+  </>;
 }

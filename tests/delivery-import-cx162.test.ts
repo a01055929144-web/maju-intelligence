@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { importRouteFile } from "../application/route/import-route-file";
 import { deliveryImportPresetName, mapDeliveryImportRecord, matchDeliveryImportRow, missingDeliveryImportFields, parseEcountDeliverySheet, suggestDeliveryImportMapping, toImportedDeliveryRow, deliveryImportRowKey } from "../domains/route/delivery-import";
 
@@ -9,6 +10,13 @@ const customers = [
 ];
 
 describe("CX-162 delivery import matching", () => {
+  it("refreshes the course only after a new route is confirmed", () => {
+    const panel = readFileSync("components/delivery-route-import-panel.tsx", "utf8");
+    const course = readFileSync("components/today-course-view.tsx", "utf8");
+    expect(panel).toContain("if (saved.confirmed) onConfirmed?.()");
+    expect(course).toContain("onConfirmed={() => router.refresh()}");
+  });
+
   it("exposes a server use case for manual and bot sales-file previews", () => {
     const result = importRouteFile({
       companyId: "company", deliveryDate: "2026-12-01", runId: "run-1", source: "bot",

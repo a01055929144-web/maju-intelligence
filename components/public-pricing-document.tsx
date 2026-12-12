@@ -14,6 +14,7 @@ import { Button } from "./ui/button";
 import { SearchInput } from "./ui/search-input";
 import { BottomActionBar, MobileListRow, MoneyText } from "./ui/mobile";
 import { EmptyState } from "./ui/state";
+import { PriceDirectionMark } from "./price-direction-mark";
 
 type OrderEntry = { available: boolean; companyName: string; title: string; version: number; message?: string; member?: boolean; shopping?: boolean; cartScope?: string; itemKeys?: Array<string | null> };
 type Inquiry = { status: "available"; phone: string; label: string } | { status: "not_configured" | "unavailable" };
@@ -180,7 +181,11 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
   const separateScreenTable = desktopTable !== safeDocument || filtered;
   const end = safeDocument && /^(\d{4})-(\d{2})-(\d{2})$/.exec(safeDocument.validUntil);
   const until = end ? `${Number(end[2])}월 ${Number(end[3])}일까지` : "";
-  const companyColor = safeDocument?.theme === "blue" ? "text-blue-700" : safeDocument?.theme === "green" ? "text-emerald-700" : "text-slate-800";
+  const companyColor = safeDocument?.theme === "blue" ? "text-teal-700" : safeDocument?.theme === "green" ? "text-emerald-700" : "text-slate-800";
+  const firstPricedLine = safeDocument?.lines.find(line => line.price !== null);
+  const deliveryHighlights = orderFooter?.status === "available"
+    ? orderFooter.items.filter(item => (ORDER_FOOTER_KEYS as readonly string[]).includes(item.key)).slice(0, 2)
+    : [];
   return <Container className={`mx-auto max-w-[900px] space-y-4 p-4 ${showOrder && !embedded ? (shopping ? "pb-32 print:pb-4" : "max-md:pb-28") : ""}`}>
     {embedded && <h1 className="text-lg font-semibold">공유 문서</h1>}
     {signupReturned && <section aria-label="가입 완료 안내" className="space-y-1 rounded border bg-emerald-50 p-4 print:hidden">
@@ -193,6 +198,13 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       <h2 className="font-bold">새 단가표를 받으세요</h2>
       <p>기간이 지나 이 단가표로는 주문할 수 없습니다. 발행 회사 담당자에게 새 단가표를 요청해 주세요.</p>
       {member && <Link className="maju-button-primary inline-flex min-h-[44px] items-center" href="/store?view=home">받은 단가표로 돌아가기</Link>}
+    </section>}
+    {safeDocument && showOrder && !embedded && <section aria-label="받은 단가표 주문 요약" className="border-y border-slate-200 py-3 print:hidden">
+      <h2 className="text-sm font-bold text-slate-950">주문 정보</h2>
+      <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        <div className="flex min-w-0 gap-2"><dt className="shrink-0 font-semibold text-slate-500">단가</dt><dd className="min-w-0 break-words font-semibold text-slate-900">{firstPricedLine?.price != null ? `${firstPricedLine.displayName} ${formatWon(firstPricedLine.price)}` : "단가 문의"}</dd></div>
+        <div className="flex min-w-0 gap-2"><dt className="shrink-0 font-semibold text-slate-500">배송</dt><dd className="min-w-0 break-words font-semibold text-slate-900">{deliveryHighlights.length ? deliveryHighlights.map(item => item.value).join(" · ") : "주문 화면에서 배송 정보를 확인하세요"}</dd></div>
+      </dl>
     </section>}
     {safeDocument && shopping && <nav aria-label="공개 문서 보기" className="flex flex-wrap gap-2 print:hidden">
       {([["table", `단가표 품목 ${safeDocument.lines.length}`], ["catalog", member ? "전체 상품" : "전체 상품 · 가입 후"], ["image", "문서 이미지"]] as const).map(([id, label]) =>
@@ -245,7 +257,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
                 line.badge && line.endsOn && line.endsOn !== safeDocument.validUntil ? `${line.endsOn}까지` : "",
                 line.badge && line.remaining != null ? `남은 ${line.remaining}` : "",
               ].filter(Boolean).join(" · ")}</span>
-            </>} trailing={line.price === null ? undefined : <MoneyText value={line.price} />} />
+            </>} trailing={line.price === null ? undefined : <><MoneyText value={line.price} /><PriceDirectionMark direction={line.salesPriceDirection} /></>} />
           </li>
         ))}</ul> : <EmptyState bare className="p-4" message={keyword ? "검색에 맞는 품목이 없습니다." : "표시 가능한 품목이 없습니다."} />}
       </section>}

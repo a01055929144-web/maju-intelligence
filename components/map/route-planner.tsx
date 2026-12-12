@@ -101,7 +101,7 @@ export function RouteWorkspaceGuide({
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="rounded-md bg-white px-2.5 py-1 text-xs font-black text-slate-800 ring-1 ring-inset ring-slate-200">{viewLabel}</span>
-          <span className="rounded-md bg-white px-2.5 py-1 text-xs font-black text-blue-700 ring-1 ring-inset ring-blue-100">{markerLabel}</span>
+          <span className="rounded-md bg-white px-2.5 py-1 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">{markerLabel}</span>
           <span className="rounded-md bg-white px-2.5 py-1 text-xs font-black text-emerald-700 ring-1 ring-inset ring-emerald-100">{visibleStoreCount.toLocaleString()}곳 표시</span>
         </div>
         <div className="flex min-w-0 flex-col gap-2 lg:items-end">
@@ -189,7 +189,7 @@ export function NavigateMenu({
   return (
     <div className="relative">
       <button
-        className={compact ? "maju-button-secondary inline-flex h-6 items-center gap-1 px-2 text-[11px]" : "maju-button-secondary h-8 shrink-0 px-3 text-xs"}
+        className={compact ? "maju-button-secondary inline-flex h-6 items-center gap-1 px-2 text-xs" : "maju-button-secondary h-8 shrink-0 px-3 text-xs"}
         onClick={handleToggle}
         type="button"
       >

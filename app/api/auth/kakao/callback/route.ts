@@ -113,6 +113,8 @@ export async function GET(request: NextRequest) {
         if (!proofMatches) return NextResponse.redirect(new URL("/store", request.url)); // 개통 증명 없이 열림: 오류 대신 "카카오로 로그인" 화면
       }
       if (!proof || !activation) return NextResponse.redirect(new URL("/store", request.url));
+      if (activation.expectedPhone && normalizeOwnerMobile(kakaoUser.kakao_account?.phone_number) !== activation.expectedPhone)
+        return redirectStore(request.url, "store_activation_phone_mismatch");
       const authUserId = await resolveOrCreateStoreKakaoUser({
         avatarUrl: kakaoUser.kakao_account?.profile?.profile_image_url || kakaoUser.properties?.profile_image,
         email: kakaoUser.kakao_account?.email, kakaoUserId: String(kakaoUser.id),
@@ -149,6 +151,9 @@ export async function GET(request: NextRequest) {
       const invitation = proof ? await getPreparedStoreMemberInvitation(proof.token) : null;
       if (!proof || !invitation || invitation.companyId !== storeInviteMatch[1] || invitation.storeAccountId !== storeInviteMatch[2])
         return redirectStore(request.url, "store_invitation_required");
+      const kakaoPhone = normalizeOwnerMobile(kakaoUser.kakao_account?.phone_number);
+      if (invitation.customerInvite && (!kakaoPhone || kakaoPhone !== invitation.expectedPhone))
+        return redirectStore(request.url, "store_invitation_phone_mismatch");
       const authUserId = await resolveOrCreateStoreKakaoUser({
         avatarUrl: kakaoUser.kakao_account?.profile?.profile_image_url || kakaoUser.properties?.profile_image,
         email: kakaoUser.kakao_account?.email, kakaoUserId: String(kakaoUser.id),
@@ -157,6 +162,7 @@ export async function GET(request: NextRequest) {
       });
       if (!authUserId) return redirectStore(request.url, "store_invitation_required");
       await acceptStoreMemberInvitation({ authUserId, companyId: invitation.companyId,
+        customerInvite: invitation.customerInvite, kakaoPhone: kakaoPhone || undefined,
         profileId: invitation.profileId, storeAccountId: invitation.storeAccountId, token: proof.token });
       if (!(await setStoreSession(authUserId))) return redirectStore(request.url, "store_login_unavailable");
       return redirectStoreScope(request.url, invitation.companyId, invitation.storeAccountId);
@@ -196,7 +202,7 @@ export async function GET(request: NextRequest) {
       const session = await getCustomerSession();
       if (!session?.userId) return NextResponse.redirect(new URL("/dashboard/login", request.url));
       const linked = await linkKakaoToAppUser(session.userId, String(kakaoUser.id));
-      return NextResponse.redirect(new URL(`/dashboard/settings/company?kakao=${linked}#my-account`, request.url));
+      return NextResponse.redirect(new URL(`/dashboard/settings/account?kakao=${linked}#my-account`, request.url));
     }
 
     const kakaoProfile = {

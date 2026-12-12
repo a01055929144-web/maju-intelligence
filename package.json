@@ -10,6 +10,8 @@
     "test": "vitest run",
     "test:e2e:layout": "playwright test tests/e2e/layout.spec.ts",
     "check:auth-boundaries": "node scripts/check-api-auth-boundaries.mjs",
+    "check:design": "node scripts/check-design-rules.mjs",
+    "check:account-login-readiness": "node scripts/check-account-login-readiness.mjs",
     "check:production-env": "node scripts/check-production-env.mjs",
     "ops:check-env": "node scripts/check-production-env.mjs",
     "ops:check-schema": "node scripts/check-production-schema.mjs",

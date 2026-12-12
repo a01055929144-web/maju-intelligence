@@ -48,6 +48,9 @@ describe("PC map workspace layout", () => {
     expect(filterPopoverSource).toContain("저장한 필터");
     expect(workspaceSource).toContain("applyMapFilterPreset");
     expect(workspaceSource).toContain("removeSelectedMapFilterPreset");
+    expect(filterHookSource).toContain("setMapLeadAreaRange(preset.filters.areaRange)");
+    expect(filterHookSource).toContain("areaRange: mapLeadAreaRange");
+    expect(filterHookSource).toContain("parseMapFilterPresetFilters(item?.filters)");
   });
 
   it("keeps the primary filter bar on one desktop row", () => {
@@ -94,6 +97,12 @@ describe("PC map workspace layout", () => {
     expect(liveVehicleFeedSource).toContain('new URLSearchParams({ completions: "true", date: getTmsServiceDateKey() })');
     expect(workspaceSource).not.toContain("function localDateKey(");
     expect(liveVehicleFeedSource).not.toContain("function localDateKey(");
+  });
+
+  it("counts only delivery-role drivers in the live map summary", () => {
+    expect(workspaceSource).toContain('location.locationRole === "delivery"');
+    expect(workspaceSource).toContain("배송 중 기사 ${liveVehicleSummary.active}명");
+    expect(workspaceSource).not.toContain("근무 중 ${liveVehicleSummary.active}명");
   });
 });
 
@@ -178,8 +187,10 @@ describe("시안 ⑫ 필터 줄 · 격자", () => {
     expect(workspaceSource).toContain('placeholder="거래처·리드·담당자·주소 검색"');
     expect(workspaceSource).toContain('label: gradeFilter === "all" ? "우선순위" : `${gradeFilter}등급`');
     expect(workspaceSource).toContain("data-map-filter-chip");
-    expect(workspaceSource).toContain('muted: !LEAD_STORE_AREA_FEATURE_ENABLED');
-    expect(workspaceSource).toContain('title: LEAD_STORE_AREA_FEATURE_ENABLED ? "매장 규모(평)" : "매장 규모(평) · 준비 중"');
+    // CC29-17: 면적 칩은 스위치 없이 항상 쓰고, 글자는 현재 범위(예: "20평~", 전체면 "면적")
+    expect(workspaceSource).toContain('label: formatStoreAreaFilterLabel(mapLeadAreaRange, areaUnit)');
+    expect(workspaceSource).toContain('title: "면적"');
+    expect(workspaceSource).not.toContain("LEAD_STORE_AREA_FEATURE_ENABLED");
     expect(workspaceSource).not.toContain("lg:absolute lg:inset-x-2 lg:top-2 lg:z-20");
     expect(workspaceSource).toContain('"lg:right-[250px]"');
     expect(workspaceSource).toContain('"lg:left-[340px] xl:left-[380px]"');

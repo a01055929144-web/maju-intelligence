@@ -8,24 +8,31 @@ import { CustomerAppShell } from "@/components/customer-app-shell";
 import { OrderInboxWorkspace } from "@/components/order-inbox-workspace";
 import { orderFulfillmentEnabled } from "@/lib/order-fulfillment-feature";
 import { orderListExportEnabled } from "@/lib/order-list-export-feature";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 
 export const dynamic = "force-dynamic";
 
 export default async function OrdersPage({ searchParams }: {
-  searchParams?: Promise<{ companyId?: string }>;
+  searchParams?: Promise<{ companyId?: string; orderId?: string | string[] }>;
 }) {
   if (!priceSheetsEnabled() || !storeOrderingEnabled()) notFound();
   const customer = await getCustomerSession();
   const admin = await getAdminSession();
   if (!customer && !admin) redirect("/dashboard/login");
-  const companyId = resolvePageCompanyId(customer, admin, (await searchParams)?.companyId);
+  const params = await searchParams;
+  const companyId = resolvePageCompanyId(customer, admin, params?.companyId);
+  const permissionsOn = process.env.ROLE_PERMISSIONS_ENABLED === "true";
+  const legacyCanConfirm = Boolean(customer && canManagePriceSheets(customer));
+  const canView = !customer || gateByPermission(customer, "orders_fulfillment", legacyCanConfirm || customer.workspaceRole === "sales", permissionsOn);
+  const canConfirm = legacyCanConfirm && gateByPermission(customer, "orders_fulfillment", true, permissionsOn);
   if (!companyId || !(isFeatureEnabled("PRICING", companyId) && isFeatureEnabled("STORE_ORDERING", companyId)) ||
-    (customer && !canManagePriceSheets(customer) && customer.workspaceRole !== "sales")) notFound();
+    !canView) notFound();
   const preview = Boolean(admin && !customer);
   return <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="주문 관리" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
     <main className="w-full p-4">
-      {/* 확인 처리는 고객사 대표·관리자만. 영업과 MAJU 관리자 미리보기는 보기만 한다. */}
-      <OrderInboxWorkspace canConfirm={Boolean(customer && canManagePriceSheets(customer))} companyId={companyId}
+      {/* 서버와 같은 권한 계산을 쓴다. 조회 전용 계정과 MAJU 관리자 미리보기는 확인할 수 없다. */}
+      <OrderInboxWorkspace canConfirm={canConfirm} companyId={companyId}
+        initialOrderId={Array.isArray(params?.orderId) ? "" : params?.orderId}
         deliveryPhotosEnabled={Boolean(customer && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", companyId))}
         fulfillmentEnabled={orderFulfillmentEnabled(companyId)} listExportEnabled={orderListExportEnabled(companyId)} preview={preview} />
     </main>

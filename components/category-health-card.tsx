@@ -4,6 +4,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { EmptyState, LoadingState } from "@/components/ui/state";
 import { categoryHealth, type CategoryHealth } from "@/domains/pricing/product-category";
 import { fetchAllPriceItems } from "@/lib/pricing/fetch-all-price-items";
+import { Button } from "@/components/ui/button";
 
 // CC-27: "비슷한 분류 점검" — 예전 경로·체계에 없는 대분류·같은 소분류 이름·하위가 비어 있는 상품을 보여 주고,
 // 합칠 수 있는 것은 폴더 이동(합치기, CC-17 API)으로 바로 처리한다. 합친 뒤 판매가를 다시 계산한다.
@@ -50,7 +51,7 @@ export function CategoryHealthCard({ companyId }: { companyId: string }) {
         <h2 className="text-lg font-black">비슷한 분류 점검</h2>
         <p className="text-sm text-slate-600">표준 분류와 다른 폴더를 찾아 합칠 수 있게 보여 줍니다. 합쳐도 발행된 문서는 그대로입니다.</p>
       </div>
-      <button className="min-h-[44px] rounded-lg border px-4 text-sm font-bold" disabled={busy} onClick={() => void load()} type="button">다시 점검</button>
+      <Button variant="outline" disabled={busy} onClick={() => void load()} type="button">다시 점검</Button>
     </div>
     {error ? <p className="rounded border border-rose-300 bg-rose-50 p-2 text-sm text-rose-800" role="alert">{error}</p> : null}
     {message ? <p className="rounded border border-teal-300 bg-teal-50 p-2 text-sm text-teal-900" role="status">{message}</p> : null}

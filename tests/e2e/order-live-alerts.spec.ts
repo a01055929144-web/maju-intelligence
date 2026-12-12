@@ -28,7 +28,7 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   await page.route("**/api/customer/me", route => route.fulfill({ json: {
     features: { pricing: true, storeOrdering: true, orderLiveUpdates: true },
-    session: { companyId: "synthetic-company", userId: "synthetic-owner", workspaceRole: "owner" },
+    session: { companyId: "00000000-0000-4000-8000-000000000001", email: "ci-owner@example.test", workspaceRole: "owner" },
   } }));
   let count = 1, reads = 0, event = 1;
   await page.route("**/api/customer/order-notification-count*", route => { reads++; return route.fulfill({ json: { count, orders: Array.from({ length: Math.min(count, 5) }, (_, index) => ({ id: "synthetic-" + index, notificationType: "new_order", subject: "합성 매장 " + (index + 1), createdAt: "2026-11-30T00:00:00Z" })), liveUpdates: true, eventKey: String(event).padStart(64, "0") } }); });
@@ -37,9 +37,14 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await page.goto("/orders");
   await expect(page).toHaveTitle(/^\(1\) 주문 관리/);
   expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts").notifications)).toBe(0);
-  await page.getByRole("button", { name: "주문 소리 켜기", exact: true }).click();
-  await page.getByRole("button", { name: "브라우저 알림 켜기", exact: true }).click();
-  await expect(page.getByRole("button", { name: "브라우저 알림 끄기", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /주문 소리/ })).toHaveCount(0);
+  await page.goto("/dashboard/settings/maju");
+  await page.getByRole("switch", { name: "주문 소리", exact: true }).click();
+  await page.getByRole("switch", { name: "브라우저 알림", exact: true }).click();
+  await expect(page.getByRole("switch", { name: "브라우저 알림", exact: true })).toHaveAttribute("aria-checked", "true");
+  await page.goto("/orders");
+  await expect(page).toHaveTitle(/^\(1\) 주문 관리/);
+  await page.mouse.click(1, 1);
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = true; document.dispatchEvent(new Event("visibilitychange")); });
   count = 2; event++;
   await page.clock.runFor(15_000);
@@ -54,17 +59,22 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await page.clock.runFor(15_000);
   await expect(page).toHaveTitle(/^주문 관리/);
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = false; });
-  await page.getByRole("button", { name: "주문 소리 끄기", exact: true }).click();
-  await page.getByRole("button", { name: "브라우저 알림 끄기", exact: true }).click();
+  await page.goto("/dashboard/settings/maju");
+  await page.getByRole("switch", { name: "주문 소리", exact: true }).click();
+  await page.getByRole("switch", { name: "브라우저 알림", exact: true }).click();
+  await page.goto("/orders");
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = true; });
   const pausedReads = reads;
   count = 3; await page.clock.runFor(30_000); expect(reads).toBe(pausedReads);
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = false; document.dispatchEvent(new Event("visibilitychange")); });
   await expect(page).toHaveTitle(/^\(3\) 주문 관리/);
-  expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts"))).toMatchObject({ notifications: 2, sounds: 2 });
+  // addInitScript creates a fresh synthetic counter for each full-page document.
+  expect(await page.evaluate(() => Reflect.get(window, "syntheticAlerts"))).toMatchObject({ notifications: 0, sounds: 0 });
+  await page.goto("/dashboard/settings/maju");
   await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").permission = "denied"; });
-  await page.getByRole("button", { name: "브라우저 알림 켜기", exact: true }).click();
+  await page.getByRole("switch", { name: "브라우저 알림", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "브라우저 알림을 허용" })).toBeVisible();
+  await page.goto("/orders");
   await page.getByRole("textbox", { name: "매장 이름 검색", exact: true }).fill("합성");
   await page.getByRole("button", { name: "검색", exact: true }).click();
   await expect(page.getByRole("region", { name: "회사 알림", exact: true })).toContainText("새 주문 3");
@@ -83,9 +93,9 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await expect(page.getByRole("region", { name: "회사 알림", exact: true })).toContainText("새 주문 조회 실패");
   await page.route("**/api/customer/me", route => route.fulfill({ json: {
     features: { pricing: true, storeOrdering: true, orderLiveUpdates: false },
-    session: { companyId: "synthetic-company", userId: "synthetic-owner", workspaceRole: "owner" },
+    session: { companyId: "00000000-0000-4000-8000-000000000001", email: "ci-owner@example.test", workspaceRole: "owner" },
   } }));
-  await page.reload();
+  await page.goto("/orders");
   await expect(page.getByRole("button", { name: /주문 소리/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /브라우저 알림/ })).toHaveCount(0);
 });

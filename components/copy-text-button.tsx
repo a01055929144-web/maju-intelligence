@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 
@@ -22,13 +23,13 @@ export function CopyTextButton({ className = "", label = "복사", text }: { cla
   }
 
   return (
-    <button
-      className={`inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-black text-slate-700 transition hover:bg-slate-50 ${className}`}
+    <Button
+      className={`gap-1.5 text-xs ${className}`} size="sm" variant="outline"
       onClick={handleCopy}
       type="button"
     >
       {copied ? <Check className="h-3.5 w-3.5 text-teal-700" /> : <Copy className="h-3.5 w-3.5" />}
       {copied ? "복사했습니다" : label}
-    </button>
+    </Button>
   );
 }

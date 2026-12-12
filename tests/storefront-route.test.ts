@@ -189,6 +189,17 @@ it("rejects signed links whose company is no longer eligible before order RPC", 
   expect(mocks.read).toHaveBeenCalledWith(body.token, body.deliveryDate);
   expect(mocks.db).not.toHaveBeenCalled();
 });
+it("accepts three-decimal quantities without floating point multiplication rejecting them", async () => {
+  mocks.read.mockResolvedValue({ companyId: "verified-company", customerId: "verified-customer" });
+  mocks.member.mockResolvedValue({ storeAccountId: "verified-store", memberId: "verified-member", authUserId: "verified-user" });
+  mocks.db.mockResolvedValue({ id: "saved" });
+  expect((await PUT(request({ lines: [{ productId, quantity: 1.001 }] }))).status).toBe(200);
+  expect(JSON.parse(mocks.db.mock.calls[0][1].body).p_lines).toEqual([{ productId, quantity: 1.001 }]);
+});
+it("rejects quantities beyond three decimal places before order RPC", async () => {
+  expect((await PUT(request({ lines: [{ productId, quantity: 1.0001 }] }))).status).toBe(400);
+  expect(mocks.db).not.toHaveBeenCalled();
+});
 it("takes order scope and prices only from the verified token RPC", async () => {
   mocks.read.mockResolvedValue({ companyId: "verified-company", customerId: "verified-customer" });
   mocks.member.mockResolvedValue({ storeAccountId: "verified-store", memberId: "verified-member", authUserId: "verified-user" });
@@ -281,8 +292,8 @@ it("returns the 02 delivery DTO from the existing PUT while retaining the result
 
 const viewScope = { companyId: "00000000-0000-4000-8000-000000000001", customerId: "20000000-0000-4000-8000-000000000001" };
 const viewMember = { ...viewScope, status: "active", role: "owner", storeAccountId: "30000000-0000-4000-8000-000000000001", memberId: "40000000-0000-4000-8000-000000000001", authUserId: "50000000-0000-4000-8000-000000000001" };
-async function view() {
-  mocks.read.mockResolvedValue({ ...viewScope, priceAvailable: false, lines: [], policy: { weekdays: [], holidays: [] } });
+async function view(store = { ...viewScope, priceAvailable: false, lines: [], policy: { weekdays: [], holidays: [] } }) {
+  mocks.read.mockResolvedValue(store);
   mocks.db.mockResolvedValue([]);
   return POST(new NextRequest("https://store.example.test/api/storefront", {
     method: "POST", headers: { origin: "https://store.example.test" },
@@ -327,7 +338,17 @@ it("keeps public viewing readable and withholds the entry on a membership lookup
   mocks.orderContext.mockRejectedValue(new Error("private lookup failure"));
   const response = await view();
   expect(response.status).toBe(200);
-  expect((await response.json()).memberManagement).toEqual({ message: expect.stringContaining("다시 확인") });
+  const result = await response.json();
+  expect(result.memberManagement).toEqual({ message: expect.stringContaining("다시 확인") });
+  expect(result.store).not.toHaveProperty("deliveryAddress");
+});
+
+it("returns the delivery address only to a verified active member of the same store", async () => {
+  const store = { ...viewScope, deliveryAddress: "합성 상세 배송지", priceAvailable: false, lines: [], policy: { weekdays: [], holidays: [] } };
+  mocks.orderContext.mockResolvedValue(null);
+  expect((await (await view(store)).json()).store).not.toHaveProperty("deliveryAddress");
+  mocks.orderContext.mockResolvedValue(viewMember);
+  expect((await (await view(store)).json()).store.deliveryAddress).toBe("합성 상세 배송지");
 });
 
 async function historyRead() {

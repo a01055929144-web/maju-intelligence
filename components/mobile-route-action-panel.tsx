@@ -1,14 +1,22 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { Notice, type NoticeKind } from "@/components/ui/notice";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Camera, CheckCircle2, Copy, MapPinCheck, MapPinned, Phone } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
 import { startKakaoNavi, type GeoPoint } from "@/lib/navigation-links";
+import { Button } from "@/components/ui/button";
+
+export function resolvePhoneActionText(phone: string, phoneLabel: string, hidePhoneNumber: boolean) {
+  const text = phone && hidePhoneNumber ? "전화" : phone || phoneLabel;
+  return { ariaLabel: phone && hidePhoneNumber ? "거래처에 전화" : text, text };
+}
 
 export function MobileRouteActionPanel({
   address,
   customerName,
+  hidePhoneNumber = false,
   point,
   receiptWorkflowEnabled,
   stopId
@@ -18,6 +26,7 @@ export function MobileRouteActionPanel({
   customerName: string;
   distanceKm?: number;
   durationMinutes?: number;
+  hidePhoneNumber?: boolean;
   point?: GeoPoint | null;
   receiptWorkflowEnabled?: boolean;
   stopId?: string;
@@ -27,6 +36,7 @@ export function MobileRouteActionPanel({
   const [savingArrival, setSavingArrival] = useState(false);
   const [phone, setPhone] = useState("");
   const [phoneLabel, setPhoneLabel] = useState("연락처 확인 중");
+  const phoneAction = resolvePhoneActionText(phone, phoneLabel, hidePhoneNumber);
 
   useEffect(() => {
     setPhone("");
@@ -77,56 +87,57 @@ export function MobileRouteActionPanel({
   return (
     <section id="contact-actions">
       <div className="grid grid-cols-[1fr_1fr_44px] gap-2">
-        <button
-          className="mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold shadow-sm"
+        <MobileButton
+          size="lg"
           onClick={() => void openNavigation()}
           type="button"
         >
           <MapPinned className="h-4 w-4" />
           카카오내비 길 안내
-        </button>
-        <button
-          className={`mobile-primary-action flex min-h-14 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold shadow-sm ${phone ? "" : "pointer-events-none opacity-45"}`}
+        </MobileButton>
+        <MobileButton
+          aria-label={phoneAction.ariaLabel}
+          className={`px-2 text-sm ${phone ? "" : "pointer-events-none opacity-45"}`} size="lg"
           disabled={!phone}
           onClick={() => void callStore()}
           type="button"
         >
           <Phone className="h-4 w-4" />
-          {phone || phoneLabel}
-        </button>
-        <button
+          {phoneAction.text}
+        </MobileButton>
+        <Button
           aria-label="주소 복사"
-          className="mobile-card-raised grid min-h-14 place-items-center rounded-xl border"
+          className="mobile-card-raised grid place-items-center" size="lg" variant="outline"
           onClick={copyAddress}
           type="button"
         >
           <Copy className="h-4 w-4" />
-        </button>
+        </Button>
         <a
-          className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold"
+          className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-bold"
           href="#loading-position"
         >
           <Camera className="h-4 w-4" />
           적재위치
         </a>
-        <button
-          className="mobile-card-raised col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold disabled:opacity-45"
+        <Button
+          className="mobile-card-raised col-span-2 flex disabled:opacity-45" size="lg" variant="outline"
           disabled={!receiptWorkflowEnabled || !stopId || savingArrival || arrived}
           onClick={() => void markArrived()}
           type="button"
         >
           <MapPinCheck className="h-4 w-4" />
           {arrived ? "도착함" : savingArrival ? "저장 중" : "도착"}
-        </button>
+        </Button>
         <a
-          className="mobile-primary-action col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold shadow-sm"
+          className="mobile-primary-action col-span-2 flex min-h-12 items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold shadow-sm"
           href="#delivery-proof"
         >
           <CheckCircle2 className="h-4 w-4" />
           배송 완료
         </a>
         <a
-          className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-xl border border-amber-300 px-3 text-sm font-bold text-amber-800"
+          className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-lg border border-amber-300 px-3 text-sm font-bold text-amber-800"
           href="#delivery-status"
           onClick={() => document.getElementById("delivery-status")?.setAttribute("open", "")}
         >

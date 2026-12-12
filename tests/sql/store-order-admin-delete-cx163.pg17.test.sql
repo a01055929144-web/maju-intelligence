@@ -8,6 +8,31 @@ create table if not exists public.admin_audit_logs(id uuid primary key default g
 grant select, insert on public.admin_audit_logs to service_role;
 \ir ../../docs/sql-drafts/2026-12-01-CX-163-admin-delete-test-order.sql
 
+-- UUID만 제외하고 개인정보 검사를 유지한다. 알 수 없는 전화/주소 필드는 허용하지 않는다.
+create function pg_temp.cx163_private_audit(m jsonb) returns boolean language sql as $audit$
+  select coalesce(m #>> '{deleted,orderId}', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    or exists(select 1 from jsonb_object_keys(m) k where k not in ('reason','adminName','deleted','irreversible'))
+    or exists(select 1 from jsonb_object_keys(m->'deleted') k
+      where k not in ('orderId','customerName','deliveryDate','status','knownTotal','lineCount','revision','lines'))
+    or (m #- '{deleted,orderId}')::text ~ '[0-9]{2,3}-[0-9]{3,4}-[0-9]{4}'
+$audit$;
+
+do $audit_regression$
+declare
+  m jsonb := '{"reason":"합성 삭제","adminName":"합성 관리자","deleted":{"orderId":"12345678-1234-4000-8000-123456789012","customerName":"합성 매장","deliveryDate":"2099-07-03","status":"submitted","knownTotal":1000,"lineCount":1,"revision":1,"lines":["합성 상품"]},"irreversible":true}';
+begin
+  -- 구 정규식이 UUID 안의 000-8000-1234를 전화번호로 오탐하는 결정적 재현.
+  if m::text !~ '[0-9]{2,3}-[0-9]{3,4}-[0-9]{4}' or pg_temp.cx163_private_audit(m)
+    then raise exception 'cx163_valid_uuid_rejected'; end if;
+  if not pg_temp.cx163_private_audit(jsonb_set(m,'{reason}','"합성 전화 010-1234-5678"'))
+    or not pg_temp.cx163_private_audit(jsonb_set(m,'{deleted,customerName}','"02-123-4567"'))
+    or not pg_temp.cx163_private_audit(jsonb_set(m,'{deleted,orderId}','"010-1234-5678"'))
+    or not pg_temp.cx163_private_audit(m || '{"phone":"010-1234-5678"}')
+    or not pg_temp.cx163_private_audit(m || '{"address":"합성로 123 합성동"}')
+    or not pg_temp.cx163_private_audit(jsonb_set(m,'{deleted,address}','"합성로 123 합성동"'))
+    then raise exception 'cx163_private_audit_accepted'; end if;
+end $audit_regression$;
+
 create function public.zz_cx163_fail(p_sql text) returns text language plpgsql as $f$
 begin
   begin execute p_sql; exception when others then return sqlerrm; end;
@@ -46,7 +71,7 @@ begin
   if n<>0 or not (r->>'deleted')::boolean then raise exception 'cx163_rows_left_%',n; end if;
   if (select count(*) from public.admin_audit_logs where action='admin_test_store_order_deleted' and target_id=o)<>1
     or (select metadata->>'reason' from public.admin_audit_logs where action='admin_test_store_order_deleted' and target_id=o)<>'홍곱창 11/27 테스트 주문'
-    or (select metadata::text from public.admin_audit_logs where action='admin_test_store_order_deleted' and target_id=o) ~ '[0-9]{2,3}-[0-9]{3,4}-[0-9]{4}'
+    or (select pg_temp.cx163_private_audit(metadata) from public.admin_audit_logs where action='admin_test_store_order_deleted' and target_id=o)
     then raise exception 'cx163_audit'; end if;
   -- 1주문 1전표 열린 주문을 지운 뒤 같은 날 새 주문이 정상으로 만들어진다
   o2:=(public.place_store_account_order(c,'2099-07-03',jsonb_build_array(jsonb_build_object('productId',p1,'quantity',1)),gen_random_uuid(),null,null,'',a,ou)->>'id')::uuid;

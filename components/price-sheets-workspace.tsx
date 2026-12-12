@@ -23,6 +23,8 @@ import { formatWon } from "@/domains/shared/money";
 import { Notice } from "./ui/notice";
 import { ErrorState, LoadingState } from "./ui/state";
 import { Tabs } from "./ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 export { marginSource } from "./pricing-margin-group-options";
 
 const box = "h-9 rounded-md border border-slate-300 bg-white px-2 text-sm";
@@ -132,7 +134,7 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
   return <div className="space-y-4" aria-busy={busy}>
     {error && <ErrorState message={error} />}
     {message && <Notice kind="success">{message}
-      {undoable && state.lastBatch && !state.restored ? <button className="rounded border border-teal-700 px-2 py-1 text-xs font-bold" disabled={busy} onClick={() => { if (state.lastBatch) void run([{ action: "restore", batchId: state.lastBatch }], "직전 반영을 되돌렸습니다.", false); }} type="button">되돌리기</button> : null}</Notice>}
+      {undoable && state.lastBatch && !state.restored ? <Button className="border-teal-700 text-xs" size="sm" variant="outline" disabled={busy} onClick={() => { if (state.lastBatch) void run([{ action: "restore", batchId: state.lastBatch }], "직전 반영을 되돌렸습니다.", false); }} type="button">되돌리기</Button> : null}</Notice>}
 
     <Tabs ariaLabel="가격 관리 보기" className="flex-nowrap" items={tabItems} onChange={selectView} value={view} variant="chip" />
 
@@ -145,9 +147,9 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
       <button className={box} disabled={busy || !state.lastBatch || state.restored} onClick={() => { if (state.lastBatch) void run([{ action: "restore", batchId: state.lastBatch }], "직전 반영을 되돌렸습니다.", false); }} type="button">직전 반영 되돌리기</button>
     </div> : null}
     {/* ① 기본 마진 */}
-    <section aria-label="회사 기본 마진" className={`rounded-xl border px-3 py-2 ${zeroMargin ? "border-amber-400 bg-amber-50" : "border-slate-200 bg-white"}`}>
+    <section aria-label="회사 기본 마진" className={`rounded-lg border px-3 py-2 ${zeroMargin ? "border-amber-400 bg-amber-50" : "border-slate-200 bg-white"}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-sm font-bold">기본 마진 {state.defaultMargin}% · {state.defaultRounding}원 올림 <InfoTooltip size="sm" text="모든 상품의 판매가 = 매입가 × (1 + 기본 마진). 단가표·견적서·주문 링크가 이 판매가를 씁니다." /> <button className="ml-2 rounded border border-slate-300 px-2 py-1 text-xs font-bold" onClick={() => setShowDefault((v) => !v)} type="button">{showDefault ? "닫기" : "바꾸기"}</button></p>
+      <p className="text-sm font-bold">기본 마진 {state.defaultMargin}% · {state.defaultRounding}원 올림 <InfoTooltip size="sm" text="모든 상품의 판매가 = 매입가 × (1 + 기본 마진). 단가표·견적서·주문 링크가 이 판매가를 씁니다." /> <Button className="ml-2 text-xs" size="sm" variant="outline" onClick={() => setShowDefault((v) => !v)} type="button">{showDefault ? "닫기" : "바꾸기"}</Button></p>
       <PricingSheetFromPrices busy={busy} companyId={companyId} folder={folder} />
       </div>
       {zeroMargin ? <p className="mt-1 text-sm font-bold text-amber-900">지금 기본 마진이 0%라 판매가가 매입가와 같습니다. 먼저 기본 마진을 정해 주세요.</p> : null}
@@ -158,8 +160,8 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
         <label className="text-sm font-bold">끝자리 올림
           <select aria-label="끝자리 올림" className={`${box} mt-1 block min-h-11`} onChange={(e) => setDefaultRounding(e.target.value)} value={defaultRounding}>{PRICE_ROUNDING_UNITS.map((n) => <option key={n} value={n}>{n}원 단위 올림</option>)}</select>
         </label>
-        <div className="flex flex-wrap gap-1.5">{[5, 10, 15, 20, 25, 30].map((n) => <button className={`rounded-full px-3 py-1.5 text-sm font-bold ${Number(defaultMargin) === n ? "bg-teal-700 text-white" : "bg-slate-100"}`} key={n} onClick={() => setDefaultMargin(String(n))} type="button">{n}%</button>)}</div>
-        <button className="min-h-11 rounded-md bg-teal-700 px-4 text-sm font-black text-white disabled:bg-slate-300" disabled={busy || defaultMargin === ""} type="submit">{deferFifty ? "설정 저장 · 판매가 반영 대기" : "저장하고 판매가 반영"}</button>
+        <div className="flex flex-wrap gap-1.5">{[5, 10, 15, 20, 25, 30].map((n) => <Chip selected={Number(defaultMargin) === n} key={n} onClick={() => setDefaultMargin(String(n))} type="button">{n}%</Chip>)}</div>
+        <Button className="font-black disabled:bg-slate-300" disabled={busy || defaultMargin === ""} type="submit">{deferFifty ? "설정 저장 · 판매가 반영 대기" : "저장하고 판매가 반영"}</Button>
       </form> : null}
       {(showDefault || zeroMargin) && sample ? <p className="mt-2 text-sm text-slate-700">예시: 매입가 <strong>{formatWon(sample.cost)}</strong> → 판매가 <strong className="text-teal-800">{formatWon(sample.price)}</strong> (이익 {formatWon(sample.price - sample.cost)})</p> : null}
     </section>
@@ -172,7 +174,7 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
     <PricingSalesPriceTable busy={busy} catalog={catalogPrices ? { prices: catalogPrices } : null} folder={folder} folderTools={folder ? <PricingFolderMargin busy={busy} companyId={companyId} folder={folder} key={`margin-${folder}`} onBusy={setBusy} onError={setError} onMessage={setMessage} send={send} state={state} /> : null} items={allItems ?? state.items} onFolder={setFolder} run={run} state={state} tree={buildMarginTree(splitHidden(allItems ?? state.items).visible, state, folderOrder)} />
     {allItems === null ? <p className="text-xs text-slate-500">전체 상품을 읽지 못해 이 페이지({state.items.length}개)만 보여 줍니다.</p> : null}
     </> : null}
-    {view === "groups" ? <section aria-label="마진 그룹 직접 관리" className="rounded-xl border border-slate-200 bg-white p-3" data-testid="margin-advanced">
+    {view === "groups" ? <section aria-label="마진 그룹 직접 관리" className="rounded-lg border border-slate-200 bg-white p-3" data-testid="margin-advanced">
       <PricingMarginGroups companyId={companyId} state={state} busy={busy} send={send} onBusy={setBusy} onMessage={setMessage} onError={setError} />
     </section> : null}
   </div>;

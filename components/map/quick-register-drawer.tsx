@@ -23,12 +23,14 @@ export function QuickRegisterDrawer({
   onClose,
   onRegistered,
   result,
+  vehicleOptionLabels,
   vehicleOptions
 }: {
   driverOptions?: string[];
   onClose: () => void;
   onRegistered: () => void;
   result: ExternalBusinessResult;
+  vehicleOptionLabels?: Readonly<Record<string, string>>;
   vehicleOptions?: string[];
 }) {
   const [customerName, setCustomerName] = useState(result.name);
@@ -183,12 +185,13 @@ export function QuickRegisterDrawer({
                   <DriverSelectField
                     driverOptions={vehicleOptions || []}
                     entityLabel="배송차"
+                    optionLabels={vehicleOptionLabels}
                     onChange={setDeliveryVehicle}
                     value={deliveryVehicle}
                   />
                 </label>
               </div>
-              <p className="rounded-md bg-blue-50 px-3 py-2 text-xs font-bold leading-5 text-blue-800">
+              <p className="rounded-md bg-teal-50 px-3 py-2 text-xs font-bold leading-5 text-teal-800">
                 사업자등록번호는 지금 없어도 됩니다. 저장 후 사업자등록증을 업로드해 보완할 수 있습니다.
               </p>
               {saveError ? <p className="text-xs font-bold text-rose-600">{saveError}</p> : null}

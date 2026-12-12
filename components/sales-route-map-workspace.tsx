@@ -60,10 +60,11 @@ import type { RouteOrderLinkStatus } from "@/application/route/today-route-order
 import { getTmsServiceDateKey } from "@/domains/delivery/service-date";
 import { LEAD_STAGE_OPTIONS, toLeadStageValue } from "@/domains/lead/lead-status";
 import { leadDocumentEntryHref, type LeadDocumentEntryAccess } from "@/domains/lead/document-entry";
-import { formatStoreAreaPyeong, STORE_AREA_RANGE_OPTIONS } from "@/domains/lead/store-area";
+import { formatStoreArea, formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
+import { readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { clamp, estimateFuelCostWon, formatMinutes, getStoreTotals, readLocalJson, resolveRevenueGrade, roundToOneDecimal, saveLocalJson, type RevenueGrade } from "@/lib/route-map-utils";
-import { getBusinessStatusLabel, getLeadConfidence, isGenericNaverSearchLink, LEAD_STORE_AREA_FEATURE_ENABLED, permitGradeToneClassName, type StoreRow } from "@/components/map/map-row-helpers";
+import { getBusinessStatusLabel, getLeadConfidence, isGenericNaverSearchLink, permitGradeToneClassName, type StoreRow } from "@/components/map/map-row-helpers";
 import { RouteMetric, VehicleEdit, createLiveVehicleMarkers, createLocationRoutePath, liveVehicleMatchesDeliveryGroup, summarizeLocationEvents, vehicleColorForId } from "@/components/map/vehicle-helpers";
 export { RouteMetric, vehicleColorForId };
 import { FullRouteNavigateAction, getRouteStopAddress, NavigateMenu, RouteWorkspaceGuide, type CourseSummary, type MarkerViewMode, type WorkspaceView } from "@/components/map/route-planner";
@@ -88,6 +89,8 @@ import { useLatestRequest } from "@/hooks/use-latest-request";
 export { getLeadConfidence, permitGradeToneClassName };
 export type { StoreRow };
 import { StoreEdit, StoreHistoryItem, StoreAttachment, FuelPriceByType, resolveDisplayIndustry, withPermitLeadCompanyQuery } from "@/components/map/map-place-helpers";
+import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 // M4b: 지도 거래처 상세·빠른 카드는 열 때만 내려받는다(components/map/map-place-detail.tsx). 옛 경로 이름은 그대로 내보낸다.
 export const StoreQuickCard = dynamic(() => import("@/components/map/map-place-detail").then((m) => m.StoreQuickCard));
 const StoreDetail = dynamic(() => import("@/components/map/map-place-detail").then((m) => m.StoreDetail));
@@ -214,6 +217,8 @@ type SalesRouteMapWorkspaceProps = {
   readonly vehicleFuelTypes?: Record<string, "gasoline" | "diesel">;
   readonly vehicleMasterAvailable?: boolean;
   readonly vehicleMasterVehicles?: VehicleMaster[];
+  /** 거래처 배송차 선택지 = 활성 호차(저장 값 호차 이름, 표시 "호차 · 번호판"). 없으면 차량 마스터 이름을 그대로 씁니다. */
+  readonly routeUnitVehicleOptions?: { readonly labels: Readonly<Record<string, string>>; readonly names: readonly string[] };
 };
 
 
@@ -248,9 +253,12 @@ export const QUOTE_FOLLOW_UP_STATUS_FILTER = "__quote_follow_up";
 export const vehicleMarkerColors = ["#2563eb", "#059669", "#dc2626", "#7c3aed", "#ea580c", "#0891b2", "#be123c", "#4f46e5", "#16a34a", "#9333ea"];
 
 
-export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompanyId, churnRiskCustomers, companyName, distributorSales = false, documentEntry = { canCreateQuote: false, canCreateSheet: false }, holdModulesEnabled = false, initialCustomerId, initialLeadId, initialLeadType = "new", initialView = "map", leadDetailMode = "drawer", mapMarkers, orderLinkStatus = "off", routePlan, showOriginAddressBanner, staffInvitations = [], staffVehicleLocations = [], timelineHref, vehicleFuelTypes, vehicleMasterAvailable = false, vehicleMasterVehicles = [] }: SalesRouteMapWorkspaceProps & { readonly initialView?: WorkspaceView }) {
+export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompanyId, churnRiskCustomers, companyName, distributorSales = false, documentEntry = { canCreateQuote: false, canCreateSheet: false }, holdModulesEnabled = false, initialCustomerId, initialLeadId, initialLeadType = "new", initialView = "map", leadDetailMode = "drawer", mapMarkers, orderLinkStatus = "off", routePlan, showOriginAddressBanner, staffInvitations = [], staffVehicleLocations = [], timelineHref, vehicleFuelTypes, vehicleMasterAvailable = false, vehicleMasterVehicles = [], routeUnitVehicleOptions }: SalesRouteMapWorkspaceProps & { readonly initialView?: WorkspaceView }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  // 면적 단위(평 ↔ ㎡)는 보여주기만 바뀐다. 마지막 단위를 브라우저에 기억한다.
+  const [areaUnit, setAreaUnit] = useState<StoreAreaUnit>("pyeong");
+  useEffect(() => { setAreaUnit(readStoredStoreAreaUnit()); }, []);
   // 검색창은 원래 등록된 거래처 안에서만 찾았습니다. 아직 거래처로 등록하지 않은 주변 매장도
   // 같이 보여주고 그 자리에서 바로 등록으로 넘어갈 수 있도록, 카카오 매장 검색 결과를 함께 붙입니다.
   const { results: externalResults, message: externalSearchMessage, loading: isSearchingExternal } = useBusinessSearch(query);
@@ -358,6 +366,15 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   // 서버 렌더와 첫 클라이언트 렌더는 같은 기본 탭을 사용하고, 마운트 뒤 URL 딥링크를 반영합니다.
   // history도 정식 탭이므로 ?view=history를 누락하지 않습니다.
   const [activeView, setActiveView] = useState<WorkspaceView>(initialView);
+  useEffect(() => {
+    if (initialView === "leads") return;
+    const restoreViewFromUrl = () => {
+      const view = new URLSearchParams(window.location.search).get("view");
+      setActiveView(view === "customers" || view === "course" || view === "history" ? view : "map");
+    };
+    window.addEventListener("popstate", restoreViewFromUrl);
+    return () => window.removeEventListener("popstate", restoreViewFromUrl);
+  }, [initialView]);
   const [excludeClosedStores, setExcludeClosedStores] = useState(false);
   // 거래 종료(수동 표시) 거래처는 기본으로 목록·지도에서 숨긴다. 필터 "거래 종료 거래처 보기"로 다시 본다.
   const [showTerminatedStores, setShowTerminatedStores] = useState(false);
@@ -437,7 +454,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     applyMapFilterPreset, mapFilterPop, mapFilterPopLeft, mapFilterPopRef, mapFilterPopTop, mapFilterPresetBusy, mapFilterPresetEnabled, mapFilterPresets,
     mapLeadAreaRange, mapLeadIndustryFilter, mapLeadOpenDateEnd, mapLeadOpenDateEndDraft, mapLeadOpenDateStart, mapLeadOpenDateStartDraft,
     mapLeadRegionDong, mapLeadRegionSigungu, mapLeadReminderOnly, mapLeadStageFilter, mapLeadTypeFilter, leadFiltersActive,
-    removeSelectedMapFilterPreset, resetLeadFilters, saveCurrentMapFilterPreset, selectedMapFilterPresetId, selectMapLeadRegionSigungu,
+    promptDialog: mapFilterPromptDialog, removeSelectedMapFilterPreset, resetLeadFilters, saveCurrentMapFilterPreset, selectedMapFilterPresetId, selectMapLeadRegionSigungu,
     setMapFilterPop, setMapFilterPopLeft, setMapFilterPopTop, setMapLeadAreaRange, setMapLeadIndustryFilter, setMapLeadOpenDateEnd,
     setMapLeadOpenDateEndDraft, setMapLeadOpenDateStart, setMapLeadOpenDateStartDraft, setMapLeadRegionDong, setMapLeadRegionSigungu,
     setMapLeadReminderOnly, setMapLeadStageFilter, setMapLeadTypeFilter, setShowClosedLeadsOnMap, setShowDismissedLeadsOnMap, setShowRejectedLeadsOnMap,
@@ -565,10 +582,14 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   // manualDrivers도 넘겨야 "새 담당자·배송차 추가"로 등록한, 아직 거래처가 없는 담당자가 빈 배송차로
   // 목록에 보입니다(2026-08-24 발견: 이전에는 manualVehicles만 반영되어 담당자만 추가하면 목록에
   // 나타나지 않는 버그가 있었음 — 삭제 기능을 테스트하다 발견).
+  // 호차가 등록된 회사는 거래처 배송차를 호차로 고릅니다(대표 12/1: "호차랑 차량 번호까지"). 기사 배송 완료도 호차 이름으로 맞춥니다.
   const activeVehicleMasterNames = useMemo(
-    () => vehicleMasterRecords.filter((vehicle) => vehicle.status === "active").map((vehicle) => vehicle.name),
-    [vehicleMasterRecords]
+    () => routeUnitVehicleOptions?.names.length
+      ? [...routeUnitVehicleOptions.names]
+      : vehicleMasterRecords.filter((vehicle) => vehicle.status === "active").map((vehicle) => vehicle.name),
+    [routeUnitVehicleOptions, vehicleMasterRecords]
   );
+  const vehicleOptionLabels = routeUnitVehicleOptions?.names.length ? routeUnitVehicleOptions.labels : undefined;
   const activeStaffNames = useMemo(
     () => Array.from(new Set(staffInvitations
       .filter((invitation) => invitation.status === "accepted")
@@ -706,7 +727,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       const params = new URLSearchParams({ excludeExcluded: "false" });
       if (showOutsideSalesAreaOnMap) params.set("includeOutsideSalesArea", "true");
       if (mapTargetType === "distributor") params.set("targetType", "distributor");
-      if (LEAD_STORE_AREA_FEATURE_ENABLED && mapLeadAreaRange) params.set("storeArea", mapLeadAreaRange);
+      if (mapLeadAreaRange.minSqm !== undefined) params.set("storeAreaMin", String(mapLeadAreaRange.minSqm));
+      if (mapLeadAreaRange.maxSqm !== undefined) params.set("storeAreaMax", String(mapLeadAreaRange.maxSqm));
       const response = await fetch(withPermitLeadCompanyQuery(`/api/leads/permits?${params.toString()}`), { cache: "no-store", signal });
       const payload = await response.json().catch(() => null);
       if (signal.aborted) return; // 필터가 더 바뀌어 새 요청이 나감 — 옛 응답은 버린다(M9)
@@ -898,11 +920,12 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   const gradeCounts = useMemo(() => countGrades(gradeBaseStores), [gradeBaseStores]);
   const routeTotals = useMemo(() => getStoreTotals(visibleStores), [visibleStores]);
   const allStoreTotals = useMemo(() => getStoreTotals(allStores), [allStores]);
-  const completedStoreIdsToday = useMemo(() => new Set(todayCompletions.map((completion) => completion.customerId)), [todayCompletions]);
+  const completedStoreIdsToday = useMemo(() => new Set(todayCompletions.filter((completion) => !completion.orderPending).map((completion) => completion.customerId)), [todayCompletions]);
+  const needsCheckStoreIdsToday = useMemo(() => new Set(todayCompletions.filter((completion) => completion.orderPending).map((completion) => completion.customerId)), [todayCompletions]);
   const vehicleMarkerMeta = useMemo(() => createVehicleMarkerMeta(deliveryVehicles), [deliveryVehicles]);
   const markers = useMemo(
-    () => createMarkers(mapMarkers, visibleStores, markerViewMode, vehicleMarkerMeta, completedStoreIdsToday),
-    [mapMarkers, markerViewMode, vehicleMarkerMeta, visibleStores, completedStoreIdsToday]
+    () => createMarkers(mapMarkers, visibleStores, markerViewMode, vehicleMarkerMeta, completedStoreIdsToday, needsCheckStoreIdsToday),
+    [mapMarkers, markerViewMode, vehicleMarkerMeta, visibleStores, completedStoreIdsToday, needsCheckStoreIdsToday]
   );
   const selectedLiveVehicle = liveVehicleLocations.find((location) => location.id === selectedLiveVehicleId);
   const liveVehiclesForMap = useMemo(() => {
@@ -914,10 +937,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   }, [deliveryVehicles, liveVehicleLocations, selectedLiveVehicleId, vehicleFilterId]);
   const liveVehicleMarkers = useMemo(() => createLiveVehicleMarkers(liveVehiclesForMap, storeById), [liveVehiclesForMap, storeById]);
   const liveVehicleSummary = useMemo(() => {
-    const active = liveVehicleLocations.filter((location) => location.displayState === "realtime").length;
-    const stale = liveVehicleLocations.filter((location) => location.displayState === "delayed").length;
-    const lastOperation = liveVehicleLocations.filter((location) => location.displayState === "last_operation").length;
-    const latest = liveVehicleLocations
+    const deliveryLocations = liveVehicleLocations.filter((location) => location.locationRole === "delivery");
+    const active = deliveryLocations.filter((location) => location.displayState === "realtime").length;
+    const stale = deliveryLocations.filter((location) => location.displayState === "delayed").length;
+    const lastOperation = deliveryLocations.filter((location) => location.displayState === "last_operation").length;
+    const latest = deliveryLocations
       .map((location) => (location.lastLocationAt ? new Date(location.lastLocationAt).getTime() : 0))
       .filter((timestamp) => Number.isFinite(timestamp) && timestamp > 0)
       .sort((a, b) => b - a)[0];
@@ -926,7 +950,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       latestLabel: latest ? new Date(latest).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) : "수신 전",
       lastOperation,
       stale,
-      total: liveVehicleLocations.length
+      total: deliveryLocations.length
     };
   }, [liveVehicleLocations]);
   const openVehicleAnalysis = useCallback(
@@ -1012,6 +1036,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         address: lead.address!,
         grade: (lead.grade || undefined) as "A" | "B" | "C" | undefined,
         id: lead.id,
+        industry: lead.industryPrimary || undefined,
         label: `${getPermitLeadType(lead) === "new" ? "신규" : "영업"} ${lead.distanceKm}km`,
         leadType: getPermitLeadType(lead),
         markerColor: leadLayerColor(getPermitLeadType(lead) === "new" ? "new" : "sales"),
@@ -1115,14 +1140,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     { active: Boolean(mapLeadIndustryFilter), icon: Utensils, key: "industry", label: summarizeMultiFilter(mapLeadIndustryFilter, "업종"), title: "업종" },
     { active: gradeFilter !== "all", icon: Star, key: "more", label: gradeFilter === "all" ? "우선순위" : `${gradeFilter}등급`, title: "우선순위 등급" },
     {
-      active: LEAD_STORE_AREA_FEATURE_ENABLED && Boolean(mapLeadAreaRange),
+      active: hasStoreAreaFilter(mapLeadAreaRange),
       icon: Ruler,
       key: "size",
-      label: LEAD_STORE_AREA_FEATURE_ENABLED && mapLeadAreaRange
-        ? STORE_AREA_RANGE_OPTIONS.find((option) => option.value === mapLeadAreaRange)?.label || "규모(평)"
-        : "규모(평)",
-      muted: !LEAD_STORE_AREA_FEATURE_ENABLED,
-      title: LEAD_STORE_AREA_FEATURE_ENABLED ? "매장 규모(평)" : "매장 규모(평) · 준비 중"
+      label: formatStoreAreaFilterLabel(mapLeadAreaRange, areaUnit),
+      title: "면적"
     },
     {
       active: Boolean(mapOpenDatePreset),
@@ -1169,7 +1191,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   }, [mapFilterPop]);
   const filteredAllLeadsForMap = useMemo(
     () => filterMapLeads(statusScopedLeadsForMap, {
-      areaRange: LEAD_STORE_AREA_FEATURE_ENABLED ? mapLeadAreaRange : "",
+      areaRange: mapLeadAreaRange,
       distributorTarget: mapTargetType === "distributor",
       hasReminder: (lead) => Boolean(getMapLeadReminderLabel(lead)),
       industry: mapLeadIndustryFilter,
@@ -1183,6 +1205,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     }).filter((lead) => gradeFilter === "all" || lead.grade === gradeFilter),
     [statusScopedLeadsForMap, mapLeadTypeFilter, mapTargetType, mapLeadIndustryFilter, mapLeadStageFilter, mapLeadAreaRange, mapLeadReminderOnly, mapLeadOpenDateStart, mapLeadOpenDateEnd, mapLeadRegionSigungu, mapLeadRegionDong, gradeFilter]
   );
+  // 팝오버 아래 회색 한 줄 "면적 정보 있는 매장 n곳 중": 지금 걸러진 리드가 아니라 면적 조건을 뺀 보이는 리드 중 면적이 있는 수.
+  const knownAreaLeadCount = useMemo(() => statusScopedLeadsForMap.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length, [statusScopedLeadsForMap]);
   // "전체 리드 보기"는 반경 검색 결과와 별개입니다 — 둘 다 켜져 있으면 중복 마커를 피하려고
   // 반경 검색 결과에 이미 있는 id는 걸러냅니다.
   const allLeadsMapMarkers: KakaoMapMarker[] = useMemo(() => {
@@ -1194,6 +1218,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         address: lead.address!,
         grade: (lead.grade || undefined) as "A" | "B" | "C" | undefined,
         id: lead.id,
+        industry: lead.industryPrimary || undefined,
         label: mapTargetType === "distributor" ? "유통사" : getPermitLeadType(lead) === "new" ? "신규" : "영업",
         leadType: getPermitLeadType(lead),
         // 유통사는 색을 정하지 않아 등급별 색을 씁니다.
@@ -1841,6 +1866,17 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     const selectedLead = leadsForRightPanel.find((lead) => lead.id === leadId);
     if (selectedLead) setMapLeadTypeFilter(getPermitLeadType(selectedLead));
   }
+  function closeLeadDetail() {
+    const leadId = detailLeadId;
+    setDetailLeadId("");
+    if (!leadId) return;
+    // 상세가 열린 동안 브라우저 기록 이동으로 URL의 pin이 빠져도, 닫은 뒤에는 보던 리드를
+    // 다시 지도 선택으로 돌려놓습니다. 검색어는 건드리지 않아 같은 결과 맥락을 유지합니다.
+    setPreviewStoreId("");
+    setSelectedId("");
+    setPreviewLeadId(leadId);
+    setMapFocusId(leadId);
+  }
   // 상세 ← →의 순서 = 지금 왼쪽 목록 순서(필터·정렬 반영). 목록에 없는 리드의 상세면 화살표는 꺼진다.
   const detailLeadIndex = detailLeadId ? leadsForRightPanel.findIndex((lead) => lead.id === detailLeadId) : -1;
   const detailPreviousId = detailLeadIndex > 0 ? leadsForRightPanel[detailLeadIndex - 1].id : "";
@@ -1901,6 +1937,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       } ${isFullscreen ? "!rounded-none" : ""}`}
       ref={workspaceRef}
     >
+      {mapFilterPromptDialog}
       {justConnectedVehicle ? (
         // 2026-09-07 피드백("접속하면 아래에서 팝업이 뜨거나, 접속하는 화면이 조금 강하게
         // 보여졌으면 좋겠어"): 직원이 새로 접속(위치 보고 시작)하면 화면 하단 중앙에 눈에 띄는
@@ -1916,7 +1953,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         )}
         {/* 시안 ⑫ 1줄: 화면 전환(아이콘+이름) | 근무 중 · 보기 방식(3분할/지도+목록/지도만) */}
         <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-1.5 lg:flex lg:flex-1 lg:items-center xl:gap-2">
-          <nav className="maju-toolbar-scroll flex h-10 min-w-0 items-center gap-1 overflow-x-auto rounded-[10px] bg-slate-100 p-1 lg:mr-auto lg:w-max" aria-label="운영 지도 화면">
+          <nav className="maju-toolbar-scroll flex h-10 min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 lg:mr-auto lg:w-max" aria-label="운영 지도 화면">
             {workspaceViews.filter((item) => item.value !== "leads").map((item) => {
               const Icon = item.icon;
               const mapLeadPanelOpen = activeView === "map" && (mapPanelMode === "newLead" || mapPanelMode === "salesLead");
@@ -1926,6 +1963,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               return (
                 <button
                   aria-current={selected ? "page" : undefined}
+                  aria-label={item.label}
                   className={`flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] transition sm:px-3 ${
                     selected ? "bg-white font-bold text-teal-800 shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900"
                   }`}
@@ -1941,22 +1979,22 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             })}
           </nav>
           <button
-            aria-label={`근무 중 ${liveVehicleSummary.active}명${liveVehicleSummary.stale ? `, 위치 지연 ${liveVehicleSummary.stale}명` : ""}`}
+            aria-label={`배송 중 기사 ${liveVehicleSummary.active}명${liveVehicleSummary.stale ? `, 위치 지연 ${liveVehicleSummary.stale}명` : ""}`}
             className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-semibold transition ${
               liveVehicleSummary.active
                 ? "border-slate-200 bg-white text-slate-900 hover:bg-emerald-50"
                 : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
             }`}
             onClick={() => setMarkerViewMode("vehicle")}
-            title={`근무 중 직원 · 최근 수신 ${liveVehicleSummary.latestLabel} · ${STAFF_LOCATION_FRESHNESS_MINUTES}분 이내 활성${liveVehicleSummary.stale ? ` · 지연 ${liveVehicleSummary.stale}` : ""}${liveVehicleSummary.lastOperation ? ` · 마지막 운행 ${liveVehicleSummary.lastOperation}` : ""}`}
+            title={`배송 중 기사 · 최근 수신 ${liveVehicleSummary.latestLabel} · ${STAFF_LOCATION_FRESHNESS_MINUTES}분 이내 활성${liveVehicleSummary.stale ? ` · 지연 ${liveVehicleSummary.stale}` : ""}${liveVehicleSummary.lastOperation ? ` · 마지막 운행 ${liveVehicleSummary.lastOperation}` : ""}`}
             type="button"
           >
             <span aria-hidden="true" className="relative flex h-2 w-2">
               {liveVehicleSummary.active ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /> : null}
               <span className={`relative inline-flex h-2 w-2 rounded-full ${liveVehicleSummary.active ? "bg-emerald-600" : "bg-slate-300"}`} />
             </span>
-            <span className="whitespace-nowrap"><span className="hidden xl:inline">근무 중 </span>{liveVehicleSummary.active}</span>
-            {liveVehicleSummary.stale ? <span className="hidden rounded-full bg-amber-50 px-1.5 text-[11px] font-semibold text-amber-800 sm:inline">지연 {liveVehicleSummary.stale}</span> : null}
+            <span className="whitespace-nowrap"><span className="hidden xl:inline">배송 중 기사 </span>{liveVehicleSummary.active}</span>
+            {liveVehicleSummary.stale ? <span className="hidden rounded-full bg-amber-50 px-1.5 text-xs font-semibold text-amber-800 sm:inline">지연 {liveVehicleSummary.stale}</span> : null}
           </button>
           {activeView === "map" ? (
             <div aria-label="보기 방식" className="hidden shrink-0 overflow-hidden rounded-lg border border-slate-300 lg:flex" role="group">
@@ -1998,11 +2036,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             >
               <MapPinned className="h-4 w-4" />
             </summary>
-            <div className="absolute right-0 top-12 z-50 w-[min(92vw,420px)] space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-[0_16px_40px_rgba(15,23,42,.18)]">
+            <div className="absolute right-0 top-12 z-50 w-[min(92vw,420px)] space-y-2 rounded-lg border border-slate-200 bg-white p-3 shadow-[0_16px_40px_rgba(15,23,42,.18)]">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold text-slate-900">지도 표시</p>
-                  <p className="mt-0.5 text-[11px] font-medium text-slate-500">리드 레이어와 마커 기준</p>
+                  <p className="mt-0.5 text-xs font-medium text-slate-500">리드 레이어와 마커 기준</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-1">
                   {[{ label: "등급별", value: "grade" }, { label: "차량별", value: "vehicle" }].map((item) => {
@@ -2022,23 +2060,19 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               </div>
               {activeView === "map" ? (
                 <div className="grid grid-cols-2 gap-1.5">
-              <button
+              <Chip
                 aria-pressed={leadRadiusOpen}
-                className={`flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition ${
-                  leadRadiusOpen ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-white"
-                }`}
+                className="flex gap-1.5" selected={leadRadiusOpen}
                 onClick={() => setLeadRadiusOpen((value) => !value)}
                 title="지도를 클릭해 원하는 지점 주변 반경 안의 신규·영업 리드를 찾습니다."
                 type="button"
               >
                 <Radar className="h-4 w-4" />
                 <span>반경 리드</span>
-              </button>
-              <button
+              </Chip>
+              <Chip
                 aria-pressed={showAllLeadsOnMap}
-                className={`flex h-9 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition ${
-                  showAllLeadsOnMap ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-white hover:text-slate-900"
-                }`}
+                className="flex gap-1.5" selected={showAllLeadsOnMap}
                 onClick={() => {
                     const next = !showAllLeadsOnMap;
                     setRightPanelTab(next ? "leads" : "stores");
@@ -2059,10 +2093,10 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               >
                 <Layers className="h-4 w-4" />
                 <span>{allLeadsLoadState === "loading" ? "불러오는 중" : "전체 리드"}</span>
-              </button>
+              </Chip>
               {mapDistributorSales ? (
                 <div aria-label="영업 대상" className="flex items-center gap-1" role="group">
-                  {([["restaurant", "매장"], ["distributor", "유통사"]] as const).map(([id, label]) => <button aria-pressed={mapTargetType === id} className={`h-9 rounded-md px-3 text-xs font-semibold ${mapTargetType === id ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-white hover:text-slate-900"}`} key={id} onClick={() => { setMapTargetType(id); setMapLeadsVisible(true); }} type="button">{label}</button>)}
+                  {([["restaurant", "매장"], ["distributor", "유통사"]] as const).map(([id, label]) => <Chip aria-pressed={mapTargetType === id} selected={mapTargetType === id} key={id} onClick={() => { setMapTargetType(id); setMapLeadsVisible(true); }} type="button">{label}</Chip>)}
                 </div>
               ) : null}
                 </div>
@@ -2077,19 +2111,15 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                     ["salesLead", "영업"],
                     ["map", "지도만"]
                   ] as const).map(([mode, label]) => (
-                    <button
+                    <Chip
                       aria-pressed={mapPanelMode === mode}
-                      className={`h-9 rounded-md border px-1 text-[11px] font-semibold transition ${
-                        mapPanelMode === mode
-                          ? "border-teal-300 bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100"
-                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-                      }`}
+                       selected={mapPanelMode === mode}
                       key={mode}
                       onClick={() => setMapPanelMode(mode)}
                       type="button"
                     >
                       {label}
-                    </button>
+                    </Chip>
                   ))}
                 </div>
               ) : null}
@@ -2328,7 +2358,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                 setSigungu: setMapLeadRegionSigungu,
                 sigungu: mapLeadRegionSigungu
               }}
-              size={{ enabled: LEAD_STORE_AREA_FEATURE_ENABLED, setValue: setMapLeadAreaRange, value: mapLeadAreaRange }}
+              size={{ knownCount: knownAreaLeadCount, setUnit: setAreaUnit, setValue: setMapLeadAreaRange, unit: areaUnit, value: mapLeadAreaRange }}
               stage={{ counts: mapLeadStageCounts, setValue: setMapLeadStageFilter, value: mapLeadStageFilter }}
               top={mapFilterPopTop}
             />
@@ -2358,7 +2388,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
           >
             <span className="min-w-0">
               <span className="block text-xs font-black text-amber-950">영업 지역 미설정</span>
-              <span className="block truncate text-[11px] font-semibold text-amber-800">지도를 가리지 않고 옆 창에서 지역을 선택할 수 있습니다.</span>
+              <span className="block truncate text-xs font-semibold text-amber-800">지도를 가리지 않고 옆 창에서 지역을 선택할 수 있습니다.</span>
             </span>
             <span className="shrink-0 rounded-md bg-amber-900 px-3 py-1.5 text-xs font-black text-white">지역 선택</span>
           </button>
@@ -2376,10 +2406,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                   { label: "거래처 1곳", value: "customer" as const },
                   { label: "전체 거래처", value: "all" as const }
                 ].map((item) => (
-                  <button
-                    className={`h-8 rounded-md px-2.5 text-xs font-semibold transition ${
-                      leadRadiusAnchorMode === item.value ? "bg-teal-700 text-white" : "text-slate-500 hover:bg-slate-50"
-                    }`}
+                  <Chip
+                     selected={leadRadiusAnchorMode === item.value}
                     key={item.value}
                     onClick={() => {
                       setLeadRadiusAnchorMode(item.value);
@@ -2393,7 +2421,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                     type="button"
                   >
                     {item.label}
-                  </button>
+                  </Chip>
                 ))}
               </div>
               {leadRadiusAnchorMode === "customer" ? (
@@ -2416,9 +2444,9 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               ) : leadRadiusPoint ? (
                 <span className="flex items-center gap-1.5 rounded-md bg-white px-2 py-1 text-xs font-medium text-slate-600">
                   지도 클릭 지점 기준
-                  <button className="font-semibold text-teal-700 underline decoration-dotted underline-offset-2 hover:text-teal-900" onClick={resetLeadSearchPoint} type="button">
+                  <Button size="inline" variant="link" onClick={resetLeadSearchPoint} type="button">
                     지점 다시 선택
-                  </button>
+                  </Button>
                 </span>
               ) : null}
               <label className="flex items-center gap-1 text-xs font-medium text-slate-600">
@@ -2531,7 +2559,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       </section>
 
       {activeView === "map" ? (
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-xl lg:block" ref={mapAreaRef}>
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-lg lg:block" ref={mapAreaRef}>
           <div className={`relative min-h-0 min-w-0 bg-slate-100 lg:absolute ${
             `lg:bottom-0 lg:top-0 ${mapLeftInsetClass} ${mapRightInsetClass}`
           } ${isFullscreen ? "h-full" : "h-[calc(100dvh-10rem)] min-h-[420px] max-h-[720px] lg:h-full lg:min-h-0 lg:max-h-none"}`}>
@@ -2650,14 +2678,14 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                     className="pointer-events-none absolute left-3 z-10 max-w-xs lg:left-auto lg:right-3"
                     style={{ top: mapHeaderHeightPx ? `${mapHeaderHeightPx + 12}px` : "0.75rem" }}
                   >
-                    <div className="pointer-events-auto rounded-xl border border-slate-200 bg-white/95 px-3 py-2.5 shadow-lg">
+                    <div className="pointer-events-auto rounded-lg border border-slate-200 bg-white/95 px-3 py-2.5 shadow-lg">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="flex items-center gap-1.5 text-xs font-black text-slate-950">
                             <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: vehicleColorForId(mainMapRouteVehicleId) }} />
                             <span className="truncate">{mainMapRouteVehicle?.deliveryVehicle || mainMapRouteVehicle?.driverName || "차량"} 경로</span>
                           </p>
-                          <p className="mt-1 text-[11px] font-bold text-slate-500">
+                          <p className="mt-1 text-xs font-bold text-slate-500">
                             {mainMapRouteLoading
                               ? "GPS 경로를 불러오는 중입니다..."
                               : mainMapRouteError
@@ -2687,7 +2715,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                     allStores.length > 0을 조건에 포함해 중복 안내를 피합니다. */}
                 {visibleStores.length === 0 && allStores.length > 0 && allLeadsMapMarkers.length === 0 ? (
                   <div className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 justify-center px-4">
-                    <div className="pointer-events-auto flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-5 py-4 text-center shadow-lg">
+                    <div className="pointer-events-auto flex flex-col items-center gap-2 rounded-lg border border-slate-200 bg-white/95 px-5 py-4 text-center shadow-lg">
                       <p className="text-sm font-black text-slate-800">현재 필터 조건에 맞는 거래처가 없습니다</p>
                       <p className="text-xs font-bold text-slate-500">
                         {selectedVehicle ? `${selectedVehicle.name} · ` : ""}
@@ -2695,8 +2723,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                         전체 {allStores.length.toLocaleString()}곳 중 조건에 맞는 거래처가 0곳입니다.
                       </p>
                       {isVehicleFiltered || gradeFilter !== "all" ? (
-                        <button
-                          className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-black text-white hover:bg-slate-700"
+                        <Button
+                          className="text-xs hover:bg-slate-700" size="sm"
                           onClick={() => {
                             selectVehicle("all");
                             setGradeFilter("all");
@@ -2704,7 +2732,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                           type="button"
                         >
                           필터 초기화
-                        </button>
+                        </Button>
                       ) : null}
                     </div>
                   </div>
@@ -2742,12 +2770,14 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                       }) : undefined}
                     onSave={(edit) => updateStore(previewStore.id, edit)}
                     store={previewStore}
+                    vehicleOptionLabels={vehicleOptionLabels}
                     vehicleOptions={vehicleNameOptions}
                   />
                 ) : null}
                 {previewLeadId ? (
                   <PermitLeadMapQuickCard
                     allStores={allStores}
+                    areaUnit={areaUnit}
                     documentEntry={documentEntry}
                     headerOffsetPx={mapHeaderHeightPx}
                     lead={
@@ -2875,6 +2905,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             <div className="min-h-0 flex-1 overflow-hidden">
             {searchTabOpen ? searchResultsPanel : activeRightPanelTab === "leads" ? (
               <LeadListPanel
+                areaUnit={areaUnit}
                 collapsed={rightCollapsed}
                 leads={leadsForRightPanel}
                 loadState={allLeadsLoadState}
@@ -2994,13 +3025,14 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
 
       {detailLeadId && detailLead ? (
         <PermitLeadDetailDrawer
+          areaUnit={areaUnit}
           key={detailLead.id}
           lead={detailLead}
           hasNext={Boolean(detailNextId)}
           hasPrevious={Boolean(detailPreviousId)}
           onNext={() => { if (detailNextId) selectLeadFromList(detailNextId); }}
           onPrevious={() => { if (detailPreviousId) selectLeadFromList(detailPreviousId); }}
-          onClose={() => setDetailLeadId("")}
+          onClose={closeLeadDetail}
           onConverted={(lead) => {
             setLeadRadiusResult((current) => (current ? { ...current, leads: current.leads.filter((item) => item.id !== lead.id) } : current));
             setAllLeadsForMap((current) => current.filter((item) => item.id !== lead.id));
@@ -3039,7 +3071,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       {mobileSalesAreaOpen ? (
         <div className="fixed inset-0 z-[70] flex items-end bg-slate-950/45 lg:items-center lg:justify-center lg:p-6" role="dialog" aria-modal="true" aria-label="영업 지역 선택">
           <button className="absolute inset-0" aria-label="영업 지역 선택 닫기" onClick={() => setMobileSalesAreaOpen(false)} type="button" />
-          <section className="relative z-10 max-h-[82dvh] w-full overflow-y-auto rounded-t-3xl bg-white px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl lg:max-w-3xl lg:rounded-2xl lg:p-5">
+          <section className="relative z-10 max-h-[82dvh] w-full overflow-y-auto rounded-t-lg bg-white px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl lg:max-w-3xl lg:rounded-lg lg:p-5">
             <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300" />
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
@@ -3110,6 +3142,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             }))
           }
           store={selectedStore}
+          vehicleOptionLabels={vehicleOptionLabels}
           vehicleOptions={vehicleNameOptions}
         />
       ) : null}
@@ -3119,6 +3152,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
           onClose={() => setQuickRegisterTarget(null)}
           onRegistered={() => router.refresh()}
           result={quickRegisterTarget}
+          vehicleOptionLabels={vehicleOptionLabels}
           vehicleOptions={vehicleNameOptions}
         />
       ) : null}
@@ -3170,6 +3204,7 @@ function getRecommendedDelivery(
 
 function PermitLeadMapQuickCard({
   allStores,
+  areaUnit,
   documentEntry,
   headerOffsetPx,
   lead,
@@ -3182,6 +3217,7 @@ function PermitLeadMapQuickCard({
 }: {
   /** 배송담당자·배송차 추천(getRecommendedDelivery)에 씁니다. */
   readonly allStores: StoreRow[];
+  readonly areaUnit: StoreAreaUnit;
   readonly documentEntry: LeadDocumentEntryAccess;
   /** StoreQuickCard와 동일한 목적 — 검색 헤더 높이에 맞춰 카드가 가려지지 않게 합니다. */
   readonly headerOffsetPx?: number;
@@ -3299,7 +3335,7 @@ function PermitLeadMapQuickCard({
 
   return (
     <div
-      className={`absolute top-4 lg:top-[var(--quick-card-top,5rem)] z-30 h-auto overflow-hidden rounded-xl border border-teal-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,.18)] ${positionClassName}`}
+      className={`absolute top-4 lg:top-[var(--quick-card-top,5rem)] z-30 h-auto overflow-hidden rounded-lg border border-teal-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,.18)] ${positionClassName}`}
       style={{
         ["--quick-card-top" as string]: headerOffsetPx ? `${headerOffsetPx + 12}px` : undefined,
         transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`
@@ -3319,25 +3355,25 @@ function PermitLeadMapQuickCard({
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
             <StoreSignupBadge state={storeSignupStatus?.leads[lead.id]} />
             <Badge className={`px-1.5 py-0 text-xs ${permitGradeToneClassName(lead.grade, isPermitLeadUnscored(lead))}`}>{lead.grade || (isPermitLeadUnscored(lead) ? "채점 전" : "-")}</Badge>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-black text-slate-700">{lead.industryPrimary}</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-black text-slate-700">{lead.industryPrimary}</span>
             {typeof lead.distanceKm === "number" ? (
-              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-black text-teal-700">{lead.distanceKm}km</span>
+              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-black text-teal-700">{lead.distanceKm}km</span>
             ) : null}
-            {LEAD_STORE_AREA_FEATURE_ENABLED && formatStoreAreaPyeong(lead.storeAreaSqm) ? (
-              <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-black text-indigo-700">
-                규모 {formatStoreAreaPyeong(lead.storeAreaSqm)}
+            {formatStoreArea(lead.storeAreaSqm, areaUnit) ? (
+              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-black text-teal-700">
+                {formatStoreArea(lead.storeAreaSqm, areaUnit)}
               </span>
             ) : null}
             {isOpeningSoon ? (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-black text-emerald-700">개업 임박</span>
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-black text-emerald-700">개업 임박</span>
             ) : null}
             {isNearAnchor ? (
-              <span className="flex items-center gap-0.5 rounded-full bg-cyan-50 px-2 py-0.5 text-xs font-black text-cyan-700 ring-1 ring-inset ring-cyan-100">
-                <Star className="h-2.5 w-2.5 fill-cyan-600 text-cyan-600" />
+              <span className="flex items-center gap-0.5 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">
+                <Star className="h-2.5 w-2.5 fill-teal-600 text-teal-600" />
                 기거래처 근접
               </span>
             ) : null}
-            {isDismissed ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-black text-slate-600">숨김</span> : null}
+            {isDismissed ? <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-black text-slate-600">숨김</span> : null}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
@@ -3372,7 +3408,7 @@ function PermitLeadMapQuickCard({
       <div className="border-t border-slate-100 bg-slate-50/80 px-3 py-2.5">
         <div className="flex items-start gap-1">
           <p className="flex min-w-0 flex-1 gap-2 text-[13px] font-bold leading-5 text-slate-600">
-            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-500" />
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-500" />
             <span className="line-clamp-2">{lead.address || "주소 확인 필요"}</span>
           </p>
           {lead.address ? (
@@ -3387,7 +3423,7 @@ function PermitLeadMapQuickCard({
             </button>
           ) : null}
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] font-bold text-slate-500">
+        <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-xs font-bold text-slate-500">
           <span className="flex min-w-0 items-center gap-1">
             <Phone className="h-3 w-3 shrink-0 text-slate-400" />
             <span className="min-w-0 flex-1 truncate">{lead.phone || "연락처 미확인"}</span>
@@ -3425,10 +3461,10 @@ function PermitLeadMapQuickCard({
           ) : null}
         </div>
         {lead.nearestAnchor ? (
-          <p className="mt-1.5 text-[11px] font-bold text-slate-400">기준 거래처: {lead.nearestAnchor.name}</p>
+          <p className="mt-1.5 text-xs font-bold text-slate-400">기준 거래처: {lead.nearestAnchor.name}</p>
         ) : null}
         {recommendedDelivery ? (
-          <p className="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-teal-700">
+          <p className="mt-1.5 flex items-center gap-1 text-xs font-bold text-teal-700">
             <Truck className="h-3 w-3 shrink-0" />
             <span className="min-w-0 truncate">
               추천 배송: {recommendedDelivery.driver}
@@ -3443,7 +3479,7 @@ function PermitLeadMapQuickCard({
         <div className="mt-2 flex flex-wrap gap-1">
           <a
             aria-label="네이버에서 검색"
-            className="grid h-6 w-6 place-items-center rounded-full bg-[#03C75A] text-[11px] font-black text-white"
+            className="grid h-6 w-6 place-items-center rounded-full bg-[#03C75A] text-xs font-black text-white"
             href={leadNaverPlaceUrl}
             rel="noreferrer"
             target="_blank"
@@ -3453,7 +3489,7 @@ function PermitLeadMapQuickCard({
           </a>
           <a
             aria-label="카카오맵에서 검색"
-            className="grid h-6 w-6 place-items-center rounded-full bg-[#FEE500] text-[11px] font-black text-slate-900"
+            className="grid h-6 w-6 place-items-center rounded-full bg-[#FEE500] text-xs font-black text-slate-900"
             href={leadKakaoPlaceUrl}
             rel="noreferrer"
             target="_blank"
@@ -3463,7 +3499,7 @@ function PermitLeadMapQuickCard({
           </a>
           <a
             aria-label="구글에서 검색"
-            className="grid h-6 w-6 place-items-center rounded-full bg-white text-[11px] font-black text-[#EA4335] ring-1 ring-inset ring-slate-200"
+            className="grid h-6 w-6 place-items-center rounded-full bg-white text-xs font-black text-[#EA4335] ring-1 ring-inset ring-slate-200"
             href={leadGooglePlaceUrl}
             rel="noreferrer"
             target="_blank"
@@ -3477,7 +3513,7 @@ function PermitLeadMapQuickCard({
             </a>
           ) : null}
         </div>
-        {message ? <p className={`mt-1.5 text-[11px] font-bold ${message.includes("복사했습니다") ? "text-teal-700" : "text-rose-600"}`}>{message}</p> : null}
+        {message ? <p className={`mt-1.5 text-xs font-bold ${message.includes("복사했습니다") ? "text-teal-700" : "text-rose-600"}`}>{message}</p> : null}
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           <button className="maju-button-secondary h-8 justify-center text-xs" onClick={() => onOpenDetail(lead)} type="button">
             <ExternalLink className="h-3.5 w-3.5" />
@@ -3699,26 +3735,26 @@ function Kpi({
   const valueClass = {
     blue: "text-slate-950",
     green: "text-emerald-700",
-    purple: "text-violet-700",
+    purple: "text-teal-700",
     red: "text-rose-600"
   }[tone];
   const accentClass = {
-    blue: "bg-blue-600",
+    blue: "bg-teal-600",
     green: "bg-emerald-600",
-    purple: "bg-violet-600",
+    purple: "bg-teal-600",
     red: "bg-rose-600"
   }[tone];
   const backgroundClass = {
     blue: "bg-white",
     green: "bg-emerald-50/40",
-    purple: "bg-violet-50/40",
+    purple: "bg-teal-50/40",
     red: "bg-rose-50/40"
   }[tone];
 
   return (
     <div className={`relative min-w-0 overflow-hidden border-r border-b border-slate-200/80 px-2.5 py-2 last:border-r-0 sm:px-4 sm:py-2.5 ${backgroundClass}`}>
       <span className={`absolute inset-x-0 top-0 h-0.5 ${accentClass}`} />
-      <p className="truncate text-xs font-black text-slate-500 sm:text-[11px]">{label}</p>
+      <p className="truncate text-xs font-black text-slate-500 sm:text-xs">{label}</p>
       <p className={`mt-1 truncate text-[15px] font-black leading-none sm:text-[20px] ${valueClass}`}>{value}</p>
       {helper ? <p className="mt-1.5 truncate text-xs font-bold text-slate-400">{helper}</p> : null}
     </div>
@@ -3761,7 +3797,7 @@ function RouteBasisStrip({
         <span className="text-xs font-black text-slate-500">기준</span>
         {!sourceReady ? (
           <Link
-            className="inline-flex h-7 items-center justify-center rounded-md bg-teal-700 px-2.5 text-[11px] font-black text-white shadow-sm transition hover:bg-teal-800"
+            className="inline-flex h-7 items-center justify-center rounded-md bg-teal-700 px-2.5 text-xs font-black text-white shadow-sm transition hover:bg-teal-800"
             href={dataRegistrationHref}
           >
             마스터 등록
@@ -3785,7 +3821,7 @@ function RouteBasisMetric({ helper, label, tone = "default", value }: { readonly
 
   return (
     <div className="min-w-0 border-b border-r border-slate-100 px-3 py-1.5 last:border-r-0 2xl:border-b-0">
-      <p className="flex min-w-0 items-center gap-1.5 truncate text-[11px] font-black text-slate-400">
+      <p className="flex min-w-0 items-center gap-1.5 truncate text-xs font-black text-slate-400">
         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} />
         <span className="truncate">{label}</span>
       </p>
@@ -4122,7 +4158,8 @@ function createMarkers(
   stores: StoreRow[],
   mode: MarkerViewMode,
   vehicleMeta: Record<string, { color: string; label: string }>,
-  completedStoreIds: Set<string> = new Set()
+  completedStoreIds: Set<string> = new Set(),
+  needsCheckStoreIds: Set<string> = new Set()
 ): KakaoMapMarker[] {
   const origin = existingMarkers.find((marker) => marker.tone === "origin");
   const originWithId = origin ? { ...origin, id: origin.id || originMarkerId } : undefined;
@@ -4135,6 +4172,7 @@ function createMarkers(
       return {
         address: store.address || `${store.region} ${store.name}`,
         completed: completedStoreIds.has(store.id),
+        needsCheck: needsCheckStoreIds.has(store.id),
         displayName: store.name,
         grade: mode === "grade" ? store.grade : undefined,
         id: store.id,

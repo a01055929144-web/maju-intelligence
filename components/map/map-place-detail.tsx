@@ -71,6 +71,8 @@ import { CustomerOrderStatusCard } from "@/components/customer-order-status-card
 import { CustomerOwnerMobileCard } from "@/components/customer-owner-mobile-card";
 import { relationshipLabel, TERMINATED_HIDDEN_NOTICE } from "@/domains/customer/relationship-filter";
 import { StoreEdit, StoreHistoryItem, StoreAttachment, AttachmentFile, FuelPriceByType, resolveDisplayIndustry, permitLeadCompanyId, withPermitLeadCompanyQuery, normalizePhoneNumber } from "@/components/map/map-place-helpers";
+import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 const LoadingPositionGallery = dynamic(
   () => import("@/components/loading-position-gallery").then((module) => module.LoadingPositionGallery),
@@ -103,7 +105,7 @@ function HiddenOnMapNotice({ onShow }: { readonly onShow: () => void }) {
   return (
     <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700" role="status">
       {TERMINATED_HIDDEN_NOTICE} ·
-      <button className="font-black text-teal-700 underline underline-offset-2 max-sm:min-h-11" onClick={onShow} type="button">지도에 보기</button>
+      <Button className="max-sm:min-h-11" size="inline" variant="link" onClick={onShow} type="button">지도에 보기</Button>
     </p>
   );
 }
@@ -120,6 +122,7 @@ export function StoreQuickCard({
   onShowOnMap,
   store,
   variant = "floating",
+  vehicleOptionLabels,
   vehicleOptions
 }: {
   readonly driverOptions?: string[];
@@ -143,6 +146,7 @@ export function StoreQuickCard({
    * 안쪽에서 안전한 고정 여백만 사용해 옆 패널을 절대 침범하지 않습니다.
    */
   readonly variant?: "floating" | "grid";
+  readonly vehicleOptionLabels?: Readonly<Record<string, string>>;
   readonly vehicleOptions?: string[];
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -258,7 +262,7 @@ export function StoreQuickCard({
 
   return (
     <div
-      className={`absolute ${topClassName} z-30 h-auto overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,.18)] ${positionClassName}`}
+      className={`absolute ${topClassName} z-30 h-auto overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,.18)] ${positionClassName}`}
       style={{
         ["--quick-card-top" as string]: headerOffsetPx ? `${headerOffsetPx + 12}px` : undefined,
         transform: dragOffset.x || dragOffset.y ? `translate(${dragOffset.x}px, ${dragOffset.y}px)` : undefined
@@ -289,8 +293,8 @@ export function StoreQuickCard({
           )}
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
             <span className={businessStatusClass(store.businessStatus)}>{getBusinessStatusLabel(store.businessStatus)}</span>
-            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-black text-blue-700">{store.grade}등급</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-black text-slate-700">{resolveDisplayIndustry(store)}</span>
+            <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-black text-teal-700">{store.grade}등급</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-black text-slate-700">{resolveDisplayIndustry(store)}</span>
           </div>
           {onShowOnMap ? <HiddenOnMapNotice onShow={onShowOnMap} /> : null}
         </div>
@@ -301,13 +305,13 @@ export function StoreQuickCard({
       <div className="border-t border-slate-100 bg-slate-50/80 px-3 py-2.5">
         <div className="flex items-start gap-1">
           <p className="flex min-w-0 flex-1 gap-2 text-[13px] font-bold leading-5 text-slate-600">
-            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-500" />
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-500" />
             <span className="min-w-0">
               {(() => {
                 const lines = addressLines(store.address, store.deliveryAddress);
                 return lines.length ? lines.map((line) => <span className="line-clamp-2 block" key={line.text}>{line.label ? <span className="mr-1 text-slate-500">{line.label}:</span> : null}{line.text}</span>) : <span className="line-clamp-2 block">{store.region}</span>;
               })()}
-              {store.industry && store.industry !== "미분류" ? <span aria-label="업종" className="mt-1 inline-block rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-black text-slate-700">{store.industry}</span> : null}
+              {store.industry && store.industry !== "미분류" ? <span aria-label="업종" className="mt-1 inline-block rounded-full bg-slate-200 px-2 py-0.5 text-xs font-black text-slate-700">{store.industry}</span> : null}
             </span>
           </p>
           {store.address || store.region ? (
@@ -355,7 +359,7 @@ export function StoreQuickCard({
         ) : null}
         {/* 배송하는 사람이 현장에서 바로 참고할 적재위치·메모는 리뷰보다 위, 접지 않고 항상 보여줍니다. */}
         {!isEditing && store.loadingPosition ? (
-          <p className="mt-1.5 flex gap-1.5 text-[11px] font-bold leading-4 text-slate-600">
+          <p className="mt-1.5 flex gap-1.5 text-xs font-bold leading-4 text-slate-600">
             <Warehouse className="mt-0.5 h-3 w-3 shrink-0 text-teal-500" />
             <span className="line-clamp-2">적재위치 · {store.loadingPosition}</span>
           </p>
@@ -365,7 +369,7 @@ export function StoreQuickCard({
         같이 보여달라는 요청(1-1)에 맞춰 바로 아래에 사진 미리보기를 함께 붙입니다. */}
         {!isEditing && (store.accessMethodType || store.accessNote || store.hasAccessPassword) ? (
           <div className="mt-1.5 rounded-md bg-teal-50/60 px-2 py-1.5">
-            <p className="flex items-start gap-1.5 text-[11px] font-bold leading-4 text-slate-700">
+            <p className="flex items-start gap-1.5 text-xs font-bold leading-4 text-slate-700">
               {(() => {
                 const AccessIcon = getAccessMethodIcon(store.accessMethodType);
                 return <AccessIcon className="mt-0.5 h-3 w-3 shrink-0 text-teal-600" />;
@@ -376,31 +380,32 @@ export function StoreQuickCard({
                 <span className="line-clamp-2">{store.accessNote}</span>
               </span>
             </p>
-            {store.hasAccessPassword ? <p className="mt-1 text-[11px] font-black text-teal-700">출입 비밀번호 등록됨 · 당일 배정 기사만 확인</p> : null}
+            {store.hasAccessPassword ? <p className="mt-1 text-xs font-black text-teal-700">출입 비밀번호 등록됨 · 당일 배정 기사만 확인</p> : null}
             <QuickCardAccessPhotoPreview customerId={store.id} />
           </div>
         ) : null}
+        {!isEditing ? <QuickCardDeliveryProofPreview customerId={store.id} /> : null}
         {!isEditing && isMemoEditing ? (
           <div className="mt-1.5 flex gap-1.5">
             <MessageSquareText className="mt-2 h-3 w-3 shrink-0 text-slate-400" />
             <div className="min-w-0 flex-1">
               <textarea
                 autoFocus
-                className="min-h-[52px] w-full resize-none rounded-md border border-teal-300 bg-white p-2 text-[11px] font-bold leading-4 text-slate-700 outline-none focus:ring-2 focus:ring-teal-100"
+                className="min-h-[52px] w-full resize-none rounded-md border border-teal-300 bg-white p-2 text-xs font-bold leading-4 text-slate-700 outline-none focus:ring-2 focus:ring-teal-100"
                 onChange={(event) => setMemoDraft(event.target.value)}
                 placeholder="메모를 입력하세요 (예: 정기 납품 조건, 현장 특이사항)"
                 value={memoDraft}
               />
               <div className="mt-1 flex justify-end gap-1.5">
                 <button
-                  className="h-6 px-2 text-[10.5px] font-bold text-slate-500 hover:text-slate-700"
+                  className="h-6 px-2 text-xs font-bold text-slate-500 hover:text-slate-700"
                   onClick={() => setIsMemoEditing(false)}
                   type="button"
                 >
                   취소
                 </button>
                 <button
-                  className="h-6 rounded-md bg-teal-700 px-2.5 text-[10.5px] font-black text-white hover:bg-teal-800 disabled:opacity-60"
+                  className="h-6 rounded-md bg-teal-700 px-2.5 text-xs font-black text-white hover:bg-teal-800 disabled:opacity-60"
                   disabled={isSavingMemo}
                   onClick={saveMemo}
                   type="button"
@@ -408,7 +413,7 @@ export function StoreQuickCard({
                   {isSavingMemo ? "저장 중" : "저장"}
                 </button>
               </div>
-              {saveError ? <p className="mt-1 text-right text-[10.5px] font-bold text-rose-600">{saveError}</p> : null}
+              {saveError ? <p className="mt-1 text-right text-xs font-bold text-rose-600">{saveError}</p> : null}
             </div>
           </div>
         ) : !isEditing && onSave ? (
@@ -418,24 +423,24 @@ export function StoreQuickCard({
             type="button"
           >
             <MessageSquareText className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" />
-            <span className={`line-clamp-2 text-[11px] font-bold leading-4 ${store.memo ? "text-slate-600" : "text-slate-300"}`}>
+            <span className={`line-clamp-2 text-xs font-bold leading-4 ${store.memo ? "text-slate-600" : "text-slate-300"}`}>
               {store.memo ? `메모 · ${store.memo}` : "메모 추가하기"}
             </span>
           </button>
         ) : !isEditing && store.memo ? (
-          <p className="mt-1.5 flex gap-1.5 text-[11px] font-bold leading-4 text-slate-600">
+          <p className="mt-1.5 flex gap-1.5 text-xs font-bold leading-4 text-slate-600">
             <MessageSquareText className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" />
             <span className="line-clamp-2">메모 · {store.memo}</span>
           </p>
         ) : null}
         {!isEditing && (store.reviewKeywords?.length || store.reviewSummary) ? (
-          <button
-            className="mt-1.5 text-[11px] font-bold text-slate-400 underline decoration-dotted underline-offset-2 hover:text-slate-600"
+          <Button
+            className="mt-1.5 text-xs text-slate-400 hover:text-slate-600" size="inline" variant="link"
             onClick={() => setShowReviews((value) => !value)}
             type="button"
           >
             {showReviews ? "리뷰 요약 접기" : `리뷰 요약 보기${store.reviewKeywords?.length ? ` · #${store.reviewKeywords.length}` : ""}`}
-          </button>
+          </Button>
         ) : null}
         {!isEditing && showReviews && store.reviewKeywords?.length ? (
           <div className="mt-1.5 flex flex-wrap gap-1">
@@ -447,7 +452,7 @@ export function StoreQuickCard({
           </div>
         ) : null}
         {!isEditing && showReviews && store.reviewSummary ? (
-          <p className="mt-1.5 flex gap-1.5 text-[11px] font-bold leading-4 text-slate-500">
+          <p className="mt-1.5 flex gap-1.5 text-xs font-bold leading-4 text-slate-500">
             <MessageCircle className="mt-0.5 h-3 w-3 shrink-0 text-amber-500" />
             <span>{store.reviewSummary}</span>
           </p>
@@ -470,6 +475,7 @@ export function StoreQuickCard({
               compact
               driverOptions={vehicleOptions || []}
               entityLabel="배송차"
+              optionLabels={vehicleOptionLabels}
               onChange={(value) => setDraft((current) => ({ ...current, deliveryVehicleName: value }))}
               value={draft.deliveryVehicleName}
             />
@@ -491,7 +497,7 @@ export function StoreQuickCard({
               placeholder="메모"
               value={draft.memo}
             />
-            {saveError ? <p className="text-right text-[10.5px] font-bold text-rose-600">{saveError}</p> : null}
+            {saveError ? <p className="text-right text-xs font-bold text-rose-600">{saveError}</p> : null}
             <div className="flex items-center justify-end gap-1.5">
               <button className="maju-button-secondary h-8 px-3 text-xs" disabled={isSaving} onClick={() => setIsEditing(false)} type="button">
                 취소
@@ -504,7 +510,7 @@ export function StoreQuickCard({
         ) : (
           <>
             {store.representativeName || store.businessRegistrationNumber || store.openingDate ? (
-              <p className="mt-2.5 truncate text-[10.5px] font-bold text-slate-400">
+              <p className="mt-2.5 truncate text-xs font-bold text-slate-400">
                 {[
                   store.representativeName ? `대표 ${store.representativeName}` : null,
                   store.businessRegistrationNumber ? `사업자번호 · ${formatBusinessRegistrationNumber(store.businessRegistrationNumber)}` : null,
@@ -514,7 +520,7 @@ export function StoreQuickCard({
                   .join(" · ")}
               </p>
             ) : (
-              <p className="mt-2.5 text-[10.5px] font-bold text-slate-300">사업자 등록정보 미확인</p>
+              <p className="mt-2.5 text-xs font-bold text-slate-300">사업자 등록정보 미확인</p>
             )}
             <div className="mt-1.5 flex items-center justify-end gap-2">
               {onSave ? (
@@ -530,14 +536,14 @@ export function StoreQuickCard({
                 </button>
               ) : null}
               {onAddToRoute ? (
-                <button
-                  className={`h-8 shrink-0 px-2.5 text-xs ${isInRoute ? "maju-button-secondary bg-teal-50 text-teal-700" : "maju-button-secondary"}`}
+                <Chip
+                  className="shrink-0" selected={isInRoute}
                   onClick={onAddToRoute}
                   type="button"
                 >
                   {isInRoute ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
                   {isInRoute ? "경유지 추가됨" : "경유지 추가"}
-                </button>
+                </Chip>
               ) : null}
               {onOpenQuote ? (
                 <button className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs" onClick={() => onOpenQuote(store)} title="견적서 작성" type="button">
@@ -572,8 +578,8 @@ function IconBadge({
   readonly title: string;
   readonly tone: string;
 }) {
-  const shapeClassName = shape === "square" ? "rounded-[9px]" : "rounded-full";
-  const sharedClassName = `grid h-7 w-7 shrink-0 place-items-center ${shapeClassName} text-[11px] font-black ring-1 ring-inset transition hover:scale-105 ${tone} ${className}`;
+  const shapeClassName = shape === "square" ? "rounded-lg" : "rounded-full";
+  const sharedClassName = `grid h-7 w-7 shrink-0 place-items-center ${shapeClassName} text-xs font-black ring-1 ring-inset transition hover:scale-105 ${tone} ${className}`;
   if (href) {
     return (
       <a className={sharedClassName} href={href} rel="noreferrer" target="_blank" title={title}>
@@ -594,7 +600,7 @@ function PlaceLinkRow({ className = "", compact = false, store }: { readonly cla
   const links = [
     { label: "네이버", tone: "bg-emerald-50 text-emerald-700 ring-emerald-200", url: !storeNaverPlaceUrl || isGenericNaverSearchLink(storeNaverPlaceUrl) ? searchLinks.naverPlaceUrl : storeNaverPlaceUrl },
     { label: "카카오맵", tone: "bg-amber-50 text-amber-700 ring-amber-200", url: store.kakaoPlaceUrl?.trim() || searchLinks.kakaoPlaceUrl },
-    { label: "구글맵", tone: "bg-blue-50 text-blue-700 ring-blue-200", url: store.googleMapUrl?.trim() || searchLinks.googleMapUrl }
+    { label: "구글맵", tone: "bg-teal-50 text-teal-700 ring-teal-200", url: store.googleMapUrl?.trim() || searchLinks.googleMapUrl }
   ];
 
   if (compact) {
@@ -609,7 +615,7 @@ function PlaceLinkRow({ className = "", compact = false, store }: { readonly cla
     <div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
       {links.map((link) => (
         <a
-          className="inline-flex h-6 items-center gap-1 rounded-full bg-white px-2 text-[11px] font-black text-slate-600 ring-1 ring-inset ring-slate-200 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
+          className="inline-flex h-6 items-center gap-1 rounded-full bg-white px-2 text-xs font-black text-slate-600 ring-1 ring-inset ring-slate-200 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
           href={link.url}
           key={link.label}
           rel="noreferrer"
@@ -642,6 +648,7 @@ export function StoreDetail({
   onUpdateStore,
   onWriteHistory,
   store,
+  vehicleOptionLabels,
   vehicleOptions
 }: {
   readonly attachments: StoreAttachment;
@@ -660,6 +667,7 @@ export function StoreDetail({
   /** 거래 종료라 지도에서 숨겨진 거래처일 때만 전달 — "지도에 보기"를 누르면 호출. */
   readonly onShowOnMap?: () => void;
   readonly store: StoreRow;
+  readonly vehicleOptionLabels?: Readonly<Record<string, string>>;
   readonly vehicleOptions: string[];
 }) {
   const [detailTab, setDetailTab] = useState<"overview" | "delivery" | "sales" | "order" | "ledger">("overview");
@@ -873,13 +881,13 @@ export function StoreDetail({
               나누어 서로의 폭을 침범하지 않게 합니다. */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
             <div className="min-w-0">
-              <p className="text-xs font-black text-blue-700">거래처 상세</p>
+              <p className="text-xs font-black text-teal-700">거래처 상세</p>
               <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
-                <span className="rounded-md px-2 py-1 text-[11px] font-black text-white" style={{ backgroundColor: MAP_LAYER_COLORS.customer }}>거래처</span>
+                <span className="rounded-md px-2 py-1 text-xs font-black text-white" style={{ backgroundColor: MAP_LAYER_COLORS.customer }}>거래처</span>
                 <h3 className="truncate text-2xl font-black text-slate-950">{draftName}</h3>
                 <span className={gradeBadgeClass(draftGrade)}>{draftGrade}</span>
                 <span className={businessStatusClass(draftBusinessStatus)}>{getBusinessStatusLabel(draftBusinessStatus)}</span>
-                <span className={businessNumberValid ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-black text-emerald-700" : "rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-black text-rose-700"}>
+                <span className={businessNumberValid ? "rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-black text-emerald-700" : "rounded-full bg-rose-50 px-2 py-0.5 text-xs font-black text-rose-700"}>
                   {businessNumberValid ? "사업자번호 유효" : "사업자번호 확인"}
                 </span>
                 <span className={relationshipChipClass(draftRelationshipStatus)}>{relationshipLabel(draftRelationshipStatus)}</span>
@@ -893,7 +901,7 @@ export function StoreDetail({
                 연락처 · {formatPhoneNumber(draftPhone) || "미등록"} · 사업자번호 · {formatBusinessRegistrationNumber(draftBusinessNumber) || "미등록"}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-1" aria-label="영업 단계">
-                {(["신규", "연락함", "견적 전달", "재연락", "계약", "거절", "제외"] as const).map((stage) => <span className={`rounded-md px-2 py-1 text-[11px] font-black ${stage === "계약" ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-400"}`} key={stage}>{stage}</span>)}
+                {(["신규", "연락함", "견적 전달", "재연락", "계약", "거절", "제외"] as const).map((stage) => <span className={`rounded-md px-2 py-1 text-xs font-black ${stage === "계약" ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-400"}`} key={stage}>{stage}</span>)}
                 <span className="ml-1 text-xs font-bold text-amber-700">단계 저장 미연결</span>
               </div>
               {savedAt ? <p className="mt-2 text-xs font-black text-emerald-700">변경사항 반영 · {savedAt}</p> : null}
@@ -1015,6 +1023,7 @@ export function StoreDetail({
                     <DriverSelectField
                       driverOptions={vehicleOptions}
                       entityLabel="배송차"
+                      optionLabels={vehicleOptionLabels}
                       onChange={setDraftDeliveryVehicleName}
                       value={draftDeliveryVehicleName}
                     />
@@ -1041,7 +1050,7 @@ export function StoreDetail({
                       구글 리뷰는 공식 API로 자동 수집됩니다. 네이버플레이스·카카오맵 리뷰는 아직 자동 수집이 없어 아래에 직접 남겨두면 거래처 카드에 표시됩니다.
                     </p>
                     <button
-                      className="shrink-0 rounded-md border border-teal-200 bg-white px-2.5 py-1.5 text-[11px] font-black text-teal-700 transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="shrink-0 rounded-md border border-teal-200 bg-white px-2.5 py-1.5 text-xs font-black text-teal-700 transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
                       disabled={isSyncingReviews}
                       onClick={syncGoogleReviews}
                       type="button"
@@ -1049,7 +1058,7 @@ export function StoreDetail({
                       {isSyncingReviews ? "수집 중…" : "구글 리뷰 새로고침"}
                     </button>
                   </div>
-                  {reviewSyncMessage ? <p className="text-[11px] font-bold text-teal-600">{reviewSyncMessage}</p> : null}
+                  {reviewSyncMessage ? <p className="text-xs font-bold text-teal-600">{reviewSyncMessage}</p> : null}
                   <div className="maju-filter-box space-y-2 border-slate-200 bg-white px-3 py-3">
                     <p className="text-xs font-black text-slate-500">
                       네이버·카카오 리뷰 붙여넣기 — 위 &quot;외부 거래처 정보&quot;의 링크를 열어 리뷰를 확인한 뒤, 리뷰 텍스트를 복사해서 아래에 붙여넣고 버튼을 누르면 AI가 즉시 요약합니다.
@@ -1065,7 +1074,7 @@ export function StoreDetail({
                         <option value="기타">기타</option>
                       </select>
                       <button
-                        className="shrink-0 rounded-md border border-teal-200 bg-white px-2.5 py-1.5 text-[11px] font-black text-teal-700 transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="shrink-0 rounded-md border border-teal-200 bg-white px-2.5 py-1.5 text-xs font-black text-teal-700 transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
                         disabled={isSummarizingPaste}
                         onClick={summarizePastedReviews}
                         type="button"
@@ -1079,7 +1088,7 @@ export function StoreDetail({
                       placeholder="네이버·카카오 리뷰 원문을 여기에 붙여넣으세요 (여러 개면 줄바꿈으로 구분)"
                       value={pasteReviewText}
                     />
-                    {pasteSummaryMessage ? <p className="text-[11px] font-bold text-teal-600">{pasteSummaryMessage}</p> : null}
+                    {pasteSummaryMessage ? <p className="text-xs font-bold text-teal-600">{pasteSummaryMessage}</p> : null}
                   </div>
                   {draftReviewKeywords.split(",").map((keyword) => keyword.trim()).filter(Boolean).length ? (
                     <div className="flex flex-wrap gap-1.5">
@@ -1088,7 +1097,7 @@ export function StoreDetail({
                         .map((keyword) => keyword.trim())
                         .filter(Boolean)
                         .map((keyword) => (
-                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-black text-amber-700" key={keyword}>
+                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-black text-amber-700" key={keyword}>
                             #{keyword}
                           </span>
                         ))}
@@ -1121,7 +1130,7 @@ export function StoreDetail({
                       value={draftReviewSource}
                     />
                   </label>
-                  {store.reviewsUpdatedAt ? <p className="text-[11px] font-bold text-slate-400">마지막 업데이트: {new Date(store.reviewsUpdatedAt).toLocaleString("ko-KR")}</p> : null}
+                  {store.reviewsUpdatedAt ? <p className="text-xs font-bold text-slate-400">마지막 업데이트: {new Date(store.reviewsUpdatedAt).toLocaleString("ko-KR")}</p> : null}
                 </div>
               </CollapsibleSection>
 
@@ -1132,19 +1141,15 @@ export function StoreDetail({
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {ACCESS_METHOD_TYPE_OPTIONS.map(({ icon: OptionIcon, label }) => (
-                      <button
-                        className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-black transition ${
-                          draftAccessMethodType === label
-                            ? "border-teal-600 bg-teal-700 text-white"
-                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                        }`}
+                      <Chip
+                        className="gap-1.5" selected={draftAccessMethodType === label}
                         key={label}
                         onClick={() => setDraftAccessMethodType((current) => (current === label ? "" : label))}
                         type="button"
                       >
                         <OptionIcon className="h-3.5 w-3.5" />
                         {label}
-                      </button>
+                      </Chip>
                     ))}
                   </div>
                   <label className="grid gap-1.5 text-sm">
@@ -1166,14 +1171,14 @@ export function StoreDetail({
                         type={showDraftAccessPassword ? "text" : "password"}
                         value={draftAccessPassword}
                       />
-                      <button
+                      <Button
                         aria-label={showDraftAccessPassword ? "비밀번호 숨기기" : "비밀번호 표시"}
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50"
+                        size="icon" variant="outline"
                         onClick={() => setShowDraftAccessPassword((value) => !value)}
                         type="button"
                       >
                         {showDraftAccessPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
+                      </Button>
                     </div>
                   </label>
                   {/* 적재위치 사진도 바로 아래 "첨부자료"에서 함께 보이므로(2026-08-24 피드백: "출입방법은
@@ -1291,9 +1296,9 @@ export function StoreDetail({
                     <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-black text-slate-500">예상 물류비 (편도 {oneWayCost.toLocaleString()}원 · 왕복 {roundTripCost.toLocaleString()}원)</p>
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-black ${worth.toneClassName}`}>{worth.label}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-black ${worth.toneClassName}`}>{worth.label}</span>
                       </div>
-                      <p className="mt-1 text-[11px] font-bold leading-4 text-slate-400">
+                      <p className="mt-1 text-xs font-bold leading-4 text-slate-400">
                         {ratio === null
                           ? "예상매출을 등록하면 왕복 물류비가 매출의 몇 %인지 참고용으로 계산해드립니다."
                           : `왕복 물류비가 예상 월매출의 약 ${(ratio * 100).toFixed(1)}% 수준입니다 (10~15% 이내면 적정, 참고용 추정치).`}
@@ -1312,7 +1317,7 @@ export function StoreDetail({
                   ))}
                 </div>
               </CollapsibleSection>
-              <section className="rounded-xl border border-slate-200 bg-white p-4">
+              <section className="rounded-lg border border-slate-200 bg-white p-4">
                 <h4 className="text-sm font-black text-slate-950">수정 기록</h4>
                 <p className="mt-2 rounded-lg bg-slate-50 p-3 text-xs font-bold leading-5 text-slate-500">권한별 이전→이후 감사 로그는 SQL 적용 전이라 읽기 미연결 상태입니다. 실제 기록이 연결되기 전에는 예시 데이터를 표시하지 않습니다.</p>
               </section>
@@ -1320,10 +1325,10 @@ export function StoreDetail({
 
           {detailTab === "delivery" ? (
             <div className="mx-auto max-w-5xl space-y-3">
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm font-bold text-slate-600">
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-4 text-sm font-bold text-slate-600">
                 <span>기간 <b className="text-slate-950">최근 30일</b></span><span>·</span><span>{draftDeliveryVehicleName || "차량 미배정"}</span><span>·</span><span>{draftDeliveryDriver || "기사 미배정"}</span>
               </div>
-              <section className="rounded-xl border border-slate-200 bg-white p-4">
+              <section className="rounded-lg border border-slate-200 bg-white p-4">
                 <h4 className="text-sm font-black text-slate-950">배송·반품 기록</h4>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <MetricRow icon={<Navigation className="h-4 w-4" />} label="거리" value={formatDistanceKmLabel(store.distanceKm)} />
@@ -1338,28 +1343,28 @@ export function StoreDetail({
 
           {detailTab === "sales" ? (
             <div className="mx-auto grid max-w-5xl gap-4 lg:grid-cols-[1fr_320px]">
-              <section className="rounded-xl border border-slate-200 bg-white p-4">
+              <section className="rounded-lg border border-slate-200 bg-white p-4">
                 <h4 className="text-sm font-black text-slate-950">영업 기록</h4>
                 <textarea className="mt-3 min-h-24 w-full rounded-lg border border-slate-200 p-3 text-sm font-bold outline-none focus:border-teal-400" onChange={(event) => setHistoryMemo(event.target.value)} placeholder="통화·방문 결과와 다음 연락 일정을 남기세요." value={historyMemo} />
                 <button className="maju-button-primary mt-2 h-10 w-full text-sm" onClick={() => { const memo = historyMemo.trim(); if (!memo) return; onWriteHistory(store.id, memo); setHistoryMemo(""); }} type="button">결과 저장</button>
                 <div className="mt-4 space-y-2">{history.length ? history.map((item) => <article className="rounded-lg border border-slate-200 p-3" key={item.id}><p className="text-xs font-black text-slate-400">{item.recordedAt}</p><p className="mt-1 text-sm font-bold text-slate-700"><LinkifiedText text={item.memo} /></p></article>) : <p className="rounded-lg bg-slate-50 p-4 text-sm font-bold text-slate-400">아직 영업 기록이 없습니다.</p>}</div>
               </section>
               <aside className="space-y-3">
-                <div className="rounded-xl border border-slate-200 bg-white p-4"><h4 className="text-sm font-black">결과 남기기</h4><p className="mt-2 text-xs font-bold leading-5 text-slate-500">부재·관심·견적 전달·재연락·계약·거절 단계의 구조화 저장은 SQL 적용 전이라 기능 OFF입니다. 현재는 왼쪽 메모 기록을 사용하세요.</p></div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4"><h4 className="text-sm font-black">담당</h4><p className="mt-2 text-sm font-bold text-slate-700">{draftDeliveryDriver || "담당자 미지정"}</p></div>
+                <div className="rounded-lg border border-slate-200 bg-white p-4"><h4 className="text-sm font-black">결과 남기기</h4><p className="mt-2 text-xs font-bold leading-5 text-slate-500">부재·관심·견적 전달·재연락·계약·거절 단계의 구조화 저장은 SQL 적용 전이라 기능 OFF입니다. 현재는 왼쪽 메모 기록을 사용하세요.</p></div>
+                <div className="rounded-lg border border-slate-200 bg-white p-4"><h4 className="text-sm font-black">담당</h4><p className="mt-2 text-sm font-bold text-slate-700">{draftDeliveryDriver || "담당자 미지정"}</p></div>
               </aside>
             </div>
           ) : null}
 
           {detailTab === "order" ? (
-            <div className="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-8 text-center">
+            <div className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-8 text-center">
               <h4 className="text-base font-semibold text-slate-950">문서에서 주문 링크 만들기</h4>
               <p className="mt-2 text-sm text-slate-600">발행한 견적서·단가표의 공개 링크·QR을 만들면 매장이 카카오로 가입하고 주문할 수 있습니다. 주문 가능 여부는 매장 주소와 배송 권역·요일로 확인합니다.</p>
               <Link className="maju-button-primary mt-4 inline-flex min-h-[44px] items-center px-4" href="/revenue/pricing/documents">견적서·단가표에서 링크 만들기</Link>
               <p className="mt-3 text-xs text-slate-500">이 거래처 상세에서 주문 내역을 직접 보는 기능은 준비 중입니다.</p>
             </div>
           ) : detailTab === "ledger" ? (
-            <div className="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-8 text-center"><Lock className="mx-auto h-6 w-6 text-slate-400" /><h4 className="mt-3 text-base font-semibold text-slate-950">매출 원장 연결 준비 중</h4><p className="mt-2 text-sm text-slate-600">이 거래처 상세에서 매출 원장을 조회하는 기능은 준비 중입니다.</p></div>
+            <div className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-8 text-center"><Lock className="mx-auto h-6 w-6 text-slate-400" /><h4 className="mt-3 text-base font-semibold text-slate-950">매출 원장 연결 준비 중</h4><p className="mt-2 text-sm text-slate-600">이 거래처 상세에서 매출 원장을 조회하는 기능은 준비 중입니다.</p></div>
           ) : null}
         </div>
     </MapStoreDetailDrawer>
@@ -1533,7 +1538,7 @@ function CustomerContactsSection({ customerId }: { readonly customerId: string }
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-black text-teal-700">{contact.role}</span>
+                  <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-black text-teal-700">{contact.role}</span>
                   <span className="shrink-0 text-sm font-black text-slate-950">{contact.name}</span>
                   {contact.phone ? (
                     <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-slate-500">
@@ -1549,9 +1554,9 @@ function CustomerContactsSection({ customerId }: { readonly customerId: string }
                   ) : null}
                   {contact.memo ? <span className="min-w-0 flex-1 truncate text-xs font-bold text-slate-400">{contact.memo}</span> : null}
                   <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                    <button aria-label="연락처 수정" className="grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-slate-100" onClick={() => startEdit(contact)} type="button">
+                    <Button aria-label="연락처 수정" size="icon" variant="ghost" onClick={() => startEdit(contact)} type="button">
                       <Edit3 className="h-4 w-4" />
-                    </button>
+                    </Button>
                     <button
                       aria-label="연락처 삭제"
                       className="grid h-8 w-8 place-items-center rounded-md text-rose-500 hover:bg-rose-50"
@@ -1671,6 +1676,46 @@ function QuickCardAccessPhotoPreview({ customerId }: { readonly customerId: stri
   );
 }
 
+// 대표 12/1: 작은 카드에서도 배송 사진이 보여야 함. 상세와 같은 첨부 조회(캐시 공유)를 쓰고 최근 3장만(API가 최신순), 누르면 원본.
+function QuickCardDeliveryProofPreview({ customerId }: { readonly customerId: string }) {
+  const [items, setItems] = useState<LoadingPositionMediaItem[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCustomerOperationsAttachments(customerId).then((payload) => {
+      if (cancelled) return;
+      setItems(
+        (payload?.attachments || [])
+          .filter((item) => item.attachmentType === "delivery_proof" && !item.mimeType?.startsWith("video"))
+          .slice(0, 3)
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [customerId]);
+
+  if (!items.length) return null;
+
+  return (
+    <section aria-label="최근 배송 사진" className="mt-1.5 rounded-md bg-slate-50 px-2 py-1.5">
+      <p className="text-xs font-black text-slate-600">배송 사진 · {items[0].createdAt}</p>
+      <div className="mt-1 flex gap-1">
+        {items.map((item) => (
+          <a aria-label={`배송 사진 크게 보기 ${item.createdAt}`} href={item.fileUrl} key={item.id} rel="noreferrer" target="_blank">
+            <img
+              alt={item.title}
+              className="h-12 w-12 shrink-0 rounded object-cover ring-1 ring-inset ring-slate-200"
+              loading="lazy"
+              src={item.fileUrl}
+            />
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // 48-7ⓐ: 배송 완료 사진(delivery_proof) 보기. 기존 거래처 운영 API(회사·담당 범위 검사 포함)를 그대로 쓰고,
 // 올린 날짜는 API가 준 한국 시각 문자열을 그대로 보여 준다. 사진과 배송(날짜·코스) 연결은 48-7ⓑ(DB 변경) 몫.
 function DeliveryProofBox({ customerId }: { readonly customerId: string }) {
@@ -1700,7 +1745,7 @@ function DeliveryProofBox({ customerId }: { readonly customerId: string }) {
   }, [customerId]);
 
   return (
-    <section aria-label="배송 완료 사진" className="rounded-xl border border-slate-200 bg-white p-3">
+    <section aria-label="배송 완료 사진" className="rounded-lg border border-slate-200 bg-white p-3">
       <h4 className="text-sm font-black text-slate-900">배송 완료 사진</h4>
       <div className="mt-2">
         {stopGroups.length ? <StopPhotoList groups={stopGroups} /> : null}
@@ -1796,8 +1841,8 @@ function LoadingPositionAttachmentBox({ customerId, customerName }: { readonly c
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-black text-slate-900">배송 적재위치 사진/영상</p>
-              <span className="rounded-full bg-teal-700 px-2 py-0.5 text-[11px] font-black text-white">배송 필수</span>
-              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-slate-700 ring-1 ring-inset ring-slate-200">{items.length}개</span>
+              <span className="rounded-full bg-teal-700 px-2 py-0.5 text-xs font-black text-white">배송 필수</span>
+              <span className="rounded-full bg-white px-2 py-0.5 text-xs font-black text-slate-700 ring-1 ring-inset ring-slate-200">{items.length}개</span>
             </div>
             <p className="mt-1 max-w-xl text-xs font-bold leading-5 text-slate-500">
               기사님이 출고 전 확인하는 핵심 자료입니다. 가장 최근 자료가 현재 기준이며, 이전 자료는 잠금 표시로 계속 보존됩니다.
@@ -1869,15 +1914,15 @@ function BusinessOcrPanel({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-black text-slate-900">OCR 인식 결과 확인</p>
-            <span className={suggestionNumberValid ? "rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-black text-emerald-700" : "rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-black text-rose-700"}>
+            <span className={suggestionNumberValid ? "rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-black text-emerald-700" : "rounded-full bg-rose-100 px-2 py-0.5 text-xs font-black text-rose-700"}>
               {suggestionNumberValid ? "사업자번호 검증 통과" : "사업자번호 확인 필요"}
             </span>
           </div>
           <p className="mt-1 text-xs font-bold text-slate-500">사업자등록증에서 읽은 후보값입니다. 기존 값과 비교 후 반영하세요.</p>
         </div>
-        <button className="h-9 rounded-md bg-teal-700 px-3 text-xs font-black text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300" disabled={!suggestionNumberValid} onClick={onApply} type="button">
+        <Button className="text-xs disabled:bg-slate-300" size="sm" disabled={!suggestionNumberValid} onClick={onApply} type="button">
           기본정보에 반영
-        </button>
+        </Button>
       </div>
       <div className="mt-3 grid gap-2 md:grid-cols-2">
         {rows.map((row) => {
@@ -1886,7 +1931,7 @@ function BusinessOcrPanel({
             <div className="rounded-md border border-white bg-white/80 p-3" key={row.label}>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-black text-slate-500">{row.label}</p>
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-black ${matched ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-black ${matched ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
                   {matched ? "일치" : "확인필요"}
                 </span>
               </div>
@@ -1923,7 +1968,7 @@ function AttachmentBox({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-black text-slate-900">{label}</p>
-              {important ? <span className="rounded-full bg-teal-700 px-2 py-0.5 text-[11px] font-black text-white">중요</span> : null}
+              {important ? <span className="rounded-full bg-teal-700 px-2 py-0.5 text-xs font-black text-white">중요</span> : null}
             </div>
             <p className="mt-1 text-xs font-bold leading-5 text-slate-500">{description}</p>
           </div>
@@ -1958,7 +2003,7 @@ function AttachmentBox({
           <div className="maju-empty-state grid h-24 place-items-center text-center">
           <div>
               <p className="text-xs font-black text-slate-600">아직 업로드된 자료가 없습니다.</p>
-              <p className="mt-1 text-[11px] font-bold text-slate-400">+ 버튼으로 이미지/PDF를 추가하세요.</p>
+              <p className="mt-1 text-xs font-bold text-slate-400">+ 버튼으로 이미지/PDF를 추가하세요.</p>
           </div>
         </div>
       )}
@@ -1991,7 +2036,7 @@ function BusinessNumberEditRow({ onChange, valid, value }: { readonly onChange: 
     <label className="grid gap-1.5 text-sm">
       <span className="flex items-center justify-between gap-2">
         <span className="text-xs font-black text-slate-500">사업자번호</span>
-        <span className={valid ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-black text-emerald-700" : "rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-black text-rose-700"}>
+        <span className={valid ? "rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-black text-emerald-700" : "rounded-full bg-rose-50 px-2 py-0.5 text-xs font-black text-rose-700"}>
           {valid ? "유효" : "확인필요"}
         </span>
       </span>

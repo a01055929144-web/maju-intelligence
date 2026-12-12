@@ -1,11 +1,13 @@
 "use client";
 
+import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MapPin, X } from "lucide-react";
 import { KakaoAddressMap, type KakaoSalesAreaStat } from "@/components/kakao-address-map";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { formatNumber } from "@/domains/shared/money";
 import { isSalesAreaCovered, KOREAN_ADMINISTRATIVE_AREAS, KOREAN_GENERAL_GU_AREAS, KOREAN_PROVINCES } from "@/lib/korean-administrative-areas";
+import { Button } from "@/components/ui/button";
 
 type Region = { areaKind?: "assigned" | "expansion_candidate"; id: string; label: string };
 type Recommendation = { administrativeArea: string; customerCount: number; existingLeadCount: number; recentLeadCount: number };
@@ -286,8 +288,8 @@ export function SalesAreaSelector({
             return (
               <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${unrecognized ? "bg-amber-50 text-amber-800" : "bg-teal-50 text-teal-800"}`} key={region.id}>
                 {region.label}{unrecognized ? " · 인식 안 됨" : ""}
-                {snapshot.deliverySyncEnabled && snapshot.canManage ? <button className="rounded-full border border-current px-1.5 py-0.5 text-[10px]" disabled={busy} onClick={() => void toggleDelivery(region)} type="button">{deliveryDisabled ? "배송함" : "배송 안 함"}</button> : null}
-                {snapshot.canManage ? <button aria-label={`${region.label} 해제`} disabled={busy} onClick={() => void removeArea(region.id)} type="button"><X className="h-3 w-3" /></button> : null}
+                {snapshot.deliverySyncEnabled && snapshot.canManage ? <button className="rounded-full border border-current px-1.5 py-0.5 text-xs" disabled={busy} onClick={() => void toggleDelivery(region)} type="button">{deliveryDisabled ? "배송함" : "배송 안 함"}</button> : null}
+                {snapshot.canManage ? <Button aria-label={`${region.label} 해제`} className="h-6 w-6 sm:h-6 sm:w-6" disabled={busy} onClick={() => void removeArea(region.id)} size="icon" type="button" variant="ghost"><X className="h-3 w-3" /></Button> : null}
               </span>
             );
           })}
@@ -301,15 +303,15 @@ export function SalesAreaSelector({
         ) : null}
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5">
           <div>
             <p className="text-xs font-black text-slate-900">지도에서 지역 선택</p>
-            <p className="mt-0.5 text-[11px] font-semibold text-slate-500">경계를 누르면 지역 정보와 추가·해제 버튼이 열립니다.</p>
+            <p className="mt-0.5 text-xs font-semibold text-slate-500">경계를 누르면 지역 정보와 추가·해제 버튼이 열립니다.</p>
           </div>
-          <div className="flex rounded-lg bg-slate-100 p-0.5">
-            <button className={`rounded-md px-2.5 py-1.5 text-[11px] font-black ${mapMetric === "recentLeads" ? "bg-white text-teal-800 shadow-sm" : "text-slate-500"}`} onClick={() => setMapMetric("recentLeads")} type="button">최근 30일 신규</button>
-            <button className={`rounded-md px-2.5 py-1.5 text-[11px] font-black ${mapMetric === "customers" ? "bg-white text-teal-800 shadow-sm" : "text-slate-500"}`} onClick={() => setMapMetric("customers")} type="button">거래처 수</button>
+          <div aria-label="지도 표시 기준" className={tabSegmentGroupClass} role="group">
+            <TabButton className="text-xs" role="button" selected={mapMetric === "recentLeads"} variant="segment" onClick={() => setMapMetric("recentLeads")} type="button">최근 30일 신규</TabButton>
+            <TabButton className="text-xs" role="button" selected={mapMetric === "customers"} variant="segment" onClick={() => setMapMetric("customers")} type="button">거래처 수</TabButton>
           </div>
         </div>
         <KakaoAddressMap
@@ -326,29 +328,29 @@ export function SalesAreaSelector({
           }}
           showList={false}
         />
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-[11px] font-semibold text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-xs font-semibold text-slate-500">
           <span>옅음 → 진함: {mapMetric === "recentLeads" ? "신규 리드 수" : "거래처 수"} · 선택 지역은 청록색 테두리</span>
           <span>{mapStatsLoading ? "집계 불러오는 중" : mapLoadTiming == null ? "경계 불러오는 중" : `경계 표시 ${Math.round(mapLoadTiming)}ms`}</span>
         </div>
         <p className="border-t border-slate-100 px-3 py-2 text-xs font-semibold text-slate-400">행정경계: 국가데이터처 SGIS (2025.07.01 기준)</p>
       </div>
-      {snapshot.expansionCandidateEnabled ? <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-3">
-        <p className="text-xs font-black text-violet-950">영업 필요 지역</p>
-        <p className="mt-1 text-[11px] font-semibold text-violet-700">확장 검토·수동 탐색 전용입니다. 매일 자동 수집 지역과 분리됩니다.</p>
+      {snapshot.expansionCandidateEnabled ? <div className="rounded-lg border border-teal-200 bg-teal-50/60 p-3">
+        <p className="text-xs font-black text-teal-950">영업 필요 지역</p>
+        <p className="mt-1 text-xs font-semibold text-teal-700">확장 검토·수동 탐색 전용입니다. 매일 자동 수집 지역과 분리됩니다.</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {snapshot.expansionCandidateRegions.map((region) => (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-violet-800 ring-1 ring-inset ring-violet-200" key={region.id}>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-teal-800 ring-1 ring-inset ring-teal-200" key={region.id}>
               {region.label}
-              {snapshot.canManage ? <button aria-label={`${region.label} 영업 필요 지역 해제`} disabled={busy} onClick={() => void removeArea(region.id)} type="button"><X className="h-3 w-3" /></button> : null}
+              {snapshot.canManage ? <Button aria-label={`${region.label} 영업 필요 지역 해제`} className="h-6 w-6 sm:h-6 sm:w-6" disabled={busy} onClick={() => void removeArea(region.id)} size="icon" type="button" variant="ghost"><X className="h-3 w-3" /></Button> : null}
             </span>
           ))}
-          {!snapshot.expansionCandidateRegions.length ? <span className="text-xs font-semibold text-violet-700">아래 추천 지역에서 추가할 수 있습니다.</span> : null}
+          {!snapshot.expansionCandidateRegions.length ? <span className="text-xs font-semibold text-teal-700">아래 추천 지역에서 추가할 수 있습니다.</span> : null}
         </div>
         {snapshot.recommendations.length ? (
           <div className="mt-2 flex flex-wrap gap-2">
             {snapshot.recommendations.slice(0, 6).map((item) => (
               <button
-                className="rounded-lg border border-violet-200 bg-white px-2.5 py-1.5 text-left text-xs font-bold text-violet-800 hover:bg-violet-100 disabled:opacity-50"
+                className="rounded-lg border border-teal-200 bg-white px-2.5 py-1.5 text-left text-xs font-bold text-teal-800 hover:bg-teal-100 disabled:opacity-50"
                 disabled={!snapshot.canManage || busy || snapshot.expansionCandidateRegions.some((region) => region.label === item.administrativeArea)}
                 key={`expansion-${item.administrativeArea}`}
                 onClick={() => void addArea(item.administrativeArea, "expansion_candidate")}
@@ -368,14 +370,14 @@ export function SalesAreaSelector({
             {snapshot.recommendations.map((item) => (
               <button className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs font-bold text-slate-700 hover:border-teal-300 hover:bg-teal-50 disabled:opacity-50" disabled={!snapshot.canManage || busy || snapshot.salesAreaState.effectiveAreas.includes(item.administrativeArea)} key={item.administrativeArea} onClick={() => void addArea(item.administrativeArea)} type="button">
                 <span className="block text-slate-950">{item.administrativeArea}</span>
-                <span className="mt-0.5 block text-[11px] text-slate-500">거래처 {formatNumber(item.customerCount)}곳 · 최근 30일 신규 리드 {formatNumber(item.recentLeadCount)}건</span>
+                <span className="mt-0.5 block text-xs text-slate-500">거래처 {formatNumber(item.customerCount)}곳 · 최근 30일 신규 리드 {formatNumber(item.recentLeadCount)}건</span>
               </button>
             ))}
           </div>
         </div>
       ) : null}
 
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
         <select className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold" disabled={!snapshot.canManage || busy} onChange={(event) => setProvince(event.target.value)} value={province}>
           {KOREAN_PROVINCES.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
@@ -422,7 +424,7 @@ export function SalesAreaSelector({
             );
           })}
         </div>
-        <p className="text-[11px] font-semibold text-slate-500">체크하면 즉시 저장되고 지도 색칠과 리드 목록에 반영됩니다. 시·도 전체는 키 하나로 저장합니다.</p>
+        <p className="text-xs font-semibold text-slate-500">체크하면 즉시 저장되고 지도 색칠과 리드 목록에 반영됩니다. 시·도 전체는 키 하나로 저장합니다.</p>
       </div>
       {mapCenterPoint ? <button className="maju-button-secondary w-full justify-center" disabled={!snapshot.canManage || busy} onClick={() => void addMapCenter()} type="button"><MapPin className="h-4 w-4" />현재 지도 중심의 시·군·구 추가</button> : null}
       {!snapshot.canManage ? <p className="text-xs font-semibold text-slate-500">영업 지역은 회사 또는 거래처 관리 권한이 있는 사용자만 변경할 수 있습니다.</p> : null}

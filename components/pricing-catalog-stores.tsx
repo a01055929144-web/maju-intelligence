@@ -18,7 +18,7 @@ export function PricingCatalogStores({ companyId }: { companyId: string }) {
 
   useEffect(() => { void load().catch((reason) => setError(reason instanceof Error ? reason.message : "카탈로그를 불러오지 못했습니다.")); }, [load]);
 
-  return <section aria-label="매장별 카탈로그" className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+  return <section aria-label="매장별 카탈로그" className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
     <div>
       <h2 className="text-base font-black">매장별 카탈로그</h2>
       <p className="mt-1 text-sm text-slate-600">어느 매장이 어떤 카탈로그 가격을 쓰는지 정합니다. 매장 하나만 따로 값을 바꾸려면 ‘매장 가격’을 이용하세요.</p>

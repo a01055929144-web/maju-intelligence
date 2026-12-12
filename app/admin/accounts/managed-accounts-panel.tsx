@@ -4,6 +4,7 @@ import { useState } from "react";
 import { KeyRound, LockOpen, Plus, Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { usePrompt } from "@/components/ui/confirm-dialog";
 import type { ManagedLoginAccount } from "@/lib/store";
 
 export function ManagedAccountsPanel({ initialAccounts }: { initialAccounts: ManagedLoginAccount[] }) {
@@ -11,6 +12,7 @@ export function ManagedAccountsPanel({ initialAccounts }: { initialAccounts: Man
   const [form, setForm] = useState({ companyId: "", loginId: "", name: "", role: "customer_member" });
   const [message, setMessage] = useState("");
   const [temporaryPassword, setTemporaryPassword] = useState("");
+  const { prompt, promptDialog } = usePrompt();
 
   async function createAccount() {
     const response = await fetch("/api/admin/accounts", {
@@ -22,9 +24,9 @@ export function ManagedAccountsPanel({ initialAccounts }: { initialAccounts: Man
   }
 
   async function runAction(account: ManagedLoginAccount, action: "change_login_id" | "change_name" | "disable" | "reset_password" | "unlock") {
-    const loginId = action === "change_login_id" ? window.prompt("새 아이디", account.loginId)?.trim() : undefined;
+    const loginId = action === "change_login_id" ? await prompt({ title: "아이디 바꾸기", label: "새 아이디", defaultValue: account.loginId, required: true, confirmLabel: "바꾸기" }) : undefined;
     if (action === "change_login_id" && !loginId) return;
-    const name = action === "change_name" ? window.prompt("화면에 보일 이름", account.name)?.trim() : undefined;
+    const name = action === "change_name" ? await prompt({ title: "이름 바꾸기", label: "화면에 보일 이름", defaultValue: account.name, required: true, confirmLabel: "바꾸기" }) : undefined;
     if (action === "change_name" && !name) return;
     const response = await fetch("/api/admin/accounts", {
       method: "PATCH",
@@ -47,6 +49,7 @@ export function ManagedAccountsPanel({ initialAccounts }: { initialAccounts: Man
 
   return (
     <div className="space-y-5">
+      {promptDialog}
       <Card>
         <CardHeader><CardTitle>계정 만들기</CardTitle></CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-5">
@@ -63,21 +66,21 @@ export function ManagedAccountsPanel({ initialAccounts }: { initialAccounts: Man
         </CardContent>
       </Card>
 
-      {message ? <div aria-live="polite" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-950">{message}{temporaryPassword ? <code className="mt-2 block select-all rounded bg-slate-950 p-3 text-white">{temporaryPassword}</code> : null}</div> : null}
+      {message ? <div aria-live="polite" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-950">{message}{temporaryPassword ? <code className="mt-2 block select-all rounded bg-slate-950 p-3 text-white">{temporaryPassword}</code> : null}</div> : null}
 
       <Card>
         <CardHeader><CardTitle>등록 계정</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {accounts.map((account) => (
-            <div className="grid gap-3 rounded-xl border border-slate-200 p-4 md:grid-cols-[1fr_1fr_auto] md:items-center" key={account.id}>
-              <div><p className="font-black">{account.name}</p><p className="text-sm text-muted-foreground">{account.loginId} · {roleLabel(account.role)}</p></div>
-              <div className="text-sm"><p>{account.companyName || "MAJU 플랫폼"}</p><p className={account.status === "active" ? "font-bold text-emerald-700" : "font-bold text-red-700"}>{account.status === "active" ? "사용 중" : "사용 중지"}{account.mustChangePassword ? " · 비밀번호 변경 필요" : ""}</p></div>
+            <div className="grid gap-3 rounded-lg border border-slate-200 p-4 md:grid-cols-[1fr_1fr_auto] md:items-center" key={account.id}>
+              <div><p className="font-black">{account.name}</p><p className="text-sm text-muted-foreground">{account.loginId || "아이디 미발급"} · {roleLabel(account.role)}</p></div>
+              <div className="text-sm"><p>{account.companyName || "MAJU 플랫폼"}</p><p className={account.status === "active" ? "font-bold text-emerald-700" : "font-bold text-rose-700"}>{account.status === "active" ? "사용 중" : "사용 중지"}{account.mustChangePassword ? " · 비밀번호 변경 필요" : ""}</p></div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => runAction(account, "change_login_id")} size="sm" type="button" variant="outline">아이디 변경</Button>
                 <Button onClick={() => runAction(account, "change_name")} size="sm" type="button" variant="outline">이름 변경</Button>
-                <Button onClick={() => runAction(account, "reset_password")} size="sm" type="button" variant="outline"><KeyRound className="h-4 w-4" />재설정</Button>
+                <Button onClick={() => runAction(account, "reset_password")} size="sm" type="button" variant="outline"><KeyRound className="h-4 w-4" />{account.hasPassword ? "재설정" : "임시 비밀번호 발급"}</Button>
                 <Button onClick={() => runAction(account, "unlock")} size="sm" type="button" variant="outline"><LockOpen className="h-4 w-4" />잠금 풀기</Button>
-                <Button className="border-red-200 text-red-700 hover:bg-red-50" onClick={() => runAction(account, "disable")} size="sm" type="button" variant="outline"><Power className="h-4 w-4" />끄기</Button>
+                <Button className="border-rose-200 text-rose-700 hover:bg-rose-50" onClick={() => runAction(account, "disable")} size="sm" type="button" variant="outline"><Power className="h-4 w-4" />끄기</Button>
               </div>
             </div>
           ))}

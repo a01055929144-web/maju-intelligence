@@ -3,6 +3,7 @@ import {
   canChangeStaffPermission,
   canGrantStaffPermission,
   getDefaultTemporaryExpiry,
+  getTemporaryExpiryDays,
   isLegacyDeliveryOwner,
   legacyRoleToStaffAccess,
   resolveMobileStaffLanding,
@@ -25,6 +26,14 @@ describe("staff access", () => {
 
   it("defaults temporary access to 30 days", () => {
     expect(getDefaultTemporaryExpiry(new Date("2026-10-26T00:00:00.000Z"))).toBe("2026-11-25");
+  });
+
+  it("alerts only during the three days before temporary access expires", () => {
+    expect(getTemporaryExpiryDays("2026-12-05", "2026-12-02")).toBe(3);
+    expect(getTemporaryExpiryDays("2026-12-02", "2026-12-02")).toBe(0);
+    expect(getTemporaryExpiryDays("2026-12-06", "2026-12-02")).toBeNull();
+    expect(getTemporaryExpiryDays("2026-12-01", "2026-12-02")).toBeNull();
+    expect(getTemporaryExpiryDays("", "2026-12-02")).toBeNull();
   });
 
   it("routes dual-duty workers to delivery only when a route exists", () => {

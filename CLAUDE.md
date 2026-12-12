@@ -31,6 +31,7 @@ Core Principle: **Find → Understand → Explain → Design → Handoff.** 코�
 - **비밀값**: 화면·로그·PR·커밋·채팅에 값을 출력하지 않는다. 로컬은 `vercel env pull .env.local`(커밋 금지). 새 임시 값은 이름만 `docs/work-orders/owner-change-later.md`에 기록.
 - **기능 플래그**: 새 기능은 기본 OFF + 회사 allowlist. 대표 회사 외 고객사에 켜기, 돈이 오가는 기능 켜기는 대표 승인 필요.
 - **Codex와 병행**: Codex 작업방(01~09)이 같은 저장소에 PR을 올린다. 작업 전 `git fetch` 후 열린 PR(`gh pr list`)의 파일과 겹치는지 확인하고, 겹치면 먼저 병합된 쪽 main 기준으로 다시 맞춘다. 공유 파일(`lib/store.ts`, 메뉴, 백엔드 계약, 중앙 체크리스트)은 한 번에 한 작업만.
+- **디자인 고정(2026-12-07 대표 결정)**: 화면 모양은 `docs/design/DESIGN_SYSTEM.md`만 따른다 — 공용 부품(`components/ui/*`·`CommonDataTable`·`PageHeader`)만, 주색 청록 하나·상태색 뜻 고정·12px 미만 글자 금지·버튼 높이 PC 40/36·휴대폰 44/48·모서리 3가지·글자 로고 한 곳. 화면 안에서 새 색·크기·버튼 모양을 만들지 않는다. 위반 PR은 병합하지 않는다(AGENTS.md 0-0-1).
 - 답변·보고는 한국어, 끝에 진행률 표.
 
 ## 2. Bug Investigation

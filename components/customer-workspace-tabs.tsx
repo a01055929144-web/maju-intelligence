@@ -41,10 +41,10 @@ export function CustomerWorkspaceTabs() {
   return (
     <nav
       aria-label="거래처 작업 이동"
-      className="mb-3 flex items-center gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="mb-3 flex items-center gap-2 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1.5 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <div className="hidden min-w-fit items-center gap-2 border-r border-slate-200 px-2.5 lg:flex">
-        <span className="grid h-7 w-7 place-items-center rounded-lg bg-lime-100 text-slate-800 ring-1 ring-inset ring-lime-200">
+        <span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-100 text-slate-800 ring-1 ring-inset ring-emerald-200">
           <Building2 className="h-4 w-4" />
         </span>
         <span>

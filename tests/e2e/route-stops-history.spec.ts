@@ -22,3 +22,26 @@ for (const width of [1440, 390]) for (const withStops of [true, false]) test(`�
   await expect(box).toContainText("문이 닫혀 있음");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test("M4 모바일 지도는 현재 차량과 과거 배송 전환 뒤 뒤로가기에 선택 상태를 복원한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route(/\/api\/route-stops/, (route) => route.fulfill({ json: { stops } }));
+  await page.goto("/map");
+
+  const currentMap = page.getByRole("button", { name: "지도", exact: true });
+  const deliveryHistory = page.getByRole("button", { name: "배송 이력", exact: true });
+  await expect(currentMap).toHaveAttribute("aria-current", "page");
+
+  await deliveryHistory.click();
+  await expect(page).toHaveURL(/\?view=history/);
+  await expect(deliveryHistory).toHaveAttribute("aria-current", "page");
+
+  await currentMap.click();
+  await expect(page).not.toHaveURL(/view=history/);
+  await expect(currentMap).toHaveAttribute("aria-current", "page");
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\?view=history/);
+  await expect(deliveryHistory).toHaveAttribute("aria-current", "page");
+});

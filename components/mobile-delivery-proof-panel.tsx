@@ -1,4 +1,5 @@
 "use client";
+import { MobileButton, MobileChip } from "@/components/ui/mobile/mobile-button";
 import { formatMoneyInput } from "@/domains/shared/money";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -7,6 +8,7 @@ import { Camera, CheckCircle2, Copy, ExternalLink, FileVideo, ImageIcon, Loader2
 import { Notice } from "@/components/ui/notice";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { SlideToConfirm } from "@/components/ui/mobile";
+import { evaluateGeofence, geofenceAllowsSave, geofenceNeedsReview } from "@/domains/field/geofence";
 import { DriverItemIssueEditor } from "@/components/mobile-driver-run-extras";
 import { LinkifiedText } from "@/components/linkified-text";
 import { MessageTemplateManager } from "@/components/message-template-manager";
@@ -14,8 +16,10 @@ import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { copyText } from "@/lib/copy-text";
 import { formatUploadSizeMb, MAX_UPLOAD_SIZE_BYTES } from "@/lib/upload-limits";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
+import { enqueueOfflineRequest, flushOfflineRequests, listOfflineRequests, removeOfflineRequest, type OfflineQueueItem } from "@/lib/offline-queue";
 import { DELIVERY_ACTIONS, DELIVERY_EVENT_STATUSES, DELIVERY_ISSUE_CAUSES, DELIVERY_OCCURRENCE_STAGES, DELIVERY_RECORD_TYPES, requiresDeliveryIssueCause, requiresDeliveryItems, type DeliveryAction, type DeliveryEventStatus, type DeliveryIssueCause, type DeliveryOccurrenceStage, type DeliveryRecordType } from "@/domains/delivery/issue-causes";
 import type { RouteOrderLine } from "@/application/route/today-route-order-projection";
+import { Button } from "@/components/ui/button";
 
 type DeliveryStatus = DeliveryRecordType;
 type MessageChannel = "kakao" | "sms";
@@ -56,6 +60,12 @@ type RecentStructuredDelivery = {
   status?: DeliveryEventStatus;
 };
 type MessageOutcome = "failed" | "idle" | "pending" | "sent";
+type QueuedDeliveryRequest = {
+  body: Record<string, unknown>;
+  companyId?: string;
+  endpoint?: "/api/mobile/driver-stop-outcomes" | "/api/routes/delivery-completions";
+  summary?: string;
+};
 type MessageLog = {
   createdAt: string;
   errorMessage?: string;
@@ -68,6 +78,8 @@ type MessageLog = {
 const deliveryStatuses = DELIVERY_RECORD_TYPES;
 const EMPTY_ORDER_IDS: string[] = [];
 const EMPTY_ORDER_REVISIONS: Record<string, number> = {};
+const deliveryCompletionRetryable = (response: Response | null) =>
+  !response || response.status >= 500 || [408, 425, 429].includes(response.status);
 
 const messageChannels: Array<{ label: string; value: MessageChannel }> = [
   { label: "카카오로 보내기", value: "kakao" },
@@ -94,6 +106,9 @@ export function MobileDeliveryProofPanel({
   notificationPhone,
   notificationSenderName,
   orderCompletionEnabled = false,
+  quickComplete = false,
+  storePoint = null,
+  geofenceRadiusM,
   orderIds = EMPTY_ORDER_IDS,
   orderLines = [],
   orderRevisions = EMPTY_ORDER_REVISIONS,
@@ -118,6 +133,11 @@ export function MobileDeliveryProofPanel({
   notificationPhone?: string;
   notificationSenderName?: string;
   orderCompletionEnabled?: boolean;
+  /** MOBILE_SHELL_V2: [배송 완료] 큰 버튼 한 개 — 누르면 카메라, 사진을 찍으면 바로 저장·주문 완료. 수량 입력칸은 기본이 주문 수량. */
+  quickComplete?: boolean;
+  /** 매장 좌표(있을 때). 새 틀의 배송 완료는 반경(기본 500m) 밖이면 저장하지 않고, 위치를 알 수 없으면 저장하되 "위치 확인 필요"를 남긴다. */
+  storePoint?: { lat: number; lng: number } | null;
+  geofenceRadiusM?: number;
   orderIds?: string[];
   orderLines?: RouteOrderLine[];
   orderRevisions?: Record<string, number>;
@@ -155,12 +175,114 @@ export function MobileDeliveryProofPanel({
   const [recentStructuredDelivery, setRecentStructuredDelivery] = useState<RecentStructuredDelivery | null>(null);
   const [saving, setSaving] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+  const [queueConnectionMessage, setQueueConnectionMessage] = useState("");
+  const [queuedRequestCount, setQueuedRequestCount] = useState(0);
+  const [queuedRequestSummaries, setQueuedRequestSummaries] = useState<string[]>([]);
+  const [retryingQueuedRequests, setRetryingQueuedRequests] = useState(false);
   const [progressLabel, setProgressLabel] = useState("");
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
   const [errorDetail, setErrorDetail] = useState("");
   const saveProgressRef = useRef<DeliverySaveProgress | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const [autoSubmit, setAutoSubmit] = useState(false);
+  // [부재](quick 모드): 사진 한 장이면 저장 — 품목·수량·원인 입력 없이. 서버는 reasonCode "absent" 를 이미 받는다.
+  const [absent, setAbsent] = useState(false);
+  // quick 모드: 카메라로 사진이 들어오면(최신 상태로) 바로 저장한다. 카메라를 닫으면 대기를 푼다.
+  useEffect(() => {
+    if (!quickComplete || !autoSubmit || !files.length) return;
+    setAutoSubmit(false);
+    void submit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files, autoSubmit, quickComplete]);
+  useEffect(() => {
+    const input = cameraInputRef.current;
+    if (!input) return;
+    const cancel = () => setAutoSubmit(false);
+    input.addEventListener("cancel", cancel);
+    return () => input.removeEventListener("cancel", cancel);
+  }, []);
+  // 위치 인증: 사진을 찍기 전에도 최신 위치를 한 번 다시 받아 둔다.
+  const geo = evaluateGeofence({ position: location ? { lat: location.lat, lng: location.lng, accuracyMeters: location.accuracy } : null, store: storePoint, radiusMeters: geofenceRadiusM });
+  function pressQuickComplete() {
+    if (saving || status === "saved") return;
+    requestLocation();
+    if (files.length || status === "error") { void submit(); return; }
+    setAutoSubmit(true);
+    cameraInputRef.current?.click();
+  }
   const deliveryProofAttachments = useMemo(() => attachments.filter((item) => item.attachmentType === "delivery_proof"), [attachments]);
   const deliveryNotes = useMemo(() => notes.filter((item) => item.noteType === "delivery" || item.noteType === "delivery_message"), [notes]);
+
+  async function refreshOfflineQueue(flush = false, reconnected = false, initialAutomaticRetry = false, reportStorageError = false) {
+    const matchesCompany = (item: OfflineQueueItem<QueuedDeliveryRequest>) =>
+      ["delivery_completion", "driver_stop_outcome"].includes(item.kind)
+      && (item.payload?.companyId || item.payload?.body?.companyId) === companyId;
+    const readQueue = () => listOfflineRequests<QueuedDeliveryRequest>(undefined, matchesCompany)
+      .catch((error) => { if (reportStorageError) throw error; return []; });
+    const items = await readQueue();
+    let permanentFailure = "";
+    let accessFailure = "";
+    if (flush && navigator.onLine) {
+      await flushOfflineRequests(items, async (item) => {
+        const response = await fetchWithTimeout(item.payload.endpoint || "/api/routes/delivery-completions", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.payload.body),
+        }, 15000).catch(() => null);
+        if (!response?.ok) {
+          if (response?.status === 401 || response?.status === 403) {
+            accessFailure = response.status === 401
+              ? "로그인이 만료되어 전송하지 못했습니다. 다시 로그인한 뒤 재전송해 주세요."
+              : "배송 기사 권한이 없어 전송하지 못했습니다. 관리자에게 권한을 확인한 뒤 재전송해 주세요.";
+            return false;
+          }
+          if (!response || deliveryCompletionRetryable(response)) return false;
+          const payload = await response.json().catch(() => null) as { message?: string } | null;
+          permanentFailure = payload?.message || "주문 배송완료 정보를 다시 확인해 주세요.";
+          await removeOfflineRequest(item.idempotencyKey);
+          return true;
+        }
+        await removeOfflineRequest(item.idempotencyKey);
+        return true;
+      });
+    }
+    const remaining = await readQueue();
+    const remainingCount = remaining.length;
+    setQueuedRequestCount(remainingCount);
+    setQueuedRequestSummaries(remaining.map((item) => item.payload.summary).filter((summary): summary is string => Boolean(summary)));
+    if (flush && items.length && remainingCount === 0) router.refresh();
+    if (accessFailure) {
+      setQueueConnectionMessage(`${accessFailure} 전송 대기 ${remainingCount.toLocaleString()}건은 보관했습니다.`);
+    } else if (permanentFailure) {
+      setQueueConnectionMessage(`전송 대기 건을 다시 확인해 주세요. ${permanentFailure}${remainingCount
+        ? ` 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다. 다시 시도해 주세요.`
+        : ""}`);
+    } else if (reconnected && quickComplete && items.length) {
+      setQueueConnectionMessage(remainingCount
+        ? `다시 연결됐지만 전송 대기 ${remainingCount.toLocaleString()}건이 남았습니다.`
+        : "다시 연결됨 · 대기 전송 완료");
+    } else if (initialAutomaticRetry && items.length && remainingCount) {
+      setQueueConnectionMessage("자동 전송에 실패했습니다. 대기 전송 다시 시도를 눌러주세요.");
+    }
+    return { accessFailure, permanentFailure, remainingCount };
+  }
+  async function retryOfflineQueue() {
+    setRetryingQueuedRequests(true);
+    try {
+      const result = await refreshOfflineQueue(true, false, false, true);
+      setQueueConnectionMessage(result.accessFailure
+        ? `${result.accessFailure} 전송 대기 ${result.remainingCount.toLocaleString()}건은 보관했습니다.`
+        : result.permanentFailure
+        ? `전송 대기 건을 다시 확인해 주세요. ${result.permanentFailure}${result.remainingCount
+          ? ` 전송 대기 ${result.remainingCount.toLocaleString()}건이 남았습니다. 다시 시도해 주세요.`
+          : ""}`
+        : result.remainingCount
+        ? `재전송했지만 전송 대기 ${result.remainingCount.toLocaleString()}건이 남았습니다.`
+        : "대기 전송 완료");
+    } catch {
+      setQueueConnectionMessage("전송 대기 내역을 확인하지 못했습니다. 다시 시도해주세요.");
+    } finally {
+      setRetryingQueuedRequests(false);
+    }
+  }
   const ownerMessage = createOwnerMessage(customerName, memo, deliveryStatus, files.map((file) => file.name).join(", "), loadingPosition, {
     companyName,
     notificationPhone: contactMode === "driver" ? driverPhone : notificationPhone,
@@ -235,16 +357,21 @@ export function MobileDeliveryProofPanel({
 
   async function submit() {
     if (saving) return;
+    if (quickComplete && !geofenceAllowsSave(geo)) {
+      setFileError(`매장에서 약 ${geo.status === "outside" ? geo.distanceMeters.toLocaleString() : 0}m 떨어져 있어 저장할 수 없습니다. 매장 앞에서 다시 눌러 주세요.`);
+      requestLocation();
+      return;
+    }
 
     if (!files.length) {
       setFileError("배송 완료된 적치 위치와 상품 사진을 1장 이상 촬영해 주세요.");
       return;
     }
-    if (requiresDeliveryItems(deliveryStatus) && (!itemName.trim() || !itemQuantity.trim())) {
+    if (!absent && requiresDeliveryItems(deliveryStatus) && (!itemName.trim() || !itemQuantity.trim())) {
       setFileError("품목과 수량을 입력해 주세요.");
       return;
     }
-    if (requiresDeliveryIssueCause(deliveryStatus) && !issueCause) {
+    if (!absent && requiresDeliveryIssueCause(deliveryStatus) && !issueCause) {
       setFileError("원인 코드를 한 번 선택해 주세요.");
       return;
     }
@@ -252,7 +379,7 @@ export function MobileDeliveryProofPanel({
       setFileError("차감 금액을 입력해 주세요.");
       return;
     }
-    const locationText = location ? "\n위치 확인: 배송 완료 시점에 확인됨" : "";
+    const locationText = (location ? "\n위치 확인: 배송 완료 시점에 확인됨" : "") + (quickComplete && geofenceNeedsReview(geo) ? "\n위치 확인 필요" : "");
     const stageLabel = DELIVERY_OCCURRENCE_STAGES.find((item) => item.value === occurrenceStage)?.label;
     const actionLabel = DELIVERY_ACTIONS.find((item) => item.value === deliveryAction)?.label;
     const eventStatusLabel = DELIVERY_EVENT_STATUSES.find((item) => item.value === eventStatus)?.label;
@@ -281,7 +408,9 @@ export function MobileDeliveryProofPanel({
     setMessageResult("");
     setMessageOutcome("idle");
     setManualRecipientPhone("");
-    if (messageChannel === "kakao" && !isNotificationRetry) {
+    // quick 모드(두 번 완료)는 카메라에서 돌아온 뒤 자동 저장이라 사용자 터치가 없어 휴대폰 공유 시트를 열 수 없다 → 수동 공유를 건너뛰고
+    // 서버 알림(/api/customer-messages/send)만 쓴다. 수동 공유는 아래 "메시지 카드 공유" 버튼으로 남아 있다.
+    if (messageChannel === "kakao" && !isNotificationRetry && !quickComplete) {
       setProgressLabel("카카오 공유 준비 중");
       const shared = await shareOwnerMessage(files);
       if (!shared) { setSaving(false); setProgressLabel(""); return; }
@@ -373,23 +502,50 @@ export function MobileDeliveryProofPanel({
         return;
       }
       setProgressLabel("주문 배송완료 저장 중");
+      const completionBody = {
+        companyId,
+        customerId,
+        deliveryDate,
+        completionEventId: progress.completionEventId,
+        idempotencyKey: progress.completionEventId,
+        completedAt: progress.completedAt,
+        orders: orderIds.map((orderId) => ({ orderId, orderRevision: orderRevisions[orderId] })),
+        proof: { noteId, attachmentIds: savedAttachments.map((item) => item.id) }
+      };
       const completionResponse = await fetchWithTimeout("/api/routes/delivery-completions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companyId,
-          customerId,
-          deliveryDate,
-          completionEventId: progress.completionEventId,
-          idempotencyKey: progress.completionEventId,
-          completedAt: progress.completedAt,
-          orders: orderIds.map((orderId) => ({ orderId, orderRevision: orderRevisions[orderId] })),
-          proof: { noteId, attachmentIds: savedAttachments.map((item) => item.id) }
-        })
+        body: JSON.stringify(completionBody)
       }, 15000).catch(() => null);
-      const completionPayload = (await completionResponse?.json().catch(() => null)) as { message?: string } | null;
       if (!completionResponse?.ok) {
-        setErrorDetail(completionPayload?.message || "주문 배송완료를 저장하지 못했습니다. 같은 버튼을 다시 누르면 저장된 사진과 메모는 재사용합니다.");
+        const completionPayload = await completionResponse?.json().catch(() => null) as { message?: string } | null;
+        const retryable = deliveryCompletionRetryable(completionResponse);
+        if (!retryable) {
+          setErrorDetail(completionPayload?.message || "주문 배송완료 정보를 다시 확인한 뒤 재시도해 주세요.");
+          setSaving(false);
+          setProgressLabel("");
+          setStatus("error");
+          return;
+        }
+        const queued: OfflineQueueItem<QueuedDeliveryRequest> = {
+          createdAt: new Date().toISOString(), id: progress.completionEventId, idempotencyKey: progress.completionEventId,
+          kind: "delivery_completion", payload: {
+            body: completionBody,
+            companyId,
+            endpoint: "/api/routes/delivery-completions",
+            summary: `${customerName} · 배송 완료`,
+          },
+        };
+        const savedOffline = await enqueueOfflineRequest(queued).then(() => true).catch(() => false);
+        if (savedOffline) {
+          await refreshOfflineQueue();
+          setMessageResult("연결되면 배송 완료를 자동 전송합니다.");
+          setFiles([]); setMemo(""); setSaving(false); setProgressLabel(""); setStatus("saved");
+          if (nextCustomerId) window.setTimeout(() => router.replace(`/mobile/today?customer=${encodeURIComponent(nextCustomerId)}`), 1800);
+          else window.setTimeout(() => router.refresh(), 1800);
+          return;
+        }
+        setErrorDetail("주문 배송완료 전송과 기기 보관에 모두 실패했습니다. 같은 버튼을 다시 누르면 저장된 사진과 메모는 재사용합니다.");
         setSaving(false);
         setProgressLabel("");
         setStatus("error");
@@ -406,13 +562,37 @@ export function MobileDeliveryProofPanel({
       const outcomeResponse = await fetchWithTimeout("/api/mobile/driver-stop-outcomes", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
           stopId: driverStopId, outcome: deliveryStatus === "partial" ? "partial" : "problem",
-          reasonCode: driverStopReason(deliveryStatus), detail: stopReasonDetail, attachmentIds: savedAttachments.map(item => item.id),
+          reasonCode: absent ? "absent" : driverStopReason(deliveryStatus), detail: stopReasonDetail, attachmentIds: savedAttachments.map(item => item.id),
         }),
       }, 15000).catch(() => null);
       const outcomePayload = await outcomeResponse?.json().catch(() => null) as { message?: string } | null;
       if (!outcomeResponse?.ok) {
-        setErrorDetail(outcomePayload?.message || "일부·문제 배송을 유통사에 알리지 못했습니다. 다시 시도해 주세요.");
-        setSaving(false); setProgressLabel(""); setStatus("error"); return;
+        if (!deliveryCompletionRetryable(outcomeResponse)) {
+          setErrorDetail(outcomePayload?.message || "일부·문제 배송을 유통사에 알리지 못했습니다. 다시 시도해 주세요.");
+          setSaving(false); setProgressLabel(""); setStatus("error"); return;
+        }
+        const outcomeKey = `${progress.completionEventId}:stop-outcome`;
+        const savedOffline = await enqueueOfflineRequest<QueuedDeliveryRequest>({
+          createdAt: new Date().toISOString(), id: outcomeKey, idempotencyKey: outcomeKey, kind: "driver_stop_outcome",
+          payload: {
+            body: {
+              stopId: driverStopId,
+              outcome: deliveryStatus === "partial" ? "partial" : "problem",
+              reasonCode: absent ? "absent" : driverStopReason(deliveryStatus),
+              detail: stopReasonDetail,
+              attachmentIds: savedAttachments.map(item => item.id),
+            },
+            companyId,
+            endpoint: "/api/mobile/driver-stop-outcomes",
+            summary: `${customerName} · ${absent ? "부재" : deliveryStatusLabel(deliveryStatus)} · 전송 대기`,
+          },
+        }).then(() => true).catch(() => false);
+        if (!savedOffline) {
+          setErrorDetail("일부·문제 배송 전송과 기기 보관에 모두 실패했습니다. 같은 버튼을 다시 눌러 주세요.");
+          setSaving(false); setProgressLabel(""); setStatus("error"); return;
+        }
+        await refreshOfflineQueue();
+        setMessageResult("연결되면 일부·문제 배송 상태를 자동 전송합니다.");
       }
     }
     setProgressLabel("알림 처리 중");
@@ -451,7 +631,6 @@ export function MobileDeliveryProofPanel({
     setMessageOutcome(messagePayload?.sent ? "sent" : "pending");
     setFiles([]);
     setMemo("");
-    setDeliveryStatus("arrived");
     setIssueCause("");
     setItemName("");
     setItemQuantity("");
@@ -465,7 +644,11 @@ export function MobileDeliveryProofPanel({
     setSaving(false);
     setProgressLabel("");
     setStatus("saved");
-    if (nextCustomerId) {
+    if (driverReceiptWorkflowEnabled && deliveryStatus !== "arrived") {
+      const search = new URLSearchParams(window.location.search);
+      search.set("customer", customerId);
+      window.setTimeout(() => router.replace(`/mobile/today?${search.toString()}#selected-customer`), 1800);
+    } else if (nextCustomerId) {
       window.setTimeout(() => router.replace(`/mobile/today?customer=${encodeURIComponent(nextCustomerId)}`), 1800);
     } else {
       window.setTimeout(() => router.refresh(), 1800);
@@ -561,36 +744,42 @@ export function MobileDeliveryProofPanel({
   }, [customerId, structuredRecordsEnabled]);
 
   useEffect(() => {
-    const update = () => setIsOnline(navigator.onLine);
-    update();
-    window.addEventListener("online", update);
-    window.addEventListener("offline", update);
-    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+    const online = () => { setIsOnline(true); void refreshOfflineQueue(true, true); };
+    const offline = () => { setIsOnline(false); setQueueConnectionMessage(""); void refreshOfflineQueue(); };
+    setIsOnline(navigator.onLine);
+    void refreshOfflineQueue(navigator.onLine, false, true);
+    window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
+    return () => { window.removeEventListener("online", online); window.removeEventListener("offline", offline); };
+    // The queue listener is installed once; quickComplete is fixed for this mounted delivery panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
-    <section aria-busy={saving} className={`mobile-card rounded-2xl border p-3 ${files.length ? "has-files" : ""}`} id="delivery-proof">
+    <section aria-busy={saving} className={`mobile-card rounded-lg border p-3 ${files.length ? "has-files" : ""}`} id="delivery-proof">
       <div className="proof-heading flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="mobile-accent-soft grid h-10 w-10 shrink-0 place-items-center rounded-lg">
             <Camera className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <span className="mobile-accent-soft mb-1 inline-flex rounded-full px-2 py-1 text-[11px] font-black">4 · 완료 저장</span>
+            <span className="mobile-accent-soft mb-1 inline-flex rounded-full px-2 py-1 text-xs font-black">4 · 완료 저장</span>
             <p className="truncate font-black">사진 촬영 후 바로 완료</p>
             <p className="mobile-muted mt-1 text-xs font-bold">적치 위치: {loadingPosition || "점주 요청 위치"}</p>
           </div>
         </div>
-        <button aria-label="배송완료 증빙 새로고침" className="mobile-card-raised grid h-11 w-11 shrink-0 place-items-center rounded-lg border" onClick={loadProofs} type="button">
+        <Button aria-label="배송완료 증빙 새로고침" className="mobile-card-raised grid w-11 shrink-0 place-items-center" size="touch" variant="outline" onClick={loadProofs} type="button">
           <RefreshCw className={`h-4 w-4 ${loadingProofs ? "animate-spin" : ""}`} />
-        </button>
+        </Button>
       </div>
 
-      <label className="mobile-primary-action proof-capture mt-3 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-black transition">
+      <label className="mobile-primary-action proof-capture mt-3 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-black transition">
         <input
           accept="image/*"
+          {...(quickComplete ? { capture: "environment" as const } : {})}
           className="hidden"
           multiple
+          ref={cameraInputRef}
           onChange={(event) => {
             handleFileSelect(Array.from(event.target.files || []));
             event.target.value = "";
@@ -603,7 +792,7 @@ export function MobileDeliveryProofPanel({
       {files.length ? <div className="mt-3 grid grid-cols-3 gap-2">{files.map((file, index) => <div className="mobile-card-raised relative rounded-lg border p-2" key={fileKey(file)}><ImageIcon className="mobile-accent h-8 w-8" /><p className="mobile-muted mt-1 truncate pr-7 text-xs font-bold">{file.name}</p><button aria-label={`${file.name} 삭제`} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full" onClick={() => removeFile(index)} type="button"><span className="grid h-7 w-7 place-items-center rounded-full bg-white text-slate-950 ring-1 ring-slate-200"><X className="h-3.5 w-3.5" /></span></button></div>)}</div> : null}
       {fileError ? <p className="mt-2 text-xs font-bold text-rose-600">{fileError}</p> : null}
 
-      {orderLines.length ? <fieldset className="mobile-card-raised mt-3 rounded-xl border p-3"><legend className="px-1 text-xs font-black">2. 받은 수량</legend><div className="mt-1 space-y-2">{orderLines.map((line, index) => <label className="flex items-center justify-between gap-3 text-sm" key={`${line.productName}-${index}`}><span className="min-w-0 truncate font-semibold">{line.productName}</span><span className="flex shrink-0 items-center gap-1"><input aria-label={`${line.productName} 받은 수량`} className="mobile-input h-11 w-24 rounded-lg border px-2 text-right" min="0" onChange={(event) => setReceivedQuantities((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} step="0.001" type="number" value={receivedQuantities[index] || ""} />{line.unit}</span></label>)}</div></fieldset> : null}
+      {orderLines.length ? <QuantityDisclosure quick={quickComplete}><fieldset className="mobile-card-raised mt-3 rounded-lg border p-3"><legend className="px-1 text-xs font-black">2. 받은 수량</legend><div className="mt-1 space-y-2">{orderLines.map((line, index) => <label className="flex items-center justify-between gap-3 text-sm" key={`${line.productName}-${index}`}><span className="min-w-0 truncate font-semibold">{line.productName}</span><span className="flex shrink-0 items-center gap-1"><input aria-label={`${line.productName} 받은 수량`} className="mobile-input h-11 w-24 rounded-lg border px-2 text-right" min="0" onChange={(event) => setReceivedQuantities((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} step="0.001" type="number" value={receivedQuantities[index] || ""} />{line.unit}</span></label>)}</div></fieldset></QuantityDisclosure> : null}
 
       {driverRunExperienceEnabled ? <DriverItemIssueEditor onChange={(issue) => {
         setItemName(issue.item);
@@ -615,13 +804,27 @@ export function MobileDeliveryProofPanel({
       }} /> : null}
 
       {files.length ? (
-        <div className="mobile-accent-soft mt-3 flex items-center justify-between rounded-xl border border-teal-200 px-3 py-2 text-xs font-bold">
+        <div className="mobile-accent-soft mt-3 flex items-center justify-between rounded-lg border border-teal-200 px-3 py-2 text-xs font-bold">
           <span>사진 {files.length}장 준비됨</span>
           <span>아래 버튼으로 완료</span>
         </div>
       ) : null}
 
-      <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-xl border" id="delivery-status">
+      {quickComplete ? <div aria-label="문제 배송" className="mt-3 grid grid-cols-3 gap-2" role="group">
+        {([["부재", "other", "other"], ["일부만", "partial", "partial"], ["파손·반품", "damage", "damage"]] as const).map(([label, value]) => (
+          <button aria-pressed={label === "부재" ? absent : deliveryStatus === value && !absent} className={`min-h-14 rounded-lg border text-sm font-black ${(label === "부재" ? absent : deliveryStatus === value && !absent) ? "border-amber-600 bg-amber-50 text-amber-900" : "mobile-card border-slate-200"}`}
+            key={label} onClick={() => {
+              const isAbsent = label === "부재";
+              const on = isAbsent ? !absent : !(deliveryStatus === value && !absent);
+              setAbsent(isAbsent && on);
+              setDeliveryStatus(on ? value : "arrived");
+              if (isAbsent && on) setMemo((current) => (current.includes("부재") ? current : `부재 ${current}`.trim()));
+            }} type="button">{label}</button>
+        ))}
+      </div> : null}
+      {quickComplete && absent ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">부재입니다. 사진 한 장만 찍으면 저장됩니다.</p> : null}
+      {quickComplete && deliveryStatus !== "arrived" && !absent ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">문제 배송입니다. 아래 3번 상태 · 메시지 칸에서 품목·수량(필요하면 원인)을 적고 저장하세요.</p> : null}
+      <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-lg border" id="delivery-status" open={quickComplete && deliveryStatus !== "arrived" && !absent ? true : undefined}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black">
           3. 상태 · 메시지 (선택)
           <span className="mobile-accent group-open:hidden">열기</span>
@@ -630,16 +833,14 @@ export function MobileDeliveryProofPanel({
         <div className="border-t border-[var(--mobile-border)] p-3">
           <div className="grid grid-cols-4 gap-2">
             {deliveryStatuses.map((item) => (
-              <button
-                className={`min-h-12 rounded-lg border px-2 text-xs font-black transition ${
-                  deliveryStatus === item.value ? "mobile-primary-action border-teal-700" : "mobile-card border-slate-200"
-                }`}
+              <MobileButton
+                className="text-xs" aria-pressed={deliveryStatus === item.value} variant={deliveryStatus === item.value ? "primary" : "secondary"}
                 key={item.value}
                 onClick={() => setDeliveryStatus(item.value)}
                 type="button"
               >
                 {item.label}
-              </button>
+              </MobileButton>
             ))}
           </div>
 
@@ -651,11 +852,11 @@ export function MobileDeliveryProofPanel({
           {requiresDeliveryIssueCause(deliveryStatus) ? <fieldset className="mt-3">
             <legend className="text-xs font-black">원인 코드 · 한 번 탭</legend>
             <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
-              {DELIVERY_ISSUE_CAUSES.map((cause) => <button className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold ${issueCause === cause ? "mobile-primary-action border-teal-700" : "mobile-card border-slate-200"}`} key={cause} onClick={() => setIssueCause(cause)} type="button">{cause}</button>)}
+              {DELIVERY_ISSUE_CAUSES.map((cause) => <MobileChip className="shrink-0" selected={issueCause === cause} key={cause} onClick={() => setIssueCause(cause)} type="button">{cause}</MobileChip>)}
             </div>
           </fieldset> : null}
 
-          {requiresDeliveryItems(deliveryStatus) ? <details className="mobile-card mt-3 rounded-xl border p-3">
+          {requiresDeliveryItems(deliveryStatus) ? <details className="mobile-card mt-3 rounded-lg border p-3">
             <summary className="cursor-pointer text-xs font-black">공급처 · 발생 단계 · 조치 · 처리 상태</summary>
             <input aria-label="공급처" className="mobile-input mt-3 min-h-11 w-full rounded-lg border px-3 text-sm" onChange={(event) => setSupplierName(event.target.value)} placeholder="공급처명 (선택)" value={supplierName} />
             <div className="mt-2 grid grid-cols-2 gap-2">
@@ -663,12 +864,12 @@ export function MobileDeliveryProofPanel({
               <select aria-label="조치" className="mobile-input min-h-11 rounded-lg border px-2 text-sm" onChange={(event) => setDeliveryAction(event.target.value as DeliveryAction | "")} value={deliveryAction}><option value="">조치 선택</option>{DELIVERY_ACTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
             </div>
             {deliveryAction === "deduction" ? <input aria-label="차감 금액" className="mobile-input mt-2 min-h-11 w-full rounded-lg border px-3 text-sm" inputMode="numeric" onChange={(event) => setActionAmount(event.target.value.replace(/[^0-9]/g, ""))} placeholder="차감 금액" value={formatMoneyInput(actionAmount)} /> : null}
-            <div aria-label="처리 상태" className="mt-2 grid grid-cols-3 gap-2">{DELIVERY_EVENT_STATUSES.map((item) => <button aria-pressed={eventStatus === item.value} className={`min-h-10 rounded-lg border text-xs font-bold ${eventStatus === item.value ? "mobile-primary-action" : "mobile-secondary-action"}`} key={item.value} onClick={() => setEventStatus(item.value)} type="button">{item.label}</button>)}</div>
+            <div aria-label="처리 상태" className="mt-2 grid grid-cols-3 gap-2">{DELIVERY_EVENT_STATUSES.map((item) => <MobileButton aria-pressed={eventStatus === item.value} className="text-xs" size="sm" variant={eventStatus === item.value ? "primary" : "secondary"} key={item.value} onClick={() => setEventStatus(item.value)} type="button">{item.label}</MobileButton>)}</div>
           </details> : null}
 
       <MessageTemplateManager compact mode="driver" onSelect={(body) => setMemo(body.replaceAll("{매장명}", customerName))} />
       <textarea
-        className="mobile-input mt-3 min-h-[92px] w-full resize-none rounded-xl border p-3 text-sm font-semibold leading-6 outline-none focus:ring-2 focus:ring-teal-500/20"
+        className="mobile-input mt-3 min-h-[92px] w-full resize-none rounded-lg border p-3 text-sm font-semibold leading-6 outline-none focus:ring-2 focus:ring-teal-500/20"
         onChange={(event) => {
           setMemo(event.target.value);
           // 저장 성공 직후 버튼이 잠겨 있는 상태에서, 메모를 다시 쓰기 시작하면 새로운 기록임을
@@ -681,16 +882,14 @@ export function MobileDeliveryProofPanel({
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         {messageChannels.map((item) => (
-          <button
-            className={`min-h-12 rounded-lg border px-2 text-xs font-black transition ${
-              messageChannel === item.value ? "mobile-primary-action border-teal-700 shadow-[0_6px_14px_rgba(15,118,110,0.16)]" : "mobile-card border-slate-200"
-            }`}
+          <MobileButton
+            className="text-xs" aria-pressed={messageChannel === item.value} variant={messageChannel === item.value ? "primary" : "secondary"}
             key={item.value}
             onClick={() => setMessageChannel(item.value)}
             type="button"
           >
             {item.label}
-          </button>
+          </MobileButton>
         ))}
       </div>
 
@@ -698,33 +897,35 @@ export function MobileDeliveryProofPanel({
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-black text-slate-500">점주 발송 문구</p>
           <div className="flex shrink-0 gap-1.5">
-            <button className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-black text-slate-700" onClick={() => void shareOwnerMessage()} type="button">
+            <Button className="px-2.5 text-xs font-black" size="touch" variant="outline" onClick={() => void shareOwnerMessage()} type="button">
               <Send className="h-3.5 w-3.5" />
               공유
-            </button>
-            <button className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-black text-slate-700" onClick={copyOwnerMessage} type="button">
+            </Button>
+            <Button className="px-2.5 text-xs font-black" size="touch" variant="outline" onClick={copyOwnerMessage} type="button">
               <Copy className="h-3.5 w-3.5" />
               복사
-            </button>
+            </Button>
           </div>
         </div>
         <p className="mt-2 whitespace-pre-line rounded-lg bg-slate-50 p-3 text-xs font-bold leading-5 text-slate-700">{ownerMessage}</p>
         {copyMessage ? <p className="mt-2 text-xs font-bold text-teal-700">{copyMessage}</p> : null}
       </div>
 
-      <div className="mobile-card-raised mt-3 rounded-xl border p-3">
+      <div className="mobile-card-raised mt-3 rounded-lg border p-3">
         <p className="text-xs font-black">☎️ 문의 연락처</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <button className={`min-h-11 rounded-lg border px-2 text-xs font-black ${contactMode === "company" ? "mobile-primary-action border-teal-700" : "mobile-card border-slate-200"}`} onClick={() => { setContactMode("company"); window.localStorage.setItem(`maju-contact-mode:${driverName}`, "company"); }} type="button">회사 대표번호</button>
-          <button className={`min-h-11 rounded-lg border px-2 text-xs font-black disabled:cursor-not-allowed disabled:opacity-50 ${contactMode === "driver" ? "mobile-primary-action border-teal-700" : "mobile-card border-slate-200"}`} disabled={!driverPhone} onClick={() => { setContactMode("driver"); window.localStorage.setItem(`maju-contact-mode:${driverName}`, "driver"); }} type="button">배송기사 연락처</button>
+          <MobileButton className="text-xs" aria-pressed={contactMode === "company"} size="sm" variant={contactMode === "company" ? "primary" : "secondary"} onClick={() => { setContactMode("company"); window.localStorage.setItem(`maju-contact-mode:${driverName}`, "company"); }} type="button">회사 대표번호</MobileButton>
+          <MobileButton className="text-xs" aria-pressed={contactMode === "driver"} size="sm" variant={contactMode === "driver" ? "primary" : "secondary"} disabled={!driverPhone} onClick={() => { setContactMode("driver"); window.localStorage.setItem(`maju-contact-mode:${driverName}`, "driver"); }} type="button">배송기사 연락처</MobileButton>
         </div>
         <p className="mobile-muted mt-2 text-xs font-bold">{contactMode === "driver" ? driverPhone || "관리자가 기사 계정에 연락처를 등록하면 자동 적용됩니다." : notificationPhone || "회사 설정에서 대표번호를 입력하세요."}</p>
       </div>
         </div>
       </details>
-      <p className="mobile-accent mt-2 flex items-center gap-1.5 text-[11px] font-bold">
+      <p className="mobile-accent mt-2 flex items-center gap-1.5 text-xs font-bold">
         <MapPin className="h-3 w-3 shrink-0" />
-        {locationStatus === "granted" && location
+        {locationStatus === "granted" && location && geo.status === "unknown" && geo.reason === "inaccurate"
+          ? `위치 정확도 낮음 · ${location.accuracy}m · 확인 필요`
+          : locationStatus === "granted" && location
           ? `위치 준비됨 · ${location.accuracy}m`
           : locationStatus === "loading"
             ? "위치 확인 중..."
@@ -734,25 +935,35 @@ export function MobileDeliveryProofPanel({
                 ? "위치 미지원"
                 : "위치 확인 대기 중"}
         {locationStatus === "denied" ? (
-          <button className="-my-3 ml-0 min-h-11 px-2 underline decoration-dotted underline-offset-2" onClick={requestLocation} type="button">
+          <Button className="-my-3 ml-0 min-h-11" size="inline" variant="link" onClick={requestLocation} type="button">
             다시 시도
-          </button>
+          </Button>
         ) : null}
       </p>
 
-      <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-2 mt-3 rounded-2xl border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
+      <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-2 mt-3 rounded-lg border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
       {!isOnline ? <p aria-live="assertive" className="mb-2 rounded-lg bg-amber-100 px-3 py-2 text-center text-xs font-black text-amber-900">오프라인입니다. 사진은 그대로 유지됩니다. 연결 후 같은 버튼을 다시 누르세요.</p> : null}
+      {queueConnectionMessage ? <p aria-live="polite" className="mb-2 rounded-lg bg-teal-50 px-3 py-2 text-center text-xs font-black text-teal-800">{queueConnectionMessage}</p> : null}
+      {queuedRequestCount ? <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-800"><div><p aria-live="polite">전송 대기 {queuedRequestCount.toLocaleString()}건</p>{queuedRequestSummaries.length ? <ul aria-label="배송 전송 대기 내역" className="mt-1 space-y-0.5 font-bold">{queuedRequestSummaries.map((summary, index) => <li key={`${summary}:${index}`}>{summary}</li>)}</ul> : null}</div>{quickComplete ? <Button className="min-h-10 border-amber-300" size="touch" variant="outline" disabled={!isOnline || retryingQueuedRequests} onClick={() => void retryOfflineQueue()} type="button">{retryingQueuedRequests ? "재전송 중…" : "대기 전송 다시 시도"}</Button> : null}</div> : null}
+      {quickComplete ? (
+        <MobileButton
+          className="w-full" size="xl"
+          disabled={saving || status === "saved"}
+          onClick={pressQuickComplete}
+          type="button"
+        >{saving ? "저장 중…" : status === "saved" ? deliveryStatus === "arrived" ? "완료 · 다음 매장으로 이동" : "상태 저장 · 이 정류장으로 복귀" : status === "error" ? "다시 시도" : absent ? (files.length ? "부재로 저장" : "부재로 저장 (사진 찍기)") : deliveryStatus !== "arrived" ? "문제 배송 저장" : files.length ? "배송 완료 저장" : "배송 완료 (사진 찍기)"}</MobileButton>
+      ) : (
       <SlideToConfirm
         busy={saving}
         disabled={status === "saved"}
         label={status === "saved" ? "완료 · 다음 매장으로 이동" : status === "error" ? "밀어서 실패 단계 재시도" : "밀어서 배송 완료"}
         onConfirm={() => void submit()}
-      />
-      {saving ? <p aria-live="polite" className="mobile-muted mt-2 text-center text-[11px] font-bold">화면을 닫지 마세요 · {progressLabel || "처리 중"}</p> : null}
+      />)}
+      {saving ? <p aria-live="polite" className="mobile-muted mt-2 text-center text-xs font-bold">화면을 닫지 마세요 · {progressLabel || "처리 중"}</p> : null}
       </div>
 
       {status === "idle" && files.length ? (
-        <p className="mt-2 text-center text-[11px] font-bold text-slate-400">
+        <p className="mt-2 text-center text-xs font-bold text-slate-400">
           {nextCustomerName ? `저장 완료 후 ${nextCustomerName}(으)로 자동 이동합니다.` : "저장 완료 후 오늘 코스를 새로고침합니다."}
         </p>
       ) : null}
@@ -761,13 +972,14 @@ export function MobileDeliveryProofPanel({
         <Notice className="mt-2" kind="error">
           <span className="block">{errorDetail || "저장에 실패했습니다. 로그인 상태와 첨부 저장 설정을 확인해주세요."}</span>
           <span className="mt-1 block">위 버튼을 다시 누르면 완료된 단계는 건너뛰고 실패한 단계만 재시도합니다.</span>
+          <Button className="mt-2 w-full font-black" disabled={saving} onClick={() => void submit()} size="touch" type="button">다시 누르기</Button>
         </Notice>
       ) : null}
       {status === "saved" ? <Notice className="mt-2" kind="success">원장 저장 완료</Notice> : null}
       {messageResult ? (
         <div
           aria-live="polite"
-          className={`mt-2 rounded-xl border p-3 ${
+          className={`mt-2 rounded-lg border p-3 ${
             messageOutcome === "sent"
               ? "border-emerald-500/30 bg-emerald-950/30 text-emerald-200"
               : messageOutcome === "failed"
@@ -781,7 +993,7 @@ export function MobileDeliveryProofPanel({
             {messageOutcome === "sent" ? "알림 발송 완료" : messageOutcome === "failed" ? "알림 발송 실패" : "알림 발송 대기"}
           </p>
           <p className="mt-1 text-xs font-bold leading-5">{messageResult}</p>
-          {status === "saved" && nextCustomerName ? <p className="mt-1 text-[11px] font-bold opacity-80">결과 확인 후 {nextCustomerName}(으)로 이동합니다.</p> : null}
+          {status === "saved" && nextCustomerName ? <p className="mt-1 text-xs font-bold opacity-80">결과 확인 후 {nextCustomerName}(으)로 이동합니다.</p> : null}
         </div>
       ) : null}
       {status === "saved" && manualRecipientPhone ? (
@@ -794,13 +1006,13 @@ export function MobileDeliveryProofPanel({
         </a>
       ) : null}
 
-      {recentStructuredDelivery ? <section aria-label="최근 구조화 배송 기록" className="mobile-card-raised mt-4 rounded-xl border p-3">
+      {recentStructuredDelivery ? <section aria-label="최근 구조화 배송 기록" className="mobile-card-raised mt-4 rounded-lg border p-3">
         <p className="text-xs font-semibold">최근 기록 · 읽기 전용</p>
         <p className="mobile-muted mt-1 text-xs">{deliveryStatusLabel(recentStructuredDelivery.event_type || "arrived")}{recentStructuredDelivery.cause_code ? ` · ${recentStructuredDelivery.cause_code}` : ""}</p>
         {recentStructuredDelivery.items?.map((item, index) => <p className="mt-1 text-xs" key={`${item.item_name || "품목"}-${index}`}>{item.item_name || "품목 미확인"}{item.quantity != null ? ` · ${item.quantity}` : ""}{item.supplier_name ? ` · ${item.supplier_name}` : ""}</p>)}
         {recentStructuredDelivery.memo ? <p className="mt-2 whitespace-pre-wrap text-xs">{recentStructuredDelivery.memo}</p> : null}
       </section> : null}
-      <details className="delivery-history mobile-card-raised group mt-4 rounded-xl border" id="delivery-history">
+      <details className="delivery-history mobile-card-raised group mt-4 rounded-lg border" id="delivery-history">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black text-slate-600">
           이전 배송 기록
           <span>{deliveryProofAttachments.length + deliveryNotes.length}건</span>
@@ -809,7 +1021,7 @@ export function MobileDeliveryProofPanel({
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-black text-slate-500">최근 배송완료 증빙</p>
-          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-blue-700 ring-1 ring-inset ring-blue-100">{deliveryProofAttachments.length}건</span>
+          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">{deliveryProofAttachments.length}건</span>
         </div>
         {loadingProofs ? (
           <LoadingState bare className="rounded-lg bg-white" label="증빙자료를 불러오는 중입니다." />
@@ -822,13 +1034,13 @@ export function MobileDeliveryProofPanel({
           <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
             {deliveryProofAttachments.map((item) => (
               <a
-                className="flex items-center gap-3 rounded-lg border border-blue-100 bg-white p-3 transition hover:border-blue-300"
+                className="flex items-center gap-3 rounded-lg border border-teal-100 bg-white p-3 transition hover:border-teal-300"
                 href={item.fileUrl || "#"}
                 key={item.id}
                 rel="noreferrer"
                 target="_blank"
               >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-700">
                   {item.mimeType?.startsWith("video") ? <FileVideo className="h-5 w-5" /> : <ImageIcon className="h-5 w-5" />}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -845,26 +1057,26 @@ export function MobileDeliveryProofPanel({
       <div className="mt-4 grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-black text-slate-500">최근 배송 메모</p>
-          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-blue-700 ring-1 ring-inset ring-blue-100">{deliveryNotes.length}건</span>
+          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">{deliveryNotes.length}건</span>
         </div>
         {!loadingProofs && !deliveryNotes.length ? <EmptyState bare className="rounded-lg bg-white p-3" message="아직 배송 메모가 없습니다." /> : null}
         {deliveryNotes.length ? (
           <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
             {deliveryNotes.map((item) => (
-              <div className="rounded-lg border border-blue-100 bg-white p-3" key={item.id}>
+              <div className="rounded-lg border border-teal-100 bg-white p-3" key={item.id}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="mb-1 inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-xs font-black text-blue-700 ring-1 ring-inset ring-blue-100">
+                    <span className="mb-1 inline-flex rounded-full bg-teal-50 px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">
                       {item.noteType === "delivery_message" ? "알림" : "배송"}
                     </span>
-                    <p className="truncate text-xs font-black text-blue-700">{item.nextAction || "배송 기록"}</p>
+                    <p className="truncate text-xs font-black text-teal-700">{item.nextAction || "배송 기록"}</p>
                   </div>
-                  <p className="shrink-0 text-[11px] font-bold text-slate-400">{formatHistoryDate(item.createdAt)}</p>
+                  <p className="shrink-0 text-xs font-bold text-slate-400">{formatHistoryDate(item.createdAt)}</p>
                 </div>
                 <p className="mt-2 whitespace-pre-line text-xs font-bold leading-5 text-slate-700">
                   <LinkifiedText text={item.memo} />
                 </p>
-                <p className="mt-2 text-[11px] font-bold text-slate-400">{item.createdByName}</p>
+                <p className="mt-2 text-xs font-bold text-slate-400">{item.createdByName}</p>
               </div>
             ))}
           </div>
@@ -874,7 +1086,7 @@ export function MobileDeliveryProofPanel({
       <div className="mt-4 grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-black text-slate-500">점주 알림 상태</p>
-          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-teal-700 ring-1 ring-inset ring-teal-100">{messageLogs.length}건</span>
+          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-black text-teal-700 ring-1 ring-inset ring-teal-100">{messageLogs.length}건</span>
         </div>
         {!loadingProofs && !messageLogs.length ? <EmptyState bare className="rounded-lg bg-white p-3" message="저장된 알림 기록이 없습니다." /> : null}
         {messageLogs.map((log) => (
@@ -887,19 +1099,19 @@ export function MobileDeliveryProofPanel({
                 <p className="mt-1 truncate text-xs font-bold text-slate-600">{log.recipientPhone || "수신번호 확인 필요"} · {log.createdAt}</p>
               </div>
               {log.status === "failed" ? (
-                <button
-                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 text-xs font-black text-teal-800 disabled:opacity-50"
+                <MobileButton
+                  className="shrink-0 text-xs" size="sm" variant="secondary"
                   disabled={Boolean(retryingMessageId)}
                   onClick={() => void retryMessage(log)}
                   type="button"
                 >
                   {retryingMessageId === log.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                   알림만 재전송
-                </button>
+                </MobileButton>
               ) : null}
             </div>
             {log.errorMessage ? <p className="mt-2 text-xs font-bold leading-5 text-rose-600">{log.errorMessage}</p> : null}
-            {log.status === "failed" ? <p className="mt-1 text-[11px] font-semibold text-slate-500">사진과 배송완료 기록은 다시 저장하지 않습니다.</p> : null}
+            {log.status === "failed" ? <p className="mt-1 text-xs font-semibold text-slate-500">사진과 배송완료 기록은 다시 저장하지 않습니다.</p> : null}
           </div>
         ))}
       </div>
@@ -1004,7 +1216,11 @@ function createOwnerMessage(
 function deliveryStatusLabel(status: DeliveryStatus) {
   return DELIVERY_RECORD_TYPES.find((item) => item.value === status)?.label || "기타";
 }
-
+// quick 모드: 받은 수량은 기본이 주문 수량이라 접어 두고, 다를 때만 [수량 다름]을 눌러 펼친다. 접혀 있어도 값은 그대로 유지된다.
+function QuantityDisclosure({ quick, children }: { quick: boolean; children: React.ReactNode }) {
+  if (!quick) return <>{children}</>;
+  return <details className="mt-3 rounded-lg border" data-testid="quantity-differs"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black">수량 다름 <span className="mobile-accent">열기</span></summary>{children}</details>;
+}
 function driverStopReason(status: DeliveryStatus) {
   if (status === "partial") return "quantity_short";
   if (status === "return") return "return_requested";

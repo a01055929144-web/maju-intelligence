@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import type { CompanyKind } from "@/lib/store";
+import { Button } from "@/components/ui/button";
 
 export const KIND_LABEL: Record<CompanyKind, string> = { customer: "고객사", pilot: "파일럿", internal: "내부(본사)" };
 const KIND_HELP: Record<CompanyKind, string> = { customer: "운영 지표·결제·알림에 모두 포함됩니다.", pilot: "지표에는 포함하고 결제는 면제로 따로 봅니다.", internal: "고객사 지표·결제·휴면/온보딩 알림에서 제외합니다." };
@@ -29,7 +30,7 @@ export function CompanyKindPanel({ companyId, companyName, kind, onChanged }: { 
         {(Object.keys(KIND_LABEL) as CompanyKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
       </select>
     </label>
-    <button className="min-h-[44px] rounded-md border border-slate-300 bg-white px-4 text-sm font-black disabled:opacity-50" disabled={busy || next === kind} onClick={() => void save()} type="button">구분 변경</button>
+    <Button className="font-black" variant="outline" disabled={busy || next === kind} onClick={() => void save()} type="button">구분 변경</Button>
     <p className="min-w-[200px] flex-1 text-xs text-slate-600">{KIND_HELP[next]}{message ? <span className="ml-2 font-black text-teal-800" role="status">{message}</span> : null}</p>
     {confirmDialog}
   </div>;

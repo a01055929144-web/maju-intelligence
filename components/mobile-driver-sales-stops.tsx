@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SlideToConfirm } from "@/components/ui/mobile";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
+import { Button } from "@/components/ui/button";
 
 type Stop = { id: string; leadId: string; order: number; status: string; name: string; address: string };
 const reasons = [["closed", "문이 닫혀 있음"], ["moved_or_closed", "폐업·이전함"], ["refused", "받지 않음"], ["no_time", "시간이 없어 못 들름"]] as const;
@@ -49,15 +50,15 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
   }
 
   return <section aria-label="가는 길 영업" className="space-y-3">
-    {stops.map((stop) => <article className="rounded-2xl border border-dashed border-blue-400 bg-blue-50 p-3" key={stop.id}>
-      <p className="text-xs font-black text-blue-700">영업 매장 · 단가표 · 순서 {stop.order}</p>
+    {stops.map((stop) => <article className="rounded-lg border border-dashed border-teal-400 bg-teal-50 p-3" key={stop.id}>
+      <p className="text-xs font-black text-teal-700">영업 매장 · 단가표 · 순서 {stop.order}</p>
       <p className="mt-1 text-base font-black text-slate-950">{stop.name}</p>
       <p className="mt-1 text-xs font-semibold text-slate-600">{stop.address}</p>
       <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-bold"><input checked={handed[stop.id] === true} onChange={(event) => setHanded((current) => ({ ...current, [stop.id]: event.target.checked }))} type="checkbox" />사장님께 직접 드림</label>
       <SlideToConfirm busy={busy === stop.id} label="밀어서 단가표 완료" onConfirm={() => void finish(stop, "completed")} />
-      <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3 text-xs font-bold text-slate-600">전달 못 함</summary><div className="grid grid-cols-2 gap-2">{reasons.map(([value, label]) => <button className="min-h-11 rounded-lg border bg-white px-2 text-xs font-bold" disabled={Boolean(busy)} key={value} onClick={() => void finish(stop, value)} type="button">{label}</button>)}</div></details>
+      <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3 text-xs font-bold text-slate-600">전달 못 함</summary><div className="grid grid-cols-2 gap-2">{reasons.map(([value, label]) => <Button className="text-xs" size="touch" variant="outline" disabled={Boolean(busy)} key={value} onClick={() => void finish(stop, value)} type="button">{label}</Button>)}</div></details>
     </article>)}
-    {undo ? <div aria-live="assertive" className="flex items-center justify-between rounded-xl bg-slate-950 px-3 py-2 text-xs font-bold text-white"><span>저장했습니다 · 5초 안에 되돌릴 수 있어요.</span><button className="min-h-10 rounded-lg bg-white px-3 text-slate-950" onClick={() => void undoLast()} type="button">되돌리기</button></div> : null}
+    {undo ? <div aria-live="assertive" className="flex items-center justify-between rounded-lg bg-slate-950 px-3 py-2 text-xs font-bold text-white"><span>저장했습니다 · 5초 안에 되돌릴 수 있어요.</span><button className="min-h-10 rounded-lg bg-white px-3 text-slate-950" onClick={() => void undoLast()} type="button">되돌리기</button></div> : null}
     {message ? <p aria-live="polite" className="text-xs font-bold text-teal-700">{message}</p> : null}
   </section>;
 }

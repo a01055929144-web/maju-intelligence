@@ -1,11 +1,14 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Camera, ClipboardList, History, Map, Target } from "lucide-react";
 import { KakaoAddressMap, type KakaoMapMarker } from "@/components/kakao-address-map";
 import { BottomNav, BottomSheet, type SheetHeight } from "@/components/ui/mobile";
+import type { RolePermissionKey } from "@/domains/organization/role-settings";
 import { mobileNavItems } from "@/lib/mobile/nav-items";
+import { Button } from "@/components/ui/button";
 
 type DriverStop = {
   readonly address?: string;
@@ -20,6 +23,7 @@ type DriverStop = {
 export function MobileDriverRouteWorkspace({
   children,
   canAccessSales = false,
+  rolePermissions,
   driverName,
   selectedStopId,
   stops,
@@ -28,6 +32,7 @@ export function MobileDriverRouteWorkspace({
 }: {
   readonly children: ReactNode;
   readonly canAccessSales?: boolean;
+  readonly rolePermissions?: readonly RolePermissionKey[];
   readonly driverName: string;
   readonly selectedStopId?: string;
   readonly stops: readonly DriverStop[];
@@ -86,7 +91,7 @@ export function MobileDriverRouteWorkspace({
 
       <BottomSheet aboveBottomNav height={height} mode="docked" onHeightChange={setHeight} title="지금 할 일">
         {shellV2 ? <div className="mb-3 grid grid-cols-4 gap-1" aria-label="지도 목록 종류">
-          <button aria-pressed="true" className="mobile-primary-action min-h-10 rounded-lg text-xs font-semibold" type="button">정류장</button>
+          <MobileButton aria-pressed="true" className="text-xs" size="sm" type="button">정류장</MobileButton>
           <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=new">신규</Link>
           <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=sales">영업</Link>
           <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=reminder">리마인드</Link>
@@ -112,7 +117,7 @@ export function MobileDriverRouteWorkspace({
               <span className="block truncate text-xs text-slate-500">{stop.address || stop.region}</span>
             </Link>
           ))}
-          {stops.length > limit ? <button className="min-h-11 w-full rounded-lg border text-sm font-semibold" onClick={() => setLimit((value) => value + 30)} type="button">더 보기</button> : null}
+          {stops.length > limit ? <Button className="w-full" size="touch" variant="outline" onClick={() => setLimit((value) => value + 30)} type="button">더 보기</Button> : null}
           {!stops.length ? <p className="rounded-lg border border-dashed p-3 text-center text-xs text-slate-500">오늘 배정된 정류장이 없습니다.</p> : null}
         </div> : null}
         {children}
@@ -122,7 +127,7 @@ export function MobileDriverRouteWorkspace({
         <BottomNav
           ariaLabel="기사 하단 메뉴"
           center={shellV2 ? { href: "/mobile/field", icon: <Camera className="h-7 w-7" />, label: "현장 기록" } : undefined}
-          items={shellV2 ? mobileNavItems(canAccessSales).map(item => ({ ...item, active: item.key === "today", icon: item.key === "today" ? <ClipboardList className="h-5 w-5" /> : item.key === "map" ? <Map className="h-5 w-5" /> : item.key === "leads" ? <Target className="h-5 w-5" /> : <History className="h-5 w-5" /> })) : [
+          items={shellV2 ? mobileNavItems(canAccessSales, rolePermissions).map(item => ({ ...item, active: item.key === "today", icon: item.key === "today" ? <ClipboardList className="h-5 w-5" /> : item.key === "map" ? <Map className="h-5 w-5" /> : item.key === "leads" ? <Target className="h-5 w-5" /> : <History className="h-5 w-5" /> })) : [
             { active: true, href: "/mobile/today", icon: <ClipboardList className="h-5 w-5" />, label: "오늘 코스" },
             { href: "/mobile/today#delivery-history", icon: <History className="h-5 w-5" />, label: "배송 기록" },
             { href: "/mobile", icon: <Target className="h-5 w-5" />, label: "더보기" }

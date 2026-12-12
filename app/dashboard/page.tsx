@@ -3,8 +3,14 @@ import { createHash } from "crypto";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { CustomerAppShell } from "@/components/customer-app-shell";
+import { CustomerMobileCourseProgress } from "./customer-mobile-course-progress";
+import { CustomerMobileDeliveryAlerts } from "./customer-mobile-delivery-alerts";
+import { CustomerMobileOrderCards } from "./customer-mobile-order-cards";
+import { CustomerMobileRecontactCard } from "./customer-mobile-recontact-card";
+import { CustomerMobileLocationReviewCard } from "./customer-mobile-location-review-card";
 import { HomeSalesDashboard, isHomeTab } from "@/components/home-sales-dashboard";
 import { SalesRouteMapWorkspace } from "@/components/sales-route-map-workspace-loader";
+import { routeUnitVehicleOptions } from "@/domains/delivery/route-unit";
 import { buildSalesHomeSummary } from "@/application/analytics/sales-home-summary";
 import { loadTodayTaskCounts } from "@/application/dashboard/today-task-counts";
 import { loadTodayRouteOrderProjection } from "@/application/route/today-route-order-projection";
@@ -20,7 +26,7 @@ import { areHoldModulesEnabled, resolveLegacyDashboardHref } from "@/lib/feature
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
-import { getChurnRiskCustomers, getCompanySettings, getCompanyStaffInvitations, getCustomerMapSummaries, getDeliveryVehicleFuelTypes, getStaffVehicleLocations, getTodayRoutePlan, listDeliveryRouteUnits, listPermitLeads, listSalesContactLedger, vehicleMasterRepository } from "@/lib/store";
+import { getChurnRiskCustomers, getCompanySettings, getCompanyStaffInvitations, getCustomerMapSummaries, getDeliveryCompletionEvents, getDeliveryVehicleFuelTypes, getStaffVehicleLocations, getTodayRoutePlan, listDeliveryRouteUnits, listPermitLeads, listSalesContactLedger, vehicleMasterRepository } from "@/lib/store";
 
 const CHURN_RISK_MARKER_COLOR = "#e11d48";
 
@@ -53,6 +59,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   if (!companyId) redirect("/admin/companies");
   if (customerSession?.workspaceRole === "driver") redirect("/mobile/today");
   const showHoldModules = areHoldModulesEnabled(companyId);
+  const companyMobileV1 = isFeatureEnabled("COMPANY_MOBILE_V1", companyId);
   const isAdminPreview = Boolean(adminSession && !customerSession);
   const documentEntry = leadDocumentEntryAccess({
     admin: isAdminPreview,
@@ -69,15 +76,20 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     const manager = !customerSession || canManagePriceSheets(customerSession);
     const includeDocuments = priceSheetsEnabled() && isFeatureEnabled("PRICING", companyId);
     const includeLinks = includeDocuments && storeOrderingEnabled() && isFeatureEnabled("STORE_ORDERING", companyId);
-    const [homeCompany, leadResult, ledger, homeRoutePlan, todayTasks, homeProfile] = await timing.measure("db_home_parallel_total", () => Promise.all([
+    const [homeCompany, leadResult, ledger, homeRoutePlan, todayTasks, homeProfile, deliveryEvents] = await timing.measure("db_home_parallel_total", () => Promise.all([
       getCompanySettings(companyId, customerSession?.companyName || "선택 고객사"),
       listPermitLeads(companyId, { excludeExcluded: true, limit: 3000 }),
       listSalesContactLedger(companyId, 5000),
       getTodayRoutePlan(companyId, { assignmentKeys }),
       loadTodayTaskCounts({ actor, companyId, includeDocuments, includeLinks, manager }),
-      getCompanyProfile(companyId).catch(() => null)
+      getCompanyProfile(companyId).catch(() => null),
+      companyMobileV1 ? getDeliveryCompletionEvents(companyId, { hours: 24 }) : Promise.resolve([])
     ]));
     const summary = buildSalesHomeSummary(leadResult.leads, ledger);
+    const today = new Intl.DateTimeFormat("sv-SE", { day: "2-digit", month: "2-digit", timeZone: "Asia/Seoul", year: "numeric" }).format(new Date());
+    const recontactCount = new Set(ledger.filter((item) => item.followUpAt?.slice(0, 10) && item.followUpAt.slice(0, 10) <= today).map((item) => item.leadId)).size;
+    const locationReviews = deliveryEvents.filter((event) => event.memoSnippet === "위치 확인 필요")
+      .map((event) => ({ id: event.id, customerId: event.customerId, customerName: event.customerName })).slice(0, 3);
     timing.log("/dashboard");
     return (
       <CustomerAppShell
@@ -91,6 +103,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         userName={customerSession?.name || adminSession?.name}
         workspaceRole={customerSession?.workspaceRole}
       >
+        {companyMobileV1 && customerSession ? <><CustomerMobileDeliveryAlerts /><CustomerMobileOrderCards /><CustomerMobileLocationReviewCard items={locationReviews} />{isFeatureEnabled("FIELD_CONTACT_V1", companyId) && customerSession.workspaceRole !== "temporary" ? <CustomerMobileRecontactCard count={recontactCount} /> : null}</> : null}
         <HomeSalesDashboard
           companyQuery={customerSession ? "" : `&companyId=${encodeURIComponent(companyId)}`}
           delivery={{ groups: homeRoutePlan.groups.length, stops: homeRoutePlan.totalStops }}
@@ -152,7 +165,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
 
   return (
     <CustomerAppShell
-      active="dashboard"
+      active={initialView === "course" ? "routes-today" : "dashboard"}
       companyName={customerSession?.companyName || company.name}
       fullBleed
       // 11/4: 신규·영업 리드는 다른 화면과 같은 머리(배지+제목) 간격을 씁니다. 지도만 머리를 숨깁니다.
@@ -168,6 +181,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     >
       <section className="mx-auto flex w-full max-w-[1760px] flex-col xl:h-full xl:min-h-0">
         <NewSignupsCard companyId={customerSession ? undefined : companyId} />
+        {companyMobileV1 && initialView === "course" ? <CustomerMobileCourseProgress routePlan={orderProjection.routePlan} /> : null}
         <SalesRouteMapWorkspace
           key={companyId || "customer"}
           churnRiskCompanyId={isAdminPreview ? companyId : undefined}
@@ -192,6 +206,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
           vehicleFuelTypes={vehicleFuelTypes}
           vehicleMasterAvailable={vehicleMasterResult.available}
           vehicleMasterVehicles={vehicleMasterResult.vehicles}
+          routeUnitVehicleOptions={routeUnitVehicleOptions(routeUnits)}
         />
       </section>
     </CustomerAppShell>

@@ -87,13 +87,13 @@ export function RoleSettingsPanel({ initialData }: { initialData?: RoleSettingsI
   if (loading) return <div className="flex min-h-32 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div>;
 
   return (
-    <Card className="border-violet-200 shadow-sm">
-      <CardHeader className="border-b border-violet-100 bg-violet-50/60">
-        <CardTitle className="flex items-center gap-2 text-xl"><ShieldCheck className="h-5 w-5 text-violet-700" />직원 · 권한 일괄 설정</CardTitle>
+    <Card className="border-teal-200 shadow-sm">
+      <CardHeader className="border-b border-teal-100 bg-teal-50/60">
+        <CardTitle className="flex items-center gap-2 text-xl"><ShieldCheck className="h-5 w-5 text-teal-700" />직원 · 권한 일괄 설정</CardTitle>
         <p className="text-sm text-slate-600">사람 선택 → 권한 묶음과 개별 권한 → 미리보기 → 일괄 적용 순서로 진행합니다.</p>
       </CardHeader>
       <CardContent className="grid gap-5 p-4 lg:grid-cols-2 lg:p-6">
-        <section aria-labelledby="role-step-1" className="rounded-xl border p-4">
+        <section aria-labelledby="role-step-1" className="rounded-lg border p-4">
           <h3 className="font-black" id="role-step-1">① 사람 고르기</h3>
           <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
             {members.map((member) => (
@@ -106,7 +106,7 @@ export function RoleSettingsPanel({ initialData }: { initialData?: RoleSettingsI
           </div>
         </section>
 
-        <section aria-labelledby="role-step-2" className="rounded-xl border p-4">
+        <section aria-labelledby="role-step-2" className="rounded-lg border p-4">
           <h3 className="font-black" id="role-step-2">② 권한 묶음 + 개별 체크</h3>
           <select aria-label="권한 묶음" className="mt-3 h-11 w-full rounded-lg border bg-white px-3 text-sm font-bold" onChange={(event) => chooseGroup(event.target.value as RoleGroupKey)} value={groupKey}>
             {(Object.keys(ROLE_GROUPS) as RoleGroupKey[]).map((key) => <option key={key} value={key}>{ROLE_GROUPS[key].label}</option>)}
@@ -120,9 +120,9 @@ export function RoleSettingsPanel({ initialData }: { initialData?: RoleSettingsI
           </div>
         </section>
 
-        <section aria-labelledby="role-step-3" className="rounded-xl border p-4 lg:col-span-2">
+        <section aria-labelledby="role-step-3" className="rounded-lg border p-4 lg:col-span-2">
           <h3 className="font-black" id="role-step-3">③ 미리보기</h3>
-          <p className="mt-2 text-sm font-bold text-violet-800"><Users className="mr-1 inline h-4 w-4" />{selectedMembers.map((member) => member.name).join(", ") || "사람을 선택해주세요."} → {ROLE_GROUPS[groupKey].label}</p>
+          <p className="mt-2 text-sm font-bold text-teal-800"><Users className="mr-1 inline h-4 w-4" />{selectedMembers.map((member) => member.name).join(", ") || "사람을 선택해주세요."} → {ROLE_GROUPS[groupKey].label}</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             {ROLE_PERMISSION_KEYS.map((key) => {
               const allowed = permissions.includes(key);
@@ -132,9 +132,9 @@ export function RoleSettingsPanel({ initialData }: { initialData?: RoleSettingsI
           {ROLE_GROUPS[groupKey].mobileOnly ? <p className="mt-3 text-xs font-bold text-amber-700">PC 메뉴는 보이지 않고 모바일 영업 화면만 사용할 수 있습니다.</p> : null}
         </section>
 
-        <section aria-labelledby="role-step-4" className="flex flex-col gap-3 rounded-xl border border-violet-200 bg-violet-50/50 p-4 lg:col-span-2 sm:flex-row sm:items-center sm:justify-between">
+        <section aria-labelledby="role-step-4" className="flex flex-col gap-3 rounded-lg border border-teal-200 bg-teal-50/50 p-4 lg:col-span-2 sm:flex-row sm:items-center sm:justify-between">
           <div><h3 className="font-black" id="role-step-4">④ 선택한 사람에게 일괄 적용</h3><p className="text-xs text-slate-600">서버의 단일 트랜잭션으로 권한과 감사 기록을 함께 저장합니다.</p></div>
-          <Button className="bg-violet-700 hover:bg-violet-800" disabled={!selected.length || mixedOwnerBatch || saving} onClick={apply} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{selected.length}명에게 적용</Button>
+          <Button className="bg-teal-700 hover:bg-teal-800" disabled={!selected.length || mixedOwnerBatch || saving} onClick={apply} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{selected.length}명에게 적용</Button>
         </section>
         {mixedOwnerBatch ? <p className="text-sm font-bold text-rose-700 lg:col-span-2">대표 자신의 권한은 다른 사람과 함께 일괄로 바꿀 수 없습니다.</p> : null}
         {message ? <p aria-live="polite" className="text-sm font-bold text-slate-700 lg:col-span-2" role="status">{message}</p> : null}

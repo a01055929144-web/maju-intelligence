@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OAuthLoginButtons } from "@/components/oauth-login-buttons";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { CORE_HOME_HREF } from "@/lib/feature-modules";
+import { MajuLogo } from "@/components/brand/maju-logo";
 
 async function resolvePostLoginPath() {
   const response = await fetchWithTimeout("/api/customer/workspaces").catch(() => null);
@@ -66,18 +67,12 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#eef1f4] px-4 py-8 sm:px-6">
-      <div className="grid min-w-0 w-[calc(100vw-2rem)] max-w-5xl overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_24px_70px_rgba(15,23,42,.12)] lg:grid-cols-[0.9fr_1.1fr]">
+      <div className="grid min-w-0 w-[calc(100vw-2rem)] max-w-5xl overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_24px_70px_rgba(15,23,42,.12)] lg:grid-cols-[0.9fr_1.1fr]">
         <section className="relative hidden min-h-[660px] overflow-hidden bg-[#111827] p-10 text-white lg:flex lg:flex-col lg:justify-between">
           <div className="absolute -right-20 -top-16 h-64 w-64 rounded-full border-[48px] border-teal-400/10" />
           <div className="absolute bottom-24 right-10 h-40 w-40 rounded-full bg-teal-400/5 blur-2xl" />
           <div className="relative">
-            <div className="flex items-center gap-3">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-teal-600 text-base font-semibold text-white">M</span>
-              <div>
-                <p className="text-base font-bold">MAJU</p>
-                <p className="text-xs font-medium text-slate-400">Sales & delivery operations</p>
-              </div>
-            </div>
+            <MajuLogo caption="Sales & delivery operations" onDark size="md" />
             <h1 className="mt-16 text-[36px] font-bold leading-[1.18] tracking-[-0.045em]">
               <span className="block">회사의 영업과 배송을</span>
               <span className="block">하나의 운영 체계로.</span>
@@ -93,7 +88,7 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
               { icon: Building2, label: "2. 담당 작업공간 선택" },
               { icon: Route, label: "3. 영업·배송 운영 시작" }
             ].map((item) => (
-              <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3" key={item.label}>
+              <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-3" key={item.label}>
                 <span className="grid h-9 w-9 place-items-center rounded-lg bg-teal-400/15 text-teal-300">
                   <item.icon className="h-4 w-4" />
                 </span>
@@ -104,16 +99,16 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
         </section>
 
         <div className="flex min-w-0 flex-col gap-4 p-4 sm:p-8 lg:p-10">
-        <Card className={`min-w-0 overflow-hidden rounded-2xl border-slate-200 shadow-none `}>
+        <Card className={`min-w-0 overflow-hidden rounded-lg border-slate-200 shadow-none `}>
           <CardHeader>
-            <Badge className="mb-3 w-fit bg-lime-100 text-slate-900 ring-1 ring-inset ring-lime-200">
+            <Badge className="mb-3 w-fit bg-emerald-100 text-slate-900 ring-1 ring-inset ring-emerald-200">
               <Building2 className="mr-1 h-3.5 w-3.5" />
               {accountLoginEnabled ? "운영 계정" : "회사 계정"}
             </Badge>
-            {lastMethod === "id" ? <span className="mb-3 ml-1.5 inline-flex rounded-full bg-teal-700 px-2 py-0.5 text-[11px] font-bold text-white">최근 사용</span> : null}
-            <CardTitle className="text-2xl font-bold tracking-[-0.03em]">{accountLoginEnabled ? "아이디로 로그인" : "MAJU 로그인"}</CardTitle>
+            {lastMethod === "id" ? <span className="mb-3 ml-1.5 inline-flex rounded-full bg-teal-700 px-2 py-0.5 text-xs font-bold text-white">최근 사용</span> : null}
+            <CardTitle className="text-2xl font-bold tracking-[-0.03em]">{accountLoginEnabled ? "아이디 또는 이메일로 로그인" : "MAJU 로그인"}</CardTitle>
             <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground">
-              {accountLoginEnabled ? "관리자에게 발급받은 아이디와 비밀번호로 로그인하세요." : "회사 운영자·관리자는 이메일로 로그인하세요."}
+              {accountLoginEnabled ? "발급받은 아이디 또는 기존 이메일과 비밀번호로 로그인하세요." : "회사 운영자·관리자는 이메일로 로그인하세요."}
             </p>
           </CardHeader>
           <CardContent>
@@ -121,7 +116,7 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
               <input
                 autoComplete="username"
                 autoFocus
-                className="h-12 w-full rounded-xl border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+                className="h-12 w-full rounded-lg border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
                 id="customer-login-email"
                 name="email"
                 value={email}
@@ -129,13 +124,13 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
                 type={accountLoginEnabled ? "text" : "email"}
                 inputMode={accountLoginEnabled ? "text" : "email"}
                 enterKeyHint="next"
-                placeholder={accountLoginEnabled ? "아이디" : "회사 이메일"}
+                placeholder={accountLoginEnabled ? "아이디 또는 이메일" : "회사 이메일"}
                 disabled={loading}
                 required
               />
               <input
                 autoComplete="current-password"
-                className="h-12 w-full rounded-xl border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+                className="h-12 w-full rounded-lg border border-input bg-white px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
                 id="customer-login-password"
                 name="password"
                 value={password}
@@ -147,7 +142,7 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
                 required
               />
               {error ? <p aria-live="polite" className="rounded-md bg-destructive/10 px-3 py-2 text-sm font-bold text-destructive" role="alert">{error}</p> : null}
-              <label className="flex min-w-0 cursor-pointer items-start justify-between gap-2 rounded-xl border border-border bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-700 transition hover:border-primary/30 hover:bg-lime-50/60">
+              <label className="flex min-w-0 cursor-pointer items-start justify-between gap-2 rounded-lg border border-border bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-700 transition hover:border-primary/30 hover:bg-emerald-50/60">
                 <span className="flex items-center gap-2">
                   <span
                     className={`flex h-5 w-5 items-center justify-center rounded-md border ${
@@ -166,7 +161,7 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
               </label>
               <Button aria-busy={loading} className="mt-1.5 h-12 w-full rounded-lg" disabled={loading}>
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
-                {loading ? "접속 권한 확인 중…" : accountLoginEnabled ? "아이디로 로그인" : "회사 운영 화면으로 이동"}
+                {loading ? "접속 권한 확인 중…" : accountLoginEnabled ? "아이디 또는 이메일로 로그인" : "회사 운영 화면으로 이동"}
                 {!loading ? <ArrowRight className="ml-auto h-4 w-4" /> : null}
               </Button>
               {loading ? <p aria-live="polite" className="text-center text-xs font-medium text-slate-500">로그인이 완료되면 운영 화면으로 자동 이동합니다.</p> : null}
@@ -186,13 +181,13 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
           </CardContent>
         </Card>
 
-        <Card className={`min-w-0 overflow-hidden rounded-2xl border-slate-200 bg-slate-50/70 shadow-none `}>
+        <Card className={`min-w-0 overflow-hidden rounded-lg border-slate-200 bg-slate-50/70 shadow-none `}>
           <CardHeader>
             <Badge className="mb-3 w-fit bg-[#FEE500]/30 text-[#7a5c00]">
               <Smartphone className="mr-1 h-3.5 w-3.5" />
               {accountLoginEnabled ? "간편 로그인" : "직원용"}
             </Badge>
-            {lastMethod === "kakao" ? <span className="mb-3 ml-1.5 inline-flex rounded-full bg-teal-700 px-2 py-0.5 text-[11px] font-bold text-white">최근 사용</span> : null}
+            {lastMethod === "kakao" ? <span className="mb-3 ml-1.5 inline-flex rounded-full bg-teal-700 px-2 py-0.5 text-xs font-bold text-white">최근 사용</span> : null}
             <CardTitle className="text-xl font-bold tracking-[-0.025em]">{accountLoginEnabled ? "카카오로 간편 로그인" : "직원으로 접속"}</CardTitle>
             <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground">
               {accountLoginEnabled ? "카카오가 연결된 계정은 아이디 없이 접속합니다. 직원은 모바일 화면으로 열립니다." : "배송·영업 직원은 회사에서 연결한 소셜 계정으로 접속하세요."}
@@ -201,7 +196,7 @@ export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled
           <CardContent className="space-y-3">
             <OAuthLoginButtons />
             <Link
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:border-lime-400 hover:bg-lime-50"
+              className="flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:border-emerald-400 hover:bg-emerald-50"
               href="/mobile/join"
             >
               <Smartphone className="h-4 w-4" />

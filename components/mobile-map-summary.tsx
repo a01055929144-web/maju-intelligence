@@ -1,6 +1,8 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 type MobileMapSummaryProps = {
   customerCount: number;
@@ -25,7 +27,7 @@ export function MobileMapSummary({
     <div className="flex min-h-11 items-center justify-between gap-2 lg:hidden">
       <div className="min-w-0">
         <p className="truncate text-sm font-black text-slate-950">지도 현황 · 거래처 {customerCount}곳</p>
-        <p className="truncate text-[11px] font-semibold text-slate-500">
+        <p className="truncate text-xs font-semibold text-slate-500">
           {salesRegionsConfigured === false
             ? "영업 지역 미설정 · 기존 리드 전체 표시"
             : leadsVisible
@@ -34,23 +36,23 @@ export function MobileMapSummary({
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
-        <button
-          className="h-9 rounded-lg bg-amber-100 px-3 text-xs font-black text-amber-900"
+        <MobileButton
+          className="text-xs" size="sm" variant="warning"
           onClick={onOpenSalesArea}
           type="button"
         >
           지역 선택
-        </button>
-        <button
+        </MobileButton>
+        <Button
           aria-controls="map-mobile-filters"
           aria-expanded={controlsOpen}
-          className="flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-black text-slate-700"
+          className="flex text-xs font-black" size="touch" variant="outline"
           onClick={onToggleControls}
           type="button"
         >
           필터
           <ChevronDown className={`h-3.5 w-3.5 transition ${controlsOpen ? "rotate-180" : ""}`} />
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isVisitPhotoStoragePath, normalizeVisitMaterials, revisitAt, visitRevisitCandidates } from "@/domains/lead/visit-materials";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { getRequestAuthScope } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
+import { temporaryTodayFilter } from "../temporary-access";
 
 export const dynamic = "force-dynamic";
 const q = encodeURIComponent;
@@ -11,9 +13,9 @@ type VisitRow = { created_at: string; lead_id: string; collateral_types: string[
 
 async function guard(request: NextRequest) {
   const scope = await getRequestAuthScope(request);
-  if (!scope.ok || !scope.companyId || !scope.customerSession?.companyMemberId || !scope.customerSession.duties?.includes("delivery")) return { error: NextResponse.json({ message: "Unauthorized" }, { status: 401 }) };
+  if (!scope.ok || !scope.companyId || !scope.customerSession?.companyMemberId || !gateByPermission(scope.customerSession, "delivery_app", Boolean(scope.customerSession.duties?.includes("delivery")), process.env.ROLE_PERMISSIONS_ENABLED === "true")) return { error: NextResponse.json({ message: "Unauthorized" }, { status: 401 }) };
   if (!isFeatureEnabled("LEAD_VISIT_MATERIALS", scope.companyId)) return { error: NextResponse.json({ message: "기능이 열리지 않았습니다." }, { status: 404 }) };
-  return { companyId: scope.companyId, memberId: scope.customerSession.companyMemberId, actorName: scope.customerSession.name || "배송기사" };
+  return { companyId: scope.companyId, memberId: scope.customerSession.companyMemberId, userId: scope.customerSession.userId, actorName: scope.customerSession.name || "배송기사" };
 }
 
 export async function GET(request: NextRequest) {
@@ -21,7 +23,8 @@ export async function GET(request: NextRequest) {
   if ("error" in auth) return auth.error;
   try {
     const company = q(auth.companyId);
-    const assigned = await supabaseRequest<Array<{ lead_id: string }>>(`delivery_route_stops?select=lead_id&company_id=eq.${company}&driver_member_id=eq.${q(auth.memberId)}&stop_type=eq.sales&lead_id=not.is.null&limit=500`);
+    const temporaryDate = await temporaryTodayFilter(auth.companyId, auth.userId);
+    const assigned = await supabaseRequest<Array<{ lead_id: string }>>(`delivery_route_stops?select=lead_id&company_id=eq.${company}&driver_member_id=eq.${q(auth.memberId)}${temporaryDate}&stop_type=eq.sales&lead_id=not.is.null&limit=500`);
     const leadIds = Array.from(new Set(assigned.map((stop) => stop.lead_id)));
     if (!leadIds.length) return NextResponse.json({ items: [] });
     const ids = leadIds.map(q).join(",");
@@ -54,7 +57,8 @@ export async function POST(request: NextRequest) {
   }
   try {
     const company = q(auth.companyId), stopId = q(body.stopId!);
-    const [stop] = await supabaseRequest<Array<{ id: string; lead_id: string }>>(`delivery_route_stops?select=id,lead_id&id=eq.${stopId}&company_id=eq.${company}&driver_member_id=eq.${q(auth.memberId)}&stop_type=eq.sales&limit=1`);
+    const temporaryDate = await temporaryTodayFilter(auth.companyId, auth.userId);
+    const [stop] = await supabaseRequest<Array<{ id: string; lead_id: string }>>(`delivery_route_stops?select=id,lead_id&id=eq.${stopId}&company_id=eq.${company}&driver_member_id=eq.${q(auth.memberId)}${temporaryDate}&stop_type=eq.sales&limit=1`);
     if (!stop?.lead_id) return NextResponse.json({ message: "기록할 영업 정류장을 찾지 못했습니다." }, { status: 404 });
     const existing = await supabaseRequest<Array<{ id: string; follow_up_at: string }>>(`lead_actions?select=id,follow_up_at&company_id=eq.${company}&lead_id=eq.${q(stop.lead_id)}&action_type=eq.visit&metadata->>visitStopId=eq.${stopId}&limit=1`);
     if (existing[0]) return NextResponse.json({ actionId: existing[0].id, followUpAt: existing[0].follow_up_at, ok: true });

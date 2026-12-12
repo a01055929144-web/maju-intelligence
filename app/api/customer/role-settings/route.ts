@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { customerHasCapability, getCustomerSession } from "@/lib/auth";
 import { supabaseRequest } from "@/lib/store";
+import { defaultRoleGroupFor } from "@/domains/organization/default-role-group";
 import { isRoleGroupKey, normalizeRolePermissionOverrides } from "@/domains/organization/role-settings";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +27,10 @@ export async function GET() {
   const members = await supabaseRequest<Array<{
     permission_group_key: string | null;
     permission_overrides: unknown;
+    permission_role: string | null;
     role: string;
     user_id: string;
-  }>>(`company_members?select=user_id,role,permission_group_key,permission_overrides&company_id=eq.${encodeURIComponent(session.companyId)}&status=eq.active&order=created_at.asc`);
+  }>>(`company_members?select=user_id,role,permission_role,permission_group_key,permission_overrides&company_id=eq.${encodeURIComponent(session.companyId)}&status=eq.active&order=created_at.asc`);
   const ids = members.map((member) => member.user_id);
   const users = ids.length
     ? await supabaseRequest<Array<{ email: string | null; id: string; name: string | null }>>(`app_users?select=id,name,email&id=in.(${ids.join(",")})`)
@@ -36,13 +38,18 @@ export async function GET() {
   const userById = new Map(users.map((user) => [user.id, user]));
   return NextResponse.json({
     currentUserId: session.userId,
-    members: members.map((member) => ({
-      email: userById.get(member.user_id)?.email || "",
-      groupKey: isRoleGroupKey(member.permission_group_key) ? member.permission_group_key : member.role === "owner" ? "owner" : member.role === "manager" ? "manager" : member.role === "driver" ? "delivery" : member.role === "sales" ? "sales" : "sales",
-      name: userById.get(member.user_id)?.name || "이름 미등록 직원",
-      overrides: normalizeRolePermissionOverrides(member.permission_overrides),
-      userId: member.user_id
-    }))
+    members: members.map((member) => {
+      // 묶음이 없는 직원은 서버가 실제로 쓰는 기본값("전체"/알바 배송만)을 그대로 보여 준다.
+      const stored = isRoleGroupKey(member.permission_group_key);
+      const fallback = defaultRoleGroupFor({ permissionRole: member.permission_role, role: member.role });
+      return {
+        email: userById.get(member.user_id)?.email || "",
+        groupKey: stored ? member.permission_group_key : fallback.groupKey,
+        name: userById.get(member.user_id)?.name || "이름 미등록 직원",
+        overrides: stored ? normalizeRolePermissionOverrides(member.permission_overrides) : fallback.overrides,
+        userId: member.user_id
+      };
+    })
   });
 }
 

@@ -3,14 +3,17 @@ import type { RefObject } from "react";
 import { X } from "lucide-react";
 import { LEAD_STAGE_OPTIONS } from "@/domains/lead/lead-status";
 import { splitMultiFilter, toggleMultiFilter } from "@/domains/lead/map-filters";
-import { STORE_AREA_RANGE_OPTIONS, type StoreAreaRange } from "@/domains/lead/store-area";
+import { StoreAreaRangeFilter } from "@/components/map/store-area-range-filter";
+import type { StoreAreaFilter, StoreAreaUnit } from "@/domains/lead/store-area";
 import type { MapFilterPopKey } from "@/components/map/use-map-filters";
+import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
 
 // M3c: 지도 필터 칩 팝오버(표시만). 상태·저장 필터는 use-map-filters, 규칙은 domains/lead/map-filters.
 export const MAP_FILTER_POP_TITLES: Record<MapFilterPopKey, string> = {
   region: "영업 지역",
   industry: "업종",
-  size: "매장 규모(평)",
+  size: "면적",
   date: "인허가일",
   stage: "단계",
   more: "더보기"
@@ -33,7 +36,7 @@ type Props = {
     readonly onOpenSalesArea: () => void;
   };
   readonly industry: { readonly options: ReadonlyArray<readonly [string, number]>; readonly value: string; readonly setValue: Setter<string>; readonly loading: boolean };
-  readonly size: { readonly enabled: boolean; readonly value: StoreAreaRange | ""; readonly setValue: Setter<StoreAreaRange | ""> };
+  readonly size: { readonly knownCount?: number; readonly value: StoreAreaFilter; readonly setValue: (next: StoreAreaFilter) => void; readonly unit: StoreAreaUnit; readonly setUnit: (next: StoreAreaUnit) => void };
   readonly date: {
     readonly preset: string;
     readonly onPreset: (days: number) => void;
@@ -85,7 +88,7 @@ export function MapFilterPopover(p: Props) {
   return (
     <div
       aria-label={MAP_FILTER_POP_TITLES[openKey]}
-      className="absolute z-40 w-[300px] max-w-[calc(100vw-1rem)] rounded-xl border border-slate-200 bg-white p-3 text-[13px] text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,.18)]"
+      className="absolute z-40 w-[300px] max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 bg-white p-3 text-[13px] text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,.18)]"
       ref={p.popRef}
       role="dialog"
       style={{ left: p.left, top: p.top }}
@@ -124,7 +127,7 @@ export function MapFilterPopover(p: Props) {
             <div key={group.title}>
               <div className="mt-1 flex items-center border-b border-slate-100 py-1">
                 <b className="text-xs font-black text-slate-800">{group.title}</b>
-                <span className="ml-auto text-[11px] text-slate-500">{group.helper}</span>
+                <span className="ml-auto text-xs text-slate-500">{group.helper}</span>
               </div>
               {group.items.length ? (
                 group.items.map(([sigungu, count]) => (
@@ -176,33 +179,7 @@ export function MapFilterPopover(p: Props) {
       ) : null}
 
       {openKey === "size" ? (
-        <div>
-          <div className="mb-2.5 flex flex-wrap gap-1.5">
-            {STORE_AREA_RANGE_OPTIONS.map((option) => (
-              <button
-                aria-pressed={p.size.value === option.value}
-                className={`h-8 rounded-full border px-3 text-[13px] ${
-                  p.size.enabled
-                    ? p.size.value === option.value
-                      ? "border-teal-700 bg-teal-700 font-bold text-white"
-                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                    : "border-slate-200 bg-slate-50 text-slate-400"
-                }`}
-                disabled={!p.size.enabled}
-                key={option.value}
-                onClick={() => p.size.setValue((current) => (current === option.value ? "" : option.value))}
-                type="button"
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-          <p className="rounded-md bg-slate-50 px-2.5 py-2 text-xs leading-5 text-slate-600">
-            {p.size.enabled
-              ? "공공 인허가 소재지 면적(㎡)을 평으로 환산한 구간입니다. 면적 미확인 리드는 구간 필터에서 제외됩니다."
-              : "매장 면적(평) 정보를 아직 수집하지 않아 이 필터는 준비 중입니다. 인허가 면적이 쌓이면 평 구간으로 거를 수 있습니다. (1평 = 3.3058㎡)"}
-          </p>
-        </div>
+        <StoreAreaRangeFilter knownCount={p.size.knownCount} onChange={p.size.setValue} onUnitChange={p.size.setUnit} unit={p.size.unit} value={p.size.value} />
       ) : null}
 
       {openKey === "date" ? (
@@ -214,18 +191,18 @@ export function MapFilterPopover(p: Props) {
               ["30", "30일"],
               ["90", "90일"]
             ].map(([days, label]) => (
-              <button
+              <Chip
                 aria-pressed={p.date.preset === days}
-                className={`h-[34px] flex-1 text-xs transition ${p.date.preset === days ? "bg-teal-700 font-bold text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`}
+                className="h-[34px] flex-1" selected={p.date.preset === days}
                 key={label}
                 onClick={() => p.date.onPreset(days ? Number(days) : 0)}
                 type="button"
               >
                 {label}
-              </button>
+              </Chip>
             ))}
           </div>
-          <p className="text-[11px] font-black text-slate-500">기간 직접</p>
+          <p className="text-xs font-black text-slate-500">기간 직접</p>
           <div className="flex items-center gap-1.5">
             <input aria-label="인허가일 시작" className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 px-2 text-xs" onChange={(event) => p.date.setStartDraft(event.target.value)} type="date" value={p.date.draft.start} />
             <span className="text-xs text-slate-400">~</span>
@@ -331,24 +308,24 @@ export function MapFilterPopover(p: Props) {
           ) : (
             <p className="text-xs text-slate-400">필터 저장 기능이 꺼져 있습니다.</p>
           )}
-          <p className="pt-1 text-[11px] text-slate-500">{p.more.summary}</p>
+          <p className="pt-1 text-xs text-slate-500">{p.more.summary}</p>
         </div>
       ) : null}
 
       <div className="mt-3 flex gap-1.5">
         {p.presets.enabled ? (
-          <button
-            className="h-9 flex-1 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+          <Button
+            className="flex-1 text-[13px]" size="sm" variant="outline"
             disabled={p.presets.busy}
             onClick={p.presets.onSave}
             type="button"
           >
             이 조건 저장
-          </button>
+          </Button>
         ) : null}
-        <button className="h-9 flex-1 rounded-lg bg-teal-700 text-[13px] font-bold text-white hover:bg-teal-800" onClick={p.onClose} type="button">
+        <Button className="flex-1 text-[13px]" size="sm" onClick={p.onClose} type="button">
           적용
-        </button>
+        </Button>
       </div>
     </div>
   );
