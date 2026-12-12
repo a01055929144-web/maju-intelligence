@@ -229,10 +229,10 @@ export function MapLeadFilterStrip(p: StripProps) {
         {p.allLeadsLoading
           ? "불러오는 중..."
           : p.showDismissed
-            ? `숨김 리드 ${p.filteredCount.toLocaleString()}곳`
+            ? `숨김 리드 ${p.filteredCount.toLocaleString()}곳 지도 대상`
             : p.showRejected
-              ? `거절한 리드 ${p.filteredCount.toLocaleString()}곳`
-              : `${p.filteredCount.toLocaleString()} / ${p.totalCount.toLocaleString()}곳 표시 중`}
+              ? `거절한 리드 ${p.filteredCount.toLocaleString()}곳 지도 대상`
+              : `${p.filteredCount.toLocaleString()} / ${p.totalCount.toLocaleString()}곳 지도 대상`}
       </span>
     </div>
   );

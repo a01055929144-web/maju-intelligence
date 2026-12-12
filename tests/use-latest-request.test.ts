@@ -14,8 +14,18 @@ it("a new request aborts the previous one", () => {
 it("map lead loaders pass the signal and drop stale responses", () => {
   const source = readFileSync("components/sales-route-map-workspace.tsx", "utf8");
   expect(source).toContain("const signal = beginAllLeadsRequest()");
+  expect(source).toContain("const signal = beginLeadSearchRequest()");
   expect(source).toContain("{ cache: \"no-store\", signal }");
   expect(source).toContain("const signal = beginRadiusRequest()");
   expect(source.match(/if \(signal\.aborted\) return;/g)?.length).toBeGreaterThanOrEqual(3);
   expect(readFileSync("hooks/use-latest-request.ts", "utf8")).toContain("controllerRef.current?.abort()");
+});
+
+it("global lead search stays active and unfiltered while the map layer changes", () => {
+  const source = readFileSync("components/sales-route-map-workspace.tsx", "utf8");
+  const searchLoader = source.slice(source.indexOf("if (query.trim().length < 2)"), source.indexOf("// 지도 위 리드 카드"));
+  expect(searchLoader).toContain('mapStatus: "active"');
+  expect(searchLoader).not.toContain("mapIndustry");
+  expect(source).toContain("return allLeadsForSearch");
+  expect(source).toContain("allLeadsForSearch.find((lead) => lead.id === previewLeadId)");
 });
