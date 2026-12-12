@@ -399,7 +399,12 @@ export async function getPartnerLedger(companyId: string, input: { partnerType: 
     listPartnerLedgerEntries(base + "&entry_date=gte." + enc(input.dateFrom) + "&entry_date=lte." + enc(input.dateTo), includeAllocations),
   ]);
   let runningBalance = openingBalance;
-  const entries = rows.map((row) => ({ ...row, amount: Number(row.amount), runningBalance: (runningBalance += Number(row.amount)) }));
+  const entries = rows.map((row) => {
+    if (!Number.isSafeInteger(row.amount)) throw new Error("원장 금액이 지원되는 정수 범위를 벗어났습니다.");
+    runningBalance += row.amount;
+    if (!Number.isSafeInteger(runningBalance)) throw new Error("원장 잔액이 지원되는 정수 범위를 벗어났습니다.");
+    return { ...row, runningBalance };
+  });
   return { openingBalance, entries, closingBalance: runningBalance };
 }
 

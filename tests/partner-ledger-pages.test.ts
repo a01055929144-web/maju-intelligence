@@ -101,4 +101,25 @@ describe("partner ledger paging", () => {
     ledgerPages([[historical("old-1", "9007199254740993")], []], [[]]);
     await expect(getPartnerLedger("company-1", period)).rejects.toThrow("기초잔액이 지원되는 금액 범위를 초과했습니다.");
   });
+
+  it("rejects a period entry outside the safe integer range", async () => {
+    ledgerPages([[]], [[entry("entry-1", Number.MAX_SAFE_INTEGER + 1)], []]);
+    await expect(getPartnerLedger("company-1", period)).rejects.toThrow("원장 금액이 지원되는 정수 범위를 벗어났습니다.");
+  });
+
+  it.each([1, -1])("rejects an unsafe intermediate balance in direction %s even when closing would fit", async (direction) => {
+    ledgerPages(
+      [[historical("old-1", String(direction * Number.MAX_SAFE_INTEGER))], []],
+      [[entry("entry-1", direction), entry("entry-2", -direction)], []],
+    );
+    await expect(getPartnerLedger("company-1", period)).rejects.toThrow("원장 잔액이 지원되는 정수 범위를 벗어났습니다.");
+  });
+
+  it("accepts exact balances at the existing numeric response boundary", async () => {
+    const limit = Number.MAX_SAFE_INTEGER;
+    ledgerPages([[historical("old-1", String(-limit))], []], [[entry("entry-1", limit), entry("entry-2", limit)], []]);
+    const ledger = await getPartnerLedger("company-1", period);
+    expect(ledger.entries.map((row) => row.runningBalance)).toEqual([0, limit]);
+    expect(ledger.closingBalance).toBe(limit);
+  });
 });
