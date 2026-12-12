@@ -10,7 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, Printer, RotateCcw, Search, SlidersHorizontal, Trash2, WalletCards, X } from "lucide-react";
 import { calculateErpLine, calculateErpTotals, type ErpTaxType } from "@/domains/erp/business-document";
-import { createPartnerPaymentAttempt, findCompanyPartnerPaymentAttempt, getPaymentAttemptStorage, loadPartnerPaymentAttempt, removePartnerPaymentAttempt, savePartnerPaymentAttempt, type PartnerPaymentAttempt } from "@/domains/erp/payment-attempt";
+import { createPartnerPaymentAttempt, findCompanyPartnerPaymentAttempt, getPaymentAttemptStorage, loadPartnerPaymentAttempt, partnerPaymentAttemptStorageKey, removePartnerPaymentAttempt, savePartnerPaymentAttempt, type PartnerPaymentAttempt } from "@/domains/erp/payment-attempt";
 
 type DocType = "sale" | "purchase" | "sale_return" | "purchase_return";
 type Doc = { id: string; documentType: DocType; documentNumber: string; documentDate: string; status: "draft" | "confirmed" | "cancelled"; customerId?: string; supplierId?: string; sourceType?: string; sourceKey?: string; originalDocumentId?: string; partnerName: string; memo?: string; reason?: string; totalAmount: number; taxAmount: number; createdAt: string; cancelledAt?: string; lines?: Line[] };
@@ -41,7 +41,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export function BusinessDocumentWorkspace({ cancellationEnabled = false, companyId = "", initialPartner, initialDocument, initialMessage = "", returnEnabled = false }: { cancellationEnabled?: boolean; companyId?: string; initialPartner?: InitialPartner; initialDocument?: Doc; initialMessage?: string; returnEnabled?: boolean }) {
+export function BusinessDocumentWorkspace({ cancellationEnabled = false, companyId = "", ledgerCompanyId, initialPartner, initialDocument, initialMessage = "", returnEnabled = false }: { cancellationEnabled?: boolean; companyId?: string; ledgerCompanyId: string; initialPartner?: InitialPartner; initialDocument?: Doc; initialMessage?: string; returnEnabled?: boolean }) {
   const { confirm, confirmDialog } = useConfirm();
   const suffix = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
   const [tab, setTab] = useState<"documents" | "ledger">("documents");
@@ -222,7 +222,7 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
         {cancellationEnabled && selected.size ? <div className="flex flex-wrap items-center gap-2 border-b border-teal-300 bg-teal-50 px-3 py-2 text-sm"><b>선택 {selected.size}건</b><button className="maju-button-secondary h-8 text-xs text-rose-700" disabled={busy} onClick={() => void removeDocuments(Array.from(selected))} type="button">선택 삭제</button><button className="ml-auto text-xs font-bold underline" onClick={() => setSelected(new Set())} type="button">선택 해제</button></div> : null}
         <CommonDataTable columns={columns} emptyMessage="조건에 맞는 전표가 없습니다." filename="전표.csv" phoneCards rowKey={(doc) => doc.id} rows={documents} selectable={cancellationEnabled} selection={cancellationEnabled ? { selected, onChange: setSelected } : undefined} settingsKey="business-documents" />
       </div>
-    </> : <LedgerPanel companyId={companyId} options={options} openingDocument={busy} onOpenDocument={openDocument} initialTarget={ledgerTarget} />}
+    </> : <LedgerPanel key={ledgerCompanyId} companyId={ledgerCompanyId} options={options} openingDocument={busy} onOpenDocument={openDocument} initialTarget={ledgerTarget} />}
     {editor && <DocumentEditor key={`${editor.id}:${editor.status}`} busy={busy} confirmationError={confirmationError?.id === editor.id ? confirmationError.message : undefined} cancellationEnabled={cancellationEnabled} companyId={companyId} doc={editor} options={options} returnEnabled={returnEnabled} onAct={act} onOpenDocument={openDocument} onClose={() => setEditor(null)} onOpenLedger={tab === "documents" ? (target) => {
       setLedgerTarget(target);
       setEditor(null);
@@ -337,6 +337,8 @@ function LedgerPanel({ companyId, options, openingDocument, onOpenDocument, init
   const [dateFrom, setDateFrom] = useState(initialTarget?.dateFrom ?? `${today().slice(0, 7)}-01`);
   const [dateTo, setDateTo] = useState(initialTarget?.dateTo ?? today());
   const [receiptMethod, setReceiptMethod] = useState<"bank" | "card">("bank");
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const paymentInFlight = useRef(false);
   const ledgerScope = useRef(0);
   const ledgerRequest = useRef<AbortController | null>(null);
   const [ledger, setLedger] = useState<{ openingBalance: number; closingBalance: number; paymentEnabled?: boolean; entries: Array<{ id: string; entry_date: string; entry_type: string; amount: number; runningBalance: number; memo?: string; source_document_id: string | null; payment_allocations?: Array<{ document_id: string; allocated_amount: number }> }> } | null>(null);
@@ -375,10 +377,84 @@ function LedgerPanel({ companyId, options, openingDocument, onOpenDocument, init
       if (!request.signal.aborted) setMessage(e instanceof Error ? e.message : "원장을 불러오지 못했습니다.");
     }
   };
-  const discardPayment = () => { const storage = getPaymentAttemptStorage(); if (storage && pendingPayment.current) removePartnerPaymentAttempt(storage, pendingPayment.current); pendingPayment.current = null; setPendingAttempt(null); setMessage(""); };
   const switchPaymentScope = (nextType: "customer" | "supplier", nextPartnerId: string) => { clearLedger(); pendingPayment.current = null; setPendingAttempt(null); setType(nextType); setPartnerId(nextPartnerId); const storage = getPaymentAttemptStorage(); if (storage && nextPartnerId) { const attempt = loadPartnerPaymentAttempt(storage, { companyId, partnerType: nextType, partnerId: nextPartnerId }); if (attempt) showPendingPayment(attempt); } };
-  const payment = async () => { const scope = ledgerScope.current; const storage = getPaymentAttemptStorage(); if (!storage) { setMessage("브라우저에 안전한 재시도 정보를 저장할 수 없어 등록을 시작하지 않았습니다."); return; } let attempt = pendingPayment.current; if (!attempt) { const raw = await prompt({ title: type === "customer" ? "입금 등록" : "지급 등록", label: type === "customer" ? "입금액" : "지급액", body: type === "customer" && ledger?.paymentEnabled ? "이미 확인한 수납 금액을 원장에 기록합니다." : undefined, placeholder: "예: 150,000", required: true, confirmLabel: "등록" }); if (!raw) return; attempt = createPartnerPaymentAttempt({ companyId, partnerType: type, partnerId, entryDate: today(), amount: Number(raw.replace(/,/g, "")), paymentMethod: type === "customer" && ledger?.paymentEnabled ? receiptMethod : "bank" }); if (!savePartnerPaymentAttempt(storage, attempt)) { setMessage("브라우저에 안전한 재시도 정보를 저장할 수 없어 등록을 시작하지 않았습니다."); return; } pendingPayment.current = attempt; setPendingAttempt(attempt); } try { await api("/api/partner-ledger", { method: "POST", body: JSON.stringify(attempt) }); discardPayment(); if (scope === ledgerScope.current) await load(); } catch (e) { setMessage(e instanceof Error ? e.message : "등록하지 못했습니다."); } };
-  return <div className="space-y-3">{promptDialog}<div className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 md:grid-cols-6"><select aria-label="원장 거래처 구분" className="maju-input" value={type} onChange={(e) => switchPaymentScope(e.target.value as typeof type, "")}><option value="customer">매출처</option><option value="supplier">매입처</option></select><select aria-label="원장 거래처" className="maju-input md:col-span-2" value={partnerId} onChange={(e) => switchPaymentScope(type, e.target.value)}><option value="">거래처 선택</option>{initialTarget?.type === type && !partners.some((partner) => partner.id === initialTarget.id) && <option value={initialTarget.id}>{initialTarget.name || initialTarget.id}</option>}{partners.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><input aria-label="원장 시작일" className="maju-input" type="date" value={dateFrom} onChange={(e) => { clearLedger(); setDateFrom(e.target.value); }} /><input aria-label="원장 종료일" className="maju-input" type="date" value={dateTo} onChange={(e) => { clearLedger(); setDateTo(e.target.value); }} /><button className="maju-button-primary" onClick={() => void load()}><WalletCards className="h-4 w-4" /> 원장 조회</button></div>{pendingAttempt && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">미완료 {pendingAttempt.partnerType === "customer" ? "입금" : "지급"} {money(pendingAttempt.amount)} · {(pendingAttempt.partnerType === "customer" ? options.customers : options.suppliers).find((partner) => partner.id === pendingAttempt.partnerId)?.name || pendingAttempt.partnerId}. 재시도하거나 취소 후 새로 시작해 주세요.<button className="ml-3 font-semibold underline" onClick={() => void payment()}>같은 키로 재시도</button><button className="ml-3 font-semibold underline" onClick={discardPayment}>이 등록을 취소하고 새로 시작</button></div>}{message && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{message}</div>}{ledger && <div className="overflow-hidden rounded-lg border bg-white"><div className="grid grid-cols-3 gap-3 border-b bg-slate-50 p-4 text-sm"><span>기초잔액 <b>{money(ledger.openingBalance)}</b></span><span>기말잔액 <b>{money(ledger.closingBalance)}</b></span><div className="ml-auto flex flex-wrap items-center justify-end gap-2">{type === "customer" && ledger.paymentEnabled && !pendingAttempt && <select aria-label="수납 수단" className="maju-input" value={receiptMethod} onChange={(event) => setReceiptMethod(event.target.value === "card" ? "card" : "bank")}><option value="bank">계좌이체</option><option value="card">카드</option></select>}<button className="font-semibold text-teal-700" onClick={() => void payment()}>{pendingAttempt ? (type === "customer" ? "입금 재시도" : "지급 재시도") : (type === "customer" ? "입금 등록" : "지급 등록")}</button></div></div><table className="w-full text-sm"><thead><tr className="text-left text-xs text-slate-500"><th className="px-4 py-3">일자</th><th>구분</th><th>메모</th><th className="text-right">금액</th><th className="px-4 text-right">잔액</th></tr></thead><tbody className="divide-y">{ledger.entries.map((x) => {
+  const payment = async () => {
+    if (paymentInFlight.current) return;
+    const storage = getPaymentAttemptStorage();
+    if (!storage || !companyId) {
+      setMessage("브라우저에 안전한 재시도 정보를 저장할 수 없어 등록을 시작하지 않았습니다.");
+      return;
+    }
+
+    const scope = ledgerScope.current;
+    const target = { companyId, partnerType: type, partnerId };
+    paymentInFlight.current = true;
+    setPaymentBusy(true);
+    setMessage("");
+    try {
+      let attempt = loadPartnerPaymentAttempt(storage, target) ?? pendingPayment.current;
+      if (!attempt) {
+        const storageKey = partnerPaymentAttemptStorageKey(target);
+        const legacyKey = partnerPaymentAttemptStorageKey({ ...target, companyId: "" });
+        if (storage.getItem(storageKey) !== null || storage.getItem(legacyKey) !== null) {
+          setMessage("저장된 등록 시도를 읽을 수 없습니다. 원장과 대사한 뒤 지원 담당자에게 문의해 주세요.");
+          return;
+        }
+        const raw = await prompt({
+          title: type === "customer" ? "입금 등록" : "지급 등록",
+          label: type === "customer" ? "입금액" : "지급액",
+          body: type === "customer" && ledger?.paymentEnabled ? "이미 확인한 수납 금액을 원장에 기록합니다." : undefined,
+          placeholder: "예: 150,000",
+          required: true,
+          confirmLabel: "등록",
+        });
+        if (!raw || scope !== ledgerScope.current) return;
+        const amount = Number(raw.replace(/,/g, ""));
+        if (!Number.isFinite(amount) || amount <= 0) {
+          setMessage("0보다 큰 금액을 입력해 주세요.");
+          return;
+        }
+        attempt = loadPartnerPaymentAttempt(storage, target);
+        if (!attempt) {
+          if (storage.getItem(storageKey) !== null || storage.getItem(legacyKey) !== null) {
+            setMessage("저장된 등록 시도를 읽을 수 없습니다. 원장과 대사한 뒤 지원 담당자에게 문의해 주세요.");
+            return;
+          }
+          attempt = createPartnerPaymentAttempt({
+            ...target,
+            entryDate: today(),
+            amount,
+            paymentMethod: type === "customer" && ledger?.paymentEnabled ? receiptMethod : "bank",
+          });
+          if (!savePartnerPaymentAttempt(storage, attempt)) {
+            setMessage("브라우저에 안전한 재시도 정보를 저장할 수 없어 등록을 시작하지 않았습니다.");
+            return;
+          }
+        }
+      }
+      if (attempt.companyId !== companyId || attempt.partnerType !== type || attempt.partnerId !== partnerId) return;
+      pendingPayment.current = attempt;
+      setPendingAttempt(attempt);
+
+      const result = await api<{ entry?: unknown }>("/api/partner-ledger", { method: "POST", body: JSON.stringify(attempt) });
+      if (!result?.entry) throw new Error("등록 결과를 확인하지 못했습니다.");
+      if (loadPartnerPaymentAttempt(storage, attempt)?.idempotencyKey === attempt.idempotencyKey) {
+        removePartnerPaymentAttempt(storage, attempt);
+      }
+      if (pendingPayment.current?.idempotencyKey === attempt.idempotencyKey) {
+        pendingPayment.current = null;
+        setPendingAttempt(null);
+        if (scope === ledgerScope.current) await load();
+      }
+    } catch (error) {
+      if (scope === ledgerScope.current) setMessage(error instanceof Error ? error.message : "등록 결과를 확인하지 못했습니다.");
+    } finally {
+      paymentInFlight.current = false;
+      setPaymentBusy(false);
+    }
+  };
+
+  return <div className="space-y-3">{promptDialog}<div className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 md:grid-cols-6"><select aria-label="원장 거래처 구분" className="maju-input" value={type} onChange={(e) => switchPaymentScope(e.target.value as typeof type, "")}><option value="customer">매출처</option><option value="supplier">매입처</option></select><select aria-label="원장 거래처" className="maju-input md:col-span-2" value={partnerId} onChange={(e) => switchPaymentScope(type, e.target.value)}><option value="">거래처 선택</option>{initialTarget?.type === type && !partners.some((partner) => partner.id === initialTarget.id) && <option value={initialTarget.id}>{initialTarget.name || initialTarget.id}</option>}{partners.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><input aria-label="원장 시작일" className="maju-input" type="date" value={dateFrom} onChange={(e) => { clearLedger(); setDateFrom(e.target.value); }} /><input aria-label="원장 종료일" className="maju-input" type="date" value={dateTo} onChange={(e) => { clearLedger(); setDateTo(e.target.value); }} /><button className="maju-button-primary" onClick={() => void load()}><WalletCards className="h-4 w-4" /> 원장 조회</button></div>{pendingAttempt && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">미완료 {pendingAttempt.partnerType === "customer" ? "입금" : "지급"} {money(pendingAttempt.amount)} · {(pendingAttempt.partnerType === "customer" ? options.customers : options.suppliers).find((partner) => partner.id === pendingAttempt.partnerId)?.name || pendingAttempt.partnerId}. 등록 결과를 확인할 때까지 같은 키로 재시도해 주세요.<button className="ml-3 font-semibold underline" disabled={paymentBusy} onClick={() => void payment()}>같은 키로 재시도</button></div>}{message && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{message}</div>}{ledger && <div className="overflow-hidden rounded-lg border bg-white"><div className="grid grid-cols-3 gap-3 border-b bg-slate-50 p-4 text-sm"><span>기초잔액 <b>{money(ledger.openingBalance)}</b></span><span>기말잔액 <b>{money(ledger.closingBalance)}</b></span><div className="ml-auto flex flex-wrap items-center justify-end gap-2">{type === "customer" && ledger.paymentEnabled && !pendingAttempt && <select aria-label="수납 수단" className="maju-input" value={receiptMethod} onChange={(event) => setReceiptMethod(event.target.value === "card" ? "card" : "bank")}><option value="bank">계좌이체</option><option value="card">카드</option></select>}<button className="font-semibold text-teal-700" disabled={paymentBusy} onClick={() => void payment()}>{pendingAttempt ? (type === "customer" ? "입금 재시도" : "지급 재시도") : (type === "customer" ? "입금 등록" : "지급 등록")}</button></div></div><table className="w-full text-sm"><thead><tr className="text-left text-xs text-slate-500"><th className="px-4 py-3">일자</th><th>구분</th><th>메모</th><th className="text-right">금액</th><th className="px-4 text-right">잔액</th></tr></thead><tbody className="divide-y">{ledger.entries.map((x) => {
   const documentId = x.source_document_id;
   const directAllocation = x.payment_allocations?.find((allocation) => allocation.document_id === documentId);
   const allocations = x.payment_allocations?.filter((allocation) => allocation.document_id !== documentId) ?? [];
