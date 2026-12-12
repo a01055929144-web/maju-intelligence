@@ -759,7 +759,8 @@ for (const width of [1440, 390]) test(`linked order detail opens its exact read 
   }
   expect(reads).toEqual([firstId, secondId, missingId, deniedId, mismatchId]);
   await page.goto("/orders");
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  // Next.js keeps its route announcer (role=alert); only the order error must disappear.
+  await expect(page.getByRole("alert").filter({ hasText: "주문 목록에서 다시 선택하거나 링크를 확인해 주세요." })).toHaveCount(0);
   await page.getByRole("button", { name: listed.customerName, exact: true }).click();
   await expect(detail(listed.customerName)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);

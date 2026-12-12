@@ -354,7 +354,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
       <Button disabled={!hasMore} onClick={() => setPage(page + 1)} variant="outline">다음</Button>
     </div>}
   </>;
-  const detailAmountsVisible = selectedOrder !== null && hasOrderAmounts(selectedOrder);
+  const detailAmountsVisible = typeof selectedOrder?.knownTotal === "number" && Number.isFinite(selectedOrder.knownTotal);
   const orderDetail = selectedOrder ? <div className="mt-4 space-y-4 text-sm">
         {listExportEnabled ? <div className="flex flex-wrap justify-end gap-2"><Button className="min-h-11" onClick={() => void downloadWorkbook([selectedOrder])} type="button" variant="outline">이 주문 엑셀</Button><Button className="min-h-11" onClick={() => printOrders([selectedOrder])} type="button" variant="outline">이 주문서 인쇄</Button></div> : null}
         {notice ? <p className="rounded-lg bg-teal-50 p-3 text-teal-800" role="status">{notice}</p> : null}
