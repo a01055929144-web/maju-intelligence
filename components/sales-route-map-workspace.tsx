@@ -15,7 +15,7 @@ import { MapExplorerTabs, MapLayerControl, MapLayerLegend, type MapPanelMode } f
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, } from "react";
 import { areaLabelMatchesSigungu, phoneDigitsMatch, summarizeMultiFilter } from "@/lib/map-filter-multi";
 import { AlertTriangle, CalendarDays, Check, CheckCircle2, Columns2, Columns3, Copy, ExternalLink, Eye, EyeOff, Gauge, GripVertical, Layers, Loader2, ListFilter, Maximize2, Minimize2, MapPin, MapPinned, MessageSquareText, Navigation, Phone, Radar, RefreshCw, Ruler, Search, Square, Star, Store, Target, Truck, UserRound, Utensils, X, type LucideIcon } from "lucide-react";
@@ -445,6 +445,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   const [mapLeadIndustryOptionsByStatus, setMapLeadIndustryOptionsByStatus] = useState<Record<MapLeadServerStatus, Array<[string, number]>>>({ active: [], dismissed: [], rejected: [] });
   const [allLeadsForSearch, setAllLeadsForSearch] = useState<PermitLeadItem[]>([]);
   const [leadSearchRequestKey, setLeadSearchRequestKey] = useState("");
+  const leadSearchLoadingKeyRef = useRef("");
   const beginRadiusRequest = useLatestRequest();
   const {
     mapSalesRegionsConfigured,
@@ -757,14 +758,17 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
 
   async function loadAllLeadsForSearch(params: URLSearchParams, requestKey: string) {
     const signal = beginLeadSearchRequest();
-    setLeadSearchRequestKey(requestKey);
+    leadSearchLoadingKeyRef.current = requestKey;
     try {
       const response = await fetch(withPermitLeadCompanyQuery(`/api/leads/permits?${params.toString()}`), { cache: "no-store", signal });
       const payload = await response.json().catch(() => null);
       if (signal.aborted || !response.ok || !payload) return;
       setAllLeadsForSearch(Array.isArray(payload.leads) ? payload.leads : []);
+      setLeadSearchRequestKey(requestKey);
     } catch {
       // 전역 검색은 거래처·미등록 검색을 막지 않는다. 다음 검색 조건 변경 때 다시 시도한다.
+    } finally {
+      if (leadSearchLoadingKeyRef.current === requestKey) leadSearchLoadingKeyRef.current = "";
     }
   }
 
@@ -811,7 +815,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     if (mapLeadAreaRange.minSqm !== undefined) params.set("storeAreaMin", String(mapLeadAreaRange.minSqm));
     if (mapLeadAreaRange.maxSqm !== undefined) params.set("storeAreaMax", String(mapLeadAreaRange.maxSqm));
     const requestKey = params.toString();
-    if (requestKey !== leadSearchRequestKey) void loadAllLeadsForSearch(params, requestKey);
+    if (requestKey !== leadSearchRequestKey && requestKey !== leadSearchLoadingKeyRef.current) void loadAllLeadsForSearch(params, requestKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, showOutsideSalesAreaOnMap, mapLeadAreaRange, mapTargetType, leadSearchRequestKey]);
 
