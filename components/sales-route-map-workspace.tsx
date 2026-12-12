@@ -446,6 +446,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   const [allLeadsForSearch, setAllLeadsForSearch] = useState<PermitLeadItem[]>([]);
   const [leadSearchRequestKey, setLeadSearchRequestKey] = useState("");
   const leadSearchLoadingKeyRef = useRef("");
+  const leadSearchLoadingSignalRef = useRef<AbortSignal | null>(null);
   const leadSearchScopeRef = useRef("");
   const beginRadiusRequest = useLatestRequest();
   const {
@@ -760,6 +761,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   async function loadAllLeadsForSearch(params: URLSearchParams, requestKey: string) {
     const signal = beginLeadSearchRequest();
     leadSearchLoadingKeyRef.current = requestKey;
+    leadSearchLoadingSignalRef.current = signal;
     try {
       const response = await fetch(withPermitLeadCompanyQuery(`/api/leads/permits?${params.toString()}`), { cache: "no-store", signal });
       const payload = await response.json().catch(() => null);
@@ -769,7 +771,10 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     } catch {
       // 전역 검색은 거래처·미등록 검색을 막지 않는다. 다음 검색 조건 변경 때 다시 시도한다.
     } finally {
-      if (leadSearchLoadingKeyRef.current === requestKey) leadSearchLoadingKeyRef.current = "";
+      if (leadSearchLoadingSignalRef.current === signal) {
+        leadSearchLoadingKeyRef.current = "";
+        leadSearchLoadingSignalRef.current = null;
+      }
     }
   }
 
@@ -821,6 +826,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       if (requestKey === leadSearchRequestKey) {
         beginLeadSearchRequest();
         leadSearchLoadingKeyRef.current = "";
+        leadSearchLoadingSignalRef.current = null;
         return;
       }
     }

@@ -34,7 +34,7 @@ it("global lead search caches only a successful response and releases failed req
   const source = readFileSync("components/sales-route-map-workspace.tsx", "utf8");
   const loader = source.slice(source.indexOf("async function loadAllLeadsForSearch"), source.indexOf("const handleMapSalesAreaSnapshot"));
   expect(loader.indexOf("isCurrentRequestScope(signal, requestKey, leadSearchScopeRef.current)")).toBeLessThan(loader.indexOf("setLeadSearchRequestKey(requestKey)"));
-  expect(loader).toContain('if (leadSearchLoadingKeyRef.current === requestKey) leadSearchLoadingKeyRef.current = ""');
+  expect(loader).toContain("if (leadSearchLoadingSignalRef.current === signal)");
   expect(source).toContain("requestKey !== leadSearchLoadingKeyRef.current");
 });
 
@@ -59,4 +59,18 @@ it("A cache hit aborts a pending B response before it can replace A", async () =
 
   expect(signalB.aborted).toBe(true);
   expect(applied).toEqual([]);
+});
+
+it("an aborted B1 cleanup cannot clear a later B2 owner with the same scope", () => {
+  const controller = createLatestRequestController();
+  const signalB1 = controller.begin();
+  controller.begin(); // cached A re-entry aborts B1
+  const signalB2 = controller.begin();
+  let loadingOwner: AbortSignal | null = signalB2;
+
+  if (loadingOwner === signalB1) loadingOwner = null; // B1 finally
+
+  expect(signalB1.aborted).toBe(true);
+  expect(loadingOwner).toBe(signalB2);
+  expect(signalB2.aborted).toBe(false);
 });
