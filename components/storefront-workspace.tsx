@@ -1034,6 +1034,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     </section>}
     {tab === "order" && (mobileOrder || (data?.mobileOrderPages && desktop)) && checkoutStep === "confirm" && <section aria-label="주문 확인" className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
       <h2 className="text-lg font-semibold">주문 확인</h2>
+      {!pricesReady ? retryLoad : null}
       {desktop && <Button variant="outline" onClick={() => setCheckoutStep("order")} type="button">품목 목록으로</Button>}
       {!deliveryReady ? <Notice kind="error">{deliveryEligibilityMessage(blockReason)}</Notice> : <>
         <p className="text-sm font-semibold" data-testid="delivery-guide">{store.deliveryGuide ?? deliveryGuide(store.policy).text}</p>

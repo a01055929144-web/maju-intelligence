@@ -181,8 +181,8 @@ for (const width of [1440, 390]) test(`CX-150 B 확인 단계 가능일·가격 
   const { placed } = await setup(page, "2026-11-25T22:29:00", [{ kind: "date", date: "2026-11-27" }], true, true, false, scenario);
   await page.setViewportSize({ width, height: 900 });
   await expect(page.getByRole("button", { name: "배송일 변경", exact: true })).toHaveCount(0);
-  await expect(page.getByTestId("delivery-guide")).toContainText("내일");
   const confirm = await enterDateConfirmation(page, width);
+  await expect(confirm.getByTestId("delivery-guide")).toContainText("내일");
   const choices = confirm.getByRole("group", { name: "가까운 배송 가능일" });
   await expect(choices.getByRole("button")).toHaveCount(4);
   await expect(choices.getByRole("button", { name: width === 390 ? "11/26(목)" : "11/30(월)", exact: true })).toHaveAttribute("aria-pressed", "true");
