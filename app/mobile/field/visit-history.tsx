@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 
 type VisitRecord = { id: string; kind: string; capturedAt: string; countsAsVisit: boolean; photoCount: number };
 const labels: Record<string, string> = { visit: "방문", placement: "자료 비치", flyer: "전단지" };
@@ -49,8 +50,8 @@ export function VisitHistory({ customerId, leadId }: { customerId?: string; lead
     return () => window.removeEventListener("field-record-saved", load);
   }, [load]);
 
-  return <section aria-label="최근 현장 기록" className="mobile-card space-y-3 rounded-xl border p-3">
-    <div className="flex items-center justify-between gap-2"><h2 className="font-bold">최근 현장 기록</h2><button className="mobile-secondary-action min-h-11 rounded-lg border px-3 text-sm font-semibold" onClick={() => void load()} type="button">새로고침</button></div>
+  return <section aria-label="최근 현장 기록" className="mobile-card space-y-3 rounded-lg border p-3">
+    <div className="flex items-center justify-between gap-2"><h2 className="font-bold">최근 현장 기록</h2><MobileButton variant="secondary" size="sm" onClick={() => void load()} type="button">새로고침</MobileButton></div>
     {teamVisit && <TeamVisitNotice capturedAt={teamVisit} />}
     {error ? <p className="text-sm text-rose-700" role="alert">기록을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.</p> : records ? <VisitHistoryList records={records} /> : <p className="text-sm text-slate-600" role="status">기록을 불러오는 중…</p>}
   </section>;
