@@ -343,6 +343,12 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   const [keywordVolumeLoading, setKeywordVolumeLoading] = useState(false);
   const [keywordVolumeConfigured, setKeywordVolumeConfigured] = useState(true);
   const filterStateReadyRef = useRef(false);
+  const [selectionRestored, setSelectionRestored] = useState(false);
+  const selectionStorageKey = useMemo(() => {
+    if (typeof window === "undefined") return "";
+    const companyId = new URLSearchParams(window.location.search).get("companyId") || "default";
+    return `maju:permit-leads:selection:${companyId}:${leadQualityMode}`;
+  }, [leadQualityMode]);
 
   type LeadTableSortKey = "businessName" | "priority" | "grade" | "industryPrimary" | "instagram" | "nextAction" | "openDate" | "phone" | "review" | "status";
   const [tableSortKey, setTableSortKey] = useState<LeadTableSortKey | null>(null);
@@ -364,7 +370,10 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     try {
       const saved = JSON.parse(window.sessionStorage.getItem(storageKey) || "null") as null | {
         actionFilter?: string;
+        areaFilter?: StoreAreaFilter;
+        businessHoursFilter?: "" | "available" | "break";
         excludeExcluded?: boolean;
+        favoriteOnly?: boolean;
         gradeFilter?: string;
         hasInstagramOnly?: boolean;
         hasPhoneOnly?: boolean;
@@ -380,15 +389,23 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         openDateStart?: string;
         openDateYear?: string;
         periodFilter?: "all" | PermitLeadPeriod;
+        regionFilter?: string;
+        reminderOnly?: boolean;
         showAdvancedFilters?: boolean;
+        showClosedOrNonTarget?: boolean;
         showExistingCustomers?: boolean;
+        showOutsideSalesArea?: boolean;
         showTemporaryOperations?: boolean;
         statusFilter?: string;
+        storeSignupOnly?: boolean;
         tableSearch?: string;
       };
       if (saved) {
         setActionFilter(saved.actionFilter || "");
+        setAreaFilter(saved.areaFilter || {});
+        setBusinessHoursFilter(saved.businessHoursFilter || "");
         setExcludeExcluded(saved.excludeExcluded ?? true);
+        setFavoriteOnly(Boolean(saved.favoriteOnly));
         setGradeFilter(saved.gradeFilter || "");
         setHasInstagramOnly(Boolean(saved.hasInstagramOnly));
         setHasPhoneOnly(Boolean(saved.hasPhoneOnly));
@@ -404,10 +421,15 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         setOpenDateStart(saved.openDateStart || "");
         setOpenDateYear(saved.openDateYear || "");
         setPeriodFilter(saved.periodFilter || "all");
+        setRegionFilter(saved.regionFilter || "");
+        setReminderOnly(Boolean(saved.reminderOnly));
         setShowAdvancedFilters(Boolean(saved.showAdvancedFilters));
+        setShowClosedOrNonTarget(Boolean(saved.showClosedOrNonTarget));
         setShowExistingCustomers(Boolean(saved.showExistingCustomers));
+        setShowOutsideSalesArea(Boolean(saved.showOutsideSalesArea));
         setShowTemporaryOperations(Boolean(saved.showTemporaryOperations));
         setStatusFilter(saved.statusFilter || "");
+        setStoreSignupOnly(Boolean(saved.storeSignupOnly));
         setTableSearch(saved.tableSearch || "");
       }
     } catch {
@@ -425,7 +447,10 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       `maju:permit-leads:filters:${leadQualityMode}`,
       JSON.stringify({
         actionFilter,
+        areaFilter,
+        businessHoursFilter,
         excludeExcluded,
+        favoriteOnly,
         gradeFilter,
         hasInstagramOnly,
         hasPhoneOnly,
@@ -441,14 +466,19 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         openDateStart,
         openDateYear,
         periodFilter,
+        regionFilter,
+        reminderOnly,
         showAdvancedFilters,
+        showClosedOrNonTarget,
         showExistingCustomers,
+        showOutsideSalesArea,
         showTemporaryOperations,
         statusFilter,
+        storeSignupOnly,
         tableSearch
       })
     );
-  }, [actionFilter, excludeExcluded, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, industryFilter, kakaoMatchFilter, leadQualityMode, openDateEnd, openDateFilterMode, openDateMonth, openDateStart, openDateYear, periodFilter, showAdvancedFilters, showExistingCustomers, showTemporaryOperations, statusFilter, tableSearch, uncontactedOnly]);
+  }, [actionFilter, areaFilter, businessHoursFilter, excludeExcluded, favoriteOnly, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, industryFilter, kakaoMatchFilter, leadQualityMode, openDateEnd, openDateFilterMode, openDateMonth, openDateStart, openDateYear, periodFilter, regionFilter, reminderOnly, showAdvancedFilters, showClosedOrNonTarget, showExistingCustomers, showOutsideSalesArea, showTemporaryOperations, statusFilter, storeSignupOnly, tableSearch, uncontactedOnly]);
 
   const geocodableStores = useMemo(() => stores.filter((store) => store.address?.trim()), [stores]);
   // quoteDraftRevision은 localStorage 변경 이벤트를 React 메모 갱신으로 연결하는 의도적인 트리거입니다.
@@ -891,6 +921,30 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     const visibleIds = new Set(sortedLeads.map((lead) => lead.id));
     setSelectedLeadIds((current) => current.filter((id) => visibleIds.has(id)));
   }, [sortedLeads]);
+
+  // 새 페이지에서 상세를 열었다 돌아오면 목록이 다시 만들어지므로 현재 회사의 선택만 복원합니다.
+  useEffect(() => {
+    if (loadState !== "ready" || selectionRestored || !selectionStorageKey) return;
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(selectionStorageKey) || "[]") as unknown;
+      const visibleIds = new Set(sortedLeads.map((lead) => lead.id));
+      if (Array.isArray(saved)) {
+        setSelectedLeadIds(saved.filter((id): id is string => typeof id === "string" && visibleIds.has(id)));
+      }
+    } catch {
+      // 손상된 세션 값은 선택 없음으로 취급합니다.
+    }
+    setSelectionRestored(true);
+  }, [loadState, selectionRestored, selectionStorageKey, sortedLeads]);
+
+  useEffect(() => {
+    if (!selectionRestored || !selectionStorageKey) return;
+    try {
+      window.sessionStorage.setItem(selectionStorageKey, JSON.stringify(selectedLeadIds));
+    } catch {
+      // 저장소가 차단되어도 현재 화면의 선택은 그대로 사용할 수 있습니다.
+    }
+  }, [selectedLeadIds, selectionRestored, selectionStorageKey]);
 
   useEffect(() => {
     if (!selectedLeadIds.length) setBulkNextActionDate("");
@@ -2752,12 +2806,13 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         <PermitLeadDetailPanel
           areaUnit={areaUnit}
           detailMode={detailMode}
+          listType={leadQualityMode}
           lead={selectedLead}
           intent={selectedLeadIntent}
           onAction={runLeadAction}
           onClose={() => {
             if (detailMode === "page") {
-              window.location.assign(withPermitLeadCompanyQuery("/leads?type=permit"));
+              window.location.assign(withPermitLeadCompanyQuery(`/leads?type=${leadQualityMode}`));
               return;
             }
             setSelectedLead(null);
@@ -2941,6 +2996,7 @@ const NO_DOCUMENT_ENTRY: LeadDocumentEntryAccess = { canCreateQuote: false, canC
 function PermitLeadDetailPanel({
   areaUnit = "pyeong",
   detailMode = "drawer",
+  listType = "permit",
   documentEntry = NO_DOCUMENT_ENTRY,
   hasNext = false,
   hasPrevious = false,
@@ -2956,6 +3012,7 @@ function PermitLeadDetailPanel({
 }: {
   readonly areaUnit?: StoreAreaUnit;
   readonly detailMode?: "drawer" | "page";
+  readonly listType?: "permit" | "keyword";
   readonly documentEntry?: LeadDocumentEntryAccess;
   readonly hasNext?: boolean;
   readonly hasPrevious?: boolean;
@@ -3547,7 +3604,7 @@ function PermitLeadDetailPanel({
             <button aria-label="이전 매장" className="maju-button-secondary h-8 px-2 text-xs" disabled={!hasPrevious} onClick={onPrevious} type="button"><ArrowLeft className="h-4 w-4" /></button>
             <button aria-label="다음 매장" className="maju-button-secondary h-8 px-2 text-xs" disabled={!hasNext} onClick={onNext} type="button"><ArrowRight className="h-4 w-4" /></button>
             {detailMode === "drawer" ? (
-              <a aria-label="새 페이지에서 열기" className="maju-button-secondary h-8 px-2 text-xs" href={withPermitLeadCompanyQuery(`/leads/${encodeURIComponent(lead.id)}`)} title="새 페이지에서 열기">
+              <a aria-label="새 페이지에서 열기" className="maju-button-secondary h-8 px-2 text-xs" href={withPermitLeadCompanyQuery(`/leads/${encodeURIComponent(lead.id)}?type=${listType}`)} title="새 페이지에서 열기">
                 <ExternalLink className="h-4 w-4" />
               </a>
             ) : null}
