@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   if (!UUID.test(leadId) || !/^[A-Za-z0-9_.:-]{8,120}$/.test(key) || !PEOPLE.includes(person) || !Array.isArray(materials)
     || materials.some((item) => typeof item !== "string" || !MATERIALS.includes(item)) || new Set(materials).size !== materials.length
     || memo.length > 500 || (phone && !/^010\d{8}$/.test(phone)) || !Number.isFinite(capturedAt)
-    || capturedAt > Date.now() + 300_000 || capturedAt < Date.now() - 86_400_000
+    || capturedAt > Date.now() + 300_000 || capturedAt < Date.now() - 7 * 86_400_000
     || !Array.isArray(media) || media.length < 1 || media.length > 2
     || media[0]?.kind !== "photo" || (media.length === 2 && media[1]?.kind !== "business_card")) return reply(400, "컨택 기록 값을 확인해 주세요.");
   const position = body?.position;
