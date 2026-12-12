@@ -844,7 +844,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       if (tableSortKey === "businessName") diff = a.lead.businessName.localeCompare(b.lead.businessName, "ko");
       else if (tableSortKey === "industryPrimary") diff = (a.lead.industryPrimary || "").localeCompare(b.lead.industryPrimary || "", "ko");
       else if (tableSortKey === "grade") diff = (PERMIT_GRADE_SORT_WEIGHT[a.lead.grade || ""] || 0) - (PERMIT_GRADE_SORT_WEIGHT[b.lead.grade || ""] || 0);
-      else if (tableSortKey === "priority") diff = leadPriorityBadge(a.lead).rank - leadPriorityBadge(b.lead).rank;
+      else if (tableSortKey === "priority") diff = compareLeadListDefault(a.lead, b.lead);
       else if (tableSortKey === "instagram") diff = (getLeadInstagramHandle(a.lead) ? 1 : 0) - (getLeadInstagramHandle(b.lead) ? 1 : 0);
       else if (tableSortKey === "phone") diff = (isMobilePhoneNumber(a.lead.phone) ? 1 : 0) - (isMobilePhoneNumber(b.lead.phone) ? 1 : 0);
       else if (tableSortKey === "review") diff = (a.lead.rating || 0) - (b.lead.rating || 0) || (a.lead.reviewCount || 0) - (b.lead.reviewCount || 0);
@@ -2659,7 +2659,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                         </td>
                         <td className="max-w-[150px] border-r border-slate-100 px-3 py-2">
                           <span className="inline-flex rounded-full bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-800" title={confidence.reasons.join(" · ") || "우선순위 근거 확인 필요"}>
-                            {leadPriorityBadge(lead).label}
+                            {lead.visitNeeded ? "방문 필요" : leadPriorityBadge(lead).label}
                           </span>
                           {showMoreLeadColumns ? <p className="mt-1 truncate text-xs font-semibold text-slate-500" title={confidence.reasons.join(" · ") || "우선순위 근거 확인 필요"}>
                             {confidence.reasons[0] || "근거 확인 필요"}
