@@ -8,6 +8,7 @@ import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
 import { supabaseRequest } from "@/lib/store";
 import { priceDirectionEnabled } from "../../../lib/pricing/storefront-price-direction";
 import { validateDeliveryPolicy, type DeliveryPolicy } from "@/domains/order/order-rules";
+import { paymentDueRule } from "@/domains/order/payment-due";
 
 export const dynamic = "force-dynamic";
 
@@ -166,7 +167,8 @@ export async function POST(request: NextRequest) {
     } else if (body.action === "customer") {
       path = "store_order_customer_rules?on_conflict=company_id,customer_id";
       payload = { company_id: scope, customer_id: uuid(body.customerId), ...parsePolicy(body, false),
-        payment_mode: "postpay" };
+        payment_mode: "postpay",
+        ...(Object.hasOwn(body, "paymentDueRule") ? { payment_due_rule: paymentDueRule(body.paymentDueRule) } : {}) };
     } else if (body.action === "holiday") {
       const kind = body.kind;
       if (!["weekly", "fixed", "date"].includes(String(kind))) throw new Error("휴일 종류를 확인해 주세요.");
