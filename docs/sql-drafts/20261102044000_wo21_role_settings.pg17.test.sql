@@ -18,8 +18,8 @@ drop table if exists public.companies cascade;
 create table public.companies (id uuid primary key, name text not null);
 create table public.app_users (id uuid primary key, name text not null);
 create table public.company_members (
-  id uuid primary key default gen_random_uuid(), company_id uuid not null references public.companies(id), user_id uuid not null references public.app_users(id),
-  role text not null, permission_role text, duties text[] not null default '{}', status text not null default 'active', updated_at timestamptz default now(), unique(company_id,user_id)
+  id uuid primary key default gen_random_uuid(), company_id uuid not null references public.companies(id), user_id uuid references public.app_users(id),
+  role text not null, permission_role text, duties text[] not null default '{}', status text not null default 'active', updated_at timestamptz default now()
 );
 create table public.staff_invitations (
   id uuid primary key default gen_random_uuid(), company_id uuid not null references public.companies(id), accepted_by uuid references public.app_users(id),
@@ -48,6 +48,8 @@ insert into public.company_members(company_id,user_id,role,permission_role,dutie
  ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000003','driver','staff',array['delivery']),
  ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000004','owner','owner','{}'),
  ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000005','owner','owner',array['sales','delivery']);
+insert into public.company_members(company_id,user_id,role,permission_role,duties) values
+ ('10000000-0000-4000-8000-000000000001',null,'member','staff','{}');
 update public.company_members set status='inactive' where user_id='20000000-0000-4000-8000-000000000004';
 
 select public.apply_role_settings_batch_v1(
@@ -92,6 +94,43 @@ begin
     or (select permission_group_key from public.company_members where user_id='20000000-0000-4000-8000-000000000002') <> 'accounting'
   then raise exception 'invalid_actor_changed_state'; end if;
 end $$;
+
+-- 운영처럼 user_id nullable·비유일을 허용해도 모호한 활성 소속은 쓰기 전에 거부한다.
+insert into public.company_members(id,company_id,user_id,role,permission_role,duties)
+values ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','owner','owner',array['sales','delivery']);
+do $$ begin
+  begin
+    perform public.apply_role_settings_batch_v1(
+      '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+      array['20000000-0000-4000-8000-000000000002'::uuid], 'sales', '{}'::jsonb
+    );
+    raise exception 'ambiguous_actor_accepted';
+  exception when others then
+    if sqlerrm <> 'actor_membership_ambiguous' then raise; end if;
+  end;
+  if (select count(*) from public.admin_audit_logs where action='role_settings_batch_applied') <> 2 then
+    raise exception 'ambiguous_actor_wrote_audit';
+  end if;
+end $$;
+delete from public.company_members where id='30000000-0000-4000-8000-000000000001';
+
+insert into public.company_members(id,company_id,user_id,role,permission_role,duties)
+values ('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','sales','staff',array['sales']);
+do $$ begin
+  begin
+    perform public.apply_role_settings_batch_v1(
+      '10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',
+      array['20000000-0000-4000-8000-000000000002'::uuid], 'sales', '{}'::jsonb
+    );
+    raise exception 'ambiguous_target_accepted';
+  exception when others then
+    if sqlerrm <> 'target_membership_ambiguous' then raise; end if;
+  end;
+  if (select count(*) from public.admin_audit_logs where action='role_settings_batch_applied') <> 2
+    or (select count(*) from public.company_members where user_id='20000000-0000-4000-8000-000000000002' and permission_group_key='accounting') <> 1
+  then raise exception 'ambiguous_target_changed_state'; end if;
+end $$;
+delete from public.company_members where id='30000000-0000-4000-8000-000000000002';
 
 commit;
 

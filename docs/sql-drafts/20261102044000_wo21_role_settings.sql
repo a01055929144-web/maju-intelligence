@@ -71,7 +71,9 @@ set search_path = public
 as $$
 declare
   v_actor_role text;
+  v_actor_count integer;
   v_target_count integer;
+  v_target_user_count integer;
   v_target_owner_count integer;
 begin
   if p_role_key not in ('owner','manager','sales','delivery','field_sales','accounting') then raise exception 'invalid_role_group'; end if;
@@ -89,12 +91,15 @@ begin
   perform 1 from public.companies where id = p_company_id for update;
   if not found then raise exception 'company_not_found'; end if;
 
-  select coalesce(permission_role, case when role = 'owner' then 'owner' when role = 'manager' then 'manager' else 'staff' end)
-    into v_actor_role
-    from public.company_members
+  perform 1 from public.company_members
    where company_id = p_company_id and user_id = p_actor_user_id and status = 'active'
    for update;
-  if not found then raise exception 'actor_not_active_company_member'; end if;
+  select count(*), min(coalesce(permission_role, case when role = 'owner' then 'owner' when role = 'manager' then 'manager' else 'staff' end))
+    into v_actor_count, v_actor_role
+    from public.company_members
+   where company_id = p_company_id and user_id = p_actor_user_id and status = 'active';
+  if v_actor_count = 0 then raise exception 'actor_not_active_company_member'; end if;
+  if v_actor_count <> 1 then raise exception 'actor_membership_ambiguous'; end if;
   if v_actor_role not in ('owner','manager') then raise exception 'forbidden'; end if;
   if p_role_key = 'owner' and v_actor_role <> 'owner' then raise exception 'owner_grant_forbidden'; end if;
   if v_actor_role = 'owner' and p_actor_user_id = any(p_target_user_ids) and cardinality(p_target_user_ids) > 1 then raise exception 'owner_self_mixed_batch_forbidden'; end if;
@@ -102,11 +107,12 @@ begin
   perform 1 from public.company_members
    where company_id = p_company_id and user_id = any(p_target_user_ids) and status = 'active'
    for update;
-  select count(*), count(*) filter (where coalesce(permission_role, role) = 'owner')
-    into v_target_count, v_target_owner_count
+  select count(*), count(distinct user_id), count(*) filter (where coalesce(permission_role, role) = 'owner')
+    into v_target_count, v_target_user_count, v_target_owner_count
     from public.company_members
    where company_id = p_company_id and user_id = any(p_target_user_ids) and status = 'active';
-  if v_target_count <> cardinality(p_target_user_ids) then raise exception 'target_not_found'; end if;
+  if v_target_user_count <> cardinality(p_target_user_ids) then raise exception 'target_not_found'; end if;
+  if v_target_count <> v_target_user_count then raise exception 'target_membership_ambiguous'; end if;
   if v_target_owner_count > 0 and v_actor_role <> 'owner' then raise exception 'owner_target_forbidden'; end if;
   if v_target_owner_count > 0 and p_role_key <> 'owner' and
      (select count(*) from public.company_members where company_id = p_company_id and status = 'active' and coalesce(permission_role, role) = 'owner') <= v_target_owner_count
