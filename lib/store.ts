@@ -95,6 +95,7 @@ import {
   type LeadContactFilterChannel
 } from "../domains/lead/contact-channels";
 import { displayLeadNextAction } from "../domains/lead/next-action";
+import { permitMapFilterParam } from "./store/05-permit-map-filters";
 export { classifyPermitLeadIndustry } from "../domains/lead/industry-classification";
 import {
   extractLeadAdministrativeArea,
@@ -8318,6 +8319,8 @@ export type PermitLeadFilters = {
   hasPhone?: boolean;
   contactChannel?: LeadContactFilterChannel;
   industry?: string;
+  mapStatus?: import("./store/05-permit-map-filters").PermitMapStatus;
+  mapIndustries?: string[];
   limit?: number;
   offset?: number;
   /** 전체 건수(count=exact) 조회를 건너뛴다. 건수를 안 쓰는 호출(액션 큐)용. */
@@ -8405,6 +8408,8 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   if (filters.leadId) params.push(`id=eq.${encodeURIComponent(filters.leadId)}`);
   if (filters.period && filters.period !== "all") params.push(`lead_period=eq.${encodeURIComponent(filters.period)}`);
   if (filters.industry) params.push(`industry_primary=eq.${encodeURIComponent(filters.industry)}`);
+  const mapFilter = permitMapFilterParam(filters.mapStatus, filters.mapIndustries, filters.includeExistingCustomers, filters.includeTemporaryOperations);
+  if (mapFilter) params.push(mapFilter);
   if (filters.action) params.push(`next_action=eq.${encodeURIComponent(filters.action)}`);
   if (filters.status) params.push(`status=eq.${encodeURIComponent(filters.status)}`);
   if (filters.grade) params.push(`grade=eq.${encodeURIComponent(filters.grade)}`);
@@ -8415,9 +8420,11 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
     if (filters.storeAreaFilter.minSqm !== undefined) params.push(`store_area_sqm=gte.${filters.storeAreaFilter.minSqm}`);
     if (filters.storeAreaFilter.maxSqm !== undefined) params.push(`store_area_sqm=lte.${filters.storeAreaFilter.maxSqm}`);
   }
-  if (filters.excludeExcluded) params.push(`status=neq.제외`);
-  if (!filters.includeExistingCustomers && filters.status !== "기존 거래처") params.push(`status=neq.${encodeURIComponent("기존 거래처")}`);
-  if (!filters.includeTemporaryOperations && filters.status !== "임시 영업") params.push(`status=neq.${encodeURIComponent("임시 영업")}`);
+  if (!filters.mapStatus) {
+    if (filters.excludeExcluded) params.push(`status=neq.제외`);
+    if (!filters.includeExistingCustomers && filters.status !== "기존 거래처") params.push(`status=neq.${encodeURIComponent("기존 거래처")}`);
+    if (!filters.includeTemporaryOperations && filters.status !== "임시 영업") params.push(`status=neq.${encodeURIComponent("임시 영업")}`);
+  }
   // 영업 지역은 매장(음식점) 영업용이다 — 유통사 리드는 행정구역이 없으니 지역 필터로 숨기지 않는다.
   if (!filters.includeOutsideSalesArea && filters.targetType !== "distributor") {
     const salesAreas = await getCompanySalesAdministrativeAreas(companyId);
@@ -8433,7 +8440,7 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   const offset = Math.max(0, filters.offset || 0);
 
   const rows = await supabaseRequest<PermitLeadRow[]>(
-    `business_permit_leads?select=*&${params.join("&")}&order=score_total.desc,permit_date.desc.nullslast&limit=${limit}&offset=${offset}`
+    `business_permit_leads?select=*&${params.join("&")}&order=score_total.desc,permit_date.desc.nullslast${mapFilter ? ",id.asc" : ""}&limit=${limit}&offset=${offset}`
   ).catch(() => []);
 
   let leads = await attachLatestLeadEnrichmentMetadata(companyId, rows.map(toPermitLeadItem));

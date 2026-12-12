@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterMapLeads, getPermitLeadType, isPermitLeadInOpenDateFilter, parseLeadRegion, scopeLeadsByStatus, summarizeMapLeadVisibility, toggleMultiFilter, type MapFilterLead } from "../domains/lead/map-filters";
+import { appendMapLeadServerFilters, filterMapLeads, getPermitLeadType, isPermitLeadInOpenDateFilter, parseLeadRegion, scopeLeadsByStatus, summarizeMapLeadVisibility, toggleMultiFilter, type MapFilterLead } from "../domains/lead/map-filters";
 import { isClosedLead } from "../lib/leads";
 import { splitMultiFilter } from "../lib/map-filter-multi";
 import { matchesMapLeadType } from "../lib/map-layer-selection";
@@ -30,6 +30,12 @@ describe("필터 계산", () => {
     expect(filterMapLeads(leads, { ...none, openDateStart: today }).map((l) => l.id)).toEqual(["new"]);
   });
   it("리마인드만은 주입한 판정을 쓴다", () => expect(filterMapLeads(leads, { ...none, reminderOnly: true, hasReminder: (l) => l.industryPrimary === "카페" }).map((l) => l.id)).toEqual(["cafe"]));
+});
+
+it("지도 서버 요청은 상태와 여러 업종을 반복 파라미터로 보낸다", () => {
+  const params = appendMapLeadServerFilters(new URLSearchParams(), "dismissed", "한식|미분류");
+  expect(params.get("mapStatus")).toBe("dismissed");
+  expect(params.getAll("mapIndustry")).toEqual(["한식", "미분류"]);
 });
 
 describe("CX-155 표 결과와 지도 표시 수", () => {
