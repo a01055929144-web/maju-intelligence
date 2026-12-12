@@ -160,8 +160,7 @@ export async function POST(request: NextRequest) {
       payload = { company_id: scope, cutoff_days_before: cutoffDays, cutoff_time: cutoffTime,
         minimum_amount: minimum, minimum_policy: mode, delivery_fee: fee,
         payment_mode: "postpay", notice: text(body.notice, "공지", 500),
-        market_price_notice: text(body.marketPriceNotice, "시세 안내", 300),
-        ...(Object.hasOwn(body, "paymentDueRule") ? { payment_due_rule: paymentDueRule(body.paymentDueRule) } : {}) };
+        market_price_notice: text(body.marketPriceNotice, "시세 안내", 300) };
     } else if (body.action === "territory") {
       path = "store_order_territory_rules?on_conflict=company_id,territory_id";
       payload = { company_id: scope, territory_id: uuid(body.territoryId), ...parsePolicy(body, true) };

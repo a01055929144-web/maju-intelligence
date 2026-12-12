@@ -4,9 +4,6 @@ begin;
 
 do $$ begin
   if exists (
-    select 1 from public.store_order_settings where payment_due_rule is not null
-      and payment_due_rule not in ('7일', '15일', '월말')
-    union all
     select 1 from public.store_order_customer_rules where payment_due_rule is not null
       and payment_due_rule not in ('7일', '15일', '월말')
   ) then raise exception 'unsupported_payment_due_rule_exists'; end if;
@@ -28,11 +25,9 @@ declare v_rule text;
 begin
   if old.status = 'draft' and new.status = 'confirmed' and old.confirmed_at is null
     and new.document_type = 'sale' and new.customer_id is not null then
-    select coalesce(r.payment_due_rule, s.payment_due_rule) into v_rule
-    from public.store_order_settings s
-    left join public.store_order_customer_rules r
-      on r.company_id = s.company_id and r.customer_id = new.customer_id
-    where s.company_id = new.company_id;
+    select r.payment_due_rule into v_rule
+    from public.store_order_customer_rules r
+    where r.company_id = new.company_id and r.customer_id = new.customer_id;
     if v_rule not in ('7일', '15일', '월말') then
       raise exception 'unsupported_payment_due_rule';
     end if;

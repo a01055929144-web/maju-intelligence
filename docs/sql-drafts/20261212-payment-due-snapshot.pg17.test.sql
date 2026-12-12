@@ -20,8 +20,8 @@ insert into public.normalized_customers values
   ('10000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001'),
   ('10000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000002'),
   ('10000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000001');
-insert into public.store_order_settings values ('00000000-0000-4000-8000-000000000001','7일');
 insert into public.store_order_customer_rules values
+  ('00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','7일'),
   ('00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','월말'),
   ('00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004','15일');
 
@@ -53,8 +53,11 @@ do $$ begin
   assert (select payment_due_rule_snapshot is null and payment_due_date is null from public.business_documents where id='20000000-0000-4000-8000-000000000003');
   assert (select (payment_due_rule_snapshot,payment_due_date) from public.business_documents where id='20000000-0000-4000-8000-000000000004') = row('15일'::text,'2027-01-04'::date);
   assert (select payment_due_rule_snapshot is null and payment_due_date is null from public.business_documents where id='20000000-0000-4000-8000-000000000005');
-  update public.store_order_settings set payment_due_rule='15일';
-  insert into public.store_order_settings values ('00000000-0000-4000-8000-000000000002','7일');
+  update public.store_order_customer_rules set payment_due_rule='15일'
+    where company_id='00000000-0000-4000-8000-000000000001'
+      and customer_id='10000000-0000-4000-8000-000000000001';
+  insert into public.store_order_customer_rules values
+    ('00000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','7일');
   update public.business_documents set status='draft' where id in (
     '20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000005');
   update public.business_documents set status='confirmed', confirmed_at=clock_timestamp() where id in (
