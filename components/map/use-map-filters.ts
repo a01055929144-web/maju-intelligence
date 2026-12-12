@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PermitLeadType } from "@/domains/lead/map-filters";
+import { usePrompt } from "@/components/ui/confirm-dialog";
 import { hasStoreAreaFilter, type StoreAreaFilter } from "@/domains/lead/store-area";
-import type { MapFilterPresetFilters } from "@/lib/map-filter-presets";
+import { parseMapFilterPresetFilters, type MapFilterPresetFilters } from "@/lib/map-filter-presets";
 
 // M3b: 지도 리드 필터 상태와 저장 필터(프리셋)를 한 곳에. 계산은 domains/lead/map-filters.ts, 화면은 map-filters-bar.tsx.
 // 돌려주는 묶음은 useMemo로 고정한다(매 렌더 새 객체로 지도·목록 전체가 다시 그려지지 않게).
@@ -18,6 +19,7 @@ type Params = {
 
 export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadType, setExcludeClosedStores, setGradeFilter }: Params) {
   // 필터 칩 팝오버(한 번에 하나만 열림). left/top은 필터 줄 기준 px.
+  const { prompt, promptDialog } = usePrompt();
   const [mapFilterPop, setMapFilterPop] = useState<"" | MapFilterPopKey>("");
   const [mapFilterPopLeft, setMapFilterPopLeft] = useState(0);
   const [mapFilterPopTop, setMapFilterPopTop] = useState(48);
@@ -73,7 +75,12 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
       return;
     }
     setMapFilterPresetEnabled(true);
-    setMapFilterPresets(Array.isArray(payload.presets) ? payload.presets : []);
+    const presets: Array<{ id: string; name: string; filters: MapFilterPresetFilters }> = [];
+    for (const item of Array.isArray(payload.presets) ? payload.presets : []) {
+      const filters = parseMapFilterPresetFilters(item?.filters);
+      if (typeof item?.id === "string" && typeof item?.name === "string" && filters) presets.push({ id: item.id, name: item.name, filters });
+    }
+    setMapFilterPresets(presets);
   }, []);
 
   useEffect(() => { void loadMapFilterPresets(); }, [loadMapFilterPresets]);
@@ -83,6 +90,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
     const preset = mapFilterPresets.find((item) => item.id === presetId);
     if (!preset) return;
     setGradeFilter(preset.filters.gradeFilter);
+    setMapLeadAreaRange(preset.filters.areaRange);
     setMapLeadIndustryFilter(preset.filters.industry);
     setMapLeadStageFilter(preset.filters.stage);
     setMapLeadTypeFilter(preset.filters.leadType);
@@ -91,7 +99,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
   }, [mapFilterPresets, setExcludeClosedStores, setGradeFilter]);
 
   const saveCurrentMapFilterPreset = useCallback(async () => {
-    const name = window.prompt("저장할 지도 필터 이름을 입력해주세요.")?.trim();
+    const name = (await prompt({ title: "지도 필터 저장", label: "필터 이름", placeholder: "예: 강남 신규 매장", required: true, confirmLabel: "저장" }))?.trim();
     if (!name) return;
     setMapFilterPresetBusy(true);
     try {
@@ -101,6 +109,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
         body: JSON.stringify({
           name,
           filters: {
+            areaRange: mapLeadAreaRange,
             excludeClosedStores,
             gradeFilter,
             industry: mapLeadIndustryFilter,
@@ -114,7 +123,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
     } finally {
       setMapFilterPresetBusy(false);
     }
-  }, [excludeClosedStores, gradeFilter, loadMapFilterPresets, mapLeadIndustryFilter, mapLeadReminderOnly, mapLeadStageFilter, mapLeadTypeFilter]);
+  }, [excludeClosedStores, gradeFilter, loadMapFilterPresets, mapLeadAreaRange, mapLeadIndustryFilter, mapLeadReminderOnly, mapLeadStageFilter, mapLeadTypeFilter, prompt]);
 
   const removeSelectedMapFilterPreset = useCallback(async () => {
     if (!selectedMapFilterPresetId) return;
@@ -135,7 +144,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
       applyMapFilterPreset, leadFiltersActive, mapFilterPop, mapFilterPopLeft, mapFilterPopRef, mapFilterPopTop, mapFilterPresetBusy, mapFilterPresetEnabled, mapFilterPresets,
       mapLeadAreaRange, mapLeadIndustryFilter, mapLeadOpenDateEnd, mapLeadOpenDateEndDraft, mapLeadOpenDateStart, mapLeadOpenDateStartDraft,
       mapLeadRegionDong, mapLeadRegionSigungu, mapLeadReminderOnly, mapLeadStageFilter, mapLeadTypeFilter,
-      removeSelectedMapFilterPreset, resetLeadFilters, saveCurrentMapFilterPreset, selectedMapFilterPresetId, selectMapLeadRegionSigungu,
+      promptDialog, removeSelectedMapFilterPreset, resetLeadFilters, saveCurrentMapFilterPreset, selectedMapFilterPresetId, selectMapLeadRegionSigungu,
       setMapFilterPop, setMapFilterPopLeft, setMapFilterPopTop, setMapLeadAreaRange, setMapLeadIndustryFilter, setMapLeadOpenDateEnd,
       setMapLeadOpenDateEndDraft, setMapLeadOpenDateStart, setMapLeadOpenDateStartDraft, setMapLeadRegionDong, setMapLeadRegionSigungu,
       setMapLeadReminderOnly, setMapLeadStageFilter, setMapLeadTypeFilter, setShowClosedLeadsOnMap, setShowDismissedLeadsOnMap, setShowRejectedLeadsOnMap,
@@ -145,7 +154,7 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
       applyMapFilterPreset, leadFiltersActive, mapFilterPop, mapFilterPopLeft, mapFilterPopTop, mapFilterPresetBusy, mapFilterPresetEnabled, mapFilterPresets,
       mapLeadAreaRange, mapLeadIndustryFilter, mapLeadOpenDateEnd, mapLeadOpenDateEndDraft, mapLeadOpenDateStart, mapLeadOpenDateStartDraft,
       mapLeadRegionDong, mapLeadRegionSigungu, mapLeadReminderOnly, mapLeadStageFilter, mapLeadTypeFilter,
-      removeSelectedMapFilterPreset, resetLeadFilters, saveCurrentMapFilterPreset, selectedMapFilterPresetId, selectMapLeadRegionSigungu,
+      promptDialog, removeSelectedMapFilterPreset, resetLeadFilters, saveCurrentMapFilterPreset, selectedMapFilterPresetId, selectMapLeadRegionSigungu,
       showClosedLeadsOnMap, showDismissedLeadsOnMap, showRejectedLeadsOnMap
     ]
   );

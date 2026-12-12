@@ -81,7 +81,9 @@ for (const width of [1440, 390]) for (const failure of ["category-and-recalculat
     }
     return route.fulfill({ json: state(number) });
   });
-  page.on("dialog", dialog => dialog.accept());
+  // 분류 연결 바꾸기 확인은 화면 안 확인 창(useConfirm) — 뜨면 [바꾸기]로 승인한다.
+  const moveDialog = page.getByRole("dialog", { name: "분류 연결 바꾸기" });
+  await page.addLocatorHandler(moveDialog, async () => { await moveDialog.getByRole("button", { name: "바꾸기", exact: true }).click(); });
   await page.goto("/revenue/pricing/margins");
   await expect(page.getByRole("region", { name: "회사 기본 마진", exact: true })).toBeVisible();
   // CX-32: 마진 그룹 직접 관리는 가격 카탈로그의 고급 탭에서 연다.

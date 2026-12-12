@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 
 export function MobileStoreAccessPassword({ enabled, stopId }: { enabled: boolean; stopId?: string }) {
   const [value, setValue] = useState<string | null>(null);
@@ -19,7 +20,7 @@ export function MobileStoreAccessPassword({ enabled, stopId }: { enabled: boolea
   }
 
   return value ? <span>{value}</span> : <span>
-    <button className="min-h-11 rounded-lg border px-3 font-bold" onClick={() => void reveal()} type="button">출입 비밀번호 보기</button>
+    <Button size="touch" variant="outline" onClick={() => void reveal()} type="button">출입 비밀번호 보기</Button>
     {message ? <span className="mt-1 block text-xs text-amber-700" role="status">{message}</span> : null}
   </span>;
 }

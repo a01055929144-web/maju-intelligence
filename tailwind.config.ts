@@ -5,6 +5,8 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // 카카오 로그인·공유 버튼 전용(카카오 규정색, DESIGN_SYSTEM 1-1 예외)
+        kakao: { DEFAULT: "#FEE500", ink: "#191919" },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

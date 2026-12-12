@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -69,15 +70,15 @@ export function IndustryBackfillPreview() {
               표준 8개 업종으로 재분류 가능한 기존 거래처와 리드를 읽기 전용으로 확인합니다.
             </p>
           </div>
-          <button
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-teal-700 px-4 text-sm font-black text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+          <Button
+            
             disabled={loading}
             onClick={loadPreview}
             type="button"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             {loading ? `후보 확인 중 · ${elapsedSeconds}초` : preview ? "다시 조회" : "후보 조회"}
-          </button>
+          </Button>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">

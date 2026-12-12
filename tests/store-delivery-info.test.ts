@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { missingDeliveryInfo } from "../domains/order/delivery-info";
 
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ context: vi.fn(), enabled: vi.fn(), getProfile: vi.fn(), updateProfile: vi.fn(), updateDelivery: vi.fn(), updateAddress: vi.fn(), getAddress: vi.fn(), verify: vi.fn(), db: vi.fn() }));
+const mocks = vi.hoisted(() => ({ context: vi.fn(), eligibility: vi.fn(), enabled: vi.fn(), getProfile: vi.fn(), updateProfile: vi.fn(), updateDelivery: vi.fn(), updateAddress: vi.fn(), getAddress: vi.fn(), verify: vi.fn(), db: vi.fn() }));
 vi.mock("@/lib/store/07-store-member-context", () => ({ getStoreMemberContext: mocks.context }));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: mocks.enabled }));
 vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.db }));
@@ -12,9 +12,10 @@ vi.mock("@/lib/store/07-store-information", () => ({ getStoreProfileInformation:
 vi.mock("../lib/store/07-store-information", () => ({ getStoreProfileInformation: mocks.getProfile, updateStoreProfileInformation: mocks.updateProfile, updateStoreProfileDeliveryInformation: mocks.updateDelivery }));
 vi.mock("@/lib/store/07-store-address-management", () => ({ updateStoreAddress: mocks.updateAddress, getStoreAddress: mocks.getAddress, verifyStoreAddressSelection: mocks.verify, searchStoreAddresses: vi.fn() }));
 vi.mock("../lib/store/07-store-address-management", () => ({ updateStoreAddress: mocks.updateAddress, getStoreAddress: mocks.getAddress, verifyStoreAddressSelection: mocks.verify, searchStoreAddresses: vi.fn() }));
-vi.mock("../lib/pricing/store-delivery-eligibility", () => ({ storeAddressVerificationEnabled: () => true, getStoreDeliveryEligibility: async () => ({ eligible: false, reason: "address_unknown" }) }));
+vi.mock("../lib/pricing/store-delivery-eligibility", () => ({ storeAddressVerificationEnabled: () => true, getStoreDeliveryEligibility: mocks.eligibility }));
 import { PUT } from "../app/api/store/delivery-info/route";
 import { readStoreOrderStatus } from "../lib/pricing/store-order-status";
+import { readCustomerDeliveryInfo } from "../lib/pricing/store-delivery-info-read";
 
 const companyId = "00000000-0000-4000-8000-000000000001", storeAccountId = "20000000-0000-4000-8000-000000000001";
 const put = (body: unknown) => new NextRequest(`https://test/api/store/delivery-info?companyId=${companyId}&storeAccountId=${storeAccountId}`,
@@ -37,6 +38,7 @@ describe("missingDeliveryInfo", () => {
 describe("PUT /api/store/delivery-info", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.eligibility.mockResolvedValue({ eligible: false, reason: "address_unknown" });
     mocks.enabled.mockReturnValue(true);
     mocks.context.mockResolvedValue({ authUserId: "40000000-0000-4000-8000-000000000001", companyId, storeAccountId, role: "owner" });
     mocks.verify.mockReturnValue("서울 중구 세종대로 110");
@@ -76,12 +78,42 @@ describe("PUT /api/store/delivery-info", () => {
 });
 
 describe("고객사 화면 order-status — 점주 배송 정보 입력 대기", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.eligibility.mockResolvedValue({ eligible: false, reason: "address_unknown" });
+  });
+
+  it("CRM 표시 주소를 배송 주소로 간주하지 않고 저장된 배송 기본·상세 주소만 사용한다", async () => {
+    mocks.enabled.mockReturnValue(false);
+    mocks.db.mockResolvedValueOnce([{ address: "서울 표시용 주소", delivery_base_address: null, delivery_address_detail: null }]).mockResolvedValueOnce([]);
+    expect((await readCustomerDeliveryInfo(companyId, "30000000-0000-4000-8000-000000000001")).missing)
+      .toEqual([{ key: "baseAddress", label: "배송 주소" }, { key: "addressDetail", label: "상세 주소" }]);
+    expect(mocks.db.mock.calls[0][0]).toContain("select=delivery_base_address,delivery_address_detail");
+
+    mocks.db.mockResolvedValueOnce([{ address: "서울 표시용 주소", delivery_base_address: "서울 중구 세종대로 110", delivery_address_detail: "2층" }]).mockResolvedValueOnce([]);
+    expect((await readCustomerDeliveryInfo(companyId, "30000000-0000-4000-8000-000000000001")).missing).toEqual([]);
+  });
+
   it("빠진 항목과 비밀번호 있음/없음만 돌려주고 값은 싣지 않는다", async () => {
     mocks.enabled.mockReturnValue(true);
     mocks.db.mockImplementation(async (path: string) => path.startsWith("normalized_customers?") ? [{ delivery_base_address: "서울 중구 1", delivery_address_detail: null }]
-      : path.startsWith("store_accounts?") ? [{ store_profile_id: "p1", store_profiles: { access_note: "후문", delivery_contact_phone: "0212345678", receive_method: "dawn", access_password_updated_at: "2026-11-26T00:00:00Z" } }] : []);
+      : path.startsWith("store_accounts?") ? [{ id: storeAccountId, store_profile_id: "p1", store_profiles: { access_note: "후문", delivery_contact_phone: "0212345678", receive_method: "dawn", access_password_updated_at: "2026-11-26T00:00:00Z" } }] : []);
     const status = await readStoreOrderStatus(companyId, "30000000-0000-4000-8000-000000000001");
-    expect(status.deliveryInfo).toEqual({ missing: [{ key: "addressDetail", label: "상세 주소" }], passwordSet: true });
+    expect(status.deliveryInfo).toEqual({ addressEditHref: `/store?companyId=${companyId}&storeAccountId=${storeAccountId}#store-address-management`, missing: [{ key: "addressDetail", label: "상세 주소" }], passwordSet: true });
     expect(JSON.stringify(status)).not.toMatch(/access_password"|accessPassword/);
+  });
+
+  it("주소·권역이 유효해도 주문 API가 요구하는 배송 정보가 비면 주문 가능으로 표시하지 않는다", async () => {
+    mocks.eligibility.mockResolvedValue({ eligible: true, reason: "eligible", weekdays: [1], territoryId: "t1" });
+    mocks.enabled.mockReturnValue(true);
+    mocks.db.mockImplementation(async (path: string) => path.startsWith("normalized_customers?")
+      ? [{ delivery_base_address: "서울 중구 세종대로 110", delivery_address_detail: "2층" }]
+      : path.startsWith("store_accounts?")
+        ? [{ id: storeAccountId, store_profile_id: "p1", store_profiles: { access_note: null, delivery_contact_phone: null, receive_method: null, access_password_updated_at: null } }]
+        : []);
+
+    const status = await readStoreOrderStatus(companyId, "30000000-0000-4000-8000-000000000001");
+    expect(status).toMatchObject({ orderable: false, reason: "delivery_info_missing", headline: "배송 정보 입력이 필요합니다" });
+    expect(status.deliveryInfo.missing.map(item => item.key)).toEqual(["receiveMethod", "accessNote", "deliveryContactPhone"]);
   });
 });

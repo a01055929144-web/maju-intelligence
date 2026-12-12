@@ -1,0 +1,377 @@
+{
+  "updatedAt": "2026-12-08",
+  "totals": {
+    "raw-button": 285,
+    "hex-color": 188,
+    "raw-table": 35
+  },
+  "files": {
+    "app/admin/companies/workspace.tsx": {
+      "raw-button": 2
+    },
+    "app/admin/login/page.tsx": {
+      "hex-color": 1
+    },
+    "app/admin/uploads/workspace.tsx": {
+      "raw-button": 2
+    },
+    "app/crm/summary/page.tsx": {
+      "hex-color": 1
+    },
+    "app/crm/timeline/page.tsx": {
+      "raw-button": 5
+    },
+    "app/customers/data/page.tsx": {
+      "raw-table": 1
+    },
+    "app/dashboard/customer-mobile-order-cards.tsx": {
+      "raw-button": 2
+    },
+    "app/dashboard/login/page.tsx": {
+      "hex-color": 4
+    },
+    "app/dashboard/page.tsx": {
+      "hex-color": 1
+    },
+    "app/dashboard/settings/leads/workspace.tsx": {
+      "raw-table": 1
+    },
+    "app/dashboard/settings/route-unit-management-panel.tsx": {
+      "raw-table": 1
+    },
+    "app/dashboard/settings/security/sensitive-access-log-panel.tsx": {
+      "raw-button": 1,
+      "raw-table": 1
+    },
+    "app/dashboard/settings/staff-management-panel.tsx": {
+      "raw-button": 3,
+      "raw-table": 1
+    },
+    "app/global-error.tsx": {
+      "hex-color": 3,
+      "raw-button": 1
+    },
+    "app/insights/page.tsx": {
+      "raw-button": 4
+    },
+    "app/map/fullscreen/page.tsx": {
+      "raw-button": 1
+    },
+    "app/mobile/field/contact-entry-panel.tsx": {
+      "raw-button": 1
+    },
+    "app/mobile/join/opengraph-image.tsx": {
+      "hex-color": 8
+    },
+    "app/mobile/join/page.tsx": {
+      "hex-color": 1
+    },
+    "app/mobile/register/page.tsx": {
+      "hex-color": 1
+    },
+    "app/not-found.tsx": {
+      "hex-color": 1
+    },
+    "app/opengraph-image.tsx": {
+      "hex-color": 4
+    },
+    "app/page.tsx": {
+      "raw-button": 6,
+      "raw-table": 3
+    },
+    "app/quote/[token]/page.tsx": {
+      "raw-table": 1
+    },
+    "app/signup/page.tsx": {
+      "hex-color": 1
+    },
+    "app/workspaces/page.tsx": {
+      "hex-color": 1
+    },
+    "components/admin-billing-workspace.tsx": {
+      "raw-button": 1,
+      "raw-table": 1
+    },
+    "components/app-sidebar.tsx": {
+      "hex-color": 2,
+      "raw-button": 3
+    },
+    "components/base-price-import-mapping-preview.tsx": {
+      "raw-table": 1
+    },
+    "components/business-document-workspace.tsx": {
+      "raw-button": 12,
+      "raw-table": 1
+    },
+    "components/category-health-card.tsx": {
+      "raw-button": 1
+    },
+    "components/common-data-table.tsx": {
+      "hex-color": 6
+    },
+    "components/customer-app-shell.tsx": {
+      "raw-button": 3
+    },
+    "components/customer-attachment-upload-panel.tsx": {
+      "raw-button": 1
+    },
+    "components/customer-items-import-drawer.tsx": {
+      "raw-button": 1
+    },
+    "components/delivery-history-view.tsx": {
+      "hex-color": 2,
+      "raw-button": 4
+    },
+    "components/excel-mapping-preview.tsx": {
+      "raw-button": 5,
+      "raw-table": 2
+    },
+    "components/import-row-editor.tsx": {
+      "raw-button": 2,
+      "raw-table": 1
+    },
+    "components/industry-basket-settings.tsx": {
+      "raw-button": 1
+    },
+    "components/insight-trend-chart.tsx": {
+      "hex-color": 7
+    },
+    "components/inventory-workspace.tsx": {
+      "raw-button": 1
+    },
+    "components/kakao-address-map.tsx": {
+      "hex-color": 72,
+      "raw-button": 11
+    },
+    "components/lead-contact-channels-panel.tsx": {
+      "raw-button": 1
+    },
+    "components/lead-dm-template-settings.tsx": {
+      "raw-button": 1
+    },
+    "components/lead-favorite-button.tsx": {
+      "raw-button": 2
+    },
+    "components/lead-stage-select.tsx": {
+      "raw-button": 1
+    },
+    "components/loading-position-gallery.tsx": {
+      "raw-button": 2
+    },
+    "components/logout-all-link.tsx": {
+      "raw-button": 1
+    },
+    "components/map-corner-controls.tsx": {
+      "raw-button": 3
+    },
+    "components/map-lead-channel-icons.tsx": {
+      "raw-button": 1
+    },
+    "components/map-store-detail-drawer.tsx": {
+      "raw-button": 2
+    },
+    "components/map/address-picker.tsx": {
+      "raw-button": 1
+    },
+    "components/map/customer-directory-view.tsx": {
+      "hex-color": 1,
+      "raw-button": 1,
+      "raw-table": 1
+    },
+    "components/map/map-filter-popover.tsx": {
+      "raw-button": 6
+    },
+    "components/map/map-filters-bar.tsx": {
+      "raw-button": 5
+    },
+    "components/map/map-layer-controls.tsx": {
+      "raw-button": 5
+    },
+    "components/map/map-list-row.tsx": {
+      "raw-button": 2
+    },
+    "components/map/map-place-detail.tsx": {
+      "raw-button": 14
+    },
+    "components/map/map-search-results-panel.tsx": {
+      "raw-button": 2
+    },
+    "components/map/map-side-panel.tsx": {
+      "raw-button": 6
+    },
+    "components/map/quick-register-drawer.tsx": {
+      "raw-button": 2
+    },
+    "components/map/quote-drawer.tsx": {
+      "hex-color": 8,
+      "raw-button": 1,
+      "raw-table": 3
+    },
+    "components/map/vehicle-helpers.tsx": {
+      "hex-color": 10
+    },
+    "components/map/vehicle-layer.tsx": {
+      "hex-color": 5,
+      "raw-button": 14
+    },
+    "components/message-template-manager.tsx": {
+      "hex-color": 5,
+      "raw-button": 3
+    },
+    "components/mobile-accordion-step.tsx": {
+      "raw-button": 1
+    },
+    "components/mobile-delivery-proof-panel.tsx": {
+      "hex-color": 5,
+      "raw-button": 2
+    },
+    "components/mobile-driver-route-workspace.tsx": {
+      "raw-button": 1
+    },
+    "components/mobile-driver-sales-stops.tsx": {
+      "raw-button": 1
+    },
+    "components/mobile-quote-builder.tsx": {
+      "raw-button": 1
+    },
+    "components/mobile-route-bulk-complete.tsx": {
+      "raw-button": 1
+    },
+    "components/mobile-sales-workspace.tsx": {
+      "hex-color": 2
+    },
+    "components/order-fulfillment-workspace.tsx": {
+      "hex-color": 1,
+      "raw-table": 1
+    },
+    "components/order-inbox-workspace.tsx": {
+      "raw-button": 2,
+      "raw-table": 1
+    },
+    "components/order-live-alert-settings.tsx": {
+      "raw-button": 1
+    },
+    "components/order-push-settings.tsx": {
+      "hex-color": 3
+    },
+    "components/orders/order-list-detail.tsx": {
+      "raw-button": 1
+    },
+    "components/partners/partner-directory.tsx": {
+      "raw-button": 2
+    },
+    "components/permit-leads-view.tsx": {
+      "hex-color": 1,
+      "raw-button": 22,
+      "raw-table": 1
+    },
+    "components/place-link-badges.tsx": {
+      "hex-color": 6
+    },
+    "components/price-sheets-workspace.tsx": {
+      "raw-button": 2
+    },
+    "components/pricing-doc-paper.tsx": {
+      "hex-color": 3,
+      "raw-button": 2,
+      "raw-table": 2
+    },
+    "components/pricing-documents-workspace.tsx": {
+      "raw-button": 21,
+      "raw-table": 1
+    },
+    "components/pricing-info-panel.tsx": {
+      "hex-color": 3,
+      "raw-button": 5
+    },
+    "components/pricing-lead-document-share.tsx": {
+      "raw-button": 5
+    },
+    "components/pricing-margin-groups.tsx": {
+      "raw-button": 1
+    },
+    "components/pricing-margin-templates.tsx": {
+      "raw-button": 2
+    },
+    "components/pricing-product-picker.tsx": {
+      "raw-table": 1
+    },
+    "components/pricing-promotion-basket.tsx": {
+      "raw-button": 1,
+      "raw-table": 1
+    },
+    "components/pricing-promotions-workspace.tsx": {
+      "raw-button": 2
+    },
+    "components/pricing-sales-price-table.tsx": {
+      "raw-button": 2
+    },
+    "components/pricing-start-gallery.tsx": {
+      "hex-color": 3,
+      "raw-button": 3
+    },
+    "components/pricing-store-prices.tsx": {
+      "raw-button": 1
+    },
+    "components/product-catalog-admin.tsx": {
+      "raw-button": 5
+    },
+    "components/product-catalog-workspace.tsx": {
+      "raw-button": 1,
+      "raw-table": 2
+    },
+    "components/product-category-manager.tsx": {
+      "raw-button": 3,
+      "raw-table": 1
+    },
+    "components/product-category-picker.tsx": {
+      "raw-button": 1
+    },
+    "components/product-supplier-workspace.tsx": {
+      "raw-button": 1
+    },
+    "components/purchase-cost-workspace.tsx": {
+      "raw-button": 14,
+      "raw-table": 1
+    },
+    "components/purchase-history-panel.tsx": {
+      "raw-table": 1
+    },
+    "components/purchase-sheet-mapper.tsx": {
+      "raw-table": 1
+    },
+    "components/region-picker.tsx": {
+      "raw-button": 1
+    },
+    "components/sales-area-selector.tsx": {
+      "raw-button": 3
+    },
+    "components/sales-route-map-workspace.tsx": {
+      "hex-color": 13,
+      "raw-button": 19
+    },
+    "components/store-order-history.tsx": {
+      "raw-table": 1
+    },
+    "components/storefront-workspace.tsx": {
+      "raw-button": 1,
+      "raw-table": 1
+    },
+    "components/storefront/first-order/cart-sheet.tsx": {
+      "raw-button": 1
+    },
+    "components/storefront/store-fixed-board-order-list.tsx": {
+      "raw-button": 1
+    },
+    "components/storefront/store-order-grid-card.tsx": {
+      "raw-button": 1
+    },
+    "components/today-course-view.tsx": {
+      "hex-color": 2,
+      "raw-button": 1
+    },
+    "components/ui/progress.tsx": {
+      "hex-color": 1
+    }
+  }
+}

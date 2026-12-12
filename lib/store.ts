@@ -95,6 +95,7 @@ import {
   type LeadContactFilterChannel
 } from "../domains/lead/contact-channels";
 import { displayLeadNextAction } from "../domains/lead/next-action";
+import { permitMapFilterParam } from "./store/05-permit-map-filters";
 export { classifyPermitLeadIndustry } from "../domains/lead/industry-classification";
 import {
   extractLeadAdministrativeArea,
@@ -257,6 +258,7 @@ export type CompanySettings = {
   workspaceType?: "personal" | "company";
   defaultQuoteMarginPercent?: number;
   defaultQuoteValidDays?: number;
+  fieldGeofenceRadiusM?: 300 | 500 | 1000;
 };
 export type CompanySettingsInput = {
   businessType?: string;
@@ -274,6 +276,7 @@ export type CompanySettingsInput = {
   telegramChatId?: string;
   defaultQuoteMarginPercent?: number;
   defaultQuoteValidDays?: number;
+  fieldGeofenceRadiusM?: 300 | 500 | 1000;
   section?: "company" | "messaging" | "quotes" | "telegram";
 };
 export type CustomerMasterItem = {
@@ -8316,6 +8319,8 @@ export type PermitLeadFilters = {
   hasPhone?: boolean;
   contactChannel?: LeadContactFilterChannel;
   industry?: string;
+  mapStatus?: import("./store/05-permit-map-filters").PermitMapStatus;
+  mapIndustries?: string[];
   limit?: number;
   offset?: number;
   /** 전체 건수(count=exact) 조회를 건너뛴다. 건수를 안 쓰는 호출(액션 큐)용. */
@@ -8403,6 +8408,8 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   if (filters.leadId) params.push(`id=eq.${encodeURIComponent(filters.leadId)}`);
   if (filters.period && filters.period !== "all") params.push(`lead_period=eq.${encodeURIComponent(filters.period)}`);
   if (filters.industry) params.push(`industry_primary=eq.${encodeURIComponent(filters.industry)}`);
+  const mapFilter = permitMapFilterParam(filters.mapStatus, filters.mapIndustries, filters.includeExistingCustomers, filters.includeTemporaryOperations);
+  if (mapFilter) params.push(mapFilter);
   if (filters.action) params.push(`next_action=eq.${encodeURIComponent(filters.action)}`);
   if (filters.status) params.push(`status=eq.${encodeURIComponent(filters.status)}`);
   if (filters.grade) params.push(`grade=eq.${encodeURIComponent(filters.grade)}`);
@@ -8413,9 +8420,11 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
     if (filters.storeAreaFilter.minSqm !== undefined) params.push(`store_area_sqm=gte.${filters.storeAreaFilter.minSqm}`);
     if (filters.storeAreaFilter.maxSqm !== undefined) params.push(`store_area_sqm=lte.${filters.storeAreaFilter.maxSqm}`);
   }
-  if (filters.excludeExcluded) params.push(`status=neq.제외`);
-  if (!filters.includeExistingCustomers && filters.status !== "기존 거래처") params.push(`status=neq.${encodeURIComponent("기존 거래처")}`);
-  if (!filters.includeTemporaryOperations && filters.status !== "임시 영업") params.push(`status=neq.${encodeURIComponent("임시 영업")}`);
+  if (!filters.mapStatus) {
+    if (filters.excludeExcluded) params.push(`status=neq.제외`);
+    if (!filters.includeExistingCustomers && filters.status !== "기존 거래처") params.push(`status=neq.${encodeURIComponent("기존 거래처")}`);
+    if (!filters.includeTemporaryOperations && filters.status !== "임시 영업") params.push(`status=neq.${encodeURIComponent("임시 영업")}`);
+  }
   // 영업 지역은 매장(음식점) 영업용이다 — 유통사 리드는 행정구역이 없으니 지역 필터로 숨기지 않는다.
   if (!filters.includeOutsideSalesArea && filters.targetType !== "distributor") {
     const salesAreas = await getCompanySalesAdministrativeAreas(companyId);
@@ -8431,7 +8440,7 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   const offset = Math.max(0, filters.offset || 0);
 
   const rows = await supabaseRequest<PermitLeadRow[]>(
-    `business_permit_leads?select=*&${params.join("&")}&order=score_total.desc,permit_date.desc.nullslast&limit=${limit}&offset=${offset}`
+    `business_permit_leads?select=*&${params.join("&")}&order=score_total.desc,permit_date.desc.nullslast${mapFilter ? ",id.asc" : ""}&limit=${limit}&offset=${offset}`
   ).catch(() => []);
 
   let leads = await attachLatestLeadEnrichmentMetadata(companyId, rows.map(toPermitLeadItem));
@@ -8674,14 +8683,6 @@ export async function getAppUserMobilePhone(userId: string): Promise<string> {
   const rows = await supabaseRequest<Array<{ phone: string | null }>>(`app_users?select=phone&id=eq.${encodeURIComponent(userId)}&limit=1`).catch(() => []);
   const digits = (rows[0]?.phone || "").replace(/\D/g, "").replace(/^82/, "0");
   return /^01[016789]\d{7,8}$/.test(digits) ? digits.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") : "";
-}
-
-export async function getAppUserLoginMethods(userId: string): Promise<{ kakao: boolean; loginId: string; password: boolean }> {
-  if (!isProductionStoreConfigured() || !userId) return { kakao: false, loginId: "", password: false };
-  const rows = await supabaseRequest<Array<{ kakao_user_id: string | null; login_id: string | null; password_hash: string | null }>>(
-    `app_users?select=kakao_user_id,login_id,password_hash&id=eq.${encodeURIComponent(userId)}&limit=1`
-  ).catch(() => []);
-  return { kakao: Boolean(rows[0]?.kakao_user_id), loginId: rows[0]?.login_id || "", password: Boolean(rows[0]?.password_hash) };
 }
 
 /** 잘못 남긴 컨택 기록을 '취소됨'으로 표시하고(삭제하지 않음) 리드의 최근 연락 요약을 다시 계산합니다. */
@@ -11627,18 +11628,24 @@ export async function getCompanySettings(companyId?: string, fallbackName = "마
     workspace_type?: string | null;
     default_quote_margin_percent?: number | null;
     default_quote_valid_days?: number | null;
+    field_geofence_radius_m?: number | null;
   };
   let rows: CompanyRow[];
 
   try {
     rows = await supabaseRequest<Array<CompanyRow>>(
-      `companies?select=id,name,business_registration_number,business_type,delivery_complete_message,delivery_issue_message,delivery_partial_message,notification_phone,notification_sender_name,owner_name,origin_address,origin_lat,origin_lng,sms_sender_phone,status,telegram_chat_id,workspace_type,default_quote_margin_percent,default_quote_valid_days,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
+      `companies?select=id,name,business_registration_number,business_type,delivery_complete_message,delivery_issue_message,delivery_partial_message,notification_phone,notification_sender_name,owner_name,origin_address,origin_lat,origin_lng,sms_sender_phone,status,telegram_chat_id,workspace_type,default_quote_margin_percent,default_quote_valid_days,field_geofence_radius_m,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
     );
   } catch (error) {
     if (!isMissingTelegramChatIdColumnError(error) && !isMissingColumnError(error)) throw error;
-    rows = await supabaseRequest<Array<CompanyRow>>(
-      `companies?select=id,name,business_type,owner_name,origin_address,status,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
-    ).catch(() => []);
+    const message = error instanceof Error ? error.message : String(error);
+    rows = /field_geofence_radius_m/i.test(message)
+      ? await supabaseRequest<Array<CompanyRow>>(
+          `companies?select=id,name,business_registration_number,business_type,delivery_complete_message,delivery_issue_message,delivery_partial_message,notification_phone,notification_sender_name,owner_name,origin_address,origin_lat,origin_lng,sms_sender_phone,status,telegram_chat_id,workspace_type,default_quote_margin_percent,default_quote_valid_days,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
+        ).catch(() => [])
+      : await supabaseRequest<Array<CompanyRow>>(
+          `companies?select=id,name,business_type,owner_name,origin_address,status,updated_at&id=eq.${encodeURIComponent(id)}&limit=1`
+        ).catch(() => []);
   }
 
   const row = rows[0];
@@ -11670,7 +11677,8 @@ export async function getCompanySettings(companyId?: string, fallbackName = "마
     updatedAt: new Date(row.updated_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
     workspaceType: row.workspace_type === "personal" ? "personal" : "company",
     defaultQuoteMarginPercent: row.default_quote_margin_percent == null ? 12 : Number(row.default_quote_margin_percent),
-    defaultQuoteValidDays: row.default_quote_valid_days == null ? 14 : Number(row.default_quote_valid_days)
+    defaultQuoteValidDays: row.default_quote_valid_days == null ? 14 : Number(row.default_quote_valid_days),
+    fieldGeofenceRadiusM: [300, 500, 1000].includes(Number(row.field_geofence_radius_m)) ? Number(row.field_geofence_radius_m) as 300 | 500 | 1000 : undefined
   };
 }
 
@@ -11705,7 +11713,8 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
           owner_name: input.ownerName?.trim() || null,
           origin_address: input.originAddress?.trim() || null,
           origin_lat: typeof input.originLat === "number" && Number.isFinite(input.originLat) ? input.originLat : null,
-          origin_lng: typeof input.originLng === "number" && Number.isFinite(input.originLng) ? input.originLng : null
+          origin_lng: typeof input.originLng === "number" && Number.isFinite(input.originLng) ? input.originLng : null,
+          ...(input.fieldGeofenceRadiusM === undefined ? {} : { field_geofence_radius_m: input.fieldGeofenceRadiusM })
         };
 
   if (!payload.name) throw new Error("회사명은 필수입니다.");
@@ -11730,6 +11739,7 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
         telegramChatId: (payload.telegram_chat_id as string) || undefined,
         defaultQuoteMarginPercent: typeof payload.default_quote_margin_percent === "number" ? payload.default_quote_margin_percent : 12,
         defaultQuoteValidDays: typeof payload.default_quote_valid_days === "number" ? payload.default_quote_valid_days : 14,
+        fieldGeofenceRadiusM: typeof payload.field_geofence_radius_m === "number" ? payload.field_geofence_radius_m as 300 | 500 | 1000 : undefined,
         status: "active",
         updatedAt: "서버 저장 미확인"
       }
@@ -11753,6 +11763,7 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
     telegram_chat_id?: string | null;
     default_quote_margin_percent?: number | null;
     default_quote_valid_days?: number | null;
+    field_geofence_radius_m?: number | null;
     status: string;
     updated_at: string;
   };
@@ -11790,6 +11801,9 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
       throw new Error(
         "견적 기본 설정을 저장할 수 없습니다. supabase/migrations/20261009012401_sales_quote_operations.sql을 먼저 실행하세요."
       );
+    }
+    if (payload.field_geofence_radius_m != null) {
+      throw new Error("위치 확인 반경 설정을 준비 중입니다. SQL 적용 뒤 다시 시도해주세요.");
     }
     const {
       notification_phone: _notificationPhone,
@@ -11830,6 +11844,7 @@ export async function updateCompanySettings(companyId: string, input: CompanySet
       telegramChatId: row.telegram_chat_id || undefined,
       defaultQuoteMarginPercent: row.default_quote_margin_percent == null ? 12 : Number(row.default_quote_margin_percent),
       defaultQuoteValidDays: row.default_quote_valid_days == null ? 14 : Number(row.default_quote_valid_days),
+      fieldGeofenceRadiusM: [300, 500, 1000].includes(Number(row.field_geofence_radius_m)) ? Number(row.field_geofence_radius_m) as 300 | 500 | 1000 : undefined,
       status: row.status,
       updatedAt: new Date(row.updated_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })
     }

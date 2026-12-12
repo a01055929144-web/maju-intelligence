@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import { areHoldModulesEnabled, CORE_LEADS_HREF, isHoldModulePath } from "@/lib/feature-modules";
 
 const ADMIN_COOKIE_NAME = "maju_admin_session";
@@ -15,6 +16,12 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(target);
   }
 
+  // The exact read-only view performs signed session and company checks on the server.
+  if ((request.method === "GET" || request.method === "HEAD")
+    && pathname === "/operations/documents" && request.nextUrl.search === "?erpHistory=1") {
+    return NextResponse.next();
+  }
+
   if (isHoldModulePath(pathname)) {
     const companyId = hasCustomerSession
       ? readUnsignedSessionCompanyId(request.cookies.get(CUSTOMER_COOKIE_NAME)?.value)
@@ -24,7 +31,8 @@ export function middleware(request: NextRequest) {
 
   if (pathname === "/" || pathname.startsWith("/crm/")) {
     if (!hasAdminSession && !hasCustomerSession) {
-      return NextResponse.redirect(new URL("/dashboard/login", request.url));
+      // R32 FO-6: LANDING_V1(전역 스위치)이 켜졌을 때만 처음 오는 사람에게 소개 화면을 먼저 보여 준다.
+      return NextResponse.redirect(new URL(pathname === "/" && isFeatureEnabled("LANDING_V1") ? "/welcome" : "/dashboard/login", request.url));
     }
 
     if (hasAdminSession && !hasCustomerSession && !searchParams.get("companyId")) {

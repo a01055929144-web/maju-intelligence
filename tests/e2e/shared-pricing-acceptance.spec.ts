@@ -1,4 +1,28 @@
 import { expect, test } from "@playwright/test";
+
+test("legacy public quote uses mobile cards and keeps the desktop table", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/quote/40000000-0000-4000-8000-000000000001");
+
+  const cards = page.getByRole("list", { name: "견적 품목" });
+  await expect(cards).toBeVisible();
+  await expect(cards.getByRole("listitem")).toHaveCount(2);
+  await expect(cards).toContainText("아주 긴 상품명이 여러 줄에서도 잘리지 않고 읽혀야 하는 합성 테스트 상품");
+  await expect(cards).toContainText("대용량 1kg × 12입 / BOX");
+  await expect(cards).toContainText("3 × 12,500원");
+  await expect(cards).toContainText("37,500원");
+  await expect(page.getByText("부가세").locator("..")).toContainText("3,409원");
+  await expect(page.getByText("총액").locator("..")).toContainText("53,500원");
+  const table = page.locator("table");
+  await expect(table).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(cards).toBeHidden();
+  await expect(table).toBeVisible();
+  await expect(table.getByRole("columnheader")).toHaveCount(5);
+  await expect(table).toContainText("면세 신선 상품");
+});
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { publicDocumentOutput } from "../../domains/pricing/document-share";
 import { lineFromCatalog, type DocumentContent } from "../../domains/pricing/document";
@@ -17,9 +41,13 @@ for (const width of [1440, 390]) for (const shopping of [false, true]) test(`CX-
     inquiry: available ? { status: "available", phone: "01000000000", label: "합성 문의" } : { status: "not_configured" },
     orderEntry: { available: false, ...(shopping ? { shopping: true, cartScope: "cx93", itemKeys: [null] } : {}) },
   } }));
+  const publicLinkStarted = performance.now();
   await page.goto("/pricing-document#cx93");
   await expect(page.getByRole("region", { name: "기간 지난 단가표" })).toContainText("기간이 지나 이 단가표로는 주문할 수 없습니다");
   await expect(page.getByText("합성 만료 품목", { exact: true }).filter({ visible: true })).toBeVisible();
+  const metrics = { scope: "synthetic-ui-mocked-api", scenario: "expired-public-document", width, shopping, publicLinkMs: Math.round(performance.now() - publicLinkStarted) };
+  console.log("FIRST_ORDER_METRICS " + JSON.stringify(metrics));
+  await info.attach("first-order-metrics.json", { body: JSON.stringify(metrics), contentType: "application/json" });
   await expect(page.locator(".opacity-50").first()).toBeVisible();
   await expect(page.getByText("98,765원", { exact: true })).toHaveCount(0);
   const inquiry = page.getByRole("region", { name: "발행 회사 문의" });
@@ -201,8 +229,13 @@ for (const width of [1440, 390]) test(`CX-70 switches public document views at $
       lines: [{ displayName: "합성 새우", spec: "1kg", unit: "봉", brand: "", price: expired ? null : 29700, badge: "" }],
     },
     orderEntry: { available: !expired, member, ...(enabled ? { shopping: true, cartScope: "cx70-fixture", itemKeys: [expired ? null : itemKey] } : {}) },
+    orderFooter: { status: "available", items: [{ key: "delivery_weekdays", label: "배송 요일", value: "화·목 배송" }] },
   } }));
   await page.goto("/pricing-document#cx70");
+  const firstOrder = page.getByRole("region", { name: "받은 단가표 주문 요약" });
+  await expect(firstOrder).toContainText("합성 새우 29,700원");
+  await expect(firstOrder).toContainText("화·목 배송");
+  await expect(firstOrder.getByRole("button")).toHaveCount(0);
   const tabs = page.getByRole("navigation", { name: "공개 문서 보기" });
   await expect(tabs.getByRole("button", { name: "단가표 품목 1", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("29,700원", { exact: true }).filter({ visible: true })).toBeVisible();

@@ -1,5 +1,6 @@
 "use client";
 
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "./ui/button";
@@ -67,7 +68,7 @@ export function StoreProfileForm() {
         <Button className="min-h-[44px] shrink-0" onClick={() => void searchAddress()} type="button" variant="outline">검색</Button>
       </div>
       {results.length ? <ul aria-label="주소 검색 결과" className="max-h-56 divide-y overflow-auto rounded-lg border">
-        {results.map((item) => <li key={item.address}><button className="min-h-[44px] w-full px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => { setBaseAddress(item.address); setResults([]); }} type="button">{item.address}{item.buildingName ? ` · ${item.buildingName}` : ""}</button></li>)}
+        {results.map((item) => <li key={item.address}><ListRowButton onClick={() => { setBaseAddress(item.address); setResults([]); }} type="button">{item.address}{item.buildingName ? ` · ${item.buildingName}` : ""}</ListRowButton></li>)}
       </ul> : null}
       {baseAddress ? <p className="text-sm">선택한 주소: <strong>{baseAddress}</strong></p> : <p className="text-xs text-slate-500">검색한 뒤 주소를 눌러 선택해 주세요.</p>}
       <input aria-label="상세 주소" className={`${field} font-normal`} maxLength={200} onChange={(e) => setAddressDetail(e.target.value)} placeholder="상세 주소(층·호수 등)" value={addressDetail} />

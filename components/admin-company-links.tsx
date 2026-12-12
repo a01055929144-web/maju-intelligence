@@ -17,10 +17,10 @@ export function AdminCompanyLinks() {
     } catch (e) { setError(e instanceof Error ? e.message : "고객사 링크를 불러오지 못했습니다."); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  if (error) return <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-800">{error}</p>;
+  if (error) return <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-800">{error}</p>;
   if (!rows) return <p className="text-sm font-semibold text-slate-500">불러오는 중…</p>;
-  if (!rows.length) return <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-sm font-semibold text-slate-600">링크 정리 기능이 켜진 고객사가 없습니다.</p>;
-  return <div className="space-y-4">{rows.map(row => <section className="rounded-xl border border-slate-200 bg-white p-4" key={row.companyId}>
+  if (!rows.length) return <p className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm font-semibold text-slate-600">링크 정리 기능이 켜진 고객사가 없습니다.</p>;
+  return <div className="space-y-4">{rows.map(row => <section className="rounded-lg border border-slate-200 bg-white p-4" key={row.companyId}>
     <h2 className="mb-2 break-words text-base font-black text-slate-950">{row.companyName}</h2>
     {row.links && row.documents ? <CompanyLinksTable companyId={row.companyId} compact overview={{ defaultDocumentId: row.defaultDocumentId ?? null, defaultPinned: Boolean(row.defaultPinned), documents: row.documents, links: row.links }} onChanged={() => void load()} />
       : <p className="text-sm font-semibold text-rose-700">이 고객사의 링크를 불러오지 못했습니다.</p>}

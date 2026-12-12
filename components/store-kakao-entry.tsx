@@ -1,5 +1,6 @@
 "use client";
 
+import { ListRowButton } from "@/components/ui/list-row-button";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
@@ -11,12 +12,22 @@ function loginError(code: string) {
   if (code === "store_login_unavailable") return "매장 로그인은 아직 준비 중입니다. 담당자에게 이용 가능 여부를 확인해 주세요.";
   if (code === "store_membership_required") return "이 매장에 접근할 권한이 없습니다. 점주에게 전용 주소와 구성원 등록을 확인해 주세요.";
   if (code === "store_activation_required") return "점주 개통 링크가 없거나 만료되었습니다. 받은 개통 링크를 다시 열거나 담당자에게 새 링크를 요청해 주세요.";
+  if (code === "store_activation_phone_mismatch") return "카카오 계정의 휴대폰이 등록된 점주 번호와 다릅니다. 고객사 담당자에게 번호를 확인해 주세요.";
+  if (code === "store_invitation_phone_mismatch") return "카카오 계정의 휴대폰이 등록된 직원 번호와 다릅니다. 고객사 담당자에게 번호를 확인해 주세요.";
   if (code === "business_status_verification_required") return "사업자 상태를 확인하지 못했습니다. 담당자에게 확인 후 다시 시도해 주세요.";
   return "카카오 로그인을 완료하지 못했습니다. 받은 매장 전용 주소에서 다시 시도해 주세요.";
 }
 
-export function StoreKakaoLoginPanel({ access, newWindow = false }: { access: StoreKakaoLogin; newWindow?: boolean }) {
+export function StoreKakaoLoginPanel({ access, compact = false, newWindow = false }: { access: StoreKakaoLogin; compact?: boolean; newWindow?: boolean }) {
   const scoped = Boolean(access.companyId && access.storeAccountId);
+  if (compact) return <Card className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 p-3">
+    <div className="min-w-0 flex-1"><CardTitle>주문하려면 매장 로그인</CardTitle>
+      <p className="text-sm text-slate-600" role={access.errorCode ? "alert" : "status"}>{access.errorCode ? loginError(access.errorCode) : access.message || (!access.enabled ? "매장 로그인 준비 후 이용해 주세요." : !scoped ? "회사·매장이 지정된 전용 주소가 필요합니다." : newWindow ? "새 탭 로그인 후 이 화면에서 상태를 다시 확인해 주세요." : "카카오로 로그인해 주세요.")}</p></div>
+    {access.enabled && scoped ? <form action="/api/auth/kakao/start" method="get" target={newWindow ? "_blank" : undefined} rel={newWindow ? "noopener noreferrer" : undefined}>
+      <input type="hidden" name="store" value="1" /><input type="hidden" name="companyId" value={access.companyId} /><input type="hidden" name="storeAccountId" value={access.storeAccountId} />
+      <Button size="lg" type="submit" variant="kakao">카카오톡으로 로그인하기</Button>
+    </form> : <Button disabled size="lg" variant="kakao">카카오톡으로 로그인하기</Button>}
+  </Card>;
   return <Card>
     <CardHeader><CardTitle>매장 카카오 로그인</CardTitle></CardHeader>
     <CardContent className="space-y-3">
@@ -29,8 +40,8 @@ export function StoreKakaoLoginPanel({ access, newWindow = false }: { access: St
         <input type="hidden" name="store" value="1" />
         <input type="hidden" name="companyId" value={access.companyId} />
         <input type="hidden" name="storeAccountId" value={access.storeAccountId} />
-        <Button className="min-h-[44px]" type="submit">카카오로 매장 로그인</Button>
-      </form> : <Button className="min-h-[44px]" disabled>카카오로 매장 로그인</Button>}
+        <Button size="lg" type="submit" variant="kakao">카카오톡으로 로그인하기</Button>
+      </form> : <Button disabled size="lg" variant="kakao">카카오톡으로 로그인하기</Button>}
     </CardContent>
   </Card>;
 }
@@ -161,7 +172,7 @@ export function StoreOwnerActivationPanel({ enabled, preopeningEnabled = false, 
           <div className="mt-1 flex gap-2"><SearchInput className="min-w-0 flex-1 max-sm:!h-11" inputProps={{ id: "store-address-search", onKeyDown: event => { if (event.key === "Enter") { event.preventDefault(); void searchAddress(); } } }} value={profile.address} onChange={value => { setProfile(current => ({ ...current, address: value })); setAddressSelected(false); setAddressResults([]); setAddressSearchMessage(""); }} placeholder="도로명 또는 지번 검색" />
             <Button className="min-h-[44px]" disabled={addressSearching} onClick={() => void searchAddress()} type="button">{addressSearching ? "검색 중" : "주소 검색"}</Button></div>
           {addressSearchMessage ? <p role="status">{addressSearchMessage}</p> : null}
-          {addressResults.length ? <div className="max-h-48 overflow-y-auto rounded-md border">{addressResults.map((result, index) => <button className="block min-h-[44px] w-full border-b px-3 text-left" key={`${result.address}-${index}`} onClick={() => { setProfile(current => ({ ...current, address: result.address })); setAddressSelected(true); setAddressResults([]); setAddressSearchMessage("카카오 주소를 선택했습니다."); }} type="button">{result.address}{result.postalCode ? ` (${result.postalCode})` : ""}</button>)}</div> : null}
+          {addressResults.length ? <div className="max-h-48 overflow-y-auto rounded-md border">{addressResults.map((result, index) => <ListRowButton className="block rounded-none border-b" key={`${result.address}-${index}`} onClick={() => { setProfile(current => ({ ...current, address: result.address })); setAddressSelected(true); setAddressResults([]); setAddressSearchMessage("카카오 주소를 선택했습니다."); }} type="button">{result.address}{result.postalCode ? ` (${result.postalCode})` : ""}</ListRowButton>)}</div> : null}
         </div>
         <label className="block text-sm">상세주소 (선택)<input className="mt-1 min-h-[44px] w-full rounded-md border px-3" maxLength={100} value={profile.addressDetail} onChange={event => setProfile(current => ({ ...current, addressDetail: event.target.value }))} placeholder="건물명·층·호수" /></label>
         {!addressSelected ? <p className="text-sm">검색 결과에서 매장 주소를 선택해 주세요.</p> : null}</fieldset>}

@@ -3,6 +3,7 @@ import { AlertTriangle, Building2, CheckCircle2, UserRound } from "lucide-react"
 import { OAuthLoginButtons } from "@/components/oauth-login-buttons";
 import { InvitePhoneGate } from "@/components/invite-phone-gate";
 import { getStaffInvitationPreview } from "@/lib/store";
+import { MajuLogoMark } from "@/components/brand/maju-logo";
 
 /** 11/3: 카카오톡·문자로 보낸 초대 링크 미리보기에 회사 이름이 보이게 합니다. */
 export async function generateMetadata({ searchParams }: { searchParams?: Promise<{ invite?: string }> }): Promise<Metadata> {
@@ -31,9 +32,9 @@ export default async function MobileStaffJoinPage({ searchParams }: { searchPara
 
   return (
     <main className="grid min-h-screen place-items-center bg-[#111827] px-4 py-6 text-slate-950">
-      <section className="w-full max-w-[420px] rounded-[24px] border border-white/10 bg-white p-5 shadow-[0_24px_80px_rgba(0,0,0,0.28)]">
+      <section className="w-full max-w-[420px] rounded-lg border border-white/10 bg-white p-5 shadow-[0_24px_80px_rgba(0,0,0,0.28)]">
         <header className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-teal-600 text-sm font-semibold text-white">M</span>
+          <MajuLogoMark size="md" />
           <div>
             <p className="text-xs font-medium text-slate-500">MAJU 현장 운영</p>
             <h1 className="text-xl font-bold tracking-[-0.025em]">{joinMode === "company" ? "회사 초대 확인" : "직원 로그인"}</h1>
@@ -43,7 +44,7 @@ export default async function MobileStaffJoinPage({ searchParams }: { searchPara
         <div className="mt-5 space-y-3">
 
           {errorMessage ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-3" role="alert">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 p-3" role="alert">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
                 <div>
@@ -54,7 +55,7 @@ export default async function MobileStaffJoinPage({ searchParams }: { searchPara
           ) : null}
 
           {inviteCode ? (
-            <section className="rounded-xl border border-lime-200 bg-lime-50 p-4">
+            <section className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
               {invitePreview ? (
                 <div>
                   <p className="text-lg font-bold text-slate-950">{invitePreview.companyName}</p>
@@ -86,7 +87,7 @@ export default async function MobileStaffJoinPage({ searchParams }: { searchPara
           ) : null}
 
           {inviteCode && invitePreview && canContinue ? (
-            <section aria-label="가입 후 연결 결과" className="rounded-xl border border-teal-100 bg-teal-50/60 px-4 py-3">
+            <section aria-label="가입 후 연결 결과" className="rounded-lg border border-teal-100 bg-teal-50/60 px-4 py-3">
               <p className="text-xs font-black text-teal-950">인증 후 바로 연결</p>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-bold text-teal-800">
                 <span className="inline-flex items-center gap-1.5"><Building2 className="h-3.5 w-3.5" />{invitePreview.companyName}</span>

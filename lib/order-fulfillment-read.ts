@@ -1,9 +1,10 @@
 import { buildFulfillmentLines, resolveFulfillmentOverview } from "@/domains/order/fulfillment";
+import { orderLineRequestText } from "@/domains/order/order-line-request";
 import { listProductCatalogForAdmin } from "@/lib/product-catalog-admin";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
 
-type OrderRow = { id: string; customer_id: string; delivery_date: string; request_memo: string; store_order_lines: Array<{ product_id: string; product_name: string; specification: string; sales_unit: string; quantity: number; is_market_price: boolean }> };
+type OrderRow = { id: string; customer_id: string; delivery_date: string; request_memo: string; store_order_lines: Array<{ product_id: string; product_name: string; specification: string; sales_unit: string; quantity: number; is_market_price: boolean; line_memo: string | null; memo_tags: string[] | null }> };
 type CustomerRow = { id: string; customer_name: string; delivery_territory_id: string | null; delivery_vehicle: string | null };
 type ImportedRow = { id: string; batch_id: string; customer_id: string; product_key: string | null; product_name: string; specification: string | null; quantity: number; unit: string | null; memo: string | null };
 
@@ -18,7 +19,7 @@ export async function readOrderFulfillmentOverview(companyId: string, selectedDa
 export async function readOrderFulfillment(companyId: string, deliveryDate: string) {
   const company = encodeURIComponent(companyId);
   const [orders, catalog, imported] = await Promise.all([
-    supabaseRequest<OrderRow[]>(`store_orders?company_id=eq.${company}&delivery_date=eq.${deliveryDate}&status=eq.received&select=id,customer_id,delivery_date,request_memo,store_order_lines(product_id,product_name,specification,sales_unit,quantity,is_market_price)&order=submitted_at.asc,id.asc&limit=1000`),
+    supabaseRequest<OrderRow[]>(`store_orders?company_id=eq.${company}&delivery_date=eq.${deliveryDate}&status=eq.received&select=id,customer_id,delivery_date,request_memo,store_order_lines(product_id,product_name,specification,sales_unit,quantity,is_market_price,line_memo,memo_tags)&order=submitted_at.asc,id.asc&limit=1000`),
     listProductCatalogForAdmin(companyId),
     readConfirmedImportedLines(companyId, deliveryDate),
   ]);
@@ -36,7 +37,7 @@ export async function readOrderFulfillment(companyId: string, deliveryDate: stri
       return {
         orderId: order.id, customerName: customer?.customer_name || "이름 없는 매장", deliveryDate: order.delivery_date,
         territory: (customer?.delivery_territory_id && territoryById.get(customer.delivery_territory_id)) || "권역 미배정",
-        vehicle: customer?.delivery_vehicle || "호차 미배정", requestMemo: order.request_memo,
+        vehicle: customer?.delivery_vehicle || "호차 미배정", requestMemo: [order.request_memo, orderLineRequestText({ memo: line.line_memo ?? "", memoTags: line.memo_tags ?? [] })].filter(Boolean).join(" · "),
         productId: line.product_id, productName: line.product_name, specification: line.specification, unit: line.sales_unit,
         quantity: Number(line.quantity), marketPrice: line.is_market_price, trackingEnabled: product?.trackingEnabled,
         supplierNames: product?.supplierNames || [], storageLocation: undefined,

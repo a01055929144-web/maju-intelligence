@@ -56,7 +56,7 @@ export function resolveRolePermissions(groupKey: RoleGroupKey, overrides: Partia
 
 const CAPABILITY_PERMISSIONS: Record<WorkspaceCapability, RolePermissionKey> = {
   capture_field_updates: "sales_leads_map",
-  manage_billing: "vouchers_money",
+  manage_billing: "manage_staff_permissions",
   manage_company: "manage_staff_permissions",
   manage_customers: "sales_leads_map",
   manage_members: "manage_staff_permissions",

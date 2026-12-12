@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowLeft, RotateCcw } from "lucide-react";
 export default function SalesAssistantError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <main className="min-h-screen bg-slate-50 px-3 py-4 sm:px-6 sm:py-8">
-      <section className="mx-auto max-w-[1560px] overflow-hidden rounded-xl border border-rose-200 bg-white shadow-sm">
+      <section className="mx-auto max-w-[1560px] overflow-hidden rounded-lg border border-rose-200 bg-white shadow-sm">
         <div className="flex min-h-[360px] flex-col items-center justify-center px-6 text-center">
           <span className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-700">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />

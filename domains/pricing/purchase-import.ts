@@ -22,6 +22,46 @@ export type PurchaseImportFieldKey = (typeof PURCHASE_IMPORT_FIELDS)[number]["ke
 export type PurchaseImportMapping = Partial<Record<PurchaseImportFieldKey, number>>;
 export type VatMode = "auto" | "included" | "excluded";
 
+export type PurchaseCatalogUnitEvidence = {
+  code?: string;
+  correctedUnit?: string;
+  originalUnit?: string;
+  rawName: string;
+  spec: string;
+};
+
+/** 거래 보정 단위와 별개로, 같은 ERP 품목의 명시된 원문 단위를 상품 기본 단위로 보존합니다. */
+export function catalogRegistrationUnits(rows: readonly PurchaseCatalogUnitEvidence[]) {
+  const identity = (row: PurchaseCatalogUnitEvidence) => JSON.stringify([
+    row.code || row.rawName,
+    row.code ? "" : row.spec,
+  ]);
+  const sourceUnits = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const unit = (row.originalUnit || "").trim();
+    if (!unit) continue;
+    const units = sourceUnits.get(identity(row)) || new Set<string>();
+    units.add(unit);
+    sourceUnits.set(identity(row), units);
+  }
+  return rows.map((row) => {
+    const units = sourceUnits.get(identity(row));
+    return units?.size === 1
+      ? Array.from(units)[0]
+      : (row.correctedUnit || row.originalUnit || "").trim();
+  });
+}
+
+export function purchaseCatalogMappingKey(row: {
+  code?: string;
+  rawName: string;
+  spec: string;
+  supplier?: string;
+  unit: string;
+}) {
+  return JSON.stringify([row.rawName, row.spec, row.unit, row.code || "", row.supplier || ""]);
+}
+
 const norm = (value: unknown) => String(value ?? "").normalize("NFKC").toLowerCase().replace(/[\s_\-./()[\]]/g, "");
 
 const CAPACITY_TOKEN = /\d+(?:[.,]\d+)?\s*(?:ml|kg|l|g)\b/gi;
@@ -188,6 +228,8 @@ export type PurchaseImportLine = {
   name: string;
   spec: string;
   unit: string;
+  /** 파일에서 읽은 단위. 화면에서 거래 단위를 보정해도 상품 기본 단위 근거로 보존합니다. */
+  sourceUnit?: string;
   supplier: string;
   rawCost: number;
   quantity?: number;
@@ -223,7 +265,8 @@ export function parsePurchaseLines(sheet: PurchaseSheet, mapping: PurchaseImport
       skipped.push(row.rowNumber);
       continue;
     }
-    const { name, spec, unit } = splitNameSpec(rawName, read(row.cells, "spec"), read(row.cells, "unit"));
+    const sourceUnit = read(row.cells, "unit");
+    const { name, spec, unit } = splitNameSpec(rawName, read(row.cells, "spec"), sourceUnit);
     const purchaseDate = toPurchaseDate(read(row.cells, "purchaseDate"));
     if (mapping.purchaseDate !== undefined && !purchaseDate) {
       dateIssues.push(row.rowNumber);
@@ -249,6 +292,7 @@ export function parsePurchaseLines(sheet: PurchaseSheet, mapping: PurchaseImport
       rawCost,
       rowNumber: row.rowNumber,
       spec,
+      sourceUnit: sourceUnit || unit,
       supplier: read(row.cells, "supplier"),
       supplyAmount,
       taxType,

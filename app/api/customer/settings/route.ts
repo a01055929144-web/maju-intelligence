@@ -31,6 +31,9 @@ export async function PATCH(request: Request) {
   if (body.section === "company" && body.originAddress?.trim() && (!Number.isFinite(body.originLat) || !Number.isFinite(body.originLng))) {
     return NextResponse.json({ error: "주소 검색 결과에서 물류 출발지를 선택해주세요." }, { status: 400 });
   }
+  if (body.fieldGeofenceRadiusM !== undefined && ![300, 500, 1000].includes(Number(body.fieldGeofenceRadiusM))) {
+    return NextResponse.json({ error: "위치 확인 반경을 확인해주세요." }, { status: 400 });
+  }
   if (body.section === "quotes" && (![10, 12, 15].includes(Number(body.defaultQuoteMarginPercent)) || ![7, 14, 30].includes(Number(body.defaultQuoteValidDays)))) {
     return NextResponse.json({ error: "견적 기본 마진율과 유효기간을 확인해주세요." }, { status: 400 });
   }
@@ -43,6 +46,7 @@ export async function PATCH(request: Request) {
       deliveryPartialMessage: body.deliveryPartialMessage,
       defaultQuoteMarginPercent: Number(body.defaultQuoteMarginPercent),
       defaultQuoteValidDays: Number(body.defaultQuoteValidDays),
+      fieldGeofenceRadiusM: body.fieldGeofenceRadiusM === undefined ? undefined : Number(body.fieldGeofenceRadiusM) as 300 | 500 | 1000,
       name: body.name,
       notificationPhone: body.notificationPhone,
       notificationSenderName: body.notificationSenderName,

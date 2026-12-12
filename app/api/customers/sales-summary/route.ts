@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { summarizeCustomerSales } from "@/domains/customer/sales-activity";
+import { gateByPermission } from "@/domains/organization/permission-gate";
 import { supabaseRequest } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,9 @@ export async function GET(request: NextRequest) {
   const scope = await getRequestAuthScope(request, request.nextUrl.searchParams.get("companyId") || undefined);
   if (!scope.ok || !scope.companyId) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
   if (!scopeHasCapability(scope, "manage_sales")) return NextResponse.json({ message: "거래 내역을 볼 권한이 없습니다." }, { status: 403 });
+  if (!gateByPermission(scope.customerSession, "cost_prices", true, process.env.ROLE_PERMISSIONS_ENABLED === "true")) {
+    return NextResponse.json({ message: "매출 금액을 볼 권한이 없습니다." }, { status: 403 });
+  }
   const company = enc(scope.companyId);
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   try {

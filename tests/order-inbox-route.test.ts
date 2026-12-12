@@ -66,7 +66,7 @@ describe("order inbox API", () => {
     for (const [path] of mocks.supabase.mock.calls) expect(path).toContain(`company_id=eq.${companyId}`);
   });
 
-  it("removes every money field when role permissions deny amount access", async () => {
+  it.each(["", `?orderId=${orderId}`])("removes every money field when role permissions deny amount access (%s)", async (suffix) => {
     vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
     mocks.auth.mockResolvedValue({
       ...customer,
@@ -74,7 +74,7 @@ describe("order inbox API", () => {
     });
     mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
 
-    const result = await (await GET(new NextRequest("http://localhost/api/orders"))).json();
+    const result = await (await GET(new NextRequest(`http://localhost/api/orders${suffix}`))).json();
     const item = result.items[0];
     expect(item).not.toHaveProperty("knownTotal");
     expect(item).not.toHaveProperty("hasMarketPrice");
@@ -86,6 +86,61 @@ describe("order inbox API", () => {
     expect(item.lines[0]).not.toHaveProperty("total");
     expect(item.lines[0]).not.toHaveProperty("marketPrice");
     expect(item.lines[0]).toMatchObject({ name: "합성 상품", quantity: 2 });
+  });
+
+  it("reads one exact company order independently of list filters without writes", async () => {
+    mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
+    const response = await GET(new NextRequest(`http://localhost/api/orders?orderId=${orderId}&page=99&status=paid&from=bad&to=bad&q=*`));
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({ id: orderId, knownTotal: 12000, revision: 1 });
+    expect(result.items[0].lines[0]).toMatchObject({ unitPrice: 5000, total: 11000 });
+    expect(result.hasMore).toBe(false);
+    const orderReads = mocks.supabase.mock.calls.filter(([path]) => path.startsWith("store_orders?"));
+    expect(orderReads).toHaveLength(1);
+    expect(orderReads[0][0]).toContain(`company_id=eq.${companyId}&id=eq.${orderId}&order=submitted_at.desc,id.desc&limit=1&offset=0`);
+    expect(orderReads[0][0]).not.toMatch(/submitted_at=gte|delivery_date=gte|customer_id=in|status=eq/);
+    for (const [path, init] of mocks.supabase.mock.calls) {
+      expect(path).toContain(`company_id=eq.${companyId}`);
+      expect(init?.method ?? "GET").toBe("GET");
+    }
+    expect(mocks.notifications).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "not-a-uuid", "1,id.neq.0", `${orderId}&orderId=${orderId}`])("rejects invalid or repeated detail IDs before DB access: %s", async (id) => {
+    const response = await GET(new NextRequest(`http://localhost/api/orders?orderId=${id}`));
+    expect(response.status).toBe(400);
+    expect(mocks.supabase).not.toHaveBeenCalled();
+  });
+
+  it.each(["missing", "other-company"])("returns the same 404 for a %s order without related reads", async (kind) => {
+    const otherCompany = "00000000-0000-4000-8000-000000000002";
+    const rows = kind === "missing" ? [] : [{ ...orderRow("m1"), company_id: otherCompany }];
+    mocks.supabase.mockImplementation(async (path: string) => {
+      const params = new URLSearchParams(path.split("?")[1]);
+      return rows.filter(row => params.get("company_id") === `eq.${row.company_id}` && params.get("id") === `eq.${row.id}`);
+    });
+    const response = await GET(new NextRequest(`http://localhost/api/orders?orderId=${orderId}`));
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ message: "주문을 찾을 수 없습니다." });
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(mocks.supabase).toHaveBeenCalledTimes(1);
+    expect(mocks.supabase.mock.calls[0][0]).toContain(`company_id=eq.${companyId}&id=eq.${orderId}`);
+    expect(mocks.notifications).not.toHaveBeenCalled();
+  });
+
+  it("keeps detail reads behind login, existing order permission and company flags", async () => {
+    const request = () => new NextRequest(`http://localhost/api/orders?orderId=${orderId}`);
+    mocks.auth.mockResolvedValue({ ok: false });
+    expect((await GET(request())).status).toBe(401);
+    mocks.auth.mockResolvedValue(customer);
+    mocks.manage.mockReturnValue(false);
+    expect((await GET(request())).status).toBe(403);
+    mocks.manage.mockReturnValue(true);
+    mocks.enabled.mockReturnValue(false);
+    expect((await GET(request())).status).toBe(404);
+    expect(mocks.supabase).not.toHaveBeenCalled();
   });
 
   it("reads item request tags only for a company in the OFF-by-default allowlist", async () => {
@@ -260,6 +315,47 @@ describe("order inbox API", () => {
     });
   });
 
+  it("shows only the current sale document revision receipt status and time", async () => {
+    vi.stubEnv("FEATURE_ORDER_RECEIPT_DRAFT_COMPANY_IDS", companyId);
+    mocks.supabase.mockImplementation(async (path: string) => {
+      if (path.startsWith("business_documents?")) return [{
+        id: "document-1", source_id: orderId, source_key: `order:${orderId}`, customer_id: "c1",
+        document_number: "SALE-1", revision: 3, status: "confirmed",
+      }];
+      if (path.startsWith("business_document_receipts?")) return [{
+        document_id: "document-1", revision: 3, status: "confirmed", confirmed_at: "2026-12-04T01:00:00Z",
+      }];
+      return routeFor(path);
+    });
+
+    const listed = await (await GET(new NextRequest("http://localhost/api/orders"))).json();
+
+    expect(listed.items[0].orderDocument).toEqual({
+      status: "confirmed",
+      number: "SALE-1",
+      receipt: { status: "confirmed", confirmedAt: "2026-12-04T01:00:00Z" },
+    });
+  });
+
+  it("keeps the legacy confirmed-document response free of the receipt projection", async () => {
+    vi.stubEnv("ERP_ORDER_DOCUMENTS", "true");
+    vi.stubEnv("ERP_ORDER_DOCUMENTS_COMPANY_IDS", companyId);
+    vi.stubEnv("FEATURE_ORDER_RECEIPT_DRAFT_COMPANY_IDS", "");
+    mocks.supabase.mockImplementation(async (path: string) => {
+      if (path.startsWith("business_documents?")) return [{
+        source_id: orderId, source_key: `order:${orderId}`, customer_id: "c1", document_number: "SALE-1",
+      }];
+      return routeFor(path);
+    });
+
+    const listed = await (await GET(new NextRequest("http://localhost/api/orders"))).json();
+
+    expect(listed.items[0].orderDocument).toEqual({ status: "confirmed", number: "SALE-1" });
+    expect(mocks.supabase.mock.calls.map(([path]) => path)).not.toEqual(expect.arrayContaining([
+      expect.stringContaining("business_document_receipts?"),
+    ]));
+  });
+
   it.each(["order_receipt_conflict", "order_receipt_document_unlinked", "order_receipt_amount_mismatch"])("does not patch order on RPC failure %s", async error => {
     vi.stubEnv("FEATURE_ORDER_RECEIPT_DRAFT_COMPANY_IDS", companyId);
     mocks.supabase.mockRejectedValueOnce(new Error(error));
@@ -278,6 +374,28 @@ describe("order inbox API", () => {
     mocks.supabase.mockClear();
     expect((await confirm()).status).toBe(403);
     expect(mocks.supabase).not.toHaveBeenCalled();
+  });
+
+  it("keeps a delivery account from confirming orders when role permissions are on", async () => {
+    vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
+    mocks.manage.mockReturnValue(false);
+    mocks.auth.mockResolvedValue({
+      ...customer,
+      customerSession: { role: "member", workspaceRole: "driver", rolePermissionGroup: "delivery", rolePermissions: ["orders_fulfillment"] },
+    });
+    mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
+    expect((await GET(new NextRequest("http://localhost/api/orders"))).status).toBe(200);
+    mocks.supabase.mockClear();
+    expect((await confirm()).status).toBe(403);
+    expect(mocks.supabase).not.toHaveBeenCalled();
+
+    mocks.manage.mockReturnValue(true);
+    mocks.auth.mockResolvedValue({
+      ...customer,
+      customerSession: { role: "owner", workspaceRole: "owner", rolePermissionGroup: "owner", rolePermissions: ["orders_fulfillment"] },
+    });
+    mocks.supabase.mockResolvedValueOnce([{ id: orderId, status: "received", revision: 3 }]);
+    expect((await confirm()).status).toBe(200);
   });
 
   it("hides the feature when store ordering is off for the company", async () => {

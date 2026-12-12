@@ -7,7 +7,7 @@ export const metadata = {
 export default function TermsOfServicePage() {
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-6 py-12 text-sm leading-7 text-slate-800">
-      <dl className="mb-6 grid gap-x-6 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 px-5 py-4 text-xs sm:grid-cols-2">
+      <dl className="mb-6 grid gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-slate-50 px-5 py-4 text-xs sm:grid-cols-2">
         <OperatorInfo label="상호" value="비브(BIV)" />
         <OperatorInfo label="대표자" value="정두영" />
         <OperatorInfo label="사업장 주소" value="경기도 의정부시 경의로 132" />

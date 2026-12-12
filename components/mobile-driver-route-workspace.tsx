@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Camera, ClipboardList, History, Map, Target } from "lucide-react";
@@ -7,6 +8,7 @@ import { KakaoAddressMap, type KakaoMapMarker } from "@/components/kakao-address
 import { BottomNav, BottomSheet, type SheetHeight } from "@/components/ui/mobile";
 import type { RolePermissionKey } from "@/domains/organization/role-settings";
 import { mobileNavItems } from "@/lib/mobile/nav-items";
+import { Button } from "@/components/ui/button";
 
 type DriverStop = {
   readonly address?: string;
@@ -89,7 +91,7 @@ export function MobileDriverRouteWorkspace({
 
       <BottomSheet aboveBottomNav height={height} mode="docked" onHeightChange={setHeight} title="지금 할 일">
         {shellV2 ? <div className="mb-3 grid grid-cols-4 gap-1" aria-label="지도 목록 종류">
-          <button aria-pressed="true" className="mobile-primary-action min-h-10 rounded-lg text-xs font-semibold" type="button">정류장</button>
+          <MobileButton aria-pressed="true" className="text-xs" size="sm" type="button">정류장</MobileButton>
           <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=new">신규</Link>
           <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=sales">영업</Link>
           <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=reminder">리마인드</Link>
@@ -115,7 +117,7 @@ export function MobileDriverRouteWorkspace({
               <span className="block truncate text-xs text-slate-500">{stop.address || stop.region}</span>
             </Link>
           ))}
-          {stops.length > limit ? <button className="min-h-11 w-full rounded-lg border text-sm font-semibold" onClick={() => setLimit((value) => value + 30)} type="button">더 보기</button> : null}
+          {stops.length > limit ? <Button className="w-full" size="touch" variant="outline" onClick={() => setLimit((value) => value + 30)} type="button">더 보기</Button> : null}
           {!stops.length ? <p className="rounded-lg border border-dashed p-3 text-center text-xs text-slate-500">오늘 배정된 정류장이 없습니다.</p> : null}
         </div> : null}
         {children}

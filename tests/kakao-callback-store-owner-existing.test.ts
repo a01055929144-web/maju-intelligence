@@ -3,9 +3,10 @@ import { NextRequest } from "next/server";
 
 vi.mock("server-only", () => ({}));
 const m = vi.hoisted(() => ({ state: vi.fn(), proof: vi.fn(), prepared: vi.fn(), session: vi.fn(), existing: vi.fn(), member: vi.fn(), createUser: vi.fn(), candidates: vi.fn(),
-  phoneMatch: vi.fn(), phoneCompanies: vi.fn(), refresh: vi.fn(), activate: vi.fn(), business: vi.fn() }));
+  phoneMatch: vi.fn(), phoneCompanies: vi.fn(), refresh: vi.fn(), activate: vi.fn(), business: vi.fn(),
+  memberProof: vi.fn(), memberPrepared: vi.fn(), memberAccept: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ consumeOAuthState: m.state, getStoreOwnerActivationProof: m.proof, setStoreSession: m.session, storeMemberSessionEnabled: () => true,
-  consumeInvitePhoneProof: vi.fn(), getCustomerSession: vi.fn(), getStoreMemberInvitationProof: vi.fn(), setPublicStoreOwnerKakaoProof: vi.fn(), setPublicStoreOwnerProfileProof: vi.fn(),
+  consumeInvitePhoneProof: vi.fn(), getCustomerSession: vi.fn(), getStoreMemberInvitationProof: m.memberProof, setPublicStoreOwnerKakaoProof: vi.fn(), setPublicStoreOwnerProfileProof: vi.fn(),
   setStoreOwnerActivationProof: vi.fn(), setCustomerSession: vi.fn(), setAdminSession: vi.fn() }));
 vi.mock("@/lib/store/07-store-owner-provisioning", () => ({ getPreparedStoreOwnerActivation: m.prepared, resolveOrCreateStoreKakaoUser: m.createUser, activateStoreOwner: m.activate,
   publicStoreOwnerOnboardingEnabled: () => false, activatePreopeningStoreOwner: vi.fn(), completePublicStoreOwnerProfile: vi.fn(), publicPreopeningStoreEnabled: () => false,
@@ -17,7 +18,7 @@ vi.mock("@/lib/store/07-store-phone-link", () => ({ listPhoneLinkCandidates: m.c
 vi.mock("@/lib/business-status", () => ({ checkBusinessRegistrationStatusesWithHealth: m.business }));
 vi.mock("@/lib/store/07-store-signup-link", () => ({ finalizeStoreSignup: vi.fn() }));
 vi.mock("@/lib/store/11-store-direct-signup", () => ({ storeDirectSignupEnabled: () => false }));
-vi.mock("@/lib/store/07-store-member-management", () => ({ acceptStoreMemberInvitation: vi.fn(), getPreparedStoreMemberInvitation: vi.fn() }));
+vi.mock("@/lib/store/07-store-member-management", () => ({ acceptStoreMemberInvitation: m.memberAccept, getPreparedStoreMemberInvitation: m.memberPrepared }));
 vi.mock("@/lib/store/07-store-member-context", () => ({ findSingleActiveStoreAccount: vi.fn() }));
 vi.mock("@/lib/store", () => ({ acceptStaffKakaoInvitation: vi.fn(), createPersonalKakaoWorkspace: vi.fn(), linkKakaoToAppUser: vi.fn() }));
 import { GET } from "../app/api/auth/kakao/callback/route";
@@ -35,6 +36,43 @@ beforeEach(() => {
   m.state.mockResolvedValue({ ok: true, payload: `store-owner:${company}:${storeAccount}` });
   m.session.mockResolvedValue(true); m.member.mockResolvedValue(false); m.existing.mockResolvedValue(null); m.candidates.mockResolvedValue([]);
   m.phoneCompanies.mockReturnValue([]); m.phoneMatch.mockResolvedValue(false); m.proof.mockResolvedValue(null); m.prepared.mockResolvedValue(null);
+  m.memberProof.mockResolvedValue(null); m.memberPrepared.mockResolvedValue(null);
+});
+
+describe("customer preregistered store staff", () => {
+  it("rejects a forwarded link when the verified Kakao phone differs", async () => {
+    m.state.mockResolvedValue({ ok: true, payload: `store-invite:${company}:${storeAccount}` });
+    m.memberProof.mockResolvedValue({ token: "t".repeat(43) });
+    m.memberPrepared.mockResolvedValue({ companyId: company, storeAccountId: storeAccount, customerInvite: true,
+      expectedPhone: "01099999999" });
+    m.createUser.mockResolvedValue(owner);
+    const response = await call();
+    expect(location(response)).toContain("store_invitation_phone_mismatch");
+    expect(m.createUser).not.toHaveBeenCalled();
+    expect(m.memberAccept).not.toHaveBeenCalled();
+  });
+
+  it("joins the registered store without asking staff to enter store details", async () => {
+    m.state.mockResolvedValue({ ok: true, payload: `store-invite:${company}:${storeAccount}` });
+    m.memberProof.mockResolvedValue({ token: "t".repeat(43) });
+    m.memberPrepared.mockResolvedValue({ companyId: company, storeAccountId: storeAccount, customerInvite: true,
+      expectedPhone: "01011112222" });
+    m.createUser.mockResolvedValue(owner);
+    const response = await call();
+    expect(m.memberAccept).toHaveBeenCalledWith(expect.objectContaining({ customerInvite: true,
+      kakaoPhone: "01011112222", storeAccountId: storeAccount }));
+    expect(location(response)).toContain(`storeAccountId=${storeAccount}`);
+  });
+});
+
+it("rejects a forwarded owner link when the preregistered phone differs", async () => {
+  m.proof.mockResolvedValue({ token: "t".repeat(43), stage: "kakao", termsAcceptedAt: "2026-11-26T00:00:00Z" });
+  m.prepared.mockResolvedValue({ companyId: company, storeAccountId: storeAccount, publicOnboarding: false,
+    businessRegistrationNumber: "1234567890", profileRequired: false, expectedPhone: "01099999999" });
+  const response = await call();
+  expect(location(response)).toContain("store_activation_phone_mismatch");
+  expect(m.createUser).not.toHaveBeenCalled();
+  expect(m.activate).not.toHaveBeenCalled();
 });
 
 describe("CX-145 P1-2 단가표 '이 단가로 주문 시작' 카카오 로그인", () => {

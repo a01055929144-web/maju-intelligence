@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ db: vi.fn() }));
+const mocks = vi.hoisted(() => ({ db: vi.fn(), phoneEnabled: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("../lib/store", () => ({ supabaseRequest: mocks.db }));
+vi.mock("../lib/store/07-store-phone-link-company", () => ({ phoneLinkEnabledFor: mocks.phoneEnabled }));
 import { activatePreopeningStoreOwner, activateStoreOwner, completePublicStoreOwnerProfile, createPublicStoreOwnerOnboardingIntent, getPreparedStoreOwnerActivation, getStorePublicBaseUrl,
   publicOwnerBaseAddressEnabled, publicPreopeningStoreEnabled,
   preparePublicStoreOwnerActivation, prepareStoreOwnerActivation, resolveOrCreateStoreKakaoUser,
   verifyPublicStoreOwnerOnboardingIntent } from "../lib/store/07-store-owner-provisioning";
 
-beforeEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); });
+beforeEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); mocks.phoneEnabled.mockReturnValue(false); });
 
 describe("store owner activation repository", () => {
   it("keeps public document onboarding signed, short-lived and default-off", () => {
@@ -113,6 +114,14 @@ describe("store owner activation repository", () => {
       profileRequired: false, publicOnboarding: false
     });
     expect(mocks.db.mock.calls[0][0]).toContain("consumed_at=is.null&cancelled_at=is.null&expires_at=gt.");
+  });
+
+  it("binds a pre-registered owner mobile to the Kakao activation", async () => {
+    mocks.phoneEnabled.mockReturnValue(true);
+    mocks.db.mockResolvedValueOnce([{ company_id: "company", customer_id: "customer", store_account_id: "store" }])
+      .mockResolvedValueOnce([{ business_registration_number: "1234567890", owner_mobile: "01012345678" }]);
+    await expect(getPreparedStoreOwnerActivation("a".repeat(43))).resolves.toMatchObject({ expectedPhone: "01012345678" });
+    expect(mocks.db.mock.calls[1][0]).toContain("business_registration_number,owner_mobile");
   });
 
   it("revalidates the public document link and price period before OAuth completion", async () => {

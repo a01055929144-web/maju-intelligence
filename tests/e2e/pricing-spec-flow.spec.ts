@@ -17,6 +17,57 @@ async function openPreviewPrint(page: import("@playwright/test").Page) {
   } else await page.getByRole("button", { name: "미리보기·인쇄", exact: true }).click();
 }
 
+test("published version list hides and restores old versions per document", async ({ page }) => {
+  const companyId = "00000000-0000-4000-8000-000000000001";
+  const documentA = "10000000-0000-4000-8000-000000000001";
+  const documentB = "10000000-0000-4000-8000-000000000002";
+  const content = (title: string): DocumentContent => ({ kind: "sheet", title, companyName: "합성 유통", contact: "", recipient: "", footer: "", validUntil: "2099-12-31", theme: "blue", layout: "table", showPrice: true, showBrand: true, showSpec: true, lines: [] });
+  const draft = (id: string, title: string) => ({ id, revision: 1, content: content(title), updatedAt: "2026-12-11T00:00:00Z", recalculation: { publishedAt: "2026-12-11T00:00:00Z", needsRecalculation: false, changedProductCount: 0 } });
+  const versions = (id: string, title: string) => [3, 2, 1].map(version => ({ id: `${id.slice(0, -1)}${version}`, documentId: id, version, revision: 1, content: content(title), publishedAt: `2026-12-0${version}T00:00:00Z`, unavailablePromotions: [], promotionStock: {} }));
+
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/price-sheets/folder-order*", route => route.fulfill({ json: { categories: [] } }));
+  await page.route("**/api/pricing-documents/catalog-index*", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/pricing-documents*", async route => {
+    const request = route.request(), url = new URL(request.url());
+    const action = url.searchParams.get("action") || "list";
+    const id = url.searchParams.get("id") || documentA;
+    let result: unknown = [];
+    if (action === "list") result = { items: [draft(documentA, "합성 문서 A"), draft(documentB, "합성 문서 B")], total: 2 };
+    if (action === "profile") result = { revision: 0, content: { companyName: "합성 유통", businessType: "", contact: "", footer: "" } };
+    if (action === "catalog") result = { items: [], total: 0 };
+    if (action === "versions") result = versions(id, id === documentA ? "합성 문서 A" : "합성 문서 B");
+    await route.fulfill({ json: { result, manager: true } });
+  });
+  await page.goto("/revenue/pricing/documents");
+  await page.getByRole("button", { name: "합성 문서 A", exact: true }).click();
+
+  const latest = page.getByRole("group", { name: "최신 버전 3", exact: true });
+  await expect(latest.getByRole("button", { name: /버전 3 미리보기/ })).toBeVisible();
+  await expect(latest.getByRole("button", { name: "목록에서 숨기기", exact: true })).toHaveCount(0);
+  await page.getByText("이전 버전 (2)", { exact: true }).click();
+  await page.getByRole("group", { name: "이전 버전 1", exact: true }).getByRole("button", { name: "목록에서 숨기기", exact: true }).click();
+  await expect(page.getByText("이전 버전 (1)", { exact: true })).toBeVisible();
+  await expect(page.getByText("숨긴 버전 복원 (1)", { exact: true })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "합성 문서 A", exact: true }).click();
+  await expect(page.getByText("숨긴 버전 복원 (1)", { exact: true })).toBeVisible();
+  expect(JSON.parse((await page.evaluate(key => localStorage.getItem(key), `maju:pricing-document-hidden-versions:${companyId}:${documentA}`))!)).toEqual([documentA]);
+
+  await page.getByRole("button", { name: "← 문서 목록", exact: true }).click();
+  await page.getByRole("button", { name: "합성 문서 B", exact: true }).click();
+  await expect(page.getByText("이전 버전 (2)", { exact: true })).toBeVisible();
+  await expect(page.getByText(/숨긴 버전 복원/)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "← 문서 목록", exact: true }).click();
+  await page.getByRole("button", { name: "합성 문서 A", exact: true }).click();
+  await page.getByText("숨긴 버전 복원 (1)", { exact: true }).click();
+  await page.getByRole("group", { name: "숨긴 버전 1", exact: true }).getByRole("button", { name: "복원", exact: true }).click();
+  await expect(page.getByText("이전 버전 (2)", { exact: true })).toBeVisible();
+  await expect(page.getByText(/숨긴 버전 복원/)).toHaveCount(0);
+});
+
 for (const width of [1440, 390]) for (const kind of ["sheet", "quote"] as const) test(`lead ${kind} entry completes drafting and publication without sending at ${width}px`, async ({ page }, info) => {
   page.setDefaultTimeout(15_000);
   const leadId = "20000000-0000-4000-8000-000000000001";
@@ -147,6 +198,7 @@ for (const width of [1440, 390]) for (const kind of ["sheet", "quote"] as const)
     await page.screenshot({ path: info.outputPath(`${kind}-spec-${width}.png`), fullPage: true });
     if (width === 1440) await page.pdf({ path: info.outputPath(`${kind}-spec-a4.pdf`), format: "A4", printBackground: true });
     await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+    await page.getByText("이전 버전 (1)", { exact: true }).click();
     await page.getByRole("button", { name: /버전 1 미리보기/ }).click();
     expect((await page.getByRole("dialog", { name: "미리보기", exact: true }).locator(".pricing-paper").allTextContents()).join("")).not.toContain("18L");
     const oldPreview = page.getByRole("dialog", { name: "미리보기", exact: true });

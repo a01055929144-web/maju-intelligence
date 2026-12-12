@@ -120,9 +120,9 @@ function EditablePricingDocPaper({
               {promos.map(({ index, line }) => (
                 <tr className="border-b border-amber-200" key={`${line.productId}:${line.promotionId}`} onDragOver={(event) => { if (draggedLine.current !== null) event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); dropLine(index); }}>
                   <td className="py-1 [overflow-wrap:anywhere]">{editable ? <span aria-hidden="true" className="shrink-0 cursor-grab px-1 text-amber-700" draggable onDragEnd={() => { draggedLine.current = null; }} onDragStart={() => { draggedLine.current = index; }} title="끌어서 행사 순서 변경">⠿</span> : null}<span className="mr-1 rounded bg-amber-200 px-1 text-xs font-bold">{line.badge || "행사"}</span>{line.displayName}<span className="block text-xs font-normal text-slate-600">{[line.spec, line.unit].filter(Boolean).join(" · ")}</span></td>
-                  <td className="border-l border-amber-200 px-2 py-1 text-right font-bold [overflow-wrap:anywhere]">{formatWon(visiblePrice(line))}{editable ? <a className="block text-[11px] font-normal text-teal-700 underline print:hidden" href="/revenue/pricing/promotions" rel="noopener" target="_blank">행사 화면에서 수정</a> : null}{display.showTaxType ? <span className="block text-xs font-normal text-slate-600">{line.taxType === "exempt" ? "면세" : "과세"}</span> : null}</td>
+                  <td className="border-l border-amber-200 px-2 py-1 text-right font-bold [overflow-wrap:anywhere]">{formatWon(visiblePrice(line))}{editable ? <a className="block text-xs font-normal text-teal-700 underline print:hidden" href="/revenue/pricing/promotions" rel="noopener" target="_blank">행사 화면에서 수정</a> : null}{display.showTaxType ? <span className="block text-xs font-normal text-slate-600">{line.taxType === "exempt" ? "면세" : "과세"}</span> : null}</td>
                   <td className="py-1 text-right text-xs text-slate-600">{line.endsOn ? `${line.endsOn}까지` : ""}</td>
-                  <td className="w-8 py-1 text-right">{editable ? <button aria-label={`${line.displayName} 빼기`} className="text-slate-400 hover:text-rose-600" onClick={() => removeLine(index)} type="button"><Trash2 className="h-3.5 w-3.5" /></button> : null}</td>
+                  <td className="w-8 py-1 text-right">{editable ? <Button aria-label={`${line.displayName} 빼기`} className="hover:text-rose-600" size="icon" variant="ghost" onClick={() => removeLine(index)} type="button"><Trash2 className="h-3.5 w-3.5" /></Button> : null}</td>
                 </tr>
               ))}
             </tbody></table>
@@ -162,7 +162,7 @@ function EditablePricingDocPaper({
                     <div className="flex min-w-0 items-center">
                     {editable ? <span aria-hidden="true" className="shrink-0 cursor-grab px-1 text-slate-400" draggable onDragEnd={() => { draggedLine.current = null; }} onDragStart={() => { draggedLine.current = index; }} title="끌어서 품목 순서 변경">⠿</span> : null}
                     <input aria-label={`품목 ${index + 1} 노출 상품명`} className={`${cell} font-semibold ${line.displayName.trim() ? "" : "border-rose-300 bg-rose-50"}`} disabled={!editable} maxLength={120} onChange={(e) => updateLine(index, { displayName: e.target.value })} placeholder="품목 이름 입력" value={line.displayName} />
-                    {editable ? <button aria-label={`${line.displayName} 빼기`} className="shrink-0 px-1 text-slate-300 hover:text-rose-600" onClick={() => removeLine(index)} type="button"><Trash2 className="h-3.5 w-3.5" /></button> : null}
+                    {editable ? <Button aria-label={`${line.displayName} 빼기`} className="hover:text-rose-600" size="icon" variant="ghost" onClick={() => removeLine(index)} type="button"><Trash2 className="h-3.5 w-3.5" /></Button> : null}
                     </div>
                     {content.showBrand && line.brand ? <span className="block px-1 text-xs text-slate-500">{line.brand}</span> : null}
                     {content.showSpec && (line.spec || line.unit) ? <span className="block px-1 text-xs text-slate-600 [overflow-wrap:anywhere]" data-document-spec>{[line.spec, line.unit].filter(Boolean).join(" · ")}</span> : null}

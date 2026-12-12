@@ -35,7 +35,7 @@ for(const width of [1440,390])test(`server delivery eligibility blocks and recov
   reason="eligible";await retry.click();
   await expect(page.getByText("배송 가능 요일: 월·수요일",{exact:true})).toBeVisible();
   await expect(page.getByRole("region",{name:"배송일 선택"})).toBeVisible();
-  await expect(page.getByLabel("합성 품목 수량",{exact:true})).toHaveText("1");
+  await expect(page.getByLabel("합성 품목 수량",{exact:true})).toHaveValue("1");
   await page.screenshot({path:info.outputPath(`delivery-ready-${width}.png`),fullPage:true});
 });
 

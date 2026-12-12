@@ -31,14 +31,14 @@ describe("mobile map layout", () => {
     expect(mobileMapSummarySource).toContain("min-w-0");
     expect(mobileMapSummarySource).toContain("truncate text-sm");
     expect(mobileMapSummarySource).toContain("flex shrink-0 items-center");
-    expect(mobileMapSummarySource).toContain("h-9");
+    expect(mobileMapSummarySource).toContain('size="sm" variant="warning"');
     expect(mobileMapSummarySource).toContain("lg:hidden");
   });
 
   it("places today's sales tasks first and keeps the map sized from the viewport", () => {
-    expect(mobileSalesSource).toContain('order-1 rounded-xl border p-3" aria-label="오늘 할 일"');
-    expect(mobileSalesSource).toContain('order-2 rounded-xl border p-3" aria-label="영업 KPI 현황"');
-    expect(mobileSalesSource).toContain('order-3 overflow-hidden rounded-xl border" id="lead-map"');
+    expect(mobileSalesSource).toContain('order-1 rounded-lg border p-3" aria-label="오늘 할 일"');
+    expect(mobileSalesSource).toContain('order-2 rounded-lg border p-3" aria-label="영업 KPI 현황"');
+    expect(mobileSalesSource).toContain('order-3 overflow-hidden rounded-lg border" id="lead-map"');
     expect(mobileSalesSource).toContain("h-[clamp(360px,calc(100dvh-14rem),620px)]");
   });
 });

@@ -19,16 +19,18 @@ export function StoreDeliveryInfoSheet({ companyId, storeAccountId, onClose, onS
   const [accessNote, setAccessNote] = useState(""); const [phone, setPhone] = useState("");
   const [accessControlled, setAccessControlled] = useState(false); const [password, setPassword] = useState("");
   const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0); const [loadFailed, setLoadFailed] = useState(false);
   useEffect(() => {
     let live = true;
+    setLoadFailed(false); setMessage("");
     void fetch(`/api/store/delivery-info?${scope}`, { cache: "no-store" }).then(async response => {
       const body = await response.json() as Info; if (!response.ok) throw new Error(body.message);
       if (!live) return;
       setInfo(body); setBaseAddress(body.baseAddress); setAddressDetail(body.addressDetail); setReceiveMethod(body.receiveMethod);
       setAccessNote(body.accessNote); setPhone(body.deliveryContactPhone);
-    }).catch(cause => { if (live) setMessage(cause instanceof Error ? cause.message : "배송 정보를 불러오지 못했습니다."); });
+    }).catch(cause => { if (live) { setLoadFailed(true); setMessage(cause instanceof Error ? cause.message : "배송 정보를 불러오지 못했습니다."); } });
     return () => { live = false; };
-  }, [scope]);
+  }, [scope, loadAttempt]);
   async function search(event: FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
@@ -57,13 +59,20 @@ export function StoreDeliveryInfoSheet({ companyId, storeAccountId, onClose, onS
   }
   return <BottomSheet title="배송 정보 입력" onClose={onClose}>
     <div className="mx-auto max-w-2xl space-y-3">
-      <p className="text-sm text-slate-600">배송 정보를 모두 넣어야 배송됩니다.</p>
+      <section aria-label="배송 정보 입력 순서" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+        <p className="font-semibold text-amber-950">배송 전에 여기만 완료하세요</p>
+        <ol className="mt-1 list-decimal space-y-1 pl-5 text-amber-900">
+          <li>주소를 검색하고 검색 결과에서 배송 주소를 선택합니다.</li>
+          <li>아래에 표시된 빠진 항목을 입력합니다.</li>
+          <li>[배송 정보 저장]을 누르면 주문 확인으로 돌아갑니다.</li>
+        </ol>
+      </section>
       <form className="flex gap-2" onSubmit={search}>
         <input aria-label="주소 검색어" className={`${field} min-w-0 flex-1`} onChange={event => setQuery(event.target.value)} placeholder="도로명·지번으로 검색" value={query} />
         <Button disabled={busy || query.trim().length < 2} type="submit">주소 검색</Button>
       </form>
-      {results.length > 0 && <ul className="space-y-2">{results.map(item => <li key={item.selectionProof}><button className="min-h-[44px] w-full rounded border p-3 text-left" type="button"
-        onClick={() => { setBaseAddress(item.address); setSelectionProof(item.selectionProof); setResults([]); }}>{item.address}</button></li>)}</ul>}
+      {results.length > 0 && <ul className="space-y-2">{results.map(item => <li key={item.selectionProof}><Button className="w-full p-3 text-left" size="touch" variant="outline" type="button"
+        onClick={() => { setBaseAddress(item.address); setSelectionProof(item.selectionProof); setResults([]); }}>{item.address}</Button></li>)}</ul>}
       <label className="block text-sm font-medium">배송 주소<input className={`${field} bg-slate-50`} readOnly value={baseAddress} /></label>
       <label className="block text-sm font-medium">상세 주소<input className={field} maxLength={100} onChange={event => setAddressDetail(event.target.value)} value={addressDetail} /></label>
       {required?.profile && <>
@@ -79,7 +88,8 @@ export function StoreDeliveryInfoSheet({ companyId, storeAccountId, onClose, onS
         </>}
       </>}
       {missing.length > 0 && <p aria-live="polite" className="text-sm text-amber-800" data-testid="delivery-info-missing">빠진 항목: {missing.join(", ")}</p>}
-      {message && <p className="text-sm text-red-700" role="status">{message}</p>}
+      {message && <p className="text-sm text-rose-700" role="status">{message}</p>}
+      {loadFailed && <Button className="min-h-[44px] w-full" onClick={() => setLoadAttempt(value => value + 1)} type="button" variant="outline">다시 시도</Button>}
       <Button className="min-h-[48px] w-full" disabled={busy || missing.length > 0} onClick={() => void save()} type="button">{busy ? "저장 중" : "배송 정보 저장"}</Button>
     </div>
   </BottomSheet>;

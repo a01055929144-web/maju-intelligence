@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   formatStoreAreaFilterLabel, pyeongToFilterSqm, SQUARE_METERS_PER_PYEONG, sliderStopToSqm, sqmToSliderStop,
   type StoreAreaFilter, type StoreAreaUnit
@@ -43,12 +44,12 @@ export function StoreAreaRangeFilter({ value, onChange, knownCount, unit, onUnit
     <div className="space-y-2" data-testid="store-area-range-filter">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-bold">면적</span>
-        <button aria-label="면적 초기화" className="grid h-11 w-11 place-items-center rounded-md text-slate-500 hover:bg-slate-100" onClick={() => onChange({})} type="button">↻</button>
+        <Button aria-label="면적 초기화" size="icon" variant="ghost" onClick={() => onChange({})} type="button">↻</Button>
       </div>
       <div className="flex items-center gap-2">
         <strong className="text-sm text-teal-700" data-testid="store-area-range-label">{formatStoreAreaFilterLabel(value, unit)}</strong>
-        <button aria-label="면적 직접 입력" aria-pressed={editing} className="grid h-11 w-11 place-items-center rounded-md text-slate-600 hover:bg-slate-100" onClick={() => setEditing((open) => !open)} type="button">✎</button>
-        <button aria-label={`${nextUnit === "sqm" ? "㎡" : "평"}로 보기`} className="h-11 rounded-md border border-slate-300 px-3 text-sm font-bold text-slate-700" onClick={() => { onUnitChange(nextUnit); rememberUnit(nextUnit); }} type="button">{nextUnit === "sqm" ? "↻ ㎡" : "↻ 평"}</button>
+        <Button aria-label="면적 직접 입력" aria-pressed={editing} size="icon" variant="ghost" onClick={() => setEditing((open) => !open)} type="button">✎</Button>
+        <Button aria-label={`${nextUnit === "sqm" ? "㎡" : "평"}로 보기`} variant="outline" onClick={() => { onUnitChange(nextUnit); rememberUnit(nextUnit); }} type="button">{nextUnit === "sqm" ? "↻ ㎡" : "↻ 평"}</Button>
       </div>
       {editing ? (
         <div className="flex items-center gap-2 text-sm">
@@ -63,7 +64,7 @@ export function StoreAreaRangeFilter({ value, onChange, knownCount, unit, onUnit
         <input aria-label="최소 면적" className={thumb} max={4} min={0} onChange={(event) => commit(Math.min(Number(event.target.value), hi - 1), hi)} step={1} type="range" value={lo} />
         <input aria-label="최대 면적" className={thumb} max={5} min={1} onChange={(event) => commit(lo, Math.max(Number(event.target.value), lo + 1))} step={1} type="range" value={hi} />
       </div>
-      <div className="grid grid-cols-6 text-center text-[11px] font-semibold text-slate-500">{TICKS[unit].map((tick) => <span key={tick}>{tick}</span>)}</div>
+      <div className="grid grid-cols-6 text-center text-xs font-semibold text-slate-500">{TICKS[unit].map((tick) => <span key={tick}>{tick}</span>)}</div>
       {knownCount !== undefined ? <p className="text-xs text-slate-400">면적 정보 있는 매장 {knownCount.toLocaleString()}곳 중</p> : null}
     </div>
   );

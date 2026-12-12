@@ -7,9 +7,11 @@ const storeSource = readFileSync("lib/store.ts", "utf8");
 
 describe("map filter presets", () => {
   it("accepts only the supported filter payload", () => {
-    expect(parseMapFilterPresetFilters({ excludeClosedStores: true, gradeFilter: "A", industry: "한식", leadType: "sales", reminderOnly: false, stage: "contacted" })).toEqual({
-      excludeClosedStores: true, gradeFilter: "A", industry: "한식", leadType: "sales", reminderOnly: false, stage: "contacted"
+    expect(parseMapFilterPresetFilters({ areaRange: { minSqm: 99.17, maxSqm: 33.06 }, excludeClosedStores: true, gradeFilter: "A", industry: "한식", leadType: "sales", reminderOnly: false, stage: "contacted" })).toEqual({
+      areaRange: { minSqm: 33.06, maxSqm: 99.17 }, excludeClosedStores: true, gradeFilter: "A", industry: "한식", leadType: "sales", reminderOnly: false, stage: "contacted"
     });
+    expect(parseMapFilterPresetFilters({ excludeClosedStores: true, gradeFilter: "all", industry: "", leadType: "all", reminderOnly: false, stage: "" })?.areaRange).toEqual({});
+    expect(parseMapFilterPresetFilters({ areaRange: { minSqm: -1 }, excludeClosedStores: true, gradeFilter: "all", industry: "", leadType: "all", reminderOnly: false, stage: "" })).toBeNull();
     expect(parseMapFilterPresetFilters({ gradeFilter: "admin" })).toBeNull();
   });
 

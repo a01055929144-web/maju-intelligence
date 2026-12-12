@@ -8,6 +8,7 @@ import { Loader2 } from "lucide-react";
 import { isSelectableLeadStatus, LEAD_STAGE_OPTIONS, LEAD_STAGE_REASONS, leadStageLabel, toLeadStageValue } from "@/domains/lead/lead-status";
 import type { PermitLeadItem } from "@/lib/store";
 import type { PermitLeadActionKind, PermitLeadActionResult } from "@/components/sales-route-map-workspace";
+import { Button } from "@/components/ui/button";
 
 export function LeadStageSelect({
   compact = false,
@@ -55,7 +56,7 @@ export function LeadStageSelect({
   }
 
   return (
-    <label className="flex items-center gap-2 text-[11px] font-black text-slate-600" onClick={(event) => event.stopPropagation()}>
+    <label className="flex items-center gap-2 text-xs font-black text-slate-600" onClick={(event) => event.stopPropagation()}>
       {compact ? <span className="sr-only">상태</span> : "상태"}
       <select
         aria-label="리드 상태 바꾸기"
@@ -78,12 +79,12 @@ export function LeadStageSelect({
             <option value="">사유 선택(선택)</option>
             {LEAD_STAGE_REASONS[pending].map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
-          <button className="min-h-11 rounded-lg bg-teal-700 px-3 text-xs font-black text-white" disabled={saving} onClick={() => void confirmPending()} type="button">{leadStageLabel(pending)}로 저장</button>
+          <Button className="text-xs" size="sm" disabled={saving} onClick={() => void confirmPending()} type="button">{leadStageLabel(pending)}로 저장</Button>
           <button className="min-h-11 rounded-lg px-2 text-xs font-bold text-slate-500" onClick={() => setPending("")} type="button">취소</button>
         </span>
       ) : null}
       {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" /> : null}
-      {error ? <span className={`font-bold text-red-700 ${compact ? "sr-only" : ""}`} role="alert">{error}</span> : null}
+      {error ? <span className={`font-bold text-rose-700 ${compact ? "sr-only" : ""}`} role="alert">{error}</span> : null}
     </label>
   );
 }

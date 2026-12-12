@@ -48,6 +48,9 @@ describe("PC map workspace layout", () => {
     expect(filterPopoverSource).toContain("저장한 필터");
     expect(workspaceSource).toContain("applyMapFilterPreset");
     expect(workspaceSource).toContain("removeSelectedMapFilterPreset");
+    expect(filterHookSource).toContain("setMapLeadAreaRange(preset.filters.areaRange)");
+    expect(filterHookSource).toContain("areaRange: mapLeadAreaRange");
+    expect(filterHookSource).toContain("parseMapFilterPresetFilters(item?.filters)");
   });
 
   it("keeps the primary filter bar on one desktop row", () => {
@@ -94,6 +97,12 @@ describe("PC map workspace layout", () => {
     expect(liveVehicleFeedSource).toContain('new URLSearchParams({ completions: "true", date: getTmsServiceDateKey() })');
     expect(workspaceSource).not.toContain("function localDateKey(");
     expect(liveVehicleFeedSource).not.toContain("function localDateKey(");
+  });
+
+  it("counts only delivery-role drivers in the live map summary", () => {
+    expect(workspaceSource).toContain('location.locationRole === "delivery"');
+    expect(workspaceSource).toContain("배송 중 기사 ${liveVehicleSummary.active}명");
+    expect(workspaceSource).not.toContain("근무 중 ${liveVehicleSummary.active}명");
   });
 });
 

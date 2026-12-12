@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { routeLinkCheck, type LinkCheckCustomer, type LinkCheckUnit } from "@/domains/delivery/route-link-check";
+import { Button } from "@/components/ui/button";
 
 const MAX_SHOWN = 300;
 
@@ -52,11 +53,11 @@ export function RouteLinkCheckPanel({ canManage, customers, units }: { canManage
       {check.unlinkedCustomers.length ? <div className="space-y-3 px-4 pb-4">
         <div className="flex flex-wrap items-center gap-2">
           <input aria-label="미연결 거래처 검색" className="min-h-11 rounded-lg border border-slate-200 px-3 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="거래처 이름 검색" value={query} />
-          <button className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm font-bold" onClick={() => setSelected(new Set(shown.map((customer) => customer.id)))} type="button">보이는 {shown.length}곳 모두 선택</button>
+          <Button variant="outline" onClick={() => setSelected(new Set(shown.map((customer) => customer.id)))} type="button">보이는 {shown.length}곳 모두 선택</Button>
           <select aria-label="지정할 호차" className="min-h-11 rounded-lg border border-slate-200 bg-white px-2 text-sm" disabled={!canManage} onChange={(event) => setUnitName(event.target.value)} value={unitName}>
             <option value="">호차 선택</option>{activeNames.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
-          <button className="min-h-11 rounded-lg bg-teal-700 px-4 text-sm font-bold text-white disabled:opacity-50" disabled={!canManage || saving || !unitName || !selected.size} onClick={() => void assign()} type="button">호차 지정 ({selected.size})</button>
+          <Button disabled={!canManage || saving || !unitName || !selected.size} onClick={() => void assign()} type="button">호차 지정 ({selected.size})</Button>
         </div>
         <ul className="grid max-h-80 gap-1 overflow-y-auto sm:grid-cols-2">{shown.map((customer) => <li key={customer.id}>
           <label className="flex min-h-11 items-center gap-2 rounded border border-slate-100 px-2 text-sm">

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
-import { getDocumentInventoryStatus, reapplyDocumentInventory } from "@/lib/inventory";
+import { getRecordedDocumentInventoryStatus, reapplyDocumentInventory } from "@/lib/inventory";
 export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const scope = await getRequestAuthScope(request, request.nextUrl.searchParams.get("companyId") || undefined); if (!scope.ok) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   if (!scopeHasCapability(scope, "manage_sales")) return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
-  return NextResponse.json({ status: await getDocumentInventoryStatus(scope.companyId!, (await params).id) });
+  const { id } = await params;
+  return NextResponse.json({ status: await getRecordedDocumentInventoryStatus(scope.companyId!, id) });
 }
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const body = await request.json().catch(() => ({})) as { companyId?: string };

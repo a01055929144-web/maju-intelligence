@@ -10,7 +10,7 @@ describe("settings restructure (11/3)", () => {
   });
   it("keeps home highlight exact and maps settings tabs to 회사 정보", () => {
     const sidebar = readFileSync(resolve(process.cwd(), "components/app-sidebar.tsx"), "utf8");
-    expect(sidebar).toContain('hrefPath === "/dashboard") && pathname !== hrefPath');
+    expect(sidebar).toContain('hrefPath === "/dashboard" || hrefPath === "/admin") && pathname !== hrefPath');
   });
   it("puts 문자 발송 next to 고급 설정 and order settings inside 회사 정보", () => {
     const shell = readFileSync(resolve(process.cwd(), "app/dashboard/settings/settings-shell.tsx"), "utf8");
@@ -32,7 +32,7 @@ describe("settings round 3 (11/3 22:54)", () => {
     const shell = readFileSync(resolve(process.cwd(), "app/dashboard/settings/settings-shell.tsx"), "utf8");
     expect(shell.indexOf('"회사 정보"')).toBeLessThan(shell.indexOf('"영업 정보"'));
     const customerShell = readFileSync(resolve(process.cwd(), "components/customer-app-shell.tsx"), "utf8");
-    expect(customerShell).toContain('brand="MAJU" context=""');
+    expect(customerShell).toContain('brand="MAJU" context={customerMobileEnabled ? liveCompanyName : ""}');
     expect(customerShell).toContain("liveCompanyName");
   });
   it("keeps sidebar state in memory between pages", () => {

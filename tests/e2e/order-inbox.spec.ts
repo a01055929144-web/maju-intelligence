@@ -11,6 +11,44 @@ const order = (id: string, customerName: string, revision = 1) => ({
 const login = async (page: import("@playwright/test").Page) =>
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
 
+for (const width of [1440, 390]) test(`current confirmed document receipt is scoped to the selected order at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const confirmedAt = "2026-12-03T16:05:00Z";
+  const receipt = { status: "confirmed", confirmedAt };
+  const documents = [
+    { status: "confirmed", number: "S-1", receipt },
+    { status: "confirmed", number: "S-2", receipt: { ...receipt, status: "disputed" } },
+    { status: "confirmed", number: "S-3" },
+    { status: "draft", number: "S-4", receipt },
+    { status: "unlinked" },
+  ];
+  const items = documents.map((orderDocument, index) => ({ ...order(`receipt-${index}`, `합성 수령 매장 ${index + 1}`), orderDocument }));
+  let writes = 0;
+  await page.route("**/api/customer/order-quantity-controls", route => route.fulfill({ json: { enabled: false } }));
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/orders*", route => {
+    if (route.request().method() !== "GET") { writes++; return route.abort(); }
+    return route.fulfill({ json: { items, statusCounts: { submitted: items.length }, hasMore: false } });
+  });
+  await page.goto("/orders", { timeout: 60_000 });
+  const status = page.getByTestId("store-receipt-status");
+  for (let index = 0; index < items.length; index++) {
+    await page.getByRole("button", { name: items[index].customerName, exact: true }).click();
+    if (index < 2) {
+      await expect(status).toHaveText(`매장 수령 · ${index === 0 ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · ${new Date(confirmedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" })}`);
+      await expect(status).toBeVisible();
+      expect(await status.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      await status.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath(`receipt-${index}-${width}.png`), fullPage: true });
+    } else await expect(status).toHaveCount(0);
+    await page.getByRole("button", { name: "닫기", exact: true }).click();
+    await expect(status).toHaveCount(0);
+  }
+  expect(writes).toBe(0);
+});
+
 for (const width of [1440, 390]) test(`F3 quantity hold accelerates, cancels and preserves add-lines retries at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 900 });
   await page.clock.install();
@@ -382,7 +420,7 @@ for (const width of [1440, 390]) test(`N2 고객사가 확인된 지난 주문�
   await expect(page.getByText("배송 완료로 처리했습니다.")).toBeVisible();
 });
 
-for (const width of [1440, 390]) test(`CC29-08 common order detail preserves confirmation at ${width}px`, async ({ page }, info) => {
+for (const width of [1440, 1920, 390]) test(`CC29-08 common order detail preserves confirmation at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 900 });
   await login(page);
   await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: {
@@ -527,4 +565,204 @@ for (const width of [1440, 390]) test(`CC29-08 selected print excludes the other
   await page.screenshot({ path: info.outputPath(`cc29-08-selected-print-${width}.png`), fullPage: width !== 390 });
   await row.getByLabel("줄 선택", { exact: true }).uncheck();
   await expect(page.getByRole("button", { name: "선택 주문서 인쇄", exact: true })).toHaveCount(0);
+});
+
+for (const width of [1440, 390]) test(`CC29-08 closing details returns to the same order at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2: true } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/orders*", route => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({ json: { items: [order("focus-first", "합성 첫째 매장"), order("focus-second", "합성 둘째 매장")], statusCounts: { submitted: 2 }, hasMore: false } });
+  });
+  await page.goto("/orders");
+  await expect(page.locator('[data-order-audience="company"]')).toBeVisible();
+  for (const [name, escape] of [["합성 둘째 매장", false], ["합성 첫째 매장", true]] as const) {
+    const opener = page.getByRole("button", { name, exact: true });
+    await opener.click();
+    const detail = page.getByRole(width === 390 ? "dialog" : "region", { name: `${name} 주문 상세`, exact: true });
+    await expect(detail).toBeVisible();
+    const close = detail.getByRole("button", { name: "닫기", exact: true });
+    if (escape) { await close.focus(); await close.press("Escape"); }
+    else await close.click();
+    await expect(detail).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await expect(opener).toBeInViewport();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`cc29-08-return-focus-${width}.png`), fullPage: width !== 390 });
+});
+
+for (const width of [1440, 390]) test(`CC29-08 detail prints only its order and blocks missing amounts at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.addInitScript(() => {
+    window.print = () => { document.documentElement.dataset.ciPrintCalls = String(Number(document.documentElement.dataset.ciPrintCalls || "0") + 1); };
+  });
+  await login(page);
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2: true } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  let amounts = true;
+  const active = { ...order("detail-print-active", "합성 상세 인쇄 매장"), requestMemo: "상세 인쇄 요청" };
+  const other = { ...order("detail-print-other", "합성 다른 선택 매장"), requestMemo: "제외 인쇄 요청" };
+  await page.route("**/api/orders*", route => {
+    expect(route.request().method()).toBe("GET");
+    const items = [active, other].map(row => amounts ? row : { ...row, knownTotal: undefined, supplyAmount: undefined, taxAmount: undefined,
+      lines: row.lines.map(line => ({ ...line, unitPrice: undefined, supply: undefined, tax: undefined, total: undefined })) });
+    return route.fulfill({ json: { items, statusCounts: { submitted: 2 }, hasMore: false } });
+  });
+  await page.goto("/orders");
+  await expect(page.locator('[data-order-audience="company"]')).toBeVisible();
+  const otherRow = page.locator(width === 390 ? "li" : "tr").filter({ has: page.getByRole("button", { name: other.customerName, exact: true }) });
+  await otherRow.getByLabel("줄 선택", { exact: true }).check();
+  const openDetail = async () => {
+    await page.getByRole("button", { name: active.customerName, exact: true }).click();
+    return page.getByRole(width === 390 ? "dialog" : "region", { name: `${active.customerName} 주문 상세`, exact: true });
+  };
+  let detail = await openDetail();
+  await detail.getByRole("button", { name: "이 주문서 인쇄", exact: true }).click();
+  const frame = page.locator('iframe[title="주문서 인쇄"]');
+  await expect(frame).toHaveCount(1);
+  await expect(page.frameLocator('iframe[title="주문서 인쇄"]').locator("html")).toHaveAttribute("data-ci-print-calls", "1");
+  const html = (await frame.getAttribute("srcdoc"))!;
+  expect(html.match(/class="order"/g)).toHaveLength(1);
+  for (const text of [active.id, active.customerName, active.requestMemo]) expect(html).toContain(text);
+  for (const text of [other.id, other.customerName, other.requestMemo]) expect(html).not.toContain(text);
+  const sent = detail.getByRole("status").filter({ hasText: "주문서 1장(주문당 1장, A4 세로)을 인쇄 창으로 보냈습니다." });
+  await expect(sent).toBeVisible();
+  await sent.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`cc29-08-detail-print-allowed-${width}.png`), fullPage: width !== 390 });
+  amounts = false;
+  await page.reload();
+  detail = await openDetail();
+  await detail.getByRole("button", { name: "이 주문서 인쇄", exact: true }).click();
+  await expect(frame).toHaveCount(0);
+  const denied = detail.getByRole("status").filter({ hasText: "금액 정보가 없는 주문은 주문서로 인쇄할 수 없습니다. 금액 보기 권한을 확인해 주세요." });
+  await expect(denied).toBeVisible();
+  await denied.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`cc29-08-detail-print-denied-${width}.png`), fullPage: width !== 390 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
+for (const width of [1440, 390]) test(`CC29-08 detail downloads only its workbook and blocks missing amounts at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2: true } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  let amounts = true, downloads = 0;
+  page.on("download", () => { downloads++; });
+  const active = { ...order("detail-xlsx-active", "합성 상세 엑셀 매장"), requestMemo: "상세 엑셀 요청" };
+  const other = { ...order("detail-xlsx-other", "합성 엑셀 제외 매장"), requestMemo: "제외 엑셀 요청" };
+  await page.route("**/api/orders*", route => {
+    expect(route.request().method()).toBe("GET");
+    const items = [active, other].map(row => amounts ? row : { ...row, knownTotal: undefined, supplyAmount: undefined, taxAmount: undefined,
+      lines: row.lines.map(line => ({ ...line, unitPrice: undefined, supply: undefined, tax: undefined, total: undefined })) });
+    return route.fulfill({ json: { items, statusCounts: { submitted: 2 }, hasMore: false } });
+  });
+  await page.goto("/orders");
+  await expect(page.locator('[data-order-audience="company"]')).toBeVisible();
+  const otherRow = page.locator(width === 390 ? "li" : "tr").filter({ has: page.getByRole("button", { name: other.customerName, exact: true }) });
+  await otherRow.getByLabel("줄 선택", { exact: true }).check();
+  const openDetail = async () => {
+    await page.getByRole("button", { name: active.customerName, exact: true }).click();
+    return page.getByRole(width === 390 ? "dialog" : "region", { name: `${active.customerName} 주문 상세`, exact: true });
+  };
+  let detail = await openDetail();
+  const [download] = await Promise.all([page.waitForEvent("download"), detail.getByRole("button", { name: "이 주문 엑셀", exact: true }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^주문목록_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const XLSX = await import("xlsx");
+  const book = XLSX.read(await (await import("node:fs/promises")).readFile((await download.path())!));
+  expect(book.SheetNames).toEqual(["주문 요약", "품목 상세"]);
+  const summary = XLSX.utils.sheet_to_json<Record<string, unknown>>(book.Sheets["주문 요약"]);
+  const lines = XLSX.utils.sheet_to_json<Record<string, unknown>>(book.Sheets["품목 상세"]);
+  expect(summary).toHaveLength(1);
+  expect(summary[0]).toMatchObject({ 주문번호: active.id, 매장: active.customerName, 합계: active.knownTotal });
+  expect(lines).toHaveLength(active.lines.length);
+  expect(lines.every(line => line["주문번호"] === active.id)).toBe(true);
+  const exported = JSON.stringify([summary, lines]);
+  for (const text of [other.id, other.customerName, other.requestMemo, "매입가"]) expect(exported).not.toContain(text);
+  const sent = detail.getByRole("status").filter({ hasText: "1건·2품목을 내려받았습니다." });
+  await expect(sent).toBeVisible(); await sent.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`cc29-08-detail-xlsx-allowed-${width}.png`), fullPage: width !== 390 });
+  amounts = false;
+  await page.reload();
+  detail = await openDetail();
+  const before = downloads;
+  await detail.getByRole("button", { name: "이 주문 엑셀", exact: true }).click();
+  const denied = detail.getByRole("status").filter({ hasText: "금액 정보가 없는 주문은 엑셀로 내려받을 수 없습니다. 금액 보기 권한을 확인해 주세요." });
+  await expect(denied).toBeVisible();
+  expect(downloads).toBe(before);
+  await denied.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`cc29-08-detail-xlsx-denied-${width}.png`), fullPage: width !== 390 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
+for (const width of [1440, 390]) test(`linked order detail opens its exact read result and clears blocked transitions at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const firstId = "00000000-0000-4000-8000-0000000000aa";
+  const secondId = "00000000-0000-4000-8000-0000000000bb";
+  const missingId = "00000000-0000-4000-8000-0000000000cc";
+  const deniedId = "00000000-0000-4000-8000-0000000000dd";
+  const mismatchId = "00000000-0000-4000-8000-0000000000ee";
+  const listed = order("list-only", "합성 목록 매장");
+  const first = order(firstId, "합성 링크 첫 매장");
+  const second = { ...order(secondId, "합성 금액 비공개 매장"), knownTotal: undefined, hasMarketPrice: undefined,
+    supplyAmount: undefined, taxAmount: undefined, lines: [{ name: "합성 비공개 품목", spec: "1kg", unit: "봉", quantity: 2, promotion: false }] };
+  const reads: string[] = [];
+  let writes = 0;
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2: true } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/orders*", route => {
+    if (route.request().method() !== "GET") { writes++; return route.abort(); }
+    const params = new URL(route.request().url()).searchParams;
+    const id = params.get("orderId");
+    if (!id) return route.fulfill({ json: { items: [listed], hasMore: false } });
+    expect(params.get("companyId")).toBe("00000000-0000-4000-8000-000000000001");
+    expect(params.has("from")).toBe(false);
+    expect(params.has("status")).toBe(false);
+    reads.push(id);
+    if (id === missingId) return route.fulfill({ status: 404, json: { message: "주문을 찾을 수 없습니다." } });
+    if (id === deniedId) return route.fulfill({ status: 403, json: { message: "주문을 볼 권한이 없습니다." } });
+    return route.fulfill({ json: { items: [id === secondId ? second : first], hasMore: false } });
+  });
+  const detail = (name: string) => page.getByRole(width === 390 ? "dialog" : "region", { name: `${name} 주문 상세`, exact: true });
+  await page.goto(`/orders?orderId=${firstId}`);
+  await expect(detail(first.customerName)).toBeVisible();
+  await expect(detail(first.customerName)).toContainText(firstId);
+  await expect(detail(first.customerName)).not.toContainText(listed.customerName);
+  await expect(detail(first.customerName)).toContainText("1,234,567원");
+  await page.screenshot({ path: info.outputPath(`order-link-exact-${width}.png`), fullPage: width !== 390 });
+
+  await page.goto(`/orders?orderId=${secondId}`);
+  await expect(detail(first.customerName)).toHaveCount(0);
+  await expect(detail(second.customerName)).toBeVisible();
+  await expect(detail(second.customerName)).toContainText(secondId);
+  await expect(detail(second.customerName)).toContainText("금액 정보가 제공되지 않았습니다.");
+  await expect(detail(second.customerName).getByRole("columnheader", { name: "단가", exact: true })).toHaveCount(0);
+  await expect(detail(second.customerName)).not.toContainText("1,234,567원");
+  await page.screenshot({ path: info.outputPath(`order-link-hidden-amounts-${width}.png`), fullPage: width !== 390 });
+
+  for (const [id, message] of [
+    [missingId, "주문을 찾을 수 없습니다."],
+    [deniedId, "주문을 볼 권한이 없습니다."],
+    [mismatchId, "주문을 찾을 수 없습니다."],
+    ["not-a-uuid", "조회할 주문을 다시 선택해 주세요."],
+    ["", "조회할 주문을 다시 선택해 주세요."],
+    [`${firstId}&orderId=${secondId}`, "조회할 주문을 다시 선택해 주세요."],
+  ]) {
+    await page.goto(`/orders?orderId=${id}`);
+    await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
+    await expect(detail(first.customerName)).toHaveCount(0);
+    await expect(detail(second.customerName)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: listed.customerName, exact: true })).toBeVisible();
+  }
+  expect(reads).toEqual([firstId, secondId, missingId, deniedId, mismatchId]);
+  await page.goto("/orders");
+  // Next.js keeps its route announcer (role=alert); only the order error must disappear.
+  await expect(page.getByRole("alert").filter({ hasText: "주문 목록에서 다시 선택하거나 링크를 확인해 주세요." })).toHaveCount(0);
+  await page.getByRole("button", { name: listed.customerName, exact: true }).click();
+  await expect(detail(listed.customerName)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  expect(writes).toBe(0);
 });

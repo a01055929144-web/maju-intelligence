@@ -8,13 +8,22 @@ async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
 }
 
+async function expectStoreBrand(page: Page, width: number) {
+  if (width > 640) {
+    await expect(page.getByRole("link", { name: /MAJU 매장/ }).first()).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "주요 작업공간" })).toBeVisible();
+  } else {
+    await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(1);
+  }
+}
+
 for (const width of [1440, 1920, 390]) {
   test.describe(`store direct signup at ${width}px`, () => {
     test.beforeEach(async ({ page }) => { await page.setViewportSize({ width, height: 900 }); });
 
     test("guest sees one heading and the Kakao start button", async ({ page }) => {
       await page.goto("/store?fixture=store-direct-signup-guest");
-      await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(1);
+      await expectStoreBrand(page, width);
       await expect(page.getByText("카카오로 시작하세요. 처음이면 매장 정보를 입력하고 바로 시작할 수 있어요.")).toBeVisible();
       const start = page.getByRole("link", { name: "카카오로 시작", exact: true });
       await expect(start).toHaveAttribute("href", "/api/auth/kakao/start?storePortal=1");
@@ -31,7 +40,7 @@ for (const width of [1440, 1920, 390]) {
         return route.fulfill({ status: 201, json: { storeProfileId: "00000000-0000-4000-8000-0000000000f1" } });
       });
       await page.goto("/store?fixture=store-direct-signup-new");
-      await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(1);
+      await expectStoreBrand(page, width);
       const submit = page.getByRole("button", { name: "매장 등록하기", exact: true });
       await expect(submit).toBeDisabled();
 
@@ -84,7 +93,7 @@ for (const width of [1440, 1920, 390]) {
 
     test("after signup the home shows the store and that no distributor is linked yet", async ({ page }) => {
       await page.goto("/store?fixture=store-direct-signup-profile");
-      await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(1);
+      await expectStoreBrand(page, width);
       await expect(page.getByText("합성 가입 식당", { exact: true })).toBeVisible();
       await expect(page.getByText("개업 예정 · 서울 합성구 합성로 1")).toBeVisible();
       await expect(page.getByRole("status")).toContainText("아직 연결된 유통사가 없습니다");
@@ -119,7 +128,7 @@ for (const width of [1440, 1920, 390]) {
 
     test("a store already connected sees its distributor and can still add another by code", async ({ page }) => {
       await page.goto("/store?fixture=store-direct-signup-connected");
-      await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(1);
+      await expectStoreBrand(page, width);
       await expect(page.getByText("합성 연결 유통 매장", { exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "거래 유통사 연결", exact: true })).toBeVisible();
       await expect(page.getByText("아직 연결된 유통사가 없습니다")).toHaveCount(0);
