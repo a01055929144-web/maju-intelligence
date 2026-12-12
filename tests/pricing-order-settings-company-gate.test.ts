@@ -69,8 +69,8 @@ it("rejects an unapproved due rule before writing",async()=>{
 
 it("does not overwrite a due rule when an older client omits it",async()=>{
  const response=await POST(new NextRequest("https://test/api/pricing-order-settings",{method:"POST",body:JSON.stringify({
-  action:"company",cutoffDaysBefore:1,cutoffTime:"22:00",minimumAmount:0,minimumPolicy:"notice",deliveryFee:0,
-  notice:"",marketPriceNotice:"안내"
+  action:"customer",customerId:"10000000-0000-4000-8000-000000000001",weekdays:null,cutoffDaysBefore:null,
+  cutoffTime:null,minimumAmount:null,minimumPolicy:null,deliveryFee:null
  })}));
  expect(response.status).toBe(200);
  expect(JSON.parse(String(db.mock.calls.at(-1)?.[1]?.body))).not.toHaveProperty("payment_due_rule");

@@ -1,5 +1,5 @@
 -- Draft only. Apply only after DB review and explicit operating approval.
--- Captures the company default or store override when a sale document is confirmed.
+-- Captures an explicitly approved store rule when a sale document is first confirmed.
 begin;
 
 do $$ begin
