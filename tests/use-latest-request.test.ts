@@ -29,3 +29,11 @@ it("global lead search stays active and unfiltered while the map layer changes",
   expect(source).toContain("return allLeadsForSearch");
   expect(source).toContain("allLeadsForSearch.find((lead) => lead.id === previewLeadId)");
 });
+
+it("global lead search caches only a successful response and releases failed requests for retry", () => {
+  const source = readFileSync("components/sales-route-map-workspace.tsx", "utf8");
+  const loader = source.slice(source.indexOf("async function loadAllLeadsForSearch"), source.indexOf("const handleMapSalesAreaSnapshot"));
+  expect(loader.indexOf("if (signal.aborted || !response.ok || !payload) return")).toBeLessThan(loader.indexOf("setLeadSearchRequestKey(requestKey)"));
+  expect(loader).toContain('if (leadSearchLoadingKeyRef.current === requestKey) leadSearchLoadingKeyRef.current = ""');
+  expect(source).toContain("requestKey !== leadSearchLoadingKeyRef.current");
+});
