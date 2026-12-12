@@ -25,6 +25,7 @@ vi.mock("@/lib/pricing/store-customer-review", async (importOriginal) => {
 });
 
 import { POST } from "../app/api/business-partners/new-stores/route";
+import { StoreReviewError } from "../lib/pricing/store-customer-review";
 
 const storeAccountId = "10000000-0000-4000-8000-000000000001";
 const request = () => new NextRequest("https://test/api/business-partners/new-stores", {
@@ -63,5 +64,27 @@ describe("R21 CX-76 automatic existing-customer link", () => {
 
     expect(await response.json()).toEqual({ candidates });
     expect(mocks.link).not.toHaveBeenCalled();
+  });
+
+  it("keeps missing exact matches for manual confirmation", async () => {
+    const candidates = [{ customerId: "customer-weak", name: "이름 후보", address: null, reason: "name_address" }];
+    mocks.candidates.mockResolvedValue(candidates);
+
+    const response = await POST(request());
+
+    expect(await response.json()).toEqual({ candidates });
+    expect(mocks.link).not.toHaveBeenCalled();
+  });
+
+  it("returns the existing RPC conflict when another review wins the race", async () => {
+    mocks.candidates.mockResolvedValue([
+      { customerId: "customer-a", name: "기존 매출처", address: null, reason: "business_number" },
+    ]);
+    mocks.link.mockRejectedValueOnce(new StoreReviewError("이미 확인이 끝난 매장입니다. 새로고침해 주세요.", 409));
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ message: "이미 확인이 끝난 매장입니다. 새로고침해 주세요." });
   });
 });
