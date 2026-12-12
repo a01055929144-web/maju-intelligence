@@ -47,6 +47,19 @@ describe("orders page role permissions", () => {
     expect(mocks.notFound).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [undefined, undefined],
+    ["00000000-0000-4000-8000-0000000000aa", "00000000-0000-4000-8000-0000000000aa"],
+    [["first", "second"], ""],
+  ])("forwards linked order input only after the existing page permission check (%s)", async (orderId, expected) => {
+    mocks.customer.mockResolvedValue(session("driver", ["orders_fulfillment"]));
+    const page = await OrdersPage({ searchParams: Promise.resolve({ orderId }) });
+    expect(page.props.children.props.children.props.initialOrderId).toBe(expected);
+    expect(page.props.children.props.children.props.canConfirm).toBe(false);
+    mocks.customer.mockResolvedValue(session("sales", []));
+    await expect(OrdersPage({ searchParams: Promise.resolve({ orderId }) })).rejects.toThrow("not-found");
+  });
+
   it("blocks a legacy sales account when its role permission removes orders", async () => {
     mocks.customer.mockResolvedValue(session("sales", []));
     await expect(OrdersPage({})).rejects.toThrow("not-found");
