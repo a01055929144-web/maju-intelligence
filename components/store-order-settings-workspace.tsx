@@ -1,6 +1,7 @@
 "use client";
 import { deliveryGuide, type HolidayRule } from "@/domains/order/order-rules";
 import { MoneyInput } from "@/components/money-input";
+import { PAYMENT_DUE_RULE_OPTIONS, type PaymentDueRule } from "@/domains/order/payment-due";
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "./ui/button";
@@ -13,6 +14,7 @@ type Rule = {
   minimum_amount?: number | null;
   minimum_policy?: "block" | "fee" | "notice" | null;
   delivery_fee?: number | null;
+  payment_due_rule?: PaymentDueRule | null;
 };
 type Territory = { id: string; name: string; is_active: boolean };
 type Customer = { id: string; customer_name: string; delivery_territory_id: string | null };
@@ -109,7 +111,7 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
   const [customerPreviewReady, setCustomerPreviewReady] = useState("");
   const [customerRule, setCustomerRule] = useState<Rule>({ delivery_weekdays: null,
     cutoff_days_before: null, cutoff_time: null, minimum_amount: null,
-    minimum_policy: null, delivery_fee: null });
+    minimum_policy: null, delivery_fee: null, payment_due_rule: null });
   const [holiday, setHoliday] = useState({ kind: "date", date: "", weekday: 0,
     month: 1, day: 1, territoryId: "", label: "" });
   const [busy, setBusy] = useState(false);
@@ -136,7 +138,7 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
     setCustomerPreviewReady("");
     const empty: Rule = {
       delivery_weekdays: null, cutoff_days_before: null, cutoff_time: null,
-      minimum_amount: null, minimum_policy: null, delivery_fee: null };
+      minimum_amount: null, minimum_policy: null, delivery_fee: null, payment_due_rule: null };
     void fetch(`${url}&customerId=${encodeURIComponent(customerId)}`, { cache: "no-store" })
       .then(async (response) => { if (!response.ok) throw new Error("매장별 예외를 불러오지 못했습니다."); return response.json(); }).then((result: { rule?: Rule | null }) => {
         setCustomerRule(result.rule ?? empty); setCustomerPreviewReady(customerId); })
@@ -179,6 +181,13 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
     <section className="space-y-3 rounded-lg border border-slate-200 p-4"><h2 className="text-sm font-black text-slate-950">회사 기본값</h2>
       <PolicyFields value={company} onChange={(rule) => setCompany({ ...company, ...rule })} weekdaysNote="배송 요일은 아래 ‘권역별 배송’(매장별 예외는 매장 설정)에서 정합니다. 단가표 하단도 같은 배송 규칙을 따릅니다." />
       <DeliveryPreview value={company} company={company} data={data} />
+      <label className="block text-[11px] font-black text-slate-600">후불 결제일
+        <select className="mt-1 min-h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold"
+          value={company.payment_due_rule ?? ""} onChange={(event) => setCompany({ ...company,
+            payment_due_rule: (event.target.value || null) as PaymentDueRule | null })}>
+          <option value="">선택 안 함</option>{PAYMENT_DUE_RULE_OPTIONS.map((option) => <option key={option}>{option}</option>)}
+        </select>
+      </label>
       <label className="block text-xs font-black text-slate-600">매장 공지<textarea className="mt-1 w-full rounded-md border border-slate-200 p-2 text-xs font-semibold leading-5" value={company.notice}
         onChange={(event) => setCompany({ ...company, notice: event.target.value })} /></label>
       <label className="block text-xs font-black text-slate-600">시세 품목 안내<textarea className="mt-1 w-full rounded-md border border-slate-200 p-2 text-xs font-semibold leading-5" value={company.marketPriceNotice}
@@ -188,7 +197,7 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
           cutoffDaysBefore: company.cutoff_days_before, cutoffTime: company.cutoff_time,
           minimumAmount: company.minimum_amount, minimumPolicy: company.minimum_policy,
           deliveryFee: company.delivery_fee,
-        }, notice: company.notice, marketPriceNotice: company.marketPriceNotice,
+        }, paymentDueRule: company.payment_due_rule, notice: company.notice, marketPriceNotice: company.marketPriceNotice,
       })}>기본값 저장</button>
     </section>
     <section className="space-y-3 rounded-lg border border-slate-200 p-4"><h2 className="text-sm font-black text-slate-950">판매가 등락 공개</h2>
@@ -218,12 +227,20 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
         onChange={(event) => setCustomerId(event.target.value)}><option value="">거래처 선택</option>
         {customers.map((item) => <option key={item.id} value={item.id}>{item.customer_name}</option>)}</select>
       {customerId && <><PolicyFields value={customerRule} onChange={setCustomerRule} inherit />
+        <label className="block text-[11px] font-black text-slate-600">후불 결제일
+          <select className="mt-1 min-h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold"
+            value={customerRule.payment_due_rule ?? ""} onChange={(event) => setCustomerRule({ ...customerRule,
+              payment_due_rule: (event.target.value || null) as PaymentDueRule | null })}>
+            <option value="">회사 기본값 사용</option>{PAYMENT_DUE_RULE_OPTIONS.map((option) => <option key={option}>{option}</option>)}
+          </select>
+        </label>
         <DeliveryPreview value={customerRule} parent={data?.territoryRules.find(rule => rule.territory_id === customers.find(item => item.id === customerId)?.delivery_territory_id)} company={company} data={customerPreviewReady === customerId ? data : null} territoryId={customers.find(item => item.id === customerId)?.delivery_territory_id ?? undefined} />
         <button type="button" disabled={busy} className="maju-button-primary h-9 px-4 text-xs"
           onClick={() => void save({ action: "customer", customerId,
             weekdays: customerRule.delivery_weekdays, cutoffDaysBefore: customerRule.cutoff_days_before,
             cutoffTime: customerRule.cutoff_time, minimumAmount: customerRule.minimum_amount,
-            minimumPolicy: customerRule.minimum_policy, deliveryFee: customerRule.delivery_fee })}>매장 예외 저장</button></>}
+            minimumPolicy: customerRule.minimum_policy, deliveryFee: customerRule.delivery_fee,
+            paymentDueRule: customerRule.payment_due_rule })}>매장 예외 저장</button></>}
     </section>
     <section className="space-y-3 rounded-lg border border-slate-200 p-4"><h2 className="text-sm font-black text-slate-950">휴일</h2>
       <div className="grid gap-2 md:grid-cols-3">
