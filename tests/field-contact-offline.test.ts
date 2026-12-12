@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { isOwnContact, sendQueuedContact, type ContactPayload } from "@/app/mobile/field/contact-offline";
+import { hasPendingContactForLead, isOwnContact, sendQueuedContact, type ContactPayload } from "@/app/mobile/field/contact-offline";
 import type { OfflineQueueItem } from "@/lib/offline-queue";
 
 const item: OfflineQueueItem<ContactPayload> = {
@@ -14,6 +14,14 @@ it("flushes only the current company's current user's field contacts", () => {
   expect(isOwnContact(item, "company-b", "user-a")).toBe(false);
   expect(isOwnContact(item, "company-a", "user-b")).toBe(false);
   expect(isOwnContact({ ...item, kind: "delivery_completion" }, "company-a", "user-a")).toBe(false);
+});
+
+it("blocks a second submission only while this user's same-lead contact is queued", () => {
+  expect(hasPendingContactForLead([item], "company-a", "user-a", "lead-a")).toBe(true);
+  expect(hasPendingContactForLead([item], "company-a", "user-a", "lead-b")).toBe(false);
+  expect(hasPendingContactForLead([item], "company-b", "user-a", "lead-a")).toBe(false);
+  expect(hasPendingContactForLead([item], "company-a", "user-b", "lead-a")).toBe(false);
+  expect(hasPendingContactForLead([{ ...item, kind: "delivery_completion" }], "company-a", "user-a", "lead-a")).toBe(false);
 });
 
 it("reuses the queued key and photos for signed upload then sends only contact fields", async () => {
