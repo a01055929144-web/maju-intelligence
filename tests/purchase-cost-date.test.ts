@@ -29,12 +29,53 @@ const url = `https://example.test/api/price-sheets/costs/date-batches?companyId=
 const post = (body: unknown, origin?: string) => POST(new NextRequest(url, { method: "POST", body: JSON.stringify(body), headers: origin ? { origin } : {} }));
 const payload = () => ({ action: "save", companyId, batchId, receiptDate: "2026-11-07", fileName: "합성.csv", rows: buildPurchaseDateRows(fixture(1, 1), [2], []) });
 beforeEach(() => {
-  vi.clearAllMocks(); vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", undefined);
+  vi.clearAllMocks(); vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", undefined); vi.stubEnv("FEATURE_PURCHASE_IMPORT_RECOVERY_COMPANY_IDS", undefined);
   mocks.auth.mockResolvedValue({ ok: true, companyId, customerSession: { name: "대표", workspaceRole: "owner" } });
   mocks.manage.mockReturnValue(true); mocks.feature.mockReturnValue(true);
   mocks.db.mockImplementation(async (path: string) => path.includes("purchase_price_date=is.null") ? [] : path.startsWith("product_catalog?") ? [{ id: productId(0), sales_unit: "봉" }] : { batchId, recalcRunId: null, status: "completed", rowCount: 1, historyOnlyProductCount: 0 });
 });
 afterEach(() => vi.unstubAllEnvs());
+it("stores recovery rows without requiring a purchase batch id and keeps the company scope", async () => {
+  vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", companyId);
+  vi.stubEnv("FEATURE_PURCHASE_IMPORT_RECOVERY_COMPANY_IDS", companyId);
+  const recoveryId = "40000000-0000-4000-8000-000000000001";
+  mocks.db.mockResolvedValueOnce([{ id: recoveryId, source_file_name: "합성.csv", source_sheet_name: "Sheet1", source_headers: ["품목"], source_row_number: 98,
+    raw_values: ["반품"], error_columns: ["상품 연결"], reasons: ["연결 필요"], status: "pending", created_at: "2026-12-11T00:00:00Z" }]).mockResolvedValueOnce([]);
+  const response = await post({ action: "save-recovery", companyId, sourceDigest: "a".repeat(64), recoveryRows: [{ sourceFileName: "합성.csv", sourceSheetName: "Sheet1",
+    sourceHeaders: ["품목"], sourceRowNumber: 98, rawValues: ["반품"], errorColumns: ["상품 연결"], reasons: ["연결 필요"] }] });
+  expect(response.status).toBe(200);
+  expect(mocks.db.mock.calls[0][0]).toContain("on_conflict=company_id,source_digest,source_row_number");
+  expect(JSON.parse(mocks.db.mock.calls[0][1].body)[0]).toMatchObject({ company_id: companyId, source_row_number: 98, status: "pending" });
+});
+
+it("does not expose another company's recovery rows", async () => {
+  vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", companyId);
+  vi.stubEnv("FEATURE_PURCHASE_IMPORT_RECOVERY_COMPANY_IDS", companyId);
+  mocks.auth.mockResolvedValueOnce({ ok: true, companyId: "00000000-0000-4000-8000-000000000099", customerSession: { name: "다른 회사", workspaceRole: "owner" } });
+  const response = await GET(new NextRequest(`${url}&recovery=pending`));
+  expect(response.status).toBe(401);
+  expect(mocks.db).not.toHaveBeenCalled();
+});
+it("cannot resolve a recovery row with a batch that did not store it", async () => {
+  vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", companyId);
+  vi.stubEnv("FEATURE_PURCHASE_IMPORT_RECOVERY_COMPANY_IDS", companyId);
+  mocks.db.mockResolvedValueOnce([{ id: batchId, status: "completed", rows: [] }]);
+  const response = await post({ action: "resolve-recovery", companyId, batchId, recoveryIds: ["40000000-0000-4000-8000-000000000001"] });
+  expect(response.status).toBe(200); expect(await response.json()).toEqual({ resolved: 0 });
+  expect(mocks.db).toHaveBeenCalledTimes(1);
+});
+
+it("idempotently confirms a recovery row already resolved by the completed batch", async () => {
+  vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", companyId);
+  vi.stubEnv("FEATURE_PURCHASE_IMPORT_RECOVERY_COMPANY_IDS", companyId);
+  const recoveryId = "40000000-0000-4000-8000-000000000001";
+  mocks.db.mockResolvedValueOnce([{ id: batchId, status: "completed", rows: [{ recoveryId }] }]).mockResolvedValueOnce([{ id: recoveryId }]);
+  const response = await post({ action: "resolve-recovery", companyId, batchId, recoveryIds: [recoveryId] });
+  expect(response.status).toBe(200); expect(await response.json()).toEqual({ resolved: 1 });
+  expect(mocks.db.mock.calls[1][0]).toContain("status=eq.resolved");
+  expect(mocks.db.mock.calls).toHaveLength(2);
+  expect(mocks.db.mock.calls[1][0]).toContain(`resolved_batch_id=eq.${batchId}`);
+});
 it("passes 3417 original transactions and amounts to one RPC with 745 price selections", async () => {
   const lines = fixture();
   const rows = buildPurchaseDateRows(lines, lines.slice(0, 745).map(line => line.rowNumber), []);
