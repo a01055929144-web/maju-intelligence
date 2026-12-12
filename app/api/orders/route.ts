@@ -158,14 +158,17 @@ export async function GET(request: NextRequest) {
   const scope = auth.companyId;
   const company = encodeURIComponent(scope);
   const lineRequestsEnabled = orderLineRequestsEnabled(scope);
+  const orderId = params.has("orderId") ? (params.get("orderId") ?? "").toLowerCase() : null;
+  if (orderId !== null && (!UUID.test(orderId) || params.getAll("orderId").length !== 1))
+    return NextResponse.json({ message: "조회할 주문을 다시 선택해 주세요." }, { status: 400 });
   if (params.get("action") === "products") return searchProducts(scope, params.get("q") || "");
   const page = Math.max(1, Math.min(500, Number.parseInt(params.get("page") || "1", 10) || 1));
-  const status = params.get("status") || "all";
-  const storeQuery = (params.get("q") || "").trim();
-  const dateFilter = orderDateFilter(params);
+  const status = orderId ? "all" : params.get("status") || "all";
+  const storeQuery = orderId ? "" : (params.get("q") || "").trim();
+  const dateFilter = orderId ? "" : orderDateFilter(params);
   if (status !== "all" && !isStoreOrderStatus(status))
     return NextResponse.json({ message: "주문 상태를 다시 선택해 주세요." }, { status: 400 });
-  if (!dateFilter) return NextResponse.json({ message: "조회 기간을 다시 선택해 주세요." }, { status: 400 });
+  if (dateFilter === null) return NextResponse.json({ message: "조회 기간을 다시 선택해 주세요." }, { status: 400 });
   if (storeQuery && (storeQuery.length < 2 || storeQuery.length > 50 || /[%*,()]/.test(storeQuery)))
     return NextResponse.json({ message: "매장 이름을 두 글자 이상 입력해 주세요." }, { status: 400 });
   try {
@@ -178,13 +181,15 @@ export async function GET(request: NextRequest) {
       if (!matched.length) return NextResponse.json({ hasMore: false, items: [] }, { headers: { "Cache-Control": "no-store" } });
       customerFilter = `&customer_id=in.(${matched.map((row) => row.id).join(",")})`;
     }
-    const pageSize = orderListExportEnabled(scope) ? EXPORT_PAGE_SIZE : LEGACY_PAGE_SIZE;
-    const orderScope = `company_id=eq.${company}${dateFilter}${customerFilter}`;
+    const pageSize = orderId ? 1 : orderListExportEnabled(scope) ? EXPORT_PAGE_SIZE : LEGACY_PAGE_SIZE;
+    const orderScope = orderId ? `company_id=eq.${company}&id=eq.${orderId}` : `company_id=eq.${company}${dateFilter}${customerFilter}`;
     const [orders, statusRows] = await Promise.all([
       readOrders(`store_orders?${orderScope}${status === "all" ? "" : `&status=eq.${status}`}` +
-        `&order=submitted_at.desc,id.desc&limit=${pageSize + 1}&offset=${(page - 1) * pageSize}`, lineRequestsEnabled),
-      supabaseRequest<Array<{ status: string }>>(`store_orders?${orderScope}&select=status&limit=5000`),
+        `&order=submitted_at.desc,id.desc&limit=${orderId ? 1 : pageSize + 1}&offset=${orderId ? 0 : (page - 1) * pageSize}`, lineRequestsEnabled),
+      orderId ? Promise.resolve([]) : supabaseRequest<Array<{ status: string }>>(`store_orders?${orderScope}&select=status&limit=5000`),
     ]);
+    if (orderId && !orders.length)
+      return NextResponse.json({ message: "주문을 찾을 수 없습니다." }, { status: 404, headers: { "Cache-Control": "no-store" } });
     const items = orders.slice(0, pageSize);
     const customerIds = Array.from(new Set(items.map((order) => order.customer_id)));
     const memberIds = Array.from(new Set(items.map((order) => order.ordered_by_member_id).filter((id): id is string => Boolean(id))));
