@@ -121,3 +121,40 @@ for (const width of [1440, 390]) test(`매출처 기본 화면: 상호 클릭 �
   await expect(detail.getByTestId("order-status-headline")).toBeInViewport(); // 좁은 화면에서도 누르면 상세로 내려간다
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test("원장에서 통합 화면으로 이동할 때 회사 목록의 거래처만 선택한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  expect((await page.request.post("/api/customer/login", {
+    data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" }
+  })).ok()).toBeTruthy();
+  const firstId = "10000000-0000-4000-8000-000000000001";
+  const secondId = "10000000-0000-4000-8000-000000000002";
+  const outsideCustomerId = "20000000-0000-4000-8000-000000000001";
+  const base = { address: "합성 주소", grade: "B", industry: "한식", lastOrderDays: 2, memoCount: 0, monthlyRevenue: 0, region: "서울", visitCount: 0 };
+  await page.route(/\/api\/customers(\?|$)/, (route) => route.fulfill({ json: {
+    source: "supabase", truncated: false, customers: [
+      { ...base, id: firstId, customerName: "합성거래처 01" },
+      { ...base, id: secondId, customerName: "합성거래처 02" }
+    ]
+  } }));
+
+  await page.goto(`/crm/timeline?section=ledger&customerId=${secondId}`);
+  const partnersLink = page.getByRole("link", { name: "통합 화면", exact: true });
+  await expect(partnersLink).toHaveAttribute("href", `/crm/timeline?section=partners&customerId=${secondId}`);
+  await partnersLink.click();
+  await expect(page.getByRole("region", { name: "매출처 상세" })).toContainText("합성거래처 02");
+  const writeVoucher = page.getByRole("link", { name: "전표 쓰기" });
+  await expect(writeVoucher).toHaveAttribute("href", `/operations/documents?partnerType=customer&partnerId=${secondId}`);
+
+  const list = page.getByRole("region", { name: "매출처 목록" });
+  await list.getByRole("button", { name: "합성거래처 01", exact: true }).click();
+  await expect(writeVoucher).toHaveAttribute("href", `/operations/documents?partnerType=customer&partnerId=${firstId}`);
+  await expect(page).toHaveURL(new RegExp(`[?&]customerId=${firstId}$`));
+
+  for (const query of ["", `&customerId=${outsideCustomerId}`]) {
+    await page.goto(`/crm/timeline?section=partners${query}`);
+    await expect(page.getByRole("region", { name: "매출처 상세" })).toContainText("합성거래처 01");
+    await expect(writeVoucher).toHaveAttribute("href", `/operations/documents?partnerType=customer&partnerId=${firstId}`);
+    await expect(page).toHaveURL(new RegExp(`[?&]customerId=${firstId}$`));
+  }
+});
