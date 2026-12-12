@@ -17,7 +17,8 @@ export function middleware(request: NextRequest) {
   }
 
   // The exact read-only view performs signed session and company checks on the server.
-  if (pathname === "/operations/documents" && searchParams.size === 1 && searchParams.get("erpHistory") === "1") {
+  if ((request.method === "GET" || request.method === "HEAD")
+    && pathname === "/operations/documents" && request.nextUrl.search === "?erpHistory=1") {
     return NextResponse.next();
   }
 
