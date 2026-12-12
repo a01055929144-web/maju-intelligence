@@ -1,20 +1,15 @@
--- CX-166 guarded rollback draft. Refuses to discard profile data.
+-- CX-166 guarded rollback draft. Run only after the matching up succeeds. Refuses to discard profile data.
 begin;
 
 -- Lock every writable relation before checking emptiness, so a concurrent writer
 -- either commits first and is observed by the guard or waits until rollback ends.
 lock table public.customer_contacts,
   public.normalized_customers,
-  public.product_suppliers,
-  public.supplier_contacts
+  public.product_suppliers
   in access exclusive mode;
 
 do $$
 begin
-  if to_regclass('public.supplier_contacts') is not null
-     and exists (select 1 from public.supplier_contacts) then
-    raise exception 'CX-166 rollback blocked: supplier_contacts contains rows';
-  end if;
   if exists (
     select 1 from public.customer_contacts where email is not null
   ) or exists (
@@ -31,31 +26,29 @@ begin
   end if;
 end $$;
 
-drop table if exists public.supplier_contacts;
-
 alter table public.customer_contacts
-  drop constraint if exists customer_contacts_email_length_check,
-  drop column if exists email;
+  drop constraint customer_contacts_email_length_check,
+  drop column email;
 
 alter table public.normalized_customers
-  drop constraint if exists normalized_customers_partner_days_check,
-  drop column if exists payment_terms,
-  drop column if exists memo,
-  drop column if exists business_type,
-  drop column if exists business_item,
-  drop column if exists closing_day,
-  drop column if exists payment_day;
+  drop constraint normalized_customers_partner_days_check,
+  drop column payment_terms,
+  drop column memo,
+  drop column business_type,
+  drop column business_item,
+  drop column closing_day,
+  drop column payment_day;
 
 alter table public.product_suppliers
-  drop constraint if exists product_suppliers_assigned_staff_fk,
-  drop constraint if exists product_suppliers_bank_last4_check,
-  drop constraint if exists product_suppliers_partner_days_check,
-  drop column if exists business_type,
-  drop column if exists business_item,
-  drop column if exists closing_day,
-  drop column if exists payment_day,
-  drop column if exists bank_name,
-  drop column if exists bank_account_last4,
-  drop column if exists assigned_staff_member_id;
+  drop constraint product_suppliers_assigned_staff_fk,
+  drop constraint product_suppliers_bank_last4_check,
+  drop constraint product_suppliers_partner_days_check,
+  drop column business_type,
+  drop column business_item,
+  drop column closing_day,
+  drop column payment_day,
+  drop column bank_name,
+  drop column bank_account_last4,
+  drop column assigned_staff_member_id;
 
 commit;
