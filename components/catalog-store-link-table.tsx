@@ -43,7 +43,9 @@ export function CatalogStoreLinkTable({ companyId, templates, userKey }: { compa
   // 선택한 매장을 고른 카탈로그로 연결(100곳씩).
   const link = useCallback(async (batch: string[]) => {
     const response = await fetch("/api/margin-templates/customers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ companyId, customerIds: batch, templateId: target || null }) });
-    if (!response.ok) { const body = await response.json().catch(() => ({})) as { message?: string }; throw new Error(body.message || "연결하지 못했습니다."); }
+    const body = await response.json().catch(() => ({})) as { message?: string; updated?: number };
+    if (!response.ok) throw new Error(body.message || "연결하지 못했습니다.");
+    if (body.updated !== batch.length) throw new Error("선택한 매장 일부가 바뀌지 않았습니다. 목록을 다시 불러온 뒤 시도해 주세요.");
     setStores((current) => current.map((s) => (batch.includes(s.id) ? { ...s, templateId: target || null } : s)));
   }, [companyId, target]);
 
