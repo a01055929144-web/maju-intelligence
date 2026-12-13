@@ -225,6 +225,7 @@ export function PricingDocumentPreview({
   companyId,
   canManageLinks = false,
   publicSharingAvailable = false,
+  salesLinkUrl,
   openPublicQr = false,
   orderFooterAvailable = false,
   qrDisplayAvailable = false,
@@ -241,6 +242,7 @@ export function PricingDocumentPreview({
   companyId?: string;
   canManageLinks?: boolean;
   publicSharingAvailable?: boolean;
+  salesLinkUrl?: string;
   openPublicQr?: boolean;
   orderFooterAvailable?: boolean;
   qrDisplayAvailable?: boolean;
@@ -349,7 +351,7 @@ export function PricingDocumentPreview({
           PNG는 A4 페이지별로 저장합니다.
         </span>
       </div>
-      {companyId && (canManageLinks || publicSharingAvailable) && current.version > 0 ? <PricingDocumentOrderQr key={current.id} companyId={companyId} version={current} publicSharingAvailable={publicSharingAvailable} allowCustomerLink={canManageLinks} initiallyOpen={openPublicQr && publicSharingAvailable} onInsert={setQr} /> : null}
+      {companyId && (canManageLinks || publicSharingAvailable || salesLinkUrl) && current.version > 0 ? <PricingDocumentOrderQr key={current.id} salesLinkUrl={salesLinkUrl} companyId={companyId} version={current} publicSharingAvailable={publicSharingAvailable} allowCustomerLink={canManageLinks} initiallyOpen={openPublicQr && publicSharingAvailable} onInsert={setQr} /> : null}
       {qrSettingsAvailable ? <div className="pricing-no-print flex flex-wrap items-center gap-3">
         <label>QR 위치<select aria-label="QR 위치" className="ml-2 min-h-[44px] rounded border px-2" disabled={busy || qrRevision === null || !qrDisplayEditable} value={qrSettings.position} onChange={event => { setQrSettings({ ...qrSettings, position: event.target.value as DocumentQrDisplay["position"] }); setQrMessage(""); }}><option value="bottom-left">왼쪽 아래</option><option value="bottom-right">오른쪽 아래</option><option value="top-right">오른쪽 위</option><option value="top-left">왼쪽 위</option></select></label>
         <label>QR 크기<select aria-label="QR 크기" className="ml-2 min-h-[44px] rounded border px-2" disabled={busy || qrRevision === null || !qrDisplayEditable} value={qrSettings.size} onChange={event => { setQrSettings({ ...qrSettings, size: event.target.value as DocumentQrDisplay["size"] }); setQrMessage(""); }}><option value="small">작게</option><option value="normal">보통</option><option value="large">크게</option></select></label>

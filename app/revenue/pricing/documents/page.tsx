@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import {
   getAdminSession,
@@ -21,6 +22,8 @@ import { documentExtensionEnabled } from "@/lib/pricing/document-extension-featu
 import { documentVatEnabled } from "@/lib/pricing/document-vat-feature";
 import { documentFooterFormattingEnabled } from "@/lib/pricing/document-footer-format";
 import { documentOfflineFlyerEnabled } from "@/lib/pricing/document-offline-flyer-feature";
+import { companySalesLinkUrl } from "@/lib/pricing/company-sales-link";
+import { getStorePublicBaseUrl } from "@/lib/store/07-store-owner-provisioning";
 
 export const dynamic = "force-dynamic";
 export default async function DocumentsPage({
@@ -49,6 +52,9 @@ export default async function DocumentsPage({
   const manager = !customer || canManagePriceSheets(customer);
   const entry = await resolveDocumentEntry({ companyId, manager, preview }, query || {}, findDocumentEntryLead);
   if (!entry) notFound();
+  const request = await headers();
+  const salesLinkUrl = entry.leadContext ? undefined
+    : await companySalesLinkUrl(companyId, getStorePublicBaseUrl() ?? `${request.get("x-forwarded-proto") || "https"}://${request.get("host")}`);
   return (
     <CustomerAppShell headerNav={<PricingTabs active="documents" previewCompanyId={preview ? companyId : undefined} showCatalog={manager} showStorePrices={false} />} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="견적서·단가표" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
     <main className="w-full p-4">
@@ -63,6 +69,7 @@ export default async function DocumentsPage({
           leadContext={entry.leadContext}
           sharingEnabled={documentSharingEnabled(companyId)}
           publicSharingAvailable={publicDocumentOrderEntryEnabled(companyId)}
+          salesLinkUrl={salesLinkUrl}
           storeLinksEnabled={storeOrderingEnabled() && isFeatureEnabled("STORE_ORDERING", companyId)}
           manager={manager}
           promotionAudienceEnabled={isFeatureEnabled("PROMOTION_AUDIENCE", companyId)}

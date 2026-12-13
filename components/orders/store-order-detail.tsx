@@ -3,6 +3,7 @@ import { storeOrderStatusLabel, type StoreOrderStatus } from "@/domains/order/st
 import type { StorePortalOrder } from "@/lib/store/07-store-portal";
 import { StoreOrderReceiptAction } from "../store-order-receipt-action";
 import { OrderDeliveryPhotos } from "../order-delivery-photos";
+import { StoreOrderPaymentDue } from "../store-order-payment-due";
 
 const dateTimeFormat = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const steps: StoreOrderStatus[] = ["submitted", "received", "in_delivery", "delivered"];
@@ -40,6 +41,7 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
     <span className="text-slate-600">주문 합계</span>
     <strong className="text-xl tabular-nums">{formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</strong>
   </p>
+  {order.document ? <StoreOrderPaymentDue companyId={companyId} key={`${companyId}:${storeAccountId}:${order.id}`} storeAccountId={storeAccountId} orderId={order.id} /> : null}
   {lines.length ? (
     <details>
       <summary className="min-h-11 cursor-pointer py-3 font-medium text-teal-800">품목 {lines.length}개 보기</summary>

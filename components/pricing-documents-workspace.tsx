@@ -77,6 +77,7 @@ export function PricingDocumentsWorkspace({
   leadContext,
   sharingEnabled = false,
   publicSharingAvailable = false,
+  salesLinkUrl,
   promotionAudienceEnabled = false,
   extensionEnabled = false,
   footerFormattingEnabled = false,
@@ -90,6 +91,8 @@ export function PricingDocumentsWorkspace({
   leadContext?: LeadDocumentContext;
   sharingEnabled?: boolean;
   publicSharingAvailable?: boolean;
+  /** 회사 영업 링크. 있으면 미리보기 QR이 "영업 QR 넣기" 한 번으로 바뀐다. */
+  salesLinkUrl?: string;
   promotionAudienceEnabled?: boolean;
   extensionEnabled?: boolean;
   footerFormattingEnabled?: boolean;
@@ -1415,6 +1418,7 @@ export function PricingDocumentsWorkspace({
           companyId={companyId}
             canManageLinks={manager && storeLinksEnabled && !leadContext}
             publicSharingAvailable={publicSharingAvailable && !leadContext}
+            salesLinkUrl={leadContext ? undefined : salesLinkUrl}
             openPublicQr={openPublicQr}
             orderFooterAvailable={orderFooterAvailable}
             qrDisplayAvailable={qrDisplayAvailable}
