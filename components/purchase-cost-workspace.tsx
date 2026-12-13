@@ -140,6 +140,10 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const [pendingRecoveryRows, setPendingRecoveryRows] = useState<PurchaseImportRecoveryRow[]>([]);
   const [uploadedRecoveryIds, setUploadedRecoveryIds] = useState<string[]>([]);
   const [recoveryIdByRow, setRecoveryIdByRow] = useState<Record<number, string>>({});
+  const shouldExcludeReturn = useCallback(
+    (rowNumber: number) => !recoveryEnabled || !recoveryIdByRow[rowNumber],
+    [recoveryEnabled, recoveryIdByRow]
+  );
   const [newSupplier, setNewSupplier] = useState("");
   const [tab, setTab] = useState("전체");
   const [unmatchedFocus, setUnmatchedFocus] = useState<{ rowNumber: number } | null>(null);
@@ -307,23 +311,23 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   useEffect(() => {
     if (!sheet) { setSummaryRows(new Set()); return; }
     try {
-      const flagged = flagSummaryLines(parsePurchaseLines(sheet, mapping, vatMode).lines);
+      const flagged = flagSummaryLines(parsePurchaseLines(sheet, mapping, vatMode, shouldExcludeReturn).lines);
       if (autoSeen.current.sheet !== sheet) autoSeen.current = { sheet, rows: new Set() };
       const fresh = flagged.filter(row => !autoSeen.current.rows.has(row));
       fresh.forEach(row => autoSeen.current.rows.add(row));
       setSummaryRows(new Set(flagged));
       if (fresh.length) setSkipRows(prev => new Set([...Array.from(prev), ...fresh]));
     } catch { /* 열 매핑이 아직 덜 되었으면 미리보기 쪽에서 안내한다 */ }
-  }, [sheet, mapping, vatMode]);
+  }, [sheet, mapping, vatMode, shouldExcludeReturn]);
 
   const importPreview = useMemo(() => {
     if (!sheet) return null;
     try {
-      return preparePurchaseImport({ sheet, mapping, vatMode, receiptDate, products, skipRows, excludedCodes: savedExcluded });
+      return preparePurchaseImport({ sheet, mapping, vatMode, receiptDate, products, skipRows, excludedCodes: savedExcluded, shouldExcludeReturn });
     } catch (cause) {
-      return { lines: [], merged: [], conflicts: [], skipped: [], hasDates: false, all: [] as PurchaseImportLine[], savedSkipped: 0, error: cause instanceof Error ? cause.message : "파일과 열 연결을 확인해 주세요." };
+      return { lines: [], merged: [], conflicts: [], skipped: [], hasDates: false, all: [] as PurchaseImportLine[], savedSkipped: 0, excludedReturnRows: [], error: cause instanceof Error ? cause.message : "파일과 열 연결을 확인해 주세요." };
     }
-  }, [sheet, mapping, vatMode, receiptDate, products, skipRows, savedExcluded]);
+  }, [sheet, mapping, vatMode, receiptDate, products, skipRows, savedExcluded, shouldExcludeReturn]);
   const [droppedChoices, setDroppedChoices] = useState(0);
   useEffect(() => {
     if (!importPreview) return;
@@ -500,13 +504,13 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       setFileName(file.name);
       setSourceSheetName(workbook.SheetNames[0] || "");
       setSourceHeaders(nextSheet.columns.map(column => column.header));
-      const digest = await crypto.subtle.digest("SHA-256", buffer);
-      setSourceDigest(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""));
       const recoveryColumn = nextSheet.columns.find(column => column.header === "MAJU 복구 ID")?.index;
       const recoveryRows = recoveryColumn === undefined ? [] : nextSheet.rows.map(row => ({ row: row.rowNumber,
         id: String(row.cells[recoveryColumn] || "").trim() })).filter(item => /^[0-9a-f-]{36}$/i.test(item.id));
       setUploadedRecoveryIds(recoveryRows.map(item => item.id));
       setRecoveryIdByRow(Object.fromEntries(recoveryRows.map(item => [item.row, item.id])));
+      const digest = await crypto.subtle.digest("SHA-256", buffer);
+      setSourceDigest(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "엑셀을 읽지 못했습니다."); }
   }
 
@@ -1516,6 +1520,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     {sheet ? <section id="purchase-mapping" className="maju-section-card min-w-0 space-y-3 p-3 [&_select]:min-h-[44px]"><PurchaseSheetMapper mapping={mapping} onMapping={next => { setMapping(next); setConflictChoices({}); }} onVatMode={next => { setVatMode(next); setConflictChoices({}); }} sheet={sheet} vatMode={vatMode} /><div className="flex flex-wrap items-center gap-2"><button className="maju-button-primary" disabled={!catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || conflictsBlockAlign} onClick={() => void applyFile()} type="button">열 확인하고 상품 연결</button><button className="maju-button-secondary" onClick={() => setSheet(null)} type="button">올리기 취소</button></div></section> : null}
     {importPreview ? <section aria-label="업로드 적용일과 단가 확인" className="maju-section-card min-w-0 space-y-3 p-4">
       <h3 className="font-semibold">적용 날짜·중복 단가 확인</h3>
+      {importPreview.excludedReturnRows.length ? <p role="status">반품 {importPreview.excludedReturnRows.length}행 자동 제외 · 매입 대상 {importPreview.lines.length}행</p> : null}
       {droppedChoices ? <p className="text-sm font-semibold text-amber-800" role="status">{droppedChoices}개 선택이 바뀌었어요. 가격이 2개인 상품이 남아 있으면 다시 골라 주세요.</p> : null}
       <p className="text-sm">{mapping.purchaseDate !== undefined ? "파일의 구매일을 행별 적용일로 사용합니다. 빈 날짜나 잘못된 날짜는 먼저 수정해 주세요." : `구매일 열이 없어 업로드 적용일 ${receiptDate || "(날짜 선택 필요)"}을 사용합니다.`}</p>
       {importPreview.all.length ? <>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { FieldRecordPanel } from "@/components/field-record-panel";
 import { ContactEntryPanel } from "./contact-entry-panel";
+import { VisitHistory } from "./visit-history";
 import { MobileLocationReporter } from "@/components/mobile-location-reporter";
 import { customerHasCapability, getCustomerSession } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -40,6 +41,7 @@ export default async function MobileFieldPage({ searchParams }: { searchParams?:
       {contactEnabled || isFeatureEnabled("MOBILE_SHELL_V2", session.companyId) ? null : <MobileLocationReporter autoStart />}
       {contactEnabled ? <ContactEntryPanel key={`${session.companyId}:${session.userId}:${leadId ?? ""}`} companyId={session.companyId} userId={session.userId} leadId={lead ? leadId : undefined} store={lead?.latitude != null && lead?.longitude != null ? { lat: Number(lead.latitude), lng: Number(lead.longitude) } : null} targetName={lead?.business_name} holidays={holidays} />
         : <FieldRecordPanel customerId={customerId} leadId={leadId} targetName={params.name?.slice(0, 40)} />}
+      <VisitHistory customerId={contactEnabled ? undefined : customerId} leadId={leadId} />
     </main>
   );
 }
