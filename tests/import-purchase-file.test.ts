@@ -94,6 +94,10 @@ it("excludes only negative quantities before joining matches and selecting price
   expect(preview.all.map(line => line.rowNumber)).toEqual([2, 5]);
   expect(preview.lines.map(line => line.quantity)).toEqual([0.7, 0]);
   expect(preview.conflicts).toHaveLength(0);
+  const recovered = preparePurchaseImport({ ...manual, sheet, shouldExcludeReturn: rowNumber => rowNumber !== 4 });
+  expect(recovered.excludedReturnRows).toEqual([3]);
+  expect(recovered.lines.find(line => line.rowNumber === 4)?.quantity).toBe(-2);
+
   const returnsOnly = preparePurchaseImport({ ...manual, sheet: buildPurchaseSheet([headers, returned, otherReturn]) });
   expect(returnsOnly.error).toContain("반품 행만 있어 저장할 정상 매입 행이 없습니다");
   expect(returnsOnly.lines).toHaveLength(0);

@@ -140,10 +140,9 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const [pendingRecoveryRows, setPendingRecoveryRows] = useState<PurchaseImportRecoveryRow[]>([]);
   const [uploadedRecoveryIds, setUploadedRecoveryIds] = useState<string[]>([]);
   const [recoveryIdByRow, setRecoveryIdByRow] = useState<Record<number, string>>({});
-  const [includeReturnHistory, setIncludeReturnHistory] = useState(false);
   const shouldExcludeReturn = useCallback(
-    (rowNumber: number) => !includeReturnHistory && !recoveryIdByRow[rowNumber],
-    [includeReturnHistory, recoveryIdByRow]
+    (rowNumber: number) => !recoveryEnabled || !recoveryIdByRow[rowNumber],
+    [recoveryEnabled, recoveryIdByRow]
   );
   const [newSupplier, setNewSupplier] = useState("");
   const [tab, setTab] = useState("전체");
@@ -496,7 +495,6 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const nextSheet = buildPurchaseSheet(matrix);
       if (!nextSheet.rows.length) throw new Error("파일에 품목이 없습니다.");
       setSheet(nextSheet);
-      setIncludeReturnHistory(false);
       setDeferredReturnRows([]);
       setImportUnitPick([]);
       setImportBulkUnit("");
@@ -1523,10 +1521,6 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     {importPreview ? <section aria-label="업로드 적용일과 단가 확인" className="maju-section-card min-w-0 space-y-3 p-4">
       <h3 className="font-semibold">적용 날짜·중복 단가 확인</h3>
       {importPreview.excludedReturnRows.length ? <p role="status">반품 {importPreview.excludedReturnRows.length}행 자동 제외 · 매입 대상 {importPreview.lines.length}행</p> : null}
-      {importPreview.excludedReturnRows.length || includeReturnHistory ? <label className="flex min-h-11 items-center gap-2">
-        <input type="checkbox" checked={includeReturnHistory} onChange={event => setIncludeReturnHistory(event.target.checked)} />
-        반품 이력도 포함
-      </label> : null}
       {droppedChoices ? <p className="text-sm font-semibold text-amber-800" role="status">{droppedChoices}개 선택이 바뀌었어요. 가격이 2개인 상품이 남아 있으면 다시 골라 주세요.</p> : null}
       <p className="text-sm">{mapping.purchaseDate !== undefined ? "파일의 구매일을 행별 적용일로 사용합니다. 빈 날짜나 잘못된 날짜는 먼저 수정해 주세요." : `구매일 열이 없어 업로드 적용일 ${receiptDate || "(날짜 선택 필요)"}을 사용합니다.`}</p>
       {importPreview.all.length ? <>
