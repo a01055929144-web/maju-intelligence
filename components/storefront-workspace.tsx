@@ -800,15 +800,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     {summary && <p className="text-right font-semibold">소계 <MoneyText value={summary.knownTotal} /></p>}
     <Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button>
   </>;
-  return <main className="mx-auto min-h-dvh w-full max-w-6xl bg-white pb-24 text-slate-900 md:bg-slate-50 md:pb-28">
+  return <main className={`mx-auto min-h-dvh w-full bg-white pb-24 text-slate-900 md:bg-slate-50 md:pb-28 ${tab === "order" ? "max-w-[1600px]" : "max-w-6xl"}`}>
     {!firstOrderV2 && <header className="sticky top-0 z-10 border-b bg-white p-4 md:relative md:mx-4 md:mt-4 md:rounded-lg md:border md:px-6">
       {(mobileOrder || legacyMobileOrder) && <Button className="min-h-11 text-sm" size="inline" variant="link" type="button"
         onClick={() => legacyMobileOrder ? (setCartOpen(false), navigateTab("home")) : checkoutStep === "order" ? navigateTab("home") : setCheckoutStep(checkoutStep === "confirm" ? "cart" : "order")}>
         {legacyMobileOrder || checkoutStep === "order" ? "매장 홈으로" : "이전 단계"}</Button>}
       <p className="text-xs text-slate-600">{store.companyName}<span className="md:hidden"> · {store.customerName}</span></p>
-      <h1 className="text-lg font-semibold"><span className="hidden md:inline">{store.customerName} · {{ home: "홈", order: "주문", history: "주문 내역", data: "데이터", info: "매장 정보" }[tab]}</span><span className="md:hidden">{mobileOrder
+      <h1 className="text-lg font-semibold"><span className="hidden md:inline">{store.customerName}</span><span className="md:hidden">{mobileOrder
         ? { order: "주문", cart: "장바구니", confirm: "주문 확인", complete: "접수 완료" }[checkoutStep]
         : store.title}</span></h1>
+      <p className="hidden text-sm text-slate-600 md:block" data-testid="store-screen-name">{{ home: "홈", order: "주문", history: "주문 내역", data: "데이터", info: "매장 정보" }[tab]}</p>
       {store.notice && <p className="mt-2 rounded bg-teal-50 p-2 text-sm">{store.notice}</p>}
       {!store.priceAvailable && <p className="mt-2 rounded bg-amber-50 p-2 text-sm">문서 유효기간이 지났습니다. 품목은 볼 수 있지만 가격과 주문은 잠시 숨겼습니다.</p>}
     </header>}
