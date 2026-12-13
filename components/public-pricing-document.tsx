@@ -182,9 +182,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
   const desktopTable = safeDocument && shopping && safeDocument.layout !== "table"
     ? { ...safeDocument, layout: "table" as const } : safeDocument;
   const separateScreenTable = desktopTable !== safeDocument || filtered;
-  const end = safeDocument && /^(\d{4})-(\d{2})-(\d{2})$/.exec(safeDocument.validUntil);
-  const until = end ? `${Number(end[2])}월 ${Number(end[3])}일까지` : "";
-  const companyColor = safeDocument?.theme === "blue" ? "text-teal-700" : safeDocument?.theme === "green" ? "text-emerald-700" : "text-slate-800";
+  const until = safeDocument ? untilLabel(safeDocument.validUntil) : "";
   return <Container className={`mx-auto max-w-[900px] space-y-4 p-4 ${showOrder && !embedded ? (shopping ? "pb-32 print:pb-4" : "max-md:pb-28") : ""}`}>
     {embedded && <h1 className="text-lg font-semibold">공유 문서</h1>}
     {signupReturned && <section aria-label="가입 완료 안내" className="space-y-1 rounded border bg-emerald-50 p-4 print:hidden">
@@ -220,12 +218,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       </div>}
     </section>}
     {safeDocument && (embedded ? <PricingDocPaper output={safeDocument} /> : <div className={`${tableVisible ? "space-y-4" : "hidden print:block"} ${expiredGuidance ? "opacity-50 print:opacity-100" : ""}`}>
-      <header className={shopping ? "space-y-1 print:hidden" : "space-y-1 md:hidden print:hidden"}>
-        <p className={`text-[15px] font-bold ${companyColor}`}>{safeDocument.companyName}</p>
-        <h1 className="break-keep text-xl font-bold">{safeDocument.title}</h1>
-        <p className="text-[15px] text-slate-600">{until} · {safeDocument.display.priceIncludesTax ? "부가세 포함" : "부가세 별도"}</p>
-        {safeDocument.expired && <p className="text-[15px] text-slate-600">유효기간이 지나 가격을 표시하지 않습니다.</p>}
-      </header>
+      <PublicSheetHeader className={shopping ? "space-y-1 print:hidden" : "space-y-1 md:hidden print:hidden"} document={safeDocument} />
       {!embedded && <PublicKeyInfo until={until} footer={orderFooter} inquiry={inquiry} companyName={safeDocument.companyName} />}
       {(shopping || safeDocument.lines.length > 15) && <div className="print:hidden">
         <SearchInput aria-label="문서 품목 검색" className="w-full min-h-11" placeholder="품목명·규격 검색" value={query} onChange={setQuery} />
@@ -282,6 +275,38 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
 }
 
 type PublicLine = PublicDocumentOutput["lines"][number] & { category?: string };
+
+function untilLabel(validUntil: string) {
+  const end = /^(\d{4})-(\d{2})-(\d{2})$/.exec(validUntil);
+  return end ? `${Number(end[2])}월 ${Number(end[3])}일까지` : "";
+}
+
+function PublicSheetHeader({ document, className }: { document: PublicDocumentOutput; className: string }) {
+  const color = document.theme === "blue" ? "text-teal-700" : document.theme === "green" ? "text-emerald-700" : "text-slate-800";
+  return <header className={className}>
+    <p className={`text-[15px] font-bold ${color}`}>{document.companyName}</p>
+    <h1 className="break-keep text-xl font-bold">{document.title}</h1>
+    <p className="text-[15px] text-slate-600">{untilLabel(document.validUntil)} · {document.display.priceIncludesTax ? "부가세 포함" : "부가세 별도"}</p>
+    {document.expired && <p className="text-[15px] text-slate-600">유효기간이 지나 가격을 표시하지 않습니다.</p>}
+  </header>;
+}
+
+/**
+ * 견적서·단가표 미리보기의 "휴대폰" 칸. 점주가 링크로 여는 휴대폰 화면과 같은 부품(머리·주문 안내·행사 먼저 목록)을 그대로 쓴다.
+ * 주문 버튼은 모양만 보여 주고 누를 수 없다.
+ */
+export function PublicSheetMobilePreview({ document, footer }: { document: PublicDocumentOutput; footer: PublicOrderFooter | null }) {
+  const until = untilLabel(document.validUntil);
+  return <div className="space-y-4">
+    <PublicSheetHeader className="space-y-1" document={document} />
+    <PublicKeyInfo until={until} footer={footer} inquiry={null} companyName={document.companyName} />
+    <PublicLineGroups lines={document.lines} keyword="" showTaxType={document.display.showTaxType} validUntil={document.validUntil} />
+    <div aria-hidden="true" className="space-y-2 border-t pt-3">
+      {!document.expired && <p className="text-sm font-semibold text-slate-700">카카오로 가입·로그인 후 주문{until ? ` · ${until}` : ""}</p>}
+      <Button className="min-h-[48px] w-full" disabled tabIndex={-1} type="button">{document.expired ? "주문 기간 종료" : "이 단가로 주문 시작"}</Button>
+    </div>
+  </div>;
+}
 
 /** 휴대폰 공개 단가표: 위쪽 핵심 안내(마감·배송 요일·기한·문의). */
 function PublicKeyInfo({ until, footer, inquiry, companyName }: { until: string; footer: PublicOrderFooter | null; inquiry: Inquiry | null; companyName: string }) {
