@@ -48,3 +48,27 @@ it("rejects unsupported template rounding before any write", async()=>{
  const response=await POST(new NextRequest("http://localhost/api/margin-templates",{method:"POST",body:JSON.stringify({companyId:"company-a",action:"save",name:"합성",margin:10,rounding:25,categories:[]})}));
  expect(response.status).toBe(400); expect(mocks.db).not.toHaveBeenCalled();
 });
+
+it("preserves an existing hidden-price policy when an update omits hidePrices", async () => {
+  mocks.visibility.mockReturnValue(true);
+  mocks.gate.mockResolvedValue({ companyId: "company-a", userId: "user-a" });
+  mocks.db.mockReset().mockResolvedValue([]);
+  const response = await POST(new NextRequest("http://localhost/api/margin-templates", { method: "POST", body: JSON.stringify({
+    companyId: "company-a", action: "save", id: "10000000-0000-4000-8000-000000000001",
+    name: "합성 카탈로그", margin: 10, rounding: 10, categories: [],
+  }) }));
+  expect(response.status).toBe(200);
+  expect(JSON.parse(mocks.db.mock.calls[0][1].body)).not.toHaveProperty("hide_prices");
+});
+
+it("turns hidden prices off only when false is explicit", async () => {
+  mocks.visibility.mockReturnValue(true);
+  mocks.gate.mockResolvedValue({ companyId: "company-a", userId: "user-a" });
+  mocks.db.mockReset().mockResolvedValue([]);
+  const response = await POST(new NextRequest("http://localhost/api/margin-templates", { method: "POST", body: JSON.stringify({
+    companyId: "company-a", action: "save", id: "10000000-0000-4000-8000-000000000001",
+    name: "합성 카탈로그", margin: 10, rounding: 10, hidePrices: false, categories: [],
+  }) }));
+  expect(response.status).toBe(200);
+  expect(JSON.parse(mocks.db.mock.calls[0][1].body)).toMatchObject({ hide_prices: false });
+});

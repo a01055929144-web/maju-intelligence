@@ -2,6 +2,9 @@
 begin;
 set local lock_timeout = '3s';
 set local statement_timeout = '20s';
+-- Keep the usage check and column removal in one exclusive section. Without this,
+-- a concurrent save could enable hiding after the check and lose that policy.
+lock table public.margin_templates in access exclusive mode;
 do $$ begin
   if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='margin_templates' and column_name='hide_prices') then
     raise exception 's3_catalog_price_visibility_not_applied';

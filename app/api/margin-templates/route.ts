@@ -58,7 +58,9 @@ export async function POST(request: NextRequest) {
       || cats.some((c) => !c.category?.trim() || c.category.length > 100 || !validMargin(Number(c.margin))) || new Set(cats.map((c) => c.category!.trim())).size !== cats.length || (body.id && !UUID.test(body.id)))
       return NextResponse.json({ message: "이름(60자 이하)·마진(0~1000%, 소수 둘째 자리)·끝자리 올림·분류 값을 확인해 주세요." }, { status: 400 });
     let id = body.id || "";
-    const visibility = priceVisibilityEnabled ? { hide_prices: body.hidePrices === true } : {};
+    // Existing callers do not send hidePrices. Omission must preserve the saved policy;
+    // only an explicit boolean changes it once the gated feature is available.
+    const visibility = priceVisibilityEnabled && typeof body.hidePrices === "boolean" ? { hide_prices: body.hidePrices } : {};
     if (id) await supabaseRequest(`margin_templates?id=eq.${id}&company_id=eq.${companyId}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ name, margin_bp: bp(margin), rounding, ...visibility, updated_at: new Date().toISOString() }) });
     else [{ id }] = await supabaseRequest<Array<{ id: string }>>("margin_templates?select=id", { method: "POST", body: JSON.stringify({ company_id: companyId, name, margin_bp: bp(margin), rounding, ...visibility, created_by: g.userId }) });
     // 분류 마진: 먼저 넣고(덮어쓰기) 목록에 없는 것만 지운다 — 중간에 끊겨도 값이 사라지지 않는다.
