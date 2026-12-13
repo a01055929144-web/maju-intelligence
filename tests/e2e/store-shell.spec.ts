@@ -91,6 +91,14 @@ for (const width of [1440, 1920, 390]) test(`FO-01 received product entry return
   const home = navigation.getByRole(phone ? "button" : "link", { name: "홈", exact: true });
   await home.click();
   await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  if (phone) {
+    const primary = page.getByRole("button", { name: "주문하기", exact: true });
+    await expect(primary).toHaveCount(1);
+    await expect(primary).toHaveClass(/bg-teal-700/);
+    for (const label of ["주문 품목 전체 보기", "지난번이랑 똑같이 주문", "즐겨찾기 품목 보기"]) {
+      await expect(page.getByRole("button", { name: label })).toHaveClass(/whitespace-nowrap/);
+    }
+  }
   await expect(page.getByText("18L · 통", { exact: true })).toHaveCount(0);
   const order = navigation.getByRole(phone ? "button" : "link", { name: "주문", exact: true });
   await order.click();
