@@ -4,6 +4,11 @@ import { supabaseRequest } from "../store";
 export class StoreReviewError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
 export type ReviewCandidate = { customerId: string; name: string; address: string | null; reason: "business_number" | "name_address" };
 
+export function uniqueBusinessNumberCandidate(candidates: ReviewCandidate[]) {
+  const exact = candidates.filter((candidate) => candidate.reason === "business_number");
+  return exact.length === 1 ? exact[0] : null;
+}
+
 const MESSAGES: Array<[string, string, number]> = [
   ["store_account_not_pending_review", "이미 확인이 끝난 매장입니다. 새로고침해 주세요.", 409],
   ["store_review_target_has_store_account", "그 거래처는 이미 다른 매장 계정과 연결돼 있습니다.", 409],

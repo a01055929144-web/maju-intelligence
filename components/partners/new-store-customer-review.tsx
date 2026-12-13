@@ -59,7 +59,15 @@ export function NewStoreCustomerReview({ companyId = "" }: { companyId?: string 
     setError("");
     try {
       setSelected(item);
-      setCandidates((await api({ action: "candidates", storeAccountId: item.storeAccountId })).candidates || []);
+      const result = await api({ action: "candidates", storeAccountId: item.storeAccountId });
+      if (result.autoLinked) {
+        setSelected(null);
+        setCandidates([]);
+        setMessage("같은 사업자번호의 기존 매출처에 자동 연결했습니다.");
+        await load();
+        return;
+      }
+      setCandidates(result.candidates || []);
     } catch (caught) {
       setSelected(null);
       setError(caught instanceof Error ? caught.message : "매출처 후보를 불러오지 못했습니다.");
@@ -94,10 +102,10 @@ export function NewStoreCustomerReview({ companyId = "" }: { companyId?: string 
     {loading ? <LoadingState bare label="새 매장을 불러오는 중입니다..." /> : null}
     {!loading && error ? <ErrorState bare message={error} onRetry={() => void load()} /> : null}
     {!loading && !error && tab === "registered" && !items.length ? <EmptyState bare message="확인할 새 매장이 없습니다." /> : null}
-    {!loading && !error && tab === "registered" && items.length ? <ul className="space-y-2">{items.map((item) => <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3" key={item.storeAccountId}>
+    {!loading && !error && tab === "registered" && items.length ? <><p className="text-sm text-slate-600">매출처 확인을 누르면 사업자번호가 정확히 일치하는 기존 매출처가 1곳일 때 자동 연결됩니다. 그 외에는 후보를 직접 확인합니다.</p><ul className="space-y-2">{items.map((item) => <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3" key={item.storeAccountId}>
       <span><b>{item.name}</b><br/><span className="text-sm text-slate-600">{item.address || "주소 없음"}</span>{item.businessNumber ? <><br/><span className="text-xs text-slate-500">사업자번호 {businessNumber(item.businessNumber)}</span></> : null}</span>
       <button className="maju-button-secondary min-h-11" onClick={() => void review(item)} type="button">매출처 확인</button>
-    </li>)}</ul> : null}
+    </li>)}</ul></> : null}
     {!loading && !error && tab === "incomplete" && !incompleteSignups.length ? <EmptyState bare message="가입을 시작하고 매장 등록을 기다리는 점주가 없습니다." /> : null}
     {!loading && !error && tab === "incomplete" && incompleteSignups.length ? <ul className="space-y-2">{incompleteSignups.map(item => <li className="rounded-lg border p-3" key={item.id}>
       <div className="flex flex-wrap items-start justify-between gap-3"><span><b>{item.name || "이름 확인 전"}</b><br/><span className="text-sm text-slate-600">{new Date(item.startedAt).toLocaleString("ko-KR")} · {item.sourceLabel}</span></span>
