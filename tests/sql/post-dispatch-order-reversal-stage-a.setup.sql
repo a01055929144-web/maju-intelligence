@@ -30,8 +30,31 @@ insert into public.company_notifications values
 insert into public.customer_message_logs values
   ('96000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','dispatch_ready');
 
+insert into public.business_document_lines(
+  company_id,document_id,sort_order,product_catalog_id,product_name_snapshot,
+  unit_snapshot,tax_type_snapshot,quantity,unit_price
+) values (
+  '00000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000006',0,
+  '80000000-0000-4000-8000-000000000001','합성 상품 B','BOX','taxable',3,1000
+);
+select public.apply_inventory_for_document(
+  '00000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000006',
+  '합성 대표','B 출고 seed'
+);
+
+create function public.stage_a_fail_order_reversal() returns trigger language plpgsql as $
+begin
+  if old.id='20000000-0000-4000-8000-000000000006' then
+    raise exception 'stage_a_late_order_failure';
+  end if;
+  return new;
+end $;
+create trigger stage_a_fail_order_reversal before update on public.store_orders
+for each row execute function public.stage_a_fail_order_reversal();
+
 grant select on public.store_orders, public.business_documents, public.partner_ledger_entries,
-  public.inventory_movements, public.admin_audit_logs, public.store_order_lines,
+  public.inventory_movements, public.inventory_document_positions, public.inventory_balances,
+  public.admin_audit_logs, public.store_order_lines,
   public.delivery_route_stops, public.delivery_route_stop_photos,
   public.company_notifications, public.customer_message_logs to service_role;
 notify pgrst, 'reload schema';
