@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
-\ir 2026-12-13-post-dispatch-order-reversal.pg17.setup.sql
+\ir 2026-12-13-post-dispatch-order-reversal.pg17.fixture.sql
 
 select public.reverse_dispatched_store_order_v1(
   '00000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',3,'출고 취소',

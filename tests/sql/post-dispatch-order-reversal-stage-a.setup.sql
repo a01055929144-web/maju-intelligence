@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
-\ir ../../docs/sql-drafts/2026-12-13-post-dispatch-order-reversal.pg17.setup.sql
+\ir ../../docs/sql-drafts/2026-12-13-post-dispatch-order-reversal.pg17.fixture.sql
 
 create table public.store_order_lines(
   id uuid primary key, order_id uuid not null, request_note text
