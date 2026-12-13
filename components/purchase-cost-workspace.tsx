@@ -1375,7 +1375,9 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         <button className="maju-button-secondary h-8 px-2.5 text-xs" disabled={!rowPick.length} onClick={() => applyBulkUnit("picked")} type="button">선택 {rowPick.length}개에 넣기</button>
         <button className="maju-button-secondary h-8 px-2.5 text-xs" disabled={!missingTotal} onClick={() => applyBulkUnit("empty")} type="button">빈 단위 {missingTotal}개에 모두 넣기</button>
       </div>
-      {unmatched.length ? <div className="max-w-full overflow-x-auto rounded-lg border border-slate-200"><table className="w-full min-w-[980px] text-xs"><thead className="bg-slate-50 text-left text-slate-500"><tr>
+      {unmatched.length ? <div className="max-w-full overflow-x-auto rounded-lg border border-slate-200">
+        {/* design-exception: document-table 원본 행별 품목명·단위·과세 입력 */}
+        <table className="w-full min-w-[980px] text-xs"><thead className="bg-slate-50 text-left text-slate-500"><tr>
         <th className="w-8 px-2 py-2"><input aria-label="새 상품 전체 선택" checked={rowPick.length > 0 && rowPick.length === unmatched.length} onChange={(event) => setRowPick(event.target.checked ? unmatched.map((_, index) => index) : [])} type="checkbox" /></th>
         <th className="px-2 py-2">엑셀 원문</th><th className="px-2 py-2">품목</th><th className="px-2 py-2">규격</th><th className="px-2 py-2">단위 *</th><th className="px-2 py-2 text-right">수량</th><th className="px-2 py-2 text-right">매입가(별도)</th><th className="px-2 py-2">부가세</th><th className="px-2 py-2">과세</th><th className="px-2 py-2">중복 의심</th><th className="px-2 py-2" />
       </tr></thead><tbody>{unmatched.map((row, index) => {

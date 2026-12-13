@@ -1,13 +1,29 @@
 "use client";
 
 import { formatWon } from "@/domains/shared/money";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { purchaseHistoryMoments, summarizePurchaseHistory, type PurchaseHistoryItem, type PurchaseHistoryMoment, type PurchaseHistoryRow } from "@/domains/pricing/purchase-receipt";
-import { SortableTh } from "@/components/sortable-th";
-import { useTableSort } from "@/lib/use-table-sort";
+import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { Button } from "@/components/ui/button";
 
 const money = formatWon;
+type HistorySummary = PurchaseHistoryItem & ReturnType<typeof purchaseHistoryMoments>;
+
+// 엑셀에서 열어도 업로드에서 온 이름과 규격을 수식으로 해석하지 않는다.
+function csvText(value: string) {
+  return /^[\t\r\n]|^\s*[=+@-]/.test(value) ? "'" + value : value;
+}
+
+const specAndUnit = (item: PurchaseHistoryItem) => [item.spec, item.unit || "단위 미지정"].filter(Boolean).join(" · ");
+const supplierName = (item: PurchaseHistoryItem) => item.supplier || "매입처 미지정";
+
+function renderMoment(value?: PurchaseHistoryMoment) {
+  if (!value) return <span className="text-slate-400">-</span>;
+  return <>
+    <span className="block whitespace-nowrap text-slate-600">{value.date}</span>
+    <span className="block font-semibold">{value.costs.map(money).join(" · ")}</span>
+  </>;
+}
 
 /** 11/4: 매일 올린 매입 엑셀의 품목별 단가 변동·수량을 한눈에 봅니다. */
 export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: { readonly batch?: { fileName?: string; receiptDate?: string; rowCount: number; status: string }; readonly companyId: string; readonly refreshKey: number; readonly restore?: { disabled: boolean; label: string; run: () => void } }) {
@@ -26,7 +42,9 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [onlyChanged, setOnlyChanged] = useState(false);
-  const [open, setOpen] = useState<string>("");
+  const [open, setOpen] = useState("");
+  const detailId = useId();
+  const detailRef = useRef<HTMLElement>(null);
   const [detail, setDetail] = useState<{ key: string; rows: PurchaseHistoryRow[]; page: number; hasMore: boolean; loading: boolean } | null>(null);
 
   useEffect(() => { setOpen(""); setDetail(null); }, [companyId, from, to, search]);
@@ -80,13 +98,13 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: 
     finally { setSaving(false); }
   }
 
-  async function loadProductHistory(item: { key: string; lineKey: string; name: string; supplier: string }, productId: string | null, nextPage = 1) {
+  const loadProductHistory = useCallback(async (item: PurchaseHistoryItem, nextPage = 1) => {
     setOpen(item.key);
     setDetail((current) => ({ key: item.key, rows: nextPage === 1 ? [] : current?.rows || [], page: nextPage, hasMore: false, loading: true }));
     const params = new URLSearchParams({ companyId, page: String(nextPage) });
     if (from) params.set("from", from);
     if (to) params.set("to", to);
-    if (productId) params.set("productId", productId);
+    if (item.productId) params.set("productId", item.productId);
     else params.set("lineKey", item.lineKey);
     if (item.supplier) params.set("supplier", item.supplier);
     try {
@@ -104,26 +122,42 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: 
       setError(cause instanceof Error ? cause.message : "품목 이력을 불러오지 못했습니다.");
       setDetail((current) => current?.key === item.key ? { ...current, loading: false } : current);
     }
-  }
+  }, [companyId, from, to]);
 
-  const visibleItems = useMemo(() => onlyChanged ? (items || []).filter((item) => item.changeAmount) : items || [], [items, onlyChanged]);
-  const moments = (item: PurchaseHistoryItem) => purchaseHistoryMoments(item.entries, batch?.receiptDate);
-  const { sortKey, sortDirection, sortedRows: sortedItems, toggleSort } = useTableSort(visibleItems, {
-    name: (a, b) => a.name.localeCompare(b.name, "ko"),
-    spec: (a, b) => `${a.spec} ${a.unit}`.localeCompare(`${b.spec} ${b.unit}`, "ko"),
-    supplier: (a, b) => a.supplier.localeCompare(b.supplier, "ko"),
-    date: (a, b) => (moments(a).upload?.date || "").localeCompare(moments(b).upload?.date || ""),
-    latestCost: (a, b) => (moments(a).recent?.costs[0] ?? -1) - (moments(b).recent?.costs[0] ?? -1),
-    previousCost: (a, b) => (moments(a).previous?.costs[0] ?? -1) - (moments(b).previous?.costs[0] ?? -1),
-    change: (a, b) => (a.changeAmount ?? 0) - (b.changeAmount ?? 0),
-    range: (a, b) => a.minCost - b.minCost || a.maxCost - b.maxCost,
-    quantity: (a, b) => a.totalQuantity - b.totalQuantity,
-    count: (a, b) => a.count - b.count,
-  });
+  const visibleItems = useMemo<HistorySummary[]>(() => (items || [])
+    .filter((item) => !onlyChanged || item.changeAmount)
+    .map((item) => ({ ...item, ...purchaseHistoryMoments(item.entries, batch?.receiptDate) })), [items, onlyChanged, batch?.receiptDate]);
+  const activeItem = visibleItems.find((item) => item.key === open);
+  const activeKey = activeItem?.key;
+  useEffect(() => {
+    if (activeKey) detailRef.current?.focus();
+  }, [activeKey]);
+
+  const columns = useMemo<CommonTableColumn<HistorySummary>[]>(() => [
+    { key: "name", label: "품목", value: (item) => csvText(item.name), width: 160, sortable: true, render: (item) => (
+      <Button aria-controls={open === item.key ? detailId : undefined} aria-expanded={open === item.key} className="min-h-11 text-left" size="inline" variant="link"
+        onClick={() => { if (open === item.key) setOpen(""); else void loadProductHistory(item); }} type="button">{item.name}</Button>
+    ) },
+    { key: "spec", label: "규격·단위", value: (item) => csvText(specAndUnit(item)), render: specAndUnit, sortable: true },
+    { key: "supplier", label: "매입처", value: (item) => csvText(supplierName(item)), render: supplierName, sortable: true },
+    { key: "date", label: "이번 업로드", value: (item) => item.upload?.date, sortable: true, render: (item) => renderMoment(item.upload) },
+    { key: "latestCost", label: "최근", value: (item) => item.recent?.costs[0], align: "right", sortable: true, render: (item) => renderMoment(item.recent) },
+    { key: "previousCost", label: "그 전", value: (item) => item.previous?.costs[0], align: "right", sortable: true, render: (item) => renderMoment(item.previous) },
+    { key: "change", label: "변동", value: (item) => item.changeAmount, align: "right", sortable: true, render: (item) => item.changeAmount ? (
+      <span className={item.direction === "up" ? "font-semibold text-rose-600" : "font-semibold text-teal-600"}>
+        {item.direction === "up" ? "▲" : "▼"} {money(Math.abs(item.changeAmount))}
+        {item.changeRate != null ? <span className="ml-1">({Math.abs(item.changeRate)}%)</span> : null}
+      </span>
+    ) : "-" },
+    { key: "range", label: "기간 최저~최고", value: (item) => item.minCost === item.maxCost ? String(item.minCost) : item.minCost + " ~ " + item.maxCost,
+      align: "right", sortable: true, render: (item) => item.minCost === item.maxCost ? money(item.minCost) : money(item.minCost) + " ~ " + money(item.maxCost) },
+    { key: "quantity", label: "기간 수량", value: (item) => item.totalQuantity, align: "right", sortable: true,
+      render: (item) => item.totalQuantity ? item.totalQuantity.toLocaleString("ko-KR") + (item.unit ? " " + item.unit : "") : "-" },
+    { key: "count", label: "횟수", value: (item) => item.count, align: "right", sortable: true },
+  ], [detailId, loadProductHistory, open]);
   const dates = useMemo(() => new Set((items || []).flatMap((item) => item.entries.map((entry) => entry.date))).size, [items]);
   const up = (items || []).filter((item) => item.direction === "up").length;
   const down = (items || []).filter((item) => item.direction === "down").length;
-  const moment = (value?: PurchaseHistoryMoment) => value ? <><span className="block whitespace-nowrap text-slate-600">{value.date}</span><span className="block font-semibold">{value.costs.map(money).join(" · ")}</span></> : <span className="text-slate-400">-</span>;
 
   return (
     <section className="maju-section-card min-w-0 space-y-3 p-4">
@@ -143,53 +177,24 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: 
       </div>
       {batch ? <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"><b>직전 업로드 묶음</b> · {batch.receiptDate || "날짜 미확인"} · {batch.fileName || "파일명 미확인"} · 원본 {batch.rowCount.toLocaleString("ko-KR")}행 · {batch.status === "restored" ? "되돌림 완료" : "저장 완료"}</p> : null}
       {error ? <div className="flex items-center gap-2 text-sm text-rose-700" role="alert">{error}<button className="maju-button-secondary min-h-11" onClick={() => setReloadKey((value) => value + 1)} type="button">다시 시도</button></div> : null}
-      {items === null ? <p className="text-sm text-slate-500">불러오는 중입니다.</p> : !visibleItems.length ? <p className="text-sm text-slate-500">조회 조건에 맞는 매입 기록이 없습니다. 기간이나 검색어를 바꿔 보세요.</p> : (
-        <div className="max-w-full overflow-x-auto rounded-lg border border-slate-200">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="bg-slate-50 text-left text-xs text-slate-500">
-              <tr>{([
-                ["name", "품목"], ["spec", "규격·단위"], ["supplier", "매입처"], ["date", "이번 업로드"],
-                ["latestCost", "최근"], ["previousCost", "그 전"], ["change", "변동"],
-                ["range", "기간 최저~최고"], ["quantity", "기간 수량"], ["count", "횟수"],
-              ] as const).map(([key, label], index) => <SortableTh active={sortKey === key} className={`px-3 py-2 ${index >= 4 ? "text-right" : ""}`} direction={sortDirection} key={key} label={label} onClick={() => toggleSort(key)} />)}</tr>
-            </thead>
-            <tbody>
-              {sortedItems.map((item) => (
-                <Fragment key={item.key}>
-                  <tr className="border-t border-slate-100 hover:bg-slate-50">
-                    <td className="px-3 py-2 font-semibold"><Button className="min-h-11 text-left" size="inline" variant="link" onClick={() => {
-                      if (open === item.key) { setOpen(""); return; }
-                      void loadProductHistory(item, item.productId || null);
-                    }} type="button">{item.name}</Button></td>
-                    <td className="px-3 py-2 text-slate-600">{[item.spec, item.unit || "단위 미지정"].filter(Boolean).join(" · ")}</td>
-                    <td className="px-3 py-2 text-slate-600">{item.supplier || "매입처 미지정"}</td>
-                    {(() => { const moments = purchaseHistoryMoments(item.entries, batch?.receiptDate); return <><td className="px-3 py-2">{moment(moments.upload)}</td><td className="px-3 py-2">{moment(moments.recent)}</td><td className="px-3 py-2">{moment(moments.previous)}</td></>; })()}
-                    <td className={`px-3 py-2 text-right font-semibold ${item.direction === "up" ? "text-rose-600" : item.direction === "down" ? "text-teal-600" : "text-slate-400"}`}>{item.changeAmount ? <>{item.direction === "up" ? "▲" : "▼"} {money(Math.abs(item.changeAmount))}{item.changeRate != null ? <span className="ml-1">({Math.abs(item.changeRate)}%)</span> : null}</> : "-"}</td>
-                    <td className="px-3 py-2 text-right text-slate-500">{item.minCost === item.maxCost ? money(item.minCost) : `${money(item.minCost)} ~ ${money(item.maxCost)}`}</td>
-                    <td className="px-3 py-2 text-right">{item.totalQuantity ? `${item.totalQuantity.toLocaleString("ko-KR")}${item.unit ? ` ${item.unit}` : ""}` : "-"}</td>
-                    <td className="px-3 py-2 text-right text-slate-500">{item.count}</td>
-                  </tr>
-                  {open === item.key ? (
-                    <tr className="bg-slate-50/70">
-                      <td className="px-3 py-2" colSpan={10}>
-                        <div className="flex flex-wrap gap-1.5">
-                          {(detail?.key === item.key ? summarizePurchaseHistory(detail.rows).find((group) => group.key === item.key)?.entries || [] : []).map((entry, index, entries) => {
-                            const prev = entries[index + 1];
-                            const diff = prev ? entry.cost - prev.cost : 0;
-                            return <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs" key={entry.id || `${entry.date}-${index}`}>{entry.date.slice(5)} · <b>{money(entry.cost)}</b>{entry.corrected ? " · 정정됨" : ""}{diff ? <span className={diff > 0 ? " text-rose-600" : " text-teal-600"}> {diff > 0 ? "+" : ""}{diff.toLocaleString("ko-KR")}</span> : null}{entry.quantity ? ` · ${entry.quantity.toLocaleString("ko-KR")}${item.unit ? item.unit : ""}` : ""}{canCorrect && entry.correctable && entry.id ? <><Button aria-label={`${entry.date} ${item.name} 매입 기록 정정`} variant="outline" onClick={() => { setEditing({ action: "correct", id: entry.id!, receiptDate: entry.date, productName: item.name, supplier: item.supplier, spec: item.spec, unit: item.unit, quantity: entry.quantity == null ? "" : String(entry.quantity), cost: String(entry.cost), revision: entry.correctionRevision || 0 }); setProductId(""); setProductChoices([]); setProductQuery(""); setReason(""); }} type="button">정정</Button><Button aria-label={`${entry.date} ${item.name} 매입 기록 삭제`} size="touch" variant="danger" onClick={() => { setEditing({ action: "delete", id: entry.id!, receiptDate: entry.date, productName: item.name, supplier: item.supplier, spec: item.spec, unit: item.unit, quantity: entry.quantity == null ? "" : String(entry.quantity), cost: String(entry.cost), revision: entry.correctionRevision || 0 }); setReason(""); }} type="button">삭제</Button></> : null}</span>;
-                          })}
-                          {detail?.key === item.key && detail.loading ? <span className="text-xs text-slate-500">품목 이력을 불러오는 중입니다.</span> : null}
-                          {detail?.key === item.key && detail.hasMore ? <button className="maju-button-secondary min-h-11" onClick={() => void loadProductHistory(item, item.productId || null, detail.page + 1)} type="button">이 품목 이력 더 보기</button> : null}
-                        </div>
-                      </td>
-                    </tr>
-                  ) : null}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
+      {activeItem ? <section aria-label={activeItem.name + " 매입 이력 상세"} className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 scroll-mt-24" id={detailId} ref={detailRef} tabIndex={-1}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">{activeItem.name} · {activeItem.supplier || "매입처 미지정"}</h3>
+          <Button onClick={() => setOpen("")} size="sm" type="button" variant="ghost">상세 닫기</Button>
         </div>
-      )}
+        <div className="flex flex-wrap gap-1.5">
+          {(detail?.key === activeItem.key ? summarizePurchaseHistory(detail.rows).find((group) => group.key === activeItem.key)?.entries || [] : []).map((entry, index, entries) => {
+            const prev = entries[index + 1];
+            const diff = prev ? entry.cost - prev.cost : 0;
+            return <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs" key={entry.id || `${entry.date}-${index}`}>{entry.date.slice(5)} · <b>{money(entry.cost)}</b>{entry.corrected ? " · 정정됨" : ""}{diff ? <span className={diff > 0 ? " text-rose-600" : " text-teal-600"}> {diff > 0 ? "+" : ""}{diff.toLocaleString("ko-KR")}</span> : null}{entry.quantity ? ` · ${entry.quantity.toLocaleString("ko-KR")}${activeItem.unit ? activeItem.unit : ""}` : ""}{canCorrect && entry.correctable && entry.id ? <><Button aria-label={`${entry.date} ${activeItem.name} 매입 기록 정정`} variant="outline" onClick={() => { setEditing({ action: "correct", id: entry.id!, receiptDate: entry.date, productName: activeItem.name, supplier: activeItem.supplier, spec: activeItem.spec, unit: activeItem.unit, quantity: entry.quantity == null ? "" : String(entry.quantity), cost: String(entry.cost), revision: entry.correctionRevision || 0 }); setProductId(""); setProductChoices([]); setProductQuery(""); setReason(""); }} type="button">정정</Button><Button aria-label={`${entry.date} ${activeItem.name} 매입 기록 삭제`} size="touch" variant="danger" onClick={() => { setEditing({ action: "delete", id: entry.id!, receiptDate: entry.date, productName: activeItem.name, supplier: activeItem.supplier, spec: activeItem.spec, unit: activeItem.unit, quantity: entry.quantity == null ? "" : String(entry.quantity), cost: String(entry.cost), revision: entry.correctionRevision || 0 }); setReason(""); }} type="button">삭제</Button></> : null}</span>;
+          })}
+          {detail?.key === activeItem.key && detail.loading ? <span className="text-xs text-slate-500">품목 이력을 불러오는 중입니다.</span> : null}
+          {detail?.key === activeItem.key && detail.hasMore ? <button className="maju-button-secondary min-h-11" onClick={() => void loadProductHistory(activeItem, detail.page + 1)} type="button">이 품목 이력 더 보기</button> : null}
+        </div>
+      </section> : null}
+      <CommonDataTable columns={columns} emptyMessage="조회 조건에 맞는 매입 기록이 없습니다. 기간이나 검색어를 바꿔 보세요."
+        filename="매입_이력.csv" loading={items === null} phoneCards rowKey={(item) => item.key} rows={visibleItems}
+        selectable={false} settingsKey="purchase-history" />
       {editing ? <div className="space-y-2 rounded-lg border border-slate-200 p-3">
         <h3 className="font-semibold">{editing.action === "add" ? "매입 줄 직접 추가" : editing.action === "delete" ? "매입 기록 삭제" : "매입 기록 정정"}</h3>
         <p className="text-xs text-slate-600">원본과 감사 기록은 보존합니다. 현재 매입가·판매가는 이 줄이 해당 품목의 최신 날짜일 때만 다시 계산됩니다.</p>

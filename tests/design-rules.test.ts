@@ -23,6 +23,12 @@ describe("디자인 규칙 자동 검사", () => {
     expect(countViolations('<button onClick={() => go()} className="maju-button-primary" type="button" />')).toEqual({});
   });
 
+  it("사유가 붙은 바로 다음 미리보기 표만 제외한다", () => {
+    expect(countViolations("{/* design-exception: document-table 엑셀 원본 확인 */}\n<table />\n<table />")).toEqual({ "raw-table": 1 });
+    expect(countViolations("{/* design-exception: document-table */}\n<table />")).toEqual({ "raw-table": 1 });
+    expect(countViolations("{/* design-exception: document-table 엑셀 원본 확인 */}\n<div />\n<table />")).toEqual({ "raw-table": 1 });
+  });
+
   it("허용 값은 0건", () => {
     expect(countViolations('<Button className="h-10 rounded-md bg-teal-700 text-sm" /><span className="bg-emerald-50 text-amber-800 border-rose-200 rounded-full" />')).toEqual({});
   });
