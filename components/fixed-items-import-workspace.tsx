@@ -6,6 +6,7 @@ import { ImportRowEditor } from "@/components/import-row-editor";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/state";
 import type { ImportPreviewRow } from "@/domains/product/import-row-editor";
+import { normalizeFixedItemKey } from "@/domains/store/fixed-items-import";
 import type { UploadTemplateField } from "@/lib/sample-data";
 
 const fields: readonly UploadTemplateField[] = [
@@ -57,6 +58,7 @@ export function FixedItemsImportWorkspace() {
   }
 
   function openEditor() {
+    if (!canRestartFixedItemReview(completedCustomerIds)) { setMessage("완료 매장은 보호 중입니다. 다시 검수하려면 새 파일을 선택해 전체 업로드를 시작하세요."); return; }
     if (!requiredReady) return;
     const rows = rawRows.map((row, index) => {
       const values = Object.fromEntries(fields.map(field => [field.key, row[fieldMap[field.key]] || ""]));
@@ -109,15 +111,19 @@ export function FixedItemsImportWorkspace() {
 function normalize(value: string) { return value.toLocaleLowerCase("ko").replace(/[\s_\-./()[\]{}]+/g, ""); }
 
 export function partitionCompletedStoreRows(rows: ImportPreviewRow[], completedStores: StoreProgress[]) {
-  const completedNames = new Set(completedStores.map(store => store.name));
+  const completedNames = new Set(completedStores.map(store => normalizeFixedItemKey(store.name)));
   return {
-    completed: rows.filter(row => completedNames.has(row.values.customerName)),
-    remaining: rows.filter(row => !completedNames.has(row.values.customerName)),
+    completed: rows.filter(row => completedNames.has(normalizeFixedItemKey(row.values.customerName))),
+    remaining: rows.filter(row => !completedNames.has(normalizeFixedItemKey(row.values.customerName))),
   };
 }
 
 export function buildFixedItemRetryRows(lockedRows: ImportPreviewRow[], editedRows: ImportPreviewRow[]) {
-  const lockedNames = new Set(lockedRows.map(row => row.values.customerName));
-  if (editedRows.some(row => lockedNames.has(row.values.customerName))) throw new Error("완료 매장으로 행을 옮길 수 없습니다. 다시 바꾸려면 파일을 다시 선택해 전체 업로드를 시작하세요.");
+  const lockedNames = new Set(lockedRows.map(row => normalizeFixedItemKey(row.values.customerName)));
+  if (editedRows.some(row => lockedNames.has(normalizeFixedItemKey(row.values.customerName)))) throw new Error("완료 매장으로 행을 옮길 수 없습니다. 다시 바꾸려면 파일을 다시 선택해 전체 업로드를 시작하세요.");
   return [...lockedRows, ...editedRows];
+}
+
+export function canRestartFixedItemReview(completedCustomerIds: string[]) {
+  return completedCustomerIds.length === 0;
 }

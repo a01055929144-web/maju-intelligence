@@ -17,23 +17,23 @@ export type FixedItemImportReference = {
 export type FixedItemImportIssue = { sourceRowNumber: number; message: string };
 export type FixedItemImportGroup = { customerId: string; customerName: string; items: Array<{ productId: string; defaultQuantity: number | null }> };
 
-const key = (value: string) => value.trim().toLocaleLowerCase("ko");
+export const normalizeFixedItemKey = (value: string) => value.trim().toLocaleLowerCase("ko");
 
 export function validateFixedItemImport(rows: FixedItemImportRow[], reference: FixedItemImportReference) {
   const issues: FixedItemImportIssue[] = [];
-  const customers = uniqueIndex(reference.customers, item => key(item.name));
-  const products = uniqueIndex(reference.products.filter(item => item.code.trim()), item => key(item.code));
+  const customers = uniqueIndex(reference.customers, item => normalizeFixedItemKey(item.name));
+  const products = uniqueIndex(reference.products.filter(item => item.code.trim()), item => normalizeFixedItemKey(item.code));
   const grouped = new Map<string, FixedItemImportGroup>();
 
   rows.forEach(row => {
-    const companyName = key(row.companyName);
-    const customerName = key(row.customerName);
-    const productCode = key(row.productCode);
+    const companyName = normalizeFixedItemKey(row.companyName);
+    const customerName = normalizeFixedItemKey(row.customerName);
+    const productCode = normalizeFixedItemKey(row.productCode);
     const customer = customers.get(customerName);
     const product = products.get(productCode);
     const quantity = parseQuantity(row.defaultQuantity);
     const rowIssues = [
-      !companyName || companyName !== key(reference.companyName) ? "로그인한 회사와 회사명이 다릅니다." : "",
+      !companyName || companyName !== normalizeFixedItemKey(reference.companyName) ? "로그인한 회사와 회사명이 다릅니다." : "",
       !customerName || !customer ? "회사 안에서 매장명을 하나로 찾지 못했습니다." : "",
       !productCode || !product ? "회사 안의 판매 중 상품코드를 하나로 찾지 못했습니다." : "",
       quantity === undefined ? "기본 수량은 비우거나 0 초과 100000 이하, 소수 3자리까지 입력해 주세요." : "",
