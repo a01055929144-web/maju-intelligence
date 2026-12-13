@@ -152,9 +152,10 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
   const orderHref = embedded?.orderHref ?? "/store?view=order";
   const showOrder = Boolean(safeDocument && (orderEntry || member)) && view !== "cart";
   const orderDisabled = Boolean(safeDocument?.expired || (!member && !orderEntry?.available));
+  const firstPricedLine = safeDocument?.lines.find(line => line.price !== null);
   const orderLabel = safeDocument?.expired ? "주문 기간 종료"
     : shopping && orderEntry?.available ? (member ? "주문 화면 열기" : "카카오로 시작")
-    : member ? "이 단가표로 주문하기" : orderEntry?.available ? "이 단가로 주문 시작" : "주문 연결 준비 중";
+    : member ? "이 단가표로 주문하기" : orderEntry?.available ? (firstPricedLine ? "이 단가로 주문 시작" : "주문 시작") : "주문 연결 준비 중";
   const tableVisible = !shopping || view === "table";
   const keyword = query.trim().toLocaleLowerCase("ko-KR");
   const lines = safeDocument?.lines.filter(line => !keyword ||
@@ -182,7 +183,6 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
   const end = safeDocument && /^(\d{4})-(\d{2})-(\d{2})$/.exec(safeDocument.validUntil);
   const until = end ? `${Number(end[2])}월 ${Number(end[3])}일까지` : "";
   const companyColor = safeDocument?.theme === "blue" ? "text-teal-700" : safeDocument?.theme === "green" ? "text-emerald-700" : "text-slate-800";
-  const firstPricedLine = safeDocument?.lines.find(line => line.price !== null);
   const deliveryHighlights = orderFooter?.status === "available"
     ? orderFooter.items.filter(item => (ORDER_FOOTER_KEYS as readonly string[]).includes(item.key)).slice(0, 2)
     : [];
