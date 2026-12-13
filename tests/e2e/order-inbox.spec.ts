@@ -377,6 +377,8 @@ for (const width of [1440, 390]) test(`X4·X5 오늘 할 일 요약·다음 할 
   // 확인된 주문 상세: 다음 할 일 = 출고 준비로 (링크)
   await page.getByRole("button", { name: "합성 확인된 매장" }).click();
   await expect(page.getByTestId("next-action")).toContainText("출고 준비");
+  await expect(page.getByTestId("next-action").getByRole("link", { name: "출고 준비로" }))
+    .toHaveAttribute("href", /^\/orders\/fulfillment\?companyId=[^&]+&deliveryDate=2026-11-12$/);
 });
 
 for (const width of [1440, 390]) test(`U8 상태 이력에 확인·재확인 요청이 보인다 at ${width}px`, async ({ page }) => {

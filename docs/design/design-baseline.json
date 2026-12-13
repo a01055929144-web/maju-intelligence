@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-13",
   "totals": {
-    "raw-button": 285,
+    "raw-button": 264,
     "hex-color": 188,
-    "raw-table": 35
+    "raw-table": 28
   },
   "files": {
     "app/admin/companies/workspace.tsx": {
@@ -96,9 +96,6 @@
       "hex-color": 2,
       "raw-button": 3
     },
-    "components/base-price-import-mapping-preview.tsx": {
-      "raw-table": 1
-    },
     "components/business-document-workspace.tsx": {
       "raw-button": 12,
       "raw-table": 1
@@ -121,14 +118,6 @@
     "components/delivery-history-view.tsx": {
       "hex-color": 2,
       "raw-button": 4
-    },
-    "components/excel-mapping-preview.tsx": {
-      "raw-button": 5,
-      "raw-table": 2
-    },
-    "components/import-row-editor.tsx": {
-      "raw-button": 2,
-      "raw-table": 1
     },
     "components/industry-basket-settings.tsx": {
       "raw-button": 1
@@ -329,16 +318,6 @@
     },
     "components/product-supplier-workspace.tsx": {
       "raw-button": 1
-    },
-    "components/purchase-cost-workspace.tsx": {
-      "raw-button": 14,
-      "raw-table": 1
-    },
-    "components/purchase-history-panel.tsx": {
-      "raw-table": 1
-    },
-    "components/purchase-sheet-mapper.tsx": {
-      "raw-table": 1
     },
     "components/region-picker.tsx": {
       "raw-button": 1

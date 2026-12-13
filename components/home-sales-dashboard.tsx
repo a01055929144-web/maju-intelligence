@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarClock, FileWarning, Map, MessageSquareText, MousePointerClick, Route, Store, TriangleAlert } from "lucide-react";
+import { ArrowRight, CalendarClock, FileWarning, Map, MessageSquareText, MousePointerClick, Route, Store, TriangleAlert, Upload } from "lucide-react";
 import type { SalesHomeSummary } from "@/application/analytics/sales-home-summary";
 import type { TodayTaskCounts } from "@/application/dashboard/today-task-counts";
 
@@ -21,11 +21,13 @@ export function isHomeTab(value?: string): value is HomeTab { return value === "
 
 // 0033 지시서 1절: 홈 = 한 화면, 탭 3개. 같은 숫자는 한 탭에만 둔다.
 // 오늘 할 일 = 지금 처리할 일 · 현황판 = 운영 숫자 · 성과 = 영업 흐름/전환. 현황판 · 성과는 대표 · 관리자만.
-export function HomeSalesDashboard({ companyQuery = "", delivery, profileProgress, summary, tab = "today", taskAccess, todayTasks }: {
+export function HomeSalesDashboard({ companyQuery = "", delivery, profileProgress, purchaseUploadMissing = false, summary, tab = "today", taskAccess, todayTasks }: {
   companyQuery?: string;
   /** 회사 정보 입력 진행률. 덜 채워졌으면 오늘 할 일 맨 앞에 안내합니다(영업 정확도). */
   profileProgress?: { filled: number; total: number };
   delivery: DeliverySummary;
+  /** 오늘 매입가를 아직 안 올림(대표·관리자만). */
+  purchaseUploadMissing?: boolean;
   summary: SalesHomeSummary;
   tab?: HomeTab;
   taskAccess: "limited" | "manager" | "sales";
@@ -37,6 +39,7 @@ export function HomeSalesDashboard({ companyQuery = "", delivery, profileProgres
     ? [{ id: "today", label: "오늘 할 일" }, { id: "status", label: "현황판" }, { id: "performance", label: "성과" }]
     : [];
   const urgentTasks = [
+    ...(taskAccess === "manager" && purchaseUploadMissing ? [{ count: undefined, description: "올리기 전까지 판매가·단가표는 지난 매입가 기준입니다", href: "/revenue/pricing", icon: Upload, label: "오늘 매입가를 아직 안 올렸어요" }] : []),
     ...(taskAccess === "manager" && profileProgress && profileProgress.filled < profileProgress.total ? [{ count: profileProgress.total - profileProgress.filled, description: `회사 정보 ${profileProgress.filled}/${profileProgress.total} — 채울수록 리드가 정확해집니다`, href: "/dashboard/settings/company#company-profile", icon: FileWarning, label: "회사 정보 채우기" }] : []),
     ...(taskAccess === "manager" && todayTasks.highInterest > 0 ? [{ count: todayTasks.highInterest, description: "최근 열람이 3회 이상이지만 아직 주문하지 않은 매장", href: "/revenue/pricing/links", icon: MousePointerClick, label: "관심 높음" }] : []),
     ...((taskAccess === "manager" || taskAccess === "sales") && summary.tasks.followUpToday > 0 ? [{ count: summary.tasks.followUpToday, description: "약속한 연락일이 오늘이거나 이미 지난 매장", href: "/mobile/sales#reminders", icon: CalendarClock, label: "오늘 다시 연락할 곳" }] : []),
@@ -68,7 +71,7 @@ export function HomeSalesDashboard({ companyQuery = "", delivery, profileProgres
         {urgentTasks.length ? <div className="mt-4 divide-y divide-slate-100">{urgentTasks.map(({ count, description, href, icon: Icon, label }) => (
           <Link className="group flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2" href={href} key={label}>
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-700"><Icon aria-hidden="true" className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1"><strong className="block text-sm text-slate-950">{label} <span className="tabular-nums text-teal-700">{count}건</span></strong><span className="mt-0.5 block text-xs leading-5 text-slate-500">{description}</span></span>
+            <span className="min-w-0 flex-1"><strong className="block text-sm text-slate-950">{label} {count === undefined ? null : <span className="tabular-nums text-teal-700">{count}건</span>}</strong><span className="mt-0.5 block text-xs leading-5 text-slate-500">{description}</span></span>
             <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-teal-700" />
           </Link>
         ))}</div> : <div className="mt-4 rounded-lg bg-slate-50 px-4 py-5 text-center"><p className="text-sm font-semibold text-slate-800">지금 바로 확인할 급한 업무가 없습니다.</p><p className="mt-1 text-xs text-slate-500">새 업무가 생기면 이곳에 표시됩니다.</p></div>}

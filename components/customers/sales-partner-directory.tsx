@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CommonTableColumn } from "@/components/common-data-table";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { CustomerOrderStatusCard } from "@/components/customer-order-status-card";
+import { CustomerFixedItemsTab } from "@/components/customers/customer-fixed-items-tab";
 import { SalesPartnerPanel } from "@/components/customers/sales-partner-panels";
 import { PartnerDirectory } from "@/components/partners/partner-directory";
 import { PartnerProfileForm, type PartnerProfileValue } from "@/components/partners/partner-profile-form";
@@ -98,6 +99,17 @@ export function SalesPartnerDirectory({ companyId = "", customers, onSelect, par
       <p className="text-sm text-slate-700">메모·상담 기록 {row.source.memoCount.toLocaleString("ko-KR")}건 <Link className="ml-2 font-bold text-teal-700 underline" href={query("/crm/timeline?section=history", row.id)}>기록 열기</Link></p>
     )
   }), [companyId, partnerPagesV2, query]);
+  // S4 고정 품목 탭: 회사에 켜져 있고 권한이 있을 때만 보인다(API가 판단).
+  const [fixedItemsEnabled, setFixedItemsEnabled] = useState(false);
+  useEffect(() => {
+    let active = true;
+    fetchWithTimeout(`/api/customers/fixed-items?${new URLSearchParams({ companyId })}`, { cache: "no-store" }, 12000)
+      .then((response) => { if (active) setFixedItemsEnabled(response.ok); })
+      .catch(() => { if (active) setFixedItemsEnabled(false); });
+    return () => { active = false; };
+  }, [companyId]);
+  const fixedTabs = useMemo(() => fixedItemsEnabled
+    ? [{ id: "fixed", label: "고정 품목", render: (row: Row) => <CustomerFixedItemsTab companyId={companyId} customerId={row.id} key={row.id} /> }] : [], [companyId, fixedItemsEnabled]);
   // 영업 기능(타임라인 · 지도)은 매출처 상세의 추가 탭으로 남긴다.
   const extraTabs = useMemo(() => [
     { id: "sales", label: "영업 기록", render: (row: Row) => <Link className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={query("/crm/timeline?section=history", row.id)}>영업 타임라인 열기</Link> },
@@ -106,7 +118,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onSelect, par
   const traded = rows.filter((row) => (row.monthAmount ?? 0) > 0).length;
   const balancesAvailable = rows.some((row) => row.balance != null);
   const receivables = rows.filter((row) => (row.balance ?? 0) > 0).length;
-  return <><div className="mb-3 flex justify-end"><Link className="maju-button-secondary inline-flex min-h-11 items-center px-3 text-sm" href={query("/partners/new-stores")}>새 매장 확인</Link></div><PartnerDirectory companyId={companyId} extraColumns={extraColumns} extraTabs={partnerPagesV2 ? [] : extraTabs} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
+  return <><div className="mb-3 flex justify-end"><Link className="maju-button-secondary inline-flex min-h-11 items-center px-3 text-sm" href={query("/partners/new-stores")}>새 매장 확인</Link></div><PartnerDirectory companyId={companyId} extraColumns={extraColumns} extraTabs={partnerPagesV2 ? fixedTabs : [...fixedTabs, ...extraTabs]} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
 }
 
 export function StoreOwnerInvitationAction({ businessNumber, customerId }: { businessNumber?: string; customerId: string }) {

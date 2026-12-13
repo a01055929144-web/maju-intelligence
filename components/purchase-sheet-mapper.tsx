@@ -55,6 +55,7 @@ export function PurchaseSheetMapper({
       {mapping.vatAmount !== undefined ? <p className="rounded-md bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800">부가세가 따로 적힌 파일이라 단가는 <b>부가세 별도</b> 금액으로 봅니다. 부가세 칸에 금액이 있으면 과세, 명시적 0이면 면세, 빈칸이면 미정으로 둡니다.</p> : null}
       {missing.length ? <p className="rounded-md bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">필수 항목을 골라 주세요: {missing.map((field) => field.label).join(", ")}</p> : null}
       <div className="max-w-full overflow-x-auto rounded-lg border border-slate-200">
+        {/* design-exception: document-table 원본 열에 매핑 선택과 미리보기 값을 나란히 표시 */}
         <table className="min-w-full border-collapse text-xs">
           <thead className="sticky top-0 bg-slate-50">
             <tr>

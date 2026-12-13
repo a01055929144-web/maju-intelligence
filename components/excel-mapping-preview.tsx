@@ -124,18 +124,16 @@ export function ExcelHeaderMappingPreview({
             ["unmapped", "미연결"],
             ["mapped", "연결됨"]
           ].map(([value, label]) => (
-            <button
-              className={`h-11 rounded-md border px-3 text-xs font-black transition ${
-                cardFilter === value
-                  ? "border-teal-700 bg-teal-700 text-white shadow-[0_6px_14px_rgba(37,99,235,0.18)]"
-                  : "border-transparent bg-white/50 text-slate-600 hover:border-teal-100 hover:bg-teal-50 hover:text-teal-800"
-              }`}
+            <Button
               key={value}
               onClick={() => setCardFilter(value as "all" | "mapped" | "unmapped")}
+              aria-pressed={cardFilter === value}
+              size="sm"
               type="button"
+              variant="outline"
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
         <Badge className="bg-slate-100 text-slate-700">{visibleHeaders.length}/{headers.length}컬럼 표시</Badge>
@@ -355,18 +353,16 @@ function MappingWorkspaceModal({
                   ["unmapped", "미연결"],
                   ["mapped", "연결됨"]
                 ].map(([value, label]) => (
-                  <button
+                  <Button
                     key={value}
-                    className={`h-11 rounded-md border px-3 text-xs font-black transition ${
-                      columnFilter === value
-                        ? "border-teal-700 bg-teal-700 text-white shadow-[0_6px_14px_rgba(37,99,235,0.18)]"
-                        : "border-transparent bg-white/50 text-slate-600 hover:border-teal-100 hover:bg-teal-50 hover:text-teal-800"
-                    }`}
+                    aria-pressed={columnFilter === value}
+                    size="sm"
                     type="button"
+                    variant="outline"
                     onClick={() => setColumnFilter(value as "all" | "mapped" | "unmapped")}
                   >
                     {label}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <Badge className="bg-slate-100 text-slate-700">{filteredHeaders.length}/{headers.length}컬럼</Badge>
@@ -426,18 +422,16 @@ function MappingWorkspaceModal({
                   ["unmapped", "미연결"],
                   ["mapped", "연결됨"]
                 ].map(([value, label]) => (
-                  <button
+                  <Button
                     key={value}
-                    className={`h-11 rounded-md border px-2 text-xs font-black transition ${
-                      fieldFilter === value
-                        ? "border-teal-700 bg-teal-700 text-white shadow-[0_6px_14px_rgba(15,118,110,0.16)]"
-                        : "border-transparent bg-slate-50 text-slate-600 hover:border-slate-200 hover:bg-white hover:text-slate-950"
-                    }`}
+                    aria-pressed={fieldFilter === value}
+                    size="sm"
                     type="button"
+                    variant="outline"
                     onClick={() => setFieldFilter(value as "all" | "required" | "mapped" | "unmapped")}
                   >
                     {label}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <div className="flex items-center justify-between gap-3 text-xs font-black text-slate-500">
@@ -510,6 +504,7 @@ function ExcelMappingSheetTable({
 }) {
   return (
     <div className="min-h-0 flex-1 overflow-auto bg-white">
+      {/* design-exception: document-table 원본 엑셀 열 순서와 셀 값을 확인하는 미리보기 */}
       <table className="w-full min-w-[1120px] border-separate border-spacing-0 text-left text-xs">
         <thead className="sticky top-0 z-20 bg-slate-100 text-slate-600 shadow-sm">
           <tr>
@@ -673,28 +668,31 @@ function FullExcelDataPreview({ headers, rows }: { headers: string[]; rows: RawR
               ))}
             </select>
           </label>
-          <button
+          <Button
+            size="sm"
             type="button"
+            variant="outline"
             disabled={currentPage <= 1}
             onClick={() => setPage((value) => Math.max(1, value - 1))}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             이전
-          </button>
+          </Button>
           <span className="text-xs font-black text-slate-400">
             {currentPage.toLocaleString()} / {totalPages.toLocaleString()}
           </span>
-          <button
+          <Button
+            size="sm"
             type="button"
+            variant="outline"
             disabled={currentPage >= totalPages}
             onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             다음
-          </button>
+          </Button>
         </div>
       </div>
       <div className="overflow-x-auto bg-white">
+        {/* design-exception: document-table 원본 엑셀 열 순서와 셀 값을 확인하는 미리보기 */}
         <table className="w-full min-w-[980px] border-separate border-spacing-0 text-left text-xs">
           <thead className="sticky top-0 z-10 bg-slate-100 text-slate-600 shadow-sm">
             <tr>

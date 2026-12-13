@@ -21,7 +21,7 @@ for (const width of [1440, 390]) test(`CX-124 새 매장 확인·연결 (${width
   await page.getByRole("button", { name: "매출처 확인" }).click();
   await expect(page.getByText("기존 합성 매출처")).toBeVisible();
   await page.getByRole("button", { name: "이 매출처에 연결" }).click();
-  await expect(page.getByRole("status")).toContainText("연결했습니다");
+  await expect(page.getByRole("status").filter({ hasText: "연결했습니다" })).toContainText("연결했습니다");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 

@@ -364,7 +364,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
             <div className="min-w-0 flex-1"><p className="font-bold">다음 할 일</p><p className="text-slate-700">{next.hint}</p></div>
             {next.kind === "review" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => { setSelectedOrder(null); void openReview(selectedOrder); }}>{next.label}</Button> : null}
             {next.kind === "confirm" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => void confirm(selectedOrder)}>{busyId === selectedOrder.id ? "확인 중…" : next.label}</Button> : null}
-            {next.kind === "fulfillment" ? <a className="maju-button inline-flex min-h-11 items-center" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>{next.label}</a> : null}
+            {next.kind === "fulfillment" ? <a className="maju-button inline-flex min-h-11 items-center" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}${selectedOrder.deliveryDate ? `&deliveryDate=${encodeURIComponent(selectedOrder.deliveryDate)}` : ""}`}>{next.label}</a> : null}
           </section>;
         })()}
         <dl className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">

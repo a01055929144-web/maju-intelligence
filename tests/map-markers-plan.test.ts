@@ -24,4 +24,14 @@ describe("planMarkers", () => {
     expect(plan.single.has("far")).toBe(false);
     expect(plan.clusters.some((c) => c.ids.includes("far"))).toBe(false);
   });
+  it("recovers markers when the viewport moves from an empty area onto their bounds", () => {
+    const points = grid(300);
+    const emptyView: MapViewBox = { east: 129.2, north: 35.3, south: 35.1, west: 129 };
+    const before = planMarkers(points, 7, emptyView);
+    const after = planMarkers(points, 7, view);
+
+    expect(before.single.size + before.clusters.length).toBe(0);
+    expect(after.single.size + after.clusters.length).toBeGreaterThan(0);
+    expect([...after.single, ...after.clusters.flatMap((cluster) => cluster.ids)]).toHaveLength(points.length);
+  });
 });

@@ -237,8 +237,8 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     expect(corrected.items.filter(item=>item.id!==correctedId).map(item=>[item.id,item.cost,item.price]))
       .toEqual(saved.items.filter(item=>item.id!==correctedId).map(item=>[item.id,item.cost,item.price]));
     expect(corrected.items.find(item=>item.id===correctedId)).toMatchObject({cost:'99.00',price:'120'});
-    page.once('dialog',dialog=>dialog.accept());
     await page.getByRole('button',{name:'직전 날짜별 매입가·판매가 함께 되돌리기',exact:true}).click();
+    await page.getByRole('dialog',{name:'직전 변경 되돌리기',exact:true}).getByRole('button',{name:'되돌리기',exact:true}).click();
     await expect(page.getByRole('alert').filter({hasText:'기존 가격이나 이후 변경 내역이 달라 처리하지 못했습니다'})).toBeVisible();
     const protectedState=state();
     expect(protectedState.receipts).toBe(3417); expect(protectedState.batch!.status).toBe('completed'); expect(protectedState.products_count).toBe(745);
@@ -299,8 +299,8 @@ for (const width of [1280,390]) test(`history-only default retries, reloads and 
   expect(summary.status()).toBe(200);
   expect((await summary.json()).summary.reduce((sum:number,item:{count:number})=>sum+item.count,0)).toBe(3389);
   await expect(page.getByRole('button',{name:'직전 날짜별 매입가·판매가 함께 되돌리기',exact:true})).toBeEnabled();
-  page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'직전 날짜별 매입가·판매가 함께 되돌리기',exact:true}).click();
+  await page.getByRole('dialog',{name:'직전 변경 되돌리기',exact:true}).getByRole('button',{name:'되돌리기',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'원본 거래를 함께 복구했습니다'})).toBeVisible();
   const restored=state();
   expect(restored.receipts).toBe(0); expect(restored.batch).toMatchObject({status:'restored',row_count:3389,history_only_product_count:741,recalc_run_id:null});

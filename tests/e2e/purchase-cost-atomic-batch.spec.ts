@@ -54,8 +54,8 @@ for (const width of [1280, 390]) test(`atomic purchase cost save and restore rem
   await page.reload();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await expect(page.getByRole("button", { name: "직전 매입가·판매가 함께 되돌리기" })).toBeEnabled();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "직전 매입가·판매가 함께 되돌리기" }).click();
+  await page.getByRole("dialog", { name: "직전 변경 되돌리기", exact: true }).getByRole("button", { name: "되돌리기", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "직전 매입가·판매가를 함께 복구했습니다" })).toBeVisible();
   expect(restored).toBe(true);
   expect(legacyPriceCommands).toBe(0);
@@ -743,8 +743,8 @@ test("390px saves all 3417 synthetic rows and 745 selections through v2 only", a
   expect(dateWrites[0].rows.filter(row => row.priceSelected)).toHaveLength(745);
   expect(new Set(dateWrites[0].rows.map(row => row.selectedSourceRowNumber)).size).toBe(3417);
   await page.reload();
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "직전 날짜별 매입가·판매가 함께 되돌리기", exact: true }).click();
+  await page.getByRole("dialog", { name: "직전 변경 되돌리기", exact: true }).getByRole("button", { name: "되돌리기", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(2);
   expect(dateWrites[1]).toMatchObject({ action: "restore", batchId: dateWrites[0].batchId });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -1015,8 +1015,8 @@ for (const width of [1440, 390]) test(`Stage A mixed file preserves all transact
   await expect(history).toContainText("500g · EA"); await expect(history).toContainText("2kg · BOX");
   await page.reload();
   await page.getByRole("button", { name: "매입 이력", exact: true }).click();
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("heading", { name: "매입 이력", exact: true }).locator("xpath=ancestor::section[1]").getByRole("button", { name: "직전 날짜별 매입가·판매가 함께 되돌리기", exact: true }).click();
+  await page.getByRole("dialog", { name: "직전 변경 되돌리기", exact: true }).getByRole("button", { name: "되돌리기", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "원본 거래를 함께 복구했습니다" })).toBeVisible();
   expect(dateWrites[2]).toMatchObject({ action: "restore", batchId: dateWrites[0].batchId });
   await page.getByRole("button", { name: "전체", exact: true }).click();
@@ -1087,7 +1087,7 @@ for (const width of [1440, 390]) test(`receipt correction keeps its audit revisi
   await expect.poll(() => corrections.length).toBe(1);
   expect(corrections[0]).toMatchObject({ action: "correct", id: rows[0].id, cost: 110, expectedRevision: 0, reason: "합성 오입력 정정" });
   expect(rows[0]).toMatchObject({ quantity: 2, total_amount: 220, correctionRevision: 1, corrected: true });
-  await expect(history.getByRole("cell", { name: "110원", exact: true }).first()).toBeVisible();
+  await expect(history.getByText("110원", { exact: true }).first()).toBeVisible();
   await history.getByRole("button", { name: "매입 줄 직접 추가", exact: true }).click();
   await page.getByLabel("직접 추가 매입일", { exact: true }).fill("2026-11-08");
   await page.getByLabel("직접 추가 품목명", { exact: true }).fill("수동 상품");
@@ -1113,12 +1113,13 @@ for (const width of [1440, 390]) test(`receipt correction keeps its audit revisi
 for (const width of [1440, 390]) test(`purchase history shows upload and two prior dates for a large batch at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const { dateWrites, writes, receipts, pricingCommands } = await purchaseUpload(page);
-  const rows: PurchaseHistoryRow[] = Array.from({ length: 456 }, (_, index) => [
+  const productCount = 456;
+  const rows: PurchaseHistoryRow[] = Array.from({ length: productCount }, (_, index) => [
     { receipt_date: "2026-11-20", unit_cost_ex_vat: 120 + index },
     { receipt_date: "2026-11-19", unit_cost_ex_vat: 110 + index },
     { receipt_date: "2026-11-18", unit_cost_ex_vat: 100 + index }
   ]).flat().map((row, index) => ({ ...row, id: `history-${index}`, product_catalog_id: `product-${Math.floor(index / 3)}`,
-    line_key: `line-${Math.floor(index / 3)}`, product_name: `대용량 품목 ${Math.floor(index / 3) + 1}`, spec: "1kg", unit: "봉", supplier_name: "합성 매입처", quantity: 1 }));
+    line_key: `line-${Math.floor(index / 3)}`, product_name: `대용량 품목 ${Math.floor(index / 3) + 1}`, spec: "1kg", unit: "봉", supplier_name: index < 3 ? "=합성 매입처" : "합성 매입처", quantity: 1 }));
   rows.push({ ...rows[0], id: "history-extra", unit_cost_ex_vat: 121 });
   await page.route("**/api/price-sheets/receipts*", route => {
     const params = new URL(route.request().url()).searchParams;
@@ -1131,11 +1132,39 @@ for (const width of [1440, 390]) test(`purchase history shows upload and two pri
   await page.reload();
   await page.getByRole("button", { name: "매입 이력", exact: true }).click();
   const history = page.getByRole("heading", { name: "매입 이력", exact: true }).locator("xpath=ancestor::section[1]");
-  const first = history.getByRole("button", { name: "대용량 품목 1", exact: true }).locator("xpath=ancestor::tr[1]");
+  const first = history.getByRole("button", { name: "대용량 품목 1", exact: true }).locator(width === 390 ? "xpath=ancestor::li[1]" : "xpath=ancestor::tr[1]");
   await expect(history).toContainText("원본 1,369행");
   await expect(first).toContainText("2026-11-20"); await expect(first).toContainText("120원 · 121원");
   await expect(first).toContainText("2026-11-19"); await expect(first).toContainText("110원");
   await expect(first).toContainText("2026-11-18"); await expect(first).toContainText("100원");
+  if (width === 1440) {
+    const nameSort = history.getByRole("button", { name: /^품목 [↕↑↓]$/ });
+    await nameSort.click();
+    await nameSort.click();
+    const firstTableRow = history.getByRole("row").nth(1);
+    await expect(firstTableRow.getByRole("button", { name: "대용량 품목 " + productCount, exact: true })).toBeVisible();
+    const pageSize = history.getByRole("combobox", { name: "보기", exact: true });
+    await expect(pageSize.getByRole("option", { name: "500개", exact: true })).toHaveCount(1);
+    await pageSize.selectOption({ label: "500개" }, { timeout: 10000 });
+    await expect.poll(() => firstTableRow.evaluate(row => row.getBoundingClientRect().height)).toBeLessThanOrEqual(33);
+  }
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    history.getByRole("button", { name: "엑셀 내려받기", exact: true }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("매입_이력.csv");
+  const csv = await readFile(await download.path(), "utf8");
+  expect(csv.split(/\r?\n/)).toHaveLength(productCount + 1);
+  expect(csv).toContain('"대용량 품목 ' + productCount + '"');
+  expect(csv).toContain('"대용량 품목 1"');
+  expect(csv).toContain("\"'=합성 매입처\"");
+  if (width === 1440) await history.getByRole("button", { name: "품목 ↓", exact: true }).click();
+  await first.getByRole("button", { name: "대용량 품목 1", exact: true }).click();
+  const detail = history.getByRole("region", { name: "대용량 품목 1 매입 이력 상세", exact: true });
+  await expect(detail).toContainText("120원");
+  await expect(detail.getByRole("button", { name: /정정|삭제/ })).toHaveCount(0);
+  await detail.getByRole("button", { name: "상세 닫기", exact: true }).click();
+  await expect(detail).toHaveCount(0);
   expect(dateWrites).toEqual([]); expect(writes).toEqual([]); expect(receipts).toEqual([]); expect(pricingCommands).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -1249,8 +1278,8 @@ test("이번 업로드 초기화 뒤 같은 파일을 다시 골라도 단위 �
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   let review = page.getByRole("region", { name: "저장 전 적용일 확인" });
   await review.getByRole("checkbox", { name: "2행 단위 입력 선택", exact: true }).check();
-  page.once("dialog", dialog => dialog.accept());
   await review.getByRole("button", { name: "이번 업로드 초기화", exact: true }).click();
+  await page.getByRole("dialog", { name: "확인 내용 초기화", exact: true }).getByRole("button", { name: "초기화", exact: true }).click();
   await expect(review).toHaveCount(0);
   await selectPurchaseCsv(page, csv);
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
