@@ -14,6 +14,8 @@ import { Button } from "./ui/button";
 import { SearchInput } from "./ui/search-input";
 import { BottomActionBar, MobileListRow, MoneyText } from "./ui/mobile";
 import { EmptyState } from "./ui/state";
+import { Chip } from "./ui/chip";
+import { StatusBadge } from "./ui/status-badge";
 import { PriceDirectionMark } from "./price-direction-mark";
 
 type OrderEntry = { available: boolean; companyName: string; title: string; version: number; message?: string; member?: boolean; shopping?: boolean; cartScope?: string; itemKeys?: Array<string | null> };
@@ -183,9 +185,6 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
   const end = safeDocument && /^(\d{4})-(\d{2})-(\d{2})$/.exec(safeDocument.validUntil);
   const until = end ? `${Number(end[2])}월 ${Number(end[3])}일까지` : "";
   const companyColor = safeDocument?.theme === "blue" ? "text-teal-700" : safeDocument?.theme === "green" ? "text-emerald-700" : "text-slate-800";
-  const deliveryHighlights = orderFooter?.status === "available"
-    ? orderFooter.items.filter(item => (ORDER_FOOTER_KEYS as readonly string[]).includes(item.key)).slice(0, 2)
-    : [];
   return <Container className={`mx-auto max-w-[900px] space-y-4 p-4 ${showOrder && !embedded ? (shopping ? "pb-32 print:pb-4" : "max-md:pb-28") : ""}`}>
     {embedded && <h1 className="text-lg font-semibold">공유 문서</h1>}
     {signupReturned && <section aria-label="가입 완료 안내" className="space-y-1 rounded border bg-emerald-50 p-4 print:hidden">
@@ -198,13 +197,6 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       <h2 className="font-bold">새 단가표를 받으세요</h2>
       <p>기간이 지나 이 단가표로는 주문할 수 없습니다. 발행 회사 담당자에게 새 단가표를 요청해 주세요.</p>
       {member && <Link className="maju-button-primary inline-flex min-h-[44px] items-center" href="/store?view=home">받은 단가표로 돌아가기</Link>}
-    </section>}
-    {safeDocument && showOrder && !embedded && <section aria-label="받은 단가표 주문 요약" className="border-y border-slate-200 py-3 print:hidden">
-      <h2 className="text-sm font-bold text-slate-950">주문 정보</h2>
-      <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-        <div className="flex min-w-0 gap-2"><dt className="shrink-0 font-semibold text-slate-500">단가</dt><dd className="min-w-0 break-words font-semibold text-slate-900">{firstPricedLine?.price != null ? `${firstPricedLine.displayName} ${formatWon(firstPricedLine.price)}` : "단가 문의"}</dd></div>
-        <div className="flex min-w-0 gap-2"><dt className="shrink-0 font-semibold text-slate-500">배송</dt><dd className="min-w-0 break-words font-semibold text-slate-900">{deliveryHighlights.length ? deliveryHighlights.map(item => item.value).join(" · ") : "주문 화면에서 배송 정보를 확인하세요"}</dd></div>
-      </dl>
     </section>}
     {safeDocument && shopping && <nav aria-label="공개 문서 보기" className="flex flex-wrap gap-2 print:hidden">
       {([["table", `단가표 품목 ${safeDocument.lines.length}`], ["catalog", member ? "전체 상품" : "전체 상품 · 가입 후"], ["image", "문서 이미지"]] as const).map(([id, label]) =>
@@ -231,9 +223,10 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       <header className={shopping ? "space-y-1 print:hidden" : "space-y-1 md:hidden print:hidden"}>
         <p className={`text-[15px] font-bold ${companyColor}`}>{safeDocument.companyName}</p>
         <h1 className="break-keep text-xl font-bold">{safeDocument.title}</h1>
-        <p className="text-[15px] text-slate-600">{until} · {safeDocument.display.priceIncludesTax ? "부가세 포함" : "부가세 별도"} <span className="text-xs">v{safeDocument.version}</span></p>
+        <p className="text-[15px] text-slate-600">{until} · {safeDocument.display.priceIncludesTax ? "부가세 포함" : "부가세 별도"}</p>
         {safeDocument.expired && <p className="text-[15px] text-slate-600">유효기간이 지나 가격을 표시하지 않습니다.</p>}
       </header>
+      {!embedded && <PublicKeyInfo until={until} footer={orderFooter} inquiry={inquiry} companyName={safeDocument.companyName} />}
       {(shopping || safeDocument.lines.length > 15) && <div className="print:hidden">
         <SearchInput aria-label="문서 품목 검색" className="w-full min-h-11" placeholder="품목명·규격 검색" value={query} onChange={setQuery} />
       </div>}
@@ -245,22 +238,9 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       {!shopping && separateScreenTable && desktopTable && <div className="hidden md:block print:hidden">
         {lines.length ? <PricingDocPaper output={{ ...desktopTable, lines }} /> : <EmptyState bare message="검색에 맞는 품목이 없습니다." />}
       </div>}
-      {!shopping && <section aria-label="문서 품목" className="overflow-hidden rounded-lg border bg-white md:hidden print:hidden">
-        {lines.length ? <ul>{lines.map((line, index) => (
-          <li key={index}>
-            <MobileListRow title={line.displayName} subtitle={<>
-              <span>{[line.spec, line.unit].filter(Boolean).join(" · ")}</span>
-              <span className="block whitespace-normal">{[
-                line.brand,
-                safeDocument.display.showTaxType ? (line.taxType === "exempt" ? "면세" : "과세") : "",
-                line.badge,
-                line.badge && line.endsOn && line.endsOn !== safeDocument.validUntil ? `${line.endsOn}까지` : "",
-                line.badge && line.remaining != null ? `남은 ${line.remaining}` : "",
-              ].filter(Boolean).join(" · ")}</span>
-            </>} trailing={line.price === null ? undefined : <><MoneyText value={line.price} /><PriceDirectionMark direction={line.salesPriceDirection} /></>} />
-          </li>
-        ))}</ul> : <EmptyState bare className="p-4" message={keyword ? "검색에 맞는 품목이 없습니다." : "표시 가능한 품목이 없습니다."} />}
-      </section>}
+      {!shopping && <div className="md:hidden print:hidden">
+        <PublicLineGroups lines={lines} keyword={keyword} showTaxType={safeDocument.display.showTaxType} validUntil={safeDocument.validUntil} />
+      </div>}
     </div>)}
     {safeDocument && orderFooter && !embedded && <section aria-label="현재 주문·배송 기준" className="space-y-2 rounded border bg-white p-4 text-sm print:hidden">
       <h2 className="font-semibold">현재 주문·배송 기준</h2>
@@ -291,6 +271,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
           {shopping && picked.size > 0 && !orderDisabled && <p className="px-4 pt-2 text-sm" role="status">
             담은 품목 {picked.size} · 수량 {pickedQuantity} · 표시 단가 합계 {formatWon(pickedTotal)} · 아직 주문 전
           </p>}
+          {!shopping && !member && !orderDisabled && orderEntry?.available && <p className="bg-white px-4 pt-2 text-sm font-semibold text-slate-700 md:hidden">카카오로 가입·로그인 후 주문{until ? ` · ${until}` : ""}</p>}
           <BottomActionBar busy={orderBusy} disabled={orderDisabled || !orderEntry?.available} onClick={() => void startOrder()}>{orderLabel}</BottomActionBar>
         </div>
       </>}
@@ -298,4 +279,61 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
     {safeDocument && !safeDocument.expired && acceptance?.available && !embedded && <SharedPricingAcceptance key={`${acceptance.token}:${expiresAt}`} token={acceptance.token} kind={safeDocument.kind} />}
     {safeDocument && <p className="text-xs text-slate-500 print:hidden">문서를 여는 것만으로는 수락이나 주문이 접수되지 않습니다.</p>}
   </Container>;
+}
+
+type PublicLine = PublicDocumentOutput["lines"][number] & { category?: string };
+
+/** 휴대폰 공개 단가표: 위쪽 핵심 안내(마감·배송 요일·기한·문의). */
+function PublicKeyInfo({ until, footer, inquiry, companyName }: { until: string; footer: PublicOrderFooter | null; inquiry: Inquiry | null; companyName: string }) {
+  const items = footer?.status === "available" ? footer.items.filter(item => (ORDER_FOOTER_KEYS as readonly string[]).includes(item.key)) : [];
+  const rows: Array<[string, string]> = [...items.map(item => [item.label, item.value] as [string, string]), ...(until ? [["가격 기한", until] as [string, string]] : [])];
+  if (!rows.length && inquiry?.status !== "available") return null;
+  return <section aria-label="주문 안내" className="rounded-lg border border-slate-200 bg-white p-4 print:hidden">
+    <h2 className="text-sm font-bold text-slate-950">주문 안내</h2>
+    {rows.length > 0 && <dl className="mt-2 grid gap-1.5 text-[15px]">
+      {rows.map(([label, value]) => <div key={label} className="flex min-w-0 gap-3"><dt className="w-20 shrink-0 font-semibold text-slate-500">{label}</dt><dd className="min-w-0 break-keep font-semibold text-slate-900">{value}</dd></div>)}
+    </dl>}
+    {inquiry?.status === "available" && <a className="mt-3 flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-[15px] font-semibold text-slate-800" href={`tel:${inquiry.phone}`}>
+      {(inquiry.label && inquiry.label !== companyName ? inquiry.label : companyName) || "발행 회사"} 전화 문의 · {formatKoreanPhoneNumber(inquiry.phone)}
+    </a>}
+  </section>;
+}
+
+/** 휴대폰 공개 단가표 품목: 행사 먼저, 나머지는 분류별로(분류 고르기 칩). 검색 중에는 한 목록. */
+function PublicLineGroups({ lines, keyword, showTaxType, validUntil }: { lines: PublicLine[]; keyword: string; showTaxType: boolean; validUntil: string }) {
+  const [category, setCategory] = useState("");
+  const promos = lines.filter(line => line.badge);
+  const regular = lines.filter(line => !line.badge);
+  const names = Array.from(new Set(regular.map(line => line.category || "기타")));
+  const grouped = names.length > 1 && !keyword;
+  const shown = grouped && category ? regular.filter(line => (line.category || "기타") === category) : regular;
+  const row = (line: PublicLine, index: number) => <li key={index}>
+    <MobileListRow title={<span className="inline-flex min-w-0 items-center gap-1.5">{line.badge && <StatusBadge tone={line.badge === "행사" ? "promo" : "warning"}>{line.badge}</StatusBadge>}<span className="min-w-0 truncate">{line.displayName}</span></span>} subtitle={<>
+      <span>{[line.spec, line.unit].filter(Boolean).join(" · ")}</span>
+      <span className="block whitespace-normal">{[
+        line.brand,
+        showTaxType ? (line.taxType === "exempt" ? "면세" : "과세") : "",
+        line.badge && line.endsOn && line.endsOn !== validUntil ? `${line.endsOn.slice(5).replace("-", "/")}까지` : "",
+        line.badge && line.remaining != null ? `남은 ${line.remaining}` : "",
+      ].filter(Boolean).join(" · ")}</span>
+    </>} trailing={line.price === null ? <span className="text-sm font-semibold text-slate-500">단가 문의</span> : <><MoneyText value={line.price} /><PriceDirectionMark direction={line.salesPriceDirection} /></>} />
+  </li>;
+  if (!lines.length) return <EmptyState bare className="rounded-lg border bg-white p-4" message={keyword ? "검색에 맞는 품목이 없습니다." : "표시 가능한 품목이 없습니다."} />;
+  return <div className="space-y-4">
+    <p className="text-sm font-semibold text-slate-600">품목 {lines.length}개{promos.length ? ` · 행사 ${promos.length}개` : ""}</p>
+    {promos.length > 0 && <section aria-label="행사 품목" className="overflow-hidden rounded-lg border border-orange-200 bg-white">
+      <h2 className="flex items-center gap-2 border-b border-orange-100 bg-orange-50 px-4 py-2.5 text-[15px] font-bold text-slate-950"><StatusBadge tone="promo">행사</StatusBadge>행사 상품 {promos.length}</h2>
+      <ul>{promos.map(row)}</ul>
+    </section>}
+    {grouped && <nav aria-label="분류" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <Chip selected={!category} onClick={() => setCategory("")}>전체 {regular.length}</Chip>
+      {names.map(name => <Chip key={name} selected={category === name} onClick={() => setCategory(name)}>{name} {regular.filter(line => (line.category || "기타") === name).length}</Chip>)}
+    </nav>}
+    {grouped && !category
+      ? names.map(name => <section key={name} aria-label={name} className="overflow-hidden rounded-lg border bg-white">
+          <h2 className="border-b bg-slate-50 px-4 py-2.5 text-[15px] font-bold text-slate-950">{name} <span className="font-semibold text-slate-500">{regular.filter(line => (line.category || "기타") === name).length}</span></h2>
+          <ul>{regular.filter(line => (line.category || "기타") === name).map(row)}</ul>
+        </section>)
+      : shown.length > 0 && <section aria-label="문서 품목" className="overflow-hidden rounded-lg border bg-white"><ul>{shown.map(row)}</ul></section>}
+  </div>;
 }
