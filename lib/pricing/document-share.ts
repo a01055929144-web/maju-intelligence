@@ -283,31 +283,6 @@ async function throwExpiredPublic(company: string, companyName: string): Promise
   throw new DocumentSendError(`기간이 끝난 단가표입니다. ${companyName || "발행 회사"}에 새 단가표를 요청해 주세요${contact}.`, 404);
 }
 
-/**
- * 공개 단가표를 휴대폰에서 분류별로 나눠 볼 수 있게 상품 원장의 맨 위 분류만 붙인다.
- * 분류는 가격이 아니라 공개해도 되는 정보다. 읽지 못하면 분류 없이 그대로 보여 준다.
- */
-async function withPublicCategories<T extends { lines: Array<Record<string, unknown>> }>(company: string, productIds: Array<string | null | undefined>, output: T): Promise<T> {
-  const ids = Array.from(new Set(productIds.filter((id): id is string => typeof id === "string" && isId(id))));
-  if (!ids.length) return output;
-  const categories = new Map<string, string>();
-  try {
-    for (let offset = 0; offset < ids.length; offset += 100) {
-      const rows = await supabaseRequest<Array<{ id: string; category: string | null }>>(
-        path("product_catalog", company, `id=in.(${ids.slice(offset, offset + 100).join(",")})&select=id,category&limit=100`));
-      for (const row of rows) {
-        const top = (row.category || "").split(">")[0]?.trim();
-        if (top) categories.set(row.id, top.slice(0, 40));
-      }
-    }
-  } catch { return output; }
-  return { ...output, lines: output.lines.map((line, index) => {
-    const id = productIds[index];
-    const category = id ? categories.get(id) : undefined;
-    return category ? { ...line, category } : line;
-  }) } as T;
-}
-
 async function resolvePublicDocument(token: string, requester: string) {
   if (!documentSharingEnabled()) missing();
   const decoded = verifyDocumentShareToken(token);
@@ -346,8 +321,7 @@ async function resolvePublicDocument(token: string, requester: string) {
     content: version.content,
   });
   const priced = publicDocumentOutput(liveVersion, day, directions);
-  const visibleOutput = row.lead_id === null ? await withCatalogPriceVisibility(row.company_id, version.content.marginTemplateId, priced) : priced;
-  const output = await withPublicCategories(row.company_id, visibleDocumentLines(liveVersion, day).visible.map(line => line.productId), visibleOutput);
+  const output = row.lead_id === null ? await withCatalogPriceVisibility(row.company_id, version.content.marginTemplateId, priced) : priced;
   const items = publicDocumentShoppingEnabled(row.company_id) && row.lead_id === null
     ? visibleDocumentLines(liveVersion, day).visible.map((line, index) =>
       isId(line.productId) && output.lines[index].price !== null ? {

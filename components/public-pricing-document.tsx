@@ -319,7 +319,7 @@ function PublicLineGroups({ lines, keyword, showTaxType, validUntil }: { lines: 
     </>} trailing={line.price === null ? <span className="text-sm font-semibold text-slate-500">단가 문의</span> : <><MoneyText value={line.price} /><PriceDirectionMark direction={line.salesPriceDirection} /></>} />
   </li>;
   if (!lines.length) return <EmptyState bare className="rounded-lg border bg-white p-4" message={keyword ? "검색에 맞는 품목이 없습니다." : "표시 가능한 품목이 없습니다."} />;
-  return <div className="space-y-4">
+  return <section aria-label="문서 품목" className="space-y-4">
     <p className="text-sm font-semibold text-slate-600">품목 {lines.length}개{promos.length ? ` · 행사 ${promos.length}개` : ""}</p>
     {promos.length > 0 && <section aria-label="행사 품목" className="overflow-hidden rounded-lg border border-orange-200 bg-white">
       <h2 className="flex items-center gap-2 border-b border-orange-100 bg-orange-50 px-4 py-2.5 text-[15px] font-bold text-slate-950"><StatusBadge tone="promo">행사</StatusBadge>행사 상품 {promos.length}</h2>
@@ -334,6 +334,6 @@ function PublicLineGroups({ lines, keyword, showTaxType, validUntil }: { lines: 
           <h2 className="border-b bg-slate-50 px-4 py-2.5 text-[15px] font-bold text-slate-950">{name} <span className="font-semibold text-slate-500">{regular.filter(line => (line.category || "기타") === name).length}</span></h2>
           <ul>{regular.filter(line => (line.category || "기타") === name).map(row)}</ul>
         </section>)
-      : shown.length > 0 && <section aria-label="문서 품목" className="overflow-hidden rounded-lg border bg-white"><ul>{shown.map(row)}</ul></section>}
-  </div>;
+      : shown.length > 0 && <section aria-label={category || "전체 품목"} className="overflow-hidden rounded-lg border bg-white"><ul>{shown.map(row)}</ul></section>}
+  </section>;
 }
