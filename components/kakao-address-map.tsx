@@ -387,6 +387,8 @@ export function KakaoAddressMap({
   const onCenterChangeRef = useRef(onCenterChange);
   const [status, setStatus] = useState<"loading" | "ready" | "fallback">("loading");
   const [fallbackReason, setFallbackReason] = useState("");
+  const [layersPending, setLayersPending] = useState(false);
+  const layerRunRef = useRef(0);
   // 2026-09-07 피드백("자동차가 스르륵 미끄러지듯 이동하는 진짜 부드러운 애니메이션"): 아래 boot
   // effect는 markersSignature가 바뀔 때마다 지도 인스턴스 자체를 통째로 새로 만듭니다(GPS 폴링처럼
   // 잦은 변화에는 너무 무겁고, 오버레이도 매번 새로 만들어 이전 위치와 이어붙일 방법이 없어 항상
@@ -603,6 +605,8 @@ export function KakaoAddressMap({
     const kakao = window.kakao;
     if (status !== "ready" || !map || !kakao?.maps) return;
     let ignore = false;
+    const layerRun = ++layerRunRef.current;
+    setLayersPending(true);
 
     async function placeLayers(map: KakaoMap, kakao: KakaoSdk) {
       try {
@@ -897,6 +901,8 @@ export function KakaoAddressMap({
           setFallbackReason(KAKAO_MAP_USER_FALLBACK_MESSAGE);
           setStatus("fallback");
         }
+      } finally {
+        if (!ignore && layerRunRef.current === layerRun) setLayersPending(false);
       }
     }
 
@@ -1495,7 +1501,7 @@ export function KakaoAddressMap({
             if (map) map.setLevel(Math.min(14, map.getLevel() + 1));
           }}
         />
-        {status === "loading" && (
+        {(status === "loading" || layersPending) && (
           <div className="absolute inset-0 grid place-items-center bg-white/80 text-sm font-bold text-muted-foreground backdrop-blur-sm">
             카카오맵 주소 좌표를 불러오는 중입니다.
           </div>
