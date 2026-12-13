@@ -75,6 +75,7 @@ export function ImportRowEditor({ fields, initialRows, onRowsChange }: ImportRow
       </div>
 
       <div className="hidden overflow-x-auto md:block">
+        {/* design-exception: document-table 원본 행 번호와 수정 전후 셀을 함께 보여 주는 입력 표 */}
         <table className="w-full min-w-[760px] border-collapse text-left text-sm">
           <thead className="bg-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-600">
             <tr>
@@ -105,7 +106,7 @@ export function ImportRowEditor({ fields, initialRows, onRowsChange }: ImportRow
                     );
                   })}
                   <td className="px-4 py-3 text-right">
-                    <button type="button" onClick={() => restoreRow(row.id)} disabled={changes.length === 0} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:cursor-not-allowed disabled:opacity-30">이 행</button>
+                    <Button type="button" onClick={() => restoreRow(row.id)} disabled={changes.length === 0} className="min-h-11" size="sm" variant="ghost">이 행</Button>
                   </td>
                 </tr>
               );
@@ -121,7 +122,7 @@ export function ImportRowEditor({ fields, initialRows, onRowsChange }: ImportRow
             <article key={row.id} className="space-y-4 px-4 py-5">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="font-semibold text-slate-950">원본 {row.sourceRowNumber}행</h3>
-                <button type="button" onClick={() => restoreRow(row.id)} disabled={changes.length === 0} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:cursor-not-allowed disabled:opacity-30">이 행 복원</button>
+                <Button type="button" onClick={() => restoreRow(row.id)} disabled={changes.length === 0} className="min-h-11" size="sm" variant="ghost">이 행 복원</Button>
               </div>
               {fields.map((field) => {
                 const changed = changes.some((change) => change.fieldKey === field.key);

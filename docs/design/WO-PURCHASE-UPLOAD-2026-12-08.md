@@ -57,6 +57,12 @@
    - `purchase-cost-workspace.tsx` 1210줄 "새 상품 확인 표"(min-w 980px, 행마다 입력·칩) → **입력이 많은 편집 표라 CommonDataTable 전환은 위험** — 예외(편집 표)로 두고 다음 차수에서 판단. PR에는 "예외 지정"만.
    - `purchase-history-panel.tsx` 이력 표 → `CommonDataTable`(정렬·CSV·`settingsKey="purchase-history"`·`phoneCards`). 기존 시험 `grep -rn purchase-history tests` 먼저.
 
+### 06방 업로드 화면 공용 부품 계약
+
+- `ExcelHeaderMappingPreview`에 원본 `headers`와 셀 값으로 구성한 `rows`, 화면에 필요한 `fields`를 넘긴다. `fieldMap`은 표준 필드 키에서 엑셀 헤더로 매핑한다. 부모는 `onMap`으로 받은 전체 매핑을 보관하고, 필수 매핑 뒤 `onRequestQualityReview`로 다음 단계에 연결한다.
+- `ImportRowEditor`에는 행마다 고유한 `id`, 실제 `sourceRowNumber`, `originalValues`, 수정 가능한 `values`를 넘긴다. `onRowsChange`는 수정된 행을 반환한다. 새 파일이나 매핑으로 행을 다시 만들면 편집기를 새 키로 마운트한다. 복원에는 원본 값이 쓰인다.
+- 파일 파싱, 필수값·회사 권한·상품 연결 검증, 미리보기 이후 저장은 호출 화면의 책임이다. 표시용 원본 행 번호와 원본 값은 보존한다. 매입가 이력 표는 매입 전용이다.
+
 ## 3. 지켜야 할 것 (Do Not Touch / Preserve)
 
 - 저장 방식·0원 보류·같은 날 가격 선택·막힌 이유 표시(R33 PU-2~7) 동작은 **그대로**. 버튼 모양만 바꾸고 onClick·disabled 조건·접근 이름(aria-label, 버튼 글자) 바꾸지 않음.

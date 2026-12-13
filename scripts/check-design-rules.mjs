@@ -45,7 +45,9 @@ export const RULES = {
   },
   "raw-table": {
     label: "직접 만든 <table> — 목록은 CommonDataTable",
-    pattern: /<table\b/g
+    pattern: /<table\b/g,
+    // 설명을 붙인 바로 다음 JSX 표만 제외한다.
+    accept: (match) => !/\{\/\* design-exception: document-table [^\s\r\n][^\r\n]* \*\/\}[ \t]*\r?\n[ \t]*$/.test(match.input.slice(0, match.index))
   }
 };
 
