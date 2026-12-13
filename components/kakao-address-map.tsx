@@ -850,7 +850,6 @@ export function KakaoAddressMap({
         zoomHandlerRef.current = onZoomChanged;
         kakao.maps.event.addListener(map, "idle", applyLeadClusters);
         clusterApplyRef.current = applyLeadClusters;
-        applyLeadClusters();
 
         if (shouldShowMarkerGeocodingFailure({
           found,
@@ -883,6 +882,7 @@ export function KakaoAddressMap({
         };
         setLayerId((value) => value + 1);
         window.setTimeout(() => {
+          if (ignore) return;
           map.relayout?.();
           window.requestAnimationFrame(() => {
             // 화면 맞춤은 첫 배치 때만 — 이후 필터·마커 변경은 사용자가 보던 위치·확대를 그대로 둔다(R1).
@@ -891,6 +891,8 @@ export function KakaoAddressMap({
               fitViewport();
               fittedOnceRef.current = true;
             }
+            // setBounds 뒤 idle이 오지 않아도 보정된 viewport 기준으로 한 번은 마커를 다시 계획한다.
+            applyLeadClusters();
             mapViewportReadyRef.current = true;
           });
         }, 120);

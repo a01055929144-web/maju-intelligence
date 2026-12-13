@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createMapLayerRunTracker } from "../components/kakao-address-map";
 import { shouldShowMarkerGeocodingFailure } from "../lib/map-empty-state";
@@ -72,5 +73,12 @@ describe("Kakao map layer readiness", () => {
     failed.reject();
     await failedPlacement;
     expect(pending).toBe(false);
+  });
+
+  it("replans lead clusters after the viewport has been fitted", () => {
+    const source = readFileSync("components/kakao-address-map.tsx", "utf8");
+    const viewportFrame = source.slice(source.indexOf("window.requestAnimationFrame(() => {", source.indexOf("const fitViewport")), source.indexOf("mapViewportReadyRef.current = true"));
+
+    expect(viewportFrame.indexOf("fitViewport()")).toBeLessThan(viewportFrame.indexOf("applyLeadClusters()"));
   });
 });
