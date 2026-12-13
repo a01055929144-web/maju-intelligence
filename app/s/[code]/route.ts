@@ -1,6 +1,7 @@
 import { createHash } from "crypto";
 import { documentShareLinkId } from "@/domains/pricing/document-share";
 import { NextResponse } from "next/server";
+import { companySalesLinkId } from "@/domains/pricing/company-sales-link";
 import { issueStoreLinkToken } from "@/lib/pricing/store-link-token";
 import { isSharePreviewBot, isShortShareCode, shortShareDevice, shortShareLinksEnabled, shortShareLinksGloballyEnabled } from "@/lib/pricing/short-share-feature";
 import { supabaseRequest } from "@/lib/store";
@@ -19,6 +20,14 @@ function unavailable() {
 
 export async function GET(request: Request, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
+  const salesCompanyId = companySalesLinkId(code);
+  if (salesCompanyId) {
+    try {
+      const { resolveCompanySalesLink } = await import("@/lib/pricing/company-sales-link");
+      const target = await resolveCompanySalesLink(salesCompanyId);
+      return target ? NextResponse.redirect(new URL(target, request.url), { status: 302, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" } }) : unavailable();
+    } catch { return unavailable(); }
+  }
   if (documentShareLinkId(code)) {
     try {
       const requester = `${request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"}:${request.headers.get("user-agent") || ""}`;
