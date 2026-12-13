@@ -26,10 +26,10 @@ export function CustomerFixedItemsTab({ companyId = "", customerId }: { companyI
     try {
       const response = await fetch(`/api/customers/fixed-items?${new URLSearchParams({ companyId, customerId })}`, { cache: "no-store" });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message || "고정 품목을 불러오지 못했습니다.");
+      if (!response.ok) throw new Error(body.message || "즐겨찾기 품목을 불러오지 못했습니다.");
       setRows((body.items as Saved[]).map(({ defaultQuantity, ...item }) => ({ ...item, quantity: defaultQuantity === null ? "" : String(defaultQuantity) })));
       setDirty(false);
-    } catch (e) { setError(e instanceof Error ? e.message : "고정 품목을 불러오지 못했습니다."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "즐겨찾기 품목을 불러오지 못했습니다."); }
   }, [companyId, customerId]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -39,7 +39,7 @@ export function CustomerFixedItemsTab({ companyId = "", customerId }: { companyI
   }, [companyId]);
 
   if (error) return <div className="space-y-2"><p className="text-sm font-semibold text-rose-700" role="alert">{error}</p><Button onClick={() => void load()} type="button" variant="outline">다시 불러오기</Button></div>;
-  if (!rows) return <p className="text-sm text-slate-500">고정 품목을 불러오는 중…</p>;
+  if (!rows) return <p className="text-sm text-slate-500">즐겨찾기 품목을 불러오는 중…</p>;
 
   const change = (next: FixedItemRow[]) => { setRows(next); setDirty(true); setMessage(""); };
   async function save() {
@@ -67,7 +67,7 @@ export function FixedItemsEditor({ busy, catalog, dirty, message, onChange, onSa
 
   return <div className="space-y-3">
     <p className="text-sm text-slate-600">이 매장 주문 화면 맨 위에 보일 품목입니다. 매장 단가표에 있는 품목만 매장에 보입니다. 기본 수량은 비워 둘 수 있습니다.</p>
-    <SearchInput aria-label="고정 품목 검색" onChange={setQuery} placeholder="코드·상품명·규격으로 찾아 추가" value={query} />
+    <SearchInput aria-label="즐겨찾기 품목 검색" onChange={setQuery} placeholder="코드·상품명·규격으로 찾아 추가" value={query} />
     {query.trim() ? <ul aria-label="검색 결과" className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-md border border-slate-200">
       {found.map(item => <li className="flex items-center gap-2 p-2" key={item.id}>
         <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold text-slate-900">{item.displayName || item.name}</span><span className="block text-xs text-slate-500">{meta(item)}</span></span>
@@ -92,9 +92,9 @@ export function FixedItemsEditor({ busy, catalog, dirty, message, onChange, onSa
           <Button aria-label={`${row.name} 빼기`} disabled={busy} onClick={() => onChange(rows.filter(item => item.productId !== row.productId))} size="icon" type="button" variant="ghost"><X aria-hidden className="h-4 w-4" /></Button>
         </span>
       </li>)}
-    </ol> : <p className="rounded-md border border-dashed border-slate-300 p-4 text-sm text-slate-600">고정 품목이 없습니다. 위에서 품목을 찾아 추가하고 저장하세요.</p>}
+    </ol> : <p className="rounded-md border border-dashed border-slate-300 p-4 text-sm text-slate-600">즐겨찾기 품목이 없습니다. 위에서 품목을 찾아 추가하고 저장하세요.</p>}
     <div className="flex flex-wrap items-center gap-2">
-      <Button disabled={busy || !dirty || blocked} onClick={onSave} type="button">{busy ? "저장 중…" : "고정 품목 저장"}</Button>
+      <Button disabled={busy || !dirty || blocked} onClick={onSave} type="button">{busy ? "저장 중…" : "즐겨찾기 저장"}</Button>
       <span className="text-sm text-slate-600">{rows.length}/{MAX}품목</span>
       {dirty ? <StatusBadge tone="warning">저장 전</StatusBadge> : null}
       {message ? <p className="text-sm font-semibold text-slate-800" role="status">{message}</p> : null}

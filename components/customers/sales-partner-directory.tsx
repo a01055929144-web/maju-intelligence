@@ -99,7 +99,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onSelect, par
       <p className="text-sm text-slate-700">메모·상담 기록 {row.source.memoCount.toLocaleString("ko-KR")}건 <Link className="ml-2 font-bold text-teal-700 underline" href={query("/crm/timeline?section=history", row.id)}>기록 열기</Link></p>
     )
   }), [companyId, partnerPagesV2, query]);
-  // S4 고정 품목 탭: 회사에 켜져 있고 권한이 있을 때만 보인다(API가 판단).
+  // S4 즐겨찾기 품목 탭: 회사에 켜져 있고 권한이 있을 때만 보인다(API가 판단).
   const [fixedItemsEnabled, setFixedItemsEnabled] = useState(false);
   useEffect(() => {
     let active = true;
@@ -109,7 +109,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onSelect, par
     return () => { active = false; };
   }, [companyId]);
   const fixedTabs = useMemo(() => fixedItemsEnabled
-    ? [{ id: "fixed", label: "고정 품목", render: (row: Row) => <CustomerFixedItemsTab companyId={companyId} customerId={row.id} key={row.id} /> }] : [], [companyId, fixedItemsEnabled]);
+    ? [{ id: "fixed", label: "즐겨찾기 품목(★)", render: (row: Row) => <CustomerFixedItemsTab companyId={companyId} customerId={row.id} key={row.id} /> }] : [], [companyId, fixedItemsEnabled]);
   // 영업 기능(타임라인 · 지도)은 매출처 상세의 추가 탭으로 남긴다.
   const extraTabs = useMemo(() => [
     { id: "sales", label: "영업 기록", render: (row: Row) => <Link className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={query("/crm/timeline?section=history", row.id)}>영업 타임라인 열기</Link> },
