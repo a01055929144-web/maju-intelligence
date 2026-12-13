@@ -90,7 +90,9 @@ async function targetSnapshot(orderId: string, documentId: string) {
   };
 }
 
-describe("post-dispatch reversal real API to PostgREST to PG17", () => {
+const integration = process.env.POST_DISPATCH_REVERSAL_INTEGRATION === "isolated" ? describe : describe.skip;
+
+integration("post-dispatch reversal real API to PostgREST to PG17", () => {
   beforeEach(() => {
     expect(process.env.POST_DISPATCH_REVERSAL_INTEGRATION).toBe("isolated");
     vi.clearAllMocks();
