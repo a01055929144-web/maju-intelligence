@@ -54,8 +54,8 @@ for (const width of [1280, 390]) test(`atomic purchase cost save and restore rem
   await page.reload();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await expect(page.getByRole("button", { name: "직전 매입가·판매가 함께 되돌리기" })).toBeEnabled();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "직전 매입가·판매가 함께 되돌리기" }).click();
+  await page.getByRole("dialog", { name: "직전 변경 되돌리기", exact: true }).getByRole("button", { name: "되돌리기", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "직전 매입가·판매가를 함께 복구했습니다" })).toBeVisible();
   expect(restored).toBe(true);
   expect(legacyPriceCommands).toBe(0);
@@ -743,8 +743,8 @@ test("390px saves all 3417 synthetic rows and 745 selections through v2 only", a
   expect(dateWrites[0].rows.filter(row => row.priceSelected)).toHaveLength(745);
   expect(new Set(dateWrites[0].rows.map(row => row.selectedSourceRowNumber)).size).toBe(3417);
   await page.reload();
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "직전 날짜별 매입가·판매가 함께 되돌리기", exact: true }).click();
+  await page.getByRole("dialog", { name: "직전 변경 되돌리기", exact: true }).getByRole("button", { name: "되돌리기", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(2);
   expect(dateWrites[1]).toMatchObject({ action: "restore", batchId: dateWrites[0].batchId });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -1015,8 +1015,8 @@ for (const width of [1440, 390]) test(`Stage A mixed file preserves all transact
   await expect(history).toContainText("500g · EA"); await expect(history).toContainText("2kg · BOX");
   await page.reload();
   await page.getByRole("button", { name: "매입 이력", exact: true }).click();
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("heading", { name: "매입 이력", exact: true }).locator("xpath=ancestor::section[1]").getByRole("button", { name: "직전 날짜별 매입가·판매가 함께 되돌리기", exact: true }).click();
+  await page.getByRole("dialog", { name: "직전 변경 되돌리기", exact: true }).getByRole("button", { name: "되돌리기", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "원본 거래를 함께 복구했습니다" })).toBeVisible();
   expect(dateWrites[2]).toMatchObject({ action: "restore", batchId: dateWrites[0].batchId });
   await page.getByRole("button", { name: "전체", exact: true }).click();
@@ -1249,8 +1249,8 @@ test("이번 업로드 초기화 뒤 같은 파일을 다시 골라도 단위 �
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   let review = page.getByRole("region", { name: "저장 전 적용일 확인" });
   await review.getByRole("checkbox", { name: "2행 단위 입력 선택", exact: true }).check();
-  page.once("dialog", dialog => dialog.accept());
   await review.getByRole("button", { name: "이번 업로드 초기화", exact: true }).click();
+  await page.getByRole("dialog", { name: "확인 내용 초기화", exact: true }).getByRole("button", { name: "초기화", exact: true }).click();
   await expect(review).toHaveCount(0);
   await selectPurchaseCsv(page, csv);
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
