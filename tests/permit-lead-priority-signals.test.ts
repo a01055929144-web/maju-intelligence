@@ -15,7 +15,7 @@ describe("permit lead priority response signals", () => {
     expect(loadRows).not.toHaveBeenCalled();
   });
 
-  it("adds the shared visit and recent-store signals once for an enabled company", async () => {
+  it("does not treat a Kakao place attempt as a completed web search", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-29T00:00:00+09:00"));
     vi.stubEnv("FEATURE_LEAD_VISIT_NEEDED_PRIORITY_COMPANY_IDS", "company-on");
@@ -29,9 +29,9 @@ describe("permit lead priority response signals", () => {
 
     expect(lead).toMatchObject({
       newStoreAgeDays: 28,
-      priorityBonus: 20,
-      priorityReasons: ["검색 안 됨 → 방문", "개업 28일"],
-      visitNeeded: true
+      priorityBonus: 10,
+      priorityReasons: ["개업 28일"]
     });
+    expect(lead.visitNeeded).toBeUndefined();
   });
 });

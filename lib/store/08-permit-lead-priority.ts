@@ -49,7 +49,10 @@ export async function attachPermitLeadPrioritySignals<T extends PriorityLead>(
       searchStatuses: visitEnabled ? {
         instagram: lead.instagramUrl ? "found" : instagramByLead.get(lead.id) || "not_searched",
         place: lead.naverPlaceUrl || lead.kakaoPlaceUrl ? "found" : searched ? "not_found" : "not_searched",
-        web: lead.googlePlaceUrl || (lead.keywordVolume || 0) > 0 ? "found" : searched ? "not_found" : "not_searched"
+        // Kakao place matching does not prove that a web search completed. Until the
+        // enrichment result records a distinct web-search outcome, preserve unknown
+        // results as not_searched instead of creating a false visit-needed signal.
+        web: lead.googlePlaceUrl || (lead.keywordVolume || 0) > 0 ? "found" : "not_searched"
       } : undefined,
       visitNeededBonusEnabled: visitEnabled
     });
