@@ -6,6 +6,32 @@ const storefront = {
   orders: [], preferences: [], historyPage: 1, historyHasMore: false,
 };
 
+for (const width of [1440, 390]) test(`S4 fixed items stay separate until added at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  let writes = 0;
+  await page.route("**/api/storefront", route => route.fulfill({ json: {
+    ...storefront,
+    fixedOrderBoardEnabled: true,
+    store: { ...storefront.store, canOrder: true, policy: { ...storefront.store.policy, weekdays: [0, 1, 2, 3, 4, 5, 6] } },
+    preferences: [
+      { productId: "missing-product", sortOrder: 0, defaultQuantity: 9, isFavorite: false, isHidden: false, willNotOrder: false },
+      { productId: "product", sortOrder: 1, defaultQuantity: 2, isFavorite: false, isHidden: false, willNotOrder: false },
+    ],
+  } }));
+  await page.route("**/api/storefront/fixed-board", route => { writes++; return route.abort(); });
+  await page.goto("/store?view=home#synthetic-fixed-items");
+  const fixed = page.getByRole("region", { name: "고정 품목", exact: true });
+  await expect(fixed).toBeVisible();
+  await expect(fixed.getByText("합성 미림", { exact: false })).toHaveCount(1);
+  await expect(fixed).toContainText("기본 2통");
+  expect(await fixed.evaluate(element => element.parentElement?.firstElementChild === element)).toBe(true);
+  await expect(page.getByRole("textbox", { name: "합성 미림 수량", exact: true })).toHaveCount(0);
+  await fixed.getByRole("button", { name: "기본 수량 담기", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "합성 미림 수량", exact: true })).toHaveValue("2");
+  expect(writes).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
 for (const width of [1440, 1920, 390]) test(`CX-153 shared store shell at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.route("**/api/store/information?**", route => route.fulfill({ json: {

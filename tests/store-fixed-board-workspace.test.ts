@@ -18,3 +18,11 @@ it("restores the same store order when saving fails", () => {
   expect(workspace).toContain("setFixedBoardIds(previous)");
   expect(workspace).toContain("[token, data?.fixedOrderBoardEnabled, serverFixedBoardKey]");
 });
+
+it("keeps customer defaults separate until the store explicitly adds them", () => {
+  expect(workspace).toContain("defaultQuantity?: number | null");
+  expect(workspace).toContain("visibleFixedBoardItems = fixedBoardItems.filter(item => !item.hidden)");
+  expect(workspace).toContain("기본 수량은 담기 전까지 장바구니에 반영되지 않습니다.");
+  expect(workspace).toContain("for (const item of fixedDefaults) setQuantity(item.line, item.defaultQuantity)");
+  expect(workspace).toContain('aria-label="고정 품목"');
+});
