@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-13",
   "totals": {
-    "raw-button": 285,
+    "raw-button": 271,
     "hex-color": 188,
     "raw-table": 35
   },
@@ -331,7 +331,6 @@
       "raw-button": 1
     },
     "components/purchase-cost-workspace.tsx": {
-      "raw-button": 14,
       "raw-table": 1
     },
     "components/purchase-history-panel.tsx": {
