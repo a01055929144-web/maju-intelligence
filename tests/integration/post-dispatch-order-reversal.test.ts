@@ -78,6 +78,18 @@ async function snapshot() {
   };
 }
 
+async function targetSnapshot(orderId: string, documentId: string) {
+  return {
+    order: await rows(`store_orders?id=eq.${orderId}&select=id,status,revision`),
+    document: await rows(`business_documents?id=eq.${documentId}&select=id,status,cancelled_at`),
+    ledger: await rows(`partner_ledger_entries?source_document_id=eq.${documentId}&select=id,entry_type,amount,supply_amount,tax_amount,idempotency_key&order=id`),
+    inventory: await rows(`inventory_movements?source_document_id=eq.${documentId}&select=id,movement_type,quantity_delta,value_delta,idempotency_key&order=id`),
+    positions: await rows(`inventory_document_positions?source_document_id=eq.${documentId}&select=product_catalog_id,applied_base_quantity,applied_value&order=product_catalog_id`),
+    balances: await rows("inventory_balances?select=company_id,product_catalog_id,on_hand_quantity,inventory_value,average_unit_cost&order=product_catalog_id"),
+    audit: await rows(`admin_audit_logs?target_id=eq.${orderId}&select=id,action,metadata&order=id`),
+  };
+}
+
 describe("post-dispatch reversal real API to PostgREST to PG17", () => {
   beforeEach(() => {
     expect(process.env.POST_DISPATCH_REVERSAL_INTEGRATION).toBe("isolated");
@@ -129,6 +141,15 @@ describe("post-dispatch reversal real API to PostgREST to PG17", () => {
     expect(audit).toHaveLength(1);
   });
 
+  it("rolls back order revision, document, ledger, inventory, positions, balance and audit after a late order failure", async () => {
+    const before = await targetSnapshot(orderB, documentB);
+    const response = await POST(request(orderB, 2));
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ code: "post_dispatch_order_reversal_failed" });
+    expect(await targetSnapshot(orderB, documentB)).toEqual(before);
+    expect(mocks.outbound).toEqual([]);
+  });
+
   it("rejects company and permission boundaries before RPC", async () => {
     mocks.auth.mockResolvedValueOnce({
       ok: true, companyId: otherCompany, role: "customer",
@@ -141,15 +162,15 @@ describe("post-dispatch reversal real API to PostgREST to PG17", () => {
   });
 
   it.each([
-    ["return", "20000000-0000-4000-8000-000000000003", "post_dispatch_order_reversal_return_linked"],
-    ["payment", "20000000-0000-4000-8000-000000000004", "post_dispatch_order_reversal_payment_linked"],
-    ["tax", "20000000-0000-4000-8000-000000000005", "post_dispatch_order_reversal_tax_invoice_linked"],
-  ])("rejects linked %s without changing evidence", async (_kind, orderId, code) => {
-    const before = await snapshot();
+    ["return", "20000000-0000-4000-8000-000000000003", "40000000-0000-4000-8000-000000000003", "post_dispatch_order_reversal_return_linked"],
+    ["payment", "20000000-0000-4000-8000-000000000004", "40000000-0000-4000-8000-000000000004", "post_dispatch_order_reversal_payment_linked"],
+    ["tax", "20000000-0000-4000-8000-000000000005", "40000000-0000-4000-8000-000000000005", "post_dispatch_order_reversal_tax_invoice_linked"],
+  ])("rejects linked %s without changing that order, document, money, inventory or audit", async (_kind, orderId, documentId, code) => {
+    const before = await targetSnapshot(orderId, documentId);
     const response = await POST(request(orderId, 2));
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ code });
-    expect(await snapshot()).toEqual(before);
+    expect(await targetSnapshot(orderId, documentId)).toEqual(before);
     expect(mocks.outbound).toEqual([]);
   });
 });
