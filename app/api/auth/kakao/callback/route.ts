@@ -75,6 +75,8 @@ export async function GET(request: NextRequest) {
   const inviteCode = stateOk && statePayload !== "personal" && !linkMode && !storeFlow ? statePayload : "";
 
   if (!stateOk) {
+    // 매장 로그인인데 확인 쿠키가 없거나 10분이 지난 경우(다른 앱·브라우저로 돌아옴 등): 직원 가입 화면이 아니라 매장 화면에서 다시 시도하게 한다.
+    if (/^store(-portal$|-owner:|-invite:|:)/.test(rawState.slice(rawState.indexOf(".") + 1))) return redirectStore(request.url, "store_login_expired");
     return redirectJoin(request.url, "", "invalid_oauth_state");
   }
   if (storeFlow && !storeMemberSessionEnabled()) return redirectStore(request.url, "store_login_unavailable");
