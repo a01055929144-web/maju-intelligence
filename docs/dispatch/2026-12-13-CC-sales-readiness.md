@@ -1,3 +1,5 @@
+> **12/13 21:4x 대체됨** — 대표 결정으로 Codex·Claude Code 공동 총력 계획 [2026-12-13-sales-allhands.md](2026-12-13-sales-allhands.md)이 이 문서를 대신한다.
+
 # 작업 분담 — Codex(공유 체크리스트 T1~T10) vs Claude Code(영업 준비도 100%) · 겹침 검토
 
 작성 2026-12-13 21시대 · 관제탑(Claude)
