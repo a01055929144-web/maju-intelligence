@@ -605,6 +605,7 @@ export function KakaoAddressMap({
     const kakao = window.kakao;
     if (status !== "ready" || !map || !kakao?.maps) return;
     let ignore = false;
+    let cancelViewportRefresh: (() => void) | undefined;
     const layerRun = layerRunsRef.current.begin();
     setLayersPending(true);
 
@@ -881,21 +882,22 @@ export function KakaoAddressMap({
           }
         };
         setLayerId((value) => value + 1);
-        window.setTimeout(() => {
-          if (ignore) return;
-          map.relayout?.();
-          window.requestAnimationFrame(() => {
+        cancelViewportRefresh = scheduleMapViewportRefresh({
+          applyLeadClusters,
+          fitViewport: () => {
             // 화면 맞춤은 첫 배치 때만 — 이후 필터·마커 변경은 사용자가 보던 위치·확대를 그대로 둔다(R1).
             // 검색 이동(focusedMarkerId)은 따로 맞춘다.
             if (!fittedOnceRef.current && (found > 0 || hasRoadPath)) {
               fitViewport();
               fittedOnceRef.current = true;
             }
-            // setBounds 뒤 idle이 오지 않아도 보정된 viewport 기준으로 한 번은 마커를 다시 계획한다.
-            applyLeadClusters();
+          },
+          isCancelled: () => ignore,
+          markReady: () => {
             mapViewportReadyRef.current = true;
-          });
-        }, 120);
+          },
+          relayout: () => map.relayout?.()
+        });
       } catch (error) {
         if (!ignore) {
           const message = error instanceof Error ? error.message : "카카오맵 로딩에 실패했습니다.";
@@ -912,6 +914,7 @@ export function KakaoAddressMap({
 
     return () => {
       ignore = true;
+      cancelViewportRefresh?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, mapBootId, markersSignature, routePath]);
@@ -1664,6 +1667,42 @@ export function createMapLayerRunTracker() {
   return {
     begin: () => ++currentRun,
     canFinish: (run: number, cancelled: boolean) => !cancelled && run === currentRun
+  };
+}
+
+type MapViewportRefreshClock = {
+  cancelAnimationFrame: (id: number) => void;
+  clearTimeout: (id: number) => void;
+  requestAnimationFrame: (callback: () => void) => number;
+  setTimeout: (callback: () => void, delay: number) => number;
+};
+
+export function scheduleMapViewportRefresh(tasks: {
+  applyLeadClusters: () => void;
+  fitViewport: () => void;
+  isCancelled: () => boolean;
+  markReady: () => void;
+  relayout: () => void;
+}, clock: MapViewportRefreshClock = window) {
+  let fitFrame = 0;
+  let clusterFrame = 0;
+  const timer = clock.setTimeout(() => {
+    if (tasks.isCancelled()) return;
+    tasks.relayout();
+    fitFrame = clock.requestAnimationFrame(() => {
+      if (tasks.isCancelled()) return;
+      tasks.fitViewport();
+      clusterFrame = clock.requestAnimationFrame(() => {
+        if (tasks.isCancelled()) return;
+        tasks.applyLeadClusters();
+        tasks.markReady();
+      });
+    });
+  }, 120);
+  return () => {
+    clock.clearTimeout(timer);
+    if (fitFrame) clock.cancelAnimationFrame(fitFrame);
+    if (clusterFrame) clock.cancelAnimationFrame(clusterFrame);
   };
 }
 

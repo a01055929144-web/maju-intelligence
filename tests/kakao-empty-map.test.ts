@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { createMapLayerRunTracker } from "../components/kakao-address-map";
+import { createMapLayerRunTracker, scheduleMapViewportRefresh } from "../components/kakao-address-map";
 import { shouldShowMarkerGeocodingFailure } from "../lib/map-empty-state";
 
 describe("Kakao map empty-state classification", () => {
@@ -75,10 +74,38 @@ describe("Kakao map layer readiness", () => {
     expect(pending).toBe(false);
   });
 
-  it("replans lead clusters after the viewport has been fitted", () => {
-    const source = readFileSync("components/kakao-address-map.tsx", "utf8");
-    const viewportFrame = source.slice(source.indexOf("window.requestAnimationFrame(() => {", source.indexOf("const fitViewport")), source.indexOf("mapViewportReadyRef.current = true"));
+  it("ignores a cancelled late frame and replans after the current viewport settles without idle", () => {
+    const timers = new Map<number, () => void>();
+    const frames = new Map<number, () => void>();
+    let nextId = 1;
+    const clock = {
+      cancelAnimationFrame: (id: number) => { frames.delete(id); },
+      clearTimeout: (id: number) => { timers.delete(id); },
+      requestAnimationFrame: (callback: () => void) => { const id = nextId++; frames.set(id, callback); return id; },
+      setTimeout: (callback: () => void) => { const id = nextId++; timers.set(id, callback); return id; }
+    };
+    const events: string[] = [];
+    let firstCancelled = false;
+    const schedule = (label: string, isCancelled: () => boolean) => scheduleMapViewportRefresh({
+      applyLeadClusters: () => events.push(`${label}:clusters`),
+      fitViewport: () => events.push(`${label}:fit`),
+      isCancelled,
+      markReady: () => events.push(`${label}:ready`),
+      relayout: () => events.push(`${label}:relayout`)
+    }, clock);
 
-    expect(viewportFrame.indexOf("fitViewport()")).toBeLessThan(viewportFrame.indexOf("applyLeadClusters()"));
+    const cancelFirst = schedule("first", () => firstCancelled);
+    timers.get(1)?.();
+    frames.get(2)?.();
+    firstCancelled = true;
+    cancelFirst();
+    frames.get(3)?.();
+
+    schedule("second", () => false);
+    timers.get(4)?.();
+    frames.get(5)?.();
+    expect(events).toEqual(["first:relayout", "first:fit", "second:relayout", "second:fit"]);
+    frames.get(6)?.();
+    expect(events).toEqual(["first:relayout", "first:fit", "second:relayout", "second:fit", "second:clusters", "second:ready"]);
   });
 });
