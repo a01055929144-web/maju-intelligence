@@ -1113,7 +1113,8 @@ for (const width of [1440, 390]) test(`receipt correction keeps its audit revisi
 for (const width of [1440, 390]) test(`purchase history shows upload and two prior dates for a large batch at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const { dateWrites, writes, receipts, pricingCommands } = await purchaseUpload(page);
-  const rows: PurchaseHistoryRow[] = Array.from({ length: 456 }, (_, index) => [
+  const productCount = 456;
+  const rows: PurchaseHistoryRow[] = Array.from({ length: productCount }, (_, index) => [
     { receipt_date: "2026-11-20", unit_cost_ex_vat: 120 + index },
     { receipt_date: "2026-11-19", unit_cost_ex_vat: 110 + index },
     { receipt_date: "2026-11-18", unit_cost_ex_vat: 100 + index }
@@ -1140,7 +1141,10 @@ for (const width of [1440, 390]) test(`purchase history shows upload and two pri
     const nameSort = history.getByRole("button", { name: /^품목 [↕↑↓]$/ });
     await nameSort.click();
     await nameSort.click();
-    await expect(history.getByRole("row").nth(1)).toContainText("대용량 품목 152");
+    const firstTableRow = history.getByRole("row").nth(1);
+    await expect(firstTableRow.getByRole("button", { name: "대용량 품목 " + productCount, exact: true })).toBeVisible();
+    await history.getByRole("combobox", { name: "보기", exact: true }).selectOption("300");
+    await expect.poll(() => firstTableRow.evaluate(row => row.getBoundingClientRect().height)).toBeLessThanOrEqual(33);
   }
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -1148,8 +1152,8 @@ for (const width of [1440, 390]) test(`purchase history shows upload and two pri
   ]);
   expect(download.suggestedFilename()).toBe("매입_이력.csv");
   const csv = await readFile(await download.path(), "utf8");
-  expect(csv.split(/\r?\n/)).toHaveLength(153);
-  expect(csv).toContain('"대용량 품목 152"');
+  expect(csv.split(/\r?\n/)).toHaveLength(productCount + 1);
+  expect(csv).toContain('"대용량 품목 ' + productCount + '"');
   expect(csv).toContain('"대용량 품목 1"');
   expect(csv).toContain("\"'=합성 매입처\"");
   if (width === 1440) await history.getByRole("button", { name: "품목 ↓", exact: true }).click();

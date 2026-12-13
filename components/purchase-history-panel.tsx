@@ -19,10 +19,11 @@ const supplierName = (item: PurchaseHistoryItem) => item.supplier || "매입처 
 
 function renderMoment(value?: PurchaseHistoryMoment) {
   if (!value) return <span className="text-slate-400">-</span>;
-  return <>
-    <span className="block whitespace-nowrap text-slate-600">{value.date}</span>
-    <span className="block font-semibold">{value.costs.map(money).join(" · ")}</span>
-  </>;
+  const costs = value.costs.map(money).join(" · ");
+  return <span className="block sm:truncate" title={value.date + " " + costs}>
+    <span className="block whitespace-nowrap text-slate-600 sm:inline">{value.date}</span>{" "}
+    <span className="block font-semibold sm:inline">{costs}</span>
+  </span>;
 }
 
 /** 11/4: 매일 올린 매입 엑셀의 품목별 단가 변동·수량을 한눈에 봅니다. */
@@ -135,24 +136,24 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: 
 
   const columns = useMemo<CommonTableColumn<HistorySummary>[]>(() => [
     { key: "name", label: "품목", value: (item) => csvText(item.name), width: 160, sortable: true, render: (item) => (
-      <Button aria-controls={open === item.key ? detailId : undefined} aria-expanded={open === item.key} className="min-h-11 text-left" size="inline" variant="link"
+      <Button aria-controls={open === item.key ? detailId : undefined} aria-expanded={open === item.key} className="min-h-11 text-left sm:block sm:max-w-full sm:min-h-0 sm:truncate" size="inline" title={item.name} variant="link"
         onClick={() => { if (open === item.key) setOpen(""); else void loadProductHistory(item); }} type="button">{item.name}</Button>
     ) },
-    { key: "spec", label: "규격·단위", value: (item) => csvText(specAndUnit(item)), render: specAndUnit, sortable: true },
-    { key: "supplier", label: "매입처", value: (item) => csvText(supplierName(item)), render: supplierName, sortable: true },
-    { key: "date", label: "이번 업로드", value: (item) => item.upload?.date, sortable: true, render: (item) => renderMoment(item.upload) },
-    { key: "latestCost", label: "최근", value: (item) => item.recent?.costs[0], align: "right", sortable: true, render: (item) => renderMoment(item.recent) },
-    { key: "previousCost", label: "그 전", value: (item) => item.previous?.costs[0], align: "right", sortable: true, render: (item) => renderMoment(item.previous) },
+    { key: "spec", label: "규격·단위", value: (item) => csvText(specAndUnit(item)), render: (item) => <span className="block sm:truncate" title={specAndUnit(item)}>{specAndUnit(item)}</span>, sortable: true },
+    { key: "supplier", label: "매입처", value: (item) => csvText(supplierName(item)), render: (item) => <span className="block sm:truncate" title={supplierName(item)}>{supplierName(item)}</span>, sortable: true },
+    { key: "date", label: "이번 업로드", value: (item) => item.upload?.date, width: 175, sortable: true, render: (item) => renderMoment(item.upload) },
+    { key: "latestCost", label: "최근", value: (item) => item.recent?.costs[0], align: "right", width: 146, sortable: true, render: (item) => renderMoment(item.recent) },
+    { key: "previousCost", label: "그 전", value: (item) => item.previous?.costs[0], align: "right", width: 146, sortable: true, render: (item) => renderMoment(item.previous) },
     { key: "change", label: "변동", value: (item) => item.changeAmount, align: "right", sortable: true, render: (item) => item.changeAmount ? (
-      <span className={item.direction === "up" ? "font-semibold text-rose-600" : "font-semibold text-teal-600"}>
+      <span className={item.direction === "up" ? "block font-semibold text-rose-600 sm:truncate" : "block font-semibold text-teal-600 sm:truncate"}>
         {item.direction === "up" ? "▲" : "▼"} {money(Math.abs(item.changeAmount))}
         {item.changeRate != null ? <span className="ml-1">({Math.abs(item.changeRate)}%)</span> : null}
       </span>
     ) : "-" },
     { key: "range", label: "기간 최저~최고", value: (item) => item.minCost === item.maxCost ? String(item.minCost) : item.minCost + " ~ " + item.maxCost,
-      align: "right", sortable: true, render: (item) => item.minCost === item.maxCost ? money(item.minCost) : money(item.minCost) + " ~ " + money(item.maxCost) },
+      align: "right", sortable: true, render: (item) => <span className="block sm:truncate">{item.minCost === item.maxCost ? money(item.minCost) : money(item.minCost) + " ~ " + money(item.maxCost)}</span> },
     { key: "quantity", label: "기간 수량", value: (item) => item.totalQuantity, align: "right", sortable: true,
-      render: (item) => item.totalQuantity ? item.totalQuantity.toLocaleString("ko-KR") + (item.unit ? " " + item.unit : "") : "-" },
+      render: (item) => <span className="block sm:truncate">{item.totalQuantity ? item.totalQuantity.toLocaleString("ko-KR") + (item.unit ? " " + item.unit : "") : "-"}</span> },
     { key: "count", label: "횟수", value: (item) => item.count, align: "right", sortable: true },
   ], [detailId, loadProductHistory, open]);
   const dates = useMemo(() => new Set((items || []).flatMap((item) => item.entries.map((entry) => entry.date))).size, [items]);
