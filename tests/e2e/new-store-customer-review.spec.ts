@@ -38,6 +38,6 @@ for (const width of [1440, 390]) test(`CX-76 같은 사업자번호 자동 연�
   await expect(page.getByText("매출처 확인을 누르면 사업자번호가 정확히 일치하는 기존 매출처가 1곳일 때 자동 연결됩니다. 그 외에는 후보를 직접 확인합니다.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "매출처 확인" }).click();
   await expect(page.getByRole("status")).toContainText("같은 사업자번호의 기존 매출처에 자동 연결했습니다.");
-  await expect(page.getByText("후보", { exact: false })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 3, name: /후보$/ })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
