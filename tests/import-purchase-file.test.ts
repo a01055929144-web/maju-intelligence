@@ -81,3 +81,20 @@ it("preserves manual preview errors, mapping edits and explicit row exclusions",
   expect(() => preparePurchaseImport({ sheet, mapping: {}, vatMode: "auto", receiptDate: "2026-11-29", products: [] })).toThrow("필수 열");
   expect(preparePurchaseImport({ sheet, vatMode: "auto", receiptDate: "2026-11-29", products: [], skipRows: new Set([2, 3, 4]) }).error).toContain("모든 줄이 제외");
 });
+
+it("excludes only negative quantities before joining matches and selecting prices", () => {
+  const returned = ["구매일 오류", "합성 매입처", "합성 양파 [봉]", -1, 200, -200, 0, -200];
+  const otherReturn = ["2026/11/29 -4", "다른 합성 매입처", "다른 합성 품목 [봉]", -2, 300, -600, 0, -600];
+  const sheet = buildPurchaseSheet([headers, fixture()[1], returned, otherReturn,
+    ["2026/11/28 -2", "합성 매입처", "별도 합성 양파 [봉]", 0, 100, 100, 0, 100],
+  ]);
+  const manual = { vatMode: "auto" as const, receiptDate: "2026-11-29", products: [], shouldExcludeReturn: () => true };
+  const preview = preparePurchaseImport({ ...manual, sheet });
+  expect(preview.excludedReturnRows).toEqual([3, 4]);
+  expect(preview.all.map(line => line.rowNumber)).toEqual([2, 5]);
+  expect(preview.lines.map(line => line.quantity)).toEqual([0.7, 0]);
+  expect(preview.conflicts).toHaveLength(0);
+  const returnsOnly = preparePurchaseImport({ ...manual, sheet: buildPurchaseSheet([headers, returned, otherReturn]) });
+  expect(returnsOnly.error).toContain("반품 행만 있어 저장할 정상 매입 행이 없습니다");
+  expect(returnsOnly.lines).toHaveLength(0);
+});

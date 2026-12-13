@@ -10,18 +10,25 @@ export type PurchaseImportProduct = CostProduct & { priceDate?: string };
 export function preparePurchaseImport(input: {
   sheet: PurchaseSheet; mapping?: PurchaseImportMapping; vatMode: VatMode; receiptDate: string;
   products: readonly PurchaseImportProduct[]; skipRows?: ReadonlySet<number>; excludedCodes?: ExcludedCode[];
+  shouldExcludeReturn?: (rowNumber: number) => boolean;
 }) {
   const { sheet, vatMode, receiptDate, products, skipRows = new Set<number>(), excludedCodes = [] } = input;
   const mapping = input.mapping ?? suggestPurchaseMapping(sheet);
-  const parsed = parsePurchaseLines(sheet, mapping, vatMode);
-  if (!parsed.lines.length && !parsed.dateIssues.length) throw new Error("적용할 품목·단가가 없습니다. 파일과 필수 열을 확인해 주세요.");
+  const parsed = parsePurchaseLines(sheet, mapping, vatMode, input.shouldExcludeReturn);
+  const { excludedReturnRows } = parsed;
+  if (!parsed.lines.length && !parsed.dateIssues.length && !excludedReturnRows.length) throw new Error("적용할 품목·단가가 없습니다. 파일과 필수 열을 확인해 주세요.");
   if (parsed.dateIssues.length) throw new Error(`구매일을 읽지 못한 원본 ${parsed.dateIssues.join(", ")}행을 수정해 주세요. 날짜 오류 행을 생략하고 저장하지 않습니다.`);
   const hasDates = mapping.purchaseDate !== undefined;
   const savedOut = (line: PurchaseImportLine) => matchesExcludedCode(line, excludedCodes);
   const kept = parsed.lines.filter(line => !skipRows.has(line.rowNumber) && !savedOut(line));
   const all = parsed.lines.map(line => ({ ...line, purchaseDate: hasDates ? line.purchaseDate : receiptDate }));
   const savedSkipped = parsed.lines.filter(savedOut).length;
-  if (!kept.length) return { lines: [], merged: [], conflicts: [], skipped: [], hasDates, all, savedSkipped, error: "모든 줄이 제외되었습니다. 제외를 풀거나 다른 파일을 올려 주세요." };
+  if (!kept.length) return {
+    lines: [], merged: [], conflicts: [], skipped: [], hasDates, all, savedSkipped, excludedReturnRows,
+    error: !parsed.lines.length && excludedReturnRows.length
+      ? "반품 행만 있어 저장할 정상 매입 행이 없습니다."
+      : "모든 줄이 제외되었습니다. 제외를 풀거나 다른 파일을 올려 주세요.",
+  };
   const lines = kept.map(line => {
     const date = hasDates ? line.purchaseDate : receiptDate;
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00Z")))
@@ -29,7 +36,7 @@ export function preparePurchaseImport(input: {
     return { ...line, purchaseDate: date };
   });
   const merged = mergePurchaseLinesForCatalog(lines, products);
-  return { lines, merged: merged.merged, conflicts: merged.conflicts, skipped: parsed.skipped, hasDates, all, savedSkipped, error: "" };
+  return { lines, merged: merged.merged, conflicts: merged.conflicts, skipped: parsed.skipped, hasDates, all, savedSkipped, excludedReturnRows, error: "" };
 }
 
 export function matchPurchaseImportLines(lines: readonly PurchaseImportLine[], products: readonly PurchaseImportProduct[]) {

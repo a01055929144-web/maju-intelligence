@@ -216,9 +216,46 @@ test("새 상품 필수 빈 칸에서 단위를 빠르게 고르거나 대문자
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+for (const width of [1440, 390]) test(`purchase XLSX excludes return rows before matching and saving at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const { dateWrites, registration } = await purchaseUpload(page);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+    ["일자-No.", "거래처명", "품목명(규격)", "수량", "단가", "공급가액", "부가세", "합계"],
+    ["2026/11/07 -1", "합성 매입처", "합성 상품 [1kg] [봉]", 2, 120, 240, 0, 240],
+    ["2026/11/07 -2", "합성 매입처", "합성 상품 [1kg] [봉]", -1, 145, -145, 0, -145],
+    ["2026/11/07 -3", "다른 합성 매입처", "반품 전용 합성 품목 [봉]", -3, 150, -450, 0, -450],
+  ]), "구매현황내역");
+  await expect(page.getByRole("button", { name: "① 엑셀 올리기", exact: true })).toBeEnabled();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "합성-반품혼합.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }),
+  });
+  const preview = page.getByRole("region", { name: "업로드 적용일과 단가 확인" });
+  await expect(preview.getByRole("status").filter({ hasText: "반품 2행 자동 제외 · 매입 대상 1행" })).toBeVisible();
+  await expect(preview.getByRole("checkbox", { name: "반품 이력도 포함" })).not.toBeChecked();
+  await expect(preview.getByText("반품 전용 합성 품목", { exact: false })).toHaveCount(0);
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("button", { name: "③ 저장 전 확인", exact: true }).click();
+  const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
+  await expect(review).toContainText("원본 거래 1행");
+  await expect(review.getByRole("region", { name: "저장 차단 오류 행" })).toHaveCount(0);
+  await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  await expect.poll(() => dateWrites.length).toBe(1);
+  expect(dateWrites[0].rows).toHaveLength(1);
+  expect(dateWrites[0].rows[0]).toMatchObject({ selectedSourceRowNumber: 2, quantity: 2, priceSelected: true });
+  expect(registration).toEqual({ imports: 0, standards: 0 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("반품 행만으로 빈 상품 저장 요청을 보내지 않고 원본 입력을 유지한다", async ({ page }) => {
   const { registration } = await purchaseUpload(page, { newProducts: true });
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nRETURN-1,반품 합성 상품,1kg,봉,합성 매입처,2026-11-07,150,-48,0\n");
+  await expect(page.getByRole("alert").filter({ hasText: "반품 행만 있어 저장할 정상 매입 행이 없습니다" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ })).toBeDisabled();
+  expect(registration.imports).toBe(0);
+  await page.getByRole("checkbox", { name: "반품 이력도 포함", exact: true }).check();
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
   const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
@@ -238,6 +275,7 @@ test("미연결 반품을 보류하고 정상 행을 저장한 뒤 기존 상품
     "ERP-1,합성 상품,1kg,봉,합성 매입처,2026-11-07,100,2,0",
     "RETURN-1,미연결 반품,1kg,봉,합성 매입처,2026-11-07,150,-48,0",
   ].join("\n"));
+  await page.getByRole("checkbox", { name: "반품 이력도 포함", exact: true }).check();
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
   const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
@@ -280,6 +318,7 @@ test("미연결 반품을 보류하고 정상 행을 저장한 뒤 기존 상품
 test("미저장 반품을 새로고침 뒤 내려받아 수정 행만 저장하고 해결한다", async ({ page }) => {
   const { dateWrites, registration, registeredSuppliers, savedHistory } = await purchaseUpload(page, { recovery: true });
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nRETURN-1,미연결 반품,1kg,봉,,2026-11-07,150,-48,0\n");
+  await page.getByRole("checkbox", { name: "반품 이력도 포함", exact: true }).check();
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByRole("button", { name: /^③ 저장/ }).click();
   await page.getByRole("button", { name: "오류 행 복구 이력에 보관", exact: true }).click();
@@ -722,6 +761,7 @@ for (const width of [1280, 390]) test(`new-product mapping survives failed v2 sa
   await page.setViewportSize({ width, height: 900 });
   const { writes, receipts, dateWrites, registration, catalogImports } = await purchaseUpload(page, { newProducts: true, failFirstSave: true });
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량\nERP-1,합성 상품 원본,1kg,봉,신규 합성 매입처,2026-11-07,300,2\nERP-1,합성 상품 원본,1kg,봉,신규 합성 매입처,2026-11-04,200,1\nERP-1,합성 상품 원본,1kg,봉,신규 합성 매입처,2026-11-03,200,-48\n");
+  await page.getByRole("checkbox", { name: "반품 이력도 포함", exact: true }).check();
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await page.getByLabel("1행 품목", { exact: true }).fill("검토한 합성 상품");
   await page.getByLabel("1행 규격", { exact: true }).fill("2kg");

@@ -252,17 +252,26 @@ export function catalogTaxEvidence(taxType: "taxable" | "exempt") {
   return { supplyAmount: 100, vat: taxType === "taxable" ? 10 : 0 };
 }
 
-export function parsePurchaseLines(sheet: PurchaseSheet, mapping: PurchaseImportMapping, vatMode: VatMode): { lines: PurchaseImportLine[]; skipped: number[]; dateIssues: number[] } {
+export function parsePurchaseLines(
+  sheet: PurchaseSheet, mapping: PurchaseImportMapping, vatMode: VatMode,
+  shouldExcludeReturn?: (rowNumber: number) => boolean,
+) {
   if (mapping.name === undefined || mapping.cost === undefined) throw new Error("필수 열(품목·단가)을 골라 주세요.");
   const lines: PurchaseImportLine[] = [];
   const skipped: number[] = [];
   const dateIssues: number[] = [];
+  const excludedReturnRows: number[] = [];
   const read = (cells: string[], key: PurchaseImportFieldKey) => (mapping[key] === undefined ? "" : cells[mapping[key]!] || "");
   for (const row of sheet.rows) {
     const rawName = read(row.cells, "name");
     const rawCost = toNumber(read(row.cells, "cost"));
     if (!rawName || rawCost === undefined || rawCost < 0 || rawCost > 1_000_000_000) {
       skipped.push(row.rowNumber);
+      continue;
+    }
+    const quantity = toNumber(read(row.cells, "quantity"));
+    if (quantity !== undefined && quantity < 0 && shouldExcludeReturn?.(row.rowNumber)) {
+      excludedReturnRows.push(row.rowNumber);
       continue;
     }
     const sourceUnit = read(row.cells, "unit");
@@ -272,7 +281,6 @@ export function parsePurchaseLines(sheet: PurchaseSheet, mapping: PurchaseImport
       dateIssues.push(row.rowNumber);
       continue;
     }
-    const quantity = toNumber(read(row.cells, "quantity"));
     const supplyAmount = toNumber(read(row.cells, "supplyAmount"));
     const vatAmount = toNumber(read(row.cells, "vatAmount"));
     const totalAmount = toNumber(read(row.cells, "totalAmount"));
@@ -302,7 +310,7 @@ export function parsePurchaseLines(sheet: PurchaseSheet, mapping: PurchaseImport
       vatIncluded
     });
   }
-  return { lines, skipped, dateIssues };
+  return { lines, skipped, dateIssues, excludedReturnRows };
 }
 
 export type PurchasePriceConflict = {
