@@ -8,12 +8,16 @@ import { SearchInput } from "./ui/search-input";
 
 export type StoreKakaoLogin = { enabled: boolean; companyId?: string; storeAccountId?: string; errorCode?: string; message?: string };
 
+const RETRYABLE = ["store_login_expired", "missing_kakao_code", "kakao_token_failed", "kakao_user_failed", "kakao_callback_failed"];
+
 function loginError(code: string) {
   if (code === "store_login_unavailable") return "매장 로그인은 아직 준비 중입니다. 담당자에게 이용 가능 여부를 확인해 주세요.";
-  if (code === "store_membership_required") return "이 매장에 접근할 권한이 없습니다. 점주에게 전용 주소와 구성원 등록을 확인해 주세요.";
+  if (code === "store_membership_required") return "아직 이 카카오 계정으로 가입된 매장이 없습니다. 거래처에서 받은 단가표·영업 링크(QR)를 열어 '카카오로 시작'으로 가입해 주세요. 직원이라면 점주에게 초대 링크를 요청해 주세요.";
   if (code === "store_activation_required") return "점주 개통 링크가 없거나 만료되었습니다. 받은 개통 링크를 다시 열거나 담당자에게 새 링크를 요청해 주세요.";
   if (code === "store_activation_phone_mismatch") return "카카오 계정의 휴대폰이 등록된 점주 번호와 다릅니다. 고객사 담당자에게 번호를 확인해 주세요.";
   if (code === "store_invitation_phone_mismatch") return "카카오 계정의 휴대폰이 등록된 직원 번호와 다릅니다. 고객사 담당자에게 번호를 확인해 주세요.";
+  if (code === "store_login_expired") return "로그인 확인 시간이 지났거나 다른 앱·브라우저에서 돌아왔습니다. 처음 연 화면(받은 주소)에서 '카카오톡으로 로그인'을 다시 눌러 주세요.";
+  if (code === "store_invitation_required") return "직원 초대 링크가 없거나 만료되었습니다. 점주에게 새 초대 링크를 요청해 주세요.";
   if (code === "business_status_verification_required") return "사업자 상태를 확인하지 못했습니다. 담당자에게 확인 후 다시 시도해 주세요.";
   return "카카오 로그인을 완료하지 못했습니다. 받은 매장 전용 주소에서 다시 시도해 주세요.";
 }
@@ -34,13 +38,17 @@ export function StoreKakaoLoginPanel({ access, compact = false, newWindow = fals
       {access.errorCode && <p role="alert">{loginError(access.errorCode)}</p>}
       <p className="text-sm">점주·매장 구성원은 받은 전용 주소에서 카카오로 로그인해 주세요. 주문은 기존 주문 링크에서 이용할 수 있습니다.</p>
       {access.message ? <p role="status">{access.message}</p> : !access.enabled ? <p role="status">매장 로그인은 아직 준비 중입니다. 담당자의 안내 후 이용해 주세요.</p> :
-        !scoped ? <p role="status">회사·매장이 지정된 전용 주소가 필요합니다. 받은 주소를 다시 열어 주세요.</p> : null}
+        !scoped && !(access.errorCode && RETRYABLE.includes(access.errorCode)) ? <p role="status">회사·매장이 지정된 전용 주소가 필요합니다. 받은 주소를 다시 열어 주세요.</p> : null}
       {newWindow && <p className="text-sm">새 탭에서 로그인한 뒤 이 주문 탭으로 돌아와 로그인 상태를 다시 확인해 주세요.</p>}
       {access.enabled && scoped ? <form action="/api/auth/kakao/start" method="get" target={newWindow ? "_blank" : undefined} rel={newWindow ? "noopener noreferrer" : undefined}>
         <input type="hidden" name="store" value="1" />
         <input type="hidden" name="companyId" value={access.companyId} />
         <input type="hidden" name="storeAccountId" value={access.storeAccountId} />
         <Button size="lg" type="submit" variant="kakao">카카오톡으로 로그인하기</Button>
+      </form> : access.enabled && access.errorCode && RETRYABLE.includes(access.errorCode) ? <form action="/api/auth/kakao/start" method="get">
+        {/* 일시 오류(시간 초과·카카오 응답 실패)는 막힌 버튼 대신 매장 로그인을 다시 시도하게 한다. 권한 없음은 그대로 막는다. */}
+        <input type="hidden" name="storePortal" value="1" />
+        <Button size="lg" type="submit" variant="kakao">카카오톡으로 다시 로그인</Button>
       </form> : <Button disabled size="lg" variant="kakao">카카오톡으로 로그인하기</Button>}
     </CardContent>
   </Card>;
