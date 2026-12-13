@@ -1,3 +1,4 @@
+import { assertAssignmentWriteAllowed } from "../order-assignment-boundary-feature";
 import { publicOwnerTestAccessAllowed } from "./public-owner-test-mode";
 
 export type SupabaseConfig = {
@@ -19,6 +20,7 @@ export function getSupabaseConfig(): SupabaseConfig | null {
 }
 
 export async function supabaseRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  assertAssignmentWriteAllowed(path, init.method);
   const config = getSupabaseConfig();
   if (!config) throw new Error("Supabase is not configured.");
 
