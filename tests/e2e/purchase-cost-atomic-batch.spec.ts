@@ -1143,7 +1143,9 @@ for (const width of [1440, 390]) test(`purchase history shows upload and two pri
     await nameSort.click();
     const firstTableRow = history.getByRole("row").nth(1);
     await expect(firstTableRow.getByRole("button", { name: "대용량 품목 " + productCount, exact: true })).toBeVisible();
-    await history.getByRole("combobox", { name: "보기", exact: true }).selectOption("300");
+    const pageSize = history.getByRole("combobox", { name: "보기", exact: true });
+    await expect(pageSize.getByRole("option", { name: "500개", exact: true })).toHaveCount(1);
+    await pageSize.selectOption({ label: "500개" }, { timeout: 10000 });
     await expect.poll(() => firstTableRow.evaluate(row => row.getBoundingClientRect().height)).toBeLessThanOrEqual(33);
   }
   const [download] = await Promise.all([
