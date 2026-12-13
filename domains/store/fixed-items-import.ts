@@ -52,7 +52,7 @@ export function validateFixedItemImport(rows: FixedItemImportRow[], reference: F
   });
 
   grouped.forEach(group => {
-    if (group.items.length > 100) issues.push({ sourceRowNumber: 0, message: `${group.customerName}: 즐겨찾기 품목은 최대 100개입니다.` });
+    if (group.items.length > 100) issues.push({ sourceRowNumber: 0, message: `${group.customerName}: 즐겨찾기 품목(★)은 최대 100개입니다.` });
   });
   return { groups: issues.length ? [] : Array.from(grouped.values()), issues };
 }
