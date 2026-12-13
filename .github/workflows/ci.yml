@@ -122,6 +122,18 @@ jobs:
           createdb "$PGDATABASE"
           psql --set=ON_ERROR_STOP=1 --file=2026-11-27-CX-154-customer-order-cancel.pg17.test.sql
 
+      - name: Verify post-dispatch order reversal on PostgreSQL 17
+        working-directory: docs/sql-drafts
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: post_dispatch_order_reversal_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          createdb "$PGDATABASE"
+          psql --set=ON_ERROR_STOP=1 --file=2026-12-13-post-dispatch-order-reversal.pg17.test.sql
+
       - name: Verify R35 price sheet assignment draft on PostgreSQL 17
         working-directory: docs/sql-drafts
         env:
