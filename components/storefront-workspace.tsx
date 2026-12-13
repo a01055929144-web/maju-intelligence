@@ -806,9 +806,10 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         onClick={() => legacyMobileOrder ? (setCartOpen(false), navigateTab("home")) : checkoutStep === "order" ? navigateTab("home") : setCheckoutStep(checkoutStep === "confirm" ? "cart" : "order")}>
         {legacyMobileOrder || checkoutStep === "order" ? "매장 홈으로" : "이전 단계"}</Button>}
       <p className="text-xs text-slate-600">{store.companyName}<span className="md:hidden"> · {store.customerName}</span></p>
-      <h1 className="text-lg font-semibold"><span className="hidden md:inline">{store.customerName}</span><span className="md:hidden">{mobileOrder
+      <h1 className="text-lg font-semibold"><span className="hidden md:inline">{store.title}</span><span className="md:hidden">{mobileOrder
         ? { order: "주문", cart: "장바구니", confirm: "주문 확인", complete: "접수 완료" }[checkoutStep]
         : store.title}</span></h1>
+      <h2 className="hidden text-lg font-semibold text-slate-900 md:block">{store.customerName}</h2>
       <p className="hidden text-sm text-slate-600 md:block" data-testid="store-screen-name">{{ home: "홈", order: "주문", history: "주문 내역", data: "데이터", info: "매장 정보" }[tab]}</p>
       {store.notice && <p className="mt-2 rounded bg-teal-50 p-2 text-sm">{store.notice}</p>}
       {!store.priceAvailable && <p className="mt-2 rounded bg-amber-50 p-2 text-sm">문서 유효기간이 지났습니다. 품목은 볼 수 있지만 가격과 주문은 잠시 숨겼습니다.</p>}

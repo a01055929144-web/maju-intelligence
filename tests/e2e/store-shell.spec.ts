@@ -50,7 +50,8 @@ for (const width of [1440, 1920, 390]) test(`store shell navigation keeps token 
     await expect(sidebar).toBeVisible();
     const workspace = page.locator("main").first();
     expect((await workspace.boundingBox())!.width).toBeLessThanOrEqual(1153);
-    await expect(workspace.getByRole("heading", { level: 1, name: "합성 매장" })).toBeVisible();
+    await expect(workspace.getByRole("heading", { level: 1, name: "합성 공개 단가표" })).toBeVisible();
+    await expect(workspace.getByRole("heading", { level: 2, name: "합성 매장" })).toBeVisible();
     await expect(workspace.getByTestId("store-screen-name")).toHaveText("홈");
     await sidebar.click();
     await expect(workspace.getByTestId("store-screen-name")).toHaveText("주문");
