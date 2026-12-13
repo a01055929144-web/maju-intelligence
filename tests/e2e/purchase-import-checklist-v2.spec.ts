@@ -79,8 +79,8 @@ test("확인 목록만 따라 저장하고 되돌린다 at 1440px", async ({ pag
   const saved = writes[0].rows;
   expect(saved.filter(row => row.priceSelected).map(row => row.cost).sort()).toEqual([120, 150]);
   await shot(page, "after-result-1440");
-  page.once("dialog", dialog => dialog.accept());
   await result.getByRole("button", { name: "이번 저장 되돌리기" }).click();
+  await page.getByRole("dialog", { name: "직전 변경 되돌리기", exact: true }).getByRole("button", { name: "되돌리기", exact: true }).click();
   await expect(result.getByRole("button", { name: "이번 저장 되돌리기" })).toBeDisabled();
   expect(writes[1].action).toBe("restore");
 });
