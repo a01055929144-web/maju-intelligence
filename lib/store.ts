@@ -51,6 +51,7 @@ import {
 } from "./store/01-customer-master-select";
 import { isMissingStaffMobileLocationSchemaError, staffStoreRequest } from "./store/01-staff-store-errors";
 import { isPermitStatusActive, computePermitLeadScoreBreakdown, permitLeadGradeFromScore, computePermitLeadNextAction, toPermitLeadItem } from "./store/08-permit-lead-scoring";
+import { attachPermitLeadPrioritySignals } from "./store/08-permit-lead-priority";
 export { getExcelMappingPreset, upsertExcelMappingPreset, deleteExcelMappingPreset } from "./store/08-excel-mapping-presets";
 export { addBusinessNumberException, getBusinessNumberExceptions, getExemptBusinessNumberSet, removeBusinessNumberException } from "./store/09-business-number-exceptions";
 export type { BusinessNumberException } from "./store/09-business-number-exceptions";
@@ -6576,6 +6577,10 @@ export type PermitLeadItem = {
   excludeReason?: string;
   scoreTotal: number;
   scoreBreakdown: Record<string, number>;
+  priorityBonus?: number;
+  priorityReasons?: string[];
+  visitNeeded?: boolean;
+  newStoreAgeDays?: number;
   grade: "A" | "B" | "C" | null;
   naverPlaceUrl?: string;
   kakaoPlaceUrl?: string;
@@ -8444,6 +8449,7 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   ).catch(() => []);
 
   let leads = await attachLatestLeadEnrichmentMetadata(companyId, rows.map(toPermitLeadItem));
+  leads = await attachPermitLeadPrioritySignals(companyId, leads);
   const hours = await listLeadBusinessHours(companyId, leads.map((lead) => lead.id));
   leads = leads.map((lead) => ({ ...lead, businessHourIntervals: hours.get(lead.id) || [] }));
   // 2026-09-07: 예전에는 total이 이미 상한으로 잘린 leads.length라서 실제 전체 건수와 달랐습니다

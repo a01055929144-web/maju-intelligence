@@ -572,7 +572,7 @@ export function LeadListPanel({
                   <MapListRow
                     badges={
                       <span className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs ${lead.grade ? permitGradeToneClassName(lead.grade, false) : "bg-teal-700 text-white"}`} title={confidence.reasons.join(" · ")}>
-                        {lead.grade ? `${lead.grade}등급` : `우선 ${confidence.score}`}
+                        {lead.visitNeeded ? "방문 필요" : lead.grade ? `${lead.grade}등급` : `우선 ${confidence.score}`}
                       </span>
                     }
                     checkbox={<input aria-label={`${lead.businessName} 선택`} checked={selectedLeadIds.has(lead.id)} className="h-[18px] w-[18px] shrink-0 rounded border-slate-300 text-teal-700" onChange={() => toggleLeadSelection(lead.id)} type="checkbox" />}
