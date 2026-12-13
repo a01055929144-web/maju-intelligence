@@ -8,6 +8,7 @@ on:
       - "lib/**"
       - "tests/integration/**"
       - "scripts/setup-stage-a-integration.mjs"
+      - "scripts/setup-order-assignment-boundary-stage-a.mjs"
       - "supabase/migrations/**"
       - ".github/workflows/stage-a-integration.yml"
   push:
@@ -48,6 +49,8 @@ jobs:
       - run: npm ci
       - name: Load canonical contracts into disposable PG17
         run: node scripts/setup-stage-a-integration.mjs
+      - name: Load isolated assignment boundary into disposable PG17
+        run: node scripts/setup-order-assignment-boundary-stage-a.mjs
       - name: Start isolated PostgREST
         run: >-
           docker run --detach --network host
@@ -64,6 +67,8 @@ jobs:
           PRICE_SHEETS_ENABLED: "true"
           FEATURE_PRICING_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
           FEATURE_PURCHASE_HISTORY_ONLY_DEFAULT_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
+          ORDER_ASSIGNMENT_BOUNDARY_ENABLED: "true"
+          ORDER_ASSIGNMENT_BOUNDARY_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
       - run: npx playwright install chromium
       - name: Exercise real browser API PostgREST PG17 path
         run: npx playwright test --config playwright.stage-a.config.ts
