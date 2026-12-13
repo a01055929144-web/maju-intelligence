@@ -15,7 +15,7 @@ import { documentExpiryNotice } from "@/domains/pricing/document-expiry";
 type Draft = { id: string; content: { title: string }; revision: number };
 type Version = { id: string; version: number; content: { title: string }; publishedAt: string };
 type Customer = { id: string; customer_name: string; address?: string | null };
-type Link = { id: string; kind?: "document" | "catalog"; customerName: string; documentTitle: string; documentVersion: number | null;
+type Link = { id: string; kind?: "document" | "catalog"; customerId: string; customerName: string; documentTitle: string; documentVersion: number | null;
   documentValidUntil?: string | null;
   url: string; issuedAt: string; expiresAt: string; revokedAt: string | null;
   canOrder: boolean; viewCount: number; lastViewedAt: string | null;
@@ -45,7 +45,6 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [createdUrl, setCreatedUrl] = useState("");
-  const [selectedLinkIds, setSelectedLinkIds] = useState<string[]>([]);
   const [documentFilter, setDocumentFilter] = useState("");
   const [expiredOnly, setExpiredOnly] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -192,13 +191,16 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
     } catch (error) { setMessage(error instanceof Error ? error.message : "열람 기록을 불러오지 못했습니다."); }
   }
   const nowDay = new Date().toISOString().slice(0, 10);
-  const filteredLinks = links.filter(link => (!documentFilter || link.documentTitle === documentFilter) &&
+  // API rows are newest first. Keep one current row per store in the daily UI;
+  // older versions and revoke history remain unchanged on the server.
+  const seenCustomers = new Set<string>();
+  const latestLinks = links.filter(link => {
+    if (seenCustomers.has(link.customerId)) return false;
+    seenCustomers.add(link.customerId);
+    return true;
+  });
+  const filteredLinks = latestLinks.filter(link => (!documentFilter || link.documentTitle === documentFilter) &&
     (!expiredOnly || Boolean(link.documentValidUntil && link.documentValidUntil < nowDay)) && (!unreadOnly || link.viewCount === 0));
-  async function revokeSelected() {
-    if (!selectedLinkIds.length || !await confirm({ title: "선택 링크 회수", body: "선택한 링크를 회수하면 인쇄된 QR도 열리지 않습니다.", confirmLabel: "선택 링크 회수" })) return;
-    await action({ action: "revoke-batch", ids: selectedLinkIds });
-    setSelectedLinkIds([]);
-  }
   // CC-13: 매장별 링크 표도 공용 표(열 편집·너비·정렬·엑셀). 동작 버튼은 그대로.
   const linkColumns: CommonTableColumn<Link>[] = [
     { key: "customer", label: "매장", value: (link) => link.customerName, sortable: true, render: (link) => <Button size="inline" variant="link" onClick={() => void showDetail(link)} type="button">{link.customerName}</Button> },
@@ -211,15 +213,18 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
       const notice = link.documentValidUntil ? documentExpiryNotice(link.documentValidUntil, nowDay) : null;
       return notice && notice.level !== "active" ? notice.label : "정상";
     }, sortable: true },
-    { key: "actions", label: "동작", sortable: false, value: () => "", render: (link) => <span className="flex flex-wrap gap-1"><Button size="sm" variant="outline" onClick={() => {
+    { key: "actions", label: "동작", sortable: false, value: () => "", render: (link) => <span className="flex items-center gap-1"><Button size="sm" variant="outline" onClick={() => {
         setCreatedUrl(link.url);
         void copyToClipboard(link.url).then((copied) => setMessage(copied ? "매장 링크를 복사했습니다." : "복사 권한이 없어 링크를 복사하지 못했습니다."))
           .catch(() => setMessage("복사 권한이 없어 위 주소를 직접 복사해 주세요."));
       }} type="button">복사</Button>
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => void action({ action: "mark-sent", id: link.id })} title="직접 전달한 뒤에만 누르세요. 자동 발송하지 않습니다." type="button">전달 기록</Button>
-      <Button size="sm" variant="outline" onClick={() => void documentOrderQr(link.url).then(dataUrl => setQr({ url: link.url, dataUrl })).catch(() => setMessage("QR을 만들지 못했습니다."))} type="button">QR 보기</Button>
-      {!link.revokedAt && <><Button size="sm" variant="outline" disabled={busy} onClick={() => void action({ action: "set-ordering", id: link.id, canOrder: !link.canOrder })} type="button">{link.canOrder ? "주문 끄기" : "주문 켜기"}</Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void action({ action: "revoke", id: link.id })} type="button">회수</Button></>}</span> },
+      <details className="relative"><summary aria-label={`${link.customerName} 링크 동작 더보기`} className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md border border-slate-300 font-black" title="더보기">…</summary>
+        <div className="absolute right-0 z-30 mt-1 grid min-w-32 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void action({ action: "mark-sent", id: link.id })} title="직접 전달한 뒤에만 누르세요. 자동 발송하지 않습니다." type="button">전달 기록</Button>
+          <Button size="sm" variant="outline" onClick={() => void documentOrderQr(link.url).then(dataUrl => setQr({ url: link.url, dataUrl })).catch(() => setMessage("QR을 만들지 못했습니다."))} type="button">QR 보기</Button>
+          {!link.revokedAt ? <Button size="sm" variant="outline" disabled={busy} onClick={() => void action({ action: "set-ordering", id: link.id, canOrder: !link.canOrder })} type="button">{link.canOrder ? "주문 끄기" : "주문 켜기"}</Button> : null}
+        </div>
+      </details></span> },
   ];
   return <div className="space-y-6">
     <header><h1 className="text-xl font-semibold">공개 범위 · 매장 링크</h1>
@@ -276,14 +281,12 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
     </section>
     <section className="space-y-3"><h2 className="font-semibold">매장별 링크</h2>
       {detailEnabled && <div className="grid gap-3 rounded border p-3 text-sm sm:grid-cols-3">
-        <label>문서별<select className="mt-1 min-h-11 w-full rounded border px-2" value={documentFilter} onChange={event => setDocumentFilter(event.target.value)}><option value="">전체 문서</option>{Array.from(new Set(links.map(link => link.documentTitle))).map(title => <option key={title}>{title}</option>)}</select></label>
+        <label>문서별<select className="mt-1 min-h-11 w-full rounded border px-2" value={documentFilter} onChange={event => setDocumentFilter(event.target.value)}><option value="">전체 문서</option>{Array.from(new Set(latestLinks.map(link => link.documentTitle))).map(title => <option key={title}>{title}</option>)}</select></label>
         <label className="flex min-h-11 items-center gap-2"><input checked={expiredOnly} onChange={event => setExpiredOnly(event.target.checked)} type="checkbox" />기간 지난 문서</label>
         <label className="flex min-h-11 items-center gap-2"><input checked={unreadOnly} onChange={event => setUnreadOnly(event.target.checked)} type="checkbox" />열람 0</label>
-        <label className="flex min-h-11 items-center gap-2"><input checked={filteredLinks.length > 0 && filteredLinks.every(link => selectedLinkIds.includes(link.id))} onChange={event => setSelectedLinkIds(event.target.checked ? filteredLinks.filter(link => !link.revokedAt).map(link => link.id) : [])} type="checkbox" />표시 링크 전체 선택</label>
-        <Button className="min-h-11 sm:col-span-2" disabled={busy || !selectedLinkIds.length} onClick={() => void revokeSelected()} variant="outline">선택 {selectedLinkIds.length}개 회수</Button>
       </div>}
       {/* shared-ui-exception: CommonDataTable의 단일 emptyMessage 계약으로 로딩·빈 상태를 표시 */}
-      <CommonDataTable columns={detailEnabled ? [{ key: "select", label: "선택", sortable: false, value: () => "", render: (link: Link) => <input aria-label={`${link.customerName} 링크 선택`} checked={selectedLinkIds.includes(link.id)} disabled={Boolean(link.revokedAt)} onChange={event => setSelectedLinkIds(old => event.target.checked ? [...old, link.id] : old.filter(id => id !== link.id))} type="checkbox" /> }, ...linkColumns] : linkColumns} emptyMessage={linksLoaded ? documentFilter || expiredOnly || unreadOnly ? "조건에 맞는 매장 링크가 없습니다." : "표시할 매장 링크가 없습니다. 등록된 거래처와 발행 버전을 확인해 주세요." : "불러오는 중…"} filename="매장링크.csv" rowKey={(link) => link.id} rows={filteredLinks} settingsKey={`store-links:${companyId || "me"}`} />
+      <CommonDataTable columns={linkColumns} emptyMessage={linksLoaded ? documentFilter || expiredOnly || unreadOnly ? "조건에 맞는 매장 링크가 없습니다." : "표시할 매장 링크가 없습니다. 등록된 거래처와 발행 버전을 확인해 주세요." : "불러오는 중…"} filename="매장링크.csv" rowKey={(link) => link.id} rows={filteredLinks} settingsKey={`store-links:${companyId || "me"}`} />
       <div className="flex gap-2"><Button disabled={page <= 1} variant="outline" onClick={() => setPage(page - 1)}>이전</Button>
         <span className="p-2">{page}페이지</span><Button disabled={!hasMore} variant="outline" onClick={() => setPage(page + 1)}>다음</Button></div>
     </section>
