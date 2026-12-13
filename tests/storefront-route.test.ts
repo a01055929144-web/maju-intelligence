@@ -369,12 +369,13 @@ it("hides catalog prices only for a verified same-store member behind the compan
     : path.startsWith("store_orders?") ? [{ id: "order", delivery_date: "2099-01-01", status: "submitted", known_total: 1200, has_market_price: false, submitted_at: "2026-12-01T00:00:00Z", revision: 1, request_memo: "" }]
     : path.startsWith("store_order_lines?") ? [{ order_id: "order", product_id: "60000000-0000-4000-8000-000000000001", promotion_id: null, product_name: "합성 품목", specification: "1kg", sales_unit: "봉", quantity: 1, unit_price: 1200, tax_type: "exempt", supply_amount: 1200, tax_amount: 0, total_amount: 1200 }]
     : []);
-  const store = { ...viewScope, priceAvailable: true, canOrder: true, lines: [{
+  const store = { ...viewScope, source: "document", version: 7, priceAvailable: true, canOrder: true, lines: [{
     productId: "60000000-0000-4000-8000-000000000001", promotionId: null, key: "product:", name: "합성 품목", category: "농산", brand: "", spec: "1kg", unit: "봉", badge: "", taxType: "exempt",
     unitPrice: 1200, previousUnitPrice: 1000, priceEffectiveDate: "2026-12-01", priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: 1100, recentDispatchDate: "2026-12-01",
   }], policy: { weekdays: [], holidays: [] } };
   const result = await (await view(store, false)).json();
   expect(result.catalogPriceVisible).toBe(false);
+  expect(result.store).toMatchObject({ source: "document", version: 7, canOrder: true });
   expect(result.store.canOrder).toBe(true);
   expect(result.store.lines[0]).toMatchObject({ unitPrice: null, recentDispatchPrice: null });
   expect(result.store.lines[0]).not.toHaveProperty("previousUnitPrice");
