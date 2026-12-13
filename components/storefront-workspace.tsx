@@ -452,7 +452,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     .filter((item) => item.sortOrder !== null && item.sortOrder !== undefined)
     .sort((a, b) => a.sortOrder! - b.sortOrder!)
     .map((item) => item.productId) : [];
-  const fixedBoardItems = serverFixedBoardIds.flatMap(productId => {
+  const fixedBoardItems = fixedBoardIds.flatMap(productId => {
     const line = fixedBoardProducts.find(item => item.productId === productId);
     const preference = preferences.get(productId);
     return line ? [{ line, defaultQuantity: preference?.defaultQuantity ?? null, hidden: preference?.isHidden === true }] : [];
