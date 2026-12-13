@@ -24,6 +24,7 @@ jobs:
     outputs:
       docs_only: ${{ steps.scan.outputs.docs_only }}
       sql_drafts: ${{ steps.scan.outputs.sql_drafts }}
+      schema_sources: ${{ steps.scan.outputs.schema_sources }}
     steps:
       - id: scan
         env:
@@ -36,9 +37,67 @@ jobs:
           code=$(printf '%s\n' "$files" | grep -Ev '^(docs/|$)|\.md$' || true)
           if [ -n "$files" ] && [ -z "$code" ]; then docs_only=true; else docs_only=false; fi
           if printf '%s\n' "$files" | grep '^docs/sql-drafts/' > /dev/null; then sql_drafts=true; else sql_drafts=false; fi
+          if printf '%s\n' "$files" | grep -E '^(docs/sql-drafts/|supabase/migrations/|scripts/gen-schema-doc\.mjs$|docs/backend/01_SCHEMA\.md$|\.github/workflows/ci\.yml$)' > /dev/null; then schema_sources=true; else schema_sources=false; fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "sql_drafts=$sql_drafts" >> "$GITHUB_OUTPUT"
-          echo "docs_only=$docs_only sql_drafts=$sql_drafts"
+          echo "schema_sources=$schema_sources" >> "$GITHUB_OUTPUT"
+          echo "docs_only=$docs_only sql_drafts=$sql_drafts schema_sources=$schema_sources"
+
+  schema-doc:
+    needs: changes
+    if: ${{ always() && (github.event_name == 'push' || needs.changes.outputs.schema_sources == 'true') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      stale: ${{ steps.check.outputs.stale }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - id: check
+        name: Check generated schema document
+        run: |
+          if node scripts/gen-schema-doc.mjs --check; then
+            echo 'stale=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'stale=true' >> "$GITHUB_OUTPUT"
+            echo '::error file=docs/backend/01_SCHEMA.md::Run node scripts/gen-schema-doc.mjs and commit the result.'
+            printf '### Schema document is stale\n\nRun `node scripts/gen-schema-doc.mjs` and commit `docs/backend/01_SCHEMA.md`.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Fail on stale schema document
+        if: steps.check.outputs.stale == 'true'
+        run: exit 1
+
+  schema-doc-comment:
+    needs: [changes, schema-doc]
+    if: ${{ always() && needs.schema-doc.outputs.stale == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Explain stale schema document
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          marker='<!-- schema-doc-help -->'
+          body="$marker
+          \`docs/backend/01_SCHEMA.md\`가 SQL 변경과 맞지 않습니다. 아래 명령으로 다시 생성한 뒤 결과를 커밋해 주세요.
+
+          \`\`\`bash
+          node scripts/gen-schema-doc.mjs
+          \`\`\`"
+          comment_id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+            --jq ".[] | select(.body | contains(\"$marker\")) | .id" | head -n 1)
+          if [ -n "$comment_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -f body="$body"
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="$body"
+          fi
 
   migration-approval:
     if: github.event_name == 'pull_request'
@@ -949,9 +1008,6 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Check generated schema document
-        run: node scripts/gen-schema-doc.mjs --check
-
       - name: Check Vercel maxDuration
         run: node scripts/check-max-duration.mjs
 
@@ -1007,7 +1063,7 @@ jobs:
           FEATURE_NEW_STORE_REVIEW_V2: "true"
 
       - name: Responsive layout and route smoke checks
-        run: npm run test:e2e:layout -- tests/e2e/customer-items-import.spec.ts tests/e2e/document-recalculation.spec.ts tests/e2e/pricing-document-extension.spec.ts tests/e2e/pricing-spec-flow.spec.ts tests/e2e/store-member-management.spec.ts tests/e2e/store-member-management-entry.spec.ts tests/e2e/store-shell.spec.ts tests/e2e/store-logout.spec.ts tests/e2e/store-direct-signup.spec.ts tests/e2e/pricing-document-actions.spec.ts tests/e2e/pricing-document-vat.spec.ts tests/e2e/shared-pricing-acceptance.spec.ts tests/e2e/store-member-journey.spec.ts tests/e2e/store-delivery-date.spec.ts tests/e2e/store-cost-panel.spec.ts tests/e2e/store-cost-upload.spec.ts tests/e2e/store-kakao-entry.spec.ts tests/e2e/supplier-conversion-review.spec.ts tests/e2e/purchase-cost-atomic-batch.spec.ts tests/e2e/purchase-cost-table-cx127.spec.ts tests/e2e/purchase-import-checklist-v2.spec.ts tests/e2e/store-delivery-eligibility.spec.ts tests/e2e/store-price-visibility.spec.ts tests/e2e/pricing-paper-columns.spec.ts tests/e2e/order-inbox.spec.ts tests/e2e/order-fulfillment.spec.ts tests/e2e/r23-order-status-cross-flow.spec.ts tests/e2e/map-search-panel.spec.ts tests/e2e/search-input-clear.spec.ts tests/e2e/confirm-dialog.spec.ts tests/e2e/map-baseline.spec.ts tests/e2e/lead-contact-channels.spec.ts tests/e2e/lead-contact-server-filter.spec.ts tests/e2e/lead-favorites.spec.ts tests/e2e/lead-reject-flow.spec.ts tests/e2e/delivery-proof-photos.spec.ts tests/e2e/mobile-bottom-nav.spec.ts tests/e2e/gov-sync-overview.spec.ts tests/e2e/lead-route-stop.spec.ts tests/e2e/route-stops-history.spec.ts tests/e2e/partner-directory.spec.ts tests/e2e/customer-business-identity.spec.ts tests/e2e/new-store-customer-review.spec.ts tests/e2e/store-connection.spec.ts tests/e2e/cx56-new-screen-regression.spec.ts tests/e2e/cx65-driver-run-experience.spec.ts tests/e2e/cx79-lead-status-sync.spec.ts tests/e2e/product-inventory-history.spec.ts tests/e2e/common-category-mapping.spec.ts tests/e2e/store-mobile-checkout.spec.ts tests/e2e/design-sample.spec.ts
+        run: npm run test:e2e:layout:ci
         env:
           CI_LAYOUT_FIXTURES: enabled
           PRICING_DOCUMENT_FOOTER_FORMAT_ENABLED: "true"
