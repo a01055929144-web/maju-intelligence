@@ -13,6 +13,7 @@ import { SalesRouteMapWorkspace } from "@/components/sales-route-map-workspace-l
 import { routeUnitVehicleOptions } from "@/domains/delivery/route-unit";
 import { buildSalesHomeSummary } from "@/application/analytics/sales-home-summary";
 import { loadTodayTaskCounts } from "@/application/dashboard/today-task-counts";
+import { isPurchaseUploadMissing } from "@/application/dashboard/purchase-upload-alert";
 import { loadTodayRouteOrderProjection } from "@/application/route/today-route-order-projection";
 import { getCompanyProfile } from "@/lib/company-profile-store";
 import { companyProfileProgress } from "@/domains/organization/company-profile";
@@ -76,14 +77,15 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     const manager = !customerSession || canManagePriceSheets(customerSession);
     const includeDocuments = priceSheetsEnabled() && isFeatureEnabled("PRICING", companyId);
     const includeLinks = includeDocuments && storeOrderingEnabled() && isFeatureEnabled("STORE_ORDERING", companyId);
-    const [homeCompany, leadResult, ledger, homeRoutePlan, todayTasks, homeProfile, deliveryEvents] = await timing.measure("db_home_parallel_total", () => Promise.all([
+    const [homeCompany, leadResult, ledger, homeRoutePlan, todayTasks, homeProfile, deliveryEvents, purchaseUploadMissing] = await timing.measure("db_home_parallel_total", () => Promise.all([
       getCompanySettings(companyId, customerSession?.companyName || "선택 고객사"),
       listPermitLeads(companyId, { excludeExcluded: true, limit: 3000 }),
       listSalesContactLedger(companyId, 5000),
       getTodayRoutePlan(companyId, { assignmentKeys }),
       loadTodayTaskCounts({ actor, companyId, includeDocuments, includeLinks, manager }),
       getCompanyProfile(companyId).catch(() => null),
-      companyMobileV1 ? getDeliveryCompletionEvents(companyId, { hours: 24 }) : Promise.resolve([])
+      companyMobileV1 ? getDeliveryCompletionEvents(companyId, { hours: 24 }) : Promise.resolve([]),
+      manager ? isPurchaseUploadMissing(companyId) : Promise.resolve(false)
     ]));
     const summary = buildSalesHomeSummary(leadResult.leads, ledger);
     const today = new Intl.DateTimeFormat("sv-SE", { day: "2-digit", month: "2-digit", timeZone: "Asia/Seoul", year: "numeric" }).format(new Date());
@@ -108,6 +110,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
           companyQuery={customerSession ? "" : `&companyId=${encodeURIComponent(companyId)}`}
           delivery={{ groups: homeRoutePlan.groups.length, stops: homeRoutePlan.totalStops }}
           profileProgress={homeProfile?.available ? companyProfileProgress(homeProfile.values) : undefined}
+          purchaseUploadMissing={purchaseUploadMissing}
           tab={isHomeTab(params.tab) ? params.tab : "today"}
           summary={summary}
           taskAccess={manager ? "manager" : customerSession?.workspaceRole === "sales" ? "sales" : "limited"}
