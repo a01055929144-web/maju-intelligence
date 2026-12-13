@@ -17,34 +17,46 @@ do $roles$ begin
 end $roles$;
 create extension if not exists pgcrypto;
 
-create table public.company_members(
-  id uuid primary key default gen_random_uuid(), company_id uuid not null, user_id uuid,
-  status text not null, role text not null, permission_role text
+-- Production ERP/inventory migrations need only these surrounding tenant/catalog keys.
+-- The document, ledger, cancellation and inventory objects below are loaded unchanged.
+create table public.companies(id uuid primary key);
+create table public.normalized_customers(
+  id uuid primary key, company_id uuid not null references public.companies(id),
+  customer_name text not null, unique(company_id,id)
 );
+create table public.product_suppliers(
+  id uuid primary key, company_id uuid not null references public.companies(id),
+  name text not null, unique(company_id,id)
+);
+create table public.company_members(
+  id uuid primary key default gen_random_uuid(), company_id uuid not null references public.companies(id), user_id uuid,
+  status text not null, role text not null, permission_role text, unique(company_id,id)
+);
+create table public.delivery_territories(
+  id uuid primary key, company_id uuid not null references public.companies(id), unique(company_id,id)
+);
+create table public.product_catalog(
+  id uuid primary key, company_id uuid not null references public.companies(id),
+  product_name text not null, sales_unit text, unique(company_id,id)
+);
+create table public.supplier_products(
+  id uuid primary key, company_id uuid not null references public.companies(id), unique(company_id,id)
+);
+create table public.supplier_product_matches(
+  company_id uuid not null, supplier_product_id uuid not null,
+  product_catalog_id uuid not null, match_status text not null
+);
+
+\ir ../../supabase/migrations/20261016190000_erp_phase_1_documents_ledger.sql
+\ir ../../supabase/migrations/20261016200000_erp_phase_1b_v2.sql
+\ir ../../supabase/migrations/20261016202000_inventory_phase_1.sql
+
 create table public.store_orders(
   id uuid primary key, company_id uuid not null, customer_id uuid not null,
   status text not null, revision integer not null, updated_at timestamptz not null default now()
 );
-create table public.business_documents(
-  id uuid primary key, company_id uuid not null, customer_id uuid, document_type text not null,
-  source_type text, source_id uuid, source_key text, status text not null,
-  original_document_id uuid, tax_invoice_locked_at timestamptz, cancelled_at timestamptz,
-  unique(company_id, id)
-);
-create table public.partner_ledger_entries(
-  id uuid primary key default gen_random_uuid(), company_id uuid not null, source_document_id uuid,
-  entry_type text not null, amount bigint not null, reverses_entry_id uuid, idempotency_key text,
-  unique(company_id, idempotency_key)
-);
-create table public.inventory_movements(
-  id uuid primary key default gen_random_uuid(), company_id uuid not null, source_document_id uuid,
-  quantity numeric not null, movement_type text not null
-);
 create table public.business_document_payment_allocations(
   id uuid primary key default gen_random_uuid(), company_id uuid not null, document_id uuid not null
-);
-create table public.tax_invoice_documents(
-  company_id uuid not null, tax_invoice_id uuid not null, document_id uuid not null
 );
 create table public.admin_audit_logs(
   id uuid primary key default gen_random_uuid(), actor_user_id uuid, company_id uuid not null,
@@ -52,29 +64,15 @@ create table public.admin_audit_logs(
   created_at timestamptz not null default now()
 );
 
-create function public.cancel_business_document(
-  p_company_id uuid, p_document_id uuid, p_actor_user_id uuid, p_actor_name text, p_reason text
-) returns public.business_documents language plpgsql security invoker set search_path = '' as $$
-declare v_document public.business_documents%rowtype;
-begin
-  select * into v_document from public.business_documents
-  where company_id=p_company_id and id=p_document_id for update;
-  if not found or v_document.status<>'confirmed' then raise exception 'document_not_confirmed'; end if;
-  update public.business_documents set status='cancelled',cancelled_at=clock_timestamp()
-  where company_id=p_company_id and id=p_document_id returning * into v_document;
-  insert into public.partner_ledger_entries(company_id,source_document_id,entry_type,amount,reverses_entry_id,idempotency_key)
-  select p_company_id,p_document_id,'reversal',-amount,id,'document:'||p_document_id||':cancel'
-  from public.partner_ledger_entries
-  where company_id=p_company_id and source_document_id=p_document_id and entry_type='sale';
-  insert into public.inventory_movements(company_id,source_document_id,quantity,movement_type)
-  select p_company_id,p_document_id,-quantity,'reversal'
-  from public.inventory_movements
-  where company_id=p_company_id and source_document_id=p_document_id and movement_type='sale';
-  return v_document;
-end $$;
-
 \ir 2026-12-13-post-dispatch-order-reversal.sql
 
+insert into public.companies(id) values
+  ('00000000-0000-4000-8000-000000000001'),
+  ('00000000-0000-4000-8000-000000000002');
+insert into public.normalized_customers(id,company_id,customer_name) values
+  ('30000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','합성 매장');
+insert into public.product_catalog(id,company_id,product_name,sales_unit) values
+  ('80000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','합성 상품','BOX');
 insert into public.company_members(company_id,user_id,status,role) values
   ('00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','active','owner'),
   ('00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','inactive','manager'),
@@ -86,26 +84,55 @@ insert into public.store_orders values
   ('20000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','in_delivery',2,now()),
   ('20000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','in_delivery',2,now()),
   ('20000000-0000-4000-8000-000000000006','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','in_delivery',2,now());
-insert into public.business_documents(id,company_id,customer_id,document_type,source_type,source_id,source_key,status) values
-  ('40000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','order','20000000-0000-4000-8000-000000000001','order:20000000-0000-4000-8000-000000000001','confirmed'),
-  ('40000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','order','20000000-0000-4000-8000-000000000002','order:20000000-0000-4000-8000-000000000002','confirmed'),
-  ('40000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','order','20000000-0000-4000-8000-000000000003','order:20000000-0000-4000-8000-000000000003','confirmed'),
-  ('40000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','order','20000000-0000-4000-8000-000000000004','order:20000000-0000-4000-8000-000000000004','confirmed'),
-  ('40000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','order','20000000-0000-4000-8000-000000000005','order:20000000-0000-4000-8000-000000000005','confirmed'),
-  ('40000000-0000-4000-8000-000000000006','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','order','20000000-0000-4000-8000-000000000006','order:20000000-0000-4000-8000-000000000006','confirmed'),
-  ('40000000-0000-4000-8000-000000000007','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale_return',null,null,null,'confirmed');
-update public.business_documents set original_document_id='40000000-0000-4000-8000-000000000003'
-where id='40000000-0000-4000-8000-000000000007';
-update public.business_documents set tax_invoice_locked_at=now()
-where id='40000000-0000-4000-8000-000000000005';
+insert into public.business_documents(
+  id,company_id,customer_id,document_type,document_number,document_date,
+  partner_name_snapshot,source_type,source_id,source_key,status,created_by_name,original_document_id
+) values
+  ('40000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','SALE-2026-000001','2026-12-13','합성 매장','order','20000000-0000-4000-8000-000000000001','order:20000000-0000-4000-8000-000000000001','draft','검증',null),
+  ('40000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','SALE-2026-000002','2026-12-13','합성 매장','order','20000000-0000-4000-8000-000000000002','order:20000000-0000-4000-8000-000000000002','confirmed','검증',null),
+  ('40000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','SALE-2026-000003','2026-12-13','합성 매장','order','20000000-0000-4000-8000-000000000003','order:20000000-0000-4000-8000-000000000003','confirmed','검증',null),
+  ('40000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','SALE-2026-000004','2026-12-13','합성 매장','order','20000000-0000-4000-8000-000000000004','order:20000000-0000-4000-8000-000000000004','confirmed','검증',null),
+  ('40000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','SALE-2026-000005','2026-12-13','합성 매장','order','20000000-0000-4000-8000-000000000005','order:20000000-0000-4000-8000-000000000005','confirmed','검증',null),
+  ('40000000-0000-4000-8000-000000000006','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale','SALE-2026-000006','2026-12-13','합성 매장','order','20000000-0000-4000-8000-000000000006','order:20000000-0000-4000-8000-000000000006','confirmed','검증',null),
+  ('40000000-0000-4000-8000-000000000007','00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','sale_return','RETURN-2026-000007','2026-12-13','합성 매장','manual',null,null,'confirmed','검증','40000000-0000-4000-8000-000000000003');
+insert into public.business_document_lines(
+  company_id,document_id,sort_order,product_catalog_id,product_name_snapshot,
+  unit_snapshot,tax_type_snapshot,quantity,unit_price
+) values (
+  '00000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',0,
+  '80000000-0000-4000-8000-000000000001','합성 상품','BOX','taxable',3,1000
+);
+insert into public.product_inventory_settings(company_id,product_catalog_id,tracking_enabled) values
+  ('00000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001',true);
+insert into public.product_unit_conversions(company_id,product_catalog_id,unit_name,base_quantity,is_base,is_confirmed) values
+  ('00000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001','BOX',1,true,true);
+insert into public.inventory_movements(
+  company_id,product_catalog_id,movement_type,quantity_delta,value_delta,unit_cost,business_date,reason,idempotency_key
+) values (
+  '00000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001','adjustment',10,8000,800,'2026-12-13','합성 기초재고','reversal-fixture-opening'
+);
+insert into public.inventory_balances(company_id,product_catalog_id,on_hand_quantity,inventory_value,average_unit_cost) values
+  ('00000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001',10,8000,800);
+select public.confirm_business_document(
+  '00000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001','대표'
+);
+do $$ begin
+  perform set_config('app.erp_document_transition','tax_lock',true);
+  update public.business_documents set tax_invoice_locked_at=now(),updated_at=now()
+  where id='40000000-0000-4000-8000-000000000005';
+  perform set_config('app.erp_document_transition','',true);
+end $$;
 insert into public.business_document_payment_allocations(company_id,document_id) values
   ('00000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000004');
-insert into public.tax_invoice_documents values
-  ('00000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000005');
-insert into public.partner_ledger_entries(company_id,source_document_id,entry_type,amount,idempotency_key) values
-  ('00000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','sale',11000,'document:40000000-0000-4000-8000-000000000001:confirm');
-insert into public.inventory_movements(company_id,source_document_id,quantity,movement_type) values
-  ('00000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',-3,'sale');
+insert into public.partner_ledger_entries(
+  company_id,partner_type,customer_id,entry_date,entry_type,amount,supply_amount,tax_amount,
+  source_document_id,idempotency_key,created_by_name
+) values (
+  '00000000-0000-4000-8000-000000000001','customer','30000000-0000-4000-8000-000000000001','2026-12-13',
+  'sale',1100,1000,100,'40000000-0000-4000-8000-000000000006',
+  'document:40000000-0000-4000-8000-000000000006:confirm','검증'
+);
 
 select public.reverse_dispatched_store_order_v1(
   '00000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',3,'출고 취소',
@@ -122,7 +149,21 @@ do $$ begin
   assert (select status='cancelled' and revision=4 from public.store_orders where id='20000000-0000-4000-8000-000000000001');
   assert (select status='cancelled' from public.business_documents where id='40000000-0000-4000-8000-000000000001');
   assert (select sum(amount)=0 from public.partner_ledger_entries where source_document_id='40000000-0000-4000-8000-000000000001');
-  assert (select sum(quantity)=0 from public.inventory_movements where source_document_id='40000000-0000-4000-8000-000000000001');
+  assert (select sum(quantity_delta)=0 from public.inventory_movements where source_document_id='40000000-0000-4000-8000-000000000001');
+  assert (select count(*)=1 from public.inventory_movements
+    where source_document_id='40000000-0000-4000-8000-000000000001'
+      and movement_type='sale_out' and quantity_delta=-3);
+  assert (select count(*)=1 from public.inventory_movements
+    where source_document_id='40000000-0000-4000-8000-000000000001'
+      and movement_type='revision' and quantity_delta=3);
+  assert (select applied_base_quantity=0 from public.inventory_document_positions
+    where source_document_id='40000000-0000-4000-8000-000000000001'
+      and product_catalog_id='80000000-0000-4000-8000-000000000001');
+  assert (select on_hand_quantity=10 and inventory_value=8000 from public.inventory_balances
+    where company_id='00000000-0000-4000-8000-000000000001'
+      and product_catalog_id='80000000-0000-4000-8000-000000000001');
+  assert (select count(*)=1 from public.business_document_events
+    where document_id='40000000-0000-4000-8000-000000000001' and event_type='delete');
   assert (select count(*)=1 from public.admin_audit_logs where action='dispatched_store_order_reversed');
 end $$;
 
