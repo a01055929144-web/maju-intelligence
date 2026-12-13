@@ -29,7 +29,7 @@ import { orderQuantityStepperEnabled } from "@/lib/order-quantity-stepper-featur
 import { readStoreRouteProgress } from "@/application/delivery/store-route-progress-read";
 import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { storeFixedOrderBoardEnabled } from "@/lib/store/07-store-fixed-board-feature";
-import { readMemberCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
+import { readStoreCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
 
 export const dynamic = "force-dynamic";
 
@@ -133,16 +133,26 @@ export async function POST(request: NextRequest) {
         } catch { memberLogin = { enabled: false, message: "매장 로그인 정보를 불러오지 못했습니다. 로그인 상태를 다시 확인하거나 담당자에게 문의해 주세요." }; }
       }
     }
-    const catalogPriceVisible = await readMemberCatalogPriceVisible(store.companyId, store.customerId, Boolean(orderMember) || memberLookupFailed);
+    const catalogPriceVisible = await readStoreCatalogPriceVisible(store.companyId, store.customerId);
     const detailEnabled = storeOrderDetailEnabled(store.companyId);
     if (body.orderDetailId !== undefined) {
-      if (!detailEnabled || !store.priceAvailable || !catalogPriceVisible) return unavailable();
+      if (!detailEnabled || !store.priceAvailable) return unavailable();
       if (!orderMember) return NextResponse.json({ message: "이 매장의 구성원으로 로그인한 뒤 확인해 주세요." }, { status: 403 });
       const { listStorePortalOrders } = await import("@/lib/store/07-store-portal");
       const orderDetail = (await listStorePortalOrders({ companyId: orderMember.companyId,
         storeAccountId: orderMember.storeAccountId }, true)).find(order => order.id === body.orderDetailId);
       if (!orderDetail) return unavailable();
-      return NextResponse.json({ orderDetail }, { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+      const visibleDetail = catalogPriceVisible ? orderDetail : {
+        ...orderDetail,
+        known_total: null,
+        lines: orderDetail.lines?.map(line => ({ ...line, unit_price: null, total_amount: null })),
+        ...(orderDetail.document ? { document: {
+          ...orderDetail.document,
+          totalAmount: null,
+          lines: orderDetail.document.lines.map(line => ({ ...line, unitPrice: null, lineAmount: null })),
+        } } : {}),
+      };
+      return NextResponse.json({ orderDetail: visibleDetail }, { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
     }
     // CX-157: 새 열(needs_reconfirm)은 SQL이 적용된 회사에서만 읽는다. 켜지 않은 회사의 조회는 그대로.
     const oneOrderPerDay = isFeatureEnabled("STORE_ONE_ORDER_PER_DAY", store.companyId);

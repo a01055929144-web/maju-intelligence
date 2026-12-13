@@ -5,9 +5,9 @@ export function catalogPriceVisibilityEnabled(companyId: string) {
     (process.env.FEATURE_CATALOG_PRICE_VISIBILITY_COMPANY_IDS || "").split(",").some(id => id.trim() === companyId);
 }
 
-/** Logged-in store views fail closed; public links and OFF companies keep their existing response. */
-export async function readMemberCatalogPriceVisible(companyId: string, customerId: string, authenticated: boolean) {
-  if (!authenticated || !catalogPriceVisibilityEnabled(companyId)) return true;
+/** Store-scoped views fail closed; general public links and OFF companies keep their existing response. */
+export async function readStoreCatalogPriceVisible(companyId: string, customerId: string) {
+  if (!catalogPriceVisibilityEnabled(companyId)) return true;
   return supabaseRequest<boolean>("rpc/catalog_price_visible_v1", {
     method: "POST",
     body: JSON.stringify({ p_company: companyId, p_customer: customerId }),

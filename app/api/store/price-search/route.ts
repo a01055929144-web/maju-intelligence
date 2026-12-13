@@ -9,6 +9,7 @@ import { getStoreMemberContext } from "@/lib/store/07-store-member-context";
 import { recordStoreActivity } from "@/lib/store/07-store-activity";
 import { listStorePortalAccounts } from "@/lib/store/07-store-portal";
 import { supabaseRequest } from "@/lib/store";
+import { readStoreCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -35,6 +36,7 @@ export async function GET(request: NextRequest) {
     );
     const customerId = stores[0]?.customer_id;
     if (!customerId) return unavailable();
+    const pricesVisible = await readStoreCatalogPriceVisible(companyId, customerId);
     if (page === 1) await recordStoreActivity(companyId, storeAccountId, "search");
     if (kind === "catalog") {
       if (!isFeatureEnabled("STORE_CATALOG_LINK", companyId)) return unavailable();
@@ -44,7 +46,7 @@ export async function GET(request: NextRequest) {
       const result = await readStorefrontCatalogPage(store, page, query.replace(/[%*,()]/g, " "), true);
       const rows: StorePriceRow[] = result.lines.map(line => ({
         id: line.productId, name: line.name, category: line.category, spec: line.spec, unit: line.unit,
-        price: line.price, recent: line.lastDispatch, source: "catalog",
+        price: pricesVisible ? line.price : null, recent: pricesVisible ? line.lastDispatch : null, source: "catalog",
       }));
       return NextResponse.json({ rows, hasMore: result.hasMore, supplierName: store.companyName, ...(account.businessType ? { industry: account.businessType } : {}), source: "catalog" }, { headers });
     }
@@ -56,7 +58,7 @@ export async function GET(request: NextRequest) {
       const { document: published } = await readPublicDocument(token, `store-price-search:${storeAccountId}`);
       rows = published.lines.map((line, index) => ({
         id: String(index), name: line.displayName, spec: line.spec, unit: line.unit,
-        price: published.expired ? null : line.price, recent: null, source: kind,
+        price: pricesVisible && !published.expired ? line.price : null, recent: null, source: kind,
       }));
       const normalized = query.toLocaleLowerCase("ko-KR");
       const filtered = rows.filter(row => `${row.name} ${row.category ?? ""} ${row.spec}`.toLocaleLowerCase("ko-KR").includes(normalized));
@@ -68,7 +70,7 @@ export async function GET(request: NextRequest) {
       if (!store || store.companyId !== companyId || store.customerId !== customerId) return unavailable();
       rows = store.lines.map(line => ({
         id: line.key, name: line.name, category: line.category, spec: line.spec, unit: line.unit,
-        price: store.priceAvailable && document.validUntil >= koreaDay() && !line.isMarketPrice ? line.unitPrice : null,
+        price: pricesVisible && store.priceAvailable && document.validUntil >= koreaDay() && !line.isMarketPrice ? line.unitPrice : null,
         recent: null, source: kind,
       }));
       const normalized = query.toLocaleLowerCase("ko-KR");

@@ -18,12 +18,12 @@ const columns: CommonTableColumn<StoreOrderDetailLine>[] = [
 
 /** Present persisted values only. Order snapshots and confirmed documents are distinct records. */
 export function StoreOrderReadDetail({ orderId, status, knownTotal, marketPricePending, lines, document, linkAccess = false }: {
-  orderId: string; status: string; knownTotal: number; marketPricePending: boolean; lines: StoreOrderDetailLine[];
+  orderId: string; status: string; knownTotal: number | null; marketPricePending: boolean; lines: StoreOrderDetailLine[];
   document?: StorePortalOrder["document"]; linkAccess?: boolean;
 }) {
   return <section aria-label="주문 상세 내용" className="min-w-0 space-y-3">
     <p className="flex flex-wrap items-center gap-2"><Badge>{storeOrderStatusLabel(status)}</Badge>
-      <span>주문 금액 {formatWon(knownTotal)}{marketPricePending ? " + 시가 미정" : ""}</span></p>
+      {knownTotal !== null ? <span>주문 금액 {formatWon(knownTotal)}{marketPricePending ? " + 시가 미정" : ""}</span> : null}</p>
     <p className="text-sm text-slate-600">주문 당시 수량과 서버에 기록된 금액입니다. 최종 출고 내역은 확정 전표를 확인해 주세요.</p>
     <CommonDataTable settingsKey="cx67-order-detail" columns={columns} rows={lines.map((line, index) => ({ ...line, id: String(index) }))} rowKey={line => line.id ?? line.product_name}
       selectable={false} numbered={false} phoneCards emptyMessage="주문 품목 정보가 없습니다. 유통사에 확인해 주세요." />
@@ -36,7 +36,7 @@ export function StoreOrderReadDetail({ orderId, status, knownTotal, marketPriceP
     <section aria-label="연결 전표" className="min-w-0 space-y-2 text-sm">
       <h3 className="font-semibold">연결 전표</h3>
       {document ? <details id={`order-document-${orderId}`}>
-        <summary className="min-h-[52px] cursor-pointer break-words py-3 font-medium">확정 전표 {document.documentNumber} · {formatWon(document.totalAmount)}</summary>
+        <summary className="min-h-[52px] cursor-pointer break-words py-3 font-medium">확정 전표 {document.documentNumber}{document.totalAmount === null ? "" : ` · ${formatWon(document.totalAmount)}`}</summary>
         <p>전표 버전 {document.revision} · 확정 전표에 기록된 수량과 금액</p>
         <CommonDataTable settingsKey="cx67-order-document" columns={columns.map(column => ({ ...column, label: column.label.replace("주문", "전표") }))}
           rows={document.lines.map(line => ({ id: line.id, product_name: line.name, specification: line.specification, sales_unit: line.unit,

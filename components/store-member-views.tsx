@@ -73,7 +73,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
           </Card>}
           {view === "home" && homeOrder && <Card data-testid="store-home-order-card">
             <CardHeader><CardTitle>{homeOrder.error ? "주문 현황을 불러오지 못했습니다." : homeOrder.summary
-              ? `내일 배송 주문 ${homeOrder.summary.itemCount}품목 합계 ${formatWon(homeOrder.summary.knownTotal)}${homeOrder.summary.hasMarketPrice ? " + 시가" : ""}${homeOrder.cutoffRemaining ? ` · 마감 ${homeOrder.cutoffRemaining}` : ""}`
+              ? `내일 배송 주문 ${homeOrder.summary.itemCount}품목${homeOrder.summary.knownTotal === null ? "" : ` 합계 ${formatWon(homeOrder.summary.knownTotal)}${homeOrder.summary.hasMarketPrice ? " + 시가" : ""}`}${homeOrder.cutoffRemaining ? ` · 마감 ${homeOrder.cutoffRemaining}` : ""}`
               : "아직 주문 없음"}</CardTitle></CardHeader>
             <CardContent>{homeOrder.error
               ? <a className={linkClass} href="/store">다시 시도</a>
@@ -110,11 +110,11 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
                       <li className="py-3 text-sm" key={order.id}>
                         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
                           <span>{date.format(new Date(order.submitted_at))} · 배송 {order.delivery_date || "미정"}</span>
-                          <span>{storeOrderStatusLabel(order.status)} · {formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</span>
+                          <span>{storeOrderStatusLabel(order.status)}{order.known_total === null ? "" : ` · ${formatWon(order.known_total)}${order.has_market_price ? " + 시가" : ""}`}</span>
                         </div>
                         {order.document ? <details className="mt-3 rounded-lg border bg-white p-3" open={!order.document.receipt || order.document.receipt.revision !== order.document.revision}>
-                          <summary className="cursor-pointer font-semibold">전표 {order.document.documentNumber} · {formatWon(order.document.totalAmount)}</summary>
-                          <ul className="mt-3 space-y-1">{order.document.lines.map(line => <li className="flex justify-between gap-3" key={line.id}><span>{line.name}{line.specification ? ` · ${line.specification}` : ""} · {line.quantity}{line.unit}</span><span>{formatWon(line.unitPrice)} · {formatWon(line.lineAmount)}</span></li>)}</ul>
+                          <summary className="cursor-pointer font-semibold">전표 {order.document.documentNumber}{order.document.totalAmount === null ? "" : ` · ${formatWon(order.document.totalAmount)}`}</summary>
+                          <ul className="mt-3 space-y-1">{order.document.lines.map(line => <li className="flex justify-between gap-3" key={line.id}><span>{line.name}{line.specification ? ` · ${line.specification}` : ""} · {line.quantity}{line.unit}</span>{line.unitPrice === null || line.lineAmount === null ? null : <span>{formatWon(line.unitPrice)} · {formatWon(line.lineAmount)}</span>}</li>)}</ul>
                           {order.document.receipt?.revision === order.document.revision ? <p className={`mt-3 rounded-lg px-3 py-2 font-semibold ${order.document.receipt.status === "confirmed" ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}>{order.document.receipt.status === "confirmed" ? "이상 없음 확인됨" : "이상 있음 신고됨"} · {order.document.receipt.memberName} · {dateTime.format(new Date(order.document.receipt.confirmedAt))}{order.document.receipt.memo ? ` · ${order.document.receipt.memo}` : ""}</p> : order.status === "delivered" ? <>
                             {order.document.receipt ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 font-semibold text-amber-900">전표가 수정되어 다시 확인이 필요합니다.</p> : null}
                             <StoreOrderReceiptAction companyId={account.companyId} documentId={order.document.id} orderId={order.id} revision={order.document.revision} storeAccountId={account.storeAccountId} />

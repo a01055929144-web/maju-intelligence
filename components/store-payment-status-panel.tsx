@@ -23,8 +23,8 @@ export function StorePaymentStatusPanel({ orders, summary }: { orders: StorePort
           </div>
           {payment.status === "pending" ? <p className="text-slate-600">남은 금액 {formatWon(payment.unpaid)}{payment.amountIncomplete ? " + 시가 확정 전" : ""}</p> : null}
           {order?.document ? <details><summary className="min-h-11 cursor-pointer py-2 font-medium text-teal-800">전표 보기 · {order.document.documentNumber}</summary>
-            <div className="rounded-lg bg-slate-50 p-3"><p className="font-semibold">전표 합계 {formatWon(order.document.totalAmount)}</p>
-              <ul className="divide-y">{order.document.lines.map(line => <li className="flex justify-between gap-2 py-2" key={line.id}><span>{line.name} · {line.quantity}{line.unit}</span><span>{formatWon(line.lineAmount)}</span></li>)}</ul>
+            <div className="rounded-lg bg-slate-50 p-3"><p className="font-semibold">전표{order.document.totalAmount === null ? "" : ` 합계 ${formatWon(order.document.totalAmount)}`}</p>
+              <ul className="divide-y">{order.document.lines.map(line => <li className="flex justify-between gap-2 py-2" key={line.id}><span>{line.name} · {line.quantity}{line.unit}</span>{line.lineAmount === null ? null : <span>{formatWon(line.lineAmount)}</span>}</li>)}</ul>
             </div>
           </details> : <p className="text-slate-600">전표가 확정되면 여기에서 볼 수 있습니다.</p>}
         </li>;

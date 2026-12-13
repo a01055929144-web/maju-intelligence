@@ -43,11 +43,12 @@ it("removes every catalog price source for the verified hidden-price store membe
   expect(db).toHaveBeenCalledWith("rpc/catalog_price_visible_v1", expect.objectContaining({ method: "POST" }));
 });
 
-it("does not call the visibility RPC or change prices for a public link", async () => {
+it("uses the server-verified store token scope even without a member session", async () => {
   mocks.member.mockResolvedValue(null);
+  db.mockResolvedValue(false);
   const response = await POST(request());
-  expect((await response.json()).lines[0].price).toBe(1200);
-  expect(db).not.toHaveBeenCalled();
+  expect((await response.json()).lines[0].price).toBeNull();
+  expect(db).toHaveBeenCalledWith("rpc/catalog_price_visible_v1", expect.objectContaining({ method: "POST" }));
 });
 
 it("fails closed without leaking catalog prices when member scope lookup errors", async () => {
