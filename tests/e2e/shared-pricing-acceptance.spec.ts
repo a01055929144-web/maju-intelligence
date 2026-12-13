@@ -233,7 +233,7 @@ for (const width of [1440, 390]) test(`CX-70 switches public document views at $
   } }));
   await page.goto("/pricing-document#cx70");
   // 위쪽은 품목 하나 가격 대신 주문 안내(배송 요일·기한·문의)를 보여 준다.
-  const firstOrder = page.getByRole("region", { name: "주문 안내" });
+  const firstOrder = page.getByRole("region", { name: "주문 안내", exact: true });
   await expect(firstOrder).toContainText("화·목 배송");
   await expect(firstOrder.getByRole("button")).toHaveCount(0);
   const tabs = page.getByRole("navigation", { name: "공개 문서 보기" });
