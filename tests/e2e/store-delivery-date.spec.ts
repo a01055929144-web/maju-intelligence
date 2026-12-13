@@ -6,7 +6,9 @@ import { deliveryDayState, deliveryGuide, kstDateTime, nextDeliveryDate, ORDER_H
 const policyBase: DeliveryPolicy = { weekdays: [1, 2, 3, 4, 5, 6], cutoffDaysBefore: 1, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0, holidays: [] };
 const productId = "50000000-0000-4000-8000-000000000150";
 
-async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"] = [], withOpenOrder = false, mobileOrderPages = false, failFirst = false) {
+type DeliveryScenario = { missingDefault?: boolean; selectedDate?: string; noDays?: boolean; failDate?: string; pricedDate?: string };
+
+async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"] = [], withOpenOrder = false, mobileOrderPages = false, failFirst = false, scenario: DeliveryScenario = {}) {
   const now = new Date(`${at}+09:00`);
   const policy = { ...policyBase, holidays };
   const placed: Array<Record<string, unknown>> = [];
@@ -24,18 +26,20 @@ async function setup(page: Page, at: string, holidays: DeliveryPolicy["holidays"
       order.deliveryDate = String(input.deliveryDate);
       return route.fulfill({ json: { id: order.id } });
     }
-    const next = nextDeliveryDate(policy, now)!;
-    const selected = typeof input.deliveryDate === "string" ? input.deliveryDate : next;
+    if (input.deliveryDate && input.deliveryDate === scenario.failDate) return route.fulfill({ status: 500, json: { message: "합성 배송일 가격 조회 실패" } });
+    const next = scenario.noDays ? null : nextDeliveryDate(policy, now);
+    const selected = typeof input.deliveryDate === "string" ? input.deliveryDate : scenario.missingDefault ? "" : scenario.selectedDate ?? next ?? kstDateTime(now).date;
+    const unitPrice = selected === scenario.pricedDate ? 3300 : 2200;
     return route.fulfill({ json: { store: { title: "합성 주문", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 주소", version: 1, validUntil: "2099-12-31", priceAvailable: true,
-      canOrder: deliveryDayState(selected, policy, now).ok, nextDeliveryDate: next, selectedDeliveryDate: selected,
+      canOrder: !scenario.noDays && Boolean(selected) && deliveryDayState(selected, policy, now).ok, nextDeliveryDate: next, selectedDeliveryDate: selected,
       // 서버가 계산해 내려주는 날짜 상태·안내(화면은 계산하지 않는다)
       deliveryGuide: deliveryGuide(policy, now).text,
       deliveryDays: Array.from({ length: ORDER_HORIZON_DAYS + 1 }, (_, offset) => {
         const date = new Date(Date.parse(`${kstDateTime(now).date}T00:00:00Z`) + offset * 86400000).toISOString().slice(0, 10);
-        const state = deliveryDayState(date, policy, now);
+        const state = scenario.noDays ? { ok: false as const, reason: "holiday" as const } : deliveryDayState(date, policy, now);
         return state.ok ? { date, ok: true } : { date, ok: false, reason: state.reason };
       }), notice: "", marketPriceNotice: "", policy,
-      lines: [{ key: `${productId}:`, productId, promotionId: null, name: "합성 양파", category: "농산", brand: "", spec: "", unit: "봉", badge: "", taxType: "exempt", unitPrice: 2200, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
+      lines: [{ key: `${productId}:`, productId, promotionId: null, name: "합성 양파", category: "농산", brand: "", spec: "", unit: "봉", badge: "", taxType: "exempt", unitPrice, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
       orders: withOpenOrder ? [{ ...order, id: "open-order", deliveryDate: selected, authorLabel: "합성 직원 · 직원", lines: ["합성 양파", "합성 대파"].map((name, index) => ({ product_id: `open-${index}`, promotion_id: null, product_name: name, quantity: index + 2, sales_unit: "봉", unit_price: 1000, total_amount: (index + 2) * 1000 })) }] : placed.length ? [order] : [], ...(withOpenOrder ? { oneOrderPerDay: true } : {}), mobileOrderPages, preferences: [], historyPage: 1, historyHasMore: false } });
   });
   await page.goto("/store?view=order#synthetic-delivery");
@@ -161,4 +165,60 @@ for (const width of [1440, 390]) test(`F3·U4·U5 하단 고정 바·배송일 �
   await expect(page.getByRole("heading", { name: "주문 내역", exact: true })).toBeVisible();
   expect(placed).toHaveLength(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
+
+async function enterDateConfirmation(page: Page, width: number) {
+  if (width === 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
+  await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
+  if (width === 390) await page.getByRole("button", { name: "장바구니", exact: true }).click();
+  await page.getByRole("button", { name: "주문 확인으로", exact: true }).click();
+  return page.getByRole("region", { name: "주문 확인", exact: true });
+}
+
+for (const width of [1440, 390]) test(`CX-150 B 확인 단계 가능일·가격 재조회·카트 유지 (${width}px)`, async ({ page }, info) => {
+  const scenario: DeliveryScenario = { missingDefault: width === 390, selectedDate: width === 1440 ? "2026-11-30" : undefined, pricedDate: "2026-11-28" };
+  const { placed } = await setup(page, "2026-11-25T22:29:00", [{ kind: "date", date: "2026-11-27" }], true, true, false, scenario);
+  await page.setViewportSize({ width, height: 900 });
+  await expect(page.getByRole("button", { name: "배송일 변경", exact: true })).toHaveCount(0);
+  const confirm = await enterDateConfirmation(page, width);
+  await expect(confirm.getByTestId("delivery-guide")).toContainText("내일");
+  const choices = confirm.getByRole("group", { name: "가까운 배송 가능일" });
+  await expect(choices.getByRole("button")).toHaveCount(4);
+  await expect(choices.getByRole("button", { name: width === 390 ? "11/26(목)" : "11/30(월)", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(choices.getByRole("button", { name: "11/27(금)", exact: true })).toHaveCount(0);
+  await expect(confirm.locator("[data-day]")).toHaveCount(0);
+  await expect(confirm).toContainText("주문에 합쳐집니다");
+  await expect(confirm).toContainText("합계 2,200원");
+  await page.screenshot({ path: info.outputPath(`cx150-confirm-before-${width}.png`), fullPage: true });
+  await choices.getByRole("button", { name: "11/28(토)", exact: true }).click();
+  await expect(choices.getByRole("button", { name: "11/28(토)", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(confirm).toContainText("합계 3,300원");
+  await expect(confirm.getByRole("button", { name: "주문 접수", exact: true })).toBeEnabled();
+  await expect(confirm.getByRole("button", { name: "배송일 변경", exact: true })).toHaveText("달력에서 찾기");
+  await confirm.getByRole("button", { name: "배송일 변경", exact: true }).click();
+  await expect(confirm.locator('[data-day="2026-11-27"]')).toBeDisabled();
+  await expect(confirm.locator('[data-day="2026-11-27"]')).toContainText("휴무");
+  await confirm.locator('[data-day="2026-11-30"]').click();
+  await expect(confirm).toContainText("합계 2,200원");
+  await expect(confirm.getByText("11/30(월)", { exact: true })).toHaveCount(2);
+  await expect(confirm.locator("[data-day]")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath(`cx150-confirm-after-${width}.png`), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  expect(placed).toHaveLength(0);
+});
+
+for (const noDays of [false, true]) test(`CX-150 B 390 조회실패/유효일 없음 차단 (${noDays ? "no-days" : "price-failure"})`, async ({ page }) => {
+  const scenario: DeliveryScenario = {};
+  const { placed } = await setup(page, "2026-11-25T22:29:00", [], false, true, false, scenario);
+  const confirm = await enterDateConfirmation(page, 390);
+  scenario.noDays = noDays;
+  scenario.failDate = noDays ? undefined : "2026-11-27";
+  await confirm.getByRole("button", { name: "11/27(금)", exact: true }).click();
+  await expect(confirm.getByRole("button", { name: "주문 접수", exact: true })).toBeDisabled();
+  if (noDays) {
+    await expect(confirm.getByRole("group", { name: "가까운 배송 가능일" }).getByRole("button")).toHaveCount(0);
+    await expect(confirm).toContainText("지금은 주문할 수 있는 배송일이 없습니다");
+  } else await expect(page.getByText("합성 배송일 가격 조회 실패", { exact: true })).toBeVisible();
+  expect(placed).toHaveLength(0);
 });
