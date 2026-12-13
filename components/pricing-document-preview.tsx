@@ -22,6 +22,8 @@ import { Button } from "./ui/button";
 import { formatWon } from "@/domains/shared/money";
 import { publishedPriceDirections } from "@/domains/pricing/storefront-price-direction";
 import { PriceDirectionMark } from "./price-direction-mark";
+import { PublicSheetMobilePreview } from "./public-pricing-document";
+import { publicDocumentOutput } from "@/domains/pricing/document-share";
 
 export function pricingPaperStyle(fontScale: number) {
   const tableScale = Math.min(fontScale, 1.15);
@@ -366,9 +368,16 @@ export function PricingDocumentPreview({
       <div className="grid items-start gap-5 xl:grid-cols-[390px_minmax(0,1fr)]">
         <div className="pricing-no-print">
           <h3 className="mb-2 font-semibold">온라인 · 휴대폰</h3>
-          <div className="pricing-online max-w-[390px] rounded-2xl border bg-white p-3 shadow">
-            <PageContent data={output} page={1} pages={1} qr={qr} qrDisplay={qrSettings} orderInfo={orderFooter.items} online />
+          <p className="mb-2 text-sm text-slate-600">점주가 링크·QR로 여는 휴대폰 화면과 같은 모양입니다.</p>
+          <div aria-label="휴대폰 화면 미리보기" className="max-w-[390px] rounded-2xl border bg-slate-50 p-4 shadow" role="region">
+            <PublicSheetMobilePreview document={publicDocumentOutput(current, day, directions)} footer={orderFooterAvailable && !orderFooter.error && orderFooter.items ? { status: "available", items: orderFooter.items } : null} />
           </div>
+          <details className="mt-4" open>
+            <summary className="min-h-11 cursor-pointer content-center font-semibold">온라인 · PC·문서 이미지</summary>
+            <div className="pricing-online mt-2 max-w-[390px] rounded-2xl border bg-white p-3 shadow">
+              <PageContent data={output} page={1} pages={1} qr={qr} qrDisplay={qrSettings} orderInfo={orderFooter.items} online />
+            </div>
+          </details>
         </div>
         <div className="min-w-0">
           <h3 className="pricing-no-print mb-2 font-semibold">오프라인 · A4</h3>
