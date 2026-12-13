@@ -19,10 +19,10 @@ create table public.customer_message_logs(
 
 insert into public.store_order_lines values
   ('91000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','메모 1'),
-  ('91000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000006','B 메모');
+  ('91000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000008','B 메모');
 insert into public.delivery_route_stops values
   ('92000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','93000000-0000-4000-8000-000000000001','assigned'),
-  ('92000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000006','93000000-0000-4000-8000-000000000001','assigned');
+  ('92000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000008','93000000-0000-4000-8000-000000000001','assigned');
 insert into public.delivery_route_stop_photos values
   ('94000000-0000-4000-8000-000000000001','92000000-0000-4000-8000-000000000001','synthetic/a.jpg');
 insert into public.company_notifications values
@@ -30,25 +30,38 @@ insert into public.company_notifications values
 insert into public.customer_message_logs values
   ('96000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','dispatch_ready');
 
+insert into public.store_orders values
+  ('20000000-0000-4000-8000-000000000008','00000000-0000-4000-8000-000000000001',
+   '30000000-0000-4000-8000-000000000001','in_delivery',2,now());
+insert into public.business_documents(
+  id,company_id,customer_id,document_type,document_number,document_date,
+  partner_name_snapshot,source_type,source_id,source_key,status,created_by_name
+) values (
+  '40000000-0000-4000-8000-000000000008','00000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001','sale','SALE-2026-000008','2026-12-13',
+  '합성 매장 B','order','20000000-0000-4000-8000-000000000008',
+  'order:20000000-0000-4000-8000-000000000008','draft','검증'
+);
 insert into public.business_document_lines(
   company_id,document_id,sort_order,product_catalog_id,product_name_snapshot,
   unit_snapshot,tax_type_snapshot,quantity,unit_price
 ) values (
-  '00000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000006',0,
+  '00000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000008',0,
   '80000000-0000-4000-8000-000000000001','합성 상품 B','BOX','taxable',3,1000
 );
-select public.apply_inventory_for_document(
-  '00000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000006',
-  '합성 대표','B 출고 seed'
+select public.confirm_business_document(
+  '00000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000008',
+  '10000000-0000-4000-8000-000000000001','합성 대표'
 );
 
-create function public.stage_a_fail_order_reversal() returns trigger language plpgsql as $
+create function public.stage_a_fail_order_reversal() returns trigger language plpgsql as $stage_a$
 begin
-  if old.id='20000000-0000-4000-8000-000000000006' then
+  if old.id='20000000-0000-4000-8000-000000000008' then
     raise exception 'stage_a_late_order_failure';
   end if;
   return new;
-end $;
+end
+$stage_a$;
 create trigger stage_a_fail_order_reversal before update on public.store_orders
 for each row execute function public.stage_a_fail_order_reversal();
 
