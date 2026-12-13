@@ -29,7 +29,7 @@ import { orderQuantityStepperEnabled } from "@/lib/order-quantity-stepper-featur
 import { readStoreRouteProgress } from "@/application/delivery/store-route-progress-read";
 import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { storeFixedOrderBoardEnabled } from "@/lib/store/07-store-fixed-board-feature";
-import { catalogPriceVisibilityEnabled } from "@/lib/pricing/catalog-price-visibility-feature";
+import { readMemberCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
 
 export const dynamic = "force-dynamic";
 
@@ -110,6 +110,7 @@ export async function POST(request: NextRequest) {
     if (!store) return unavailable();
     let memberManagement: { href: string } | { message: string } | undefined;
     let orderMember: Awaited<ReturnType<typeof getStoreOrderMemberContext>> = null;
+    let memberLookupFailed = false;
     let memberLogin: { enabled: boolean; companyId?: string; storeAccountId?: string; message?: string } | undefined;
     if (storeMemberSessionEnabled() && isStoreMemberCompanyAllowlisted(store.companyId)) {
       try {
@@ -121,6 +122,7 @@ export async function POST(request: NextRequest) {
           ? { href: `/store/members?${new URLSearchParams({ companyId: store.companyId, storeAccountId: orderMember.storeAccountId })}` }
           : { message: "구성원 관리는 이 매장의 점주·관리자로 로그인한 뒤 이용해 주세요." };
       } catch {
+        memberLookupFailed = true;
         memberManagement = { message: "구성원 권한을 확인하지 못했습니다. 잠시 후 다시 확인해 주세요." };
       }
       if (!orderMember) {
@@ -231,17 +233,7 @@ export async function POST(request: NextRequest) {
         }),
       }).catch(() => null);
     }
-    let catalogPriceVisible = true;
-    if (orderMember && catalogPriceVisibilityEnabled(store.companyId)) {
-      try {
-        catalogPriceVisible = await supabaseRequest<boolean>("rpc/catalog_price_visible_v1", {
-          method: "POST",
-          body: JSON.stringify({ p_company: store.companyId, p_customer: store.customerId }),
-        });
-      } catch {
-        catalogPriceVisible = false;
-      }
-    }
+    const catalogPriceVisible = await readMemberCatalogPriceVisible(store.companyId, store.customerId, Boolean(orderMember) || memberLookupFailed);
     const publicStore = toPublicStorefront(store);
     const visibleStore = catalogPriceVisible ? publicStore : {
       ...publicStore,
@@ -475,6 +467,9 @@ export async function PUT(request: NextRequest) {
       : null;
     if (memberOrdering && !member) return NextResponse.json({ message: "이 매장의 활성 구성원으로 로그인한 뒤 주문해 주세요." },
       { status: 403, headers: { "Cache-Control": "no-store" } });
+    if (!(await readMemberCatalogPriceVisible(store.companyId, store.customerId, Boolean(member))))
+      return NextResponse.json({ message: "이 매장은 상품 단가를 표시하지 않아 온라인 주문을 받을 수 없습니다. 담당자에게 문의해 주세요." },
+        { status: 403, headers: { "Cache-Control": "no-store" } });
     // Re-read the same server-address/company rule immediately before submission.
     // Caller address, territory IDs and snapshots never grant eligibility.
     const eligibility=storeAddressVerificationEnabled(store.companyId)?await getStoreDeliveryEligibility(store.companyId,store.customerId):null;

@@ -246,6 +246,17 @@ it("rejects a public token alone and ignores caller-supplied member scope before
   expect(mocks.member).toHaveBeenCalledWith({ companyId: "verified-company", customerId: "verified-customer" });
   expect(mocks.db).not.toHaveBeenCalled();
 });
+it("rejects server-side order placement when the verified member catalog hides prices", async () => {
+  vi.stubEnv("CATALOG_PRICE_VISIBILITY_ENABLED", "true");
+  vi.stubEnv("FEATURE_CATALOG_PRICE_VISIBILITY_COMPANY_IDS", "verified-company");
+  mocks.read.mockResolvedValue({ companyId: "verified-company", customerId: "verified-customer" });
+  mocks.member.mockResolvedValue({ storeAccountId: "verified-store", memberId: "verified-member", authUserId: "verified-user" });
+  mocks.db.mockImplementation(async (path: string) => path === "rpc/catalog_price_visible_v1" ? false : []);
+  const response = await PUT(request());
+  expect(response.status).toBe(403);
+  expect((await response.json()).message).toContain("온라인 주문을 받을 수 없습니다");
+  expect(mocks.db.mock.calls.some(([path]) => String(path).startsWith("rpc/place_store_"))).toBe(false);
+});
 it("reports a membership revocation that races with the order transaction", async () => {
   mocks.read.mockResolvedValue({ companyId: "verified-company", customerId: "verified-customer" });
   mocks.member.mockResolvedValue({ storeAccountId: "verified-store", memberId: "verified-member", authUserId: "verified-user" });

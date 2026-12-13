@@ -4,6 +4,11 @@ import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
 import { readStorefront } from "@/lib/pricing/storefront";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { readStorefrontCatalogPage } from "@/lib/pricing/storefront-catalog-read";
+import { storeMemberSessionEnabled } from "@/lib/auth";
+import { isStoreMemberCompanyAllowlisted } from "@/lib/store/07-store-member-feature";
+import { getStoreOrderMemberContext } from "@/lib/store/07-store-member-context";
+import { readMemberCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
+import { isId } from "@/domains/pricing/document";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +39,22 @@ export async function POST(request: NextRequest) {
   try {
     const store = await readStorefront(body.token);
     if (!store || !isFeatureEnabled("STORE_CATALOG_LINK", store.companyId)) return unavailable();
-    return NextResponse.json(await readStorefrontCatalogPage(store, page, q, false, body.received === true, deliveryDate, productIds as string[] | undefined), { headers });
+    let member: Awaited<ReturnType<typeof getStoreOrderMemberContext>> = null;
+    let memberLookupFailed = false;
+    if (storeMemberSessionEnabled() && isStoreMemberCompanyAllowlisted(store.companyId)) {
+      try {
+        member = await getStoreOrderMemberContext({ companyId: store.companyId, customerId: store.customerId });
+      } catch {
+        memberLookupFailed = true;
+      }
+      if (member?.status !== "active" || member.companyId !== store.companyId || member.customerId !== store.customerId || !isId(member.storeAccountId) || !["owner", "manager", "staff"].includes(member.role)) member = null;
+    }
+    const pricesVisible = await readMemberCatalogPriceVisible(store.companyId, store.customerId, Boolean(member) || memberLookupFailed);
+    const result = await readStorefrontCatalogPage(store, page, q, false, body.received === true, deliveryDate, productIds as string[] | undefined);
+    return NextResponse.json(pricesVisible ? result : { ...result, lines: result.lines.map(({ priceIncludesTax: _tax, ...line }) => {
+      void _tax;
+      return { ...line, price: null, todayBasePrice: null, lastDispatch: null };
+    }) }, { headers });
   } catch (error) {
     console.error("storefront catalog failed", error);
     return NextResponse.json({ message: "전체 상품을 불러오지 못했습니다." }, { status: 500, headers });
