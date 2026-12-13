@@ -21,6 +21,9 @@ vi.mock("../lib/pricing/document-extension-feature", () => ({ documentExtensionE
 vi.mock("../lib/pricing/document-vat-feature", () => ({ documentVatEnabled: () => false }));
 vi.mock("../lib/pricing/document-footer-format", () => ({ documentFooterFormattingEnabled: () => false }));
 vi.mock("../lib/pricing/document-offline-flyer-feature", () => ({ documentOfflineFlyerEnabled: () => false }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "example.test" }) }));
+vi.mock("../lib/pricing/company-sales-link", () => ({ companySalesLinkUrl: async () => undefined }));
+vi.mock("../lib/store/07-store-owner-provisioning", () => ({ getStorePublicBaseUrl: () => null }));
 import DocumentsPage from "../app/revenue/pricing/documents/page";
 
 const session = (rolePermissions: string[]) => ({
