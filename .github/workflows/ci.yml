@@ -142,6 +142,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      # Read-only dependency on #285's unapproved SQL contract. Never apply to an operating database.
       - name: Checkout pinned lead-share SQL draft for isolated tests
         uses: actions/checkout@v5
         with:
