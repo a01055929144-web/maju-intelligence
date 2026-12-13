@@ -292,9 +292,9 @@ it("returns the 02 delivery DTO from the existing PUT while retaining the result
 
 const viewScope = { companyId: "00000000-0000-4000-8000-000000000001", customerId: "20000000-0000-4000-8000-000000000001" };
 const viewMember = { ...viewScope, status: "active", role: "owner", storeAccountId: "30000000-0000-4000-8000-000000000001", memberId: "40000000-0000-4000-8000-000000000001", authUserId: "50000000-0000-4000-8000-000000000001" };
-async function view(store = { ...viewScope, priceAvailable: false, lines: [], policy: { weekdays: [], holidays: [] } }) {
+async function view(store = { ...viewScope, priceAvailable: false, lines: [], policy: { weekdays: [], holidays: [] } }, resetDb = true) {
   mocks.read.mockResolvedValue(store);
-  mocks.db.mockResolvedValue([]);
+  if (resetDb) mocks.db.mockResolvedValue([]);
   return POST(new NextRequest("https://store.example.test/api/storefront", {
     method: "POST", headers: { origin: "https://store.example.test" },
     body: JSON.stringify({ token: "signed", companyId: "forged", customerId: "forged", role: "owner" }),
@@ -349,6 +349,43 @@ it("returns the delivery address only to a verified active member of the same st
   expect((await (await view(store)).json()).store).not.toHaveProperty("deliveryAddress");
   mocks.orderContext.mockResolvedValue(viewMember);
   expect((await (await view(store)).json()).store.deliveryAddress).toBe("합성 상세 배송지");
+});
+
+it("hides catalog prices only for a verified same-store member behind the company flag", async () => {
+  vi.stubEnv("CATALOG_PRICE_VISIBILITY_ENABLED", "true");
+  vi.stubEnv("FEATURE_CATALOG_PRICE_VISIBILITY_COMPANY_IDS", viewScope.companyId);
+  mocks.orderContext.mockResolvedValue(viewMember);
+  mocks.db.mockImplementation(async (path: string) => path === "rpc/catalog_price_visible_v1" ? false : []);
+  const store = { ...viewScope, priceAvailable: true, canOrder: true, lines: [{
+    productId: "60000000-0000-4000-8000-000000000001", promotionId: null, key: "product:", name: "합성 품목", category: "농산", brand: "", spec: "1kg", unit: "봉", badge: "", taxType: "exempt",
+    unitPrice: 1200, previousUnitPrice: 1000, priceEffectiveDate: "2026-12-01", priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: 1100, recentDispatchDate: "2026-12-01",
+  }], policy: { weekdays: [], holidays: [] } };
+  const result = await (await view(store, false)).json();
+  expect(result.catalogPriceVisible).toBe(false);
+  expect(result.store.canOrder).toBe(false);
+  expect(result.store.lines[0]).toMatchObject({ unitPrice: null, recentDispatchPrice: null });
+  expect(result.store.lines[0]).not.toHaveProperty("previousUnitPrice");
+  expect(result.store.lines[0]).not.toHaveProperty("priceEffectiveDate");
+  expect(mocks.db).toHaveBeenCalledWith("rpc/catalog_price_visible_v1", expect.objectContaining({ method: "POST" }));
+  expect(JSON.parse(mocks.db.mock.calls.find(([path]) => path === "rpc/catalog_price_visible_v1")![1].body)).toEqual({ p_company: viewScope.companyId, p_customer: viewScope.customerId });
+});
+
+it("keeps the existing price response and skips the visibility RPC for guests or an OFF company", async () => {
+  vi.stubEnv("CATALOG_PRICE_VISIBILITY_ENABLED", "true");
+  vi.stubEnv("FEATURE_CATALOG_PRICE_VISIBILITY_COMPANY_IDS", "other-company");
+  const store = { ...viewScope, priceAvailable: true, canOrder: true, lines: [{
+    productId: "60000000-0000-4000-8000-000000000001", promotionId: null, key: "product:", name: "합성 품목", category: "농산", brand: "", spec: "1kg", unit: "봉", badge: "", taxType: "exempt",
+    unitPrice: 1200, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null,
+  }], policy: { weekdays: [], holidays: [] } };
+  mocks.orderContext.mockResolvedValue(viewMember);
+  let result = await (await view(store)).json();
+  expect(result.catalogPriceVisible).toBeUndefined();
+  expect(result.store.lines[0].unitPrice).toBe(1200);
+  mocks.orderContext.mockResolvedValue(null);
+  vi.stubEnv("FEATURE_CATALOG_PRICE_VISIBILITY_COMPANY_IDS", viewScope.companyId);
+  result = await (await view(store)).json();
+  expect(result.store.lines[0].unitPrice).toBe(1200);
+  expect(mocks.db.mock.calls.some(([path]) => path === "rpc/catalog_price_visible_v1")).toBe(false);
 });
 
 async function historyRead() {

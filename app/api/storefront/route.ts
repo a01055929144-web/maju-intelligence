@@ -29,6 +29,7 @@ import { orderQuantityStepperEnabled } from "@/lib/order-quantity-stepper-featur
 import { readStoreRouteProgress } from "@/application/delivery/store-route-progress-read";
 import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { storeFixedOrderBoardEnabled } from "@/lib/store/07-store-fixed-board-feature";
+import { catalogPriceVisibilityEnabled } from "@/lib/pricing/catalog-price-visibility-feature";
 
 export const dynamic = "force-dynamic";
 
@@ -230,14 +231,35 @@ export async function POST(request: NextRequest) {
         }),
       }).catch(() => null);
     }
-    const promotionAvailability = store.priceAvailable && store.canOrder
+    let catalogPriceVisible = true;
+    if (orderMember && catalogPriceVisibilityEnabled(store.companyId)) {
+      try {
+        catalogPriceVisible = await supabaseRequest<boolean>("rpc/catalog_price_visible_v1", {
+          method: "POST",
+          body: JSON.stringify({ p_company: store.companyId, p_customer: store.customerId }),
+        });
+      } catch {
+        catalogPriceVisible = false;
+      }
+    }
+    const publicStore = toPublicStorefront(store);
+    const visibleStore = catalogPriceVisible ? publicStore : {
+      ...publicStore,
+      canOrder: false,
+      lines: publicStore.lines.map(({ salesPriceDirection: _direction, previousUnitPrice: _previous, priceEffectiveDate: _effectiveDate, ...line }) => {
+        void _direction; void _previous; void _effectiveDate;
+        return { ...line, unitPrice: null, recentDispatchPrice: null };
+      }),
+    };
+    const promotionAvailability = catalogPriceVisible && store.priceAvailable && store.canOrder
       ? await readStorePromotionAvailability(store.companyId, store.lines.flatMap(line => line.promotionId ? [line.promotionId] : [])) : undefined;
     return NextResponse.json(
       {
         store: {
-          ...toPublicStorefront(store),
+          ...visibleStore,
           ...(orderMember ? { deliveryAddress: store.deliveryAddress } : {}),
         },
+        ...(!catalogPriceVisible ? { catalogPriceVisible: false } : {}),
         ...(detailEnabled && orderMember && store.priceAvailable ? { orderDetailsEnabled: true } : {}),
         ...(promotionAvailability ? { promotionAvailability } : {}),
         ...(storeOrderCutoffGuidanceEnabled(store.companyId) ? { orderCutoffGuidance: { serverNow: new Date().toISOString() } } : {}),
