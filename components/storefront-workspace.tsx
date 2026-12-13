@@ -80,7 +80,7 @@ type Order = { id: string; deliveryDate: string | null; status: string; knownTot
     specification?: string; sales_unit?: string; tax_type?: string;
     unit_price: number | null; total_amount: number | null }[] };
 type Preference = { productId: string; isFavorite: boolean;
-  isHidden: boolean; willNotOrder: boolean; sortOrder?: number | null };
+  isHidden: boolean; willNotOrder: boolean; sortOrder?: number | null; defaultQuantity?: number | null };
 type SharedCartLine = { productId: string; promotionId: string | null; quantity: number;
   updatedAt: string | null; updatedByName: string | null };
 type Response = { store: Store; orders: Order[]; preferences: Preference[]; oneOrderPerDay?: boolean;
@@ -452,6 +452,13 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     .filter((item) => item.sortOrder !== null && item.sortOrder !== undefined)
     .sort((a, b) => a.sortOrder! - b.sortOrder!)
     .map((item) => item.productId) : [];
+  const fixedBoardItems = fixedBoardIds.flatMap(productId => {
+    const line = fixedBoardProducts.find(item => item.productId === productId);
+    const preference = preferences.get(productId);
+    return line ? [{ line, defaultQuantity: preference?.defaultQuantity ?? null, hidden: preference?.isHidden === true }] : [];
+  });
+  const visibleFixedBoardItems = fixedBoardItems.filter(item => !item.hidden);
+  const fixedDefaults = visibleFixedBoardItems.filter((item): item is typeof item & { defaultQuantity: number } => item.defaultQuantity !== null);
   const serverFixedBoardKey = serverFixedBoardIds.join(",");
   useEffect(() => {
     setFixedBoardIds(serverFixedBoardIds);
@@ -558,6 +565,12 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     }
     retryKey.current = null;
     setCart(old => ({ ...old, [line.key]: Math.max(0, Math.min(maxQuantity(line), value ?? 0)) }));
+  }
+  function addFixedDefaults() {
+    for (const item of fixedDefaults) setQuantity(item.line, item.defaultQuantity);
+    setCategory("전체");
+    setProductView("all");
+    setTab("order");
   }
   async function changePreference(productId: string, key: "isFavorite" | "isHidden") {
     const current = preferences.get(productId) ?? {
@@ -851,6 +864,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </div>
     </BottomSheet>}
     {tab === "home" && <section className="space-y-4 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6">
+      {visibleFixedBoardItems.length > 0 && <section aria-label="고정 품목" className="space-y-3 rounded border border-teal-200 bg-teal-50 p-3">
+        <div><h2 className="font-semibold">고정 품목</h2><p className="text-sm text-slate-600">이 매장에 지정된 품목입니다. 기본 수량은 담기 전까지 장바구니에 반영되지 않습니다.</p></div>
+        <ol className="space-y-1 text-sm">{visibleFixedBoardItems.slice(0, 5).map(({ line, defaultQuantity }) => <li className="flex justify-between gap-3" key={line.productId}>
+          <span className="min-w-0 break-words">{line.name} · {[line.spec, line.unit].filter(Boolean).join(" · ")}</span>
+          <span className="shrink-0 text-slate-600">{defaultQuantity === null ? "수량 직접 입력" : `기본 ${defaultQuantity}${line.unit}`}</span>
+        </li>)}</ol>
+        {visibleFixedBoardItems.length > 5 && <p className="text-xs text-slate-600">외 {visibleFixedBoardItems.length - 5}품목</p>}
+        {fixedDefaults.length > 0 ? <Button disabled={busy || !pricesReady || !store.canOrder} onClick={addFixedDefaults} type="button">기본 수량 담기</Button>
+          : <Button onClick={() => { setCategory("전체"); setProductView("all"); setTab("order"); }} type="button">고정 품목 주문하기</Button>}
+      </section>}
       {data?.mobileOrderPages && <section aria-label="오늘 배송" className="rounded border p-3">
         <h2 className="font-semibold">오늘 배송</h2>
         <p className="text-sm">{todayDelivery ? [todayDelivery.routeProgress?.vehicleName,
@@ -947,13 +970,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         </div>) : <EmptyState message="최근 주문이 없습니다." description="첫 주문을 보내면 여기서 다시 담을 수 있습니다." action={<Button variant="outline" onClick={() => setProductView("all")}>전체 품목 보기</Button>} />}
       </section> : <>
       {data?.fixedOrderBoardEnabled && !catalogMode && <section aria-label="고정 발주판" className="space-y-3 rounded-lg border bg-slate-50 p-3">
-        <div><h2 className="font-semibold">고정 발주판</h2><p className="text-sm text-slate-600">이 매장에서 자주 쓰는 품목 순서를 저장합니다.</p></div>
+        <div><h2 className="font-semibold">고정 발주판</h2><p className="text-sm text-slate-600">이 매장에서 자주 쓰는 품목 순서를 저장합니다. 저장된 기본 수량은 직접 담을 때만 장바구니에 반영됩니다.</p></div>
+        {fixedDefaults.length > 0 && <Button disabled={busy || !pricesReady || !store.canOrder} onClick={addFixedDefaults} type="button">기본 수량 담기</Button>}
         <div className="flex flex-col gap-2 sm:flex-row"><select aria-label="발주판에 추가할 품목" className="min-h-11 min-w-0 flex-1 rounded border bg-white px-3" disabled={fixedBoardSaving} value={fixedBoardCandidate}
           onChange={(event) => setFixedBoardCandidate(event.target.value)}><option value="">품목 선택</option>{fixedBoardProducts.filter(line => !fixedBoardIds.includes(line.productId)).map(line => <option key={line.productId} value={line.productId}>{line.name} · {[line.spec, line.unit].filter(Boolean).join(" · ")}</option>)}</select>
           <Button disabled={fixedBoardSaving || !fixedBoardCandidate} onClick={() => void saveFixedBoard([...fixedBoardIds, fixedBoardCandidate])} type="button">발주판에 추가</Button></div>
-        <StoreFixedBoardOrderList disabled={fixedBoardSaving} items={fixedBoardIds.flatMap(productId => {
-          const line = fixedBoardProducts.find(item => item.productId === productId);
-          return line ? [{ productId, name: line.name, detail: [line.spec, line.unit].filter(Boolean).join(" · ") }] : [];
+        <StoreFixedBoardOrderList disabled={fixedBoardSaving} items={fixedBoardItems.map(({ line, defaultQuantity }) => {
+          const detail = [line.spec, line.unit, defaultQuantity === null ? null : `기본 ${defaultQuantity}${line.unit}`].filter(Boolean).join(" · ");
+          return { productId: line.productId, name: line.name, detail };
         })} onOrderChange={(productIds) => void saveFixedBoard(productIds)} onRemove={(productId) => void saveFixedBoard(fixedBoardIds.filter(id => id !== productId))} />
       </section>}
       <StoreCategoryFilter categories={categoryPaths} onSelect={setCategory} selected={category} />
