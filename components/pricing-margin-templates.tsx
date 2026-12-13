@@ -15,7 +15,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { CommonDataTable } from "@/components/common-data-table";
 
 // CC-19b: 카탈로그(가격 묶음) 선택·만들기·비교. 스위치(MARGIN_TEMPLATES)를 켠 회사에만 보인다.
-type Template = { id: string; name: string; storeCount?: number; margin: number; rounding: number; categories: { category: string; margin: number }[] };
+type Template = { id: string; name: string; storeCount?: number; margin: number; rounding: number; hidePrices?: boolean; categories: { category: string; margin: number }[] };
 const field = "h-10 rounded-md border border-slate-300 bg-white px-2 text-sm";
 type CatalogRow = { id: string; name: string; margin: number; storeCount: number };
 const asTemplate = (t: Template): MarginTemplate => ({ margin: t.margin, rounding: t.rounding, categories: t.categories, items: [] });
@@ -34,14 +34,15 @@ export function PricingMarginTemplates({ companyId, state }: { companyId: string
   const [byStores, setByStores] = useState(false); // 정렬: 매장 많은 순
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [priceVisibilityEnabled, setPriceVisibilityEnabled] = useState(false);
 
   const call = useCallback(async (payload?: Record<string, unknown>) => {
     const response = await fetch(payload ? "/api/margin-templates" : `/api/margin-templates?${new URLSearchParams({ companyId })}`, payload ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ companyId, ...payload }) } : { cache: "no-store" });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.message || "처리하지 못했습니다.");
-    return body as { id?: string; defaultStoreCount: number; templates: Template[] };
+    return body as { id?: string; defaultStoreCount: number; priceVisibilityEnabled: boolean; templates: Template[] };
   }, [companyId]);
-  const applyList = useCallback((result: { defaultStoreCount: number; templates: Template[] }) => { setTemplates(result.templates); setDefaultStoreCount(result.defaultStoreCount ?? 0); }, []);
+  const applyList = useCallback((result: { defaultStoreCount: number; priceVisibilityEnabled: boolean; templates: Template[] }) => { setTemplates(result.templates); setDefaultStoreCount(result.defaultStoreCount ?? 0); setPriceVisibilityEnabled(result.priceVisibilityEnabled === true); }, []);
   useEffect(() => { void call().then(applyList).catch((e) => setError(e instanceof Error ? e.message : "불러오지 못했습니다.")); }, [applyList, call]);
 
   const current = templates.find((t) => t.id === selected) ?? null;
@@ -62,7 +63,7 @@ export function PricingMarginTemplates({ companyId, state }: { companyId: string
     if (!draft) return;
     setBusy(true); setError(""); setMessage("");
     try {
-      const result = await call({ action: "save", ...(draft.id ? { id: draft.id } : {}), name: draft.name, margin: draft.margin, rounding: draft.rounding, categories: draft.categories });
+      const result = await call({ action: "save", ...(draft.id ? { id: draft.id } : {}), name: draft.name, margin: draft.margin, rounding: draft.rounding, ...(priceVisibilityEnabled ? { hidePrices: draft.hidePrices === true } : {}), categories: draft.categories });
       applyList(result); setSelected(result.id || ""); setMessage("카탈로그를 저장했습니다.");
     } catch (e) { setError(e instanceof Error ? e.message : "저장하지 못했습니다."); }
     finally { setBusy(false); }
@@ -119,7 +120,7 @@ export function PricingMarginTemplates({ companyId, state }: { companyId: string
       </CardButton>
       {shown.map((t) => <div className={`rounded-lg border p-3 ${selected === t.id ? "border-teal-700 bg-teal-50 ring-1 ring-teal-700" : "border-slate-200"}`} key={t.id}>
         <button aria-pressed={selected === t.id} className="w-full text-left" onClick={() => setSelected(t.id)} type="button">
-          <b className="block truncate text-sm">{t.name}</b>
+          <span className="flex items-center gap-1.5"><b className="block min-w-0 flex-1 truncate text-sm">{t.name}</b>{priceVisibilityEnabled && t.hidePrices ? <StatusBadge tone="neutral">단가 숨김</StatusBadge> : null}</span>
           <span className="mt-1 flex flex-wrap gap-1 text-xs font-bold text-slate-700"><span className="rounded bg-slate-100 px-1.5 py-0.5">기본 {t.margin}%</span>{t.categories.slice(0, 3).map((c) => <span className="rounded bg-slate-100 px-1.5 py-0.5" key={c.category}>{c.category.split(">").pop()?.trim()} {c.margin}%</span>)}{t.categories.length > 3 ? <span className="px-1 py-0.5 text-slate-500">+{t.categories.length - 3}</span> : null}</span>
           <span className="mt-1 block text-xs text-slate-500">품목 {state.items.length.toLocaleString("ko-KR")}개 · 매장 {(t.storeCount ?? 0).toLocaleString("ko-KR")}곳 · 기본 대비 {avgLabel(t.id)}</span>
         </button>
@@ -141,6 +142,10 @@ export function PricingMarginTemplates({ companyId, state }: { companyId: string
         <label className="text-sm font-bold">끝자리 올림<select className={`${field} mt-1 w-full`} onChange={(e) => setDraft({ ...draft, rounding: Number(e.target.value) })} value={draft.rounding}>{PRICE_ROUNDING_UNITS.map((v) => <option key={v} value={v}>{v}원 단위 올림</option>)}</select></label>
         {roundingSample !== null && <p className="text-sm">예시: 매입가 1,833원 → {roundingSample.toLocaleString("ko-KR")}원</p>}
       </div>
+      {priceVisibilityEnabled ? <label className="flex min-h-11 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-bold">
+        <input checked={draft.hidePrices === true} className="h-5 w-5" onChange={(event) => setDraft({ ...draft, hidePrices: event.target.checked })} type="checkbox" />
+        <span>이 카탈로그 매장에 단가 숨김<span className="mt-0.5 block text-xs font-normal text-slate-600">품목은 보이되 단가와 주문 금액은 표시하지 않습니다. 기존 발행 문서는 바뀌지 않습니다.</span></span>
+      </label> : null}
       <div className="space-y-1" aria-label="분류별 마진">
         <p className="flex items-center gap-1 text-sm font-bold">대분류 마진 <InfoTooltip size="sm" text="가격은 이 순서로 정해집니다: 행사 → 매장 개별·견적 수락 가격 → 고정 가격·품목 마진 → 카탈로그 대분류 → 분류 → 기본 마진. 비워 두면 기본 마진을 따라갑니다." /></p>
         <div aria-label="대분류 마진" className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">{majors.map((major) => { const entry = draft.categories.find((c) => c.category === major); return <label className="flex items-center gap-2 rounded border border-slate-200 px-2 py-1 text-sm" key={major}><span className="min-w-0 flex-1 truncate font-semibold">{major}</span>

@@ -211,9 +211,10 @@ export async function POST(request: NextRequest) {
             is_hidden: boolean;
             will_not_order: boolean;
             sort_order?: number | null;
+            default_quantity?: number | null;
           }[]
         >(
-          `store_product_preferences?company_id=eq.${encodeURIComponent(store.companyId)}&customer_id=eq.${store.customerId}&product_id=in.(${productIds.join(",")})&select=product_id,is_favorite,is_hidden,will_not_order${fixedOrderBoardEnabled ? ",sort_order" : ""}&limit=100`,
+          `store_product_preferences?company_id=eq.${encodeURIComponent(store.companyId)}&customer_id=eq.${store.customerId}&product_id=in.(${productIds.join(",")})&select=product_id,is_favorite,is_hidden,will_not_order${fixedOrderBoardEnabled ? ",sort_order,default_quantity&order=sort_order.asc.nullslast" : ""}&limit=100`,
         )
       : [];
     const verified = verifyStoreLinkToken(token);
@@ -261,6 +262,9 @@ export async function POST(request: NextRequest) {
           isHidden: item.is_hidden,
           willNotOrder: item.will_not_order,
           ...(fixedOrderBoardEnabled ? { sortOrder: item.sort_order ?? null } : {}),
+          ...(fixedOrderBoardEnabled && item.sort_order !== null && item.sort_order !== undefined && item.default_quantity !== null && item.default_quantity !== undefined
+            ? { defaultQuantity: item.default_quantity }
+            : {}),
         })),
         historyPage,
         historyHasMore: orders.length > 10,

@@ -104,6 +104,51 @@ test("fixed board keeps two branch orders separate and restores a failed save", 
   await page.screenshot({ path: info.outputPath("fixed-board-branch-a-retained-1440.png"), fullPage: true });
 });
 
+test("fixed board product reaches synthetic order completion within three minutes at 390px", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2099-01-04T09:00:00+09:00"));
+  const token = "synthetic-fixed-board-checkout";
+  const productId = "synthetic-fixed-onion";
+  let submitted = 0;
+  const started = performance.now();
+  await page.route("**/api/storefront", route => {
+    if (route.request().method() === "PUT") {
+      const input = route.request().postDataJSON();
+      expect(input.token).toBe(token);
+      expect(input.lines).toEqual([{ productId, promotionId: null, quantity: 1 }]);
+      submitted++;
+      return route.fulfill({ json: { result: { id: "SYNTHETIC-FIXED-ORDER" } } });
+    }
+    expect(route.request().method()).toBe("POST");
+    return route.fulfill({ json: {
+      mobileOrderPages: true, mobileShellV2: true, fixedOrderBoardEnabled: true, quantityStepperEnabled: true,
+      store: { source: "document", title: "합성 고정 발주판", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 배송지",
+        version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true,
+        nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05", notice: "", marketPriceNotice: "",
+        deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] },
+        policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
+        lines: [{ key: `${productId}:`, productId, promotionId: null, name: "합성 양파", category: "농산", brand: "", spec: "1kg", unit: "봉", badge: "",
+          taxType: "exempt", unitPrice: 1000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
+      preferences: [{ productId, sortOrder: 0, isFavorite: false, isHidden: false }],
+      orders: [], historyPage: 1, historyHasMore: false,
+    } });
+  });
+  await page.goto(`/store?view=order#${token}`);
+  await expect(page.getByRole("region", { name: "고정 발주판 품목 순서" })).toContainText("합성 양파");
+  await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
+  await expect(page.getByTestId("order-dock-summary")).toContainText("1품목 · 합계 1,000원");
+  await page.getByRole("button", { name: "장바구니", exact: true }).click();
+  const cart = page.getByRole("dialog", { name: "장바구니" });
+  await expect(cart).toContainText("합성 양파");
+  await cart.getByRole("button", { name: "주문 확인으로" }).click();
+  await page.getByRole("region", { name: "주문 확인" }).getByRole("button", { name: "주문 접수" }).click();
+  await expect(page.getByRole("region", { name: "접수 완료" })).toContainText("SYNTHETIC-FIXED-ORDER");
+  expect(submitted).toBe(1);
+  const elapsedMs = Math.round(performance.now() - started);
+  expect(elapsedMs).toBeLessThan(180_000);
+  await info.attach("fixed-board-checkout-synthetic.json", { body: JSON.stringify({ width: 390, elapsedMs, submitted, scope: "mocked-storefront-api" }), contentType: "application/json" });
+});
+
 for (const width of [390, 1440]) test(`direct decimal quantity keeps the grid and cart total at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   const name = "합성 소수 수량 양파";

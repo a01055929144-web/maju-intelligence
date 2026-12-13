@@ -48,7 +48,14 @@ for (const width of [1440, 1920, 390]) test(`store shell navigation keeps token 
   } else {
     await expect(bottomTab).toBeHidden();
     await expect(sidebar).toBeVisible();
+    const workspace = page.locator("main").first();
+    expect((await workspace.boundingBox())!.width).toBeLessThanOrEqual(1153);
+    await expect(workspace.getByRole("heading", { level: 1, name: "합성 공개 단가표" })).toBeVisible();
+    await expect(workspace.getByRole("heading", { level: 2, name: "합성 매장" })).toBeVisible();
+    await expect(workspace.getByTestId("store-screen-name")).toHaveText("홈");
     await sidebar.click();
+    await expect(workspace.getByTestId("store-screen-name")).toHaveText("주문");
+    await expect(workspace.getByText("합성 공개 단가표", { exact: true }).last()).toBeVisible();
   }
   // 사이드바와 하단 탭 모두 ?view=를 기록하되 기존 쿼리와 #토큰은 남긴다(토큰이 사라지면 매장 인증이 풀린다).
   await expect(page).toHaveURL(/\/store\?(?=.*keep=1)(?=.*view=order).*#synthetic-shell-token$/);
