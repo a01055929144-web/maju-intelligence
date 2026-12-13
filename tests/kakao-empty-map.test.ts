@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMapLayerRunTracker, scheduleMapViewportRefresh } from "../components/kakao-address-map";
+import { planMarkers, type MapViewBox } from "../domains/route/markers";
 import { shouldShowMarkerGeocodingFailure } from "../lib/map-empty-state";
 
 describe("Kakao map empty-state classification", () => {
@@ -107,5 +108,41 @@ describe("Kakao map layer readiness", () => {
     expect(events).toEqual(["first:relayout", "first:fit", "second:relayout", "second:fit"]);
     frames.get(6)?.();
     expect(events).toEqual(["first:relayout", "first:fit", "second:relayout", "second:fit", "second:clusters", "second:ready"]);
+  });
+
+  it("restores marker overlays when delayed bounds arrive before the fallback frame or a later idle", () => {
+    const points = Array.from({ length: 300 }, (_, index) => ({ id: `lead-${index}`, lat: 37.5 + (index % 50) * 0.0001, lng: 127 + Math.floor(index / 50) * 0.0001 }));
+    const emptyView: MapViewBox = { east: 129.2, north: 35.3, south: 35.1, west: 129 };
+    const markerView: MapViewBox = { east: 127.2, north: 37.7, south: 37.4, west: 126.8 };
+    const frames: Array<() => void> = [];
+    let view = emptyView;
+    let visibleMarkers = 0;
+    let visibleClusters = 0;
+    const render = () => {
+      const plan = planMarkers(points, 7, view);
+      visibleMarkers = plan.single.size;
+      visibleClusters = plan.clusters.length;
+    };
+    const clock = {
+      cancelAnimationFrame: (id: number) => { frames[id] = () => undefined; },
+      clearTimeout: () => undefined,
+      requestAnimationFrame: (callback: () => void) => { frames.push(callback); return frames.length - 1; },
+      setTimeout: (callback: () => void) => { callback(); return 1; }
+    };
+
+    scheduleMapViewportRefresh({ applyLeadClusters: render, fitViewport: () => undefined, isCancelled: () => false, markReady: () => undefined, relayout: () => undefined }, clock);
+    frames[0]();
+    view = markerView;
+    frames[1]();
+    expect(visibleMarkers + visibleClusters).toBeGreaterThan(0);
+
+    view = emptyView;
+    scheduleMapViewportRefresh({ applyLeadClusters: render, fitViewport: () => undefined, isCancelled: () => false, markReady: () => undefined, relayout: () => undefined }, clock);
+    frames[2]();
+    frames[3]();
+    expect({ visibleMarkers, visibleClusters }).toEqual({ visibleMarkers: 0, visibleClusters: 0 });
+    view = markerView;
+    render(); // Kakao idle listener uses the same cluster renderer after delayed setBounds.
+    expect(visibleMarkers + visibleClusters).toBeGreaterThan(0);
   });
 });
