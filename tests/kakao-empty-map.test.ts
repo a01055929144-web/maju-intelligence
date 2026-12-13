@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { createMapLayerRunTracker } from "../components/kakao-address-map";
 import { shouldShowMarkerGeocodingFailure } from "../lib/map-empty-state";
 
 describe("Kakao map empty-state classification", () => {
@@ -29,13 +29,48 @@ describe("Kakao map empty-state classification", () => {
 });
 
 describe("Kakao map layer readiness", () => {
-  it("keeps the loading cover until the current marker placement run finishes", () => {
-    const source = readFileSync("components/kakao-address-map.tsx", "utf8");
-    const effect = source.slice(source.indexOf("const layerRun = ++layerRunRef.current"), source.indexOf("void placeLayers(map, kakao)"));
+  it("ignores a cancelled placement, recovers on the current marker, and clears after failure", async () => {
+    const tracker = createMapLayerRunTracker();
+    let pending = true;
+    let visibleMarkers = 0;
+    const deferred = () => {
+      let resolve!: () => void;
+      let reject!: () => void;
+      const promise = new Promise<void>((onResolve, onReject) => { resolve = onResolve; reject = onReject; });
+      return { promise, reject, resolve };
+    };
+    const place = async (work: Promise<void>, cancelled: () => boolean) => {
+      const run = tracker.begin();
+      pending = true;
+      try {
+        await work;
+        if (!cancelled()) visibleMarkers += 1;
+      } catch {
+        // The component switches to its fallback in this branch.
+      } finally {
+        if (tracker.canFinish(run, cancelled())) pending = false;
+      }
+    };
 
-    expect(effect.indexOf("setLayersPending(true)")).toBeLessThan(effect.indexOf("await mapWithConcurrency"));
-    expect(effect).toContain("layerRunRef.current === layerRun");
-    expect(effect).toContain("setLayersPending(false)");
-    expect(source).toContain('status === "loading" || layersPending');
+    const first = deferred();
+    let firstCancelled = false;
+    const firstPlacement = place(first.promise, () => firstCancelled);
+    firstCancelled = true;
+    const second = deferred();
+    const secondPlacement = place(second.promise, () => false);
+
+    first.resolve();
+    await firstPlacement;
+    expect({ pending, visibleMarkers }).toEqual({ pending: true, visibleMarkers: 0 });
+
+    second.resolve();
+    await secondPlacement;
+    expect({ pending, visibleMarkers }).toEqual({ pending: false, visibleMarkers: 1 });
+
+    const failed = deferred();
+    const failedPlacement = place(failed.promise, () => false);
+    failed.reject();
+    await failedPlacement;
+    expect(pending).toBe(false);
   });
 });
