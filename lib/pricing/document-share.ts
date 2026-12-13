@@ -6,6 +6,7 @@ import { parseDocument, isId, koreaDay, visibleDocumentLines, withLivePromotions
 import { documentOrderExpiry, publicDocumentLinkExpiry, publicDocumentOutput, brandedDocumentSharePreview, type PrepareDocumentShare, type PreparedDocumentShare, type DocumentShareImage } from "../../domains/pricing/document-share";
 import { supabaseRequest } from "../store";
 import { documentSharingEnabled } from "./document-share-feature";
+import { withCatalogPriceVisibility } from "./catalog-price-visibility-feature";
 import { getStoreSession } from "../auth";
 import { quoteAcceptanceEnabled } from "./acceptance-feature";
 import { publicDocumentOrderEntryEnabled, publicDocumentShoppingEnabled, publicDocumentSignupEnabled, publicDocumentOrderGuidanceEnabled } from "./public-document-order-feature";
@@ -319,7 +320,8 @@ async function resolvePublicDocument(token: string, requester: string) {
     version: version.version,
     content: version.content,
   });
-  const output = publicDocumentOutput(liveVersion, day, directions);
+  const priced = publicDocumentOutput(liveVersion, day, directions);
+  const output = row.lead_id === null ? await withCatalogPriceVisibility(row.company_id, version.content.marginTemplateId, priced) : priced;
   const items = publicDocumentShoppingEnabled(row.company_id) && row.lead_id === null
     ? visibleDocumentLines(liveVersion, day).visible.map((line, index) =>
       isId(line.productId) && output.lines[index].price !== null ? {
