@@ -133,9 +133,10 @@ export async function POST(request: NextRequest) {
         } catch { memberLogin = { enabled: false, message: "매장 로그인 정보를 불러오지 못했습니다. 로그인 상태를 다시 확인하거나 담당자에게 문의해 주세요." }; }
       }
     }
+    const catalogPriceVisible = await readMemberCatalogPriceVisible(store.companyId, store.customerId, Boolean(orderMember) || memberLookupFailed);
     const detailEnabled = storeOrderDetailEnabled(store.companyId);
     if (body.orderDetailId !== undefined) {
-      if (!detailEnabled || !store.priceAvailable) return unavailable();
+      if (!detailEnabled || !store.priceAvailable || !catalogPriceVisible) return unavailable();
       if (!orderMember) return NextResponse.json({ message: "이 매장의 구성원으로 로그인한 뒤 확인해 주세요." }, { status: 403 });
       const { listStorePortalOrders } = await import("@/lib/store/07-store-portal");
       const orderDetail = (await listStorePortalOrders({ companyId: orderMember.companyId,
@@ -233,17 +234,15 @@ export async function POST(request: NextRequest) {
         }),
       }).catch(() => null);
     }
-    const catalogPriceVisible = await readMemberCatalogPriceVisible(store.companyId, store.customerId, Boolean(orderMember) || memberLookupFailed);
     const publicStore = toPublicStorefront(store);
     const visibleStore = catalogPriceVisible ? publicStore : {
       ...publicStore,
-      canOrder: false,
       lines: publicStore.lines.map(({ salesPriceDirection: _direction, previousUnitPrice: _previous, priceEffectiveDate: _effectiveDate, ...line }) => {
         void _direction; void _previous; void _effectiveDate;
         return { ...line, unitPrice: null, recentDispatchPrice: null };
       }),
     };
-    const promotionAvailability = catalogPriceVisible && store.priceAvailable && store.canOrder
+    const promotionAvailability = store.priceAvailable && store.canOrder
       ? await readStorePromotionAvailability(store.companyId, store.lines.flatMap(line => line.promotionId ? [line.promotionId] : [])) : undefined;
     return NextResponse.json(
       {
@@ -287,7 +286,7 @@ export async function POST(request: NextRequest) {
           deliveryDate: order.delivery_date,
           ...(order.delivery_date === null ? { deliveryConfirmation: "pending" } : {}),
           status: order.status,
-          knownTotal: order.known_total,
+          knownTotal: catalogPriceVisible ? order.known_total : null,
           marketPricePending: order.has_market_price,
           submittedAt: order.submitted_at,
           revision: order.revision,
@@ -295,7 +294,10 @@ export async function POST(request: NextRequest) {
           ...(order.id === todayOrder?.id && routeProgress ? { routeProgress } : {}),
           requestMemo: order.request_memo,
           ...(orderMember ? { authorLabel: !order.ordered_by_member_id ? "기존 링크 주문" : order.store_account_id === orderMember.storeAccountId ? authorLabels.get(order.ordered_by_member_id) || "작성자 확인 필요" : "작성자 확인 필요" } : {}),
-          lines: byOrder.get(order.id) ?? [],
+          lines: catalogPriceVisible ? byOrder.get(order.id) ?? [] : (byOrder.get(order.id) ?? []).map(({ unit_price: _unitPrice, supply_amount: _supply, tax_amount: _tax, total_amount: _total, ...line }) => {
+            void _unitPrice; void _supply; void _tax; void _total;
+            return { ...line, unit_price: null, total_amount: null };
+          }),
         })),
       },
       {
@@ -467,9 +469,6 @@ export async function PUT(request: NextRequest) {
       : null;
     if (memberOrdering && !member) return NextResponse.json({ message: "이 매장의 활성 구성원으로 로그인한 뒤 주문해 주세요." },
       { status: 403, headers: { "Cache-Control": "no-store" } });
-    if (!(await readMemberCatalogPriceVisible(store.companyId, store.customerId, Boolean(member))))
-      return NextResponse.json({ message: "이 매장은 상품 단가를 표시하지 않아 온라인 주문을 받을 수 없습니다. 담당자에게 문의해 주세요." },
-        { status: 403, headers: { "Cache-Control": "no-store" } });
     // Re-read the same server-address/company rule immediately before submission.
     // Caller address, territory IDs and snapshots never grant eligibility.
     const eligibility=storeAddressVerificationEnabled(store.companyId)?await getStoreDeliveryEligibility(store.companyId,store.customerId):null;

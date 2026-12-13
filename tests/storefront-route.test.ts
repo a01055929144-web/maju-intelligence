@@ -246,16 +246,15 @@ it("rejects a public token alone and ignores caller-supplied member scope before
   expect(mocks.member).toHaveBeenCalledWith({ companyId: "verified-company", customerId: "verified-customer" });
   expect(mocks.db).not.toHaveBeenCalled();
 });
-it("rejects server-side order placement when the verified member catalog hides prices", async () => {
+it("keeps server-priced order placement available when the verified member catalog hides displayed prices", async () => {
   vi.stubEnv("CATALOG_PRICE_VISIBILITY_ENABLED", "true");
   vi.stubEnv("FEATURE_CATALOG_PRICE_VISIBILITY_COMPANY_IDS", "verified-company");
   mocks.read.mockResolvedValue({ companyId: "verified-company", customerId: "verified-customer" });
   mocks.member.mockResolvedValue({ storeAccountId: "verified-store", memberId: "verified-member", authUserId: "verified-user" });
-  mocks.db.mockImplementation(async (path: string) => path === "rpc/catalog_price_visible_v1" ? false : []);
+  mocks.db.mockImplementation(async (path: string) => path === "rpc/catalog_price_visible_v1" ? false : path.startsWith("rpc/place_store_") ? { id: "saved" } : []);
   const response = await PUT(request());
-  expect(response.status).toBe(403);
-  expect((await response.json()).message).toContain("온라인 주문을 받을 수 없습니다");
-  expect(mocks.db.mock.calls.some(([path]) => String(path).startsWith("rpc/place_store_"))).toBe(false);
+  expect(response.status).toBe(200);
+  expect(mocks.db.mock.calls.some(([path]) => String(path).startsWith("rpc/place_store_"))).toBe(true);
 });
 it("reports a membership revocation that races with the order transaction", async () => {
   mocks.read.mockResolvedValue({ companyId: "verified-company", customerId: "verified-customer" });
@@ -366,17 +365,22 @@ it("hides catalog prices only for a verified same-store member behind the compan
   vi.stubEnv("CATALOG_PRICE_VISIBILITY_ENABLED", "true");
   vi.stubEnv("FEATURE_CATALOG_PRICE_VISIBILITY_COMPANY_IDS", viewScope.companyId);
   mocks.orderContext.mockResolvedValue(viewMember);
-  mocks.db.mockImplementation(async (path: string) => path === "rpc/catalog_price_visible_v1" ? false : []);
+  mocks.db.mockImplementation(async (path: string) => path === "rpc/catalog_price_visible_v1" ? false
+    : path.startsWith("store_orders?") ? [{ id: "order", delivery_date: "2099-01-01", status: "submitted", known_total: 1200, has_market_price: false, submitted_at: "2026-12-01T00:00:00Z", revision: 1, request_memo: "" }]
+    : path.startsWith("store_order_lines?") ? [{ order_id: "order", product_id: "60000000-0000-4000-8000-000000000001", promotion_id: null, product_name: "합성 품목", specification: "1kg", sales_unit: "봉", quantity: 1, unit_price: 1200, tax_type: "exempt", supply_amount: 1200, tax_amount: 0, total_amount: 1200 }]
+    : []);
   const store = { ...viewScope, priceAvailable: true, canOrder: true, lines: [{
     productId: "60000000-0000-4000-8000-000000000001", promotionId: null, key: "product:", name: "합성 품목", category: "농산", brand: "", spec: "1kg", unit: "봉", badge: "", taxType: "exempt",
     unitPrice: 1200, previousUnitPrice: 1000, priceEffectiveDate: "2026-12-01", priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: 1100, recentDispatchDate: "2026-12-01",
   }], policy: { weekdays: [], holidays: [] } };
   const result = await (await view(store, false)).json();
   expect(result.catalogPriceVisible).toBe(false);
-  expect(result.store.canOrder).toBe(false);
+  expect(result.store.canOrder).toBe(true);
   expect(result.store.lines[0]).toMatchObject({ unitPrice: null, recentDispatchPrice: null });
   expect(result.store.lines[0]).not.toHaveProperty("previousUnitPrice");
   expect(result.store.lines[0]).not.toHaveProperty("priceEffectiveDate");
+  expect(result.orders[0]).toMatchObject({ knownTotal: null, lines: [{ product_name: "합성 품목", quantity: 1, unit_price: null, total_amount: null }] });
+  expect(JSON.stringify(result.orders[0])).not.toMatch(/1200/);
   expect(mocks.db).toHaveBeenCalledWith("rpc/catalog_price_visible_v1", expect.objectContaining({ method: "POST" }));
   expect(JSON.parse(mocks.db.mock.calls.find(([path]) => path === "rpc/catalog_price_visible_v1")![1].body)).toEqual({ p_company: viewScope.companyId, p_customer: viewScope.customerId });
 });

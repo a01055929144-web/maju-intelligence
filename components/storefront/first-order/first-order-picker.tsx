@@ -18,10 +18,10 @@ export type FirstOrderLine = {
 
 const won = (value: number) => value.toLocaleString("ko-KR");
 
-export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title, phone, lines, cart, busy, pricesVisible, subtotal, total, estimate, count, policy, deliveryDate, today, onChange, onConfirm, step = 0 }: {
+export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title, phone, lines, cart, busy, pricesVisible, quantityEnabled = true, subtotal, total, estimate, count, policy, deliveryDate, today, onChange, onConfirm, step = 0 }: {
   companyName: string; title: string; phone?: string | null;
   lines: readonly L[]; cart: Readonly<Record<string, number>>;
-  busy: boolean; pricesVisible: boolean;
+  busy: boolean; pricesVisible: boolean; quantityEnabled?: boolean;
   subtotal: number; total: number; estimate: boolean; count: number;
   policy: DeliveryPolicy; deliveryDate: string; today: string;
   onChange: (line: L, delta: number) => void; onConfirm: () => void; step?: 0 | 1;
@@ -82,7 +82,7 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
           <div className="flex items-center gap-1">
             <Button aria-label={`${line.name} 빼기`} className="w-11 text-xl disabled:opacity-40" size="touch" variant="outline" disabled={busy || quantity <= 0} onClick={() => onChange(line, -1)} type="button">−</Button>
             <span aria-label={`${line.name} 수량`} className="w-[30px] text-center text-base font-extrabold">{quantity}</span>
-            <Button aria-label={`${line.name} 더하기`} className="w-11 text-xl disabled:opacity-40" size="touch" disabled={busy || !pricesVisible} onClick={() => onChange(line, 1)} type="button">+</Button>
+            <Button aria-label={`${line.name} 더하기`} className="w-11 text-xl disabled:opacity-40" size="touch" disabled={busy || !quantityEnabled} onClick={() => onChange(line, 1)} type="button">+</Button>
           </div>
         </li>;
       })}

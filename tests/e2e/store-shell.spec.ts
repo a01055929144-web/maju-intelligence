@@ -11,13 +11,14 @@ for (const width of [1440, 390]) test(`S3-07 hides prices for an authenticated s
   await page.route("**/api/storefront", route => route.fulfill({ json: {
     ...storefront,
     catalogPriceVisible: false,
-    store: { ...storefront.store, canOrder: false, lines: storefront.store.lines.map(line => ({ ...line, unitPrice: null })) },
+    store: { ...storefront.store, canOrder: true, policy: { ...storefront.store.policy, weekdays: [0, 1, 2, 3, 4, 5, 6] }, lines: storefront.store.lines.map(line => ({ ...line, unitPrice: null })) },
   } }));
   await page.goto("/store?view=order#synthetic-hidden-catalog-price");
-  await expect(page.getByText("이 매장은 상품 단가를 표시하지 않습니다. 주문은 담당자에게 문의해 주세요.")).toBeVisible();
+  await expect(page.getByText("이 매장은 상품 단가와 주문 금액을 표시하지 않습니다. 주문 금액은 유통사가 확인합니다.")).toBeVisible();
   await expect(page.getByText("합성 미림", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("1,000원", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "후결제로 주문 신청" })).toBeDisabled();
+  await page.getByLabel("합성 미림 수량", { exact: true }).fill("1");
+  await expect(page.getByRole("button", { name: "후결제로 주문 신청" })).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
 
