@@ -29,7 +29,7 @@ export default async function OrdersPage({ searchParams }: {
     !canView) notFound();
   const preview = Boolean(admin && !customer);
   return <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="주문 관리" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
-    <main className="w-full p-4">
+    <main className="w-full lg:p-4">
       {/* 서버와 같은 권한 계산을 쓴다. 조회 전용 계정과 MAJU 관리자 미리보기는 확인할 수 없다. */}
       <OrderInboxWorkspace canConfirm={canConfirm} companyId={companyId}
         initialOrderId={Array.isArray(params?.orderId) ? "" : params?.orderId}

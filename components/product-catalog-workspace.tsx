@@ -31,7 +31,7 @@ import { defaultConversionReviewRatio } from "@/lib/product-conversion-review";
 import { runLimited } from "@/lib/run-limited";
 import { SearchInput } from "@/components/ui/search-input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Chip } from "@/components/ui/chip";
+import { TabButton } from "@/components/ui/tab-button";
 
 type Workspace = {
   catalogCount: number;
@@ -250,8 +250,9 @@ export function ProductCatalogWorkspace({
     .map((item) => item.id);
   return (
     <div className="min-w-0 max-w-full space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
-        <div className="flex max-w-full gap-1 overflow-x-auto">
+      {/* 2026-12-15 휴대폰 고정값: 화면 안 하위 메뉴는 밑줄 탭(DESIGN_SYSTEM 7절), 칩·동그란 탭 쓰지 않음. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-b border-slate-200">
+        <div className="flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(
             // 2149 지시서: 탭은 전체 상품 · 전체 상품 업로드 · 업로드 이력 3개만. 매입처 상품·표준 품목 연결 탭은 두지 않는다
             // (매입처 가격 파일은 매입가 반영, 품목 맞추기는 업로드 미리보기에서).
@@ -261,18 +262,19 @@ export function ProductCatalogWorkspace({
               ["upload", "전체 상품 업로드"],
             ] as const
           ).map(([id, label]) => (
-            <Chip
-              className="shrink-0" selected={tab === id}
+            <TabButton
               key={id}
               onClick={() => (id === "upload" ? setDrawer(true) : setTab(id))}
-              type="button"
+              role="button"
+              selected={tab === id}
+              variant="underline"
             >
               {label}
-            </Chip>
+            </TabButton>
           ))}
         </div>
         <button
-          className="maju-button-secondary min-h-11"
+          className="maju-button-secondary mb-2 min-h-11"
           onClick={() => setTab("supplier")}
           type="button"
         >

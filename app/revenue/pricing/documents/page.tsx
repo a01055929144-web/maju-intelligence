@@ -57,7 +57,7 @@ export default async function DocumentsPage({
     : await companySalesLinkUrl(companyId, getStorePublicBaseUrl() ?? `${request.get("x-forwarded-proto") || "https"}://${request.get("host")}`);
   return (
     <CustomerAppShell headerNav={<PricingTabs active="documents" previewCompanyId={preview ? companyId : undefined} showCatalog={manager} showStorePrices={false} />} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="견적서·단가표" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
-    <main className="w-full p-4">
+    <main className="w-full lg:p-4">
       <Suspense fallback={null}>
         <PricingDocumentsWorkspace
           key={`${companyId}:${entry.leadContext?.id || ""}:${entry.initialStartKind || ""}`}

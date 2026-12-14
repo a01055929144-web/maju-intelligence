@@ -26,7 +26,7 @@ export default async function CommonCategoriesPage({ searchParams }: { searchPar
     userName={customerSession?.name || "관리자"}
     workspaceRole={customerSession?.workspaceRole}
   >
-    <section className="w-full px-4 py-4">
+    <section className="w-full lg:p-4">
       <CommonCategoryMappingWorkspace companyId={adminPreview ? companyId : ""} />
     </section>
   </CustomerAppShell>;

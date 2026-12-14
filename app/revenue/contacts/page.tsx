@@ -101,7 +101,7 @@ export default async function SalesContactsPage({
       userName={customerSession?.name || "관리자"}
       workspaceRole={customerSession?.workspaceRole}
     >
-      <section className="w-full space-y-4 px-4 py-4">
+      <section className="w-full space-y-4 lg:p-4">
         <SalesWorkspaceNav
           active={due === "action" ? "followup" : "contacts"}
           companyId={companyId}

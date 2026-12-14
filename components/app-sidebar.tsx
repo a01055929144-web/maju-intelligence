@@ -27,6 +27,8 @@ type AppSidebarProps = {
   readonly active?: string;
   readonly brand: string;
   readonly context: string;
+  /** 2026-12-15 휴대폰 고정값: 고객사 휴대폰 머리줄(검은 줄)에 로고 대신 화면 제목. 높이는 그대로(머리 영역 ≤72px). */
+  readonly mobileTitle?: string;
   readonly groups: readonly AppSidebarGroup[];
   readonly homeHref: string;
   readonly mobileCompactHeader?: boolean;
@@ -42,7 +44,7 @@ type AppSidebarProps = {
 const sidebarMemory: { collapsed?: boolean; closedGroups: Record<string, string[]> } = { closedGroups: {} };
 const COLLAPSED_KEY = "maju:sidebar-collapsed:v1";
 
-export function AppSidebar({ active, brand, context, groups, homeHref, mobileCompactHeader = false, mobileHeaderAction, previewCompanyId, renderFooter, storageScope, variant }: AppSidebarProps) {
+export function AppSidebar({ active, brand, context, groups, mobileTitle, homeHref, mobileCompactHeader = false, mobileHeaderAction, previewCompanyId, renderFooter, storageScope, variant }: AppSidebarProps) {
   const groupStorageKey = storageScope ? `maju:sidebar-groups:v1:${variant}:${storageScope}` : "";
   const [collapsed, setCollapsedState] = useState(() => sidebarMemory.collapsed ?? false);
   const [closedGroups, setClosedGroups] = useState<string[]>(() => sidebarMemory.closedGroups[groupStorageKey || variant] || []);
@@ -123,9 +125,15 @@ export function AppSidebar({ active, brand, context, groups, homeHref, mobileCom
             </>
           ) : (
             <div className="flex w-full items-center justify-between gap-2">
-              <Link className="flex min-w-0 items-center gap-3" href={scopedHref(homeHref)}>
-                <MajuLogo caption={context || undefined} onDark tone={admin ? "admin" : "default"} wordmark={brand} />
-              </Link>
+              <div className="flex min-w-0 items-center gap-3">
+                <Link className={`${mobileTitle ? "hidden lg:flex" : "flex"} min-w-0 items-center gap-3`} href={scopedHref(homeHref)}>
+                  <MajuLogo caption={context || undefined} onDark tone={admin ? "admin" : "default"} wordmark={brand} />
+                </Link>
+                {mobileTitle ? <>
+                  <Link aria-label={`${brand} 홈`} className="shrink-0 lg:hidden" href={scopedHref(homeHref)}><MajuLogoMark tone={admin ? "admin" : "default"} /></Link>
+                  <div className="min-w-0 lg:hidden"><h1 className="truncate text-lg font-bold leading-6 text-white">{mobileTitle}</h1>{context ? <p className="truncate text-xs font-medium text-white/60">{context}</p> : null}</div>
+                </> : null}
+              </div>
               <button aria-label="사이드바 접기" className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white lg:inline-flex" onClick={() => setCollapsed(true)} type="button">
                 <PanelLeftClose className="h-4 w-4" />
               </button>

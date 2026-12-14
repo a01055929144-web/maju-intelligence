@@ -94,7 +94,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       .map((event) => ({ id: event.id, customerId: event.customerId, customerName: event.customerName })).slice(0, 3);
     timing.log("/dashboard");
     return (
-      <CustomerAppShell
+      <CustomerAppShell hideMobileTitle
         active="dashboard"
         companyName={customerSession?.companyName || homeCompany.name}
         mode={customerSession ? "customer" : "admin-preview"}
