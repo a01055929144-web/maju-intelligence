@@ -1917,6 +1917,9 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         </div>
       </details> : null}
 
+      {/* 2026-12-14: 영업 동선 만들기는 신규·영업 리드 어느 쪽에서든 바로 보이게(접힌 공급원 상세 안에 두지 않음). */}
+      <SalesRoutePlanner />
+
       {leadQualityMode === "permit" ? <div className="maju-section-card">
         {/* 2026-09-01 피드백: "리드 공급원은 굳이 안보여줘도돼" — 항상 보이던 리드 공급원 카드를
             이 접힌 상세 섹션 안으로 옮겨, 기본 화면에서는 숨기고 필요할 때만 펼쳐 보게 합니다. */}
@@ -1958,7 +1961,6 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             {recommendBusy ? <LoadingState className="!justify-start !border-0 !bg-teal-50 !px-3 !py-2 !text-teal-700" label="거래처 거리와 업종 적합도를 계산해 추천 순위를 갱신하는 중입니다..." /> : null}
             {recommendMessage ? <p className="text-xs font-bold text-teal-700">{recommendMessage}</p> : null}
             <LeadIndustryKakaoPanel onDone={() => void loadLeads()} />
-            <SalesRoutePlanner />
             {govSyncStaleWarning ? <p className="rounded-md bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{govSyncStaleWarning}</p> : null}
             <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
               {leadSourceCards.map((source) => (
