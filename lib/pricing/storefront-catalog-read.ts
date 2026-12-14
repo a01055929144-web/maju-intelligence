@@ -6,7 +6,17 @@ const PAGE = 50;
 type Product = { id: string; canonical_name: string | null; purchase_product_name: string | null; sales_product_name: string | null; category: string | null; brand_name: string | null; sales_spec: string | null; sales_unit: string | null; order_pricing_mode: string | null; purchase_price_date: string | null; tax_type: string | null };
 type Recent = { product_id: string; unit_price: number; document_date: string };
 
-export async function readStorefrontCatalogPage(store: { companyId: string; customerId: string; marketPriceNotice: string }, page: number, q: string, priceSearch = false, receivedOnly = false, deliveryDate?: string, productIds?: string[]) {
+/** 12/15 매장 휴대폰: 분류 하나("농산" 또는 "농산 > 채소류")와 그 아래만. "미분류"는 분류 없는 품목. PostgREST or 값은 큰따옴표로 감싼다. */
+export function catalogCategoryFilter(category: string | undefined) {
+  const path = category?.trim();
+  if (!path || path === "전체") return "";
+  // 검색(q)이 이미 or=를 쓰므로 분류는 and=(or(...))로 따로 건다.
+  if (path === "미분류") return `&and=${encodeURIComponent("(or(category.is.null,category.eq.))")}`;
+  const quoted = (value: string) => `"${value.replace(/["\\]/g, "")}"`;
+  return `&and=${encodeURIComponent(`(or(category.eq.${quoted(path)},category.like.${quoted(`${path} >*`)}))`)}`;
+}
+
+export async function readStorefrontCatalogPage(store: { companyId: string; customerId: string; marketPriceNotice: string }, page: number, q: string, priceSearch = false, receivedOnly = false, deliveryDate?: string, productIds?: string[], category?: string) {
   // U1: 가격·행사·계약단가는 "선택한 배송일" 기준(주문 저장과 같은 날짜). 시세 품목의 오늘 기준가만 오늘 기준.
   const company = store.companyId, customer = store.customerId, today = koreaDay(), priceDay = deliveryDate ?? today;
   // CX-149: 매장 홈 "받은 단가표 품목" 목록 — 받은 단가표에 있는 상품만 조회 단계에서 남긴다(가격은 아래에서 self_order_price_v2로만).
@@ -16,7 +26,13 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
   if (receivedOnly && !received.length) return { lines: [] as CatalogLine[], page, hasMore: false, marketPriceNotice: store.marketPriceNotice };
   const receivedBy = new Map(received.slice(0, 250).map(row => [row.product_id, row]));
   const filter = `company_id=eq.${company}&is_active=is.true${receivedOnly ? `&id=in.(${Array.from(receivedBy.keys()).join(",")})` : ""}${productIds?.length ? `&id=in.(${productIds.join(",")})` : ""}${q ? `&or=(${["canonical_name", "sales_product_name", "purchase_product_name", "category", ...(priceSearch ? ["sales_spec"] : [])].map((column) => `${column}.ilike.*${encodeURIComponent(q)}*`).join(",")})` : ""}`;
-  const products = await supabaseRequest<Product[]>(`product_catalog?select=id,canonical_name,purchase_product_name,sales_product_name,category,brand_name,sales_spec,sales_unit,order_pricing_mode,purchase_price_date,tax_type&${filter}&order=category,canonical_name,id&limit=${PAGE + 1}&offset=${(page - 1) * PAGE}`);
+  // 12/15: 첫 쪽(50개)만 보고 분류를 만들면 이름순 첫 분류(예: 공산품)만 보였다 → 첫 쪽에서 전체 분류 개수를 같이 준다.
+  const categoryRows = page === 1 && !productIds?.length && !priceSearch
+    ? await supabaseRequest<Array<{ category: string | null }>>(`product_catalog?select=category&company_id=eq.${company}&is_active=is.true${receivedOnly ? `&id=in.(${Array.from(receivedBy.keys()).join(",")})` : ""}&limit=5000`).catch(() => null)
+    : null;
+  const categoryCounts = new Map<string, number>();
+  for (const row of categoryRows ?? []) { const key = row.category?.trim() || "미분류"; categoryCounts.set(key, (categoryCounts.get(key) ?? 0) + 1); }
+  const products = await supabaseRequest<Product[]>(`product_catalog?select=id,canonical_name,purchase_product_name,sales_product_name,category,brand_name,sales_spec,sales_unit,order_pricing_mode,purchase_price_date,tax_type&${filter}${catalogCategoryFilter(category)}&order=category,canonical_name,id&limit=${PAGE + 1}&offset=${(page - 1) * PAGE}`);
   const hasMore = products.length > PAGE;
   const shown = products.slice(0, PAGE);
   const ids = shown.map(p => p.id).join(",");
@@ -55,5 +71,5 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
       lastDispatch: last ? { price: last.unit_price, date: last.document_date } : null,
     };
   });
-  return { lines, page, hasMore, marketPriceNotice: store.marketPriceNotice };
+  return { lines, page, hasMore, marketPriceNotice: store.marketPriceNotice, ...(categoryRows ? { categories: Array.from(categoryCounts.entries()) } : {}) };
 }
