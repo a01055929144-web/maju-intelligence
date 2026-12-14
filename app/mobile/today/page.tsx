@@ -164,6 +164,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
           driverName={driverName}
           selectedStopId={selectedStop?.id}
           stops={todayStops.map((stop) => ({ address: stop.navigationAddress, completed: completedCustomerIds.has(stop.id), id: stop.id, name: stop.name, order: stop.order, point: stop.navigationPoint, region: stop.region }))}
+          fieldRecordsEnabled={isFeatureEnabled("FIELD_RECORDS", session.companyId)}
           shellV2={mobileShellV2}
           vehicleLabel={selectedStop?.deliveryVehicle}
         >

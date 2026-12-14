@@ -8,6 +8,7 @@ import { KakaoAddressMap, type KakaoMapMarker } from "@/components/kakao-address
 import { BottomNav, BottomSheet, type SheetHeight } from "@/components/ui/mobile";
 import type { RolePermissionKey } from "@/domains/organization/role-settings";
 import { mobileNavItems } from "@/lib/mobile/nav-items";
+import { MobileStaffBottomNav } from "@/components/mobile-staff-bottom-nav";
 import { Button } from "@/components/ui/button";
 
 type DriverStop = {
@@ -27,6 +28,7 @@ export function MobileDriverRouteWorkspace({
   driverName,
   selectedStopId,
   stops,
+  fieldRecordsEnabled = false,
   shellV2 = false,
   vehicleLabel
 }: {
@@ -36,6 +38,7 @@ export function MobileDriverRouteWorkspace({
   readonly driverName: string;
   readonly selectedStopId?: string;
   readonly stops: readonly DriverStop[];
+  readonly fieldRecordsEnabled?: boolean;
   readonly shellV2?: boolean;
   readonly vehicleLabel?: string;
 }) {
@@ -124,15 +127,12 @@ export function MobileDriverRouteWorkspace({
       </BottomSheet>
 
       <div className="fixed inset-x-0 bottom-0 z-[80] mx-auto max-w-[480px]">
-        <BottomNav
+        {/* 12/15 D-M5: 기사·영업 아래 메뉴 통일(MobileStaffBottomNav). 없는 화면으로 가던 "더보기"(/mobile → 다시 오늘 코스) 없앰. */}
+        {shellV2 ? <BottomNav
           ariaLabel="기사 하단 메뉴"
-          center={shellV2 ? { href: "/mobile/field", icon: <Camera className="h-7 w-7" />, label: "현장 기록" } : undefined}
-          items={shellV2 ? mobileNavItems(canAccessSales, rolePermissions).map(item => ({ ...item, active: item.key === "today", icon: item.key === "today" ? <ClipboardList className="h-5 w-5" /> : item.key === "map" ? <Map className="h-5 w-5" /> : item.key === "leads" ? <Target className="h-5 w-5" /> : <History className="h-5 w-5" /> })) : [
-            { active: true, href: "/mobile/today", icon: <ClipboardList className="h-5 w-5" />, label: "오늘 코스" },
-            { href: "/mobile/today#delivery-history", icon: <History className="h-5 w-5" />, label: "배송 기록" },
-            { href: "/mobile", icon: <Target className="h-5 w-5" />, label: "더보기" }
-          ]}
-        />
+          center={{ href: "/mobile/field", icon: <Camera className="h-7 w-7" />, label: "현장 기록" }}
+          items={mobileNavItems(canAccessSales, rolePermissions).map(item => ({ ...item, active: item.key === "today", icon: item.key === "today" ? <ClipboardList className="h-5 w-5" /> : item.key === "map" ? <Map className="h-5 w-5" /> : item.key === "leads" ? <Target className="h-5 w-5" /> : <History className="h-5 w-5" /> }))}
+        /> : <MobileStaffBottomNav active="today" ariaLabel="기사 하단 메뉴" center={fieldRecordsEnabled ? { href: "/mobile/field", label: "현장 기록" } : undefined} sales={canAccessSales} />}
       </div>
     </section>
   );
