@@ -364,6 +364,8 @@ export async function PATCH(request: NextRequest) {
           is_favorite: body.isFavorite,
           is_hidden: body.isHidden,
           will_not_order: body.willNotOrder,
+          // S4: 주요 품목 = 즐겨찾기(★). ★을 끄면 즐겨찾기 안 순서·기본 수량도 함께 비운다.
+          ...(body.isFavorite ? {} : { sort_order: null, default_quantity: null }),
           updated_at: new Date().toISOString(),
         }),
       },

@@ -32,7 +32,7 @@ vi.mock(
   "@/lib/pricing/storefront-public",
   () => import("../lib/pricing/storefront-public"),
 );
-import { POST, PUT } from "../app/api/storefront/route";
+import { PATCH, POST, PUT } from "../app/api/storefront/route";
 
 it("reads order detail through the existing verified member scope without any write", async () => {
   const companyId = "00000000-0000-4000-8000-000000000001", account = "30000000-0000-4000-8000-000000000001";
@@ -496,4 +496,22 @@ it("preserves legacy document sync on save when CX-62 is off", async () => {
   const response = await PUT(request());
   expect(await response.json()).toEqual({ result: { id, revision: 1 }, orderDocumentStatus: "confirmed" });
   expect(mocks.db.mock.calls.map(([path]) => path)).toEqual(["rpc/place_store_member_order", "rpc/confirm_order_sale_document"]);
+});
+
+it("S4: 매장이 ★을 끄면 즐겨찾기 순서·기본 수량도 비운다, 켤 때는 건드리지 않는다", async () => {
+  const productId = "00000000-0000-4000-8000-000000000101";
+  mocks.read.mockResolvedValue({ companyId: "00000000-0000-4000-8000-000000000001", customerId: "00000000-0000-4000-8000-000000000011", lines: [{ productId }] });
+  mocks.db.mockResolvedValue(undefined);
+  const patch = (isFavorite: boolean) => PATCH(new NextRequest("https://store.example.test/api/storefront", {
+    method: "PATCH", headers: { origin: "https://store.example.test", host: "store.example.test" },
+    body: JSON.stringify({ token: "signed", productId, isFavorite, isHidden: false, willNotOrder: false }),
+  }));
+  mocks.db.mockClear();
+  expect((await patch(false)).status).toBe(200);
+  const off = JSON.parse(String(mocks.db.mock.calls.at(-1)?.[1]?.body));
+  expect(off).toMatchObject({ is_favorite: false, sort_order: null, default_quantity: null });
+  expect((await patch(true)).status).toBe(200);
+  const on = JSON.parse(String(mocks.db.mock.calls.at(-1)?.[1]?.body));
+  expect(on.is_favorite).toBe(true);
+  expect("sort_order" in on || "default_quantity" in on).toBe(false);
 });

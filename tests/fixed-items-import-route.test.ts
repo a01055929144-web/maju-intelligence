@@ -8,6 +8,7 @@ vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.db }));
 vi.mock("@/application/storefront/save-customer-fixed-items", () => ({ saveCustomerFixedItems: mocks.save }));
 
 import { PUT } from "../app/api/customer/fixed-items-import/route";
+import { buildFixedItemRetryRows, canRestartFixedItemReview, partitionCompletedStoreRows } from "../components/fixed-items-import-workspace";
 
 const request = (rows = [{ sourceRowNumber: 2, companyName: "합성유통", customerName: "합성매장", productCode: "P-001", defaultQuantity: "2" }], completedCustomerIds: string[] = []) => new NextRequest("https://example.test/api/customer/fixed-items-import", {
   method: "PUT",
@@ -58,6 +59,67 @@ describe("fixed item import route", () => {
     expect(retried.status).toBe(200);
     expect(mocks.save).toHaveBeenCalledTimes(1);
     expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ customerId: "store-2" }));
+  });
+
+  it("keeps a completed store locked while an operator edits and retries the failed store", async () => {
+    const rows = [
+      { sourceRowNumber: 2, companyName: "합성유통", customerName: "합성매장", productCode: "P-001", defaultQuantity: "2" },
+      { sourceRowNumber: 3, companyName: "합성유통", customerName: "둘째매장", productCode: "P-001", defaultQuantity: "3" },
+    ];
+    mocks.db.mockImplementation((path: string) => path.startsWith("normalized_customers?")
+      ? [{ id: "store", customer_name: "합성매장" }, { id: "store-2", customer_name: "둘째매장" }]
+      : [{ id: "product", product_code: "P-001" }]);
+    mocks.save.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("synthetic failure"));
+    const failed = await PUT(request(rows));
+    const result = await failed.json();
+    const partition = partitionCompletedStoreRows(rows.map(row => ({
+      id: String(row.sourceRowNumber),
+      sourceRowNumber: row.sourceRowNumber,
+      originalValues: { companyName: row.companyName, customerName: row.customerName, productCode: row.productCode, defaultQuantity: row.defaultQuantity },
+      values: { companyName: row.companyName, customerName: row.customerName, productCode: row.productCode, defaultQuantity: row.defaultQuantity },
+    })), result.completedStores);
+    partition.remaining[0].values.defaultQuantity = "4";
+    const retryRows = buildFixedItemRetryRows(partition.completed, partition.remaining);
+
+    mocks.save.mockClear();
+    mocks.save.mockResolvedValue(undefined);
+    const retried = await PUT(request(retryRows.map(row => ({ sourceRowNumber: row.sourceRowNumber, ...row.values })), result.completedCustomerIds));
+    expect(retried.status).toBe(200);
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ customerId: "store-2", items: [{ productId: "product", defaultQuantity: 4 }] }));
+
+    partition.remaining[0].values.customerName = "합성매장";
+    expect(() => buildFixedItemRetryRows(partition.completed, partition.remaining)).toThrow("완료 매장으로 행을 옮길 수 없습니다");
+  });
+
+  it("keeps normalized completed stores locked and blocks review re-entry", () => {
+    const rows = [{ id: "2", sourceRowNumber: 2, originalValues: { customerName: "store a" }, values: { customerName: "store a" } }];
+    const partition = partitionCompletedStoreRows(rows, [{ id: "store", name: " Store A ", itemCount: 1 }]);
+    expect(partition.completed).toHaveLength(1);
+    expect(canRestartFixedItemReview(["store"])).toBe(false);
+    expect(() => buildFixedItemRetryRows(partition.completed, [{ ...rows[0], id: "3", values: { customerName: "STORE A" } }])).toThrow("완료 매장으로 행을 옮길 수 없습니다");
+  });
+
+  it("preserves every completed store across consecutive partial failures", async () => {
+    const rows = [
+      { sourceRowNumber: 2, companyName: "합성유통", customerName: "첫째매장", productCode: "P-001", defaultQuantity: "1" },
+      { sourceRowNumber: 3, companyName: "합성유통", customerName: "둘째매장", productCode: "P-001", defaultQuantity: "2" },
+      { sourceRowNumber: 4, companyName: "합성유통", customerName: "셋째매장", productCode: "P-001", defaultQuantity: "3" },
+    ];
+    mocks.db.mockImplementation((path: string) => path.startsWith("normalized_customers?")
+      ? [{ id: "store-1", customer_name: "첫째매장" }, { id: "store-2", customer_name: "둘째매장" }, { id: "store-3", customer_name: "셋째매장" }]
+      : [{ id: "product", product_code: "P-001" }]);
+    mocks.save.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("second failed"));
+    const firstResult = await (await PUT(request(rows))).json();
+
+    mocks.save.mockClear();
+    mocks.save.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("third failed"));
+    const second = await PUT(request(rows, firstResult.completedCustomerIds));
+    const secondResult = await second.json();
+    expect(second.status).toBe(500);
+    expect(secondResult.completedCustomerIds).toEqual(["store-1", "store-2"]);
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    expect(mocks.save.mock.calls.map(([input]) => input.customerId)).toEqual(["store-2", "store-3"]);
   });
 
   it("reads every reference page before deciding that a store name is unique", async () => {

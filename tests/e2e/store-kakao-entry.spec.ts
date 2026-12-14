@@ -184,7 +184,7 @@ test("feature OFF keeps scoped login and activation controls disabled with zero 
 test("390px can read callback errors without receiving an unscoped login action", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/store?error=store_membership_required");
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("권한");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("가입된 매장이 없습니다");
   await expect(page.getByRole("button", { name: "카카오톡으로 로그인하기", exact: true })).toBeDisabled();
   await page.screenshot({ path: info.outputPath("store-kakao-error-390.png"), fullPage: true });
 });
