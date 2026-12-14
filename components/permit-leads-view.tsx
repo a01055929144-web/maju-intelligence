@@ -1,5 +1,6 @@
 "use client";
 import { LeadIndustryKakaoPanel } from "@/components/leads/lead-industry-kakao-panel";
+import { SalesRoutePlanner } from "@/components/leads/sales-route-planner";
 import { MultiSelectMenu } from "@/components/ui/multi-select-menu";
 import { STANDARD_LEAD_INDUSTRIES } from "@/domains/lead/industry-classification";
 import { Chip } from "@/components/ui/chip";
@@ -366,12 +367,14 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   }
 
   // 신규 개업 탐색과 운영 매장 영업은 목적이 다르므로 각 화면의 검색·필터를 따로 기억합니다.
-  // 화면을 오가거나 상세 작업 뒤 돌아와도 검토하던 후보군이 사라지지 않게 세션 범위로만 보존합니다.
+  // 화면을 오가거나 상세 작업 뒤 돌아와도 검토하던 후보군이 사라지지 않게 보존합니다.
+  // 2026-12-15 대표 "필터 고정해놓으면 계속 고정이 되야하는데 풀린다": 탭을 닫거나 새 탭에서 열면 지워지던
+  // 세션 저장(sessionStorage)을 이 브라우저에 계속 남는 저장(localStorage)으로 바꿨다. 예전 세션 값은 한 번 옮겨 읽는다.
   useEffect(() => {
     const storageKey = `maju:permit-leads:filters:${leadQualityMode}`;
     filterStateReadyRef.current = false;
     try {
-      const saved = JSON.parse(window.sessionStorage.getItem(storageKey) || "null") as null | {
+      const saved = JSON.parse(window.localStorage.getItem(storageKey) || window.sessionStorage.getItem(storageKey) || "null") as null | {
         actionFilter?: string;
         areaFilter?: StoreAreaFilter;
         businessHoursFilter?: "" | "available" | "break";
@@ -446,7 +449,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
 
   useEffect(() => {
     if (!filterStateReadyRef.current) return;
-    window.sessionStorage.setItem(
+    try { window.localStorage.setItem(
       `maju:permit-leads:filters:${leadQualityMode}`,
       JSON.stringify({
         actionFilter,
@@ -480,7 +483,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         storeSignupOnly,
         tableSearch
       })
-    );
+    ); } catch { /* 저장 공간이 막힌 브라우저는 저장 없이 그대로 */ }
   }, [actionFilter, areaFilter, businessHoursFilter, excludeExcluded, favoriteOnly, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, industryFilter, kakaoMatchFilter, leadQualityMode, openDateEnd, openDateFilterMode, openDateMonth, openDateStart, openDateYear, periodFilter, regionFilter, reminderOnly, showAdvancedFilters, showClosedOrNonTarget, showExistingCustomers, showOutsideSalesArea, showTemporaryOperations, statusFilter, storeSignupOnly, tableSearch, uncontactedOnly]);
 
   const geocodableStores = useMemo(() => stores.filter((store) => store.address?.trim()), [stores]);
@@ -1915,6 +1918,9 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         ) : null}
         </div>
       </details> : null}
+
+      {/* 2026-12-14: 영업 동선 만들기는 신규·영업 리드 어느 쪽에서든 바로 보이게(접힌 공급원 상세 안에 두지 않음). */}
+      <SalesRoutePlanner />
 
       {leadQualityMode === "permit" ? <div className="maju-section-card">
         {/* 2026-09-01 피드백: "리드 공급원은 굳이 안보여줘도돼" — 항상 보이던 리드 공급원 카드를

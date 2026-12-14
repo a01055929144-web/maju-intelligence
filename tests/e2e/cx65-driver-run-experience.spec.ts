@@ -27,7 +27,7 @@ test("CX-65 기사 운행 부품은 390px에서 화면과 키보드로 접근된
   await expect(extras.getByText("사진")).toBeVisible();
 
   await expect(page.getByText("가는 길 매장")).toBeVisible();
-  const keyboardComplete = page.getByRole("button", { name: "밀어서 단가표 완료" });
+  const keyboardComplete = page.getByRole("button", { name: "넣고 옴", exact: true }).first();
   await keyboardComplete.focus();
   await expect(keyboardComplete).toBeFocused();
   await Promise.all([
