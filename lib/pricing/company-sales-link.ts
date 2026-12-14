@@ -11,7 +11,8 @@ export function companySalesLinkEnabled(companyId: string) {
 
 /**
  * 공개 링크 가입이 "승인 대기"로 시작하도록 DB에 켜져 있는가(20261213-company-sales-link.sql).
- * 칸이 없거나 읽지 못하면 false — 승인 없이 매장이 생기는 링크는 열지 않는다.
+ * 2026-12-14 대표 결정으로 영업 링크는 더 이상 승인을 요구하지 않는다(카카오 가입 = 바로 사용, 사업자 상태 확인은 그대로).
+ * 회사가 원하면 이 설정을 켜서 승인 대기를 쓸 수 있고, 화면 안내용으로만 읽는다.
  */
 export async function signupReviewReady(companyId: string) {
   const rows = await supabaseRequest<Array<{ public_signup_needs_review: boolean }>>(
@@ -21,16 +22,16 @@ export async function signupReviewReady(companyId: string) {
 
 /** 회사 영업 링크가 지금 보낼 곳: 기본 단가표의 공개 링크. 열 수 없으면 null. */
 export async function resolveCompanySalesLink(companyId: string) {
-  if (!companySalesLinkEnabled(companyId) || !(await signupReviewReady(companyId))) return null;
+  if (!companySalesLinkEnabled(companyId)) return null;
   return (await ensureCompanyLink(companyId, systemActor(companyId, "company-sales-link")))?.publicUrl ?? null;
 }
 
 /**
- * 문서·견적서에 넣을 회사 영업 링크 주소(/s/co-…). 켜져 있고 승인 대기·가입 받기가 준비된 회사만.
+ * 문서·견적서에 넣을 회사 영업 링크 주소(/s/co-…). 켜져 있고 가입 받기가 준비된 회사만.
  * base는 공개 주소의 origin(getStorePublicBaseUrl 또는 요청 호스트).
  */
 export async function companySalesLinkUrl(companyId: string, base: string) {
-  if (!companySalesLinkEnabled(companyId) || !publicDocumentSignupEnabled(companyId) || !(await signupReviewReady(companyId))) return undefined;
+  if (!companySalesLinkEnabled(companyId) || !publicDocumentSignupEnabled(companyId)) return undefined;
   return companySalesLinkPath(companyId).then((path) => `${salesLinkBase(base)}${path}`);
 }
 
