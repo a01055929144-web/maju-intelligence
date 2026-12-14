@@ -13,7 +13,7 @@ const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").t
 });
 
 type Area = { area: string; dong: string; count: number };
-type Visit = { leadId: string; order: number; name: string; address: string; dong: string; industry?: string; lat: number; lng: number; fromPrevMeters: number; sameSpotAsPrev: boolean };
+type Visit = { leadId: string; order: number; name: string; address: string; dong: string; industry?: string; lat: number; lng: number; priority?: boolean; fromPrevMeters: number; sameSpotAsPrev: boolean };
 type Preview = { available: number; skippedRecent: number; totalMeters: number; visits: Visit[] };
 
 const km = (meters: number) => (meters >= 1000 ? `${(meters / 1000).toFixed(1)}km` : `${meters}m`);
@@ -96,7 +96,7 @@ export function SalesRoutePlanner() {
   return <section aria-label="영업 동선 만들기" className="space-y-3 rounded-md border border-slate-200 bg-white p-3">
     <div>
       <p className="text-sm font-semibold text-slate-900">영업 동선 만들기 (단가표 돌리기)</p>
-      <p className="text-xs text-slate-500">동을 고르면 가까운 순서로 잇습니다. 기거래 매장과 최근 14일 안에 넣은 곳은 뺍니다.</p>
+      <p className="text-xs text-slate-500">동을 고르면 가까운 순서로 잇습니다. 리드 목록에서 ★로 지정한 곳은 먼저 넣고 먼저 갑니다. 기거래 매장과 최근 14일 안에 넣은 곳은 뺍니다.</p>
     </div>
     <div className="flex flex-wrap items-end gap-2">
       <label className="grid gap-1 text-xs font-semibold text-slate-600">구
@@ -126,7 +126,7 @@ export function SalesRoutePlanner() {
       <ol className="max-h-80 space-y-1 overflow-y-auto rounded-md border border-slate-200 p-2 text-sm">
         {preview.visits.map((visit) => <li className="flex gap-2" key={visit.leadId}>
           <span className="w-6 shrink-0 text-right tabular-nums text-slate-500">{visit.order}</span>
-          <span className="min-w-0 flex-1"><span className="font-semibold text-slate-900">{visit.name}</span> <span className="text-xs text-slate-500">{[visit.industry, visit.dong, visit.address].filter(Boolean).join(" · ")}</span></span>
+          <span className="min-w-0 flex-1"><span className="font-semibold text-slate-900">{visit.priority ? "★ " : ""}{visit.name}</span> <span className="text-xs text-slate-500">{[visit.industry, visit.dong, visit.address].filter(Boolean).join(" · ")}</span></span>
           <span className="shrink-0 text-xs text-slate-500">{visit.order === 1 ? "출발" : visit.sameSpotAsPrev ? "같은 건물" : `+${km(visit.fromPrevMeters)}`}</span>
         </li>)}
       </ol>

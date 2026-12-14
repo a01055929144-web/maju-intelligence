@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { MAX_PLAN_VISITS, orderVisits, pickNearestChain, totalMeters } from "@/domains/route/sales-visit-order";
+import { haversineMeters } from "@/domains/route/distance";
+import { MAX_PLAN_VISITS, nearestTo, orderVisits, pickNearestChain, totalMeters } from "@/domains/route/sales-visit-order";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
@@ -85,11 +86,21 @@ export async function POST(request: NextRequest) {
       const skip = new Set(recent.map((r) => r.lead_id).filter(Boolean));
       const fresh = leads.filter((lead) => !skip.has(lead.id));
       const byId = new Map(fresh.map((lead) => [lead.id, lead]));
-      const ordered = orderVisits(pickNearestChain(fresh.map((lead) => ({ id: lead.id, lat: lead.latitude as number, lng: lead.longitude as number })), limit));
+      // 2026-12-15 대표: PC에서 우선으로 지정(★ 관심 리드)한 곳을 먼저 넣고 먼저 간다. 나머지는 그 근처로 채운다.
+      const favorites = await supabaseRequest<Array<{ lead_id: string }>>(`company_lead_favorites?company_id=eq.${q(checked.companyId)}&select=lead_id&limit=5000`).catch(() => []);
+      const starred = new Set(favorites.map((row) => row.lead_id));
+      const point = (lead: LeadRow) => ({ id: lead.id, lat: lead.latitude as number, lng: lead.longitude as number });
+      const priority = orderVisits(fresh.filter((lead) => starred.has(lead.id)).slice(0, limit).map(point));
+      const others = fresh.filter((lead) => !starred.has(lead.id)).map(point);
+      const lastPriority = priority[priority.length - 1];
+      const fill = lastPriority ? nearestTo(others, lastPriority, limit - priority.length) : pickNearestChain(others, limit);
+      const rest = orderVisits(fill, lastPriority);
+      const ordered = [...priority, ...rest.map((visit, index) => ({ ...visit, order: priority.length + index + 1,
+        ...(index === 0 && lastPriority ? { fromPrevMeters: Math.round(haversineMeters(lastPriority.lat, lastPriority.lng, visit.lat, visit.lng)), sameSpotAsPrev: false } : {}) }))];
       return NextResponse.json({
         available: fresh.length, skippedRecent: leads.length - fresh.length, totalMeters: totalMeters(ordered),
         visits: ordered.map((v) => ({ leadId: v.id, order: v.order, name: byId.get(v.id)?.business_name ?? "", address: byId.get(v.id)?.address ?? "",
-          dong: byId.get(v.id)?.administrative_subarea ?? "", industry: byId.get(v.id)?.industry_primary ?? "", lat: v.lat, lng: v.lng,
+          dong: byId.get(v.id)?.administrative_subarea ?? "", industry: byId.get(v.id)?.industry_primary ?? "", lat: v.lat, lng: v.lng, priority: starred.has(v.id),
           fromPrevMeters: v.fromPrevMeters, sameSpotAsPrev: v.sameSpotAsPrev }))
       });
     }
