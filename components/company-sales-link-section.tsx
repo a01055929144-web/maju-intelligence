@@ -14,9 +14,9 @@ export async function CompanySalesLinkSection({ companyId, previewCompanyId }: {
     isFeatureEnabled("COMPANY_DOCUMENTS", companyId) ? latestSalesFlyerUrl(companyId).catch(() => "") : Promise.resolve("")]);
   const linkBase = salesLinkBase(base);
   const url = `${linkBase}${path}`;
-  const blocked = !(await signupReviewReady(companyId)) ? "가입 승인 대기 설정(DB) 전이라 링크를 열지 않습니다. 관리자에게 문의해 주세요."
-    : !publicDocumentSignupEnabled(companyId) ? "매장 가입 받기가 꺼져 있어 링크에서 가입할 수 없습니다. 관리자에게 문의해 주세요." : null;
+  const blocked = !publicDocumentSignupEnabled(companyId) ? "매장 가입 받기가 꺼져 있어 링크에서 가입할 수 없습니다. 관리자에게 문의해 주세요." : null;
+  const needsReview = await signupReviewReady(companyId);
   return <CompanySalesLinkCard blocked={blocked} qr={await QRCode.toDataURL(url, { errorCorrectionLevel: "M", margin: 4, width: 512 })}
     base={linkBase} companyId={companyId} flyerUrl={flyerUrl} slug={slug ?? ""}
-    reviewHref={previewCompanyId ? `/partners/new-stores?companyId=${encodeURIComponent(previewCompanyId)}` : "/partners/new-stores"} url={url} />;
+    needsReview={needsReview} reviewHref={previewCompanyId ? `/partners/new-stores?companyId=${encodeURIComponent(previewCompanyId)}` : "/partners/new-stores"} url={url} />;
 }
