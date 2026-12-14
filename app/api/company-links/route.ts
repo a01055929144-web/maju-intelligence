@@ -5,7 +5,7 @@ import { canManagePriceSheets } from "@/domains/pricing/access";
 import { isId } from "@/domains/pricing/document";
 import { supabaseRequest } from "@/lib/store";
 import { documentSharingEnabled } from "@/lib/pricing/document-share-feature";
-import { companyLinkOverview, ensureCompanyLink, revokeCompanyLink, setDefaultDocument, systemActor } from "@/lib/pricing/company-links";
+import { companyCatalogLinkItems, companyDocumentLinkItems, companyLinkOverview, ensureCompanyLink, revokeCompanyLink, setDefaultDocument, systemActor } from "@/lib/pricing/company-links";
 import { DocumentSendError } from "@/domains/pricing/document-send";
 
 // CX-140: 고객사 공개 링크 관리(고객사 본인 화면·마주 관리자 화면 공용). 기본 OFF + 회사 allowlist(COMPANY_LINK_UNIFY).
@@ -39,7 +39,15 @@ export async function GET(request: NextRequest) {
   }
   const a = await authorize(request, companyParam);
   if ("error" in a) return a.error;
-  try { return NextResponse.json(await companyLinkOverview(a.company), { headers }); }
+  try {
+    const overview = await companyLinkOverview(a.company);
+    // view=documents: 링크 화면의 "단가표·견적서 링크" 표(문서마다 한 줄).
+    if (request.nextUrl.searchParams.get("view") === "documents") {
+      const [items, catalogs] = await Promise.all([companyDocumentLinkItems(a.company, overview.defaultDocumentId), companyCatalogLinkItems(a.company).catch(() => [])]);
+      return NextResponse.json({ ...overview, items, catalogs }, { headers });
+    }
+    return NextResponse.json(overview, { headers });
+  }
   catch { return reply(503, "링크 목록을 불러오지 못했습니다."); }
 }
 
@@ -59,9 +67,9 @@ export async function POST(request: NextRequest) {
     }
     if (body.action === "ensure") {
       const documentId = body.documentId === undefined ? undefined : String(body.documentId);
-      if (documentId !== undefined && !isId(documentId)) return reply(400, "단가표를 확인해 주세요.");
+      if (documentId !== undefined && !isId(documentId)) return reply(400, "문서를 확인해 주세요.");
       const link = await ensureCompanyLink(a.company, a.actor, documentId);
-      return link ? NextResponse.json({ link }, { headers }) : reply(404, "링크를 만들 단가표가 없습니다. 먼저 단가표를 게시해 주세요.");
+      return link ? NextResponse.json({ link }, { headers }) : reply(404, "링크를 만들 문서가 없습니다. 먼저 단가표·견적서를 게시해 주세요.");
     }
     if (body.action === "revoke") {
       if (!isId(body.linkId)) return reply(400, "링크를 확인해 주세요.");
