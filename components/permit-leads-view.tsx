@@ -1,4 +1,7 @@
 "use client";
+import { LeadIndustryKakaoPanel } from "@/components/leads/lead-industry-kakao-panel";
+import { MultiSelectMenu } from "@/components/ui/multi-select-menu";
+import { STANDARD_LEAD_INDUSTRIES } from "@/domains/lead/industry-classification";
 import { Chip } from "@/components/ui/chip";
 import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { ListRowButton } from "@/components/ui/list-row-button";
@@ -191,7 +194,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   const [openDateMonth, setOpenDateMonth] = useState("");
   const [openDateStart, setOpenDateStart] = useState("");
   const [openDateEnd, setOpenDateEnd] = useState("");
-  const [industryFilter, setIndustryFilter] = useState("");
+  const [industryFilter, setIndustryFilter] = useState<string[]>([]);
   const [actionFilter, setActionFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   // 11/4: 지도에서 쓰던 핵심 필터(영업 지역·규모·리마인드)를 리드 목록에도 둡니다.
@@ -382,7 +385,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         hasFaxOnly?: boolean;
         uncontactedOnly?: boolean;
         kakaoMatchFilter?: "" | "matched_no_phone" | "unregistered" | "needs_confirmation";
-        industryFilter?: string;
+        industryFilter?: string | string[];
         openDateEnd?: string;
         openDateFilterMode?: LeadOpenDateFilterMode;
         openDateMonth?: string;
@@ -414,7 +417,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         setHasFaxOnly(Boolean(saved.hasFaxOnly));
         setUncontactedOnly(Boolean(saved.uncontactedOnly));
         setKakaoMatchFilter(saved.kakaoMatchFilter || "");
-        setIndustryFilter(saved.industryFilter || "");
+        setIndustryFilter(Array.isArray(saved.industryFilter) ? saved.industryFilter.filter((value) => typeof value === "string") : saved.industryFilter ? [saved.industryFilter] : []);
         setOpenDateEnd(saved.openDateEnd || "");
         setOpenDateFilterMode(saved.openDateFilterMode || "all");
         setOpenDateMonth(saved.openDateMonth || "");
@@ -496,7 +499,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     setRefreshingLeads(true);
     const params = new URLSearchParams();
     if (periodFilter !== "all") params.set("period", periodFilter);
-    if (industryFilter) params.set("industry", industryFilter);
+    industryFilter.forEach((industry) => params.append("industry", industry));
     if (actionFilter && !["오늘 문자", "오늘 DM"].includes(actionFilter)) params.set("action", actionFilter);
     if (statusFilter && statusFilter !== QUOTE_FOLLOW_UP_STATUS_FILTER) params.set("status", statusFilter);
     if (gradeFilter) params.set("grade", gradeFilter);
@@ -690,11 +693,20 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     });
     return counts;
   }, [leads]);
-  const industryOptions = useMemo(() => Array.from(industryCounts.keys()).sort(), [industryCounts]);
-  const quickIndustryOptions = useMemo(
-    () => Array.from(industryCounts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko")).slice(0, 10),
-    [industryCounts]
-  );
+  // 업종을 고르면 목록이 그 업종만 남아 다른 업종을 더 고를 수 없던 문제(2026-12-14): 업종을 고르기 전 목록의
+  // 건수를 기억해 두고, 표준 업종표와 합쳐 메뉴에 계속 보여 준다.
+  const [industryBaseCounts, setIndustryBaseCounts] = useState<Array<[string, number]>>([]);
+  useEffect(() => {
+    if (industryFilter.length) return;
+    setIndustryBaseCounts(Array.from(industryCounts.entries()));
+  }, [industryCounts, industryFilter.length]);
+  const industryMenuOptions = useMemo(() => {
+    const counts = new Map(industryBaseCounts);
+    const values = new Set<string>([...Array.from(counts.keys()), ...STANDARD_LEAD_INDUSTRIES, ...industryFilter]);
+    return Array.from(values)
+      .map((value) => ({ value, count: counts.get(value) }))
+      .sort((a, b) => (b.count ?? -1) - (a.count ?? -1) || a.value.localeCompare(b.value, "ko"));
+  }, [industryBaseCounts, industryFilter]);
   const openDateOptions = useMemo(() => {
     const yearCounts = new Map<string, number>();
     const monthCounts = new Map<string, number>();
@@ -980,7 +992,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     periodFilter !== "all" ||
       leadTypeFilter !== "all" ||
       openDateFilterMode !== "all" ||
-      industryFilter ||
+      industryFilter.length > 0 ||
       actionFilter ||
       statusFilter ||
       gradeFilter ||
@@ -1018,7 +1030,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     setOpenDateMonth("");
     setOpenDateStart("");
     setOpenDateEnd("");
-    setIndustryFilter("");
+    setIndustryFilter([]);
     setActionFilter("");
     setStatusFilter("");
     setGradeFilter("");
@@ -1657,7 +1669,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   const activeFilterCount = [
     periodFilter !== "all",
     openDateFilterMode !== "all",
-    Boolean(industryFilter),
+    industryFilter.length > 0,
     Boolean(actionFilter),
     Boolean(statusFilter),
     Boolean(gradeFilter),
@@ -1944,6 +1956,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             </div>
             {recommendBusy ? <LoadingState className="!justify-start !border-0 !bg-teal-50 !px-3 !py-2 !text-teal-700" label="거래처 거리와 업종 적합도를 계산해 추천 순위를 갱신하는 중입니다..." /> : null}
             {recommendMessage ? <p className="text-xs font-bold text-teal-700">{recommendMessage}</p> : null}
+            <LeadIndustryKakaoPanel onDone={() => void loadLeads()} />
             {govSyncStaleWarning ? <p className="rounded-md bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{govSyncStaleWarning}</p> : null}
             <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
               {leadSourceCards.map((source) => (
@@ -2262,11 +2275,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               <option value="">영업 지역 전체</option>
               {regionOptions.map(([label, count]) => <option key={label} value={label}>{label} ({count.toLocaleString()})</option>)}
             </select>
-            <select aria-label="업종" className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-950 outline-none focus:border-teal-300 focus:ring-2 focus:ring-teal-100" onChange={(event) => setIndustryFilter(event.target.value)} value={industryFilter}>
-              <option value="">업종 전체</option>
-              {quickIndustryOptions.map(([industry, count]) => <option key={`top-${industry}`} value={industry}>{industry} ({count.toLocaleString()})</option>)}
-              {industryOptions.filter((industry) => !quickIndustryOptions.some(([top]) => top === industry)).map((industry) => <option key={industry} value={industry}>{industry}</option>)}
-            </select>
+            <MultiSelectMenu allLabel="업종 전체" label="업종" onChange={setIndustryFilter} options={industryMenuOptions} selected={industryFilter} />
             <select aria-label="인허가일" className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-950 outline-none focus:border-teal-300 focus:ring-2 focus:ring-teal-100" onChange={(event) => applyOpenDateChoice(event.target.value)} value={openDateChoice}>
               <option value="all">인허가일 전체</option>
               <optgroup label="기간">
@@ -2665,7 +2674,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                             {confidence.reasons[0] || "근거 확인 필요"}
                           </p> : null}
                         </td>
-                        <td className="max-w-[110px] truncate border-r border-slate-100 px-3 py-2 font-bold text-slate-700">{lead.industryPrimary}</td>
+                        <td className="max-w-[110px] truncate border-r border-slate-100 px-3 py-2 font-bold text-slate-700" title={lead.industryEvidence ? `${lead.industrySource === "kakao" ? "카카오 기준" : "인허가 기준"} · ${lead.industryEvidence}` : undefined}>{lead.industryPrimary}{lead.industrySource === "permit" ? <span className="ml-1 text-xs font-medium text-slate-500">인허가</span> : null}</td>
                         <td className="whitespace-nowrap border-r border-slate-100 px-3 py-2 text-xs font-bold text-slate-600">
                           {getPermitLeadOpenDate(lead) ? (
                             <><span>{getPermitLeadOpenDate(lead)}</span><span className="ml-1 text-xs text-slate-400">{formatLeadOpenDateAge(getPermitLeadOpenDate(lead))}</span></>
