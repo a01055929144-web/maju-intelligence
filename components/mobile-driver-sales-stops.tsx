@@ -1,8 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { KakaoMapMarker } from "@/components/kakao-address-map";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { Button, buttonClass } from "@/components/ui/button";
+
+const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").then((module) => module.KakaoAddressMap), {
+  loading: () => <div className="grid h-[300px] place-items-center text-xs font-semibold text-slate-500">지도를 불러오는 중입니다.</div>,
+  ssr: false
+});
 
 type Stop = { id: string; leadId: string; order: number; status: string; name: string; address: string; lat?: number; lng?: number };
 const reasons = [["closed", "문이 닫혀 있음"], ["moved_or_closed", "폐업·이전함"], ["refused", "받지 않음"], ["no_time", "시간이 없어 못 들름"]] as const;
@@ -14,6 +21,9 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
   const [handed, setHanded] = useState<Record<string, boolean>>({});
   const [undo, setUndo] = useState<{ completedAt: string; stop: Stop } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [showMap, setShowMap] = useState(false);
+  // 2026-12-15: 내 위치(GPS)를 지도에 표시하고, 넣고 옴을 누른 곳 좌표를 함께 남긴다. 허용하지 않으면 위치 없이 그대로 동작.
+  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -23,11 +33,24 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
       .catch(() => setMessage("가는 길 영업을 불러오지 못했습니다."));
   }, [enabled]);
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
+  useEffect(() => {
+    if (!enabled || !stops.length || typeof navigator === "undefined" || !navigator.geolocation) return;
+    const id = navigator.geolocation.watchPosition((position) => setMe({ lat: position.coords.latitude, lng: position.coords.longitude }), () => undefined,
+      { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 });
+    return () => navigator.geolocation.clearWatch(id);
+  }, [enabled, stops.length]);
+  const mapMarkers = useMemo<KakaoMapMarker[]>(() => [
+    ...stops.filter((stop) => stop.lat !== undefined && stop.lng !== undefined).map((stop) => ({
+      id: stop.id, label: String(stop.order), name: `${stop.order}. ${stop.name}`, address: stop.address, lat: stop.lat, lng: stop.lng, tone: "lead" as const, x: 50, y: 50 })),
+    ...(me ? [{ id: "me", label: "나", name: "내 위치", address: "", lat: me.lat, lng: me.lng, tone: "vehicle" as const, vehicleIcon: "person" as const, x: 50, y: 50 }] : [])
+  ], [stops, me]);
+  const pinNumbers = useMemo(() => new Map(stops.map((stop) => [stop.id, stop.order])), [stops]);
+  const routePath = useMemo(() => [...(me ? [me] : []), ...stops.flatMap((stop) => (stop.lat !== undefined && stop.lng !== undefined ? [{ lat: stop.lat, lng: stop.lng }] : []))], [stops, me]);
 
   if (!enabled || (!stops.length && !undo && !message)) return null;
   async function finish(stop: Stop, outcome: "completed" | "closed" | "moved_or_closed" | "refused" | "no_time") {
     setBusy(stop.id); setMessage("");
-    const response = await fetchWithTimeout("/api/mobile/driver-sales-stops", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stopId: stop.id, outcome, handedToOwner: handed[stop.id] === true }) }, 15000).catch(() => null);
+    const response = await fetchWithTimeout("/api/mobile/driver-sales-stops", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stopId: stop.id, outcome, ...(me ? { latitude: me.lat, longitude: me.lng } : {}), handedToOwner: handed[stop.id] === true }) }, 15000).catch(() => null);
     setBusy("");
     if (!response?.ok) { setMessage("저장하지 못했습니다. 연결을 확인하고 다시 밀어주세요."); return; }
     const payload = await response.json().catch(() => null) as { completedAt?: string } | null;
@@ -57,7 +80,13 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
 
   return <section aria-label="가는 길 영업" className="space-y-3">
     {next ? <>
-      <p className="text-xs font-black text-teal-700">가는 길 영업 · 남은 {stops.length}곳</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-black text-teal-700">가는 길 영업 · 남은 {stops.length}곳</p>
+        <Button aria-pressed={showMap} onClick={() => setShowMap((value) => !value)} size="touch" type="button" variant="outline">{showMap ? "지도 닫기" : "지도 보기"}</Button>
+      </div>
+      {showMap ? <div className="h-[300px] overflow-hidden rounded-lg border border-slate-200">
+        <KakaoAddressMap focusedMarkerId={next.id} mapClassName="h-full w-full rounded-none border-0" markers={mapMarkers} pinNumbers={pinNumbers} routePath={routePath} showList={false} />
+      </div> : null}
       <article className="rounded-lg border border-teal-400 bg-teal-50 p-3">
         <p className="text-xs font-black text-teal-700">다음 들를 곳 · {next.order}번</p>
         <p className="mt-1 text-lg font-black text-slate-950">{next.name}</p>

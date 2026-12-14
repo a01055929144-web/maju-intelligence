@@ -19,7 +19,7 @@ const kstDay = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: 
 const eligible = (companyId: string) => `company_id=eq.${q(companyId)}&merged_into_lead_id=is.null&is_active=not.is.false&matched_customer_id=is.null` +
   `&and=(or(target_type.is.null,target_type.eq.restaurant),or(status.is.null,status.not.in.(${["제외", "거절", "기존 거래처", "임시 영업"].map(quoted).join(",")})))`;
 
-type LeadRow = { id: string; business_name: string; address: string | null; administrative_area: string | null; administrative_subarea: string | null; latitude: number | null; longitude: number | null };
+type LeadRow = { id: string; business_name: string; address: string | null; administrative_area: string | null; administrative_subarea: string | null; latitude: number | null; longitude: number | null; industry_primary?: string | null };
 
 async function guard(request: NextRequest) {
   const scope = await getRequestAuthScope(request);
@@ -67,16 +67,19 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const checked = await guard(request);
   if ("error" in checked) return checked.error;
-  const body = await request.json().catch(() => null) as { action?: string; area?: string; dongs?: unknown; limit?: unknown; date?: string; memberId?: string; leadIds?: unknown } | null;
+  const body = await request.json().catch(() => null) as { action?: string; area?: string; dongs?: unknown; industries?: unknown; limit?: unknown; date?: string; memberId?: string; leadIds?: unknown } | null;
   try {
     if (body?.action === "preview") {
       const dongs = Array.isArray(body.dongs) ? body.dongs.filter((d): d is string => typeof d === "string" && d.length <= 40).slice(0, 20) : [];
       const area = typeof body.area === "string" ? body.area.slice(0, 40) : "";
-      const limit = Math.min(MAX_PLAN_VISITS, Math.max(1, Number(body.limit) || 20));
+      const limit = Math.min(MAX_PLAN_VISITS, Math.max(1, Number(body.limit) || 10));
+      // 업종 고르기(2026-12-15): 비우면 전체. 표준 업종 이름만 받는다.
+      const industries = Array.isArray(body.industries) ? body.industries.filter((d): d is string => typeof d === "string" && d.length <= 40).slice(0, 20) : [];
+      const industryFilter = industries.length ? `&industry_primary=in.(${industries.map(quoted).join(",")})` : "";
       if (!area || !dongs.length) return NextResponse.json({ message: "구와 동을 골라 주세요." }, { status: 400 });
       const [leads, recent] = await Promise.all([
-        pagedLeads(checked.companyId, "id,business_name,address,administrative_area,administrative_subarea,latitude,longitude",
-          `&latitude=not.is.null&longitude=not.is.null&administrative_area=eq.${quoted(area)}&administrative_subarea=in.(${dongs.map(quoted).join(",")})`),
+        pagedLeads(checked.companyId, "id,business_name,address,administrative_area,administrative_subarea,latitude,longitude,industry_primary",
+          `&latitude=not.is.null&longitude=not.is.null&administrative_area=eq.${quoted(area)}&administrative_subarea=in.(${dongs.map(quoted).join(",")})${industryFilter}`),
         supabaseRequest<Array<{ lead_id: string | null }>>(`delivery_route_stops?select=lead_id&company_id=eq.${q(checked.companyId)}&stop_type=eq.sales&route_date=gte.${kstDay(-(REVISIT_DAYS - 1))}&limit=5000`)
       ]);
       const skip = new Set(recent.map((r) => r.lead_id).filter(Boolean));
@@ -86,7 +89,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         available: fresh.length, skippedRecent: leads.length - fresh.length, totalMeters: totalMeters(ordered),
         visits: ordered.map((v) => ({ leadId: v.id, order: v.order, name: byId.get(v.id)?.business_name ?? "", address: byId.get(v.id)?.address ?? "",
-          dong: byId.get(v.id)?.administrative_subarea ?? "", fromPrevMeters: v.fromPrevMeters, sameSpotAsPrev: v.sameSpotAsPrev }))
+          dong: byId.get(v.id)?.administrative_subarea ?? "", industry: byId.get(v.id)?.industry_primary ?? "", lat: v.lat, lng: v.lng,
+          fromPrevMeters: v.fromPrevMeters, sameSpotAsPrev: v.sameSpotAsPrev }))
       });
     }
     if (body?.action === "create") {
