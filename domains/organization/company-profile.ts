@@ -36,6 +36,9 @@ export const SETTLEMENT_BANK_OPTIONS = [
   "KDB산업은행", "수협은행", "우체국", "새마을금고", "신협", "지역농축협", "산림조합", "저축은행", "기타",
 ] as const;
 
+/** 화면에서 칩으로 바로 고르는 자주 쓰는 은행. 나머지는 "다른 은행" 목록. */
+export const FREQUENT_SETTLEMENT_BANKS = ["KB국민은행", "신한은행", "우리은행", "하나은행", "NH농협은행", "IBK기업은행"] as const;
+
 /** 은행별 계좌번호 자리 나눔(숫자 자릿수 → 묶음). 맞는 규칙이 없으면 숫자만 남긴다. */
 const BANK_ACCOUNT_GROUPS: Record<string, Record<number, number[]>> = {
   "KB국민은행": { 14: [6, 2, 6], 12: [3, 2, 4, 3] },

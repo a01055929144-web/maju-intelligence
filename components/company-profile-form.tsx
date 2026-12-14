@@ -18,6 +18,7 @@ import {
   type CompanyProfileValues,
   WEEKDAY_LABELS,
   companyProfileProgress,
+  FREQUENT_SETTLEMENT_BANKS,
   formatSettlementAccount,
   visibleCompanyProfileSections
 } from "@/domains/organization/company-profile";
@@ -366,6 +367,26 @@ function FieldInput({
   const hint = field.hint ? <p className="mt-1 text-xs font-medium text-slate-500">{field.hint}</p> : null;
 
   let control: ReactNode = null;
+  if (field.key === "settlement_bank") {
+    const current = String(value ?? "");
+    const frequent = FREQUENT_SETTLEMENT_BANKS as readonly string[];
+    const others = (field.options || []).filter((option) => option && !frequent.includes(option));
+    control = (
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        {frequent.map((bankName) => (
+          <Chip aria-pressed={current === bankName} disabled={readOnly} key={bankName} onClick={() => onChange(bankName)} selected={current === bankName} type="button">
+            {bankName.replace(/(은행|KB|NH|IBK)/g, "").trim() || bankName}
+          </Chip>
+        ))}
+        <select aria-label="다른 은행" className={`${inputClass} mt-0 h-9 w-auto min-w-[9rem] ${current && !frequent.includes(current) ? "border-teal-700 text-teal-700" : ""}`} disabled={readOnly}
+          onChange={(event) => onChange(event.target.value)} value={current && !frequent.includes(current) ? current : ""}>
+          <option value="">다른 은행</option>
+          {others.map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
+      </div>
+    );
+    return <div>{label}{control}{hint}</div>;
+  }
   if (field.key === "settlement_account_number") {
     control = <input className={inputClass} disabled={readOnly} inputMode="numeric" onChange={(event) => {
       const next = formatSettlementAccount(bank, event.target.value);
