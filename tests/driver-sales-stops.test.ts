@@ -26,3 +26,9 @@ it("합성 API 계약은 세션 회사와 기사 member로만 정류장을 처�
   expect(route).toContain('result: body.outcome === "moved_or_closed" ? "제외" : "거절"');
   expect(page).toContain('isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)');
 });
+
+it("넣고 옴 GPS는 국내 범위 숫자일 때만 그 정류장 칸에 남긴다(2026-12-15)", () => {
+  expect(route).toContain("body.latitude > 32 && body.latitude < 39.5");
+  expect(route).toContain("completed_latitude: lat, completed_longitude: lng");
+  expect(route).toContain("...gps");
+});
