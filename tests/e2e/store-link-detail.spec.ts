@@ -27,11 +27,17 @@ for (const width of [1440, 390]) {
           catalogEnabled: false,
           hasMore: false,
           items: [{
-            id: "link-1", kind: "document", customerName: "제이에스리테일 1호점",
+            id: "link-1", kind: "document", customerId: "customer-1", customerName: "제이에스리테일 1호점",
             documentTitle: "11월 행사 단가표", documentVersion: 3, documentValidUntil: "2026-12-31", url: "https://store.example.test/link-1",
             issuedAt: "2026-11-22T08:00:00.000Z", expiresAt: "2026-12-22T08:00:00.000Z", revokedAt: null,
             canOrder: true, viewCount: 2, lastViewedAt: "2026-11-22T09:00:00.000Z",
             orderCount: 1, interest: "관심", stage: "열람"
+          }, {
+            id: "link-old", kind: "document", customerId: "customer-1", customerName: "제이에스리테일 1호점",
+            documentTitle: "숨겨야 할 이전 버전", documentVersion: 2, documentValidUntil: "2026-11-30", url: "https://store.example.test/link-old",
+            issuedAt: "2026-11-20T08:00:00.000Z", expiresAt: "2026-11-30T08:00:00.000Z", revokedAt: "2026-11-21T08:00:00.000Z",
+            canOrder: false, viewCount: 1, lastViewedAt: "2026-11-20T09:00:00.000Z",
+            orderCount: 0, interest: "", stage: "열람"
           }]
         })
       });
@@ -39,6 +45,13 @@ for (const width of [1440, 390]) {
 
     await page.goto("/revenue/pricing/links");
     await expect(page.getByLabel("문서별")).toBeVisible();
+    await expect(page.getByText("숨겨야 할 이전 버전", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "복사", exact: true })).toBeVisible();
+    await page.getByLabel("제이에스리테일 1호점 링크 동작 더보기").click();
+    await expect(page.getByRole("button", { name: "전달 기록" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "QR 보기" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "주문 끄기" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "회수", exact: true })).toHaveCount(0);
     await page.getByLabel("열람 0").check();
     await expect(page.getByRole("button", { name: "제이에스리테일 1호점" })).toHaveCount(0);
     await page.getByLabel("열람 0").uncheck();

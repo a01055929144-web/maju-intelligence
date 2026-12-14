@@ -18,6 +18,8 @@ import {
   type CompanyProfileValues,
   WEEKDAY_LABELS,
   companyProfileProgress,
+  FREQUENT_SETTLEMENT_BANKS,
+  formatSettlementAccount,
   visibleCompanyProfileSections
 } from "@/domains/organization/company-profile";
 
@@ -261,6 +263,8 @@ export function CompanyProfileForm({ companyId, initialTab = "basic", orderConte
             const readOnly = !editable || (Boolean(field.locked) && !data.canEditLocked);
             return (
               <FieldInput
+                bank={values.settlement_bank}
+                showAccountUnset={!values.show_settlement_account_to_stores}
                 canEditLocked={Boolean(data.canEditLocked)}
                 field={field}
                 fileUrl={data.fileUrls[field.key]}
@@ -336,8 +340,10 @@ function CompanyBasicsFields({ basics, onChange, readOnly }: { basics: CompanyBa
 }
 
 function FieldInput({
-  canEditLocked, field, fileUrl, onChange, onChangeExtra, onUpload, postcode, readOnly, uploading, value
+  bank, canEditLocked, field, fileUrl, onChange, onChangeExtra, onUpload, postcode, readOnly, showAccountUnset, uploading, value
 }: {
+  bank?: unknown;
+  showAccountUnset?: boolean;
   canEditLocked: boolean;
   onChangeExtra: (key: string, value: unknown) => void;
   postcode: string;
@@ -361,6 +367,35 @@ function FieldInput({
   const hint = field.hint ? <p className="mt-1 text-xs font-medium text-slate-500">{field.hint}</p> : null;
 
   let control: ReactNode = null;
+  if (field.key === "settlement_bank") {
+    const current = String(value ?? "");
+    const frequent = FREQUENT_SETTLEMENT_BANKS as readonly string[];
+    const others = (field.options || []).filter((option) => option && !frequent.includes(option));
+    control = (
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        {frequent.map((bankName) => (
+          <Chip aria-pressed={current === bankName} disabled={readOnly} key={bankName} onClick={() => onChange(bankName)} selected={current === bankName} type="button">
+            {bankName.replace(/(은행|KB|NH|IBK)/g, "").trim() || bankName}
+          </Chip>
+        ))}
+        <select aria-label="다른 은행" className={`${inputClass} mt-0 h-9 w-auto min-w-[9rem] ${current && !frequent.includes(current) ? "border-teal-700 text-teal-700" : ""}`} disabled={readOnly}
+          onChange={(event) => onChange(event.target.value)} value={current && !frequent.includes(current) ? current : ""}>
+          <option value="">다른 은행</option>
+          {others.map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
+      </div>
+    );
+    return <div>{label}{control}{hint}</div>;
+  }
+  if (field.key === "settlement_account_number") {
+    control = <input className={inputClass} disabled={readOnly} inputMode="numeric" onChange={(event) => {
+      const next = formatSettlementAccount(bank, event.target.value);
+      // 처음 계좌를 넣을 때는 매장에 보이기를 기본으로 켠다(대표가 "불가"를 고르면 그대로 둔다).
+      if (!String(value ?? "") && next && showAccountUnset) onChangeExtra("show_settlement_account_to_stores", true);
+      onChange(next);
+    }} placeholder={field.placeholder} value={formatSettlementAccount(bank, value)} />;
+    return <div>{label}{control}{hint}</div>;
+  }
   switch (field.type) {
     case "textarea":
       control = <textarea className="mt-1 w-full rounded-md border border-slate-200 p-2 text-xs font-semibold leading-5 disabled:bg-slate-50" disabled={readOnly} onChange={(event) => onChange(event.target.value)} rows={3} value={String(value ?? "")} />;
@@ -422,7 +457,9 @@ function FieldInput({
     case "select":
       control = (
         <select className={inputClass} disabled={readOnly} onChange={(event) => onChange(event.target.value)} value={String(value ?? "")}>
+          {field.key === "payment_cycle" && !value ? <option value="">선택해 주세요</option> : null}
           {(field.options || []).map((option) => <option key={option} value={option}>{option || "선택 안 함"}</option>)}
+          {value && !(field.options || []).includes(String(value)) ? <option value={String(value)}>{String(value)} (이전 값)</option> : null}
         </select>
       );
       break;

@@ -25,7 +25,51 @@ export const BUSINESS_ITEM_OPTIONS = ["식자재유통", "농산물", "수산물
 export const MOBILE_PHONE_PATTERN = /^01[016789]-?\d{3,4}-?\d{4}$/;
 
 export const STORE_SEGMENT_OPTIONS = ["한식", "중식", "일식", "양식", "분식·김밥·도시락", "아시안", "카페·디저트·베이커리", "주점", "치킨·피자·패스트푸드", "뷔페·단체급식", "프랜차이즈"] as const;
-export const PAYMENT_CYCLE_OPTIONS = ["협의", "선결제", "당일", "7일", "10일", "15일", "월말"] as const;
+export const PAYMENT_CYCLE_OPTIONS = ["선결제", "7일", "15일", "월말"] as const;
+/** 예전에 고를 수 있던 값. 이미 저장된 회사는 그대로 두고, 새로 고를 때는 위 4개만 보인다. */
+export const LEGACY_PAYMENT_CYCLE_OPTIONS = ["협의", "당일", "10일"] as const;
+
+/** 입금 은행 선택지(시중·인터넷·특수은행). 목록에 없으면 "기타"를 고르고 결제 코멘트에 적는다. */
+export const SETTLEMENT_BANK_OPTIONS = [
+  "", "KB국민은행", "신한은행", "우리은행", "하나은행", "NH농협은행", "IBK기업은행", "SC제일은행", "한국씨티은행",
+  "카카오뱅크", "토스뱅크", "케이뱅크", "iM뱅크(대구)", "부산은행", "경남은행", "광주은행", "전북은행", "제주은행",
+  "KDB산업은행", "수협은행", "우체국", "새마을금고", "신협", "지역농축협", "산림조합", "저축은행", "기타",
+] as const;
+
+/** 화면에서 칩으로 바로 고르는 자주 쓰는 은행. 나머지는 "다른 은행" 목록. */
+export const FREQUENT_SETTLEMENT_BANKS = ["KB국민은행", "신한은행", "우리은행", "하나은행", "NH농협은행", "IBK기업은행"] as const;
+
+/** 은행별 계좌번호 자리 나눔(숫자 자릿수 → 묶음). 맞는 규칙이 없으면 숫자만 남긴다. */
+const BANK_ACCOUNT_GROUPS: Record<string, Record<number, number[]>> = {
+  "KB국민은행": { 14: [6, 2, 6], 12: [3, 2, 4, 3] },
+  "신한은행": { 12: [3, 3, 6], 11: [3, 2, 6] },
+  "우리은행": { 13: [4, 3, 6] },
+  "하나은행": { 14: [3, 6, 5] },
+  "NH농협은행": { 13: [3, 4, 4, 2], 14: [6, 2, 6] },
+  "지역농축협": { 14: [6, 2, 6], 13: [3, 4, 4, 2] },
+  "IBK기업은행": { 14: [3, 6, 2, 3] },
+  "SC제일은행": { 11: [3, 2, 6] },
+  "한국씨티은행": { 12: [3, 6, 3] },
+  "카카오뱅크": { 13: [4, 2, 7] },
+  "토스뱅크": { 12: [4, 4, 4] },
+  "케이뱅크": { 12: [3, 3, 6] },
+  "iM뱅크(대구)": { 12: [3, 2, 6, 1] },
+  "부산은행": { 12: [3, 4, 4, 1] },
+  "경남은행": { 13: [3, 2, 7, 1] },
+  "KDB산업은행": { 14: [3, 4, 4, 3] },
+  "수협은행": { 12: [3, 2, 6, 1] },
+  "우체국": { 14: [6, 2, 6] },
+  "새마을금고": { 13: [4, 2, 7] },
+  "신협": { 12: [3, 3, 6] },
+};
+
+export function formatSettlementAccount(bank: unknown, raw: unknown): string {
+  const digits = String(raw ?? "").replace(/\D/g, "").slice(0, 20);
+  const groups = BANK_ACCOUNT_GROUPS[String(bank ?? "")]?.[digits.length];
+  if (!groups) return digits;
+  let at = 0;
+  return groups.map((size) => { const part = digits.slice(at, at + size); at += size; return part; }).join("-");
+}
 
 export const COMPANY_PROFILE_SECTIONS: readonly CompanyProfileSection[] = [
   {
@@ -78,8 +122,8 @@ export const COMPANY_PROFILE_SECTIONS: readonly CompanyProfileSection[] = [
       { key: "payment_cycle", label: "결제 주기", type: "select", options: PAYMENT_CYCLE_OPTIONS, required: true, hint: "DM·견적서에 그대로 쓰입니다." },
       { key: "first_order_minimum_won", label: "첫 주문 최소금액(원)", type: "number" },
       { key: "payment_comment", label: "결제 코멘트", type: "textarea" },
-      { key: "settlement_bank", label: "입금 은행", type: "text", locked: true },
-      { key: "settlement_account_number", label: "입금 계좌번호", type: "text", locked: true },
+      { key: "settlement_bank", label: "입금 은행", type: "select", options: SETTLEMENT_BANK_OPTIONS, locked: true, hint: "목록에 없으면 '기타'를 고르고 결제 코멘트에 은행명을 적어 주세요." },
+      { key: "settlement_account_number", label: "입금 계좌번호", type: "text", locked: true, placeholder: "숫자만 입력하면 - 가 자동으로 들어갑니다." },
       { key: "settlement_account_holder", label: "예금주", type: "text", locked: true },
       { key: "show_settlement_account_to_stores", label: "매장에 계좌 보이기", type: "boolean", locked: true,
         hint: "켜면 로그인한 연결 매장에만 입금 계좌가 보입니다." }
@@ -141,12 +185,13 @@ export function sanitizeCompanyProfilePatch(input: CompanyProfileValues, isAdmin
         const value = typeof raw === "string" ? raw.trim() : "";
         const max = field.type === "textarea" ? 2000 : 200;
         if (value.length > max) return { patch, error: `${field.label}은(는) ${max}자 이하로 입력해 주세요.` };
-        patch[field.key] = value || (field.key === "payment_cycle" ? "협의" : null);
+        patch[field.key] = field.key === "settlement_account_number" ? formatSettlementAccount(input.settlement_bank, value) || null : value || null;
         break;
       }
       case "select": {
         const value = typeof raw === "string" ? raw : "";
-        if (field.options && !field.options.includes(value)) return { patch, error: `${field.label} 값을 확인해 주세요.` };
+        const legacy = field.key === "payment_cycle" && (LEGACY_PAYMENT_CYCLE_OPTIONS as readonly string[]).includes(value);
+        if (field.options && !field.options.includes(value) && !legacy) return { patch, error: `${field.label} 값을 확인해 주세요.` };
         patch[field.key] = value || null;
         break;
       }
@@ -158,8 +203,9 @@ export function sanitizeCompanyProfilePatch(input: CompanyProfileValues, isAdmin
       }
       case "time": {
         const value = typeof raw === "string" ? raw : "";
-        if (value && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return { patch, error: `${field.label} 시간 형식을 확인해 주세요.` };
-        patch[field.key] = value || null;
+        // DB(time)는 "18:00:00"으로 돌려주므로 초는 받아서 버린다. 화면은 "18:00".
+        if (value && !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value)) return { patch, error: `${field.label} 시간 형식을 확인해 주세요.` };
+        patch[field.key] = value ? value.slice(0, 5) : null;
         break;
       }
       case "number": {
