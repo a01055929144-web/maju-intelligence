@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { companyProfileProgress, redactCompanyProfile, sanitizeCompanyProfilePatch, visibleCompanyProfileSections } from "../domains/organization/company-profile";
+import { PAYMENT_CYCLE_OPTIONS, companyProfileProgress, formatSettlementAccount, redactCompanyProfile, sanitizeCompanyProfilePatch, visibleCompanyProfileSections } from "../domains/organization/company-profile";
 
 describe("company profile (11/3)", () => {
   it("ignores locked and admin-only fields for operator accounts", () => {
@@ -36,7 +36,28 @@ describe("company profile (11/3)", () => {
 
 describe("owner can edit locked business fields (11/3 feedback)", () => {
   it("accepts locked fields when canEditLocked but still hides admin-only", () => {
-    const { patch } = sanitizeCompanyProfilePatch({ owner_name: "대표", settlement_bank: "KB", grade: "A" }, false, true);
-    expect(patch).toEqual({ owner_name: "대표", settlement_bank: "KB" });
+    const { patch } = sanitizeCompanyProfilePatch({ owner_name: "대표", settlement_bank: "KB국민은행", grade: "A" }, false, true);
+    expect(patch).toEqual({ owner_name: "대표", settlement_bank: "KB국민은행" });
+  });
+});
+
+describe("결제 탭 저장 (12/14 대표 제보)", () => {
+  it("DB가 돌려준 초 단위 시간(18:00:00)이 있어도 저장이 막히지 않고 18:00으로 저장한다", () => {
+    const { patch, error } = sanitizeCompanyProfilePatch({ next_day_cutoff_time: "18:00:00" }, false, true);
+    expect(error).toBeUndefined();
+    expect(patch.next_day_cutoff_time).toBe("18:00");
+  });
+  it("결제 주기는 선결제·7일·15일·월말, 예전 값(협의)도 그대로 저장된다", () => {
+    expect(PAYMENT_CYCLE_OPTIONS).toEqual(["선결제", "7일", "15일", "월말"]);
+    expect(sanitizeCompanyProfilePatch({ payment_cycle: "협의" }, false, true).error).toBeUndefined();
+    expect(sanitizeCompanyProfilePatch({ payment_cycle: "3일" }, false, true).error).toBeTruthy();
+  });
+  it("은행을 고르면 계좌번호에 하이픈을 넣고, 규칙이 없으면 숫자만 둔다", () => {
+    expect(formatSettlementAccount("KB국민은행", "12345612123456")).toBe("123456-12-123456");
+    expect(formatSettlementAccount("카카오뱅크", "3333-01-1234567")).toBe("3333-01-1234567");
+    expect(formatSettlementAccount("기타", "1234-5678")).toBe("12345678");
+    const { patch } = sanitizeCompanyProfilePatch({ settlement_bank: "신한은행", settlement_account_number: "110123456789" }, false, true);
+    expect(patch.settlement_account_number).toBe("110-123-456789");
+    expect(sanitizeCompanyProfilePatch({ settlement_bank: "없는은행" }, false, true).error).toBeTruthy();
   });
 });
