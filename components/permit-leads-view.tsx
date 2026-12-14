@@ -4428,16 +4428,10 @@ function LeadQuickFilterChip({
   readonly onClick: () => void;
 }) {
   return (
-    <button
-      aria-pressed={active}
-      className={`shrink-0 rounded-full px-3 py-1 text-xs font-black ring-1 ring-inset transition ${
-        active ? "bg-teal-700 text-white ring-teal-700" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50"
-      }`}
-      onClick={onClick}
-      type="button"
-    >
+    // 12/15 D-M3: 직접 만든 24px 알약 → 공용 Chip(휴대폰 44px·같은 켜짐 모양).
+    <Chip className="shrink-0" onClick={onClick} selected={active}>
       {label}{typeof count === "number" ? <span className="ml-1 opacity-70">{count.toLocaleString()}</span> : null}
-    </button>
+    </Chip>
   );
 }
 
