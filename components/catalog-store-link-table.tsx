@@ -7,7 +7,7 @@ import { summarizeCatalogChange } from "../lib/pricing/catalog-link-plan";
 // CC-32b: 매장 연결 표 — 공용 표 v3(전체/일부 선택·검색)로 매장을 고르고 카탈로그를 한꺼번에 연결한다.
 // 선택한 매장은 100곳씩 나눠 보낸다(서버 1회 100곳 제한). 매장 등급 필터는 스위치(STORE_GRADES)를 켠 회사에서만 값이 있다.
 type Template = { id: string; name: string };
-type Store = { id: string; name: string; templateId: string | null; gradeId: string | null };
+type Store = { id: string; name: string; templateId: string | null; gradeId: string | null; hidePrices?: boolean };
 
 export function CatalogStoreLinkTable({ companyId, templates, userKey }: { companyId: string; templates: Template[]; userKey: string }) {
   const [stores, setStores] = useState<Store[]>([]);
@@ -17,13 +17,15 @@ export function CatalogStoreLinkTable({ companyId, templates, userKey }: { compa
   const [error, setError] = useState("");
   const [pending, setPending] = useState<string[] | null>(null); // 확인 전 선택 매장
   const [applying, setApplying] = useState(false);
+  const [hideSupported, setHideSupported] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const response = await fetch(`/api/margin-templates/customers?${new URLSearchParams({ companyId, all: "1" })}`, { cache: "no-store" });
-      const body = await response.json().catch(() => ({})) as { customers?: Store[]; message?: string };
+      const body = await response.json().catch(() => ({})) as { customers?: Store[]; hidePricesSupported?: boolean; message?: string };
       if (!response.ok) throw new Error(body.message || "매장을 불러오지 못했습니다.");
       setStores(body.customers ?? []);
+      setHideSupported(body.hidePricesSupported === true);
     } catch (e) { setError(e instanceof Error ? e.message : "매장을 불러오지 못했습니다."); }
   }, [companyId]);
   useEffect(() => { void load(); }, [load]);
@@ -34,11 +36,32 @@ export function CatalogStoreLinkTable({ companyId, templates, userKey }: { compa
   const templateName = useMemo(() => new Map(templates.map((t) => [t.id, t.name])), [templates]);
   const gradeName = useMemo(() => new Map(grades.map((g) => [g.id, g.name])), [grades]);
 
+  // 매장별 단가 노출/숨김(2026-12-14): 카탈로그와 따로, 매장마다 기본으로 단가를 숨길 수 있다(100곳씩).
+  const setHide = useCallback(async (ids: string[], hidePrices: boolean) => {
+    setError(""); setMessage("");
+    let done = 0;
+    try {
+      for (const batch of chunk(ids, BULK_BATCH_SIZE)) {
+        const response = await fetch("/api/margin-templates/customers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ companyId, customerIds: batch, hidePrices }) });
+        const body = await response.json().catch(() => ({})) as { message?: string };
+        if (!response.ok) throw new Error(body.message || "단가 노출 설정을 바꾸지 못했습니다.");
+        done += batch.length;
+        setStores((current) => current.map((s) => (batch.includes(s.id) ? { ...s, hidePrices } : s)));
+      }
+      if (ids.length > 1) setMessage(`${done.toLocaleString("ko-KR")}곳의 단가를 ${hidePrices ? "숨겼습니다" : "보이게 했습니다"}. 그 매장 화면에 바로 적용됩니다.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "단가 노출 설정을 바꾸지 못했습니다."); }
+  }, [companyId]);
+
   const columns: CommonTableColumn<Store>[] = useMemo(() => [
     { key: "name", label: "매장", value: (s) => s.name, sortable: true, searchable: true, weight: 3, render: (s) => <span className="font-semibold">{s.name}</span> },
     { key: "catalog", label: "카탈로그", value: (s) => (s.templateId ? templateName.get(s.templateId) ?? "" : "기본"), sortable: true, width: 160 },
     ...(grades.length ? [{ key: "grade", label: "매장 등급", value: (s: Store) => (s.gradeId ? gradeName.get(s.gradeId) ?? "" : "없음"), sortable: true, width: 120 }] : []),
-  ], [templateName, gradeName, grades.length]);
+    ...(hideSupported ? [{ key: "price", label: "단가", value: (s: Store) => (s.hidePrices ? "숨김" : "보임"), sortable: true, width: 140,
+      render: (s: Store) => <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm sm:min-h-9">
+        <input aria-label={`${s.name} 단가 보이기`} checked={!s.hidePrices} className="h-4 w-4 accent-teal-700" onChange={(event) => void setHide([s.id], !event.target.checked)} type="checkbox" />
+        <span className={s.hidePrices ? "font-semibold text-slate-500" : "font-semibold text-slate-900"}>{s.hidePrices ? "숨김" : "보임"}</span>
+      </label> }] : []),
+  ], [templateName, gradeName, grades.length, hideSupported, setHide]);
 
   // 선택한 매장을 고른 카탈로그로 연결(100곳씩).
   const link = useCallback(async (batch: string[]) => {
@@ -79,6 +102,7 @@ export function CatalogStoreLinkTable({ companyId, templates, userKey }: { compa
       <ul className="list-disc pl-5 text-xs text-slate-700"><li>다음 주문부터 이 카탈로그 가격이 적용됩니다.</li><li>이미 보낸 단가표 문서는 그 시점 가격으로 그대로입니다.</li><li>매장 개별 가격이 있는 품목은 그 가격이 우선합니다.</li></ul>
       <div className="flex gap-2"><button className="maju-button-primary h-9 px-4 text-sm" disabled={applying || !plan.changing.length} onClick={() => void apply()} type="button">{applying ? "바꾸는 중…" : "바꾸기"}</button><button className="maju-button-secondary h-9 px-4 text-sm" disabled={applying} onClick={() => setPending(null)} type="button">취소</button></div>
     </div> : null}
-    <CommonDataTable bulkActions={[{ label: "선택한 매장 연결", onClick: (keys) => { setError(""); setMessage(""); setPending(keys); } }]} columns={columns} emptyMessage="표시할 매장이 없습니다." facets={grades.length ? [{ key: "grade", label: "매장 등급", value: (s) => (s.gradeId ? gradeName.get(s.gradeId) : "없음") }] : undefined} filename="매장-카탈로그.csv" rowKey={(s) => s.id} rows={stores} settingsKey={`catalog-store-link:${userKey}`} />
+    <CommonDataTable bulkActions={[{ label: "선택한 매장 연결", onClick: (keys) => { setError(""); setMessage(""); setPending(keys); } },
+      ...(hideSupported ? [{ label: "선택한 매장 단가 숨김", onClick: (keys: string[]) => void setHide(keys, true) }, { label: "선택한 매장 단가 보이기", onClick: (keys: string[]) => void setHide(keys, false) }] : [])]} columns={columns} emptyMessage="표시할 매장이 없습니다." facets={grades.length ? [{ key: "grade", label: "매장 등급", value: (s) => (s.gradeId ? gradeName.get(s.gradeId) : "없음") }] : undefined} filename="매장-카탈로그.csv" rowKey={(s) => s.id} rows={stores} settingsKey={`catalog-store-link:${userKey}`} />
   </section>;
 }
