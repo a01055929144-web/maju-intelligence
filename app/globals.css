@@ -329,6 +329,8 @@ select {
     .maju-app-bg :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]), select, textarea) {
       min-height: 44px;
       font-size: 16px;
+      min-width: 0;
+      max-width: 100%;
     }
     .maju-app-bg .common-data-table-tools :is(button, select) {
       min-height: 44px;
