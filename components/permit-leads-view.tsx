@@ -1760,7 +1760,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             return (
               <button
                 aria-current={current ? "page" : undefined}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-black transition ${current ? (item.sales ? "bg-emerald-700 text-white" : "lead-theme-new bg-[var(--lead-700)] text-white") : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
+                className={`flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-black transition lg:min-h-0 ${current ? (item.sales ? "bg-emerald-700 text-white" : "lead-theme-new bg-[var(--lead-700)] text-white") : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
                 key={item.type}
                 onClick={() => { if (!current) window.location.assign(withPermitLeadCompanyQuery(`/leads?type=${item.type}`)); }}
                 type="button"
