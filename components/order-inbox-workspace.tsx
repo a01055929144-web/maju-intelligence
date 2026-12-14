@@ -426,7 +426,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
 
   return <section className="space-y-4">
     {!preview ? <StoreNotificationSettings /> : null}
-    {fulfillmentEnabled ? <div className="flex justify-end"><a className="maju-button-secondary min-h-11" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>출고 준비·인쇄</a></div> : null}
+    {fulfillmentEnabled ? <div className="flex sm:justify-end"><a className="maju-button-secondary min-h-11 w-full sm:w-auto" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>출고 준비·인쇄</a></div> : null}
     {overdue > 0 ? <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-rose-400 bg-rose-50 p-3 text-sm" data-testid="overdue-complete"><b>완료 처리 필요 {overdue}건</b><span className="text-slate-700">배송일이 지났는데 아직 확인됨·배송 중입니다. 상세에서 [배송 완료 처리]를 해 주세요.</span></div> : null}
     <section aria-label="오늘 할 일" className="flex flex-wrap items-center gap-2 rounded-lg border bg-white p-3 text-sm" data-testid="today-todo">
       <b>오늘 할 일</b>
@@ -438,22 +438,25 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
       </Button>)}
     </div>
     <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); setStoreName(query.trim()); setPage(1); }} role="search">
-      <label className="text-sm font-semibold text-slate-700">기간
-        <select aria-label="조회 기간" className="maju-input mt-1 block h-11" onChange={(event) => choosePeriod(event.target.value)} value={period}>
+      {/* 12/15 D-M4: 휴대폰에서 기간·기준은 반반 한 줄, 매장 검색과 검색 버튼도 한 줄(목록이 첫 화면에 보이게). */}
+      <label className="min-w-0 flex-1 text-sm font-semibold text-slate-700 sm:flex-none">기간
+        <select aria-label="조회 기간" className="maju-input mt-1 block h-11 w-full" onChange={(event) => choosePeriod(event.target.value)} value={period}>
           <option value="today">오늘</option><option value="tomorrow">내일 배송</option><option value="week">이번 주</option><option value="30d">최근 30일</option><option value="custom">직접 선택</option>
         </select>
       </label>
-      <label className="text-sm font-semibold text-slate-700">기준
-        <select aria-label="날짜 기준" className="maju-input mt-1 block h-11" onChange={(event) => { setDateField(event.target.value); setPage(1); }} value={dateField}>
+      <label className="min-w-0 flex-1 text-sm font-semibold text-slate-700 sm:flex-none">기준
+        <select aria-label="날짜 기준" className="maju-input mt-1 block h-11 w-full" onChange={(event) => { setDateField(event.target.value); setPage(1); }} value={dateField}>
           <option value="submitted">접수일 기준</option><option value="delivery">배송일 기준</option>
         </select>
       </label>
       {period === "custom" ? <><label className="text-sm font-semibold text-slate-700">시작일<input aria-label="시작일" className="maju-input mt-1 block h-11" onChange={(event) => { setFrom(event.target.value); setPage(1); }} type="date" value={from} /></label>
         <label className="text-sm font-semibold text-slate-700">종료일<input aria-label="종료일" className="maju-input mt-1 block h-11" onChange={(event) => { setTo(event.target.value); setPage(1); }} type="date" value={to} /></label></> : null}
-      <div className="w-full text-sm font-semibold text-slate-700 sm:min-w-0 sm:flex-1"><span>매장 이름</span>
-        <SearchInput aria-label="매장 이름 검색" className="mt-1 max-sm:!h-11 max-sm:w-full" inputProps={{ maxLength: 50, role: "textbox" }} onChange={setQuery} placeholder="두 글자 이상" value={query} />
+      <div className="flex w-full items-end gap-2 sm:w-auto sm:min-w-0 sm:flex-1">
+        <div className="min-w-0 flex-1 text-sm font-semibold text-slate-700"><span>매장 이름</span>
+          <SearchInput aria-label="매장 이름 검색" className="mt-1 max-sm:!h-11 max-sm:w-full" inputProps={{ maxLength: 50, role: "textbox" }} onChange={setQuery} placeholder="두 글자 이상" value={query} />
+        </div>
+        <Button className="min-h-11 shrink-0" type="submit" variant="outline">검색</Button>
       </div>
-      <Button className="min-h-11" type="submit" variant="outline">검색</Button>
     </form>
     {!canConfirm && <p className="text-sm text-slate-600">{preview ? "관리자 미리보기입니다. 확인 처리는 고객사 계정에서 합니다." : "주문 관리는 대표·관리자가 합니다. 이 계정은 보기만 할 수 있습니다."}</p>}
     {notice && !selectedOrder && <p className="rounded-lg bg-teal-50 p-3 text-sm text-teal-800" role="status">{notice}</p>}

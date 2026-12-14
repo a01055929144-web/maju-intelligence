@@ -45,5 +45,5 @@ export function SalesQuotesTable({ companyId, quotes }: { companyId?: string; qu
       </div>;
     } }
   ];
-  return <CommonDataTable columns={columns} filename="견적-목록.csv" rowKey={(quote) => quote.id} rows={quotes} selectable={false} settingsKey="sales-quotes" />;
+  return <CommonDataTable phoneCards columns={columns} filename="견적-목록.csv" rowKey={(quote) => quote.id} rows={quotes} selectable={false} settingsKey="sales-quotes" />;
 }

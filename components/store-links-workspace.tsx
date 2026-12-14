@@ -286,7 +286,7 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
         <label className="flex min-h-11 items-center gap-2"><input checked={unreadOnly} onChange={event => setUnreadOnly(event.target.checked)} type="checkbox" />열람 0</label>
       </div>}
       {/* shared-ui-exception: CommonDataTable의 단일 emptyMessage 계약으로 로딩·빈 상태를 표시 */}
-      <CommonDataTable columns={linkColumns} emptyMessage={linksLoaded ? documentFilter || expiredOnly || unreadOnly ? "조건에 맞는 매장 링크가 없습니다." : "표시할 매장 링크가 없습니다. 등록된 거래처와 발행 버전을 확인해 주세요." : "불러오는 중…"} filename="매장링크.csv" rowKey={(link) => link.id} rows={filteredLinks} settingsKey={`store-links:${companyId || "me"}`} />
+      <CommonDataTable phoneCards columns={linkColumns} emptyMessage={linksLoaded ? documentFilter || expiredOnly || unreadOnly ? "조건에 맞는 매장 링크가 없습니다." : "표시할 매장 링크가 없습니다. 등록된 거래처와 발행 버전을 확인해 주세요." : "불러오는 중…"} filename="매장링크.csv" rowKey={(link) => link.id} rows={filteredLinks} settingsKey={`store-links:${companyId || "me"}`} />
       <div className="flex gap-2"><Button disabled={page <= 1} variant="outline" onClick={() => setPage(page - 1)}>이전</Button>
         <span className="p-2">{page}페이지</span><Button disabled={!hasMore} variant="outline" onClick={() => setPage(page + 1)}>다음</Button></div>
     </section>

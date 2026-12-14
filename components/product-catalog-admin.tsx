@@ -395,7 +395,7 @@ export function ProductCatalogAdmin({
           </p>
         ) : null}
         {!loading ? (
-          <CommonDataTable columns={columns} selection={canManageCategories ? { selected: picked, onChange: setPicked } : undefined} selectable={canManageCategories} emptyMessage="조건에 맞는 상품이 없습니다." filename="상품관리.csv" rowKey={(item) => item.id} rows={shown} settingsKey={settingsKey} />
+          <CommonDataTable phoneCards columns={columns} selection={canManageCategories ? { selected: picked, onChange: setPicked } : undefined} selectable={canManageCategories} emptyMessage="조건에 맞는 상품이 없습니다." filename="상품관리.csv" rowKey={(item) => item.id} rows={shown} settingsKey={settingsKey} />
         ) : null}
       </section>
       {editing ? (

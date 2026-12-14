@@ -55,7 +55,7 @@ export function CompanyLinksTable({ companyId, overview, onChanged, compact = fa
     {!overview.defaultPinned && overview.documents.length ? <p className="text-xs font-semibold text-slate-500">지정하지 않아 가장 최근 게시한 단가표를 기본으로 씁니다.</p> : null}
     {message ? <p role="status" className="text-sm font-bold text-slate-800">{message}</p> : null}
     {overview.links.length ? <div className={compact ? "" : "rounded-lg border border-slate-200 bg-white"}>
-      <CommonDataTable columns={columns} emptyMessage="아직 공개 링크가 없습니다." filename="단가표-링크.csv" rowKey={(l) => l.id} rows={overview.links} selectable={false} settingsKey="company-public-links" />
+      <CommonDataTable phoneCards columns={columns} emptyMessage="아직 공개 링크가 없습니다." filename="단가표-링크.csv" rowKey={(l) => l.id} rows={overview.links} selectable={false} settingsKey="company-public-links" />
     </div> : <p className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm font-semibold text-slate-600">아직 공개 링크가 없습니다. 기본 단가표를 지정하고 [링크 만들기]를 누르세요.</p>}
   </div>;
 }

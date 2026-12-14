@@ -128,7 +128,7 @@ export function CompanyDocumentLinks({ companyId, showSheetPicker = false }: { c
         <p className="text-xs text-slate-500">링크는 그 카탈로그로 게시한 최신 단가표를 보여 줍니다. 단가표가 없으면 단가표를 만들 때 가격 기준에서 이 카탈로그를 고르세요.</p>
       </div>
       <div className="rounded-lg border border-slate-200 bg-white">
-        <CommonDataTable columns={catalogColumns} emptyMessage="카탈로그가 없습니다." filename="카탈로그-링크.csv" rowKey={(item) => item.templateId} rows={board.catalogs} selectable={false} settingsKey="company-catalog-links" />
+        <CommonDataTable phoneCards columns={catalogColumns} emptyMessage="카탈로그가 없습니다." filename="카탈로그-링크.csv" rowKey={(item) => item.templateId} rows={board.catalogs} selectable={false} settingsKey="company-catalog-links" />
       </div>
     </div> : null}
     <div>
@@ -138,7 +138,7 @@ export function CompanyDocumentLinks({ companyId, showSheetPicker = false }: { c
     {showSheetPicker ? <SalesLinkSheetPicker companyId={companyId} defaultDocumentId={board.defaultDocumentId} defaultPinned={board.defaultPinned} documents={board.documents} onChanged={() => void load()} /> : null}
     {message ? <p className="text-sm font-bold text-slate-800" role="status">{message}</p> : null}
     <div className="rounded-lg border border-slate-200 bg-white">
-      <CommonDataTable columns={columns} emptyMessage="게시한 단가표·견적서가 없습니다." filename="단가표-견적서-링크.csv" rowKey={(item) => item.documentId} rows={board.items} selectable={false} settingsKey="company-document-links" />
+      <CommonDataTable phoneCards columns={columns} emptyMessage="게시한 단가표·견적서가 없습니다." filename="단가표-견적서-링크.csv" rowKey={(item) => item.documentId} rows={board.items} selectable={false} settingsKey="company-document-links" />
     </div>
   </section>;
 }

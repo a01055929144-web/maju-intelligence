@@ -9,6 +9,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { AlertTriangle, Boxes, ClipboardCheck, Link2Off, RefreshCw, Scale } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
+import { TabButton } from "@/components/ui/tab-button";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { Button } from "@/components/ui/button";
 
@@ -135,7 +136,8 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   };
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1 rounded-lg border bg-white p-2 shadow-sm">
+      {/* 12/15 D-M4: 하위 메뉴는 밑줄 탭 한 줄(휴대폰 가로 밀기) — 칩 2줄 줄바꿈 없앰. */}
+      <div className="flex overflow-x-auto border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {(
           [
             ["balances", "현재고", Boxes],
@@ -144,10 +146,10 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
             ["stocktake", "재고 실사", ClipboardCheck],
           ] as const
         ).map(([id, label, Icon]) => (
-          <Chip key={id} className="flex gap-2" selected={tab === id} onClick={() => setTab(id)}>
+          <TabButton key={id} onClick={() => setTab(id)} role="button" selected={tab === id} variant="underline">
             <Icon className="h-4 w-4" />
             {label}
-          </Chip>
+          </TabButton>
         ))}
       </div>
       {message && <div className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">{message}</div>}
@@ -169,7 +171,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
             ))}
           </div>
           <div className="overflow-hidden rounded-lg border bg-white">
-            <CommonDataTable
+            <CommonDataTable phoneCards
               columns={[
                 { key: "name", label: "상품", value: (x: Item) => x.name, sortable: true, searchable: true, render: (x: Item) => <div><Button className="font-semibold text-slate-900" size="inline" variant="link" onClick={() => void openItem(x)} type="button">{x.name}</Button><div className="text-xs text-slate-500">{x.code || "코드 없음"}</div></div> },
                 { key: "onHand", label: "현재고", value: (x: Item) => x.onHand, align: "right", sortable: true, render: (x: Item) => <span className={`tabular-nums ${x.onHand < 0 ? "font-semibold text-rose-600" : "font-semibold"}`}>{x.onHand.toLocaleString()} {x.baseUnit}</span> },
@@ -372,7 +374,7 @@ function ConversionPanel({ companyId, conversions, products, onData, reload }: {
         {message && <p className="text-sm text-teal-700">{message}</p>}
       </div>
       <div className="rounded-lg border bg-white">
-        <CommonDataTable<Conversion>
+        <CommonDataTable<Conversion> phoneCards
           columns={[
             { key: "product", label: "상품", value: (x) => products.find((p) => p.id === x.product_catalog_id)?.name || x.product_catalog_id, sortable: true, searchable: true },
             { key: "unit", label: "단위", value: (x) => `${x.unit_name}${x.is_base ? " (기본)" : ""}` },
