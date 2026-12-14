@@ -5,6 +5,15 @@ export function catalogPriceVisibilityEnabled(companyId: string) {
     (process.env.FEATURE_CATALOG_PRICE_VISIBILITY_COMPANY_IDS || "").split(",").some(id => id.trim() === companyId);
 }
 
+/** Store-scoped views fail closed; general public links and OFF companies keep their existing response. */
+export async function readStoreCatalogPriceVisible(companyId: string, customerId: string) {
+  if (!catalogPriceVisibilityEnabled(companyId)) return true;
+  return supabaseRequest<boolean>("rpc/catalog_price_visible_v1", {
+    method: "POST",
+    body: JSON.stringify({ p_company: companyId, p_customer: customerId }),
+  }).catch(() => false);
+}
+
 /**
  * 단가 숨김 카탈로그로 만든 단가표는 공개 링크(영업 링크 포함)에 단가를 내려보내지 않는다.
  * 보관한 카탈로그도 그대로 숨기고, 설정을 읽지 못하면 숨긴다.

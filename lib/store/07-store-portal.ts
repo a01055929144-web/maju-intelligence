@@ -125,10 +125,10 @@ export type StorePortalOrder = {
   deliveryStatus?: { completedAt: string; confirmedVehicle?: string };
   lines?: Array<{ id: string; product_name: string; specification: string; sales_unit: string;
     quantity: number; unit_price: number | null; total_amount: number | null }>;
-  id: string; delivery_date: string | null; status: string; known_total: number; submitted_at: string; updated_at?: string; has_market_price: boolean;
+  id: string; delivery_date: string | null; status: string; known_total: number | null; submitted_at: string; updated_at?: string; has_market_price: boolean;
   document?: {
-    id: string; revision: number; documentNumber: string; totalAmount: number;
-    lines: Array<{ id: string; name: string; specification?: string; unit: string; quantity: number; unitPrice: number; lineAmount: number }>;
+    id: string; revision: number; documentNumber: string; totalAmount: number | null;
+    lines: Array<{ id: string; name: string; specification?: string; unit: string; quantity: number; unitPrice: number | null; lineAmount: number | null }>;
     receipt?: { status: "confirmed" | "disputed"; revision: number; confirmedAt: string; memberName: string; memo?: string };
   };
 };

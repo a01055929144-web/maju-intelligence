@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const mock = vi.hoisted(() => ({ flag: vi.fn(), member: vi.fn(), accounts: vi.fn(), store: vi.fn(), catalog: vi.fn(), share: vi.fn(), db: vi.fn() }));
@@ -27,6 +27,20 @@ beforeEach(() => {
     { href: "/store#link.secret", kind: "sheet", industry: "식자재", canOrder: true, validUntil: "2099-01-01" },
     { href: "/pricing-document#quote.secret", kind: "quote", industry: "외식", validUntil: "2099-01-01" },
   ], businessType: "유통" }]);
+});
+afterEach(() => vi.unstubAllEnvs());
+
+it("removes prices and recent dispatch from the verified store search when its catalog is hidden", async () => {
+  vi.stubEnv("CATALOG_PRICE_VISIBILITY_ENABLED", "true");
+  vi.stubEnv("FEATURE_CATALOG_PRICE_VISIBILITY_COMPANY_IDS", companyId);
+  mock.db.mockImplementation(async (path: string) => path === "rpc/catalog_price_visible_v1" ? false : [{ customer_id: customerId }]);
+  const store = { companyId, customerId, companyName: "합성 공급사" };
+  mock.store.mockResolvedValue(store);
+  mock.catalog.mockResolvedValue({ lines: [{ productId: "1", name: "양파", spec: "10kg", unit: "박스", price: 11000,
+    lastDispatch: { price: 9800, date: "2026-11-12" } }], hasMore: false });
+  const result = await request({ kind: "catalog" });
+  expect(await result.json()).toMatchObject({ rows: [{ name: "양파", price: null, recent: null }] });
+  expect(mock.db).toHaveBeenCalledWith("rpc/catalog_price_visible_v1", expect.objectContaining({ method: "POST" }));
 });
 
 it("rejects disabled, unrelated store, and out-of-scope document reads", async () => {

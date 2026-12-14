@@ -29,6 +29,7 @@ import { orderQuantityStepperEnabled } from "@/lib/order-quantity-stepper-featur
 import { readStoreRouteProgress } from "@/application/delivery/store-route-progress-read";
 import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { storeFixedOrderBoardEnabled } from "@/lib/store/07-store-fixed-board-feature";
+import { readStoreCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
 
 export const dynamic = "force-dynamic";
 
@@ -109,6 +110,7 @@ export async function POST(request: NextRequest) {
     if (!store) return unavailable();
     let memberManagement: { href: string } | { message: string } | undefined;
     let orderMember: Awaited<ReturnType<typeof getStoreOrderMemberContext>> = null;
+    let memberLookupFailed = false;
     let memberLogin: { enabled: boolean; companyId?: string; storeAccountId?: string; message?: string } | undefined;
     if (storeMemberSessionEnabled() && isStoreMemberCompanyAllowlisted(store.companyId)) {
       try {
@@ -120,6 +122,7 @@ export async function POST(request: NextRequest) {
           ? { href: `/store/members?${new URLSearchParams({ companyId: store.companyId, storeAccountId: orderMember.storeAccountId })}` }
           : { message: "구성원 관리는 이 매장의 점주·관리자로 로그인한 뒤 이용해 주세요." };
       } catch {
+        memberLookupFailed = true;
         memberManagement = { message: "구성원 권한을 확인하지 못했습니다. 잠시 후 다시 확인해 주세요." };
       }
       if (!orderMember) {
@@ -130,6 +133,7 @@ export async function POST(request: NextRequest) {
         } catch { memberLogin = { enabled: false, message: "매장 로그인 정보를 불러오지 못했습니다. 로그인 상태를 다시 확인하거나 담당자에게 문의해 주세요." }; }
       }
     }
+    const catalogPriceVisible = await readStoreCatalogPriceVisible(store.companyId, store.customerId);
     const detailEnabled = storeOrderDetailEnabled(store.companyId);
     if (body.orderDetailId !== undefined) {
       if (!detailEnabled || !store.priceAvailable) return unavailable();
@@ -138,7 +142,17 @@ export async function POST(request: NextRequest) {
       const orderDetail = (await listStorePortalOrders({ companyId: orderMember.companyId,
         storeAccountId: orderMember.storeAccountId }, true)).find(order => order.id === body.orderDetailId);
       if (!orderDetail) return unavailable();
-      return NextResponse.json({ orderDetail }, { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+      const visibleDetail = catalogPriceVisible ? orderDetail : {
+        ...orderDetail,
+        known_total: null,
+        lines: orderDetail.lines?.map(line => ({ ...line, unit_price: null, total_amount: null })),
+        ...(orderDetail.document ? { document: {
+          ...orderDetail.document,
+          totalAmount: null,
+          lines: orderDetail.document.lines.map(line => ({ ...line, unitPrice: null, lineAmount: null })),
+        } } : {}),
+      };
+      return NextResponse.json({ orderDetail: visibleDetail }, { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
     }
     // CX-157: 새 열(needs_reconfirm)은 SQL이 적용된 회사에서만 읽는다. 켜지 않은 회사의 조회는 그대로.
     const oneOrderPerDay = isFeatureEnabled("STORE_ONE_ORDER_PER_DAY", store.companyId);
@@ -230,14 +244,23 @@ export async function POST(request: NextRequest) {
         }),
       }).catch(() => null);
     }
+    const publicStore = toPublicStorefront(store);
+    const visibleStore = catalogPriceVisible ? publicStore : {
+      ...publicStore,
+      lines: publicStore.lines.map(({ salesPriceDirection: _direction, previousUnitPrice: _previous, priceEffectiveDate: _effectiveDate, ...line }) => {
+        void _direction; void _previous; void _effectiveDate;
+        return { ...line, unitPrice: null, recentDispatchPrice: null };
+      }),
+    };
     const promotionAvailability = store.priceAvailable && store.canOrder
       ? await readStorePromotionAvailability(store.companyId, store.lines.flatMap(line => line.promotionId ? [line.promotionId] : [])) : undefined;
     return NextResponse.json(
       {
         store: {
-          ...toPublicStorefront(store),
+          ...visibleStore,
           ...(orderMember ? { deliveryAddress: store.deliveryAddress } : {}),
         },
+        ...(!catalogPriceVisible ? { catalogPriceVisible: false } : {}),
         ...(detailEnabled && orderMember && store.priceAvailable ? { orderDetailsEnabled: true } : {}),
         ...(promotionAvailability ? { promotionAvailability } : {}),
         ...(storeOrderCutoffGuidanceEnabled(store.companyId) ? { orderCutoffGuidance: { serverNow: new Date().toISOString() } } : {}),
@@ -273,7 +296,7 @@ export async function POST(request: NextRequest) {
           deliveryDate: order.delivery_date,
           ...(order.delivery_date === null ? { deliveryConfirmation: "pending" } : {}),
           status: order.status,
-          knownTotal: order.known_total,
+          knownTotal: catalogPriceVisible ? order.known_total : null,
           marketPricePending: order.has_market_price,
           submittedAt: order.submitted_at,
           revision: order.revision,
@@ -281,7 +304,10 @@ export async function POST(request: NextRequest) {
           ...(order.id === todayOrder?.id && routeProgress ? { routeProgress } : {}),
           requestMemo: order.request_memo,
           ...(orderMember ? { authorLabel: !order.ordered_by_member_id ? "기존 링크 주문" : order.store_account_id === orderMember.storeAccountId ? authorLabels.get(order.ordered_by_member_id) || "작성자 확인 필요" : "작성자 확인 필요" } : {}),
-          lines: byOrder.get(order.id) ?? [],
+          lines: catalogPriceVisible ? byOrder.get(order.id) ?? [] : (byOrder.get(order.id) ?? []).map(({ unit_price: _unitPrice, supply_amount: _supply, tax_amount: _tax, total_amount: _total, ...line }) => {
+            void _unitPrice; void _supply; void _tax; void _total;
+            return { ...line, unit_price: null, total_amount: null };
+          }),
         })),
       },
       {
