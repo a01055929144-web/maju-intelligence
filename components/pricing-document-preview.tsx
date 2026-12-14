@@ -18,6 +18,7 @@ import { withOrderFooter } from "@/domains/pricing/document-order-footer";
 import type { DocumentInfoItem } from "@/domains/pricing/document";
 import { documentRequest } from "@/lib/pricing/document-client";
 import { PricingDocumentOrderQr, type DocumentOrderQr } from "./pricing-document-order-qr";
+import { Chip } from "@/components/ui/chip";
 import { Button } from "./ui/button";
 import { formatWon } from "@/domains/shared/money";
 import { publishedPriceDirections } from "@/domains/pricing/storefront-price-direction";
@@ -328,13 +329,42 @@ export function PricingDocumentPreview({
     );
     return latest;
   }, [refresh, version, orderFooter.ready]);
+  // 회사 자료함의 영업 표지·회사소개서를 견적서·단가표 앞뒤에 함께 인쇄(선택).
+  const [companyDocs, setCompanyDocs] = useState<Array<{ id: string; kind: string; title: string; contentType: string; url: string }>>([]);
+  const [attachIds, setAttachIds] = useState<string[]>([]);
+  const [attachPages, setAttachPages] = useState<{ front: string[]; back: string[] }>({ front: [], back: [] });
+  useEffect(() => {
+    if (!companyId) return;
+    let active = true;
+    void fetch(`/api/company-documents?companyId=${encodeURIComponent(companyId)}`, { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : { documents: [] })
+      .then((payload) => { if (active) setCompanyDocs((payload.documents || []).filter((doc: { kind: string }) => doc.kind === "sales_flyer" || doc.kind === "company_intro")); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [companyId]);
+  const renderAttachments = useCallback(async () => {
+    const chosen = companyDocs.filter((doc) => attachIds.includes(doc.id));
+    if (!chosen.length) { flushSync(() => setAttachPages({ front: [], back: [] })); return; }
+    const { documentPageImages } = await import("@/lib/print/document-page-images");
+    const rendered = await Promise.all(chosen.map(async (doc) => ({ doc, images: await documentPageImages(doc.url, doc.contentType) })));
+    flushSync(() => setAttachPages({
+      front: rendered.filter(({ doc }) => doc.kind === "sales_flyer").flatMap(({ images }) => images),
+      back: rendered.filter(({ doc }) => doc.kind !== "sales_flyer").flatMap(({ images }) => images),
+    }));
+    await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>("#pricing-print-root img[data-attach-page]")).map((img) => img.complete ? undefined : new Promise((resolve) => { img.onload = img.onerror = resolve; })));
+  }, [attachIds, companyDocs]);
   const printDocument = useCallback(async () => {
     autoPrinted.current = true;
     setBusy(true); setError("");
-    try { await prepare(); if (alive.current) window.print(); }
+    try {
+      await prepare();
+      try { await renderAttachments(); }
+      catch { if (alive.current) setError("함께 인쇄할 자료를 열지 못해 견적서·단가표만 인쇄합니다."); flushSync(() => setAttachPages({ front: [], back: [] })); }
+      if (alive.current) window.print();
+    }
     catch (cause) { if (alive.current) setError(cause instanceof Error ? cause.message : "인쇄할 수 없습니다."); }
     finally { if (alive.current) setBusy(false); }
-  }, [prepare]);
+  }, [prepare, renderAttachments]);
   useEffect(() => {
     if (!autoPrint || autoPrinted.current) return;
     const timer = window.setTimeout(() => { if (!autoPrinted.current) void printDocument(); }, 400);
@@ -366,6 +396,13 @@ export function PricingDocumentPreview({
         <span className="text-sm text-slate-600">
           PNG는 A4 페이지별로 저장합니다.
         </span>
+        {companyDocs.length ? <div aria-label="함께 인쇄" className="flex w-full flex-wrap items-center gap-1.5" role="group">
+          <span className="text-sm font-semibold text-slate-700">함께 인쇄</span>
+          {companyDocs.map((doc) => <Chip aria-pressed={attachIds.includes(doc.id)} key={doc.id} onClick={() => setAttachIds((ids) => ids.includes(doc.id) ? ids.filter((id) => id !== doc.id) : [...ids, doc.id])} selected={attachIds.includes(doc.id)} type="button">
+            {doc.kind === "sales_flyer" ? "앞" : "뒤"} · {doc.title}
+          </Chip>)}
+          <span className="text-xs text-slate-500">영업 표지는 맨 앞, 회사소개서는 맨 뒤에 붙습니다(PDF는 12쪽까지).</span>
+        </div> : null}
       </div>
       {companyId && (canManageLinks || publicSharingAvailable || salesLinkUrl) && current.version > 0 ? <PricingDocumentOrderQr key={current.id} salesLinkUrl={salesLinkUrl} companyId={companyId} version={current} publicSharingAvailable={publicSharingAvailable} allowCustomerLink={canManageLinks} initiallyOpen={openPublicQr && publicSharingAvailable} onInsert={setQr} /> : null}
       {qrSettingsAvailable ? <div className="pricing-no-print flex flex-wrap items-center gap-3">
@@ -397,6 +434,7 @@ export function PricingDocumentPreview({
           <h3 className="pricing-no-print mb-2 font-semibold">오프라인 · A4</h3>
           <div className="overflow-x-auto">
             <div id="pricing-print-root">
+              {attachPages.front.map((src, i) => <div key={`front-${i}`}><div className="pricing-paper pricing-attach-page bg-white"><img alt="" data-attach-page src={src} /></div></div>)}
               {pages.map((data, i) => (
                 <div key={i}>
                   <div
@@ -426,11 +464,12 @@ export function PricingDocumentPreview({
                   </Button>
                 </div>
               ))}
+              {attachPages.back.map((src, i) => <div key={`back-${i}`}><div className="pricing-paper pricing-attach-page bg-white"><img alt="" data-attach-page src={src} /></div></div>)}
             </div>
           </div>
         </div>
       </div>
-      <style>{`${pricingPaperStyle(fontScale)}.pricing-flyer-promo{break-inside:avoid;page-break-inside:avoid}.pricing-online .pricing-output-content{min-height:0}.pricing-online .pricing-output-grid,.pricing-online .pricing-promo-cards{grid-template-columns:minmax(0,1fr)!important}.pricing-online table{table-layout:auto}.pricing-online col{width:auto!important}.pricing-online [data-document-price]{white-space:nowrap;overflow-wrap:normal;text-align:right;width:1%}.pricing-online article [data-document-price]{width:auto}.pricing-online [data-document-spec]{overflow-wrap:anywhere}.pricing-preview-modal:has(.pricing-document-preview){margin:0!important;isolation:isolate;z-index:100}.pricing-preview-modal:has(.pricing-document-preview)>div:first-child{position:sticky;top:0;z-index:20;background:#fff;isolation:isolate}@page{size:A4;margin:0}@media print{body *{visibility:hidden!important}#pricing-print-root,#pricing-print-root *{visibility:visible!important}#pricing-print-root{position:absolute;left:0;top:0;width:210mm}#pricing-print-root .pricing-no-print{display:none!important}.pricing-paper{box-shadow:none!important;break-after:page;page-break-after:always}.pricing-no-print{display:none!important}#pricing-print-root>div:last-child .pricing-paper{break-after:auto;page-break-after:auto}.pricing-output-content th{position:static}}`}</style>
+      <style>{`${pricingPaperStyle(fontScale)}.pricing-flyer-promo{break-inside:avoid;page-break-inside:avoid}.pricing-online .pricing-output-content{min-height:0}.pricing-online .pricing-output-grid,.pricing-online .pricing-promo-cards{grid-template-columns:minmax(0,1fr)!important}.pricing-online table{table-layout:auto}.pricing-online col{width:auto!important}.pricing-online [data-document-price]{white-space:nowrap;overflow-wrap:normal;text-align:right;width:1%}.pricing-online article [data-document-price]{width:auto}.pricing-online [data-document-spec]{overflow-wrap:anywhere}.pricing-preview-modal:has(.pricing-document-preview){margin:0!important;isolation:isolate;z-index:100}.pricing-preview-modal:has(.pricing-document-preview)>div:first-child{position:sticky;top:0;z-index:20;background:#fff;isolation:isolate}.pricing-attach-page{display:none}.pricing-attach-page img{width:100%;height:277mm;object-fit:contain}@page{size:A4;margin:0}@media print{.pricing-attach-page{display:block}body *{visibility:hidden!important}#pricing-print-root,#pricing-print-root *{visibility:visible!important}#pricing-print-root{position:absolute;left:0;top:0;width:210mm}#pricing-print-root .pricing-no-print{display:none!important}.pricing-paper{box-shadow:none!important;break-after:page;page-break-after:always}.pricing-no-print{display:none!important}#pricing-print-root>div:last-child .pricing-paper{break-after:auto;page-break-after:auto}.pricing-output-content th{position:static}}`}</style>
     </section>
   );
 }
