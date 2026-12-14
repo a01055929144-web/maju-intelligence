@@ -27,6 +27,7 @@ const publicRoutes = new Map([
   ["health/route.ts", "returns aggregate readiness counts without tenant data"],
   ["leads/permits/sync/route.ts", "retired endpoint that always returns HTTP 410"],
   ["public/quotes/[token]/route.ts", "token-based public quote lookup validates UUID and expiry while excluding cost and margin fields"],
+  ["company-logo/[companyId]/route.ts", "public company branding image only; UUID-validated company id, reads only company_profiles.logo_path under that company prefix, PNG/JPEG only, no other profile fields"],
   ["staff/invite-preview/route.ts", "rate-limited invite preview required before sign-in"],
   ["store/logout/route.ts", "clears the store session cookie only (ST-1: admin and customer sessions stay signed in); same-origin only"],
   ["store/accounts/activate/route.ts", "default-OFF one-time owner token plus explicit terms acceptance; stores proof only in a signed HttpOnly cookie before Kakao OAuth"],

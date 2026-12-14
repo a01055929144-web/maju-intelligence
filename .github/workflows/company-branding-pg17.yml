@@ -1,0 +1,43 @@
+name: Company branding PG17
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/company-branding-pg17.yml"
+      - "docs/sql-drafts/20261204-store-fixed-order-board.sql"
+      - "docs/sql-drafts/20261213-customer-fixed-items*.sql"
+      - "docs/sql-drafts/20261214-company-branding*.sql"
+      - "tests/sql/company-branding.pg17.test.sql"
+
+permissions:
+  contents: read
+
+jobs:
+  pg17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: company_branding_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify company branding columns on PostgreSQL 17
+        run: |
+          createdb "$PGDATABASE"
+          psql --set=ON_ERROR_STOP=1 --file=tests/sql/company-branding.pg17.test.sql

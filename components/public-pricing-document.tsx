@@ -283,8 +283,12 @@ function untilLabel(validUntil: string) {
 
 function PublicSheetHeader({ document, className }: { document: PublicDocumentOutput; className: string }) {
   const color = document.theme === "blue" ? "text-teal-700" : document.theme === "green" ? "text-emerald-700" : "text-slate-800";
+  const logoUrl = (document as PublicDocumentOutput & { logoUrl?: string }).logoUrl;
   return <header className={className}>
-    <p className={`text-[15px] font-bold ${color}`}>{document.companyName}</p>
+    <div className="flex items-center gap-2">
+      {logoUrl ? <img alt={`${document.companyName} 로고`} className="h-9 w-auto max-w-[120px] object-contain" onError={(event) => { event.currentTarget.style.display = "none"; }} src={logoUrl} /> : null}
+      <p className={`text-[15px] font-bold ${color}`}>{document.companyName}</p>
+    </div>
     <h1 className="break-keep text-xl font-bold">{document.title}</h1>
     <p className="text-[15px] text-slate-600">{untilLabel(document.validUntil)} · {document.display.priceIncludesTax ? "부가세 포함" : "부가세 별도"}</p>
     {document.expired && <p className="text-[15px] text-slate-600">유효기간이 지나 가격을 표시하지 않습니다.</p>}
