@@ -11,10 +11,12 @@ import Link from "next/link";
 
 export type DocumentOrderQr = { dataUrl: string; customerName: string; customerId?: string; audience?: "public"; expiresAt?: string };
 type Customer = { id: string; customer_name: string; address?: string | null };
-export function PricingDocumentOrderQr({ companyId, version, onInsert, publicSharingAvailable = false, allowCustomerLink = true, initiallyOpen = false }: {
+export function PricingDocumentOrderQr({ companyId, version, onInsert, publicSharingAvailable = false, allowCustomerLink = true, initiallyOpen = false, salesLinkUrl }: {
   companyId: string; version: DocumentVersion; onInsert: (qr: DocumentOrderQr | null) => void;
   publicSharingAvailable?: boolean; allowCustomerLink?: boolean;
   initiallyOpen?: boolean;
+  /** 회사 영업 링크(/s/co-…). 있으면 "영업 QR 넣기" 한 번으로 끝나고, 문서별 링크는 "다른 방법"으로 접는다. */
+  salesLinkUrl?: string;
 }) {
   const [open, setOpen] = useState(initiallyOpen), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const [customers, setCustomers] = useState<Customer[]>([]), [cursor, setCursor] = useState<string | null>(null);
@@ -86,6 +88,16 @@ export function PricingDocumentOrderQr({ companyId, version, onInsert, publicSha
     } catch (error) { setMessage(error instanceof Error ? error.message : "QR을 만들지 못했습니다. 다시 시도해 주세요."); }
     finally { setBusy(false); }
   }
+  async function insertSalesQr() {
+    if (!salesLinkUrl) return;
+    setBusy(true); setMessage("");
+    try {
+      const next: DocumentOrderQr = { dataUrl: await documentOrderQr(salesLinkUrl), customerName: "영업 링크", audience: "public" };
+      setQr(next); onInsert(next);
+      setMessage("문서에 영업 QR을 넣었습니다. 찍으면 회사 영업 링크로 열리고, 새 매장은 가입 후 승인 대기로 들어옵니다.");
+    } catch { setMessage("영업 QR 이미지를 만들지 못했습니다. 다시 시도해 주세요."); }
+    finally { setBusy(false); }
+  }
   const step = "space-y-2 rounded-lg border border-slate-200 bg-white p-3";
   const customerPicker = <div className="space-y-3">
     <p className="text-sm">게시 버전 {version.version}의 거래처별 주문 링크를 만듭니다. 기존 활성 링크는 재사용합니다. QR은 이번 인쇄·PNG에만 넣으며 게시 원문은 바꾸지 않습니다.</p>
@@ -95,7 +107,7 @@ export function PricingDocumentOrderQr({ companyId, version, onInsert, publicSha
     {!customers.length ? <p className="text-sm">거래처가 없습니다. 거래처 등록 상태를 확인하거나 다시 불러와 주세요.</p> : null}
     <div className="flex flex-wrap gap-2"><Button className="min-h-[44px]" disabled={busy || !selected} onClick={() => void generate()} type="button">선택 거래처 QR 생성</Button><Button className="min-h-[44px]" disabled={busy} onClick={() => void load()} type="button">거래처 다시 불러오기</Button>{cursor ? <Button className="min-h-[44px]" disabled={busy} onClick={() => void load(cursor)} type="button">거래처 더 보기</Button> : null}</div>
   </div>;
-  return <section className="pricing-no-print space-y-3 rounded border p-3" aria-label="주문 링크 QR">
+  const legacy = <>
     <Button className="min-h-[44px]" disabled={busy} onClick={() => open ? setOpen(false) : publicSharingAvailable ? setOpen(true) : void load()} type="button">주문 링크 QR 만들기</Button>
     {open ? <div className="space-y-3">
       {publicSharingAvailable ? <div className={step}>
@@ -103,11 +115,11 @@ export function PricingDocumentOrderQr({ companyId, version, onInsert, publicSha
         <p className="text-sm">게시 버전 {version.version}을 누구나 열 수 있는 링크·QR로 만듭니다. 주문할 때 카카오 점주 가입과 매장 정보를 확인합니다.</p>
         <Button className="min-h-[44px]" disabled={busy} onClick={() => { setCustomerMode(false); void generatePublic(); }} type="button">공개 링크·QR 생성</Button>
       </div> : null}
-      {shared || qr ? <div className={step}>
+      {shared || (qr && qr.customerName !== "영업 링크") ? <div className={step}>
         <h3 className="font-bold">2 QR·링크 받기</h3>
         <p className="text-sm">링크를 복사해 보내거나 QR을 저장·인쇄에 넣습니다.{shared ? ` 가격·주문: ${version.content.validUntil}까지 · QR 품목 열람: ${documentLinkLastDay(shared.expiresAt)}까지` : ""}</p>
         {shared ? <div className="flex flex-wrap items-center gap-2"><a className="inline-flex min-h-11 items-center break-all underline" href={shared.publicUrl} target="_blank" rel="noreferrer">공개 문서 열기</a><Button className="min-h-[44px]" disabled={busy} onClick={() => { void copyText(shared.publicUrl).then((copied) => setMessage(copied ? "공개 링크를 복사했습니다." : "복사하지 못했습니다. 공개 문서를 열어 주소를 복사해 주세요.")); }} type="button">공개 링크 복사</Button></div> : null}
-        {qr ? <div className="flex flex-wrap items-center gap-2"><img src={qr.dataUrl} width={160} height={160} alt={`${qr.customerName} 주문 QR 미리보기`} />
+        {qr && qr.customerName !== "영업 링크" ? <div className="flex flex-wrap items-center gap-2"><img src={qr.dataUrl} width={160} height={160} alt={`${qr.customerName} 주문 QR 미리보기`} />
           <Button className="min-h-[44px]" onClick={() => { const a = document.createElement("a"); a.href = qr.dataUrl; a.download = `order-qr-v${version.version}.png`; a.click(); }} type="button">QR PNG 저장</Button>
           <Button className="min-h-[44px]" onClick={() => { onInsert(qr); setMessage("인쇄·PNG에 QR을 넣었습니다. 공개 범위와 게시 버전을 확인해 주세요."); }} type="button">문서에 QR 넣기</Button>
           <Button className="min-h-[44px]" onClick={() => { onInsert(null); setMessage("문서에서 QR을 뺐습니다. 발급된 주문 링크는 유지됩니다."); }} type="button">문서에서 QR 빼기</Button>
@@ -124,6 +136,25 @@ export function PricingDocumentOrderQr({ companyId, version, onInsert, publicSha
         {customerMode && allowCustomerLink ? customerPicker : null}
       </details> : customerMode && allowCustomerLink ? customerPicker : null}
     </div> : null}
+  </>;
+  if (salesLinkUrl) {
+    const salesQrInserted = qr?.customerName === "영업 링크";
+    return <section className="pricing-no-print space-y-3 rounded border p-3" aria-label="주문 링크 QR">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button className="min-h-[44px]" disabled={busy} onClick={() => salesQrInserted ? (setQr(null), onInsert(null), setMessage("문서에서 영업 QR을 뺐습니다.")) : void insertSalesQr()} type="button" variant={salesQrInserted ? "outline" : "default"}>{salesQrInserted ? "영업 QR 빼기" : "영업 QR 넣기"}</Button>
+        <Button className="min-h-[44px]" disabled={busy} onClick={() => { void copyText(salesLinkUrl).then(copied => setMessage(copied ? "영업 링크를 복사했습니다." : "복사하지 못했습니다. 링크 관리에서 복사해 주세요.")); }} type="button" variant="outline">영업 링크 복사</Button>
+        <span className="text-sm text-slate-600">회사 영업 링크 하나로 받습니다. 인쇄·PNG에 넣어도 링크는 바뀌지 않습니다.</span>
+      </div>
+      {salesQrInserted ? <img src={qr!.dataUrl} width={96} height={96} alt="영업 링크 QR 미리보기" /> : null}
+      <details className={step}>
+        <summary className="min-h-11 cursor-pointer content-center font-bold">다른 방법 · 이 문서만 공개 링크 / 거래처 전용 QR</summary>
+        {legacy}
+      </details>
+      {message ? <p role="status" className="text-sm">{message}</p> : null}
+    </section>;
+  }
+  return <section className="pricing-no-print space-y-3 rounded border p-3" aria-label="주문 링크 QR">
+    {legacy}
     {message ? <p role="status" className="text-sm">{message}</p> : null}
   </section>;
 }

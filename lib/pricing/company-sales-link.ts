@@ -2,6 +2,8 @@ import { supabaseRequest } from "../store";
 import { isFeatureEnabled } from "../feature-flags";
 import { documentSharingEnabled } from "./document-share-feature";
 import { ensureCompanyLink, systemActor } from "./company-links";
+import { companySalesLinkCode } from "../../domains/pricing/company-sales-link";
+import { publicDocumentSignupEnabled } from "./public-document-order-feature";
 
 export function companySalesLinkEnabled(companyId: string) {
   return isFeatureEnabled("COMPANY_SALES_LINK", companyId) && isFeatureEnabled("COMPANY_LINK_UNIFY", companyId) && documentSharingEnabled(companyId);
@@ -21,4 +23,13 @@ export async function signupReviewReady(companyId: string) {
 export async function resolveCompanySalesLink(companyId: string) {
   if (!companySalesLinkEnabled(companyId) || !(await signupReviewReady(companyId))) return null;
   return (await ensureCompanyLink(companyId, systemActor(companyId, "company-sales-link")))?.publicUrl ?? null;
+}
+
+/**
+ * 문서·견적서에 넣을 회사 영업 링크 주소(/s/co-…). 켜져 있고 승인 대기·가입 받기가 준비된 회사만.
+ * base는 공개 주소의 origin(getStorePublicBaseUrl 또는 요청 호스트).
+ */
+export async function companySalesLinkUrl(companyId: string, base: string) {
+  if (!companySalesLinkEnabled(companyId) || !publicDocumentSignupEnabled(companyId) || !(await signupReviewReady(companyId))) return undefined;
+  return `${base}/s/${companySalesLinkCode(companyId)}`;
 }
