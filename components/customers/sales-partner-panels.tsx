@@ -52,8 +52,8 @@ export function SalesPartnerPanel({ companyId = "", customerId, customerName, vi
       </div>
       <div className="border-t border-slate-100 p-4">
         {view === "products"
-          ? <CommonDataTable columns={productColumns} emptyMessage="이 매출처의 매출 상품이 아직 없습니다." error={state.error} filename="매출상품.csv" loading={loading} rowKey={(row) => row.key} rows={state.data?.products ?? []} settingsKey="sales-partner-products" />
-          : <CommonDataTable columns={historyColumns} emptyMessage="이 매출처의 거래내역이 아직 없습니다." error={state.error} filename="거래내역.csv" loading={loading} rowKey={(row) => row.id} rows={state.data?.history ?? []} settingsKey="sales-partner-history" />}
+          ? <CommonDataTable phoneCards="compact" columns={productColumns} emptyMessage="이 매출처의 매출 상품이 아직 없습니다." error={state.error} filename="매출상품.csv" loading={loading} rowKey={(row) => row.key} rows={state.data?.products ?? []} settingsKey="sales-partner-products" />
+          : <CommonDataTable phoneCards="compact" columns={historyColumns} emptyMessage="이 매출처의 거래내역이 아직 없습니다." error={state.error} filename="거래내역.csv" loading={loading} rowKey={(row) => row.id} rows={state.data?.history ?? []} settingsKey="sales-partner-history" />}
       </div>
     </section>
   );

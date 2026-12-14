@@ -80,9 +80,9 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
     items: (row: PartnerRow & { supplier: ProductSupplierSummary }) => (
       <div className="space-y-4">
         <p className="text-xs font-semibold text-slate-500">{row.displayName} · 매입 상품 {row.supplier.productCount.toLocaleString()}개 · 원가 확정률 {row.supplier.confirmedCostRate}%</p>
-        <CommonDataTable columns={productColumns} emptyMessage="조건에 맞는 매입 상품이 없습니다." filename="매입상품.csv" rowKey={(item) => item.id} rows={data.products.filter((item) => item.supplierId === row.id)} selectable={false} settingsKey="supplier-products" />
+        <CommonDataTable phoneCards="compact" columns={productColumns} emptyMessage="조건에 맞는 매입 상품이 없습니다." filename="매입상품.csv" rowKey={(item) => item.id} rows={data.products.filter((item) => item.supplierId === row.id)} selectable={false} settingsKey="supplier-products" />
         <h4 className="text-sm font-black text-slate-900">원가 이력</h4>
-        <CommonDataTable columns={historyColumns} emptyMessage="저장된 원가 이력이 없습니다." filename="원가이력.csv" rowKey={(item) => item.id} rows={data.costHistory.filter((item) => item.supplierId === row.id)} selectable={false} settingsKey="supplier-cost-history" />
+        <CommonDataTable phoneCards="compact" columns={historyColumns} emptyMessage="저장된 원가 이력이 없습니다." filename="원가이력.csv" rowKey={(item) => item.id} rows={data.costHistory.filter((item) => item.supplierId === row.id)} selectable={false} settingsKey="supplier-cost-history" />
       </div>
     ),
     memo: (row: PartnerRow & { supplier: ProductSupplierSummary }) => (
@@ -91,7 +91,7 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
   }), [companyId, data.costHistory, data.products, historyColumns, partnerContactsV2, partnerPagesV2, productColumns]);
   const extraTabs = useMemo(() => [{
     id: "imports", label: "업로드 이력",
-    render: (row: PartnerRow) => <CommonDataTable columns={importColumns} emptyMessage="저장된 업로드 이력이 없습니다." filename="업로드이력.csv" rowKey={(item) => item.id} rows={data.imports.filter((item) => item.supplierId === row.id)} selectable={false} settingsKey="supplier-imports" />
+    render: (row: PartnerRow) => <CommonDataTable phoneCards="compact" columns={importColumns} emptyMessage="저장된 업로드 이력이 없습니다." filename="업로드이력.csv" rowKey={(item) => item.id} rows={data.imports.filter((item) => item.supplierId === row.id)} selectable={false} settingsKey="supplier-imports" />
   }], [data.imports, importColumns]);
 
   return (

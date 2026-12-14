@@ -96,7 +96,7 @@ export function PricingMarginTemplates({ companyId, state }: { companyId: string
       <Chip aria-pressed={byStores} selected={byStores} onClick={() => setByStores(!byStores)} type="button">매장 많은 순</Chip>
     </div>
     {view === "table" ? <div className="rounded-lg border border-slate-200">
-      <CommonDataTable<CatalogRow>
+      <CommonDataTable<CatalogRow> phoneCards="compact"
         columns={[
           { key: "name", label: "카탈로그", value: (r) => r.name, sortable: true, searchable: true, render: (r) => <span className="inline-flex items-center gap-1.5"><Button aria-pressed={selected === r.id} className={`font-bold ${selected === r.id ? "text-teal-700" : "text-slate-900"}`} onClick={() => setSelected(r.id)} size="inline" type="button" variant="link">{r.name}</Button>{r.id === "" ? <StatusBadge tone="active">기본</StatusBadge> : null}</span> },
           { key: "margin", label: "기본 마진", value: (r) => r.margin, align: "right", sortable: true, render: (r) => `${r.margin}%` },

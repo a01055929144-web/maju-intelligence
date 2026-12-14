@@ -701,7 +701,7 @@ export function PricingDocumentsWorkspace({
     {leadNotice}
     {/* 11/4: 인쇄 기본값은 목록 위 버튼으로(편집 화면을 단순하게).  CC-35: 품목 묶음 기능은 없앴다. */}
     <div className="flex flex-wrap justify-end gap-2">
-      <button className="maju-button-secondary h-9 px-3 text-xs" onClick={() => { setTab("profile"); setView("editor"); }} type="button">인쇄 기본값</button>
+      <button className="maju-button-secondary min-h-11 w-full px-3 text-sm sm:h-9 sm:min-h-0 sm:w-auto sm:text-xs" onClick={() => { setTab("profile"); setView("editor"); }} type="button">인쇄 기본값</button>
     </div>
     <PricingDocumentSheets companyId={companyId} manager={manager}
       onCreate={(kind) => setStarting(kind)} onOpen={select}

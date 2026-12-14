@@ -88,7 +88,7 @@ export function CustomerContractPrices({ customerId }: { customerId: string }) {
       {!items.length ? (
         <p className="rounded-lg bg-slate-50 p-4 text-sm font-medium text-slate-500">수락된 견적에서 반영된 계약 단가가 없습니다.</p>
       ) : (
-        <CommonDataTable columns={columns} filename="계약-단가.csv" rowKey={(item) => item.id} rows={items} selectable={false} settingsKey="customer-contract-prices" />
+        <CommonDataTable phoneCards="compact" columns={columns} filename="계약-단가.csv" rowKey={(item) => item.id} rows={items} selectable={false} settingsKey="customer-contract-prices" />
       )}
     </div>
   );
