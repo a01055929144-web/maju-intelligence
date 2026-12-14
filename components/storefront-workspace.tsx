@@ -422,6 +422,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const memberScope = data?.deliveryEdit ?? null;
   const deliveryReady=Boolean(store&&(store.deliveryEligibility?.eligible??true)&&store.policy.weekdays.length>0);
   const pricesReady = !loading && !loadError && Boolean(deliveryDate) && deliveryDate === store?.selectedDeliveryDate && (!catalogMode || catalogDay === deliveryDate);
+  const pricesVisible = pricesReady && Boolean(store?.priceAvailable) && data?.catalogPriceVisible !== false;
   // CX-157: 같은 배송일에 열린 주문이 있으면 새로 만들지 않고 합쳐진다는 것을 먼저 알린다(내역 첫 페이지 기준).
   const openOrder = data?.oneOrderPerDay && !editing && deliveryDate ? data.orders.find(order => order.deliveryDate === deliveryDate && (order.status === "submitted" || order.status === "received")) : undefined;
   // U5: 같은 날 열린 주문이 있으면 장바구니 위에 이미 주문된 품목을 보여 주고, 새로 담는 품목과 구분한다.
@@ -436,7 +437,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     {monthDayLabel(deliveryDate)} 배송 주문이 이미 있습니다({openOrder.lines.length}품목{openOrder.authorLabel ? ` · ${openOrder.authorLabel}` : ""}). 담은 품목은 이 주문에 합쳐집니다.
     {openOrder.status === "received" && " 유통사가 이미 확인한 주문이라 추가하면 재확인을 요청합니다."}
   </Notice></section> : null;
-  const pricesVisible = pricesReady && Boolean(store?.priceAvailable) && data?.catalogPriceVisible !== false;
   const cutoff = data?.orderCutoffGuidance && store?.canOrder && deliveryReady && pricesVisible && guidanceNow !== null
     ? orderCutoffGuidance(deliveryDate, store.policy, new Date(guidanceNow)) : null;
   const confirmingAfterCutoff = cutoff?.open === false && Boolean(retryKey.current);
