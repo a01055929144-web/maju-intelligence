@@ -23,7 +23,7 @@ export default async function BusinessDocumentsPage({ searchParams }: { searchPa
     const history = await listErpImportHistory(customerSession.companyId, historyKinds).catch(() => null);
     const statusLabels = { claimed: "처리 중·확인 필요", processed: "처리 완료", failed: "처리 실패", needs_review: "검토 필요" };
     return <CustomerAppShell active="erp-documents" companyName={customerSession.companyName || "선택 고객사"} mode="customer" title="ERP 파일 실행 이력" userName={customerSession.name} workspaceRole={customerSession.workspaceRole}>
-      <div className="mx-auto max-w-[1560px] px-4 py-4"><section aria-labelledby="erp-import-history" className="space-y-3">
+      <div className="mx-auto max-w-[1560px] lg:p-4"><section aria-labelledby="erp-import-history" className="space-y-3">
       <h2 className="text-lg font-semibold" id="erp-import-history">ERP 파일 실행 이력</h2>
       <p className="text-sm text-slate-600">조회 전용 · {historyKinds.map(kind => kind === "sales" ? "판매" : "구매").join(" · ")} · 최근 30건</p>
       {history === null ? <p role="alert">실행 이력을 조회할 수 없습니다. ERP 실행 이력 설정을 확인해 주세요.</p>
@@ -57,7 +57,7 @@ export default async function BusinessDocumentsPage({ searchParams }: { searchPa
   })().catch(() => null);
   const lookupMessage = linkedDocument ? "" : documentId ? "전표를 열지 못했습니다."
     : orderId ? (documentReference.test(orderId) ? "주문에 연결된 매출전표를 열지 못했습니다." : "주문 ID를 확인해 주세요.") : "";
-  return <CustomerAppShell active="erp-documents" companyName={customerSession?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} subtitle="매출·매입·반품을 전표 한 곳에서 기록하고 거래처원장으로 이어갑니다." title="전표·거래처원장" userName={customerSession?.name || "관리자"} workspaceRole={customerSession?.workspaceRole}><section className="mx-auto max-w-[1560px] px-4 py-4">
+  return <CustomerAppShell active="erp-documents" companyName={customerSession?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} subtitle="매출·매입·반품을 전표 한 곳에서 기록하고 거래처원장으로 이어갑니다." title="전표·거래처원장" userName={customerSession?.name || "관리자"} workspaceRole={customerSession?.workspaceRole}><section className="mx-auto max-w-[1560px] lg:p-4">
     {showHistoryLink && <a className="maju-button-secondary mb-3" href="/operations/documents?erpHistory=1">ERP 파일 실행 이력</a>}
     <form action="/operations/documents" className="mb-4 flex flex-wrap items-end gap-2" method="get">
     {preview && <input name="companyId" type="hidden" value={companyId} />}

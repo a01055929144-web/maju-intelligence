@@ -531,6 +531,12 @@ test("D-M1 keeps one compact customer header and bottom menu across mobile works
       await page.goto(path, { waitUntil: "domcontentloaded" });
       await expect(page.getByRole("navigation", { name: "고객사 모바일 메뉴" })).toBeVisible();
       await expect(page.locator("main > div > section > header")).toBeHidden();
+      // 12/15 휴대폰 고정값: 화면 제목은 검은 머리줄 안에(높이 그대로). 홈은 화면이 직접 제목·탭을 그린다.
+      if (slug === "customers") {
+        const title = page.getByRole("heading", { level: 1, name: "거래처 관리" });
+        await expect(title).toBeVisible();
+        expect((await title.boundingBox())!.y).toBeLessThan(56);
+      }
       const firstContent = page.locator("main > div > section > div").last().locator(":scope > *").first();
       await expect(firstContent).toBeVisible();
       if (slug === "pricing-documents") {

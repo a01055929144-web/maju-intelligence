@@ -21,6 +21,7 @@ import { productCatalogMargin } from "@/lib/product-catalog-presentation";
 import { ProductInventoryHistoryDialog } from "@/components/product-inventory-history-dialog";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 const blank: ProductCatalogAdminItem = {
   id: "",
   name: "",
@@ -315,11 +316,11 @@ export function ProductCatalogAdmin({
   return (
     <div className="grid gap-4 lg:grid-cols-[176px_minmax(0,1fr)]">
       <aside className="maju-section-card self-start overflow-hidden lg:sticky lg:top-4">
-        <div className={`grid border-b p-2 ${categoriesEnabled ? "grid-cols-3" : "grid-cols-2"}`}>
-          <Chip selected={sideTab === "category"} onClick={() => { setSideTab("category"); setSideFilter(""); }} type="button">분류</Chip>
-          <Chip selected={sideTab === "supplier"} onClick={() => { setSideTab("supplier"); setSideFilter(""); }} type="button">매입처</Chip>
-          {categoriesEnabled ? <Chip selected={sideTab === "maju-category"} onClick={() => setSideTab("maju-category")} type="button">마주 공통 카테고리</Chip> : null}
-        </div>
+        <div className="border-b p-2"><div className={tabSegmentGroupClass}>
+          <TabButton role="button" selected={sideTab === "category"} onClick={() => { setSideTab("category"); setSideFilter(""); }} variant="segment">분류</TabButton>
+          <TabButton role="button" selected={sideTab === "supplier"} onClick={() => { setSideTab("supplier"); setSideFilter(""); }} variant="segment">매입처</TabButton>
+          {categoriesEnabled ? <TabButton role="button" selected={sideTab === "maju-category"} onClick={() => setSideTab("maju-category")} variant="segment">마주 공통 카테고리</TabButton> : null}
+        </div></div>
         {sideTab === "maju-category" ? <p className="border-b bg-slate-50 px-3 py-2 text-xs font-semibold leading-5 text-slate-600">CategoryMatch 연결 전 상품은 미연결로 모아 봅니다. 연결 편집은 SQL 승인 후 제공합니다.</p> : null}
         <div className="max-h-[70vh] overflow-y-auto p-2">
           {sideFilter ? <ListRowButton className="mb-1 text-xs font-bold text-teal-700" onClick={() => setSideFilter("")} type="button">← 전체 보기</ListRowButton> : null}
