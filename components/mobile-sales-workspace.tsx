@@ -12,6 +12,7 @@ import { flushMobileSalesActionQueue, readMobileSalesActionQueue, writeMobileSal
 import { runBulkActions } from "@/application/mobile-sales/bulk-actions";
 import type { KakaoMapMarker } from "@/components/kakao-address-map";
 import { MobileStaffBottomNav } from "@/components/mobile-staff-bottom-nav";
+import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { BottomSheet } from "@/components/ui/mobile/bottom-sheet";
 import { LeadContactChannelsPanel } from "@/components/lead-contact-channels-panel";
 import { LeadStageSelect } from "@/components/lead-stage-select";
@@ -443,16 +444,14 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
       <MobileThemeShell>
         <section className={page ? "mx-auto w-full max-w-[480px]" : "mobile-app-frame mx-auto flex min-h-screen w-full max-w-[480px] flex-col shadow-[0_20px_80px_rgba(0,0,0,0.24)]"}>
           {!page ? <header className="mobile-card sticky top-0 z-20 border-b px-4 py-3">
+            {/* 12/15 D-M5 기사·영업 휴대폰 고정값: 제목 1줄 + 업무 전환 4칸(같은 높이 44px·같은 모서리). "배송 화면" 링크는 "배송" 칸과 같아 뺌. */}
             <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0"><p className="text-sm font-semibold">MAJU 모바일 영업</p><p className="mobile-muted truncate text-xs font-semibold">{actorName} · {companyName}</p><p className="mt-1 text-xs font-black text-emerald-700">● 근무 중</p></div>
-              <Link className="mobile-secondary-action inline-flex min-h-10 items-center rounded-lg border px-3 text-xs font-semibold" href="/mobile/today">배송 화면</Link>
+              <div className="min-w-0"><h1 className="text-lg font-bold leading-6">영업</h1><p className="mobile-muted truncate text-xs font-semibold">{actorName} · {companyName} · <span className="text-emerald-700">근무 중</span></p></div>
             </div>
-            <div className="mt-3 grid grid-cols-4 gap-2" aria-label="업무 모드">
-              <Link className="mobile-secondary-action grid min-h-10 place-items-center rounded-full border text-xs font-bold" href="/mobile/today">배송</Link>
-              <MobileButton className="rounded-full text-xs" aria-pressed={view === "new"} size="sm" variant={view === "new" ? "primary" : "secondary"} onClick={() => setView("new")} type="button">신규</MobileButton>
-              <MobileButton className="rounded-full text-xs" aria-pressed={view === "sales"} size="sm" variant={view === "sales" ? "primary" : "secondary"} onClick={() => setView("sales")} type="button">영업</MobileButton>
-              <MobileButton className="rounded-full text-xs" aria-pressed={view === "route"} size="sm" variant={view === "route" ? "primary" : "secondary"} onClick={() => { setView("route"); requestLocation(); document.getElementById("lead-map")?.scrollIntoView({ behavior: "smooth" }); }} type="button">가는 길</MobileButton>
-            </div>
+            <nav className={`mt-3 grid grid-cols-4 ${tabSegmentGroupClass}`} aria-label="업무 모드">
+              <Link className="grid min-h-11 place-items-center rounded-md text-sm font-semibold text-slate-600" href="/mobile/today">배송</Link>
+              {([["new", "신규"], ["sales", "영업"], ["route", "가는 길"]] as const).map(([id, label]) => <TabButton className="min-h-11" key={id} onClick={() => { setView(id); if (id === "route") { requestLocation(); document.getElementById("lead-map")?.scrollIntoView({ behavior: "smooth" }); } }} role="button" selected={view === id} variant="segment">{label}</TabButton>)}
+            </nav>
           </header> : null}
 
           <div className="flex flex-1 flex-col gap-3 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-3">
