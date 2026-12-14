@@ -87,3 +87,10 @@ export function pickNearestChain(input: readonly VisitPoint[], n: number): Visit
   }
   return chain;
 }
+
+
+/** 우선 매장 근처로 하루치를 채울 때: 기준점에서 가까운 순으로 n곳. */
+export function nearestTo(input: readonly VisitPoint[], from: { lat: number; lng: number }, n: number): VisitPoint[] {
+  if (n <= 0) return [];
+  return [...input].sort((a, b) => dist(a, { id: "", ...from }) - dist(b, { id: "", ...from })).slice(0, n);
+}
