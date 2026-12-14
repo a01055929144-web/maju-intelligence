@@ -144,7 +144,7 @@ export function PricingMarginTemplates({ companyId, state }: { companyId: string
       </div>
       {priceVisibilityEnabled ? <label className="flex min-h-11 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-bold">
         <input checked={draft.hidePrices === true} className="h-5 w-5" onChange={(event) => setDraft({ ...draft, hidePrices: event.target.checked })} type="checkbox" />
-        <span>이 카탈로그 매장에 단가 숨김<span className="mt-0.5 block text-xs font-normal text-slate-600">품목은 보이되 단가와 주문 금액은 표시하지 않습니다. 기존 발행 문서는 바뀌지 않습니다.</span></span>
+        <span>이 카탈로그 매장에 단가 숨김<span className="mt-0.5 block text-xs font-normal text-slate-600">이 카탈로그 매장은 모든 화면에서 단가·주문 금액을 보지 않습니다(이미 보낸 문서 포함, 즉시 적용).</span></span>
       </label> : null}
       <div className="space-y-1" aria-label="분류별 마진">
         <p className="flex items-center gap-1 text-sm font-bold">대분류 마진 <InfoTooltip size="sm" text="가격은 이 순서로 정해집니다: 행사 → 매장 개별·견적 수락 가격 → 고정 가격·품목 마진 → 카탈로그 대분류 → 분류 → 기본 마진. 비워 두면 기본 마진을 따라갑니다." /></p>

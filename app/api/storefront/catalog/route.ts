@@ -4,6 +4,7 @@ import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
 import { readStorefront } from "@/lib/pricing/storefront";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { readStorefrontCatalogPage } from "@/lib/pricing/storefront-catalog-read";
+import { readStoreCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,12 @@ export async function POST(request: NextRequest) {
   try {
     const store = await readStorefront(body.token);
     if (!store || !isFeatureEnabled("STORE_CATALOG_LINK", store.companyId)) return unavailable();
-    return NextResponse.json(await readStorefrontCatalogPage(store, page, q, false, body.received === true, deliveryDate, productIds as string[] | undefined), { headers });
+    const pricesVisible = await readStoreCatalogPriceVisible(store.companyId, store.customerId);
+    const result = await readStorefrontCatalogPage(store, page, q, false, body.received === true, deliveryDate, productIds as string[] | undefined);
+    return NextResponse.json(pricesVisible ? result : { ...result, lines: result.lines.map(({ priceIncludesTax: _tax, ...line }) => {
+      void _tax;
+      return { ...line, price: null, todayBasePrice: null, lastDispatch: null };
+    }) }, { headers });
   } catch (error) {
     console.error("storefront catalog failed", error);
     return NextResponse.json({ message: "전체 상품을 불러오지 못했습니다." }, { status: 500, headers });

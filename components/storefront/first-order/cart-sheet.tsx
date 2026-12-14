@@ -9,7 +9,7 @@ import { OfflineCard, SendFailureCard, useOnline } from "./state-cards";
 export type CartSheetLine = { key: string; name: string; quantity: number; sum: string };
 
 export function CartSheet({ failure, lines, total, estimate, login, requests, error, busy, canSend, onClose, onSend, onBeforeLogin }: {
-  lines: readonly CartSheetLine[]; total: string; estimate: boolean;
+  lines: readonly CartSheetLine[]; total: string | null; estimate: boolean;
   /** 값이 있으면 아직 로그인 전. */
   login: StoreKakaoLogin | null;
   /** 품목 요청 기능이 켜져 있을 때만 넘긴다. */
@@ -34,7 +34,7 @@ export function CartSheet({ failure, lines, total, estimate, login, requests, er
           {requests && <LineRequestField disabled={busy} name={line.name} onChange={(next) => requests.onChange(line.key, next)} value={requests.values[line.key] ?? ""} />}
         </li>)}
       </ul>
-      <div className="flex justify-between pt-1 text-[15px] font-extrabold"><span>합계 (부가세 포함)</span><span>{total}원{estimate ? " + 시가" : ""}</span></div>
+      <div className="flex justify-between pt-1 text-[15px] font-extrabold"><span>합계 (부가세 포함)</span><span>{total === null ? "주문 금액 비공개" : `${total}원${estimate ? " + 시가" : ""}`}</span></div>
       <OfflineCard />
       {failure ? <SendFailureCard {...failure} /> : error && <p className="text-sm font-semibold text-orange-800" role="alert">{error}</p>}
       {login ? <>

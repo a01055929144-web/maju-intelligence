@@ -37,10 +37,10 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
       </dl> : null}
     </section>
   )}
-  <p className="flex items-end justify-between gap-3 border-y py-3">
+  {order.known_total !== null ? <p className="flex items-end justify-between gap-3 border-y py-3">
     <span className="text-slate-600">주문 합계</span>
     <strong className="text-xl tabular-nums">{formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</strong>
-  </p>
+  </p> : null}
   {order.document ? <StoreOrderPaymentDue companyId={companyId} key={`${companyId}:${storeAccountId}:${order.id}`} storeAccountId={storeAccountId} orderId={order.id} /> : null}
   {lines.length ? (
     <details>
@@ -51,7 +51,7 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
             <span><span className="font-medium">{line.product_name}</span>
               {line.specification ? <span className="ml-2 text-slate-600">{line.specification}</span> : null}
             </span>
-            <span className="tabular-nums">{line.quantity} {line.sales_unit} · {line.total_amount === null ? "시가" : formatWon(line.total_amount)}</span>
+            <span className="tabular-nums">{line.quantity} {line.sales_unit}{line.total_amount === null ? "" : ` · ${formatWon(line.total_amount)}`}</span>
           </li>
         ))}
       </ul>
@@ -63,8 +63,8 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
       <p className="rounded-lg bg-emerald-50 px-3 py-2 font-semibold text-emerald-900">배송이 완료되었습니다. 사진과 받은 수량을 확인해 주세요.</p>
       <h3 className="pt-2 font-medium">받은 수량 확인</h3>
       {order.document ? <>
-        <p className="font-medium">전표 {order.document.documentNumber} · {formatWon(order.document.totalAmount)}</p>
-        <ul className="divide-y">{order.document.lines.map(line => <li className="flex flex-wrap justify-between gap-2 py-2" key={line.id}><span>{line.name}{line.specification ? ` · ${line.specification}` : ""} · {line.quantity} {line.unit}</span><span>{formatWon(line.lineAmount)}</span></li>)}</ul>
+        <p className="font-medium">전표 {order.document.documentNumber}{order.document.totalAmount === null ? "" : ` · ${formatWon(order.document.totalAmount)}`}</p>
+        <ul className="divide-y">{order.document.lines.map(line => <li className="flex flex-wrap justify-between gap-2 py-2" key={line.id}><span>{line.name}{line.specification ? ` · ${line.specification}` : ""} · {line.quantity} {line.unit}</span>{line.lineAmount === null ? null : <span>{formatWon(line.lineAmount)}</span>}</li>)}</ul>
         {order.document.receipt?.revision === order.document.revision ? <p className={`rounded-lg px-3 py-2 font-semibold ${order.document.receipt.status === "confirmed" ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}>{order.document.receipt.status === "confirmed" ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · {order.document.receipt.memberName} · {dateTimeFormat.format(new Date(order.document.receipt.confirmedAt))}{order.document.receipt.memo ? ` · ${order.document.receipt.memo}` : ""}</p> : <>
           {order.document.receipt ? <p className="rounded-lg bg-amber-50 px-3 py-2 font-semibold text-amber-900">전표가 수정되어 다시 확인이 필요합니다.</p> : null}
           <StoreOrderReceiptAction companyId={companyId} documentId={order.document.id} orderId={order.id} revision={order.document.revision} storeAccountId={storeAccountId} />

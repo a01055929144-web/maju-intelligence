@@ -27,6 +27,7 @@ import { StoreRelationPreview } from "@/components/store-relation-preview";
 import { recordStoreActivity, relationHomeEnabled } from "@/lib/store/07-store-activity";
 import { orderCutoffGuidance } from "@/domains/order/order-cutoff-guidance";
 import { storeHomeOrderSummary } from "@/domains/order/store-home-order-summary";
+import { catalogPriceVisibilityEnabled, readStoreCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
 
 export const dynamic = "force-dynamic";
 
@@ -118,6 +119,10 @@ export default async function StorePage({ searchParams }: {
   const preferred = scoped ? `${companyId}:${storeAccountId}` : cookie;
   const selected = memberAccounts.find(account => keyOf(account) === preferred) ??
     (memberAccounts.length === 1 ? memberAccounts[0] : undefined);
+  const selectedCustomerId = selected && catalogPriceVisibilityEnabled(selected.companyId) ? await (await import("@/lib/store")).supabaseRequest<Array<{ customer_id: string }>>(
+    `store_accounts?select=customer_id&company_id=eq.${encodeURIComponent(selected.companyId)}&id=eq.${encodeURIComponent(selected.storeAccountId)}&status=eq.active&business_status=in.(active,registration_pending)&limit=1`,
+  ).then(rows => rows[0]?.customer_id ?? "").catch(() => "") : "";
+  const catalogPriceVisible = selected ? await readStoreCatalogPriceVisible(selected.companyId, selectedCustomerId) : true;
   const view = storeViewFrom(typeof params.view === "string" ? params.view : scoped && costAccess && "companyId" in costAccess ? "data" : undefined);
   const unifiedMobileShell = Boolean(selected && (fixture || isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", selected.companyId)));
   const mobileShellV2 = Boolean(selected && isFeatureEnabled("MOBILE_SHELL_V2", selected.companyId));
@@ -178,9 +183,16 @@ export default async function StorePage({ searchParams }: {
     else {
       try { orders = await listStorePortalOrders(selected, historyDetails); } catch { historyError = true; }
       if (view === "history" && paymentEnabled && !historyError) {
-        try { paymentSummary = await readStorePaymentStatus(selected, orders); } catch { paymentError = true; }
+        try { paymentSummary = await readStorePaymentStatus(selected, orders as Array<StorePortalOrder & { known_total: number }>); } catch { paymentError = true; }
       }
     }
+  }
+  if (!catalogPriceVisible) {
+    orders = orders.map(order => ({ ...order, known_total: null,
+      lines: order.lines?.map(line => ({ ...line, unit_price: null, total_amount: null })),
+      ...(order.document ? { document: { ...order.document, totalAmount: null,
+        lines: order.document.lines.map(line => ({ ...line, unitPrice: null, lineAmount: null })) } } : {}) }));
+    paymentSummary = null;
   }
   // Only documents already visible to the selected member can be embedded.
   const documentKey = (href: string) => {

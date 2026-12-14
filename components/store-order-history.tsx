@@ -28,7 +28,7 @@ export function StoreOrderHistory({ companyId, deliveryPhotosEnabled = false, or
           <div><dt>주문일</dt><dd>{dateFormat.format(new Date(order.submitted_at))}</dd></div>
           <div><dt>배송일</dt><dd>{order.delivery_date ? dateFormat.format(new Date(order.delivery_date)) : "미정"}</dd></div>
           <div><dt>품목 수</dt><dd>{order.lines?.length ?? 0}개</dd></div>
-          <div><dt>금액</dt><dd>{formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</dd></div>
+          {order.known_total !== null ? <div><dt>금액</dt><dd>{formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</dd></div> : null}
           <div className="col-span-2"><dt>상태</dt><dd>{storeOrderStatusLabel(order.status)}{order.document?.receipt && order.document.receipt.revision !== order.document.revision ? " · 변경됨" : ""}</dd></div>
         </dl>,
         detail: <StoreOrderDetail companyId={companyId} deliveryPhotosEnabled={deliveryPhotosEnabled} order={order} storeAccountId={storeAccountId} />,
@@ -53,7 +53,7 @@ export function StoreOrderHistory({ companyId, deliveryPhotosEnabled = false, or
                   {order.delivery_date ? dateFormat.format(new Date(order.delivery_date)) : "미정"}</td>
                 <td className="tabular-nums md:py-2 md:pr-3"><span className="block text-slate-600 md:hidden">품목 수</span><span>{lines.length}개</span></td>
                 <td className="tabular-nums md:py-2 md:pr-3"><span className="block text-slate-600 md:hidden">금액</span>
-                  {formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</td>
+                  {order.known_total === null ? "비공개" : <>{formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</>}</td>
                 <td className="font-medium md:py-2"><span className="block font-normal text-slate-600 md:hidden">상태</span>
                   {storeOrderStatusLabel(order.status)}{order.updated_at ? ` · ${dateTimeFormat.format(new Date(order.updated_at))}` : ""}</td>
               </tr>

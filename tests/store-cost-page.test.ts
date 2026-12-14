@@ -19,6 +19,10 @@ const dependencies: Record<string, unknown> = {
   "@/lib/auth": { storeMemberSessionEnabled: () => false },
   "@/lib/pricing/feature": { priceSheetsEnabled: () => true },
   "@/lib/pricing/store-order-feature": { storeOrderingEnabled: () => true },
+  "@/lib/pricing/catalog-price-visibility-feature": {
+    catalogPriceVisibilityEnabled: () => false,
+    readStoreCatalogPriceVisible: async () => true,
+  },
   "@/lib/feature-flags": { isFeatureEnabled: mocks.feature, hasFeatureRollout: mocks.rollout },
   "@/lib/store/07-store-member-context": { getStoreMemberContext: mocks.member },
   "@/lib/ci-layout-fixtures": { isCiLayoutFixturesEnabled: mocks.fixture },
