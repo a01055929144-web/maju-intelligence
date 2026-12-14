@@ -85,6 +85,49 @@ export function useMapFilters({ excludeClosedStores, gradeFilter, initialLeadTyp
 
   useEffect(() => { void loadMapFilterPresets(); }, [loadMapFilterPresets]);
 
+  // 2026-12-15 대표 "지도 필터도 고정해놓으면 풀린다": 지금 고른 지도 리드 필터를 이 브라우저에 남기고 다시 열 때 되살린다.
+  const MAP_FILTER_STORAGE_KEY = "maju:map-lead-filters:v1";
+  const mapFiltersHydrated = useRef(false);
+  const skipFirstMapFilterSave = useRef(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(MAP_FILTER_STORAGE_KEY) || "null") as null | Record<string, unknown>;
+      if (saved && typeof saved === "object") {
+        const text = (key: string) => (typeof saved[key] === "string" ? saved[key] as string : "");
+        const flag = (key: string) => saved[key] === true;
+        if (initialLeadType === "all" && ["all", "new", "sales"].includes(text("leadType"))) setMapLeadTypeFilter(text("leadType") as "all" | PermitLeadType);
+        setMapLeadIndustryFilter(text("industry"));
+        setMapLeadStageFilter(text("stage"));
+        if (saved.areaRange && typeof saved.areaRange === "object") setMapLeadAreaRange(saved.areaRange as StoreAreaFilter);
+        setMapLeadReminderOnly(flag("reminderOnly"));
+        setMapLeadRegionSigungu(text("regionSigungu"));
+        setMapLeadRegionDong(text("regionDong"));
+        setMapLeadOpenDateStart(text("openDateStart")); setMapLeadOpenDateStartDraft(text("openDateStart"));
+        setMapLeadOpenDateEnd(text("openDateEnd")); setMapLeadOpenDateEndDraft(text("openDateEnd"));
+        setShowDismissedLeadsOnMap(flag("showDismissed"));
+        setShowRejectedLeadsOnMap(flag("showRejected"));
+        setShowClosedLeadsOnMap(flag("showClosed"));
+      }
+    } catch { /* 손상된 저장값은 무시 */ }
+    // 같은 렌더의 저장 effect가 되살리기 전 기본값으로 덮어쓰지 않게 첫 저장은 건너뛴다.
+    skipFirstMapFilterSave.current = true;
+    mapFiltersHydrated.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번만 되살린다.
+  }, []);
+  useEffect(() => {
+    if (!mapFiltersHydrated.current) return;
+    if (skipFirstMapFilterSave.current) { skipFirstMapFilterSave.current = false; return; }
+    try {
+      window.localStorage.setItem(MAP_FILTER_STORAGE_KEY, JSON.stringify({
+        leadType: mapLeadTypeFilter, industry: mapLeadIndustryFilter, stage: mapLeadStageFilter, areaRange: mapLeadAreaRange,
+        reminderOnly: mapLeadReminderOnly, regionSigungu: mapLeadRegionSigungu, regionDong: mapLeadRegionDong,
+        openDateStart: mapLeadOpenDateStart, openDateEnd: mapLeadOpenDateEnd,
+        showDismissed: showDismissedLeadsOnMap, showRejected: showRejectedLeadsOnMap, showClosed: showClosedLeadsOnMap
+      }));
+    } catch { /* 저장 공간이 막힌 브라우저는 저장 없이 그대로 */ }
+  }, [mapLeadTypeFilter, mapLeadIndustryFilter, mapLeadStageFilter, mapLeadAreaRange, mapLeadReminderOnly, mapLeadRegionSigungu, mapLeadRegionDong,
+    mapLeadOpenDateStart, mapLeadOpenDateEnd, showDismissedLeadsOnMap, showRejectedLeadsOnMap, showClosedLeadsOnMap]);
+
   const applyMapFilterPreset = useCallback((presetId: string) => {
     setSelectedMapFilterPresetId(presetId);
     const preset = mapFilterPresets.find((item) => item.id === presetId);
