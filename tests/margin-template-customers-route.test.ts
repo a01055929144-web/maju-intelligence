@@ -23,3 +23,31 @@ describe("S3-01 catalog store assignment permission", () => {
     expect(mocks.db).not.toHaveBeenCalled();
   });
 });
+
+describe("매장별 단가 노출/숨김 (2026-12-14)", () => {
+  const company = "70000000-0000-4000-8000-0000000000c1";
+  const store = "70000000-0000-4000-8000-000000000001";
+  beforeEach(() => {
+    mocks.gate.mockReset(); mocks.db.mockReset();
+    mocks.gate.mockResolvedValue({ companyId: company });
+    vi.stubEnv("CATALOG_PRICE_VISIBILITY_ENABLED", "true");
+    vi.stubEnv("FEATURE_CATALOG_PRICE_VISIBILITY_COMPANY_IDS", company);
+  });
+  const post = (body: Record<string, unknown>) => POST(new NextRequest("http://localhost/api/margin-templates/customers", { method: "POST", body: JSON.stringify(body) }));
+
+  it("changes only hide_prices in the caller's company", async () => {
+    mocks.db.mockResolvedValue([{ id: store }]);
+    const response = await post({ customerIds: [store], hidePrices: true });
+    expect(response.status).toBe(200);
+    const [path, init] = mocks.db.mock.calls[0];
+    expect(path).toContain(`company_id=eq.${company}`);
+    expect(JSON.parse(init.body)).toEqual({ hide_prices: true });
+  });
+
+  it("is unavailable when the price-visibility feature is off", async () => {
+    vi.stubEnv("FEATURE_CATALOG_PRICE_VISIBILITY_COMPANY_IDS", "");
+    const response = await post({ customerIds: [store], hidePrices: true });
+    expect(response.status).toBe(404);
+    expect(mocks.db).not.toHaveBeenCalled();
+  });
+});

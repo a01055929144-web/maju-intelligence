@@ -10,6 +10,8 @@ on:
       - "tests/sql/company-branding.pg17.test.sql"
       - "docs/sql-drafts/20261215-lead-industry-kakao*.sql"
       - "tests/sql/lead-industry-kakao.pg17.test.sql"
+      - "docs/sql-drafts/20261215-store-hide-prices*.sql"
+      - "tests/sql/store-hide-prices.pg17.test.sql"
 
 permissions:
   contents: read
@@ -47,3 +49,7 @@ jobs:
         run: |
           createdb lead_industry_test
           PGDATABASE=lead_industry_test psql --set=ON_ERROR_STOP=1 --file=tests/sql/lead-industry-kakao.pg17.test.sql
+      - name: Verify store hide prices on PostgreSQL 17
+        run: |
+          createdb store_hide_prices_test
+          PGDATABASE=store_hide_prices_test psql --set=ON_ERROR_STOP=1 --file=tests/sql/store-hide-prices.pg17.test.sql

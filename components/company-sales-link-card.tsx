@@ -7,9 +7,15 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { copyText } from "@/lib/copy-text";
+import { SalesLinkSheetPicker } from "@/components/company-document-links";
 
-export function CompanySalesLinkCard({ url, qr, blocked, reviewHref, base = "", companyId = "", slug = "", flyerUrl = "" }: {
+export function CompanySalesLinkCard({ url, qr, blocked, reviewHref, base = "", companyId = "", slug = "", flyerUrl = "", sheetPicker, previewCompanyId, needsReview = false }: {
   url: string; qr: string; blocked: string | null; reviewHref: string; base?: string; companyId?: string; slug?: string; flyerUrl?: string;
+  /** 영업 링크에서 보여 줄 단가표(2026-12-14: 링크 화면의 "기본 단가표"를 영업 링크 카드로 옮김). */
+  sheetPicker?: { documents: Array<{ id: string; title: string }>; defaultDocumentId: string | null; defaultPinned: boolean };
+  previewCompanyId?: string;
+  /** 회사가 승인 대기를 켜 둔 경우만 true(2026-12-14부터 기본은 승인 없이 바로 사용). */
+  needsReview?: boolean;
 }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
@@ -35,13 +41,14 @@ export function CompanySalesLinkCard({ url, qr, blocked, reviewHref, base = "", 
         {blocked ? null : <img alt="회사 영업 링크 QR 코드" className="h-40 w-40 shrink-0 self-center rounded-md border border-slate-200" src={qr} />}
         <div className="min-w-0 space-y-3">
           <p className="break-all text-sm font-semibold text-slate-900">{url}</p>
-          <p className="text-sm text-slate-600">새 매장에 이 링크 하나만 전하면 됩니다. 매장이 가입하면 승인 대기로 들어오고, 승인하면서 단가표를 지정합니다.</p>
-          <p className="text-sm text-slate-600">링크를 받은 사람은 기본 단가표의 품목과 가격을 볼 수 있습니다.</p>
+          <p className="text-sm text-slate-600">{needsReview ? "새 매장에 이 링크 하나만 전하면 됩니다. 매장이 가입하면 승인 대기로 들어오고, 승인하면서 단가표를 지정합니다." : "새 매장에 이 링크 하나만 전하면 됩니다. 매장이 카카오로 가입하면 승인 없이 바로 이용합니다. 등록해 둔 점주 휴대폰 번호로 가입하면 그 거래처에 자동으로 연결됩니다."}</p>
+          {sheetPicker ? <SalesLinkSheetPicker companyId={previewCompanyId} defaultDocumentId={sheetPicker.defaultDocumentId} defaultPinned={sheetPicker.defaultPinned} documents={sheetPicker.documents} onChanged={() => router.refresh()} />
+            : <p className="text-sm text-slate-600">링크를 받은 사람은 기본 단가표의 품목과 가격을 볼 수 있습니다.</p>}
           <div className="flex flex-wrap gap-2">
             <Button disabled={Boolean(blocked)} onClick={async () => setMessage(await copyText(url) ? "링크를 복사했습니다." : "복사하지 못했습니다. 주소를 직접 선택해 주세요.")} type="button">링크 복사</Button>
             {blocked ? null : <a className={buttonClass({ variant: "outline" })} download="영업링크-QR.png" href={qr}>QR 저장</a>}
             {flyerUrl ? <a className={buttonClass({ variant: "outline" })} href={flyerUrl} rel="noreferrer" target="_blank">영업 표지 열기·인쇄</a> : null}
-            <Link className={buttonClass({ variant: "outline" })} href={reviewHref}>승인 대기 매장</Link>
+            {needsReview ? <Link className={buttonClass({ variant: "outline" })} href={reviewHref}>승인 대기 매장</Link> : null}
           </div>
           {companyId ? editing ? <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); void saveSlug(); }}>
             <span className="text-sm text-slate-600">{base}/c/</span>

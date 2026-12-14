@@ -1,3 +1,4 @@
+import { assignSignupCatalog } from "@/lib/pricing/catalog-signup";
 import { finalizeStoreSignup, recordInviteOpen } from "@/lib/store/07-store-signup-link";
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes, randomUUID } from "crypto";
@@ -78,6 +79,7 @@ export async function POST(request: NextRequest) {
         await preparePublicOwnerTestOrdering(activation.companyId, activated.storeAccountId);
       }
       await finalizeStoreSignup({ companyId: activation.companyId, storeAccountId: activated.storeAccountId, route: "company_link", token: proof.token });
+      await assignSignupCatalog({ companyId: activation.companyId, storeAccountId: activated.storeAccountId });
       stage = "session";
       if (!(await setStoreSession(proof.authUserId))) return NextResponse.json({ message: "Activation unavailable" }, { status: 410 });
       await getStoreOwnerActivationProof({ consume: true });
