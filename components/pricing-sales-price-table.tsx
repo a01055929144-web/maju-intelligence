@@ -113,7 +113,7 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
       </div>
       {chip === "hidden" ? <p className="text-sm text-slate-600" role="status">숨긴 상품은 가격·문서·주문 화면에 나오지 않습니다. 다시 판매하려면 <a className="font-bold text-teal-700 underline" href="/revenue/products">상품관리</a>에서 되살려 주세요.</p> : null}
       {lossItems.length && chip !== "loss" ? <p className="text-sm font-bold text-rose-700"><Button size="inline" variant="link" onClick={() => setChip("loss")} type="button">손해 {lossItems.length}개</Button> — 이익이 0원 이하인 상품입니다.</p> : null}
-      <CommonDataTable phoneCards selection={{ selected, onChange: setSelected }} categoryKey={(i) => { const parts = categoryParts(i.category || ""); return { major: parts[0], minor: parts[1] }; }} columns={columns} emptyMessage="해당 상품이 없습니다. 매입가를 먼저 올려 주세요." filename="판매가.csv" rowKey={(i) => i.id} rows={rows} settingsKey="pricing-sales-price-v2" />
+      <CommonDataTable phoneCards="compact" selection={{ selected, onChange: setSelected }} categoryKey={(i) => { const parts = categoryParts(i.category || ""); return { major: parts[0], minor: parts[1] }; }} columns={columns} emptyMessage="해당 상품이 없습니다. 매입가를 먼저 올려 주세요." filename="판매가.csv" rowKey={(i) => i.id} rows={rows} settingsKey="pricing-sales-price-v2" />
     </div>
   </div>;
 }

@@ -102,7 +102,7 @@ export function CatalogStoreLinkTable({ companyId, templates, userKey }: { compa
       <ul className="list-disc pl-5 text-xs text-slate-700"><li>다음 주문부터 이 카탈로그 가격이 적용됩니다.</li><li>이미 보낸 단가표 문서는 그 시점 가격으로 그대로입니다.</li><li>매장 개별 가격이 있는 품목은 그 가격이 우선합니다.</li></ul>
       <div className="flex gap-2"><button className="maju-button-primary h-9 px-4 text-sm" disabled={applying || !plan.changing.length} onClick={() => void apply()} type="button">{applying ? "바꾸는 중…" : "바꾸기"}</button><button className="maju-button-secondary h-9 px-4 text-sm" disabled={applying} onClick={() => setPending(null)} type="button">취소</button></div>
     </div> : null}
-    <CommonDataTable phoneCards bulkActions={[{ label: "선택한 매장 연결", onClick: (keys) => { setError(""); setMessage(""); setPending(keys); } },
+    <CommonDataTable phoneCards="compact" bulkActions={[{ label: "선택한 매장 연결", onClick: (keys) => { setError(""); setMessage(""); setPending(keys); } },
       ...(hideSupported ? [{ label: "선택한 매장 단가 숨김", onClick: (keys: string[]) => void setHide(keys, true) }, { label: "선택한 매장 단가 보이기", onClick: (keys: string[]) => void setHide(keys, false) }] : [])]} columns={columns} emptyMessage="표시할 매장이 없습니다." facets={grades.length ? [{ key: "grade", label: "매장 등급", value: (s) => (s.gradeId ? gradeName.get(s.gradeId) : "없음") }] : undefined} filename="매장-카탈로그.csv" rowKey={(s) => s.id} rows={stores} settingsKey={`catalog-store-link:${userKey}`} />
   </section>;
 }

@@ -22,6 +22,8 @@ export type CommonTableColumn<Row> = {
   label: string;
   /** 휴대폰 카드에서 제목으로 쓸 열(없으면 첫 중요 열). */
   mobileTitle?: boolean;
+  /** 휴대폰 카드에서 뺄 열(끌어 옮기기 손잡이처럼 터치에서 못 쓰는 것). */
+  mobileHidden?: boolean;
   value: (row: Row) => string | number | null | undefined;
   render?: (row: Row, index: number) => React.ReactNode;
   sortable?: boolean;
@@ -133,7 +135,7 @@ export function CommonDataTable<Row>({
   groupBy?: (row: Row) => { key: string; label: string } | null;
   pageSizeMode?: keyof typeof COMMON_TABLE_PAGE_SIZES;
   /** 휴대폰(≤640px)에서 표 대신 카드로 보여준다. 기본 꺼짐(기존 화면 유지), 화면별로 켠다. */
-  phoneCards?: boolean;
+  phoneCards?: boolean | "compact";
   /** @deprecated 모든 공용 표가 촘촘한 줄 높이를 사용한다. 기존 호출 호환용. */
   fixedCompact?: boolean;
   rowKey: (row: Row) => string;
@@ -552,13 +554,16 @@ export function CommonDataTable<Row>({
       {/* 12/15 D-M4 휴대폰 사용성: 열 이름·값을 모두 늘어놓던 카드 → 첫 열을 제목으로, 중요한 열 3개만, 나머지는 "더 보기". */}
       {pageRows.map((row, rowIndex) => {
         const cell = (item: (typeof displayColumns)[number]) => item.column.editor && !item.column.render ? editorCell(item.column, row) : item.column.render ? item.column.render(row, (pageSize === PAGE_SIZE_ALL ? 0 : (currentPage - 1) * pageSize) + rowIndex) : item.column.value(row) ?? "-";
-        // 끌어 옮기기 손잡이처럼 값이 비어 있는 열은 휴대폰 카드에서 뺀다(터치에서 쓸 수 없음).
-        const filled = displayColumns.filter((item) => item.column.mobileTitle || item.column.value(row) !== "");
-        const head = filled.find((item) => item.column.mobileTitle) ?? filled.find((item) => item.column.priority !== 3 && !item.column.editor) ?? filled[0];
+        // 끌어 옮기기 손잡이(dragHandle)·mobileHidden 열은 휴대폰 카드에서 뺀다(터치에서 쓸 수 없음).
+        const filled = displayColumns.filter((item) => !item.column.mobileHidden && item.key !== "dragHandle");
+        const head = filled.find((item) => item.column.mobileTitle) ?? filled.find((item) => item.column.priority !== 3 && !item.column.editor && item.column.sortable !== false) ?? filled[0];
         const others = filled.filter((item) => item !== head);
+        // compact(12/15 D-M4로 켠 표)만 중요한 열 3개 + 버튼 열, 나머지는 "더 보기". 기존 phoneCards 표는 모든 열을 그대로 보인다.
+        const isAction = (item: (typeof displayColumns)[number]) => item.column.sortable === false && Boolean(item.column.render);
         const main = [...others.filter((item) => item.column.priority !== 3), ...others.filter((item) => item.column.priority === 3)];
-        const shown = main.slice(0, 3);
-        const rest = main.slice(3);
+        const data = main.filter((item) => !isAction(item));
+        const shown = phoneCards === "compact" ? [...data.slice(0, 3), ...main.filter(isAction)] : main;
+        const rest = phoneCards === "compact" ? data.slice(3) : [];
         const field = (item: (typeof displayColumns)[number]) => <div className="flex min-h-6 items-baseline justify-between gap-3" key={item.key}><dt className="shrink-0 text-xs font-semibold text-slate-500">{item.column.label}</dt><dd className={`min-w-0 break-words text-right text-sm text-slate-800 ${item.column.align === "right" ? "tabular-nums" : ""}`}>{cell(item)}</dd></div>;
         return <li className="flex items-start gap-2 px-4 py-3" key={rowKey(row)}>
           {selection ? <label className="-ml-2 grid h-11 w-11 shrink-0 place-items-center"><input aria-label="줄 선택" checked={selection.selected.has(rowKey(row))} className="h-4 w-4" onChange={(event) => { const next = new Set(selection.selected); event.target.checked ? next.add(rowKey(row)) : next.delete(rowKey(row)); selection.onChange(next); }} type="checkbox" /></label> : null}

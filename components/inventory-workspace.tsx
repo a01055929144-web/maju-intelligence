@@ -171,7 +171,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
             ))}
           </div>
           <div className="overflow-hidden rounded-lg border bg-white">
-            <CommonDataTable phoneCards
+            <CommonDataTable phoneCards="compact"
               columns={[
                 { key: "name", label: "상품", value: (x: Item) => x.name, sortable: true, searchable: true, render: (x: Item) => <div><Button className="font-semibold text-slate-900" size="inline" variant="link" onClick={() => void openItem(x)} type="button">{x.name}</Button><div className="text-xs text-slate-500">{x.code || "코드 없음"}</div></div> },
                 { key: "onHand", label: "현재고", value: (x: Item) => x.onHand, align: "right", sortable: true, render: (x: Item) => <span className={`tabular-nums ${x.onHand < 0 ? "font-semibold text-rose-600" : "font-semibold"}`}>{x.onHand.toLocaleString()} {x.baseUnit}</span> },
@@ -374,7 +374,7 @@ function ConversionPanel({ companyId, conversions, products, onData, reload }: {
         {message && <p className="text-sm text-teal-700">{message}</p>}
       </div>
       <div className="rounded-lg border bg-white">
-        <CommonDataTable<Conversion> phoneCards
+        <CommonDataTable<Conversion> phoneCards="compact"
           columns={[
             { key: "product", label: "상품", value: (x) => products.find((p) => p.id === x.product_catalog_id)?.name || x.product_catalog_id, sortable: true, searchable: true },
             { key: "unit", label: "단위", value: (x) => `${x.unit_name}${x.is_base ? " (기본)" : ""}` },

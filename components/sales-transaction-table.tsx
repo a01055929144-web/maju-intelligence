@@ -80,7 +80,7 @@ export function SalesTransactionTable({ companyId, dateFrom, dateTo, initialItem
           <span className="rounded-full bg-white px-2 py-1 text-xs font-semibold text-slate-500">검색 결과 {formatNumber(filteredItems.length)}행</span>
         </div>
       </div>
-      <CommonDataTable phoneCards columns={columns} emptyMessage={items.length ? "검색 조건과 일치하는 거래내역이 없습니다." : "아직 업로드된 매출 원장이 없습니다."} filename="매출_원장.csv" rowKey={(row) => row.id} rows={filteredItems} settingsKey={settingsKey} />
+      <CommonDataTable phoneCards="compact" columns={columns} emptyMessage={items.length ? "검색 조건과 일치하는 거래내역이 없습니다." : "아직 업로드된 매출 원장이 없습니다."} filename="매출_원장.csv" rowKey={(row) => row.id} rows={filteredItems} settingsKey={settingsKey} />
       {truncated ? (
         <div aria-live="polite" className="space-y-1.5 border-t border-slate-100 p-3">
           <button className="maju-button-secondary w-full justify-center disabled:cursor-not-allowed disabled:opacity-60" disabled={isLoadingMore} onClick={loadMore} type="button">
