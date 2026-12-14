@@ -3,7 +3,7 @@ import { supabaseRequest } from "../store";
 import { isId } from "../../domains/pricing/document";
 import { listActivePublicLinks, preparePublicLinkAs, revokePublicLinkById } from "./document-share";
 
-type DocRow = { id: string; content?: { title?: unknown } | null; updated_at: string; archived_at?: string | null };
+type DocRow = { id: string; content?: { title?: unknown; marginTemplateId?: unknown } | null; updated_at: string; archived_at?: string | null };
 type Version = { id: string; document_id: string; version: number };
 const q = (id: string) => encodeURIComponent(id);
 
@@ -30,6 +30,7 @@ async function publishedDocuments(company: string, kinds: readonly DocKind[] = [
   return docs.filter(d => latest.has(d.id)).map(d => ({
     id: d.id, kind: (d.kind === "quote" ? "quote" : "sheet") as DocKind,
     title: d.kind === "quote" && !(typeof d.content?.title === "string" && d.content.title.trim()) ? "견적서" : titleOf(d),
+    templateId: isId(d.content?.marginTemplateId) ? String(d.content?.marginTemplateId) : null,
     latestVersionId: latest.get(d.id)!
   }));
 }
@@ -91,6 +92,41 @@ export async function companyDocumentLinkItems(company: string, defaultDocumentI
       documentId: doc.id, kind: doc.kind, title: doc.title, isDefault: doc.id === defaultDocumentId,
       link: link ? { id: link.id, publicUrl: link.publicUrl, expiresAt: link.expiresAt, viewCount: link.viewCount, lastViewedAt: link.lastViewedAt } : null,
       duplicateCount: mine.length
+    };
+  });
+}
+
+
+export type CompanyCatalogLinkItem = {
+  templateId: string; name: string; hidePrices: boolean; storeCount: number;
+  document: { documentId: string; title: string } | null; otherDocuments: number;
+  link: CompanyDocumentLinkItem["link"];
+};
+
+/**
+ * 카탈로그 링크(2026-12-14 대표 결정): 카탈로그마다 그 카탈로그로 만든 최신 단가표의 공개 링크 1개.
+ * 프랜차이즈·체인·다매장 점주 영업, 기존 거래 매장 옮기기에 쓴다. 이 링크로 가입하면 그 카탈로그가 정해진다(catalog-signup).
+ */
+export async function companyCatalogLinkItems(company: string): Promise<CompanyCatalogLinkItem[]> {
+  const [templates, docs, links, customers] = await Promise.all([
+    supabaseRequest<Array<{ id: string; name: string; hide_prices?: boolean | null }>>(
+      `margin_templates?company_id=eq.${q(company)}&archived_at=is.null&select=id,name,hide_prices&order=name.asc&limit=200`),
+    publishedDocuments(company, ["sheet"]),
+    listActivePublicLinks(company),
+    supabaseRequest<Array<{ margin_template_id: string | null }>>(
+      `normalized_customers?company_id=eq.${q(company)}&margin_template_id=not.is.null&select=margin_template_id&limit=5000`).catch(() => [])
+  ]);
+  const stores = new Map<string, number>();
+  for (const row of customers) if (row.margin_template_id) stores.set(row.margin_template_id, (stores.get(row.margin_template_id) ?? 0) + 1);
+  return templates.map((template) => {
+    const mine = docs.filter((doc) => doc.templateId === template.id);
+    const doc = mine[0] ?? null;
+    const docLinks = doc ? links.filter((link) => link.documentId === doc.id) : [];
+    const link = docLinks[docLinks.length - 1];
+    return {
+      templateId: template.id, name: template.name, hidePrices: template.hide_prices === true, storeCount: stores.get(template.id) ?? 0,
+      document: doc ? { documentId: doc.id, title: doc.title } : null, otherDocuments: Math.max(0, mine.length - 1),
+      link: link ? { id: link.id, publicUrl: link.publicUrl, expiresAt: link.expiresAt, viewCount: link.viewCount, lastViewedAt: link.lastViewedAt } : null
     };
   });
 }

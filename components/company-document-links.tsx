@@ -13,7 +13,12 @@ export type CompanyDocumentLinkItem = {
   link: { id: string; publicUrl: string; expiresAt: string; viewCount: number; lastViewedAt: string | null } | null;
   duplicateCount: number;
 };
-type Board = { defaultDocumentId: string | null; defaultPinned: boolean; documents: Array<{ id: string; title: string }>; items: CompanyDocumentLinkItem[] };
+export type CompanyCatalogLinkItem = {
+  templateId: string; name: string; hidePrices: boolean; storeCount: number;
+  document: { documentId: string; title: string } | null; otherDocuments: number;
+  link: CompanyDocumentLinkItem["link"];
+};
+type Board = { defaultDocumentId: string | null; defaultPinned: boolean; documents: Array<{ id: string; title: string }>; items: CompanyDocumentLinkItem[]; catalogs?: CompanyCatalogLinkItem[] };
 
 const day = (value: string | null) => value ? new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" }).format(new Date(value)) : "—";
 const absolute = (url: string) => (typeof window === "undefined" || /^https?:/.test(url) ? url : `${window.location.origin}${url}`);
@@ -90,17 +95,42 @@ export function CompanyDocumentLinks({ companyId, showSheetPicker = false }: { c
       render: (item) => item.link ? <span className="tabular-nums">{item.link.viewCount.toLocaleString("ko-KR")}</span> : <span className="text-slate-400">—</span> },
     { key: "lastViewed", label: "마지막 열람", value: (item) => item.link?.lastViewedAt ?? "", sortable: true, render: (item) => <span className="text-xs">{day(item.link?.lastViewedAt ?? null)}</span> },
     { key: "expires", label: "만료일", value: (item) => item.link?.expiresAt ?? "", sortable: true, render: (item) => <span className="text-xs">{day(item.link?.expiresAt ?? null)}</span> },
-    { key: "actions", label: "동작", value: () => "", exportable: false, render: (item) => item.link ? <div className="flex flex-wrap gap-1.5">
-      <Button onClick={async () => setMessage(await copyText(absolute(item.link!.publicUrl)) ? `“${item.title}” 링크를 복사했습니다.` : "복사하지 못했습니다.")} size="sm" type="button" variant="outline">복사</Button>
-      <a className={buttonClass({ size: "sm", variant: "outline" })} href={item.link.publicUrl} rel="noreferrer" target="_blank">열기</a>
-      <Button disabled={busyId === item.documentId} onClick={async () => {
-        if (!(await confirm({ body: `“${item.title}” 링크를 끊으면 이 링크를 받은 사람은 더 이상 열 수 없습니다. 끊을까요?`, confirmLabel: "끊기" }))) return;
-        await run(item.documentId, { action: "revoke", linkId: item.link!.id }, "링크를 끊었습니다.");
-      }} size="sm" type="button" variant="ghost">끊기</Button>
-    </div> : <Button disabled={busyId === item.documentId} onClick={() => void run(item.documentId, { action: "ensure", documentId: item.documentId }, `“${item.title}” 링크를 만들었습니다.`)} size="sm" type="button">링크 만들기</Button> }
+    { key: "actions", label: "동작", value: () => "", exportable: false, render: (item) => item.link ? linkActions(item.documentId, item.title, item.link) : <Button disabled={busyId === item.documentId} onClick={() => void run(item.documentId, { action: "ensure", documentId: item.documentId }, `“${item.title}” 링크를 만들었습니다.`)} size="sm" type="button">링크 만들기</Button> }
+  ];
+
+  const linkActions = (key: string, title: string, link: NonNullable<CompanyDocumentLinkItem["link"]>) => <div className="flex flex-wrap gap-1.5">
+    <Button onClick={async () => setMessage(await copyText(absolute(link.publicUrl)) ? `“${title}” 링크를 복사했습니다.` : "복사하지 못했습니다.")} size="sm" type="button" variant="outline">복사</Button>
+    <a className={buttonClass({ size: "sm", variant: "outline" })} href={link.publicUrl} rel="noreferrer" target="_blank">열기</a>
+    <Button disabled={busyId === key} onClick={async () => {
+      if (!(await confirm({ body: `“${title}” 링크를 끊으면 이 링크를 받은 사람은 더 이상 열 수 없습니다. 끊을까요?`, confirmLabel: "끊기" }))) return;
+      await run(key, { action: "revoke", linkId: link.id }, "링크를 끊었습니다.");
+    }} size="sm" type="button" variant="ghost">끊기</Button>
+  </div>;
+
+  const catalogColumns: CommonTableColumn<CompanyCatalogLinkItem>[] = [
+    { key: "name", label: "카탈로그", value: (item) => item.name, sortable: true, searchable: true, render: (item) => <span className="font-semibold text-slate-900">{item.name}</span> },
+    { key: "price", label: "단가", value: (item) => (item.hidePrices ? "숨김" : "보임"), sortable: true,
+      render: (item) => <StatusBadge tone="neutral">{item.hidePrices ? "단가 숨김" : "단가 보임"}</StatusBadge> },
+    { key: "stores", label: "연결 매장", value: (item) => item.storeCount, align: "right", sortable: true, render: (item) => <span className="tabular-nums">{item.storeCount.toLocaleString("ko-KR")}곳</span> },
+    { key: "document", label: "보여 줄 단가표", value: (item) => item.document?.title ?? "", sortable: true,
+      render: (item) => item.document ? <span className="text-sm">{item.document.title}{item.otherDocuments ? <span className="ml-1 text-xs text-slate-500">(최근 것, 그 밖에 {item.otherDocuments}개)</span> : null}</span>
+        : <span className="text-sm text-slate-500">이 카탈로그로 게시한 단가표 없음</span> },
+    { key: "actions", label: "동작", value: () => "", exportable: false, render: (item) => item.link ? linkActions(item.templateId, item.name, item.link)
+      : item.document ? <Button disabled={busyId === item.templateId} onClick={() => void run(item.templateId, { action: "ensure", documentId: item.document!.documentId }, `“${item.name}” 카탈로그 링크를 만들었습니다.`)} size="sm" type="button">링크 만들기</Button>
+      : <a className={buttonClass({ size: "sm", variant: "outline" })} href="/revenue/pricing/documents">단가표 만들기</a> }
   ];
 
   return <section aria-label="단가표·견적서 링크" className="space-y-3">{confirmDialog}
+    {board.catalogs?.length ? <div className="space-y-2" aria-label="카탈로그 링크">
+      <div>
+        <h2 className="text-base font-black text-slate-950">카탈로그 링크</h2>
+        <p className="text-sm text-slate-600">카탈로그마다 링크 1개. 프랜차이즈·체인·여러 매장 점주, 이미 거래 중인 매장에 보냅니다. 이 링크로 카카오 가입하면 그 카탈로그가 정해지고, 등록해 둔 점주 휴대폰 번호로 가입하면 그 거래처에 연결됩니다.</p>
+        <p className="text-xs text-slate-500">링크는 그 카탈로그로 게시한 최신 단가표를 보여 줍니다. 단가표가 없으면 단가표를 만들 때 가격 기준에서 이 카탈로그를 고르세요.</p>
+      </div>
+      <div className="rounded-lg border border-slate-200 bg-white">
+        <CommonDataTable columns={catalogColumns} emptyMessage="카탈로그가 없습니다." filename="카탈로그-링크.csv" rowKey={(item) => item.templateId} rows={board.catalogs} selectable={false} settingsKey="company-catalog-links" />
+      </div>
+    </div> : null}
     <div>
       <h2 className="text-base font-black text-slate-950">단가표·견적서 링크</h2>
       <p className="text-sm text-slate-600">게시한 단가표·견적서마다 링크 1개. 받은 사람은 항상 가장 최근 게시본을 봅니다.</p>

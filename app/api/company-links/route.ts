@@ -5,7 +5,7 @@ import { canManagePriceSheets } from "@/domains/pricing/access";
 import { isId } from "@/domains/pricing/document";
 import { supabaseRequest } from "@/lib/store";
 import { documentSharingEnabled } from "@/lib/pricing/document-share-feature";
-import { companyDocumentLinkItems, companyLinkOverview, ensureCompanyLink, revokeCompanyLink, setDefaultDocument, systemActor } from "@/lib/pricing/company-links";
+import { companyCatalogLinkItems, companyDocumentLinkItems, companyLinkOverview, ensureCompanyLink, revokeCompanyLink, setDefaultDocument, systemActor } from "@/lib/pricing/company-links";
 import { DocumentSendError } from "@/domains/pricing/document-send";
 
 // CX-140: 고객사 공개 링크 관리(고객사 본인 화면·마주 관리자 화면 공용). 기본 OFF + 회사 allowlist(COMPANY_LINK_UNIFY).
@@ -43,7 +43,8 @@ export async function GET(request: NextRequest) {
     const overview = await companyLinkOverview(a.company);
     // view=documents: 링크 화면의 "단가표·견적서 링크" 표(문서마다 한 줄).
     if (request.nextUrl.searchParams.get("view") === "documents") {
-      return NextResponse.json({ ...overview, items: await companyDocumentLinkItems(a.company, overview.defaultDocumentId) }, { headers });
+      const [items, catalogs] = await Promise.all([companyDocumentLinkItems(a.company, overview.defaultDocumentId), companyCatalogLinkItems(a.company).catch(() => [])]);
+      return NextResponse.json({ ...overview, items, catalogs }, { headers });
     }
     return NextResponse.json(overview, { headers });
   }
