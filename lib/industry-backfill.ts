@@ -1,15 +1,7 @@
+import { STANDARD_LEAD_INDUSTRIES } from "../domains/lead/industry-classification";
 import { normalizeKakaoCategoryIndustry } from "./leads";
 
-export const KAKAO_INDUSTRY_BUCKETS = new Set([
-  "한식",
-  "카페/디저트",
-  "일식",
-  "중식",
-  "프랜차이즈/배달",
-  "주점",
-  "양식",
-  "뷔페/단체급식"
-]);
+export const KAKAO_INDUSTRY_BUCKETS = new Set<string>(STANDARD_LEAD_INDUSTRIES.filter((industry) => industry !== "기타"));
 
 export function resolveKakaoIndustryBackfill(currentValue: unknown): string | null {
   const current = typeof currentValue === "string" ? currentValue.trim() : "";

@@ -51,8 +51,8 @@ export async function GET(request: NextRequest) {
       // normalizeKakaoCategoryIndustry로 기존 버킷에 맞춥니다(2026-09-12, "업종 필터에 한식이
       // 나와야 하는데 맥주,호프가 나온다" 피드백 — 헤즈업 강남점 사례). 담당자가 등록 화면에서
       // 이 값을 여전히 직접 수정할 수 있으니, 정규화는 어디까지나 더 나은 기본값을 주는 것입니다.
-      const rawCategoryLeaf = item.category_name?.split(">").map((part) => part.trim()).filter(Boolean).pop() || "";
-      const industry = normalizeKakaoCategoryIndustry(rawCategoryLeaf);
+      // 2026-12-14: 끝 구간만 보면 "육류,고기"처럼 표준 밖 값이 남아 전체 경로(2번째 구간 기준)로 분류합니다.
+      const industry = normalizeKakaoCategoryIndustry(item.category_name || "");
 
       return {
         address: item.address_name || "",

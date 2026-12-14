@@ -22,7 +22,11 @@ export async function GET(request: NextRequest) {
 
   const params = request.nextUrl.searchParams;
   const period = (params.get("period") || "all") as PermitLeadPeriod | "all";
-  const industry = params.get("industry") || undefined;
+  // 업종 다중 선택: industry=한식&industry=분식 처럼 여러 번 보낸다(업종 이름에 쉼표가 있을 수 있어 나누지 않는다).
+  const industries = Array.from(new Set(params.getAll("industry").map((value) => value.trim()).filter(Boolean)));
+  if (industries.length > 30 || industries.some((value) => value.length > 100)) {
+    return NextResponse.json({ message: "업종은 30개 이하로 선택해 주세요." }, { status: 400 });
+  }
   const requestedMapStatus = params.get("mapStatus");
   if (requestedMapStatus && !["active", "dismissed", "rejected"].includes(requestedMapStatus)) {
     return NextResponse.json({ message: "지원하지 않는 지도 리드 상태입니다." }, { status: 400 });
@@ -70,7 +74,7 @@ export async function GET(request: NextRequest) {
   const [{ leads, total }, queues, salesAreas] = await Promise.all([
     listPermitLeads(scope.companyId!, {
       period,
-      industry,
+      industries,
       mapStatus: mapStatus || undefined,
       mapIndustries: mapIndustries.includes("all") ? undefined : mapIndustries,
       action,

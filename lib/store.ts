@@ -82,7 +82,7 @@ import {
   isClosedPermitRecord,
   normalizeLeadIdentityText
 } from "../domains/lead/canonical-identity";
-import { classifyPermitLeadIndustry, PERMIT_INDUSTRY_RULES } from "../domains/lead/industry-classification";
+import { classifyKakaoCategoryIndustry, classifyPermitLeadIndustry, PERMIT_INDUSTRY_RULES, resolveLeadIndustry } from "../domains/lead/industry-classification";
 import { classifyTemporaryPermitLead, resolveTemporaryLeadIngestStatus } from "../domains/lead/temporary-operation";
 import { normalizeDoNotContactValue } from "../domains/lead/outreach-governance";
 import { computePermitLeadPeriod, resolvePermitLeadStatus, type PermitLeadActionType, type PermitLeadPeriod } from "../domains/lead/permit-lead-state";
@@ -6561,6 +6561,10 @@ export type PermitLeadItem = {
   longitude?: number;
   leadPeriod: PermitLeadPeriod;
   industryPrimary: string;
+  /** 업종을 정한 근거: 카카오 지도 업종(kakao) 또는 인허가 업태·상호(permit). */
+  industrySource?: "kakao" | "permit";
+  /** 근거 원문(카카오 카테고리 또는 인허가 업태). */
+  industryEvidence?: string;
   industryTags: string[];
   isTargetIndustry: boolean;
   isTemporaryOperation: boolean;
@@ -6779,6 +6783,7 @@ type ExistingCanonicalLeadRow = {
   rating: number | null;
   open_date: string | null;
   industry_raw: string | null;
+  kakao_category_name?: string | null;
 };
 
 async function listExistingCanonicalLeadRows(companyId: string, areas: readonly string[]) {
@@ -6787,7 +6792,7 @@ async function listExistingCanonicalLeadRows(companyId: string, areas: readonly 
   for (let offset = 0; ; offset += pageSize) {
     const areaFilter = areas.length ? `&${salesAreaPostgrestFilter(areas)}` : "";
     const page = await supabaseRequest<ExistingCanonicalLeadRow[]>(
-      `business_permit_leads?select=id,business_name,business_number,address,phone,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null${areaFilter}&order=id.asc&offset=${offset}&limit=${pageSize}`
+      `business_permit_leads?select=id,business_name,business_number,address,phone,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw,kakao_category_name&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null${areaFilter}&order=id.asc&offset=${offset}&limit=${pageSize}`
     ).catch(() => []);
     rows.push(...page);
     if (page.length < pageSize) break;
@@ -6800,7 +6805,7 @@ async function listExistingLeadsByBusinessNumbers(companyId: string, businessNum
   for (let offset = 0; offset < businessNumbers.length; offset += 100) {
     const batch = businessNumbers.slice(offset, offset + 100).map(encodeURIComponent).join(",");
     rows.push(...await supabaseRequest<ExistingCanonicalLeadRow[]>(
-      `business_permit_leads?select=id,business_name,business_number,address,phone,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&business_number=in.(${batch})`
+      `business_permit_leads?select=id,business_name,business_number,address,phone,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw,kakao_category_name&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&business_number=in.(${batch})`
     ).catch(() => []));
   }
   return rows;
@@ -7027,6 +7032,10 @@ export async function ingestPermitLeadRows(
           : null;
     const existingLead = sourceMatchedLead || businessNumberMatchedLead || safePlaceMatchedLead;
     const existingId = existingLead?.id;
+    // 2026-12-14: 카카오 지도에서 확인된 업종이 있으면 인허가 업태로 되돌리지 않는다(카카오 > 인허가).
+    const storedClassification = existingLead?.kakao_category_name
+      ? resolveLeadIndustry({ kakaoCategoryName: existingLead.kakao_category_name, permitRaw: row.industry, businessName })
+      : classification;
 
     // 폐업·취소·말소 이벤트는 신규 영업 기회가 아닙니다. 원천에서 기존 대표 리드를 찾았을 때만
     // 상태를 갱신하고, 일치하는 리드가 없으면 새 행을 만들지 않습니다.
@@ -7131,9 +7140,9 @@ export async function ingestPermitLeadRows(
       canonical_fingerprint: canonicalFingerprint || null,
       lead_period: leadPeriod,
       industry_raw: row.industry || null,
-      industry_primary: classification.primary,
-      industry_tags: classification.tags,
-      is_target_industry: classification.isTarget,
+      industry_primary: storedClassification.primary,
+      industry_tags: storedClassification.tags,
+      is_target_industry: storedClassification.isTarget,
       matched_customer_id: duplicateMatch?.customerId || null,
       matched_customer_at: duplicateMatch ? new Date().toISOString() : null,
       matched_customer_method: duplicateMatch ? getLeadCustomerMatchAudit(duplicateMatch.reason).method : null,
@@ -8324,6 +8333,8 @@ export type PermitLeadFilters = {
   hasPhone?: boolean;
   contactChannel?: LeadContactFilterChannel;
   industry?: string;
+  /** 업종 여러 개(OR). industry와 함께 오면 합친다. */
+  industries?: string[];
   mapStatus?: import("./store/05-permit-map-filters").PermitMapStatus;
   mapIndustries?: string[];
   limit?: number;
@@ -8412,8 +8423,13 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   const params = [`company_id=eq.${encodeURIComponent(companyId)}`, "merged_into_lead_id=is.null"];
   if (filters.leadId) params.push(`id=eq.${encodeURIComponent(filters.leadId)}`);
   if (filters.period && filters.period !== "all") params.push(`lead_period=eq.${encodeURIComponent(filters.period)}`);
-  if (filters.industry) params.push(`industry_primary=eq.${encodeURIComponent(filters.industry)}`);
-  const mapFilter = permitMapFilterParam(filters.mapStatus, filters.mapIndustries, filters.includeExistingCustomers, filters.includeTemporaryOperations);
+  // 업종은 여러 개 고를 수 있다(2026-12-14). 지도 업종 필터와 같은 or 조건을 쓰고, 둘 다 오면 겹치는 업종만.
+  const listIndustries = Array.from(new Set([...(filters.industries || []), ...(filters.industry ? [filters.industry] : [])]));
+  const mapIndustries = filters.mapIndustries?.length && listIndustries.length
+    ? filters.mapIndustries.filter((value) => listIndustries.includes(value))
+    : filters.mapIndustries?.length ? filters.mapIndustries : listIndustries;
+  if (filters.mapIndustries?.length && listIndustries.length && !mapIndustries.length) return { leads: [], total: 0 };
+  const mapFilter = permitMapFilterParam(filters.mapStatus, mapIndustries, filters.includeExistingCustomers, filters.includeTemporaryOperations);
   if (mapFilter) params.push(mapFilter);
   if (filters.action) params.push(`next_action=eq.${encodeURIComponent(filters.action)}`);
   if (filters.status) params.push(`status=eq.${encodeURIComponent(filters.status)}`);
@@ -9382,7 +9398,15 @@ async function performPermitLeadExternalInfoEnrichment(companyId: string, leadId
     payload.google_place_url = placeLinks.googleMapUrl || row.google_place_url;
     const canApplyKakaoPhone = shouldAutoApplyKakaoPhone(placeLinks.kakaoQueryVariant);
     if (!row.phone && placeLinks.enrichedPhone && canApplyKakaoPhone) payload.phone = placeLinks.enrichedPhone;
-    if (isIndustryUnsettled(row.industry_primary) && placeLinks.enrichedIndustry && placeLinks.enrichedIndustry !== "미분류") payload.industry_primary = placeLinks.enrichedIndustry;
+    // 2026-12-14 대표 결정: 카카오 지도에서 같은 매장으로 확인된 업종이 인허가 업태보다 우선(카카오 > 인허가).
+    // 카카오가 음식점이 아니라고 하면(오매칭 가능성) 업종은 그대로 둔다.
+    const kakaoIndustry = placeLinks.kakaoMatched ? classifyKakaoCategoryIndustry(placeLinks.kakaoCategoryName) : null;
+    if (kakaoIndustry) {
+      if (kakaoIndustry.primary !== row.industry_primary) payload.industry_primary = kakaoIndustry.primary;
+      payload.industry_tags = kakaoIndustry.tags;
+    } else if (isIndustryUnsettled(row.industry_primary) && placeLinks.enrichedIndustry && placeLinks.enrichedIndustry !== "미분류") {
+      payload.industry_primary = placeLinks.enrichedIndustry;
+    }
     // 주소 미확인 리드 보강(2026-08-24 피드백: "영업리드들의 정보들이 비어져있는게 많네") — 인허가
     // 원본 데이터에 주소가 없을 때만 카카오 로컬 검색 결과의 도로명/지번 주소로 채웁니다.
     if (!row.address && placeLinks.enrichedAddress) {
@@ -9452,7 +9476,7 @@ async function performPermitLeadExternalInfoEnrichment(companyId: string, leadId
     "rating",
     "keyword_volume"
   ];
-  const profileFieldKeys = ["phone", "industry_primary", "address", "administrative_area", "administrative_subarea"];
+  const profileFieldKeys = ["phone", "industry_primary", "industry_tags", "address", "administrative_area", "administrative_subarea"];
   const payloadTiers = [
     Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined)),
     Object.fromEntries(Object.entries(payload).filter(([key, value]) => value !== undefined && !externalFieldKeys.includes(key))),
