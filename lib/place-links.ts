@@ -1,3 +1,4 @@
+import { classifyKakaoCategoryIndustry } from "../domains/lead/industry-classification";
 import { kakaoNameVariants, normalizePlaceName, placeNameScore } from "../domains/lead/place-name";
 
 export { kakaoNameVariants, placeNameScore };
@@ -359,7 +360,7 @@ export async function resolveKakaoPlace(input: PlaceLinkInput): Promise<KakaoPla
       }
 
       const placeUrl = place.place_url || (place.id ? `https://place.map.kakao.com/${place.id}` : "");
-      const industry = place.category_name?.split(">").map((part) => part.trim()).filter(Boolean).pop() || "";
+      const industry = classifyKakaoCategoryIndustry(place.category_name)?.primary || "";
 
       return {
         placeUrl,

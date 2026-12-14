@@ -1,6 +1,7 @@
 import type { PermitLeadPeriod } from "../../domains/lead/permit-lead-state";
 import { isMobilePhoneNumber } from "../../domains/lead/contact-channels";
 import { recommendLeadNextAction } from "../../domains/lead/next-action";
+import { classifyKakaoCategoryIndustry } from "../../domains/lead/industry-classification";
 import type { PermitLeadItem, PermitLeadRow } from "../store";
 
 export function isPermitStatusActive(statusText?: string) {
@@ -130,6 +131,8 @@ export function toPermitLeadItem(row: PermitLeadRow): PermitLeadItem {
     longitude: row.longitude ?? undefined,
     leadPeriod: row.lead_period,
     industryPrimary: row.industry_primary || "미분류",
+    industrySource: classifyKakaoCategoryIndustry(row.kakao_category_name) ? "kakao" : "permit",
+    industryEvidence: (classifyKakaoCategoryIndustry(row.kakao_category_name) ? row.kakao_category_name : row.industry_raw) || undefined,
     industryTags: row.industry_tags || [],
     isTargetIndustry: row.is_target_industry,
     isTemporaryOperation: row.status === "임시 영업" || row.exclude_reason === "임시 영업",
