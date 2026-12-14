@@ -134,3 +134,17 @@ describe("CX-145 P1-2 단가표 '이 단가로 주문 시작' 카카오 로그�
     expect(m.createUser).toHaveBeenCalledOnce();
   });
 });
+
+describe("expired or lost store login state", () => {
+  const callWith = (state: string) => GET(new NextRequest(`https://store.example.test/api/auth/kakao/callback?code=c&state=${encodeURIComponent(state)}`));
+  it.each(["n.store-portal", `n.store:${company}:${storeAccount}`, `n.store-owner:${company}:${storeAccount}`, `n.store-invite:${company}:${storeAccount}`])(
+    "returns store logins (%s) to the store page, not the staff join page", async state => {
+      m.state.mockResolvedValue({ ok: false, payload: "" });
+      const response = await callWith(state);
+      expect(location(response)).toBe("https://store.example.test/store?error=store_login_expired");
+    });
+  it("keeps staff logins on the join page", async () => {
+    m.state.mockResolvedValue({ ok: false, payload: "" });
+    expect(location(await callWith("n.personal"))).toContain("/mobile/join?error=invalid_oauth_state");
+  });
+});

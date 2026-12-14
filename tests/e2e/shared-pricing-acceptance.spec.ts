@@ -232,8 +232,8 @@ for (const width of [1440, 390]) test(`CX-70 switches public document views at $
     orderFooter: { status: "available", items: [{ key: "delivery_weekdays", label: "배송 요일", value: "화·목 배송" }] },
   } }));
   await page.goto("/pricing-document#cx70");
-  const firstOrder = page.getByRole("region", { name: "받은 단가표 주문 요약" });
-  await expect(firstOrder).toContainText("합성 새우 29,700원");
+  // 위쪽은 품목 하나 가격 대신 주문 안내(배송 요일·기한·문의)를 보여 준다.
+  const firstOrder = page.getByRole("region", { name: "주문 안내", exact: true });
   await expect(firstOrder).toContainText("화·목 배송");
   await expect(firstOrder.getByRole("button")).toHaveCount(0);
   const tabs = page.getByRole("navigation", { name: "공개 문서 보기" });
