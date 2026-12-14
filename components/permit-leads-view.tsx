@@ -1,5 +1,6 @@
 "use client";
 import { LeadIndustryKakaoPanel } from "@/components/leads/lead-industry-kakao-panel";
+import { SalesRoutePlanner } from "@/components/leads/sales-route-planner";
 import { MultiSelectMenu } from "@/components/ui/multi-select-menu";
 import { STANDARD_LEAD_INDUSTRIES } from "@/domains/lead/industry-classification";
 import { Chip } from "@/components/ui/chip";
@@ -1917,6 +1918,9 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         ) : null}
         </div>
       </details> : null}
+
+      {/* 2026-12-14: 영업 동선 만들기는 신규·영업 리드 어느 쪽에서든 바로 보이게(접힌 공급원 상세 안에 두지 않음). */}
+      <SalesRoutePlanner />
 
       {leadQualityMode === "permit" ? <div className="maju-section-card">
         {/* 2026-09-01 피드백: "리드 공급원은 굳이 안보여줘도돼" — 항상 보이던 리드 공급원 카드를

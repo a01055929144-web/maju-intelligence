@@ -1,0 +1,119 @@
+import { NextRequest, NextResponse } from "next/server";
+import { MAX_PLAN_VISITS, orderVisits, pickNearestChain, totalMeters } from "@/domains/route/sales-visit-order";
+import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { supabaseRequest } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * 영업 단가표 돌리기 동선 만들기(2026-12-14 대표: 동을 쪼개 하루 한 구역, 기사가 휴대폰을 켜면 들를 곳을 순서대로).
+ * 고른 동의 리드(기거래 매장·제외·거절 빼고, 최근 14일 안에 이미 넣은 곳 빼고)를 가까운 순으로 이어
+ * 그 날짜·그 직원의 "가는 길 영업"(delivery_route_stops, stop_type=sales)으로 보낸다. ROUTE_SALES_STOPS 회사만.
+ */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const q = encodeURIComponent;
+const quoted = (value: string) => encodeURIComponent(JSON.stringify(value));
+const REVISIT_DAYS = 14;
+const kstDay = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(Date.now() + offset * 86_400_000));
+const eligible = (companyId: string) => `company_id=eq.${q(companyId)}&merged_into_lead_id=is.null&is_active=not.is.false&matched_customer_id=is.null` +
+  `&and=(or(target_type.is.null,target_type.eq.restaurant),or(status.is.null,status.not.in.(${["제외", "거절", "기존 거래처", "임시 영업"].map(quoted).join(",")})))`;
+
+type LeadRow = { id: string; business_name: string; address: string | null; administrative_area: string | null; administrative_subarea: string | null; latitude: number | null; longitude: number | null; industry_primary?: string | null };
+
+async function guard(request: NextRequest) {
+  const scope = await getRequestAuthScope(request);
+  if (!scope.ok || !scope.companyId) return { error: NextResponse.json({ message: "Unauthorized" }, { status: 401 }) };
+  if (!scopeHasCapability(scope, "manage_sales")) return { error: NextResponse.json({ message: "권한이 없습니다." }, { status: 403 }) };
+  if (!isFeatureEnabled("ROUTE_SALES_STOPS", scope.companyId)) return { error: NextResponse.json({ enabled: false, message: "사용할 수 없는 기능입니다." }, { status: 404 }) };
+  return { companyId: scope.companyId };
+}
+
+async function pagedLeads(companyId: string, select: string, extra = "") {
+  const rows: LeadRow[] = [];
+  for (let offset = 0; offset < 30_000; offset += 1000) {
+    const page = await supabaseRequest<LeadRow[]>(`business_permit_leads?select=${select}&${eligible(companyId)}${extra}&order=id.asc&limit=1000&offset=${offset}`);
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
+  return rows;
+}
+
+/** 화면 준비: 보낼 직원 목록, 구·동별 리드 수(좌표가 있는 곳만). */
+export async function GET(request: NextRequest) {
+  const checked = await guard(request);
+  if ("error" in checked) return checked.error;
+  try {
+    const [members, leads] = await Promise.all([
+      supabaseRequest<Array<{ id: string; app_users: { name: string | null } | null }>>(`company_members?select=id,app_users(name)&company_id=eq.${q(checked.companyId)}&status=eq.active&order=created_at.asc`),
+      pagedLeads(checked.companyId, "id,administrative_area,administrative_subarea", "&latitude=not.is.null")
+    ]);
+    const counts = new Map<string, number>();
+    for (const lead of leads) {
+      const key = `${lead.administrative_area || "지역 미상"}|${lead.administrative_subarea || "동 미상"}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return NextResponse.json({
+      enabled: true,
+      members: members.map((m) => ({ id: m.id, name: m.app_users?.name || "이름 없음" })),
+      areas: Array.from(counts, ([key, count]) => { const [area, dong] = key.split("|"); return { area, dong, count }; })
+        .sort((a, b) => a.area.localeCompare(b.area, "ko") || a.dong.localeCompare(b.dong, "ko"))
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ message: "리드를 불러오지 못했습니다." }, { status: 503 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const checked = await guard(request);
+  if ("error" in checked) return checked.error;
+  const body = await request.json().catch(() => null) as { action?: string; area?: string; dongs?: unknown; industries?: unknown; limit?: unknown; date?: string; memberId?: string; leadIds?: unknown } | null;
+  try {
+    if (body?.action === "preview") {
+      const dongs = Array.isArray(body.dongs) ? body.dongs.filter((d): d is string => typeof d === "string" && d.length <= 40).slice(0, 20) : [];
+      const area = typeof body.area === "string" ? body.area.slice(0, 40) : "";
+      const limit = Math.min(MAX_PLAN_VISITS, Math.max(1, Number(body.limit) || 10));
+      // 업종 고르기(2026-12-15): 비우면 전체. 표준 업종 이름만 받는다.
+      const industries = Array.isArray(body.industries) ? body.industries.filter((d): d is string => typeof d === "string" && d.length <= 40).slice(0, 20) : [];
+      const industryFilter = industries.length ? `&industry_primary=in.(${industries.map(quoted).join(",")})` : "";
+      if (!area || !dongs.length) return NextResponse.json({ message: "구와 동을 골라 주세요." }, { status: 400 });
+      const [leads, recent] = await Promise.all([
+        pagedLeads(checked.companyId, "id,business_name,address,administrative_area,administrative_subarea,latitude,longitude,industry_primary",
+          `&latitude=not.is.null&longitude=not.is.null&administrative_area=eq.${quoted(area)}&administrative_subarea=in.(${dongs.map(quoted).join(",")})${industryFilter}`),
+        supabaseRequest<Array<{ lead_id: string | null }>>(`delivery_route_stops?select=lead_id&company_id=eq.${q(checked.companyId)}&stop_type=eq.sales&route_date=gte.${kstDay(-(REVISIT_DAYS - 1))}&limit=5000`)
+      ]);
+      const skip = new Set(recent.map((r) => r.lead_id).filter(Boolean));
+      const fresh = leads.filter((lead) => !skip.has(lead.id));
+      const byId = new Map(fresh.map((lead) => [lead.id, lead]));
+      const ordered = orderVisits(pickNearestChain(fresh.map((lead) => ({ id: lead.id, lat: lead.latitude as number, lng: lead.longitude as number })), limit));
+      return NextResponse.json({
+        available: fresh.length, skippedRecent: leads.length - fresh.length, totalMeters: totalMeters(ordered),
+        visits: ordered.map((v) => ({ leadId: v.id, order: v.order, name: byId.get(v.id)?.business_name ?? "", address: byId.get(v.id)?.address ?? "",
+          dong: byId.get(v.id)?.administrative_subarea ?? "", industry: byId.get(v.id)?.industry_primary ?? "", lat: v.lat, lng: v.lng,
+          fromPrevMeters: v.fromPrevMeters, sameSpotAsPrev: v.sameSpotAsPrev }))
+      });
+    }
+    if (body?.action === "create") {
+      const leadIds = Array.isArray(body.leadIds) ? body.leadIds.filter((id): id is string => typeof id === "string" && UUID.test(id)) : [];
+      const date = body.date === "tomorrow" ? kstDay(1) : body.date === "today" ? kstDay(0) : "";
+      if (!date || !UUID.test(body.memberId ?? "") || !leadIds.length || leadIds.length > MAX_PLAN_VISITS) return NextResponse.json({ message: "날짜·직원·매장을 확인해 주세요." }, { status: 400 });
+      const [member] = await supabaseRequest<Array<{ id: string; app_users: { name: string | null } | null }>>(`company_members?select=id,app_users(name)&company_id=eq.${q(checked.companyId)}&id=eq.${q(body.memberId!)}&status=eq.active&limit=1`);
+      if (!member) return NextResponse.json({ message: "보낼 직원을 찾지 못했습니다." }, { status: 404 });
+      const owned = await supabaseRequest<Array<{ id: string }>>(`business_permit_leads?select=id&company_id=eq.${q(checked.companyId)}&id=in.(${leadIds.join(",")})`);
+      const ownedIds = new Set(owned.map((row) => row.id));
+      const existing = await supabaseRequest<Array<{ lead_id: string | null; stop_order: number }>>(
+        `delivery_route_stops?select=lead_id,stop_order&company_id=eq.${q(checked.companyId)}&route_date=eq.${date}&driver_member_id=eq.${q(member.id)}&order=stop_order.desc&limit=1000`);
+      const already = new Set(existing.map((row) => row.lead_id).filter(Boolean));
+      let next = (existing[0]?.stop_order ?? 0) + 1;
+      const rows = leadIds.filter((id) => ownedIds.has(id) && !already.has(id)).map((leadId) => ({
+        company_id: checked.companyId, route_date: date, driver_member_id: member.id, driver_name_snapshot: (member.app_users?.name || "직원").slice(0, 100),
+        stop_order: next++, stop_type: "sales", lead_id: leadId, source: "manual"
+      }));
+      if (rows.length) await supabaseRequest("delivery_route_stops", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rows) });
+      return NextResponse.json({ ok: true, added: rows.length, skipped: leadIds.length - rows.length, date });
+    }
+    return NextResponse.json({ message: "요청을 확인해 주세요." }, { status: 400 });
+  } catch {
+    return NextResponse.json({ message: "동선을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요." }, { status: 503 });
+  }
+}

@@ -47,11 +47,11 @@ test("390px driver map supports slide, keyboard and route-sales outcomes", async
   const sales = page.getByRole("region", { name: "가는 길 영업" });
   await expect(sales.getByText("합성 영업 매장", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("cx56-driver-map-390.png") });
-  await sales.getByLabel("사장님께 직접 드림").first().check();
-  await sales.getByRole("button", { name: "밀어서 단가표 완료" }).first().press("Enter");
+  await sales.getByLabel("사장님·직원께 직접 드림").first().check();
+  await sales.getByRole("button", { name: "넣고 옴", exact: true }).first().click();
   await expect.poll(() => writes[0]).toMatchObject({ outcome: "completed", handedToOwner: true });
   const missed = sales.getByRole("article").filter({ hasText: "합성 미전달 매장" });
-  await missed.getByText("전달 못 함", { exact: true }).click();
+  await missed.getByText("못 넣음", { exact: true }).click();
   await missed.getByRole("button", { name: "문이 닫혀 있음" }).click();
   await expect.poll(() => writes[1]).toMatchObject({ outcome: "closed", handedToOwner: false });
   await expect(page.getByText("합성 미전달 매장", { exact: true })).toHaveCount(0);
