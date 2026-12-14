@@ -11,6 +11,8 @@ export type CompanyProfileField = {
   readonly adminOnly?: boolean;
   /** 대표(owner)와 MAJU 관리자만 수정. 직원·운영 관리자는 보기만. (11/3 대표 피드백으로 대표 수정 허용) */
   readonly locked?: boolean;
+  /** 파일 칸에서 받을 형식(기본: PDF·JPG·PNG). */
+  readonly accept?: string;
   /** 첫 로그인 필수 입력. */
   readonly required?: boolean;
   readonly hint?: string;
@@ -88,6 +90,7 @@ export const COMPANY_PROFILE_SECTIONS: readonly CompanyProfileSection[] = [
       { key: "fax", label: "팩스", type: "text" },
       { key: "intro", label: "회사 소개", type: "textarea", hint: "DM·견적서·주문 링크 첫 화면에 쓰입니다." },
       { key: "representative_image_path", label: "대표 이미지", type: "file" },
+      { key: "logo_path", label: "회사 로고", type: "file", accept: "image/png,image/jpeg", hint: "견적서·단가표 맨 위 회사명 옆에 들어갑니다. 배경이 투명한 가로형 PNG가 가장 잘 보입니다." },
       { key: "business_certificate_path", label: "사업자등록증", type: "file", locked: true },
       { key: "bankbook_path", label: "통장사본", type: "file", locked: true }
     ]

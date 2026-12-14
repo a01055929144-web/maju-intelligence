@@ -11,6 +11,7 @@ import { StoreOrderSettingsWorkspace } from "@/components/store-order-settings-w
 import { CompanySettingsForm } from "../settings-form";
 import { SettingsShell } from "../settings-shell";
 import { PaymentTermsCard } from "@/components/settings/payment-terms-card";
+import { CompanyDocumentsCard } from "@/components/settings/company-documents-card";
 import { IndustryBasketSettings } from "@/components/industry-basket-settings";
 import { industryBasketsEnabled } from "@/lib/pricing/industry-basket-feature";
 
@@ -34,6 +35,7 @@ export default async function CompanyInformationSettingsPage({ searchParams }: {
         initialTab={params?.tab || "basic"}
         orderContent={orderEnabled ? <StoreOrderSettingsWorkspace companyId={session.companyId} /> : undefined}
         slots={{
+          ...(isFeatureEnabled("COMPANY_DOCUMENTS", session.companyId) ? { basic: <CompanyDocumentsCard companyId={session.companyId} /> } : {}),
           delivery: <CompanySettingsForm hideAside initial={company} sections={["deliveryTemplates"]} showHoldModules={showHoldModules} />,
           ...(isFeatureEnabled("NEW_STORE_REVIEW_V2", session.companyId) ? { payment: <PaymentTermsCard companyId={session.companyId} /> } : {}),
           ...(industryBasketsEnabled(session.companyId) ? { products: <IndustryBasketSettings /> } : {})

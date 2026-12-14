@@ -250,7 +250,8 @@ export async function readPublicDocument(token: string, requester: string, view?
     } catch { return false; }
   })();
   const orderFooter = row.lead_id === null ? await readPublicDocumentOrderFooter(row.company_id) : undefined;
-  return { document: output, expiresAt: row.expires_at,
+  const logo = row.lead_id === null ? await import("../company-profile-store").then((m) => m.companyLogoField(row.company_id)).catch(() => ({})) : {};
+  return { document: { ...output, ...logo }, expiresAt: row.expires_at,
     ...(row.lead_id === null && documentShareBrandingEnabled(row.company_id) ? { brandingAvailable: true } : {}), ...(orderFooter ? { orderFooter } : {}),
     ...(row.lead_id === null ? { inquiry: await readPublicInquiry(row.company_id),
       orderGuidanceAvailable: publicDocumentOrderGuidanceEnabled(row.company_id) } : {}),

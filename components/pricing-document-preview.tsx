@@ -61,6 +61,7 @@ export function PageContent({
   qrDisplay?: DocumentQrDisplay;
   orderInfo?: DocumentInfoItem[];
 }) {
+  const logoUrl = (data as DocumentOutput & { logoUrl?: string }).logoUrl;
   const accent =
     data.theme === "blue"
       ? "#1d4ed8"
@@ -95,6 +96,8 @@ export function PageContent({
       <header className="space-y-1.5 border-b pb-3">
         {/* 11/4: 문서를 주는 회사가 먼저 눈에 들어오도록 회사명을 가장 크게 */}
         <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-3">
+          {logoUrl && (online || page === 1) ? <img alt={`${data.companyName} 로고`} className="h-12 w-auto max-w-[160px] shrink-0 object-contain" data-company-logo onError={(event) => { event.currentTarget.style.display = "none"; }} src={logoUrl} /> : null}
           <div className="min-w-0">
             <p className={online || page === 1 ? "text-2xl font-black leading-tight" : "text-base font-bold leading-tight"} style={{ color: accent }}>
               {data.companyName}
@@ -103,6 +106,7 @@ export function PageContent({
             {(online || page === 1) && headerInfo.length ? (
               <p className="mt-0.5 text-xs text-slate-700">{headerInfo.map((item) => `${item.label} ${item.value}`).join(" · ")}</p>
             ) : null}
+          </div>
           </div>
           <div className="text-right text-xs">
             <p className={online || page === 1 ? "text-base font-bold" : "text-sm font-bold"}>{data.title}</p>
@@ -289,8 +293,18 @@ export function PricingDocumentPreview({
     finally { setBusy(false); }
   }
   const papers = useRef<Array<HTMLDivElement | null>>([]);
+  // 로고는 실제로 불러와졌을 때만 그린다(없는 회사·기능 꺼짐은 404 → 아무것도 안 그림).
+  const [logoSrc, setLogoSrc] = useState("");
+  useEffect(() => {
+    if (!companyId) return;
+    let active = true;
+    const image = new Image();
+    image.onload = () => { if (active) setLogoSrc(image.src); };
+    image.src = `/api/company-logo/${encodeURIComponent(companyId)}`;
+    return () => { active = false; };
+  }, [companyId]);
   const directions = publishedPriceDirections(current.content, previousVersion?.content ?? null);
-  const output = documentOutput(current, day, directions),
+  const output = { ...documentOutput(current, day, directions), ...(logoSrc ? { logoUrl: logoSrc } : {}) },
     pages = printPages(output, fontScale, Boolean(qr));
   const alive = useRef(false), autoPrinted = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -370,7 +384,7 @@ export function PricingDocumentPreview({
           <h3 className="mb-2 font-semibold">온라인 · 휴대폰</h3>
           <p className="mb-2 text-sm text-slate-600">점주가 링크·QR로 여는 휴대폰 화면과 같은 모양입니다.</p>
           <div aria-label="휴대폰 화면 미리보기" className="max-w-[390px] rounded-2xl border bg-slate-50 p-4 shadow" role="region">
-            <PublicSheetMobilePreview document={publicDocumentOutput(current, day, directions)} footer={orderFooterAvailable && !orderFooter.error && orderFooter.items ? { status: "available", items: orderFooter.items } : null} />
+            <PublicSheetMobilePreview document={{ ...publicDocumentOutput(current, day, directions), ...(logoSrc ? { logoUrl: logoSrc } : {}) }} footer={orderFooterAvailable && !orderFooter.error && orderFooter.items ? { status: "available", items: orderFooter.items } : null} />
           </div>
           <details className="mt-4" open>
             <summary className="min-h-11 cursor-pointer content-center font-semibold">온라인 · PC·문서 이미지</summary>

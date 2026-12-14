@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import { isValidBusinessRegistrationNumber, normalizeBusinessNumber } from "@/lib/business-number";
 import { findDuplicateCompanyByBusinessNumber } from "@/lib/store/08-company-identity";
 import { COMPANY_DOCUMENT_BUCKET, COMPANY_PROFILE_FIELDS, COMPANY_PROFILE_FILE_KEYS, type CompanyProfileValues } from "@/domains/organization/company-profile";
@@ -118,4 +119,35 @@ export async function syncDeliveryRegionsToSalesAreas(companyId: string, labels:
     }
   }
   return { added, skipped };
+}
+
+/** 견적서·단가표에 넣을 회사 로고(공개). 없거나 읽지 못하면 null. */
+export function companyLogoEnabled(companyId: string) {
+  return isFeatureEnabled("COMPANY_LOGO", companyId);
+}
+
+export async function readCompanyLogo(companyId: string): Promise<{ bytes: ArrayBuffer; contentType: string } | null> {
+  if (!companyLogoEnabled(companyId)) return null;
+  const rows = await supabaseRequest<Array<{ logo_path: string | null }>>(
+    `company_profiles?select=logo_path&company_id=eq.${encodeURIComponent(companyId)}&limit=1`).catch(() => []);
+  const path = rows[0]?.logo_path;
+  if (!path || !path.startsWith(`${companyId}/profile/logo_path/`)) return null;
+  const config = getSupabaseConfig();
+  if (!config) return null;
+  const response = await fetch(`${config.url}/storage/v1/object/${COMPANY_DOCUMENT_BUCKET}/${encodeStoragePath(path)}`, {
+    headers: { apikey: config.serviceRoleKey, Authorization: `Bearer ${config.serviceRoleKey}` }, cache: "no-store",
+  }).catch(() => null);
+  if (!response?.ok) return null;
+  const contentType = response.headers.get("content-type") || "";
+  if (!["image/png", "image/jpeg"].includes(contentType.split(";")[0])) return null;
+  return { bytes: await response.arrayBuffer(), contentType: contentType.split(";")[0] };
+}
+
+/** 공개 문서에 붙일 로고 주소. 로고가 없으면 빈 객체. */
+export async function companyLogoField(companyId: string): Promise<{ logoUrl?: string }> {
+  // 기본 OFF + 회사 allowlist. 꺼져 있으면 공개 경로에서 company_profiles를 읽지 않는다(기존 공개 경계 유지).
+  if (!companyLogoEnabled(companyId)) return {};
+  const rows = await supabaseRequest<Array<{ logo_path: string | null }>>(
+    `company_profiles?select=logo_path&company_id=eq.${encodeURIComponent(companyId)}&limit=1`).catch(() => []);
+  return rows[0]?.logo_path ? { logoUrl: `/api/company-logo/${companyId}` } : {};
 }

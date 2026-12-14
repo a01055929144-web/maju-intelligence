@@ -560,7 +560,7 @@ function FieldInput({
           {!readOnly ? (
             <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-slate-200 px-3 font-bold text-slate-700">
               {uploading ? "올리는 중" : has ? "교체" : "올리기"}
-              <input accept="application/pdf,image/jpeg,image/png" className="sr-only" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) onUpload(file); event.target.value = ""; }} type="file" />
+              <input accept={field.accept || "application/pdf,image/jpeg,image/png"} className="sr-only" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) onUpload(file); event.target.value = ""; }} type="file" />
             </label>
           ) : null}
         </div>

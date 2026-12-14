@@ -19,6 +19,8 @@ export async function POST(request: NextRequest) {
   if (!(file instanceof File)) return NextResponse.json({ message: "파일을 선택해 주세요." }, { status: 400 });
   if (file.size > COMPANY_DOCUMENT_MAX_BYTES) return NextResponse.json({ message: "10MB 이하 파일만 올릴 수 있습니다." }, { status: 400 });
   if (!(COMPANY_DOCUMENT_TYPES as readonly string[]).includes(file.type)) return NextResponse.json({ message: "PDF·JPG·PNG만 올릴 수 있습니다." }, { status: 400 });
+  const accept = COMPANY_PROFILE_FIELDS.find((field) => field.key === fieldKey)?.accept;
+  if (accept && !accept.split(",").includes(file.type)) return NextResponse.json({ message: "로고는 PNG·JPG 이미지만 올릴 수 있습니다." }, { status: 400 });
   try {
     const result = await uploadCompanyDocument({
       actorName: scope.customerSession?.name || scope.adminSession?.name || "관리자",
