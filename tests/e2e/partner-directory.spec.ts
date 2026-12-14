@@ -43,7 +43,8 @@ for (const width of [1440, 390]) {
       ]);
       expect(searchBox).not.toBeNull();
       expect(resultBox).not.toBeNull();
-      expect(Math.abs(searchBox!.y - resultBox!.y)).toBeLessThan(12);
+      // 12/15 휴대폰 입력칸 44px: 위쪽 끝 대신 세로 가운데가 같은 줄인지 본다.
+      expect(Math.abs((searchBox!.y + searchBox!.height / 2) - (resultBox!.y + resultBox!.height / 2))).toBeLessThan(12);
       await filterTools.getByRole("button", { name: "검색어 지우기" }).click();
     }
     const detail = page.getByRole("region", { name: "매출처 상세" });
