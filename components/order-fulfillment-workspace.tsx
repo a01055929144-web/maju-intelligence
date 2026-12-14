@@ -19,9 +19,9 @@ export function fulfillmentImageFilename(deliveryDate: string, label: string, su
   return `${deliveryDate}-${label}${supplier ? `-${supplier}` : ""}.png`.replace(/[\\/:*?"<>|]/g, "-");
 }
 
-export function OrderFulfillmentWorkspace({ companyId, canDispatch = true, preview = false }: { companyId: string; canDispatch?: boolean; preview?: boolean }) {
+export function OrderFulfillmentWorkspace({ companyId, initialDeliveryDate = "", canDispatch = true, preview = false }: { companyId: string; initialDeliveryDate?: string; canDispatch?: boolean; preview?: boolean }) {
   const { confirm, confirmDialog } = useConfirm();
-  const [deliveryDate, setDeliveryDate] = useState("");
+  const [deliveryDate, setDeliveryDate] = useState(initialDeliveryDate);
   const [overview, setOverview] = useState<FulfillmentOverview | null>(null);
   const [items, setItems] = useState<FulfillmentLine[] | null>(null);
   const [error, setError] = useState("");

@@ -123,7 +123,7 @@ export function CommonDataTable<Row>({
   /** 선택 내려받기에 화면에서 숨긴 열까지 포함한다. */
   exportAllColumns?: boolean;
   /** 주면 기본 CSV 내려받기·브라우저 인쇄 대신 이 동작을 쓴다(CSV 버튼은 숨김). 선택한 줄이 있으면 그 줄, 없으면 걸러진 전체를 넘긴다. */
-  exportOverride?: { onExport: (rows: Row[]) => void | Promise<void>; selectedLabel?: string };
+  exportOverride?: { onExport: (rows: Row[], context: { onlySelected: boolean }) => void | Promise<void>; selectedLabel?: string };
   printOverride?: { label: string; onPrint: (rows: Row[]) => void | Promise<void> };
   loading?: boolean;
   /** 오류 칸의 "다시 시도" 버튼. 안 주면 버튼 없이 오류 문구만. */
@@ -359,7 +359,7 @@ export function CommonDataTable<Row>({
   }
 
   const rowsFor = (onlySelected: boolean) => (onlySelected && selection ? sortedRows.filter((row) => selection.selected.has(rowKey(row))) : sortedRows);
-  const exportClick = (onlySelected: boolean) => (exportOverride ? void exportOverride.onExport(rowsFor(onlySelected)) : downloadCsv(onlySelected));
+  const exportClick = (onlySelected: boolean) => (exportOverride ? void exportOverride.onExport(rowsFor(onlySelected), { onlySelected }) : downloadCsv(onlySelected));
   const printClick = (onlySelected: boolean) => (printOverride ? void printOverride.onPrint(rowsFor(onlySelected)) : window.print());
   const printLabel = printOverride?.label ?? "인쇄";
   function downloadCsv(onlySelected = false) {
