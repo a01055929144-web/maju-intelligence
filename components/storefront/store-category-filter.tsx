@@ -2,50 +2,55 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { buildFolderTree } from "@/domains/pricing/category-tree";
+import { buildFolderTree, type FolderNode } from "@/domains/pricing/category-tree";
 import { isUnder, splitCategory } from "@/domains/pricing/product-category";
 import { Chip } from "@/components/ui/chip";
-import { CardButton } from "@/components/ui/card-button";
 
 export function storeCategoryMatches(path: string | undefined, selected: string) {
   if (selected === "전체") return true;
-  if (selected === "미분류") return splitCategory(path ?? "").length === 0;
+  if (selected === "미분류") return splitCategory(path ?? "").length === 0 || path?.trim() === "미분류";
   return isUnder(path ?? "", selected);
 }
 
+/** 12/15 매장 휴대폰: 맨 위 분류 = 뱃지 한 줄(옆으로 밀기). 분류가 하나뿐이면 그 아래 단계를 뱃지로 올린다.
+ * 뱃지를 누르면 그 아래 세부 분류가 접이식 한 줄로 열린다("○○ 전체" + 세부). "미분류"는 맨 끝. */
 export function StoreCategoryFilter({ categories, selected, onSelect }: {
   categories: readonly string[];
   selected: string;
   onSelect: (category: string) => void;
 }) {
-  const tree = buildFolderTree(categories);
-  const roots = tree.filter((node) => node.depth === 0);
-  const [expanded, setExpanded] = useState<string | null>(() => roots.find((node) => isUnder(selected, node.path))?.path ?? null);
-  const uncategorized = categories.filter((path) => splitCategory(path).length === 0).length;
+  const known = categories.filter((path) => splitCategory(path).length > 0 && path.trim() !== "미분류");
+  const uncategorized = categories.length - known.length;
+  const tree = buildFolderTree(known);
+  const topLevel = tree.filter((node) => node.depth === 0);
+  const childrenOf = (parent: FolderNode) => tree.filter((node) => node.depth === parent.depth + 1 && isUnder(node.path, parent.path));
+  // 분류가 하나(예: 전부 "공산품 > …")면 그 아래 단계를 맨 위 뱃지로.
+  const roots = topLevel.length === 1 && childrenOf(topLevel[0]).length > 1 ? childrenOf(topLevel[0]) : topLevel;
+  const openRoot = roots.find((node) => selected === node.path || isUnder(selected, node.path)) ?? null;
+  const [collapsed, setCollapsed] = useState(false);
+  const subs = openRoot ? childrenOf(openRoot) : [];
 
   return <div aria-label="품목 대분류" className="space-y-2 text-sm" role="group">
-    <div className="flex gap-2 overflow-x-auto pb-1">
-      <Chip aria-pressed={selected === "전체"} className="shrink-0" selected={selected === "전체"}
-        onClick={() => onSelect("전체")} type="button">전체</Chip>
+    <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <Chip aria-pressed={selected === "전체"} className="shrink-0" selected={selected === "전체"} onClick={() => onSelect("전체")} type="button">전체</Chip>
       {roots.map((root) => {
-        const open = expanded === root.path;
-        const descendants = tree.filter((node) => node.depth > 0 && isUnder(node.path, root.path));
-        return <div className="shrink-0" key={root.path}>
-          <Chip aria-expanded={descendants.length ? open : undefined} aria-label={root.name} aria-pressed={selected === root.path} className="flex gap-1" selected={selected === root.path}
-            onClick={() => { onSelect(root.path); if (descendants.length) setExpanded(current => current === root.path ? null : root.path); }} type="button">
-            {root.name}<span className="text-xs text-slate-500">{root.count}</span>{descendants.length ? open ? <ChevronDown aria-hidden="true" className="h-4 w-4" /> : <ChevronRight aria-hidden="true" className="h-4 w-4" /> : null}
-          </Chip>
-        </div>;
+        const active = openRoot?.path === root.path;
+        const hasSubs = childrenOf(root).length > 0;
+        return <Chip aria-expanded={hasSubs ? active && !collapsed : undefined} aria-label={root.name} aria-pressed={active} className="flex shrink-0 gap-1" key={root.path} selected={active}
+          onClick={() => { if (active && hasSubs) { setCollapsed((value) => !value); return; } setCollapsed(false); onSelect(root.path); }} type="button">
+          {root.name}<span className="text-xs text-slate-500">{root.count}</span>
+          {hasSubs ? active && !collapsed ? <ChevronDown aria-hidden="true" className="h-4 w-4" /> : <ChevronRight aria-hidden="true" className="h-4 w-4" /> : null}
+        </Chip>;
       })}
       {uncategorized > 0 && <Chip aria-label="미분류" aria-pressed={selected === "미분류"} className="shrink-0" selected={selected === "미분류"}
         onClick={() => onSelect("미분류")} type="button">미분류 <span className="text-xs text-slate-500">{uncategorized}</span></Chip>}
     </div>
-    {expanded && <div aria-label={`${splitCategory(expanded).at(-1)} 하위 분류`} className="flex flex-wrap gap-2 rounded border bg-slate-50 p-2" role="group">
-      {tree.filter((node) => node.depth > 0 && isUnder(node.path, expanded)).map((node) => <CardButton aria-label={node.name} aria-pressed={selected === node.path}
-        className="min-h-11 px-3" key={node.path}
-        onClick={() => onSelect(node.path)} style={{ marginLeft: `${Math.max(0, node.depth - 1) * 8}px` }} type="button">
+    {openRoot && subs.length > 0 && !collapsed ? <div aria-label={`${openRoot.name} 세부 분류`} className="-mx-1 flex gap-2 overflow-x-auto rounded-lg bg-slate-50 p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group">
+      <Chip aria-pressed={selected === openRoot.path} className="shrink-0" selected={selected === openRoot.path} onClick={() => onSelect(openRoot.path)} type="button">{openRoot.name} 전체</Chip>
+      {subs.map((node) => <Chip aria-label={node.name} aria-pressed={selected === node.path || isUnder(selected, node.path)} className="shrink-0" key={node.path}
+        selected={selected === node.path || isUnder(selected, node.path)} onClick={() => onSelect(node.path)} type="button">
         {node.name} <span className="text-xs text-slate-500">{node.count}</span>
-      </CardButton>)}
-    </div>}
+      </Chip>)}
+    </div> : null}
   </div>;
 }

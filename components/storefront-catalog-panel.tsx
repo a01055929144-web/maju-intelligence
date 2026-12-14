@@ -9,12 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 
 // CC-36a: 매장 주문 탭의 "전체 상품"(읽기 전용, 주문은 36c). 가격은 서버가 준 값만 보여 준다.
-export type CatalogPage = { lines: CatalogLine[]; page: number; hasMore: boolean; marketPriceNotice: string };
+export type CatalogPage = { lines: CatalogLine[]; page: number; hasMore: boolean; marketPriceNotice: string; categories?: Array<[string, number]> };
 const won = formatWon;
 
-export async function fetchCatalogPage(token: string, page: number, q: string, received = false, deliveryDate?: string, productIds?: string[]): Promise<CatalogPage | null> {
+export async function fetchCatalogPage(token: string, page: number, q: string, received = false, deliveryDate?: string, productIds?: string[], category?: string): Promise<CatalogPage | null> {
   try {
-    const response = await fetch("/api/storefront/catalog", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, page, q, ...(received ? { received: true } : {}), ...(deliveryDate ? { deliveryDate } : {}), ...(productIds?.length ? { productIds } : {}) }) });
+    const response = await fetch("/api/storefront/catalog", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, page, q, ...(received ? { received: true } : {}), ...(deliveryDate ? { deliveryDate } : {}), ...(productIds?.length ? { productIds } : {}), ...(category && category !== "전체" ? { category } : {}) }) });
     return response.ok ? await response.json() as CatalogPage : null;
   } catch { return null; }
 }
@@ -22,7 +22,7 @@ export async function fetchCatalogPage(token: string, page: number, q: string, r
 /** 받은 단가표 | 전체 상품 전환(전체 상품 링크가 있는 매장만 보임). */
 export function SourceToggle({ source, onChange }: { source: "doc" | "all"; onChange: (next: "doc" | "all") => void }) {
   return <div aria-label="상품 보기" className={`inline-flex ${tabSegmentGroupClass}`} role="group">
-    {([["doc", "받은 단가표"], ["all", "전체 상품"]] as const).map(([key, label]) => <TabButton className="sm:h-[44px]" role="button" selected={source === key} variant="segment" key={key} onClick={() => onChange(key)} type="button">{label}</TabButton>)}
+    {([["doc", "받은 단가표"], ["all", "전체 상품"]] as const).map(([key, label]) => <TabButton className="whitespace-nowrap sm:h-[44px]" role="button" selected={source === key} variant="segment" key={key} onClick={() => onChange(key)} type="button">{label}</TabButton>)}
   </div>;
 }
 

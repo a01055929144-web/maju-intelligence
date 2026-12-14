@@ -17,11 +17,11 @@ const sameOrigin = (request: NextRequest) => {
   try { return Boolean(origin) && new URL(origin!).host.toLowerCase() === (request.headers.get("host") || request.nextUrl.host).toLowerCase(); } catch { return false; }
 };
 
-/** body: { token, page?, q?, received? } — received=true면 받은 단가표에 있는 품목만(CX-149). */
+/** body: { token, page?, q?, received?, category? } — received=true면 받은 단가표에 있는 품목만(CX-149). */
 export async function POST(request: NextRequest) {
   if (!priceSheetsEnabled() || !storeOrderingEnabled()) return unavailable();
   if (!sameOrigin(request)) return NextResponse.json({ message: "같은 화면에서 다시 시도해 주세요." }, { status: 403, headers });
-  const body = await request.json().catch(() => null) as { token?: unknown; page?: unknown; q?: unknown; received?: unknown; deliveryDate?: unknown; productIds?: unknown } | null;
+  const body = await request.json().catch(() => null) as { token?: unknown; page?: unknown; q?: unknown; received?: unknown; deliveryDate?: unknown; productIds?: unknown; category?: unknown } | null;
   if (!body || typeof body.token !== "string" || body.token.length > 200) return unavailable();
   const page = body.page === undefined ? 1 : Number(body.page);
   const q = typeof body.q === "string" ? body.q.trim().slice(0, 60).replace(/[%*,()]/g, " ") : "";
@@ -30,13 +30,14 @@ export async function POST(request: NextRequest) {
   const deliveryDate = typeof body.deliveryDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.deliveryDate) && !Number.isNaN(Date.parse(body.deliveryDate)) ? body.deliveryDate : undefined;
   if (body.deliveryDate !== undefined && !deliveryDate) return NextResponse.json({ message: "배송일을 확인해 주세요." }, { status: 400, headers });
   const productIds = Array.isArray(body.productIds) ? body.productIds : undefined;
+  const category = typeof body.category === "string" ? body.category.trim().slice(0, 120) : undefined;
   if (productIds && (productIds.length > 100 || !productIds.every((id) => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))))
     return NextResponse.json({ message: "품목을 확인해 주세요." }, { status: 400, headers });
   try {
     const store = await readStorefront(body.token);
     if (!store || !isFeatureEnabled("STORE_CATALOG_LINK", store.companyId)) return unavailable();
     const pricesVisible = await readStoreCatalogPriceVisible(store.companyId, store.customerId);
-    const result = await readStorefrontCatalogPage(store, page, q, false, body.received === true, deliveryDate, productIds as string[] | undefined);
+    const result = await readStorefrontCatalogPage(store, page, q, false, body.received === true, deliveryDate, productIds as string[] | undefined, category);
     return NextResponse.json(pricesVisible ? result : { ...result, lines: result.lines.map(({ priceIncludesTax: _tax, ...line }) => {
       void _tax;
       return { ...line, price: null, todayBasePrice: null, lastDispatch: null };
