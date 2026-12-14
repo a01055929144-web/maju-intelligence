@@ -6,7 +6,7 @@ import { koreaToday, temporaryTodayFilter } from "../temporary-access";
 
 export const dynamic = "force-dynamic";
 
-type StopRow = { id: string; lead_id: string; stop_order: number; status: string; reason_code: string | null; handed_to_owner: boolean | null; business_permit_leads: { business_name: string; address: string | null } | null };
+type StopRow = { id: string; lead_id: string; stop_order: number; status: string; reason_code: string | null; handed_to_owner: boolean | null; business_permit_leads: { business_name: string; address: string | null; latitude?: number | null; longitude?: number | null } | null };
 
 function scope(request: NextRequest) {
   return getRequestAuthScope(request);
@@ -19,8 +19,9 @@ export async function GET(request: NextRequest) {
   const requestedDate = request.nextUrl.searchParams.get("date") || koreaToday();
   const temporaryDate = await temporaryTodayFilter(auth.companyId, auth.customerSession.userId);
   const date = temporaryDate ? koreaToday() : requestedDate;
-  const stops = await supabaseRequest<StopRow[]>(`delivery_route_stops?select=id,lead_id,stop_order,status,reason_code,handed_to_owner,business_permit_leads(business_name,address)&company_id=eq.${encodeURIComponent(auth.companyId)}&driver_member_id=eq.${encodeURIComponent(auth.customerSession.companyMemberId)}&route_date=eq.${encodeURIComponent(date)}&stop_type=eq.sales&order=stop_order.asc`);
-  return NextResponse.json({ stops: stops.map((stop) => ({ id: stop.id, leadId: stop.lead_id, order: stop.stop_order, status: stop.status, reasonCode: stop.reason_code, handedToOwner: stop.handed_to_owner, name: stop.business_permit_leads?.business_name || "영업 매장", address: stop.business_permit_leads?.address || "" })) });
+  const stops = await supabaseRequest<StopRow[]>(`delivery_route_stops?select=id,lead_id,stop_order,status,reason_code,handed_to_owner,business_permit_leads(business_name,address,latitude,longitude)&company_id=eq.${encodeURIComponent(auth.companyId)}&driver_member_id=eq.${encodeURIComponent(auth.customerSession.companyMemberId)}&route_date=eq.${encodeURIComponent(date)}&stop_type=eq.sales&order=stop_order.asc`);
+  return NextResponse.json({ stops: stops.map((stop) => ({ id: stop.id, leadId: stop.lead_id, order: stop.stop_order, status: stop.status, reasonCode: stop.reason_code, handedToOwner: stop.handed_to_owner, name: stop.business_permit_leads?.business_name || "영업 매장", address: stop.business_permit_leads?.address || "",
+    ...(typeof stop.business_permit_leads?.latitude === "number" && typeof stop.business_permit_leads?.longitude === "number" ? { lat: stop.business_permit_leads.latitude, lng: stop.business_permit_leads.longitude } : {}) })) });
 }
 
 export async function POST(request: NextRequest) {

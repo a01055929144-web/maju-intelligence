@@ -1,5 +1,6 @@
 "use client";
 import { LeadIndustryKakaoPanel } from "@/components/leads/lead-industry-kakao-panel";
+import { SalesRoutePlanner } from "@/components/leads/sales-route-planner";
 import { MultiSelectMenu } from "@/components/ui/multi-select-menu";
 import { STANDARD_LEAD_INDUSTRIES } from "@/domains/lead/industry-classification";
 import { Chip } from "@/components/ui/chip";
@@ -1957,6 +1958,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             {recommendBusy ? <LoadingState className="!justify-start !border-0 !bg-teal-50 !px-3 !py-2 !text-teal-700" label="거래처 거리와 업종 적합도를 계산해 추천 순위를 갱신하는 중입니다..." /> : null}
             {recommendMessage ? <p className="text-xs font-bold text-teal-700">{recommendMessage}</p> : null}
             <LeadIndustryKakaoPanel onDone={() => void loadLeads()} />
+            <SalesRoutePlanner />
             {govSyncStaleWarning ? <p className="rounded-md bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{govSyncStaleWarning}</p> : null}
             <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
               {leadSourceCards.map((source) => (

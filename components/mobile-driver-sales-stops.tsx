@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { SlideToConfirm } from "@/components/ui/mobile";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 
-type Stop = { id: string; leadId: string; order: number; status: string; name: string; address: string };
+type Stop = { id: string; leadId: string; order: number; status: string; name: string; address: string; lat?: number; lng?: number };
 const reasons = [["closed", "문이 닫혀 있음"], ["moved_or_closed", "폐업·이전함"], ["refused", "받지 않음"], ["no_time", "시간이 없어 못 들름"]] as const;
 
 export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabled: boolean; undoEnabled?: boolean }) {
@@ -20,7 +19,7 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
     if (!enabled) return;
     void fetchWithTimeout("/api/mobile/driver-sales-stops", { cache: "no-store" }, 12000)
       .then(async (response) => response.ok ? response.json() : null)
-      .then((payload) => setStops(payload?.stops || []))
+      .then((payload) => setStops(((payload?.stops || []) as Stop[]).filter((stop) => stop.status === "planned" || stop.status === "arrived")))
       .catch(() => setMessage("가는 길 영업을 불러오지 못했습니다."));
   }, [enabled]);
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
@@ -33,7 +32,7 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
     if (!response?.ok) { setMessage("저장하지 못했습니다. 연결을 확인하고 다시 밀어주세요."); return; }
     const payload = await response.json().catch(() => null) as { completedAt?: string } | null;
     setStops((current) => current.filter((item) => item.id !== stop.id));
-    setMessage(outcome === "completed" ? "견적 전달로 기록했습니다." : "전달 못 함 사유를 기록했습니다.");
+    setMessage(outcome === "completed" ? `“${stop.name}” 넣고 옴으로 기록했습니다.` : "못 넣은 이유를 기록했습니다.");
     if (undoEnabled && payload?.completedAt) {
       if (undoTimer.current) clearTimeout(undoTimer.current);
       setUndo({ completedAt: payload.completedAt, stop });
@@ -49,15 +48,33 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
     setUndo(null); setMessage("방금 처리를 되돌렸습니다.");
   }
 
+  // 2026-12-14 대표: 기사가 휴대폰을 켜면 카카오퀵처럼 다음 들를 곳이 바로 보이고, 보통은 "넣고 옴" 한 번으로 끝난다.
+  const [next, ...rest] = stops;
+  const mapLink = (stop: Stop) => stop.lat !== undefined && stop.lng !== undefined
+    ? `https://map.kakao.com/link/to/${encodeURIComponent(stop.name)},${stop.lat},${stop.lng}`
+    : `https://map.kakao.com/link/search/${encodeURIComponent(stop.address || stop.name)}`;
+  const notDone = (stop: Stop) => <details className="mt-1"><summary className="min-h-11 cursor-pointer content-center text-xs font-bold text-slate-600">못 넣음</summary><div className="grid grid-cols-2 gap-2">{reasons.map(([value, label]) => <Button className="text-xs" size="touch" variant="outline" disabled={Boolean(busy)} key={value} onClick={() => void finish(stop, value)} type="button">{label}</Button>)}</div></details>;
+
   return <section aria-label="가는 길 영업" className="space-y-3">
-    {stops.map((stop) => <article className="rounded-lg border border-dashed border-teal-400 bg-teal-50 p-3" key={stop.id}>
-      <p className="text-xs font-black text-teal-700">영업 매장 · 단가표 · 순서 {stop.order}</p>
-      <p className="mt-1 text-base font-black text-slate-950">{stop.name}</p>
-      <p className="mt-1 text-xs font-semibold text-slate-600">{stop.address}</p>
-      <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-bold"><input checked={handed[stop.id] === true} onChange={(event) => setHanded((current) => ({ ...current, [stop.id]: event.target.checked }))} type="checkbox" />사장님께 직접 드림</label>
-      <SlideToConfirm busy={busy === stop.id} label="밀어서 단가표 완료" onConfirm={() => void finish(stop, "completed")} />
-      <details className="mt-2"><summary className="min-h-11 cursor-pointer py-3 text-xs font-bold text-slate-600">전달 못 함</summary><div className="grid grid-cols-2 gap-2">{reasons.map(([value, label]) => <Button className="text-xs" size="touch" variant="outline" disabled={Boolean(busy)} key={value} onClick={() => void finish(stop, value)} type="button">{label}</Button>)}</div></details>
-    </article>)}
+    {next ? <>
+      <p className="text-xs font-black text-teal-700">가는 길 영업 · 남은 {stops.length}곳</p>
+      <article className="rounded-lg border border-teal-400 bg-teal-50 p-3">
+        <p className="text-xs font-black text-teal-700">다음 들를 곳 · {next.order}번</p>
+        <p className="mt-1 text-lg font-black text-slate-950">{next.name}</p>
+        <p className="mt-1 text-sm font-semibold text-slate-600">{next.address}</p>
+        <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+          <Button disabled={busy === next.id} onClick={() => void finish(next, "completed")} size="lg" type="button">{busy === next.id ? "저장 중…" : "넣고 옴"}</Button>
+          <a className={buttonClass({ size: "lg", variant: "outline" })} href={mapLink(next)} rel="noreferrer" target="_blank">길안내</a>
+        </div>
+        <label className="mt-2 flex min-h-11 items-center gap-2 text-sm font-bold"><input checked={handed[next.id] === true} onChange={(event) => setHanded((current) => ({ ...current, [next.id]: event.target.checked }))} type="checkbox" />사장님·직원께 직접 드림</label>
+        {notDone(next)}
+      </article>
+      {rest.length ? <ol className="space-y-2">{rest.map((stop) => <li className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2" key={stop.id}>
+        <span className="w-6 shrink-0 text-right text-xs font-bold text-slate-500">{stop.order}</span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-900">{stop.name}</span><span className="block truncate text-xs text-slate-500">{stop.address}</span></span>
+        <Button disabled={Boolean(busy)} onClick={() => void finish(stop, "completed")} size="touch" type="button" variant="outline">넣고 옴</Button>
+      </li>)}</ol> : null}
+    </> : null}
     {undo ? <div aria-live="assertive" className="flex items-center justify-between rounded-lg bg-slate-950 px-3 py-2 text-xs font-bold text-white"><span>저장했습니다 · 5초 안에 되돌릴 수 있어요.</span><button className="min-h-10 rounded-lg bg-white px-3 text-slate-950" onClick={() => void undoLast()} type="button">되돌리기</button></div> : null}
     {message ? <p aria-live="polite" className="text-xs font-bold text-teal-700">{message}</p> : null}
   </section>;
