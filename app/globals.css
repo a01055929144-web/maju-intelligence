@@ -323,6 +323,20 @@ select {
     @apply rounded-md border border-slate-200 bg-white px-3 py-2 text-sm disabled:bg-slate-50 disabled:text-slate-600;
   }
 
+  /* 2026-12-15 고객사 휴대폰 고정값(D-M3): 입력칸·선택칸은 화면마다 36·34·26px로 제각각이었다.
+     휴대폰(<lg)에서는 누르는 곳 44px, 글자 16px(아이폰이 입력칸을 누를 때 화면을 확대해 틀어지는 것 방지). PC는 그대로. */
+  @media (max-width: 1023.98px) {
+    .maju-app-bg :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]), select, textarea) {
+      min-height: 44px;
+      font-size: 16px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .maju-app-bg .common-data-table-tools :is(button, select) {
+      min-height: 44px;
+    }
+  }
+
   .maju-search-field {
     @apply flex h-10 items-center gap-2 rounded-lg border border-slate-300/80 bg-white px-3 shadow-none transition focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/10;
   }

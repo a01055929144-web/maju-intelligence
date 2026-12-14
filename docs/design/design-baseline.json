@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-13",
+  "updatedAt": "2026-12-14",
   "totals": {
-    "raw-button": 263,
+    "raw-button": 262,
     "hex-color": 188,
     "raw-table": 28
   },
@@ -251,7 +251,7 @@
     },
     "components/permit-leads-view.tsx": {
       "hex-color": 1,
-      "raw-button": 22,
+      "raw-button": 21,
       "raw-table": 1
     },
     "components/place-link-badges.tsx": {
