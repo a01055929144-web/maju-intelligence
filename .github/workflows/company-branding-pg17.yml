@@ -8,6 +8,8 @@ on:
       - "docs/sql-drafts/20261213-customer-fixed-items*.sql"
       - "docs/sql-drafts/20261214-company-branding*.sql"
       - "tests/sql/company-branding.pg17.test.sql"
+      - "docs/sql-drafts/20261215-lead-industry-kakao*.sql"
+      - "tests/sql/lead-industry-kakao.pg17.test.sql"
 
 permissions:
   contents: read
@@ -41,3 +43,7 @@ jobs:
         run: |
           createdb "$PGDATABASE"
           psql --set=ON_ERROR_STOP=1 --file=tests/sql/company-branding.pg17.test.sql
+      - name: Verify lead industry Kakao backup on PostgreSQL 17
+        run: |
+          createdb lead_industry_test
+          PGDATABASE=lead_industry_test psql --set=ON_ERROR_STOP=1 --file=tests/sql/lead-industry-kakao.pg17.test.sql

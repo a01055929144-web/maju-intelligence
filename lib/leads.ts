@@ -1,3 +1,4 @@
+import { classifyKakaoCategoryIndustry, isKakaoCategoryPath } from "../domains/lead/industry-classification";
 import type { LeadRecommendation } from "./analysis";
 
 type KakaoPlaceDocument = {
@@ -31,23 +32,15 @@ export type LeadDuplicateMatch = {
 };
 
 /** Converts Kakao's detailed place category into the smaller industry buckets used by MAJU. */
+/**
+ * 카카오 업종을 MAJU 표준 업종으로 바꿉니다. 전체 경로("음식점 > 한식 > 육류,고기")를 받으면 2번째 구간 기준,
+ * 끝 구간만 받으면("곱창전골") 음식점 아래 세부 업종으로 보고 분류합니다.
+ */
 export function normalizeKakaoCategoryIndustry(category: string) {
-  const value = category.trim();
+  const value = (category || "").trim();
   if (!value) return "미분류";
-  const rules: ReadonlyArray<[string, RegExp]> = [
-    ["한식", /한식|국밥|해장국|백반|찌개|탕|곰탕|설렁탕|분식|족발|보쌈|삼겹살|갈비|곱창/],
-    ["베이커리", /베이커리|제과|제빵|빵집|빠띠시에/],
-    ["브라질 음식", /브라질|브라질리언|brazilian|슈하스코|츄라스코/i],
-    ["멕시코 음식", /멕시칸|멕시코|mexican|타코|부리토|퀘사디아/i],
-    ["카페/디저트", /카페|커피|디저트|도넛/],
-    ["일식", /일식|이자카야|스시|초밥|라멘|돈카츠|우동|회/],
-    ["중식", /중식|중국요리|마라|양꼬치|짬뽕|짜장/],
-    ["프랜차이즈/배달", /치킨|피자|버거|패스트푸드/],
-    ["주점", /주점|포차|호프|술집|바$/],
-    ["양식", /양식|파스타|스테이크|브런치/],
-    ["뷔페/단체급식", /뷔페|단체급식|구내식당|케이터링/]
-  ];
-  return rules.find(([, pattern]) => pattern.test(value))?.[0] || value;
+  const path = isKakaoCategoryPath(value) ? value : `음식점 > ${value}`;
+  return classifyKakaoCategoryIndustry(path)?.primary || value;
 }
 
 function normalizeDuplicateText(value: string | null | undefined) {
