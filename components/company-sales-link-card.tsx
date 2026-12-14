@@ -45,12 +45,12 @@ export function CompanySalesLinkCard({ url, qr, blocked, reviewHref, base = "", 
           </div>
           {companyId ? editing ? <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); void saveSlug(); }}>
             <span className="text-sm text-slate-600">{base}/c/</span>
-            <input aria-label="짧은 링크 이름" autoFocus className="maju-input w-40" maxLength={20} onChange={(event) => setDraft(event.target.value.toLowerCase())} placeholder="예: ecofarm" value={draft} />
+            <input aria-label="짧은 링크 이름" autoFocus className="maju-input w-40" maxLength={20} onChange={(event) => setDraft(event.target.value.toLowerCase())} placeholder="예: js" value={draft} />
             <Button disabled={saving} type="submit">저장</Button>
             <Button disabled={saving} onClick={() => { setEditing(false); setDraft(slug); }} type="button" variant="outline">취소</Button>
-            <p className="w-full text-xs text-slate-500">영문 소문자·숫자·-로 3~20자. 비우고 저장하면 긴 링크로 돌아갑니다.</p>
+            <p className="w-full text-xs text-slate-500">영문 소문자·숫자·-로 2~20자. 비우고 저장하면 긴 링크로 돌아갑니다.</p>
           </form> : <Button onClick={() => setEditing(true)} type="button" variant="outline">{slug ? "짧은 링크 이름 바꾸기" : "짧은 링크 만들기"}</Button> : null}
-          {!flyerUrl && companyId ? <p className="text-xs text-slate-500">영업 표지(전단)는 회사 정보 › 기본에서 올리면 여기서 바로 열어 인쇄할 수 있습니다.</p> : null}
+          {!flyerUrl && companyId ? <p className="text-xs text-slate-500">영업 표지는 회사 정보 › 기본 › 회사 자료함에 “영업 표지”로 올리면 여기서 바로 열어 인쇄할 수 있습니다.</p> : null}
           {message ? <p className="text-sm font-semibold text-slate-800" role="status">{message}</p> : null}
         </div>
       </div>

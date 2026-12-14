@@ -91,7 +91,6 @@ export const COMPANY_PROFILE_SECTIONS: readonly CompanyProfileSection[] = [
       { key: "intro", label: "회사 소개", type: "textarea", hint: "DM·견적서·주문 링크 첫 화면에 쓰입니다." },
       { key: "representative_image_path", label: "대표 이미지", type: "file" },
       { key: "logo_path", label: "회사 로고", type: "file", accept: "image/png,image/jpeg", hint: "견적서·단가표 맨 위 회사명 옆에 들어갑니다. 배경이 투명한 가로형 PNG가 가장 잘 보입니다." },
-      { key: "sales_flyer_path", label: "영업 표지(전단)", type: "file", hint: "PDF·이미지. 링크 관리에서 언제든 열어 인쇄할 수 있습니다." },
       { key: "business_certificate_path", label: "사업자등록증", type: "file", locked: true },
       { key: "bankbook_path", label: "통장사본", type: "file", locked: true }
     ]

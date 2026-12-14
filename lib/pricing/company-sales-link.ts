@@ -31,7 +31,16 @@ export async function resolveCompanySalesLink(companyId: string) {
  */
 export async function companySalesLinkUrl(companyId: string, base: string) {
   if (!companySalesLinkEnabled(companyId) || !publicDocumentSignupEnabled(companyId) || !(await signupReviewReady(companyId))) return undefined;
-  return companySalesLinkPath(companyId).then((path) => `${base}${path}`);
+  return companySalesLinkPath(companyId).then((path) => `${salesLinkBase(base)}${path}`);
+}
+
+/**
+ * 영업 링크·QR에 찍을 주소 앞부분. SALES_LINK_BASE_URL(짧은 도메인, 예: https://maju-go.vercel.app)이 있으면 그것,
+ * 없으면 기본 주소. 짧은 도메인은 기본 주소로 넘겨주는(redirect) 도메인이어야 한다 — 로그인·가입은 기본 주소에서.
+ */
+export function salesLinkBase(fallback: string) {
+  const value = (process.env.SALES_LINK_BASE_URL || "").trim().replace(/\/+$/, "");
+  return /^https:\/\/[a-z0-9.-]+$/i.test(value) ? value : fallback;
 }
 
 /** 회사 짧은 링크 이름. 칸이 없거나(SQL 전) 읽지 못하면 null → 긴 링크 사용. */
@@ -61,7 +70,7 @@ export class CompanySalesSlugError extends Error { constructor(message: string, 
 export async function saveCompanySalesSlug(companyId: string, value: unknown) {
   const empty = value === null || String(value ?? "").trim() === "";
   const slug = empty ? null : normalizeCompanySalesSlug(value);
-  if (!empty && !slug) throw new CompanySalesSlugError("영문 소문자·숫자·-로 3~20자를 입력해 주세요.");
+  if (!empty && !slug) throw new CompanySalesSlugError("영문 소문자·숫자·-로 2~20자를 입력해 주세요.");
   try {
     await supabaseRequest(`companies?id=eq.${encodeURIComponent(companyId)}`, {
       method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ sales_link_slug: slug }),
