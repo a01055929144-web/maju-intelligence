@@ -26,5 +26,6 @@ it("기사 화면은 정류장 목록을 먼저 열고 지도를 접어 둔다",
   expect(html).toContain('aria-label="기사 하단 메뉴"');
   expect(html).toContain("오늘 코스");
   expect(html).toContain("배송 기록");
-  expect(html).toContain("더보기");
+  // 12/15 D-M5: 기사·영업 공용 아래 메뉴 — /mobile로 되돌아가던 "더보기"는 없앰.
+  expect(html).not.toContain(">더보기<");
 });
