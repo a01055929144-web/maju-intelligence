@@ -12,6 +12,7 @@ import { flushMobileSalesActionQueue, readMobileSalesActionQueue, writeMobileSal
 import { runBulkActions } from "@/application/mobile-sales/bulk-actions";
 import type { KakaoMapMarker } from "@/components/kakao-address-map";
 import { BottomNav } from "@/components/ui/mobile/bottom-nav";
+import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { BottomSheet } from "@/components/ui/mobile/bottom-sheet";
 import { LeadContactChannelsPanel } from "@/components/lead-contact-channels-panel";
 import { LeadStageSelect } from "@/components/lead-stage-select";
@@ -447,9 +448,9 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0"><h1 className="text-lg font-bold leading-6">영업</h1><p className="mobile-muted truncate text-xs font-semibold">{actorName} · {companyName} · <span className="text-emerald-700">근무 중</span></p></div>
             </div>
-            <nav className="mt-3 grid grid-cols-4 gap-1 rounded-lg bg-slate-100 p-1" aria-label="업무 모드">
+            <nav className={`mt-3 grid grid-cols-4 ${tabSegmentGroupClass}`} aria-label="업무 모드">
               <Link className="grid min-h-11 place-items-center rounded-md text-sm font-semibold text-slate-600" href="/mobile/today">배송</Link>
-              {([["new", "신규"], ["sales", "영업"], ["route", "가는 길"]] as const).map(([id, label]) => <button aria-pressed={view === id} className={`min-h-11 rounded-md text-sm font-semibold ${view === id ? "bg-white text-teal-800 shadow-sm" : "text-slate-600"}`} key={id} onClick={() => { setView(id); if (id === "route") { requestLocation(); document.getElementById("lead-map")?.scrollIntoView({ behavior: "smooth" }); } }} type="button">{label}</button>)}
+              {([["new", "신규"], ["sales", "영업"], ["route", "가는 길"]] as const).map(([id, label]) => <TabButton className="min-h-11" key={id} onClick={() => { setView(id); if (id === "route") { requestLocation(); document.getElementById("lead-map")?.scrollIntoView({ behavior: "smooth" }); } }} role="button" selected={view === id} variant="segment">{label}</TabButton>)}
             </nav>
           </header> : null}
 
