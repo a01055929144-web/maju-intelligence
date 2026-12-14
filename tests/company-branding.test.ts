@@ -47,3 +47,11 @@ describe("영업 링크 주소 앞부분", () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe("영업 링크 승인 허들 제거 (2026-12-14)", () => {
+  it("opens the sales link without requiring the signup-review setting", async () => {
+    const source = (await import("node:fs")).readFileSync("lib/pricing/company-sales-link.ts", "utf8");
+    const resolve = source.slice(source.indexOf("export async function resolveCompanySalesLink"), source.indexOf("export async function companySalesLinkUrl"));
+    expect(resolve).not.toContain("signupReviewReady");
+  });
+});
