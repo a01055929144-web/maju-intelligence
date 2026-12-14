@@ -11,7 +11,7 @@ export default async function FixedItemsImportPage() {
   const session = await getCustomerSession();
   if (!session) redirect("/dashboard/login");
   if (!canManagePriceSheets(session) || !isFeatureEnabled("CUSTOMER_FIXED_ITEMS", session.companyId)) notFound();
-  return <CustomerAppShell active="revenue" companyName={session.companyName} mode="customer" title="고정 품목 업로드" userName={session.name} workspaceRole={session.workspaceRole}>
+  return <CustomerAppShell active="revenue" companyName={session.companyName} mode="customer" title="즐겨찾기 품목(★) 업로드" userName={session.name} workspaceRole={session.workspaceRole}>
     <section className="w-full p-4"><FixedItemsImportWorkspace /></section>
   </CustomerAppShell>;
 }

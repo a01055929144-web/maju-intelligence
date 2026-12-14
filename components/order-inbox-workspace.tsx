@@ -108,6 +108,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
   const [detailError, setDetailError] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailAttempt, setDetailAttempt] = useState(0);
+  const [exporting, setExporting] = useState(false);
   useEffect(() => {
     if (initialOrderId === undefined) return;
     const controller = new AbortController();
@@ -261,22 +262,43 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
     const author = new Map((order.lineActivity ?? []).map((item) => [item.lineId, item.addedBy]));
     return { ...order, lines: monetaryOrder.lines.map((line) => ({ ...line, addedBy: line.id ? author.get(line.id) : undefined })) };
   });
-  async function downloadWorkbook(rows: Order[]) {
-    if (!rows.length) { setNotice("내려받을 주문이 없습니다."); return; }
-    if (!rows.every(hasOrderAmounts)) { setNotice("금액 정보가 없는 주문은 엑셀로 내려받을 수 없습니다. 금액 보기 권한을 확인해 주세요."); return; }
-    const { summary, detail } = buildOrderExportSheets(withAuthors(rows));
-    const XLSX = await import("xlsx");
-    const book = XLSX.utils.book_new();
-    for (const [name, cells] of [["주문 요약", summary], ["품목 상세", detail]] as const) {
-      const sheet = XLSX.utils.aoa_to_sheet(cells);
-      sheet["!cols"] = cells[0].map((_, column) => ({ wch: Math.min(40, Math.max(8, ...cells.map((row) => String(row[column] ?? "").length + 2))) }));
-      for (const [address, cell] of Object.entries(sheet)) if (!address.startsWith("!") && typeof (cell as { v?: unknown }).v === "number") (cell as { z?: string }).z = "#,##0.###";
-      XLSX.utils.book_append_sheet(book, sheet, name);
+  async function readAllFilteredOrders() {
+    const collected: Order[] = [];
+    for (let exportPage = 1; exportPage <= 500; exportPage += 1) {
+      const params = new URLSearchParams({ companyId, status, page: String(exportPage), dateField, from, to });
+      if (storeName) params.set("q", storeName);
+      const response = await fetch(`/api/orders?${params}`, { cache: "no-store" });
+      const result = await response.json().catch(() => ({})) as { items?: Order[]; hasMore?: boolean; message?: string };
+      if (!response.ok) throw new Error(result.message || "주문 전체를 불러오지 못했습니다.");
+      collected.push(...(result.items ?? []));
+      if (!result.hasMore) return collected;
     }
-    const url = URL.createObjectURL(new Blob([XLSX.write(book, { type: "array", bookType: "xlsx" })]));
-    const link = document.createElement("a"); link.href = url; link.download = `주문목록_${from}_${to}.xlsx`; link.click(); URL.revokeObjectURL(url);
-    const count = `${rows.length}건·${detail.length - 1}품목을 내려받았습니다.`;
-    setNotice((hasMore || page > 1) && rows.length === orders?.length ? `이 쪽의 ${count} 다른 쪽 주문은 포함되지 않았습니다.` : count);
+    throw new Error("주문이 너무 많습니다. 조회 기간이나 매장 이름을 좁혀 주세요.");
+  }
+  async function downloadWorkbook(rows: Order[], onlySelected = true) {
+    if (exporting) return;
+    setExporting(true); setNotice(onlySelected ? "" : "현재 조건의 주문 전체를 모으는 중입니다.");
+    try {
+      const exportRows = onlySelected ? rows : await readAllFilteredOrders();
+      if (!exportRows.length) { setNotice("내려받을 주문이 없습니다."); return; }
+      if (!exportRows.every(hasOrderAmounts)) { setNotice("금액 정보가 없는 주문은 엑셀로 내려받을 수 없습니다. 금액 보기 권한을 확인해 주세요."); return; }
+      const { summary, detail } = buildOrderExportSheets(withAuthors(exportRows));
+      const XLSX = await import("xlsx");
+      const book = XLSX.utils.book_new();
+      for (const [name, cells] of [["주문 요약", summary], ["품목 상세", detail]] as const) {
+        const sheet = XLSX.utils.aoa_to_sheet(cells);
+        sheet["!cols"] = cells[0].map((_, column) => ({ wch: Math.min(40, Math.max(8, ...cells.map((row) => String(row[column] ?? "").length + 2))) }));
+        for (const [address, cell] of Object.entries(sheet)) if (!address.startsWith("!") && typeof (cell as { v?: unknown }).v === "number") (cell as { z?: string }).z = "#,##0.###";
+        XLSX.utils.book_append_sheet(book, sheet, name);
+      }
+      const url = URL.createObjectURL(new Blob([XLSX.write(book, { type: "array", bookType: "xlsx" })]));
+      const link = document.createElement("a"); link.href = url; link.download = `주문목록_${from}_${to}.xlsx`; link.click(); URL.revokeObjectURL(url);
+      setNotice(`${exportRows.length}건·${detail.length - 1}품목을 내려받았습니다.`);
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : "주문 전체를 내려받지 못했습니다.");
+    } finally {
+      setExporting(false);
+    }
   }
   // 주문서 인쇄: 주문 1건 = A4 세로 1장(보이지 않는 iframe에서 인쇄 창을 연다).
   function printOrders(rows: Order[]) {
@@ -347,7 +369,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
   const orderList = <>
 {error ? <ErrorState message={error} onRetry={() => void load()} /> : orders === null ? <LoadingState label="주문을 불러오는 중입니다..." /> :
       <CommonDataTable columns={columns.filter(column => amountsVisible || !["total", "marketPrice"].includes(column.key))} emptyMessage={storeName ? "검색한 매장의 주문이 없습니다." : status === "all" ? "최근 30일 주문이 없습니다." : "이 상태의 주문이 없습니다."}
-        exportAllColumns={listExportEnabled} exportOverride={listExportEnabled ? { onExport: downloadWorkbook, selectedLabel: "선택 주문 엑셀" } : undefined} printOverride={listExportEnabled ? { label: "주문서 인쇄", onPrint: printOrders } : undefined} filename="주문목록.csv" pageSizeMode={listExportEnabled ? "order" : "list"} phoneCards={listExportEnabled}
+        exportAllColumns={listExportEnabled} exportOverride={listExportEnabled ? { onExport: (rows, context) => downloadWorkbook(rows, context.onlySelected), selectedLabel: "선택 주문 엑셀" } : undefined} printOverride={listExportEnabled ? { label: "주문서 인쇄", onPrint: printOrders } : undefined} filename="주문목록.csv" pageSizeMode={listExportEnabled ? "order" : "list"} phoneCards={listExportEnabled}
         rowKey={(row) => row.id} rows={orders} settingsKey={`orders:${companyId}`} />}
     {(page > 1 || hasMore) && <div className="flex justify-center gap-2">
       <Button disabled={page === 1} onClick={() => setPage(page - 1)} variant="outline">이전</Button>
