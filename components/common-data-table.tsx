@@ -551,6 +551,7 @@ export function CommonDataTable<Row>({
     </div>}
     {/* 휴대폰(≤640px): 줄마다 카드. 같은 열 설정(보이기·순서)을 따른다. */}
     {mobile ? <ul className="divide-y divide-slate-200">
+      {phoneCards === "compact" ? <>
       {/* 12/15 D-M4 휴대폰 사용성: 열 이름·값을 모두 늘어놓던 카드 → 첫 열을 제목으로, 중요한 열 3개만, 나머지는 "더 보기". */}
       {pageRows.map((row, rowIndex) => {
         const cell = (item: (typeof displayColumns)[number]) => item.column.editor && !item.column.render ? editorCell(item.column, row) : item.column.render ? item.column.render(row, (pageSize === PAGE_SIZE_ALL ? 0 : (currentPage - 1) * pageSize) + rowIndex) : item.column.value(row) ?? "-";
@@ -574,6 +575,12 @@ export function CommonDataTable<Row>({
           </div>
         </li>;
       })}
+      </> : <>
+      {pageRows.map((row, rowIndex) => <li className="space-y-1 px-3 py-3 text-sm" key={rowKey(row)}>
+        {selection ? <input aria-label="줄 선택" checked={selection.selected.has(rowKey(row))} onChange={(event) => { const next = new Set(selection.selected); event.target.checked ? next.add(rowKey(row)) : next.delete(rowKey(row)); selection.onChange(next); }} type="checkbox" /> : null}
+        {displayColumns.map((item) => <div className="flex justify-between gap-3" key={item.key}><span className="shrink-0 text-xs font-bold text-slate-500">{item.column.label}</span><span className={`min-w-0 text-right ${item.column.align === "right" ? "tabular-nums" : ""}`}>{item.column.editor && !item.column.render ? editorCell(item.column, row) : item.column.render ? item.column.render(row, (pageSize === PAGE_SIZE_ALL ? 0 : (currentPage - 1) * pageSize) + rowIndex) : item.column.value(row) ?? "-"}</span></div>)}
+      </li>)}
+      </>}
       {!pageRows.length ? <li className="px-4 py-10 text-center text-sm font-bold text-slate-500">{stateView}</li> : null}
     </ul> : null}
     <div className="common-data-table-tools flex items-center justify-between border-t border-slate-200 p-3 text-xs font-bold text-slate-500"><span>{sortedRows.length ? (pageSize === PAGE_SIZE_ALL ? `전체 ${sortedRows.length}` : `${(currentPage - 1) * pageSize + 1}-${Math.min(currentPage * pageSize, sortedRows.length)} / ${sortedRows.length}`) : "0건"}{selection && sortedRows.length > pageRows.length ? <Button className="ml-3" size="inline" variant="link" onClick={() => selection.onChange(new Set(sortedRows.map(rowKey)))} type="button">필터된 {sortedRows.length.toLocaleString("ko-KR")}개 모두 선택</Button> : null}</span><div className="flex items-center gap-2"><button disabled={currentPage <= 1} onClick={() => setPage((value) => value - 1)} type="button">이전</button><span>{currentPage} / {totalPages}</span><button disabled={currentPage >= totalPages} onClick={() => setPage((value) => value + 1)} type="button">다음</button></div></div>
