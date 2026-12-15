@@ -1108,7 +1108,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
             className={`border-t px-4 py-2 text-center text-sm font-semibold ${!cutoff.open ? "border-rose-200 bg-rose-50 text-rose-700" : cutoff.minutes < 60 ? "border-amber-200 bg-amber-50 text-amber-900" : "border-teal-200 bg-teal-50 text-teal-900"}`}>
             {cutoff.open ? `주문 마감까지 ${cutoff.remaining} 남음${deliveryDate ? ` · ${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)}) 배송` : ""}` : "주문 마감 — 다른 배송일을 골라 주세요"}
           </p> : null}
-          <StoreOrderDock count={selected.length} marketCount={summary?.marketCount} onCart={() => setCheckoutStep("cart")} onOrder={() => setCheckoutStep("confirm")} orderDisabled={!selected.length} total={pricesVisible && summary ? summary.knownTotal : null} />
+          <StoreOrderDock showOrderAction={false} count={selected.length} marketCount={summary?.marketCount} onCart={() => setCheckoutStep("cart")} onOrder={() => setCheckoutStep("confirm")} orderDisabled={!selected.length} total={pricesVisible && summary ? summary.knownTotal : null} />
         </div>
       </> : legacyMobileOrder ? <>
         <div className="fixed inset-x-0 bottom-0 z-20">
