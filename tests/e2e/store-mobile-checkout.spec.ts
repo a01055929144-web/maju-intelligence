@@ -140,7 +140,7 @@ test("fixed board product reaches synthetic order completion within three minute
   await page.getByRole("button", { name: "장바구니", exact: true }).click();
   const cart = page.getByRole("dialog", { name: "장바구니" });
   await expect(cart).toContainText("합성 양파");
-  await cart.getByRole("button", { name: "주문 확인으로" }).click();
+  // 12/15: 휴대폰 장바구니 창 안에서 바로 주문 접수(별도 주문 확인 화면 없음).
   await page.getByRole("region", { name: "주문 확인" }).getByRole("button", { name: "주문 접수" }).click();
   await expect(page.getByRole("region", { name: "접수 완료" })).toContainText("SYNTHETIC-FIXED-ORDER");
   expect(submitted).toBe(1);
@@ -371,7 +371,6 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   await page.reload();
   await page.getByRole("button", { name: "장바구니", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "장바구니" })).toContainText("합성 양파");
-  await page.getByRole("button", { name: "주문 확인으로" }).click();
   await expect(page.getByRole("region", { name: "주문 확인" })).toContainText("서울 마포구 합성로 1 2층");
   await expect(page.getByRole("region", { name: "주문 확인" })).toContainText("합계 12,000원");
   const confirm = page.getByRole("region", { name: "주문 확인" });
@@ -608,7 +607,7 @@ for (const width of [1440, 390]) test(`one sales link keeps two approved owners'
         await expect(amounts).toHaveText(["700원 × 1 = 700원", "900원 × 1 = 900원", "700원 × 1 = 700원", "900원 × 1 = 900원", "1,200원 × 1 = 1,200원"]);
         confirmations.push(await amounts.allTextContents());
       }
-      await cart.getByRole("button", { name: "주문 확인으로", exact: true }).click();
+      if (width !== 390) await cart.getByRole("button", { name: "주문 확인으로", exact: true }).click();
       const confirm = page.getByRole("region", { name: "주문 확인", exact: true });
       await expect(confirm).toContainText("합성 배송지 1층");
       await expect(confirm).toContainText("합계 4,400원");
