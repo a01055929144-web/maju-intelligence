@@ -31,12 +31,20 @@ import { readStoredStoreAreaUnit } from "@/components/map/store-area-range-filte
 import { matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 import { Button } from "@/components/ui/button";
 import { CardButton } from "@/components/ui/card-button";
+import { STANDARD_LEAD_INDUSTRIES } from "@/domains/lead/industry-classification";
+
+function sigunguLabel(address?: string | null) {
+  const tokens = (address || "").trim().split(/\s+/);
+  if (tokens.length < 2) return "";
+  return `${tokens[0].replace(/(특별자치시|특별자치도|특별시|광역시|도)$/, "")} ${tokens[1]}`;
+}
 import { useLeadFavorites } from "@/components/use-lead-favorites";
 import { MAJU_COLORS, MAJU_STATUS_COLORS } from "@/lib/design/colors";
 
 type RouteNearby = { leadId: string; name: string; address: string; distanceM: number; starred: boolean; lat: number; lng: number };
 
-type LeadResponse = { leads?: PermitLeadItem[]; message?: string };
+type LeadResponse = { leads?: PermitLeadItem[]; message?: string; salesAreas?: string[] };
+const LEAD_SCOPE_STORAGE_KEY = "maju:mobile-lead-scope:v1";
 type LocationPoint = { latitude: number; longitude: number };
 type ViewMode = "all" | MobileLeadType | "route" | "contacted" | "reminder" | MobileSalesTaskKind;
 type SalesKpi = { actualContacts: number; actualConversions: number; actualQuotes: number; targetContacts: number; targetConversions: number; targetQuotes: number };
@@ -99,20 +107,47 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   const structuredSaveAttemptRef = useRef<StructuredSaveAttempt | null>(null);
   const openLeadRequestRef = useRef(0);
 
+  // 12/15 대표 "업종·지역구 필터가 안 된다": 휴대폰에는 지역·업종 고르는 칸이 없었다. 서버에서 그 지역·업종 전체를 받는다.
+  const [scope, setScope] = useState<{ region: string; industry: string } | null>(null);
+  const [regionOptions, setRegionOptions] = useState<string[]>([]);
+  useEffect(() => {
+    let saved: { region?: unknown; industry?: unknown } | null = null;
+    try { saved = JSON.parse(window.localStorage.getItem(LEAD_SCOPE_STORAGE_KEY) || "null"); } catch { saved = null; }
+    setScope({ region: typeof saved?.region === "string" ? saved.region : "", industry: typeof saved?.industry === "string" ? saved.industry : "" });
+  }, []);
+  useEffect(() => {
+    if (!scope) return;
+    try { window.localStorage.setItem(LEAD_SCOPE_STORAGE_KEY, JSON.stringify(scope)); } catch { /* 저장소가 막혀도 지금 고른 값은 그대로 쓴다. */ }
+  }, [scope]);
   const loadLeads = useCallback(async () => {
+    if (!scope) return;
     setLoadState("loading");
     setError("");
     try {
-      const response = await fetch("/api/leads/permits?excludeExcluded=true", { cache: "no-store" });
+      const params = new URLSearchParams({ excludeExcluded: "true" });
+      if (scope.region) params.append("region", scope.region);
+      if (scope.industry) params.append("industry", scope.industry);
+      const response = await fetch(`/api/leads/permits?${params}`, { cache: "no-store" });
       const payload = (await response.json().catch(() => null)) as LeadResponse | null;
       if (!response.ok) throw new Error(payload?.message || "리드를 불러오지 못했습니다.");
       setLeads(payload?.leads || []);
+      if (!scope.region) setRegionOptions(Array.from(new Set((payload?.leads || []).map((lead) => sigunguLabel(lead.address)).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko")));
       setLoadState("ready");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "리드를 불러오지 못했습니다.");
       setLoadState("error");
     }
-  }, []);
+  }, [scope]);
+  const scopeFilters = scope ? <div className="grid grid-cols-2 gap-2" aria-label="지역·업종">
+    <select aria-label="지역" className="mobile-input min-h-11 w-full rounded-lg border px-2 text-base" onChange={(event) => setScope({ ...scope, region: event.target.value })} value={scope.region}>
+      <option value="">지역 전체</option>
+      {Array.from(new Set([...(scope.region ? [scope.region] : []), ...regionOptions])).map((value) => <option key={value} value={value}>{value}</option>)}
+    </select>
+    <select aria-label="업종" className="mobile-input min-h-11 w-full rounded-lg border px-2 text-base" onChange={(event) => setScope({ ...scope, industry: event.target.value })} value={scope.industry}>
+      <option value="">업종 전체</option>
+      {STANDARD_LEAD_INDUSTRIES.map((value) => <option key={value} value={value}>{value}</option>)}
+    </select>
+  </div> : null;
 
   useEffect(() => {
     setAreaUnit(readStoredStoreAreaUnit());
@@ -502,6 +537,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
 
             {(!page || page === "map") ? <section className="mobile-card order-3 overflow-hidden rounded-lg border" id="lead-map">
               <div className="flex items-center justify-between border-b border-[var(--mobile-border)] px-3 py-2.5"><div><p className="text-sm font-semibold">내 주변 영업 지도</p><p className="mobile-muted text-xs">보라색 신규 · 청록색 영업 리드</p></div><Button className="mobile-secondary-action min-h-10 text-xs" size="touch" variant="outline" onClick={requestLocation} type="button"><Crosshair className="h-4 w-4" />내 위치</Button></div>
+              {scopeFilters ? <div className="border-b border-[var(--mobile-border)] px-3 py-2">{scopeFilters}</div> : null}
               <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={mapSelectedId ?? selected?.id} mapClassName="h-[clamp(360px,calc(100dvh-14rem),620px)] w-full" markers={markers} onMarkerClick={(marker) => setMapSelectedId(marker.id)} showList={false} />
               {locationMessage ? <p className="mobile-muted px-3 py-2 text-xs font-semibold">{locationMessage}</p> : null}
             </section> : null}
@@ -513,6 +549,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
                 <MobileButton className="text-xs" aria-pressed={sort === "sales"} size="sm" variant={sort === "sales" ? "primary" : "secondary"} onClick={() => setSort("sales")} type="button">세일즈 추천</MobileButton>
                 <MobileButton className="text-xs" aria-pressed={sort === "near"} size="sm" variant={sort === "near" ? "primary" : "secondary"} onClick={requestLocation} type="button">가까운 순</MobileButton>
               </div>
+              <div className="mt-2">{scopeFilters}</div>
               <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
                 {([['all','전체'],['new','신규'],['sales','영업'],['contacted','컨택 이력'],['reminder','리마인드']] as const).map(([value,label]) => <MobileChip className="shrink-0" selected={view === value} key={value} onClick={() => setView(value)} type="button">{label}</MobileChip>)}
               </div>
