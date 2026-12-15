@@ -849,7 +849,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const orderSubmitBlocked = infoMissing.length > 0 || !deliveryReady || !confirmationDayState?.ok || !pricesReady || !summary?.canSubmit || busy || promotionBlocked || productCutoffBlocked;
   const sheetDelivery = sheetOrder && selected.length > 0 && store ? <section aria-label="배송" className="space-y-3 rounded border bg-white p-3 text-sm">
     {!deliveryReady ? <Notice kind="error">{deliveryEligibilityMessage(blockReason)}</Notice> : <>
-      <p className="font-semibold">배송일 <span className="font-normal text-slate-600">{store.deliveryGuide ?? deliveryGuide(store.policy).text}</span></p>
+      <p className="font-semibold">배송일 <strong className="text-base">{deliveryDate && dayRule(deliveryDate).ok ? `${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)})` : "배송 가능일 확인 필요"}</strong></p>
+      <p className="text-slate-600">{store.deliveryGuide ?? deliveryGuide(store.policy).text}</p>
       <div aria-label="가까운 배송 가능일" className="flex flex-wrap gap-2" role="group">
         {nearbyDeliveryDays.map(item => <Chip disabled={busy || loading} key={item.date} selected={deliveryDate === item.date}
           onClick={() => { setDeliveryDate(item.date); retryKey.current = null; void load(item.date).catch(() => undefined); }}>
