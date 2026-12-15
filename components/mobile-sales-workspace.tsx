@@ -182,6 +182,8 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
       { enableHighAccuracy: true, maximumAge: 60_000, timeout: 10_000 }
     );
   }, []);
+  // 12/15: 지도 '가는 길'로 바로 열리면 위치부터 잡는다.
+  useEffect(() => { if (initialMode === "route") requestLocation(); }, [initialMode, requestLocation]);
 
   const visibleLeads = useMemo(() => {
     const taskIds = view === "follow_up" || view === "sms" || view === "dm" || view === "visit"

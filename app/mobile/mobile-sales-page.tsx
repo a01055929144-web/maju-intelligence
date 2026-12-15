@@ -10,7 +10,7 @@ import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
 import { normalizeWorkspaceRole } from "@/lib/workspace";
 import { mobilePageAllowed } from "@/domains/organization/menu-by-permission";
 
-export async function MobileSalesPage({ fixture = false, initialMode, page }: { fixture?: boolean; initialMode?: "new" | "sales" | "reminder"; page: Exclude<MobileNavKey, "today"> }) {
+export async function MobileSalesPage({ fixture = false, initialMode, page }: { fixture?: boolean; initialMode?: "new" | "sales" | "reminder" | "route"; page: Exclude<MobileNavKey, "today"> }) {
   const session = await getCustomerSession();
   if (!session) redirect("/mobile/join");
   if (!isFeatureEnabled("MOBILE_SHELL_V2", session.companyId) && !(fixture && isCiLayoutFixturesEnabled())) redirect("/mobile/sales");
