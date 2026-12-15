@@ -38,7 +38,7 @@ import { publicSalesPriceDirection, type SalesPriceDirection } from "@/domains/p
 import { DELIVERY_CONFIRMATION_NOTICE } from "../domains/order/delivery-confirmation";
 import { deliveryBlockGuide, deliveryEligibilityMessage } from "../domains/order/delivery-eligibility";
 import { storeOrderStatusLabel } from "../domains/order/store-order-status";
-import { fetchCatalogPage, SourceToggle, StorefrontCatalogPanel, type CatalogPage } from "./storefront-catalog-panel";
+import { fetchCatalogPage, SourceToggle, type StoreBadgeFilter, StorefrontCatalogPanel, type CatalogPage } from "./storefront-catalog-panel";
 import type { CatalogLine } from "@/domains/pricing/storefront-catalog";
 import { StoreOrderTable } from "./storefront/store-order-table";
 import { StoreOrderGridCard, StoreOrderQuantityInput } from "./storefront/store-order-grid-card";
@@ -258,6 +258,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     if (result) applyCatalog(result, true); else setMessage("전체 상품을 더 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
   }
   const [source, setSourceState] = useState<"doc" | "all">("doc");
+  const [badgeFilter, setBadgeFilter] = useState<StoreBadgeFilter>("");
   const catalogMode = data?.store.source === "catalog";
   // CX-145 P1-4: 전체 상품 링크의 주문 탭은 기본이 "받은 단가표"(서버가 received_document_products_v1로 거른 품목만).
   // 긴급(11/30): received=1 링크도 [전체 상품]으로 바꿀 수 있어야 한다(토글이 정한다). 받은 단가표가 0건이면 자동으로 전체 상품.
@@ -316,7 +317,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 분류가 바뀔 때만 다시 불러온다.
   }, [category]);
-  const setSource = (next: "doc" | "all") => { setSourceState(next); setCategory("전체"); try { localStorage.setItem("maju:store:source", next); } catch { /* 저장소 없음 */ } };
+  const setSource = (next: "doc" | "all") => { setSourceState(next); setBadgeFilter(""); setCategory("전체"); try { localStorage.setItem("maju:store:source", next); } catch { /* 저장소 없음 */ } };
   const showCatalog = !catalogMode && Boolean(catalog) && source === "all";
   const [sortBy, setSortBy] = useState<"name" | "price">("name");
   const [ascending, setAscending] = useState(true);
@@ -514,6 +515,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         !preference?.isHidden || (cart[line.key] ?? 0) > 0;
     const matchesQuery = catalogMode || !query || [line.name, line.brand, line.spec, line.unit].some(value => value.toLocaleLowerCase("ko-KR").includes(query));
     return matchesView && matchesQuery && (!catalogMode || shownIds.includes(line.productId)) && storeCategoryMatches(line.category, category) &&
+      (!badgeFilter || (line.badge ?? "").startsWith(badgeFilter)) &&
       (!priceChangesOnly || line.salesPriceDirection === "up" || line.salesPriceDirection === "down");
   }) ?? []).sort((a, b) => {
     if (productView === "frequent") {
@@ -974,7 +976,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           onChange={day => { setDeliveryDate(day); setDateOpen(false); retryKey.current = null; void load(day).catch(() => undefined); }} /> : null}
       </section>}
       {!mobileOrder && <p className="text-sm text-slate-600">배송 권역·가능 요일·휴일·마감은 주문 제출 직전에 서버에서 다시 확인합니다.</p>}
-      {catalog ? <SourceToggle onChange={setSource} source={source} /> : null}
+      {catalog || store.lines.some(line => line.badge) ? <SourceToggle badge={badgeFilter} onBadge={setBadgeFilter} onChange={setSource} showAll={Boolean(catalog)} source={source} /> : null}
       {catalogMode ? <SearchInput aria-label="상품 검색" className="w-full max-sm:!h-11" onChange={searchCatalog}
         placeholder="상품 이름 검색" value={catalogQuery} /> :
       <SearchInput aria-label="상품 검색" className="w-full max-sm:!h-11" onChange={setDocumentQuery} placeholder="상품 이름·규격 검색" value={documentQuery} />}
@@ -1018,7 +1020,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           <TabButton role="button" selected={orderView === "table"} variant="segment" onClick={() => setOrderView("table")}>표형</TabButton>
         </div>
       </div>
-      {visibleProducts.length === 0 && <EmptyState message="해당 조건의 품목이 없습니다." description="분류나 필터를 바꿔 주세요." action={<Button variant="outline" onClick={() => { setCategory("전체"); setProductView("all"); setPriceChangesOnly(false); if (catalogMode) searchCatalog(""); else setDocumentQuery(""); }}>필터 초기화</Button>} />}
+      {visibleProducts.length === 0 && <EmptyState message={badgeFilter ? `받은 단가표에 ${badgeFilter} 품목이 없습니다.` : "해당 조건의 품목이 없습니다."} description={badgeFilter ? "유통사가 행사·임박 품목을 보내면 여기에 모입니다." : "분류나 필터를 바꿔 주세요."} action={<Button variant="outline" onClick={() => { setBadgeFilter(""); setCategory("전체"); setProductView("all"); setPriceChangesOnly(false); if (catalogMode) searchCatalog(""); else setDocumentQuery(""); }}>필터 초기화</Button>} />}
       {data?.promotionAvailability && pricesVisible && !catalogMode && <section aria-label="행사 잔량 확인" className="space-y-2 text-sm">
         <p>행사 잔량은 기존 주문의 예약분을 뺀 수량입니다. 담기만으로는 예약되지 않으며 주문할 때 다시 확인합니다.</p>
         <Button variant="outline" className="min-h-[52px]" disabled={busy || loading} onClick={() => void load(deliveryDate || undefined).catch(() => undefined)}>행사 잔량 다시 확인</Button>
@@ -1064,13 +1066,18 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </li>)}</ul>}
       {catalogMode && catalog?.hasMore && <Button className="w-full" size="touch" variant="outline" disabled={busy} onClick={() => void moreCatalog()} type="button">상품 더 보기</Button>}
       {/* 12/15: 아래 고정 주문 줄에 마지막 품목이 가려지지 않게 빈 칸. */}
-      {mobileOrder ? <div aria-hidden="true" className="h-28 md:hidden" /> : null}
+      {mobileOrder ? <div aria-hidden="true" className={`${cutoff ? "h-40" : "h-28"} md:hidden`} /> : null}
       </>}
       </div>
       {mobileOrder ? <>
         {/* 12/15 대표: 주문 화면에는 아래 매장 메뉴가 없으므로 주문 줄을 화면 맨 아래에 붙인다.
             (예전에는 첫 화면의 메뉴 유무를 기억해 4.5rem 위에 떠 있었고, 그 아래로 품목이 비쳤다.) */}
         <div className="fixed inset-x-0 bottom-0 z-20 bg-white pb-[env(safe-area-inset-bottom)]">
+          {/* 12/15 대표: 마감까지 남은 시간을 주문 줄 위 띠로 고정(1분마다 갱신). */}
+          {cutoff && !confirmingAfterCutoff ? <p aria-live="polite" data-testid="order-deadline-strip" role="status"
+            className={`border-t px-4 py-2 text-center text-sm font-semibold ${!cutoff.open ? "border-rose-200 bg-rose-50 text-rose-700" : cutoff.minutes < 60 ? "border-amber-200 bg-amber-50 text-amber-900" : "border-teal-200 bg-teal-50 text-teal-900"}`}>
+            {cutoff.open ? `주문 마감까지 ${cutoff.remaining} 남음${deliveryDate ? ` · ${monthDayLabel(deliveryDate)}(${weekdayLabel(deliveryDate)}) 배송` : ""}` : "주문 마감 — 다른 배송일을 골라 주세요"}
+          </p> : null}
           <StoreOrderDock count={selected.length} marketCount={summary?.marketCount} onCart={() => setCheckoutStep("cart")} onOrder={() => setCheckoutStep("confirm")} orderDisabled={!selected.length} total={pricesVisible && summary ? summary.knownTotal : null} />
         </div>
       </> : legacyMobileOrder ? <>

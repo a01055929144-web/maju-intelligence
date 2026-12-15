@@ -19,10 +19,24 @@ export async function fetchCatalogPage(token: string, page: number, q: string, r
   } catch { return null; }
 }
 
-/** 받은 단가표 | 전체 상품 전환(전체 상품 링크가 있는 매장만 보임). */
-export function SourceToggle({ source, onChange }: { source: "doc" | "all"; onChange: (next: "doc" | "all") => void }) {
-  return <div aria-label="상품 보기" className={`inline-flex ${tabSegmentGroupClass}`} role="group">
-    {([["doc", "받은 단가표"], ["all", "전체 상품"]] as const).map(([key, label]) => <TabButton className="whitespace-nowrap sm:h-[44px]" role="button" selected={source === key} variant="segment" key={key} onClick={() => onChange(key)} type="button">{label}</TabButton>)}
+/** 12/15 대표: 전체 상품 · 받은 단가표 · 행사 · 임박 순서. 행사·임박은 받은 단가표 안에서 그 표시가 붙은 품목만. */
+export type StoreBadgeFilter = "" | "행사" | "임박";
+export function SourceToggle({ source, onChange, badge = "", onBadge, showAll = true }: {
+  source: "doc" | "all"; onChange: (next: "doc" | "all") => void;
+  badge?: StoreBadgeFilter; onBadge?: (next: StoreBadgeFilter) => void; showAll?: boolean;
+}) {
+  const options = ([
+    ...(showAll ? [["all", "전체 상품"]] : []), ["doc", "받은 단가표"],
+    ...(onBadge ? [["행사", "행사"], ["임박", "임박"]] : []),
+  ] as Array<[string, string]>);
+  const selected = (key: string) => key === "all" ? source === "all" : key === "doc" ? source === "doc" && !badge : badge === key;
+  const pick = (key: string) => {
+    if (key === "all") { onChange("all"); onBadge?.(""); return; }
+    onChange("doc");
+    onBadge?.(key === "doc" ? "" : key as StoreBadgeFilter);
+  };
+  return <div aria-label="상품 보기" className={`grid w-full sm:inline-grid sm:w-auto ${tabSegmentGroupClass}`} role="group" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    {options.map(([key, label]) => <TabButton className="whitespace-nowrap px-2 sm:h-[44px] sm:px-4" role="button" selected={selected(key)} variant="segment" key={key} onClick={() => pick(key)} type="button">{label}</TabButton>)}
   </div>;
 }
 
