@@ -903,25 +903,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     </section>}
     {deliverySheet && memberScope && <StoreDeliveryInfoSheet companyId={memberScope.companyId} storeAccountId={memberScope.storeAccountId} onClose={() => setDeliverySheet(false)}
       onSaved={() => { setDeliverySheet(false); void load(deliveryDate || undefined).catch(() => undefined); }} />}
-    {sharedConflict && store && <BottomSheet title="장바구니 변경 확인" onClose={() => setSharedConflict(null)}>
-      <div className="space-y-3 p-1">
-        <p>다른 구성원이 먼저 수량을 바꿨습니다.</p>
-        <p className="text-sm">{sharedConflict.remote.updatedByName || "다른 구성원"} · {relativeCartTime(sharedConflict.remote.updatedAt)} · 현재 {sharedConflict.remote.quantity}</p>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" onClick={() => {
-            setCart(old => ({ ...old, [sharedConflict.key]: sharedConflict.remote.quantity }));
-            setSharedLines(old => ({ ...old, [sharedConflict.key]: sharedConflict.remote }));
-            setSharedConflict(null);
-          }}>현재 수량 사용</Button>
-          <Button onClick={() => {
-            const conflict = sharedConflict;
-            const line = store.lines.find(item => item.key === conflict.key);
-            setSharedConflict(null);
-            if (line) void saveSharedLine(line, conflict.desired, conflict.remote.updatedAt);
-          }}>내 수량으로 저장</Button>
-        </div>
-      </div>
-    </BottomSheet>}
     {tab === "home" && <section className="space-y-4 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6">
       {visibleFixedBoardItems.length > 0 && <section aria-label="고정 품목" className="space-y-3 rounded border border-teal-200 bg-teal-50 p-3">
         <div><h2 className="font-semibold">고정 품목</h2><p className="text-sm text-slate-600">이 매장에 지정된 품목입니다. 기본 수량은 담기 전까지 장바구니에 반영되지 않습니다.</p></div>
@@ -1128,12 +1109,32 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           orderDisabled={submitBlocked || !selected.length} showOrderAction={!desktop && !data?.memberLogin} total={pricesVisible && summary ? summary.knownTotal : null} />
       </>}
     </section>}
-    {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet height="large" mode="modal" onClose={() => setCheckoutStep("order")} title="장바구니">
+    {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet height="large" mode={sharedConflict ? "docked" : "modal"} onClose={() => setCheckoutStep("order")} title="장바구니">
       <div className="space-y-4">{mobileCart}</div>
     </BottomSheet> : mobileOrder && checkoutStep === "cart" && <section aria-label="장바구니" className="space-y-4 p-4">
       <h2 className="text-lg font-semibold">장바구니</h2>
       {mobileCart}
     </section>}
+    {/* 12/15: 장바구니 창 위에 떠야 하므로 장바구니 뒤에 그린다(장바구니는 그동안 잠금 없는 창). */}
+    {sharedConflict && store && <BottomSheet title="장바구니 변경 확인" onClose={() => setSharedConflict(null)}>
+      <div className="space-y-3 p-1">
+        <p>다른 구성원이 먼저 수량을 바꿨습니다.</p>
+        <p className="text-sm">{sharedConflict.remote.updatedByName || "다른 구성원"} · {relativeCartTime(sharedConflict.remote.updatedAt)} · 현재 {sharedConflict.remote.quantity}</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" onClick={() => {
+            setCart(old => ({ ...old, [sharedConflict.key]: sharedConflict.remote.quantity }));
+            setSharedLines(old => ({ ...old, [sharedConflict.key]: sharedConflict.remote }));
+            setSharedConflict(null);
+          }}>현재 수량 사용</Button>
+          <Button onClick={() => {
+            const conflict = sharedConflict;
+            const line = store.lines.find(item => item.key === conflict.key);
+            setSharedConflict(null);
+            if (line) void saveSharedLine(line, conflict.desired, conflict.remote.updatedAt);
+          }}>내 수량으로 저장</Button>
+        </div>
+      </div>
+    </BottomSheet>}
     {tab === "order" && (mobileOrder || (data?.mobileOrderPages && desktop)) && checkoutStep === "confirm" && <section aria-label="주문 확인" className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
       <h2 className="text-lg font-semibold">주문 확인</h2>
       {!pricesReady ? retryLoad : null}
