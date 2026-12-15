@@ -31,11 +31,17 @@ async function guard(request: NextRequest) {
 }
 
 async function pagedLeads(companyId: string, select: string, extra = "") {
+  // 12/15: 리드 1만 7천 곳을 1000개씩 차례로 받으면 10초 제한을 넘는다(운영 시간 초과). 6쪽씩 동시에 받는다.
   const rows: LeadRow[] = [];
-  for (let offset = 0; offset < 30_000; offset += 1000) {
-    const page = await supabaseRequest<LeadRow[]>(`business_permit_leads?select=${select}&${eligible(companyId)}${extra}&order=id.asc&limit=1000&offset=${offset}`);
-    rows.push(...page);
-    if (page.length < 1000) break;
+  const pageSize = 1000;
+  for (let start = 0; start < 30_000; start += pageSize * 6) {
+    const offsets = Array.from({ length: 6 }, (_, i) => start + i * pageSize).filter((offset) => offset < 30_000);
+    const pages = await Promise.all(offsets.map((offset) =>
+      supabaseRequest<LeadRow[]>(`business_permit_leads?select=${select}&${eligible(companyId)}${extra}&order=id.asc&limit=${pageSize}&offset=${offset}`)));
+    // 짧은 쪽이 나오면 거기가 끝이다(그 뒤 쪽은 비어 있어야 정상).
+    const lastIndex = pages.findIndex((page) => page.length < pageSize);
+    for (const page of lastIndex === -1 ? pages : pages.slice(0, lastIndex + 1)) rows.push(...page);
+    if (lastIndex !== -1) break;
   }
   return rows;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { MAP_GRADE_COLORS, MAP_LAYER_COLORS } from "@/domains/route/map-layer-colors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, MapPin } from "lucide-react";
@@ -280,7 +281,8 @@ declare global {
 let kakaoScriptPromise: Promise<void> | null = null;
 const emptyRoutePath: ReadonlyArray<KakaoRoutePoint> = [];
 const defaultMapClassName = "h-[360px]";
-const kakaoSdkTimeoutMs = 5000;
+// 12/15 대표 "지도가 가끔 안 된다": 새벽 휴대폰 통신에서 5초는 짧았다. 늘리고, 실패하면 처음부터 다시 받는다.
+const kakaoSdkTimeoutMs = 12000;
 const kakaoGeocodeTimeoutMs = 4500;
 const SALES_AREA_BOUNDARY_BASE = "/maps/sales-areas/2025";
 const SALES_AREA_BOUNDARY_FILES: Record<string, string> = {
@@ -387,6 +389,7 @@ export function KakaoAddressMap({
   const onCenterChangeRef = useRef(onCenterChange);
   const [status, setStatus] = useState<"loading" | "ready" | "fallback">("loading");
   const [fallbackReason, setFallbackReason] = useState("");
+  const [bootAttempt, setBootAttempt] = useState(0);
   const [layersPending, setLayersPending] = useState(false);
   const layerRunsRef = useRef(createMapLayerRunTracker());
   // 2026-09-07 피드백("자동차가 스르륵 미끄러지듯 이동하는 진짜 부드러운 애니메이션"): 아래 boot
@@ -563,6 +566,13 @@ export function KakaoAddressMap({
         });
 
       } catch (error) {
+        if (!stale() && stage === "sdk" && retries < 2) {
+          // SDK를 못 받았으면 걸린 스크립트를 치우고 아래 감시가 처음부터 다시 받게 한다.
+          resetKakaoMapSdk();
+          console.warn(`[KakaoAddressMap] 지도 SDK를 다시 받습니다(${retries + 1}/2).`);
+          runStartedAt = Number.NEGATIVE_INFINITY;
+          return;
+        }
         if (!stale()) {
           booted = true; // 오류 화면으로 넘어갔으면 다시 시도하지 않는다.
           const message = error instanceof Error ? error.message : "카카오맵 로딩에 실패했습니다.";
@@ -597,7 +607,7 @@ export function KakaoAddressMap({
     };
     // focusedMarkerId·onMarkerClick은 의도적으로 제외합니다 — 마커 선택/부모 리렌더마다 지도를 다시 만들면 안 됩니다.
     // 마커·길 선이 바뀌어도 지도는 다시 만들지 않고 아래 배치 effect가 레이어만 교체합니다(CC-42a).
-  }, [appKey, canUseKakao, salesAreaBoundary?.province]);
+  }, [appKey, canUseKakao, salesAreaBoundary?.province, bootAttempt]);
 
   // 마커·길 선 배치: 지도가 준비된 뒤, 마커 구성(markersSignature)이나 길(routePath)이 바뀔 때마다 레이어만 교체한다.
   useEffect(() => {
@@ -1453,6 +1463,7 @@ export function KakaoAddressMap({
         controlsOffsetPx={controlsOffsetPx}
         fallbackReason={fallbackReason}
         focusedMarkerId={focusedMarkerId}
+        onRetry={() => { resetKakaoMapSdk(); setFallbackReason(""); setStatus("loading"); setBootAttempt((n) => n + 1); }}
         mapClassName={mapClassName}
         markers={markers}
         onMarkerClick={onMarkerClick}
@@ -1774,6 +1785,13 @@ function waitForVisibleMapContainer(element: HTMLElement, isCancelled: () => boo
   });
 }
 
+function resetKakaoMapSdk() {
+  kakaoScriptPromise = null;
+  if (window.kakao?.maps?.services) return;
+  document.getElementById("kakao-map-sdk")?.remove();
+  delete window.kakao;
+}
+
 function loadKakaoMapSdk(appKey: string) {
   const loadedKakao = window.kakao;
   if (loadedKakao?.maps?.services) {
@@ -1793,9 +1811,8 @@ function loadKakaoMapSdk(appKey: string) {
         waitForKakaoServices(resolve, reject);
         return;
       } else {
-        existingScript.addEventListener("load", () => waitForKakaoServices(resolve, reject), { once: true });
-        existingScript.addEventListener("error", () => reject(new Error("Kakao map SDK load failed")), { once: true });
-        return;
+        // 앞 시도에서 실패했거나 이미 끝난 스크립트면 load/error가 다시 오지 않아 영원히 기다린다 → 새로 받는다.
+        existingScript.remove();
       }
     }
 
@@ -1805,7 +1822,7 @@ function loadKakaoMapSdk(appKey: string) {
     script.defer = true;
     script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&autoload=false&libraries=services`;
     script.onload = () => waitForKakaoServices(resolve, reject);
-    script.onerror = () => reject(new Error("Kakao map SDK load failed"));
+    script.onerror = () => { script.remove(); reject(new Error("Kakao map SDK load failed")); };
     document.head.appendChild(script);
   }).catch((error) => {
     kakaoScriptPromise = null;
@@ -2074,8 +2091,9 @@ function FallbackAddressMap({
   markers,
   onMarkerClick,
   routePath,
-  showList
-}: KakaoAddressMapProps) {
+  showList,
+  onRetry
+}: KakaoAddressMapProps & { onRetry?: () => void }) {
   const focusedMarker = markers.find((marker) => marker.id === focusedMarkerId);
   const displayMarkers = focusedMarker?.id ? prioritizeFocusedMarker(markers, focusedMarker.id) : markers;
   const wrapperClassName = showList ? "space-y-4" : "h-full w-full";
@@ -2102,8 +2120,9 @@ function FallbackAddressMap({
             <p className="text-sm font-black text-slate-950">지도 연결 확인 필요</p>
             <p className="mt-2 text-xs font-bold leading-5 text-slate-600">{fallbackReason}</p>
             <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs font-bold leading-5 text-amber-900">
-              페이지를 새로고침해 다시 시도해보세요. 같은 문제가 반복되면 관리자에게 알려주세요.
+              통신이 약하면 생길 수 있습니다. 아래 버튼으로 다시 불러오세요.
             </p>
+            {onRetry ? <Button className="mt-3 w-full" onClick={onRetry} size="touch" type="button">지도 다시 불러오기</Button> : null}
           </div>
         ) : null}
         {!displayMarkers.length && status === "ready" ? (

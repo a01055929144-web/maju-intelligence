@@ -12,7 +12,7 @@ const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").t
 });
 
 type Stop = { id: string; leadId: string; order: number; status: string; name: string; address: string; lat?: number; lng?: number };
-type Nearby = { leadId: string; name: string; address: string; distanceM: number; starred: boolean; lat: number; lng: number };
+type Nearby = { leadId: string; name: string; address: string; distanceM: number; starred: boolean; recent?: boolean; lat: number; lng: number };
 const movedMeters = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.hypot((a.lat - b.lat) * 111_000, (a.lng - b.lng) * 88_000);
 const reasons = [["closed", "문이 닫혀 있음"], ["moved_or_closed", "폐업·이전함"], ["refused", "받지 않음"], ["no_time", "시간이 없어 못 들름"]] as const;
 
@@ -31,6 +31,7 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
   const [doneToday, setDoneToday] = useState(0);
   const [locationDenied, setLocationDenied] = useState(false);
   const lastFetch = useRef<{ lat: number; lng: number } | null>(null);
+  const [canStar, setCanStar] = useState(true);
 
   // 12/15 대표: 정량을 미리 보내지 않고, 지금 위치 근처를 가까운 순으로 보여 주며 넣은 곳만 바로 기록한다.
   async function load(here: { lat: number; lng: number } | null) {
@@ -73,8 +74,11 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
     {locationDenied && !me ? <p className="mobile-muted text-xs">위치를 허용하면 지금 근처 매장이 가까운 순으로 뜹니다.</p> : null}
     {me && !nearby.length ? <p className="mobile-muted text-xs">1km 안에 넣을 매장이 없습니다(최근 14일 안에 넣은 곳 제외). 움직이면 다시 찾습니다.</p> : null}
     {nearby.length ? <ul className="space-y-2">{nearby.map((item) => <li className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2" key={item.leadId}>
-      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-900">{item.starred ? "★ " : ""}{item.name}</span>
-        <span className="block truncate text-xs text-slate-500">{item.distanceM}m · {item.address}</span></span>
+      {canStar ? <Button aria-label={item.starred ? `${item.name} 팔로업 해제` : `${item.name} 팔로업 ★`} aria-pressed={item.starred}
+        className={`shrink-0 text-xl ${item.starred ? "text-amber-500" : "text-slate-300"}`}
+        disabled={busy === `star:${item.leadId}`} onClick={() => void toggleStar(item)} size="icon" type="button" variant="ghost">★</Button> : null}
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-900">{!canStar && item.starred ? "★ " : ""}{item.name}</span>
+        <span className="block truncate text-xs text-slate-500">{item.distanceM}m{item.recent ? " · 최근 넣음" : ""} · {item.address}</span></span>
       <Button disabled={Boolean(busy)} onClick={() => void putNearby(item)} size="touch" type="button">{busy === item.leadId ? "저장 중…" : "넣고 옴"}</Button>
     </li>)}</ul> : null}
   </section>;
@@ -91,6 +95,18 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
       setUndo({ completedAt: payload.completedAt, stop });
       undoTimer.current = setTimeout(() => setUndo(null), 5_001);
     }
+  }
+
+  // 12/15 대표: 영업하는 매장은 ★로 표시해 두면 팔로업이 쉽다. ★은 PC 리드 화면과 같은 회사 공용 즐겨찾기다.
+  async function toggleStar(item: Nearby) {
+    setBusy(`star:${item.leadId}`);
+    const response = await fetchWithTimeout(`/api/leads/${encodeURIComponent(item.leadId)}/favorite`, { method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ starred: !item.starred }) }, 8000).catch(() => null);
+    setBusy("");
+    if (response?.status === 403 || response?.status === 404) { setCanStar(false); return; }
+    if (!response?.ok) { setMessage("★을 바꾸지 못했습니다. 다시 눌러 주세요."); return; }
+    setNearby((current) => current.map((row) => row.leadId === item.leadId ? { ...row, starred: !item.starred } : row)
+      .sort((a, b) => Number(b.starred) - Number(a.starred) || a.distanceM - b.distanceM));
   }
 
   async function putNearby(item: Nearby) {

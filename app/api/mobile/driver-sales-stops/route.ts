@@ -29,9 +29,10 @@ async function nearbyLeads(companyId: string, me: { lat: number; lng: number }) 
   ]);
   const skip = new Set(recent.map((row) => row.lead_id).filter(Boolean));
   const starred = new Set(favorites.map((row) => row.lead_id));
-  return leads.filter((lead) => !skip.has(lead.id))
-    .map((lead) => ({ leadId: lead.id, name: lead.business_name, address: lead.address || "", lat: lead.latitude, lng: lead.longitude, starred: starred.has(lead.id), distanceM: meters(me, { lat: lead.latitude, lng: lead.longitude }) }))
-    .sort((a, b) => a.distanceM - b.distanceM).slice(0, NEARBY_LIMIT);
+  // 12/15 대표: ★(팔로업)한 매장은 최근에 넣었어도 다시 들르도록 근처 목록 맨 위에 둔다.
+  return leads.filter((lead) => starred.has(lead.id) || !skip.has(lead.id))
+    .map((lead) => ({ leadId: lead.id, name: lead.business_name, address: lead.address || "", lat: lead.latitude, lng: lead.longitude, starred: starred.has(lead.id), recent: skip.has(lead.id), distanceM: meters(me, { lat: lead.latitude, lng: lead.longitude }) }))
+    .sort((a, b) => Number(b.starred) - Number(a.starred) || a.distanceM - b.distanceM).slice(0, NEARBY_LIMIT);
 }
 
 export const dynamic = "force-dynamic";
