@@ -27,12 +27,14 @@ const actor = {
   vehicleKeys: ["1호차"]
 };
 
-function repository(options: { conflict?: boolean; customerId?: string; noteType?: string; responseAttachmentId?: string; responseCompletedAt?: string; retryRelation?: boolean; route?: boolean; status?: string; vehicle?: string } = {}) {
+function repository(options: { orderDate?: string; otherRouteOnly?: boolean; conflict?: boolean; customerId?: string; noteType?: string; responseAttachmentId?: string; responseCompletedAt?: string; retryRelation?: boolean; route?: boolean; status?: string; vehicle?: string } = {}) {
   return vi.fn(async <T>(path: string, init?: RequestInit): Promise<T> => {
     let result: unknown;
-    if (path.startsWith("route_plan_confirmations")) result = options.route === false ? [] : [{ driver_name: "기사 A", customer_ids: [customerId] }];
+    if (path.startsWith("route_plan_confirmations")) result = options.route === false ? [] : options.otherRouteOnly
+      ? [{ route_date: options.orderDate || "2026-11-09", driver_name: "기사 A", customer_ids: ["20000000-0000-4000-8000-000000000009"] }]
+      : [{ route_date: options.orderDate || "2026-11-09", driver_name: "기사 A", customer_ids: [customerId] }];
     else if (path.startsWith("normalized_customers")) result = [{ id: customerId, assigned_staff_member_id: "staff-a", delivery_manager: "기사 A", delivery_vehicle: options.vehicle || "1호차" }];
-    else if (path.startsWith("store_orders")) result = [{ id: orderId, customer_id: options.customerId || customerId, delivery_date: "2026-11-09", revision: options.status === "delivered" ? 4 : 3, status: options.status || "in_delivery", delivery_customer_name_snapshot: "매장 A", delivery_address_snapshot: "서울" }];
+    else if (path.startsWith("store_orders")) result = [{ id: orderId, customer_id: options.customerId || customerId, delivery_date: options.orderDate || "2026-11-09", revision: options.status === "delivered" ? 4 : 3, status: options.status || "in_delivery", delivery_customer_name_snapshot: "매장 A", delivery_address_snapshot: "서울" }];
     else if (path.startsWith("customer_notes")) result = [{ id: noteId, note_type: options.noteType || "delivery" }];
     else if (path.startsWith("customer_attachments")) result = [{ id: attachmentId, attachment_type: "delivery_proof" }];
     else if (path.startsWith("store_order_delivery_completion_orders_09")) result = options.retryRelation ? [{ order_id: orderId, pre_revision: 3, completed_revision: 4 }] : [];
@@ -49,7 +51,7 @@ function repository(options: { conflict?: boolean; customerId?: string; noteType
         p_attachment_ids: [attachmentId],
         p_order_ids: [orderId]
       });
-      result = { attachmentIds: [options.responseAttachmentId || attachmentId], companyId, completionEventId: eventId, customerId, deliveryDate: "2026-11-09", completedAt: options.responseCompletedAt || command.completedAt, noteId, orderIds: [orderId], orderRevisions: { [orderId]: 4 } };
+      result = { attachmentIds: [options.responseAttachmentId || attachmentId], companyId, completionEventId: eventId, customerId, deliveryDate: body.p_delivery_date, completedAt: options.responseCompletedAt || command.completedAt, noteId, orderIds: [orderId], orderRevisions: { [orderId]: 4 } };
     }
     if (result === undefined) throw new Error(`unexpected path: ${path}`);
     return result as T;
@@ -62,9 +64,21 @@ describe("complete order delivery", () => {
     expect(result).toEqual({ completionEventId: eventId, completedAt: command.completedAt, orders: [{ orderId, orderRevision: 4 }] });
   });
 
-  it("rejects an unconfirmed route or different vehicle before the RPC", async () => {
-    await expect(completeOrderDelivery(command, actor, repository({ route: false }))).rejects.toThrow("확정된 오늘 코스");
+  it("rejects a stop outside the driver's confirmed route or a different vehicle before the RPC", async () => {
+    await expect(completeOrderDelivery(command, actor, repository({ otherRouteOnly: true }))).rejects.toThrow("확정된 오늘 코스");
     await expect(completeOrderDelivery(command, actor, repository({ vehicle: "2호차" }))).rejects.toThrow("배송 차량");
+  });
+
+  it("12/15: 코스를 확정하지 않은 날은 담당·차량 배정으로 완료한다", async () => {
+    await expect(completeOrderDelivery(command, actor, repository({ route: false }))).resolves.toMatchObject({ completionEventId: eventId });
+  });
+
+  it("12/15: 다음 날(새벽배송) 주문은 그 배송일로 완료하고, 이틀 뒤 주문은 막는다", async () => {
+    const request = repository({ route: false, orderDate: "2026-11-10" });
+    await expect(completeOrderDelivery(command, actor, request)).resolves.toMatchObject({ completionEventId: eventId });
+    const rpc = request.mock.calls.find(([path]) => path === "rpc/complete_store_order_delivery_09");
+    expect(JSON.parse(String(rpc?.[1]?.body)).p_delivery_date).toBe("2026-11-10");
+    await expect(completeOrderDelivery(command, actor, repository({ route: false, orderDate: "2026-11-11" }))).rejects.toThrow("현재 정류장");
   });
 
   it("rejects cross-customer orders, cancelled orders and non-delivery proof", async () => {
