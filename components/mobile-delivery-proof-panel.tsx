@@ -941,7 +941,7 @@ export function MobileDeliveryProofPanel({
         ) : null}
       </p>
 
-      <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-2 mt-3 rounded-lg border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
+      <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-3 rounded-lg border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
       {!isOnline ? <p aria-live="assertive" className="mb-2 rounded-lg bg-amber-100 px-3 py-2 text-center text-xs font-black text-amber-900">오프라인입니다. 사진은 그대로 유지됩니다. 연결 후 같은 버튼을 다시 누르세요.</p> : null}
       {queueConnectionMessage ? <p aria-live="polite" className="mb-2 rounded-lg bg-teal-50 px-3 py-2 text-center text-xs font-black text-teal-800">{queueConnectionMessage}</p> : null}
       {queuedRequestCount ? <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-800"><div><p aria-live="polite">전송 대기 {queuedRequestCount.toLocaleString()}건</p>{queuedRequestSummaries.length ? <ul aria-label="배송 전송 대기 내역" className="mt-1 space-y-0.5 font-bold">{queuedRequestSummaries.map((summary, index) => <li key={`${summary}:${index}`}>{summary}</li>)}</ul> : null}</div>{quickComplete ? <Button className="min-h-10 border-amber-300" size="touch" variant="outline" disabled={!isOnline || retryingQueuedRequests} onClick={() => void retryOfflineQueue()} type="button">{retryingQueuedRequests ? "재전송 중…" : "대기 전송 다시 시도"}</Button> : null}</div> : null}
@@ -971,8 +971,8 @@ export function MobileDeliveryProofPanel({
       {status === "error" ? (
         <Notice className="mt-2" kind="error">
           <span className="block">{errorDetail || "저장에 실패했습니다. 로그인 상태와 첨부 저장 설정을 확인해주세요."}</span>
-          <span className="mt-1 block">위 버튼을 다시 누르면 완료된 단계는 건너뛰고 실패한 단계만 재시도합니다.</span>
-          <Button className="mt-2 w-full font-black" disabled={saving} onClick={() => void submit()} size="touch" type="button">다시 누르기</Button>
+          {/* 12/15: 같은 일을 하는 큰 버튼이 두 개 보이던 것을 위 [다시 시도] 하나로. */}
+          <span className="mt-1 block">위 [다시 시도]를 누르면 완료된 단계는 건너뛰고 실패한 단계만 다시 합니다.</span>
         </Notice>
       ) : null}
       {status === "saved" ? <Notice className="mt-2" kind="success">원장 저장 완료</Notice> : null}
