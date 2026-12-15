@@ -3,9 +3,38 @@ import { getRequestAuthScope } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { recordPermitLeadAction, supabaseRequest } from "@/lib/store";
 import { koreaToday, temporaryTodayFilter } from "../temporary-access";
+import { SALES_REVISIT_DAYS, salesEligibleLeadFilter } from "@/lib/route/sales-lead-filter";
+
+// 12/15 대표: 새벽 배송하면서 전단을 넣는 일이라 하루 정량(10곳·20곳)을 미리 보낼 수 없다.
+// 지금 위치 근처 신규·영업 리드를 가까운 순으로 보여 주고, 기사가 상황 따라 넣은 곳만 [넣고 옴]으로 바로 기록한다.
+const NEARBY_BOX = { lat: 0.009, lng: 0.0115 }; // 약 1km
+const NEARBY_LIMIT = 8;
+const kstDay = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(Date.now() + offset * 86_400_000));
+function coord(value: unknown, min: number, max: number) {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(n) && n > min && n < max ? n : null;
+}
+function meters(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return Math.round(6_371_000 * 2 * Math.asin(Math.sqrt(h)));
+}
+async function nearbyLeads(companyId: string, me: { lat: number; lng: number }) {
+  const q = encodeURIComponent;
+  const box = `&latitude=gte.${me.lat - NEARBY_BOX.lat}&latitude=lte.${me.lat + NEARBY_BOX.lat}&longitude=gte.${me.lng - NEARBY_BOX.lng}&longitude=lte.${me.lng + NEARBY_BOX.lng}`;
+  const [leads, recent, favorites] = await Promise.all([
+    supabaseRequest<Array<{ id: string; business_name: string; address: string | null; latitude: number; longitude: number }>>(`business_permit_leads?select=id,business_name,address,latitude,longitude&${salesEligibleLeadFilter(companyId)}${box}&limit=500`),
+    supabaseRequest<Array<{ lead_id: string | null }>>(`delivery_route_stops?select=lead_id&company_id=eq.${q(companyId)}&stop_type=eq.sales&route_date=gte.${kstDay(-(SALES_REVISIT_DAYS - 1))}&status=neq.planned&limit=5000`),
+    supabaseRequest<Array<{ lead_id: string }>>(`company_lead_favorites?company_id=eq.${q(companyId)}&select=lead_id&limit=5000`).catch(() => []),
+  ]);
+  const skip = new Set(recent.map((row) => row.lead_id).filter(Boolean));
+  const starred = new Set(favorites.map((row) => row.lead_id));
+  return leads.filter((lead) => !skip.has(lead.id))
+    .map((lead) => ({ leadId: lead.id, name: lead.business_name, address: lead.address || "", lat: lead.latitude, lng: lead.longitude, starred: starred.has(lead.id), distanceM: meters(me, { lat: lead.latitude, lng: lead.longitude }) }))
+    .sort((a, b) => a.distanceM - b.distanceM).slice(0, NEARBY_LIMIT);
+}
 
 export const dynamic = "force-dynamic";
-
 type StopRow = { id: string; lead_id: string; stop_order: number; status: string; reason_code: string | null; handed_to_owner: boolean | null; business_permit_leads: { business_name: string; address: string | null; latitude?: number | null; longitude?: number | null } | null };
 
 function scope(request: NextRequest) {
@@ -19,8 +48,15 @@ export async function GET(request: NextRequest) {
   const requestedDate = request.nextUrl.searchParams.get("date") || koreaToday();
   const temporaryDate = await temporaryTodayFilter(auth.companyId, auth.customerSession.userId);
   const date = temporaryDate ? koreaToday() : requestedDate;
-  const stops = await supabaseRequest<StopRow[]>(`delivery_route_stops?select=id,lead_id,stop_order,status,reason_code,handed_to_owner,business_permit_leads(business_name,address,latitude,longitude)&company_id=eq.${encodeURIComponent(auth.companyId)}&driver_member_id=eq.${encodeURIComponent(auth.customerSession.companyMemberId)}&route_date=eq.${encodeURIComponent(date)}&stop_type=eq.sales&order=stop_order.asc`);
-  return NextResponse.json({ stops: stops.map((stop) => ({ id: stop.id, leadId: stop.lead_id, order: stop.stop_order, status: stop.status, reasonCode: stop.reason_code, handedToOwner: stop.handed_to_owner, name: stop.business_permit_leads?.business_name || "영업 매장", address: stop.business_permit_leads?.address || "",
+  const memberId = auth.customerSession.companyMemberId;
+  const readStops = () => supabaseRequest<StopRow[]>(`delivery_route_stops?select=id,lead_id,stop_order,status,reason_code,handed_to_owner,business_permit_leads(business_name,address,latitude,longitude)&company_id=eq.${encodeURIComponent(auth.companyId)}&driver_member_id=eq.${encodeURIComponent(memberId)}&route_date=eq.${encodeURIComponent(date)}&stop_type=eq.sales&order=stop_order.asc`);
+  const stops = await readStops();
+  const lat = coord(request.nextUrl.searchParams.get("lat"), 32, 39.5), lng = coord(request.nextUrl.searchParams.get("lng"), 124, 132.5);
+  const nearby = request.nextUrl.searchParams.get("nearby") === "1" && lat !== null && lng !== null && !temporaryDate
+    ? await nearbyLeads(auth.companyId, { lat, lng }).catch(() => [])
+    : [];
+  const doneToday = stops.filter((stop) => stop.status === "completed").length;
+  return NextResponse.json({ nearby, doneToday, stops: stops.map((stop) => ({ id: stop.id, leadId: stop.lead_id, order: stop.stop_order, status: stop.status, reasonCode: stop.reason_code, handedToOwner: stop.handed_to_owner, name: stop.business_permit_leads?.business_name || "영업 매장", address: stop.business_permit_leads?.address || "",
     ...(typeof stop.business_permit_leads?.latitude === "number" && typeof stop.business_permit_leads?.longitude === "number" ? { lat: stop.business_permit_leads.latitude, lng: stop.business_permit_leads.longitude } : {}) })) });
 }
 
@@ -28,9 +64,25 @@ export async function POST(request: NextRequest) {
   const auth = await scope(request);
   if (!auth.ok || !auth.companyId || !auth.customerSession?.companyMemberId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   if (!isFeatureEnabled("DRIVER_SALES_STOPS", auth.companyId)) return NextResponse.json({ message: "기능이 열리지 않았습니다." }, { status: 404 });
-  const body = await request.json().catch(() => null) as { stopId?: string; outcome?: "completed" | "closed" | "moved_or_closed" | "refused" | "no_time"; handedToOwner?: boolean; latitude?: unknown; longitude?: unknown } | null;
-  if (!body?.stopId || !/^[0-9a-f-]{36}$/i.test(body.stopId) || !body.outcome) return NextResponse.json({ message: "처리 값을 확인해 주세요." }, { status: 400 });
+  const body = await request.json().catch(() => null) as { stopId?: string; leadId?: string; outcome?: "completed" | "closed" | "moved_or_closed" | "refused" | "no_time"; handedToOwner?: boolean; latitude?: unknown; longitude?: unknown } | null;
   const temporaryDate = await temporaryTodayFilter(auth.companyId, auth.customerSession.userId);
+  // 12/15: 근처 목록에서 바로 [넣고 옴] — 오늘 이 기사의 영업 정류장 한 줄을 만들고 아래 같은 기록 흐름을 탄다.
+  if (body && !body.stopId && typeof body.leadId === "string" && /^[0-9a-f-]{36}$/i.test(body.leadId) && body.outcome && !temporaryDate) {
+    const q = encodeURIComponent, memberId = auth.customerSession.companyMemberId, today = koreaToday();
+    const [lead] = await supabaseRequest<Array<{ id: string }>>(`business_permit_leads?select=id&${salesEligibleLeadFilter(auth.companyId)}&id=eq.${q(body.leadId)}&limit=1`);
+    if (!lead) return NextResponse.json({ message: "넣을 수 없는 매장입니다." }, { status: 404 });
+    const mine = await supabaseRequest<Array<{ id: string; lead_id: string | null; stop_order: number }>>(`delivery_route_stops?select=id,lead_id,stop_order&company_id=eq.${q(auth.companyId)}&route_date=eq.${today}&driver_member_id=eq.${q(memberId)}&order=stop_order.desc&limit=1000`);
+    const existing = mine.find((row) => row.lead_id === lead.id);
+    if (existing) body.stopId = existing.id;
+    else {
+      const [created] = await supabaseRequest<Array<{ id: string }>>("delivery_route_stops", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify([{
+        company_id: auth.companyId, route_date: today, driver_member_id: memberId, driver_name_snapshot: (auth.customerSession.name || "직원").slice(0, 100),
+        stop_order: (mine[0]?.stop_order ?? 0) + 1, stop_type: "sales", lead_id: lead.id, source: "manual",
+      }]) });
+      body.stopId = created?.id;
+    }
+  }
+  if (!body?.stopId || !/^[0-9a-f-]{36}$/i.test(body.stopId) || !body.outcome) return NextResponse.json({ message: "처리 값을 확인해 주세요." }, { status: 400 });
   const rows = await supabaseRequest<Array<{ id: string; lead_id: string }>>(`delivery_route_stops?select=id,lead_id&id=eq.${encodeURIComponent(body.stopId)}&company_id=eq.${encodeURIComponent(auth.companyId)}&driver_member_id=eq.${encodeURIComponent(auth.customerSession.companyMemberId)}${temporaryDate}&stop_type=eq.sales&status=in.(planned,arrived)&limit=1`);
   const stop = rows[0];
   if (!stop) return NextResponse.json({ message: "처리할 영업 정류장을 찾지 못했습니다." }, { status: 404 });

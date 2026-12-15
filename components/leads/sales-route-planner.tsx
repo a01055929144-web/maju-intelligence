@@ -37,14 +37,16 @@ export function SalesRoutePlanner() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [monthStats, setMonthStats] = useState<Array<{ name: string; flyers: number; deliveries: number; days: number; flyersPerDay: number; deliveriesPerDay: number }>>([]);
 
   useEffect(() => {
     let alive = true;
     fetch("/api/leads/sales-route-plan", { cache: "no-store" })
       .then(async (response) => (response.ok ? response.json() : null))
-      .then((payload: { enabled?: boolean; members?: Array<{ id: string; name: string }>; areas?: Area[] } | null) => {
+      .then((payload: { enabled?: boolean; members?: Array<{ id: string; name: string }>; areas?: Area[]; monthStats?: typeof monthStats } | null) => {
         if (!alive || !payload?.enabled) return;
         setEnabled(true);
+        setMonthStats(payload.monthStats ?? []);
         setMembers(payload.members ?? []);
         setAreas(payload.areas ?? []);
         const top = [...(payload.areas ?? [])].sort((a, b) => b.count - a.count)[0];
@@ -146,5 +148,13 @@ export function SalesRoutePlanner() {
       </div>
     </div> : null}
     {message ? <p className="text-sm font-semibold text-slate-800" role="status">{message}</p> : null}
+    {/* 12/15 대표: 정량을 정해 보내기보다 직원이 상황 따라 넣고, 한 달 평균으로 본다(배송이 적은 날은 더 돌 수 있음). */}
+    <details className="rounded-md border border-slate-200 p-2" data-testid="sales-month-stats">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold text-slate-900"><span>직원별 이번 달 · 전단 넣음과 배송</span><span className="text-xs text-slate-500">{monthStats.length}명</span></summary>
+      {monthStats.length ? <ul className="mt-2 divide-y text-sm">{monthStats.map((row) => <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2" key={row.name}>
+        <span className="font-semibold text-slate-900">{row.name}</span>
+        <span className="text-slate-700">전단 {row.flyers}곳 · 하루 평균 {row.flyersPerDay}곳 · 배송 하루 평균 {row.deliveriesPerDay}곳 · {row.days}일</span>
+      </li>)}</ul> : <p className="mt-2 text-xs text-slate-500">이번 달 기록이 아직 없습니다. 기사가 휴대폰 [넣고 옴]을 누르면 여기에 쌓입니다.</p>}
+    </details>
   </section>;
 }

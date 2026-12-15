@@ -4,6 +4,7 @@ import { MAX_PLAN_VISITS, nearestTo, orderVisits, pickNearestChain, totalMeters 
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
+import { SALES_REVISIT_DAYS, salesEligibleLeadFilter } from "@/lib/route/sales-lead-filter";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +16,9 @@ export const dynamic = "force-dynamic";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const q = encodeURIComponent;
 const quoted = (value: string) => encodeURIComponent(JSON.stringify(value));
-const REVISIT_DAYS = 14;
+const REVISIT_DAYS = SALES_REVISIT_DAYS;
 const kstDay = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(Date.now() + offset * 86_400_000));
-const eligible = (companyId: string) => `company_id=eq.${q(companyId)}&merged_into_lead_id=is.null&is_active=not.is.false&matched_customer_id=is.null` +
-  `&and=(or(target_type.is.null,target_type.eq.restaurant),or(status.is.null,status.not.in.(${["제외", "거절", "기존 거래처", "임시 영업"].map(quoted).join(",")})))`;
+const eligible = salesEligibleLeadFilter;
 
 type LeadRow = { id: string; business_name: string; address: string | null; administrative_area: string | null; administrative_subarea: string | null; latitude: number | null; longitude: number | null; industry_primary?: string | null };
 
@@ -45,10 +45,22 @@ export async function GET(request: NextRequest) {
   const checked = await guard(request);
   if ("error" in checked) return checked.error;
   try {
-    const [members, leads] = await Promise.all([
+    const monthStart = `${kstDay(0).slice(0, 8)}01`;
+    const [members, leads, salesDone, deliveryNotes] = await Promise.all([
       supabaseRequest<Array<{ id: string; app_users: { name: string | null } | null }>>(`company_members?select=id,app_users(name)&company_id=eq.${q(checked.companyId)}&status=eq.active&order=created_at.asc`),
-      pagedLeads(checked.companyId, "id,administrative_area,administrative_subarea", "&latitude=not.is.null")
+      pagedLeads(checked.companyId, "id,administrative_area,administrative_subarea", "&latitude=not.is.null"),
+      // 12/15 대표: 직원별로 한 달에 몇 곳 넣는지, 배송이 적은 날 더 돌 수 있는지 보려고 이번 달 넣고 옴·배송 완료를 함께 센다.
+      supabaseRequest<Array<{ driver_name_snapshot: string | null; route_date: string }>>(`delivery_route_stops?select=driver_name_snapshot,route_date&company_id=eq.${q(checked.companyId)}&stop_type=eq.sales&status=eq.completed&route_date=gte.${monthStart}&limit=20000`).catch(() => []),
+      supabaseRequest<Array<{ created_by_name: string | null; created_at: string }>>(`customer_notes?select=created_by_name,created_at&company_id=eq.${q(checked.companyId)}&note_type=eq.delivery&created_at=gte.${monthStart}T00:00:00%2B09:00&limit=20000`).catch(() => [])
     ]);
+    const stats = new Map<string, { flyers: number; flyerDays: Set<string>; deliveries: number; deliveryDays: Set<string> }>();
+    const bucket = (name: string | null) => { const key = (name || "이름 없음").trim(); if (!stats.has(key)) stats.set(key, { flyers: 0, flyerDays: new Set(), deliveries: 0, deliveryDays: new Set() }); return stats.get(key)!; };
+    for (const row of salesDone) { const b = bucket(row.driver_name_snapshot); b.flyers += 1; b.flyerDays.add(row.route_date); }
+    for (const row of deliveryNotes) { const b = bucket(row.created_by_name); b.deliveries += 1; b.deliveryDays.add(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(row.created_at))); }
+    const monthStats = Array.from(stats, ([name, b]) => {
+      const days = new Set(Array.from(b.flyerDays).concat(Array.from(b.deliveryDays))).size || 1;
+      return { name, flyers: b.flyers, deliveries: b.deliveries, days, flyersPerDay: Math.round((b.flyers / days) * 10) / 10, deliveriesPerDay: Math.round((b.deliveries / days) * 10) / 10 };
+    }).sort((a, b) => b.flyers - a.flyers);
     const counts = new Map<string, number>();
     for (const lead of leads) {
       const key = `${lead.administrative_area || "지역 미상"}|${lead.administrative_subarea || "동 미상"}`;
@@ -57,6 +69,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       enabled: true,
       members: members.map((m) => ({ id: m.id, name: m.app_users?.name || "이름 없음" })),
+      monthStats,
       areas: Array.from(counts, ([key, count]) => { const [area, dong] = key.split("|"); return { area, dong, count }; })
         .sort((a, b) => a.area.localeCompare(b.area, "ko") || a.dong.localeCompare(b.dong, "ko"))
     }, { headers: { "Cache-Control": "no-store" } });

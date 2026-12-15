@@ -209,6 +209,8 @@ body .font-black {
   color-scheme: dark;
 }
 
+/* 12/15: 테마 틀 밖(새 직원 화면 MobileShell)에서도 아래 메뉴·카드 배경이 투명해지지 않게 밝은 값을 기본으로 둔다. */
+:root,
 .mobile-theme-shell[data-mobile-theme="light"] {
   --mobile-bg: #f3f6fa;
   --mobile-surface: #ffffff;
