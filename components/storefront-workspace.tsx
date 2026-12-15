@@ -843,6 +843,27 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <Button disabled={submitBlocked} className="min-h-[48px] w-full"
         onClick={() => data?.mobileOrderPages && desktop ? setCheckoutStep("confirm") : void submit()}>{data?.mobileOrderPages && desktop ? "주문 확인으로" : busy ? "저장 중" : confirmingAfterCutoff || confirmingPromotion ? "이전 주문 결과 확인" : editing ? "수정 저장" : "후결제로 주문 신청"}</Button>
   </>;
+  // 12/15 대표: 휴대폰(새 화면)에서는 장바구니가 아래에서 올라오는 주문서 — 품목·요청·배송일·배송지를 보고 그 자리에서 [주문 접수].
+  const sheetOrder = mobileOrder && data?.mobileShellV2 === true;
+  const sheetOpen = sheetOrder && checkoutStep === "cart";
+  const orderSubmitBlocked = infoMissing.length > 0 || !deliveryReady || !confirmationDayState?.ok || !pricesReady || !summary?.canSubmit || busy || promotionBlocked || productCutoffBlocked;
+  const sheetDelivery = sheetOrder && selected.length > 0 && store ? <section aria-label="배송" className="space-y-3 rounded border bg-white p-3 text-sm">
+    {!deliveryReady ? <Notice kind="error">{deliveryEligibilityMessage(blockReason)}</Notice> : <>
+      <p className="font-semibold">배송일 <span className="font-normal text-slate-600">{store.deliveryGuide ?? deliveryGuide(store.policy).text}</span></p>
+      <div aria-label="가까운 배송 가능일" className="flex flex-wrap gap-2" role="group">
+        {nearbyDeliveryDays.map(item => <Chip disabled={busy || loading} key={item.date} selected={deliveryDate === item.date}
+          onClick={() => { setDeliveryDate(item.date); retryKey.current = null; void load(item.date).catch(() => undefined); }}>
+          {monthDayLabel(item.date)}({weekdayLabel(item.date)})
+        </Chip>)}
+      </div>
+      {store.deliveryDays && nearbyDeliveryDays.length === 0 && <Notice kind="error">지금은 주문할 수 있는 배송일이 없습니다. 배송 설정을 담당자에게 확인해 주세요.</Notice>}
+      {confirmationDayState && !confirmationDayState.ok && <Notice kind="error">선택한 배송일은 {DELIVERY_REASON_LABEL[confirmationDayState.reason]}입니다. 다른 가능일을 골라 주세요.</Notice>}
+    </>}
+    <p><span className="font-semibold">배송지</span> {store.deliveryAddress || "배송지 입력이 필요합니다."}</p>
+    {infoMissing.length > 0 && <Notice kind="error">배송 정보를 먼저 입력해 주세요 — 빠진 항목: {infoMissing.map(item => item.label).join(", ")}</Notice>}
+    {infoMissing.length > 0 && memberScope && <Button className="min-h-12 w-full" onClick={() => setDeliverySheet(true)} type="button">배송 정보 입력</Button>}
+    {cutoff && !cutoff.open ? <Notice kind="error">{cutoff.message}</Notice> : null}
+  </section> : null;
   const mobileCart = <>
     {sharedCartNotice}
     {existingLines}
@@ -864,11 +885,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <textarea className="maju-input mt-1 min-h-20 w-full py-2 font-normal" disabled={busy} maxLength={80} placeholder="찾는 상품이 없으면 적어 주세요 (예: 생크림 1L)"
           value={productInquiry} onChange={(event) => { setProductInquiry(event.target.value); retryKey.current = null; }} /></label>
     </section>}
-    {/* 12/15 대표: 장바구니가 길어도 품목 수·합계와 [주문 확인으로]가 항상 보이게 아래에 붙인다. */}
+    {sheetDelivery}
+    {/* 12/15 대표: 장바구니가 길어도 품목 수·합계와 주문 버튼이 항상 보이게 아래에 붙인다. */}
     <div className="sticky bottom-0 -mx-4 space-y-2 border-t bg-white px-4 pb-1 pt-3" data-testid="cart-sticky-footer">
       <p className="flex items-baseline justify-between text-sm"><span>{selected.length}품목{summary?.marketCount ? ` · 시세 ${summary.marketCount}개 별도` : ""}</span>
         {pricesVisible && summary ? <strong className="text-lg">합계 <MoneyText value={summary.knownTotal} /></strong> : null}</p>
-      <Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button>
+      {sheetOrder
+        ? <Button className="min-h-12 w-full" disabled={!selected.length || orderSubmitBlocked} onClick={() => void submit()} type="button">{busy ? "접수 중" : "주문 접수"}</Button>
+        : <Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button>}
     </div>
   </>;
   return <main className={`mx-auto min-h-dvh w-full bg-white pb-24 text-slate-900 md:bg-slate-50 md:pb-28 ${tab === "order" ? "max-w-[1600px]" : "max-w-6xl"}`}>
@@ -890,7 +914,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {(["home", "order", "history", "data", "info"] as const).map((item, index) =>
         <button key={item} className={`min-h-14 ${tab === item ? "font-semibold text-teal-700" : "text-slate-600"}`}
           onClick={() => navigateTab(item)}>{["홈", "주문", "내역", "데이터", "내 정보"][index]}</button>)}</nav>}
-      {!(legacyMobileOrder && cartOpen) && messagePanel}
+      {!(legacyMobileOrder && cartOpen) && !sheetOpen && messagePanel}
       {!loading && !loadError && data?.memberLogin && !firstOrderV2 && <section className="mx-4 mt-3 flex flex-wrap items-center gap-2 md:mx-6" aria-label="주문 구성원 로그인">
         <StoreKakaoLoginPanel access={data.memberLogin} compact newWindow />
         <Button variant="outline" className="min-h-[44px]" disabled={busy} onClick={() => void load(deliveryDate || undefined).catch(() => undefined)}>로그인 상태 다시 확인</Button>
@@ -901,8 +925,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <p>빠진 항목: {infoMissing.map(item => item.label).join(", ")}</p>
       {memberScope ? <Button className="min-h-[44px]" onClick={() => setDeliverySheet(true)} type="button">배송 정보 입력</Button> : <p>점주 로그인 후 입력할 수 있습니다.</p>}
     </section>}
-    {deliverySheet && memberScope && <StoreDeliveryInfoSheet companyId={memberScope.companyId} storeAccountId={memberScope.storeAccountId} onClose={() => setDeliverySheet(false)}
-      onSaved={() => { setDeliverySheet(false); void load(deliveryDate || undefined).catch(() => undefined); }} />}
     {tab === "home" && <section className="space-y-4 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6">
       {visibleFixedBoardItems.length > 0 && <section aria-label="고정 품목" className="space-y-3 rounded border border-teal-200 bg-teal-50 p-3">
         <div><h2 className="font-semibold">고정 품목</h2><p className="text-sm text-slate-600">이 매장에 지정된 품목입니다. 기본 수량은 담기 전까지 장바구니에 반영되지 않습니다.</p></div>
@@ -1109,12 +1131,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           orderDisabled={submitBlocked || !selected.length} showOrderAction={!desktop && !data?.memberLogin} total={pricesVisible && summary ? summary.knownTotal : null} />
       </>}
     </section>}
-    {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet height="large" mode={sharedConflict ? "docked" : "modal"} onClose={() => setCheckoutStep("order")} title="장바구니">
-      <div className="space-y-4">{mobileCart}</div>
+    {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet height="large" mode={sharedConflict || deliverySheet ? "docked" : "modal"} onClose={() => setCheckoutStep("order")} title="장바구니">
+      <section aria-label="주문 확인" className="space-y-4">{messagePanel}{mobileCart}</section>
     </BottomSheet> : mobileOrder && checkoutStep === "cart" && <section aria-label="장바구니" className="space-y-4 p-4">
       <h2 className="text-lg font-semibold">장바구니</h2>
       {mobileCart}
     </section>}
+    {deliverySheet && memberScope && <StoreDeliveryInfoSheet companyId={memberScope.companyId} storeAccountId={memberScope.storeAccountId} onClose={() => setDeliverySheet(false)}
+      onSaved={() => { setDeliverySheet(false); void load(deliveryDate || undefined).catch(() => undefined); }} />}
     {/* 12/15: 장바구니 창 위에 떠야 하므로 장바구니 뒤에 그린다(장바구니는 그동안 잠금 없는 창). */}
     {sharedConflict && store && <BottomSheet title="장바구니 변경 확인" onClose={() => setSharedConflict(null)}>
       <div className="space-y-3 p-1">
