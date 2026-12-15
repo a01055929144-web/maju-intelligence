@@ -24,13 +24,15 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
   const [showMap, setShowMap] = useState(false);
   // 2026-12-15: 내 위치(GPS)를 지도에 표시하고, 넣고 옴을 누른 곳 좌표를 함께 남긴다. 허용하지 않으면 위치 없이 그대로 동작.
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!enabled) return;
     void fetchWithTimeout("/api/mobile/driver-sales-stops", { cache: "no-store" }, 12000)
       .then(async (response) => response.ok ? response.json() : null)
       .then((payload) => setStops(((payload?.stops || []) as Stop[]).filter((stop) => stop.status === "planned" || stop.status === "arrived")))
-      .catch(() => setMessage("가는 길 영업을 불러오지 못했습니다."));
+      .catch(() => setMessage("가는 길 영업을 불러오지 못했습니다."))
+      .finally(() => setLoaded(true));
   }, [enabled]);
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
   useEffect(() => {
@@ -47,7 +49,12 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
   const pinNumbers = useMemo(() => new Map(stops.map((stop) => [stop.id, stop.order])), [stops]);
   const routePath = useMemo(() => [...(me ? [me] : []), ...stops.flatMap((stop) => (stop.lat !== undefined && stop.lng !== undefined ? [{ lat: stop.lat, lng: stop.lng }] : []))], [stops, me]);
 
-  if (!enabled || (!stops.length && !undo && !message)) return null;
+  if (!enabled || !loaded) return null;
+  // 12/15 대표 "영업 동선 화면은 어디?": 보낸 동선이 없을 때도 자리를 보여 준다(PC 리드 화면 → 영업 동선 만들기 → 보내기).
+  if (!stops.length && !undo && !message) return <p className="mobile-card rounded-lg border px-3 py-3 text-sm" data-testid="driver-sales-empty">
+    <span className="block font-semibold">오늘 받은 영업 동선 없음</span>
+    <span className="mobile-muted mt-1 block text-xs">PC 리드 화면 위쪽 [영업 동선 만들기]에서 동네를 고르고 이 직원에게 보내면 여기에 들를 곳이 순서대로 뜹니다.</span>
+  </p>;
   async function finish(stop: Stop, outcome: "completed" | "closed" | "moved_or_closed" | "refused" | "no_time") {
     setBusy(stop.id); setMessage("");
     const response = await fetchWithTimeout("/api/mobile/driver-sales-stops", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stopId: stop.id, outcome, ...(me ? { latitude: me.lat, longitude: me.lng } : {}), handedToOwner: handed[stop.id] === true }) }, 15000).catch(() => null);
