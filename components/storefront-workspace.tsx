@@ -199,7 +199,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const fixedBoardRequest = useRef(0);
   const [category, setCategory] = useState("전체");
   const categoryRef = useRef(category);
-  const [storeNavShown, setStoreNavShown] = useState(true);
   categoryRef.current = category;
   // 12/15: 전체 상품(카탈로그)은 50개씩 불러오므로 분류 목록은 서버가 준 전체 분류 개수로 만든다.
   const [catalogCategories, setCatalogCategories] = useState<Array<[string, number]> | null>(null);
@@ -306,10 +305,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     });
   }, [token, receivedOnly, dataReady, deliveryDate, catalogMode]);
   // 12/15: 전체 상품에서 분류를 누르면 그 분류로 첫 쪽부터 다시 불러온다(불러온 50개 안에서만 거르지 않게).
-  useEffect(() => {
-    const nav = document.querySelector('nav[aria-label="매장 메뉴"]');
-    setStoreNavShown(Boolean(nav && nav.getBoundingClientRect().height > 0));
-  }, [tab, checkoutStep]);
   const categoryLoaded = useRef(category);
   useEffect(() => {
     if (!catalogMode || !token || !dataReady || categoryLoaded.current === category) return;
@@ -1073,8 +1068,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </>}
       </div>
       {mobileOrder ? <>
-        {/* 12/15 대표: 주문 줄은 화면 맨 아래에 고정(아래 매장 메뉴가 없으면 그 자리까지 내려온다). */}
-        <div className={`fixed inset-x-0 z-20 ${storeNavShown ? "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]" : "bottom-0 bg-white pb-[env(safe-area-inset-bottom)]"}`}>
+        {/* 12/15 대표: 주문 화면에는 아래 매장 메뉴가 없으므로 주문 줄을 화면 맨 아래에 붙인다.
+            (예전에는 첫 화면의 메뉴 유무를 기억해 4.5rem 위에 떠 있었고, 그 아래로 품목이 비쳤다.) */}
+        <div className="fixed inset-x-0 bottom-0 z-20 bg-white pb-[env(safe-area-inset-bottom)]">
           <StoreOrderDock count={selected.length} marketCount={summary?.marketCount} onCart={() => setCheckoutStep("cart")} onOrder={() => setCheckoutStep("confirm")} orderDisabled={!selected.length} total={pricesVisible && summary ? summary.knownTotal : null} />
         </div>
       </> : legacyMobileOrder ? <>
