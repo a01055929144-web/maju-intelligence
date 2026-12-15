@@ -875,7 +875,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         {legacyMobileOrder || checkoutStep === "order" ? "매장 홈으로" : "이전 단계"}</Button>}
       <p className="text-xs text-slate-600">{store.companyName}<span className="md:hidden"> · {store.customerName}</span></p>
       <h1 className="text-lg font-semibold"><span className="hidden md:inline">{store.title}</span><span className="md:hidden">{mobileOrder
-        ? { order: "주문", cart: "장바구니", confirm: "주문 확인", complete: "접수 완료" }[checkoutStep]
+        ? { order: "주문", cart: data?.mobileShellV2 ? "주문" : "장바구니", confirm: "주문 확인", complete: "접수 완료" }[checkoutStep]
         : store.title}</span></h1>
       <h2 className="hidden text-lg font-semibold text-slate-900 md:block">{store.customerName}</h2>
       <p className="hidden text-sm text-slate-600 md:block" data-testid="store-screen-name">{{ home: "홈", order: "주문", history: "주문 내역", data: "데이터", info: "매장 정보" }[tab]}</p>
@@ -976,7 +976,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       requests={data?.lineRequestsEnabled && !editing ? { values: lineMemos, onChange: (key, next) => setLineMemos(current => ({ ...current, [key]: next })) } : undefined}
       // 로그인하면 장바구니 보관 키가 매장 계정 기준으로 바뀌므로, 같은 값을 그 키에도 저장해 담은 것을 이어 간다.
       onBeforeLogin={() => { const login = data?.memberLogin; if (login?.companyId && login.storeAccountId) try { localStorage.setItem(`maju:store-cart:${login.companyId}:${login.storeAccountId}`, JSON.stringify(cart)); } catch { /* 저장소 없음 */ } }} />}
-    {tab === "order" && !showCatalog && !firstOrderV2 && ((!mobileOrder && !(data?.mobileOrderPages && desktop)) || checkoutStep === "order") && <section className="grid gap-5 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    {tab === "order" && !showCatalog && !firstOrderV2 && ((!mobileOrder && !(data?.mobileOrderPages && desktop)) || checkoutStep === "order" || (checkoutStep === "cart" && data?.mobileShellV2)) && <section className="grid gap-5 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-4">
       {receivedEmpty && !catalogQuery ? <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="received-empty-notice" role="status">받은 단가표가 {deliveryDate ? monthDayLabel(deliveryDate) : "이 배송일"}에는 없습니다 — 전체 상품을 보여 드립니다. 받은 단가표 품목만 보려면 [받은 단가표]를 눌러 주세요.</p> : null}
       {catalogMode && receivedFetch && catalog && !catalog.lines.length && !catalogQuery ? <p className="rounded border p-3 text-sm" role="status">받은 단가표에 올라온 품목이 아직 없습니다. 위에서 [전체 상품]을 눌러 고르세요.</p> : null}
