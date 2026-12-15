@@ -39,3 +39,25 @@ export function splitOrderMemo(memo: string) {
   if (index < 0) return { delivery: memo, inquiry: "" };
   return { delivery: memo.slice(0, index).trim(), inquiry: memo.slice(index + INQUIRY.length).trim() };
 }
+
+// 12/15 대표: 같은 이유로 다시 쓸 확률이 높으니 최근 남긴 요청을 뱃지로 다시 고른다(최근 주문 10건 안에서).
+type RecentOrder = { requestMemo: string; lines: ReadonlyArray<{ product_id: string; line_memo?: string | null }> };
+const uniq = (values: string[], limit: number) => Array.from(new Set(values.map((value) => value.trim()).filter(Boolean))).slice(0, limit);
+
+/** 최근 배송 요청사항(신규 상품 문의 부분은 뺀다). 최신 순, 중복 없이. */
+export function recentDeliveryRequests(orders: readonly RecentOrder[], limit = 4) {
+  return uniq(orders.map((order) => splitOrderMemo(order.requestMemo ?? "").delivery), limit);
+}
+
+/** 품목별 최근 요청사항: 같은 품목에 남긴 것 먼저, 모자라면 다른 품목에 남긴 것으로 채운다. */
+export function recentLineRequests(orders: readonly RecentOrder[], limit = 4) {
+  const all: string[] = [];
+  const byProduct = new Map<string, string[]>();
+  for (const order of orders) for (const line of order.lines) {
+    const memo = (line.line_memo ?? "").trim();
+    if (!memo) continue;
+    all.push(memo);
+    byProduct.set(line.product_id, [...(byProduct.get(line.product_id) ?? []), memo]);
+  }
+  return (productId: string) => uniq([...(byProduct.get(productId) ?? []), ...all], limit);
+}

@@ -205,9 +205,11 @@ export async function POST(request: NextRequest) {
             supply_amount: number | null;
             tax_amount: number | null;
             total_amount: number | null;
+            line_memo?: string | null;
           }[]
         >(
-          `store_order_lines?company_id=eq.${encodeURIComponent(store.companyId)}&order_id=in.(${orderIds.join(",")})&select=order_id,product_id,promotion_id,product_name,specification,sales_unit,quantity,unit_price,tax_type,supply_amount,tax_amount,total_amount&limit=1000`,
+          // 12/15: 최근 품목 요청사항을 다시 고를 수 있게 매장 자신의 주문 줄 메모도 함께 읽는다.
+          `store_order_lines?company_id=eq.${encodeURIComponent(store.companyId)}&order_id=in.(${orderIds.join(",")})&select=order_id,product_id,promotion_id,product_name,specification,sales_unit,quantity,unit_price,tax_type,supply_amount,tax_amount,total_amount,line_memo&limit=1000`,
         )
       : [];
     const byOrder = new Map<string, typeof lines>();

@@ -45,7 +45,7 @@ import { StoreOrderGridCard, StoreOrderQuantityInput } from "./storefront/store-
 import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefront-cart-panel";
 import { StorefrontOrderHeader } from "./storefront/storefront-order-header";
 import { LineRequestField } from "./storefront/line-request-field";
-import { composeOrderMemo, splitOrderMemo } from "../domains/order/line-request-presets";
+import { composeOrderMemo, recentDeliveryRequests, recentLineRequests, splitOrderMemo } from "../domains/order/line-request-presets";
 import { StoreFixedBoardOrderList } from "./storefront/store-fixed-board-order-list";
 import { StoreCategoryFilter, storeCategoryMatches } from "./storefront/store-category-filter";
 import { splitCategory } from "@/domains/pricing/product-category";
@@ -81,7 +81,7 @@ type Order = { id: string; deliveryDate: string | null; status: string; knownTot
   requestMemo: string; marketPricePending: boolean; submittedAt: string; revision: number;
   lines: { product_id: string; promotion_id: string | null; product_name: string; quantity: number;
     specification?: string; sales_unit?: string; tax_type?: string;
-    unit_price: number | null; total_amount: number | null }[] };
+    unit_price: number | null; total_amount: number | null; line_memo?: string | null }[] };
 type Preference = { productId: string; isFavorite: boolean;
   isHidden: boolean; willNotOrder: boolean; sortOrder?: number | null; defaultQuantity?: number | null };
 type SharedCartLine = { productId: string; promotionId: string | null; quantity: number;
@@ -470,6 +470,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     return next ? `마감 지남 — 다음 배송일로 · 다음 가능 배송일 ${monthDayLabel(next)}` : "마감 지남 — 다음 배송일로";
   };
   const preferences = new Map(data?.preferences.map((item) => [item.productId, item]) ?? []);
+  // 12/15 대표: 최근 남긴 품목·배송 요청사항을 뱃지로 다시 고른다.
+  const recentDelivery = recentDeliveryRequests(data?.orders ?? []);
+  const recentLineFor = recentLineRequests(data?.orders ?? []);
+  const recentDeliveryChips = recentDelivery.length ? <div aria-label="최근 배송 요청사항" className="flex flex-wrap items-center gap-2" role="group">
+    <span className="text-xs font-semibold text-slate-600">최근</span>
+    {recentDelivery.map((text) => <Chip disabled={busy} key={text} selected={memo.trim() === text}
+      onClick={() => { setMemo(memo.trim() === text ? "" : text.slice(0, 400)); retryKey.current = null; }}>{text.length > 24 ? `${text.slice(0, 24)}…` : text}</Chip>)}
+  </div> : null;
   const fixedBoardProducts = Array.from(new Map((store?.lines ?? []).map(line => [line.productId, line])).values());
   const serverFixedBoardIds = data?.fixedOrderBoardEnabled ? data.preferences
     .filter((item) => item.sortOrder !== null && item.sortOrder !== undefined)
@@ -797,7 +805,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <StorefrontCartLines lines={selected} quantities={cart} pricesVisible={pricesVisible} busy={busy} stepperEnabled={quantityStepperEnabled} cutoffPassed={productCutoffPassed} onStep={changeQuantity} onRemove={line => setQuantity(line, 0)}
         extra={line => <>{line.endsOn && deliveryDate && line.endsOn < deliveryDate && <span className="block text-xs text-amber-800">행사는 {monthDayLabel(line.endsOn)}까지라 이 배송일에는 행사가가 적용되지 않을 수 있습니다.</span>}
           {line.productCutoff && <span className="block text-xs text-amber-800">{productCutoffLabel(line)}</span>}{promotionInfo(line)}
-          {data?.lineRequestsEnabled && !editing ? <LineRequestField disabled={busy} name={line.name} onChange={(next) => setLineMemos((current) => ({ ...current, [line.key]: next }))} value={lineMemos[line.key] ?? ""} /> : null}</>} />
+          {data?.lineRequestsEnabled && !editing ? <LineRequestField disabled={busy} name={line.name} onChange={(next) => setLineMemos((current) => ({ ...current, [line.key]: next }))} recent={recentLineFor(line.productId)} value={lineMemos[line.key] ?? ""} /> : null}</>} />
+      {recentDeliveryChips}
       <label className="block text-sm">배송 요청사항<textarea disabled={busy} className="mt-1 w-full rounded border p-2 text-base md:text-sm" maxLength={500}
         value={memo} onChange={(event) => { setMemo(event.target.value); retryKey.current = null; }} /></label>
       {pricesVisible && summary && <div className="rounded bg-slate-50 p-3 text-sm" data-testid="cart-summary">
@@ -836,9 +845,10 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <span aria-label={`${line.name} 수량`} className="min-w-8 text-center">{cart[line.key]}</span>
         <QuantityStepButton aria-label={`${line.name} 수량 늘리기`} className="rounded" onStep={() => changeQuantity(line, 1)} repeatEnabled={quantityStepperEnabled} variant="outline">＋</QuantityStepButton>
         <Button className="min-h-11 text-sm" size="inline" variant="link" onClick={() => setQuantity(line, 0)} type="button">삭제</Button></div>
-      {data?.lineRequestsEnabled && !editing ? <LineRequestField disabled={busy} name={line.name} onChange={(next) => setLineMemos((current) => ({ ...current, [line.key]: next }))} value={lineMemos[line.key] ?? ""} /> : null}
+      {data?.lineRequestsEnabled && !editing ? <LineRequestField disabled={busy} name={line.name} onChange={(next) => setLineMemos((current) => ({ ...current, [line.key]: next }))} recent={recentLineFor(line.productId)} value={lineMemos[line.key] ?? ""} /> : null}
     </li>)}</ul> : <EmptyState message="담은 품목이 없습니다." />}
     {selected.length > 0 && <section aria-label="주문 요청" className="space-y-3 rounded border bg-white p-3">
+      {recentDeliveryChips}
       <label className="block text-sm font-semibold">배송 요청사항
         <textarea className="maju-input mt-1 min-h-20 w-full py-2 font-normal" disabled={busy} maxLength={400} placeholder="예: 뒷문에 두세요, 7시 전 도착 부탁드려요"
           value={memo} onChange={(event) => { setMemo(event.target.value); retryKey.current = null; }} /></label>

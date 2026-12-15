@@ -4,14 +4,18 @@ import { Chip } from "../ui/chip";
 import { composeLineRequest, lineRequestOtherLimit, LINE_REQUEST_PRESETS, parseLineRequest } from "../../domains/order/line-request-presets";
 
 /** 담은 품목마다 품목 요청사항 — 자주 쓰는 말은 뱃지로 고르고 나머지는 "기타"에 적는다(합쳐 50자). 저장은 주문을 낸 직후 서버가 한다(CC29-05). */
-export function LineRequestField({ name, value, disabled, onChange }: { name: string; value: string; disabled?: boolean; onChange: (next: string) => void }) {
+export function LineRequestField({ name, value, disabled, onChange, recent = [] }: { name: string; value: string; disabled?: boolean; onChange: (next: string) => void; recent?: readonly string[] }) {
   const { tags, other } = parseLineRequest(value);
   const limit = lineRequestOtherLimit(tags);
   const toggle = (tag: string) => onChange(composeLineRequest(tags.includes(tag) ? tags.filter((item) => item !== tag) : [...tags, tag], other));
   return (
     <details className="mt-1" open={value ? true : undefined}>
       <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-teal-700">{value ? `요청: ${value}` : "＋ 품목 요청사항"}</summary>
-      <div aria-label={`${name} 품목 요청사항`} className="mt-1 flex flex-wrap gap-2" role="group">
+      {recent.length ? <div aria-label={`${name} 최근 요청`} className="mt-1 flex flex-wrap items-center gap-2" role="group">
+        <span className="text-xs font-semibold text-slate-600">최근</span>
+        {recent.map((memo) => <Chip disabled={disabled} key={memo} onClick={() => onChange(memo === value ? "" : memo.slice(0, 50))} selected={memo === value}>{memo}</Chip>)}
+      </div> : null}
+      <div aria-label={`${name} 품목 요청사항`} className="mt-2 flex flex-wrap gap-2" role="group">
         {LINE_REQUEST_PRESETS.map((tag) => <Chip disabled={disabled} key={tag} onClick={() => toggle(tag)} selected={tags.includes(tag)}>{tag}</Chip>)}
       </div>
       <input

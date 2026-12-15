@@ -30,3 +30,26 @@ describe("12/15 장바구니 요청사항", () => {
     expect(html).toContain('aria-label="계란 기타 요청"');
   });
 });
+
+describe("12/15 최근 요청 다시 고르기", () => {
+  const orders = [
+    { requestMemo: "뒷문에 두세요\n[신규 상품 문의] 생크림", lines: [{ product_id: "a", line_memo: "작은 것" }, { product_id: "b", line_memo: "낱개 포장" }] },
+    { requestMemo: "뒷문에 두세요", lines: [{ product_id: "a", line_memo: "꼭 국산" }, { product_id: "c", line_memo: null }] },
+    { requestMemo: "7시 전 도착", lines: [] },
+  ];
+  test("배송 요청사항은 최신 순·중복 없이, 신규 상품 문의는 빼고", async () => {
+    const { recentDeliveryRequests } = await import("../domains/order/line-request-presets");
+    expect(recentDeliveryRequests(orders)).toEqual(["뒷문에 두세요", "7시 전 도착"]);
+  });
+  test("품목 요청사항은 같은 품목 먼저, 모자라면 다른 품목 것으로", async () => {
+    const { recentLineRequests } = await import("../domains/order/line-request-presets");
+    const recent = recentLineRequests(orders);
+    expect(recent("a")).toEqual(["작은 것", "꼭 국산", "낱개 포장"]);
+    expect(recent("z")).toEqual(["작은 것", "낱개 포장", "꼭 국산"]);
+  });
+  test("최근 요청 뱃지가 그려진다", () => {
+    const html = renderToStaticMarkup(createElement(LineRequestField, { name: "계란", value: "", onChange: () => undefined, recent: ["작은 것으로"] }));
+    expect(html).toContain('aria-label="계란 최근 요청"');
+    expect(html).toContain(">작은 것으로<");
+  });
+});
