@@ -4,6 +4,7 @@ import { MAX_PLAN_VISITS, nearestTo, orderVisits, pickNearestChain, totalMeters 
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
+import { SALES_REVISIT_DAYS, salesEligibleLeadFilter } from "@/lib/route/sales-lead-filter";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +16,9 @@ export const dynamic = "force-dynamic";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const q = encodeURIComponent;
 const quoted = (value: string) => encodeURIComponent(JSON.stringify(value));
-const REVISIT_DAYS = 14;
+const REVISIT_DAYS = SALES_REVISIT_DAYS;
 const kstDay = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(Date.now() + offset * 86_400_000));
-const eligible = (companyId: string) => `company_id=eq.${q(companyId)}&merged_into_lead_id=is.null&is_active=not.is.false&matched_customer_id=is.null` +
-  `&and=(or(target_type.is.null,target_type.eq.restaurant),or(status.is.null,status.not.in.(${["제외", "거절", "기존 거래처", "임시 영업"].map(quoted).join(",")})))`;
+const eligible = salesEligibleLeadFilter;
 
 type LeadRow = { id: string; business_name: string; address: string | null; administrative_area: string | null; administrative_subarea: string | null; latitude: number | null; longitude: number | null; industry_primary?: string | null };
 

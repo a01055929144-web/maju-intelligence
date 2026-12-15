@@ -25,12 +25,19 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
   // 2026-12-15: 내 위치(GPS)를 지도에 표시하고, 넣고 옴을 누른 곳 좌표를 함께 남긴다. 허용하지 않으면 위치 없이 그대로 동작.
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [auto, setAuto] = useState(false);
 
   useEffect(() => {
     if (!enabled) return;
-    void fetchWithTimeout("/api/mobile/driver-sales-stops", { cache: "no-store" }, 12000)
-      .then(async (response) => response.ok ? response.json() : null)
-      .then((payload) => setStops(((payload?.stops || []) as Stop[]).filter((stop) => stop.status === "planned" || stop.status === "arrived")))
+    // 12/15 대표: 보낸 동선이 없으면 지금 위치 근처를 자동 추천받는다(위치 허용 안 하면 추천 없이 보낸 동선만).
+    const position = new Promise<{ lat: number; lng: number } | null>((resolve) => {
+      if (typeof navigator === "undefined" || !navigator.geolocation) { resolve(null); return; }
+      navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }), () => resolve(null), { enableHighAccuracy: true, maximumAge: 120_000, timeout: 6_000 });
+    });
+    void position
+      .then((here) => { if (here) setMe(here); return fetchWithTimeout(`/api/mobile/driver-sales-stops${here ? `?auto=1&lat=${here.lat.toFixed(6)}&lng=${here.lng.toFixed(6)}` : ""}`, { cache: "no-store" }, 15000); })
+      .then(async (response) => response?.ok ? response.json() : null)
+      .then((payload) => { setAuto(payload?.auto === true); setStops(((payload?.stops || []) as Stop[]).filter((stop) => stop.status === "planned" || stop.status === "arrived")); })
       .catch(() => setMessage("가는 길 영업을 불러오지 못했습니다."))
       .finally(() => setLoaded(true));
   }, [enabled]);
@@ -52,8 +59,8 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
   if (!enabled || !loaded) return null;
   // 12/15 대표 "영업 동선 화면은 어디?": 보낸 동선이 없을 때도 자리를 보여 준다(PC 리드 화면 → 영업 동선 만들기 → 보내기).
   if (!stops.length && !undo && !message) return <p className="mobile-card rounded-lg border px-3 py-3 text-sm" data-testid="driver-sales-empty">
-    <span className="block font-semibold">오늘 받은 영업 동선 없음</span>
-    <span className="mobile-muted mt-1 block text-xs">PC 리드 화면 위쪽 [영업 동선 만들기]에서 동네를 고르고 이 직원에게 보내면 여기에 들를 곳이 순서대로 뜹니다.</span>
+    <span className="block font-semibold">오늘 영업 동선 없음</span>
+    <span className="mobile-muted mt-1 block text-xs">{me ? "지금 위치 근처 2km 안에 추천할 매장이 없습니다(최근 14일 안에 넣은 곳 제외)." : "위치를 허용하면 지금 근처 매장을 자동으로 추천합니다."} PC 리드 화면 [영업 동선 만들기]에서 보내도 여기에 뜹니다.</span>
   </p>;
   async function finish(stop: Stop, outcome: "completed" | "closed" | "moved_or_closed" | "refused" | "no_time") {
     setBusy(stop.id); setMessage("");
@@ -88,7 +95,7 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
   return <section aria-label="가는 길 영업" className="space-y-3">
     {next ? <>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-black text-teal-700">가는 길 영업 · 남은 {stops.length}곳</p>
+        <p className="text-xs font-black text-teal-700">{auto ? "자동 추천 · " : ""}가는 길 영업 · 남은 {stops.length}곳</p>
         <Button aria-pressed={showMap} onClick={() => setShowMap((value) => !value)} size="touch" type="button" variant="outline">{showMap ? "지도 닫기" : "지도 보기"}</Button>
       </div>
       {showMap ? <div className="h-[300px] overflow-hidden rounded-lg border border-slate-200">
