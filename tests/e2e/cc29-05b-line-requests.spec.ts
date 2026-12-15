@@ -30,8 +30,8 @@ test("요청 추가 → 주문과 함께 전송 → 서버 저장 실패 시 [�
   await page.goto("/store?view=order#synthetic-lr");
   await page.getByRole("button", { name: "격자형", exact: true }).click();
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
-  await page.getByText("요청 추가", { exact: true }).click();
-  await page.getByLabel("합성 양파 품목 요청사항").fill("작은 것으로 부탁");
+  await page.getByText("＋ 품목 요청사항", { exact: true }).click();
+  await page.getByLabel("합성 양파 기타 요청").fill("작은 것으로 부탁");
   await page.getByRole("button", { name: "후결제로 주문 신청", exact: true }).click();
   await expect(page.getByRole("button", { name: "요청사항만 다시 저장" })).toBeVisible();
   expect((put as unknown as { lineRequests?: unknown })?.lineRequests).toEqual([{ productId: "60000000-0000-4000-8000-000000000001", promotionId: null, memo: "작은 것으로 부탁" }]);
@@ -51,7 +51,7 @@ test("플래그가 꺼진 화면에는 요청 추가가 없고 제출에도 line
   await page.goto("/store?view=order#synthetic-lr-off");
   await page.getByRole("button", { name: "격자형", exact: true }).click();
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
-  await expect(page.getByText("요청 추가", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("＋ 품목 요청사항", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "후결제로 주문 신청", exact: true }).click();
   await expect.poll(() => put !== null).toBe(true);
   expect(put).not.toHaveProperty("lineRequests");

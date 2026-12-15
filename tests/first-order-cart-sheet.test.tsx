@@ -8,11 +8,11 @@ it("로그인 전: 카카오로 시작하고 보내기, 로그인 후: 주문 �
   const before = renderToStaticMarkup(<CartSheet {...base} login={{ enabled: true, companyId: "c", storeAccountId: "s" }} />);
   expect(before).toContain("카카오로 시작하고 주문 보내기");
   expect(before).toContain("시험 품목 ×2");
-  expect(before).not.toContain("요청 추가");
+  expect(before).not.toContain("품목 요청사항");
   const after = renderToStaticMarkup(<CartSheet {...base} login={null} requests={{ values: {}, onChange: () => undefined }} />);
   expect(after).toContain("주문 보내기");
   expect(after).not.toContain("카카오로");
-  expect(after).toContain("요청 추가");
+  expect(after).toContain("＋ 품목 요청사항");
 });
 
 it("카카오 로그인을 쓸 수 없으면 안내만 보인다", () => {

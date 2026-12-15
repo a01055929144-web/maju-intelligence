@@ -1,6 +1,8 @@
 // CC-36a: 매장 화면 "전체 상품" 줄의 가격 표시 규칙. 가격 계산은 서버 함수(margin_template_price_v1) 결과만 쓰고 여기서는 보여 줄 값만 고른다.
 export type CatalogLine = {
   productId: string;
+  /** 12/15: 유통사가 품절로 표시한 상품(담기 막음). */
+  soldOut?: boolean;
   name: string;
   category: string;
   brand: string;

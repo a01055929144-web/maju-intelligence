@@ -51,8 +51,8 @@ test("FO-2 비로그인은 카카오로 시작하고 담은 것을 로그인 후
   const sheet = page.getByRole("region", { name: "담은 품목 확인" });
   await expect(sheet.getByText("합성 양파 ×2")).toBeVisible();
   await expect(sheet.getByText("합성 대파 ×3")).toBeVisible();
-  await sheet.getByText("요청 추가").first().click();
-  await sheet.getByLabel("합성 양파 품목 요청사항").fill("큰 것으로");
+  await sheet.getByText("＋ 품목 요청사항").first().click();
+  await sheet.getByLabel("합성 양파 기타 요청").fill("큰 것으로");
   await expect(sheet.getByText("5,000원", { exact: true })).toBeVisible();
   await expect(sheet.getByText("2,000원", { exact: true })).toBeVisible();
   await expect(page.getByText("주문하려면 매장 로그인")).toHaveCount(0);

@@ -1,3 +1,4 @@
+import { listSoldOutProductIdsForAdmin, setProductsSoldOut } from "@/lib/pricing/product-sold-out";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { canManagePriceSheets } from "@/domains/pricing/access";
@@ -49,11 +50,14 @@ export async function GET(request: NextRequest) {
     const items = await listProductCatalogForAdmin(scope.companyId!, query);
     const cutoffs = canEditCutoff(scope) ? await listProductOrderCutoffsForAdmin(scope.companyId!, 1000, query) : null;
     const byId = new Map(cutoffs?.map((row) => [row.id, row]));
-    return NextResponse.json({ cutoffAvailable: cutoffs !== null, items: cutoffs === null ? items : items.map((item) => ({
+    const soldOut = await listSoldOutProductIdsForAdmin(scope.companyId!);
+    const withCutoffs = cutoffs === null ? items : items.map((item) => ({
       ...item,
       orderCutoffDaysBefore: byId.get(item.id)?.order_cutoff_days_before ?? null,
       orderCutoffTime: byId.get(item.id)?.order_cutoff_time?.slice(0, 5) ?? null,
-    })) });
+    }));
+    return NextResponse.json({ cutoffAvailable: cutoffs !== null, soldOutAvailable: soldOut !== null,
+      items: soldOut === null ? withCutoffs : withCutoffs.map((item) => ({ ...item, soldOut: soldOut.has(item.id) })) });
   } catch (e) {
     return NextResponse.json(
       {
@@ -66,7 +70,7 @@ export async function GET(request: NextRequest) {
 }
 async function payload(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as
-    | ({ action?: string; companyId?: string; id?: string; ids?: string[]; apply?: boolean; updates?: Array<{ id: string; category: string; expectedCategory: string }> } & Partial<SaveProductCatalogInput>)
+    | ({ action?: string; companyId?: string; id?: string; ids?: string[]; apply?: boolean; soldOut?: boolean; updates?: Array<{ id: string; category: string; expectedCategory: string }> } & Partial<SaveProductCatalogInput>)
     | null;
   return { body, scope: await getRequestAuthScope(request, body?.companyId) };
 }
@@ -118,6 +122,16 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ savedIds });
     } catch (e) {
       return NextResponse.json({ message: e instanceof Error ? e.message : "주문 마감을 저장하지 못했습니다." }, { status: 400 });
+    }
+  }
+  if (body?.action === "set-sold-out") {
+    // 12/15: 품절 켜기·끄기. 대표·관리자·직원 모두(현장에서 바로 바꿔야 함). 기능이 꺼졌거나 칸이 없으면 503.
+    try {
+      if ((await listSoldOutProductIdsForAdmin(scope.companyId!)) === null) return NextResponse.json({ message: "품절 설정을 아직 사용할 수 없습니다." }, { status: 503 });
+      if (!Array.isArray(body.ids) || typeof body.soldOut !== "boolean") return NextResponse.json({ message: "상품과 품절 여부를 확인해 주세요." }, { status: 400 });
+      return NextResponse.json({ savedIds: await setProductsSoldOut(scope.companyId!, body.ids, body.soldOut) });
+    } catch (e) {
+      return NextResponse.json({ message: e instanceof Error && /상품을 1~50개/.test(e.message) ? e.message : "품절 설정을 저장하지 못했습니다." }, { status: 400 });
     }
   }
   if (body?.action === "delete-products" || body?.action === "restore-products") {

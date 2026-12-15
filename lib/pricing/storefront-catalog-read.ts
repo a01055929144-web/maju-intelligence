@@ -1,3 +1,4 @@
+import { readSoldOutProductIds } from "./product-sold-out";
 import { koreaDay } from "@/domains/pricing/document";
 import { priceOrNull, todayBaseOnly, type CatalogLine } from "@/domains/pricing/storefront-catalog";
 import { supabaseRequest } from "@/lib/store";
@@ -58,6 +59,7 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
   const recentIds = shown.filter((p, index) => p.order_pricing_mode === "market" || (priceSearch && prices[index].price === null)).map(p => p.id);
   const recent = recentIds.length ? await supabaseRequest<Recent[]>("rpc/store_recent_dispatch_prices", { method: "POST", body: JSON.stringify({ p_company: company, p_customer: customer, p_products: recentIds }) }) : [];
   const recentBy = new Map(recent.map((r) => [r.product_id, r]));
+  const soldOut = await readSoldOutProductIds(company, shown.map((p) => p.id)).catch(() => new Set<string>());
   const lines: CatalogLine[] = shown.map((p, index) => {
     const isMarket = p.order_pricing_mode === "market";
     const price = prices[index].price;
@@ -65,6 +67,7 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
     return {
       productId: p.id, name: (p.sales_product_name || p.canonical_name || p.purchase_product_name || "").trim(), category: p.category?.trim() || "미분류", brand: p.brand_name ?? "", spec: p.sales_spec ?? "", unit: p.sales_unit ?? "", isMarket, taxType: p.tax_type === "exempt" ? "exempt" as const : "taxable" as const,
       price: isMarket ? null : price,
+      ...(soldOut.has(p.id) ? { soldOut: true } : {}),
       ...(receivedBy.get(p.id)?.badge ? { badge: receivedBy.get(p.id)!.badge, ...(receivedBy.get(p.id)!.ends_on ? { endsOn: receivedBy.get(p.id)!.ends_on! } : {}) } : {}),
       ...(!isMarket && prices[index].includesTax && p.tax_type === "taxable" ? { priceIncludesTax: true } : {}),
       todayBasePrice: isMarket ? todayBaseOnly(p.purchase_price_date, today, price) : null,
