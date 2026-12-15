@@ -12,6 +12,8 @@ const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").t
 });
 
 type Stop = { id: string; leadId: string; order: number; status: string; name: string; address: string; lat?: number; lng?: number };
+type Nearby = { leadId: string; name: string; address: string; distanceM: number; starred: boolean; lat: number; lng: number };
+const movedMeters = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.hypot((a.lat - b.lat) * 111_000, (a.lng - b.lng) * 88_000);
 const reasons = [["closed", "문이 닫혀 있음"], ["moved_or_closed", "폐업·이전함"], ["refused", "받지 않음"], ["no_time", "시간이 없어 못 들름"]] as const;
 
 export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabled: boolean; undoEnabled?: boolean }) {
@@ -25,29 +27,34 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
   // 2026-12-15: 내 위치(GPS)를 지도에 표시하고, 넣고 옴을 누른 곳 좌표를 함께 남긴다. 허용하지 않으면 위치 없이 그대로 동작.
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [auto, setAuto] = useState(false);
+  const [nearby, setNearby] = useState<Nearby[]>([]);
+  const [doneToday, setDoneToday] = useState(0);
+  const [locationDenied, setLocationDenied] = useState(false);
+  const lastFetch = useRef<{ lat: number; lng: number } | null>(null);
 
+  // 12/15 대표: 정량을 미리 보내지 않고, 지금 위치 근처를 가까운 순으로 보여 주며 넣은 곳만 바로 기록한다.
+  async function load(here: { lat: number; lng: number } | null) {
+    if (here) lastFetch.current = here;
+    const response = await fetchWithTimeout(`/api/mobile/driver-sales-stops${here ? `?nearby=1&lat=${here.lat.toFixed(6)}&lng=${here.lng.toFixed(6)}` : ""}`, { cache: "no-store" }, 15000);
+    const payload = response?.ok ? await response.json().catch(() => null) as { stops?: Stop[]; nearby?: Nearby[]; doneToday?: number } | null : null;
+    if (!payload) { setMessage("가는 길 영업을 불러오지 못했습니다."); return; }
+    setStops((payload.stops || []).filter((stop) => stop.status === "planned" || stop.status === "arrived"));
+    setNearby(payload.nearby || []);
+    setDoneToday(payload.doneToday ?? 0);
+  }
   useEffect(() => {
     if (!enabled) return;
-    // 12/15 대표: 보낸 동선이 없으면 지금 위치 근처를 자동 추천받는다(위치 허용 안 하면 추천 없이 보낸 동선만).
-    const position = new Promise<{ lat: number; lng: number } | null>((resolve) => {
-      if (typeof navigator === "undefined" || !navigator.geolocation) { resolve(null); return; }
-      navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }), () => resolve(null), { enableHighAccuracy: true, maximumAge: 120_000, timeout: 6_000 });
-    });
-    void position
-      .then((here) => { if (here) setMe(here); return fetchWithTimeout(`/api/mobile/driver-sales-stops${here ? `?auto=1&lat=${here.lat.toFixed(6)}&lng=${here.lng.toFixed(6)}` : ""}`, { cache: "no-store" }, 15000); })
-      .then(async (response) => response?.ok ? response.json() : null)
-      .then((payload) => { setAuto(payload?.auto === true); setStops(((payload?.stops || []) as Stop[]).filter((stop) => stop.status === "planned" || stop.status === "arrived")); })
-      .catch(() => setMessage("가는 길 영업을 불러오지 못했습니다."))
-      .finally(() => setLoaded(true));
+    if (typeof navigator === "undefined" || !navigator.geolocation) { setLocationDenied(true); void load(null).finally(() => setLoaded(true)); return; }
+    let first = true;
+    const id = navigator.geolocation.watchPosition((position) => {
+      const here = { lat: position.coords.latitude, lng: position.coords.longitude };
+      setMe(here); setLocationDenied(false);
+      // 처음 한 번, 그 뒤에는 100m 넘게 움직였을 때만 근처 목록을 다시 받는다.
+      if (first || !lastFetch.current || movedMeters(here, lastFetch.current) > 100) { first = false; void load(here).finally(() => setLoaded(true)); }
+    }, () => { setLocationDenied(true); if (first) { first = false; void load(null).finally(() => setLoaded(true)); } }, { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 });
+    return () => navigator.geolocation.clearWatch(id);
   }, [enabled]);
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
-  useEffect(() => {
-    if (!enabled || !stops.length || typeof navigator === "undefined" || !navigator.geolocation) return;
-    const id = navigator.geolocation.watchPosition((position) => setMe({ lat: position.coords.latitude, lng: position.coords.longitude }), () => undefined,
-      { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 });
-    return () => navigator.geolocation.clearWatch(id);
-  }, [enabled, stops.length]);
   const mapMarkers = useMemo<KakaoMapMarker[]>(() => [
     ...stops.filter((stop) => stop.lat !== undefined && stop.lng !== undefined).map((stop) => ({
       id: stop.id, label: String(stop.order), name: `${stop.order}. ${stop.name}`, address: stop.address, lat: stop.lat, lng: stop.lng, tone: "lead" as const, x: 50, y: 50 })),
@@ -58,10 +65,19 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
 
   if (!enabled || !loaded) return null;
   // 12/15 대표 "영업 동선 화면은 어디?": 보낸 동선이 없을 때도 자리를 보여 준다(PC 리드 화면 → 영업 동선 만들기 → 보내기).
-  if (!stops.length && !undo && !message) return <p className="mobile-card rounded-lg border px-3 py-3 text-sm" data-testid="driver-sales-empty">
-    <span className="block font-semibold">오늘 영업 동선 없음</span>
-    <span className="mobile-muted mt-1 block text-xs">{me ? "지금 위치 근처 2km 안에 추천할 매장이 없습니다(최근 14일 안에 넣은 곳 제외)." : "위치를 허용하면 지금 근처 매장을 자동으로 추천합니다."} PC 리드 화면 [영업 동선 만들기]에서 보내도 여기에 뜹니다.</span>
-  </p>;
+  const nearbySection = <section aria-label="지금 근처 영업" className="mobile-card space-y-2 rounded-lg border p-3">
+    <div className="flex items-center justify-between gap-2">
+      <p className="text-sm font-black">지금 근처 · 전단 넣을 곳</p>
+      <span className="text-xs font-bold text-teal-700">오늘 넣음 {doneToday}곳</span>
+    </div>
+    {locationDenied && !me ? <p className="mobile-muted text-xs">위치를 허용하면 지금 근처 매장이 가까운 순으로 뜹니다.</p> : null}
+    {me && !nearby.length ? <p className="mobile-muted text-xs">1km 안에 넣을 매장이 없습니다(최근 14일 안에 넣은 곳 제외). 움직이면 다시 찾습니다.</p> : null}
+    {nearby.length ? <ul className="space-y-2">{nearby.map((item) => <li className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2" key={item.leadId}>
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-900">{item.starred ? "★ " : ""}{item.name}</span>
+        <span className="block truncate text-xs text-slate-500">{item.distanceM}m · {item.address}</span></span>
+      <Button disabled={Boolean(busy)} onClick={() => void putNearby(item)} size="touch" type="button">{busy === item.leadId ? "저장 중…" : "넣고 옴"}</Button>
+    </li>)}</ul> : null}
+  </section>;
   async function finish(stop: Stop, outcome: "completed" | "closed" | "moved_or_closed" | "refused" | "no_time") {
     setBusy(stop.id); setMessage("");
     const response = await fetchWithTimeout("/api/mobile/driver-sales-stops", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stopId: stop.id, outcome, ...(me ? { latitude: me.lat, longitude: me.lng } : {}), handedToOwner: handed[stop.id] === true }) }, 15000).catch(() => null);
@@ -75,6 +91,17 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
       setUndo({ completedAt: payload.completedAt, stop });
       undoTimer.current = setTimeout(() => setUndo(null), 5_001);
     }
+  }
+
+  async function putNearby(item: Nearby) {
+    setBusy(item.leadId); setMessage("");
+    const response = await fetchWithTimeout("/api/mobile/driver-sales-stops", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ leadId: item.leadId, outcome: "completed", ...(me ? { latitude: me.lat, longitude: me.lng } : {}) }) }, 12000);
+    setBusy("");
+    if (!response?.ok) { setMessage("저장하지 못했습니다. 연결을 확인하고 다시 눌러 주세요."); return; }
+    setNearby((current) => current.filter((row) => row.leadId !== item.leadId));
+    setDoneToday((count) => count + 1);
+    setMessage(`“${item.name}” 넣고 옴으로 기록했습니다.`);
   }
 
   async function undoLast() {
@@ -93,9 +120,10 @@ export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabl
   const notDone = (stop: Stop) => <details className="mt-1"><summary className="min-h-11 cursor-pointer content-center text-xs font-bold text-slate-600">못 넣음</summary><div className="grid grid-cols-2 gap-2">{reasons.map(([value, label]) => <Button className="text-xs" size="touch" variant="outline" disabled={Boolean(busy)} key={value} onClick={() => void finish(stop, value)} type="button">{label}</Button>)}</div></details>;
 
   return <section aria-label="가는 길 영업" className="space-y-3">
+    {nearbySection}
     {next ? <>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-black text-teal-700">{auto ? "자동 추천 · " : ""}가는 길 영업 · 남은 {stops.length}곳</p>
+        <p className="text-xs font-black text-teal-700">보낸 동선 · 남은 {stops.length}곳</p>
         <Button aria-pressed={showMap} onClick={() => setShowMap((value) => !value)} size="touch" type="button" variant="outline">{showMap ? "지도 닫기" : "지도 보기"}</Button>
       </div>
       {showMap ? <div className="h-[300px] overflow-hidden rounded-lg border border-slate-200">
