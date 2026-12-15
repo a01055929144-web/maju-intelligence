@@ -19,8 +19,9 @@ export async function completeOrderDelivery(input: OrderDeliveryCompletionComman
   const encodedIds = orderIds.join(",");
 
   const [confirmations, customers, orders, notes, attachments, completionOrders] = await Promise.all([
-    request<Array<{ customer_ids: unknown; driver_name: string }>>(
-      `route_plan_confirmations?select=driver_name,customer_ids&company_id=eq.${encodedCompany}&route_date=eq.${encodeURIComponent(input.deliveryDate)}`
+    // 12/15: 새벽배송은 전날 밤에 다음 날 주문을 싣고 나가므로 오늘·다음 날 확정 코스를 함께 읽는다.
+    request<Array<{ customer_ids: unknown; driver_name: string; route_date?: string }>>(
+      `route_plan_confirmations?select=route_date,driver_name,customer_ids&company_id=eq.${encodedCompany}&route_date=in.(${encodeURIComponent(input.deliveryDate)},${encodeURIComponent(nextDay(input.deliveryDate))})`
     ),
     request<Array<{ assigned_staff_member_id: string | null; delivery_manager: string | null; delivery_vehicle: string | null; id: string }>>(
       `normalized_customers?select=id,assigned_staff_member_id,delivery_manager,delivery_vehicle&company_id=eq.${encodedCompany}&id=eq.${encodedCustomer}&limit=1`
@@ -44,7 +45,13 @@ export async function completeOrderDelivery(input: OrderDeliveryCompletionComman
   if (!customer.delivery_vehicle?.trim() || !actor.vehicleKeys.includes(customer.delivery_vehicle.trim())) {
     throw new DeliveryCompletionError("배송 차량 배정을 확인해 주세요.");
   }
-  if (!confirmations.some((row) => actor.driverKeys.includes(row.driver_name.trim()) && Array.isArray(row.customer_ids) && row.customer_ids.includes(input.customerId))) {
+  // 12/15 대표 신고(홍곱창 신촌점): 코스를 확정하지 않은 날에도 기사 화면에는 배정 거래처가 정류장으로 보이는데
+  // 완료만 "확정된 오늘 코스가 아님"으로 막혔다. 완료할 주문의 배송일(오늘 또는 다음 날 새벽배송)을 기준으로,
+  // 그날 이 기사의 확정 코스가 있으면 그 코스에 든 거래처만, 없으면 위에서 확인한 담당·차량 배정으로 허용한다.
+  const orderDates = Array.from(new Set(orders.map((order) => order.delivery_date)));
+  const deliveryDate = orderDates.length === 1 && orderDates[0] === nextDay(input.deliveryDate) ? orderDates[0] : input.deliveryDate;
+  const driverRoutes = confirmations.filter((row) => (row.route_date ?? input.deliveryDate) === deliveryDate && actor.driverKeys.includes(row.driver_name.trim()));
+  if (driverRoutes.length && !driverRoutes.some((row) => Array.isArray(row.customer_ids) && row.customer_ids.includes(input.customerId))) {
     throw new DeliveryCompletionError("확정된 오늘 코스의 정류장이 아닙니다.");
   }
   if (!input.proof.noteId || notes[0]?.note_type !== "delivery") throw new DeliveryCompletionError("배송 완료 메모를 확인해 주세요.");
@@ -61,7 +68,7 @@ export async function completeOrderDelivery(input: OrderDeliveryCompletionComman
     const completion = completionByOrder.get(order.id);
     const isCompletionRetry = order.status === "delivered" && order.revision === expectedRevision + 1
       && completion?.pre_revision === expectedRevision && completion.completed_revision === order.revision;
-    if (order.customer_id !== input.customerId || order.delivery_date !== input.deliveryDate || (!isPendingCompletion && !isCompletionRetry)) {
+    if (order.customer_id !== input.customerId || order.delivery_date !== deliveryDate || (!isPendingCompletion && !isCompletionRetry)) {
       throw new DeliveryCompletionError("현재 정류장에서 완료할 수 없는 주문입니다.");
     }
     if (!order.delivery_customer_name_snapshot || !order.delivery_address_snapshot) throw new DeliveryCompletionError("배송지 snapshot을 확인해 주세요.");
@@ -78,7 +85,7 @@ export async function completeOrderDelivery(input: OrderDeliveryCompletionComman
         p_completed_at: input.completedAt,
         p_completion_event_id: input.completionEventId,
         p_customer_id: input.customerId,
-        p_delivery_date: input.deliveryDate,
+        p_delivery_date: deliveryDate,
         p_expected_revisions: expectedRevisions,
         p_note_id: input.proof.noteId,
         p_attachment_ids: attachmentIds,
@@ -91,7 +98,13 @@ export async function completeOrderDelivery(input: OrderDeliveryCompletionComman
     }
     throw error;
   }
-  return validateResult(result, input, actor);
+  return validateResult(result, { ...input, deliveryDate }, actor);
+}
+
+function nextDay(date: string) {
+  const next = new Date(`${date}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
 }
 
 function validateResult(value: unknown, input: OrderDeliveryCompletionCommand, actor: Actor) {
