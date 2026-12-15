@@ -200,6 +200,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   const [statusFilter, setStatusFilter] = useState("");
   // 11/4: 지도에서 쓰던 핵심 필터(영업 지역·규모·리마인드)를 리드 목록에도 둡니다.
   const [regionFilter, setRegionFilter] = useState("");
+  const [regionBaseOptions, setRegionBaseOptions] = useState<Array<[string, number]>>([]);
   const [areaFilter, setAreaFilter] = useState<StoreAreaFilter>({});
   const [areaUnit, setAreaUnit] = useState<StoreAreaUnit>("pyeong");
   useEffect(() => { setAreaUnit(readStoredStoreAreaUnit()); }, []);
@@ -503,6 +504,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     const params = new URLSearchParams();
     if (periodFilter !== "all") params.set("period", periodFilter);
     industryFilter.forEach((industry) => params.append("industry", industry));
+    // 12/15 대표 "지역구 필터가 안 된다": 받아 둔 3000곳 안에서만 걸렀다 → 서버에서 그 지역 전체를 받는다.
+    if (regionFilter) params.append("region", regionFilter);
     if (actionFilter && !["오늘 문자", "오늘 DM"].includes(actionFilter)) params.set("action", actionFilter);
     if (statusFilter && statusFilter !== QUOTE_FOLLOW_UP_STATUS_FILTER) params.set("status", statusFilter);
     if (gradeFilter) params.set("grade", gradeFilter);
@@ -568,7 +571,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       })
       .catch(() => setLoadState("error"))
       .finally(() => setRefreshingLeads(false));
-  }, [periodFilter, industryFilter, actionFilter, statusFilter, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, excludeExcluded, initialLeadId, showExistingCustomers, showOutsideSalesArea, showTemporaryOperations, targetType]);
+  }, [regionFilter, periodFilter, industryFilter, actionFilter, statusFilter, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, excludeExcluded, initialLeadId, showExistingCustomers, showOutsideSalesArea, showTemporaryOperations, targetType]);
 
   useEffect(() => {
     loadLeads();
@@ -792,9 +795,12 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   }, [actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, leadTypeFilter, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, areaFilter, reminderOnly]);
   const regionOptions = useMemo(() => {
     const counts = new Map<string, number>();
+    // 지역을 고르면 목록이 그 지역만 남으므로, 고르기 전 목록의 지역을 기억해 메뉴에 계속 보여 준다.
+    if (regionFilter && regionBaseOptions.length) return regionBaseOptions;
     leads.forEach((lead) => { const label = getLeadSigunguLabel(lead.address); if (label) counts.set(label, (counts.get(label) || 0) + 1); });
     return Array.from(counts.entries()).sort((left, right) => right[1] - left[1]);
-  }, [leads]);
+  }, [leads, regionFilter, regionBaseOptions]);
+  useEffect(() => { if (!regionFilter) setRegionBaseOptions(regionOptions); }, [regionFilter, regionOptions]);
 
   // "영업리드(키워드 검색량순)"로 바꾸면 지금 화면에 보이는 리드 중 아직 점수가 없는 것만 조회합니다
   // (전체 리드를 한 번에 조회하지 않아 API 호출을 아낍니다). 이미 값이 있으면(캐시 또는 리드 자체의

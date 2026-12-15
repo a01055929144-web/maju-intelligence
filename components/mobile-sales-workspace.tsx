@@ -31,8 +31,20 @@ import { readStoredStoreAreaUnit } from "@/components/map/store-area-range-filte
 import { matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 import { Button } from "@/components/ui/button";
 import { CardButton } from "@/components/ui/card-button";
+import { STANDARD_LEAD_INDUSTRIES } from "@/domains/lead/industry-classification";
 
-type LeadResponse = { leads?: PermitLeadItem[]; message?: string };
+function sigunguLabel(address?: string | null) {
+  const tokens = (address || "").trim().split(/\s+/);
+  if (tokens.length < 2) return "";
+  return `${tokens[0].replace(/(특별자치시|특별자치도|특별시|광역시|도)$/, "")} ${tokens[1]}`;
+}
+import { useLeadFavorites } from "@/components/use-lead-favorites";
+import { MAJU_COLORS, MAJU_STATUS_COLORS } from "@/lib/design/colors";
+
+type RouteNearby = { leadId: string; name: string; address: string; distanceM: number; starred: boolean; lat: number; lng: number };
+
+type LeadResponse = { leads?: PermitLeadItem[]; message?: string; salesAreas?: string[] };
+const LEAD_SCOPE_STORAGE_KEY = "maju:mobile-lead-scope:v1";
 type LocationPoint = { latitude: number; longitude: number };
 type ViewMode = "all" | MobileLeadType | "route" | "contacted" | "reminder" | MobileSalesTaskKind;
 type SalesKpi = { actualContacts: number; actualConversions: number; actualQuotes: number; targetContacts: number; targetConversions: number; targetQuotes: number };
@@ -95,20 +107,47 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   const structuredSaveAttemptRef = useRef<StructuredSaveAttempt | null>(null);
   const openLeadRequestRef = useRef(0);
 
+  // 12/15 대표 "업종·지역구 필터가 안 된다": 휴대폰에는 지역·업종 고르는 칸이 없었다. 서버에서 그 지역·업종 전체를 받는다.
+  const [scope, setScope] = useState<{ region: string; industry: string } | null>(null);
+  const [regionOptions, setRegionOptions] = useState<string[]>([]);
+  useEffect(() => {
+    let saved: { region?: unknown; industry?: unknown } | null = null;
+    try { saved = JSON.parse(window.localStorage.getItem(LEAD_SCOPE_STORAGE_KEY) || "null"); } catch { saved = null; }
+    setScope({ region: typeof saved?.region === "string" ? saved.region : "", industry: typeof saved?.industry === "string" ? saved.industry : "" });
+  }, []);
+  useEffect(() => {
+    if (!scope) return;
+    try { window.localStorage.setItem(LEAD_SCOPE_STORAGE_KEY, JSON.stringify(scope)); } catch { /* 저장소가 막혀도 지금 고른 값은 그대로 쓴다. */ }
+  }, [scope]);
   const loadLeads = useCallback(async () => {
+    if (!scope) return;
     setLoadState("loading");
     setError("");
     try {
-      const response = await fetch("/api/leads/permits?excludeExcluded=true", { cache: "no-store" });
+      const params = new URLSearchParams({ excludeExcluded: "true" });
+      if (scope.region) params.append("region", scope.region);
+      if (scope.industry) params.append("industry", scope.industry);
+      const response = await fetch(`/api/leads/permits?${params}`, { cache: "no-store" });
       const payload = (await response.json().catch(() => null)) as LeadResponse | null;
       if (!response.ok) throw new Error(payload?.message || "리드를 불러오지 못했습니다.");
       setLeads(payload?.leads || []);
+      if (!scope.region) setRegionOptions(Array.from(new Set((payload?.leads || []).map((lead) => sigunguLabel(lead.address)).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko")));
       setLoadState("ready");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "리드를 불러오지 못했습니다.");
       setLoadState("error");
     }
-  }, []);
+  }, [scope]);
+  const scopeFilters = scope ? <div className="grid grid-cols-2 gap-2" aria-label="지역·업종">
+    <select aria-label="지역" className="mobile-input min-h-11 w-full rounded-lg border px-2 text-base" onChange={(event) => setScope({ ...scope, region: event.target.value })} value={scope.region}>
+      <option value="">지역 전체</option>
+      {Array.from(new Set([...(scope.region ? [scope.region] : []), ...regionOptions])).map((value) => <option key={value} value={value}>{value}</option>)}
+    </select>
+    <select aria-label="업종" className="mobile-input min-h-11 w-full rounded-lg border px-2 text-base" onChange={(event) => setScope({ ...scope, industry: event.target.value })} value={scope.industry}>
+      <option value="">업종 전체</option>
+      {STANDARD_LEAD_INDUSTRIES.map((value) => <option key={value} value={value}>{value}</option>)}
+    </select>
+  </div> : null;
 
   useEffect(() => {
     setAreaUnit(readStoredStoreAreaUnit());
@@ -184,6 +223,18 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   }, []);
   // 12/15: 지도 '가는 길'로 바로 열리면 위치부터 잡는다.
   useEffect(() => { if (initialMode === "route") requestLocation(); }, [initialMode, requestLocation]);
+  // 12/15 대표 화면: '가는 길'이 비어 있었다 — 휴대폰에 내려받은 리드(점수 순 일부)만 0.5km 안에서 찾았기 때문.
+  // 오늘 화면 '지금 근처'와 같은 서버 목록(전체 리드에서 1km, 최근 14일 제외, ★ 먼저)을 쓴다.
+  const [routeNearby, setRouteNearby] = useState<RouteNearby[] | null>(null);
+  useEffect(() => {
+    if (view !== "route" || !location) return;
+    let ignore = false;
+    void fetch(`/api/mobile/driver-sales-stops?nearby=1&lat=${location.latitude.toFixed(6)}&lng=${location.longitude.toFixed(6)}`, { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload: { nearby?: RouteNearby[] } | null) => { if (!ignore) setRouteNearby(payload?.nearby ?? []); })
+      .catch(() => { if (!ignore) setRouteNearby([]); });
+    return () => { ignore = true; };
+  }, [view, location]);
 
   const visibleLeads = useMemo(() => {
     const taskIds = view === "follow_up" || view === "sms" || view === "dm" || view === "visit"
@@ -211,8 +262,12 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   }, [areaFilter, leads, location, query, sort, view]);
 
   const taskGroups = useMemo(() => buildMobileSalesTaskGroups(leads), [leads]);
+  const favorites = useLeadFavorites(page === "leads" || !page ? visibleLeads.slice(0, 50).map((lead) => lead.id) : []);
 
-  const markers = useMemo<KakaoMapMarker[]>(() => visibleLeads.slice(0, 100).map((lead, index) => ({
+  const leadMarkers = useMemo<KakaoMapMarker[]>(() => view === "route" && routeNearby ? routeNearby.map((item, index) => ({
+    address: item.address, id: item.leadId, label: item.starred ? "★" : String(index + 1), lat: item.lat, lng: item.lng,
+    markerColor: item.starred ? MAJU_STATUS_COLORS.warning.solid : MAJU_COLORS.primary, name: item.name, tone: "lead" as const, x: 50, y: 50
+  })) : visibleLeads.slice(0, 100).map((lead, index) => ({
     address: lead.address || lead.jurisdiction || lead.businessName,
     id: lead.id,
     label: getMobileLeadType(lead) === "new" ? "신규" : "영업",
@@ -224,7 +279,11 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
     tone: "lead",
     x: 20 + (index % 8) * 9,
     y: 25 + (index % 6) * 9
-  })), [visibleLeads]);
+  })), [visibleLeads, view, routeNearby]);
+  // 내 위치를 지도에 함께 찍어, 지도가 내 주변으로 맞춰지게 한다.
+  const markers = useMemo<KakaoMapMarker[]>(() => location
+    ? [...leadMarkers, { address: "", id: "me", label: "나", lat: location.latitude, lng: location.longitude, name: "내 위치", tone: "vehicle" as const, vehicleIcon: "person" as const, x: 50, y: 50 }]
+    : leadMarkers, [leadMarkers, location]);
 
   const openLead = useCallback(async (lead: PermitLeadItem): Promise<boolean> => {
     const requestId = ++openLeadRequestRef.current;
@@ -478,10 +537,11 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
 
             {(!page || page === "map") ? <section className="mobile-card order-3 overflow-hidden rounded-lg border" id="lead-map">
               <div className="flex items-center justify-between border-b border-[var(--mobile-border)] px-3 py-2.5"><div><p className="text-sm font-semibold">내 주변 영업 지도</p><p className="mobile-muted text-xs">보라색 신규 · 청록색 영업 리드</p></div><Button className="mobile-secondary-action min-h-10 text-xs" size="touch" variant="outline" onClick={requestLocation} type="button"><Crosshair className="h-4 w-4" />내 위치</Button></div>
+              {scopeFilters ? <div className="border-b border-[var(--mobile-border)] px-3 py-2">{scopeFilters}</div> : null}
               <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={mapSelectedId ?? selected?.id} mapClassName="h-[clamp(360px,calc(100dvh-14rem),620px)] w-full" markers={markers} onMarkerClick={(marker) => setMapSelectedId(marker.id)} showList={false} />
               {locationMessage ? <p className="mobile-muted px-3 py-2 text-xs font-semibold">{locationMessage}</p> : null}
             </section> : null}
-            {page === "map" ? <MobileMapSheet areaFilter={areaFilter} areaUnit={areaUnit} filter={view === "new" || view === "reminder" || view === "route" ? view : "sales"} items={visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName, storeAreaSqm: lead.storeAreaSqm }))} knownAreaCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onAreaFilterChange={setAreaFilter} onAreaUnitChange={setAreaUnit} onFilterChange={(value) => { setView(value); if (value === "route") requestLocation(); }} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
+            {page === "map" ? <MobileMapSheet areaFilter={areaFilter} areaUnit={areaUnit} filter={view === "new" || view === "reminder" || view === "route" ? view : "sales"} items={view === "route" && routeNearby ? routeNearby.map((item) => ({ address: `${item.distanceM}m · ${item.address}`, id: item.leadId, kind: "sales" as const, name: `${item.starred ? "★ " : ""}${item.name}` })) : visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName, storeAreaSqm: lead.storeAreaSqm }))} knownAreaCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onAreaFilterChange={setAreaFilter} onAreaUnitChange={setAreaUnit} onFilterChange={(value) => { setView(value); if (value === "route") requestLocation(); }} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); else setMapSelectedId(id); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
 
             {(!page || page === "leads") ? <section className="mobile-card order-4 rounded-lg border p-3" id="lead-list">
               <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="매장명·주소·업종 검색" value={query} /></div><MobileButton className="shrink-0 text-xs" aria-pressed={bulkMode} size="sm" variant={bulkMode ? "primary" : "secondary"} onClick={() => { setBulkMode((current) => !current); setBulkSelection([]); setBulkMessage(""); }} type="button">{bulkMode ? "선택 취소" : "일괄 변경"}</MobileButton></div>
@@ -489,6 +549,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
                 <MobileButton className="text-xs" aria-pressed={sort === "sales"} size="sm" variant={sort === "sales" ? "primary" : "secondary"} onClick={() => setSort("sales")} type="button">세일즈 추천</MobileButton>
                 <MobileButton className="text-xs" aria-pressed={sort === "near"} size="sm" variant={sort === "near" ? "primary" : "secondary"} onClick={requestLocation} type="button">가까운 순</MobileButton>
               </div>
+              <div className="mt-2">{scopeFilters}</div>
               <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
                 {([['all','전체'],['new','신규'],['sales','영업'],['contacted','컨택 이력'],['reminder','리마인드']] as const).map(([value,label]) => <MobileChip className="shrink-0" selected={view === value} key={value} onClick={() => setView(value)} type="button">{label}</MobileChip>)}
               </div>
@@ -497,7 +558,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
               {loadState === "error" ? <div className="mt-3 rounded-lg bg-rose-50 p-3 text-xs font-semibold text-rose-700"><p>{error}</p><MobileButton className="mt-2 gap-1 text-xs" size="sm" variant="secondary" onClick={() => void loadLeads()} type="button"><RefreshCw className="h-4 w-4" />다시 시도</MobileButton></div> : null}
               {bulkMode ? <div className="mobile-card-raised sticky top-2 z-10 mt-3 flex items-center gap-2 rounded-lg border p-2"><span className="mobile-muted mr-auto text-xs font-semibold">{bulkSelection.length}개 선택</span><MobileButton className="text-xs" size="sm" variant="warning" disabled={!bulkSelection.length || bulkSaving} onClick={() => void updateSelectedLeads("hold", "보류")} type="button">보류</MobileButton><Button className="text-xs" size="sm" variant="danger" disabled={!bulkSelection.length || bulkSaving} onClick={() => void updateSelectedLeads("exclude", "제외")} type="button">제외</Button></div> : null}
               {bulkMessage ? <p aria-live="polite" className="mobile-muted mt-2 text-xs font-semibold">{bulkMessage}</p> : null}
-              {loadState === "ready" ? <div className="mt-3 space-y-2">{visibleLeads.slice(0, 50).map((lead) => <LeadCard checked={bulkSelection.includes(lead.id)} key={lead.id} lead={lead} location={location} selectable={bulkMode} onOpen={() => bulkMode ? setBulkSelection((current) => current.includes(lead.id) ? current.filter((id) => id !== lead.id) : [...current, lead.id]) : void openLead(lead)} />)}{visibleLeads.length === 0 ? <StateMessage icon={MapPin} text="조건에 맞는 리드가 없습니다." /> : null}</div> : null}
+              {loadState === "ready" ? <div className="mt-3 space-y-2">{visibleLeads.slice(0, 50).map((lead) => <LeadCard favorites={favorites} checked={bulkSelection.includes(lead.id)} key={lead.id} lead={lead} location={location} selectable={bulkMode} onOpen={() => bulkMode ? setBulkSelection((current) => current.includes(lead.id) ? current.filter((id) => id !== lead.id) : [...current, lead.id]) : void openLead(lead)} />)}{visibleLeads.length === 0 ? <StateMessage icon={MapPin} text="조건에 맞는 리드가 없습니다." /> : null}</div> : null}
             </section> : null}
 
             {(!page || page === "history") ? <section className="mobile-card order-5 rounded-lg border p-3" id="reminders">
@@ -583,16 +644,23 @@ function toNumericString(value: string) {
   return /^\d+(?:\.\d+)?$/.test(normalized) ? normalized : "";
 }
 
-function LeadCard({ checked = false, lead, location, onOpen, selectable = false }: { checked?: boolean; lead: PermitLeadItem; location: LocationPoint | null; onOpen: () => void; selectable?: boolean }) {
+function LeadCard({ checked = false, favorites, lead, location, onOpen, selectable = false }: { checked?: boolean; favorites?: ReturnType<typeof useLeadFavorites>; lead: PermitLeadItem; location: LocationPoint | null; onOpen: () => void; selectable?: boolean }) {
   const type = getMobileLeadType(lead);
   const leadDistance = distanceKm(location, lead);
+  const starred = favorites?.favoriteIds.has(lead.id) ?? false;
+  // 12/15 대표: 영업하는 매장은 ★로 표시해 팔로업. PC 리드 ★과 같은 회사 공용 즐겨찾기.
   return (
-    <MobileCardButton aria-pressed={selectable ? checked : undefined} className="flex items-center gap-2 px-3 py-2" selected={checked} onClick={onOpen} type="button">
+    <div className="flex items-center gap-1">
+    {favorites?.status === "ready" && !selectable ? <Button aria-label={starred ? `${lead.businessName} 팔로업 해제` : `${lead.businessName} 팔로업 ★`} aria-pressed={starred}
+      className={`shrink-0 text-xl ${starred ? "text-amber-500" : "text-slate-300"}`} disabled={favorites.busyLeadId === lead.id}
+      onClick={() => void favorites.toggle(lead.id)} size="icon" type="button" variant="ghost">★</Button> : null}
+    <MobileCardButton aria-pressed={selectable ? checked : undefined} className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2" selected={checked} onClick={onOpen} type="button">
       {selectable ? <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded border text-xs ${checked ? "border-teal-600 bg-teal-600 text-white" : "border-[var(--mobile-border)]"}`}>{checked ? "✓" : ""}</span> : null}
       <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${type === "new" ? "lead-theme-new bg-[var(--lead-50)] text-[var(--lead-700)]" : "bg-teal-50 text-teal-700"}`}>{type === "new" ? "신규" : "영업"}</span>
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{lead.businessName}</span><span className="mobile-muted block truncate text-xs">{lead.status} · {lead.address || lead.jurisdiction || "주소 확인 필요"}</span></span>
       <span className="shrink-0 text-right"><span className="block text-xs font-semibold">{lead.scoreTotal}점</span>{leadDistance != null ? <span className="mobile-muted block text-xs">{leadDistance.toFixed(1)}km</span> : null}</span>
       <ChevronRight className="mobile-accent h-4 w-4 shrink-0" />
     </MobileCardButton>
+    </div>
   );
 }

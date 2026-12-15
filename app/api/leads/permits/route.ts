@@ -27,6 +27,10 @@ export async function GET(request: NextRequest) {
   if (industries.length > 30 || industries.some((value) => value.length > 100)) {
     return NextResponse.json({ message: "업종은 30개 이하로 선택해 주세요." }, { status: 400 });
   }
+  const regions = Array.from(new Set(params.getAll("region").map((value) => value.trim()).filter(Boolean)));
+  if (regions.length > 10 || regions.some((value) => !/^[가-힣]{1,10}\s[가-힣0-9]{1,20}$/.test(value))) {
+    return NextResponse.json({ message: "지역은 '서울 강남구'처럼 10개 이하로 골라 주세요." }, { status: 400 });
+  }
   const requestedMapStatus = params.get("mapStatus");
   if (requestedMapStatus && !["active", "dismissed", "rejected"].includes(requestedMapStatus)) {
     return NextResponse.json({ message: "지원하지 않는 지도 리드 상태입니다." }, { status: 400 });
@@ -89,7 +93,8 @@ export async function GET(request: NextRequest) {
       includeTemporaryOperations: Boolean(leadId) || includeTemporaryOperations,
       leadId,
       storeAreaFilter,
-      targetType
+      targetType,
+      regions
     }),
     getPermitLeadQueues(scope.companyId!),
     getCompanySalesAdministrativeAreas(scope.companyId!)

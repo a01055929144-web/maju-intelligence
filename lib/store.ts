@@ -8351,6 +8351,8 @@ export type PermitLeadFilters = {
   includeTemporaryOperations?: boolean;
   leadId?: string;
   storeAreaFilter?: StoreAreaFilter;
+  /** 시·구 이름("서울 강남구", "경기 의정부시"). 2026-12-15: 화면이 받아 둔 3000곳 안에서만 거르면 빠지는 곳이 많아 서버에서 거른다. */
+  regions?: string[];
 };
 
 export function permitLeadContactChannelParams(channel?: PermitLeadFilters["contactChannel"]): string[] {
@@ -8440,6 +8442,13 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   if (filters.targetType) params.push(`target_type=eq.${filters.targetType}`);
   if (filters.hasPhone) params.push("phone=not.is.null");
   params.push(...permitLeadContactChannelParams(filters.contactChannel));
+  if (filters.regions?.length) {
+    const patterns = filters.regions.map((region) => {
+      const [province, ...rest] = region.trim().split(/\s+/);
+      return `administrative_area.like.${encodeURIComponent(`"${province}*${rest.join(" ")}"`)}`;
+    });
+    params.push(`or=(${patterns.join(",")})`);
+  }
   if (filters.storeAreaFilter) {
     if (filters.storeAreaFilter.minSqm !== undefined) params.push(`store_area_sqm=gte.${filters.storeAreaFilter.minSqm}`);
     if (filters.storeAreaFilter.maxSqm !== undefined) params.push(`store_area_sqm=lte.${filters.storeAreaFilter.maxSqm}`);
