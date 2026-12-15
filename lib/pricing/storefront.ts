@@ -18,6 +18,7 @@ import {
 import { FIXED_PROMOTION_PRICE_CONTRACT, documentDisplayPrice, parseDisplay, type DocumentContent } from "../../domains/pricing/document";
 import { effectiveCutoff, type CutoffRule } from "@/domains/order/effective-cutoff";
 import { readStoreProductCutoffs } from "./store-product-cutoff";
+import { readSoldOutProductIds } from "./product-sold-out";
 import { readCustomerDeliveryInfo } from "./store-delivery-info-read";
 
 type Link = {
@@ -196,6 +197,7 @@ export async function readStorefront(
     holidays,
     productCutoffs,
     companyProfiles,
+    soldOutIds,
   ] = await Promise.all([
     productIds.length
       ? supabaseRequest<ProductMode[]>(
@@ -251,6 +253,8 @@ export async function readStorefront(
     readStoreProductCutoffs(company, productIds),
     // CX-145 P1-1: 거래처·권역에 배송 요일 규칙이 없으면 회사 기본 배송 요일(회사 정보)을 쓴다. 없으면 이전처럼 빈 배열.
     supabaseRequest<Array<{ delivery_weekdays: number[] | null; main_phone?: string | null }>>(path("company_profiles", company, "&select=delivery_weekdays,main_phone&limit=1")).catch(() => []),
+    // 12/15: 품절 상품(기능이 꺼졌거나 칸이 없으면 빈 Set).
+    readSoldOutProductIds(company, productIds).catch(() => new Set<string>()),
   ]);
   const marketIds = new Set(
     productModes
@@ -395,6 +399,7 @@ export async function readStorefront(
           ...(matchingContract ? { priceEffectiveDate: matchingContract.effective_from } : {}),
           unit: line.unit,
           badge: line.badge,
+          ...(soldOutIds.has(line.productId) ? { soldOut: true as const } : {}),
           startsOn: line.startsOn,
           endsOn: line.endsOn,
           remaining: line.promotionId

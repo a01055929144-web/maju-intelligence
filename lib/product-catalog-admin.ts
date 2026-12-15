@@ -44,6 +44,8 @@ export type ProductCatalogAdminItem = {
   createdAt?: string;
   /** CC-20b: 오늘 진행 중인 행사·임박(여러 개면 종료가 가장 빠른 것). 읽기 전용. */
   promotion?: { badge: "행사" | "임박"; price: number; startsOn: string; endsOn: string };
+  /** 12/15: 품절 표시(품절 기능이 켜진 회사만 채움). */
+  soldOut?: boolean;
   orderCutoffDaysBefore?: number | null;
   orderCutoffTime?: string | null;
 };

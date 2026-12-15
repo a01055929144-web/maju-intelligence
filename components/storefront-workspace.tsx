@@ -63,7 +63,8 @@ type Product = { key: string; productId: string; promotionId: string | null;
   priceIncludesTax: boolean; isMarketPrice: boolean; remaining: number | null;
   maximumQuantity: number | null;
   recentDispatchPrice: number | null; recentDispatchDate: string | null;
-  productCutoff?: { cutoffAtKst: string; daysBefore: number; time: string } };
+  productCutoff?: { cutoffAtKst: string; daysBefore: number; time: string };
+  soldOut?: boolean };
 type Store = { source?: "document" | "catalog"; title: string; companyName: string; customerName: string;
   deliveryAddress: string | null; version: number; validUntil: string;
   priceAvailable: boolean; canOrder: boolean; nextDeliveryDate: string | null;
@@ -431,12 +432,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     }
   }, [cart, data?.sharedCartEnabled, data?.store.lines, saveSharedLine, sharedLines, sharedReady]);
   const baseStore = data?.store;
-  const store = baseStore && catalogMode ? { ...baseStore, lines: Object.values(catalogAll).flatMap((line): Product[] =>
+  const rawStore = baseStore && catalogMode ? { ...baseStore, lines: Object.values(catalogAll).flatMap((line): Product[] =>
     // 가격이 없는 일반 품목은 주문할 수 없으니 올리지 않는다(시세 품목은 가격 미정으로 주문 가능).
     line.isMarket || line.price !== null ? [{ key: `${line.productId}:`, productId: line.productId, promotionId: null, name: line.name,
       category: line.category, brand: line.brand, spec: line.spec, unit: line.unit, badge: line.badge ? `${line.badge}${line.endsOn ? ` ~${line.endsOn.slice(5).replace("-", "/")}` : ""}` : "", taxType: line.taxType,
       unitPrice: line.isMarket ? null : line.price, priceIncludesTax: line.priceIncludesTax === true, isMarketPrice: line.isMarket, remaining: null,
-      maximumQuantity: null, recentDispatchPrice: line.lastDispatch?.price ?? null, recentDispatchDate: line.lastDispatch?.date ?? null }] : []) } : baseStore;
+      maximumQuantity: null, recentDispatchPrice: line.lastDispatch?.price ?? null, recentDispatchDate: line.lastDispatch?.date ?? null,
+      ...(line.soldOut ? { soldOut: true } : {}) }] : []) } : baseStore;
+  // 12/15: 품절 품목은 배지 맨 앞에 "품절"을 붙여 휴대폰 카드·PC 표·격자 모두에 보이게 한다.
+  const store = rawStore && rawStore.lines.some((line) => line.soldOut)
+    ? { ...rawStore, lines: rawStore.lines.map((line) => line.soldOut ? { ...line, badge: ["품절", line.badge].filter(Boolean).join(" · ") } : line) } : rawStore;
   // CX-145 P1-3: 막힌 사유는 주소 확인 결과가 있으면 그 사유, 없으면 배송 요일 미설정. 사유별 제목과 다음 행동을 같은 곳에서 만든다.
   const blockReason = store?.deliveryEligibility && !store.deliveryEligibility.eligible ? store.deliveryEligibility.reason : "weekdays_unconfigured";
   const blockGuide = deliveryBlockGuide(blockReason);
@@ -525,7 +530,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         !preference?.isHidden || (cart[line.key] ?? 0) > 0;
     const matchesQuery = catalogMode || !query || [line.name, line.brand, line.spec, line.unit].some(value => value.toLocaleLowerCase("ko-KR").includes(query));
     return matchesView && matchesQuery && (!catalogMode || shownIds.includes(line.productId)) && storeCategoryMatches(line.category, category) &&
-      (!badgeFilter || (line.badge ?? "").startsWith(badgeFilter)) &&
+      (!badgeFilter || (line.badge ?? "").includes(badgeFilter)) &&
       (!priceChangesOnly || line.salesPriceDirection === "up" || line.salesPriceDirection === "down");
   }) ?? []).sort((a, b) => {
     if (productView === "frequent") {
@@ -571,7 +576,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   };
   const promotionBlocked = !editing && !retryKey.current && selected.some(line => promotionState(line) && (cart[line.key] ?? 0) > maxQuantity(line));
   const confirmingPromotion = Boolean(retryKey.current && selected.some(line => promotionState(line)));
+  const soldOutMessage = "품절된 품목입니다. 유통사가 판매를 다시 열면 담을 수 있습니다.";
   function changeQuantity(line: Product, delta: number) {
+    if (delta > 0 && line.soldOut) { setMessage(soldOutMessage); return; }
     if (delta > 0 && productCutoffPassed(line)) { setMessage("마감이 지난 품목입니다. 다음 배송일을 선택해 주세요."); return; }
     if (promotionState(line)) {
       const current = cart[line.key] ?? 0;
@@ -584,6 +591,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   }
   function setQuantity(line: Product, value: number | null) {
     if (busy) return;
+    if ((value ?? 0) > (cart[line.key] ?? 0) && line.soldOut) { setMessage(soldOutMessage); return; }
     if ((value ?? 0) > (cart[line.key] ?? 0) && productCutoffPassed(line)) { setMessage("마감이 지난 품목입니다. 다음 배송일을 선택해 주세요."); return; }
     if (value !== null && !hasOrderQuantityPrecision(value)) {
       setMessage("수량은 소수 셋째 자리까지 입력해 주세요.");
