@@ -505,7 +505,10 @@ test("U7 mobile order is blocked until delivery info is complete", async ({ page
   await expect(actions.getByRole("button", { name: "더보기" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
-  await page.getByRole("button", { name: "주문하기", exact: true }).click();
+  // 12/15: 휴대폰 주문은 담기 → 장바구니 → 주문 확인(주문 줄에 바로 주문 버튼 없음).
+  await expect(page.getByRole("region", { name: "주문 요약" }).getByRole("button", { name: "주문하기" })).toHaveCount(0);
+  await page.getByRole("button", { name: "장바구니", exact: true }).click();
+  await page.getByRole("button", { name: "주문 확인으로", exact: true }).click();
   const confirm = page.getByRole("region", { name: "주문 확인" });
   await expect(confirm).toContainText("빠진 항목: 적치 위치, 배송 연락처");
   await expect(confirm.getByRole("button", { name: "배송 정보 입력" })).toBeVisible();

@@ -1,3 +1,4 @@
+import { syncDeliveryBaseAddress } from "@/lib/customers/sync-delivery-address";
 import { kstDateKey } from "../domains/shared/kst-date";
 import { isValidKoreanCoordinate } from "../domains/customer/coordinates";
 import { resolveDeliveryAddress } from "../domains/customer/address-line";
@@ -4585,6 +4586,8 @@ export async function upsertCustomerMaster(
     }
     savedCustomer = toCustomerMasterItem(toNormalizedCustomerRow(rows[0]), 0);
     await finishCustomerImport(importId, "completed");
+    // 12/15: 기존 거래처 주소를 고치면 배송 기본 주소도 맞춘다(안 그러면 화면이 예전 배송 주소를 계속 보여 줌).
+    if (existingRows.length) await syncDeliveryBaseAddress(id, savedCustomer.id, input.address);
   } catch (error) {
     await finishCustomerImport(importId, "failed").catch(() => null);
     throw error;
