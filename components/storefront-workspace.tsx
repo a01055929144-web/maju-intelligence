@@ -864,8 +864,12 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <textarea className="maju-input mt-1 min-h-20 w-full py-2 font-normal" disabled={busy} maxLength={80} placeholder="찾는 상품이 없으면 적어 주세요 (예: 생크림 1L)"
           value={productInquiry} onChange={(event) => { setProductInquiry(event.target.value); retryKey.current = null; }} /></label>
     </section>}
-    {pricesVisible && summary && <p className="text-right font-semibold">소계 <MoneyText value={summary.knownTotal} /></p>}
-    <Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button>
+    {/* 12/15 대표: 장바구니가 길어도 품목 수·합계와 [주문 확인으로]가 항상 보이게 아래에 붙인다. */}
+    <div className="sticky bottom-0 -mx-4 space-y-2 border-t bg-white px-4 pb-1 pt-3" data-testid="cart-sticky-footer">
+      <p className="flex items-baseline justify-between text-sm"><span>{selected.length}품목{summary?.marketCount ? ` · 시세 ${summary.marketCount}개 별도` : ""}</span>
+        {pricesVisible && summary ? <strong className="text-lg">합계 <MoneyText value={summary.knownTotal} /></strong> : null}</p>
+      <Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button>
+    </div>
   </>;
   return <main className={`mx-auto min-h-dvh w-full bg-white pb-24 text-slate-900 md:bg-slate-50 md:pb-28 ${tab === "order" ? "max-w-[1600px]" : "max-w-6xl"}`}>
     {!firstOrderV2 && <header className="sticky top-0 z-10 border-b bg-white p-4 md:relative md:mx-4 md:mt-4 md:rounded-lg md:border md:px-6">
@@ -874,7 +878,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         {legacyMobileOrder || checkoutStep === "order" ? "매장 홈으로" : "이전 단계"}</Button>}
       <p className="text-xs text-slate-600">{store.companyName}<span className="md:hidden"> · {store.customerName}</span></p>
       <h1 className="text-lg font-semibold"><span className="hidden md:inline">{store.title}</span><span className="md:hidden">{mobileOrder
-        ? { order: "주문", cart: "장바구니", confirm: "주문 확인", complete: "접수 완료" }[checkoutStep]
+        ? { order: "주문", cart: data?.mobileShellV2 ? "주문" : "장바구니", confirm: "주문 확인", complete: "접수 완료" }[checkoutStep]
         : store.title}</span></h1>
       <h2 className="hidden text-lg font-semibold text-slate-900 md:block">{store.customerName}</h2>
       <p className="hidden text-sm text-slate-600 md:block" data-testid="store-screen-name">{{ home: "홈", order: "주문", history: "주문 내역", data: "데이터", info: "매장 정보" }[tab]}</p>
@@ -899,25 +903,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     </section>}
     {deliverySheet && memberScope && <StoreDeliveryInfoSheet companyId={memberScope.companyId} storeAccountId={memberScope.storeAccountId} onClose={() => setDeliverySheet(false)}
       onSaved={() => { setDeliverySheet(false); void load(deliveryDate || undefined).catch(() => undefined); }} />}
-    {sharedConflict && store && <BottomSheet title="장바구니 변경 확인" onClose={() => setSharedConflict(null)}>
-      <div className="space-y-3 p-1">
-        <p>다른 구성원이 먼저 수량을 바꿨습니다.</p>
-        <p className="text-sm">{sharedConflict.remote.updatedByName || "다른 구성원"} · {relativeCartTime(sharedConflict.remote.updatedAt)} · 현재 {sharedConflict.remote.quantity}</p>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" onClick={() => {
-            setCart(old => ({ ...old, [sharedConflict.key]: sharedConflict.remote.quantity }));
-            setSharedLines(old => ({ ...old, [sharedConflict.key]: sharedConflict.remote }));
-            setSharedConflict(null);
-          }}>현재 수량 사용</Button>
-          <Button onClick={() => {
-            const conflict = sharedConflict;
-            const line = store.lines.find(item => item.key === conflict.key);
-            setSharedConflict(null);
-            if (line) void saveSharedLine(line, conflict.desired, conflict.remote.updatedAt);
-          }}>내 수량으로 저장</Button>
-        </div>
-      </div>
-    </BottomSheet>}
     {tab === "home" && <section className="space-y-4 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6">
       {visibleFixedBoardItems.length > 0 && <section aria-label="고정 품목" className="space-y-3 rounded border border-teal-200 bg-teal-50 p-3">
         <div><h2 className="font-semibold">고정 품목</h2><p className="text-sm text-slate-600">이 매장에 지정된 품목입니다. 기본 수량은 담기 전까지 장바구니에 반영되지 않습니다.</p></div>
@@ -975,7 +960,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       requests={data?.lineRequestsEnabled && !editing ? { values: lineMemos, onChange: (key, next) => setLineMemos(current => ({ ...current, [key]: next })) } : undefined}
       // 로그인하면 장바구니 보관 키가 매장 계정 기준으로 바뀌므로, 같은 값을 그 키에도 저장해 담은 것을 이어 간다.
       onBeforeLogin={() => { const login = data?.memberLogin; if (login?.companyId && login.storeAccountId) try { localStorage.setItem(`maju:store-cart:${login.companyId}:${login.storeAccountId}`, JSON.stringify(cart)); } catch { /* 저장소 없음 */ } }} />}
-    {tab === "order" && !showCatalog && !firstOrderV2 && ((!mobileOrder && !(data?.mobileOrderPages && desktop)) || checkoutStep === "order") && <section className="grid gap-5 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    {tab === "order" && !showCatalog && !firstOrderV2 && ((!mobileOrder && !(data?.mobileOrderPages && desktop)) || checkoutStep === "order" || (checkoutStep === "cart" && data?.mobileShellV2)) && <section className="grid gap-5 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-4">
       {receivedEmpty && !catalogQuery ? <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="received-empty-notice" role="status">받은 단가표가 {deliveryDate ? monthDayLabel(deliveryDate) : "이 배송일"}에는 없습니다 — 전체 상품을 보여 드립니다. 받은 단가표 품목만 보려면 [받은 단가표]를 눌러 주세요.</p> : null}
       {catalogMode && receivedFetch && catalog && !catalog.lines.length && !catalogQuery ? <p className="rounded border p-3 text-sm" role="status">받은 단가표에 올라온 품목이 아직 없습니다. 위에서 [전체 상품]을 눌러 고르세요.</p> : null}
@@ -1124,12 +1109,32 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           orderDisabled={submitBlocked || !selected.length} showOrderAction={!desktop && !data?.memberLogin} total={pricesVisible && summary ? summary.knownTotal : null} />
       </>}
     </section>}
-    {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet aboveBottomNav height="medium" mode="docked" onClose={() => setCheckoutStep("order")} safeAreaPadding={false} title="장바구니">
+    {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet height="large" mode={sharedConflict ? "docked" : "modal"} onClose={() => setCheckoutStep("order")} title="장바구니">
       <div className="space-y-4">{mobileCart}</div>
     </BottomSheet> : mobileOrder && checkoutStep === "cart" && <section aria-label="장바구니" className="space-y-4 p-4">
       <h2 className="text-lg font-semibold">장바구니</h2>
       {mobileCart}
     </section>}
+    {/* 12/15: 장바구니 창 위에 떠야 하므로 장바구니 뒤에 그린다(장바구니는 그동안 잠금 없는 창). */}
+    {sharedConflict && store && <BottomSheet title="장바구니 변경 확인" onClose={() => setSharedConflict(null)}>
+      <div className="space-y-3 p-1">
+        <p>다른 구성원이 먼저 수량을 바꿨습니다.</p>
+        <p className="text-sm">{sharedConflict.remote.updatedByName || "다른 구성원"} · {relativeCartTime(sharedConflict.remote.updatedAt)} · 현재 {sharedConflict.remote.quantity}</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" onClick={() => {
+            setCart(old => ({ ...old, [sharedConflict.key]: sharedConflict.remote.quantity }));
+            setSharedLines(old => ({ ...old, [sharedConflict.key]: sharedConflict.remote }));
+            setSharedConflict(null);
+          }}>현재 수량 사용</Button>
+          <Button onClick={() => {
+            const conflict = sharedConflict;
+            const line = store.lines.find(item => item.key === conflict.key);
+            setSharedConflict(null);
+            if (line) void saveSharedLine(line, conflict.desired, conflict.remote.updatedAt);
+          }}>내 수량으로 저장</Button>
+        </div>
+      </div>
+    </BottomSheet>}
     {tab === "order" && (mobileOrder || (data?.mobileOrderPages && desktop)) && checkoutStep === "confirm" && <section aria-label="주문 확인" className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
       <h2 className="text-lg font-semibold">주문 확인</h2>
       {!pricesReady ? retryLoad : null}
