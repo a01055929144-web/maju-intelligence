@@ -864,9 +864,12 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <textarea className="maju-input mt-1 min-h-20 w-full py-2 font-normal" disabled={busy} maxLength={80} placeholder="찾는 상품이 없으면 적어 주세요 (예: 생크림 1L)"
           value={productInquiry} onChange={(event) => { setProductInquiry(event.target.value); retryKey.current = null; }} /></label>
     </section>}
-    {pricesVisible && summary && <p className="text-right font-semibold">소계 <MoneyText value={summary.knownTotal} /></p>}
-    {/* 12/15 대표: 장바구니가 길어도 [주문 확인으로]가 항상 보이게 아래에 붙인다. */}
-    <div className="sticky bottom-0 -mx-4 border-t bg-white px-4 pb-1 pt-3"><Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button></div>
+    {/* 12/15 대표: 장바구니가 길어도 품목 수·합계와 [주문 확인으로]가 항상 보이게 아래에 붙인다. */}
+    <div className="sticky bottom-0 -mx-4 space-y-2 border-t bg-white px-4 pb-1 pt-3" data-testid="cart-sticky-footer">
+      <p className="flex items-baseline justify-between text-sm"><span>{selected.length}품목{summary?.marketCount ? ` · 시세 ${summary.marketCount}개 별도` : ""}</span>
+        {pricesVisible && summary ? <strong className="text-lg">합계 <MoneyText value={summary.knownTotal} /></strong> : null}</p>
+      <Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button>
+    </div>
   </>;
   return <main className={`mx-auto min-h-dvh w-full bg-white pb-24 text-slate-900 md:bg-slate-50 md:pb-28 ${tab === "order" ? "max-w-[1600px]" : "max-w-6xl"}`}>
     {!firstOrderV2 && <header className="sticky top-0 z-10 border-b bg-white p-4 md:relative md:mx-4 md:mt-4 md:rounded-lg md:border md:px-6">
