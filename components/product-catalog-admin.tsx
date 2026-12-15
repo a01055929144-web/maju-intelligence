@@ -1,4 +1,5 @@
 "use client";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { ListRowButton } from "@/components/ui/list-row-button";
 import { formatWon } from "@/domains/shared/money";
 import { MoneyInput } from "@/components/money-input";
@@ -72,6 +73,7 @@ export function ProductCatalogAdmin({
     [editing, setEditing] = useState<ProductCatalogAdminItem | null>(null),
     [inventoryHistory, setInventoryHistory] = useState<ProductCatalogAdminItem | null>(null),
     [cutoffAvailable, setCutoffAvailable] = useState(false),
+    [soldOutAvailable, setSoldOutAvailable] = useState(false),
     [cutoffDrafts, setCutoffDrafts] = useState<Record<string, { days: string; time: string }>>({}),
     [bulkCutoff, setBulkCutoff] = useState({ days: "", time: "" }),
     [reviewingCategories, setReviewingCategories] = useState(false),
@@ -149,6 +151,18 @@ export function ProductCatalogAdmin({
       if (ids.length > 1) setPicked((current) => new Set(Array.from(current).filter((id) => !saved.has(id))));
     } catch (reason) { setError(reason instanceof Error ? reason.message : "주문 마감을 저장하지 못했습니다."); }
   }
+  // 12/15: 품절 켜기·끄기(한 품목 또는 고른 품목). 매장 화면에서 바로 담기를 막는다.
+  async function saveSoldOut(ids: string[], soldOut: boolean) {
+    setError(""); setMoveMessage("");
+    try {
+      const response = await fetch("/api/product-catalog", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set-sold-out", companyId, ids, soldOut }) });
+      const result = await response.json() as { savedIds?: string[]; message?: string };
+      if (!response.ok) throw new Error(result.message || "품절 설정을 저장하지 못했습니다.");
+      const saved = new Set(result.savedIds || []);
+      setItems((current) => current.map((item) => saved.has(item.id) ? { ...item, soldOut } : item));
+      setMoveMessage(`${saved.size}개 상품을 ${soldOut ? "품절로 표시" : "다시 판매"}했습니다.${saved.size !== ids.length ? ` ${ids.length - saved.size}개는 저장되지 않았습니다.` : ""}`);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "품절 설정을 저장하지 못했습니다."); }
+  }
   async function deletePicked() {
     setError(""); setMoveMessage("");
     try {
@@ -199,6 +213,7 @@ export function ProductCatalogAdmin({
       if (!r.ok) throw new Error(j.message);
       setItems(j.items || []);
       setCutoffAvailable(j.cutoffAvailable === true);
+      setSoldOutAvailable(j.soldOutAvailable === true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "품목을 불러오지 못했습니다.");
     } finally {
@@ -288,6 +303,9 @@ export function ProductCatalogAdmin({
     { key: "stock", priority: 2, label: "재고", align: "right", width: 60, value: (i) => i.onHand, render: (i) => i.onHand?.toLocaleString("ko-KR") || "-" },
     ...(inventoryHistoryEnabled ? [{ key: "inventoryHistory", label: "재고 기록", sortable: false, width: 88, value: () => "", render: (i: ProductCatalogAdminItem) => <button className="maju-button-secondary min-h-11 px-3" onClick={() => setInventoryHistory(i)} type="button">기록</button> }] : []),
     { key: "status", label: "상태", width: 65, value: (i) => i.isActive ? "판매중" : "중지" },
+    ...(soldOutAvailable ? [{ key: "soldOut", label: "품절", width: 120, sortable: false, value: (i: ProductCatalogAdminItem) => i.soldOut ? "품절" : "판매 중", render: (i: ProductCatalogAdminItem) =>
+      <span className="flex items-center gap-2">{i.soldOut ? <StatusBadge tone="danger">품절</StatusBadge> : null}
+        <Button aria-label={`${i.name} ${i.soldOut ? "판매 재개" : "품절로 표시"}`} size="sm" variant="outline" onClick={() => void saveSoldOut([i.id], !i.soldOut)} type="button">{i.soldOut ? "판매 재개" : "품절"}</Button></span> }] : []),
     { key: "barcode", label: "바코드", defaultHidden: true, width: 150, value: (i) => i.barcodes?.join(", ") || "-" },
     { key: "tax", label: "과세", defaultHidden: true, width: 80, value: (i) => i.taxType === "taxable" ? "과세" : i.taxType === "exempt" ? "면세" : "미정" },
     { key: "storage", label: "보관", defaultHidden: true, width: 80, value: () => "미설정" },
@@ -296,7 +314,7 @@ export function ProductCatalogAdmin({
     { key: "promoNow", priority: 2, label: "행사 상태", width: 120, value: (i) => (i.promotion ? `${i.promotion.badge} ~${i.promotion.endsOn}` : ""), render: (i) => (i.promotion ? <a className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${i.promotion.badge === "임박" ? "bg-orange-100 text-orange-800" : "bg-teal-100 text-teal-800"}`} href={`/revenue/pricing/promotions?productId=${i.id}`} title={`${i.promotion.badge}가 ${money(i.promotion.price)} · ${i.promotion.startsOn} ~ ${i.promotion.endsOn}`}>{i.promotion.badge} ~{i.promotion.endsOn.slice(5).replace("-", "/")}</a> : <span className="text-slate-400">-</span>) },
     { key: "promoPrice", label: "행사가", align: "right", defaultHidden: true, width: 90, value: (i) => i.promotion?.price, render: (i) => (i.promotion ? money(i.promotion.price) : "-") },
     { key: "promo", label: "행사·임박", defaultHidden: true, sortable: false, width: 120, value: () => "", render: (i) => <span className="flex gap-2 text-sm font-bold text-teal-800 underline"><a href={`/revenue/pricing/promotions?new=${encodeURIComponent("행사")}&productId=${i.id}`}>행사 걸기</a><a href={`/revenue/pricing/promotions?new=${encodeURIComponent("임박")}&productId=${i.id}`}>임박 등록</a></span> },
-  ], [canManageCategories, companyId, cutoffAvailable, cutoffDrafts, inventoryHistoryEnabled]);
+  ], [canManageCategories, companyId, cutoffAvailable, cutoffDrafts, inventoryHistoryEnabled, soldOutAvailable]);
   const detailedFilterCount = Object.values(search).filter(Boolean).length
     + Number(view !== "all")
     + Number(tax !== "all")
@@ -355,6 +373,8 @@ export function ProductCatalogAdmin({
           <button className="maju-button-primary min-h-[36px] px-3 disabled:bg-slate-300" disabled={!moveTarget} onClick={() => void moveProducts(pickedItems, moveTarget)} type="button">옮기기</button></span> : null}
         <button className="maju-button-primary min-h-[36px] px-3" onClick={() => void deletePicked()} type="button">삭제</button>
         {pickedItems.some((item) => !item.isActive) ? <Button className="min-h-[36px]" variant="outline" onClick={() => void restorePicked()} type="button">되살리기</Button> : null}
+        {soldOutAvailable ? <><Button className="min-h-[36px]" variant="outline" disabled={pickedItems.length > 50} onClick={() => void saveSoldOut(pickedItems.map((item) => item.id), true)} type="button">선택 품절</Button>
+          <Button className="min-h-[36px]" variant="outline" disabled={pickedItems.length > 50} onClick={() => void saveSoldOut(pickedItems.map((item) => item.id), false)} type="button">선택 판매 재개</Button></> : null}
         <Button className="min-h-[36px] text-xs text-slate-600" size="inline" variant="link" onClick={() => setPicked(new Set())} type="button">선택 해제</Button>
       </div> : null}
       {moveMessage ? <p className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900" role="status">{moveMessage}</p> : null}

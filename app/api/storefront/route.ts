@@ -1,3 +1,4 @@
+import { readSoldOutProductIds, soldOutViolations } from "@/lib/pricing/product-sold-out";
 import { recordStoreActivity } from "@/lib/store/07-store-activity";
 import { NextRequest, NextResponse } from "next/server";
 import { storeOrderDetailEnabled } from "@/lib/pricing/store-order-detail-feature";
@@ -501,6 +502,24 @@ export async function PUT(request: NextRequest) {
     // 전체 상품 주문에는 배송지 스냅샷 경로가 아직 없다 — 켜진 회사는 조용히 빠뜨리지 않고 거부한다.
     if (catalog && storeOrderDeliverySnapshotEnabled(store.companyId))
       return NextResponse.json({ message: "이 매장은 전체 상품 주문을 아직 사용할 수 없습니다. 받은 단가표로 주문해 주세요." }, { status: 409 });
+    // 12/15: 품절 상품은 새로 담거나 늘릴 수 없다(주문 수정이면 원래 수량까지는 유지). 화면만 막지 않고 서버가 다시 확인한다.
+    const orderedLines = (body.lines as Record<string, unknown>[]).map((line) => ({ productId: String(line.productId), quantity: Number(line.quantity) }));
+    const soldOut = await readSoldOutProductIds(store.companyId, orderedLines.map((line) => line.productId));
+    if (soldOut.size) {
+      const existing = new Map<string, number>();
+      if (body.orderId != null) {
+        const rows = await supabaseRequest<Array<{ product_id: string; quantity: number }>>(
+          `store_order_lines?company_id=eq.${encodeURIComponent(store.companyId)}&order_id=eq.${encodeURIComponent(String(body.orderId))}&select=product_id,quantity&limit=300`);
+        for (const row of rows) existing.set(row.product_id, (existing.get(row.product_id) ?? 0) + Number(row.quantity));
+      }
+      const blocked = soldOutViolations(orderedLines, soldOut, existing);
+      if (blocked.length) {
+        const names = blocked.map((id) => store.lines.find((line) => line.productId === id)?.name ?? "품목").slice(0, 5);
+        return NextResponse.json({ code: "product_sold_out", productIds: blocked,
+          message: `품절된 품목이 있습니다: ${names.join(", ")}${blocked.length > names.length ? " 외" : ""}. 빼거나 수량을 줄인 뒤 다시 주문해 주세요.` },
+          { status: 409, headers: { "Cache-Control": "no-store" } });
+      }
+    }
     const payload = {
           p_token_hash: verified.hash,
           ...(member ? {
