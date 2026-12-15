@@ -865,7 +865,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           value={productInquiry} onChange={(event) => { setProductInquiry(event.target.value); retryKey.current = null; }} /></label>
     </section>}
     {pricesVisible && summary && <p className="text-right font-semibold">소계 <MoneyText value={summary.knownTotal} /></p>}
-    <Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button>
+    {/* 12/15 대표: 장바구니가 길어도 [주문 확인으로]가 항상 보이게 아래에 붙인다. */}
+    <div className="sticky bottom-0 -mx-4 border-t bg-white px-4 pb-1 pt-3"><Button className="min-h-12 w-full" disabled={!selected.length} onClick={() => setCheckoutStep("confirm")} type="button">주문 확인으로</Button></div>
   </>;
   return <main className={`mx-auto min-h-dvh w-full bg-white pb-24 text-slate-900 md:bg-slate-50 md:pb-28 ${tab === "order" ? "max-w-[1600px]" : "max-w-6xl"}`}>
     {!firstOrderV2 && <header className="sticky top-0 z-10 border-b bg-white p-4 md:relative md:mx-4 md:mt-4 md:rounded-lg md:border md:px-6">
@@ -1124,7 +1125,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           orderDisabled={submitBlocked || !selected.length} showOrderAction={!desktop && !data?.memberLogin} total={pricesVisible && summary ? summary.knownTotal : null} />
       </>}
     </section>}
-    {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet aboveBottomNav height="medium" mode="docked" onClose={() => setCheckoutStep("order")} safeAreaPadding={false} title="장바구니">
+    {mobileOrder && checkoutStep === "cart" && data.mobileShellV2 ? <BottomSheet height="large" mode="modal" onClose={() => setCheckoutStep("order")} title="장바구니">
       <div className="space-y-4">{mobileCart}</div>
     </BottomSheet> : mobileOrder && checkoutStep === "cart" && <section aria-label="장바구니" className="space-y-4 p-4">
       <h2 className="text-lg font-semibold">장바구니</h2>
