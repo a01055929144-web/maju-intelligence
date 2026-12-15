@@ -30,7 +30,7 @@ for (const width of [1440, 390]) test(`매장 면적은 같은 결과를 평과 
 
   await page.goto("/mobile/map?fixture=m2&tab=new");
   await expect(page.getByRole("button", { name: /작은 합성 매장.*6평/ })).toBeVisible();
-  await page.getByText("매장 면적", { exact: true }).click();
+  await page.getByText("매장 면적 필터", { exact: true }).click();
   const filter = page.getByTestId("store-area-range-filter");
   await expect(filter.getByText("면적 정보 있는 매장 2곳 중")).toBeVisible();
   await filter.getByLabel("최소 면적").evaluate((input: HTMLInputElement) => {
