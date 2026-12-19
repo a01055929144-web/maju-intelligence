@@ -188,7 +188,7 @@ for (const width of [1440, 390]) test(`order inbox filters, expands and confirms
   await page.getByRole("button", { name: "합성 송파 시험 매장" }).click();
   await expect(page.getByRole("dialog", { name: "합성 송파 시험 매장 주문 상세" })).toBeVisible();
   await expect(page.getByText("끝 4자리 5678")).toBeVisible();
-  await expect(page.getByText("행사", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("행사", { exact: true }).filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: "닫기" }).click();
 
   await page.locator('input[aria-label="매장 이름 검색"]:visible').fill("잠실");
@@ -218,14 +218,61 @@ for (const width of [1440, 390]) test(`order inbox filters, expands and confirms
 
   await page.getByRole("tab", { name: "배송 완료" }).click();
   expect(requests.at(-1)!.searchParams.get("status")).toBe("delivered");
-  await expect(page.getByText("이 상태의 주문이 없습니다.")).toBeVisible();
+  await expect(page.getByText("이 상태의 주문이 없습니다. 다른 상태를 선택해 주세요.")).toBeVisible();
 });
 
 test("order inbox shows an empty state with the next step", async ({ page }) => {
   await login(page);
   await page.route("**/api/orders*", (route) => route.fulfill({ json: { items: [], hasMore: false } }));
   await page.goto("/orders");
-  await expect(page.getByText("최근 30일 주문이 없습니다.")).toBeVisible();
+  await expect(page.getByText("최근 30일 주문이 없습니다. 기간을 바꿔 확인해 주세요.")).toBeVisible();
+});
+
+for (const width of [1440, 390]) test(`order inbox keeps the comparison hierarchy and readable detail at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 960 });
+  await login(page);
+  const item = {
+    ...order("visual-o1", "합성 아주 긴 거래처 이름 본점 물류센터 송파 제1매장"),
+    deliveryAddress: "서울특별시 송파구 합성로 123 아주 긴 건물 이름 지하 2층 냉장 창고 오른쪽 출입문",
+    requestMemo: "냉장 상품과 상온 상품을 분리하고 출입문을 막지 않도록 지정 선반에 놓아 주세요.",
+    lines: [{ ...order("seed", "seed").lines[0], name: "합성 아주 긴 프리미엄 냉동 감자튀김 슈스트링 대용량 업소용" }],
+  };
+  await page.route("**/api/customer/order-quantity-controls", route => route.fulfill({ json: { enabled: false } }));
+  await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false } }));
+  await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/orders*", route => route.fulfill({ json: { items: [item], statusCounts: { submitted: 1 }, hasMore: false } }));
+
+  await page.goto("/orders");
+  await expect(page.getByRole("heading", { name: "주문 찾기" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "주문 목록" })).toBeVisible();
+  const list = page.getByRole("region", { name: "주문 목록" });
+  await expect(list.getByText("접수됨", { exact: true })).toBeVisible();
+  await expect(list.getByText("2026-11-12", { exact: true })).toBeVisible();
+  await expect(list.getByText("1,234,567원 + 시가", { exact: true })).toBeVisible();
+  if (width === 390) {
+    await expect(list.getByRole("button", { name: "현재 페이지 엑셀" })).toBeVisible();
+    await expect(list.getByRole("button", { name: "현재 페이지 인쇄" })).toBeVisible();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`order-inbox-long-${width}.png`), fullPage: true });
+
+  await page.getByRole("button", { name: item.customerName, exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${item.customerName} 주문 상세` });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(item.deliveryAddress, { exact: true })).toBeVisible();
+  if (width === 390) await expect(page.getByRole("list", { name: "주문 품목" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`order-inbox-detail-${width}.png`), fullPage: true });
+});
+
+for (const width of [1440, 390]) test(`order inbox empty state guides the next filter action at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  await page.route("**/api/orders*", route => route.fulfill({ json: { items: [], statusCounts: {}, hasMore: false } }));
+  await page.goto("/orders");
+  await expect(page.getByText("최근 30일 주문이 없습니다. 기간을 바꿔 확인해 주세요.")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: info.outputPath(`order-inbox-empty-${width}.png`), fullPage: true });
 });
 
 test("order inbox shows a retry action when loading fails", async ({ page }) => {
