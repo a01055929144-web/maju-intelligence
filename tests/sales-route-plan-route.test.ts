@@ -52,6 +52,7 @@ describe("영업 동선 보내기", () => {
   });
 
   it("puts PC-starred leads first, then fills nearby within the daily cap", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
     const lead = (n: number, lat: number, lng: number) => ({ id: `70000000-0000-4000-8000-00000000010${n}`, business_name: `합성 매장 ${n}`, address: "합성 주소", administrative_area: "강남구", administrative_subarea: "신사동", latitude: lat, longitude: lng, industry_primary: "한식" });
     const rows = [lead(1, 37.5200, 127.0200), lead(2, 37.5201, 127.0201), lead(3, 37.5300, 127.0300), lead(4, 37.5301, 127.0301)];
     mocks.db.mockImplementation(async (path: string) => {
@@ -65,5 +66,7 @@ describe("영업 동선 보내기", () => {
     expect(json.visits[0]).toMatchObject({ order: 1, priority: true });
     expect(json.visits[1]).toMatchObject({ order: 2, priority: false });
     expect(mocks.db.mock.calls.every(([path]) => String(path).includes(`company_id=eq.${company}`))).toBe(true);
+    expect(info).not.toHaveBeenCalledWith("[sales-route-plan]", expect.anything());
+    info.mockRestore();
   });
 });
