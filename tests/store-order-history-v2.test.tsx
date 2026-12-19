@@ -34,6 +34,7 @@ it("shows only the server-projected item-added notice and its occurrence time in
 it("preserves the legacy table, wording, delivery steps and receipt revision when OFF", () => {
   const html = renderToStaticMarkup(<StoreOrderHistory {...scope} orders={[order]} />);
   expect(html).toContain("<table"); expect(html).toContain("주문 상세");
+  expect(html).toContain('data-order-status="delivered"');
   expect(html).toContain("배송 단계"); expect(html).toContain("전표가 수정되어 다시 확인이 필요합니다.");
   expect(html).toContain("기존 수령 확인"); expect(html).toContain("배송 사진 store");
   expect(html).not.toContain("data-order-audience");
@@ -42,6 +43,7 @@ it("projects store cards and change badge without company-only data/actions", ()
   state.enabled = true;
   const html = renderToStaticMarkup(<StoreOrderHistory {...scope} orders={[order]} />);
   expect(html).toContain('data-order-audience="store"'); expect(html).toContain('aria-expanded="false"');
+  expect(html).toContain('data-order-status="delivered"');
   expect(html).toContain("변경됨"); expect(html).toContain("주문 상세");
   expect(html).not.toContain("<table"); expect(html).not.toMatch(/PRIVATE_|매입가|배송 출발|거래처 확인/);
   const detail = renderToStaticMarkup(<StoreOrderDetail {...scope} order={order} />);

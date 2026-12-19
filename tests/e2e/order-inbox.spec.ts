@@ -364,8 +364,8 @@ for (const width of [1440, 390]) test(`X4·X5 오늘 할 일 요약·다음 할 
   await expect(todo).toContainText("배송 1");
   // 상태 색: 같은 상태는 같은 색 클래스
   const tones = await page.locator("[data-status]").evaluateAll((nodes) => nodes.map((node) => [node.getAttribute("data-status"), node.className.split(" ").find((name) => name.startsWith("bg-"))]));
-  expect(tones).toContainEqual(["submitted", "bg-amber-100"]);
-  expect(tones).toContainEqual(["received", "bg-sky-100"]);
+  expect(tones).toContainEqual(["submitted", "bg-amber-50"]);
+  expect(tones).toContainEqual(["received", "bg-teal-50"]);
   // 새 주문 상세: 다음 할 일 = 확인 하나
   await page.getByRole("button", { name: "합성 새 주문 매장" }).click();
   const next = page.getByTestId("next-action");

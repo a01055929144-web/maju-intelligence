@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", () => ({ getRequestAuthScope: mocks.auth, getCustomerOpera
 vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.supabase }));
 vi.mock("@/lib/store/07-company-notifications", () => ({ markNewOrderNotificationProcessed: mocks.notifications }));
 import { GET, POST } from "../app/api/orders/route";
-import { canConfirmStoreOrder, storeOrderStatusLabel } from "../domains/order/store-order-status";
+import { STORE_ORDER_STATUSES, canConfirmStoreOrder, storeOrderStatusBadgeTone, storeOrderStatusLabel } from "../domains/order/store-order-status";
 
 const companyId = "00000000-0000-4000-8000-000000000001";
 const orderId = "00000000-0000-4000-8000-0000000000aa";
@@ -442,6 +442,13 @@ describe("store order status", () => {
     expect(storeOrderStatusLabel("unknown")).toBe("확인 필요");
     expect(canConfirmStoreOrder("submitted")).toBe(true);
     expect(canConfirmStoreOrder("received")).toBe(false);
+  });
+
+  it("uses the shared status meaning for every order state", () => {
+    expect(STORE_ORDER_STATUSES.map(status => [status, storeOrderStatusBadgeTone(status)])).toEqual([
+      ["submitted", "warning"], ["received", "active"], ["in_delivery", "active"], ["delivered", "success"], ["cancelled", "neutral"],
+    ]);
+    expect(storeOrderStatusBadgeTone("unknown")).toBe("warning");
   });
 });
 

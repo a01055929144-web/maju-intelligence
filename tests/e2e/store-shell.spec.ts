@@ -405,6 +405,7 @@ for (const width of [1440, 390]) {
     const total = page.getByText("주문 합계").locator("..");
     await expect(total).toContainText("11,100원 + 시가");
     await expect(page.getByRole("region", { name: "배송 현황" })).toBeVisible();
+    await expect(page.locator('[data-order-status="delivered"]').first()).toHaveText("배송 완료");
     await expect(page.getByText("합성 양파", { exact: true })).toBeHidden();
     await page.getByText("품목 2개 보기", { exact: true }).click();
     await expect(page.getByText("합성 양파", { exact: true })).toBeVisible();
