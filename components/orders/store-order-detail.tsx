@@ -4,6 +4,7 @@ import type { StorePortalOrder } from "@/lib/store/07-store-portal";
 import { StoreOrderReceiptAction } from "../store-order-receipt-action";
 import { OrderDeliveryPhotos } from "../order-delivery-photos";
 import { StoreOrderPaymentDue } from "../store-order-payment-due";
+import { OrderStatusBadge } from "./order-status-badge";
 
 const dateTimeFormat = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const steps: StoreOrderStatus[] = ["submitted", "received", "in_delivery", "delivered"];
@@ -21,7 +22,7 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
     <section aria-label="배송 현황" className="space-y-2">
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-medium">배송 현황</h3>
-        <span className="font-semibold text-teal-800">{storeOrderStatusLabel(order.status)}</span>
+        <OrderStatusBadge status={order.status} />
       </div>
       <ol aria-label="배송 단계" className="flex items-start">
         {steps.map((step, index) => (

@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { STORE_VIEWS, storeNavigationGroups, type StoreView } from "@/lib/store-navigation";
 import type { StorePortalAccount, StorePortalOrder } from "@/lib/store/07-store-portal";
 import { formatWon } from "@/domains/shared/money";
-import { storeOrderStatusLabel } from "@/domains/order/store-order-status";
 import { StoreAddressManagementPanel } from "./store-address-management-panel";
 import { StoreInformationPanel } from "./store-information-panel";
 import { StoreCostPanel } from "./store-cost-panel";
@@ -17,6 +16,7 @@ import { StoreSettlementAccountCard } from "./store-settlement-account-card";
 import type { storeHomeOrderSummary } from "@/domains/order/store-home-order-summary";
 import { buttonClass } from "@/components/ui/button";
 import { StoreLogoutButton } from "./store-logout-button";
+import { OrderStatusBadge } from "./orders/order-status-badge";
 
 const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" });
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
@@ -110,7 +110,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
                       <li className="py-3 text-sm" key={order.id}>
                         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
                           <span>{date.format(new Date(order.submitted_at))} · 배송 {order.delivery_date || "미정"}</span>
-                          <span>{storeOrderStatusLabel(order.status)}{order.known_total === null ? "" : ` · ${formatWon(order.known_total)}${order.has_market_price ? " + 시가" : ""}`}</span>
+                          <span className="flex flex-wrap items-center gap-1"><OrderStatusBadge status={order.status} />{order.known_total === null ? null : <span>· {formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</span>}</span>
                         </div>
                         {order.document ? <details className="mt-3 rounded-lg border bg-white p-3" open={!order.document.receipt || order.document.receipt.revision !== order.document.revision}>
                           <summary className="cursor-pointer font-semibold">전표 {order.document.documentNumber}{order.document.totalAmount === null ? "" : ` · ${formatWon(order.document.totalAmount)}`}</summary>
