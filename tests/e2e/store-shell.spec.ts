@@ -506,6 +506,26 @@ for (const width of [1440, 390]) test(`CX-101 shows the account only in signed-i
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
 });
 
+test("CX-101 copies only the account number and announces the result", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => { (window as Window & { copiedAccount?: string }).copiedAccount = text; } }
+    });
+  });
+  await page.goto("/store?fixture=s1-single");
+  await page.getByRole("button", { name: "계좌번호 복사" }).click();
+  await expect(page.getByRole("status")).toHaveText("계좌번호를 복사했습니다.");
+  expect(await page.evaluate(() => (window as Window & { copiedAccount?: string }).copiedAccount)).toBe("123-456-7890");
+
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async () => { throw new Error("clipboard denied"); } }
+  }));
+  await page.getByRole("button", { name: "계좌번호 복사" }).click();
+  await expect(page.getByRole("status")).toHaveText("복사하지 못했습니다. 계좌번호를 직접 선택해 복사해 주세요.");
+});
+
 for (const width of [1440, 390]) test(`CX-63 searches prices and handles access at ${width}px`, async ({ page }) => {
   page.setDefaultTimeout(15_000);
   await page.setViewportSize({ width, height: 844 });
