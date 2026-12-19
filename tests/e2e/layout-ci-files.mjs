@@ -26,6 +26,7 @@ export default [
   "tests/e2e/order-inbox.spec.ts",
   "tests/e2e/order-fulfillment.spec.ts",
   "tests/e2e/r23-order-status-cross-flow.spec.ts",
+  "tests/e2e/map-industry-common-filter.spec.ts",
   "tests/e2e/map-search-panel.spec.ts",
   "tests/e2e/search-input-clear.spec.ts",
   "tests/e2e/confirm-dialog.spec.ts",
