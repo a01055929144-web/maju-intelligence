@@ -140,6 +140,22 @@ for (const width of [1440, 390]) for (const kind of ["sheet", "quote"] as const)
   const download = page.waitForEvent("download"); await dialog.getByRole("button", { name: "QR PNG 저장", exact: true }).click();
   expect((await download).suggestedFilename()).toBe("order-qr-v1.png");
   await page.screenshot({ path: info.outputPath(`${kind}-wrapped-qr-${width}.png`), fullPage: true });
+  if (width === 390) {
+    await page.evaluate(() => {
+      document.documentElement.dataset.a4PrintCalls = "0";
+      window.print = () => { document.documentElement.dataset.a4PrintCalls = String(Number(document.documentElement.dataset.a4PrintCalls) + 1); };
+    });
+    const print = dialog.getByRole("button", { name: "PDF·인쇄", exact: true });
+    await print.scrollIntoViewIfNeeded();
+    await expect(print).toBeVisible();
+    expect(await print.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight && element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    })).toBe(true);
+    await print.click();
+    await expect(page.locator("html")).toHaveAttribute("data-a4-print-calls", "1");
+    await expect(print).toBeEnabled();
+  }
   if (width === 1440) await page.pdf({ path: info.outputPath(`${kind}-wrapped-qr-a4.pdf`), format: "A4", printBackground: true });
   await dialog.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("button", { name: "← 문서 목록", exact: true }).click();
