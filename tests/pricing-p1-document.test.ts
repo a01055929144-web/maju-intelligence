@@ -207,7 +207,7 @@ describe("pricing P1 documents", () => {
     expect(documentOutput(soldOut, "2026-10-30").lines).toHaveLength(0);
     expect(draft.content.lines[0].remaining).toBe(10);
   });
-  it("prints exactly 20 table items per page and keeps at most six promotion cards on page one", () => {
+  it("paginates table items by height and keeps at most six promotion cards on page one", () => {
     const lines = Array.from({ length: 100 }, (_, i) => ({
       ...content.lines[0],
       productId: `10000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
