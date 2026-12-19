@@ -125,7 +125,7 @@ export type StorePortalOrder = {
   deliveryStatus?: { completedAt: string; confirmedVehicle?: string };
   lines?: Array<{ id: string; product_name: string; specification: string; sales_unit: string;
     quantity: number; unit_price: number | null; total_amount: number | null }>;
-  id: string; delivery_date: string | null; status: string; known_total: number | null; submitted_at: string; updated_at?: string; has_market_price: boolean;
+  id: string; delivery_date: string | null; status: string; known_total: number | null; request_memo?: string | null; submitted_at: string; updated_at?: string; has_market_price: boolean;
   document?: {
     id: string; revision: number; documentNumber: string; totalAmount: number | null;
     lines: Array<{ id: string; name: string; specification?: string; unit: string; quantity: number; unitPrice: number | null; lineAmount: number | null }>;
@@ -147,7 +147,7 @@ export async function listStorePortalOrders(scope: Pick<StorePortalAccount, "com
   const rows = await supabaseRequest<Array<StorePortalOrder & { revision?: number; store_account_id?: string | null }>>(
     `store_orders?company_id=eq.${company}&customer_id=eq.${encodeURIComponent(customer)}` +
     `&or=(store_account_id.eq.${account},store_account_id.is.null)` +
-    "&select=id,delivery_date,status,known_total,submitted_at,updated_at,has_market_price" +
+    "&select=id,delivery_date,status,known_total,request_memo,submitted_at,updated_at,has_market_price" +
     (deliveryEnabled ? ",revision,store_account_id" : "") +
     (includeLines ? ",lines:store_order_lines!store_order_lines_order_fk(id,product_name,specification,sales_unit,quantity,unit_price,total_amount)" : "") +
     "&order=submitted_at.desc,id.desc&limit=20",

@@ -257,7 +257,11 @@ for (const width of [1440, 390]) {
   test(`CX-42 synthetic receipt confirmation is usable at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/store?fixture=s6-history&view=history");
+    await expect(page.getByText("배송 완료", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("품목").first()).toBeVisible();
     await page.getByText("주문 상세", { exact: true }).click();
+    await expect(page.getByText("합성 친환경 국내산 햇양파 아주 긴 상품 이름")).toBeVisible();
+    await expect(page.getByText("오전 배송 후 입구 안쪽에 놓아 주세요.")).toBeVisible();
     await expect(page.getByText("전표 합성-명세서-001 · 11,100원")).toBeVisible();
     await expect(page.getByText("합성 양파 · 10kg · 1 망")).toBeVisible();
     await expect(page.getByText("배송이 완료되었습니다. 사진과 받은 수량을 확인해 주세요.")).toBeVisible();
@@ -404,8 +408,9 @@ for (const width of [1440, 390]) {
       throw new Error("The history fixture must not request storefront data");
     });
     await page.goto("/store?fixture=s6-history&view=history");
-    await expect(page.getByText("2개", { exact: true })).toBeVisible();
-    await expect(page.locator("tbody").first().locator("tr").first()).toContainText("11,100원 + 시가");
+    const historyRow = page.locator("tbody").first().locator("tr").first();
+    await expect(historyRow.getByText("2개", { exact: true })).toBeVisible();
+    await expect(historyRow).toContainText("11,100원 + 시가");
     await expect(page.getByRole("link", { name: "주문 링크에서 다시 담기" })).toHaveAttribute(
       "href", "/store?view=history#synthetic-s1-order",
     );
@@ -414,10 +419,9 @@ for (const width of [1440, 390]) {
     await expect(total).toContainText("11,100원 + 시가");
     await expect(page.getByRole("region", { name: "배송 현황" })).toBeVisible();
     await expect(page.locator('[data-order-status="delivered"]').first()).toHaveText("배송 완료");
-    await expect(page.getByText("합성 양파", { exact: true })).toBeHidden();
-    await page.getByText("품목 2개 보기", { exact: true }).click();
-    await expect(page.getByText("합성 양파", { exact: true })).toBeVisible();
-    await expect(page.getByText("합성 대파", { exact: true })).toBeVisible();
+    const orderLines = page.getByRole("region", { name: "주문 품목 2개", exact: true });
+    await expect(orderLines.getByText("합성 친환경 국내산 햇양파 아주 긴 상품 이름", { exact: true })).toBeVisible();
+    await expect(orderLines.getByText("합성 대파", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "수령 확인" })).toBeVisible();
     await expect(page.getByRole("list", { name: "배송 단계" }).locator('[aria-current="step"]')).toContainText("배송 완료");
     const delivery = page.getByRole("region", { name: "배송 현황", exact: true });

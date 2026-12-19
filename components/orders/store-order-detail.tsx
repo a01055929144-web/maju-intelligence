@@ -43,20 +43,23 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
     <strong className="text-xl tabular-nums">{formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</strong>
   </p> : null}
   {order.document ? <StoreOrderPaymentDue companyId={companyId} key={`${companyId}:${storeAccountId}:${order.id}`} storeAccountId={storeAccountId} orderId={order.id} /> : null}
+  {order.request_memo?.trim() ? <section aria-label="요청 사항" className="rounded-lg border border-slate-200 bg-white p-3">
+    <h3 className="text-sm font-semibold text-slate-700">요청 사항</h3>
+    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-900">{order.request_memo}</p>
+  </section> : null}
   {lines.length ? (
-    <details>
-      <summary className="min-h-11 cursor-pointer py-3 font-medium text-teal-800">품목 {lines.length}개 보기</summary>
-      <ul className="divide-y border-t">
+    <section aria-label={`주문 품목 ${lines.length}개`}>
+      <h3 className="py-2 font-semibold text-slate-800">주문 품목 <span className="tabular-nums">{lines.length}개</span></h3>
+      <ul className="divide-y border-y border-slate-200">
         {lines.map(line => (
-          <li key={line.id} className="flex flex-wrap justify-between gap-x-2 gap-y-1 py-2">
-            <span><span className="font-medium">{line.product_name}</span>
-              {line.specification ? <span className="ml-2 text-slate-600">{line.specification}</span> : null}
-            </span>
-            <span className="tabular-nums">{line.quantity} {line.sales_unit}{line.total_amount === null ? "" : ` · ${formatWon(line.total_amount)}`}</span>
+          <li key={line.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 py-3">
+            <span className="min-w-0 break-words font-medium text-slate-900">{line.product_name}</span>
+            <span className="row-span-2 shrink-0 self-center whitespace-nowrap font-semibold tabular-nums">{line.quantity} {line.sales_unit}</span>
+            <span className="min-w-0 break-words text-sm text-slate-600">{line.specification || "규격 미등록"}{line.total_amount === null ? "" : ` · ${formatWon(line.total_amount)}`}</span>
           </li>
         ))}
       </ul>
-    </details>
+    </section>
   ) : <p className="text-slate-600">표시할 품목이 없습니다.</p>}
   {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="store" companyId={companyId} orderId={order.id} storeAccountId={storeAccountId} /> : null}
   {order.status === "delivered" && (
