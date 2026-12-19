@@ -257,7 +257,7 @@ for (const width of [1440, 390]) {
   test(`CX-42 synthetic receipt confirmation is usable at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/store?fixture=s6-history&view=history");
-    await expect(page.getByText("배송 완료", { exact: true })).toBeVisible();
+    await expect(page.getByText("배송 완료", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("품목").first()).toBeVisible();
     await page.getByText("주문 상세", { exact: true }).click();
     await expect(page.getByText("합성 친환경 국내산 햇양파 아주 긴 상품 이름")).toBeVisible();

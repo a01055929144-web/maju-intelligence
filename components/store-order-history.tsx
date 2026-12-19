@@ -56,8 +56,9 @@ export function StoreOrderHistory({ companyId, deliveryPhotosEnabled = false, or
                 <td className="tabular-nums md:py-2 md:pr-3"><span className="block text-slate-600 md:hidden">품목 수</span><span>{lines.length}개</span></td>
                 <td className="tabular-nums md:py-2 md:pr-3"><span className="block text-slate-600 md:hidden">금액</span>
                   {order.known_total === null ? "비공개" : <>{formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</>}</td>
-                <td className="font-medium md:py-2"><span className="block font-normal text-slate-600 md:hidden">상태</span>
-                  <span className="flex flex-wrap items-center gap-1"><OrderStatusBadge status={order.status} />{order.updated_at ? <span>· {dateTimeFormat.format(new Date(order.updated_at))}</span> : null}</span></td>
+                <td className="font-medium md:py-2"><span className="mb-1 block font-normal text-slate-600 md:hidden">상태</span>
+                  <OrderStatusBadge status={order.status} />
+                  {order.updated_at ? <span className="mt-1 block text-xs font-normal text-slate-500">{dateTimeFormat.format(new Date(order.updated_at))}</span> : null}</td>
               </tr>
               <tr className="block md:table-row">
                 <td colSpan={5} className="block pb-2 md:table-cell">
