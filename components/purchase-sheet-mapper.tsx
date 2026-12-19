@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { PURCHASE_IMPORT_FIELDS, type PurchaseImportFieldKey, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
 
 const PAGE = 50;
@@ -93,9 +94,9 @@ export function PurchaseSheetMapper({
       </div>
       {pages > 1 ? (
         <div className="flex items-center justify-end gap-2 text-xs font-bold text-slate-600">
-          <button className="maju-button-secondary h-8 px-2 text-xs" disabled={page === 0} onClick={() => setPage((value) => value - 1)} type="button">이전</button>
+          <Button disabled={page === 0} onClick={() => setPage((value) => value - 1)} size="sm" type="button" variant="outline">이전</Button>
           <span>{page + 1} / {pages}</span>
-          <button className="maju-button-secondary h-8 px-2 text-xs" disabled={page >= pages - 1} onClick={() => setPage((value) => value + 1)} type="button">다음</button>
+          <Button disabled={page >= pages - 1} onClick={() => setPage((value) => value + 1)} size="sm" type="button" variant="outline">다음</Button>
         </div>
       ) : null}
     </div>

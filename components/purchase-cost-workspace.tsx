@@ -1499,6 +1499,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     </div>;
   }
 
+  const hasPurchaseCandidates = importedLines.length > 0 || selected.length > 0 || unmatched.length > 0;
+  const uploadStep = sheet ? "mapping" : hasPurchaseCandidates ? "save" : "file";
   const workspace = <div className="min-w-0 space-y-4" aria-busy={busy}>
     <datalist id="purchase-unit-options">{unitOptions.map((unit) => <option key={unit} value={unit} />)}</datalist>
     {/* 11/4: 매입일·엑셀 올리기·열 정렬·저장을 한 줄에. 지금 눌러야 할 버튼을 강조합니다. */}
@@ -1510,9 +1512,36 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-lg font-bold">매입가 업로드</h2>
         <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">업로드 적용일<input aria-label="매입일" className="maju-input min-h-[44px] max-w-full" onChange={(event) => changeReceiptDate(event.target.value)} type="date" value={receiptDate} /></label>
-        <button className={`min-h-[44px] ${sheet || importedLines.length ? "maju-button-secondary" : "maju-button-primary"}`} disabled={!catalogReady} onClick={() => fileInput.current?.click()} type="button">① 엑셀 올리기</button>
-        <button className={`min-h-[44px] ${sheet ? "maju-button-primary ring-2 ring-teal-300 ring-offset-1" : "maju-button-secondary"}`} disabled={!sheet || !catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || conflictsBlockAlign} onClick={() => void applyFile()} title={sheet ? "아래 표에서 열 이름을 확인한 뒤 누르세요" : "엑셀을 먼저 올려 주세요"} type="button">{`② 열 확인하고 상품 연결${!checklistV2 && historyOnlyDefaultEnabled ? ` (${updateCurrentPrices ? "현재 매입가 변경" : "이력만 저장"})` : ""}`}</button>
-        <button className={`maju-button-primary min-h-[44px] ${!sheet && (selected.length || unmatched.length) && !missingTotal ? "ring-2 ring-teal-300 ring-offset-1" : ""}`} disabled={!catalogReady || busy || Boolean(sheet) || unitRelinkBlockedRows.length > 0 || (!usesDateBatch && missingTotal > 0) || suspectCount > 0 || (!selected.length && !unmatched.length && !importedLines.length)} onClick={() => { if (!importedLines.length) { void save(); return; } setSaveReview(true); requestAnimationFrame(() => document.querySelector('[aria-label="저장 전 적용일 확인"]')?.scrollIntoView({ behavior: "smooth", block: "end" })); }} title={cleanupNeeded ? `가격이 다른 상품 ${cleanupNeeded}개를 먼저 정리해 주세요` : unitRelinkBlockedRows.length ? "단위 변경으로 달라진 상품 연결을 다시 확인해 주세요" : missingTotal && !usesDateBatch ? `단위 빈 칸 ${missingTotal}개를 먼저 채워 주세요` : suspectCount ? `중복 의심 ${suspectCount}개는 줄마다 연결 또는 새 상품 맞음을 골라 주세요` : undefined} aria-describedby={importedLines.length ? "purchase-save-counts" : undefined} type="button">{busy ? "저장 중…" : cleanupNeeded ? `정리 필요 ${cleanupNeeded}개` : importedLines.length ? "③ 저장 전 확인" : `③ 저장 (${saveCount}건)`}</button>
+        <Button
+          aria-current={uploadStep === "file" ? "step" : undefined}
+          disabled={!catalogReady}
+          onClick={() => fileInput.current?.click()}
+          type="button"
+          variant={uploadStep === "file" ? "default" : "outline"}
+        >
+          ① 엑셀 올리기
+        </Button>
+        <Button
+          aria-current={uploadStep === "mapping" ? "step" : undefined}
+          disabled={!sheet || !catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || conflictsBlockAlign}
+          onClick={() => void applyFile()}
+          title={sheet ? "아래 표에서 열 이름을 확인한 뒤 누르세요" : "엑셀을 먼저 올려 주세요"}
+          type="button"
+          variant={uploadStep === "mapping" ? "default" : "outline"}
+        >
+          {`② 열 확인하고 상품 연결${!checklistV2 && historyOnlyDefaultEnabled ? ` (${updateCurrentPrices ? "현재 매입가 변경" : "이력만 저장"})` : ""}`}
+        </Button>
+        <Button
+          aria-current={uploadStep === "save" ? "step" : undefined}
+          aria-describedby={importedLines.length ? "purchase-save-counts" : undefined}
+          disabled={!catalogReady || busy || Boolean(sheet) || unitRelinkBlockedRows.length > 0 || (!usesDateBatch && missingTotal > 0) || suspectCount > 0 || (!selected.length && !unmatched.length && !importedLines.length)}
+          onClick={() => { if (!importedLines.length) { void save(); return; } setSaveReview(true); requestAnimationFrame(() => document.querySelector('[aria-label="저장 전 적용일 확인"]')?.scrollIntoView({ behavior: "smooth", block: "end" })); }}
+          title={cleanupNeeded ? `가격이 다른 상품 ${cleanupNeeded}개를 먼저 정리해 주세요` : unitRelinkBlockedRows.length ? "단위 변경으로 달라진 상품 연결을 다시 확인해 주세요" : missingTotal && !usesDateBatch ? `단위 빈 칸 ${missingTotal}개를 먼저 채워 주세요` : suspectCount ? `중복 의심 ${suspectCount}개는 줄마다 연결 또는 새 상품 맞음을 골라 주세요` : undefined}
+          type="button"
+          variant={uploadStep === "save" ? "default" : "outline"}
+        >
+          {busy ? "저장 중…" : cleanupNeeded ? `정리 필요 ${cleanupNeeded}개` : importedLines.length ? "③ 저장 전 확인" : `③ 저장 (${saveCount}건)`}
+        </Button>
         <button className="maju-button-secondary h-9 px-2.5 text-xs" onClick={exportTemplate} type="button">엑셀 양식</button><span className="text-xs text-slate-500">일자는 YYYY-MM-DD · 수량은 숫자 · 단가는 부가세 별도</span>
       </div>
       {importedLines.length ? <p className="text-xs font-semibold text-slate-700" id="purchase-save-counts">저장 {saveCount}건{usesDateBatch ? ` · 현재가 후보 ${effectivePriceChangeCount}품목 · 전체 이력 ${importedLines.length}행` : ""}</p> : null}
