@@ -17,12 +17,9 @@ test("R23 기사 완료 상태와 시각이 매장·고객사 주문 화면에�
   expect(driverCompletedAt).toBe(completedAt);
 
   await page.goto("/store?fixture=s6-history&view=history");
-  const deliveredStatusCell = page.getByRole("cell")
-    .filter({ has: page.locator('[data-order-status="delivered"]') })
-    .filter({ hasText: /26\. 11\. 18\..*오후 7:00/ });
-  await expect(deliveredStatusCell).toHaveCount(1);
-  await expect(deliveredStatusCell.locator('[data-order-status="delivered"]')).toHaveText("배송 완료");
-  await expect(deliveredStatusCell).toContainText(/26\. 11\. 18\..*오후 7:00/);
+  const deliveryStatus = page.getByLabel("배송 현황", { exact: true });
+  await expect(deliveryStatus.locator('[data-order-status="delivered"]')).toHaveText("배송 완료");
+  await expect(deliveryStatus).toContainText(/배송 완료 시각.*26\. 11\. 18\..*오후 7:00/);
 
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   await page.route("**/api/orders*", route => route.fulfill({ json: { hasMore: false, items: [{
