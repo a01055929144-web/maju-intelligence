@@ -200,9 +200,9 @@ for (const width of [1440, 1920, 390]) {
     await expect(page.getByRole("heading", { name: "홈", exact: true })).toBeVisible();
     if (width > 640) await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(0);
     const links = width === 390 ? [
-      ["주문", "합성 주문 문서 · 주문하기"], ["주문 내역", "접수됨 · 11,100원"], ["내 매장", "구성원 관리"],
+      ["주문", "합성 주문 문서 · 주문하기"], ["주문 내역", "11,100원"], ["내 매장", "구성원 관리"],
     ] : [
-      ["주문", "합성 주문 문서 · 주문하기"], ["주문 내역", "접수됨 · 11,100원"],
+      ["주문", "합성 주문 문서 · 주문하기"], ["주문 내역", "11,100원"],
       ["데이터", "매장 원가관리"], ["매장 정보", "구성원 관리"],
     ];
     if (width === 390) {
@@ -212,7 +212,11 @@ for (const width of [1440, 1920, 390]) {
     for (const [label, evidence] of links) {
       await nav.getByRole("link", { name: label, exact: true }).click();
       await expect(page.getByRole("heading", { name: label, exact: true })).toBeVisible();
-      await expect(page.getByText(evidence, { exact: true })).toBeVisible();
+      if (label === "주문 내역") {
+        const orderItem = page.getByRole("listitem").filter({ has: page.locator('[data-order-status="submitted"]') });
+        await expect(orderItem.locator('[data-order-status="submitted"]')).toHaveText("접수됨");
+        await expect(orderItem).toContainText(evidence);
+      } else await expect(page.getByText(evidence, { exact: true })).toBeVisible();
       expect(new URL(page.url()).hash).toBe("");
       expect(new URL(page.url()).searchParams.has("storeAccountId")).toBe(false);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
@@ -234,14 +238,18 @@ for (const width of [1440, 1920, 390]) {
     const picker = page.getByRole("region", { name: "매장 고르기" });
     await expect(picker).toBeVisible();
     await picker.getByRole("link", { name: "합성 나 매장" }).click();
-    await expect(page.getByText("접수됨 · 22,200원")).toBeVisible();
-    await expect(page.getByText("접수됨 · 11,100원")).toHaveCount(0);
+    let orderItem = page.getByRole("listitem").filter({ has: page.locator('[data-order-status="submitted"]') });
+    await expect(orderItem.locator('[data-order-status="submitted"]')).toHaveText("접수됨");
+    await expect(orderItem).toContainText("22,200원");
+    await expect(page.getByText("11,100원", { exact: false })).toHaveCount(0);
     await expect.poll(async () => (await page.context().cookies()).some(cookie => cookie.name === "maju_store_choice")).toBe(true);
     await page.goto("/store?fixture=s1-multi&view=history");
-    await expect(page.getByText("접수됨 · 22,200원")).toBeVisible();
+    orderItem = page.getByRole("listitem").filter({ has: page.locator('[data-order-status="submitted"]') });
+    await expect(orderItem.locator('[data-order-status="submitted"]')).toHaveText("접수됨");
+    await expect(orderItem).toContainText("22,200원");
     await page.goto("/store?fixture=s1-multi&view=history&companyId=00000000-0000-4000-8000-000000000001&storeAccountId=20000000-0000-4000-8000-000000000099");
     await expect(picker).toBeVisible();
-    await expect(page.getByText("접수됨 · 22,200원")).toHaveCount(0);
+    await expect(page.getByText("22,200원", { exact: false })).toHaveCount(0);
   });
 }
 
