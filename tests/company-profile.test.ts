@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PAYMENT_CYCLE_OPTIONS, companyProfileProgress, formatSettlementAccount, redactCompanyProfile, sanitizeCompanyProfilePatch, visibleCompanyProfileSections } from "../domains/organization/company-profile";
 
@@ -59,5 +60,13 @@ describe("결제 탭 저장 (12/14 대표 제보)", () => {
     const { patch } = sanitizeCompanyProfilePatch({ settlement_bank: "신한은행", settlement_account_number: "110123456789" }, false, true);
     expect(patch.settlement_account_number).toBe("110-123-456789");
     expect(sanitizeCompanyProfilePatch({ settlement_bank: "없는은행" }, false, true).error).toBeTruthy();
+  });
+  it("계좌 입력과 매장 공개 선택을 별도로 저장한다", () => {
+    const form = readFileSync("components/company-profile-form.tsx", "utf8");
+    expect(form).not.toContain('onChangeExtra("show_settlement_account_to_stores", true)');
+    expect(sanitizeCompanyProfilePatch({ settlement_account_number: "123456", show_settlement_account_to_stores: false }, false, true).patch)
+      .toMatchObject({ settlement_account_number: "123456", show_settlement_account_to_stores: false });
+    expect(sanitizeCompanyProfilePatch({ settlement_account_number: "123456", show_settlement_account_to_stores: true }, false, true).patch)
+      .toMatchObject({ settlement_account_number: "123456", show_settlement_account_to_stores: true });
   });
 });
