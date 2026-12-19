@@ -369,7 +369,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
   ];
 
   const emptyMessage = storeName ? "검색한 매장의 주문이 없습니다. 검색어를 지우거나 기간을 넓혀 주세요." : status === "all" ? "최근 30일 주문이 없습니다. 기간을 바꿔 확인해 주세요." : "이 상태의 주문이 없습니다. 다른 상태를 선택해 주세요.";
-  const orderList = <section aria-labelledby="order-list-title" className="space-y-3 rounded-xl border bg-white p-3 sm:p-4">
+  const orderList = <section aria-labelledby="order-list-title" className="space-y-3 rounded-lg border bg-white p-3 sm:p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div><h2 className="font-bold text-slate-900" id="order-list-title">주문 목록</h2><p className="text-sm text-slate-600">상태·배송일·매장·금액을 비교하고 주문을 선택해 처리하세요.</p></div>
       {orders ? <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">현재 페이지 {orders.length}건</span> : null}
@@ -450,7 +450,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
       <b>오늘 할 일</b>
       {([["확인", "submitted"], ["출고", "received"], ["배송", "in_delivery"]] as const).map(([label, key]) => <button className={`min-h-11 rounded-full px-3 font-bold ${storeOrderStatusTone(key)}`} key={key} onClick={() => { setStatus(key); setPage(1); }} type="button">{label} {statusCounts[key] || 0}</button>)}
     </section>
-    <section aria-labelledby="order-search-title" className="space-y-3 rounded-xl border bg-white p-3 sm:p-4">
+    <section aria-labelledby="order-search-title" className="space-y-3 rounded-lg border bg-white p-3 sm:p-4">
     <div><h2 className="font-bold text-slate-900" id="order-search-title">주문 찾기</h2><p className="text-sm text-slate-600">상태와 기간을 먼저 고른 뒤 매장 이름으로 좁혀 보세요.</p></div>
     <div aria-label="주문 상태" className="flex gap-2 overflow-x-auto pb-1" role="tablist">
       {["all", ...STORE_ORDER_STATUSES].map((key) => <Button aria-selected={status === key} className="min-h-11 shrink-0" key={key} onClick={() => { setStatus(key); setPage(1); }} role="tab" size="sm" variant={status === key ? "default" : "outline"}>
