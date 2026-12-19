@@ -36,7 +36,10 @@ async function expectSupplierOrder(page: Page, store: { customerName: string; de
   await expect(detail.getByText(order.id, { exact: true })).toBeVisible();
   await expect(detail).toContainText(order.deliveryDate);
   for (const line of order.lines) {
-    const row = detail.getByRole("row").filter({ hasText: line.product_name });
+    const lineSurface = page.viewportSize()!.width === 390
+      ? detail.getByRole("list", { name: "주문 품목" }).getByRole("listitem")
+      : detail.getByRole("row");
+    const row = lineSurface.filter({ hasText: line.product_name });
     await expect(row).toHaveCount(1);
     await expect(row).toContainText(`${line.quantity}${line.sales_unit}`);
     await expect(row).toContainText(`${line.total_amount.toLocaleString("ko-KR")}원`);

@@ -561,12 +561,22 @@ for (const width of [1440, 390]) for (const historyV2 of [false, true]) test(`CC
   await page.getByRole("button", { name: "합성 품목 요청 매장", exact: true }).click();
   const detail = historyV2 && width === 1440 ? page.getByRole("region", { name: "합성 품목 요청 매장 주문 상세" })
     : page.getByRole("dialog", { name: "합성 품목 요청 매장 주문 상세" });
-  await expect(detail.getByText("매장 요청", { exact: true })).toHaveCount(1);
-  await detail.getByText("매장 요청", { exact: true }).scrollIntoViewIfNeeded();
-  await expect(detail.getByText("매장 요청", { exact: true })).toBeInViewport();
-  for (const text of ["[대체 불가]", "작은 것으로 부탁", "대체하지 말아 주세요.", "합성 직원 메모"])
-    await expect(detail).toContainText(text);
-  await expect(detail).toContainText("3박스");
+  const lineSurface = width === 390 ? detail.getByRole("list", { name: "주문 품목" }) : detail.getByRole("table");
+  const requestLine = (width === 390 ? lineSurface.getByRole("listitem") : lineSurface.getByRole("row"))
+    .filter({ hasText: saved.lines[0].name });
+  await expect(requestLine).toHaveCount(1);
+  await expect(requestLine.getByText("매장 요청", { exact: true })).toHaveCount(1);
+  await requestLine.getByText("매장 요청", { exact: true }).scrollIntoViewIfNeeded();
+  await expect(requestLine.getByText("매장 요청", { exact: true })).toBeInViewport();
+  for (const text of ["[대체 불가]", "작은 것으로 부탁", "대체하지 말아 주세요."])
+    await expect(requestLine).toContainText(text);
+  await expect(requestLine).toContainText("3박스");
+  await expect(requestLine).toContainText("98,000원");
+  const staffLine = (width === 390 ? lineSurface.getByRole("listitem") : lineSurface.getByRole("row"))
+    .filter({ hasText: saved.lines[1].name });
+  await expect(staffLine).toHaveCount(1);
+  await expect(staffLine).toContainText("합성 직원 메모");
+  await expect(staffLine).toContainText("5kg");
   await expect(detail).toContainText("1,234,567원");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`cc29-08-line-request-${width}-${historyV2}.png`), fullPage: width !== 390 });
