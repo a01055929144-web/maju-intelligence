@@ -1,0 +1,46 @@
+name: Sales route plan isolated PG17 explain
+
+on:
+  push:
+    branches: [codex/02-sales-route-plan-pg17]
+    paths:
+      - tests/sql/sales-route-plan-read.pg17.explain.sql
+      - .github/workflows/sales-route-plan-pg17.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  explain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: sales_route_plan_pg17
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sales_route_plan_pg17"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: sales_route_plan_pg17
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v5
+      - name: Explain synthetic 17k and 30k sales route reads
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/sales-route-plan-read.pg17.explain.sql | tee sales-route-plan-pg17.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sales-route-plan-pg17-explain
+          path: sales-route-plan-pg17.log
+          retention-days: 7
+
