@@ -33,6 +33,7 @@ export default [
   "tests/e2e/lead-contact-channels.spec.ts",
   "tests/e2e/lead-contact-server-filter.spec.ts",
   "tests/e2e/lead-favorites.spec.ts",
+  "tests/e2e/mobile-lead-scope-favorites.spec.ts",
   "tests/e2e/lead-reject-flow.spec.ts",
   "tests/e2e/delivery-proof-photos.spec.ts",
   "tests/e2e/mobile-bottom-nav.spec.ts",
