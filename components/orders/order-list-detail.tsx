@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomSheet } from "../ui/mobile/bottom-sheet";
 import { Button } from "../ui/button";
+import { EmptyState } from "../ui/state";
 
 /** The caller supplies an audience-specific projection, never a company order to a store client. */
 export function OrderListDetail({ audience, list, detail, title, onClose }: {
@@ -45,7 +46,7 @@ export function StoreHistoryCards({ items }: { items: StoreHistoryCard[] }) {
   return <OrderListDetail audience="store" detail={selected?.detail} onClose={() => setSelectedId(null)} title="주문 상세"
     list={items.length ? <ul className="space-y-3">{items.map(item => <li key={item.id}>
       <button aria-expanded={selectedId === item.id} className="maju-section-card min-h-11 w-full min-w-0 text-left" onClick={() => setSelectedId(item.id)} type="button">
-        {item.summary}<span className="mt-2 block font-medium text-teal-800">주문 상세</span>
+        {item.summary}<span className="mt-3 block border-t border-slate-100 pt-3 font-semibold text-teal-800">주문 상세</span>
       </button>
-    </li>)}</ul> : <p>주문 내역이 없습니다. 주문 링크에서 상품을 확인해 주세요.</p>} />;
+    </li>)}</ul> : <EmptyState bare message="주문 내역이 없습니다." description="주문 링크에서 상품을 확인해 주세요." />} />;
 }
