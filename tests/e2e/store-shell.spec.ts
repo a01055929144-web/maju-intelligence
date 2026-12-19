@@ -408,8 +408,9 @@ for (const width of [1440, 390]) {
       throw new Error("The history fixture must not request storefront data");
     });
     await page.goto("/store?fixture=s6-history&view=history");
-    await expect(page.getByText("2개", { exact: true })).toBeVisible();
-    await expect(page.locator("tbody").first().locator("tr").first()).toContainText("11,100원 + 시가");
+    const historyRow = page.locator("tbody").first().locator("tr").first();
+    await expect(historyRow.getByText("2개", { exact: true })).toBeVisible();
+    await expect(historyRow).toContainText("11,100원 + 시가");
     await expect(page.getByRole("link", { name: "주문 링크에서 다시 담기" })).toHaveAttribute(
       "href", "/store?view=history#synthetic-s1-order",
     );
@@ -418,10 +419,9 @@ for (const width of [1440, 390]) {
     await expect(total).toContainText("11,100원 + 시가");
     await expect(page.getByRole("region", { name: "배송 현황" })).toBeVisible();
     await expect(page.locator('[data-order-status="delivered"]').first()).toHaveText("배송 완료");
-    await expect(page.getByText("합성 양파", { exact: true })).toBeHidden();
-    await page.getByText("품목 2개 보기", { exact: true }).click();
-    await expect(page.getByText("합성 양파", { exact: true })).toBeVisible();
-    await expect(page.getByText("합성 대파", { exact: true })).toBeVisible();
+    const orderLines = page.getByRole("region", { name: "주문 품목 2개", exact: true });
+    await expect(orderLines.getByText("합성 친환경 국내산 햇양파 아주 긴 상품 이름", { exact: true })).toBeVisible();
+    await expect(orderLines.getByText("합성 대파", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "수령 확인" })).toBeVisible();
     await expect(page.getByRole("list", { name: "배송 단계" }).locator('[aria-current="step"]')).toContainText("배송 완료");
     const delivery = page.getByRole("region", { name: "배송 현황", exact: true });
