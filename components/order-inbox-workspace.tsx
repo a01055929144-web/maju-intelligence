@@ -320,9 +320,9 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
   const amountsVisible = !orders?.length || orders.every(order => typeof order.knownTotal === "number" && Number.isFinite(order.knownTotal));
   const columns: CommonTableColumn<Order>[] = [
     ...(listExportEnabled ? [{ key: "id", label: "주문 ID", defaultHidden: true, value: (row: Order) => row.id }] : []),
-    { key: "submittedAt", label: "접수 시각", sortable: true, value: (row) => row.submittedAt, render: (row) => kst(row.submittedAt) },
-    { key: "customer", label: "매장", sortable: true, value: (row) => row.customerName, render: (row) => <button className={`min-h-11 text-left font-semibold text-teal-800 underline-offset-2 hover:underline ${row.justConfirmed ? "opacity-60" : ""}`} onClick={() => setSelectedOrder(row)} type="button">{row.customerName}{row.storeAccountId ? <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">거래처 확인 필요</span> : null}</button> },
+    { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}><OrderStatusBadge status={row.status} />{row.needsReconfirm && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900" data-testid="reconfirm-badge">재확인 필요</span>}{row.deliveryStatus ? <span className="mt-1 block text-xs text-slate-600">{row.deliveryStatus.confirmedVehicle ? `${row.deliveryStatus.confirmedVehicle} · ` : ""}{kst(row.deliveryStatus.completedAt)} · 사진 있음</span> : null}</span> },
     { key: "deliveryDate", label: "배송일", sortable: true, value: (row) => row.deliveryDate ?? "", render: (row) => row.deliveryDate ?? "배송일 확인 대기" },
+    { key: "customer", label: "매장", mobileTitle: true, sortable: true, value: (row) => row.customerName, render: (row) => <button className={`min-h-11 text-left font-semibold text-teal-800 underline-offset-2 hover:underline ${row.justConfirmed ? "opacity-60" : ""}`} onClick={() => setSelectedOrder(row)} type="button">{row.customerName}{row.storeAccountId ? <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">거래처 확인 필요</span> : null}</button> },
     { key: "total", label: "금액", align: "right", sortable: true, value: (row) => row.knownTotal ?? "",
       render: (row) => `${won(row.knownTotal)}${row.hasMarketPrice ? " + 시가" : ""}` },
     { key: "lines", label: "주문 내용", value: (row) => row.lines.length, render: (row) => <details>
@@ -347,7 +347,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
       { key: "revision", label: "수정 번호", defaultHidden: true, value: (row: Order) => row.revision },
     ] : []),
     { key: "memo", label: "요청사항", value: (row) => row.requestMemo, render: (row) => row.requestMemo || "-" },
-    { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}><OrderStatusBadge status={row.status} />{row.needsReconfirm && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900" data-testid="reconfirm-badge">재확인 필요</span>}{row.deliveryStatus ? <span className="mt-1 block text-xs text-slate-600">{row.deliveryStatus.confirmedVehicle ? `${row.deliveryStatus.confirmedVehicle} · ` : ""}{kst(row.deliveryStatus.completedAt)} · 사진 있음</span> : null}</span> },
+    { key: "submittedAt", label: "접수 시각", sortable: true, value: (row) => row.submittedAt, render: (row) => kst(row.submittedAt) },
     ...(orders?.some(row => row.orderDocument) ? [{
       key: "orderDocument", label: "매출 전표", value: (row: Order) => row.orderDocument?.status === "draft"
         ? `작성중 · ${row.orderDocument.number}` : row.orderDocument?.status === "confirmed"
@@ -367,16 +367,25 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
       : null },
   ];
 
-  const orderList = <>
+  const emptyMessage = storeName ? "검색한 매장의 주문이 없습니다. 검색어를 지우거나 기간을 넓혀 주세요." : status === "all" ? "최근 30일 주문이 없습니다. 기간을 바꿔 확인해 주세요." : "이 상태의 주문이 없습니다. 다른 상태를 선택해 주세요.";
+  const orderList = <section aria-labelledby="order-list-title" className="space-y-3 rounded-lg border bg-white p-3 sm:p-4">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div><h2 className="font-bold text-slate-900" id="order-list-title">주문 목록</h2><p className="text-sm text-slate-600">상태·배송일·매장·금액을 비교하고 주문을 선택해 처리하세요.</p></div>
+      {orders ? <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">현재 페이지 {orders.length}건</span> : null}
+    </div>
+    {listExportEnabled && orders?.length ? <div className="grid grid-cols-2 gap-2 sm:hidden">
+      <Button className="min-h-11" disabled={exporting} onClick={() => void downloadWorkbook(orders)} type="button" variant="outline">{exporting ? "엑셀 준비 중…" : "현재 페이지 엑셀"}</Button>
+      <Button className="min-h-11" onClick={() => printOrders(orders)} type="button" variant="outline">현재 페이지 인쇄</Button>
+    </div> : null}
 {error ? <ErrorState message={error} onRetry={() => void load()} /> : orders === null ? <LoadingState label="주문을 불러오는 중입니다..." /> :
-      <CommonDataTable columns={columns.filter(column => amountsVisible || !["total", "marketPrice"].includes(column.key))} emptyMessage={storeName ? "검색한 매장의 주문이 없습니다." : status === "all" ? "최근 30일 주문이 없습니다." : "이 상태의 주문이 없습니다."}
+      <CommonDataTable columns={columns.filter(column => amountsVisible || !["total", "marketPrice"].includes(column.key))} emptyMessage={emptyMessage}
         exportAllColumns={listExportEnabled} exportOverride={listExportEnabled ? { onExport: (rows, context) => downloadWorkbook(rows, context.onlySelected), selectedLabel: "선택 주문 엑셀" } : undefined} printOverride={listExportEnabled ? { label: "주문서 인쇄", onPrint: printOrders } : undefined} filename="주문목록.csv" pageSizeMode={listExportEnabled ? "order" : "list"} phoneCards={listExportEnabled}
         rowKey={(row) => row.id} rows={orders} settingsKey={`orders:${companyId}`} />}
     {(page > 1 || hasMore) && <div className="flex justify-center gap-2">
       <Button disabled={page === 1} onClick={() => setPage(page - 1)} variant="outline">이전</Button>
       <Button disabled={!hasMore} onClick={() => setPage(page + 1)} variant="outline">다음</Button>
     </div>}
-  </>;
+  </section>;
   const detailAmountsVisible = typeof selectedOrder?.knownTotal === "number" && Number.isFinite(selectedOrder.knownTotal);
   const orderDetail = selectedOrder ? <div className="mt-4 space-y-4 text-sm">
         {listExportEnabled ? <div className="flex flex-wrap justify-end gap-2"><Button className="min-h-11" onClick={() => void downloadWorkbook([selectedOrder])} type="button" variant="outline">이 주문 엑셀</Button><Button className="min-h-11" onClick={() => printOrders([selectedOrder])} type="button" variant="outline">이 주문서 인쇄</Button></div> : null}
@@ -403,7 +412,14 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
           <div><dt className="font-semibold">주문자</dt><dd>{selectedOrder.orderedBy}</dd></div>
           <div className="sm:col-span-2"><dt className="font-semibold">요청사항</dt><dd className="whitespace-pre-wrap">{selectedOrder.requestMemo || "없음"}</dd></div>
         </dl>
-        <div className="overflow-x-auto"><table className={detailAmountsVisible ? "w-full min-w-[620px] text-left" : "w-full text-left"}><thead><tr className="border-b"><th className="p-2">품목</th><th className="p-2">수량</th>{detailAmountsVisible ? <><th className="p-2 text-right">단가</th><th className="p-2 text-right">공급가</th><th className="p-2 text-right">세액</th><th className="p-2 text-right">합계</th></> : null}</tr></thead><tbody>
+        <ul className="space-y-2 sm:hidden" aria-label="주문 품목">
+          {selectedOrder.lines.map((line, index) => <li className="rounded-lg border bg-white p-3" key={index}>
+            <div className="flex items-start justify-between gap-3"><p className="min-w-0 break-words font-semibold">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}</p><span className="shrink-0 font-semibold">{line.quantity}{line.unit}</span></div>
+            <OrderLineRequestNote memo={line.memo} memoKind={line.memoKind} memoTags={line.memoTags} />
+            {detailAmountsVisible ? <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 border-t pt-2 text-sm"><dt className="text-slate-600">단가</dt><dd className="text-right">{line.marketPrice || line.unitPrice === null ? "시가" : won(line.unitPrice)}</dd><dt className="text-slate-600">공급가</dt><dd className="text-right">{line.supply === null ? "-" : won(line.supply)}</dd><dt className="text-slate-600">세액</dt><dd className="text-right">{line.tax === null ? "-" : won(line.tax)}</dd><dt className="font-semibold">합계</dt><dd className="text-right font-semibold">{line.marketPrice || line.total === null ? "시가" : won(line.total)}</dd></dl> : null}
+          </li>)}
+        </ul>
+        <div className="hidden overflow-x-auto sm:block"><table className={detailAmountsVisible ? "w-full min-w-[620px] text-left" : "w-full text-left"}><thead><tr className="border-b"><th className="p-2">품목</th><th className="p-2">수량</th>{detailAmountsVisible ? <><th className="p-2 text-right">단가</th><th className="p-2 text-right">공급가</th><th className="p-2 text-right">세액</th><th className="p-2 text-right">합계</th></> : null}</tr></thead><tbody>
           {selectedOrder.lines.map((line, index) => <tr className="border-b" key={index}><td className="p-2">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}<OrderLineRequestNote memo={line.memo} memoKind={line.memoKind} memoTags={line.memoTags} /></td><td className="p-2">{line.quantity}{line.unit}</td>{detailAmountsVisible ? <><td className="p-2 text-right">{line.marketPrice || line.unitPrice === null ? "시가" : won(line.unitPrice)}</td><td className="p-2 text-right">{line.supply === null ? "-" : won(line.supply)}</td><td className="p-2 text-right">{line.tax === null ? "-" : won(line.tax)}</td><td className="p-2 text-right">{line.marketPrice || line.total === null ? "시가" : won(line.total)}</td></> : null}</tr>)}
         </tbody></table></div>
         {detailAmountsVisible ? <dl className="ml-auto grid max-w-sm grid-cols-2 gap-2 rounded-lg border p-3"><dt>공급가</dt><dd className="text-right">{won(selectedOrder.supplyAmount)}</dd><dt>세액</dt><dd className="text-right">{won(selectedOrder.taxAmount)}</dd><dt className="font-bold">저장된 주문 합계</dt><dd className="text-right font-bold">{won(selectedOrder.knownTotal)}{selectedOrder.hasMarketPrice ? " + 시가" : ""}</dd></dl> : <p className="text-slate-600">금액 정보가 제공되지 않았습니다. 금액 보기 권한을 확인해 주세요.</p>}
@@ -433,6 +449,8 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
       <b>오늘 할 일</b>
       {([["확인", "submitted"], ["출고", "received"], ["배송", "in_delivery"]] as const).map(([label, key]) => <button className={`min-h-11 rounded-full px-3 font-bold ${storeOrderStatusTone(key)}`} key={key} onClick={() => { setStatus(key); setPage(1); }} type="button">{label} {statusCounts[key] || 0}</button>)}
     </section>
+    <section aria-labelledby="order-search-title" className="space-y-3 rounded-lg border bg-white p-3 sm:p-4">
+    <div><h2 className="font-bold text-slate-900" id="order-search-title">주문 찾기</h2><p className="text-sm text-slate-600">상태와 기간을 먼저 고른 뒤 매장 이름으로 좁혀 보세요.</p></div>
     <div aria-label="주문 상태" className="flex gap-2 overflow-x-auto pb-1" role="tablist">
       {["all", ...STORE_ORDER_STATUSES].map((key) => <Button aria-selected={status === key} className="min-h-11 shrink-0" key={key} onClick={() => { setStatus(key); setPage(1); }} role="tab" size="sm" variant={status === key ? "default" : "outline"}>
         {key === "all" ? "전체" : key === "submitted" ? `새 주문 ${statusCounts.submitted || 0}` : storeOrderStatusLabel(key)}
@@ -459,6 +477,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
         <Button className="min-h-11 shrink-0" type="submit" variant="outline">검색</Button>
       </div>
     </form>
+    </section>
     {!canConfirm && <p className="text-sm text-slate-600">{preview ? "관리자 미리보기입니다. 확인 처리는 고객사 계정에서 합니다." : "주문 관리는 대표·관리자가 합니다. 이 계정은 보기만 할 수 있습니다."}</p>}
     {notice && !selectedOrder && <p className="rounded-lg bg-teal-50 p-3 text-sm text-teal-800" role="status">{notice}</p>}
     {review ? <div aria-label="거래처 확인" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm" role="region">
