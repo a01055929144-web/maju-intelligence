@@ -36,12 +36,20 @@ for (const width of [1440, 390]) test(`지도 업종 필터는 표와 같은 다
   });
   await page.goto("/map");
 
-  if (width < 640) await page.locator('summary[aria-label="지도 화면 설정"]').click();
+  const mapSettings = page.locator('summary[aria-label="지도 화면 설정"]');
+  if (width < 640) await mapSettings.click();
   const leadLayer = width < 640
     ? page.getByRole("button", { name: "전체 리드", exact: true })
     : page.getByRole("button", { name: /^신규 \d+/ }).and(page.locator("button:not([title])"));
   await leadLayer.click();
-  if (width < 640) await page.getByRole("button", { name: "필터", exact: true }).click();
+  if (width < 640) {
+    await mapSettings.click();
+    const mobileFilters = page.locator("#map-mobile-filters");
+    const filterToggle = page.locator('button[aria-controls="map-mobile-filters"]');
+    await expect(filterToggle).toBeVisible({ timeout: 5_000 });
+    if ((await filterToggle.getAttribute("aria-expanded")) !== "true") await filterToggle.click();
+    await expect(mobileFilters).toBeVisible();
+  }
   const industryChip = page.getByTitle("업종");
   await expect(industryChip).toBeVisible();
   await industryChip.click();
