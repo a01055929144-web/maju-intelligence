@@ -22,6 +22,31 @@ const eligible = salesEligibleLeadFilter;
 
 type LeadRow = { id: string; business_name: string; address: string | null; administrative_area: string | null; administrative_subarea: string | null; latitude: number | null; longitude: number | null; industry_primary?: string | null };
 
+async function measuredRows<T>(segment: string, operation: () => Promise<T[]>, context: Record<string, number> = {}) {
+  const startedAt = performance.now();
+  try {
+    const rows = await operation();
+    console.info("[sales-route-plan]", JSON.stringify({ segment, durationMs: Math.round(performance.now() - startedAt), rows: rows.length, ...context }));
+    return rows;
+  } catch (error) {
+    console.info("[sales-route-plan]", JSON.stringify({ segment, durationMs: Math.round(performance.now() - startedAt), rows: 0, failed: 1, ...context }));
+    throw error;
+  }
+}
+
+async function measuredLeadPage(operation: () => Promise<LeadRow[]>, offset: number) {
+  const startedAt = performance.now();
+  try {
+    const rows = await operation();
+    const durationMs = Math.round(performance.now() - startedAt);
+    if (durationMs >= 1000) console.info("[sales-route-plan]", JSON.stringify({ segment: "slow_lead_page", durationMs, rows: rows.length, offset }));
+    return { durationMs, rows };
+  } catch (error) {
+    console.info("[sales-route-plan]", JSON.stringify({ segment: "lead_page_failed", durationMs: Math.round(performance.now() - startedAt), rows: 0, offset }));
+    throw error;
+  }
+}
+
 async function guard(request: NextRequest) {
   const scope = await getRequestAuthScope(request);
   if (!scope.ok || !scope.companyId) return { error: NextResponse.json({ message: "Unauthorized" }, { status: 401 }) };
@@ -36,8 +61,12 @@ async function pagedLeads(companyId: string, select: string, extra = "") {
   const pageSize = 1000;
   for (let start = 0; start < 30_000; start += pageSize * 6) {
     const offsets = Array.from({ length: 6 }, (_, i) => start + i * pageSize).filter((offset) => offset < 30_000);
-    const pages = await Promise.all(offsets.map((offset) =>
-      supabaseRequest<LeadRow[]>(`business_permit_leads?select=${select}&${eligible(companyId)}${extra}&order=id.asc&limit=${pageSize}&offset=${offset}`)));
+    const waveStartedAt = performance.now();
+    console.info("[sales-route-plan]", JSON.stringify({ segment: "lead_wave_start", offset: start, pages: offsets.length }));
+    const measuredPages = await Promise.all(offsets.map((offset) => measuredLeadPage(() =>
+      supabaseRequest<LeadRow[]>(`business_permit_leads?select=${select}&${eligible(companyId)}${extra}&order=id.asc&limit=${pageSize}&offset=${offset}`), offset)));
+    const pages = measuredPages.map((page) => page.rows);
+    console.info("[sales-route-plan]", JSON.stringify({ segment: "lead_wave", durationMs: Math.round(performance.now() - waveStartedAt), maxPageMs: Math.max(...measuredPages.map((page) => page.durationMs)), rows: pages.reduce((total, page) => total + page.length, 0), offset: start, pages: offsets.length }));
     // 짧은 쪽이 나오면 거기가 끝이다(그 뒤 쪽은 비어 있어야 정상).
     const lastIndex = pages.findIndex((page) => page.length < pageSize);
     for (const page of lastIndex === -1 ? pages : pages.slice(0, lastIndex + 1)) rows.push(...page);
@@ -53,11 +82,11 @@ export async function GET(request: NextRequest) {
   try {
     const monthStart = `${kstDay(0).slice(0, 8)}01`;
     const [members, leads, salesDone, deliveryNotes] = await Promise.all([
-      supabaseRequest<Array<{ id: string; app_users: { name: string | null } | null }>>(`company_members?select=id,app_users(name)&company_id=eq.${q(checked.companyId)}&status=eq.active&order=created_at.asc`),
+      measuredRows("members", () => supabaseRequest<Array<{ id: string; app_users: { name: string | null } | null }>>(`company_members?select=id,app_users(name)&company_id=eq.${q(checked.companyId)}&status=eq.active&order=created_at.asc`)),
       pagedLeads(checked.companyId, "id,administrative_area,administrative_subarea", "&latitude=not.is.null"),
       // 12/15 대표: 직원별로 한 달에 몇 곳 넣는지, 배송이 적은 날 더 돌 수 있는지 보려고 이번 달 넣고 옴·배송 완료를 함께 센다.
-      supabaseRequest<Array<{ driver_name_snapshot: string | null; route_date: string }>>(`delivery_route_stops?select=driver_name_snapshot,route_date&company_id=eq.${q(checked.companyId)}&stop_type=eq.sales&status=eq.completed&route_date=gte.${monthStart}&limit=20000`).catch(() => []),
-      supabaseRequest<Array<{ created_by_name: string | null; created_at: string }>>(`customer_notes?select=created_by_name,created_at&company_id=eq.${q(checked.companyId)}&note_type=eq.delivery&created_at=gte.${monthStart}T00:00:00%2B09:00&limit=20000`).catch(() => [])
+      measuredRows("monthly_sales", () => supabaseRequest<Array<{ driver_name_snapshot: string | null; route_date: string }>>(`delivery_route_stops?select=driver_name_snapshot,route_date&company_id=eq.${q(checked.companyId)}&stop_type=eq.sales&status=eq.completed&route_date=gte.${monthStart}&limit=20000`)).catch(() => []),
+      measuredRows("monthly_delivery", () => supabaseRequest<Array<{ created_by_name: string | null; created_at: string }>>(`customer_notes?select=created_by_name,created_at&company_id=eq.${q(checked.companyId)}&note_type=eq.delivery&created_at=gte.${monthStart}T00:00:00%2B09:00&limit=20000`)).catch(() => [])
     ]);
     const stats = new Map<string, { flyers: number; flyerDays: Set<string>; deliveries: number; deliveryDays: Set<string> }>();
     const bucket = (name: string | null) => { const key = (name || "이름 없음").trim(); if (!stats.has(key)) stats.set(key, { flyers: 0, flyerDays: new Set(), deliveries: 0, deliveryDays: new Set() }); return stats.get(key)!; };

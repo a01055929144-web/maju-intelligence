@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ scope: vi.fn(), db: vi.fn(), flag: vi.fn() }))
 vi.mock("@/lib/auth", () => ({ getRequestAuthScope: mocks.scope, scopeHasCapability: () => true }));
 vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.db }));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: mocks.flag }));
-import { POST } from "../app/api/leads/sales-route-plan/route";
+import { GET, POST } from "../app/api/leads/sales-route-plan/route";
 
 const company = "70000000-0000-4000-8000-0000000000c1";
 const member = "70000000-0000-4000-8000-0000000000e1";
@@ -19,6 +19,21 @@ describe("영업 동선 보내기", () => {
     mocks.flag.mockReturnValue(false);
     expect((await post({ action: "create", date: "today", memberId: member, leadIds: leads })).status).toBe(404);
     expect(mocks.db).not.toHaveBeenCalled();
+  });
+
+  it("logs only numeric progress for each GET branch before the request finishes", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    mocks.db.mockResolvedValue([]);
+
+    expect((await GET(new NextRequest("http://localhost/api/leads/sales-route-plan"))).status).toBe(200);
+
+    const diagnostics = info.mock.calls.map(([, payload]) => JSON.parse(String(payload)) as Record<string, unknown>);
+    expect(diagnostics.some((entry) => entry.segment === "lead_wave_start")).toBe(true);
+    expect(diagnostics.filter((entry) => entry.segment === "slow_lead_page")).toHaveLength(0);
+    expect(diagnostics.map((entry) => entry.segment)).toEqual(expect.arrayContaining(["members", "monthly_sales", "monthly_delivery", "lead_wave"]));
+    expect(diagnostics.find((entry) => entry.segment === "lead_wave")).toMatchObject({ rows: 0, pages: 6, offset: 0 });
+    expect(JSON.stringify(diagnostics)).not.toContain(company);
+    info.mockRestore();
   });
 
   it("appends only own, not-yet-added leads as sales stops after the member's last stop", async () => {
