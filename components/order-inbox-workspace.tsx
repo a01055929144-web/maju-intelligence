@@ -13,6 +13,7 @@ import { OrderDeliveryPhotos } from "./order-delivery-photos";
 import { OrderLineRequestNote } from "./orders/order-line-request-note";
 import { Dialog } from "./ui/dialog";
 import { OrderListDetail } from "./orders/order-list-detail";
+import { OrderStatusBadge } from "./orders/order-status-badge";
 import { OrderAddLines } from "./order-add-lines";
 import { OrderCompleteDelivery } from "./order-complete-delivery";
 import { buildStatusTimeline } from "../domains/order/status-timeline";
@@ -346,7 +347,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
       { key: "revision", label: "수정 번호", defaultHidden: true, value: (row: Order) => row.revision },
     ] : []),
     { key: "memo", label: "요청사항", value: (row) => row.requestMemo, render: (row) => row.requestMemo || "-" },
-    { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}><span className={`rounded px-1.5 py-0.5 text-xs font-bold ${storeOrderStatusTone(row.status)}`} data-status={row.status}>{storeOrderStatusLabel(row.status)}</span>{row.needsReconfirm && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900" data-testid="reconfirm-badge">재확인 필요</span>}{row.deliveryStatus ? <span className="mt-1 block text-xs text-slate-600">{row.deliveryStatus.confirmedVehicle ? `${row.deliveryStatus.confirmedVehicle} · ` : ""}{kst(row.deliveryStatus.completedAt)} · 사진 있음</span> : null}</span> },
+    { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}><OrderStatusBadge status={row.status} />{row.needsReconfirm && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900" data-testid="reconfirm-badge">재확인 필요</span>}{row.deliveryStatus ? <span className="mt-1 block text-xs text-slate-600">{row.deliveryStatus.confirmedVehicle ? `${row.deliveryStatus.confirmedVehicle} · ` : ""}{kst(row.deliveryStatus.completedAt)} · 사진 있음</span> : null}</span> },
     ...(orders?.some(row => row.orderDocument) ? [{
       key: "orderDocument", label: "매출 전표", value: (row: Order) => row.orderDocument?.status === "draft"
         ? `작성중 · ${row.orderDocument.number}` : row.orderDocument?.status === "confirmed"
@@ -393,7 +394,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
           <div><dt className="font-semibold">주문 번호</dt><dd className="break-all">{selectedOrder.id}</dd></div>
           <div><dt className="font-semibold">접수 시각</dt><dd>{kst(selectedOrder.submittedAt)}</dd></div>
           <div><dt className="font-semibold">배송일</dt><dd>{selectedOrder.deliveryDate || "확인 대기"}</dd></div>
-          <div><dt className="font-semibold">상태</dt><dd><span className={`rounded px-1.5 py-0.5 text-xs font-bold ${storeOrderStatusTone(selectedOrder.status)}`}>{storeOrderStatusLabel(selectedOrder.status)}</span>{selectedOrder.needsReconfirm && <span className="ml-1 font-bold text-amber-900">· 매장이 확인 뒤 품목을 추가했습니다. 다시 확인해 주세요.</span>}</dd></div>
+          <div><dt className="font-semibold">상태</dt><dd><OrderStatusBadge status={selectedOrder.status} />{selectedOrder.needsReconfirm && <span className="ml-1 font-bold text-amber-900">· 매장이 확인 뒤 품목을 추가했습니다. 다시 확인해 주세요.</span>}</dd></div>
           {selectedOrder.deliveryStatus ? <div data-testid="delivery-status-detail"><dt className="font-semibold">배송 상태</dt><dd>{selectedOrder.deliveryStatus.confirmedVehicle ? `확정 호차 ${selectedOrder.deliveryStatus.confirmedVehicle} · ` : ""}{kst(selectedOrder.deliveryStatus.completedAt)} · 사진 있음</dd></div> : null}
           <div className="sm:col-span-2"><dt className="font-semibold">배송지</dt><dd>{selectedOrder.deliveryAddress || "미등록"}</dd></div>
           <div><dt className="font-semibold">적재 위치</dt><dd>{selectedOrder.loadingPosition || "미등록"}</dd></div>

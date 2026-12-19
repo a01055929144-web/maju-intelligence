@@ -3,10 +3,10 @@ import { StoreHistoryCards } from "./orders/order-list-detail";
 import { StoreOrderDetail } from "./orders/store-order-detail";
 import Link from "next/link";
 import { formatWon } from "@/domains/shared/money";
-import { storeOrderStatusLabel } from "@/domains/order/store-order-status";
 import type { StorePortalOrder } from "@/lib/store/07-store-portal";
 import type { StoreSettlementAccount } from "@/lib/store/07-store-settlement-account";
 import { StoreSettlementAccountCard } from "./store-settlement-account-card";
+import { OrderStatusBadge } from "./orders/order-status-badge";
 
 const dateFormat = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" });
 const dateTimeFormat = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
@@ -29,7 +29,7 @@ export function StoreOrderHistory({ companyId, deliveryPhotosEnabled = false, or
           <div><dt>배송일</dt><dd>{order.delivery_date ? dateFormat.format(new Date(order.delivery_date)) : "미정"}</dd></div>
           <div><dt>품목 수</dt><dd>{order.lines?.length ?? 0}개</dd></div>
           {order.known_total !== null ? <div><dt>금액</dt><dd>{formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</dd></div> : null}
-          <div className="col-span-2"><dt>상태</dt><dd>{storeOrderStatusLabel(order.status)}{order.document?.receipt && order.document.receipt.revision !== order.document.revision ? " · 변경됨" : ""}</dd></div>
+          <div className="col-span-2"><dt>상태</dt><dd className="flex flex-wrap items-center gap-1"><OrderStatusBadge status={order.status} />{order.document?.receipt && order.document.receipt.revision !== order.document.revision ? <span>· 변경됨</span> : null}</dd></div>
         </dl>,
         detail: <StoreOrderDetail companyId={companyId} deliveryPhotosEnabled={deliveryPhotosEnabled} order={order} storeAccountId={storeAccountId} />,
       }))} /> : <table className="block w-full text-sm md:table">
@@ -55,7 +55,7 @@ export function StoreOrderHistory({ companyId, deliveryPhotosEnabled = false, or
                 <td className="tabular-nums md:py-2 md:pr-3"><span className="block text-slate-600 md:hidden">금액</span>
                   {order.known_total === null ? "비공개" : <>{formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</>}</td>
                 <td className="font-medium md:py-2"><span className="block font-normal text-slate-600 md:hidden">상태</span>
-                  {storeOrderStatusLabel(order.status)}{order.updated_at ? ` · ${dateTimeFormat.format(new Date(order.updated_at))}` : ""}</td>
+                  <span className="flex flex-wrap items-center gap-1"><OrderStatusBadge status={order.status} />{order.updated_at ? <span>· {dateTimeFormat.format(new Date(order.updated_at))}</span> : null}</span></td>
               </tr>
               <tr className="block md:table-row">
                 <td colSpan={5} className="block pb-2 md:table-cell">
