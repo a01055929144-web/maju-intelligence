@@ -382,21 +382,18 @@ export function documentOutput(version: DocumentVersion, day = koreaDay(), direc
 }
 export type DocumentOutput = ReturnType<typeof documentOutput>;
 export function printPages(output: DocumentOutput, fontScale = 1, hasOrderQr = false) {
-  if (output.layout !== "cards") {
-    const promotionCards = output.lines.filter((line) => line.badge).slice(0, 6);
-    const cardSet = new Set(promotionCards);
-    const tableLines = output.lines.filter((line) => !cardSet.has(line));
-    const pages: DocumentOutput[] = [];
-    for (let start = 0; start < tableLines.length; start += 20) {
-      pages.push({ ...output, lines: [...(start === 0 ? promotionCards : []), ...tableLines.slice(start, start + 20)] });
-    }
-    if (!pages.length) pages.push({ ...output, lines: promotionCards });
-    return pages;
-  }
   const pages: DocumentOutput[] = [];
   const columns = Math.max(1, Math.min(3, output.display?.columns || 1));
   const scale = Math.max(1, fontScale);
-  const mainHeight = Math.round(16 * scale);
+  if (output.layout === "cards") {
+    const capacity = Math.max(columns, Math.floor(4 * columns / scale) - (hasOrderQr ? columns : 0));
+    for (let start = 0; start < output.lines.length; start += capacity) {
+      pages.push({ ...output, lines: output.lines.slice(start, start + capacity) });
+    }
+    return pages.length ? pages : [{ ...output, lines: [] }];
+  }
+  const tableScale = Math.min(scale, 1.15);
+  const mainHeight = Math.round(16 * tableScale);
   const rows = (text: string, width: number) => text.split("\n").reduce((n, line) => {
     // Conservative system-font widths: narrow ASCII must not consume a whole CJK cell.
     const units = line.split("").reduce((sum, char) => {
@@ -408,52 +405,57 @@ export function printPages(output: DocumentOutput, fontScale = 1, hasOrderQr = f
   const headerInfo = output.display.info.filter(item => item.place === "header");
   const footerInfo = output.display.info.filter(item => item.place === "footer");
   // A4 minus 10mm on each side. Keep in sync with pricing-document-preview print CSS.
-  const header = 100 + Math.max(0, rows(output.companyName, 28) - 1) * 30 + Math.max(0, rows(output.title, 40) - 1) * 24 +
+  const headingExtra = Math.max(0, rows(output.companyName, 28) - 1) * 30 + Math.max(0, rows(output.title, 40) - 1) * 24;
+  const header = 100 + headingExtra + (output.industry ? 24 : 0) + (output.expired ? 24 : 0) +
     (output.recipient ? rows(output.recipient, 45) * 18 : 0) + (output.contact ? rows(output.contact, 45) * 16 : 0) +
     (headerInfo.length ? rows(headerInfo.map(item => `${item.label} ${item.value}`).join(" · "), 45) * 16 : 0);
   const footerType = documentFooterTypography(parseDisplay(output.display), fontScale);
-  let footer = 44 + (hasOrderQr ? 144 : 0) + (output.footer ? rows(output.footer, footerType.charactersPerLine) * footerType.lineHeight : 0);
+  let footer = output.footer ? rows(output.footer, footerType.charactersPerLine) * footerType.lineHeight + 6 : 0;
   for (let i = 0; i < footerInfo.length; i += 2) {
-    footer += Math.max(...footerInfo.slice(i, i + 2).map(item => rows(`${item.label} ${item.value}`, 26))) * 16;
+    footer += Math.max(...footerInfo.slice(i, i + 2).map(item => rows(`${item.label} ${item.value}`, 26))) * 18;
   }
-  const available = Math.max(140, 277 * 96 / 25.4 - header - footer - 30);
+  const available = 277 * 96 / 25.4 - 44 - (hasOrderQr ? 150 : 0) - 30;
   const rowHeight = (line: DocumentOutput["lines"][number], count: number) => {
     const width = ((190 * 96 / 25.4 - (count - 1) * 12) / count) *
       (output.display.productWidth / 100) * (count === 1 ? 0.83 : 1) - 8;
-    const mainChars = Math.max(4, Math.floor(width / Math.round(12 * scale)));
-    const textHeight = rows(line.displayName, mainChars) * mainHeight + (line.brand ? rows(line.brand, mainChars) * mainHeight : 0) +
-      (line.spec || line.unit ? rows([line.spec, line.unit].filter(Boolean).join(" · "), mainChars) * mainHeight : 0) +
-      (count > 1 && output.display.showTaxType ? mainHeight : 0);
-    const priceWidth = ((190 * 96 / 25.4 - (count - 1) * 12) / count) *
-      (1 - output.display.productWidth / 100) * (count === 1 ? 0.83 : 1) - 8;
-    const priceChars = Math.max(1, Math.floor(priceWidth / Math.round(11 * scale)));
-    const priceHeight = rows(line.price === null ? "—" : `${line.price.toLocaleString()}원`, priceChars) * mainHeight;
-    return Math.max(textHeight, priceHeight) + 7;
+    const mainChars = Math.max(4, Math.floor(width / Math.round(12 * tableScale)));
+    const name = `${line.badge ? `${line.badge} ` : ""}${line.displayName}`;
+    const textRows = Math.min(2, rows(name, mainChars)) + Number(Boolean(line.brand)) +
+      Number(Boolean(line.spec || line.unit || (line.badge && line.endsOn))) + Number(count > 1 && output.display.showTaxType);
+    return textRows * mainHeight + (count === 1 ? 3 : 7);
   };
-  // ponytail: at most 300 items; full-width glyph estimates keep custom-font measurement out of this fixed A4 flow.
-  const fits = (lines: DocumentOutput["lines"]) => {
-    if (output.layout === "cards") return lines.length <= Math.max(columns, Math.floor(4 * columns / scale) - (hasOrderQr ? columns : 0));
-    const promos = lines.filter(line => line.badge), regular = lines.filter(line => !line.badge);
-    let promoHeight = promos.length ? 44 : 0;
+  const promos = output.lines.filter(line => line.badge).slice(0, 6);
+  const promoSet = new Set(promos);
+  const tableLines = output.lines.filter(line => !promoSet.has(line));
+  let promoHeight = 0;
+  if (promos.length) {
+    promoHeight = 56;
     if (output.layout === "flyer") {
       for (let i = 0; i < promos.length; i += 2) promoHeight += Math.max(...promos.slice(i, i + 2).map(line => rowHeight(line, 2) + 74));
     } else if (output.display.promoLayout === "cards") {
       for (let i = 0; i < promos.length; i += 3) promoHeight += Math.max(...promos.slice(i, i + 3).map(line => rowHeight(line, 3) + 40));
-    } else promoHeight += promos.reduce((height, line) => height + rowHeight(line, 3), 0);
+    } else promoHeight += promos.reduce((height, line) => height + (rows(`${line.badge} ${line.displayName}`, 18) + rows(`${line.spec} ${line.unit}`, 18)) * mainHeight + 7, 0);
+  }
+  // ponytail: at most 300 items; glyph estimates follow the printed table's clamp and truncate rules.
+  const fits = (regular: DocumentOutput["lines"], isLast: boolean) => {
     const perColumn = Math.ceil(regular.length / columns);
     let tallest = 0;
     for (let i = 0; perColumn && i < regular.length; i += perColumn) {
       tallest = Math.max(tallest, regular.slice(i, i + perColumn).reduce((height, line) => height + rowHeight(line, columns), 0));
     }
-    return promoHeight + tallest + (regular.length ? mainHeight + 8 : 0) <= available;
+    const first = pages.length === 0;
+    return (first ? header + promoHeight : 70 + headingExtra) + tallest +
+      (regular.length ? mainHeight + 8 : 0) + (isLast ? footer : 0) <= available;
   };
-  let lines: DocumentOutput["lines"] = [];
-  for (const line of output.lines) {
-    if (lines.length && !fits([...lines, line])) { pages.push({ ...output, lines }); lines = []; }
-    lines.push(line);
+  for (let start = 0; start < tableLines.length;) {
+    let end = start;
+    while (end < tableLines.length && fits(tableLines.slice(start, end + 1), end + 1 === tableLines.length)) end++;
+    const firstPromos = pages.length === 0 ? promos : [];
+    if (end === start && !firstPromos.length) end++;
+    pages.push({ ...output, lines: [...firstPromos, ...tableLines.slice(start, end)] });
+    start = end;
   }
-  if (lines.length || !pages.length) pages.push({ ...output, lines });
-  return pages;
+  return pages.length ? pages : [{ ...output, lines: promos }];
 }
 export function lineFromCatalog(item: CatalogChoice): PrintLine {
   return {

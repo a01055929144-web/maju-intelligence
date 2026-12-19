@@ -305,8 +305,11 @@ export function PricingDocumentPreview({
     return () => { active = false; };
   }, [companyId]);
   const directions = publishedPriceDirections(current.content, previousVersion?.content ?? null);
-  const output = { ...documentOutput(current, day, directions), ...(logoSrc ? { logoUrl: logoSrc } : {}) },
-    pages = printPages(output, fontScale, Boolean(qr));
+  const output = { ...documentOutput(current, day, directions), ...(logoSrc ? { logoUrl: logoSrc } : {}) };
+  const pages = printPages({
+    ...output,
+    display: { ...output.display, info: withOrderFooter(output.display.info, orderFooter.items) },
+  }, fontScale, Boolean(qr));
   const alive = useRef(false), autoPrinted = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {

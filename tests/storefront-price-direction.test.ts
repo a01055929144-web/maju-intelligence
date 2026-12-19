@@ -20,7 +20,7 @@ it("uses only immutable published price, preserving documents and private inputs
   expect([...publishedPriceDirections(current, before).values()]).toEqual(["up"]);
   expect(JSON.stringify([before, current])).toBe(saved);
 });
-it("adds display-only directions without changing prices or 20-item print pages", () => {
+it("preserves prices, directions and line order across height-based print pages", () => {
   const content = document(1100);
   content.lines = Array.from({ length: 41 }, (_, index) => ({ ...line, productId: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`, displayName: `synthetic-${index}`, price: 1100 + index }));
   const directions = new Map(content.lines.map((item, index) => [publishedPriceKey(item), index % 2 ? "down" as const : "up" as const]));
@@ -28,7 +28,11 @@ it("adds display-only directions without changing prices or 20-item print pages"
   const output = documentOutput(version, "2026-11-29", directions);
   expect(output.lines.map(item => item.price)).toEqual(content.lines.map(item => item.price));
   expect(output.lines.slice(0, 2).map(item => item.salesPriceDirection)).toEqual(["up", "down"]);
-  expect(printPages(output).map(page => page.lines.length)).toEqual([20, 20, 1]);
+  const pages = printPages(output);
+  expect(pages.length).toBeGreaterThan(1);
+  expect(pages.every(page => page.lines.length > 0)).toBe(true);
+  expect(pages.flatMap(page => page.lines)).toEqual(output.lines);
+  expect(printPages(documentOutput(version, "2026-11-29")).map(page => page.lines.length)).toEqual(pages.map(page => page.lines.length));
 });
 it("hides mismatched, ambiguous, invisible and unavailable comparisons", () => {
   for (const patch of [{ productId: "other" }, { unit: "box" }, { spec: "2kg" }, { taxType: "taxable" }, { taxType: "unknown" }, { promotionId: "promo" }, { visible: false }, { price: null }]) {

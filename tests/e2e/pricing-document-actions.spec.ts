@@ -197,7 +197,8 @@ for(const count of [18,96]) for(const columns of [1,2,3] as const)test(`CX-05 A4
       await dialog.getByRole("button",{name:`${Math.round(scale*100)}%`,exact:true}).click();
       await page.evaluate(()=>document.fonts.ready);
       const pages=printPages(output,scale,qr),before=Math.min(18*columns,Math.floor((Math.floor(26*columns/scale)-(qr?5*columns:0))/3));
-      expect(pages.flatMap(p=>p.lines)).toEqual(output.lines);expect(pages[0].lines.length).toBe(Math.min(count,20));
+      expect(pages.flatMap(p=>p.lines)).toEqual(output.lines);
+      if(count===96 && columns===2 && scale===1 && !qr) expect(pages[0].lines.length).toBeGreaterThan(20);
       if(count===18 && columns===2 && scale===1 && !qr) expect(pages).toHaveLength(1);
 
       await expect(dialog.locator(".pricing-paper")).toHaveCount(pages.length);
@@ -208,6 +209,10 @@ for(const count of [18,96]) for(const columns of [1,2,3] as const)test(`CX-05 A4
           clipped:Array.from(paper.querySelectorAll("[data-document-spec]")).some(element=>element.scrollWidth>element.clientWidth+1)};
       }));
       for(const metric of metrics){expect(metric.padding).toBeCloseTo(10*96/25.4,0);expect(metric.actual).toBeLessThanOrEqual(metric.available+2);expect(metric.clipped).toBe(false);}
+      if(count===96 && columns===2 && scale===1 && !qr){
+        const pdf=await page.pdf({preferCSSPageSize:true});
+        expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)).toHaveLength(pages.length);
+      }
       if(qr){expect(metrics[0].qrPosition).toBe("top-right");expect(metrics.slice(1).every(metric=>metric.qrPosition==="bottom-right")).toBe(true);const positions=metrics.slice(1).map(m=>m.qrBottom!);if(positions.length>1)expect(Math.max(...positions)-Math.min(...positions)).toBeLessThan(2);}
       // Intrinsic occupied height excludes the footer's auto margin and the 277mm flex minimum.
       // Reconstruct the former first page from these same rendered rows and its former CSS.
