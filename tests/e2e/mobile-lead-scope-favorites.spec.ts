@@ -42,16 +42,18 @@ test("모바일 지역·업종은 목록과 지도에 같은 리드를 남기고
   await page.goto("/mobile/map?fixture=m2&tab=new");
   await page.getByLabel("지역", { exact: true }).selectOption("서울 중구");
   await page.getByLabel("업종", { exact: true }).selectOption("한식");
-  await expect(page.getByRole("button", { name: /합성 한식 매장/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /합성 카페 매장/ })).toHaveCount(0);
+  const mapList = page.getByRole("dialog", { name: "지도 목록" });
+  await expect(mapList.getByRole("button", { name: /합성 한식 매장/ })).toBeVisible();
+  await expect(mapList.getByRole("button", { name: /합성 카페 매장/ })).toHaveCount(0);
 
   await page.goto("/mobile/leads?fixture=m2");
-  await expect(page.getByText("합성 한식 매장", { exact: true })).toBeVisible();
-  await expect(page.getByText("합성 카페 매장", { exact: true })).toHaveCount(0);
-  const favorite = page.getByRole("button", { name: "합성 한식 매장 팔로업 ★" });
+  const list = page.locator("#lead-list");
+  await expect(list.getByText("합성 한식 매장", { exact: true })).toBeVisible();
+  await expect(list.getByText("합성 카페 매장", { exact: true })).toHaveCount(0);
+  const favorite = list.getByRole("button", { name: "합성 한식 매장 팔로업 ★" });
   await expect(favorite).toBeVisible();
   await favorite.click();
-  await expect(page.getByRole("button", { name: "합성 한식 매장 팔로업 해제" })).toHaveAttribute("aria-pressed", "true");
+  await expect(list.getByRole("button", { name: "합성 한식 매장 팔로업 해제" })).toHaveAttribute("aria-pressed", "true");
 
   expect(requestedScopes.filter((scope) => scope === "서울 중구|한식").length).toBeGreaterThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
