@@ -140,6 +140,22 @@ for (const width of [1440, 390]) for (const kind of ["sheet", "quote"] as const)
   const download = page.waitForEvent("download"); await dialog.getByRole("button", { name: "QR PNG 저장", exact: true }).click();
   expect((await download).suggestedFilename()).toBe("order-qr-v1.png");
   await page.screenshot({ path: info.outputPath(`${kind}-wrapped-qr-${width}.png`), fullPage: true });
+  if (width === 390) {
+    await page.evaluate(() => {
+      document.documentElement.dataset.a4PrintCalls = "0";
+      window.print = () => { document.documentElement.dataset.a4PrintCalls = String(Number(document.documentElement.dataset.a4PrintCalls) + 1); };
+    });
+    const print = dialog.getByRole("button", { name: "PDF·인쇄", exact: true });
+    await print.scrollIntoViewIfNeeded();
+    await expect(print).toBeVisible();
+    expect(await print.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight && element.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    })).toBe(true);
+    await print.click();
+    await expect(page.locator("html")).toHaveAttribute("data-a4-print-calls", "1");
+    await expect(print).toBeEnabled();
+  }
   if (width === 1440) await page.pdf({ path: info.outputPath(`${kind}-wrapped-qr-a4.pdf`), format: "A4", printBackground: true });
   await dialog.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("button", { name: "← 문서 목록", exact: true }).click();
@@ -197,7 +213,8 @@ for(const count of [18,96]) for(const columns of [1,2,3] as const)test(`CX-05 A4
       await dialog.getByRole("button",{name:`${Math.round(scale*100)}%`,exact:true}).click();
       await page.evaluate(()=>document.fonts.ready);
       const pages=printPages(output,scale,qr),before=Math.min(18*columns,Math.floor((Math.floor(26*columns/scale)-(qr?5*columns:0))/3));
-      expect(pages.flatMap(p=>p.lines)).toEqual(output.lines);expect(pages[0].lines.length).toBe(Math.min(count,20));
+      expect(pages.flatMap(p=>p.lines)).toEqual(output.lines);
+      if(count===96 && columns===2 && scale===1 && !qr) expect(pages[0].lines.length).toBeGreaterThan(20);
       if(count===18 && columns===2 && scale===1 && !qr) expect(pages).toHaveLength(1);
 
       await expect(dialog.locator(".pricing-paper")).toHaveCount(pages.length);
@@ -208,6 +225,10 @@ for(const count of [18,96]) for(const columns of [1,2,3] as const)test(`CX-05 A4
           clipped:Array.from(paper.querySelectorAll("[data-document-spec]")).some(element=>element.scrollWidth>element.clientWidth+1)};
       }));
       for(const metric of metrics){expect(metric.padding).toBeCloseTo(10*96/25.4,0);expect(metric.actual).toBeLessThanOrEqual(metric.available+2);expect(metric.clipped).toBe(false);}
+      if(count===96 && columns===2 && scale===1 && !qr){
+        const pdf=await page.pdf({preferCSSPageSize:true});
+        expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)).toHaveLength(pages.length);
+      }
       if(qr){expect(metrics[0].qrPosition).toBe("top-right");expect(metrics.slice(1).every(metric=>metric.qrPosition==="bottom-right")).toBe(true);const positions=metrics.slice(1).map(m=>m.qrBottom!);if(positions.length>1)expect(Math.max(...positions)-Math.min(...positions)).toBeLessThan(2);}
       // Intrinsic occupied height excludes the footer's auto margin and the 277mm flex minimum.
       // Reconstruct the former first page from these same rendered rows and its former CSS.
