@@ -22,7 +22,7 @@ export type MapLeadServerStatus = "active" | "dismissed" | "rejected";
 /** 지도 홈 목록 요청도 화면의 상태·업종 선택을 그대로 서버에 보낸다. */
 export function appendMapLeadServerFilters(params: URLSearchParams, status: MapLeadServerStatus, industry: string) {
   params.set("mapStatus", status);
-  splitMultiFilter(industry).forEach((value) => params.append("mapIndustry", value));
+  splitMultiFilter(industry).forEach((value) => params.append("industry", value));
   return params;
 }
 

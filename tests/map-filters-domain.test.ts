@@ -35,7 +35,7 @@ describe("필터 계산", () => {
 it("지도 서버 요청은 상태와 여러 업종을 반복 파라미터로 보낸다", () => {
   const params = appendMapLeadServerFilters(new URLSearchParams(), "dismissed", "한식|미분류");
   expect(params.get("mapStatus")).toBe("dismissed");
-  expect(params.getAll("mapIndustry")).toEqual(["한식", "미분류"]);
+  expect(params.getAll("industry")).toEqual(["한식", "미분류"]);
 });
 
 describe("CX-155 표 결과와 지도 표시 수", () => {

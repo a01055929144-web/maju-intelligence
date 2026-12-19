@@ -8,6 +8,7 @@ import type { StoreAreaFilter, StoreAreaUnit } from "@/domains/lead/store-area";
 import type { MapFilterPopKey } from "@/components/map/use-map-filters";
 import { Chip } from "@/components/ui/chip";
 import { Button } from "@/components/ui/button";
+import { MultiSelectMenu } from "@/components/ui/multi-select-menu";
 
 // M3c: 지도 필터 칩 팝오버(표시만). 상태·저장 필터는 use-map-filters, 규칙은 domains/lead/map-filters.
 export const MAP_FILTER_POP_TITLES: Record<MapFilterPopKey, string> = {
@@ -158,24 +159,18 @@ export function MapFilterPopover(p: Props) {
       ) : null}
 
       {openKey === "industry" ? (
-        <div className="max-h-[300px] overflow-auto">
-          {p.industry.options.length ? (
-            p.industry.options.map(([industry, count]) => (
-              <label className={checkRow} key={industry}>
-                <input
-                  checked={splitMultiFilter(p.industry.value).includes(industry)}
-                  className={checkbox}
-                  onChange={() => p.industry.setValue((current) => toggleMultiFilter(current, industry))}
-                  type="checkbox"
-                />
-                <span className="min-w-0 flex-1 truncate">{industry}</span>
-                <span className="text-xs text-slate-500 tabular-nums">{count.toLocaleString()}</span>
-              </label>
-            ))
-          ) : (
-            <p className="py-2 text-xs text-slate-400">{p.industry.loading ? "리드를 불러오는 중입니다." : "표시할 업종이 없습니다."}</p>
-          )}
-        </div>
+        p.industry.options.length ? (
+          <MultiSelectMenu
+            allLabel="업종 전체"
+            embedded
+            label="업종"
+            onChange={(next) => p.industry.setValue(next.join("|"))}
+            options={p.industry.options.map(([value, count]) => ({ value, count }))}
+            selected={splitMultiFilter(p.industry.value)}
+          />
+        ) : (
+          <p className="py-2 text-xs text-slate-400">{p.industry.loading ? "리드를 불러오는 중입니다." : "표시할 업종이 없습니다."}</p>
+        )
       ) : null}
 
       {openKey === "size" ? (
