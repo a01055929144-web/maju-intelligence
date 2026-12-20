@@ -11,7 +11,8 @@ import { QuantityStepButton } from "../ui/quantity-step-button";
 import type { OrderTableProduct, OrderTablePreference } from "./store-order-table";
 import { Button } from "@/components/ui/button";
 
-const quantityRule = { min: 0, max: 100000, validate: hasOrderQuantityPrecision };
+export const storeOrderQuantityRule = { min: 0, max: 100000, validate: hasOrderQuantityPrecision };
+const quantityRule = storeOrderQuantityRule;
 
 export function StoreOrderQuantityInput({ name, quantity, busy, stepperEnabled, increaseDisabled, onQuantity }: {
   name: string; quantity: number; busy: boolean; stepperEnabled: boolean; increaseDisabled: boolean;
