@@ -42,7 +42,7 @@ test("S6-04 full-filter workbook gathers every server page and keeps both sheets
   await expect(page.getByRole("status").filter({ hasText: "2건·2품목을 내려받았습니다." })).toBeVisible();
 });
 
-for (const width of [1440, 390]) test(`S6-04 keeps one order through notification, workbook and A4 print at ${width}px`, async ({ page }) => {
+for (const width of [1440, 390]) test(`S6-04 keeps one order through notification, workbook, A4 print and dispatch at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.addInitScript(() => {
     window.print = () => { document.documentElement.dataset.s6PrintCalls = String(Number(document.documentElement.dataset.s6PrintCalls || "0") + 1); };
@@ -58,6 +58,7 @@ for (const width of [1440, 390]) test(`S6-04 keeps one order through notificatio
       supply: 30000, tax: 3000, total: 33000, marketPrice: false, promotion: false, memo: "파손 주의" }],
   };
   let notificationReads = 0;
+  const dispatches: Array<{ companyId: string; orderIds: string[]; idempotencyKey: string }> = [];
   await page.route("**/api/customer/order-quantity-controls", route => route.fulfill({ json: { enabled: false } }));
   await page.route("**/api/customer/order-notification-count*", route => {
     notificationReads += 1;
@@ -68,11 +69,18 @@ for (const width of [1440, 390]) test(`S6-04 keeps one order through notificatio
     items: [order], statusCounts: { submitted: 0, received: 1, in_delivery: 0 }, hasMore: false,
   } }));
   await page.route(/\/api\/orders\/fulfillment(?:\?.*)?$/, route => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { companyId: string; orderIds: string[]; idempotencyKey: string };
+      dispatches.push(body);
+      expect(body).toMatchObject({ companyId, orderIds: [orderId] });
+      expect(body.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+      return route.fulfill({ json: { orders: [{ orderId, status: "in_delivery" }] } });
+    }
     const url = new URL(route.request().url());
     expect(url.searchParams.get("companyId")).toBe(companyId);
     expect(url.searchParams.get("deliveryDate")).toBe(deliveryDate);
     return route.fulfill({ json: {
-      items: [{ orderId, customerName, deliveryDate, territory: "합성 동부", vehicle: "1호차", requestMemo: "파손 주의",
+      items: dispatches.length ? [] : [{ orderId, customerName, deliveryDate, territory: "합성 동부", vehicle: "1호차", requestMemo: "파손 주의",
         productId: "s6-product-1", productName: "합성 S6 감자", specification: "10kg", unit: "박스", quantity: 3,
         marketPrice: false, trackingEnabled: true, supplierNames: [], mode: "inventory", source: "app", supplier: "매입처 미등록" }],
       overview: { deliveryDate, confirmedCount: 1, needsConfirmationCount: 0 },
@@ -108,5 +116,9 @@ for (const width of [1440, 390]) test(`S6-04 keeps one order through notificatio
   expect(await page.locator("style[data-fulfillment-print]").textContent()).toContain("size:A4 portrait");
   await page.getByRole("button", { name: "PDF·인쇄", exact: true }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.s6PrintCalls)).toBe("1");
+  await page.getByRole("button", { name: "출고 확정", exact: true }).click();
+  await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "출고 확정", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("1건 출고를 확정했습니다.");
+  expect(dispatches).toHaveLength(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 3)).toBe(true);
 });
