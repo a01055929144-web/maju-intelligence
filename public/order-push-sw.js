@@ -1,5 +1,6 @@
 /* Push-only worker: never intercepts fetches or caches authenticated pages. */
 async function syncOrderBadge() {
+  if (/Android/i.test(self.navigator.userAgent)) return;
   if (typeof self.navigator.setAppBadge !== "function" || typeof self.navigator.clearAppBadge !== "function") return;
   const response = await fetch("/api/customer/order-notification-count?badge=1", { cache: "no-store", credentials: "same-origin" });
   if ([401, 403, 404].includes(response.status)) {

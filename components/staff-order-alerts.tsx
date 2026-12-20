@@ -6,21 +6,31 @@ import { buttonClass } from "@/components/ui/button";
 import { useOrderNotifications } from "@/hooks/use-order-notifications";
 
 export function StaffOrderPushNotice({ scope, mobileOnly = false }: { scope: string; mobileOnly?: boolean }) {
-  const [shownScope, setShownScope] = useState("");
+  const [notice, setNotice] = useState<{ scope: string; inKakao: boolean } | null>(null);
   useEffect(() => {
     if (!scope || (mobileOnly && !window.matchMedia("(max-width: 767px)").matches)) return;
-    const key = `maju-order-push-notice:${scope}`;
+    const inKakao = /KAKAOTALK/i.test(navigator.userAgent);
+    const key = `maju-order-push-notice:${scope}${inKakao ? ":kakao" : ""}`;
     try {
       if (localStorage.getItem(key)) return;
       localStorage.setItem(key, "1");
     } catch {
       // Storage-disabled browsers can still open the settings.
     }
-    setShownScope(scope);
+    setNotice({ scope, inKakao });
   }, [scope, mobileOnly]);
-  return shownScope && shownScope === scope ? <Link href="/orders/notifications" className={buttonClass({ variant: "outline", size: "touch" })}>
+  if (!notice || notice.scope !== scope) return null;
+  if (notice.inKakao) return <section aria-label="이 휴대폰에서 알림 켜기" className="maju-section-card p-3 text-sm">
+    <p className="font-semibold">이 휴대폰에서 알림 켜기</p>
+    <ol className="mt-2 list-decimal space-y-1 pl-5">
+      <li>Chrome으로 열기 (아이폰은 Safari)</li>
+      <li>홈 화면에 MAJU 설치</li>
+      <li>홈 화면의 MAJU를 열고 주문 알림 허용</li>
+    </ol>
+  </section>;
+  return <Link href="/orders/notifications" className={buttonClass({ variant: "outline", size: "touch" })}>
     이 휴대폰에서 알림 켜기
-  </Link> : null;
+  </Link>;
 }
 
 export function StaffOrderAlerts({ scope }: { scope: string }) {
