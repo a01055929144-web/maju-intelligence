@@ -1203,7 +1203,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <Button className="min-h-12 w-full" onClick={() => { setDeliveryOrderId(completedOrder.id); setTab("history"); }} type="button">배송 현황 보기</Button>
       <Button className="min-h-12 w-full" onClick={() => { setCompletedOrder(null); setFirstOrderSheet(false); setCheckoutStep("order"); }} type="button" variant="outline">계속 주문</Button>
     </section>}
-    {tab === "history" && <section className="space-y-3 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6"><h2 className="font-semibold">주문 내역</h2>
+    {tab === "history" && <section aria-label="주문 내역" className="space-y-3 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6">
       {deliveryOrderId && (() => {
         const order = data?.orders.find((item) => item.id === deliveryOrderId);
         if (!order) return <Notice kind="error">선택한 주문을 현재 내역에서 찾지 못했습니다.</Notice>;
@@ -1228,17 +1228,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           <StatusBadge tone={order.status === "cancelled" ? "danger" : order.status === "delivered" ? "success" : order.status === "submitted" ? "warning" : "active"}>{order.deliveryDate === null ? order.status === "cancelled" ? "취소됨" : "배송일 확인 대기" : storeOrderStatusLabel(order.status)}</StatusBadge></td>
         <td className="block px-2 pb-1 text-xs text-slate-500 md:table-cell md:p-3 md:text-sm md:text-inherit"><span className="hidden">주문일 · 배송 요청일</span><span><span className="md:hidden">주문 </span>{kstDay(order.submittedAt)} · {order.deliveryDate || DELIVERY_CONFIRMATION_NOTICE}{order.authorLabel && <span className="block break-words">작성자: {order.authorLabel}</span>}</span></td>
         <td className="hidden justify-between gap-2 p-2 md:table-cell md:p-3"><span className="text-slate-500 md:hidden">상태</span><span>{order.deliveryDate === null ? order.status === "cancelled" ? "취소됨" : "접수됨 · 배송일 확인 대기" : storeOrderStatusLabel(order.status)}{order.needsReconfirm && <span className="block text-amber-800" data-testid="reconfirm-badge">추가됨 · 유통사 재확인 대기</span>}</span></td>
-        <td className="block p-2 md:table-cell md:p-3"><span className="sr-only md:hidden">품목</span><ul className="min-w-0 break-words text-sm text-slate-800 max-md:[&>li:nth-child(n+3)]:hidden">{order.lines.map((line, index) => <li key={index}>{line.product_name} {line.quantity}{line.sales_unit || "개"}{line.specification ? ` · ${line.specification}` : ""}{line.tax_type ? ` · ${line.tax_type === "exempt" ? "면세" : "과세"}` : ""}{!pricesVisible ? " · 가격 비공개" : ` · ${line.unit_price === null ? "단가 미정" : won(line.unit_price ?? 0)}`}</li>)}</ul></td>
-        {order.lines.length > 2 ? <td className="px-2 text-xs text-slate-500 md:hidden">외 {order.lines.length - 2}개 품목</td> : null}
+        <td className="block p-2 md:table-cell md:p-3"><strong className="block text-sm tabular-nums">{order.lines.length}개 품목</strong></td>
         <td className="flex items-baseline justify-between gap-2 border-t border-slate-100 p-2 md:table-cell md:border-0 md:p-3"><span className="text-sm text-slate-500 md:hidden">합계</span><span className="text-base font-semibold text-slate-950 md:text-sm md:font-normal">{!pricesVisible || order.knownTotal === null ? "가격 비공개" : `${won(order.knownTotal)}${order.marketPricePending ? " + 시세 품목 가격 미정" : ""}`}</span></td>
         <td className="block p-2 md:table-cell md:p-3"><div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"><Button size="touch" variant="outline" onClick={() => setDeliveryOrderId(order.id)} type="button">배송 현황</Button><Button size="touch" variant="outline" disabled={busy || !store.canOrder} onClick={() => fromOrder(order, false)}>다시 담기</Button>
           {(order.status === "submitted" || (data.oneOrderPerDay && order.status === "received")) && order.deliveryDate && store.priceAvailable && store.policy.weekdays.length > 0 &&
             canOrderForDelivery(order.deliveryDate, store.policy) &&
             <Button size="touch" variant="outline" disabled={busy || !store.canOrder} onClick={() => fromOrder(order, true)}>마감 전 수정</Button>}</div></td>
-      </tr>{data.orderDetailsEnabled === true && order.knownTotal !== null && <tr className="block md:table-row"><td colSpan={5} className="block min-w-0 py-2 md:table-cell">
+      </tr><tr className="block md:table-row"><td colSpan={5} className="block min-w-0 py-2 md:table-cell">
         <StorefrontOrderDetail key={`${token}:${order.id}:${order.revision}:${data.orderDetailsEnabled === true}`}
           token={token} order={{ ...order, knownTotal: order.knownTotal }} documentReadEnabled={data.orderDetailsEnabled === true} />
-      </td></tr>}</Fragment>)}</tbody></table>}
+      </td></tr></Fragment>)}</tbody></table>}
       {pricesReady && store.priceAvailable && Boolean(data?.orders.length) && <div className="flex items-center justify-between gap-2 text-sm">
         <Button disabled={data?.historyPage === 1 || busy} size="touch" variant="outline"
           onClick={() => void load(deliveryDate, (data?.historyPage ?? 1) - 1).catch(() => setMessage("이전 내역을 불러오지 못했습니다."))}>이전</Button>

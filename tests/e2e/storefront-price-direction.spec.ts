@@ -94,7 +94,8 @@ for (const width of [1440, 390]) test(`CX-67 read-only order detail preserves se
   await page.reload();
   await storeTab(page, "내역").click();
   await expect(page.locator(`[data-store-order-id="${id}"]`)).toContainText("7,777원");
-  await expect(detail).toHaveCount(0);
+  await expect(detail).toBeVisible();
+  await expect(detail.getByRole("button", { name: "최신 주문·전표 확인", exact: true })).toHaveCount(0);
   if (width === 1440) await expect(page).toHaveURL(/[?&]view=history(?:&|#|$)/);
   await Promise.all([
     page.waitForResponse(response => response.url().endsWith("/api/storefront") &&
