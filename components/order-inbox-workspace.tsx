@@ -322,7 +322,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
     ...(listExportEnabled ? [{ key: "id", label: "주문 ID", defaultHidden: true, value: (row: Order) => row.id }] : []),
     { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}><OrderStatusBadge status={row.status} />{row.needsReconfirm && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900" data-testid="reconfirm-badge">재확인 필요</span>}{row.deliveryStatus ? <span className="mt-1 block text-xs text-slate-600">{row.deliveryStatus.confirmedVehicle ? `${row.deliveryStatus.confirmedVehicle} · ` : ""}{kst(row.deliveryStatus.completedAt)} · 사진 있음</span> : null}</span> },
     { key: "deliveryDate", label: "배송일", sortable: true, value: (row) => row.deliveryDate ?? "", render: (row) => row.deliveryDate ?? "배송일 확인 대기" },
-    { key: "customer", label: "매장", mobileTitle: true, sortable: true, value: (row) => row.customerName, render: (row) => <button className={`min-h-11 text-left font-semibold text-teal-800 underline-offset-2 hover:underline ${row.justConfirmed ? "opacity-60" : ""}`} onClick={() => setSelectedOrder(row)} type="button">{row.customerName}{row.storeAccountId ? <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">거래처 확인 필요</span> : null}</button> },
+    { key: "customer", label: "매장", mobileTitle: true, sortable: true, value: (row) => row.customerName, render: (row) => <button aria-label={row.customerName} className={`min-h-11 text-left font-semibold text-teal-800 underline-offset-2 hover:underline ${row.justConfirmed ? "opacity-60" : ""}`} onClick={() => setSelectedOrder(row)} type="button">{row.customerName}<span aria-hidden="true" className="mt-0.5 block text-xs font-medium text-slate-600">상세 보기 · {row.lines.length}개 품목</span>{row.storeAccountId ? <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">거래처 확인 필요</span> : null}</button> },
     { key: "total", label: "금액", align: "right", sortable: true, value: (row) => row.knownTotal ?? "",
       render: (row) => `${won(row.knownTotal)}${row.hasMarketPrice ? " + 시가" : ""}` },
     { key: "lines", label: "주문 내용", value: (row) => row.lines.length, render: (row) => <details>
@@ -346,7 +346,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
       { key: "marketPrice", label: "시가 포함", defaultHidden: true, value: (row: Order) => row.hasMarketPrice ? "예" : "아니오" },
       { key: "revision", label: "수정 번호", defaultHidden: true, value: (row: Order) => row.revision },
     ] : []),
-    { key: "memo", label: "요청사항", value: (row) => row.requestMemo, render: (row) => row.requestMemo || "-" },
+    { key: "memo", label: "요청사항", value: (row) => row.requestMemo, render: (row) => <p className="line-clamp-2 max-w-md break-words" title={row.requestMemo}>{row.requestMemo || "-"}</p> },
     { key: "submittedAt", label: "접수 시각", sortable: true, value: (row) => row.submittedAt, render: (row) => kst(row.submittedAt) },
     ...(orders?.some(row => row.orderDocument) ? [{
       key: "orderDocument", label: "매출 전표", value: (row: Order) => row.orderDocument?.status === "draft"
