@@ -387,23 +387,24 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
     </div>}
   </section>;
   const detailAmountsVisible = typeof selectedOrder?.knownTotal === "number" && Number.isFinite(selectedOrder.knownTotal);
+  const detailNextAction = selectedOrder ? nextOrderAction(selectedOrder, { confirm: canConfirm, fulfillment: fulfillmentEnabled }) : null;
+  const detailDocumentStatus = !selectedOrder?.orderDocument
+    ? selectedOrder?.status === "submitted" ? selectedOrder.draftReceipt ? "접수 확인 시 연결 예정" : "연결 대기" : "전표 없음"
+    : selectedOrder.orderDocument.status === "unlinked" ? "미연결"
+    : `${selectedOrder.orderDocument.status === "draft" ? "작성중" : "확정"} · ${selectedOrder.orderDocument.number}`;
   const orderDetail = selectedOrder ? <div className="mt-4 space-y-4 text-sm">
         {listExportEnabled ? <div className="flex flex-wrap justify-end gap-2"><Button className="min-h-11" onClick={() => void downloadWorkbook([selectedOrder])} type="button" variant="outline">이 주문 엑셀</Button><Button className="min-h-11" onClick={() => printOrders([selectedOrder])} type="button" variant="outline">이 주문서 인쇄</Button></div> : null}
         {notice ? <p className="rounded-lg bg-teal-50 p-3 text-teal-800" role="status">{notice}</p> : null}
-        {(() => {
-          const next = nextOrderAction(selectedOrder, { confirm: canConfirm, fulfillment: fulfillmentEnabled });
-          return <section aria-label="다음 할 일" className="flex flex-wrap items-center gap-3 rounded-lg border-2 border-teal-600 bg-teal-50 p-3" data-testid="next-action">
-            <div className="min-w-0 flex-1"><p className="font-bold">다음 할 일</p><p className="text-slate-700">{next.hint}</p></div>
-            {next.kind === "review" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => { setSelectedOrder(null); void openReview(selectedOrder); }}>{next.label}</Button> : null}
-            {next.kind === "confirm" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => void confirm(selectedOrder)}>{busyId === selectedOrder.id ? "확인 중…" : next.label}</Button> : null}
-            {next.kind === "fulfillment" ? <a className="maju-button inline-flex min-h-11 items-center" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}${selectedOrder.deliveryDate ? `&deliveryDate=${encodeURIComponent(selectedOrder.deliveryDate)}` : ""}`}>{next.label}</a> : null}
-          </section>;
-        })()}
+        <section aria-label="주문 처리 요약" className="grid grid-cols-2 gap-2 rounded-lg border bg-white p-3 sm:grid-cols-4">
+          <div><p className="text-xs font-semibold text-slate-600">상태</p><OrderStatusBadge status={selectedOrder.status} /></div>
+          <div><p className="text-xs font-semibold text-slate-600">배송일</p><p className="font-semibold">{selectedOrder.deliveryDate || "확인 대기"}</p></div>
+          <div><p className="text-xs font-semibold text-slate-600">합계</p><p className="font-semibold">{detailAmountsVisible ? `${won(selectedOrder.knownTotal)}${selectedOrder.hasMarketPrice ? " + 시가" : ""}` : "금액 보기 권한 필요"}</p></div>
+          <div><p className="text-xs font-semibold text-slate-600">전표 상태</p><p className="font-semibold">{detailDocumentStatus}</p></div>
+        </section>
         <dl className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
           <div><dt className="font-semibold">주문 번호</dt><dd className="break-all">{selectedOrder.id}</dd></div>
           <div><dt className="font-semibold">접수 시각</dt><dd>{kst(selectedOrder.submittedAt)}</dd></div>
-          <div><dt className="font-semibold">배송일</dt><dd>{selectedOrder.deliveryDate || "확인 대기"}</dd></div>
-          <div><dt className="font-semibold">상태</dt><dd><OrderStatusBadge status={selectedOrder.status} />{selectedOrder.needsReconfirm && <span className="ml-1 font-bold text-amber-900">· 매장이 확인 뒤 품목을 추가했습니다. 다시 확인해 주세요.</span>}</dd></div>
+          {selectedOrder.needsReconfirm ? <div className="sm:col-span-2"><dt className="font-semibold">재확인</dt><dd className="font-bold text-amber-900">매장이 확인 뒤 품목을 추가했습니다. 다시 확인해 주세요.</dd></div> : null}
           {selectedOrder.deliveryStatus ? <div data-testid="delivery-status-detail"><dt className="font-semibold">배송 상태</dt><dd>{selectedOrder.deliveryStatus.confirmedVehicle ? `확정 호차 ${selectedOrder.deliveryStatus.confirmedVehicle} · ` : ""}{kst(selectedOrder.deliveryStatus.completedAt)} · 사진 있음</dd></div> : null}
           <div className="sm:col-span-2"><dt className="font-semibold">배송지</dt><dd>{selectedOrder.deliveryAddress || "미등록"}</dd></div>
           <div><dt className="font-semibold">적재 위치</dt><dd>{selectedOrder.loadingPosition || "미등록"}</dd></div>
@@ -426,10 +427,16 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
         {selectedOrder.lineActivity?.length ? <div><h3 className="font-bold">품목별 작성자</h3><ul className="mt-1 list-disc pl-5" data-testid="line-authors">{selectedOrder.lineActivity.map((item, index) => <li key={index}>{item.name} · {item.addedBy}{item.addedAt ? ` ${kst(item.addedAt)} 추가` : ""}{item.updatedBy ? ` · ${item.updatedBy}${item.updatedAt ? ` ${kst(item.updatedAt)}` : ""} 수량 변경` : ""}</li>)}</ul></div> : null}
         {selectedOrder.history?.length ? <div><h3 className="font-bold">변경 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="order-history">{selectedOrder.history.map((event, index) => <li key={index}>{HISTORY_LABEL[event.kind] ?? event.kind} · {event.by} · {kst(event.at)}{historySummary(event) ? ` · ${historySummary(event)}` : ""}</li>)}</ul></div> : null}
         <div><h3 className="font-bold">상태 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="status-timeline">{buildStatusTimeline(selectedOrder).map((entry, index) => <li key={index}>{entry.label} · {kst(entry.at)}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul></div>
-        {selectedOrder.orderDocument ? <p><b>매출 전표</b> · {selectedOrder.orderDocument.status === "unlinked" ? "미연결" : `${selectedOrder.orderDocument.status === "draft" ? "작성중" : "확정"} · ${selectedOrder.orderDocument.number}`}</p> : null}
         {selectedOrder.orderDocument?.status === "confirmed" && selectedOrder.orderDocument.receipt ? <p data-testid="store-receipt-status"><b>매장 수령</b> · {selectedOrder.orderDocument.receipt.status === "confirmed" ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · {kst(selectedOrder.orderDocument.receipt.confirmedAt)}</p> : null}
         {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={selectedOrder.id} /> : null}
-        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+        <section aria-label="다음 처리" className="sticky bottom-0 z-20 space-y-2 border-t bg-white p-3 shadow-lg" data-testid="next-action">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1"><p className="font-bold">다음 처리</p><p className="text-slate-700">{detailNextAction?.hint}</p></div>
+            {detailNextAction?.kind === "review" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => { setSelectedOrder(null); void openReview(selectedOrder); }}>{detailNextAction.label}</Button> : null}
+            {detailNextAction?.kind === "confirm" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => void confirm(selectedOrder)}>{busyId === selectedOrder.id ? "확인 중…" : detailNextAction.label}</Button> : null}
+            {detailNextAction?.kind === "fulfillment" ? <a className="maju-button inline-flex min-h-11 items-center" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}${selectedOrder.deliveryDate ? `&deliveryDate=${encodeURIComponent(selectedOrder.deliveryDate)}` : ""}`}>{detailNextAction.label}</a> : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
           {canConfirm && fulfillmentEnabled && selectedOrder.status === "received"
             ? <Button disabled={busyId !== ""} onClick={() => void dispatch(selectedOrder)} variant="outline">{busyId === selectedOrder.id ? "처리 중…" : "배송 출발"}</Button> : null}
           {canConfirm && selectedOrder.needsReconfirm !== undefined && (selectedOrder.status === "received" || selectedOrder.status === "in_delivery")
@@ -438,7 +445,8 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
           {canConfirm && selectedOrder.needsReconfirm !== undefined && (selectedOrder.status === "submitted" || selectedOrder.status === "received")
             ? <OrderAddLines companyId={companyId} onAdded={(message) => { setNotice(message); setSelectedOrder(null); void load(); }} orderId={selectedOrder.id} revision={selectedOrder.revision} />
             : null}
-        </div>
+          </div>
+        </section>
       </div> : null;
 
   return <section className="space-y-4">
