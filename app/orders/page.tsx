@@ -9,6 +9,7 @@ import { OrderInboxWorkspace } from "@/components/order-inbox-workspace";
 import { orderFulfillmentEnabled } from "@/lib/order-fulfillment-feature";
 import { orderListExportEnabled } from "@/lib/order-list-export-feature";
 import { gateByPermission } from "@/domains/organization/permission-gate";
+import { orderPushStaffScope } from "@/lib/order-push";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +26,13 @@ export default async function OrdersPage({ searchParams }: {
   const legacyCanConfirm = Boolean(customer && canManagePriceSheets(customer));
   const canView = !customer || gateByPermission(customer, "orders_fulfillment", legacyCanConfirm || customer.workspaceRole === "sales", permissionsOn);
   const canConfirm = legacyCanConfirm && gateByPermission(customer, "orders_fulfillment", true, permissionsOn);
-  if (!companyId || !(isFeatureEnabled("PRICING", companyId) && isFeatureEnabled("STORE_ORDERING", companyId)) ||
-    !canView) notFound();
+  if (!companyId || !(isFeatureEnabled("PRICING", companyId) && isFeatureEnabled("STORE_ORDERING", companyId))) notFound();
+  if (!canView) {
+    if (!customer || !orderPushStaffScope(customer)) notFound();
+    return <CustomerAppShell active="revenue" companyName={customer.companyName} title="주문 관리" workspaceRole={customer.workspaceRole}>
+      <p role="status" className="maju-section-card p-4">주문 관리 권한이 없습니다.</p>
+    </CustomerAppShell>;
+  }
   const preview = Boolean(admin && !customer);
   return <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="주문 관리" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
     <main className="w-full lg:p-4">

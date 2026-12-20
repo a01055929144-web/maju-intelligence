@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ORDER_LIVE_ALERT_PREFERENCES_EVENT, readOrderLiveAlertPreferences, saveOrderLiveAlertPreferences, type OrderLiveAlertPreferences } from "@/lib/order-live-alert-preferences";
+import { syncOrderAppBadge } from "@/lib/order-push-client";
 
-export function useOrderNotifications(scope: string, liveEnabled: boolean, title: string) {
+export function useOrderNotifications(scope: string, liveEnabled: boolean, title: string, { syncBadge = false, badgeOnly = false } = {}) {
   const [value, setValue] = useState<{ scope: string; count: number | "unavailable"; hasNewOrders: boolean; hasOrderChanges: boolean }>({ scope: "", count: 0, hasNewOrders: false, hasOrderChanges: false });
   const [preferences, setPreferences] = useState({ scope: "", sound: false, browser: false });
   const [error, setError] = useState("");
@@ -53,11 +54,13 @@ export function useOrderNotifications(scope: string, liveEnabled: boolean, title
       if (pending || (document.visibilityState === "hidden" && !options.current.sound && !options.current.browser)) return;
       pending = true;
       try {
-        const response = await fetch("/api/customer/order-notification-count", { cache: "no-store", signal: controller.signal });
+        const response = await fetch(badgeOnly ? "/api/customer/order-notification-count?badge=1" : "/api/customer/order-notification-count", { cache: "no-store", signal: controller.signal });
+        if (syncBadge && !controller.signal.aborted && [401, 403, 404].includes(response.status)) void syncOrderAppBadge(0);
         const payload: { count?: unknown; eventKey?: unknown; hasNewOrders?: unknown; hasOrderChanges?: unknown } | null = await response.json();
         if (!response.ok || typeof payload?.count !== "number" || !Number.isInteger(payload.count) || payload.count < 0 || payload.count > 100) throw new Error("count_unavailable");
         if (controller.signal.aborted) return;
         const count = payload.count;
+        if (syncBadge) void syncOrderAppBadge(count);
         const eventKey = typeof payload.eventKey === "string" && /^[0-9a-f]{64}$/.test(payload.eventKey) ? payload.eventKey : undefined;
         setValue({ scope, count, hasNewOrders: payload.hasNewOrders === true, hasOrderChanges: payload.hasOrderChanges === true });
         const newEvent = eventKey && previousEvent ? eventKey !== previousEvent : previous !== undefined && count > previous;
@@ -95,7 +98,7 @@ export function useOrderNotifications(scope: string, liveEnabled: boolean, title
       window.removeEventListener("company-notifications:reload", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [scope, liveEnabled]);
+  }, [scope, liveEnabled, syncBadge, badgeOnly]);
 
   const count = scope && value.scope === scope ? value.count : undefined;
   useEffect(() => {

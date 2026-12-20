@@ -12,10 +12,11 @@ import { orderPushEnabled, validPushEndpoint } from "../lib/order-push";
 import { dispatchOrderPush } from "../lib/order-push-sender";
 
 const company = "00000000-0000-4000-8000-000000000001", user = "20000000-0000-4000-8000-000000000001";
+const staff = { companyId: company, userId: user, companyMemberId: "active-member" };
 const subscription = { endpoint: "https://fcm.googleapis.com/synthetic-device", keys: { p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64)]).toString("base64url"), auth: Buffer.alloc(16).toString("base64url") } };
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 beforeEach(() => {
-  vi.resetAllMocks(); m.session.mockResolvedValue({ companyId: company, userId: user, workspaceRole: "owner" });
+  vi.resetAllMocks(); m.session.mockResolvedValue({ ...staff, workspaceRole: "owner" });
   m.access.mockResolvedValue({ active: true, rolePermissionGroup: "owner", rolePermissions: ["orders_fulfillment", "cost_prices"] });
   m.feature.mockReturnValue(true); m.request.mockResolvedValue([]); m.send.mockResolvedValue({});
   vi.stubEnv("FEATURE_ORDER_WEB_PUSH_COMPANY_IDS", company);
@@ -39,15 +40,15 @@ it("defaults OFF, checks real employee role and origin, and rejects arbitrary ou
     expect(validPushEndpoint(endpoint)).toBe(false);
   expect((await POST(req({ ...subscription, endpoint: "https://127.0.0.1/push" }))).status).toBe(400);
 });
-it("uses the order permission for push access and still requires active membership", async () => {
+it("lets active staff enroll without order access and rejects a disabled membership at write time", async () => {
   vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
-  m.session.mockResolvedValue({ companyId: company, userId: user, workspaceRole: "driver", rolePermissionGroup: "delivery", rolePermissions: ["orders_fulfillment"] });
+  m.session.mockResolvedValue({ ...staff, workspaceRole: "driver", rolePermissionGroup: "delivery", rolePermissions: ["delivery_app"] });
   expect((await GET(new NextRequest("https://synthetic.test/api/customer/order-push"))).status).toBe(200);
   m.request.mockImplementation(async (path: string) => path.startsWith("company_members?") ? [{ role: "driver" }] : []);
   expect((await POST(req(subscription))).status).toBe(200);
 
-  m.session.mockResolvedValue({ companyId: company, userId: user, workspaceRole: "sales", rolePermissionGroup: "sales", rolePermissions: ["sales_leads_map"] });
-  expect((await GET(new NextRequest("https://synthetic.test/api/customer/order-push"))).status).toBe(403);
+  m.request.mockResolvedValue([]);
+  expect((await POST(req(subscription))).status).toBe(403);
 });
 it("ignores caller company/user fields, never returns subscription keys, and refuses another account's endpoint", async () => {
   m.request.mockImplementation(async (path: string) => path.startsWith("company_members?") ? [{ role: "owner" }] : []);
@@ -133,7 +134,12 @@ it("sends an amount-free order push to staff without the money permission", asyn
 
   m.send.mockClear();
   m.access.mockResolvedValue({ active: true, rolePermissionGroup: "sales", rolePermissions: ["cost_prices"] });
+  expect(await dispatchOrderPush(company)).toEqual({ sent: 1, failed: 0 });
+  expect(JSON.parse(m.send.mock.calls[0][1])).toEqual({ title: "MAJU 새 주문", body: "새 주문 알림이 있습니다.", url: "/orders", tag: "maju-new-order" });
+
+  m.send.mockClear();
+  m.access.mockResolvedValue({ active: false, rolePermissionGroup: "sales", rolePermissions: ["cost_prices"] });
   expect(await dispatchOrderPush(company)).toEqual({ sent: 0, failed: 0 });
   expect(m.send).not.toHaveBeenCalled();
-  expect(m.request.mock.calls.some(([path, options]) => path.startsWith("order_push_subscriptions?") && options?.method === "DELETE")).toBe(true);
+  expect(m.request.mock.calls).toContainEqual([`order_push_subscriptions?company_id=eq.${company}&id=eq.sub`, { method: "DELETE" }]);
 });

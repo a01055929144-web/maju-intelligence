@@ -4,6 +4,7 @@ import { getCustomerOperationalName, getCustomerSession } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { areHoldModulesEnabled, areStructuredFieldRecordsEnabled } from "@/lib/feature-modules";
 import { MobileLegacyHashRedirect } from "@/components/mobile-legacy-hash-redirect";
+import { orderPushStaffScope } from "@/lib/order-push";
 
 export default async function MobileSalesPage({ searchParams }: { searchParams?: Promise<{ mode?: string }> }) {
   const session = await getCustomerSession();
@@ -12,5 +13,5 @@ export default async function MobileSalesPage({ searchParams }: { searchParams?:
   const requestedMode = (await searchParams)?.mode;
   const mode = requestedMode === "new" || requestedMode === "route" ? requestedMode : "sales";
 
-  return <><MobileLegacyHashRedirect defaultTarget="/mobile/map" enabled={mobileShellV2} /><MobileSalesWorkspace actorName={getCustomerOperationalName(session)} companyName={session.companyName} fieldRecordsEnabled={isFeatureEnabled("FIELD_RECORDS", session.companyId)} holdModulesEnabled={areHoldModulesEnabled(session.companyId)} initialMode={mode} kakaoMapAppKey={process.env.NEXT_PUBLIC_KAKAO_MAP_APP_KEY} structuredRecordsEnabled={areStructuredFieldRecordsEnabled(session.companyId)} /></>;
+  return <><MobileLegacyHashRedirect defaultTarget="/mobile/map" enabled={mobileShellV2} /><MobileSalesWorkspace actorName={getCustomerOperationalName(session)} companyName={session.companyName} fieldRecordsEnabled={isFeatureEnabled("FIELD_RECORDS", session.companyId)} holdModulesEnabled={areHoldModulesEnabled(session.companyId)} initialMode={mode} kakaoMapAppKey={process.env.NEXT_PUBLIC_KAKAO_MAP_APP_KEY} orderPushScope={orderPushStaffScope(session)} structuredRecordsEnabled={areStructuredFieldRecordsEnabled(session.companyId)} /></>;
 }

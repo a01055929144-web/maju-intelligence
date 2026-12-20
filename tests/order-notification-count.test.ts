@@ -47,6 +47,22 @@ it("uses the order permission when role permissions are on", async () => {
   mocks.session.mockResolvedValue({ companyId: company, userId: "sales", workspaceRole: "sales", rolePermissionGroup: "sales", rolePermissions: ["sales_leads_map"] });
   expect((await GET(countRequest())).status).toBe(403);
 });
+
+it("only returns the company count to an active pilot employee without order permission", async () => {
+  vi.stubEnv("FEATURE_ORDER_WEB_PUSH_COMPANY_IDS", company);
+  vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
+  const driver = { companyId: company, userId: "driver", companyMemberId: "active-member", workspaceRole: "driver", rolePermissionGroup: "delivery", rolePermissions: ["delivery_app"] };
+  mocks.session.mockResolvedValue(driver);
+  mocks.request.mockResolvedValue([{ id: "private-order", notification_type: "new_order" }]);
+  expect(await (await GET(countRequest())).json()).toEqual({ count: 1, hasNewOrders: true });
+  const details = new Request("https://app.example.test/api/customer/order-notification-count?includeOrders=1");
+  expect((await GET(details)).status).toBe(403);
+  mocks.session.mockResolvedValue({ ...driver, companyMemberId: undefined });
+  expect((await GET(countRequest())).status).toBe(403);
+  mocks.session.mockResolvedValue(null);
+  expect((await GET(new Request(countRequest(), { headers: { Cookie: "maju_store_session=synthetic" } }))).status).toBe(401);
+  expect(mocks.request).toHaveBeenCalledTimes(1);
+});
 it("lists new-order notifications once, with scoped names and only five recent rows", async () => {
   const rows = Array.from({ length: 7 }, (_, index) => ({ id: `order-${index}`, notification_type: "new_order", customer_id: `customer-${index}`,
     created_at: "2026-12-01T01:00:00Z", read_at: null, processed_at: null }));

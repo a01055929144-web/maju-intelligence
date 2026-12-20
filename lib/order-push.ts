@@ -7,6 +7,13 @@ export function orderPushEnabled(companyId: string) {
   return isFeatureEnabled("PRICING", companyId) && isFeatureEnabled("STORE_ORDERING", companyId)
     && (process.env.FEATURE_ORDER_WEB_PUSH_COMPANY_IDS || "").split(",").some(id => id.trim() === companyId);
 }
+
+/** Use only with a customer session refreshed by getCustomerSession. Store sessions are separate. */
+export function orderPushStaffScope(session: { companyId: string; userId?: string; companyMemberId?: string } | null) {
+  return session?.userId && session.companyMemberId && orderPushEnabled(session.companyId)
+    ? `${session.companyId}:${session.userId}`
+    : "";
+}
 export function pushEndpointHash(endpoint: string) { return createHash("sha256").update(endpoint).digest("hex"); }
 export function validPushEndpoint(endpoint: unknown): endpoint is string {
   if (typeof endpoint !== "string" || endpoint.length > 4096) return false;

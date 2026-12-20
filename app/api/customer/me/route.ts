@@ -4,6 +4,7 @@ import { getWorkspaceCapabilities, workspaceRoleLabels, workspaceTypeLabels } fr
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { orderFulfillmentEnabled } from "@/lib/order-fulfillment-feature";
 import { getCompanySettings } from "@/lib/store";
+import { orderPushStaffScope } from "@/lib/order-push";
 
 export async function GET(request: Request) {
   let session = await getCustomerSession();
@@ -35,6 +36,7 @@ export async function GET(request: Request) {
       pricing: isFeatureEnabled("PRICING", session.companyId),
       storeOrdering: isFeatureEnabled("STORE_ORDERING", session.companyId),
       orderFulfillment: orderFulfillmentEnabled(session.companyId),
+      orderPushStaff: Boolean(orderPushStaffScope(session)),
       orderLiveUpdates: isFeatureEnabled("ORDER_LIVE_UPDATES", session.companyId)
     }
   });
