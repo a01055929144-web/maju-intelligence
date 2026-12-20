@@ -24,6 +24,9 @@ it("serves the store install identity only on the dedicated host", () => {
   expect(request(store).headers.get("location")).toBe(`${store}/store`);
   expect(request(`${store}/manifest.webmanifest`).headers.get("x-middleware-rewrite")).toBe(`${store}/store-app.webmanifest`);
   expect(request(`${company}/manifest.webmanifest`).headers.get("x-middleware-rewrite")).toBeNull();
+  expect(middleware(new NextRequest("http://localhost/manifest.webmanifest", {
+    headers: { host: new URL(store).host },
+  })).headers.get("x-middleware-rewrite")).toBe("http://localhost/store-app.webmanifest");
   expect(JSON.parse(readFileSync("public/store-app.webmanifest", "utf8"))).toMatchObject({
     name: "MAJU 매장 주문", short_name: "MAJU 매장", id: "/store", start_url: "/store", display: "standalone",
   });

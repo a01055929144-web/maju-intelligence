@@ -51,7 +51,9 @@ it("uses the store host OAuth callback for both authorization and token exchange
   m.state.mockResolvedValue({ ok: true, payload: "store-portal" });
   m.existing.mockResolvedValue(owner);
   m.member.mockResolvedValue(true);
-  const response = await GET(new NextRequest(`${storeAppOrigin}/api/auth/kakao/callback?code=c&state=s`));
+  const response = await GET(new NextRequest("http://localhost/api/auth/kakao/callback?code=c&state=s", {
+    headers: { host: new URL(storeAppOrigin).host },
+  }));
   expect(location(response)).toBe(`${storeAppOrigin}/store`);
   expect(m.session).toHaveBeenCalledWith(owner);
   expect(fetch).toHaveBeenCalledWith("https://kauth.kakao.com/oauth/token", expect.objectContaining({
