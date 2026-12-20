@@ -31,6 +31,7 @@ import { readStoreRouteProgress } from "@/application/delivery/store-route-progr
 import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { storeFixedOrderBoardEnabled } from "@/lib/store/07-store-fixed-board-feature";
 import { readStoreCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
+import { scheduleOrderPushAfterResponse } from "@/lib/order-push-cron";
 
 export const dynamic = "force-dynamic";
 
@@ -540,6 +541,7 @@ export async function PUT(request: NextRequest) {
       const placed = await placeStoreOrderWithDelivery(eligibility
         ? {scope:{...store,deliveryAddress:`${eligibility.baseAddress} ${eligibility.addressDetail}`},payload}
         : {scope:store,payload,snapshot:body.deliverySnapshot});
+      scheduleOrderPushAfterResponse(store.companyId);
       if (member) await recordStoreActivity(store.companyId, member.storeAccountId, "order");
       const orderDocumentStatus = orderReceiptDraftEnabled(store.companyId) ? undefined : await syncStoreOrderSaleDocument(store.companyId, placed.result, member?.authUserId ?? null);
       const lineRequests = await submitLineRequests(store.companyId, member?.storeAccountId, placed.result, body.lineRequests);
@@ -553,6 +555,7 @@ export async function PUT(request: NextRequest) {
         ? (memberOrdering ? "rpc/place_store_catalog_member_order_v1" : "rpc/place_store_catalog_order_v1")
         : (memberOrdering ? "rpc/place_store_member_order" : "rpc/place_store_order"),
       { method: "POST", body: JSON.stringify(payload) });
+    scheduleOrderPushAfterResponse(store.companyId);
     if (member) await recordStoreActivity(store.companyId, member.storeAccountId, "order");
     const orderDocumentStatus = orderReceiptDraftEnabled(store.companyId) ? undefined : await syncStoreOrderSaleDocument(store.companyId, result, member?.authUserId ?? null);
     const lineRequests = await submitLineRequests(store.companyId, member?.storeAccountId, result, body.lineRequests);
