@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+
+<html lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>매장 정보 - MAJU</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-container": "#0f766e",
+            "on-secondary-container": "#57657a",
+            "primary-fixed-dim": "#80d5cb",
+            "on-secondary-fixed-variant": "#3a485b",
+            "on-surface-variant": "#3e4947",
+            "primary": "#005c55",
+            "outline-variant": "#bdc9c6",
+            "surface-container": "#edeef0",
+            "error": "#ba1a1a",
+            "on-secondary-fixed": "#0d1c2e",
+            "on-primary-fixed": "#00201d",
+            "surface-bright": "#f8f9fb",
+            "tertiary-fixed-dim": "#ffb68e",
+            "on-primary": "#ffffff",
+            "primary-fixed": "#9cf2e8",
+            "surface": "#f8f9fb",
+            "surface-container-low": "#f2f4f6",
+            "background": "#f8f9fb",
+            "tertiary": "#863b00",
+            "secondary": "#515f74",
+            "tertiary-fixed": "#ffdbca",
+            "surface-dim": "#d9dadc",
+            "error-container": "#ffdad6",
+            "on-secondary": "#ffffff",
+            "surface-variant": "#e1e2e4",
+            "on-tertiary-container": "#ffe4d7",
+            "tertiary-container": "#ac4d01",
+            "on-surface": "#191c1e",
+            "secondary-fixed-dim": "#b9c7df",
+            "on-tertiary-fixed-variant": "#763300",
+            "surface-container-high": "#e7e8ea",
+            "on-primary-container": "#a3faef",
+            "surface-tint": "#006a63",
+            "inverse-on-surface": "#f0f1f3",
+            "secondary-fixed": "#d5e3fc",
+            "on-error": "#ffffff",
+            "surface-container-highest": "#e1e2e4",
+            "on-primary-fixed-variant": "#00504a",
+            "outline": "#6e7977",
+            "on-tertiary-fixed": "#331200",
+            "secondary-container": "#d5e3fc",
+            "inverse-surface": "#2e3132",
+            "on-error-container": "#93000a",
+            "on-background": "#191c1e",
+            "on-tertiary": "#ffffff",
+            "inverse-primary": "#80d5cb",
+            "surface-container-lowest": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "gutter": "1rem",
+            "space-xs": "4px",
+            "space-sm": "8px",
+            "space-md": "12px",
+            "space-xl": "24px",
+            "space-lg": "16px"
+          },
+          "fontFamily": {
+            "headline-md": ["Noto Sans KR", "sans-serif"],
+            "button-label": ["Noto Sans KR", "sans-serif"],
+            "body-base": ["Noto Sans KR", "sans-serif"],
+            "section-title": ["Noto Sans KR", "sans-serif"],
+            "label-caps": ["Noto Sans KR", "sans-serif"]
+          },
+          "fontSize": {
+            "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "900" }],
+            "button-label": ["12px", { "lineHeight": "16px", "fontWeight": "900" }],
+            "body-base": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "section-title": ["14px", { "lineHeight": "20px", "fontWeight": "900" }],
+            "label-caps": ["12px", { "lineHeight": "16px", "fontWeight": "900" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background min-h-screen flex justify-center">
+<div class="w-full max-w-[390px] min-h-screen bg-background flex flex-col relative pb-24">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-40 bg-surface-container-lowest flex justify-between items-center w-full px-4 py-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">storefront</span>
+<h1 class="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">매장 정보</h1>
+</div>
+<button aria-label="알림" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+</header>
+<!-- Main Content -->
+<main class="flex-1 px-4 py-4 flex flex-col gap-4">
+<!-- 1) 배송지·배송 정보 카드 -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4">
+<div class="flex items-center justify-between mb-3">
+<h2 class="font-section-title text-section-title text-on-surface">배송지·배송 정보</h2>
+<button class="min-h-[44px] px-4 border border-outline-variant rounded-md font-button-label text-button-label text-on-surface bg-surface-container-lowest hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+            수정
+          </button>
+</div>
+<dl class="divide-y divide-outline-variant/50">
+<div class="py-2.5 flex justify-between items-start gap-4">
+<dt class="font-body-base text-body-base text-on-surface-variant shrink-0">매장명</dt>
+<dd class="font-body-base text-body-base text-on-surface font-medium text-right">합성 매장</dd>
+</div>
+<div class="py-2.5 flex justify-between items-start gap-4">
+<dt class="font-body-base text-body-base text-on-surface-variant shrink-0">주소</dt>
+<dd class="font-body-base text-body-base text-on-surface font-medium text-right">서울 합성구 합성로 12</dd>
+</div>
+<div class="py-2.5 flex justify-between items-start gap-4">
+<dt class="font-body-base text-body-base text-on-surface-variant shrink-0">상세</dt>
+<dd class="font-body-base text-body-base text-on-surface font-medium text-right">1층</dd>
+</div>
+<div class="py-2.5 flex justify-between items-start gap-4">
+<dt class="font-body-base text-body-base text-on-surface-variant shrink-0">출입 메모</dt>
+<dd class="font-body-base text-body-base text-on-surface font-medium text-right">정문 앞 하차</dd>
+</div>
+<div class="py-2.5 flex justify-between items-start gap-4">
+<dt class="font-body-base text-body-base text-on-surface-variant shrink-0">배송 연락처</dt>
+<dd class="font-body-base text-body-base text-on-surface font-medium text-right">010-0000-0000</dd>
+</div>
+<div class="py-2.5 flex justify-between items-start gap-4">
+<dt class="font-body-base text-body-base text-on-surface-variant shrink-0">희망 배송 시간</dt>
+<dd class="font-body-base text-body-base text-on-surface font-medium text-right">오전 7시 전</dd>
+</div>
+</dl>
+</section>
+<!-- 2) 구성원 카드 -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4">
+<div class="mb-3">
+<h2 class="font-section-title text-section-title text-on-surface">구성원</h2>
+<p class="font-button-label text-button-label font-normal text-on-surface-variant mt-1">점주가 직원을 초대합니다.</p>
+</div>
+<ul class="divide-y divide-outline-variant/50 mb-4">
+<li class="py-3 flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-body-base text-body-base text-on-surface font-medium">합성 점주</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full font-button-label text-button-label bg-primary-container text-on-primary-container">점주</span>
+</div>
+<span class="font-button-label text-button-label font-medium text-primary shrink-0">사용 중</span>
+</li>
+<li class="py-3 flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-body-base text-body-base text-on-surface font-medium">합성 직원 A</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full font-button-label text-button-label bg-secondary-container text-on-secondary-container">직원</span>
+</div>
+<span class="font-button-label text-button-label font-medium text-primary shrink-0">사용 중</span>
+</li>
+<li class="py-3 flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="font-body-base text-body-base text-on-surface font-medium">합성 직원 B</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full font-button-label text-button-label bg-secondary-container text-on-secondary-container">직원</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full font-button-label text-button-label bg-tertiary-fixed text-on-tertiary-fixed">초대 대기</span>
+</div>
+<button class="min-h-[44px] px-2 font-button-label text-button-label text-primary hover:bg-surface-container-low rounded-md shrink-0 active:scale-95 transition-transform duration-150" type="button">
+              초대 다시 보내기
+            </button>
+</li>
+</ul>
+<button class="w-full min-h-[44px] border border-outline-variant rounded-md font-button-label text-button-label text-on-surface bg-surface-container-lowest hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+          직원 초대하기
+        </button>
+</section>
+<!-- 3) 알림 카드 -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4">
+<h2 class="font-section-title text-section-title text-on-surface mb-3">알림</h2>
+<div class="flex items-center justify-between py-2 mb-3">
+<span class="font-body-base text-body-base text-on-surface font-medium">주문·배송 알림 켜기</span>
+<button aria-checked="false" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent bg-surface-variant transition-colors duration-200 focus:outline-none" id="notification-switch" onclick="toggleNotificationSwitch(this)" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 translate-x-0.5 rounded-full bg-surface-container-lowest transition-transform duration-200"></span>
+</button>
+</div>
+<div class="bg-surface-container-low rounded-lg p-3.5">
+<p class="font-section-title text-section-title text-on-surface mb-1.5">홈 화면에 설치하면 알림을 받을 수 있어요</p>
+<p class="font-button-label text-button-label font-normal text-on-surface-variant mb-3">
+            ① 공유 버튼 → ② 홈 화면에 추가 → ③ 알림 허용
+          </p>
+<button class="w-full min-h-[44px] border border-outline-variant rounded-md font-button-label text-button-label text-on-surface bg-surface-container-lowest hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+            설치 방법 보기
+          </button>
+</div>
+</section>
+<!-- 4) 계정 카드 -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4">
+<h2 class="font-section-title text-section-title text-on-surface mb-3">계정</h2>
+<button class="w-full min-h-[44px] border border-outline-variant rounded-md font-button-label text-button-label text-on-surface bg-surface-container-lowest hover:bg-surface-container-low active:scale-95 transition-transform duration-150 mb-3" type="button">
+          로그아웃
+        </button>
+<a class="flex items-center justify-between min-h-[44px] px-1 font-button-label text-button-label font-normal text-on-surface-variant hover:text-on-surface no-underline" href="#">
+<span>이 브라우저의 모든 MAJU 로그인 해제</span>
+<span class="material-symbols-outlined text-on-surface-variant">chevron_right</span>
+</a>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 bg-surface-container-lowest flex justify-around items-center px-2 py-2">
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 min-h-[44px] rounded-md hover:bg-surface-container-low active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined">home</span>
+<span class="font-button-label text-button-label font-normal mt-0.5">홈</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 min-h-[44px] rounded-md hover:bg-surface-container-low active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined">shopping_cart</span>
+<span class="font-button-label text-button-label font-normal mt-0.5">주문</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 min-h-[44px] rounded-md hover:bg-surface-container-low active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined">receipt_long</span>
+<span class="font-button-label text-button-label font-normal mt-0.5">주문 내역</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-xl px-3 py-1.5 min-h-[44px] active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">store</span>
+<span class="font-button-label text-button-label mt-0.5">매장 정보</span>
+</a>
+</nav>
+</div>
+<script>
+    function toggleNotificationSwitch(button) {
+      const isChecked = button.getAttribute('aria-checked') === 'true';
+      const nextState = !isChecked;
+      button.setAttribute('aria-checked', String(nextState));
+      const knob = button.querySelector('span');
+      if (nextState) {
+        button.classList.remove('bg-surface-variant');
+        button.classList.add('bg-primary-container');
+        knob.classList.remove('translate-x-0.5');
+        knob.classList.add('translate-x-5');
+      } else {
+        button.classList.remove('bg-primary-container');
+        button.classList.add('bg-surface-variant');
+        knob.classList.remove('translate-x-5');
+        knob.classList.add('translate-x-0.5');
+      }
+    }
+  </script>
+</body></html>
