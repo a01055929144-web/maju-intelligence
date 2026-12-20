@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   writable: false
 }));
 
+vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({
     delete: (name: string) => state.values.delete(name),
