@@ -429,6 +429,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     : selectedOrder.orderDocument.status === "unlinked" ? "미연결"
     : `${selectedOrder.orderDocument.status === "draft" ? "작성중" : "확정"} · ${selectedOrder.orderDocument.number}`;
   const orderDetail = selectedOrder ? <div className="mt-4 space-y-4 text-sm">
+        {detailError ? <ErrorState message={detailError} onRetry={() => void openOrderDetail(selectedOrder)} /> : null}
         {listExportEnabled ? <div className="flex flex-wrap justify-end gap-2"><Button className="min-h-11" onClick={() => void downloadWorkbook([selectedOrder])} type="button" variant="outline">이 주문 엑셀</Button><Button className="min-h-11" onClick={() => requestPrint([selectedOrder])} type="button" variant="outline">이 주문서 인쇄</Button></div> : null}
         {notice ? <p className="rounded-lg bg-teal-50 p-3 text-teal-800" role="status">{notice}</p> : null}
         <section aria-label="주문 처리 요약" className="grid grid-cols-2 gap-2 rounded-lg border bg-white p-3 sm:grid-cols-4">
@@ -536,10 +537,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
         <Button onClick={() => setReview(null)} size="sm" variant="outline">닫기</Button></div>
     </div> : null}
     {detailLoading ? <LoadingState label="주문 상세를 불러오는 중입니다..." /> : null}
-    {detailError ? <ErrorState message={detailError} description="주문 목록에서 다시 선택하거나 링크를 확인해 주세요." onRetry={() => {
-      if (selectedOrder) void openOrderDetail(selectedOrder);
-      else setDetailAttempt(value => value + 1);
-    }} /> : null}
+    {detailError && !selectedOrder ? <ErrorState message={detailError} description="주문 목록에서 다시 선택하거나 링크를 확인해 주세요." onRetry={() => setDetailAttempt(value => value + 1)} /> : null}
     {historyV2 ? <div className="xl:[&>[data-order-audience=company]]:grid-cols-[minmax(0,1.5fr)_minmax(380px,0.75fr)]"><OrderListDetail audience="company" detail={orderDetail} list={orderList} onClose={closeOrderDetail} title={selectedOrder ? `${selectedOrder.customerName} 주문 상세` : "주문 상세"} /></div> : <>
       {orderList}
       {selectedOrder ? <Dialog fullScreenOnMobile onClose={closeOrderDetail} size="lg" title={`${selectedOrder.customerName} 주문 상세`}>{orderDetail}</Dialog> : null}
