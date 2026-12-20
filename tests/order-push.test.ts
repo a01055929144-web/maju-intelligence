@@ -13,7 +13,7 @@ import { dispatchOrderPush } from "../lib/order-push-sender";
 
 const company = "00000000-0000-4000-8000-000000000001", user = "20000000-0000-4000-8000-000000000001";
 const subscription = { endpoint: "https://fcm.googleapis.com/synthetic-device", keys: { p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64)]).toString("base64url"), auth: Buffer.alloc(16).toString("base64url") } };
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 beforeEach(() => {
   vi.resetAllMocks(); m.session.mockResolvedValue({ companyId: company, userId: user, workspaceRole: "owner" });
   m.access.mockResolvedValue({ active: true, rolePermissionGroup: "owner", rolePermissions: ["orders_fulfillment", "cost_prices"] });
@@ -56,7 +56,7 @@ it("ignores caller company/user fields, never returns subscription keys, and ref
   await DELETE(req(subscription));
   expect(m.request.mock.calls.at(-1)?.[0]).toContain(`company_id=eq.${company}&user_id=eq.${user}&endpoint_hash=eq.`);
 });
-it("sends scoped new/reopened deliveries, removes expired providers and never writes order data", async () => {
+function mockQueuedDelivery() {
   m.request.mockImplementation(async (path: string) => {
     if (path.startsWith("rpc/")) return [{ id: "job", company_id: company, subscription_id: "sub", order_id: "order", revision: 3, kind: "reopened" }];
     if (path.startsWith("order_push_subscriptions?select")) return [{ id: "sub", user_id: user, ...subscription.keys, endpoint: subscription.endpoint, enabled: true }];
@@ -65,14 +65,47 @@ it("sends scoped new/reopened deliveries, removes expired providers and never wr
     if (path.startsWith("store_order_lines?")) return [{ id: "line" }];
     return [];
   });
+}
+
+it("sends scoped new/reopened deliveries and never writes order data", async () => {
+  mockQueuedDelivery();
   expect(await dispatchOrderPush(company)).toEqual({ sent: 1, failed: 0 });
   expect(m.request.mock.calls[0][0]).toContain(`order_push_subscriptions?company_id=eq.${company}&expires_at=lt.`);
   expect(m.request.mock.calls[0][1]).toEqual({ method: "DELETE" });
   expect(JSON.parse(m.send.mock.calls[0][1])).toMatchObject({ title: "MAJU 주문 재확인", body: "합성 매장 · 2099-01-01 · 1품목 · 1,000원" });
   for (const [path, options] of m.request.mock.calls) if (options?.method && !path.startsWith("rpc/")) expect(path).toMatch(/^order_push_/);
-  m.send.mockRejectedValueOnce({ statusCode: 410 });
-  await dispatchOrderPush(company);
-  expect(m.request.mock.calls.some(([path, options]) => path.startsWith("order_push_subscriptions?") && options?.method === "DELETE")).toBe(true);
+});
+
+it.each([401, 403, 410, 429])("logs provider HTTP %i safely and drops only rejected subscriptions", async statusCode => {
+  mockQueuedDelivery();
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  m.send.mockRejectedValueOnce({
+    name: "WebPushError", statusCode, endpoint: subscription.endpoint, body: "합성 매장 secret", privateKey: "synthetic-private",
+  });
+
+  expect(await dispatchOrderPush(company)).toEqual({ sent: 0, failed: statusCode === 410 ? 0 : 1 });
+  expect(info.mock.calls).toEqual([["order_push_failed", { stage: "send", statusCode, errorName: "WebPushError" }]]);
+  const erase = [`order_push_subscriptions?company_id=eq.${company}&id=eq.sub`, { method: "DELETE" }];
+  if (statusCode === 429) expect(m.request.mock.calls).not.toContainEqual(erase);
+  else expect(m.request.mock.calls).toContainEqual(erase);
+});
+
+it("logs only the failed access stage when an internal request rejects", async () => {
+  mockQueuedDelivery();
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  m.access.mockRejectedValueOnce(new Error("do not log subscription data"));
+  expect(await dispatchOrderPush(company)).toEqual({ sent: 0, failed: 1 });
+  expect(info.mock.calls).toEqual([["order_push_failed", { stage: "access" }]]);
+  expect(m.send).not.toHaveBeenCalled();
+});
+
+it("does not expose arbitrary error names or non-numeric HTTP codes", async () => {
+  mockQueuedDelivery();
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  m.send.mockRejectedValueOnce({ name: subscription.endpoint, statusCode: "403" });
+  expect(await dispatchOrderPush(company)).toEqual({ sent: 0, failed: 1 });
+  expect(info.mock.calls).toEqual([["order_push_failed", { stage: "send", statusCode: undefined, errorName: "Error" }]]);
+  expect(m.request.mock.calls).not.toContainEqual([`order_push_subscriptions?company_id=eq.${company}&id=eq.sub`, { method: "DELETE" }]);
 });
 
 it("sends an amount-free order push to staff without the money permission", async () => {
