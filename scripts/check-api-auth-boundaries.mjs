@@ -67,7 +67,16 @@ function relativeRoute(filePath) {
   return path.relative(apiRoot, filePath).split(path.sep).join("/");
 }
 
-function hasCronSecretGuard(source) {
+function hasCronSecretGuard(source, route) {
+  if (route === "cron/order-push/route.ts") {
+    const configured = source.indexOf("const secret = process.env.ORDER_PUSH_CRON_SECRET;");
+    const closed = source.indexOf('if (!secret) return NextResponse.json({ message: "발송 작업 설정을 확인해 주세요." }, { status: 503, headers });');
+    const bearer = source.indexOf('if (request.headers.get("authorization") !== `Bearer ${secret}`)');
+    const rejected = source.indexOf('return NextResponse.json({ message: "Unauthorized" }, { status: 401, headers });');
+    const dispatch = source.indexOf("await dispatchConfiguredOrderPush()");
+    return !/process\.env\.CRON_SECRET\b/.test(source)
+      && configured >= 0 && closed > configured && bearer > closed && rejected > bearer && dispatch > rejected;
+  }
   return /process\.env\.CRON_SECRET/.test(source) && /headers\.get\(["']authorization["']\)/.test(source);
 }
 
@@ -89,7 +98,7 @@ for (const filePath of routeFiles) {
   const route = relativeRoute(filePath);
   const source = fs.readFileSync(filePath, "utf8");
   if (publicRoutes.has(route)) continue;
-  if (sessionGuardPatterns.some((pattern) => pattern.test(source)) || hasCronSecretGuard(source)
+  if (sessionGuardPatterns.some((pattern) => pattern.test(source)) || hasCronSecretGuard(source, route)
     || hasDeviceTokenGuard(source) || hasStoreCostApplicationGuard(source)) continue;
   failures.push(route);
 }
