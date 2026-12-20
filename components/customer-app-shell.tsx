@@ -11,6 +11,7 @@ import { InfoTooltip } from "@/components/info-tooltip";
 import { CustomerWorkspaceKey, getCustomerNavigationGroups, getCustomerWorkspaceLabel } from "@/lib/customer-navigation";
 import { normalizeWorkspaceRole, workspaceRoleLabels } from "@/lib/workspace";
 import { resolveDisplayName } from "@/lib/display-name";
+import { clearCurrentOrderPushSubscription } from "@/lib/order-push-client";
 
 type CustomerAppShellProps = {
   readonly active: CustomerWorkspaceKey;
@@ -136,6 +137,6 @@ function CustomerMobileAlerts({ count, hasNewOrders, hasOrderChanges, onClose }:
 }
 
 function CustomerAccountActions({ compact = false, sidebar = false }: { readonly compact?: boolean; readonly sidebar?: boolean }) {
-  async function logout() { await fetch("/api/customer/logout", { method: "POST" }); window.location.href = "/dashboard/login"; }
+  async function logout() { await clearCurrentOrderPushSubscription(); await fetch("/api/customer/logout", { method: "POST" }); window.location.href = "/dashboard/login"; }
   return <button aria-label="로그아웃" className={`${sidebar ? "inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md border border-white/15 px-2 text-xs font-bold text-white/70 transition hover:bg-white/10 hover:text-white" : "maju-button-secondary h-8 shrink-0 px-2.5 text-xs shadow-none hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"} ${compact ? "w-9 px-0" : ""}`} onClick={logout} title="로그아웃" type="button"><LogOut className="h-4 w-4" /><span className={compact ? "sr-only" : sidebar ? "" : "hidden 2xl:inline"}>로그아웃</span></button>;
 }
