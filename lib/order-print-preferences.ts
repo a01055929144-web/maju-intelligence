@@ -30,7 +30,9 @@ export function readOrderPrintPreferences(companyId: string, accountId: string):
 }
 
 export function saveOrderPrintPreferences(companyId: string, accountId: string, preferences: OrderPrintPreferences) {
-  if (!companyId || !accountId || typeof window === "undefined") return;
-  try { window.localStorage.setItem(storageKey(companyId, accountId), JSON.stringify(normalize(preferences))); }
-  catch { /* private browser storage can be unavailable */ }
+  if (!companyId || !accountId || typeof window === "undefined") return false;
+  try {
+    window.localStorage.setItem(storageKey(companyId, accountId), JSON.stringify(normalize(preferences)));
+    return true;
+  } catch { return false; }
 }

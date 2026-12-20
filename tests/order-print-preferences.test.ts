@@ -17,10 +17,16 @@ describe("browser-scoped order print preferences", () => {
   });
 
   it("keeps settings separate by company and signed-in account", () => {
-    saveOrderPrintPreferences("company-a", "account-a", { ...DEFAULT_ORDER_PRINT_PREFERENCES, showOrderedBy: true });
+    expect(saveOrderPrintPreferences("company-a", "account-a", { ...DEFAULT_ORDER_PRINT_PREFERENCES, showOrderedBy: true })).toBe(true);
     expect(readOrderPrintPreferences("company-a", "account-a").showOrderedBy).toBe(true);
     expect(readOrderPrintPreferences("company-a", "account-b").showOrderedBy).toBe(false);
     expect(readOrderPrintPreferences("company-b", "account-a").showOrderedBy).toBe(false);
+  });
+
+  it("reports a rejected browser storage write", () => {
+    vi.spyOn(storage, "setItem").mockImplementationOnce(() => { throw new Error("storage blocked"); });
+    expect(saveOrderPrintPreferences("company", "account", DEFAULT_ORDER_PRINT_PREFERENCES)).toBe(false);
+    expect(readOrderPrintPreferences("company", "account")).toEqual(DEFAULT_ORDER_PRINT_PREFERENCES);
   });
 
   it("stores only the five allowed booleans and ignores malformed or sensitive fields", () => {
