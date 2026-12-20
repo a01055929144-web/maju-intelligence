@@ -11,6 +11,8 @@ for (const inKakao of [false, true]) test(`R22-b staff order banner offers setup
   let count = 3;
   await page.route(/\/api\/customer\/order-notification-count\?badge=1$/, route => route.fulfill({ json: { count, hasNewOrders: count > 0 } }));
   await page.goto("/mobile/today?fixture=r22&pushBadge=1");
+  await expect(page.locator('head link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
   const banner = page.getByRole("link", { name: "새 주문 3건", exact: true });
   await expect(banner).toHaveAttribute("href", "/orders");
   expect((await banner.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -73,9 +75,12 @@ for (const width of [1440, 390]) test(`R22-b push settings and real worker bound
   await expect(android).toContainText("앱 아이콘 배지");
   await expect(android).toContainText("배지 숫자는 MAJU의 새 주문 수와 다를 수 있습니다");
   expect(saved).toBe(0); expect(deleted).toBe(0);
-  const manifestLink = page.locator('link[rel="manifest"]');
+  const manifestLink = page.locator('head link[rel="manifest"]');
   await expect(manifestLink).toHaveAttribute("href", "/manifest.webmanifest");
-  const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
+  const manifestResponse = await page.request.get("/manifest.webmanifest");
+  expect(manifestResponse.headers()["content-type"]).toMatch(/^application\/manifest\+json\b/);
+  const manifest = await manifestResponse.json();
   expect(manifest).toMatchObject({ start_url: "/orders/notifications", scope: "/", display: "standalone" });
   for (const size of [192, 512]) {
     const src = `/order-push-icon-${size}.png`;
