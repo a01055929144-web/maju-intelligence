@@ -184,7 +184,7 @@ S8 주소·인쇄는 확인했다. T4 완료는 운영에서 출고 시각과 �
 
 | 방 | 확인 결과 | 남은 관문 |
 | --- | --- | --- |
-| 04·06 | [#2205](https://github.com/a01055929144-web/maju-intelligence/pull/2205) Draft. 저장값을 인쇄 시점에 읽으며 단위 시험 8/8과 타입·린트 통과 | PC 1440px·모바일 390px의 설정 재열기, 직접 인쇄, 비노출 회귀 확인 |
+| 04·06 | [#2205](https://github.com/a01055929144-web/maju-intelligence/pull/2205) Draft. 단위 시험 8/8, 타입·린트, [CI 및 브라우저 시험](https://github.com/a01055929144-web/maju-intelligence/actions/runs/50647942856)·[Stage A](https://github.com/a01055929144-web/maju-intelligence/actions/runs/50647942901) 통과. PC 1440px·모바일 390px에서 설정 재열기, 선택·단건 직접 인쇄, 점주 연락처·내부 번호 비노출 확인 | 제품 PR 심사·병합 결정 |
 | 08 | [#2179](https://github.com/a01055929144-web/maju-intelligence/pull/2179) head `706c1562`에서 충돌 해소. 집중 시험 80/80, [CI](https://github.com/a01055929144-web/maju-intelligence/actions/runs/50647314036)·[Stage A](https://github.com/a01055929144-web/maju-intelligence/actions/runs/50647314027) 통과 | 독립 심사·병합 결정. 운영 반영 뒤 허용 회사에서 신규 주문의 자동 발송 확인 |
 | 05 | 기존 주문 조회·권한·품목 추가 계약 시험 34/34 통과 | 수기 신규 생성, 접수 채널·담당자 저장, 기존 동일 매장·배송일 주문 분기 |
 | 09 | 편집과 배정의 양방향 잠금·롤백 시험 설계 완료. 기존 21개 시험은 취소·배정 검증 근거 | 격리 PG17에서 수량·배송일 편집과 전표 동기화 검증. 로컬 격리 연결 미확보 |
