@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2026-12-14",
+  "updatedAt": "2026-12-20",
   "totals": {
     "raw-button": 262,
-    "hex-color": 188,
+    "hex-color": 185,
     "raw-table": 28
   },
   "files": {
@@ -239,9 +239,6 @@
     },
     "components/order-live-alert-settings.tsx": {
       "raw-button": 1
-    },
-    "components/order-push-settings.tsx": {
-      "hex-color": 3
     },
     "components/orders/order-list-detail.tsx": {
       "raw-button": 1
