@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { enableOrderPushSubscription, matchesOrderPushKey, readOrderPushKey, saveOrderPushSubscription } from "@/lib/order-push-client";
 import { Button } from "./ui/button";
 
 export function OrderPushSettings() {
@@ -7,17 +8,30 @@ export function OrderPushSettings() {
   const [supported, setSupported] = useState<boolean | null>(null);
   useEffect(() => {
     const available = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-    setSupported(available);
-    if (available) void navigator.serviceWorker.getRegistration("/orders/").then(async registration => {
-      const subscription = await registration?.pushManager.getSubscription();
+    if (!available) { setSupported(false); return; }
+    let cancelled = false;
+    void navigator.serviceWorker.getRegistration("/orders/").then(async registration => {
+      if (!registration) return;
+      const subscription = await registration.pushManager.getSubscription();
       if (!subscription) return;
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(subscription.endpoint));
       const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
       const response = await fetch(`/api/customer/order-push?endpointHash=${hash}`, { cache: "no-store" });
       const status = await response.json();
       if (!response.ok) throw new Error("unavailable");
-      setEnabled(status.enabled === true);
-    }).catch(() => setMessage("알림 상태를 확인하지 못했습니다. 다시 시도해 주세요."));
+      if (cancelled || status.enabled !== true) return;
+      const key = readOrderPushKey(status.publicKey);
+      if (!matchesOrderPushKey(subscription, key)) {
+        if (Notification.permission !== "granted") return;
+        await enableOrderPushSubscription(registration.pushManager, subscription, key);
+      }
+      if (!cancelled) setEnabled(true);
+    }).catch(() => {
+      if (!cancelled) setMessage("알림 상태를 확인하지 못했습니다. 알림 켜기 버튼으로 다시 시도해 주세요.");
+    }).finally(() => {
+      if (!cancelled) setSupported(true);
+    });
+    return () => { cancelled = true; };
   }, []);
   async function toggle() {
     setBusy(true); setMessage("");
@@ -26,19 +40,15 @@ export function OrderPushSettings() {
       if (!enabled && await Notification.requestPermission() !== "granted") throw new Error("브라우저 설정에서 알림을 허용한 뒤 다시 시도해 주세요.");
       const registration = await navigator.serviceWorker.register("/order-push-sw.js", { scope: "/orders/" });
       await navigator.serviceWorker.ready;
-      let subscription = await registration.pushManager.getSubscription();
+      const subscription = await registration.pushManager.getSubscription();
       if (!enabled) {
         const response = await fetch("/api/customer/order-push", { cache: "no-store" });
         const config = await response.json();
         if (!response.ok) throw new Error(config.message || "알림 준비 상태를 확인해 주세요.");
-        const key = Uint8Array.from(atob(config.publicKey.replace(/-/g, "+").replace(/_/g, "/")), ch => ch.charCodeAt(0));
-        subscription = subscription || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-      }
-      if (subscription) {
-        const response = await fetch("/api/customer/order-push", { method: enabled ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(subscription.toJSON()) });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || "알림 설정을 저장하지 못했습니다.");
-        if (enabled) await subscription.unsubscribe();
+        await enableOrderPushSubscription(registration.pushManager, subscription, readOrderPushKey(config.publicKey));
+      } else if (subscription) {
+        await saveOrderPushSubscription(subscription, "DELETE");
+        await subscription.unsubscribe();
       }
       setEnabled(!enabled); setMessage(enabled ? "이 기기의 주문 알림을 껐습니다." : "이 기기에서 새 주문 알림을 받습니다.");
     } catch (cause) { setMessage(cause instanceof Error ? cause.message : "알림 설정을 저장하지 못했습니다."); }
