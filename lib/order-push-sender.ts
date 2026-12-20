@@ -1,5 +1,5 @@
 import "server-only";
-import webpush from "web-push";
+import { sendNotification } from "web-push";
 import { gateByPermission } from "@/domains/organization/permission-gate";
 import { supabaseRequest } from "@/lib/store";
 import { getStaffAccessState } from "@/lib/store/07-staff-access";
@@ -71,7 +71,7 @@ export async function dispatchOrderPush(companyId: string) {
         // Details must reauthorize this ID against the logged-in company. No bearer links.
         url: `/orders?orderId=${encodeURIComponent(order.id)}`, tag: `order-${order.id}-${job.revision}` };
       try {
-        await webpush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify(payload), {
+        await sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify(payload), {
           vapidDetails: { subject, publicKey, privateKey }, TTL: 300, urgency: "high", timeout: 5000,
         });
       } catch (error) {
