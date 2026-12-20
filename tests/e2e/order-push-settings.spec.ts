@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("MAJU installation button opens the Android prompt captured before settings navigation", async ({ page }) => {
+test("R22-b MAJU installation button opens the Android prompt captured before settings navigation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Linux; Android 14) Chrome/145.0 Mobile Safari/537.36" });
@@ -30,7 +30,7 @@ test("MAJU installation button opens the Android prompt captured before settings
   await expect(page.getByText("홈 화면의 MAJU 앱을 열고 주문 알림을 켜세요.", { exact: true })).toBeVisible();
 });
 
-test("MAJU installation button gives iPhone users the Safari installation steps", async ({ page }) => {
+test("R22-b MAJU installation button gives iPhone users the Safari installation steps", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1" });
