@@ -31,6 +31,7 @@ import { readStoreRouteProgress } from "@/application/delivery/store-route-progr
 import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { storeFixedOrderBoardEnabled } from "@/lib/store/07-store-fixed-board-feature";
 import { readStoreCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
+import { getStoreSettlementAccount } from "@/lib/store/07-store-settlement-account";
 
 export const dynamic = "force-dynamic";
 
@@ -135,6 +136,11 @@ export async function POST(request: NextRequest) {
       }
     }
     const catalogPriceVisible = await readStoreCatalogPriceVisible(store.companyId, store.customerId);
+    // 12/20 매장 홈 새 모양: 대표 회사만. 입금 계좌는 로그인한 구성원에게만(기존 계좌 공개 규칙 그대로).
+    const homeV2 = isFeatureEnabled("STORE_HOME_V2", store.companyId);
+    const settlementAccount = homeV2 && orderMember
+      ? await getStoreSettlementAccount({ companyId: orderMember.companyId, storeAccountId: orderMember.storeAccountId }, orderMember).catch(() => null)
+      : null;
     const detailEnabled = storeOrderDetailEnabled(store.companyId);
     if (body.orderDetailId !== undefined) {
       if (!detailEnabled || !store.priceAvailable) return unavailable();
@@ -273,6 +279,7 @@ export async function POST(request: NextRequest) {
         ...(mobileOrderPages ? { mobileOrderPages: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_SHARED_CART", store.companyId) ? { sharedCartEnabled: true } : {}),
         ...(orderMember && isFeatureEnabled("MOBILE_SHELL_V2", store.companyId) ? { mobileShellV2: true } : {}),
+        ...(homeV2 ? { homeV2: true, settlementAccount } : {}),
         ...(orderMember && isFeatureEnabled("STORE_LINE_REQUESTS", store.companyId) ? { lineRequestsEnabled: true } : {}),
         ...(orderQuantityStepperEnabled(store.companyId) ? { quantityStepperEnabled: true } : {}),
         ...(isFeatureEnabled("FIRST_ORDER_V2", store.companyId) ? { firstOrderV2Enabled: true } : {}),
