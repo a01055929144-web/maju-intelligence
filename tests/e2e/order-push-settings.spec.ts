@@ -23,6 +23,23 @@ for (const width of [1440, 390]) test(`R22-b push settings and real worker bound
   });
   await page.goto("/orders/notifications");
   await expect(page.getByRole("button", { name: "주문 알림 켜기", exact: true })).toBeEnabled();
+  const android = page.getByRole("region", { name: "안드로이드 앱 설치와 배지" });
+  await expect(android).toContainText("홈 화면의 MAJU 앱");
+  await expect(android).toContainText("앱 아이콘 배지");
+  await expect(android).toContainText("배지 숫자는 MAJU의 새 주문 수와 다를 수 있습니다");
+  expect(saved).toBe(0); expect(deleted).toBe(0);
+  const manifestLink = page.locator('link[rel="manifest"]');
+  await expect(manifestLink).toHaveAttribute("href", "/manifest.webmanifest");
+  const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+  expect(manifest).toMatchObject({ start_url: "/orders/notifications", scope: "/", display: "standalone" });
+  for (const size of [192, 512]) {
+    const src = `/order-push-icon-${size}.png`;
+    expect(manifest.icons).toContainEqual({ src, sizes: `${size}x${size}`, type: "image/png", purpose: "any" });
+    const response = await page.request.get(src);
+    expect(response.ok()).toBe(true);
+    const png = await response.body();
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([size, size]);
+  }
   const workerReady = context.waitForEvent("serviceworker");
   await page.getByRole("button", { name: "주문 알림 켜기", exact: true }).click();
   const worker = await workerReady;
