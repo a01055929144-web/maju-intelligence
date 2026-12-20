@@ -7,7 +7,7 @@ const headers = { "Cache-Control": "no-store" };
 
 /** Authenticated scheduler entry. Schedule/production activation are separate approval gates. */
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
+  const secret = process.env.ORDER_PUSH_CRON_SECRET;
   if (!secret) return NextResponse.json({ message: "발송 작업 설정을 확인해 주세요." }, { status: 503, headers });
   if (request.headers.get("authorization") !== `Bearer ${secret}`)
     return NextResponse.json({ message: "Unauthorized" }, { status: 401, headers });
