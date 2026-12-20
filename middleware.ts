@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { areHoldModulesEnabled, CORE_LEADS_HREF, isHoldModulePath } from "@/lib/feature-modules";
-import { isMajuStoreAppHost } from "@/lib/maju-store-app";
+import { isMajuStoreAppRequest, MAJU_STORE_APP_ORIGIN } from "@/lib/maju-store-app";
 
 const ADMIN_COOKIE_NAME = "maju_admin_session";
 const CUSTOMER_COOKIE_NAME = "maju_customer_session";
 
 export function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
-  if (isMajuStoreAppHost(request.nextUrl.hostname)) {
-    if (pathname === "/") return NextResponse.redirect(new URL("/store", request.url));
+  if ((pathname === "/" || pathname === "/manifest.webmanifest") && isMajuStoreAppRequest(request)) {
+    if (pathname === "/") return NextResponse.redirect(new URL("/store", MAJU_STORE_APP_ORIGIN));
     if (pathname === "/manifest.webmanifest") return NextResponse.rewrite(new URL("/store-app.webmanifest", request.url));
   }
   const hasAdminSession = Boolean(request.cookies.get(ADMIN_COOKIE_NAME)?.value);
