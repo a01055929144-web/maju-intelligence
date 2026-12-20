@@ -122,3 +122,28 @@ for (const width of [1440, 390]) test(`S6-04 keeps one order through notificatio
   expect(dispatches).toHaveLength(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 3)).toBe(true);
 });
+
+test("S6-04 does not report success for an incomplete 2xx dispatch response", async ({ page }) => {
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  let posts = 0;
+  const malformed = [null, {}, { orders: {} }, { orders: [null] }];
+  await page.route(/\/api\/orders\/fulfillment(?:\?.*)?$/, route => {
+    if (route.request().method() === "POST") { posts += 1; return route.fulfill({ json: malformed[posts - 1] }); }
+    return route.fulfill({ json: {
+      items: [{ orderId, customerName, deliveryDate, territory: "합성 동부", vehicle: "1호차", requestMemo: "",
+        productId: "s6-product-1", productName: "합성 S6 감자", specification: "10kg", unit: "박스", quantity: 3,
+        marketPrice: false, trackingEnabled: true, supplierNames: [], mode: "inventory", source: "app", supplier: "매입처 미등록" }],
+      overview: { deliveryDate, confirmedCount: 1, needsConfirmationCount: 0 },
+    } });
+  });
+  await page.goto(`/orders/fulfillment?companyId=${companyId}&deliveryDate=${deliveryDate}`);
+  for (const attempt of malformed) {
+    await page.getByRole("button", { name: "출고 확정", exact: true }).click();
+    await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "출고 확정", exact: true }).click();
+    await expect(page.getByText("출고 결과를 확인하지 못했습니다. 새로고침해 주문 상태를 확인해 주세요.", { exact: true })).toBeVisible();
+    await expect(page.getByText("1건 출고를 확정했습니다.", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "출고 확정", exact: true })).toBeDisabled();
+    if (attempt !== malformed.at(-1)) await page.getByRole("button", { name: "새로고침", exact: true }).click();
+  }
+  expect(posts).toBe(malformed.length);
+});
