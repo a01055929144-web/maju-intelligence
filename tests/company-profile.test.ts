@@ -61,9 +61,10 @@ describe("결제 탭 저장 (12/14 대표 제보)", () => {
     expect(patch.settlement_account_number).toBe("110-123-456789");
     expect(sanitizeCompanyProfilePatch({ settlement_bank: "없는은행" }, false, true).error).toBeTruthy();
   });
-  it("계좌 입력과 매장 공개 선택을 별도로 저장한다", () => {
+
+  it("처음 계좌를 넣으면 매장에 보이기를 켜고, 저장된 보이기/숨김 값은 그대로 둔다(12/20 대표)", () => {
     const form = readFileSync("components/company-profile-form.tsx", "utf8");
-    expect(form).not.toContain('onChangeExtra("show_settlement_account_to_stores", true)');
+    expect(form).toContain('if (!String(value ?? "") && next && showAccountUnset) onChangeExtra("show_settlement_account_to_stores", true);');
     expect(sanitizeCompanyProfilePatch({ settlement_account_number: "123456", show_settlement_account_to_stores: false }, false, true).patch)
       .toMatchObject({ settlement_account_number: "123456", show_settlement_account_to_stores: false });
     expect(sanitizeCompanyProfilePatch({ settlement_account_number: "123456", show_settlement_account_to_stores: true }, false, true).patch)

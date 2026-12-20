@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound, redirect: vi.fn() }));
+vi.mock("server-only", () => ({}));
 vi.mock("../lib/auth", () => ({
   getAdminSession: mocks.admin,
   getCustomerSession: mocks.customer,
@@ -63,6 +64,14 @@ describe("orders page role permissions", () => {
   it("blocks a legacy sales account when its role permission removes orders", async () => {
     mocks.customer.mockResolvedValue(session("sales", []));
     await expect(OrdersPage({})).rejects.toThrow("not-found");
+  });
+
+  it("shows only the permission notice for an active push recipient without order access", async () => {
+    const companyId = "00000000-0000-4000-8000-000000000001";
+    vi.stubEnv("FEATURE_ORDER_WEB_PUSH_COMPANY_IDS", companyId);
+    mocks.customer.mockResolvedValue({ ...session("driver", ["delivery_app"]), companyId, userId: "driver", companyMemberId: "active-member" });
+    const page = await OrdersPage({ searchParams: Promise.resolve({ orderId: "hidden-order" }) });
+    expect(page.props.children.props.children).toBe("주문 관리 권한이 없습니다.");
   });
 
   it("lets an owner with order permission view and confirm", async () => {

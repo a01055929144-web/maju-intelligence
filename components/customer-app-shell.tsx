@@ -11,6 +11,8 @@ import { InfoTooltip } from "@/components/info-tooltip";
 import { CustomerWorkspaceKey, getCustomerNavigationGroups, getCustomerWorkspaceLabel } from "@/lib/customer-navigation";
 import { normalizeWorkspaceRole, workspaceRoleLabels } from "@/lib/workspace";
 import { resolveDisplayName } from "@/lib/display-name";
+import { clearCurrentOrderPushSubscription } from "@/lib/order-push-client";
+import { StaffOrderPushNotice } from "@/components/staff-order-alerts";
 
 type CustomerAppShellProps = {
   readonly active: CustomerWorkspaceKey;
@@ -33,7 +35,7 @@ type CustomerAppShellProps = {
 };
 
 // 11/3: 페이지 이동마다 메뉴(주문·단가 묶음)가 사라졌다 다시 나타나던 깜빡임 방지 — 마지막 응답을 탭 메모리에 둡니다.
-type ShellMe = { rolePermissions?: RolePermissionKey[]; companyName?: string; displayName?: string; features: { companyMobileV1?: boolean; pricing: boolean; storeOrdering: boolean; orderLiveUpdates?: boolean; orderFulfillment?: boolean }; role?: string; scope: string };
+type ShellMe = { rolePermissions?: RolePermissionKey[]; companyName?: string; displayName?: string; features: { companyMobileV1?: boolean; pricing: boolean; storeOrdering: boolean; orderLiveUpdates?: boolean; orderFulfillment?: boolean; orderPushStaff?: boolean }; role?: string; scope: string };
 let shellMeMemory: ShellMe | null = null;
 
 export function CustomerAppShell({ active, children, companyName, fullBleed = false, headerNav, hideMobileTitle = false, hidePageTitle = false, mode = "customer", previewCompanyId, rightAction, showHoldModules = false, subtitle, title, userName, workspaceRole }: CustomerAppShellProps) {
@@ -48,9 +50,12 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
   const normalizedRole = normalizeWorkspaceRole(resolvedWorkspaceRole);
   const roleLabel = workspaceRoleLabels[normalizedRole];
   const compactMapHome = fullBleed && hidePageTitle;
-  const notificationScope = mode === "customer" && features.pricing && features.storeOrdering
-    && ["owner", "manager", "sales"].includes(normalizedRole) ? sidebarScope : "";
-  const alerts = useOrderNotifications(notificationScope, features.orderLiveUpdates === true, title);
+  const canViewOrderNotifications = mode === "customer" && features.pricing && features.storeOrdering
+    && (features.orderPushStaff && rolePermissions ? rolePermissions.includes("orders_fulfillment") : ["owner", "manager", "sales"].includes(normalizedRole));
+  const staffPushScope = mode === "customer" && features.orderPushStaff ? sidebarScope : "";
+  const notificationScope = canViewOrderNotifications || staffPushScope ? sidebarScope : "";
+  const alerts = useOrderNotifications(notificationScope, canViewOrderNotifications && features.orderLiveUpdates === true, title,
+    { syncBadge: Boolean(staffPushScope), badgeOnly: Boolean(staffPushScope) && !canViewOrderNotifications });
   const newOrderCount = alerts.count;
   const customerMobileEnabled = mode === "customer" && features.companyMobileV1 === true;
 
@@ -64,7 +69,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
         const next: ShellMe = {
           companyName: payload.companyName || undefined,
           displayName: resolveDisplayName({ loginId: payload.session?.loginId, name: payload.session?.name }),
-          features: { companyMobileV1: payload.features?.companyMobileV1 === true, pricing: payload.features?.pricing === true, storeOrdering: payload.features?.storeOrdering === true, orderLiveUpdates: payload.features?.orderLiveUpdates === true, orderFulfillment: payload.features?.orderFulfillment === true },
+          features: { companyMobileV1: payload.features?.companyMobileV1 === true, pricing: payload.features?.pricing === true, storeOrdering: payload.features?.storeOrdering === true, orderLiveUpdates: payload.features?.orderLiveUpdates === true, orderFulfillment: payload.features?.orderFulfillment === true, orderPushStaff: payload.features?.orderPushStaff === true },
           rolePermissions: payload.session?.rolePermissionGroup && Array.isArray(payload.session?.rolePermissions) ? payload.session.rolePermissions : undefined,
           role: payload.session?.workspaceRole,
           scope: payload.session?.companyId && (payload.session.userId || payload.session.email) ? `${payload.session.companyId}:${payload.session.userId || payload.session.email}` : ""
@@ -108,7 +113,10 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
           {customerMobileEnabled && headerNav ? <div className="relative border-b border-slate-200 bg-white lg:hidden"><div className="overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_nav]:min-w-max [&_nav]:border-b-0">{headerNav}</div><span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-white via-white/80 to-transparent" data-testid="customer-mobile-nav-fade" /></div> : null}
 
           {mode === "admin-preview" ? <div className={`border-b border-amber-200 bg-amber-50/80 px-4 py-2.5 sm:px-4 ${fullBleed ? "shrink-0" : ""}`}><div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between"><div className="min-w-0"><p className="text-xs font-black text-amber-900">관리자 미리보기 모드</p><p className="mt-0.5 text-xs font-bold leading-5 text-amber-800">현재 화면은 고객사 운영 화면을 관리자 권한으로 확인하는 모드입니다. 계정, 권한, 고객사 생성·수정은 어드민에서 관리하세요.</p></div><div className="flex flex-wrap gap-2"><Link className="inline-flex min-h-11 items-center justify-center rounded-md bg-amber-900 px-3 text-xs font-black text-white transition hover:bg-amber-950" href="/admin/companies">고객사 관리로 돌아가기</Link><Link className="inline-flex min-h-11 items-center justify-center rounded-md border border-amber-200 bg-white px-3 text-xs font-black text-amber-900 transition hover:bg-amber-100" href="/admin">관리자 홈</Link></div></div></div> : null}
-          <div className={`${fullBleed ? "flex w-full flex-col px-3 py-2 sm:px-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:py-2" : `w-full px-4 ${customerMobileEnabled ? "py-3" : "py-4"} sm:px-5 lg:px-6 lg:py-5 xl:px-8`} ${customerMobileEnabled ? "pb-[calc(64px+env(safe-area-inset-bottom))] lg:pb-5" : ""}`}>{children}</div>
+          <div className={`${fullBleed ? "flex w-full flex-col px-3 py-2 sm:px-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:py-2" : `w-full px-4 ${customerMobileEnabled ? "py-3" : "py-4"} sm:px-5 lg:px-6 lg:py-5 xl:px-8`} ${customerMobileEnabled ? "pb-[calc(64px+env(safe-area-inset-bottom))] lg:pb-5" : ""}`}>
+            {title !== "주문 알림 설정" ? <StaffOrderPushNotice scope={staffPushScope} mobileOnly /> : null}
+            {children}
+          </div>
         </section>
       </div>
       {customerMobileEnabled ? <CustomerMobileBottomNav active={active} /> : null}
@@ -136,6 +144,6 @@ function CustomerMobileAlerts({ count, hasNewOrders, hasOrderChanges, onClose }:
 }
 
 function CustomerAccountActions({ compact = false, sidebar = false }: { readonly compact?: boolean; readonly sidebar?: boolean }) {
-  async function logout() { await fetch("/api/customer/logout", { method: "POST" }); window.location.href = "/dashboard/login"; }
+  async function logout() { await clearCurrentOrderPushSubscription(); await fetch("/api/customer/logout", { method: "POST" }); window.location.href = "/dashboard/login"; }
   return <button aria-label="로그아웃" className={`${sidebar ? "inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md border border-white/15 px-2 text-xs font-bold text-white/70 transition hover:bg-white/10 hover:text-white" : "maju-button-secondary h-8 shrink-0 px-2.5 text-xs shadow-none hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"} ${compact ? "w-9 px-0" : ""}`} onClick={logout} title="로그아웃" type="button"><LogOut className="h-4 w-4" /><span className={compact ? "sr-only" : sidebar ? "" : "hidden 2xl:inline"}>로그아웃</span></button>;
 }

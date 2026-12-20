@@ -45,7 +45,8 @@ for (const width of [1440, 390]) test(`R22-b desktop alert lifecycle and title a
   await page.goto("/orders");
   await expect(page).toHaveTitle(/^\(1\) 주문 관리/);
   await page.mouse.click(1, 1);
-  await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = true; document.dispatchEvent(new Event("visibilitychange")); });
+  // Test the background timer without racing an immediate visibility-change request.
+  await page.evaluate(() => { Reflect.get(window, "syntheticAlerts").hidden = true; });
   count = 2; event++;
   await page.clock.runFor(15_000);
   await expect(page).toHaveTitle(/^\(2\) 주문 관리/);

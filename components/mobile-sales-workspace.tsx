@@ -12,6 +12,7 @@ import { flushMobileSalesActionQueue, readMobileSalesActionQueue, writeMobileSal
 import { runBulkActions } from "@/application/mobile-sales/bulk-actions";
 import type { KakaoMapMarker } from "@/components/kakao-address-map";
 import { MobileStaffBottomNav } from "@/components/mobile-staff-bottom-nav";
+import { StaffOrderAlerts } from "@/components/staff-order-alerts";
 import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { BottomSheet } from "@/components/ui/mobile/bottom-sheet";
 import { LeadContactChannelsPanel } from "@/components/lead-contact-channels-panel";
@@ -61,7 +62,7 @@ const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").t
   ssr: false
 });
 
-export function MobileSalesWorkspace({ actorName, canAccessSales = true, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, page, structuredRecordsEnabled = false }: { actorName: string; canAccessSales?: boolean; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route" | "reminder"; kakaoMapAppKey?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean }) {
+export function MobileSalesWorkspace({ actorName, canAccessSales = true, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, orderPushScope = "", page, structuredRecordsEnabled = false }: { actorName: string; canAccessSales?: boolean; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route" | "reminder"; kakaoMapAppKey?: string; orderPushScope?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean }) {
   const [leads, setLeads] = useState<PermitLeadItem[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
@@ -516,6 +517,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
           </header> : null}
 
           <div className="flex flex-1 flex-col gap-3 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-3">
+            {orderPushScope ? <StaffOrderAlerts scope={orderPushScope} /> : null}
             {page === undefined ? <MobileLocationReporter autoStart /> : null}
             {fieldRecordsEnabled ? <Link className="mobile-secondary-action order-0 grid min-h-11 place-items-center rounded-lg border text-sm font-bold" href="/mobile/field">현장 기록(사진·위치 남기기)</Link> : null}
             {!page ? <section className="mobile-card order-1 rounded-lg border p-3" aria-label="오늘 할 일">

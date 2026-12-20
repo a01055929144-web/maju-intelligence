@@ -193,7 +193,7 @@ for (const width of [1440, 390]) for (const kind of ["sheet", "quote"] as const)
     const dialog = page.getByRole("dialog", { name: "미리보기", exact: true });
     await expect(dialog.locator(".pricing-paper").first()).toBeVisible();
     expect(await dialog.locator(".pricing-paper").allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining("18L")]));
-    await expect(dialog.getByRole("heading", { name: "온라인 · 휴대폰" })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "점주 휴대폰 화면" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
     await page.screenshot({ path: info.outputPath(`${kind}-spec-${width}.png`), fullPage: true });
     if (width === 1440) await page.pdf({ path: info.outputPath(`${kind}-spec-a4.pdf`), format: "A4", printBackground: true });
