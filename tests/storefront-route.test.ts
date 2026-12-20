@@ -515,3 +515,28 @@ it("S4: 매장이 ★을 끄면 즐겨찾기 순서·기본 수량도 비운다,
   expect(on.is_favorite).toBe(true);
   expect("sort_order" in on || "default_quantity" in on).toBe(false);
 });
+
+it("12/20: '전체 상품' 링크는 store.lines가 비어도 회사의 판매 중 상품이면 ★을 저장한다", async () => {
+  const productId = "00000000-0000-4000-8000-000000000102";
+  mocks.read.mockResolvedValue({ companyId: "00000000-0000-4000-8000-000000000001", customerId: "00000000-0000-4000-8000-000000000011", source: "catalog", lines: [] });
+  const patch = () => PATCH(new NextRequest("https://store.example.test/api/storefront", {
+    method: "PATCH", headers: { origin: "https://store.example.test", host: "store.example.test" },
+    body: JSON.stringify({ token: "signed", productId, isFavorite: true, isHidden: false, willNotOrder: false }),
+  }));
+  mocks.db.mockReset();
+  mocks.db.mockResolvedValueOnce([{ id: productId }]).mockResolvedValue(undefined);
+  expect((await patch()).status).toBe(200);
+  expect(String(mocks.db.mock.calls[0]?.[0])).toContain("product_catalog?select=id&company_id=eq.00000000-0000-4000-8000-000000000001");
+  expect(String(mocks.db.mock.calls[0]?.[0])).toContain("is_active=is.true");
+  // 다른 회사·판매 중지 상품은 거절, 안내 문구는 '매장 링크'가 아니라 품목
+  mocks.db.mockReset();
+  mocks.db.mockResolvedValueOnce([]);
+  const refused = await patch();
+  expect(refused.status).toBe(404);
+  expect((await refused.json()).message).toContain("품목");
+  // 문서 링크는 예전처럼 문서 품목만
+  mocks.read.mockResolvedValue({ companyId: "00000000-0000-4000-8000-000000000001", customerId: "00000000-0000-4000-8000-000000000011", source: "document", lines: [] });
+  mocks.db.mockReset();
+  expect((await patch()).status).toBe(404);
+  expect(mocks.db).not.toHaveBeenCalled();
+});
