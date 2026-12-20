@@ -264,6 +264,7 @@ export function CompanyProfileForm({ companyId, initialTab = "basic", orderConte
             return (
               <FieldInput
                 bank={values.settlement_bank}
+                showAccountUnset={!values.show_settlement_account_to_stores}
                 canEditLocked={Boolean(data.canEditLocked)}
                 field={field}
                 fileUrl={data.fileUrls[field.key]}
@@ -339,9 +340,10 @@ function CompanyBasicsFields({ basics, onChange, readOnly }: { basics: CompanyBa
 }
 
 function FieldInput({
-  bank, canEditLocked, field, fileUrl, onChange, onChangeExtra, onUpload, postcode, readOnly, uploading, value
+  bank, canEditLocked, field, fileUrl, onChange, onChangeExtra, onUpload, postcode, readOnly, showAccountUnset, uploading, value
 }: {
   bank?: unknown;
+  showAccountUnset?: boolean;
   canEditLocked: boolean;
   onChangeExtra: (key: string, value: unknown) => void;
   postcode: string;
@@ -388,6 +390,9 @@ function FieldInput({
   if (field.key === "settlement_account_number") {
     control = <input className={inputClass} disabled={readOnly} inputMode="numeric" onChange={(event) => {
       const next = formatSettlementAccount(bank, event.target.value);
+      // 처음 계좌를 넣을 때는 매장에 보이기를 기본으로 켠다(대표가 "불가"를 고르면 그대로 둔다).
+      // 12/20 대표 재확인: #2152에서 지웠던 자동 켜기를 되살린다(새 고객사도 계좌가 매장에 기본으로 보이게).
+      if (!String(value ?? "") && next && showAccountUnset) onChangeExtra("show_settlement_account_to_stores", true);
       onChange(next);
     }} placeholder={field.placeholder} value={formatSettlementAccount(bank, value)} />;
     return <div>{label}{control}{hint}</div>;

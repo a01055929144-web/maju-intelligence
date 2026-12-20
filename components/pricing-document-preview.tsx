@@ -421,13 +421,13 @@ export function PricingDocumentPreview({
       )}
       <div className="grid items-start gap-5 xl:grid-cols-[390px_minmax(0,1fr)]">
         <div className="pricing-no-print">
-          <h3 className="mb-2 font-semibold">온라인 · 휴대폰</h3>
+          <h3 className="mb-2 font-semibold">점주 휴대폰 화면</h3>
           <p className="mb-2 text-sm text-slate-600">점주가 링크·QR로 여는 휴대폰 화면과 같은 모양입니다.</p>
           <div aria-label="휴대폰 화면 미리보기" className="max-w-[390px] rounded-2xl border bg-slate-50 p-4 shadow" role="region">
             <PublicSheetMobilePreview document={{ ...publicDocumentOutput(current, day, directions), ...(logoSrc ? { logoUrl: logoSrc } : {}) }} footer={orderFooterAvailable && !orderFooter.error && orderFooter.items ? { status: "available", items: orderFooter.items } : null} />
           </div>
           <details className="mt-4" open>
-            <summary className="min-h-11 cursor-pointer content-center font-semibold">온라인 · PC·문서 이미지</summary>
+            <summary className="min-h-11 cursor-pointer content-center font-semibold">PC·인쇄 화면</summary>
             <div className="pricing-online mt-2 max-w-[390px] rounded-2xl border bg-white p-3 shadow">
               <PageContent data={output} page={1} pages={1} qr={qr} qrDisplay={qrSettings} orderInfo={orderFooter.items} online />
             </div>
