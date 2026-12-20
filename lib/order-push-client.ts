@@ -1,6 +1,7 @@
 "use client";
 
 export async function syncOrderAppBadge(count: number) {
+  if (/Android/i.test(navigator.userAgent)) return;
   try {
     if (count === 0) await navigator.clearAppBadge?.();
     else await navigator.setAppBadge?.(count);
