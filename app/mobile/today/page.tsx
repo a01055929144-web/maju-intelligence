@@ -26,8 +26,10 @@ import { isStoreAccessPasswordReadEnabled } from "@/lib/store/07-store-access-pa
 import { normalizeWorkspaceRole, workspaceRoleLabels } from "@/lib/workspace";
 import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
 import { MobileLegacyHashRedirect } from "@/components/mobile-legacy-hash-redirect";
+import { StaffOrderAlerts } from "@/components/staff-order-alerts";
+import { orderPushStaffScope } from "@/lib/order-push";
 
-export default async function MobileTodayPage({ searchParams }: { searchParams?: Promise<{ customer?: string; fixture?: string; shell?: string }> }) {
+export default async function MobileTodayPage({ searchParams }: { searchParams?: Promise<{ customer?: string; fixture?: string; shell?: string; pushBadge?: string }> }) {
   const resolvedSearchParams = await searchParams;
   const session = await getCustomerSession();
   if (!session) redirect("/mobile/join");
@@ -52,6 +54,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   const orderProjection = await loadTodayRouteOrderProjection(session.companyId, routePlan, deliveryDate);
   const projectedRoutePlan = orderProjection.routePlan;
   const ciFixture = isCiLayoutFixturesEnabled() && resolvedSearchParams?.fixture === "r22";
+  const staffOrderScope = orderPushStaffScope(session) || (ciFixture && resolvedSearchParams?.pushBadge === "1" ? "ci-staff-order-badge" : "");
   const sourceReady = projectedRoutePlan.source === "supabase" || ciFixture;
   const normalizedDriverName = driverName.trim();
   const allStops = sourceReady ? projectedRoutePlan.groups.flatMap((group) => group.stops) : [];
@@ -169,6 +172,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
           vehicleLabel={selectedStop?.deliveryVehicle}
         >
         <div className="space-y-3 pb-3">
+          {staffOrderScope ? <StaffOrderAlerts scope={staffOrderScope} /> : null}
           <MobileDriverSalesStops enabled={isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)} undoEnabled={runExperienceEnabled} />
           {runExperienceEnabled && !mobileShellV2 ? <MobileDriverRunExtras {...daySummary} /> : null}
           <div className="flex items-center justify-between gap-2">

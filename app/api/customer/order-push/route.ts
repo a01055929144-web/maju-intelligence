@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCustomerSession } from "@/lib/auth";
-import { canManagePriceSheets } from "@/domains/pricing/access";
-import { gateByPermission } from "@/domains/organization/permission-gate";
-import { orderPushEnabled, pushEndpointHash, validPushEndpoint, validPushKeys } from "@/lib/order-push";
+import { orderPushEnabled, orderPushStaffScope, pushEndpointHash, validPushEndpoint, validPushKeys } from "@/lib/order-push";
 import { supabaseRequest } from "@/lib/store";
 
 const headers = { "Cache-Control": "no-store" };
 async function access() {
   const session = await getCustomerSession();
   if (!session?.userId) return NextResponse.json({ message: "로그인을 확인해 주세요." }, { status: 401, headers });
-  const legacyAllowed = canManagePriceSheets(session) || session.workspaceRole === "sales";
-  if (!gateByPermission(session, "orders_fulfillment", legacyAllowed, process.env.ROLE_PERMISSIONS_ENABLED === "true"))
-    return NextResponse.json({ message: "주문 알림 권한이 없습니다." }, { status: 403, headers });
   if (!orderPushEnabled(session.companyId)) return NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404, headers });
+  if (!orderPushStaffScope(session)) return NextResponse.json({ message: "활성 직원 권한을 확인해 주세요." }, { status: 403, headers });
   return session;
 }
 export async function GET(request: NextRequest) {

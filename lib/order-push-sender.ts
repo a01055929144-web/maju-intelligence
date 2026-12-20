@@ -57,19 +57,20 @@ export async function dispatchOrderPush(companyId: string) {
       const access = await getStaffAccessState({ companyId, userId: subscription.user_id });
       const permissionsOn = process.env.ROLE_PERMISSIONS_ENABLED === "true";
       const legacyAllowed = Boolean(member && ["owner", "manager", "sales"].includes(member.role));
-      if (!member || member.app_users?.status !== "active" || !access.active ||
-        !gateByPermission(access, "orders_fulfillment", legacyAllowed, permissionsOn)) { stage = "subscription"; await erase(); return; }
-      const canViewAmounts = gateByPermission(access, "cost_prices", true, permissionsOn);
+      if (!member || member.app_users?.status !== "active" || !access.active) { stage = "subscription"; await erase(); return; }
+      const canViewOrders = gateByPermission(access, "orders_fulfillment", legacyAllowed, permissionsOn);
+      const canViewAmounts = canViewOrders && gateByPermission(access, "cost_prices", true, permissionsOn);
       stage = "order";
       const [order] = await supabaseRequest<Order[]>(`store_orders?select=id,status,delivery_date,delivery_customer_name_snapshot,known_total,has_market_price&${scope}&id=eq.${encodeURIComponent(job.order_id)}&limit=1`);
       const finish = () => supabaseRequest(`order_push_deliveries?${scope}&id=eq.${encodeURIComponent(job.id)}`, { method: "PATCH", body: JSON.stringify({ sent_at: new Date().toISOString(), claimed_until: null }) });
       if (!order || order.status === "cancelled") { await finish(); return; }
       stage = "lines";
-      const lines = await supabaseRequest<Array<{ id: string }>>(`store_order_lines?select=id&${scope}&order_id=eq.${encodeURIComponent(order.id)}&limit=101`);
-      const payload = { title: job.kind === "reopened" ? "MAJU 주문 재확인" : "MAJU 새 주문",
-        body: `${order.delivery_customer_name_snapshot?.slice(0, 60) || "매장"} · ${order.delivery_date} · ${lines.length}품목 · ${canViewAmounts ? `${Number(order.known_total).toLocaleString("ko-KR")}원${order.has_market_price ? " + 시세 별도" : ""}` : "금액 비공개"}`,
+      const lines = canViewOrders ? await supabaseRequest<Array<{ id: string }>>(`store_order_lines?select=id&${scope}&order_id=eq.${encodeURIComponent(order.id)}&limit=101`) : [];
+      const payload = { title: canViewOrders && job.kind === "reopened" ? "MAJU 주문 재확인" : "MAJU 새 주문",
+        body: canViewOrders ? `${order.delivery_customer_name_snapshot?.slice(0, 60) || "매장"} · ${order.delivery_date} · ${lines.length}품목 · ${canViewAmounts ? `${Number(order.known_total).toLocaleString("ko-KR")}원${order.has_market_price ? " + 시세 별도" : ""}` : "금액 비공개"}` : "새 주문 알림이 있습니다.",
         // Details must reauthorize this ID against the logged-in company. No bearer links.
-        url: `/orders?orderId=${encodeURIComponent(order.id)}`, tag: `order-${order.id}-${job.revision}` };
+        url: canViewOrders ? `/orders?orderId=${encodeURIComponent(order.id)}` : "/orders",
+        tag: canViewOrders ? `order-${order.id}-${job.revision}` : "maju-new-order" };
       try {
         await sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify(payload), {
           vapidDetails: { subject, publicKey, privateKey }, TTL: 300, urgency: "high", timeout: 5000,

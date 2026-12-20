@@ -1,5 +1,14 @@
 "use client";
 
+export async function syncOrderAppBadge(count: number) {
+  try {
+    if (count === 0) await navigator.clearAppBadge?.();
+    else await navigator.setAppBadge?.(count);
+  } catch {
+    // Installed app badge support varies by browser and OS.
+  }
+}
+
 export function readOrderPushKey(publicKey: string) {
   const key = Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")), ch => ch.charCodeAt(0));
   if (key.length !== 65 || key[0] !== 4) throw new Error("알림 준비 상태를 확인해 주세요.");
@@ -30,6 +39,7 @@ export async function enableOrderPushSubscription(pushManager: Pick<PushManager,
 
 /** Best-effort cleanup: a push failure must never block logout. */
 export async function clearCurrentOrderPushSubscription() {
+  void syncOrderAppBadge(0);
   const controller = new AbortController();
   let expired = false;
   let timer: ReturnType<typeof setTimeout> | undefined;

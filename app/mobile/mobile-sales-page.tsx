@@ -9,6 +9,7 @@ import { isLegacyDeliveryOwner } from "@/domains/organization/staff-access";
 import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
 import { normalizeWorkspaceRole } from "@/lib/workspace";
 import { mobilePageAllowed } from "@/domains/organization/menu-by-permission";
+import { orderPushStaffScope } from "@/lib/order-push";
 
 export async function MobileSalesPage({ fixture = false, initialMode, page }: { fixture?: boolean; initialMode?: "new" | "sales" | "reminder" | "route"; page: Exclude<MobileNavKey, "today"> }) {
   const session = await getCustomerSession();
@@ -20,6 +21,6 @@ export async function MobileSalesPage({ fixture = false, initialMode, page }: { 
   const rolePermissions = session.rolePermissionGroup ? session.rolePermissions : undefined;
   if (!mobilePageAllowed(page, rolePermissions)) redirect(rolePermissions?.includes("delivery_app") ? "/mobile/today" : "/mobile/history");
   return <EmployeeMobileShell active={page} canAccessSales={!deliveryOnly} rolePermissions={rolePermissions} title={page === "map" ? "지도" : page === "leads" ? "리드" : "기록"}>
-    <MobileSalesWorkspace actorName={getCustomerOperationalName(session)} canAccessSales={!deliveryOnly} companyName={session.companyName} fieldRecordsEnabled={isFeatureEnabled("FIELD_RECORDS", session.companyId)} holdModulesEnabled={areHoldModulesEnabled(session.companyId)} initialMode={initialMode} kakaoMapAppKey={process.env.NEXT_PUBLIC_KAKAO_MAP_APP_KEY} page={page} structuredRecordsEnabled={areStructuredFieldRecordsEnabled(session.companyId)} />
+    <MobileSalesWorkspace actorName={getCustomerOperationalName(session)} canAccessSales={!deliveryOnly} companyName={session.companyName} fieldRecordsEnabled={isFeatureEnabled("FIELD_RECORDS", session.companyId)} holdModulesEnabled={areHoldModulesEnabled(session.companyId)} initialMode={initialMode} kakaoMapAppKey={process.env.NEXT_PUBLIC_KAKAO_MAP_APP_KEY} orderPushScope={orderPushStaffScope(session)} page={page} structuredRecordsEnabled={areStructuredFieldRecordsEnabled(session.companyId)} />
   </EmployeeMobileShell>;
 }

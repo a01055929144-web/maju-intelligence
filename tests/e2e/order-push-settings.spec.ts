@@ -1,5 +1,28 @@
 import { expect, test } from "@playwright/test";
 
+test("R22-b staff order banner syncs the shared badge and offers setup once at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "setAppBadge", { value: async (value: number) => { document.documentElement.dataset.testBadge = String(value); } });
+    Object.defineProperty(navigator, "clearAppBadge", { value: async () => { document.documentElement.dataset.testBadge = "0"; } });
+  });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBe(true);
+  let count = 3;
+  await page.route(/\/api\/customer\/order-notification-count\?badge=1$/, route => route.fulfill({ json: { count, hasNewOrders: count > 0 } }));
+  await page.goto("/mobile/today?fixture=r22&pushBadge=1");
+  const banner = page.getByRole("link", { name: "새 주문 3건", exact: true });
+  await expect(banner).toHaveAttribute("href", "/orders");
+  expect((await banner.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole("link", { name: "이 휴대폰에서 알림 켜기" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-test-badge", "3");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  count = 0;
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-test-badge", "0");
+  await expect(banner).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "이 휴대폰에서 알림 켜기" })).toHaveCount(0);
+});
+
 for (const width of [1440, 390]) test(`R22-b push settings and real worker boundary at ${width}px`, async ({ page, context }, info) => {
   page.setDefaultTimeout(15_000);
   await page.setViewportSize({ width, height: 900 });
@@ -60,10 +83,14 @@ for (const width of [1440, 390]) test(`R22-b push settings and real worker bound
   expect(saved).toBe(1);
   await worker.evaluate(async () => {
     const registration = Reflect.get(self, "registration");
+    Object.defineProperty(self.navigator, "setAppBadge", { value: async (count: number) => { Reflect.set(self, "syntheticBadge", count); } });
+    Object.defineProperty(self.navigator, "clearAppBadge", { value: async () => { Reflect.set(self, "syntheticBadge", 0); } });
+    Object.defineProperty(self, "fetch", { value: async () => Response.json({ count: 2, hasNewOrders: true }) });
     registration.showNotification = async (title: string, options: NotificationOptions) => { Reflect.set(self, "syntheticShown", { title, ...options }); };
     self.dispatchEvent(new (Reflect.get(self, "PushEvent"))("push", { data: JSON.stringify({ title: "MAJU 주문 재확인", body: "합성 매장 · 2099-01-01 · 1품목 · 1,000원", url: "https://foreign.test/token", tag: "synthetic" }) }));
   });
   expect(await worker.evaluate(() => Reflect.get(self, "syntheticShown"))).toMatchObject({ title: "MAJU 주문 재확인", data: { url: "/orders" } });
+  await expect.poll(() => worker.evaluate(() => Reflect.get(self, "syntheticBadge"))).toBe(2);
   await expect(page.getByRole("list", { name: "아이폰 홈 화면 추가 순서" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`r22b-push-settings-${width}.png`), fullPage: true });
