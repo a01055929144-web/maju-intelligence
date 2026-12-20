@@ -9,6 +9,7 @@ import { storeNavigationGroups, storeViewFrom } from "@/lib/store-navigation";
 import { BottomNav, MobileShell } from "@/components/ui/mobile";
 import { StoreLogoutButton } from "@/components/store-logout-button";
 import { LogoutAllLink } from "@/components/logout-all-link";
+import { MajuInstallButton } from "@/components/maju-install-button";
 
 /** 매장 공통 틀: PC 사이드바와, 허용된 회사의 휴대폰 상단·하단 탭. */
 export function StoreAppShell({ children, mobile, mobileShellV2 = false, signedIn = false, stores = [], selectedStore }: {
@@ -69,6 +70,7 @@ export function StoreAppShell({ children, mobile, mobileShellV2 = false, signedI
   });
   const title = active === "data" ? "원가관리" : mobileItems.find(item => item.active)?.label ?? "홈";
   const homeHref = mobileItems[0].href;
+  const content = <>{(active === "home" || active === "info") && <MajuInstallButton target="store" className="mx-4 mt-3" />}{children}</>;
   return (
     <div className="maju-app-bg min-h-screen text-slate-950">
       <div className="flex min-h-screen flex-col lg:flex-row">
@@ -78,13 +80,13 @@ export function StoreAppShell({ children, mobile, mobileShellV2 = false, signedI
         </div>
         <div className={`flex min-w-0 flex-1 flex-col ${mobileShellV2 ? "sm:[&>div>header]:hidden" : ""}`}>
           {mobile && mobileShellV2 ? <MobileShell backHref={active === "home" ? undefined : homeHref} bottom={<div className="sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>} title={<span className="block min-w-0"><span className="block truncate">{title}</span><span className="block truncate text-xs font-normal text-slate-600">{mobile.storeName}</span></span>}>
-            <div className="w-full pb-[calc(4.5rem+env(safe-area-inset-bottom))] max-sm:[&>main>header]:hidden max-sm:[&>main>nav]:hidden sm:pb-0">{children}</div>
+            <div className="w-full pb-[calc(4.5rem+env(safe-area-inset-bottom))] max-sm:[&>main>header]:hidden max-sm:[&>main>nav]:hidden sm:pb-0">{content}</div>
           </MobileShell> : <>
           {mobile && <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b border-slate-200 bg-white px-2 sm:hidden">
             {active !== "home" ? <Link aria-label="뒤로" className="grid h-11 w-11 place-items-center" href={homeHref}><ChevronLeft aria-hidden className="h-5 w-5" /></Link> : <span className="w-2" />}
             <div className="min-w-0"><h1 className="truncate text-lg font-bold">{title}</h1><p className="truncate text-xs text-slate-600">{mobile.storeName}</p></div>
           </header>}
-          <div className={`w-full ${mobile ? "pb-20 sm:pb-0" : ""}`}>{children}</div>
+          <div className={`w-full ${mobile ? "pb-20 sm:pb-0" : ""}`}>{content}</div>
           {mobile && <div className="fixed inset-x-0 bottom-0 z-30 sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>}
           </>}
         </div>
