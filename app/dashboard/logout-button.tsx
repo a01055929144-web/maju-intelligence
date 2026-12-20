@@ -3,9 +3,11 @@
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoutAllLink } from "@/components/logout-all-link";
+import { clearCurrentOrderPushSubscription } from "@/lib/order-push-client";
 
 export function CustomerLogoutButton() {
   async function logout() {
+    await clearCurrentOrderPushSubscription();
     await fetch("/api/customer/logout", { method: "POST" });
     window.location.href = "/dashboard/login";
   }
