@@ -1,5 +1,50 @@
 import { expect, test } from "@playwright/test";
 
+test("MAJU installation button opens the Android prompt captured before settings navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Linux; Android 14) Chrome/145.0 Mobile Safari/537.36" });
+  });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBe(true);
+  await page.route(/\/api\/customer\/order-notification-count\?badge=1$/, route => route.fulfill({ json: { count: 1, hasNewOrders: true } }));
+  await page.goto("/mobile/today?fixture=r22&pushBadge=1");
+  const setup = page.getByRole("link", { name: "이 휴대폰에서 알림 켜기" });
+  await expect(setup).toBeVisible();
+  expect(await page.evaluate(() => {
+    const prompt = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+      async prompt() {
+        document.documentElement.dataset.installPrompt = "opened";
+        return { outcome: "accepted" };
+      },
+    });
+    return window.dispatchEvent(prompt);
+  })).toBe(false);
+  await setup.click();
+  const install = page.getByRole("button", { name: "MAJU 앱 설치" });
+  await expect(install).toBeVisible();
+  expect((await install.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator("html")).not.toHaveAttribute("data-install-prompt", "opened");
+  await install.click();
+  await expect(page.locator("html")).toHaveAttribute("data-install-prompt", "opened");
+  await expect(install).toHaveCount(0);
+  await expect(page.getByText("홈 화면의 MAJU 앱을 열고 주문 알림을 켜세요.", { exact: true })).toBeVisible();
+});
+
+test("MAJU installation button gives iPhone users the Safari installation steps", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1" });
+  });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBe(true);
+  await page.goto("/orders/notifications");
+  const steps = page.getByRole("list", { name: "아이폰 홈 화면 추가 순서" });
+  await expect(steps).toHaveCount(0);
+  await page.getByRole("button", { name: "MAJU 앱 설치" }).click();
+  await expect(steps.getByRole("listitem")).toHaveText([
+    "Safari에서 공유를 누르세요.", "홈 화면에 추가를 선택하세요.", "웹 앱으로 열기가 보이면 켜고 추가를 누르세요.",
+  ]);
+});
+
 for (const inKakao of [false, true]) test(`R22-b staff order banner offers setup once at 390px (Kakao=${inKakao})`, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(inKakao => {
@@ -105,7 +150,7 @@ for (const width of [1440, 390]) test(`R22-b push settings and real worker bound
   });
   expect(await worker.evaluate(() => Reflect.get(self, "syntheticShown"))).toMatchObject({ title: "MAJU 주문 재확인", data: { url: "/orders" } });
   await expect.poll(() => worker.evaluate(() => Reflect.get(self, "syntheticBadge"))).toBe(2);
-  await expect(page.getByRole("list", { name: "아이폰 홈 화면 추가 순서" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "MAJU 앱 설치" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`r22b-push-settings-${width}.png`), fullPage: true });
   if (width === 390) {
