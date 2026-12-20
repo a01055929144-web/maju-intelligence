@@ -196,10 +196,9 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   await expect(page.locator("tr[data-store-order-id]")).toHaveCount(1);
   const history = page.locator("tr[data-store-order-id]").first();
   const historyDetail = page.getByLabel("주문 상세 synthetic-order", { exact: true });
-  const historySummary = historyDetail.locator(":scope > summary");
-  await expect(historySummary).toContainText("1개 품목");
-  await expect(historySummary).not.toContainText("합성 품목 1봉");
-  await historySummary.click();
+  await expect(history.getByText("1개 품목", { exact: true })).toBeVisible();
+  await expect(historyDetail.getByText("합성 품목 1봉", { exact: true })).toBeHidden();
+  await historyDetail.locator(":scope > summary").click();
   const historyLine = historyDetail
     .getByRole(width === 390 ? "listitem" : "row")
     .filter({ hasText: "합성 품목 1봉" });

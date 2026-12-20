@@ -389,10 +389,9 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   const history = page.locator('tr[data-store-order-id="CX153-ORDER-1"]');
   await expect(history).toHaveCount(1);
   const historyDetail = page.getByLabel("주문 상세 CX153-ORDER-1", { exact: true });
-  const historySummary = historyDetail.locator(":scope > summary");
-  await expect(historySummary).toContainText("1개 품목");
-  await expect(historySummary).not.toContainText(productName);
-  await historySummary.click();
+  await expect(history.getByText("1개 품목", { exact: true })).toBeVisible();
+  await expect(historyDetail.getByText(productName, { exact: true })).toBeHidden();
+  await historyDetail.locator(":scope > summary").click();
   const historyLine = historyDetail.getByRole("listitem").filter({ hasText: productName });
   await expect(historyLine).toContainText("1망");
   await expect(historyLine).toContainText("12,000원");
@@ -474,10 +473,9 @@ test("PC store order uses the existing confirmation step", async ({ page, contex
   await expect(history).toContainText(payload.store.selectedDeliveryDate);
   await expect(history).toContainText("12,000원");
   const historyDetail = page.getByLabel("주문 상세 PC-ORDER-1", { exact: true });
-  const historySummary = historyDetail.locator(":scope > summary");
-  await expect(historySummary).toContainText("1개 품목");
-  await expect(historySummary).not.toContainText(productName);
-  await historySummary.click();
+  await expect(history.getByText("1개 품목", { exact: true })).toBeVisible();
+  await expect(historyDetail.getByText(productName, { exact: true })).toBeHidden();
+  await historyDetail.locator(":scope > summary").click();
   const historyLine = historyDetail.getByRole("row").filter({ hasText: productName });
   await expect(historyLine).toContainText("1망");
   await expect(historyLine).toContainText("12,000원");
