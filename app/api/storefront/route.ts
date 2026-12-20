@@ -350,11 +350,15 @@ export async function PATCH(request: NextRequest) {
         { status: 400 },
       );
     const store = await readStorefront(body.token);
-    if (
-      !store ||
-      !store.lines.some((line) => line.productId === body.productId)
-    )
-      return unavailable();
+    if (!store) return unavailable();
+    // 12/20 대표 화면: '전체 상품' 링크(문서 없음)는 store.lines가 비어 있어 ★·숨김이 항상
+    // "매장 링크를 사용할 수 없습니다"로 실패했다. 전체 상품 링크는 그 회사의 판매 중 상품이면 허용한다.
+    const productAllowed = store.lines.some((line) => line.productId === body.productId) ||
+      (store.source === "catalog" && (await supabaseRequest<Array<{ id: string }>>(
+        `product_catalog?select=id&company_id=eq.${encodeURIComponent(store.companyId)}&id=eq.${encodeURIComponent(body.productId as string)}&is_active=is.true&limit=1`,
+      )).length > 0);
+    if (!productAllowed)
+      return NextResponse.json({ message: "이 품목을 찾을 수 없습니다. 화면을 새로 고쳐 주세요." }, { status: 404, headers: { "Cache-Control": "no-store" } });
     await supabaseRequest(
       "store_product_preferences?on_conflict=company_id,customer_id,product_id",
       {
