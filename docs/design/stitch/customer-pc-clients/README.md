@@ -1,6 +1,6 @@
 # customer-pc-clients — 매출처 (고객사 PC)
 
-- 대응 화면: `/crm/timeline` (메뉴 "ERP > 매출처"). PC 1440 `pc-1440.png` + `screen.html`.
+- 대응 화면: `/crm/timeline` (메뉴 "ERP > 매출처"). PC 1440 `pc-1440.png` + `screen.html`, 휴대폰 390 `phone-390.png` + `screen-phone.html`(표 대신 카드, 필터·등급 버튼 44px).
 - 관제탑 12/20 댓글 반영:
   - 메뉴를 `lib/customer-navigation.ts` 순서 그대로(홈·영업·판매·주문·물류·ERP·설정). 옛 시안의 대시보드/거래처/거래명세/정산 삭제.
   - 표 열은 실제 값이 있는 것만: 상호명·담당자·배송 권역·최근 주문(N일 전)·등급·확인 사항. 줄 40px, 글자 13px(`CommonDataTable` 규칙).
