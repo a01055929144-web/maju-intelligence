@@ -401,6 +401,7 @@ for (const width of [1440, 390]) test(`주문서 인쇄: 주문당 1장·A4 세�
   await page.goto("/orders");
   await expect(page.getByText("합성 홍곱창 1호", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "주문서 인쇄", exact: true }).click();
+  await page.getByRole("dialog", { name: "인쇄 옵션", exact: true }).getByRole("button", { name: "인쇄", exact: true }).click();
   const html = (await page.locator('iframe[title="주문서 인쇄"]').getAttribute("srcdoc"))!;
   expect(html.match(/class="order"/g)).toHaveLength(2);   // 주문 2건 = 2장
   expect(html).toContain("size:A4 portrait");
@@ -838,7 +839,7 @@ for (const width of [1440, 390]) test(`linked order detail opens its exact read 
   const detail = (name: string) => page.getByRole(width === 390 ? "dialog" : "region", { name: `${name} 주문 상세`, exact: true });
   await page.goto(`/orders?orderId=${firstId}`);
   await expect(detail(first.customerName)).toBeVisible();
-  await expect(detail(first.customerName)).toContainText(firstId);
+  await expect(detail(first.customerName)).not.toContainText(firstId);
   await expect(detail(first.customerName)).not.toContainText(listed.customerName);
   await expect(detail(first.customerName)).toContainText("1,234,567원");
   await page.screenshot({ path: info.outputPath(`order-link-exact-${width}.png`), fullPage: width !== 390 });
@@ -846,7 +847,7 @@ for (const width of [1440, 390]) test(`linked order detail opens its exact read 
   await page.goto(`/orders?orderId=${secondId}`);
   await expect(detail(first.customerName)).toHaveCount(0);
   await expect(detail(second.customerName)).toBeVisible();
-  await expect(detail(second.customerName)).toContainText(secondId);
+  await expect(detail(second.customerName)).not.toContainText(secondId);
   await expect(detail(second.customerName)).toContainText("금액 정보가 제공되지 않았습니다.");
   await expect(detail(second.customerName).getByRole("columnheader", { name: "단가", exact: true })).toHaveCount(0);
   await expect(detail(second.customerName)).not.toContainText("1,234,567원");
