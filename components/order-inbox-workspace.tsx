@@ -21,7 +21,7 @@ import { nextOrderAction, storeOrderStatusTone } from "../domains/order/order-ne
 import { hasOrderAmounts } from "./orders/order-amount-response";
 import type { ExportOrder } from "../domains/order/order-export";
 import { buildOrderExportSheets } from "../domains/order/order-export";
-import { buildOrderPrintHtml } from "../domains/order/order-print";
+import { buildOrderPrintHtml, type OrderPrintOptions } from "../domains/order/order-print";
 
 type Line = { id?: string; memo?: string; memoKind?: string | null; memoTags?: string[]; name: string; spec: string; unit: string; quantity: number; unitPrice?: number | null; supply?: number | null; tax?: number | null; total?: number | null; marketPrice?: boolean; promotion: boolean };
 type Order = {
@@ -39,6 +39,9 @@ type Order = {
   deliveryStatus?: { attachmentCount: number; completedAt: string; confirmedVehicle?: string };
 };
 const HISTORY_LABEL = { created: "주문 작성", merged: "기존 주문에 추가", edited: "주문 수정", reopened: "확인 뒤 추가(재확인 요청)", customer_added: "유통사가 품목 추가" } as const;
+const PRINT_FIELDS: ReadonlyArray<[keyof OrderPrintOptions, string]> = [
+  ["showDeliveryAddress", "배송지"], ["showLoadingPosition", "적재 위치"], ["showRequestMemo", "요청사항"], ["showOrderedBy", "주문자"], ["showCompanyPhone", "고객사 대표번호"],
+];
 const historySummary = (event: NonNullable<Order["history"]>[number]) => {
   const d = event.detail;
   return (event.kind === "merged" || event.kind === "reopened" || event.kind === "customer_added") && d.lineCount !== undefined ? `${d.previousLineCount ?? 0}품목 → ${d.lineCount ?? 0}품목`
@@ -110,6 +113,8 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailAttempt, setDetailAttempt] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [printRows, setPrintRows] = useState<Order[] | null>(null);
+  const [printOptions, setPrintOptions] = useState<OrderPrintOptions>({});
   useEffect(() => {
     if (initialOrderId === undefined) return;
     const controller = new AbortController();
@@ -302,16 +307,21 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
     }
   }
   // 주문서 인쇄: 주문 1건 = A4 세로 1장(보이지 않는 iframe에서 인쇄 창을 연다).
-  function printOrders(rows: Order[]) {
+  function requestPrint(rows: Order[]) {
     if (!rows.length) { setNotice("인쇄할 주문이 없습니다."); return; }
     if (!rows.every(hasOrderAmounts)) { setNotice("금액 정보가 없는 주문은 주문서로 인쇄할 수 없습니다. 금액 보기 권한을 확인해 주세요."); return; }
+    setPrintRows(rows);
+  }
+  function printOrders() {
+    if (!printRows) return;
     const frame = document.createElement("iframe");
     frame.title = "주문서 인쇄"; frame.setAttribute("aria-hidden", "true");
     frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
-    frame.srcdoc = buildOrderPrintHtml(withAuthors(rows), companyPhone);
+    frame.srcdoc = buildOrderPrintHtml(withAuthors(printRows as (Order & ExportOrder)[]), companyPhone, printOptions);
     frame.onload = () => { frame.contentWindow?.focus(); frame.contentWindow?.print(); window.setTimeout(() => frame.remove(), 120_000); };
     document.body.appendChild(frame);
-    setNotice(`주문서 ${rows.length}장(주문당 1장, A4 세로)을 인쇄 창으로 보냈습니다.`);
+    setNotice(`주문서 ${printRows.length}장(주문당 1장, A4 세로)을 인쇄 창으로 보냈습니다.`);
+    setPrintRows(null);
   }
 
   const todayKst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
@@ -375,11 +385,11 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
     </div>
     {listExportEnabled && orders?.length ? <div className="grid grid-cols-2 gap-2 sm:hidden">
       <Button className="min-h-11" disabled={exporting} onClick={() => void downloadWorkbook(orders)} type="button" variant="outline">{exporting ? "엑셀 준비 중…" : "현재 페이지 엑셀"}</Button>
-      <Button className="min-h-11" onClick={() => printOrders(orders)} type="button" variant="outline">현재 페이지 인쇄</Button>
+      <Button className="min-h-11" onClick={() => requestPrint(orders)} type="button" variant="outline">현재 페이지 인쇄</Button>
     </div> : null}
 {error ? <ErrorState message={error} onRetry={() => void load()} /> : orders === null ? <LoadingState label="주문을 불러오는 중입니다..." /> :
       <CommonDataTable columns={columns.filter(column => amountsVisible || !["total", "marketPrice"].includes(column.key))} emptyMessage={emptyMessage}
-        exportAllColumns={listExportEnabled} exportOverride={listExportEnabled ? { onExport: (rows, context) => downloadWorkbook(rows, context.onlySelected), selectedLabel: "선택 주문 엑셀" } : undefined} printOverride={listExportEnabled ? { label: "주문서 인쇄", onPrint: printOrders } : undefined} filename="주문목록.csv" pageSizeMode={listExportEnabled ? "order" : "list"} phoneCards={listExportEnabled}
+        exportAllColumns={listExportEnabled} exportOverride={listExportEnabled ? { onExport: (rows, context) => downloadWorkbook(rows, context.onlySelected), selectedLabel: "선택 주문 엑셀" } : undefined} printOverride={listExportEnabled ? { label: "주문서 인쇄", onPrint: requestPrint } : undefined} filename="주문목록.csv" pageSizeMode={listExportEnabled ? "order" : "list"} phoneCards={listExportEnabled}
         rowKey={(row) => row.id} rows={orders} settingsKey={`orders:${companyId}`} />}
     {(page > 1 || hasMore) && <div className="flex justify-center gap-2">
       <Button disabled={page === 1} onClick={() => setPage(page - 1)} variant="outline">이전</Button>
@@ -393,7 +403,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
     : selectedOrder.orderDocument.status === "unlinked" ? "미연결"
     : `${selectedOrder.orderDocument.status === "draft" ? "작성중" : "확정"} · ${selectedOrder.orderDocument.number}`;
   const orderDetail = selectedOrder ? <div className="mt-4 space-y-4 text-sm">
-        {listExportEnabled ? <div className="flex flex-wrap justify-end gap-2"><Button className="min-h-11" onClick={() => void downloadWorkbook([selectedOrder])} type="button" variant="outline">이 주문 엑셀</Button><Button className="min-h-11" onClick={() => printOrders([selectedOrder])} type="button" variant="outline">이 주문서 인쇄</Button></div> : null}
+        {listExportEnabled ? <div className="flex flex-wrap justify-end gap-2"><Button className="min-h-11" onClick={() => void downloadWorkbook([selectedOrder])} type="button" variant="outline">이 주문 엑셀</Button><Button className="min-h-11" onClick={() => requestPrint([selectedOrder])} type="button" variant="outline">이 주문서 인쇄</Button></div> : null}
         {notice ? <p className="rounded-lg bg-teal-50 p-3 text-teal-800" role="status">{notice}</p> : null}
         <section aria-label="주문 처리 요약" className="grid grid-cols-2 gap-2 rounded-lg border bg-white p-3 sm:grid-cols-4">
           <div><p className="text-xs font-semibold text-slate-600">상태</p><OrderStatusBadge status={selectedOrder.status} /></div>
@@ -402,7 +412,6 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
           <div><p className="text-xs font-semibold text-slate-600">전표 상태</p><p className="font-semibold">{detailDocumentStatus}</p></div>
         </section>
         <dl className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
-          <div><dt className="font-semibold">주문 번호</dt><dd className="break-all">{selectedOrder.id}</dd></div>
           <div><dt className="font-semibold">접수 시각</dt><dd>{kst(selectedOrder.submittedAt)}</dd></div>
           {selectedOrder.needsReconfirm ? <div className="sm:col-span-2"><dt className="font-semibold">재확인</dt><dd className="font-bold text-amber-900">매장이 확인 뒤 품목을 추가했습니다. 다시 확인해 주세요.</dd></div> : null}
           {selectedOrder.deliveryStatus ? <div data-testid="delivery-status-detail"><dt className="font-semibold">배송 상태</dt><dd>{selectedOrder.deliveryStatus.confirmedVehicle ? `확정 호차 ${selectedOrder.deliveryStatus.confirmedVehicle} · ` : ""}{kst(selectedOrder.deliveryStatus.completedAt)} · 사진 있음</dd></div> : null}
@@ -412,6 +421,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
           <div><dt className="font-semibold">배송 비밀번호</dt><dd>{selectedOrder.deliveryPasswordSet ? "설정됨" : "미설정"}</dd></div>
           <div><dt className="font-semibold">주문자</dt><dd>{selectedOrder.orderedBy}</dd></div>
           <div className="sm:col-span-2"><dt className="font-semibold">요청사항</dt><dd className="whitespace-pre-wrap">{selectedOrder.requestMemo || "없음"}</dd></div>
+          <details className="sm:col-span-2"><summary className="min-h-11 cursor-pointer content-center font-semibold">내부 상세</summary><Button onClick={() => void navigator.clipboard.writeText(selectedOrder.id).then(() => setNotice("주문 번호를 복사했습니다."))} size="sm" type="button" variant="outline">주문 번호 복사</Button></details>
         </dl>
         <ul className="space-y-2 sm:hidden" aria-label="주문 품목">
           {selectedOrder.lines.map((line, index) => <li className="rounded-lg border bg-white p-3" key={index}>
@@ -505,6 +515,12 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
       {orderList}
       {selectedOrder ? <Dialog fullScreenOnMobile onClose={() => setSelectedOrder(null)} size="lg" title={`${selectedOrder.customerName} 주문 상세`}>{orderDetail}</Dialog> : null}
     </>}
+
+    {printRows ? <Dialog ariaLabel="인쇄 옵션" onClose={() => setPrintRows(null)} title="인쇄 옵션">
+      <p className="mt-3 text-sm text-slate-600">매장명·배송일·품목·수량·금액 합계는 항상 인쇄합니다. 점주 전화는 인쇄물에 포함하지 않습니다.</p>
+      <fieldset className="mt-4 grid gap-2"><legend className="sr-only">추가로 인쇄할 정보</legend>{PRINT_FIELDS.map(([key, label]) => <label className="flex min-h-11 items-center gap-3" key={key}><input checked={printOptions[key] !== false} onChange={(event) => setPrintOptions(current => ({ ...current, [key]: event.target.checked }))} type="checkbox" />{label}</label>)}</fieldset>
+      <div className="mt-4 flex justify-end gap-2"><Button onClick={() => setPrintRows(null)} type="button" variant="outline">취소</Button><Button onClick={printOrders} type="button">인쇄</Button></div>
+    </Dialog> : null}
 
     {confirmDialog}
   </section>;
