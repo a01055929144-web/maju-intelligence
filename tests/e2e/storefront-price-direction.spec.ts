@@ -255,8 +255,12 @@ for (const width of [1440, 390]) {
     await recent.getByRole("button", { name: "다시 담기", exact: true }).click();
     await expect(rows).toHaveCount(4);
     await storeTab(page, "내역").click();
-    await expect(page.getByRole("table").getByRole("listitem")).toHaveText(["합성 생선 1개 · 12,000원", "합성 채소 1개 · 4,000원"]);
+    await expect(page.getByRole("table")).toContainText("2개 품목");
     await expect(page.getByRole("table")).toContainText("16,000원");
+    const historyDetail = page.getByLabel("주문 상세 50000000-0000-4000-8000-000000000001", { exact: true });
+    await historyDetail.locator(":scope > summary").click();
+    await expect(historyDetail.getByRole("row").filter({ hasText: "합성 생선" })).toContainText("12,000원");
+    await expect(historyDetail.getByRole("row").filter({ hasText: "합성 채소" })).toContainText("4,000원");
     await page.getByRole("button", { name: "다시 담기", exact: true }).click();
     await expect(rows).toHaveCount(4);
     await expect(categories.getByRole("button", { name: "전체", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -457,7 +461,10 @@ for (const width of [1440, 390]) test(`store order waits for delivery date price
   await expect(page.getByRole("button", { name: "원가관리", exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
   await page.screenshot({ path: info.outputPath(`store-first-order-${width}.png`), fullPage: true });
-  await expect(page.getByText(/주문 당시 품목.*주문 당시 규격.*면세.*2,000원/)).toBeVisible();
+  const submittedDetail = page.getByLabel("주문 상세 order", { exact: true });
+  await submittedDetail.locator(":scope > summary").click();
+  await expect(submittedDetail.getByRole("row").filter({ hasText: "주문 당시 품목" })).toContainText("주문 당시 규격 · 면세");
+  await expect(submittedDetail.getByRole("row").filter({ hasText: "주문 당시 품목" })).toContainText("2,000원");
   await page.evaluate(() => { window.location.hash = "synthetic-second-store"; });
   await expect(page.getByText("다른 합성 유통 · 두 번째 매장", { exact: true })).toBeVisible();
   await storeTab(page, "데이터").click();
