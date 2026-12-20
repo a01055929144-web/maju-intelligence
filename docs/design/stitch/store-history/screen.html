@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+
+<html lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MAJU 매장 - 주문 내역</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface": "#191c1e",
+            "inverse-primary": "#80d5cb",
+            "on-error-container": "#93000a",
+            "primary-fixed-dim": "#80d5cb",
+            "surface": "#f8f9fb",
+            "background": "#f8f9fb",
+            "on-primary-fixed-variant": "#00504a",
+            "surface-dim": "#d9dadc",
+            "on-secondary-fixed-variant": "#3a485b",
+            "tertiary-container": "#ac4d01",
+            "surface-container-highest": "#e1e2e4",
+            "secondary": "#515f74",
+            "surface-variant": "#e1e2e4",
+            "surface-container-lowest": "#ffffff",
+            "secondary-fixed": "#f1f5f9",
+            "primary": "#005c55",
+            "surface-tint": "#006a63",
+            "on-background": "#191c1e",
+            "on-primary-fixed": "#00201d",
+            "tertiary-fixed": "#fffbeb",
+            "secondary-fixed-dim": "#b9c7df",
+            "error-container": "#ffdad6",
+            "on-error": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "on-secondary-container": "#475569",
+            "tertiary-fixed-dim": "#ffb68e",
+            "surface-container-high": "#e7e8ea",
+            "on-primary": "#ffffff",
+            "on-tertiary-fixed": "#92400e",
+            "on-primary-container": "#a3faef",
+            "on-secondary": "#ffffff",
+            "inverse-surface": "#2e3132",
+            "tertiary": "#863b00",
+            "outline-variant": "#bdc9c6",
+            "error": "#ba1a1a",
+            "primary-fixed": "#9cf2e8",
+            "surface-container-low": "#f2f4f6",
+            "outline": "#6e7977",
+            "on-tertiary-container": "#ffe4d7",
+            "on-secondary-fixed": "#0d1c2e",
+            "primary-container": "#0f766e",
+            "surface-container": "#edeef0",
+            "inverse-on-surface": "#f0f1f3",
+            "on-surface-variant": "#3e4947",
+            "secondary-container": "#f1f5f9",
+            "on-tertiary-fixed-variant": "#763300",
+            "surface-bright": "#f8f9fb"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-lg": "16px",
+            "space-sm": "8px",
+            "margin": "1.5rem",
+            "space-xl": "24px",
+            "space-xs": "4px",
+            "space-md": "12px"
+          },
+          "fontFamily": {
+            "headline-md": ["Noto Sans KR", "sans-serif"],
+            "body-base": ["Noto Sans KR", "sans-serif"],
+            "button-label": ["Noto Sans KR", "sans-serif"],
+            "section-title": ["Noto Sans KR", "sans-serif"],
+            "label-caps": ["Noto Sans KR", "sans-serif"]
+          },
+          "fontSize": {
+            "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "900" }],
+            "body-base": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "button-label": ["12px", { "lineHeight": "16px", "fontWeight": "900" }],
+            "section-title": ["14px", { "lineHeight": "20px", "fontWeight": "900" }],
+            "label-caps": ["12px", { "lineHeight": "16px", "fontWeight": "900" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-low text-on-surface antialiased flex justify-center">
+<div class="w-full max-w-[390px] min-h-screen bg-surface relative flex flex-col overflow-hidden">
+<!-- TopAppBar -->
+<header class="bg-surface-container-lowest sticky top-0 z-20 flex justify-between items-center w-full px-4 py-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary" data-icon="storefront">storefront</span>
+<span class="font-headline-md text-headline-md text-on-surface tracking-tight">합성 매장</span>
+</div>
+<button aria-label="알림" class="p-1.5 rounded-xl text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+</header>
+<!-- Page Title Bar -->
+<div class="bg-surface-container-lowest px-4 pb-3 pt-1">
+<h1 class="font-headline-md text-headline-md text-on-surface">주문 내역</h1>
+</div>
+<!-- Main Order List (Background) -->
+<main class="flex-1 px-4 pt-3 pb-24 space-y-3 overflow-y-auto">
+<!-- Card 1: 12/21(월) 배송 중 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-3">
+<div class="flex items-center justify-between">
+<span class="font-section-title text-section-title text-on-surface">12/21(월)</span>
+<span class="bg-primary-container text-on-primary-container font-label-caps text-label-caps px-2.5 py-1 rounded-full">배송 중</span>
+</div>
+<div class="space-y-1">
+<p class="font-body-base text-body-base text-on-surface">합성 양파 15kg 2망</p>
+<p class="font-body-base text-body-base text-on-surface">합성 대파 1단 5단</p>
+<div class="flex items-center justify-between pt-1">
+<span class="font-body-base text-body-base text-on-surface-variant">외 3개</span>
+<span class="font-section-title text-section-title text-on-surface">86,400원</span>
+</div>
+</div>
+<button class="w-full h-11 border border-outline-variant rounded-xl font-button-label text-button-label text-primary hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+          같은 주문 다시
+        </button>
+</article>
+<!-- Card 2: 12/19(토) 완료 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-3">
+<div class="flex items-center justify-between">
+<span class="font-section-title text-section-title text-on-surface">12/19(토)</span>
+<span class="bg-primary-fixed text-on-primary-fixed-variant font-label-caps text-label-caps px-2.5 py-1 rounded-full">완료</span>
+</div>
+<div class="space-y-1">
+<p class="font-body-base text-body-base text-on-surface">합성 두부 2.8kg 3판</p>
+<p class="font-body-base text-body-base text-on-surface">합성 식용유 18L 1통</p>
+<div class="flex items-center justify-between pt-1">
+<span class="font-body-base text-body-base text-on-surface-variant">외 1개</span>
+<span class="font-section-title text-section-title text-on-surface-variant">-</span>
+</div>
+</div>
+<button class="w-full h-11 border border-outline-variant rounded-xl font-button-label text-button-label text-primary hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+          같은 주문 다시
+        </button>
+</article>
+<!-- Card 3: 12/17(목) 접수 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-3">
+<div class="flex items-center justify-between">
+<span class="font-section-title text-section-title text-on-surface">12/17(목)</span>
+<span class="bg-surface-container-highest text-on-surface-variant font-label-caps text-label-caps px-2.5 py-1 rounded-full">접수</span>
+</div>
+<div class="space-y-1">
+<p class="font-body-base text-body-base text-on-surface">합성 배추 10kg 2망</p>
+<p class="font-body-base text-body-base text-on-surface">합성 무 20kg 1박스</p>
+<div class="flex items-center justify-between pt-1">
+<span class="font-body-base text-body-base text-on-surface-variant">외 0개</span>
+<span class="font-section-title text-section-title text-on-surface">31,000원</span>
+</div>
+</div>
+<button class="w-full h-11 border border-outline-variant rounded-xl font-button-label text-button-label text-primary hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+          같은 주문 다시
+        </button>
+</article>
+<!-- Card 4: 12/15(화) 취소 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-3 opacity-50">
+<div class="flex items-center justify-between">
+<span class="font-section-title text-section-title text-on-surface">12/15(화)</span>
+<span class="bg-error-container text-on-error-container font-label-caps text-label-caps px-2.5 py-1 rounded-full">취소</span>
+</div>
+<div class="space-y-1">
+<p class="font-body-base text-body-base text-on-surface">합성 삼겹살 5kg 2박스</p>
+<p class="font-body-base text-body-base text-on-surface">합성 목살 5kg 1박스</p>
+<div class="flex items-center justify-between pt-1">
+<span class="font-body-base text-body-base text-on-surface-variant">외 2개</span>
+<span class="font-section-title text-section-title text-on-surface">54,200원</span>
+</div>
+</div>
+<button class="w-full h-11 border border-outline-variant rounded-xl font-button-label text-button-label text-on-surface-variant" type="button">
+          같은 주문 다시
+        </button>
+</article>
+</main>
+<!-- Scrim Backdrop for Bottom Sheet -->
+<div class="fixed inset-0 max-w-[390px] mx-auto bg-on-surface/30 z-30 pointer-events-none"></div>
+<!-- Bottom Sheet (65% height, positioned above BottomNavBar) -->
+<section class="fixed bottom-16 left-1/2 -translate-x-1/2 w-full max-w-[390px] h-[574px] bg-surface-container-lowest border-t border-outline-variant rounded-t-xl z-40 flex flex-col">
+<!-- Drag Handle -->
+<div class="flex justify-center pt-2.5 pb-1">
+<div class="w-10 h-1 bg-outline-variant rounded-full"></div>
+</div>
+<!-- Sheet Header -->
+<div class="px-4 py-2.5 flex items-center justify-between border-b border-outline-variant">
+<h2 class="font-headline-md text-headline-md text-on-surface">12/21(월) 주문 상세</h2>
+<span class="bg-primary-container text-on-primary-container font-label-caps text-label-caps px-2.5 py-1 rounded-full">배송 중</span>
+</div>
+<!-- Sheet Scrollable Body -->
+<div class="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+<!-- 4-Step Progress Bar -->
+<div class="bg-surface-container-low rounded-xl p-3">
+<div class="flex items-center justify-between">
+<!-- Step 1: 접수 -->
+<div class="flex flex-col items-center gap-1">
+<div class="w-2.5 h-2.5 rounded-full bg-primary-container"></div>
+<span class="font-label-caps text-label-caps text-on-surface-variant">접수</span>
+</div>
+<div class="flex-1 h-0.5 bg-primary-container mx-1 -mt-4"></div>
+<!-- Step 2: 준비 -->
+<div class="flex flex-col items-center gap-1">
+<div class="w-2.5 h-2.5 rounded-full bg-primary-container"></div>
+<span class="font-label-caps text-label-caps text-on-surface-variant">준비</span>
+</div>
+<div class="flex-1 h-0.5 bg-primary-container mx-1 -mt-4"></div>
+<!-- Step 3: 배송 중 (Active) -->
+<div class="flex flex-col items-center gap-1">
+<div class="w-3.5 h-3.5 rounded-full bg-primary-container ring-4 ring-primary-fixed"></div>
+<span class="font-label-caps text-label-caps text-primary">배송 중</span>
+</div>
+<div class="flex-1 h-0.5 bg-outline-variant mx-1 -mt-4"></div>
+<!-- Step 4: 완료 -->
+<div class="flex flex-col items-center gap-1">
+<div class="w-2.5 h-2.5 rounded-full bg-outline-variant"></div>
+<span class="font-label-caps text-label-caps text-on-surface-variant">완료</span>
+</div>
+</div>
+</div>
+<!-- 5 Item Rows -->
+<div class="divide-y divide-outline-variant border-t border-b border-outline-variant">
+<div class="py-2 flex items-center justify-between">
+<span class="font-body-base text-body-base text-on-surface">합성 양파 15kg · 2망</span>
+<span class="font-body-base text-body-base text-on-surface font-medium">36,000원</span>
+</div>
+<div class="py-2 flex items-center justify-between">
+<span class="font-body-base text-body-base text-on-surface">합성 대파 1단 · 5단</span>
+<span class="font-body-base text-body-base text-on-surface font-medium">12,500원</span>
+</div>
+<div class="py-2 flex items-center justify-between">
+<span class="font-body-base text-body-base text-on-surface">합성 감자 20kg · 1박스</span>
+<span class="font-body-base text-body-base text-on-surface font-medium">21,900원</span>
+</div>
+<div class="py-2 flex items-center justify-between">
+<span class="font-body-base text-body-base text-on-surface">합성 마늘 1kg · 2봉</span>
+<span class="font-body-base text-body-base text-on-surface font-medium">10,000원</span>
+</div>
+<div class="py-2 flex items-center justify-between">
+<span class="font-body-base text-body-base text-on-surface">합성 깻잎 100장 · 2속</span>
+<span class="font-body-base text-body-base text-on-surface font-medium">6,000원</span>
+</div>
+</div>
+<!-- Total -->
+<div class="flex items-center justify-between">
+<span class="font-section-title text-section-title text-on-surface">합계</span>
+<span class="font-headline-md text-headline-md text-primary">86,400원</span>
+</div>
+<!-- Delivery Info -->
+<div class="bg-surface-container-low rounded-xl p-3 space-y-1.5">
+<div class="flex items-start gap-2">
+<span class="font-label-caps text-label-caps text-on-surface-variant w-12 shrink-0 pt-0.5">배송지</span>
+<span class="font-body-base text-body-base text-on-surface">서울 합성구 합성로 12, 1층</span>
+</div>
+<div class="flex items-start gap-2">
+<span class="font-label-caps text-label-caps text-on-surface-variant w-12 shrink-0 pt-0.5">요청</span>
+<span class="font-body-base text-body-base text-on-surface">후문 하차</span>
+</div>
+</div>
+<!-- Photo Placeholder Box -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl h-24 flex items-center justify-center">
+<span class="font-body-base text-body-base text-on-surface-variant">배송 사진</span>
+</div>
+</div>
+<!-- Sheet Footer CTA -->
+<div class="p-4 pt-2 bg-surface-container-lowest border-t border-outline-variant">
+<button class="w-full h-12 bg-primary-container text-on-primary rounded-xl font-button-label text-button-label hover:bg-primary active:scale-95 transition-transform duration-150" type="button">
+          같은 주문 다시
+        </button>
+</div>
+</section>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 bg-surface-container-lowest flex justify-around items-center px-2 py-2">
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 hover:bg-surface-container-low rounded-xl active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span class="font-label-caps text-label-caps mt-0.5">홈</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 hover:bg-surface-container-low rounded-xl active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="shopping_cart">shopping_cart</span>
+<span class="font-label-caps text-label-caps mt-0.5">주문</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-xl px-3 py-1.5 active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="receipt_long" style="font-variation-settings: 'FILL' 1;">receipt_long</span>
+<span class="font-label-caps text-label-caps mt-0.5">주문 내역</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 hover:bg-surface-container-low rounded-xl active:scale-95 transition-transform duration-150" href="#data">
+<span class="material-symbols-outlined" data-icon="database">database</span>
+<span class="font-label-caps text-label-caps mt-0.5">데이터</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 hover:bg-surface-container-low rounded-xl active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="store">store</span>
+<span class="font-label-caps text-label-caps mt-0.5">매장 정보</span>
+</a>
+</nav>
+</div>
+</body></html>

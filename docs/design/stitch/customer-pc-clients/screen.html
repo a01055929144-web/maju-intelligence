@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>매출처 (고객사 PC) - /crm/timeline</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{sans:['Noto Sans KR','sans-serif']}}}}</script>
+<style>body{font-family:'Noto Sans KR',sans-serif}.ms{font-family:'Material Symbols Outlined';font-size:20px;line-height:1}</style>
+</head>
+<!-- 손으로 조립한 시안(Stitch 생성 시간 초과). 메뉴는 lib/customer-navigation.ts 순서 그대로, 표 줄 40px·글자 13px(CommonDataTable 규칙). 가짜 데이터·2026 날짜. -->
+<body class="bg-slate-50 text-slate-900 flex min-h-screen text-[13px]">
+<aside class="fixed inset-y-0 left-0 w-60 bg-[#111827] text-slate-300 flex flex-col overflow-y-auto">
+  <div class="h-14 flex items-center px-4 text-white text-[16px] font-black shrink-0">MAJU</div>
+  <nav class="px-2 pb-4 space-y-3 text-[13px]">
+    <a class="flex items-center h-9 px-3 rounded-md" href="#">홈</a>
+    <div><p class="px-3 text-[12px] text-slate-500 mb-1">영업</p><a class="flex h-9 items-center px-3 rounded-md" href="#">리드</a><a class="flex h-9 items-center px-3 rounded-md" href="#">영업 기록</a></div>
+    <div><p class="px-3 text-[12px] text-slate-500 mb-1">판매</p><a class="flex h-9 items-center px-3 rounded-md" href="#">매입가 업로드</a><a class="flex h-9 items-center px-3 rounded-md" href="#">가격 관리</a><a class="flex h-9 items-center px-3 rounded-md" href="#">인쇄 기본값</a></div>
+    <div><p class="px-3 text-[12px] text-slate-500 mb-1">주문</p><a class="flex h-9 items-center justify-between px-3 rounded-md" href="#">주문 관리<span class="bg-rose-600 text-white text-[12px] font-bold rounded-full px-1.5">3</span></a><a class="flex h-9 items-center px-3 rounded-md" href="#">링크 관리</a></div>
+    <div><p class="px-3 text-[12px] text-slate-500 mb-1">물류</p><a class="flex h-9 items-center px-3 rounded-md" href="#">지도</a><a class="flex h-9 items-center px-3 rounded-md" href="#">오늘 코스</a><a class="flex h-9 items-center px-3 rounded-md" href="#">배송 이력</a></div>
+    <div><p class="px-3 text-[12px] text-slate-500 mb-1">ERP</p><a class="flex h-9 items-center px-3 rounded-md" href="#">상품관리</a><a class="flex h-9 items-center px-3 rounded-md bg-teal-700 text-white font-bold" href="#">매출처</a><a class="flex h-9 items-center px-3 rounded-md" href="#">매입처</a></div>
+    <div><p class="px-3 text-[12px] text-slate-500 mb-1">설정</p><a class="flex h-9 items-center px-3 rounded-md" href="#">회사 정보</a><a class="flex h-9 items-center px-3 rounded-md" href="#">직원·권한</a><a class="flex h-9 items-center px-3 rounded-md" href="#">데이터 가져오기</a><a class="flex h-9 items-center px-3 rounded-md" href="#">구독·결제</a></div>
+  </nav>
+</aside>
+<div class="ml-60 flex-1 min-w-0">
+  <header class="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between">
+    <h1 class="text-[20px] font-black">매출처</h1>
+    <div class="flex items-center gap-2"><button class="h-10 px-4 rounded-md border border-slate-300 bg-white font-bold" type="button">엑셀로 가져오기</button><button class="h-10 px-4 rounded-md bg-teal-700 text-white font-bold" type="button">매출처 추가</button></div>
+  </header>
+  <main class="p-6 space-y-4">
+    <!-- 요약: 실제 값이 있는 4개만(미수금은 원장이 비어 제외) -->
+    <section class="grid grid-cols-4 gap-3">
+      <div class="bg-white border border-slate-200 rounded-lg p-4"><p class="text-[12px] text-slate-500">전체 거래처</p><p class="text-[20px] font-black mt-1">128곳</p></div>
+      <div class="bg-white border border-slate-200 rounded-lg p-4"><p class="text-[12px] text-slate-500">사업자 확인 필요</p><p class="text-[20px] font-black mt-1 text-amber-700">9곳</p></div>
+      <div class="bg-white border border-slate-200 rounded-lg p-4"><p class="text-[12px] text-slate-500">적재위치 미입력</p><p class="text-[20px] font-black mt-1 text-amber-700">14곳</p></div>
+      <div class="bg-white border border-slate-200 rounded-lg p-4"><p class="text-[12px] text-slate-500">담당자 미지정</p><p class="text-[20px] font-black mt-1 text-rose-700">6곳</p></div>
+    </section>
+    <div class="grid grid-cols-[1fr_340px] gap-4 items-start">
+      <section class="bg-white border border-slate-200 rounded-lg">
+        <div class="p-4 space-y-3 border-b border-slate-200">
+          <div class="flex items-center gap-2"><div class="relative flex-1"><span class="ms absolute left-3 top-2.5 text-slate-400">search</span><input class="w-full h-10 pl-10 pr-3 rounded-md border border-slate-300 text-[13px]" placeholder="상호명, 주소, 사업자번호, 담당자 검색" type="text"/></div></div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[12px] font-bold text-slate-500 mr-1">빠른 필터</span>
+            <button class="h-9 px-3 rounded-md bg-teal-700 text-white font-bold" type="button">전체 128</button>
+            <button class="h-9 px-3 rounded-md border border-slate-300 bg-white font-medium" type="button">사업자 확인 9</button>
+            <button class="h-9 px-3 rounded-md border border-slate-300 bg-white font-medium" type="button">적재위치 14</button>
+            <button class="h-9 px-3 rounded-md border border-slate-300 bg-white font-medium" type="button">담당자 6</button>
+            <span class="mx-2 h-5 w-px bg-slate-200"></span>
+            <span class="text-[12px] font-bold text-slate-500">매출 등급</span>
+            <button class="h-9 px-3 rounded-md bg-teal-700 text-white font-bold" type="button">전체</button>
+            <button class="h-9 px-3 rounded-md border border-slate-300 bg-white font-medium" type="button">A</button>
+            <button class="h-9 px-3 rounded-md border border-slate-300 bg-white font-medium" type="button">B</button>
+            <button class="h-9 px-3 rounded-md border border-slate-300 bg-white font-medium" type="button">C</button>
+            <label class="ml-auto flex items-center gap-2 text-[13px] font-medium"><input type="checkbox"/>거래 종료 거래처 보기</label>
+          </div>
+        </div>
+        <table class="w-full text-left">
+          <thead class="bg-slate-50 text-[12px] text-slate-500"><tr class="h-10"><th class="px-4 w-8"><input type="checkbox"/></th><th class="px-2 font-bold">상호명</th><th class="px-2 font-bold">담당자</th><th class="px-2 font-bold">배송 권역</th><th class="px-2 font-bold">최근 주문</th><th class="px-2 font-bold">등급</th><th class="px-2 font-bold">확인 사항</th></tr></thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr class="h-10 bg-teal-50"><td class="px-4"><input type="checkbox"/></td><td class="px-2 font-bold">합성 식당 1호점</td><td class="px-2">합성 담당 A</td><td class="px-2">합성 1권역</td><td class="px-2">2일 전</td><td class="px-2"><span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 ring-1 ring-teal-200 text-[12px] font-bold">A</span></td><td class="px-2 text-slate-400">-</td></tr>
+            <tr class="h-10"><td class="px-4"><input type="checkbox"/></td><td class="px-2 font-bold">합성 분식</td><td class="px-2">합성 담당 A</td><td class="px-2">합성 1권역</td><td class="px-2">5일 전</td><td class="px-2"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[12px] font-bold">B</span></td><td class="px-2"><span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 ring-1 ring-amber-200 text-[12px] font-bold">사업자 확인</span></td></tr>
+            <tr class="h-10"><td class="px-4"><input type="checkbox"/></td><td class="px-2 font-bold">합성 치킨</td><td class="px-2">합성 담당 B</td><td class="px-2">합성 2권역</td><td class="px-2">1일 전</td><td class="px-2"><span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 ring-1 ring-teal-200 text-[12px] font-bold">A</span></td><td class="px-2 text-slate-400">-</td></tr>
+            <tr class="h-10"><td class="px-4"><input type="checkbox"/></td><td class="px-2 font-bold">합성 카페</td><td class="px-2">합성 담당 B</td><td class="px-2">합성 2권역</td><td class="px-2">12일 전</td><td class="px-2"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[12px] font-bold">C</span></td><td class="px-2"><span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 ring-1 ring-amber-200 text-[12px] font-bold">적재위치</span></td></tr>
+            <tr class="h-10"><td class="px-4"><input type="checkbox"/></td><td class="px-2 font-bold">합성 한식당</td><td class="px-2 text-rose-700 font-bold">미지정</td><td class="px-2 text-slate-500">권역 미지정</td><td class="px-2">3일 전</td><td class="px-2"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[12px] font-bold">B</span></td><td class="px-2"><span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 ring-1 ring-rose-200 text-[12px] font-bold">담당자</span></td></tr>
+            <tr class="h-10"><td class="px-4"><input type="checkbox"/></td><td class="px-2 font-bold">합성 반찬가게</td><td class="px-2">합성 담당 A</td><td class="px-2">합성 1권역</td><td class="px-2">20일 전</td><td class="px-2"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[12px] font-bold">C</span></td><td class="px-2 text-slate-400">-</td></tr>
+            <tr class="h-10"><td class="px-4"><input type="checkbox"/></td><td class="px-2 font-bold">합성 베이커리</td><td class="px-2">합성 담당 B</td><td class="px-2">합성 3권역</td><td class="px-2">7일 전</td><td class="px-2"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[12px] font-bold">B</span></td><td class="px-2 text-slate-400">-</td></tr>
+          </tbody>
+        </table>
+        <div class="flex items-center justify-between px-4 h-12 border-t border-slate-200 text-slate-500"><span>1곳 선택</span><span>1–7 / 128</span></div>
+        <div class="flex items-center gap-2 px-4 pb-4"><input class="h-10 w-60 px-3 rounded-md border border-slate-300" placeholder="담당자 선택 또는 입력" type="text"/><button class="h-10 px-4 rounded-md border border-slate-300 bg-white font-bold" type="button">선택한 거래처 담당자 변경</button></div>
+      </section>
+      <aside class="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+        <div class="flex items-center justify-between"><h2 class="text-[14px] font-black">합성 식당 1호점</h2><button class="h-9 px-3 rounded-md border border-slate-300 bg-white font-bold" type="button">수정</button></div>
+        <dl class="divide-y divide-slate-100">
+          <div class="flex justify-between py-2"><dt class="text-slate-500">상호명</dt><dd class="font-bold">합성 식당 1호점</dd></div>
+          <div class="flex justify-between py-2"><dt class="text-slate-500">담당자</dt><dd class="font-bold">합성 담당 A</dd></div>
+          <div class="flex justify-between py-2"><dt class="text-slate-500">배송 권역</dt><dd class="font-bold">합성 1권역</dd></div>
+          <div class="flex justify-between py-2"><dt class="text-slate-500">최근 주문</dt><dd class="font-bold">2일 전</dd></div>
+        </dl>
+        <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 text-[12px] text-slate-600">계약 단가·기록 요약은 기존 상세 패널의 값을 그대로 쓴다(시안에서는 생략).</div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body></html>

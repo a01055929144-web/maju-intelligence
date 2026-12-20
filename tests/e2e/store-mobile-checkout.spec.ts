@@ -33,7 +33,8 @@ async function expectSupplierOrder(page: Page, store: { customerName: string; de
   await expect(entry).toHaveCount(1);
   await entry.click({ timeout: 10000 });
   const detail = page.getByRole("dialog", { name: `${store.customerName} 주문 상세`, exact: true });
-  await expect(detail.getByText(order.id, { exact: true })).toBeVisible();
+  await expect(detail).toBeVisible();
+  await expect(detail.getByText(order.id, { exact: true })).toHaveCount(0);
   await expect(detail).toContainText(order.deliveryDate);
   for (const line of order.lines) {
     const lineSurface = page.viewportSize()!.width === 390

@@ -32,6 +32,7 @@ import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { storeFixedOrderBoardEnabled } from "@/lib/store/07-store-fixed-board-feature";
 import { readStoreCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
 import { scheduleOrderPushAfterResponse } from "@/lib/order-push-cron";
+import { getStoreSettlementAccount } from "@/lib/store/07-store-settlement-account";
 
 export const dynamic = "force-dynamic";
 
@@ -136,6 +137,11 @@ export async function POST(request: NextRequest) {
       }
     }
     const catalogPriceVisible = await readStoreCatalogPriceVisible(store.companyId, store.customerId);
+    // 12/20 매장 홈 새 모양: 대표 회사만. 입금 계좌는 로그인한 구성원에게만(기존 계좌 공개 규칙 그대로).
+    const homeV2 = isFeatureEnabled("STORE_HOME_V2", store.companyId);
+    const settlementAccount = homeV2 && orderMember
+      ? await getStoreSettlementAccount({ companyId: orderMember.companyId, storeAccountId: orderMember.storeAccountId }, orderMember).catch(() => null)
+      : null;
     const detailEnabled = storeOrderDetailEnabled(store.companyId);
     if (body.orderDetailId !== undefined) {
       if (!detailEnabled || !store.priceAvailable) return unavailable();
@@ -274,6 +280,7 @@ export async function POST(request: NextRequest) {
         ...(mobileOrderPages ? { mobileOrderPages: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_SHARED_CART", store.companyId) ? { sharedCartEnabled: true } : {}),
         ...(orderMember && isFeatureEnabled("MOBILE_SHELL_V2", store.companyId) ? { mobileShellV2: true } : {}),
+        ...(homeV2 ? { homeV2: true, settlementAccount } : {}),
         ...(orderMember && isFeatureEnabled("STORE_LINE_REQUESTS", store.companyId) ? { lineRequestsEnabled: true } : {}),
         ...(orderQuantityStepperEnabled(store.companyId) ? { quantityStepperEnabled: true } : {}),
         ...(isFeatureEnabled("FIRST_ORDER_V2", store.companyId) ? { firstOrderV2Enabled: true } : {}),
@@ -351,11 +358,15 @@ export async function PATCH(request: NextRequest) {
         { status: 400 },
       );
     const store = await readStorefront(body.token);
-    if (
-      !store ||
-      !store.lines.some((line) => line.productId === body.productId)
-    )
-      return unavailable();
+    if (!store) return unavailable();
+    // 12/20 대표 화면: '전체 상품' 링크(문서 없음)는 store.lines가 비어 있어 ★·숨김이 항상
+    // "매장 링크를 사용할 수 없습니다"로 실패했다. 전체 상품 링크는 그 회사의 판매 중 상품이면 허용한다.
+    const productAllowed = store.lines.some((line) => line.productId === body.productId) ||
+      (store.source === "catalog" && (await supabaseRequest<Array<{ id: string }>>(
+        `product_catalog?select=id&company_id=eq.${encodeURIComponent(store.companyId)}&id=eq.${encodeURIComponent(body.productId as string)}&is_active=is.true&limit=1`,
+      )).length > 0);
+    if (!productAllowed)
+      return NextResponse.json({ message: "이 품목을 찾을 수 없습니다. 화면을 새로 고쳐 주세요." }, { status: 404, headers: { "Cache-Control": "no-store" } });
     await supabaseRequest(
       "store_product_preferences?on_conflict=company_id,customer_id,product_id",
       {

@@ -39,7 +39,7 @@ describe("store Kakao session route boundary", () => {
     expect(callback).toContain("resolveStoreAuthUserId(String(kakaoUser.id))");
     expect(callback).toContain("getStoreCostMemberAccess({ authUserId, companyId, storeAccountId })");
     expect(callback).toContain("setStoreSession(authUserId)");
-    expect(callback).toContain('storeFlow ? redirectStore(request.url, "kakao_callback_failed")');
+    expect(callback).toContain('storeFlow ? redirectStore(returnBase, "kakao_callback_failed")');
     expect(callback).not.toContain("createStore");
   });
 
@@ -64,7 +64,7 @@ describe("store Kakao session route boundary", () => {
     const callback = source("app/api/auth/kakao/callback/route.ts");
     expect(callback).toContain("setPublicStoreOwnerProfileProof");
     expect(callback).toContain("findSingleActiveStoreAccount(activation.companyId, authUserId)");
-    expect(callback).toContain('new URL("/store/activate?profile=1", request.url)');
+    expect(callback).toContain('new URL("/store/activate?profile=1", returnBase)');
     expect(activate).toContain('proof.stage !== "profile"');
     expect(activate).toContain("completePublicStoreOwnerProfile");
     expect(activate.indexOf("checkBusinessRegistrationStatusesWithHealth")).toBeLessThan(activate.indexOf("activateStoreOwner({"));
