@@ -259,10 +259,13 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole("table")).toContainText("16,000원");
     const historyDetail = page.getByLabel("주문 상세 50000000-0000-4000-8000-000000000001", { exact: true });
     await historyDetail.locator(":scope > summary").click();
-    await expect(historyDetail.getByRole("row").filter({ hasText: "합성 생선" })).toContainText("1개");
-    await expect(historyDetail.getByRole("row").filter({ hasText: "합성 생선" })).toContainText("12,000원");
-    await expect(historyDetail.getByRole("row").filter({ hasText: "합성 채소" })).toContainText("1개");
-    await expect(historyDetail.getByRole("row").filter({ hasText: "합성 채소" })).toContainText("4,000원");
+    const historyLine = (name: string) => historyDetail
+      .getByRole(width === 390 ? "listitem" : "row")
+      .filter({ hasText: name });
+    await expect(historyLine("합성 생선")).toContainText("1개");
+    await expect(historyLine("합성 생선")).toContainText("12,000원");
+    await expect(historyLine("합성 채소")).toContainText("1개");
+    await expect(historyLine("합성 채소")).toContainText("4,000원");
     await page.getByRole("button", { name: "다시 담기", exact: true }).click();
     await expect(rows).toHaveCount(4);
     await expect(categories.getByRole("button", { name: "전체", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -454,7 +457,7 @@ for (const width of [1440, 390]) test(`store order waits for delivery date price
   await submit.click();
   await expect(page.getByRole("status")).toContainText("합성 주문 응답 실패");
   await submit.click();
-  await expect(page.getByRole("heading", { name: "주문 내역", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "주문 내역", exact: true })).toBeVisible();
   expect(submissions).toHaveLength(2);
   expect(submissions[0]).toEqual(submissions[1]);
   expect(submissions[0]).toMatchObject({ token: "synthetic-order-link", deliveryDate: thirdDay, lines: [{ productId: "product", promotionId: null, quantity: 1 }] });
@@ -465,9 +468,12 @@ for (const width of [1440, 390]) test(`store order waits for delivery date price
   await page.screenshot({ path: info.outputPath(`store-first-order-${width}.png`), fullPage: true });
   const submittedDetail = page.getByLabel("주문 상세 order", { exact: true });
   await submittedDetail.locator(":scope > summary").click();
-  await expect(submittedDetail.getByRole("row").filter({ hasText: "주문 당시 품목" })).toContainText("주문 당시 규격 · 면세");
-  await expect(submittedDetail.getByRole("row").filter({ hasText: "주문 당시 품목" })).toContainText("1통");
-  await expect(submittedDetail.getByRole("row").filter({ hasText: "주문 당시 품목" })).toContainText("2,000원");
+  const submittedLine = submittedDetail
+    .getByRole(width === 390 ? "listitem" : "row")
+    .filter({ hasText: "주문 당시 품목" });
+  await expect(submittedLine).toContainText("주문 당시 규격 · 면세");
+  await expect(submittedLine).toContainText("1통");
+  await expect(submittedLine).toContainText("2,000원");
   await page.evaluate(() => { window.location.hash = "synthetic-second-store"; });
   await expect(page.getByText("다른 합성 유통 · 두 번째 매장", { exact: true })).toBeVisible();
   await storeTab(page, "데이터").click();
