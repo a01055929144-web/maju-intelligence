@@ -500,7 +500,7 @@ for (const width of [1440, 390]) test(`CX-101 shows the account only in signed-i
   await page.goto("/store?fixture=s1-single");
   await expect(page.getByRole("region", { name: "입금 계좌" })).toBeVisible();
   await expect(page.getByText("합성은행 · 123-456-7890 · 합성 유통")).toBeVisible();
-  await expect(page.getByRole("button", { name: "계좌 복사" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "계좌번호 복사" })).toBeVisible();
   await page.goto("/store?fixture=s6-history&view=history");
   await expect(page.getByRole("region", { name: "입금 계좌" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
