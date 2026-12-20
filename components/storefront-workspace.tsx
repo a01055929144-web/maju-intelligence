@@ -146,6 +146,8 @@ export function StorefrontWorkspace({ costAccess = null, storeLogin = null, port
 
 function StorefrontSession({ token, costAccess, storeLogin, portal, preview = false }: { token: string; costAccess: StoreCostAccess; storeLogin: StoreKakaoLogin | null; portal: ReactNode; preview?: boolean }) {
   const [data, setData] = useState<Response | null>(null);
+  // 12/20 스티치 시안(store-order): 새 매장 화면은 품목 카드(격자형)가 기본. 점주가 표형을 고르면 그대로 둔다.
+  const homeV2 = data?.homeV2 === true;
   const guidanceClock = useRef<{ serverNow: number; receivedAt: number } | null>(null);
   const [guidanceNow, setGuidanceNow] = useState<number | null>(null);
   useEffect(() => {
@@ -210,7 +212,10 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   categoryRef.current = category;
   // 12/15: 전체 상품(카탈로그)은 50개씩 불러오므로 분류 목록은 서버가 준 전체 분류 개수로 만든다.
   const [catalogCategories, setCatalogCategories] = useState<Array<[string, number]> | null>(null);
-  const [orderView, setOrderView] = useState<"grid" | "table">("table");
+  const [orderView, setOrderViewState] = useState<"grid" | "table">("table");
+  const orderViewChosen = useRef(false);
+  const setOrderView = (next: "grid" | "table") => { orderViewChosen.current = true; setOrderViewState(next); };
+  useEffect(() => { if (homeV2 && !orderViewChosen.current) setOrderViewState("grid"); }, [homeV2]);
   const [desktop, setDesktop] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 768px)");
@@ -916,7 +921,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {(mobileOrder || legacyMobileOrder) && <Button className="min-h-11 text-sm" size="inline" variant="link" type="button"
         onClick={() => legacyMobileOrder ? (setCartOpen(false), navigateTab("home")) : checkoutStep === "order" ? navigateTab("home") : setCheckoutStep(checkoutStep === "confirm" ? "cart" : "order")}>
         {legacyMobileOrder || checkoutStep === "order" ? "매장 홈으로" : "이전 단계"}</Button>}
-      {data?.homeV2 && tab === "home" ? <>
+      {data?.homeV2 && !(mobileOrder || legacyMobileOrder) ? <>
         {/* 12/20 스티치 시안: 머리 한 줄(매장명 + 어디서 주문하는지). '전체 상품' 같은 링크 이름은 보이지 않는다. */}
         <h1 className="text-lg font-semibold">{store.customerName}</h1>
         <p className="text-xs text-slate-600">{store.companyName}에서 주문</p>
@@ -1029,8 +1034,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {receivedEmpty && !catalogQuery ? <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="received-empty-notice" role="status">받은 단가표가 {deliveryDate ? monthDayLabel(deliveryDate) : "이 배송일"}에는 없습니다 — 전체 상품을 보여 드립니다. 받은 단가표 품목만 보려면 [받은 단가표]를 눌러 주세요.</p> : null}
       {catalogMode && receivedFetch && catalog && !catalog.lines.length && !catalogQuery ? <p className="rounded border p-3 text-sm" role="status">받은 단가표에 올라온 품목이 아직 없습니다. 위에서 [전체 상품]을 눌러 고르세요.</p> : null}
       {pricesVisible && visibleProducts.some(line => publicSalesPriceDirection(line.salesPriceDirection)) && <p className="text-xs text-slate-600">판매가 등락은 이전에 게시된 단가와 비교합니다.</p>}
-      <h2 className="font-semibold">{editing ? "주문 수정" : "주문하기"}</h2>
-      <p className="hidden text-sm text-slate-600 md:block">{store.title}</p>
+      {!data?.homeV2 || editing ? <><h2 className="font-semibold">{editing ? "주문 수정" : "주문하기"}</h2>
+      <p className="hidden text-sm text-slate-600 md:block">{store.title}</p></> : null}
       {openOrderNotice}
       {!mobileOrder && !(legacyMobileOrder && cartOpen) && cutoffNotice}
       {!mobileOrder && !deliveryReady && <section className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-sm" aria-label="배송 요일 설정 안내">
@@ -1095,8 +1100,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <Button className="shrink-0" disabled={busy || !pricesVisible} size="touch" variant="outline" onClick={() => setAscending((value) => !value)}
           aria-label={ascending ? "내림차순으로 변경" : "오름차순으로 변경"}>{ascending ? "오름차순 ↑" : "내림차순 ↓"}</Button>
         <div role="group" aria-label="품목 배열" className="ml-auto hidden overflow-hidden rounded-lg border md:flex">
-          <TabButton role="button" selected={orderView === "grid"} variant="segment" onClick={() => setOrderView("grid")}>격자형</TabButton>
-          <TabButton role="button" selected={orderView === "table"} variant="segment" onClick={() => setOrderView("table")}>표형</TabButton>
+          <TabButton className="whitespace-nowrap" role="button" selected={orderView === "grid"} variant="segment" onClick={() => setOrderView("grid")}>격자형</TabButton>
+          <TabButton className="whitespace-nowrap" role="button" selected={orderView === "table"} variant="segment" onClick={() => setOrderView("table")}>표형</TabButton>
         </div>
       </div>
       {visibleProducts.length === 0 && <EmptyState message={badgeFilter ? `받은 단가표에 ${badgeFilter} 품목이 없습니다.` : "해당 조건의 품목이 없습니다."} description={badgeFilter ? "유통사가 행사·임박 품목을 보내면 여기에 모입니다." : "분류나 필터를 바꿔 주세요."} action={<Button variant="outline" onClick={() => { setBadgeFilter(""); setCategory("전체"); setProductView("all"); setPriceChangesOnly(false); if (catalogMode) searchCatalog(""); else setDocumentQuery(""); }}>필터 초기화</Button>} />}
