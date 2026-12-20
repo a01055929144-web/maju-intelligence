@@ -401,12 +401,12 @@ for (const width of [1440, 390]) test(`주문서 인쇄: 주문당 1장·A4 세�
   await page.goto("/orders");
   await expect(page.getByText("합성 홍곱창 1호", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "주문서 인쇄", exact: true }).click();
-  await page.getByRole("dialog", { name: "인쇄 옵션", exact: true }).getByRole("button", { name: "인쇄", exact: true }).click();
   const html = (await page.locator('iframe[title="주문서 인쇄"]').getAttribute("srcdoc"))!;
   expect(html.match(/class="order"/g)).toHaveLength(2);   // 주문 2건 = 2장
   expect(html).toContain("size:A4 portrait");
-  for (const word of ["합성 홍곱창 1호", "뒷문 냉장고 옆", "대표번호", "02-123-4567", "합성 품목2", "공급가", "세액", "합계"]) expect(html).toContain(word);
+  for (const word of ["합성 홍곱창 1호", "뒷문 냉장고 옆", "합성 품목2", "공급가", "세액", "합계"]) expect(html).toContain(word);
   expect(html).toContain("상태 확인 &lt;부탁&gt;");   // HTML 이스케이프
+  expect(html).not.toContain("02-123-4567"); // 고객사 대표번호 기본값은 꺼짐
   expect(html).not.toMatch(/매입|원가/);
   expect(html).not.toContain("5678");   // 매장 번호는 인쇄하지 않는다
 });
@@ -646,7 +646,6 @@ for (const width of [1440, 390]) test(`CC29-08 selected print excludes the other
   await row.getByLabel("줄 선택", { exact: true }).check();
   await expect(page.getByRole("group", { name: "일괄 도구" })).toContainText("선택 1");
   await page.getByRole("button", { name: "선택 주문서 인쇄", exact: true }).click();
-  await page.getByRole("dialog", { name: "인쇄 옵션" }).getByRole("button", { name: "인쇄", exact: true }).click();
   const frame = page.locator('iframe[title="주문서 인쇄"]');
   await expect(frame).toHaveCount(1);
   await expect(page.frameLocator('iframe[title="주문서 인쇄"]').locator("html")).toHaveAttribute("data-ci-print-calls", "1");
@@ -708,6 +707,15 @@ for (const width of [1440, 390]) test(`CC29-08 detail prints only its order and 
       lines: row.lines.map(line => ({ ...line, unitPrice: undefined, supply: undefined, tax: undefined, total: undefined })) });
     return route.fulfill({ json: { items, statusCounts: { submitted: 2 }, hasMore: false } });
   });
+  await page.goto("/dashboard/settings/maju#order-print-defaults");
+  const printDefaults = page.locator("#order-print-defaults");
+  await expect(printDefaults.getByRole("heading", { name: "주문서 인쇄 항목", exact: true })).toBeVisible();
+  await printDefaults.getByRole("checkbox", { name: "배송지", exact: true }).uncheck();
+  await printDefaults.getByRole("checkbox", { name: "요청사항", exact: true }).uncheck();
+  await expect(printDefaults.getByRole("status")).toHaveText("주문서 인쇄 기본값을 저장했습니다.");
+  await page.reload();
+  await expect(page.locator("#order-print-defaults").getByRole("checkbox", { name: "배송지", exact: true })).not.toBeChecked();
+  await expect(page.locator("#order-print-defaults").getByRole("checkbox", { name: "요청사항", exact: true })).not.toBeChecked();
   await page.goto("/orders");
   await expect(page.locator('[data-order-audience="company"]')).toBeVisible();
   const otherRow = page.locator(width === 390 ? "li" : "tr").filter({ has: page.getByRole("button", { name: other.customerName, exact: true }) });
@@ -725,11 +733,7 @@ for (const width of [1440, 390]) test(`CC29-08 detail prints only its order and 
   await detail.getByText("내부 상세", { exact: true }).click();
   await expect(detail.getByRole("button", { name: "주문 번호 복사", exact: true })).toBeVisible();
   await detail.getByRole("button", { name: "이 주문서 인쇄", exact: true }).click();
-  const options = page.getByRole("dialog", { name: "인쇄 옵션" });
-  await options.getByRole("checkbox", { name: "배송지", exact: true }).uncheck();
-  await options.getByRole("checkbox", { name: "요청사항", exact: true }).uncheck();
-  await expect(options.getByText("점주 전화는 인쇄물에 포함하지 않습니다.", { exact: false })).toBeVisible();
-  await options.getByRole("button", { name: "인쇄", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "인쇄 옵션", exact: true })).toHaveCount(0);
   const frame = page.locator('iframe[title="주문서 인쇄"]');
   await expect(frame).toHaveCount(1);
   await expect(page.frameLocator('iframe[title="주문서 인쇄"]').locator("html")).toHaveAttribute("data-ci-print-calls", "1");

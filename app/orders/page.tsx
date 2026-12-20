@@ -40,7 +40,8 @@ export default async function OrdersPage({ searchParams }: {
       <OrderInboxWorkspace canConfirm={canConfirm} canManageSales={customer ? customerHasCapability(customer, "manage_sales") : Boolean(admin)} companyId={companyId}
         initialOrderId={Array.isArray(params?.orderId) ? "" : params?.orderId}
         deliveryPhotosEnabled={Boolean(customer && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", companyId))}
-        fulfillmentEnabled={orderFulfillmentEnabled(companyId)} listExportEnabled={orderListExportEnabled(companyId)} preview={preview} />
+        fulfillmentEnabled={orderFulfillmentEnabled(companyId)} listExportEnabled={orderListExportEnabled(companyId)} preview={preview}
+        printPreferenceAccountId={customer?.userId || customer?.email || ""} />
     </main>
   </CustomerAppShell>;
 }
