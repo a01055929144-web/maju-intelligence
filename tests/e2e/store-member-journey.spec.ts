@@ -197,12 +197,13 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   const history = page.locator("tr[data-store-order-id]").first();
   const historyDetail = page.getByLabel("주문 상세 synthetic-order", { exact: true });
   await expect(history.getByText("1개 품목", { exact: true })).toBeVisible();
-  await expect(historyDetail.getByText("합성 품목 1봉", { exact: true })).toBeHidden();
+  await expect(historyDetail.getByText("합성 품목", { exact: false })).toBeHidden();
   await historyDetail.locator(":scope > summary").click();
   const historyLine = historyDetail
     .getByRole(width === 390 ? "listitem" : "row")
-    .filter({ hasText: "합성 품목 1봉" });
+    .filter({ hasText: "합성 품목" });
   await expect(historyLine).toContainText("1kg");
+  await expect(historyLine).toContainText("1봉");
   await expect(historyLine).toContainText(taxType === "exempt" ? "면세" : "과세");
   await expect(historyLine).toContainText(`${unitPrice.toLocaleString("ko-KR")}원`);
   expect(document.lines[0].price).toBe(unitPrice);
