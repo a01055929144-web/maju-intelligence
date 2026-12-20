@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+
+<html lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>거래처 관리 - MAJU Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed": "#d5e3fc",
+            "primary-container": "#0f766e",
+            "surface": "#f8f9fb",
+            "tertiary-container": "#ac4d01",
+            "inverse-surface": "#2e3132",
+            "on-error": "#ffffff",
+            "surface-container-high": "#e7e8ea",
+            "surface-container-low": "#f2f4f6",
+            "on-background": "#191c1e",
+            "on-primary-fixed": "#00201d",
+            "inverse-primary": "#80d5cb",
+            "primary": "#005c55",
+            "secondary-container": "#d5e3fc",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-fixed": "#331200",
+            "on-tertiary-container": "#ffe4d7",
+            "surface-variant": "#e1e2e4",
+            "on-error-container": "#93000a",
+            "on-primary": "#ffffff",
+            "surface-container-highest": "#e1e2e4",
+            "tertiary-fixed": "#ffdbca",
+            "tertiary": "#863b00",
+            "error-container": "#ffdad6",
+            "surface-tint": "#006a63",
+            "outline": "#6e7977",
+            "background": "#f8f9fb",
+            "tertiary-fixed-dim": "#ffb68e",
+            "surface-container": "#edeef0",
+            "on-primary-container": "#a3faef",
+            "on-surface-variant": "#3e4947",
+            "on-tertiary-fixed-variant": "#763300",
+            "inverse-on-surface": "#f0f1f3",
+            "secondary-fixed-dim": "#b9c7df",
+            "surface-bright": "#f8f9fb",
+            "on-primary-fixed-variant": "#00504a",
+            "outline-variant": "#bdc9c6",
+            "on-secondary-fixed": "#0d1c2e",
+            "on-secondary": "#ffffff",
+            "primary-fixed-dim": "#80d5cb",
+            "on-surface": "#191c1e",
+            "surface-dim": "#d9dadc",
+            "secondary": "#515f74",
+            "error": "#ba1a1a",
+            "primary-fixed": "#9cf2e8",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-fixed-variant": "#3a485b",
+            "on-secondary-container": "#57657a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xs": "4px",
+            "space-sm": "8px",
+            "space-md": "12px",
+            "gutter": "1rem",
+            "space-lg": "16px",
+            "margin": "1.5rem",
+            "space-xl": "24px"
+          },
+          "fontFamily": {
+            "section-title": ["Inter"],
+            "label-caps": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-base": ["Inter"],
+            "button-label": ["Inter"]
+          },
+          "fontSize": {
+            "section-title": ["14px", { "lineHeight": "20px", "fontWeight": "900" }],
+            "label-caps": ["11px", { "lineHeight": "16px", "fontWeight": "900" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "900" }],
+            "body-base": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "button-label": ["12px", { "lineHeight": "16px", "fontWeight": "900" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased min-h-screen flex">
+<!-- Left Dark SideNavBar -->
+<aside class="fixed left-0 top-0 h-full w-64 bg-on-background text-on-primary flex flex-col justify-between px-space-md py-space-lg z-30">
+<div>
+<!-- Brand Logo -->
+<div class="flex items-center gap-space-md px-space-md pb-space-xl pt-space-xs">
+<div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary font-headline-md text-headline-md">
+          M
+        </div>
+<div class="flex flex-col">
+<span class="font-headline-md text-headline-md text-on-primary tracking-tight leading-none">MAJU</span>
+<span class="font-button-label text-button-label text-outline-variant mt-space-xs">Intelligence</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="주 메뉴" class="flex flex-col gap-space-xs mt-space-sm">
+<a class="flex items-center gap-space-md px-space-md py-space-md rounded-lg text-inverse-on-surface font-body-base text-body-base hover:bg-inverse-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span>대시보드</span>
+</a>
+<a aria-current="page" class="flex items-center gap-space-md px-space-md py-space-md rounded-lg bg-primary-container text-on-primary font-button-label text-button-label transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="storefront" style="font-variation-settings: 'FILL' 1;">storefront</span>
+<span>거래처</span>
+</a>
+<a class="flex items-center gap-space-md px-space-md py-space-md rounded-lg text-inverse-on-surface font-body-base text-body-base hover:bg-inverse-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="shopping_cart">shopping_cart</span>
+<span>주문</span>
+</a>
+<a class="flex items-center gap-space-md px-space-md py-space-md rounded-lg text-inverse-on-surface font-body-base text-body-base hover:bg-inverse-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="receipt_long">receipt_long</span>
+<span>거래명세</span>
+</a>
+<a class="flex items-center gap-space-md px-space-md py-space-md rounded-lg text-inverse-on-surface font-body-base text-body-base hover:bg-inverse-surface transition-all duration-150 active:scale-95" href="#">
+<span class="material-symbols-outlined" data-icon="payments">payments</span>
+<span>정산</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Operator Info -->
+<div class="px-space-md py-space-md rounded-lg bg-inverse-surface flex items-center gap-space-md">
+<div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-button-label text-button-label">
+        운영
+      </div>
+<div class="flex flex-col min-w-0">
+<span class="font-button-label text-button-label text-on-primary truncate">김민수 매니저</span>
+<span class="font-button-label text-button-label text-outline-variant truncate">본사 운영팀</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<div class="flex-1 ml-64 flex flex-col min-h-screen">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest w-full px-space-xl py-space-md flex justify-between items-center sticky top-0 z-20 border-b border-outline-variant/40">
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-tight">거래처 관리</h1>
+<div class="flex items-center gap-space-md">
+<!-- 40px Search Input -->
+<div class="relative w-72">
+<span class="material-symbols-outlined absolute left-space-md top-1/2 -translate-y-1/2 text-outline" data-icon="search">search</span>
+<input class="w-full h-10 pl-10 pr-space-md bg-surface border border-outline-variant rounded-xl font-body-base text-body-base text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-colors" id="searchInput" placeholder="거래처명, 사업자번호, 담당자 검색" type="text"/>
+</div>
+<!-- Single Primary Action Button -->
+<button class="h-10 px-space-lg bg-primary-container hover:bg-primary text-on-primary rounded-xl font-button-label text-button-label flex items-center gap-space-sm transition-all duration-150 active:scale-95 whitespace-nowrap" onclick="alert('신규 거래처 등록 모달이 열립니다.')" type="button">
+<span class="material-symbols-outlined" data-icon="add">add</span>
+<span>거래처 추가</span>
+</button>
+</div>
+</header>
+<!-- Dashboard Canvas -->
+<main class="flex-1 p-space-xl flex flex-col gap-space-xl max-w-full">
+<!-- 4 Summary Cards -->
+<section aria-label="거래처 요약 지표" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter">
+<!-- Card 1 -->
+<div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-space-lg flex flex-col justify-between gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-button-label text-button-label text-on-surface-variant">전체 거래처</span>
+<span class="material-symbols-outlined text-primary-container" data-icon="storefront">storefront</span>
+</div>
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-headline-md text-on-surface tabular-nums">128개소</span>
+<span class="font-button-label text-button-label text-primary-container">+4 신규</span>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-space-lg flex flex-col justify-between gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-button-label text-button-label text-on-surface-variant">이번 달 주문</span>
+<span class="material-symbols-outlined text-primary-container" data-icon="shopping_cart">shopping_cart</span>
+</div>
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-headline-md text-on-surface tabular-nums">1,420건</span>
+<span class="font-button-label text-button-label text-primary-container">+12.4%</span>
+</div>
+</div>
+<!-- Card 3 -->
+<div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-space-lg flex flex-col justify-between gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-button-label text-button-label text-on-surface-variant">미수금</span>
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="payments">payments</span>
+</div>
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-headline-md text-on-surface tabular-nums">48,250,000원</span>
+<span class="font-button-label text-button-label text-on-surface-variant">전월 대비 -3.1%</span>
+</div>
+</div>
+<!-- Card 4 -->
+<div class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-space-lg flex flex-col justify-between gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-button-label text-button-label text-on-surface-variant">확인 필요</span>
+<span class="material-symbols-outlined text-tertiary" data-icon="warning">warning</span>
+</div>
+<div class="flex items-baseline justify-between">
+<span class="font-headline-md text-headline-md text-tertiary tabular-nums">6개소</span>
+<span class="font-button-label text-button-label text-tertiary">정산/여신 확인</span>
+</div>
+</div>
+</section>
+<!-- Data Table Card -->
+<section aria-label="거래처 목록" class="bg-surface-container-lowest border border-outline-variant/60 rounded-xl overflow-hidden flex flex-col">
+<div class="overflow-x-auto">
+<table class="w-full border-collapse text-left">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant/60 h-10">
+<th class="w-12 px-space-lg text-center">
+<input aria-label="전체 선택" class="w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container cursor-pointer" id="selectAll" type="checkbox"/>
+</th>
+<th class="w-16 px-space-md font-button-label text-button-label text-on-surface-variant text-right">번호</th>
+<th class="px-space-md font-button-label text-button-label text-on-surface-variant">거래처명</th>
+<th class="px-space-md font-button-label text-button-label text-on-surface-variant">사업자번호</th>
+<th class="px-space-md font-button-label text-button-label text-on-surface-variant">담당자</th>
+<th class="px-space-md font-button-label text-button-label text-on-surface-variant">최근 주문일</th>
+<th class="px-space-md font-button-label text-button-label text-on-surface-variant text-right">미수금</th>
+<th class="px-space-lg font-button-label text-button-label text-on-surface-variant text-center">상태</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-low font-body-base text-body-base text-on-surface" id="clientTableBody">
+<tr class="h-10 hover:bg-surface-container-low/60 transition-colors">
+<td class="px-space-lg text-center">
+<input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container cursor-pointer" type="checkbox"/>
+</td>
+<td class="px-space-md text-right tabular-nums text-on-surface-variant">1</td>
+<td class="px-space-md font-button-label text-button-label text-on-surface">(주)한강식자재마트</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">110-81-45821</td>
+<td class="px-space-md text-on-surface">박서준</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">2025-02-24</td>
+<td class="px-space-md text-right tabular-nums font-button-label text-button-label text-on-surface">12,450,000</td>
+<td class="px-space-lg text-center">
+<span class="inline-flex items-center px-space-sm py-0.5 rounded-lg font-button-label text-button-label bg-primary-fixed text-on-primary-fixed-variant">정상</span>
+</td>
+</tr>
+<tr class="h-10 hover:bg-surface-container-low/60 transition-colors">
+<td class="px-space-lg text-center">
+<input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container cursor-pointer" type="checkbox"/>
+</td>
+<td class="px-space-md text-right tabular-nums text-on-surface-variant">2</td>
+<td class="px-space-md font-button-label text-button-label text-on-surface">서울푸드코트 강남점</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">211-86-90312</td>
+<td class="px-space-md text-on-surface">이지은</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">2025-02-23</td>
+<td class="px-space-md text-right tabular-nums font-button-label text-button-label text-on-surface">8,320,000</td>
+<td class="px-space-lg text-center">
+<span class="inline-flex items-center px-space-sm py-0.5 rounded-lg font-button-label text-button-label bg-tertiary-fixed text-on-tertiary-fixed-variant">확인 필요</span>
+</td>
+</tr>
+<tr class="h-10 hover:bg-surface-container-low/60 transition-colors">
+<td class="px-space-lg text-center">
+<input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container cursor-pointer" type="checkbox"/>
+</td>
+<td class="px-space-md text-right tabular-nums text-on-surface-variant">3</td>
+<td class="px-space-md font-button-label text-button-label text-on-surface">미소찬 반찬전문점</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">105-23-77419</td>
+<td class="px-space-md text-on-surface">김태리</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">2025-02-24</td>
+<td class="px-space-md text-right tabular-nums font-button-label text-button-label text-on-surface">1,850,000</td>
+<td class="px-space-lg text-center">
+<span class="inline-flex items-center px-space-sm py-0.5 rounded-lg font-button-label text-button-label bg-primary-fixed text-on-primary-fixed-variant">정상</span>
+</td>
+</tr>
+<tr class="h-10 hover:bg-surface-container-low/60 transition-colors">
+<td class="px-space-lg text-center">
+<input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container cursor-pointer" type="checkbox"/>
+</td>
+<td class="px-space-md text-right tabular-nums text-on-surface-variant">4</td>
+<td class="px-space-md font-button-label text-button-label text-on-surface">대박집 본점</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">214-19-33028</td>
+<td class="px-space-md text-on-surface">정우성</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">2025-02-21</td>
+<td class="px-space-md text-right tabular-nums font-button-label text-button-label text-on-surface">4,900,000</td>
+<td class="px-space-lg text-center">
+<span class="inline-flex items-center px-space-sm py-0.5 rounded-lg font-button-label text-button-label bg-primary-container text-on-primary">진행 중</span>
+</td>
+</tr>
+<tr class="h-10 hover:bg-surface-container-low/60 transition-colors">
+<td class="px-space-lg text-center">
+<input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container cursor-pointer" type="checkbox"/>
+</td>
+<td class="px-space-md text-right tabular-nums text-on-surface-variant">5</td>
+<td class="px-space-md font-button-label text-button-label text-on-surface">프레시마켓 서초점</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">120-87-61204</td>
+<td class="px-space-md text-on-surface">한지민</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">2025-02-24</td>
+<td class="px-space-md text-right tabular-nums font-button-label text-button-label text-on-surface">6,120,000</td>
+<td class="px-space-lg text-center">
+<span class="inline-flex items-center px-space-sm py-0.5 rounded-lg font-button-label text-button-label bg-primary-fixed text-on-primary-fixed-variant">정상</span>
+</td>
+</tr>
+<tr class="h-10 hover:bg-surface-container-low/60 transition-colors">
+<td class="px-space-lg text-center">
+<input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container cursor-pointer" type="checkbox"/>
+</td>
+<td class="px-space-md text-right tabular-nums text-on-surface-variant">6</td>
+<td class="px-space-md font-button-label text-button-label text-on-surface">맛있는밥상 역삼점</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">220-34-88510</td>
+<td class="px-space-md text-on-surface">최민식</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">2025-02-18</td>
+<td class="px-space-md text-right tabular-nums font-button-label text-button-label text-on-surface">9,750,000</td>
+<td class="px-space-lg text-center">
+<span class="inline-flex items-center px-space-sm py-0.5 rounded-lg font-button-label text-button-label bg-tertiary-fixed text-on-tertiary-fixed-variant">확인 필요</span>
+</td>
+</tr>
+<tr class="h-10 hover:bg-surface-container-low/60 transition-colors">
+<td class="px-space-lg text-center">
+<input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container cursor-pointer" type="checkbox"/>
+</td>
+<td class="px-space-md text-right tabular-nums text-on-surface-variant">7</td>
+<td class="px-space-md font-button-label text-button-label text-on-surface">청정유통 판교점</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">134-81-52940</td>
+<td class="px-space-md text-on-surface">송혜교</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">2025-02-22</td>
+<td class="px-space-md text-right tabular-nums font-button-label text-button-label text-on-surface">4,860,000</td>
+<td class="px-space-lg text-center">
+<span class="inline-flex items-center px-space-sm py-0.5 rounded-lg font-button-label text-button-label bg-primary-container text-on-primary">진행 중</span>
+</td>
+</tr>
+<tr class="h-10 hover:bg-surface-container-low/60 transition-colors">
+<td class="px-space-lg text-center">
+<input class="row-checkbox w-4 h-4 rounded border-outline-variant text-primary-container focus:ring-primary-container cursor-pointer" type="checkbox"/>
+</td>
+<td class="px-space-md text-right tabular-nums text-on-surface-variant">8</td>
+<td class="px-space-md font-button-label text-button-label text-on-surface">그린테이블 분당점</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">129-45-19037</td>
+<td class="px-space-md text-on-surface">공유</td>
+<td class="px-space-md tabular-nums text-on-surface-variant">2025-01-30</td>
+<td class="px-space-md text-right tabular-nums font-button-label text-button-label text-on-surface-variant">0</td>
+<td class="px-space-lg text-center">
+<span class="inline-flex items-center px-space-sm py-0.5 rounded-lg font-button-label text-button-label bg-surface-variant text-on-secondary-container">종료</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pagination Footer -->
+<div class="px-space-lg py-space-md border-t border-outline-variant/60 flex items-center justify-between bg-surface-container-lowest">
+<span class="font-button-label text-button-label text-on-surface-variant">
+            전체 128개 중 1–8 표시
+          </span>
+<nav aria-label="페이지네이션" class="flex items-center gap-space-xs">
+<button aria-label="이전 페이지" class="w-8 h-8 rounded-lg border border-outline-variant/60 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors" type="button">
+<span class="material-symbols-outlined" data-icon="chevron_left">chevron_left</span>
+</button>
+<button aria-current="page" class="w-8 h-8 rounded-lg bg-primary-container text-on-primary font-button-label text-button-label flex items-center justify-center" type="button">1</button>
+<button class="w-8 h-8 rounded-lg border border-outline-variant/60 text-on-surface-variant font-button-label text-button-label hover:bg-surface-container-low flex items-center justify-center transition-colors" type="button">2</button>
+<button class="w-8 h-8 rounded-lg border border-outline-variant/60 text-on-surface-variant font-button-label text-button-label hover:bg-surface-container-low flex items-center justify-center transition-colors" type="button">3</button>
+<button class="w-8 h-8 rounded-lg border border-outline-variant/60 text-on-surface-variant font-button-label text-button-label hover:bg-surface-container-low flex items-center justify-center transition-colors" type="button">4</button>
+<button class="w-8 h-8 rounded-lg border border-outline-variant/60 text-on-surface-variant font-button-label text-button-label hover:bg-surface-container-low flex items-center justify-center transition-colors" type="button">5</button>
+<button aria-label="다음 페이지" class="w-8 h-8 rounded-lg border border-outline-variant/60 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors" type="button">
+<span class="material-symbols-outlined" data-icon="chevron_right">chevron_right</span>
+</button>
+</nav>
+</div>
+</section>
+</main>
+</div>
+<script>
+    const selectAllCheckbox = document.getElementById('selectAll');
+    const rowCheckboxes = document.querySelectorAll('.row-checkbox');
+    const searchInput = document.getElementById('searchInput');
+    const tableRows = document.querySelectorAll('#clientTableBody tr');
+
+    selectAllCheckbox.addEventListener('change', (e) => {
+      rowCheckboxes.forEach((cb) => {
+        cb.checked = e.target.checked;
+      });
+    });
+
+    rowCheckboxes.forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const allChecked = Array.from(rowCheckboxes).every((item) => item.checked);
+        const someChecked = Array.from(rowCheckboxes).some((item) => item.checked);
+        selectAllCheckbox.checked = allChecked;
+        selectAllCheckbox.indeterminate = someChecked && !allChecked;
+      });
+    });
+
+    searchInput.addEventListener('input', (e) => {
+      const query = e.target.value.trim().toLowerCase();
+      tableRows.forEach((row) => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(query) ? '' : 'none';
+      });
+    });
+  </script>
+</body></html>
