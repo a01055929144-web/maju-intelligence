@@ -6,7 +6,7 @@ vi.mock("@/lib/auth", () => ({ getCustomerSession: m.session }));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: m.feature }));
 vi.mock("@/lib/store", () => ({ supabaseRequest: m.request }));
 vi.mock("@/lib/store/07-staff-access", () => ({ getStaffAccessState: m.access }));
-vi.mock("web-push", () => ({ default: { sendNotification: m.send } }));
+vi.mock("web-push", () => ({ sendNotification: m.send }));
 import { GET, POST, DELETE } from "../app/api/customer/order-push/route";
 import { orderPushEnabled, validPushEndpoint } from "../lib/order-push";
 import { dispatchOrderPush } from "../lib/order-push-sender";
@@ -22,6 +22,11 @@ beforeEach(() => {
   vi.stubEnv("ORDER_PUSH_VAPID_PUBLIC_KEY", "synthetic-public"); vi.stubEnv("ORDER_PUSH_VAPID_PRIVATE_KEY", "synthetic-private"); vi.stubEnv("ORDER_PUSH_VAPID_SUBJECT", "mailto:synthetic@example.test");
 });
 const req = (body: unknown, origin = "https://synthetic.test") => new NextRequest("https://synthetic.test/api/customer/order-push", { method: "POST", headers: { Origin: origin }, body: JSON.stringify(body) });
+
+it("uses the named send function exported by the installed web-push package", async () => {
+  const provider = await vi.importActual<typeof import("web-push")>("web-push");
+  expect(provider.sendNotification).toBeTypeOf("function");
+});
 
 it("defaults OFF, checks real employee role and origin, and rejects arbitrary outbound hosts", async () => {
   vi.stubEnv("FEATURE_ORDER_WEB_PUSH_COMPANY_IDS", ""); expect(orderPushEnabled(company)).toBe(false);
