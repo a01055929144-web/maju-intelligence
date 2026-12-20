@@ -27,7 +27,7 @@ import { BottomSheet } from "./ui/mobile/bottom-sheet";
 import { MobileListRow } from "./ui/mobile/mobile-list-row";
 import { MoneyText } from "./ui/mobile/money-text";
 import { Button } from "./ui/button";
-import { TabButton } from "./ui/tab-button";
+import { TabButton, tabSegmentGroupClass } from "./ui/tab-button";
 import { SearchInput } from "./ui/search-input";
 import { StoreButton, StoreChip } from "./ui/store/store-button";
 import { DropdownMenu } from "./ui/dropdown-menu";
@@ -45,6 +45,10 @@ import type { CatalogLine } from "@/domains/pricing/storefront-catalog";
 import { StoreOrderTable } from "./storefront/store-order-table";
 import { StoreOrderGridCard, StoreOrderQuantityInput } from "./storefront/store-order-grid-card";
 import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefront-cart-panel";
+import { StoreOrderBoard, StoreOrderPosTile } from "./storefront/store-order-pos-grid";
+import { buildRecentOrderIndex, recentOrderBadgeLabel, sortForOrderBoard } from "@/domains/order/store-recent-order";
+import { useConfirm } from "./ui/confirm-dialog";
+import { ClipboardList, LayoutGrid, Table2, Trash2 } from "lucide-react";
 import { StorefrontOrderHeader } from "./storefront/storefront-order-header";
 import { LineRequestField } from "./storefront/line-request-field";
 import { composeOrderMemo, recentDeliveryRequests, recentLineRequests, splitOrderMemo } from "../domains/order/line-request-presets";
@@ -212,9 +216,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   categoryRef.current = category;
   // 12/15: 전체 상품(카탈로그)은 50개씩 불러오므로 분류 목록은 서버가 준 전체 분류 개수로 만든다.
   const [catalogCategories, setCatalogCategories] = useState<Array<[string, number]> | null>(null);
-  const [orderView, setOrderViewState] = useState<"grid" | "table">("table");
+  const [orderView, setOrderViewState] = useState<"grid" | "table" | "board">("table");
   const orderViewChosen = useRef(false);
-  const setOrderView = (next: "grid" | "table") => { orderViewChosen.current = true; setOrderViewState(next); };
+  const setOrderView = (next: "grid" | "table" | "board") => { orderViewChosen.current = true; setOrderViewState(next); };
   useEffect(() => { if (homeV2 && !orderViewChosen.current) setOrderViewState("grid"); }, [homeV2]);
   const [desktop, setDesktop] = useState(false);
   useEffect(() => {
@@ -231,6 +235,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const [firstOrderSheet, setFirstOrderSheet] = useState(false);
   const [deliverySheet, setDeliverySheet] = useState(false);
   const tableView = desktop && orderView === "table";
+  // 12/21 대표: 주문판(숫자만 입력)은 새 매장 화면(STORE_HOME_V2)에서만.
+  const boardView = desktop && homeV2 && orderView === "board";
+  const { confirm, confirmDialog } = useConfirm();
   // CC-36a: "받은 단가표 | 전체 상품"(전체 상품이 열려 있는 매장만). 마지막에 쓴 쪽을 기억한다.
   const [catalog, setCatalog] = useState<CatalogPage | null>(null);
   // CC-36c-2b: 전체 상품 링크는 문서가 없어 품목을 /api/storefront/catalog 에서 받아 기존 주문 탭에 그대로 올린다.
@@ -525,6 +532,12 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     const submittedAt = recentOrderAt.get(line.productId);
     return submittedAt ? kstDay(submittedAt) : null;
   };
+  // 12/21 대표: "최근 12/18 · 3박스" — 언제 얼마나 주문했는지 품목마다 보인다(새 매장 화면).
+  const recentOrderMarks = buildRecentOrderIndex(data?.orders ?? []);
+  const recentOrderLabel = (line: Product) => {
+    const mark = homeV2 ? recentOrderMarks.get(line.productId) : undefined;
+    return mark ? recentOrderBadgeLabel(mark, line.unit) : null;
+  };
   const categoryPaths = catalogMode && catalogCategories
     ? catalogCategories.flatMap(([path, count]) => Array.from({ length: count }, () => path))
     : store?.lines.map((line) => line.category ?? "") ?? [];
@@ -617,6 +630,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     }
     retryKey.current = null;
     setCart(old => ({ ...old, [line.key]: Math.max(0, Math.min(maxQuantity(line), value ?? 0)) }));
+  }
+  // 12/21 대표: 장바구니 비우기. 이미 접수된 주문(같은 배송일 열린 주문)은 건드리지 않고 새로 담은 품목만 뺀다.
+  async function clearCart(count: number) {
+    if (busy || !count) return;
+    if (!(await confirm({ title: "장바구니 비우기", body: `담은 품목 ${count}개를 모두 뺍니다. 품목별 요청 메모도 함께 지워집니다.`, confirmLabel: "비우기" }))) return;
+    retryKey.current = null;
+    setCart({});
+    setLineMemos({});
   }
   function addFixedDefaults() {
     for (const item of fixedDefaults) setQuantity(item.line, item.defaultQuantity);
@@ -834,6 +855,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         extra={line => <>{line.endsOn && deliveryDate && line.endsOn < deliveryDate && <span className="block text-xs text-amber-800">행사는 {monthDayLabel(line.endsOn)}까지라 이 배송일에는 행사가가 적용되지 않을 수 있습니다.</span>}
           {line.productCutoff && <span className="block text-xs text-amber-800">{productCutoffLabel(line)}</span>}{promotionInfo(line)}
           {data?.lineRequestsEnabled && !editing ? <LineRequestField disabled={busy} name={line.name} onChange={(next) => setLineMemos((current) => ({ ...current, [line.key]: next }))} recent={recentLineFor(line.productId)} value={lineMemos[line.key] ?? ""} /> : null}</>} />
+      {homeV2 && !editing && selected.length > 0 && <Button className="min-h-11 w-full text-rose-700" disabled={busy} onClick={() => void clearCart(selected.length)} type="button" variant="outline">
+        <Trash2 aria-hidden="true" className="h-4 w-4" />장바구니 비우기</Button>}
       {recentDeliveryChips}
       <label className="block text-sm">배송 요청사항<textarea disabled={busy} className="mt-1 w-full rounded border p-2 text-base md:text-sm" maxLength={500}
         value={memo} onChange={(event) => { setMemo(event.target.value); retryKey.current = null; }} /></label>
@@ -897,6 +920,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <Button className="min-h-11 text-sm" size="inline" variant="link" onClick={() => setQuantity(line, 0)} type="button">삭제</Button></div>
       {data?.lineRequestsEnabled && !editing ? <LineRequestField disabled={busy} name={line.name} onChange={(next) => setLineMemos((current) => ({ ...current, [line.key]: next }))} recent={recentLineFor(line.productId)} value={lineMemos[line.key] ?? ""} /> : null}
     </li>)}</ul> : <EmptyState message="담은 품목이 없습니다." />}
+    {homeV2 && !editing && selected.length > 0 && <Button className="min-h-11 w-full text-rose-700" disabled={busy} onClick={() => void clearCart(selected.length)} type="button" variant="outline">
+      <Trash2 aria-hidden="true" className="h-4 w-4" />장바구니 비우기</Button>}
     {selected.length > 0 && <section aria-label="주문 요청" className="space-y-3 rounded border bg-white p-3">
       {recentDeliveryChips}
       <label className="block text-sm font-semibold">배송 요청사항
@@ -1099,10 +1124,15 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         </select></label>
         <Button className="shrink-0" disabled={busy || !pricesVisible} size="touch" variant="outline" onClick={() => setAscending((value) => !value)}
           aria-label={ascending ? "내림차순으로 변경" : "오름차순으로 변경"}>{ascending ? "오름차순 ↑" : "내림차순 ↓"}</Button>
-        <div role="group" aria-label="품목 배열" className="ml-auto hidden overflow-hidden rounded-lg border md:flex">
+        {homeV2 ? <div role="group" aria-label="품목 배열" className={`ml-auto hidden shrink-0 md:flex ${tabSegmentGroupClass}`}>
+          {/* 12/21 대표: 버튼 글자가 두 줄로 꺾이지 않게 아이콘 + 짧은 이름, 줄바꿈 금지. */}
+          {([["grid", "격자형", LayoutGrid], ["table", "표형", Table2], ["board", "주문판", ClipboardList]] as const).map(([view, label, Icon]) =>
+            <TabButton className="whitespace-nowrap" key={view} role="button" selected={orderView === view} variant="segment" onClick={() => setOrderView(view)}>
+              <Icon aria-hidden="true" className="h-4 w-4" />{label}</TabButton>)}
+        </div> : <div role="group" aria-label="품목 배열" className="ml-auto hidden overflow-hidden rounded-lg border md:flex">
           <TabButton className="whitespace-nowrap" role="button" selected={orderView === "grid"} variant="segment" onClick={() => setOrderView("grid")}>격자형</TabButton>
           <TabButton className="whitespace-nowrap" role="button" selected={orderView === "table"} variant="segment" onClick={() => setOrderView("table")}>표형</TabButton>
-        </div>
+        </div>}
       </div>
       {visibleProducts.length === 0 && <EmptyState message={badgeFilter ? `받은 단가표에 ${badgeFilter} 품목이 없습니다.` : "해당 조건의 품목이 없습니다."} description={badgeFilter ? "유통사가 행사·임박 품목을 보내면 여기에 모입니다." : "분류나 필터를 바꿔 주세요."} action={<Button variant="outline" onClick={() => { setBadgeFilter(""); setCategory("전체"); setProductView("all"); setPriceChangesOnly(false); if (catalogMode) searchCatalog(""); else setDocumentQuery(""); }}>필터 초기화</Button>} />}
       {data?.promotionAvailability && pricesVisible && !catalogMode && <section aria-label="행사 잔량 확인" className="space-y-2 text-sm">
@@ -1119,7 +1149,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           recentOrderDate={recentOrderDate}
           settingsKey={`store-order:${store.companyName}:${store.customerName}`} />
       </div>}
-      {!tableView && <ul aria-label="주문 품목" className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((line) => !mobileOrder ? <StoreOrderGridCard key={line.key}
+      {boardView && visibleProducts.length > 0 && <StoreOrderBoard busy={busy} isFavorite={line => preferences.get(line.productId)?.isFavorite === true}
+        lines={sortForOrderBoard(visibleProducts, id => preferences.get(id)?.isFavorite === true, id => orderFrequency.get(id) ?? 0)}
+        pricesVisible={pricesVisible} quantities={cart} recentLabel={recentOrderLabel}
+        onFavorite={line => void changePreference(line.productId, "isFavorite")} onQuantity={setQuantity} />}
+      {homeV2 && !tableView && !boardView && !mobileOrder && <ul aria-label="주문 품목" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">{visibleProducts.map(line =>
+        <StoreOrderPosTile busy={busy} favorite={preferences.get(line.productId)?.isFavorite === true} key={line.key} line={line}
+          note={line.productCutoff ? productCutoffLabel(line) : undefined} pricesVisible={pricesVisible} quantity={cart[line.key] ?? 0}
+          recentLabel={recentOrderLabel(line)} stepperEnabled={quantityStepperEnabled}
+          onAdd={item => changeQuantity(item, 1)} onFavorite={item => void changePreference(item.productId, "isFavorite")} onRemoveOne={item => changeQuantity(item, -1)} />)}</ul>}
+      {!tableView && !boardView && !(homeV2 && !mobileOrder) && <ul aria-label="주문 품목" className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((line) => !mobileOrder ? <StoreOrderGridCard key={line.key}
         line={line} quantity={cart[line.key] ?? 0} busy={busy} pricesVisible={pricesVisible} catalogMode={catalogMode}
         marketNotice={store.marketPriceNotice} preference={preferences.get(line.productId)} stepperEnabled={quantityStepperEnabled}
         cutoffPassed={productCutoffPassed(line)} promotionLimitReached={Boolean(promotionState(line) && (cart[line.key] ?? 0) >= maxQuantity(line))}
@@ -1127,7 +1166,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         onQuantity={setQuantity} onPreference={changePreference} /> : <li key={line.key} className={`rounded-lg border bg-white px-3 py-2.5 ${(cart[line.key] ?? 0) > 0 ? "border-teal-600 ring-1 ring-teal-600/20" : "border-slate-200"}`}>
         {/* 12/15 매장 휴대폰: 담은 품목은 청록 테두리, 분류(마지막 단계)를 앞에 붙여 어느 분류인지 바로 보이게. */}
         <MobileListRow title={line.name}
-          subtitle={[(splitCategory(line.category ?? "").at(-1) ?? "").replace(/^미분류$/, ""), line.brand, line.spec, line.unit, line.badge, productCutoffLabel(line)].filter(Boolean).join(" · ")}
+          subtitle={[(splitCategory(line.category ?? "").at(-1) ?? "").replace(/^미분류$/, ""), line.brand, line.spec, line.unit, line.badge, productCutoffLabel(line), recentOrderLabel(line)].filter(Boolean).join(" · ")}
           trailing={!pricesVisible ? "가격 확인 필요" : line.isMarketPrice ? "시가" :
             line.unitPrice === null ? "가격 문의" : <span><MoneyText value={storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive} />
               {line.priceEffectiveDate && <span className="block text-xs font-normal text-slate-500">적용일 {line.priceEffectiveDate.replaceAll("-", ".")}</span>}</span>} />
@@ -1323,5 +1362,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </div>}
       <p className="text-sm text-slate-600">배송지와 출입 정보 변경은 담당자에게 요청해 주세요.</p>
     </section>}
+    {confirmDialog}
   </main>;
 }
