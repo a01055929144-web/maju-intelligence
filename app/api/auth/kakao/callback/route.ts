@@ -17,6 +17,7 @@ import { activateStoreOwner, getPreparedStoreOwnerActivation, publicStoreOwnerOn
 import { acceptStoreMemberInvitation, getPreparedStoreMemberInvitation } from "@/lib/store/07-store-member-management";
 import { findSingleActiveStoreAccount } from "@/lib/store/07-store-member-context";
 import { normalizeWorkspaceRole } from "@/lib/workspace";
+import { isMajuStoreAppHost, kakaoRedirectUriForHost } from "@/lib/maju-store-app";
 
 export const dynamic = "force-dynamic";
 
@@ -72,14 +73,16 @@ export async function GET(request: NextRequest) {
   const storeMode = Boolean(storeMatch);
   const storePortalMode = stateOk && statePayload === "store-portal";
   const storeFlow = storeMode || storeOwnerMode || storeInviteMode || storePortalMode;
+  const storeAppHost = isMajuStoreAppHost(request.nextUrl.hostname);
   const storeCompanyId = storeOwnerMatch?.[1] || storeInviteMatch?.[1] || storeMatch?.[1] || "";
   const inviteCode = stateOk && statePayload !== "personal" && !linkMode && !storeFlow ? statePayload : "";
 
   if (!stateOk) {
     // 매장 로그인인데 확인 쿠키가 없거나 10분이 지난 경우(다른 앱·브라우저로 돌아옴 등): 직원 가입 화면이 아니라 매장 화면에서 다시 시도하게 한다.
-    if (/^store(-portal$|-owner:|-invite:|:)/.test(rawState.slice(rawState.indexOf(".") + 1))) return redirectStore(request.url, "store_login_expired");
+    if (storeAppHost || /^store(-portal$|-owner:|-invite:|:)/.test(rawState.slice(rawState.indexOf(".") + 1))) return redirectStore(request.url, "store_login_expired");
     return redirectJoin(request.url, "", "invalid_oauth_state");
   }
+  if (storeAppHost && !storeFlow) return redirectStore(request.url, "store_login_unavailable");
   if (storeFlow && !storeMemberSessionEnabled()) return redirectStore(request.url, "store_login_unavailable");
   if (storeFlow && !storePortalMode && !isStoreMemberCompanyAllowlisted(storeCompanyId)) return redirectStore(request.url, "store_login_unavailable");
   if (!code) {
@@ -87,7 +90,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const token = await exchangeKakaoCode(code);
+    const token = await exchangeKakaoCode(code, kakaoRedirectUriForHost(request.nextUrl.hostname, process.env.KAKAO_REDIRECT_URI));
     if (!token.access_token) {
       return storeFlow ? redirectStore(request.url, "kakao_token_failed") : redirectJoin(request.url, inviteCode, token.error || "kakao_token_failed");
     }
@@ -268,9 +271,8 @@ function redirectStoreScope(baseUrl: string, companyId: string, storeAccountId: 
   return NextResponse.redirect(url);
 }
 
-async function exchangeKakaoCode(code: string): Promise<KakaoTokenResponse> {
+async function exchangeKakaoCode(code: string, redirectUri?: string): Promise<KakaoTokenResponse> {
   const clientId = process.env.KAKAO_CLIENT_ID;
-  const redirectUri = process.env.KAKAO_REDIRECT_URI;
   if (!clientId || !redirectUri) return { error: "missing_kakao_env" };
 
   const params = new URLSearchParams({

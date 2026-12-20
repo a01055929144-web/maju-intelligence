@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createOAuthState, getCustomerSession, getStoreMemberInvitationProof, getStoreOwnerActivationProof, storeMemberSessionEnabled } from "@/lib/auth";
 import { isStoreMemberCompanyAllowlisted } from "@/lib/store/07-store-member-feature";
+import { isMajuStoreAppHost, kakaoRedirectUriForHost } from "@/lib/maju-store-app";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,8 @@ export async function GET(request: NextRequest) {
   const linkMode = request.nextUrl.searchParams.get("link") === "1";
   const storeMode = request.nextUrl.searchParams.get("store") === "1";
   const storePortalMode = request.nextUrl.searchParams.get("storePortal") === "1";
+  const storeAppHost = isMajuStoreAppHost(request.nextUrl.hostname);
+  if (storeAppHost && !storeMode && !storePortalMode) return NextResponse.redirect(new URL("/store", request.url));
   const storeOwnerMode = storeMode && request.nextUrl.searchParams.get("activation") === "1";
   const storeInviteMode = storeMode && request.nextUrl.searchParams.get("memberInvite") === "1";
   const companyId = request.nextUrl.searchParams.get("companyId") || "";
@@ -31,9 +34,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard/login", request.url));
   }
   const clientId = process.env.KAKAO_CLIENT_ID;
-  const redirectUri = process.env.KAKAO_REDIRECT_URI;
+  const redirectUri = kakaoRedirectUriForHost(request.nextUrl.hostname, process.env.KAKAO_REDIRECT_URI);
 
   if (!clientId || !redirectUri) {
+    if (storeAppHost) return NextResponse.redirect(new URL("/store?error=store_login_unavailable", request.url));
     const params = new URLSearchParams({ error: "missing_kakao_env" });
     if (inviteCode) params.set("invite", inviteCode);
     return NextResponse.redirect(new URL(`/mobile/join?${params.toString()}`, request.url));

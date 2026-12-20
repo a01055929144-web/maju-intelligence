@@ -4,10 +4,10 @@ import { NextRequest } from "next/server";
 vi.mock("server-only", () => ({}));
 const m = vi.hoisted(() => ({ state: vi.fn(), proof: vi.fn(), prepared: vi.fn(), session: vi.fn(), existing: vi.fn(), member: vi.fn(), createUser: vi.fn(), candidates: vi.fn(),
   phoneMatch: vi.fn(), phoneCompanies: vi.fn(), refresh: vi.fn(), activate: vi.fn(), business: vi.fn(),
-  memberProof: vi.fn(), memberPrepared: vi.fn(), memberAccept: vi.fn() }));
+  memberProof: vi.fn(), memberPrepared: vi.fn(), memberAccept: vi.fn(), createState: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ consumeOAuthState: m.state, getStoreOwnerActivationProof: m.proof, setStoreSession: m.session, storeMemberSessionEnabled: () => true,
   consumeInvitePhoneProof: vi.fn(), getCustomerSession: vi.fn(), getStoreMemberInvitationProof: m.memberProof, setPublicStoreOwnerKakaoProof: vi.fn(), setPublicStoreOwnerProfileProof: vi.fn(),
-  setStoreOwnerActivationProof: vi.fn(), setCustomerSession: vi.fn(), setAdminSession: vi.fn() }));
+  setStoreOwnerActivationProof: vi.fn(), setCustomerSession: vi.fn(), setAdminSession: vi.fn(), createOAuthState: m.createState }));
 vi.mock("@/lib/store/07-store-owner-provisioning", () => ({ getPreparedStoreOwnerActivation: m.prepared, resolveOrCreateStoreKakaoUser: m.createUser, activateStoreOwner: m.activate,
   publicStoreOwnerOnboardingEnabled: () => false, activatePreopeningStoreOwner: vi.fn(), completePublicStoreOwnerProfile: vi.fn(), publicPreopeningStoreEnabled: () => false,
   STORE_TERMS_VERSION: "x", verifyPublicStoreOwnerOnboardingIntent: vi.fn(), preparePublicStoreOwnerActivation: vi.fn() }));
@@ -22,10 +22,12 @@ vi.mock("@/lib/store/07-store-member-management", () => ({ acceptStoreMemberInvi
 vi.mock("@/lib/store/07-store-member-context", () => ({ findSingleActiveStoreAccount: vi.fn() }));
 vi.mock("@/lib/store", () => ({ acceptStaffKakaoInvitation: vi.fn(), createPersonalKakaoWorkspace: vi.fn(), linkKakaoToAppUser: vi.fn() }));
 import { GET } from "../app/api/auth/kakao/callback/route";
+import { GET as startKakaoLogin } from "../app/api/auth/kakao/start/route";
 
 const company = "00000000-0000-4000-8000-000000000001", storeAccount = "20000000-0000-4000-8000-000000000001", owner = "10000000-0000-4000-8000-000000000001";
 const call = () => GET(new NextRequest("https://store.example.test/api/auth/kakao/callback?code=c&state=s"));
 const location = (response: Response) => response.headers.get("location") ?? "";
+const storeAppOrigin = "https://maju-intelligence-store.vercel.app";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -37,6 +39,34 @@ beforeEach(() => {
   m.session.mockResolvedValue(true); m.member.mockResolvedValue(false); m.existing.mockResolvedValue(null); m.candidates.mockResolvedValue([]);
   m.phoneCompanies.mockReturnValue([]); m.phoneMatch.mockResolvedValue(false); m.proof.mockResolvedValue(null); m.prepared.mockResolvedValue(null);
   m.memberProof.mockResolvedValue(null); m.memberPrepared.mockResolvedValue(null);
+});
+
+it("uses the store host OAuth callback for both authorization and token exchange", async () => {
+  m.createState.mockResolvedValue("store-state");
+  const storeStart = await startKakaoLogin(new NextRequest(`${storeAppOrigin}/api/auth/kakao/start?storePortal=1`));
+  const legacyStart = await startKakaoLogin(new NextRequest("https://store.example.test/api/auth/kakao/start?storePortal=1"));
+  expect(new URL(location(storeStart)).searchParams.get("redirect_uri")).toBe(`${storeAppOrigin}/api/auth/kakao/callback`);
+  expect(new URL(location(legacyStart)).searchParams.get("redirect_uri")).toBe("https://store.example.test/api/auth/kakao/callback");
+
+  m.state.mockResolvedValue({ ok: true, payload: "store-portal" });
+  m.existing.mockResolvedValue(owner);
+  m.member.mockResolvedValue(true);
+  const response = await GET(new NextRequest(`${storeAppOrigin}/api/auth/kakao/callback?code=c&state=s`));
+  expect(location(response)).toBe(`${storeAppOrigin}/store`);
+  expect(m.session).toHaveBeenCalledWith(owner);
+  expect(fetch).toHaveBeenCalledWith("https://kauth.kakao.com/oauth/token", expect.objectContaining({
+    body: expect.stringContaining(encodeURIComponent(`${storeAppOrigin}/api/auth/kakao/callback`)),
+  }));
+});
+
+it("rejects employee OAuth on the store host before authorization or token exchange", async () => {
+  const start = await startKakaoLogin(new NextRequest(`${storeAppOrigin}/api/auth/kakao/start`));
+  expect(location(start)).toBe(`${storeAppOrigin}/store`);
+  expect(m.createState).not.toHaveBeenCalled();
+  m.state.mockResolvedValue({ ok: true, payload: "personal" });
+  const callback = await GET(new NextRequest(`${storeAppOrigin}/api/auth/kakao/callback?code=c&state=s`));
+  expect(location(callback)).toBe(`${storeAppOrigin}/store?error=store_login_unavailable`);
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 describe("customer preregistered store staff", () => {

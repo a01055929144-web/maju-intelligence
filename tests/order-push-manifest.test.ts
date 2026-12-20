@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { middleware } from "../middleware";
 
 it("preserves installed app identity and supplies real Android PNG install icons", () => {
   const value = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
@@ -13,4 +15,16 @@ it("preserves installed app identity and supplies real Android PNG install icons
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([size, size]);
   }
   expect(value.icons).toContainEqual({ src: "/order-push-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" });
+});
+
+it("serves the store install identity only on the dedicated host", () => {
+  const company = "https://maju-intelligence.vercel.app";
+  const store = "https://maju-intelligence-store.vercel.app";
+  const request = (url: string) => middleware(new NextRequest(url));
+  expect(request(store).headers.get("location")).toBe(`${store}/store`);
+  expect(request(`${store}/manifest.webmanifest`).headers.get("x-middleware-rewrite")).toBe(`${store}/store-app.webmanifest`);
+  expect(request(`${company}/manifest.webmanifest`).headers.get("x-middleware-rewrite")).toBeNull();
+  expect(JSON.parse(readFileSync("public/store-app.webmanifest", "utf8"))).toMatchObject({
+    name: "MAJU 매장 주문", short_name: "MAJU 매장", id: "/store", start_url: "/store", display: "standalone",
+  });
 });
