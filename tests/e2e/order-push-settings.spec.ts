@@ -4,22 +4,35 @@ for (const width of [1440, 390]) test(`R22-b push settings and real worker bound
   page.setDefaultTimeout(15_000);
   await page.setViewportSize({ width, height: 900 });
   await page.addInitScript(() => {
-    let subscribed = false;
     Object.defineProperty(Notification, "requestPermission", { value: async () => "granted" });
+    Object.defineProperty(Notification, "permission", { value: "granted" });
     const json = { endpoint: "https://fcm.googleapis.com/synthetic-device", keys: { p256dh: "synthetic", auth: "synthetic" } };
-    const subscription = { toJSON: () => json, unsubscribe: async () => { subscribed = false; return true; } };
-    const device = Object.assign(subscription, { endpoint: json.endpoint, expirationTime: null, options: { applicationServerKey: null, userVisibleOnly: true }, getKey: () => null });
-    PushManager.prototype.getSubscription = async () => subscribed ? device : null;
-    PushManager.prototype.subscribe = async () => { subscribed = true; return device; };
+    const device = (key: ArrayBuffer) => ({
+      endpoint: json.endpoint, toJSON: () => json, expirationTime: null, options: { applicationServerKey: key, userVisibleOnly: true }, getKey: () => null,
+      unsubscribe: async () => { sessionStorage.removeItem("synthetic-push-key"); return true; },
+    });
+    PushManager.prototype.getSubscription = async () => {
+      const stored = sessionStorage.getItem("synthetic-push-key");
+      return stored ? device(Uint8Array.from(atob(stored), byte => byte.charCodeAt(0)).buffer) : null;
+    };
+    PushManager.prototype.subscribe = async options => {
+      const key = options?.applicationServerKey;
+      if (!ArrayBuffer.isView(key)) throw new Error("Synthetic subscribe requires key bytes");
+      const bytes = new Uint8Array(key.buffer, key.byteOffset, key.byteLength);
+      sessionStorage.setItem("synthetic-push-key", btoa(String.fromCharCode(...bytes)));
+      return device(bytes.slice().buffer);
+    };
   });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   await page.route("**/api/customer/me", route => route.fulfill({ json: { features: { pricing: true, storeOrdering: true }, session: { companyId: "synthetic", userId: "synthetic", workspaceRole: "owner" } } }));
   await page.route("**/api/customer/order-notification-count", route => route.fulfill({ json: { count: 0 } }));
   let saved = 0, deleted = 0;
-  await page.route("**/api/customer/order-push", route => {
+  const publicKey = Buffer.alloc(65);
+  publicKey[0] = 4;
+  await page.route(/\/api\/customer\/order-push(?:\?|$)/, route => {
     if (route.request().method() === "POST") { saved++; return route.fulfill({ json: { enabled: true } }); }
     if (route.request().method() === "DELETE") { deleted++; return route.fulfill({ json: { enabled: false } }); }
-    return route.fulfill({ json: { publicKey: "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } });
+    return route.fulfill({ json: { publicKey: publicKey.toString("base64url"), enabled: saved > deleted } });
   });
   await page.goto("/orders/notifications");
   await expect(page.getByRole("button", { name: "주문 알림 켜기", exact: true })).toBeEnabled();
@@ -54,7 +67,14 @@ for (const width of [1440, 390]) test(`R22-b push settings and real worker bound
   await expect(page.getByRole("list", { name: "아이폰 홈 화면 추가 순서" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`r22b-push-settings-${width}.png`), fullPage: true });
+  if (width === 390) {
+    publicKey[64] = 1;
+    await page.reload();
+    await expect.poll(() => [saved, deleted]).toEqual([2, 1]);
+    await expect(page.getByRole("button", { name: "주문 알림 끄기", exact: true })).toBeEnabled();
+    expect(await page.evaluate(() => sessionStorage.getItem("synthetic-push-key"))).toBe(publicKey.toString("base64"));
+  }
   await page.getByRole("button", { name: "주문 알림 끄기", exact: true }).click();
   await expect(page.getByRole("button", { name: "주문 알림 켜기", exact: true })).toBeVisible();
-  expect(deleted).toBe(1);
+  expect(deleted).toBe(width === 390 ? 2 : 1);
 });
