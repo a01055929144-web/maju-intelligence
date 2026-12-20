@@ -680,7 +680,7 @@ for (const width of [1440, 390]) test(`CC29-08 detail prints only its order and 
   await page.route("**/api/customer/order-notification-count*", route => route.fulfill({ json: { count: 0, orders: [], liveUpdates: false, historyV2: true } }));
   await page.route("**/api/customer/store-notifications", route => route.fulfill({ json: { items: [] } }));
   let amounts = true;
-  const active = { ...order("detail-print-active", "합성 상세 인쇄 매장"), requestMemo: "상세 인쇄 요청" };
+  const active = { ...order("detail-print-active", "합성 상세 인쇄 매장"), requestMemo: "상세 인쇄 요청", recipientPhone: "010-0000-0000", orderDocument: { status: "confirmed", number: "SYN-1" } };
   const other = { ...order("detail-print-other", "합성 다른 선택 매장"), requestMemo: "제외 인쇄 요청" };
   await page.route("**/api/orders*", route => {
     expect(route.request().method()).toBe("GET");
@@ -698,6 +698,10 @@ for (const width of [1440, 390]) test(`CC29-08 detail prints only its order and 
   };
   let detail = await openDetail();
   await expect(detail.getByText(active.id, { exact: true })).toHaveCount(0);
+  const contact = detail.getByText(active.recipientPhone, { exact: true });
+  await expect(contact).toBeVisible();
+  await expect(contact.locator("..")).toHaveClass(/print:hidden/);
+  await expect(detail.getByRole("link", { name: "연결 매출전표 보기", exact: true })).toHaveAttribute("href", `/operations/documents?orderId=${active.id}`);
   await detail.getByText("내부 상세", { exact: true }).click();
   await expect(detail.getByRole("button", { name: "주문 번호 복사", exact: true })).toBeVisible();
   await detail.getByRole("button", { name: "이 주문서 인쇄", exact: true }).click();
@@ -712,7 +716,7 @@ for (const width of [1440, 390]) test(`CC29-08 detail prints only its order and 
   const html = (await frame.getAttribute("srcdoc"))!;
   expect(html.match(/class="order"/g)).toHaveLength(1);
   expect(html).toContain(active.customerName);
-  for (const text of [active.id, active.requestMemo, active.deliveryAddress]) expect(html).not.toContain(text);
+  for (const text of [active.id, active.requestMemo, active.deliveryAddress, active.recipientPhone]) expect(html).not.toContain(text);
   for (const text of [other.id, other.customerName, other.requestMemo]) expect(html).not.toContain(text);
   const sent = detail.getByRole("status").filter({ hasText: "주문서 1장(주문당 1장, A4 세로)을 인쇄 창으로 보냈습니다." });
   await expect(sent).toBeVisible();

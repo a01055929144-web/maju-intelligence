@@ -1,7 +1,7 @@
 "use client";
 
 import { formatWon } from "@/domains/shared/money";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { Button } from "./ui/button";
 import { useConfirm } from "./ui/confirm-dialog";
@@ -28,17 +28,17 @@ type Order = {
   id: string; storeAccountId: string | null; customerName: string; deliveryAddress: string | null; orderedBy: string;
   deliveryDate: string | null; status: string; knownTotal?: number; hasMarketPrice?: boolean;
   requestMemo: string; submittedAt: string; updatedAt: string; revision: number; lines: Line[];
-  loadingPosition: string | null; recipientPhoneLast4: string | null; deliveryPasswordSet: boolean;
+  loadingPosition: string | null; recipientPhone?: string | null; recipientPhoneLast4: string | null; deliveryPasswordSet: boolean;
   supplyAmount?: number; taxAmount?: number; justConfirmed?: boolean;
   draftReceipt?: boolean;
   orderDocument?: { status: "draft" | "confirmed"; number: string; receipt?: { status: "confirmed" | "disputed"; confirmedAt: string } } | { status: "unlinked" };
   /** CX-157: 열린 주문 한 줄 기능을 켠 회사만 내려온다. */
   needsReconfirm?: boolean;
   lineActivity?: Array<{ lineId?: string; name: string; addedBy: string; addedAt: string | null; updatedBy?: string; updatedAt?: string | null }>;
-  history?: Array<{ kind: "created" | "merged" | "edited" | "reopened" | "customer_added"; by: string; at: string; detail: { previousLineCount?: number; lineCount?: number; added?: number; changed?: number; removed?: number } }>;
+  history?: Array<{ kind: "created" | "merged" | "edited" | "reopened" | "customer_added" | "manual_delivery_completed"; by: string; at: string; detail: { previousLineCount?: number; lineCount?: number; added?: number; changed?: number; removed?: number } }>;
   deliveryStatus?: { attachmentCount: number; completedAt: string; confirmedVehicle?: string };
 };
-const HISTORY_LABEL = { created: "주문 작성", merged: "기존 주문에 추가", edited: "주문 수정", reopened: "확인 뒤 추가(재확인 요청)", customer_added: "유통사가 품목 추가" } as const;
+const HISTORY_LABEL = { created: "주문 작성", merged: "기존 주문에 추가", edited: "주문 수정", reopened: "확인 뒤 추가(재확인 요청)", customer_added: "유통사가 품목 추가", manual_delivery_completed: "고객사 수동 배송 완료" } as const;
 const PRINT_FIELDS: ReadonlyArray<[keyof OrderPrintOptions, string]> = [
   ["showDeliveryAddress", "배송지"], ["showLoadingPosition", "적재 위치"], ["showRequestMemo", "요청사항"], ["showOrderedBy", "주문자"], ["showCompanyPhone", "고객사 대표번호"],
 ];
@@ -80,14 +80,14 @@ export async function confirmExistingCustomerLink({
   return true;
 }
 
-type OrderInboxWorkspaceProps = { canConfirm: boolean; companyId: string; initialOrderId?: string; deliveryPhotosEnabled?: boolean; fulfillmentEnabled?: boolean; listExportEnabled?: boolean; preview?: boolean };
+type OrderInboxWorkspaceProps = { canConfirm: boolean; canManageSales?: boolean; companyId: string; initialOrderId?: string; deliveryPhotosEnabled?: boolean; fulfillmentEnabled?: boolean; listExportEnabled?: boolean; preview?: boolean };
 
 export function OrderInboxWorkspace(props: OrderInboxWorkspaceProps) {
   // Reset detail and pending requests before displaying a different company or linked order.
   return <OrderInboxContent key={JSON.stringify([props.companyId, props.initialOrderId])} {...props} />;
 }
 
-function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhotosEnabled = false, fulfillmentEnabled = false, listExportEnabled = false, preview = false }: OrderInboxWorkspaceProps) {
+function OrderInboxContent({ canConfirm, canManageSales = false, companyId, initialOrderId, deliveryPhotosEnabled = false, fulfillmentEnabled = false, listExportEnabled = false, preview = false }: OrderInboxWorkspaceProps) {
   const { confirm: confirmAction, confirmDialog } = useConfirm();
   const [status, setStatus] = useState("all");
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
@@ -115,6 +115,27 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
   const [exporting, setExporting] = useState(false);
   const [printRows, setPrintRows] = useState<Order[] | null>(null);
   const [printOptions, setPrintOptions] = useState<OrderPrintOptions>({});
+  const detailController = useRef<AbortController | null>(null);
+  const closeOrderDetail = () => { detailController.current?.abort(); setSelectedOrder(null); };
+  async function openOrderDetail(order: Order) {
+    detailController.current?.abort();
+    const controller = new AbortController();
+    detailController.current = controller;
+    setSelectedOrder(order); setDetailError(""); setDetailLoading(true);
+    try {
+      const params = new URLSearchParams({ companyId, orderId: order.id });
+      const response = await fetch(`/api/orders?${params}`, { cache: "no-store", signal: controller.signal });
+      const result = await response.json().catch(() => ({})) as { items?: Order[]; message?: string };
+      if (!response.ok) throw new Error(result.message || "주문 상세를 불러오지 못했습니다.");
+      const item = result.items?.find(candidate => candidate.id.toLowerCase() === order.id.toLowerCase());
+      if (!item) throw new Error("주문을 찾을 수 없습니다.");
+      if (!controller.signal.aborted) setSelectedOrder(item);
+    } catch (error) {
+      if (!controller.signal.aborted) setDetailError(error instanceof Error ? error.message : "주문 상세를 불러오지 못했습니다.");
+    } finally {
+      if (!controller.signal.aborted) setDetailLoading(false);
+    }
+  }
   useEffect(() => {
     if (initialOrderId === undefined) return;
     const controller = new AbortController();
@@ -332,7 +353,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
     ...(listExportEnabled ? [{ key: "id", label: "주문 ID", defaultHidden: true, value: (row: Order) => row.id }] : []),
     { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}><OrderStatusBadge status={row.status} />{row.needsReconfirm && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900" data-testid="reconfirm-badge">재확인 필요</span>}{row.deliveryStatus ? <span className="mt-1 block text-xs text-slate-600">{row.deliveryStatus.confirmedVehicle ? `${row.deliveryStatus.confirmedVehicle} · ` : ""}{kst(row.deliveryStatus.completedAt)} · 사진 있음</span> : null}</span> },
     { key: "deliveryDate", label: "배송일", sortable: true, value: (row) => row.deliveryDate ?? "", render: (row) => row.deliveryDate ?? "배송일 확인 대기" },
-    { key: "customer", label: "매장", mobileTitle: true, sortable: true, value: (row) => row.customerName, render: (row) => <button aria-label={row.customerName} className={`min-h-11 text-left font-semibold text-teal-800 underline-offset-2 hover:underline ${row.justConfirmed ? "opacity-60" : ""}`} onClick={() => setSelectedOrder(row)} type="button"><span>{row.customerName}</span><span aria-hidden="true" className="mt-0.5 block text-xs font-medium text-slate-600">상세 보기 · {row.lines.length}개 품목</span>{row.storeAccountId ? <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">거래처 확인 필요</span> : null}</button> },
+    { key: "customer", label: "매장", mobileTitle: true, sortable: true, value: (row) => row.customerName, render: (row) => <button aria-label={row.customerName} className={`min-h-11 text-left font-semibold text-teal-800 underline-offset-2 hover:underline ${row.justConfirmed ? "opacity-60" : ""}`} onClick={() => void openOrderDetail(row)} type="button"><span>{row.customerName}</span><span aria-hidden="true" className="mt-0.5 block text-xs font-medium text-slate-600">상세 보기 · {row.lines.length}개 품목</span>{row.storeAccountId ? <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">거래처 확인 필요</span> : null}</button> },
     { key: "total", label: "금액", align: "right", sortable: true, value: (row) => row.knownTotal ?? "",
       render: (row) => `${won(row.knownTotal)}${row.hasMarketPrice ? " + 시가" : ""}` },
     { key: "lines", label: "주문 내용", value: (row) => row.lines.length, render: (row) => <details>
@@ -409,7 +430,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
           <div><p className="text-xs font-semibold text-slate-600">상태</p><OrderStatusBadge status={selectedOrder.status} /></div>
           <div><p className="text-xs font-semibold text-slate-600">배송일</p><p className="font-semibold">{selectedOrder.deliveryDate || "확인 대기"}</p></div>
           <div><p className="text-xs font-semibold text-slate-600">합계</p><p className="font-semibold">{detailAmountsVisible ? `${won(selectedOrder.knownTotal)}${selectedOrder.hasMarketPrice ? " + 시가" : ""}` : "금액 보기 권한 필요"}</p></div>
-          <div><p className="text-xs font-semibold text-slate-600">전표 상태</p><p className="font-semibold">{detailDocumentStatus}</p></div>
+          <div><p className="text-xs font-semibold text-slate-600">전표 상태</p><p className="font-semibold">{detailDocumentStatus}</p>{canManageSales && selectedOrder.orderDocument && selectedOrder.orderDocument.status !== "unlinked" ? <a className="mt-1 inline-block font-semibold text-teal-700 underline" href={`/operations/documents?orderId=${encodeURIComponent(selectedOrder.id)}`}>연결 매출전표 보기</a> : null}</div>
         </section>
         <dl className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
           <div><dt className="font-semibold">접수 시각</dt><dd>{kst(selectedOrder.submittedAt)}</dd></div>
@@ -417,7 +438,7 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
           {selectedOrder.deliveryStatus ? <div data-testid="delivery-status-detail"><dt className="font-semibold">배송 상태</dt><dd>{selectedOrder.deliveryStatus.confirmedVehicle ? `확정 호차 ${selectedOrder.deliveryStatus.confirmedVehicle} · ` : ""}{kst(selectedOrder.deliveryStatus.completedAt)} · 사진 있음</dd></div> : null}
           <div className="sm:col-span-2"><dt className="font-semibold">배송지</dt><dd>{selectedOrder.deliveryAddress || "미등록"}</dd></div>
           <div><dt className="font-semibold">적재 위치</dt><dd>{selectedOrder.loadingPosition || "미등록"}</dd></div>
-          <div><dt className="font-semibold">연락처</dt><dd>{selectedOrder.recipientPhoneLast4 ? `끝 4자리 ${selectedOrder.recipientPhoneLast4}` : "미등록"}</dd></div>
+          <div className="print:hidden"><dt className="font-semibold">배송 연락처</dt><dd>{selectedOrder.recipientPhone || (selectedOrder.recipientPhoneLast4 ? `끝 4자리 ${selectedOrder.recipientPhoneLast4}` : "미등록")}</dd></div>
           <div><dt className="font-semibold">배송 비밀번호</dt><dd>{selectedOrder.deliveryPasswordSet ? "설정됨" : "미설정"}</dd></div>
           <div><dt className="font-semibold">주문자</dt><dd>{selectedOrder.orderedBy}</dd></div>
           <div className="sm:col-span-2"><dt className="font-semibold">요청사항</dt><dd className="whitespace-pre-wrap">{selectedOrder.requestMemo || "없음"}</dd></div>
@@ -511,9 +532,9 @@ function OrderInboxContent({ canConfirm, companyId, initialOrderId, deliveryPhot
     </div> : null}
     {detailLoading ? <LoadingState label="주문 상세를 불러오는 중입니다..." /> : null}
     {detailError ? <ErrorState message={detailError} description="주문 목록에서 다시 선택하거나 링크를 확인해 주세요." onRetry={() => setDetailAttempt(value => value + 1)} /> : null}
-    {historyV2 ? <div className="xl:[&>[data-order-audience=company]]:grid-cols-[minmax(0,1.5fr)_minmax(380px,0.75fr)]"><OrderListDetail audience="company" detail={orderDetail} list={orderList} onClose={() => setSelectedOrder(null)} title={selectedOrder ? `${selectedOrder.customerName} 주문 상세` : "주문 상세"} /></div> : <>
+    {historyV2 ? <div className="xl:[&>[data-order-audience=company]]:grid-cols-[minmax(0,1.5fr)_minmax(380px,0.75fr)]"><OrderListDetail audience="company" detail={orderDetail} list={orderList} onClose={closeOrderDetail} title={selectedOrder ? `${selectedOrder.customerName} 주문 상세` : "주문 상세"} /></div> : <>
       {orderList}
-      {selectedOrder ? <Dialog fullScreenOnMobile onClose={() => setSelectedOrder(null)} size="lg" title={`${selectedOrder.customerName} 주문 상세`}>{orderDetail}</Dialog> : null}
+      {selectedOrder ? <Dialog fullScreenOnMobile onClose={closeOrderDetail} size="lg" title={`${selectedOrder.customerName} 주문 상세`}>{orderDetail}</Dialog> : null}
     </>}
 
     {printRows ? <Dialog ariaLabel="인쇄 옵션" onClose={() => setPrintRows(null)} title="인쇄 옵션">
