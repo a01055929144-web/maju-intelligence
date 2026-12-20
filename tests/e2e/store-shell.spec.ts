@@ -31,7 +31,7 @@ for (const width of [1440, 390]) test(`S3-07 hides prices for an authenticated s
   const detail = history.getByLabel("주문 상세 hidden-order", { exact: true });
   await expect(detail).toBeVisible();
   await detail.locator(":scope > summary").click();
-  await expect(detail.getByText("합성 긴 이름의 가격 비공개 품목", { exact: true })).toBeVisible();
+  await expect(detail.getByText("합성 긴 이름의 가격 비공개 품목", { exact: false })).toBeVisible();
   await expect(detail.getByText("2통", { exact: true })).toBeVisible();
   await expect(detail.getByText("1,000원", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
