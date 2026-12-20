@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 const mocks = vi.hoisted(() => ({
   feature: vi.fn(() => true),
   settings: vi.fn(async () => ({ name: "최신 회사명" })),
