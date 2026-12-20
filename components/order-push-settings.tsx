@@ -56,7 +56,7 @@ export function OrderPushSettings() {
   }
   return <section className="maju-section-card space-y-4 p-4">
     <h2 className="maju-section-title">새 주문 알림</h2>
-    <p>현재 로그인한 회사·직원 계정으로 이 기기에서 알림을 받습니다. 잠금 화면에 매장명·배송일·품목 수·합계가 표시됩니다.</p>
+    <p>이 휴대폰에서 알림을 켜면 현재 회사의 새 주문을 받습니다. 주문 정보와 금액은 계정의 권한에 따라 표시됩니다.</p>
     <Button aria-pressed={enabled} disabled={busy || !supported} onClick={() => void toggle()}>{busy ? "저장 중..." : enabled ? "주문 알림 끄기" : "주문 알림 켜기"}</Button>
     {supported === false ? <p role="status">이 브라우저에서는 웹 푸시를 사용할 수 없습니다. 아이폰은 Safari에서 홈 화면에 추가한 뒤 열어 주세요.</p> : null}
     {message ? <p role="status">{message}</p> : null}
