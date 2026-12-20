@@ -299,8 +299,8 @@ test("order detail retries the selected order after a failed lookup", async ({ p
   await page.getByRole("button", { name: item.customerName, exact: true }).click();
   const error = page.getByRole("alert").filter({ hasText: "합성 상세 조회 실패" });
   await error.getByRole("button", { name: "다시 시도" }).click();
+  await expect.poll(() => attempts).toBe(2);
   await expect(error).toHaveCount(0);
-  expect(attempts).toBe(2);
 });
 
 test("CX-62 retries a failed receipt without treating an unlinked order as received", async ({ page }) => {
