@@ -412,7 +412,7 @@ for (const width of [1440, 390]) test(`X4·X5 오늘 할 일 요약·다음 할 
   await expect(todo).toContainText("확인 3");
   await expect(todo).toContainText("출고 2");
   await expect(todo).toContainText("배송 1");
-  const firstOrderRow = page.getByRole("row").filter({ has: page.getByRole("button", { name: "합성 새 주문 매장", exact: true }) });
+  const firstOrderRow = page.getByRole(width === 390 ? "listitem" : "row").filter({ has: page.getByRole("button", { name: "합성 새 주문 매장", exact: true }) });
   await expect(firstOrderRow).toContainText("상세 보기 · 2개 품목");
   await expect(firstOrderRow).toContainText("뒷문 냉장고 옆에 놓아 주세요. 오전 10시 전 도착 부탁드립니다.");
   // 상태 색: 같은 상태는 같은 색 클래스
