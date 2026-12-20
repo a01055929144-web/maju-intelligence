@@ -24,6 +24,24 @@ describe("주문서 인쇄 HTML", () => {
     expect(html).toContain("합계 6,600원");
     expect(html).not.toMatch(/매입|원가/);
   });
+
+  it("선택하지 않은 부가 정보는 빼고 기본 주문 정보와 합계는 유지한다", () => {
+    const item = order("00000000-0000-4000-8000-000000000001", "합성 1호");
+    const html = buildOrderPrintHtml([item], "02-123-4567", {
+      showDeliveryAddress: false,
+      showLoadingPosition: false,
+      showRequestMemo: false,
+      showOrderedBy: false,
+      showCompanyPhone: false,
+    });
+    expect(html).toContain("합성 1호");
+    expect(html).toContain("2026-12-01");
+    expect(html).toContain("접수");
+    expect(html).toContain("양파");
+    expect(html).toContain("합계 6,600원");
+    expect(html).not.toMatch(/배송지|적치 위치|요청사항|주문자|대표번호/);
+    expect(html).not.toContain(item.id);
+  });
 });
 
 describe("엑셀 열은 한 곳에서 정한다", () => {
