@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   admin: vi.fn(),
   customer: vi.fn(),
   manage: vi.fn(),
+  capability: vi.fn(),
   notFound: vi.fn(() => { throw new Error("not-found"); }),
 }));
 
@@ -12,6 +13,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("../lib/auth", () => ({
   getAdminSession: mocks.admin,
   getCustomerSession: mocks.customer,
+  customerHasCapability: mocks.capability,
   resolvePageCompanyId: () => "00000000-0000-4000-8000-000000000001",
 }));
 vi.mock("../domains/pricing/access", () => ({ canManagePriceSheets: mocks.manage }));
@@ -36,6 +38,7 @@ describe("orders page role permissions", () => {
     vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
     mocks.admin.mockResolvedValue(null);
     mocks.manage.mockReturnValue(false);
+    mocks.capability.mockReturnValue(false);
     mocks.notFound.mockClear();
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -45,6 +48,7 @@ describe("orders page role permissions", () => {
     const page = await OrdersPage({});
     const workspace = page.props.children.props.children;
     expect(workspace.props.canConfirm).toBe(false);
+    expect(workspace.props.canManageSales).toBe(false);
     expect(mocks.notFound).not.toHaveBeenCalled();
   });
 
@@ -76,8 +80,10 @@ describe("orders page role permissions", () => {
 
   it("lets an owner with order permission view and confirm", async () => {
     mocks.manage.mockReturnValue(true);
+    mocks.capability.mockImplementation((_session, capability) => capability === "manage_sales");
     mocks.customer.mockResolvedValue(session("owner", ["orders_fulfillment"]));
     const page = await OrdersPage({});
     expect(page.props.children.props.children.props.canConfirm).toBe(true);
+    expect(page.props.children.props.children.props.canManageSales).toBe(true);
   });
 });
