@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+
+<html lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MAJU 매장 - 주문 (PC)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-highest": "#e1e2e4",
+            "primary-fixed-dim": "#80d5cb",
+            "surface-dim": "#d9dadc",
+            "tertiary": "#863b00",
+            "surface-container-high": "#e7e8ea",
+            "background": "#f8f9fb",
+            "on-secondary-container": "#57657a",
+            "on-tertiary-container": "#ffe4d7",
+            "on-secondary-fixed-variant": "#3a485b",
+            "on-error-container": "#93000a",
+            "on-tertiary": "#ffffff",
+            "outline-variant": "#bdc9c6",
+            "tertiary-fixed": "#ffdbca",
+            "secondary": "#515f74",
+            "surface-variant": "#e1e2e4",
+            "primary-container": "#0f766e",
+            "surface-container": "#edeef0",
+            "on-secondary": "#ffffff",
+            "surface-bright": "#f8f9fb",
+            "on-primary-fixed-variant": "#00504a",
+            "tertiary-fixed-dim": "#ffb68e",
+            "on-tertiary-fixed": "#331200",
+            "primary-fixed": "#9cf2e8",
+            "inverse-surface": "#2e3132",
+            "error": "#ba1a1a",
+            "on-surface-variant": "#3e4947",
+            "secondary-container": "#d5e3fc",
+            "primary": "#005c55",
+            "surface-container-low": "#f2f4f6",
+            "error-container": "#ffdad6",
+            "on-background": "#191c1e",
+            "tertiary-container": "#ac4d01",
+            "on-secondary-fixed": "#0d1c2e",
+            "on-tertiary-fixed-variant": "#763300",
+            "on-primary-container": "#a3faef",
+            "secondary-fixed": "#d5e3fc",
+            "on-surface": "#191c1e",
+            "surface-tint": "#006a63",
+            "secondary-fixed-dim": "#b9c7df",
+            "inverse-on-surface": "#f0f1f3",
+            "outline": "#6e7977",
+            "on-error": "#ffffff",
+            "surface": "#f8f9fb",
+            "on-primary": "#ffffff",
+            "on-primary-fixed": "#00201d",
+            "inverse-primary": "#80d5cb",
+            "surface-container-lowest": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-md": "12px",
+            "gutter": "1rem",
+            "space-xl": "24px",
+            "space-lg": "16px",
+            "margin": "1.5rem",
+            "space-xs": "4px",
+            "space-sm": "8px"
+          },
+          "fontFamily": {
+            "section-title": ["Noto Sans KR", "Inter"],
+            "label-caps": ["Noto Sans KR", "Inter"],
+            "headline-md": ["Noto Sans KR", "Inter"],
+            "body-base": ["Noto Sans KR", "Inter"],
+            "button-label": ["Noto Sans KR", "Inter"]
+          },
+          "fontSize": {
+            "section-title": ["14px", { "lineHeight": "20px", "fontWeight": "900" }],
+            "label-caps": ["12px", { "lineHeight": "16px", "fontWeight": "900" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "900" }],
+            "body-base": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "button-label": ["12px", { "lineHeight": "16px", "fontWeight": "900" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex">
+<aside class="fixed left-0 top-0 z-30 bg-inverse-surface dark:bg-inverse-surface border-r border-outline-variant dark:border-outline flex flex-col justify-between h-screen w-64 px-space-md py-space-lg">
+<div class="space-y-space-xl">
+<!-- Brand Header -->
+<div class="flex items-center gap-space-md px-space-sm py-space-xs">
+<div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary text-section-title font-section-title shrink-0">
+          M
+        </div>
+<div class="flex flex-col">
+<span class="text-headline-md font-headline-md text-inverse-on-surface dark:text-inverse-on-surface tracking-tight">M MAJU 매장</span>
+<span class="text-button-label font-button-label text-surface-variant font-normal">점주 포털</span>
+</div>
+</div>
+<!-- Navigation Links (4 items) -->
+<nav aria-label="주 메뉴" class="space-y-space-xs">
+<a class="flex items-center gap-space-md px-space-md py-space-md rounded-xl text-surface-variant dark:text-surface-variant hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-all duration-200 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">home</span>
+<span class="text-body-base font-body-base font-bold">홈</span>
+</a>
+<a class="flex items-center gap-space-md px-space-md py-space-md rounded-xl text-inverse-on-surface dark:text-inverse-on-surface font-bold bg-primary-container dark:bg-primary-container transition-all duration-200 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">shopping_cart</span>
+<span class="text-body-base font-body-base">주문</span>
+</a>
+<a class="flex items-center gap-space-md px-space-md py-space-md rounded-xl text-surface-variant dark:text-surface-variant hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-all duration-200 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">receipt_long</span>
+<span class="text-body-base font-body-base">주문 내역</span>
+</a>
+<a class="flex items-center gap-space-md px-space-md py-space-md rounded-xl text-surface-variant dark:text-surface-variant hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-all duration-200 active:scale-[0.98]" href="#">
+<span class="material-symbols-outlined text-[20px]">storefront</span>
+<span class="text-body-base font-body-base">매장 정보</span>
+</a>
+<a class="flex items-center gap-space-md px-space-md py-space-md rounded-xl text-surface-variant hover:bg-surface-variant hover:text-on-surface transition-all duration-200" href="#ads"><span class="material-symbols-outlined text-[20px]">sell</span><span class="text-body-base font-body-base">제휴 혜택</span></a>
+</nav>
+</div>
+<!-- Footer Logout -->
+<div class="pt-space-md border-t border-outline/30">
+<button class="w-full flex items-center gap-space-md px-space-md py-space-md rounded-xl text-surface-variant dark:text-surface-variant hover:bg-surface-variant dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-all duration-200 active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[20px]">logout</span>
+<span class="text-body-base font-body-base">로그아웃</span>
+</button>
+</div>
+</aside>
+<div class="ml-64 flex-1 flex flex-col min-w-0 bg-background">
+<header class="bg-surface-container-lowest flex justify-between items-center w-full px-margin py-space-md"><div class="flex items-baseline gap-space-md"><h1 class="text-headline-md font-headline-md text-on-surface">합성 매장</h1><span class="text-body-base text-on-surface-variant">합성 유통에서 주문</span></div><button aria-label="알림" class="w-10 h-10 rounded-xl flex items-center justify-center text-on-surface-variant" type="button"><span class="material-symbols-outlined">notifications</span></button></header>
+<main class="w-full max-w-[1184px] mx-auto px-margin py-space-lg space-y-space-lg">
+<div class="w-full bg-amber-50 border border-amber-200 rounded-xl px-space-lg py-space-md flex items-center gap-space-sm text-amber-900"><span class="material-symbols-outlined text-[20px] text-amber-700">schedule</span><span class="text-body-base font-bold">배송 12/21(월) · 주문 마감까지 3시간 20분</span></div>
+<!-- 광고 띠(맨 위, 자동으로 넘어감). 누르면 제휴 혜택 모아보기 -->
+<a class="flex items-center gap-2 h-[48px] px-4 rounded-lg bg-slate-100 border border-slate-200 text-[13px] text-slate-600" href="#ads"><span class="px-1.5 py-0.5 rounded-md bg-slate-200 text-slate-700 text-[12px] font-bold">광고</span><span class="flex-1 truncate">제휴 광고 자리 · 자동으로 넘어가는 띠</span><span class="flex gap-1"><i class="w-1.5 h-1.5 rounded-full bg-slate-500"></i><i class="w-1.5 h-1.5 rounded-full bg-slate-300"></i><i class="w-1.5 h-1.5 rounded-full bg-slate-300"></i></span><span class="text-slate-500">›</span></a>
+<div class="flex gap-gutter items-start">
+<section class="flex-1 min-w-0 space-y-space-md">
+<nav class="flex border-b border-outline-variant"><button class="h-[40px] px-space-lg text-[14px] font-bold text-primary-container border-b-2 border-primary-container" type="button">전체 상품</button><button class="h-[40px] px-space-lg text-[14px] font-medium text-on-surface-variant" type="button">받은 단가표</button><button class="h-[40px] px-space-lg text-[14px] font-medium text-on-surface-variant" type="button">행사</button><button class="h-[40px] px-space-lg text-[14px] font-medium text-on-surface-variant" type="button">임박</button></nav>
+<div class="relative"><span class="material-symbols-outlined absolute left-3 top-2 text-on-surface-variant text-[20px]">search</span><input class="w-full h-[40px] pl-10 pr-3 bg-surface-container-lowest border border-outline-variant rounded-lg text-[14px]" placeholder="상품 이름·규격 검색" type="text"/></div>
+<div class="flex items-center justify-between gap-space-sm"><div class="flex gap-1.5 overflow-x-auto"><button class="shrink-0 h-[32px] px-3 rounded-full bg-primary-container text-on-primary font-bold text-[12px]" type="button">전체 8</button><button class="shrink-0 h-[32px] px-3 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-medium text-[12px]" type="button">농산 2</button><button class="shrink-0 h-[32px] px-3 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-medium text-[12px]" type="button">육류 2</button><button class="shrink-0 h-[32px] px-3 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-medium text-[12px]" type="button">가공 2</button><button class="shrink-0 h-[32px] px-3 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-medium text-[12px]" type="button">계란 1</button><button class="shrink-0 h-[32px] px-3 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-medium text-[12px]" type="button">곡물 1</button></div><button class="shrink-0 h-[32px] px-2 flex items-center text-[12px] font-bold text-on-surface-variant" type="button">세부 분류<span class="material-symbols-outlined text-[16px]">keyboard_arrow_down</span></button></div>
+<div class="space-y-space-sm"><div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-space-lg py-space-md flex items-center gap-space-md">
+<button class="w-10 h-10 flex items-center justify-center text-amber-500 rounded-lg" type="button"><span class="material-symbols-outlined text-[22px]" style="font-variation-settings:'FILL' 1;">star</span></button>
+<div class="flex-1 min-w-0"><div class="flex items-center gap-space-sm"><span class="text-[15px] font-bold text-on-surface">합성 양파</span></div><p class="text-[12px] text-on-surface-variant">농산 · 15kg · 망</p></div>
+<span class="text-[15px] font-bold text-on-surface">18,000원</span>
+<div class="flex items-center border border-outline-variant rounded-lg overflow-hidden h-[36px]"><button class="w-9 h-full bg-surface-container-low font-bold" type="button">−</button><span class="w-10 text-center text-[13px] font-bold leading-[36px]">2</span><button class="w-9 h-full bg-surface-container-low font-bold" type="button">+</button></div></div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-space-lg py-space-md flex items-center gap-space-md">
+<button class="w-10 h-10 flex items-center justify-center text-outline-variant rounded-lg" type="button"><span class="material-symbols-outlined text-[22px]">star</span></button>
+<div class="flex-1 min-w-0"><div class="flex items-center gap-space-sm"><span class="text-[15px] font-bold text-on-surface">합성 대파</span></div><p class="text-[12px] text-on-surface-variant">농산 · 1단 · 단</p></div>
+<span class="text-[15px] font-bold text-on-surface">2,800원</span>
+<div class="flex items-center border border-outline-variant rounded-lg overflow-hidden h-[36px]"><button class="w-9 h-full bg-surface-container-low font-bold" type="button">−</button><span class="w-10 text-center text-[13px] font-bold leading-[36px]">5</span><button class="w-9 h-full bg-surface-container-low font-bold" type="button">+</button></div></div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-space-lg py-space-md flex items-center gap-space-md opacity-60">
+<button class="w-10 h-10 flex items-center justify-center text-outline-variant rounded-lg" type="button"><span class="material-symbols-outlined text-[22px]">star</span></button>
+<div class="flex-1 min-w-0"><div class="flex items-center gap-space-sm"><span class="text-[15px] font-bold text-on-surface">합성 계란 특란</span><span class="px-2 py-0.5 rounded-lg bg-slate-200 text-slate-700 text-[12px] font-bold">품절</span></div><p class="text-[12px] text-on-surface-variant">계란 · 30구 · 판</p></div>
+<span class="text-[15px] font-bold text-on-surface">7,600원</span>
+<div class="flex items-center border border-outline-variant rounded-lg overflow-hidden h-[36px]"><button class="w-9 h-full bg-surface-container-low font-bold" disabled type="button">−</button><span class="w-10 text-center text-[13px] font-bold leading-[36px]">0</span><button class="w-9 h-full bg-surface-container-low font-bold" disabled type="button">+</button></div></div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-space-lg py-space-md flex items-center gap-space-md">
+<button class="w-10 h-10 flex items-center justify-center text-outline-variant rounded-lg" type="button"><span class="material-symbols-outlined text-[22px]">star</span></button>
+<div class="flex-1 min-w-0"><div class="flex items-center gap-space-sm"><span class="text-[15px] font-bold text-on-surface">합성 소고기 불고기용</span><span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 text-[12px] font-bold">선주문 · 전날 14:00 마감</span></div><p class="text-[12px] text-on-surface-variant">육류 · 2kg · 팩</p></div>
+<span class="text-[15px] font-bold text-on-surface">36,400원</span>
+<div class="flex items-center border border-outline-variant rounded-lg overflow-hidden h-[36px]"><button class="w-9 h-full bg-surface-container-low font-bold" type="button">−</button><span class="w-10 text-center text-[13px] font-bold leading-[36px]">1</span><button class="w-9 h-full bg-surface-container-low font-bold" type="button">+</button></div></div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-space-lg py-space-md flex items-center gap-space-md">
+<button class="w-10 h-10 flex items-center justify-center text-outline-variant rounded-lg" type="button"><span class="material-symbols-outlined text-[22px]">star</span></button>
+<div class="flex-1 min-w-0"><div class="flex items-center gap-space-sm"><span class="text-[15px] font-bold text-on-surface">합성 삼겹살</span></div><p class="text-[12px] text-on-surface-variant">육류 · 1kg · 팩</p></div>
+<span class="text-[15px] font-bold text-primary-container">시가</span>
+<div class="flex items-center border border-outline-variant rounded-lg overflow-hidden h-[36px]"><button class="w-9 h-full bg-surface-container-low font-bold" type="button">−</button><span class="w-10 text-center text-[13px] font-bold leading-[36px]">0</span><button class="w-9 h-full bg-surface-container-low font-bold" type="button">+</button></div></div></div>
+</section>
+<aside class="w-[360px] shrink-0 sticky top-space-lg bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-lg">
+<h2 class="text-section-title font-section-title">장바구니 3품목</h2>
+<div class="space-y-space-md"><div class="flex items-center justify-between gap-2"><div class="min-w-0 flex-1"><p class="text-[14px] font-bold truncate">합성 양파</p><p class="text-[12px] text-on-surface-variant">15kg · 망 · 수량 2</p></div><span class="text-[14px] font-bold">36,000원</span></div><div class="flex items-center justify-between gap-2"><div class="min-w-0 flex-1"><p class="text-[14px] font-bold truncate">합성 대파</p><p class="text-[12px] text-on-surface-variant">1단 · 단 · 수량 5</p></div><span class="text-[14px] font-bold">14,000원</span></div><div class="flex items-center justify-between gap-2"><div class="min-w-0 flex-1"><p class="text-[14px] font-bold truncate">합성 소고기 불고기용</p><p class="text-[12px] text-on-surface-variant">2kg · 팩 · 수량 1</p></div><span class="text-[14px] font-bold">36,400원</span></div></div>
+<div class="pt-space-md border-t border-outline-variant/60 flex items-baseline justify-between"><div><span class="text-[14px] font-bold">합계</span><p class="text-[12px] text-on-surface-variant">시가 품목은 합계 제외</p></div><span class="text-[20px] font-black text-primary-container">86,400원</span></div>
+<div class="space-y-space-sm"><label class="text-[13px] font-bold">품목 요청</label><div class="flex flex-wrap gap-2"><button class="h-[32px] px-3 rounded-full border border-outline-variant text-on-surface-variant font-medium text-[12px]" type="button">소분</button><button class="h-[32px] px-3 rounded-full border border-outline-variant text-on-surface-variant font-medium text-[12px]" type="button">세척</button><button class="h-[32px] px-3 rounded-full border border-outline-variant text-on-surface-variant font-medium text-[12px]" type="button">신선도 우선</button><button class="h-[32px] px-3 rounded-full bg-primary-container text-on-primary font-bold text-[12px]" type="button">기타</button></div><input class="w-full h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-[13px] placeholder:text-on-surface-variant" placeholder="품목 요청 상세 입력" type="text"/></div>
+<div class="space-y-space-sm"><label class="text-[13px] font-bold">배송 요청</label><input class="w-full h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-[13px] placeholder:text-on-surface-variant" placeholder="배송 기사에게 전할 말" type="text"/><span class="block text-[12px] font-bold text-on-surface-variant">최근 요청 다시 고르기</span><div class="flex gap-2"><button class="h-[32px] px-3 rounded-full bg-surface-container-low border border-outline-variant text-[12px] font-medium" type="button">오전 7시 전 도착</button><button class="h-[32px] px-3 rounded-full bg-surface-container-low border border-outline-variant text-[12px] font-medium" type="button">후문 하차</button></div></div>
+<button class="h-[36px] w-full text-[13px] font-bold text-primary-container underline underline-offset-4" type="button">찾는 상품이 없나요? 문의하기</button>
+<button class="w-full h-[40px] rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-bold" type="button">주문 접수</button>
+</aside></div></main></div></body></html>
