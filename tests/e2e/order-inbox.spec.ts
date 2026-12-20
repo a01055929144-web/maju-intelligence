@@ -284,6 +284,25 @@ test("order inbox shows a retry action when loading fails", async ({ page }) => 
   ).toBeVisible();
 });
 
+test("order detail retries the selected order after a failed lookup", async ({ page }) => {
+  await login(page);
+  const item = order("o1", "합성 재조회 매장");
+  let attempts = 0;
+  await page.route("**/api/orders*", (route) => {
+    const orderId = new URL(route.request().url()).searchParams.get("orderId");
+    if (orderId === item.id && ++attempts === 1) {
+      return route.fulfill({ status: 503, json: { message: "합성 상세 조회 실패" } });
+    }
+    return route.fulfill({ json: { items: [item], statusCounts: { submitted: 1 }, hasMore: false } });
+  });
+  await page.goto("/orders");
+  await page.getByRole("button", { name: item.customerName, exact: true }).click();
+  const error = page.getByRole("alert").filter({ hasText: "합성 상세 조회 실패" });
+  await error.getByRole("button", { name: "다시 시도" }).click();
+  await expect(error).toHaveCount(0);
+  expect(attempts).toBe(2);
+});
+
 test("CX-62 retries a failed receipt without treating an unlinked order as received", async ({ page }) => {
   await login(page);
   let attempts = 0;

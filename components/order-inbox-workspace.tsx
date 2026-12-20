@@ -116,7 +116,12 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
   const [printRows, setPrintRows] = useState<Order[] | null>(null);
   const [printOptions, setPrintOptions] = useState<OrderPrintOptions>({});
   const detailController = useRef<AbortController | null>(null);
-  const closeOrderDetail = () => { detailController.current?.abort(); setSelectedOrder(null); };
+  const closeOrderDetail = () => {
+    detailController.current?.abort();
+    setSelectedOrder(null);
+    setDetailLoading(false);
+    setDetailError("");
+  };
   async function openOrderDetail(order: Order) {
     detailController.current?.abort();
     const controller = new AbortController();
@@ -531,7 +536,10 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
         <Button onClick={() => setReview(null)} size="sm" variant="outline">닫기</Button></div>
     </div> : null}
     {detailLoading ? <LoadingState label="주문 상세를 불러오는 중입니다..." /> : null}
-    {detailError ? <ErrorState message={detailError} description="주문 목록에서 다시 선택하거나 링크를 확인해 주세요." onRetry={() => setDetailAttempt(value => value + 1)} /> : null}
+    {detailError ? <ErrorState message={detailError} description="주문 목록에서 다시 선택하거나 링크를 확인해 주세요." onRetry={() => {
+      if (selectedOrder) void openOrderDetail(selectedOrder);
+      else setDetailAttempt(value => value + 1);
+    }} /> : null}
     {historyV2 ? <div className="xl:[&>[data-order-audience=company]]:grid-cols-[minmax(0,1.5fr)_minmax(380px,0.75fr)]"><OrderListDetail audience="company" detail={orderDetail} list={orderList} onClose={closeOrderDetail} title={selectedOrder ? `${selectedOrder.customerName} 주문 상세` : "주문 상세"} /></div> : <>
       {orderList}
       {selectedOrder ? <Dialog fullScreenOnMobile onClose={closeOrderDetail} size="lg" title={`${selectedOrder.customerName} 주문 상세`}>{orderDetail}</Dialog> : null}
