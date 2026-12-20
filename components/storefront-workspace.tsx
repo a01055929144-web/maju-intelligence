@@ -1203,7 +1203,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <Button className="min-h-12 w-full" onClick={() => { setDeliveryOrderId(completedOrder.id); setTab("history"); }} type="button">배송 현황 보기</Button>
       <Button className="min-h-12 w-full" onClick={() => { setCompletedOrder(null); setFirstOrderSheet(false); setCheckoutStep("order"); }} type="button" variant="outline">계속 주문</Button>
     </section>}
-    {tab === "history" && <section aria-label="주문 내역" className="space-y-3 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6">
+    {tab === "history" && <section aria-label="주문 내역" className="space-y-3 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6"><h2 className="sr-only">주문 내역</h2>
       {deliveryOrderId && (() => {
         const order = data?.orders.find((item) => item.id === deliveryOrderId);
         if (!order) return <Notice kind="error">선택한 주문을 현재 내역에서 찾지 못했습니다.</Notice>;
