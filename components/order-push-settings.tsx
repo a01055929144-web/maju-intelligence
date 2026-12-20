@@ -50,6 +50,15 @@ export function OrderPushSettings() {
     <Button aria-pressed={enabled} disabled={busy || !supported} onClick={() => void toggle()}>{busy ? "저장 중..." : enabled ? "주문 알림 끄기" : "주문 알림 켜기"}</Button>
     {supported === false ? <p role="status">이 브라우저에서는 웹 푸시를 사용할 수 없습니다. 아이폰은 Safari에서 홈 화면에 추가한 뒤 열어 주세요.</p> : null}
     {message ? <p role="status">{message}</p> : null}
+    <section aria-label="안드로이드 앱 설치와 배지" className="space-y-2">
+      <h3 className="font-bold">안드로이드 홈 화면에서 알림 받기</h3>
+      <ol className="list-decimal space-y-2 pl-5">
+        <li>Chrome 등 지원 브라우저 메뉴에서 앱 설치 또는 홈 화면에 추가 → 설치를 선택해 주세요.</li>
+        <li>홈 화면의 MAJU 앱을 열고 주문 알림 켜기 → 알림 허용을 선택해 주세요.</li>
+        <li>Galaxy는 휴대폰 설정 → 알림 → 고급 설정 → 앱 아이콘 배지를 켜 주세요. 기기에 따라 메뉴가 다를 수 있습니다.</li>
+      </ol>
+      <p className="text-sm text-slate-600">배지는 수신한 알림과 휴대폰·런처 설정에 따라 표시됩니다. 알림을 지우면 사라질 수 있으며, 배지 숫자는 MAJU의 새 주문 수와 다를 수 있습니다.</p>
+    </section>
     <figure className="space-y-2">
       <figcaption className="font-bold">아이폰에서 알림 받기</figcaption>
       <svg viewBox="0 0 300 70" role="img" aria-label="공유 버튼에서 홈 화면에 추가하고 MAJU 아이콘을 여는 순서" className="max-w-sm">
