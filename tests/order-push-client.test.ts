@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { enableOrderPushSubscription, matchesOrderPushKey, readOrderPushKey } from "@/lib/order-push-client";
+import { enableOrderPushSubscription, matchesOrderPushKey, readOrderPushKey, syncOrderAppBadge } from "@/lib/order-push-client";
 
 const key = readOrderPushKey(Buffer.concat([Buffer.from([4]), Buffer.alloc(64)]).toString("base64url"));
 const otherKey = key.slice();
@@ -14,6 +14,15 @@ function makeSubscription(name: string, applicationServerKey: ArrayBuffer) {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+it.each(["Android", "iPhone", "Windows"])("uses the platform badge API outside Android (%s)", async userAgent => {
+  const setAppBadge = vi.fn(), clearAppBadge = vi.fn();
+  vi.stubGlobal("navigator", { userAgent, setAppBadge, clearAppBadge });
+  await syncOrderAppBadge(2);
+  await syncOrderAppBadge(0);
+  expect(setAppBadge.mock.calls).toEqual(userAgent === "Android" ? [] : [[2]]);
+  expect(clearAppBadge.mock.calls).toEqual(userAgent === "Android" ? [] : [[]]);
+});
 
 it("removes an old key subscription before subscribing and saving with the current key", async () => {
   const old = makeSubscription("synthetic-old", otherKey.buffer);

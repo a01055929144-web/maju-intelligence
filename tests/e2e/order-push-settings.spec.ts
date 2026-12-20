@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-test("R22-b staff order banner syncs the shared badge and offers setup once at 390px", async ({ page }) => {
+for (const inKakao of [false, true]) test(`R22-b staff order banner offers setup once at 390px (Kakao=${inKakao})`, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => {
+  await page.addInitScript(inKakao => {
+    if (inKakao) Object.defineProperty(navigator, "userAgent", { value: `${navigator.userAgent} KAKAOTALK` });
     Object.defineProperty(navigator, "setAppBadge", { value: async (value: number) => { document.documentElement.dataset.testBadge = String(value); } });
     Object.defineProperty(navigator, "clearAppBadge", { value: async () => { document.documentElement.dataset.testBadge = "0"; } });
-  });
+  }, inKakao);
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBe(true);
   let count = 3;
   await page.route(/\/api\/customer\/order-notification-count\?badge=1$/, route => route.fulfill({ json: { count, hasNewOrders: count > 0 } }));
@@ -13,14 +14,22 @@ test("R22-b staff order banner syncs the shared badge and offers setup once at 3
   const banner = page.getByRole("link", { name: "새 주문 3건", exact: true });
   await expect(banner).toHaveAttribute("href", "/orders");
   expect((await banner.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  await expect(page.getByRole("link", { name: "이 휴대폰에서 알림 켜기" })).toBeVisible();
+  const setupLink = page.getByRole("link", { name: "이 휴대폰에서 알림 켜기" });
+  const setupGuide = page.getByRole("region", { name: "이 휴대폰에서 알림 켜기" });
+  if (inKakao) {
+    await expect(setupLink).toHaveCount(0);
+    await expect(setupGuide.getByRole("listitem")).toHaveText([
+      "Chrome으로 열기 (아이폰은 Safari)", "홈 화면에 MAJU 설치", "홈 화면의 MAJU를 열고 주문 알림 허용",
+    ]);
+  } else await expect(setupLink).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-test-badge", "3");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   count = 0;
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-test-badge", "0");
   await expect(banner).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "이 휴대폰에서 알림 켜기" })).toHaveCount(0);
+  await expect(setupLink).toHaveCount(0);
+  await expect(setupGuide).toHaveCount(0);
 });
 
 for (const width of [1440, 390]) test(`R22-b push settings and real worker boundary at ${width}px`, async ({ page, context }, info) => {
