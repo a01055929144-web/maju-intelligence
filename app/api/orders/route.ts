@@ -252,6 +252,7 @@ export async function GET(request: NextRequest) {
             : base ? [base, customer?.delivery_address_detail?.trim()].filter(Boolean).join(" ") : customer?.address?.trim() || null,
           loadingPosition: order.delivery_loading_position_snapshot?.trim() || null,
           recipientPhoneLast4: recipientDigits ? recipientDigits.slice(-4) : null,
+          ...(orderId ? { recipientPhone: order.delivery_recipient_phone_snapshot?.trim() || null } : {}),
           deliveryPasswordSet: order.store_account_id ? passwordSet.get(order.store_account_id) === true : false,
           orderedBy: order.ordered_by_member_id ? memberLabel.get(order.ordered_by_member_id) ?? "작성자 확인 필요" : "기존 링크 주문",
           deliveryDate: order.delivery_date,
