@@ -195,10 +195,17 @@ for (const width of [1440, 390]) for (const role of ["owner", "manager", "staff"
   expect(requests[0]).toEqual(requests[1]); expect(requests[1]).toEqual(requests[2]);
   await expect(page.locator("tr[data-store-order-id]")).toHaveCount(1);
   const history = page.locator("tr[data-store-order-id]").first();
-  await expect(history).toContainText("합성 품목 1봉");
-  await expect(history).toContainText("1kg");
-  await expect(history).toContainText(taxType === "exempt" ? "면세" : "과세");
-  await expect(history).toContainText(`${unitPrice.toLocaleString("ko-KR")}원`);
+  const historyDetail = page.getByLabel("주문 상세 synthetic-order", { exact: true });
+  const historySummary = historyDetail.locator(":scope > summary");
+  await expect(historySummary).toContainText("1개 품목");
+  await expect(historySummary).not.toContainText("합성 품목 1봉");
+  await historySummary.click();
+  const historyLine = historyDetail
+    .getByRole(width === 390 ? "listitem" : "row")
+    .filter({ hasText: "합성 품목 1봉" });
+  await expect(historyLine).toContainText("1kg");
+  await expect(historyLine).toContainText(taxType === "exempt" ? "면세" : "과세");
+  await expect(historyLine).toContainText(`${unitPrice.toLocaleString("ko-KR")}원`);
   expect(document.lines[0].price).toBe(unitPrice);
   expect(Array.from(saved.values())[0]).toEqual(orderSnapshot);
   await page.screenshot({ path: info.outputPath(`first-order-history-${kind}-${role}-${width}.png`), fullPage: true });
