@@ -1,6 +1,6 @@
 # store-history — 주문 내역 + 상세
 
-- 대응 화면: 매장 주문 내역(`/store` 주문 내역 탭). 휴대폰 `screen.html` + `phone-390.png`.
+- 대응 화면: 매장 주문 내역(`/store` 주문 내역 탭). 휴대폰 `screen.html` + `phone-390.png`, PC `screen-pc.html` + `pc-1440.png`(홈 PC와 같은 사이드바·상단).
 - 카드: 배송일·상태 배지(배송 중/완료/접수/취소)·품목 2줄 + 외 N개·합계·[같은 주문 다시]. 아래 시트에 주문 상세(4단계 진행, 품목 5줄, 합계, 배송지·요청, 회색 사진 자리).
 - 쓸 공용 부품: `ui/status-badge`, `components/ui/mobile/*`.
 
