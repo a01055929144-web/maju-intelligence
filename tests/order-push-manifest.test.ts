@@ -1,9 +1,8 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import manifest from "../app/manifest";
 
 it("preserves installed app identity and supplies real Android PNG install icons", () => {
-  const value = manifest();
+  const value = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
   expect(value).toMatchObject({ name: "MAJU 주문 알림", short_name: "MAJU", start_url: "/orders/notifications", scope: "/", display: "standalone" });
   expect(value.id).toBeUndefined(); // Keep the existing implicit start_url identity.
   for (const size of [192, 512]) {
