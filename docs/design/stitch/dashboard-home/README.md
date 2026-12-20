@@ -13,3 +13,8 @@
 |---|---|---|---|
 | 카드 그림자 | 없음 | 그림자 없음 | 기존 코드는 `shadow-sm`·hover 그림자 → 제거 제안 |
 | 점수 뱃지 | full 둥근 | full 허용 | 기준 안 |
+
+## 현황판·성과 탭 (추가)
+- 현황판: `screen-pc-status.html`+`pc-1440-status.png`, `screen-status.html`+`phone-390-status.png` — 오늘 숫자(신규 리드 7일·영업 리드), 오늘 배송 운영 카드.
+- 성과: `screen-pc-performance.html`+`pc-1440-performance.png`, `screen-performance.html`+`phone-390-performance.png` — 영업 흐름(신규·연락·협의·계약), 이번 달 연락한 리드, 채널별 연락(전화·문자·DM·톡톡·이메일·팩스·방문), 성과 자세히 보기 링크.
+- 기능은 `components/home-sales-dashboard.tsx` 그대로. 두 탭은 대표·관리자만 보임(코드 주석 기준). 시안은 기존 카드 그림자·큰 색 카드 대신 고정 기준(그림자 없음·상태색 뜻 고정)으로 정리했으니 적용 시 `DESIGN_SYSTEM.md` 기준 확인. 숫자는 가짜 값, 직접 조립(Stitch 시간 초과).
