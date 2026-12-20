@@ -30,32 +30,32 @@ colors:
   sidebar: '#111827'
 typography:
   headline-md:
-    fontFamily: Inter
+    fontFamily: Noto Sans KR
     fontSize: 20px
     fontWeight: '700'
     lineHeight: 28px
   section-title:
-    fontFamily: Inter
+    fontFamily: Noto Sans KR
     fontSize: 16px
     fontWeight: '600'
     lineHeight: 24px
   body-base:
-    fontFamily: Inter
+    fontFamily: Noto Sans KR
     fontSize: 14px
     fontWeight: '400'
     lineHeight: 20px
   table-cell:
-    fontFamily: Inter
+    fontFamily: Noto Sans KR
     fontSize: 13px
     fontWeight: '400'
     lineHeight: 20px
   button-label:
-    fontFamily: Inter
+    fontFamily: Noto Sans KR
     fontSize: 14px
     fontWeight: '600'
     lineHeight: 20px
   label-small:
-    fontFamily: Inter
+    fontFamily: Noto Sans KR
     fontSize: 12px
     fontWeight: '500'
     lineHeight: 16px
@@ -95,7 +95,7 @@ Three audiences share one language: **고객사 PC** (managers; dark sidebar, ta
 | Ended, inactive (slate) | `#475569` / `#f8fafc` / `#e2e8f0` |
 
 ## 3. Typography Rules
-Single family (Inter in Stitch; the app uses its one layout font). Never below 12px; phone screens use 15px body and 13px secondary at minimum.
+Single family: Noto Sans KR (the app's layout font in `app/layout.tsx`). Never below 12px; phone screens use 15px body and 13px secondary at minimum.
 - Page title 20px bold; section and card titles 16px semibold; body, inputs and buttons 14px (buttons semibold); table cells 13px; helper text and badges 12px medium.
 - Numbers and money use tabular figures and are right-aligned in tables, with thousands separators and 원.
 
