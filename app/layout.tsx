@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Noto_Sans_KR } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { SiteFetchHeader } from "@/components/site-fetch-header";
 
@@ -38,7 +39,20 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* Chrome install discovery needs the manifest before streamed page metadata. */}
         <link rel="manifest" href="/manifest.webmanifest" />
       </head>
-      <body className={majuSans.variable}><SiteFetchHeader />{children}</body>
+      <body className={majuSans.variable}>
+        <Script id="maju-install-prompt" strategy="beforeInteractive">{`
+          window.addEventListener("beforeinstallprompt", function (event) {
+            event.preventDefault();
+            window.majuInstallPrompt = event;
+          });
+          window.addEventListener("appinstalled", function () {
+            delete window.majuInstallPrompt;
+            window.majuAppInstalled = true;
+          });
+        `}</Script>
+        <SiteFetchHeader />
+        {children}
+      </body>
     </html>
   );
 }
