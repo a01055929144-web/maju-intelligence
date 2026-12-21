@@ -48,8 +48,8 @@ export async function readStorePaymentStatus(scope: Scope, recentOrders: StorePa
     `&document_id=in.(${group.map(document => encodeURIComponent(document.id)).join(",")})`)))).flat();
   const summary = summarizeStorePayments(monthOrders, recentOrders, documents, allocations);
   if (!includeDueFallback) return { month, ...summary };
-  if (summary.unpaidTotal <= 0 || (summary.paymentDueDate && summary.orders.every(order => order.unpaid <= 0 || order.paymentDueDate)))
-    return { month, ...summary };
+  const listedDatesKnown = summary.orders.every(order => order.unpaid <= 0 || order.paymentDueDate);
+  if (listedDatesKnown && (summary.unpaidTotal <= 0 || summary.paymentDueDate)) return { month, ...summary };
   const [customerRules, settings] = await Promise.all([
     supabaseRequest<Array<{ payment_due_rule: string | null }>>(
       `store_order_customer_rules?select=payment_due_rule&company_id=eq.${company}&customer_id=eq.${customer}&limit=1`),
@@ -59,5 +59,7 @@ export async function readStorePaymentStatus(scope: Scope, recentOrders: StorePa
   const rule = paymentDueRule(customerRules[0]?.payment_due_rule ?? settings[0]?.payment_due_rule);
   if (!rule) return { month, ...summary };
   const fallback = storePaymentDueFallback(summary.orders, [...monthOrders, ...recentOrders], rule);
-  return { month, ...summary, orders: fallback.rows, paymentDueDate: summary.paymentDueDate ?? fallback.paymentDueDate };
+  const payableMonthRows = summarizeStorePayments(monthOrders, monthOrders, documents, allocations).orders;
+  const dueDate = summary.paymentDueDate ?? storePaymentDueFallback(payableMonthRows, monthOrders, rule).paymentDueDate;
+  return { month, ...summary, orders: fallback.rows, paymentDueDate: dueDate };
 }
