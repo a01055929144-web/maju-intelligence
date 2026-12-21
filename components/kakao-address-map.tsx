@@ -15,6 +15,7 @@ import { approximateRoadAddress, isSameDistrict, placeKeywordForAddress } from "
 import { customerMarkerLabel, isCompactCustomerLevel } from "@/components/map/customer-marker-label";
 import { markerIndustryIcon, markerNameLines, markerStatus } from "@/components/map/marker-html";
 import { APPROXIMATE_LOCATION_TITLE } from "@/domains/route/map-customer-notice";
+import { isValidKoreanCoordinate } from "@/domains/shared/korean-coordinate";
 
 export type KakaoMapMarker = {
   readonly address: string;
@@ -680,6 +681,7 @@ export function KakaoAddressMap({
 
         const approximateCustomerIds: string[] = [];
         const placeMarkerAtPosition = (marker: KakaoMapMarker, lat: number, lng: number, approx = false) => {
+          if (!isValidKoreanCoordinate(lat, lng)) return false;
           const position = new kakao.maps.LatLng(lat, lng);
           const overlayContent = createMarkerOverlay(marker, marker.tone === "lead" && compactLeadMarkers, compactCustomerMarkers);
           if (approx && marker.tone === "customer") {
@@ -713,6 +715,7 @@ export function KakaoAddressMap({
           if (focusedMarkerId && marker.id === focusedMarkerId) {
             focusedPosition = position;
           }
+          return true;
         };
 
         let unplacedCustomerCount = 0;
@@ -725,16 +728,17 @@ export function KakaoAddressMap({
             // 이제 staticMarkers에서 완전히 빠져 이 경로를 타지 않지만(별도의 차량 effect가 좌표를
             // 직접 씀), 앞으로 좌표를 이미 알고 있는 다른 마커 유형이 추가될 경우를 대비해 lat/lng가
             // 이미 유효하면 지오코딩을 건너뛰고 그 좌표로 바로 배치하는 이 안전장치는 남겨둡니다.
-            if (Number.isFinite(marker.lat) && Number.isFinite(marker.lng)) {
+            if (isValidKoreanCoordinate(marker.lat, marker.lng)) {
               if (!ignore) placeMarkerAtPosition(marker, marker.lat as number, marker.lng as number);
               return;
             }
 
             const cachedPoint = geocodeMemoryCache.get(marker.address);
-            if (cachedPoint) {
+            if (cachedPoint && isValidKoreanCoordinate(cachedPoint.lat, cachedPoint.lng)) {
               if (!ignore) placeMarkerAtPosition(marker, cachedPoint.lat, cachedPoint.lng, cachedPoint.approx === true);
               return;
             }
+            if (cachedPoint) geocodeMemoryCache.delete(marker.address);
 
             geocodeCacheMissCount += 1;
             let placed = false;
@@ -749,10 +753,11 @@ export function KakaoAddressMap({
                   if (geocodeStatus === kakao.maps.services.Status.OK && result[0]) {
                     const lat = Number(result[0].y);
                     const lng = Number(result[0].x);
-                    geocodeMemoryCache.set(marker.address, { lat, lng });
-                    placeMarkerAtPosition(marker, lat, lng);
-                    if (marker.coordinateSaveId) coordinatesToSave.set(marker.coordinateSaveId, { address: marker.address, customerId: marker.coordinateSaveId, lat, lng });
-                    placed = true;
+                    if (isValidKoreanCoordinate(lat, lng)) {
+                      geocodeMemoryCache.set(marker.address, { lat, lng });
+                      placed = placeMarkerAtPosition(marker, lat, lng);
+                      if (placed && marker.coordinateSaveId) coordinatesToSave.set(marker.coordinateSaveId, { address: marker.address, customerId: marker.coordinateSaveId, lat, lng });
+                    }
                   }
 
                   resolve();
@@ -763,14 +768,14 @@ export function KakaoAddressMap({
             ).catch(() => undefined);
             if (!ignore && !placed) {
               const fallbackPoint = await fetchAddressCoordinate(marker.address);
-              if (fallbackPoint && !ignore) {
+              if (fallbackPoint && !ignore && isValidKoreanCoordinate(fallbackPoint.lat, fallbackPoint.lng)) {
                 geocodeMemoryCache.set(marker.address, fallbackPoint);
-                placeMarkerAtPosition(marker, fallbackPoint.lat, fallbackPoint.lng);
-                if (marker.coordinateSaveId) coordinatesToSave.set(marker.coordinateSaveId, { address: marker.address, customerId: marker.coordinateSaveId, lat: fallbackPoint.lat, lng: fallbackPoint.lng });
+                const fallbackPlaced = placeMarkerAtPosition(marker, fallbackPoint.lat, fallbackPoint.lng);
+                if (fallbackPlaced && marker.coordinateSaveId) coordinatesToSave.set(marker.coordinateSaveId, { address: marker.address, customerId: marker.coordinateSaveId, lat: fallbackPoint.lat, lng: fallbackPoint.lng });
               } else if (!ignore && marker.tone === "customer") {
                 // 거래처만: 근사 주소(부번·층 떼기) → 상호+시군구 장소 검색으로 한 번 더 찾는다(11/14 명물길 50-4).
                 const approxPoint = await findCustomerFallbackPoint(kakao, geocoder, marker, kakaoGeocodeTimeoutMs);
-                if (approxPoint && !ignore) {
+                if (approxPoint && !ignore && isValidKoreanCoordinate(approxPoint.lat, approxPoint.lng)) {
                   geocodeMemoryCache.set(marker.address, { ...approxPoint, approx: true });
                   placeMarkerAtPosition(marker, approxPoint.lat, approxPoint.lng, true);
                 } else if (!ignore) {
@@ -1732,7 +1737,7 @@ async function findCustomerFallbackPoint(kakao: KakaoSdk, geocoder: KakaoGeocode
       timeoutMs,
       "Kakao approximate address search timed out"
     ).catch(() => null);
-    if (point && Number.isFinite(point.lat) && Number.isFinite(point.lng)) return point;
+    if (point && isValidKoreanCoordinate(point.lat, point.lng)) return point;
   }
   const Places = kakao.maps.services.Places;
   if (!Places || !marker.name.trim()) return null;
@@ -1743,7 +1748,8 @@ async function findCustomerFallbackPoint(kakao: KakaoSdk, geocoder: KakaoGeocode
         const hit = status === kakao.maps.services.Status.OK
           ? result.find((item) => isSameDistrict(marker.address, item.road_address_name || item.address_name || ""))
           : undefined;
-        resolve(hit ? { lat: Number(hit.y), lng: Number(hit.x) } : null);
+        const point = hit ? { lat: Number(hit.y), lng: Number(hit.x) } : null;
+        resolve(point && isValidKoreanCoordinate(point.lat, point.lng) ? point : null);
       }, { size: 5 });
     }),
     timeoutMs,
@@ -1757,8 +1763,10 @@ async function fetchAddressCoordinate(address: string) {
     if (!response.ok) return null;
     const payload = await response.json() as { results?: Array<{ latitude?: number; longitude?: number }> };
     const result = payload.results?.[0];
-    if (!Number.isFinite(result?.latitude) || !Number.isFinite(result?.longitude)) return null;
-    return { lat: Number(result?.latitude), lng: Number(result?.longitude) };
+    const lat = Number(result?.latitude);
+    const lng = Number(result?.longitude);
+    if (!isValidKoreanCoordinate(lat, lng)) return null;
+    return { lat, lng };
   } catch {
     return null;
   }
