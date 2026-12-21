@@ -400,8 +400,10 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
         ? row.orderDocument.number : row.status === "submitted" ? (row.draftReceipt ? "접수 시 전표 연결" : "전표 연결 실패 또는 대기") : "미연결",
       render: (row: Order) => {
         const failed = failedDocumentOrder === row.id;
-        const label = failed ? "연결 실패" : row.orderDocument?.status === "draft" ? "작성 중" : row.orderDocument?.status === "confirmed" ? "확정" : "미연결";
-        const tone = failed ? "danger" : row.orderDocument?.status === "confirmed" ? "success" : row.orderDocument?.status === "draft" ? "warning" : "neutral";
+        const label = failed ? "전표 연결 실패" : row.orderDocument?.status === "draft" ? "작성 중" : row.orderDocument?.status === "confirmed" ? "확정"
+          : row.status === "submitted" ? row.draftReceipt ? "접수 시 전표 연결" : "전표 연결 실패 또는 대기" : "미연결";
+        const tone = failed || (row.status === "submitted" && !row.draftReceipt && row.orderDocument?.status === "unlinked") ? "danger"
+          : row.orderDocument?.status === "confirmed" ? "success" : row.orderDocument?.status === "draft" || row.status === "submitted" ? "warning" : "neutral";
         return <span className="flex flex-wrap items-center gap-1"><StatusBadge tone={tone}>{label}</StatusBadge>{row.orderDocument && row.orderDocument.status !== "unlinked" ? <span className="whitespace-nowrap text-xs text-slate-600">{row.orderDocument.number}</span> : null}</span>;
       },
     }] : []),
