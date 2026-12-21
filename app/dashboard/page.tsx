@@ -27,7 +27,7 @@ import { areHoldModulesEnabled, resolveLegacyDashboardHref } from "@/lib/feature
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
-import { getChurnRiskCustomers, getCompanySettings, getCompanyStaffInvitations, getCustomerMapSummaries, getDeliveryCompletionEvents, getDeliveryVehicleFuelTypes, getStaffVehicleLocations, getTodayRoutePlan, listDeliveryRouteUnits, listPermitLeads, listSalesContactLedger, vehicleMasterRepository } from "@/lib/store";
+import { getChurnRiskCustomers, getCompanySettings, getCompanyStaffInvitations, getCustomerMapSummaries, getDeliveryCompletionEvents, getDeliveryVehicleFuelTypes, getStaffVehicleLocations, getTodayRoutePlan, listDeliveryRouteUnits, listPermitLeadsForHomeSummary, listSalesContactLedger, vehicleMasterRepository } from "@/lib/store";
 
 const CHURN_RISK_MARKER_COLOR = "#e11d48";
 
@@ -77,9 +77,9 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     const manager = !customerSession || canManagePriceSheets(customerSession);
     const includeDocuments = priceSheetsEnabled() && isFeatureEnabled("PRICING", companyId);
     const includeLinks = includeDocuments && storeOrderingEnabled() && isFeatureEnabled("STORE_ORDERING", companyId);
-    const [homeCompany, leadResult, ledger, homeRoutePlan, todayTasks, homeProfile, deliveryEvents, purchaseUploadMissing] = await timing.measure("db_home_parallel_total", () => Promise.all([
+    const [homeCompany, homeLeads, ledger, homeRoutePlan, todayTasks, homeProfile, deliveryEvents, purchaseUploadMissing] = await timing.measure("db_home_parallel_total", () => Promise.all([
       getCompanySettings(companyId, customerSession?.companyName || "선택 고객사"),
-      listPermitLeads(companyId, { excludeExcluded: true, limit: 3000 }),
+      listPermitLeadsForHomeSummary(companyId),
       listSalesContactLedger(companyId, 5000),
       getTodayRoutePlan(companyId, { assignmentKeys }),
       loadTodayTaskCounts({ actor, companyId, includeDocuments, includeLinks, manager }),
@@ -87,7 +87,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       companyMobileV1 ? getDeliveryCompletionEvents(companyId, { hours: 24 }) : Promise.resolve([]),
       manager ? isPurchaseUploadMissing(companyId) : Promise.resolve(false)
     ]));
-    const summary = buildSalesHomeSummary(leadResult.leads, ledger);
+    const summary = buildSalesHomeSummary(homeLeads, ledger);
     const today = new Intl.DateTimeFormat("sv-SE", { day: "2-digit", month: "2-digit", timeZone: "Asia/Seoul", year: "numeric" }).format(new Date());
     const recontactCount = new Set(ledger.filter((item) => item.followUpAt?.slice(0, 10) && item.followUpAt.slice(0, 10) <= today).map((item) => item.leadId)).size;
     const locationReviews = deliveryEvents.filter((event) => event.memoSnippet === "위치 확인 필요")

@@ -8489,6 +8489,78 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   return { leads, total };
 }
 
+type PermitLeadHomeSummaryRow = Pick<PermitLeadRow,
+  | "business_name"
+  | "created_at"
+  | "id"
+  | "is_active"
+  | "lead_period"
+  | "matched_customer_id"
+  | "phone"
+  | "score_total"
+  | "status"
+>;
+
+type PermitLeadHomeSummaryItem = Pick<PermitLeadItem,
+  | "businessHourIntervals"
+  | "businessName"
+  | "createdAt"
+  | "id"
+  | "isActive"
+  | "leadPeriod"
+  | "matchedCustomerId"
+  | "phone"
+  | "scoreTotal"
+  | "status"
+>;
+
+/** 홈 영업 요약에 필요한 리드 10칸만 읽습니다. 전체 건수 조회와 보강 조회는 실행하지 않습니다. */
+export async function listPermitLeadsForHomeSummary(companyId: string): Promise<PermitLeadHomeSummaryItem[]> {
+  if (isCiLayoutFixturesEnabled()) {
+    return ciLayoutLeads.map((lead) => ({
+      businessHourIntervals: lead.businessHourIntervals,
+      businessName: lead.businessName,
+      createdAt: lead.createdAt,
+      id: lead.id,
+      isActive: lead.isActive,
+      leadPeriod: lead.leadPeriod,
+      matchedCustomerId: lead.matchedCustomerId,
+      phone: lead.phone,
+      scoreTotal: lead.scoreTotal,
+      status: lead.status
+    }));
+  }
+  if (!isProductionStoreConfigured()) return [];
+
+  const params = [
+    `company_id=eq.${encodeURIComponent(companyId)}`,
+    "merged_into_lead_id=is.null",
+    "status=neq.제외",
+    `status=neq.${encodeURIComponent("기존 거래처")}`,
+    `status=neq.${encodeURIComponent("임시 영업")}`
+  ];
+  const salesAreas = await getCompanySalesAdministrativeAreas(companyId);
+  if (shouldApplySalesAreaFilter(salesAreas, false)) params.push(salesAreaPostgrestFilter(salesAreas));
+
+  const rows = await supabaseRequest<PermitLeadHomeSummaryRow[]>(
+    `business_permit_leads?select=id,business_name,status,score_total,created_at,lead_period,phone,matched_customer_id,is_active&${params.join("&")}&order=score_total.desc,permit_date.desc.nullslast&limit=3000&offset=0`
+  ).catch(() => []);
+  const hours = await listLeadBusinessHours(companyId, rows.map((row) => row.id));
+
+  return rows.map((row) => ({
+    businessHourIntervals: hours.get(row.id) || [],
+    businessName: row.business_name,
+    createdAt: row.created_at,
+    id: row.id,
+    isActive: row.is_active,
+    leadPeriod: row.lead_period,
+    matchedCustomerId: row.matched_customer_id || undefined,
+    phone: row.phone || undefined,
+    scoreTotal: row.score_total,
+    status: row.status
+  }));
+}
+
 async function supabasePermitLeadCount(params: string[]): Promise<number> {
   const config = getSupabaseConfig();
   if (!config) return 0;
