@@ -1,0 +1,41 @@
+name: CX-P3 enrichment PG17
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/cx-p3-enrichment-pg17.yml"
+      - "docs/sql-drafts/20261221-cx-p3-enrichment-lead-index*.sql"
+      - "docs/sql-drafts/20261114-CC-46-enrichment-targets*.sql"
+      - "tests/sql/cx-p3-enrichment-lead-index.pg17.test.sql"
+
+permissions:
+  contents: read
+
+jobs:
+  pg17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: cx_p3_enrichment_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: cx_p3_enrichment_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v5
+      - name: Measure and verify the candidate in PostgreSQL 17
+        working-directory: docs/sql-drafts
+        run: psql -X --set=ON_ERROR_STOP=1 --file=../../tests/sql/cx-p3-enrichment-lead-index.pg17.test.sql
