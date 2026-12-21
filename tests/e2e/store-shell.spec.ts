@@ -23,7 +23,13 @@ for (const homeV2 of [false, true]) for (const width of [1440, 390]) test(`S3-07
   await expect(page.getByText("이 매장은 상품 단가와 주문 금액을 표시하지 않습니다. 주문 금액은 유통사가 확인합니다.")).toBeVisible();
   await expect(page.getByText("합성 미림", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("1,000원", { exact: true })).toHaveCount(0);
-  await page.getByLabel("합성 미림 수량", { exact: true }).fill("1");
+  if (homeV2) {
+    const add = page.getByRole("button", { name: "합성 미림 1통 담기", exact: true });
+    await expect(add).toBeVisible({ timeout: 5_000 });
+    await add.click();
+  } else {
+    await page.getByLabel("합성 미림 수량", { exact: true }).fill("1");
+  }
   await expect(page.getByRole("button", { name: "후결제로 주문 신청" })).toBeEnabled();
   await storeTab(page, "내역").click();
   if (homeV2) {
