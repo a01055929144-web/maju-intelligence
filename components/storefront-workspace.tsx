@@ -48,7 +48,7 @@ import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefron
 import { StoreOrderBoard, StoreOrderPosTile } from "./storefront/store-order-pos-grid";
 import { buildRecentOrderIndex, recentOrderBadgeLabel, sortForOrderBoard } from "@/domains/order/store-recent-order";
 import { useConfirm } from "./ui/confirm-dialog";
-import { ClipboardList, LayoutGrid, Table2, Trash2 } from "lucide-react";
+import { ClipboardList, Eye, EyeOff, LayoutGrid, Table2, Trash2 } from "lucide-react";
 import { StorefrontOrderHeader } from "./storefront/storefront-order-header";
 import { LineRequestField } from "./storefront/line-request-field";
 import { composeOrderMemo, recentDeliveryRequests, recentLineRequests, splitOrderMemo } from "../domains/order/line-request-presets";
@@ -237,6 +237,13 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const tableView = desktop && orderView === "table";
   // 12/21 대표: 주문판(숫자만 입력)은 새 매장 화면(STORE_HOME_V2)에서만.
   const boardView = desktop && homeV2 && orderView === "board";
+  // 스티치 store-order-v2: "단가 보기" 끄면 격자·주문판에서 단가를 숨기고 주문판을 3단으로. 이 기기에만 기억한다.
+  const [showUnitPrice, setShowUnitPriceState] = useState(true);
+  useEffect(() => { try { if (window.localStorage.getItem("maju.store.showUnitPrice") === "0") setShowUnitPriceState(false); } catch { /* 저장 불가 브라우저는 기본값 */ } }, []);
+  const setShowUnitPrice = (next: boolean) => {
+    setShowUnitPriceState(next);
+    try { window.localStorage.setItem("maju.store.showUnitPrice", next ? "1" : "0"); } catch { /* 저장 불가 브라우저는 이번 화면에서만 */ }
+  };
   const { confirm, confirmDialog } = useConfirm();
   // CC-36a: "받은 단가표 | 전체 상품"(전체 상품이 열려 있는 매장만). 마지막에 쓴 쪽을 기억한다.
   const [catalog, setCatalog] = useState<CatalogPage | null>(null);
@@ -534,10 +541,18 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   };
   // 12/21 대표: "최근 12/18 · 3박스" — 언제 얼마나 주문했는지 품목마다 보인다(새 매장 화면).
   const recentOrderMarks = buildRecentOrderIndex(data?.orders ?? []);
-  const recentOrderLabel = (line: Product) => {
+  const recentOrderOf = (line: Product) => {
     const mark = homeV2 ? recentOrderMarks.get(line.productId) : undefined;
-    return mark ? recentOrderBadgeLabel(mark, line.unit) : null;
+    return mark ? { label: recentOrderBadgeLabel(mark, line.unit), quantity: mark.quantity } : null;
   };
+  const recentOrderLabel = (line: Product) => recentOrderOf(line)?.label ?? null;
+  // 스티치 store-order-v2: 지난 수량 모두 넣기 — 지금 보이는 품목 중 최근 주문이 있는 것만, 이미 담은 수량은 덮어쓴다.
+  function fillRecentQuantities(lines: Product[]) {
+    for (const line of lines) {
+      const recent = recentOrderOf(line);
+      if (recent && !line.soldOut && (cart[line.key] ?? 0) !== recent.quantity) setQuantity(line, recent.quantity);
+    }
+  }
   const categoryPaths = catalogMode && catalogCategories
     ? catalogCategories.flatMap(([path, count]) => Array.from({ length: count }, () => path))
     : store?.lines.map((line) => line.category ?? "") ?? [];
@@ -1124,7 +1139,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         </select></label>
         <Button className="shrink-0" disabled={busy || !pricesVisible} size="touch" variant="outline" onClick={() => setAscending((value) => !value)}
           aria-label={ascending ? "내림차순으로 변경" : "오름차순으로 변경"}>{ascending ? "오름차순 ↑" : "내림차순 ↓"}</Button>
-        {homeV2 ? <div role="group" aria-label="품목 배열" className={`ml-auto hidden shrink-0 md:flex ${tabSegmentGroupClass}`}>
+        {homeV2 && pricesVisible && <Button aria-pressed={showUnitPrice} className="ml-auto hidden shrink-0 md:inline-flex" onClick={() => setShowUnitPrice(!showUnitPrice)} type="button" variant="outline">
+          {showUnitPrice ? <Eye aria-hidden="true" className="h-4 w-4" /> : <EyeOff aria-hidden="true" className="h-4 w-4" />}단가 보기 {showUnitPrice ? "켬" : "끔"}</Button>}
+        {homeV2 ? <div role="group" aria-label="품목 배열" className={`${pricesVisible ? "" : "ml-auto "}hidden shrink-0 md:flex ${tabSegmentGroupClass}`}>
           {/* 12/21 대표: 버튼 글자가 두 줄로 꺾이지 않게 아이콘 + 짧은 이름, 줄바꿈 금지. */}
           {([["grid", "격자형", LayoutGrid], ["table", "표형", Table2], ["board", "주문판", ClipboardList]] as const).map(([view, label, Icon]) =>
             <TabButton className="whitespace-nowrap" key={view} role="button" selected={orderView === view} variant="segment" onClick={() => setOrderView(view)}>
@@ -1151,13 +1168,13 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </div>}
       {boardView && visibleProducts.length > 0 && <StoreOrderBoard busy={busy} isFavorite={line => preferences.get(line.productId)?.isFavorite === true}
         lines={sortForOrderBoard(visibleProducts, id => preferences.get(id)?.isFavorite === true, id => orderFrequency.get(id) ?? 0)}
-        pricesVisible={pricesVisible} quantities={cart} recentLabel={recentOrderLabel}
-        onFavorite={line => void changePreference(line.productId, "isFavorite")} onQuantity={setQuantity} />}
+        pricesVisible={pricesVisible} quantities={cart} recentOf={recentOrderOf} showPrice={showUnitPrice} stepperEnabled={quantityStepperEnabled}
+        onFavorite={line => void changePreference(line.productId, "isFavorite")} onFillRecent={() => fillRecentQuantities(visibleProducts)} onQuantity={setQuantity} onStep={changeQuantity} />}
       {homeV2 && !tableView && !boardView && !mobileOrder && <ul aria-label="주문 품목" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">{visibleProducts.map(line =>
         <StoreOrderPosTile busy={busy} favorite={preferences.get(line.productId)?.isFavorite === true} key={line.key} line={line}
           note={line.productCutoff ? productCutoffLabel(line) : undefined} pricesVisible={pricesVisible} quantity={cart[line.key] ?? 0}
-          recentLabel={recentOrderLabel(line)} stepperEnabled={quantityStepperEnabled}
-          onAdd={item => changeQuantity(item, 1)} onFavorite={item => void changePreference(item.productId, "isFavorite")} onRemoveOne={item => changeQuantity(item, -1)} />)}</ul>}
+          recent={recentOrderOf(line)} showPrice={showUnitPrice} stepperEnabled={quantityStepperEnabled}
+          onAdd={item => changeQuantity(item, 1)} onSet={setQuantity} onFavorite={item => void changePreference(item.productId, "isFavorite")} onRemoveOne={item => changeQuantity(item, -1)} />)}</ul>}
       {!tableView && !boardView && !(homeV2 && !mobileOrder) && <ul aria-label="주문 품목" className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((line) => !mobileOrder ? <StoreOrderGridCard key={line.key}
         line={line} quantity={cart[line.key] ?? 0} busy={busy} pricesVisible={pricesVisible} catalogMode={catalogMode}
         marketNotice={store.marketPriceNotice} preference={preferences.get(line.productId)} stepperEnabled={quantityStepperEnabled}
