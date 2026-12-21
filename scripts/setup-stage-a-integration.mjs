@@ -17,9 +17,14 @@ try {
     create schema if not exists extensions;`);
   const sql = path => readFileSync(path, 'utf8');
   await db.query(sql('supabase/schema.sql'));
-  // Order receipt and dispatch depend on the canonical quote and product foundation.
+  // Reuse only the canonical tables needed by the order contracts.
   const catalog = sql('supabase/migrations/20261009012401_sales_quote_operations.sql');
-  await db.query(catalog);
+  for (const table of ['product_catalog', 'sales_quotes', 'sales_quote_items']) {
+    const start = catalog.indexOf(`create table if not exists public.${table} (`);
+    const end = catalog.indexOf('\n);', start);
+    assert(start >= 0 && end > start);
+    await db.query(catalog.slice(start, end + 4));
+  }
   await db.query('create unique index stage_a_customer_scope on public.normalized_customers(company_id,id)');
   for (const path of [
     'supabase/migrations/20261015132054_quote_product_mapping.sql',
