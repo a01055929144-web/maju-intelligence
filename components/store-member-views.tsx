@@ -56,6 +56,8 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
   const current = STORE_VIEWS.indexOf(view);
   const orderDocuments = account?.documents.filter(document => document.canOrder) ?? [];
   const paymentBanner = homeV2 ? storePaymentDueBanner(paymentSummary, today) : null;
+  const overdueOrderIds = homeV2 ? paymentSummary?.orders.filter(order =>
+    order.unpaid > 0 && order.paymentDueDate && order.paymentDueDate < today).map(order => order.orderId) : undefined;
   return (
     <main className="w-full space-y-4 px-4 py-4 pb-24 sm:px-5 sm:pb-4 lg:px-6 lg:py-5 xl:px-8" data-testid="store-member-workspace">
 
@@ -117,7 +119,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
             {!homeV2 && (paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : paymentSummary ? <StorePaymentStatusPanel orders={orders} summary={paymentSummary} /> : null)}
             {homeV2 ? historyError ? <ErrorState bare message="주문 내역을 불러오지 못했습니다." /> : <StoreMemberHistoryV2 companyId={account.companyId}
               deliveryPhotosEnabled={deliveryPhotosEnabled} initialFrom={historyFrom} initialPeriod={historyPeriod} initialTo={historyTo}
-              orders={orders} overdueOrderIds={paymentBanner?.overdueOrderIds} reorderHref={orderDocuments[0]?.href.replace("/store#", "/store?view=history#") ?? account.catalogHref?.replace("view=order", "view=history")}
+              orders={orders} overdueOrderIds={overdueOrderIds} reorderHref={orderDocuments[0]?.href.replace("/store#", "/store?view=history#") ?? account.catalogHref?.replace("view=order", "view=history")}
               storeAccountId={account.storeAccountId} today={today} /> :
             <Card aria-label="주문 내역">
               <CardContent className="pt-4">
