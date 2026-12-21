@@ -58,9 +58,9 @@ try {
     const version = '60000000-0000-4000-8000-000000000004';
     const link = '60000000-0000-4000-8000-000000000005';
     const imported = '60000000-0000-4000-8000-000000000006';
-    await db.query(`insert into customer_imports(id,company_id,file_name,raw_data) values($1,$2,'synthetic.csv','{}')`,[imported,company]);
-    await db.query(`insert into normalized_customers(id,company_id,import_id,customer_name,address,phone)
-      values($1,$2,$3,'합성 월말 매장','합성 주소','000-0000-0000')`,[customer,company,imported]);
+    await db.query(`insert into customer_imports(id,company_id) values($1,$2)`,[imported,company]);
+    await db.query(`insert into normalized_customers(id,company_id,import_id,normalized_key,customer_name,address,phone)
+      values($1,$2,$3,'synthetic-month-end-store','합성 월말 매장','합성 주소','000-0000-0000')`,[customer,company,imported]);
     await db.query(`insert into pricing_documents(id,company_id,owner_key,kind,revision,content)
       values($1,$2,repeat('a',64),'sheet',1,'{}')`,[document,company]);
     await db.query(`insert into pricing_document_versions(id,company_id,document_id,version,revision,content)
