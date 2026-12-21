@@ -7,10 +7,11 @@ const storefront = {
   orders: [], preferences: [], historyPage: 1, historyHasMore: false,
 };
 
-for (const width of [1440, 390]) test(`S3-07 hides prices for an authenticated store at ${width}px`, async ({ page }) => {
+for (const homeV2 of [false, true]) for (const width of [1440, 390]) test(`S3-07 hides prices for an authenticated store at ${width}px with home v2 ${homeV2}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.route("**/api/storefront", route => route.fulfill({ json: {
     ...storefront,
+    homeV2,
     catalogPriceVisible: false,
     orderDetailsEnabled: true,
     store: { ...storefront.store, canOrder: true, policy: { ...storefront.store.policy, weekdays: [0, 1, 2, 3, 4, 5, 6] }, lines: storefront.store.lines.map(line => ({ ...line, unitPrice: null })) },
@@ -25,15 +26,23 @@ for (const width of [1440, 390]) test(`S3-07 hides prices for an authenticated s
   await page.getByLabel("합성 미림 수량", { exact: true }).fill("1");
   await expect(page.getByRole("button", { name: "후결제로 주문 신청" })).toBeEnabled();
   await storeTab(page, "내역").click();
-  const history = page.getByRole("region", { name: "주문 내역", exact: true });
-  await expect(history.getByText("1개 품목", { exact: true })).toBeVisible();
-  await expect(history.getByText("가격 비공개", { exact: true }).first()).toBeVisible();
-  const detail = history.getByLabel("주문 상세 hidden-order", { exact: true });
-  await expect(detail).toBeVisible();
-  await detail.locator(":scope > summary").click();
-  await expect(detail.getByText("합성 긴 이름의 가격 비공개 품목", { exact: false })).toBeVisible();
-  await expect(detail.getByText("2통", { exact: true })).toBeVisible();
-  await expect(detail.getByText("1,000원", { exact: true })).toHaveCount(0);
+  if (homeV2) {
+    const history = page.getByRole("region", { name: "주문 내역 목록", exact: true });
+    await expect(history.getByText("가격 비공개", { exact: true })).toBeVisible();
+    await history.getByRole("button", { name: /합성 긴 이름의 가격 비공개 품목 2통/ }).click();
+    await expect(history.getByRole("list", { name: "주문 품목 전체" }).getByText("합성 긴 이름의 가격 비공개 품목 2통", { exact: false })).toBeVisible();
+    await expect(page.locator('tr[data-store-order-id="hidden-order"]')).toHaveCount(0);
+  } else {
+    const history = page.locator('tr[data-store-order-id="hidden-order"]');
+    await expect(history.getByText("1개 품목", { exact: true })).toBeVisible();
+    await expect(history.getByText("가격 비공개", { exact: true })).toBeVisible();
+    const detail = page.getByLabel("주문 상세 hidden-order", { exact: true });
+    await expect(detail).toBeVisible();
+    await detail.locator(":scope > summary").click();
+    await expect(detail.getByText("합성 긴 이름의 가격 비공개 품목", { exact: false })).toBeVisible();
+    await expect(detail.getByText("2통", { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText("1,000원", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
 
