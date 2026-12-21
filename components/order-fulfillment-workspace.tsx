@@ -48,17 +48,24 @@ export function OrderFulfillmentWorkspace({ companyId, initialDeliveryDate = "",
 
   async function dispatchAll() {
     const orderIds = appOrderIds;
-    if (!orderIds.length || !(await confirm({ body: `${orderIds.length}건을 출고 확정할까요? 전표·원장·재고가 함께 반영됩니다.`, confirmLabel: "출고 확정", tone: "default" }))) return;
-    setDispatching(true); setError("");
+    if (!orderIds.length || !(await confirm({ body: `${orderIds.length}건을 출고 확정할까요? 전표·원장·재고가 함께 반영됩니다.`, confirmLabel: "이 주문 출고 확정", tone: "default" }))) return;
+    setDispatching(true); setError(""); setSuccess("");
     try {
       const response = await fetch("/api/orders/fulfillment", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyId, orderIds, idempotencyKey: crypto.randomUUID() }),
       });
-      const result = await response.json().catch(() => ({})) as { message?: string; orders?: { orderId: string }[] };
+      const parsed = await response.json().catch(() => null);
+      const result = parsed && typeof parsed === "object" ? parsed as { message?: string; orders?: unknown } : {};
       if (!response.ok) throw new Error(result.message || "출고를 확정하지 못했습니다.");
+      const confirmed = Array.isArray(result.orders) ? result.orders : [];
+      const confirmedIds = confirmed.map((order) => order && typeof order === "object" && "status" in order && order.status === "in_delivery" && "orderId" in order && typeof order.orderId === "string" ? order.orderId : "");
+      if (!Array.isArray(result.orders) || confirmed.length !== orderIds.length || new Set(confirmedIds).size !== orderIds.length || confirmedIds.some((id) => !orderIds.includes(id))) {
+        setItems(null);
+        throw new Error("출고 결과를 확인하지 못했습니다. 새로고침해 주문 상태를 확인해 주세요.");
+      }
       await load();
-      setSuccess(`${(result.orders?.length ?? orderIds.length).toLocaleString("ko-KR")}건 출고를 확정했습니다.`);
+      setSuccess(`${confirmedIds.length.toLocaleString("ko-KR")}건 출고를 확정했습니다.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "출고를 확정하지 못했습니다."); }
     finally { setDispatching(false); }
   }

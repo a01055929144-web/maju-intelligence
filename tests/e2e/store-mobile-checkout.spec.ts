@@ -33,7 +33,8 @@ async function expectSupplierOrder(page: Page, store: { customerName: string; de
   await expect(entry).toHaveCount(1);
   await entry.click({ timeout: 10000 });
   const detail = page.getByRole("dialog", { name: `${store.customerName} 주문 상세`, exact: true });
-  await expect(detail.getByText(order.id, { exact: true })).toBeVisible();
+  await expect(detail).toBeVisible();
+  await expect(detail.getByText(order.id, { exact: true })).toHaveCount(0);
   await expect(detail).toContainText(order.deliveryDate);
   for (const line of order.lines) {
     const lineSurface = page.viewportSize()!.width === 390
@@ -388,7 +389,13 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   await expect(page.locator('li[aria-current="step"]')).toHaveText("접수됨");
   const history = page.locator('tr[data-store-order-id="CX153-ORDER-1"]');
   await expect(history).toHaveCount(1);
-  await expect(history).toContainText(productName);
+  const historyDetail = page.getByLabel("주문 상세 CX153-ORDER-1", { exact: true });
+  await expect(history.getByText("1개 품목", { exact: true })).toBeVisible();
+  await expect(historyDetail.getByText(productName, { exact: true })).toBeHidden();
+  await historyDetail.locator(":scope > summary").click();
+  const historyLine = historyDetail.getByRole("listitem").filter({ hasText: productName });
+  await expect(historyLine).toContainText("1망");
+  await expect(historyLine).toContainText("12,000원");
   await expect(history).toContainText("2099-01-05");
   await expect(history).toContainText("12,000원");
   expect(submitted).toBe(1);
@@ -464,9 +471,15 @@ test("PC store order uses the existing confirmation step", async ({ page, contex
   await expect(confirm).toBeHidden();
   const history = page.locator('tr[data-store-order-id="PC-ORDER-1"]');
   await expect(history).toHaveCount(1);
-  await expect(history).toContainText(productName);
   await expect(history).toContainText(payload.store.selectedDeliveryDate);
   await expect(history).toContainText("12,000원");
+  const historyDetail = page.getByLabel("주문 상세 PC-ORDER-1", { exact: true });
+  await expect(history.getByText("1개 품목", { exact: true })).toBeVisible();
+  await expect(historyDetail.getByText(productName, { exact: true })).toBeHidden();
+  await historyDetail.locator(":scope > summary").click();
+  const historyLine = historyDetail.getByRole("row").filter({ hasText: productName });
+  await expect(historyLine).toContainText("1망");
+  await expect(historyLine).toContainText("12,000원");
   expect(submitted).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath("modern-order-history-1440.png"), fullPage: true });

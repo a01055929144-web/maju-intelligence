@@ -16,15 +16,18 @@ import { StoreSettlementAccountCard } from "./store-settlement-account-card";
 import type { storeHomeOrderSummary } from "@/domains/order/store-home-order-summary";
 import { buttonClass } from "@/components/ui/button";
 import { StoreLogoutButton } from "./store-logout-button";
+import { LogoutAllLink } from "./logout-all-link";
 import { OrderStatusBadge } from "./orders/order-status-badge";
 
 const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" });
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const linkClass = buttonClass({ variant: "outline", size: "touch" });
 
-export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, latestPriceSheet, paymentSummary, paymentError, home, menu, orders, stores, unifiedMobileShell = false, view }: {
+export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, latestPriceSheet, paymentSummary, paymentError, home, menu, orders, stores, infoV2 = false, unifiedMobileShell = false, view }: {
   account?: StorePortalAccount;
   autoOrderEnabled?: boolean;
+  /** 12/21 스티치 store-info: 새 매장 화면(STORE_HOME_V2) 회사는 PC 2단 — 왼쪽 매장 정보, 오른쪽 계정·홈 화면 설치. */
+  infoV2?: boolean;
   deliveryPhotosEnabled?: boolean;
   documentView?: ReactNode;
   historyError: boolean;
@@ -98,9 +101,8 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
           {view === "history" && (
             <>
             {paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : paymentSummary ? <StorePaymentStatusPanel orders={orders} summary={paymentSummary} /> : null}
-            <Card>
-              <CardHeader><CardTitle>최근 주문</CardTitle></CardHeader>
-              <CardContent>
+            <Card aria-label="주문 내역">
+              <CardContent className="pt-4">
                 {!historyDetails ? <StoreSettlementAccountCard account={account.settlementAccount} compact /> : null}
                 {historyError ? <ErrorState bare message="주문 내역을 불러오지 못했습니다." /> : orders.length ? historyDetails ? (
                   <StoreOrderHistory companyId={account.companyId} deliveryPhotosEnabled={deliveryPhotosEnabled} orders={orders} reorderHref={orderDocuments[0]?.href.replace("/store#", "/store?view=history#") ?? account.catalogHref?.replace("view=order", "view=history")} settlementAccount={account.settlementAccount} storeAccountId={account.storeAccountId} />
@@ -135,7 +137,37 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
               ? { companyId: account.companyId, storeAccountId: account.storeAccountId, canManage: account.canManageMembers }
               : { message: "이 매장에서는 원가관리를 이용할 수 없습니다." }} />
           </div>}
-          {view === "info" && <>
+          {view === "info" && infoV2 && <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
+            <div className="min-w-0 space-y-4">
+              {unifiedMobileShell && account.hasCostAccess && <Card><CardContent className="pt-4"><Link className={linkClass} href={menu[STORE_VIEWS.indexOf("data")]}>원가관리</Link></CardContent></Card>}
+              <StoreInformationPanel autoOrderEnabled={autoOrderEnabled} companyId={account.companyId} storeAccountId={account.storeAccountId}
+                canManageAddress={account.canManageAddress} canManageMembers={account.canManageMembers} />
+              {account.canManageAddress && <div id="store-address-management" className="scroll-mt-24">
+                <StoreAddressManagementPanel companyId={account.companyId} storeAccountId={account.storeAccountId} />
+              </div>}
+            </div>
+            <aside aria-label="계정과 설치 안내" className="space-y-4">
+              {account.canManageMembers && <Card><CardHeader><CardTitle>구성원</CardTitle></CardHeader><CardContent className="space-y-3">
+                <p className="text-sm text-slate-600">점주가 직원을 초대하면 직원도 같은 매장으로 주문할 수 있습니다.</p>
+                <Link className={buttonClass({ variant: "outline", size: "touch" })} href={`/store/members?${new URLSearchParams({ companyId: account.companyId, storeAccountId: account.storeAccountId })}`}>구성원 관리·직원 초대</Link>
+              </CardContent></Card>}
+              <Card><CardHeader><CardTitle>휴대폰 홈 화면에 두기</CardTitle></CardHeader><CardContent>
+                <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700">
+                  <li>휴대폰 기본 브라우저(크롬·사파리)로 이 화면을 엽니다.</li>
+                  <li>공유 또는 ⋮ 메뉴에서 <strong>홈 화면에 추가</strong>를 누릅니다.</li>
+                  <li>홈 화면의 MAJU 아이콘으로 열면 앱처럼 쓸 수 있습니다.</li>
+                </ol>
+                <p className="mt-2 text-xs text-slate-500">카카오톡 안에서 열린 화면에서는 홈 화면 추가가 되지 않습니다.</p>
+              </CardContent></Card>
+              <Card><CardHeader><CardTitle>계정</CardTitle></CardHeader><CardContent className="flex flex-wrap items-center gap-3">
+                <StoreLogoutButton />
+                <LogoutAllLink to="/store" />
+              </CardContent></Card>
+              {account.connectionEnabled && <p><Link className="inline-flex min-h-11 items-center text-sm font-bold text-rose-700 underline"
+                href={`/store/connection?${new URLSearchParams({ companyId: account.companyId, storeAccountId: account.storeAccountId })}`}>매장 탈퇴</Link></p>}
+            </aside>
+          </div>}
+          {view === "info" && !infoV2 && <>
             {unifiedMobileShell && account.hasCostAccess && <Card><CardContent className="pt-4"><Link className={linkClass} href={menu[STORE_VIEWS.indexOf("data")]}>원가관리</Link></CardContent></Card>}
             <StoreInformationPanel autoOrderEnabled={autoOrderEnabled} companyId={account.companyId} storeAccountId={account.storeAccountId}
               canManageAddress={account.canManageAddress} canManageMembers={account.canManageMembers} />
