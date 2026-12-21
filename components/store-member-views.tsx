@@ -18,12 +18,16 @@ import { buttonClass } from "@/components/ui/button";
 import { StoreLogoutButton } from "./store-logout-button";
 import { LogoutAllLink } from "./logout-all-link";
 import { OrderStatusBadge } from "./orders/order-status-badge";
+import { storePaymentDueBanner } from "@/domains/order/store-payment-due-banner";
+import type { StoreHistoryPeriod } from "@/domains/order/store-history-period";
+import { StorePaymentDueStrip } from "./store-payment-due-strip";
+import { StoreMemberHistoryV2 } from "./store-member-history-v2";
 
 const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium" });
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const linkClass = buttonClass({ variant: "outline", size: "touch" });
 
-export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, latestPriceSheet, paymentSummary, paymentError, home, menu, orders, stores, infoV2 = false, unifiedMobileShell = false, view }: {
+export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, latestPriceSheet, paymentSummary, paymentError, home, menu, orders, stores, homeV2 = false, infoV2 = false, unifiedMobileShell = false, view, today, historyPeriod = "month", historyFrom = "", historyTo = "" }: {
   account?: StorePortalAccount;
   autoOrderEnabled?: boolean;
   /** 12/21 스티치 store-info: 새 매장 화면(STORE_HOME_V2) 회사는 PC 2단 — 왼쪽 매장 정보, 오른쪽 계정·홈 화면 설치. */
@@ -36,6 +40,11 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
   latestPriceSheet?: { href: string; title: string; validUntil: string };
   paymentSummary?: Awaited<ReturnType<typeof readStorePaymentStatus>>;
   paymentError?: boolean;
+  homeV2?: boolean;
+  today: string;
+  historyPeriod?: StoreHistoryPeriod;
+  historyFrom?: string;
+  historyTo?: string;
   home: ReactNode;
   menu: string[];
   orders: StorePortalOrder[];
@@ -46,6 +55,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
   const items = storeNavigationGroups[0].items;
   const current = STORE_VIEWS.indexOf(view);
   const orderDocuments = account?.documents.filter(document => document.canOrder) ?? [];
+  const paymentBanner = homeV2 ? storePaymentDueBanner(paymentSummary, today) : null;
   return (
     <main className="w-full space-y-4 px-4 py-4 pb-24 sm:px-5 sm:pb-4 lg:px-6 lg:py-5 xl:px-8" data-testid="store-member-workspace">
 
@@ -63,6 +73,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
             <p className="text-sm text-slate-600">{account.customerName}</p>
             <h2 className="text-xl font-semibold">{items[current].label}</h2>
           </header>
+          {view === "home" && paymentBanner ? <StorePaymentDueStrip account={account.settlementAccount} banner={paymentBanner} /> : null}
           {view === "home" && latestPriceSheet && <Card data-testid="store-latest-price-sheet">
             <CardHeader><CardTitle>최신 유효 단가표</CardTitle></CardHeader>
             <CardContent className="flex flex-wrap items-end justify-between gap-3">
@@ -100,7 +111,12 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
           )}
           {view === "history" && (
             <>
-            {paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : paymentSummary ? <StorePaymentStatusPanel orders={orders} summary={paymentSummary} /> : null}
+            {homeV2 && paymentBanner ? <StorePaymentDueStrip account={account.settlementAccount} banner={paymentBanner} /> : null}
+            {!homeV2 && (paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : paymentSummary ? <StorePaymentStatusPanel orders={orders} summary={paymentSummary} /> : null)}
+            {homeV2 ? historyError ? <ErrorState bare message="주문 내역을 불러오지 못했습니다." /> : <StoreMemberHistoryV2 companyId={account.companyId}
+              deliveryPhotosEnabled={deliveryPhotosEnabled} initialFrom={historyFrom} initialPeriod={historyPeriod} initialTo={historyTo}
+              orders={orders} overdueOrderIds={paymentBanner?.overdueOrderIds} reorderHref={orderDocuments[0]?.href.replace("/store#", "/store?view=history#") ?? account.catalogHref?.replace("view=order", "view=history")}
+              storeAccountId={account.storeAccountId} today={today} /> :
             <Card aria-label="주문 내역">
               <CardContent className="pt-4">
                 {!historyDetails ? <StoreSettlementAccountCard account={account.settlementAccount} compact /> : null}
@@ -129,6 +145,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
                 {historyError && <a className={linkClass} href={menu[current]}>다시 시도</a>}
               </CardContent>
             </Card>
+            }
             </>
           )}
           {view === "data" && <div id="store-costs" className="space-y-2">
