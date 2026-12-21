@@ -2,6 +2,18 @@ import { getLeadVisitAvailability } from "../../domains/lead/business-hours";
 import type { PermitLeadItem, SalesContactLedgerItem } from "../../lib/store";
 
 export type SalesHomeSummary = ReturnType<typeof buildSalesHomeSummary>;
+export type SalesHomeSummaryLead = Pick<PermitLeadItem,
+  | "businessHourIntervals"
+  | "businessName"
+  | "createdAt"
+  | "id"
+  | "isActive"
+  | "leadPeriod"
+  | "matchedCustomerId"
+  | "phone"
+  | "scoreTotal"
+  | "status"
+>;
 
 const CHANNEL_LABELS: Record<string, string> = {
   call: "전화",
@@ -13,7 +25,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   visit: "방문"
 };
 
-export function buildSalesHomeSummary(leads: PermitLeadItem[], ledger: SalesContactLedgerItem[], now = new Date()) {
+export function buildSalesHomeSummary(leads: SalesHomeSummaryLead[], ledger: SalesContactLedgerItem[], now = new Date()) {
   const monthKey = new Intl.DateTimeFormat("sv-SE", { month: "2-digit", timeZone: "Asia/Seoul", year: "numeric" }).format(now);
   const todayKey = new Intl.DateTimeFormat("sv-SE", { day: "2-digit", month: "2-digit", timeZone: "Asia/Seoul", year: "numeric" }).format(now);
   const monthActions = ledger.filter((item) => item.createdAt.slice(0, 7) === monthKey);
@@ -22,7 +34,7 @@ export function buildSalesHomeSummary(leads: PermitLeadItem[], ledger: SalesCont
   const newThisWeek = active.filter((lead) => new Date(lead.createdAt).getTime() >= sevenDaysAgo);
   const newThisWeekIds = new Set(newThisWeek.map((lead) => lead.id));
   const salesLeads = active.filter((lead) => !newThisWeekIds.has(lead.id));
-  const leadPreview = (lead: PermitLeadItem) => ({
+  const leadPreview = (lead: SalesHomeSummaryLead) => ({
     businessName: lead.businessName,
     id: lead.id,
     scoreTotal: lead.scoreTotal,
