@@ -1,12 +1,13 @@
 // Isolated browser proof using the production queue/transport modules and a synthetic staff ID.
-// Run: node tests/cx-s1-offline-queue-browser.cjs
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const ts = require('typescript');
-const { chromium } = require('playwright');
+// Run: node tests/cx-s1-offline-queue-browser.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+import { chromium } from 'playwright';
 
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 function moduleSource(file, withoutImport = false) {
   let source = fs.readFileSync(path.join(root, file), 'utf8');
   if (withoutImport) source = source.replace(/^import .*?;\r?\n/m, '');
