@@ -3,9 +3,9 @@
 begin;
 set local lock_timeout = '5s';
 
-create table public.company_recontact_rules (
+create table if not exists public.company_recontact_rules (
   company_id uuid not null references public.companies(id) on delete cascade,
-  result_key text not null check (result_key <> '' and result_key = btrim(result_key)),
+  result_key text not null check (char_length(result_key) between 1 and 64 and result_key = btrim(result_key)),
   days integer not null check (days between 0 and 365),
   updated_at timestamptz not null default now(),
   primary key (company_id, result_key)

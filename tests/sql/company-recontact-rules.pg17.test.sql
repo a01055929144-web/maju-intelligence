@@ -23,11 +23,37 @@ insert into public.companies values
 \ir ../../docs/sql-drafts/20261221-company-recontact-rules.sql
 
 do $$
+begin
+  assert (select count(*) = 0 from public.company_recontact_rules), 'up must not seed rules';
+end
+$$;
+
+set role service_role;
+insert into public.company_recontact_rules (company_id, result_key, days) values
+  ('00000000-0000-4000-8000-000000000001', '단가표 전달', 0),
+  ('00000000-0000-4000-8000-000000000001', '부재', 2),
+  ('00000000-0000-4000-8000-000000000002', '단가표 전달', 365);
+
+reset role;
+
+create temp table recontact_rules_before_reapply as
+  select * from public.company_recontact_rules;
+
+-- Reapply the draft twice to an already configured table.
+\ir ../../docs/sql-drafts/20261221-company-recontact-rules.sql
+\ir ../../docs/sql-drafts/20261221-company-recontact-rules.sql
+
+do $$
 declare
   browser_role text;
 begin
+  assert (select count(*) = 3 from public.company_recontact_rules);
+  assert not exists (
+    select * from recontact_rules_before_reapply
+    except
+    select * from public.company_recontact_rules
+  ), 'reapply must preserve every configured value including updated_at';
   assert (select relrowsecurity from pg_class where oid = 'public.company_recontact_rules'::regclass);
-  assert (select count(*) = 0 from public.company_recontact_rules), 'up must not seed rules';
   foreach browser_role in array array['anon', 'authenticated'] loop
     assert not has_table_privilege(browser_role, 'public.company_recontact_rules',
       'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER');
@@ -37,10 +63,6 @@ end
 $$;
 
 set role service_role;
-insert into public.company_recontact_rules (company_id, result_key, days) values
-  ('00000000-0000-4000-8000-000000000001', '단가표 전달', 0),
-  ('00000000-0000-4000-8000-000000000001', '부재', 2),
-  ('00000000-0000-4000-8000-000000000002', '단가표 전달', 365);
 
 do $$
 declare
@@ -80,6 +102,16 @@ begin
     raise exception 'blank_result_accepted';
   exception when check_violation then null;
   end;
+
+  insert into public.company_recontact_rules (company_id, result_key, days)
+    values (company_a, repeat('가', 64), 7);
+  begin
+    insert into public.company_recontact_rules (company_id, result_key, days)
+      values (company_a, repeat('가', 65), 7);
+    raise exception 'oversized_result_accepted';
+  exception when check_violation then null;
+  end;
+  delete from public.company_recontact_rules where company_id = company_a and result_key = repeat('가', 64);
 
   update public.company_recontact_rules set days = 7, updated_at = clock_timestamp()
     where company_id = company_a and result_key = '단가표 전달';
