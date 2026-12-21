@@ -27,9 +27,10 @@ for (const width of [1440, 390]) test(`MAP3 지도 idle은 목록 범위와 전�
     { ...lead("30000000-0000-4000-8000-000000000102", "지도 안 둘째"), latitude: 37.51, longitude: 127.01 },
     { ...lead("30000000-0000-4000-8000-000000000103", "지도 밖 셋째"), latitude: 37.80, longitude: 127.30 }
   ], salesRegionsConfigured: true } }));
-  await page.goto("/map?panel=salesLead&companyId=00000000-0000-4000-8000-000000000001");
+  await page.goto("/map?companyId=00000000-0000-4000-8000-000000000001");
   await page.getByRole("navigation", { name: "지도 통합 탐색" }).getByRole("button", { name: "영업 3" }).click();
 
+  await expect(page.getByTitle(/지도 안 첫째/)).toBeVisible();
   await page.evaluate(() => (window as unknown as { __setKakaoBounds: (bounds: [number, number, number, number]) => void }).__setKakaoBounds([37.49, 126.99, 37.52, 127.02]));
   await expect(page.getByText("지도 안 2곳 · 전체 3곳", { exact: true })).toBeVisible();
   await page.evaluate(() => (window as unknown as { __setKakaoBounds: (bounds: [number, number, number, number]) => void }).__setKakaoBounds([37.505, 127.005, 37.515, 127.015]));
