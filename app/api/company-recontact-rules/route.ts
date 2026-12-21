@@ -36,3 +36,12 @@ export async function PUT(request: NextRequest) {
     body: JSON.stringify({ company_id: companyId, result_key: resultKey, days, updated_at: new Date().toISOString() }) });
   return NextResponse.json({ ok: true });
 }
+
+export async function DELETE(request: NextRequest) {
+  const auth = await scope(request, true);
+  if ("error" in auth) return auth.error;
+  const resultKey = request.nextUrl.searchParams.get("resultKey") || "";
+  if (!validRecontactRules({ [resultKey]: 0 })) return NextResponse.json({ message: "결과를 확인해 주세요." }, { status: 400 });
+  await supabaseRequest(`company_recontact_rules?company_id=eq.${encodeURIComponent(auth.companyId!)}&result_key=eq.${encodeURIComponent(resultKey)}`, { method: "DELETE" });
+  return NextResponse.json({ ok: true });
+}

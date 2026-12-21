@@ -3,6 +3,7 @@
 import { MobileButton, MobileCardButton, MobileChip } from "@/components/ui/mobile/mobile-button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { kstToday } from "@/domains/shared/kst-date";
+import { nextRecontactDate, type RecontactRules } from "@/domains/lead/recontact-rule";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -62,7 +63,7 @@ const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").t
   ssr: false
 });
 
-export function MobileSalesWorkspace({ actorName, canAccessSales = true, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, orderPushScope = "", page, structuredRecordsEnabled = false }: { actorName: string; canAccessSales?: boolean; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route" | "reminder"; kakaoMapAppKey?: string; orderPushScope?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean }) {
+export function MobileSalesWorkspace({ actorName, canAccessSales = true, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, orderPushScope = "", page, structuredRecordsEnabled = false, recontactRulesEnabled = false }: { actorName: string; canAccessSales?: boolean; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route" | "reminder"; kakaoMapAppKey?: string; orderPushScope?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean; recontactRulesEnabled?: boolean }) {
   const [leads, setLeads] = useState<PermitLeadItem[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
@@ -82,6 +83,11 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   const [result, setResult] = useState<StandardVisitResult>("부재");
   const [memo, setMemo] = useState("");
   const [reminderDate, setReminderDate] = useState("");
+  const [recontactRules, setRecontactRules] = useState<RecontactRules>({});
+  const [manualRecontactDate, setManualRecontactDate] = useState(false);
+  useEffect(() => { if (recontactRulesEnabled) void fetch("/api/company-recontact-rules").then(async response => {
+    if (response.ok) setRecontactRules((await response.json() as { rules: RecontactRules }).rules);
+  }).catch(() => undefined); }, [recontactRulesEnabled]);
   const [collateral, setCollateral] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
@@ -300,6 +306,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
     setBusinessHoursDraft("");
     setMemo("");
     setReminderDate("");
+    setManualRecontactDate(false);
     setSampleItem("");
     setSampleQuantity("");
     setSalesPriceItem("");
@@ -395,7 +402,9 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
       return;
     }
     const contactResult = resultOverride || result;
-    if (needsVisitFollowUp(contactResult) && !reminderDate) {
+    const followUpDate = recontactRulesEnabled && !manualRecontactDate
+      ? nextRecontactDate(kstToday(), recontactRules[contactResult]) || "" : reminderDate;
+    if (!recontactRulesEnabled && needsVisitFollowUp(contactResult) && !followUpDate) {
       setSaveMessage("후속 날짜를 선택해 주세요.");
       return;
     }
@@ -408,7 +417,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
       importantNote.trim() ? `[중요 특이사항] ${importantNote.trim()}` : ""
     ].filter(Boolean);
     const detailedMemo = [memo.trim(), ...detailLines, quoteUrl ? `[고객용 견적: ${quoteUrl}]` : ""].filter(Boolean).join("\n");
-    const actionPayload = { actionType, collateralTypes: collateral, followUpAt: reminderDate || undefined, memo: buildContactMemo({ collateral, memo: detailedMemo, reminderDate }), result: contactResult };
+    const actionPayload = { actionType, collateralTypes: collateral, followUpAt: (!recontactRulesEnabled || manualRecontactDate) ? followUpDate || undefined : undefined, memo: buildContactMemo({ collateral, memo: detailedMemo, reminderDate: followUpDate }), result: contactResult };
     const structuredItems = [
       sampleItem.trim() ? { itemName: sampleItem.trim(), sampleProvided: true, sampleQuantity: toNumericString(sampleQuantity) || undefined } : null,
       salesPriceItem.trim() ? { itemName: salesPriceItem.trim(), offeredPrice: toNumericString(salesPrice) || undefined, currencyCode: "KRW", validUntil: salesPriceValidUntil || undefined } : null
@@ -460,8 +469,8 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
         const items = [...readMobileSalesActionQueue(window.localStorage), queued];
         writeMobileSalesActionQueue(window.localStorage, items);
         setQueuedActionCount(items.length);
-        setLeads((current) => current.map((lead) => lead.id === selected.id ? { ...lead, status: reminderDate ? "재연락 예정" : "연락 완료" } : lead));
-        setSelected((current) => current ? { ...current, status: reminderDate ? "재연락 예정" : "연락 완료" } : current);
+        setLeads((current) => current.map((lead) => lead.id === selected.id ? { ...lead, status: followUpDate ? "재연락 예정" : "연락 완료" } : lead));
+        setSelected((current) => current ? { ...current, status: followUpDate ? "재연락 예정" : "연락 완료" } : current);
         try { window.localStorage.setItem(COLLATERAL_STORAGE_KEY, JSON.stringify(collateral)); } catch { /* 오프라인 큐 저장은 계속 진행합니다. */ }
         setMemo(""); setReminderDate(""); setSampleItem(""); setSampleQuantity(""); setSalesPriceItem(""); setSalesPrice(""); setSalesPriceValidUntil(""); setImportantNote("");
         setSaveMessage("통신이 불안정해 기기에 저장했습니다. 연결되면 자동으로 다시 전송합니다.");
@@ -589,7 +598,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
             {holdModulesEnabled ? <Button className="mobile-card-raised text-left text-xs" size="touch" variant="outline" onClick={() => { setResult("단가표 전달"); setCollateral(["견적서"]); setMemo((value) => value || "견적서 전달"); }} type="button">견적서 전달</Button> : null}
           </div>
           {isLeadBusinessHoursDraftEnabled() ? <section className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-xs font-semibold text-amber-950">영업시간·브레이크타임 빠른 입력</p><p className="mt-1 text-xs text-amber-800">현재 · {formatLeadBusinessHours(selected.businessHourIntervals || [])}</p><input className="mobile-input mt-2 min-h-11 w-full rounded-lg border px-3 text-sm" onChange={(event) => setBusinessHoursDraft(event.target.value)} placeholder="예: 매일 15:00~17:00 브레이크 · 월 휴무" value={businessHoursDraft} /><MobileButton className="mt-2 w-full text-xs" size="sm" variant="warning" disabled={businessHoursSaving || !businessHoursDraft.trim()} onClick={() => void saveBusinessHours()} type="button">{businessHoursSaving ? "저장 중" : "저장"}</MobileButton></section> : null}
-          <div className="mt-4"><label className="text-xs font-semibold" htmlFor="contact-result">방문 결과</label><select className="mobile-input mt-1 min-h-11 w-full rounded-lg border px-3 text-sm" id="contact-result" onChange={(event) => { const value = event.target.value as StandardVisitResult; setResult(value); if (needsVisitFollowUp(value) && !reminderDate) setReminderDate(getDefaultVisitFollowUpDate()); }} value={result}>{STANDARD_VISIT_RESULTS.map((option) => <option key={option}>{option}</option>)}</select></div>
+          <div className="mt-4"><label className="text-xs font-semibold" htmlFor="contact-result">방문 결과</label><select className="mobile-input mt-1 min-h-11 w-full rounded-lg border px-3 text-sm" id="contact-result" onChange={(event) => { const value = event.target.value as StandardVisitResult; setResult(value); if (!recontactRulesEnabled && needsVisitFollowUp(value) && !reminderDate) setReminderDate(getDefaultVisitFollowUpDate()); }} value={result}>{STANDARD_VISIT_RESULTS.map((option) => <option key={option}>{option}</option>)}</select></div>
           <fieldset className="mt-4"><legend className="text-xs font-semibold">전달 자료</legend><div className="mt-2 grid grid-cols-2 gap-2">{collateralOptions.filter((item) => holdModulesEnabled || item !== "견적서").map((item) => <label className={`flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border text-xs font-semibold ${collateral.includes(item) ? "mobile-accent-soft" : "border-[var(--mobile-border)]"}`} key={item}><input className="sr-only" type="checkbox" checked={collateral.includes(item)} onChange={() => setCollateral((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])} />{item === "카탈로그" || item === "단가표" ? <MessageCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}{item}</label>)}</div></fieldset>
           {recentStructuredOffer ? <section aria-label="최근 구조화 영업 기록" className="mobile-card-raised mt-4 rounded-lg border p-3">
             <p className="text-xs font-semibold">최근 기록 · 읽기 전용</p>
@@ -612,7 +621,8 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
           <div className="mt-4"><label className="text-xs font-semibold" htmlFor="contact-memo">컨택 메모 <span className="text-rose-600">필수</span></label><textarea className="mobile-input mt-1 min-h-24 w-full rounded-lg border p-3 text-sm" id="contact-memo" onChange={(event) => setMemo(event.target.value)} placeholder="반응, 필요한 품목, 다음 행동을 기록하세요." value={memo} /></div>
           {holdModulesEnabled ? <Button className="mobile-secondary-action mt-3 w-full" size="touch" variant="outline" onClick={() => { setQuoteOpen((current) => !current); setCollateral((current) => current.includes("견적서") ? current : [...current, "견적서"]); }} type="button"><FileText className="h-4 w-4" />{quoteOpen ? "견적 작성 닫기" : "품목 선택·견적 작성"}</Button> : null}
           {holdModulesEnabled && quoteOpen ? <MobileQuoteBuilder contactMemo={memo} leadId={selected.id} onIssued={({ publicUrl }) => { setIssuedQuoteUrl(publicUrl); setCollateral((current) => current.includes("견적서") ? current : [...current, "견적서"]); setSaveMessage("견적 링크가 생성되었습니다. 방문 결과를 선택해 기록하세요."); }} recipientName={selected.businessName} recipientPhone={selected.phone} /> : null}
-          {needsVisitFollowUp(result) ? <div className="mt-4"><label className="text-xs font-semibold" htmlFor="reminder-date">후속 일정 <span className="text-rose-600">필수</span></label><input className="mobile-input mt-1 min-h-11 w-full rounded-lg border px-3 text-sm" id="reminder-date" min={kstToday()} onChange={(event) => setReminderDate(event.target.value)} type="date" value={reminderDate} /></div> : null}
+          {recontactRulesEnabled ? <div className="mt-4"><p className="text-sm text-slate-900">다시 연락: {manualRecontactDate ? reminderDate || "날짜 선택" : nextRecontactDate(kstToday(), recontactRules[result]) || "자동 일정 없음"}{!manualRecontactDate && recontactRules[result] !== undefined ? " (자동)" : ""}</p><button className="mt-2 min-h-11 text-sm text-teal-700" onClick={() => { setManualRecontactDate(true); setReminderDate(nextRecontactDate(kstToday(), recontactRules[result]) || ""); }} type="button">이번만 날짜 바꾸기</button>{manualRecontactDate ? <input className="mobile-input mt-1 min-h-11 w-full rounded-lg border px-3 text-sm" min={kstToday()} onChange={event => setReminderDate(event.target.value)} type="date" value={reminderDate} /> : null}</div>
+            : needsVisitFollowUp(result) ? <div className="mt-4"><label className="text-xs font-semibold" htmlFor="reminder-date">후속 일정 <span className="text-rose-600">필수</span></label><input className="mobile-input mt-1 min-h-11 w-full rounded-lg border px-3 text-sm" id="reminder-date" min={kstToday()} onChange={(event) => setReminderDate(event.target.value)} type="date" value={reminderDate} /></div> : null}
           {saveMessage ? <p className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${/실패|입력해|필수/.test(saveMessage) ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{saveMessage}</p> : null}
           {conversionFailed ? <Button className="mt-2 w-full" size="touch" variant="danger" onClick={() => { setSaving(true); void convertSelectedLead().then(() => setSaveMessage("거래처 연결을 완료했습니다.")).catch((error) => setSaveMessage(error instanceof Error ? error.message : "거래처 연결 실패 — 다시 시도해 주세요.")).finally(() => setSaving(false)); }} type="button">거래처 연결 다시 시도</Button> : null}
           {convertedCustomerId ? <div className="mt-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs font-semibold text-teal-900"><p>배송지 · {selected.address || "주소 확인 필요"}</p><p className="mt-1">권역·오늘 코스는 지도에서 바로 확인하고 수정할 수 있습니다.</p><Link className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-teal-700 px-3 text-white" href={`/map?view=customers&customerId=${encodeURIComponent(convertedCustomerId)}`}>지도에서 배송 설정</Link></div> : null}
