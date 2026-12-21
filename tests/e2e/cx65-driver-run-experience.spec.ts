@@ -183,10 +183,10 @@ for (const width of [1440, 390]) {
     await page.getByText("수량 다름", { exact: false }).first().click();
     await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
 
-    await page.getByRole("button", { name: "도착", exact: true }).click();
-    await expect(page.getByText("도착 시각을 저장했습니다.")).toBeVisible();
-    expect(arrived).toBe(true);
-    await expect(page.getByRole("link", { name: "배송 완료" })).toBeVisible();
+    // 12/21: CI 픽스처는 새 틀 — [사진 찍고 완료]를 누르면 도착 시각이 조용히 저장되고 카메라(파일 선택)가 열린다.
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("photo-complete").click()]);
+    expect(chooser.isMultiple()).toBe(true);
+    await expect.poll(() => arrived).toBe(true);
     await page.getByRole("link", { name: "못 함" }).click();
     await expect(page.getByRole("button", { name: "반품", exact: true })).toBeVisible();
 
