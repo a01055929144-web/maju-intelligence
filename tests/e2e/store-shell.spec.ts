@@ -411,7 +411,7 @@ for (const width of [1440, 390]) {
 // S-6 uses synthetic order snapshots and keeps the self-order switch off.
 for (const width of [1440, 390]) test(`R23 store postpayment summary at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-  await page.goto("/store?fixture=s23-payment&view=history");
+  await page.goto("/store?fixture=s23-payment&view=history#payment-history");
   await expect(page.getByRole("region", { name: "후결제 현황" })).toHaveCount(0);
   const strip = page.getByRole("status", { name: "결제일 안내" });
   await expect(strip).toContainText("결제일 1. 31. (토)");
@@ -429,7 +429,6 @@ for (const width of [1440, 390]) test(`R23 store postpayment summary at ${width}
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`R23-payment-${width}.png`) });
   if (width === 1440) {
-    await page.evaluate(() => { location.hash = "payment-history"; });
     await page.getByRole("button", { name: "지난달", exact: true }).click();
     await expect(page).toHaveURL(/view=history.*historyPeriod=previous.*#payment-history$/);
     await page.reload();
