@@ -48,6 +48,8 @@ jobs:
       - run: npm ci
       - name: Load canonical contracts into disposable PG17
         run: node scripts/setup-stage-a-integration.mjs
+      - name: Preflight synthetic fulfillment fixture
+        run: node scripts/stage-a-test-db.mjs seed 1 && node scripts/stage-a-test-db.mjs seed-dispatch
       - name: Start isolated PostgREST
         run: >-
           docker run --detach --network host

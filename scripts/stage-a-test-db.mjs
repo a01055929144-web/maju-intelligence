@@ -61,10 +61,13 @@ try {
     await db.query(`insert into customer_imports(id,company_id) values($1,$2)`,[imported,company]);
     await db.query(`insert into normalized_customers(id,company_id,import_id,normalized_key,customer_name,address,phone)
       values($1,$2,$3,'synthetic-month-end-store','합성 월말 매장','합성 주소','000-0000-0000')`,[customer,company,imported]);
+    await db.query(`update product_catalog set sales_unit='EA',purchase_unit='EA',tax_type='taxable',is_active=true
+      where company_id=$1 and id=$2`,[company,uuid('2',1)]);
+    const published = JSON.stringify({lines:[{visible:true,productId:uuid('2',1),unit:'EA',taxType:'taxable'}]});
     await db.query(`insert into pricing_documents(id,company_id,owner_key,kind,revision,content)
-      values($1,$2,repeat('a',64),'sheet',1,'{}')`,[document,company]);
+      values($1,$2,repeat('a',64),'sheet',1,$3::jsonb)`,[document,company,published]);
     await db.query(`insert into pricing_document_versions(id,company_id,document_id,version,revision,content)
-      values($1,$2,$3,1,1,'{}')`,[version,company,document]);
+      values($1,$2,$3,1,1,$4::jsonb)`,[version,company,document,published]);
     await db.query(`insert into storefront_links(id,company_id,customer_id,document_version_id,token_nonce,token_hash,expires_at)
       values($1,$2,$3,$4,repeat('b',32),repeat('c',64),now()+interval '1 day')`,[link,company,customer,version]);
     await db.query(`insert into store_order_customer_rules(company_id,customer_id,payment_due_rule)
