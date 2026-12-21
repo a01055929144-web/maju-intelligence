@@ -18,6 +18,7 @@ try {
   const sql = path => readFileSync(path, 'utf8');
   await db.query(sql('supabase/schema.sql'));
   await db.query(sql('supabase/migrations/20260818_business_permit_leads.sql'));
+  await db.query('create unique index stage_a_business_permit_leads_scope on public.business_permit_leads(company_id,id)');
   // Reuse only the canonical tables needed by the order contracts.
   const catalog = sql('supabase/migrations/20261009012401_sales_quote_operations.sql');
   for (const table of ['product_catalog', 'sales_quotes', 'sales_quote_items']) {
