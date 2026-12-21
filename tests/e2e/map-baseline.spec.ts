@@ -19,6 +19,7 @@ const salesCount = (page: Page) => page.getByRole("button", { name: /^영업 \d+
 test.use({ viewport: { width: 1440, height: 900 } });
 
 for (const width of [1440, 390]) test(`MAP3 지도 idle은 목록 범위와 전체 보기를 동기화한다 (${width}px)`, async ({ page }, testInfo) => {
+  test.skip(process.env.MAP3_KAKAO_STUB !== "true", "MAP3 synthetic SDK runs in its isolated CI step");
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await installKakaoMapStub(page);
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();

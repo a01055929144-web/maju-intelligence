@@ -226,7 +226,6 @@ jobs:
           PRICE_SHEETS_ENABLED: "true"
           FEATURE_PRICING_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
           FEATURE_STORE_PROFILE_DELIVERY_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
-          NEXT_PUBLIC_KAKAO_MAP_APP_KEY: ci-layout-map-stub-key
 
       - name: Install Playwright browser
         # GitHub's Ubuntu image already contains Chromium's system libraries.
@@ -288,6 +287,13 @@ jobs:
         run: |
           createdb cx121_api_connection_test
           npx vitest run tests/pricing-document-extension-api-pg17.test.ts --maxWorkers=1
+
+      - name: MAP3 viewport list against synthetic Kakao SDK
+        run: npx playwright test --config playwright.map3.config.ts tests/e2e/map-baseline.spec.ts --grep "MAP3 지도 idle"
+        env:
+          CI_LAYOUT_FIXTURES: enabled
+          MAP3_KAKAO_STUB: "true"
+          NEXT_PUBLIC_KAKAO_MAP_APP_KEY: ci-layout-map-stub-key
 
       - name: Upload responsive layout report
         if: always()
