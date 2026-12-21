@@ -22,6 +22,8 @@ import { AlertTriangle, CalendarDays, Check, CheckCircle2, Columns2, Columns3, C
 import { Badge } from "@/components/ui/badge";
 import { ChurnRiskAlert } from "@/components/churn-risk-alert";
 import { KakaoAddressMap, KakaoMapMarker } from "@/components/kakao-address-map";
+import { isPointInMapViewport, type MapViewportSnapshot } from "@/domains/route/map-viewport";
+import { isValidKoreanCoordinate } from "@/domains/shared/korean-coordinate";
 import { SearchInput } from "@/components/ui/search-input";
 import { MapCustomerNotice } from "@/components/map/map-customer-notice";
 import { customerLocationChip, customerLocationNote, customerLocationState } from "@/domains/route/map-customer-notice";
@@ -307,6 +309,21 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   // 함께 표시 중일 때(반경 검색 또는 "리드" 전체 표시 토글), 오른쪽 패널에서 거래처 목록과 리드
   // 목록을 탭으로 전환할 수 있게 합니다. 리드가 안 보이는 평소에는 기존처럼 거래처 목록만 보입니다.
   const [rightPanelTab, setRightPanelTab] = useState<"stores" | "leads">("leads");
+  const [mapViewportSnapshot, setMapViewportSnapshot] = useState<MapViewportSnapshot | null>(null);
+  const [showAllMapList, setShowAllMapList] = useState(false);
+  useEffect(() => {
+    setShowAllMapList(new URLSearchParams(window.location.search).get("mapList") === "all");
+  }, []);
+  const toggleMapListScope = useCallback(() => {
+    setShowAllMapList((current) => {
+      const next = !current;
+      const url = new URL(window.location.href);
+      if (next) url.searchParams.set("mapList", "all");
+      else url.searchParams.delete("mapList");
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+      return next;
+    });
+  }, []);
   useEffect(() => {
     try {
       const savedMode = window.localStorage.getItem(MAP_PANEL_MODE_STORAGE_KEY);
@@ -1311,23 +1328,64 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     [filteredAllLeadsForMap, showAllLeadsOnMap, leadRadiusOpen, leadRadiusResult, leadRadiusMapMarkers, allLeadsMapMarkers]
   );
   const allLeadsPartial = allLeadsResultTotal > allLeadsForMap.length;
-  // 우측 목록은 원본 조회 결과가 아니라 실제 생성된 지도 마커 ID를 기준으로 만듭니다. 반경과 전체
-  // 보기를 함께 켠 경우 두 집합을 합치고, 주소가 없어 마커를 만들 수 없는 리드는 목록에서도 제외합니다.
   const detailLead = useMemo(
     () => (detailLeadId ? [...(leadRadiusResult?.leads || []), ...allLeadsForMap, ...allLeadsForSearch].find((lead) => lead.id === detailLeadId) || null : null),
     [detailLeadId, leadRadiusResult, allLeadsForMap, allLeadsForSearch]
   );
-  const leadsForRightPanel = useMemo(() => {
-    const visibleLeadIds = new Set([...leadRadiusMapMarkers, ...allLeadsMapMarkers].map((marker) => marker.id));
-    if (!visibleLeadIds.size) return [];
+  const allLeadsForRightPanel = useMemo(() => {
     const candidates = [...(leadRadiusResult?.leads || []), ...filteredAllLeadsForMap];
     const seen = new Set<string>();
     return candidates.filter((lead) => {
-      if (!visibleLeadIds.has(lead.id) || seen.has(lead.id)) return false;
+      if (seen.has(lead.id)) return false;
       seen.add(lead.id);
       return true;
     });
-  }, [leadRadiusResult, filteredAllLeadsForMap, leadRadiusMapMarkers, allLeadsMapMarkers]);
+  }, [leadRadiusResult, filteredAllLeadsForMap]);
+  const viewportPositionById = useMemo(
+    () => new Map((mapViewportSnapshot?.positions || []).map((position) => [position.id, position])),
+    [mapViewportSnapshot]
+  );
+  const leadPosition = useCallback((lead: PermitLeadItem) => {
+    const reported = viewportPositionById.get(lead.id);
+    if (reported) return reported;
+    return isValidKoreanCoordinate(lead.latitude, lead.longitude)
+      ? { id: lead.id, lat: lead.latitude as number, lng: lead.longitude as number }
+      : undefined;
+  }, [viewportPositionById]);
+  const storePositionById = useMemo(() => {
+    const positions = new Map(viewportPositionById);
+    markers.forEach((marker) => {
+      if (marker.id && isValidKoreanCoordinate(marker.lat, marker.lng)) positions.set(marker.id, { id: marker.id, lat: marker.lat as number, lng: marker.lng as number });
+    });
+    return positions;
+  }, [markers, viewportPositionById]);
+  const leadsInViewport = useMemo(
+    () => mapViewportSnapshot ? allLeadsForRightPanel.filter((lead) => isPointInMapViewport(leadPosition(lead), mapViewportSnapshot.bounds)) : [],
+    [allLeadsForRightPanel, leadPosition, mapViewportSnapshot]
+  );
+  const storesInViewport = useMemo(
+    () => mapViewportSnapshot ? visibleStores.filter((store) => isPointInMapViewport(storePositionById.get(store.id), mapViewportSnapshot.bounds)) : [],
+    [mapViewportSnapshot, storePositionById, visibleStores]
+  );
+  const leadsForRightPanel = showAllMapList ? allLeadsForRightPanel : leadsInViewport;
+  const storesForRightPanel = showAllMapList ? visibleStores : storesInViewport;
+  const leadSelectionScopeIds = useMemo(() => allLeadsForRightPanel.map((lead) => lead.id), [allLeadsForRightPanel]);
+  const leadViewportSummary = {
+    inView: leadsInViewport.length,
+    onToggle: toggleMapListScope,
+    pending: allLeadsForRightPanel.filter((lead) => !leadPosition(lead)).length,
+    ready: Boolean(mapViewportSnapshot),
+    showAll: showAllMapList,
+    total: allLeadsForRightPanel.length
+  };
+  const storeViewportSummary = {
+    inView: storesInViewport.length,
+    onToggle: toggleMapListScope,
+    pending: visibleStores.filter((store) => !storePositionById.has(store.id)).length,
+    ready: Boolean(mapViewportSnapshot),
+    showAll: showAllMapList,
+    total: visibleStores.length
+  };
   // 통합 탐색에서 신규/영업 리드를 명시적으로 고른 경우 결과가 0건이어도 거래처 목록으로
   // 되돌아가지 않습니다. 빈 결과 자체가 현재 필터의 유효한 상태이므로 리드 패널에서 안내합니다.
   const activeRightPanelTab: "stores" | "leads" = rightPanelTab;
@@ -2688,6 +2746,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                       onLocked: handleLeadSearchLocked
                     }}
                     onCenterChange={setMapCenterPoint}
+                    onViewportChange={setMapViewportSnapshot}
                     radiusOverlay={
                       leadRadiusOpen && (leadRadiusAnchorMode !== "point" || leadRadiusPoint)
                         ? {
@@ -2970,6 +3029,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                 areaUnit={areaUnit}
                 collapsed={rightCollapsed}
                 leads={leadsForRightPanel}
+                selectionScopeIds={leadSelectionScopeIds}
                 loadState={allLeadsLoadState}
                 onSelectLead={selectLeadFromList}
                 onOpenDetail={setDetailLeadId}
@@ -2990,6 +3050,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                 selectedLeadId={previewLeadId}
                 tabs={rightListTabs}
                 title={showDismissedLeadsOnMap ? "숨김 리드" : showRejectedLeadsOnMap ? "거절한 리드" : mapLeadTypeFilter === "all" ? "전체 리드" : PERMIT_LEAD_TYPE_LABEL[mapLeadTypeFilter]}
+                viewportSummary={leadViewportSummary}
               />
             ) : (
               <StoreManagementPanel
@@ -3018,7 +3079,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                 sourceReady={sourceReady}
                 tabs={rightListTabs}
                 title={selectedVehicle ? `${selectedVehicle.name} 거래처` : "전체 거래처"}
-                stores={visibleStores}
+                stores={storesForRightPanel}
+                viewportSummary={storeViewportSummary}
               />
             )}
             </div>
