@@ -34,8 +34,9 @@ for (const homeV2 of [false, true]) for (const width of [1440, 390]) test(`S3-07
   await storeTab(page, "내역").click();
   if (homeV2) {
     const history = page.getByRole("region", { name: "주문 내역 목록", exact: true });
-    await expect(history.getByText("가격 비공개", { exact: true })).toBeVisible();
-    await history.getByRole("button", { name: /합성 긴 이름의 가격 비공개 품목 2통/ }).click();
+    const row = history.getByTestId("store-history-v2-row").filter({ hasText: "합성 긴 이름의 가격 비공개 품목" });
+    await expect(row).toContainText("가격 비공개");
+    await row.getByRole("button", { name: /합성 긴 이름의 가격 비공개 품목 2통/ }).click();
     await expect(history.getByRole("list", { name: "주문 품목 전체" }).getByText("합성 긴 이름의 가격 비공개 품목 2통", { exact: false })).toBeVisible();
     await expect(page.locator('tr[data-store-order-id="hidden-order"]')).toHaveCount(0);
   } else {
