@@ -1,6 +1,8 @@
 import "server-only";
 
 import { summarizeStorePayments, type StorePaymentAllocation, type StorePaymentDocument, type StorePaymentOrder } from "@/domains/order/store-payment-status";
+import { paymentDueRule } from "@/domains/order/payment-due";
+import { storePaymentDueFallback } from "@/domains/order/store-payment-due-fallback";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
 import { getStoreMemberContext } from "./07-store-member-context";
@@ -14,7 +16,7 @@ export function isStorePaymentStatusEnabled(companyId: string) {
     (process.env.FEATURE_STORE_PAYMENT_STATUS_COMPANY_IDS || "").split(",").some(id => id.trim() === companyId);
 }
 
-export async function readStorePaymentStatus(scope: Scope, recentOrders: StorePaymentOrder[], now = new Date()) {
+export async function readStorePaymentStatus(scope: Scope, recentOrders: StorePaymentOrder[], now = new Date(), includeDueFallback = false) {
   if (!isStorePaymentStatusEnabled(scope.companyId) || !isFeatureEnabled("ERP_ORDER_DOCUMENTS", scope.companyId)) return null;
   const member = await getStoreMemberContext(scope);
   if (!member) return null;
@@ -39,10 +41,23 @@ export async function readStorePaymentStatus(scope: Scope, recentOrders: StorePa
   }
   const allIds = Array.from(new Set([...monthOrders, ...recentOrders].map(order => order.id)));
   const documents = (await Promise.all(chunks(allIds, 80).map(ids => supabaseRequest<StorePaymentDocument[]>(
-    `business_documents?select=id,source_key,document_number,total_amount&company_id=eq.${company}&customer_id=eq.${customer}` +
+      `business_documents?select=id,source_key,document_number,total_amount,payment_due_date&company_id=eq.${company}&customer_id=eq.${customer}` +
     `&document_type=eq.sale&status=eq.confirmed&source_type=eq.order&source_key=in.(${ids.map(id => encodeURIComponent(`order:${id}`)).join(",")})`)))).flat();
   const allocations = (await Promise.all(chunks(documents, 80).map(group => supabaseRequest<StorePaymentAllocation[]>(
     `business_document_payment_allocations?select=document_id,allocated_amount&company_id=eq.${company}` +
     `&document_id=in.(${group.map(document => encodeURIComponent(document.id)).join(",")})`)))).flat();
-  return { month, ...summarizeStorePayments(monthOrders, recentOrders, documents, allocations) };
+  const summary = summarizeStorePayments(monthOrders, recentOrders, documents, allocations);
+  if (!includeDueFallback) return { month, ...summary };
+  if (summary.unpaidTotal <= 0 || (summary.paymentDueDate && summary.orders.every(order => order.unpaid <= 0 || order.paymentDueDate)))
+    return { month, ...summary };
+  const [customerRules, settings] = await Promise.all([
+    supabaseRequest<Array<{ payment_due_rule: string | null }>>(
+      `store_order_customer_rules?select=payment_due_rule&company_id=eq.${company}&customer_id=eq.${customer}&limit=1`),
+    supabaseRequest<Array<{ payment_due_rule: string | null }>>(
+      `store_order_settings?select=payment_due_rule&company_id=eq.${company}&limit=1`),
+  ]);
+  const rule = paymentDueRule(customerRules[0]?.payment_due_rule ?? settings[0]?.payment_due_rule);
+  if (!rule) return { month, ...summary };
+  const fallback = storePaymentDueFallback(summary.orders, [...monthOrders, ...recentOrders], rule);
+  return { month, ...summary, orders: fallback.rows, paymentDueDate: summary.paymentDueDate ?? fallback.paymentDueDate };
 }
