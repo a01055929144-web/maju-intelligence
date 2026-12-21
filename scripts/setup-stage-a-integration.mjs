@@ -13,7 +13,8 @@ try {
   assert(version >= 170000 && version < 180000, 'Disposable PG17 required');
   await db.query(`do $$ begin create role anon; exception when duplicate_object then null; end $$;
     do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
-    do $$ begin create role service_role bypassrls; exception when duplicate_object then null; end $$;`);
+    do $$ begin create role service_role bypassrls; exception when duplicate_object then null; end $$;
+    create schema if not exists extensions;`);
   const sql = path => readFileSync(path, 'utf8');
   await db.query(sql('supabase/schema.sql'));
   // Reuse the canonical production-record table definition, without unrelated quote DDL.
