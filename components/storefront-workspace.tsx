@@ -27,7 +27,7 @@ import { BottomSheet } from "./ui/mobile/bottom-sheet";
 import { MobileListRow } from "./ui/mobile/mobile-list-row";
 import { MoneyText } from "./ui/mobile/money-text";
 import { Button } from "./ui/button";
-import { TabButton } from "./ui/tab-button";
+import { TabButton, tabSegmentGroupClass } from "./ui/tab-button";
 import { SearchInput } from "./ui/search-input";
 import { StoreButton, StoreChip } from "./ui/store/store-button";
 import { DropdownMenu } from "./ui/dropdown-menu";
@@ -45,6 +45,15 @@ import type { CatalogLine } from "@/domains/pricing/storefront-catalog";
 import { StoreOrderTable } from "./storefront/store-order-table";
 import { StoreOrderGridCard, StoreOrderQuantityInput } from "./storefront/store-order-grid-card";
 import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefront-cart-panel";
+import { StoreOrderBoard, StoreOrderPosTile } from "./storefront/store-order-pos-grid";
+import { StoreOrderBundleEditor } from "./storefront/store-order-bundle-editor";
+import { StoreRecipeEditor, StoreRecipeSection } from "./storefront/store-order-recipes";
+import { StoreHistoryV2 } from "./storefront/store-history-v2";
+import type { StoreOrderRecipe } from "@/domains/order/store-order-recipes";
+import { linesForBundle, type StoreOrderBundle } from "@/domains/order/store-order-bundles";
+import { buildRecentOrderIndex, recentOrderBadgeLabel, sortForOrderBoard } from "@/domains/order/store-recent-order";
+import { useConfirm } from "./ui/confirm-dialog";
+import { ClipboardList, Eye, EyeOff, LayoutGrid, Move, Plus, Table2, Trash2 } from "lucide-react";
 import { StorefrontOrderHeader } from "./storefront/storefront-order-header";
 import { LineRequestField } from "./storefront/line-request-field";
 import { composeOrderMemo, recentDeliveryRequests, recentLineRequests, splitOrderMemo } from "../domains/order/line-request-presets";
@@ -104,6 +113,8 @@ type Response = { store: Store; orders: Order[]; preferences: Preference[]; oneO
   homeV2?: boolean;
   settlementAccount?: StoreSettlementAccount | null;
   sharedCartEnabled?: boolean;
+  bundlesEnabled?: boolean;
+  recipesEnabled?: boolean;
   quantityStepperEnabled?: boolean;
   lineRequestsEnabled?: boolean;
   fixedOrderBoardEnabled?: boolean;
@@ -146,6 +157,8 @@ export function StorefrontWorkspace({ costAccess = null, storeLogin = null, port
 
 function StorefrontSession({ token, costAccess, storeLogin, portal, preview = false }: { token: string; costAccess: StoreCostAccess; storeLogin: StoreKakaoLogin | null; portal: ReactNode; preview?: boolean }) {
   const [data, setData] = useState<Response | null>(null);
+  // 12/20 스티치 시안(store-order): 새 매장 화면은 품목 카드(격자형)가 기본. 점주가 표형을 고르면 그대로 둔다.
+  const homeV2 = data?.homeV2 === true;
   const guidanceClock = useRef<{ serverNow: number; receivedAt: number } | null>(null);
   const [guidanceNow, setGuidanceNow] = useState<number | null>(null);
   useEffect(() => {
@@ -210,7 +223,10 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   categoryRef.current = category;
   // 12/15: 전체 상품(카탈로그)은 50개씩 불러오므로 분류 목록은 서버가 준 전체 분류 개수로 만든다.
   const [catalogCategories, setCatalogCategories] = useState<Array<[string, number]> | null>(null);
-  const [orderView, setOrderView] = useState<"grid" | "table">("table");
+  const [orderView, setOrderViewState] = useState<"grid" | "table" | "board">("table");
+  const orderViewChosen = useRef(false);
+  const setOrderView = (next: "grid" | "table" | "board") => { orderViewChosen.current = true; setOrderViewState(next); };
+  useEffect(() => { if (homeV2 && !orderViewChosen.current) setOrderViewState("grid"); }, [homeV2]);
   const [desktop, setDesktop] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 768px)");
@@ -226,6 +242,46 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const [firstOrderSheet, setFirstOrderSheet] = useState(false);
   const [deliverySheet, setDeliverySheet] = useState(false);
   const tableView = desktop && orderView === "table";
+  // 12/21 대표: 주문판(숫자만 입력)은 새 매장 화면(STORE_HOME_V2)에서만.
+  const boardView = desktop && homeV2 && orderView === "board";
+  // 스티치 store-order-v2: "단가 보기" 끄면 격자·주문판에서 단가를 숨기고 주문판을 3단으로. 이 기기에만 기억한다.
+  const [showUnitPrice, setShowUnitPriceState] = useState(true);
+  useEffect(() => { try { if (window.localStorage.getItem("maju.store.showUnitPrice") === "0") setShowUnitPriceState(false); } catch { /* 저장 불가 브라우저는 기본값 */ } }, []);
+  const setShowUnitPrice = (next: boolean) => {
+    setShowUnitPriceState(next);
+    try { window.localStorage.setItem("maju.store.showUnitPrice", next ? "1" : "0"); } catch { /* 저장 불가 브라우저는 이번 화면에서만 */ }
+  };
+  // 12/21 스티치 store-order-v2 "내 묶음"(STORE_ORDER_BUNDLES, 매장 구성원 로그인): 카테고리 | 내 묶음 탭, 묶음만 보며 담기, 위치 편집.
+  const bundlesEnabled = homeV2 && data?.bundlesEnabled === true;
+  const [orderSource, setOrderSource] = useState<"category" | "mine" | "recipe">("category");
+  // 12/21 레시피(STORE_ORDER_RECIPES, 매장 구성원 로그인): 메뉴 단위로 재료를 1배·배수로 한 번에 담기.
+  const recipesEnabled = homeV2 && data?.recipesEnabled === true;
+  const [recipes, setRecipes] = useState<StoreOrderRecipe[]>([]);
+  const [recipeEditor, setRecipeEditor] = useState<{ focus: string | null } | null>(null);
+  const [recipeSaving, setRecipeSaving] = useState(false);
+  useEffect(() => {
+    if (!recipesEnabled || preview) return;
+    let alive = true;
+    fetch("/api/storefront/recipes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })
+      .then(response => response.ok ? response.json() as Promise<{ recipes?: StoreOrderRecipe[] }> : null)
+      .then(result => { if (alive && result?.recipes) setRecipes(result.recipes); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [recipesEnabled, preview, token]);
+  const [bundles, setBundles] = useState<StoreOrderBundle[]>([]);
+  const [bundleName, setBundleName] = useState<string | null>(null);
+  const [bundleEditor, setBundleEditor] = useState<null | "edit" | "new">(null);
+  const [bundleSaving, setBundleSaving] = useState(false);
+  useEffect(() => {
+    if (!bundlesEnabled || preview) return;
+    let alive = true;
+    fetch("/api/storefront/bundles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })
+      .then(response => response.ok ? response.json() as Promise<{ bundles?: StoreOrderBundle[] }> : null)
+      .then(result => { if (alive && result?.bundles) setBundles(result.bundles); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [bundlesEnabled, preview, token]);
+  const { confirm, confirmDialog } = useConfirm();
   // CC-36a: "받은 단가표 | 전체 상품"(전체 상품이 열려 있는 매장만). 마지막에 쓴 쪽을 기억한다.
   const [catalog, setCatalog] = useState<CatalogPage | null>(null);
   // CC-36c-2b: 전체 상품 링크는 문서가 없어 품목을 /api/storefront/catalog 에서 받아 기존 주문 탭에 그대로 올린다.
@@ -520,6 +576,20 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     const submittedAt = recentOrderAt.get(line.productId);
     return submittedAt ? kstDay(submittedAt) : null;
   };
+  // 12/21 대표: "최근 12/18 · 3박스" — 언제 얼마나 주문했는지 품목마다 보인다(새 매장 화면).
+  const recentOrderMarks = buildRecentOrderIndex(data?.orders ?? []);
+  const recentOrderOf = (line: Product) => {
+    const mark = homeV2 ? recentOrderMarks.get(line.productId) : undefined;
+    return mark ? { label: recentOrderBadgeLabel(mark, line.unit), quantity: mark.quantity } : null;
+  };
+  const recentOrderLabel = (line: Product) => recentOrderOf(line)?.label ?? null;
+  // 스티치 store-order-v2: 지난 수량 모두 넣기 — 지금 보이는 품목 중 최근 주문이 있는 것만, 이미 담은 수량은 덮어쓴다.
+  function fillRecentQuantities(lines: Product[]) {
+    for (const line of lines) {
+      const recent = recentOrderOf(line);
+      if (recent && !line.soldOut && (cart[line.key] ?? 0) !== recent.quantity) setQuantity(line, recent.quantity);
+    }
+  }
   const categoryPaths = catalogMode && catalogCategories
     ? catalogCategories.flatMap(([path, count]) => Array.from({ length: count }, () => path))
     : store?.lines.map((line) => line.category ?? "") ?? [];
@@ -527,7 +597,13 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const changedPrices = hasPriceDirections ? store?.lines.filter((line) => !preferences.get(line.productId)?.isHidden &&
     (line.salesPriceDirection === "up" || line.salesPriceDirection === "down")) ?? [] : [];
   const query = documentQuery.trim().toLocaleLowerCase("ko-KR");
-  const visibleProducts = (store?.lines.filter((line) => {
+  const mineView = bundlesEnabled && orderSource === "mine" && !catalogMode;
+  const recipeView = recipesEnabled && orderSource === "recipe" && !catalogMode;
+  // 같은 품목에 행사 줄이 있으면 일반 줄을 우선(행사 줄만 있으면 그 줄).
+  const recipeProducts = Array.from(new Map([...(store?.lines ?? [])].sort((a, b) => Number(!a.promotionId) - Number(!b.promotionId)).map(line => [line.productId,
+    { productId: line.productId, name: line.name, spec: line.spec, unit: line.unit,
+      unitPrice: line.isMarketPrice || line.unitPrice === null ? null : storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, 1) }])).values());
+  const categoryProducts = (store?.lines.filter((line) => {
     const preference = preferences.get(line.productId);
     const matchesView = productView === "recent" ? false : productView === "complete" ? true : productView === "hidden" ? preference?.isHidden === true :
       productView === "favorites" ? preference?.isFavorite === true && !preference.isHidden :
@@ -548,6 +624,10 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     const order = sortBy === "price" ? a.unitPrice! - b.unitPrice! : a.name.localeCompare(b.name, "ko");
     return ascending ? order : -order;
   });
+  // 내 묶음: 점주가 정한 순서 그대로(정렬·분류 칩 대신). 검색어는 그대로 적용.
+  const visibleProducts = mineView
+    ? linesForBundle((store?.lines ?? []).filter(line => !query || [line.name, line.brand, line.spec, line.unit].some(value => value.toLocaleLowerCase("ko-KR").includes(query))), bundles, bundleName)
+    : categoryProducts;
   useEffect(() => {
     if (query && category !== "전체" && visibleProducts.length === 0) setCategory("전체");
   }, [category, query, visibleProducts.length]);
@@ -612,6 +692,50 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     }
     retryKey.current = null;
     setCart(old => ({ ...old, [line.key]: Math.max(0, Math.min(maxQuantity(line), value ?? 0)) }));
+  }
+  async function saveBundles(next: StoreOrderBundle[]) {
+    setBundleSaving(true);
+    try {
+      const response = await fetch("/api/storefront/bundles", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, bundles: next }) });
+      const result = await response.json().catch(() => null) as { bundles?: StoreOrderBundle[]; message?: string } | null;
+      if (!response.ok || !result?.bundles) { setMessage(result?.message ?? "내 묶음을 저장하지 못했습니다."); return false; }
+      setBundles(result.bundles);
+      if (bundleName !== null && !result.bundles.some(bundle => bundle.name === bundleName)) setBundleName(null);
+      setMessage("내 묶음을 저장했습니다.");
+      return true;
+    } catch { setMessage("내 묶음을 저장하지 못했습니다."); return false; }
+    finally { setBundleSaving(false); }
+  }
+  async function saveRecipes(next: StoreOrderRecipe[]) {
+    setRecipeSaving(true);
+    try {
+      const response = await fetch("/api/storefront/recipes", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, recipes: next }) });
+      const result = await response.json().catch(() => null) as { recipes?: StoreOrderRecipe[]; message?: string } | null;
+      if (!response.ok || !result?.recipes) { setMessage(result?.message ?? "레시피를 저장하지 못했습니다."); return false; }
+      setRecipes(result.recipes);
+      setMessage("레시피를 저장했습니다.");
+      return true;
+    } catch { setMessage("레시피를 저장하지 못했습니다."); return false; }
+    finally { setRecipeSaving(false); }
+  }
+  // 레시피 담기: 이미 담은 수량에 더한다. 같은 품목의 행사 줄이 있어도 일반 줄에 담는다.
+  function addRecipeLines(lines: Array<{ productId: string; quantity: number }>) {
+    let added = 0;
+    for (const item of lines) {
+      const line = store?.lines.find(candidate => candidate.productId === item.productId && !candidate.promotionId) ?? store?.lines.find(candidate => candidate.productId === item.productId);
+      if (!line || line.soldOut) continue;
+      setQuantity(line, Math.round(((cart[line.key] ?? 0) + item.quantity) * 1000) / 1000);
+      added += 1;
+    }
+    setMessage(added ? `레시피 재료 ${added}품목을 장바구니에 담았습니다.` : "지금 담을 수 있는 재료가 없습니다.");
+  }
+  // 12/21 대표: 장바구니 비우기. 이미 접수된 주문(같은 배송일 열린 주문)은 건드리지 않고 새로 담은 품목만 뺀다.
+  async function clearCart(count: number) {
+    if (busy || !count) return;
+    if (!(await confirm({ title: "장바구니 비우기", body: `담은 품목 ${count}개를 모두 뺍니다. 품목별 요청 메모도 함께 지워집니다.`, confirmLabel: "비우기" }))) return;
+    retryKey.current = null;
+    setCart({});
+    setLineMemos({});
   }
   function addFixedDefaults() {
     for (const item of fixedDefaults) setQuantity(item.line, item.defaultQuantity);
@@ -829,6 +953,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         extra={line => <>{line.endsOn && deliveryDate && line.endsOn < deliveryDate && <span className="block text-xs text-amber-800">행사는 {monthDayLabel(line.endsOn)}까지라 이 배송일에는 행사가가 적용되지 않을 수 있습니다.</span>}
           {line.productCutoff && <span className="block text-xs text-amber-800">{productCutoffLabel(line)}</span>}{promotionInfo(line)}
           {data?.lineRequestsEnabled && !editing ? <LineRequestField disabled={busy} name={line.name} onChange={(next) => setLineMemos((current) => ({ ...current, [line.key]: next }))} recent={recentLineFor(line.productId)} value={lineMemos[line.key] ?? ""} /> : null}</>} />
+      {homeV2 && !editing && selected.length > 0 && <Button className="min-h-11 w-full text-rose-700" disabled={busy} onClick={() => void clearCart(selected.length)} type="button" variant="outline">
+        <Trash2 aria-hidden="true" className="h-4 w-4" />장바구니 비우기</Button>}
       {recentDeliveryChips}
       <label className="block text-sm">배송 요청사항<textarea disabled={busy} className="mt-1 w-full rounded border p-2 text-base md:text-sm" maxLength={500}
         value={memo} onChange={(event) => { setMemo(event.target.value); retryKey.current = null; }} /></label>
@@ -892,6 +1018,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         <Button className="min-h-11 text-sm" size="inline" variant="link" onClick={() => setQuantity(line, 0)} type="button">삭제</Button></div>
       {data?.lineRequestsEnabled && !editing ? <LineRequestField disabled={busy} name={line.name} onChange={(next) => setLineMemos((current) => ({ ...current, [line.key]: next }))} recent={recentLineFor(line.productId)} value={lineMemos[line.key] ?? ""} /> : null}
     </li>)}</ul> : <EmptyState message="담은 품목이 없습니다." />}
+    {homeV2 && !editing && selected.length > 0 && <Button className="min-h-11 w-full text-rose-700" disabled={busy} onClick={() => void clearCart(selected.length)} type="button" variant="outline">
+      <Trash2 aria-hidden="true" className="h-4 w-4" />장바구니 비우기</Button>}
     {selected.length > 0 && <section aria-label="주문 요청" className="space-y-3 rounded border bg-white p-3">
       {recentDeliveryChips}
       <label className="block text-sm font-semibold">배송 요청사항
@@ -916,7 +1044,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {(mobileOrder || legacyMobileOrder) && <Button className="min-h-11 text-sm" size="inline" variant="link" type="button"
         onClick={() => legacyMobileOrder ? (setCartOpen(false), navigateTab("home")) : checkoutStep === "order" ? navigateTab("home") : setCheckoutStep(checkoutStep === "confirm" ? "cart" : "order")}>
         {legacyMobileOrder || checkoutStep === "order" ? "매장 홈으로" : "이전 단계"}</Button>}
-      {data?.homeV2 && tab === "home" ? <>
+      {data?.homeV2 && !(mobileOrder || legacyMobileOrder) ? <>
         {/* 12/20 스티치 시안: 머리 한 줄(매장명 + 어디서 주문하는지). '전체 상품' 같은 링크 이름은 보이지 않는다. */}
         <h1 className="text-lg font-semibold">{store.customerName}</h1>
         <p className="text-xs text-slate-600">{store.companyName}에서 주문</p>
@@ -1029,8 +1157,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {receivedEmpty && !catalogQuery ? <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="received-empty-notice" role="status">받은 단가표가 {deliveryDate ? monthDayLabel(deliveryDate) : "이 배송일"}에는 없습니다 — 전체 상품을 보여 드립니다. 받은 단가표 품목만 보려면 [받은 단가표]를 눌러 주세요.</p> : null}
       {catalogMode && receivedFetch && catalog && !catalog.lines.length && !catalogQuery ? <p className="rounded border p-3 text-sm" role="status">받은 단가표에 올라온 품목이 아직 없습니다. 위에서 [전체 상품]을 눌러 고르세요.</p> : null}
       {pricesVisible && visibleProducts.some(line => publicSalesPriceDirection(line.salesPriceDirection)) && <p className="text-xs text-slate-600">판매가 등락은 이전에 게시된 단가와 비교합니다.</p>}
-      <h2 className="font-semibold">{editing ? "주문 수정" : "주문하기"}</h2>
-      <p className="hidden text-sm text-slate-600 md:block">{store.title}</p>
+      {!data?.homeV2 || editing ? <><h2 className="font-semibold">{editing ? "주문 수정" : "주문하기"}</h2>
+      <p className="hidden text-sm text-slate-600 md:block">{store.title}</p></> : null}
       {openOrderNotice}
       {!mobileOrder && !(legacyMobileOrder && cartOpen) && cutoffNotice}
       {!mobileOrder && !deliveryReady && <section className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-sm" aria-label="배송 요일 설정 안내">
@@ -1059,21 +1187,32 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {catalogMode ? <SearchInput aria-label="상품 검색" className="w-full max-sm:!h-11" onChange={searchCatalog}
         placeholder="상품 이름 검색" value={catalogQuery} /> :
       <SearchInput aria-label="상품 검색" className="w-full max-sm:!h-11" onChange={setDocumentQuery} placeholder="상품 이름·규격 검색" value={documentQuery} />}
-      <div role="group" aria-label="품목 보기" className="flex gap-2 overflow-x-auto pb-1 text-sm md:flex-wrap md:overflow-visible md:pb-0">
+      {(bundlesEnabled || recipesEnabled) && !catalogMode && <div role="tablist" aria-label="주문 품목 고르기" className="flex border-b">
+        <TabButton aria-selected={orderSource === "category"} role="tab" selected={orderSource === "category"} onClick={() => setOrderSource("category")}>카테고리</TabButton>
+        {recipesEnabled && <TabButton aria-selected={orderSource === "recipe"} role="tab" selected={orderSource === "recipe"} onClick={() => { setOrderSource("recipe"); setProductView("all"); }}>레시피{recipes.length ? ` ${recipes.length}` : ""}</TabButton>}
+        {bundlesEnabled && <TabButton aria-selected={orderSource === "mine"} role="tab" selected={orderSource === "mine"} onClick={() => { setOrderSource("mine"); setProductView("all"); }}>내 묶음{bundles.length ? ` ${bundles.length}` : ""}</TabButton>}
+      </div>}
+      {mineView ? <div role="group" aria-label="내 묶음" className="flex items-center gap-2 overflow-x-auto pb-1 text-sm md:flex-wrap md:overflow-visible md:pb-0">
+        {bundles.length > 0 && <StoreChip selected={bundleName === null} onClick={() => setBundleName(null)}>전체</StoreChip>}
+        {bundles.map(bundle => <StoreChip key={bundle.name} selected={bundleName === bundle.name} onClick={() => setBundleName(bundle.name)}>{bundle.name} {bundle.productIds.length}</StoreChip>)}
+        <Button className="shrink-0" disabled={bundleSaving} onClick={() => setBundleEditor("new")} size="touch" type="button" variant="outline"><Plus aria-hidden="true" className="h-4 w-4" />묶음 만들기</Button>
+        {bundles.length > 0 && <Button className="shrink-0" disabled={bundleSaving} onClick={() => setBundleEditor("edit")} size="touch" type="button" variant="outline"><Move aria-hidden="true" className="h-4 w-4" />위치 편집</Button>}
+      </div> : recipeView ? null : <div role="group" aria-label="품목 보기" className="flex gap-2 overflow-x-auto pb-1 text-sm md:flex-wrap md:overflow-visible md:pb-0">
         {(catalogMode ? ["all", "favorites", "frequent", "recent"] as const : ["all", "favorites", "frequent", "recent", "hidden"] as const).map((view) =>
           <StoreChip key={view} selected={productView === view} className="md:hidden"
             onClick={() => { setProductView(view); if (view === "frequent") setCategory("전체"); }}>{view === "all" ? "전체" : view === "favorites" ? "즐겨찾기" : view === "frequent" ? "자주 주문한 품목" : view === "recent" ? "최근 주문" : "숨긴 품목"}</StoreChip>)}
         {(catalogMode ? ["all", "favorites", "frequent", "recent"] as const : ["all", "favorites", "frequent", "recent", "hidden"] as const).map((view) =>
           <StoreChip key={view} selected={productView === view} className="hidden md:inline-flex md:min-h-10"
             onClick={() => { setProductView(view); if (view === "frequent") setCategory("전체"); }}>{view === "all" ? "전체" : view === "favorites" ? "즐겨찾기" : view === "frequent" ? "자주 주문한 품목" : view === "recent" ? "최근 주문" : "숨긴 품목"}</StoreChip>)}
-      </div>
-      {productView === "recent" ? <section aria-label="최근 주문 다시 담기" className="space-y-2">
+      </div>}
+      {recipeView ? <StoreRecipeSection busy={busy || recipeSaving} onAdd={addRecipeLines} onEdit={focus => setRecipeEditor({ focus })} pricesVisible={pricesVisible}
+        products={recipeProducts} recipes={recipes} /> : productView === "recent" ? <section aria-label="최근 주문 다시 담기" className="space-y-2">
         {recentOrders.length ? recentOrders.map((order) => <div className="flex min-h-16 items-center justify-between gap-3 rounded border p-3" key={order.id}>
           <span className="min-w-0 text-sm"><strong className="block">{order.deliveryDate ? `${monthDayLabel(order.deliveryDate)} 배송` : "배송일 확인 대기"}</strong>{order.lines.length}품목</span>
           <Button variant="outline" className="min-h-11 shrink-0" disabled={busy || !store.canOrder || !pricesReady} onClick={() => fromOrder(order, false)}>다시 담기</Button>
         </div>) : <EmptyState message="최근 주문이 없습니다." description="첫 주문을 보내면 여기서 다시 담을 수 있습니다." action={<Button variant="outline" onClick={() => setProductView("all")}>전체 품목 보기</Button>} />}
       </section> : <>
-      {data?.fixedOrderBoardEnabled && !catalogMode && <section aria-label="고정 발주판" className="space-y-3 rounded-lg border bg-slate-50 p-3">
+      {data?.fixedOrderBoardEnabled && !catalogMode && !mineView && <section aria-label="고정 발주판" className="space-y-3 rounded-lg border bg-slate-50 p-3">
         <div><h2 className="font-semibold">고정 발주판</h2><p className="text-sm text-slate-600">이 매장에서 자주 쓰는 품목 순서를 저장합니다. 저장된 기본 수량은 직접 담을 때만 장바구니에 반영됩니다.</p></div>
         {fixedDefaults.length > 0 && <Button disabled={busy || !pricesReady || !store.canOrder} onClick={addFixedDefaults} type="button">기본 수량 담기</Button>}
         <div className="flex flex-col gap-2 sm:flex-row"><select aria-label="발주판에 추가할 품목" className="min-h-11 min-w-0 flex-1 rounded border bg-white px-3" disabled={fixedBoardSaving} value={fixedBoardCandidate}
@@ -1084,20 +1223,29 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           return { productId: line.productId, name: line.name, detail };
         })} onOrderChange={(productIds) => void saveFixedBoard(productIds)} onRemove={(productId) => void saveFixedBoard(fixedBoardIds.filter(id => id !== productId))} />
       </section>}
-      <StoreCategoryFilter categories={categoryPaths} onSelect={setCategory} selected={category} />
+      {!mineView && <StoreCategoryFilter categories={categoryPaths} onSelect={setCategory} selected={category} />}
+      {mineView && bundles.length === 0 && <EmptyState message="아직 만든 묶음이 없습니다." description="냉장고·냉동고처럼 이름을 붙여 자주 주문하는 품목을 모아 두면 그 묶음만 보며 주문할 수 있습니다."
+        action={<Button onClick={() => setBundleEditor("new")} type="button"><Plus aria-hidden="true" className="h-4 w-4" />묶음 만들기</Button>} />}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-sm md:flex-wrap md:overflow-visible md:pb-0">
-        {!catalogMode && <Button aria-pressed={priceChangesOnly} className="shrink-0" size="touch" variant="outline"
+        {!catalogMode && !mineView && <Button aria-pressed={priceChangesOnly} className="shrink-0" size="touch" variant="outline"
           onClick={() => setPriceChangesOnly((value) => !value)}>판매가 변동만</Button>}
-        <label className="shrink-0">정렬 <select aria-label="정렬" disabled={busy || !pricesVisible} className="min-h-[44px] rounded border px-2" value={sortBy}
+        {!mineView && <><label className="shrink-0">정렬 <select aria-label="정렬" disabled={busy || !pricesVisible} className="min-h-[44px] rounded border px-2" value={sortBy}
           onChange={(event) => setSortBy(event.target.value as "name" | "price")}>
           <option value="name">상품명</option><option value="price">판매가</option>
         </select></label>
         <Button className="shrink-0" disabled={busy || !pricesVisible} size="touch" variant="outline" onClick={() => setAscending((value) => !value)}
-          aria-label={ascending ? "내림차순으로 변경" : "오름차순으로 변경"}>{ascending ? "오름차순 ↑" : "내림차순 ↓"}</Button>
-        <div role="group" aria-label="품목 배열" className="ml-auto hidden overflow-hidden rounded-lg border md:flex">
-          <TabButton role="button" selected={orderView === "grid"} variant="segment" onClick={() => setOrderView("grid")}>격자형</TabButton>
-          <TabButton role="button" selected={orderView === "table"} variant="segment" onClick={() => setOrderView("table")}>표형</TabButton>
-        </div>
+          aria-label={ascending ? "내림차순으로 변경" : "오름차순으로 변경"}>{ascending ? "오름차순 ↑" : "내림차순 ↓"}</Button></>}
+        {homeV2 && pricesVisible && <Button aria-pressed={showUnitPrice} className="ml-auto hidden shrink-0 md:inline-flex" onClick={() => setShowUnitPrice(!showUnitPrice)} type="button" variant="outline">
+          {showUnitPrice ? <Eye aria-hidden="true" className="h-4 w-4" /> : <EyeOff aria-hidden="true" className="h-4 w-4" />}단가 보기 {showUnitPrice ? "켬" : "끔"}</Button>}
+        {homeV2 ? <div role="group" aria-label="품목 배열" className={`${pricesVisible ? "" : "ml-auto "}hidden shrink-0 md:flex ${tabSegmentGroupClass}`}>
+          {/* 12/21 대표: 버튼 글자가 두 줄로 꺾이지 않게 아이콘 + 짧은 이름, 줄바꿈 금지. */}
+          {([["grid", "격자형", LayoutGrid], ["table", "표형", Table2], ["board", "주문판", ClipboardList]] as const).map(([view, label, Icon]) =>
+            <TabButton className="whitespace-nowrap" key={view} role="button" selected={orderView === view} variant="segment" onClick={() => setOrderView(view)}>
+              <Icon aria-hidden="true" className="h-4 w-4" />{label}</TabButton>)}
+        </div> : <div role="group" aria-label="품목 배열" className="ml-auto hidden overflow-hidden rounded-lg border md:flex">
+          <TabButton className="whitespace-nowrap" role="button" selected={orderView === "grid"} variant="segment" onClick={() => setOrderView("grid")}>격자형</TabButton>
+          <TabButton className="whitespace-nowrap" role="button" selected={orderView === "table"} variant="segment" onClick={() => setOrderView("table")}>표형</TabButton>
+        </div>}
       </div>
       {visibleProducts.length === 0 && <EmptyState message={badgeFilter ? `받은 단가표에 ${badgeFilter} 품목이 없습니다.` : "해당 조건의 품목이 없습니다."} description={badgeFilter ? "유통사가 행사·임박 품목을 보내면 여기에 모입니다." : "분류나 필터를 바꿔 주세요."} action={<Button variant="outline" onClick={() => { setBadgeFilter(""); setCategory("전체"); setProductView("all"); setPriceChangesOnly(false); if (catalogMode) searchCatalog(""); else setDocumentQuery(""); }}>필터 초기화</Button>} />}
       {data?.promotionAvailability && pricesVisible && !catalogMode && <section aria-label="행사 잔량 확인" className="space-y-2 text-sm">
@@ -1114,7 +1262,16 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           recentOrderDate={recentOrderDate}
           settingsKey={`store-order:${store.companyName}:${store.customerName}`} />
       </div>}
-      {!tableView && <ul aria-label="주문 품목" className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((line) => !mobileOrder ? <StoreOrderGridCard key={line.key}
+      {boardView && visibleProducts.length > 0 && <StoreOrderBoard busy={busy} isFavorite={line => preferences.get(line.productId)?.isFavorite === true}
+        lines={mineView ? visibleProducts : sortForOrderBoard(visibleProducts, id => preferences.get(id)?.isFavorite === true, id => orderFrequency.get(id) ?? 0)}
+        pricesVisible={pricesVisible} quantities={cart} recentOf={recentOrderOf} showPrice={showUnitPrice} stepperEnabled={quantityStepperEnabled}
+        onFavorite={line => void changePreference(line.productId, "isFavorite")} onFillRecent={() => fillRecentQuantities(visibleProducts)} onQuantity={setQuantity} onStep={changeQuantity} />}
+      {homeV2 && !tableView && !boardView && !mobileOrder && <ul aria-label="주문 품목" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">{visibleProducts.map(line =>
+        <StoreOrderPosTile busy={busy} favorite={preferences.get(line.productId)?.isFavorite === true} key={line.key} line={line}
+          note={line.productCutoff ? productCutoffLabel(line) : undefined} pricesVisible={pricesVisible} quantity={cart[line.key] ?? 0}
+          recent={recentOrderOf(line)} showPrice={showUnitPrice} stepperEnabled={quantityStepperEnabled}
+          onAdd={item => changeQuantity(item, 1)} onSet={setQuantity} onFavorite={item => void changePreference(item.productId, "isFavorite")} onRemoveOne={item => changeQuantity(item, -1)} />)}</ul>}
+      {!tableView && !boardView && !(homeV2 && !mobileOrder) && <ul aria-label="주문 품목" className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{visibleProducts.map((line) => !mobileOrder ? <StoreOrderGridCard key={line.key}
         line={line} quantity={cart[line.key] ?? 0} busy={busy} pricesVisible={pricesVisible} catalogMode={catalogMode}
         marketNotice={store.marketPriceNotice} preference={preferences.get(line.productId)} stepperEnabled={quantityStepperEnabled}
         cutoffPassed={productCutoffPassed(line)} promotionLimitReached={Boolean(promotionState(line) && (cart[line.key] ?? 0) >= maxQuantity(line))}
@@ -1122,7 +1279,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         onQuantity={setQuantity} onPreference={changePreference} /> : <li key={line.key} className={`rounded-lg border bg-white px-3 py-2.5 ${(cart[line.key] ?? 0) > 0 ? "border-teal-600 ring-1 ring-teal-600/20" : "border-slate-200"}`}>
         {/* 12/15 매장 휴대폰: 담은 품목은 청록 테두리, 분류(마지막 단계)를 앞에 붙여 어느 분류인지 바로 보이게. */}
         <MobileListRow title={line.name}
-          subtitle={[(splitCategory(line.category ?? "").at(-1) ?? "").replace(/^미분류$/, ""), line.brand, line.spec, line.unit, line.badge, productCutoffLabel(line)].filter(Boolean).join(" · ")}
+          subtitle={[(splitCategory(line.category ?? "").at(-1) ?? "").replace(/^미분류$/, ""), line.brand, line.spec, line.unit, line.badge, productCutoffLabel(line), recentOrderLabel(line)].filter(Boolean).join(" · ")}
           trailing={!pricesVisible ? "가격 확인 필요" : line.isMarketPrice ? "시가" :
             line.unitPrice === null ? "가격 문의" : <span><MoneyText value={storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive} />
               {line.priceEffectiveDate && <span className="block text-xs font-normal text-slate-500">적용일 {line.priceEffectiveDate.replaceAll("-", ".")}</span>}</span>} />
@@ -1252,7 +1409,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         const current = steps.indexOf(order.status as typeof steps[number]);
         return <section aria-label="배송 확인" className="space-y-3 rounded-lg border bg-white p-4">
           <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">배송 확인</h3><Button className="min-h-11" size="inline" variant="link" onClick={() => setDeliveryOrderId(null)} type="button">목록으로</Button></div>
-          <p className="text-sm">주문번호 {order.id} · 배송일 {order.deliveryDate || DELIVERY_CONFIRMATION_NOTICE}</p>
+          {/* 12/21 스티치 store-history-v2: 긴 주문번호 대신 앞 8자리, 지금 단계를 글로. */}
+          <p className="text-sm">주문번호 {homeV2 ? order.id.slice(0, 8).toUpperCase() : order.id} · 배송일 {order.deliveryDate || DELIVERY_CONFIRMATION_NOTICE}
+            {homeV2 && order.status !== "cancelled" ? ` · 지금은 ${storeOrderStatusLabel(order.status)} 단계입니다.` : ""}</p>
           {order.status === "cancelled" ? <Notice kind="error">취소된 주문입니다.</Notice> : <ol className="grid grid-cols-4 gap-2" aria-label="배송 상태 단계">
             {steps.map((step, index) => <li className={`rounded border p-2 text-center text-xs ${index <= current ? "border-teal-600 bg-teal-50 font-semibold text-teal-800" : "text-slate-500"}`} key={step} aria-current={index === current ? "step" : undefined}>{storeOrderStatusLabel(step)}</li>)}
           </ol>}
@@ -1260,7 +1419,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       })()}
       {!store.priceAvailable ? <p className="text-sm text-slate-600">문서 유효기간이 지나 주문 금액과 내역을 숨겼습니다. 담당자에게 새 링크를 요청해 주세요.</p> :
         !pricesReady ? retryLoad : !data?.orders.length && (mobileOrder ? <EmptyState message="아직 주문이 없습니다." description="주문할 품목을 골라 첫 주문을 시작해 보세요." action={<StoreButton onClick={() => setTab("order")}>주문하기</StoreButton>} /> : <p className="text-sm text-slate-600">아직 주문이 없습니다.</p>)}
-      {pricesReady && store.priceAvailable && Boolean(data?.orders.length) && <table className="w-full border-collapse text-sm"><thead className="hidden bg-slate-50 md:table-header-group"><tr>
+      {pricesReady && store.priceAvailable && data && Boolean(data.orders.length) && homeV2 && <StoreHistoryV2 busy={busy} canOrder={store.canOrder}
+        canEdit={order => (order.status === "submitted" || (data.oneOrderPerDay === true && order.status === "received")) && Boolean(order.deliveryDate) && store.priceAvailable &&
+          store.policy.weekdays.length > 0 && canOrderForDelivery(order.deliveryDate!, store.policy)}
+        onDelivery={order => { setDeliveryOrderId(order.id); window.scrollTo({ top: 0, behavior: "smooth" }); }} onEdit={order => fromOrder(order, true)} onReorder={order => fromOrder(order, false)}
+        orders={data.orders} pricesVisible={pricesVisible}
+        renderDetail={order => data.orderDetailsEnabled === true && order.knownTotal !== null ? <StorefrontOrderDetail key={`${token}:${order.id}:${order.revision}:true`}
+          token={token} order={{ ...order, knownTotal: order.knownTotal }} documentReadEnabled /> : null} />}
+      {pricesReady && store.priceAvailable && Boolean(data?.orders.length) && !homeV2 && <table className="w-full border-collapse text-sm"><thead className="hidden bg-slate-50 md:table-header-group"><tr>
         <th scope="col" className="p-3 text-left">주문일 · 배송일</th><th scope="col" className="p-3 text-left">상태</th>
         <th scope="col" className="p-3 text-left">품목</th><th scope="col" className="p-3 text-left">합계</th><th scope="col" className="p-3 text-left">동작</th>
       </tr></thead><tbody className="block space-y-3 md:table-row-group md:space-y-0">{data?.orders.map((order) => <Fragment key={order.id}><tr data-store-order-id={order.id} className="block rounded-lg border border-slate-200 bg-white px-1 py-1 md:table-row md:rounded-none md:border-0 md:border-b md:px-0">
@@ -1317,5 +1483,11 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </div>}
       <p className="text-sm text-slate-600">배송지와 출입 정보 변경은 담당자에게 요청해 주세요.</p>
     </section>}
+    {recipeEditor && store && <StoreRecipeEditor busy={recipeSaving} focusName={recipeEditor.focus} onClose={() => setRecipeEditor(null)} onSave={saveRecipes}
+      products={recipeProducts} recipes={recipes} />}
+    {bundleEditor && store && <StoreOrderBundleEditor busy={bundleSaving} bundles={bundles} onClose={() => setBundleEditor(null)} onSave={saveBundles}
+      products={Array.from(new Map(store.lines.map(line => [line.productId, { productId: line.productId, name: line.name, spec: line.spec, unit: line.unit }])).values())}
+      startWithNew={bundleEditor === "new"} />}
+    {confirmDialog}
   </main>;
 }

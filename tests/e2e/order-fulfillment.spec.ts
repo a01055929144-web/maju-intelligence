@@ -65,7 +65,7 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
 
   const dispatch = page.getByRole("button", { name: "출고 확정", exact: true });
   await expect(dispatch).toBeEnabled();
-  const confirmDispatch = () => page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "출고 확정" }).click();
+  const confirmDispatch = () => page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "이 주문 출고 확정", exact: true }).click();
   await dispatch.click(); await confirmDispatch();
   await expect(page.getByRole("alert").filter({ hasText: "합성 재고 부족" })).toBeVisible();
   await dispatch.click(); await confirmDispatch();

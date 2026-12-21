@@ -59,6 +59,7 @@ describe("order inbox API", () => {
     expect(result.items[0]).toMatchObject({ customerName: "주문 당시 매장", status: "submitted", knownTotal: 12000,
       supplyAmount: 11000, taxAmount: 1000, deliveryAddress: "서울 송파구 주문로 2 202호", loadingPosition: "뒷문",
       recipientPhoneLast4: "5678", deliveryPasswordSet: true, orderedBy: "합성 점주 · 점주" });
+    expect(result.items[0]).not.toHaveProperty("recipientPhone");
     expect(result.items[0].lines[0]).toMatchObject({ unitPrice: 5000, supply: 10000, tax: 1000, total: 11000, promotion: true });
     expect(result.statusCounts).toMatchObject({ submitted: 1, received: 1 });
     expect(mocks.supabase.mock.calls[0][0]).toContain(`company_id=eq.${companyId}&submitted_at=gte.`);
@@ -94,7 +95,7 @@ describe("order inbox API", () => {
     expect(response.status).toBe(200);
     const result = await response.json();
     expect(result.items).toHaveLength(1);
-    expect(result.items[0]).toMatchObject({ id: orderId, knownTotal: 12000, revision: 1 });
+    expect(result.items[0]).toMatchObject({ id: orderId, knownTotal: 12000, revision: 1, recipientPhone: "010-1234-5678" });
     expect(result.items[0].lines[0]).toMatchObject({ unitPrice: 5000, total: 11000 });
     expect(result.hasMore).toBe(false);
     const orderReads = mocks.supabase.mock.calls.filter(([path]) => path.startsWith("store_orders?"));
@@ -106,6 +107,18 @@ describe("order inbox API", () => {
       expect(init?.method ?? "GET").toBe("GET");
     }
     expect(mocks.notifications).not.toHaveBeenCalled();
+  });
+
+  it("returns null for a detail without a stored delivery phone instead of using the account phone", async () => {
+    mocks.auth.mockResolvedValue({ ...customer, customerSession: { ...customer.customerSession, ownerMobile: "010-9999-9999" } });
+    mocks.supabase.mockImplementation(async (path: string) => {
+      if (path.startsWith("store_orders?")) return [{ ...orderRow("m1"), delivery_recipient_phone_snapshot: null }];
+      return routeFor(path);
+    });
+
+    const result = await (await GET(new NextRequest(`http://localhost/api/orders?orderId=${orderId}`))).json();
+    expect(result.items[0]).toHaveProperty("recipientPhone", null);
+    expect(JSON.stringify(result.items[0])).not.toContain("010-9999-9999");
   });
 
   it.each(["", "not-a-uuid", "1,id.neq.0", `${orderId}&orderId=${orderId}`])("rejects invalid or repeated detail IDs before DB access: %s", async (id) => {
@@ -240,8 +253,9 @@ describe("order inbox API", () => {
     vi.stubEnv("ORDER_LIST_EXPORT_ENABLED", "true");
     vi.stubEnv("FEATURE_ORDER_LIST_EXPORT_COMPANY_IDS", companyId);
     mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
-    await GET(new NextRequest("http://localhost/api/orders?page=2"));
+    const exported = await GET(new NextRequest("http://localhost/api/orders?page=2"));
     expect(mocks.supabase.mock.calls[0][0]).toContain("limit=501&offset=500");
+    expect((await exported.json()).items[0]).not.toHaveProperty("recipientPhone");
 
     vi.stubEnv("FEATURE_ORDER_LIST_EXPORT_COMPANY_IDS", "another-company");
     mocks.supabase.mockClear();

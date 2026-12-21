@@ -13,15 +13,20 @@ try {
   assert(version >= 170000 && version < 180000, 'Disposable PG17 required');
   await db.query(`do $$ begin create role anon; exception when duplicate_object then null; end $$;
     do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
-    do $$ begin create role service_role bypassrls; exception when duplicate_object then null; end $$;`);
+    do $$ begin create role service_role bypassrls; exception when duplicate_object then null; end $$;
+    create schema if not exists extensions;`);
   const sql = path => readFileSync(path, 'utf8');
   await db.query(sql('supabase/schema.sql'));
-  // Reuse the canonical production-record table definition, without unrelated quote DDL.
+  await db.query(sql('supabase/migrations/20260818_business_permit_leads.sql'));
+  await db.query('create unique index stage_a_business_permit_leads_scope on public.business_permit_leads(company_id,id)');
+  // Reuse only the canonical tables needed by the order contracts.
   const catalog = sql('supabase/migrations/20261009012401_sales_quote_operations.sql');
-  const start = catalog.indexOf('create table if not exists public.product_catalog (');
-  const end = catalog.indexOf('\n);', start);
-  assert(start >= 0 && end > start);
-  await db.query(catalog.slice(start, end + 4));
+  for (const table of ['product_catalog', 'sales_quotes', 'sales_quote_items']) {
+    const start = catalog.indexOf(`create table if not exists public.${table} (`);
+    const end = catalog.indexOf('\n);', start);
+    assert(start >= 0 && end > start);
+    await db.query(catalog.slice(start, end + 4));
+  }
   await db.query('create unique index stage_a_customer_scope on public.normalized_customers(company_id,id)');
   for (const path of [
     'supabase/migrations/20261015132054_quote_product_mapping.sql',
@@ -48,6 +53,29 @@ try {
     'supabase/migrations/20261016200000_erp_phase_1b_v2.sql',
     'supabase/migrations/20261016202000_inventory_phase_1.sql'
   ]) await db.query(sql(path));
+  await db.query(`alter table public.normalized_customers
+    add column if not exists delivery_territory_id uuid,
+    add column if not exists delivery_vehicle text`);
+  for (const path of [
+    'supabase/migrations/20261016090000_quote_acceptance_price_agreements.sql',
+    'supabase/migrations/20261102114602_pricing_p2_store_ordering.sql',
+    'supabase/migrations/20261102124354_s2_sales_to_order_acceptance_20261102.sql',
+    'docs/sql-drafts/2026-11-16-CX-38-order-sale-documents.sql',
+    'docs/sql-drafts/2026-11-17-CX-62-order-receipt.sql'
+  ]) await db.query(sql(path));
+  await db.query(`alter table public.store_orders
+    add column if not exists shipped_at timestamptz,
+    add column if not exists sale_document_id uuid,
+    add column if not exists needs_reconfirm boolean not null default false;
+    alter table public.store_order_lines
+      add column if not exists line_memo text,
+      add column if not exists memo_tags text[];
+    alter table public.store_orders add constraint store_orders_sale_document_fk
+      foreign key(company_id,sale_document_id) references public.business_documents(company_id,id) on delete restrict;
+    alter table public.store_order_customer_rules add column if not exists payment_due_rule text;`);
+  await db.query(sql('docs/sql-drafts/20261212-payment-due-snapshot.sql'));
+  await db.query(sql('docs/sql-drafts/2026-11-18-CX-66-order-dispatch.sql'));
+  await db.query(sql('docs/sql-drafts/2026-12-22-CX-66-order-dispatch-metadata.sql'));
   await db.query(`alter table public.app_users add column if not exists password_hash text;
     create table if not exists public.auth_credentials(id text primary key,admin_email text,admin_password text,
       customer_email text,customer_password text,customer_company_id uuid,updated_at timestamptz default now());

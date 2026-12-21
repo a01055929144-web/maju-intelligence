@@ -278,6 +278,8 @@ export async function POST(request: NextRequest) {
             ? { mobileCommon: true } : {}),
         ...(mobileOrderPages ? { mobileOrderPages: true } : {}),
         ...(orderMember && isFeatureEnabled("STORE_SHARED_CART", store.companyId) ? { sharedCartEnabled: true } : {}),
+        ...(orderMember && isFeatureEnabled("STORE_ORDER_BUNDLES", store.companyId) ? { bundlesEnabled: true } : {}),
+        ...(orderMember && isFeatureEnabled("STORE_ORDER_RECIPES", store.companyId) ? { recipesEnabled: true } : {}),
         ...(orderMember && isFeatureEnabled("MOBILE_SHELL_V2", store.companyId) ? { mobileShellV2: true } : {}),
         ...(homeV2 ? { homeV2: true, settlementAccount } : {}),
         ...(orderMember && isFeatureEnabled("STORE_LINE_REQUESTS", store.companyId) ? { lineRequestsEnabled: true } : {}),

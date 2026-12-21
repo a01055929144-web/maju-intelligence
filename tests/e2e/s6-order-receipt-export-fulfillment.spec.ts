@@ -117,7 +117,7 @@ for (const width of [1440, 390]) test(`S6-04 keeps one order through notificatio
   await page.getByRole("button", { name: "PDF·인쇄", exact: true }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.s6PrintCalls)).toBe("1");
   await page.getByRole("button", { name: "출고 확정", exact: true }).click();
-  await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "출고 확정", exact: true }).click();
+  await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "이 주문 출고 확정", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("1건 출고를 확정했습니다.");
   expect(dispatches).toHaveLength(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 3)).toBe(true);
@@ -139,7 +139,7 @@ test("S6-04 does not report success for an incomplete 2xx dispatch response", as
   await page.goto(`/orders/fulfillment?companyId=${companyId}&deliveryDate=${deliveryDate}`);
   for (const attempt of malformed) {
     await page.getByRole("button", { name: "출고 확정", exact: true }).click();
-    await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "출고 확정", exact: true }).click();
+    await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "이 주문 출고 확정", exact: true }).click();
     await expect(page.getByText("출고 결과를 확인하지 못했습니다. 새로고침해 주문 상태를 확인해 주세요.", { exact: true })).toBeVisible();
     await expect(page.getByText("1건 출고를 확정했습니다.", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "출고 확정", exact: true })).toBeDisabled();

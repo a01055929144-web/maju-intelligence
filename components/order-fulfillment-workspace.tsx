@@ -48,7 +48,7 @@ export function OrderFulfillmentWorkspace({ companyId, initialDeliveryDate = "",
 
   async function dispatchAll() {
     const orderIds = appOrderIds;
-    if (!orderIds.length || !(await confirm({ body: `${orderIds.length}건을 출고 확정할까요? 전표·원장·재고가 함께 반영됩니다.`, confirmLabel: "출고 확정", tone: "default" }))) return;
+    if (!orderIds.length || !(await confirm({ body: `${orderIds.length}건을 출고 확정할까요? 전표·원장·재고가 함께 반영됩니다.`, confirmLabel: "이 주문 출고 확정", tone: "default" }))) return;
     setDispatching(true); setError(""); setSuccess("");
     try {
       const response = await fetch("/api/orders/fulfillment", {
