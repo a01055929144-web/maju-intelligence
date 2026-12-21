@@ -248,6 +248,7 @@ export default async function StorePage({ searchParams }: {
     ? (await import("@/components/store-price-search")).StorePriceSearch : null;
   const memberView = memberAccounts.length ? <StoreMemberViews
     autoOrderEnabled={Boolean(selected && isFeatureEnabled("STORE_AUTO_ORDER", selected.companyId))}
+    infoV2={Boolean(selected && isFeatureEnabled("STORE_HOME_V2", selected.companyId))}
     key={selected ? keyOf(selected) : "choose"} account={selected} view={view} stores={stores}
     deliveryPhotosEnabled={fixture === "s6-history" || Boolean(selected && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", selected.companyId))}
     menu={STORE_VIEWS.map(value => storeHref(value, selected))}
