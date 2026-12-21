@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSalesHomeSummary } from "../application/analytics/sales-home-summary";
-import { mergeSalesHomeLedgerRows, salesHomeLedgerCutoff } from "../application/analytics/sales-home-ledger-scope";
+import { mergeSalesHomeLedgerRows, salesHomeLedgerCutoff, salesHomeLedgerFilters } from "../application/analytics/sales-home-ledger-scope";
 import type { PermitLeadItem, SalesContactLedgerItem } from "../lib/store";
 
 const now = new Date("2026-12-21T00:30:00+09:00");
@@ -45,5 +45,12 @@ describe("sales home ledger scope", () => {
     expect(summary(scoped).totals.contactedThisMonth).toBe(summary(original).totals.contactedThisMonth);
     expect(summary(scoped).tasks.followUpToday).toBe(summary(original).tasks.followUpToday);
     expect(due(scoped)).toBe(due(original));
+  });
+
+  it("builds independent recent, explicit, and legacy reminder filters", () => {
+    const [recent, scheduled, legacy] = salesHomeLedgerFilters(now).map((filter) => new URLSearchParams(filter.slice(1)));
+    expect(recent.get("created_at")).toBe(`gte.${salesHomeLedgerCutoff(now)}`);
+    expect(scheduled.get("follow_up_at")).toBe("not.is.null");
+    expect(legacy.get("memo")).toBe("like.*[리마인드:*");
   });
 });
