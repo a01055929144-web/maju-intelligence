@@ -583,13 +583,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     return mark ? { label: recentOrderBadgeLabel(mark, line.unit), quantity: mark.quantity } : null;
   };
   const recentOrderLabel = (line: Product) => recentOrderOf(line)?.label ?? null;
-  // 스티치 store-order-v2: 지난 수량 모두 넣기 — 지금 보이는 품목 중 최근 주문이 있는 것만, 이미 담은 수량은 덮어쓴다.
-  function fillRecentQuantities(lines: Product[]) {
-    for (const line of lines) {
-      const recent = recentOrderOf(line);
-      if (recent && !line.soldOut && (cart[line.key] ?? 0) !== recent.quantity) setQuantity(line, recent.quantity);
-    }
-  }
   const categoryPaths = catalogMode && catalogCategories
     ? catalogCategories.flatMap(([path, count]) => Array.from({ length: count }, () => path))
     : store?.lines.map((line) => line.category ?? "") ?? [];
@@ -1079,7 +1072,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       const homeDate = deliveryDate || store.nextDeliveryDate || "";
       const open = data.orders.find((order) => ["submitted", "received", "in_delivery"].includes(order.status));
       return <StoreHomeV2
-        canOrder={store.canOrder} canRepeat={Boolean(lastOrder) && pricesReady && !busy}
+        canOrder={store.canOrder}
         changedPricesCount={pricesVisible ? changedPrices.length : 0}
         cutoff={cutoff ? { open: cutoff.open, minutes: cutoff.minutes, remaining: cutoff.remaining } : null}
         deliveryAddress={store.deliveryAddress || ""}
@@ -1092,7 +1085,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         onHistory={() => navigateTab("history")}
         onInfo={() => navigateTab("info")}
         onPriceChanges={() => { setCategory("전체"); setProductView("all"); setPriceChangesOnly(true); setTab("order"); }}
-        onRepeat={() => { if (!lastOrder) return; fromOrder(lastOrder, false); setTab("order"); }}
         openOrder={open ? {
           dateLabel: open.deliveryDate ? `${monthDayLabel(open.deliveryDate)}(${weekdayLabel(open.deliveryDate)})` : "",
           status: open.status,
@@ -1265,7 +1257,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {boardView && visibleProducts.length > 0 && <StoreOrderBoard busy={busy} isFavorite={line => preferences.get(line.productId)?.isFavorite === true}
         lines={mineView ? visibleProducts : sortForOrderBoard(visibleProducts, id => preferences.get(id)?.isFavorite === true, id => orderFrequency.get(id) ?? 0)}
         pricesVisible={pricesVisible} quantities={cart} recentOf={recentOrderOf} showPrice={showUnitPrice} stepperEnabled={quantityStepperEnabled}
-        onFavorite={line => void changePreference(line.productId, "isFavorite")} onFillRecent={() => fillRecentQuantities(visibleProducts)} onQuantity={setQuantity} onStep={changeQuantity} />}
+        onFavorite={line => void changePreference(line.productId, "isFavorite")} onQuantity={setQuantity} onStep={changeQuantity} />}
       {homeV2 && !tableView && !boardView && !mobileOrder && <ul aria-label="주문 품목" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">{visibleProducts.map(line =>
         <StoreOrderPosTile busy={busy} favorite={preferences.get(line.productId)?.isFavorite === true} key={line.key} line={line}
           note={line.productCutoff ? productCutoffLabel(line) : undefined} pricesVisible={pricesVisible} quantity={cart[line.key] ?? 0}
