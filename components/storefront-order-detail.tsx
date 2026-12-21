@@ -7,7 +7,7 @@ import { StoreOrderReadDetail, type StoreOrderDetailLine } from "./store-order-r
 import { Button } from "./ui/button";
 import { Notice } from "./ui/notice";
 
-type Order = { id: string; status: string; knownTotal: number; marketPricePending: boolean;
+type Order = { id: string; status: string; knownTotal: number | null; marketPricePending: boolean;
   deliveryDate: string | null; revision: number; requestMemo: string;
   lines: StoreOrderDetailLine[] };
 

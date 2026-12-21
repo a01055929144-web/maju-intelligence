@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { storeTab } from "./store-tab";
 
 // CX-11: 매장 PC 셸(사이드바·제목줄). 휴대폰(≤640px)은 기존 하단 탭을 그대로 쓴다.
 const storefront = {
@@ -6,19 +7,49 @@ const storefront = {
   orders: [], preferences: [], historyPage: 1, historyHasMore: false,
 };
 
-for (const width of [1440, 390]) test(`S3-07 hides prices for an authenticated store at ${width}px`, async ({ page }) => {
+for (const homeV2 of [false, true]) for (const width of [1440, 390]) test(`S3-07 hides prices for an authenticated store at ${width}px with home v2 ${homeV2}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.route("**/api/storefront", route => route.fulfill({ json: {
     ...storefront,
+    homeV2,
     catalogPriceVisible: false,
+    orderDetailsEnabled: true,
     store: { ...storefront.store, canOrder: true, policy: { ...storefront.store.policy, weekdays: [0, 1, 2, 3, 4, 5, 6] }, lines: storefront.store.lines.map(line => ({ ...line, unitPrice: null })) },
+    orders: [{ id: "hidden-order", status: "received", deliveryDate: "2099-01-02", knownTotal: null, requestMemo: "합성 문 앞 배송",
+      marketPricePending: false, submittedAt: "2099-01-01T00:00:00Z", revision: 1,
+      lines: [{ id: "hidden-line", product_name: "합성 긴 이름의 가격 비공개 품목", specification: "18L", sales_unit: "통", quantity: 2, unit_price: null, total_amount: null }] }],
   } }));
   await page.goto("/store?view=order#synthetic-hidden-catalog-price");
   await expect(page.getByText("이 매장은 상품 단가와 주문 금액을 표시하지 않습니다. 주문 금액은 유통사가 확인합니다.")).toBeVisible();
   await expect(page.getByText("합성 미림", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("1,000원", { exact: true })).toHaveCount(0);
-  await page.getByLabel("합성 미림 수량", { exact: true }).fill("1");
+  if (homeV2) {
+    const add = page.getByRole("button", { name: "합성 미림 1통 담기", exact: true });
+    await expect(add).toBeVisible({ timeout: 5_000 });
+    await add.click();
+  } else {
+    await page.getByLabel("합성 미림 수량", { exact: true }).fill("1");
+  }
   await expect(page.getByRole("button", { name: "후결제로 주문 신청" })).toBeEnabled();
+  await storeTab(page, "내역").click();
+  if (homeV2) {
+    const history = page.getByRole("region", { name: "주문 내역 목록", exact: true });
+    const row = history.getByTestId("store-history-v2-row").filter({ hasText: "합성 긴 이름의 가격 비공개 품목" });
+    await expect(row).toContainText("가격 비공개");
+    await row.getByRole("button", { name: /합성 긴 이름의 가격 비공개 품목 2통/ }).click();
+    await expect(history.getByRole("list", { name: "주문 품목 전체" }).getByText("합성 긴 이름의 가격 비공개 품목 2통", { exact: false })).toBeVisible();
+    await expect(page.locator('tr[data-store-order-id="hidden-order"]')).toHaveCount(0);
+  } else {
+    const history = page.locator('tr[data-store-order-id="hidden-order"]');
+    await expect(history.getByText("1개 품목", { exact: true })).toBeVisible();
+    await expect(history.getByText("가격 비공개", { exact: true })).toBeVisible();
+    const detail = page.getByLabel("주문 상세 hidden-order", { exact: true });
+    await expect(detail).toBeVisible();
+    await detail.locator(":scope > summary").click();
+    await expect(detail.getByText("합성 긴 이름의 가격 비공개 품목", { exact: false })).toBeVisible();
+    await expect(detail.getByText("2통", { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText("1,000원", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
 

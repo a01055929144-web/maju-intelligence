@@ -101,9 +101,8 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
           {view === "history" && (
             <>
             {paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : paymentSummary ? <StorePaymentStatusPanel orders={orders} summary={paymentSummary} /> : null}
-            <Card>
-              <CardHeader><CardTitle>최근 주문</CardTitle></CardHeader>
-              <CardContent>
+            <Card aria-label="주문 내역">
+              <CardContent className="pt-4">
                 {!historyDetails ? <StoreSettlementAccountCard account={account.settlementAccount} compact /> : null}
                 {historyError ? <ErrorState bare message="주문 내역을 불러오지 못했습니다." /> : orders.length ? historyDetails ? (
                   <StoreOrderHistory companyId={account.companyId} deliveryPhotosEnabled={deliveryPhotosEnabled} orders={orders} reorderHref={orderDocuments[0]?.href.replace("/store#", "/store?view=history#") ?? account.catalogHref?.replace("view=order", "view=history")} settlementAccount={account.settlementAccount} storeAccountId={account.storeAccountId} />
