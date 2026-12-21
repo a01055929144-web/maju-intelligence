@@ -24,6 +24,13 @@ describe("매장 결제일 띠", () => {
     expect(publicHtml).toContain("합성은행 000-000"); expect(publicHtml).toContain("계좌 복사");
   });
 
+  it("keeps the server-selected due date when filtered rows contain an earlier estimate", () => {
+    const result = storePaymentDueBanner({ ...summary("2026-12-31"), orders: [
+      { orderId: "estimated", unpaid: 1000, paymentDueDate: "2026-12-22" },
+    ] }, "2026-12-21");
+    expect(result).toMatchObject({ date: "2026-12-31", label: "D-10" });
+  });
+
   it("calculates the delivery-date periods without crossing KST month boundaries", () => {
     expect(storeHistoryDateRange("month", "2026-12-21")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
     expect(storeHistoryDateRange("previous", "2026-12-21")).toEqual({ from: "2026-11-01", to: "2026-11-30" });

@@ -59,7 +59,7 @@ export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisi
           {order.overduePayment ? <span className="block text-xs font-semibold text-rose-700">미결제</span> : null}</p>
         {onDelivery || onReorder || (editable && onEdit) ? <div className="grid grid-cols-3 gap-2 md:flex md:justify-end">
           {onDelivery ? <Button onClick={() => onDelivery(order)} size="touch" type="button" variant="outline">배송 현황</Button> : null}
-          {onReorder ? <Button disabled={busy || !canOrder} onClick={() => onReorder(order)} size="touch" type="button" variant={editable ? "outline" : "default"}>다시 담기</Button> : null}
+          {onReorder ? <Button disabled={busy || !canOrder} onClick={() => onReorder(order)} size="touch" type="button" variant={editable ? "outline" : "default"}>주문 링크에서 다시 담기</Button> : null}
           {editable && onEdit ? <Button disabled={busy || !canOrder} onClick={() => onEdit(order)} size="touch" type="button">마감 전 수정</Button> : null}
         </div> : null}
       </li>
@@ -68,6 +68,6 @@ export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisi
         <div className="mt-2">{renderDetail(order)}</div>
       </li>}</Fragment>;
     })}</ul>}
-    <p className="border-t p-3 text-xs text-slate-500">품목이 많으면 첫 품목과 &lsquo;외 n개&rsquo;로 줄였습니다. 줄을 누르면 전체 품목을 봅니다. 마감 전(진행 중) 주문만 [마감 전 수정]이 보입니다.</p>
+    <p className="border-t p-3 text-xs text-slate-500">품목이 많으면 첫 품목과 &lsquo;외 n개&rsquo;로 줄였습니다. 줄을 누르면 전체 품목을 봅니다. 기존 주문 링크가 있으면 그 링크에서 다시 담을 수 있습니다.</p>
   </section>;
 }
