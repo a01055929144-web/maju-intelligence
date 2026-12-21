@@ -52,6 +52,7 @@ try {
     add column if not exists delivery_territory_id uuid,
     add column if not exists delivery_vehicle text`);
   for (const path of [
+    'supabase/migrations/20261016090000_quote_acceptance_price_agreements.sql',
     'supabase/migrations/20261102114602_pricing_p2_store_ordering.sql',
     'supabase/migrations/20261102124354_s2_sales_to_order_acceptance_20261102.sql',
     'docs/sql-drafts/2026-11-16-CX-38-order-sale-documents.sql',
