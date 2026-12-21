@@ -421,6 +421,9 @@ for (const width of [1440, 390]) test(`R23 store postpayment summary at ${width}
   const history = page.getByRole("region", { name: "주문 내역 목록" });
   await expect(history.getByTestId("store-history-v2-row")).toHaveCount(2);
   await expect(page.getByRole("group", { name: "배송일 기간" })).toContainText("이번 달");
+  const pending = history.getByTestId("store-history-v2-row").filter({ hasText: "합성 양파" });
+  await pending.getByRole("button", { name: /합성 양파/ }).click();
+  await expect(pending.locator("xpath=following-sibling::li[1]").getByText("전표 합성-전표-대기", { exact: false })).toBeVisible();
   await expect(history).not.toContainText("결제 대기");
   await expect(history).not.toContainText("매입가");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
@@ -432,6 +435,15 @@ test("R23 payment summary has empty and failure states", async ({ page }) => {
   await expect(page.getByRole("status", { name: "결제일 안내" })).toHaveCount(0);
   await page.goto("/store?fixture=s23-payment&view=history&payment=error");
   await expect(page.getByRole("status", { name: "결제일 안내" })).toHaveCount(0);
+  await expect(page.getByText("결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", { exact: true })).toBeVisible();
+});
+
+test("R23 keeps the delivery period in the URL, fragment, and reload", async ({ page }) => {
+  await page.goto("/store?fixture=s23-payment&view=history#payment-history");
+  await page.getByRole("button", { name: "지난달", exact: true }).click();
+  await expect(page).toHaveURL(/view=history.*historyPeriod=previous.*#payment-history$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "지난달", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 for (const width of [1440, 390]) {
