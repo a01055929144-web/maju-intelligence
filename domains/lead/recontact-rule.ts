@@ -15,3 +15,8 @@ export function nextRecontactDate(todayKst: string, days: number | undefined): s
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
+
+/** 자동일은 서버 followUpAt 한 곳에서만 확정한다. 기존 메모에는 수동 선택만 기록한다. */
+export function memoRecontactDate(enabled: boolean, manual: boolean, date: string) {
+  return !enabled || manual ? date : "";
+}
