@@ -48,6 +48,24 @@ try {
     'supabase/migrations/20261016200000_erp_phase_1b_v2.sql',
     'supabase/migrations/20261016202000_inventory_phase_1.sql'
   ]) await db.query(sql(path));
+  await db.query(`alter table public.normalized_customers
+    add column if not exists delivery_territory_id uuid,
+    add column if not exists delivery_vehicle text`);
+  for (const path of [
+    'supabase/migrations/20261102114602_pricing_p2_store_ordering.sql',
+    'supabase/migrations/20261102124354_s2_sales_to_order_acceptance_20261102.sql',
+    'docs/sql-drafts/2026-11-16-CX-38-order-sale-documents.sql',
+    'docs/sql-drafts/2026-11-17-CX-62-order-receipt.sql'
+  ]) await db.query(sql(path));
+  await db.query(`alter table public.store_orders
+    add column if not exists shipped_at timestamptz,
+    add column if not exists sale_document_id uuid;
+    alter table public.store_orders add constraint store_orders_sale_document_fk
+      foreign key(company_id,sale_document_id) references public.business_documents(company_id,id) on delete restrict;
+    alter table public.store_order_customer_rules add column if not exists payment_due_rule text;`);
+  await db.query(sql('docs/sql-drafts/20261212-payment-due-snapshot.sql'));
+  await db.query(sql('docs/sql-drafts/2026-11-18-CX-66-order-dispatch.sql'));
+  await db.query(sql('docs/sql-drafts/2026-12-22-CX-66-order-dispatch-metadata.sql'));
   await db.query(`alter table public.app_users add column if not exists password_hash text;
     create table if not exists public.auth_credentials(id text primary key,admin_email text,admin_password text,
       customer_email text,customer_password text,customer_company_id uuid,updated_at timestamptz default now());

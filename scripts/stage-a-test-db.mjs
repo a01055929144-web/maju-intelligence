@@ -51,6 +51,43 @@ try {
       product_name_snapshot,unit_snapshot,tax_type_snapshot,quantity,unit_price)
       values($1,$2,$3,'합성 품목','BOX','taxable',2,10000)`,[company,voucher,supplierProduct]);
     console.log(voucher);
+  } else if (action === 'seed-dispatch') {
+    const order = '60000000-0000-4000-8000-000000000001';
+    const customer = '60000000-0000-4000-8000-000000000002';
+    const document = '60000000-0000-4000-8000-000000000003';
+    const version = '60000000-0000-4000-8000-000000000004';
+    const link = '60000000-0000-4000-8000-000000000005';
+    const imported = '60000000-0000-4000-8000-000000000006';
+    await db.query(`insert into customer_imports(id,company_id,file_name,raw_data) values($1,$2,'synthetic.csv','{}')`,[imported,company]);
+    await db.query(`insert into normalized_customers(id,company_id,import_id,customer_name,address,phone)
+      values($1,$2,$3,'합성 월말 매장','합성 주소','000-0000-0000')`,[customer,company,imported]);
+    await db.query(`insert into pricing_documents(id,company_id,owner_key,kind,revision,content)
+      values($1,$2,repeat('a',64),'sheet',1,'{}')`,[document,company]);
+    await db.query(`insert into pricing_document_versions(id,company_id,document_id,version,revision,content)
+      values($1,$2,$3,1,1,'{}')`,[version,company,document]);
+    await db.query(`insert into storefront_links(id,company_id,customer_id,document_version_id,token_nonce,token_hash,expires_at)
+      values($1,$2,$3,$4,repeat('b',32),repeat('c',64),now()+interval '1 day')`,[link,company,customer,version]);
+    await db.query(`insert into store_order_customer_rules(company_id,customer_id,payment_due_rule)
+      values($1,$2,'월말')`,[company,customer]);
+    await db.query(`insert into store_orders(id,company_id,customer_id,link_id,document_version_id,delivery_date,idempotency_key,
+      status,taxable_supply,tax_amount,known_total,request_memo)
+      values($1,$2,$3,$4,$5,$6,'60000000-0000-4000-8000-000000000007','submitted',1100,110,1210,'합성 T4 출고')`,
+      [order,company,customer,link,version,testDate]);
+    await db.query(`insert into store_order_lines(company_id,order_id,product_id,product_name,specification,sales_unit,quantity,unit_price,tax_type)
+      values($1,$2,$3,'합성 T4 품목','1개','EA',1,1100,'taxable')`,[company,order,uuid('2',1)]);
+    await db.query(`select receive_store_order_with_sale_document($1,$2,1,null,'CI Owner')`,[company,order]);
+    console.log(order);
+  } else if (action === 'dispatch-state') {
+    const order = '60000000-0000-4000-8000-000000000001';
+    const {rows:[result]} = await db.query(`select o.status,o.shipped_at is not null shipped,
+      d.status document_status,d.confirmed_at is not null confirmed,d.payment_due_rule_snapshot,d.payment_due_date::text,
+      (select count(*)::int from order_dispatch_requests r where r.company_id=o.company_id and o.id=any(r.order_ids)) requests,
+      (select count(*)::int from partner_ledger_entries l where (l.company_id,l.source_document_id)=(d.company_id,d.id)) ledger,
+      (select count(*)::int from inventory_movements m where (m.company_id,m.source_document_id)=(d.company_id,d.id)) inventory,
+      o.sale_document_id=d.id linked
+      from store_orders o join business_documents d on d.company_id=o.company_id and d.source_id=o.id
+      where o.company_id=$1 and o.id=$2`,[company,order]);
+    console.log(JSON.stringify(result));
   } else if (action === 'confirm-replay-state') {
     const voucher = '50000000-0000-4000-8000-000000000006';
     const { rows: [state] } = await db.query(`select status,

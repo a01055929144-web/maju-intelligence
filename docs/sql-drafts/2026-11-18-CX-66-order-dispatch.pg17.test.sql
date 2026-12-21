@@ -15,7 +15,14 @@ language sql stable set search_path = public as $$
          when l.product_catalog_id is null then 'no_product' else 'ok' end
   from business_document_lines l where l.company_id=p_company_id and l.document_id=p_document_id
 $$;
+alter table public.store_orders add column if not exists shipped_at timestamptz;
+alter table public.store_orders add column if not exists sale_document_id uuid;
+alter table public.store_orders drop constraint if exists store_orders_sale_document_fk;
+alter table public.store_orders add constraint store_orders_sale_document_fk
+  foreign key (company_id, sale_document_id)
+  references public.business_documents(company_id, id) on delete restrict;
 \ir 2026-11-18-CX-66-order-dispatch.sql
+\ir 2026-12-22-CX-66-order-dispatch-metadata.sql
 
 \set company '00000000-0000-0000-0000-0000000000c1'
 \set customer '00000000-0000-0000-0000-0000000000a1'
@@ -45,8 +52,10 @@ end $$;
 select dispatch_store_orders(:'company',array[:'order1'::uuid,:'order2'::uuid],:'key1',null,'합성 출고');
 select dispatch_store_orders(:'company',array[:'order2'::uuid,:'order1'::uuid],:'key1',null,'합성 출고');
 do $$ begin
-  assert (select count(*) from store_orders where id in
-    ('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000f2') and status='in_delivery')=2;
+  assert (select count(*) from store_orders o join business_documents d
+    on (d.company_id,d.id)=(o.company_id,o.sale_document_id) where o.id in
+    ('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000f2')
+    and o.status='in_delivery' and o.shipped_at is not null and d.status='confirmed')=2;
   assert (select count(*) from business_documents where source_id in
     ('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000f2') and status='confirmed')=2;
   assert (select count(*) from partner_ledger_entries where source_document_id in
@@ -189,4 +198,6 @@ do $$ begin
   assert to_regprocedure('public.dispatch_store_orders(uuid,uuid[],uuid,uuid,text)') is null;
   assert to_regclass('public.order_dispatch_requests') is null;
 end $$;
+alter table public.store_orders drop constraint store_orders_sale_document_fk;
+alter table public.store_orders drop column sale_document_id, drop column shipped_at;
 select 'CX-66 atomic order dispatch PG17 checks passed' as result;
