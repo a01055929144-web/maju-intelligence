@@ -73,6 +73,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
             <p className="text-sm text-slate-600">{account.customerName}</p>
             <h2 className="text-xl font-semibold">{items[current].label}</h2>
           </header>
+          {view === "home" && homeV2 && paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : null}
           {view === "home" && paymentBanner ? <StorePaymentDueStrip account={account.settlementAccount} banner={paymentBanner} /> : null}
           {view === "home" && latestPriceSheet && <Card data-testid="store-latest-price-sheet">
             <CardHeader><CardTitle>최신 유효 단가표</CardTitle></CardHeader>
@@ -111,6 +112,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
           )}
           {view === "history" && (
             <>
+            {homeV2 && paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : null}
             {homeV2 && paymentBanner ? <StorePaymentDueStrip account={account.settlementAccount} banner={paymentBanner} /> : null}
             {!homeV2 && (paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : paymentSummary ? <StorePaymentStatusPanel orders={orders} summary={paymentSummary} /> : null)}
             {homeV2 ? historyError ? <ErrorState bare message="주문 내역을 불러오지 못했습니다." /> : <StoreMemberHistoryV2 companyId={account.companyId}
