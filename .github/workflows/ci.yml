@@ -226,6 +226,7 @@ jobs:
           PRICE_SHEETS_ENABLED: "true"
           FEATURE_PRICING_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
           FEATURE_STORE_PROFILE_DELIVERY_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
+          NEXT_PUBLIC_KAKAO_MAP_APP_KEY: ci-layout-map-stub-key
 
       - name: Install Playwright browser
         # GitHub's Ubuntu image already contains Chromium's system libraries.
