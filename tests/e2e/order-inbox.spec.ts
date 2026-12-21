@@ -36,6 +36,7 @@ for (const width of [1440, 390]) test(`current confirmed document receipt is sco
   const status = page.getByTestId("store-receipt-status");
   for (let index = 0; index < items.length; index++) {
     await page.getByRole("button", { name: items[index].customerName, exact: true }).click();
+    await page.getByRole("tab", { name: /^상태 이력/ }).click();
     if (index < 2) {
       await expect(status).toHaveText(`매장 수령 · ${index === 0 ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · ${new Date(confirmedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" })}`);
       await expect(status).toBeVisible();
@@ -178,7 +179,7 @@ for (const width of [1440, 390]) test(`order inbox filters, expands and confirms
   await expect(page.getByRole("button", { name: "선택 주문 엑셀" })).toBeVisible();
   await page.getByRole("button", { name: "선택 해제" }).click();
 
-  await page.getByText("2개 품목 · 배송지·주문자").first().click();
+  await page.getByText("합성 대용량 냉동 감자튀김 슈스트링 외 1개", { exact: false }).first().click();
   await expect(page.getByText("서울 송파구 합성로 1 101호").first()).toBeVisible();
   await expect(page.getByText("합성 점주 · 점주").first()).toBeVisible();
   expect(requests[0].searchParams.get("status")).toBe("all");
@@ -216,7 +217,7 @@ for (const width of [1440, 390]) test(`order inbox filters, expands and confirms
   await page.getByRole("button", { name: "확인", exact: true }).first().click();
   await expect(page.getByText(/점주가 방금 수정했거나/)).toBeVisible();
 
-  await page.getByRole("tab", { name: "배송 완료" }).click();
+  await page.getByRole("tab", { name: /^배송 완료/ }).click();
   expect(requests.at(-1)!.searchParams.get("status")).toBe("delivered");
   await expect(page.getByText("이 상태의 주문이 없습니다. 다른 상태를 선택해 주세요.")).toBeVisible();
 });
@@ -260,7 +261,18 @@ for (const width of [1440, 390]) test(`order inbox keeps the comparison hierarch
   const dialog = page.getByRole("dialog", { name: `${item.customerName} 주문 상세` });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(item.deliveryAddress, { exact: true })).toBeVisible();
+  const detailTabs = dialog.getByRole("tablist", { name: "주문 상세 영역" });
+  await expect(detailTabs.getByRole("tab")).toHaveCount(4);
+  const linesTab = detailTabs.getByRole("tab", { name: "품목 1", exact: true });
+  await expect(linesTab).toHaveAttribute("aria-selected", "true");
+  await expect(linesTab).toHaveAttribute("aria-controls", "order-detail-lines-panel");
+  await expect(dialog.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "order-detail-lines-panel-tab");
   if (width === 390) await expect(page.getByRole("list", { name: "주문 품목" })).toBeVisible();
+  await linesTab.press("ArrowRight");
+  await expect(detailTabs.getByRole("tab", { name: /^변경 이력/ })).toHaveAttribute("aria-selected", "true");
+  await detailTabs.getByRole("tab", { name: /^상태 이력/ }).click();
+  await expect(dialog.getByTestId("status-timeline")).toBeVisible();
+  await linesTab.click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.screenshot({ path: info.outputPath(`order-inbox-detail-${width}.png`), fullPage: true });
 });
@@ -472,6 +484,7 @@ for (const width of [1440, 390]) test(`U8 상태 이력에 확인·재확인 요
   await page.route("**/api/orders?*", (route) => route.fulfill({ json: { items: [reopened], statusCounts: { received: 1 }, hasMore: false } }));
   await page.goto("/orders");
   await page.getByRole("button", { name: "합성 재확인 매장" }).click();
+  await page.getByRole("tab", { name: /^상태 이력/ }).click();
   const timeline = page.getByTestId("status-timeline");
   await expect(timeline.getByRole("listitem")).toHaveCount(3);
   await expect(timeline).toContainText("접수됨");

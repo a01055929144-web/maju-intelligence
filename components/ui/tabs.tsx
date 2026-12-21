@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import { TabButton } from "@/components/ui/tab-button";
 
-export type TabItem = { id: string; label: string; disabled?: boolean };
+export type TabItem = { id: string; label: string; disabled?: boolean; panelId?: string };
 
 /** 공용 탭: 밑줄형 기본, 칩형(variant="chip") 옵션. ←→·Home·End 키로 이동. 선택 상태는 부모가 가진다(URL 쿼리 연결도 부모에서). */
 export function Tabs({
@@ -49,6 +49,8 @@ export function Tabs({
         return (
           <TabButton
             disabled={item.disabled}
+            aria-controls={item.panelId}
+            id={item.panelId ? `${item.panelId}-tab` : undefined}
             key={item.id}
             onClick={() => onChange(item.id)}
             onKeyDown={(event) => onKeyDown(event, item.id)}
