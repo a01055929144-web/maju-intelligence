@@ -38,6 +38,7 @@ export function StoreMemberHistoryV2({ companyId, storeAccountId, orders, delive
       <label className="text-sm">종료일<input aria-label="주문 내역 종료일" className="maju-input ml-2" onChange={event => setTo(event.target.value)} type="date" value={to} /></label>
       <Button disabled={!storeHistoryDateRange("custom", today, from, to)} onClick={() => navigate("custom", from, to)} type="button" variant="outline">적용</Button>
     </div> : null}
+    {orders.length === 100 ? <p className="text-sm text-slate-600">한 번에 최대 100건을 표시합니다. 더 찾으려면 배송일 기간을 좁혀 주세요.</p> : null}
     <StoreHistoryV2 busy={false} canOrder={Boolean(reorderHref)} orders={mapped} pricesVisible={orders.some(order => order.known_total !== null)}
       onReorder={reorderHref ? () => window.location.assign(reorderHref) : undefined}
       renderDetail={order => <StoreOrderDetail companyId={companyId} deliveryPhotosEnabled={deliveryPhotosEnabled}
