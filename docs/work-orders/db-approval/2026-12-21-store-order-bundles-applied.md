@@ -1,7 +1,9 @@
-# 2026-12-21 운영 DB 승인 요청 — 매장 "내 묶음"·위치 편집 (미적용)
+# 2026-12-21 운영 DB 적용 기록 — 매장 "내 묶음"·위치 편집
 
 - 프로젝트: `fcmdvveqmcgtioelzqun` (운영)
-- 상태: **승인 대기** — 아직 적용하지 않음
+- 승인: 대표 2026-12-21 11:19 KST — `fcmdvveqmcgtioelzqun 운영 DB에 20261221-store-order-bundles.sql 적용 승인`
+- 적용: 2026-12-21 11:24 KST(감사 기록 02:24:44 UTC), 관제탑(Claude Code). 운영 기록 이름 `store_order_bundles_approved_20261221`
+  - 첫 시도(11:2x)는 Supabase 확인 질문에 답이 없어 취소됐다. 바로 읽어 보니 표·함수·감사 기록 모두 없었다(부분 적용 없음). 대표 "다시" 뒤 재시도해 적용됐다.
 - 근거: 스티치 시안 `docs/design/stitch/store-order-v2`(#2202) 중 "내 묶음"과 "위치 편집"
 
 ## 무엇을 만드나
@@ -33,7 +35,12 @@ PG17 시험 항목:
 
 CI 워크플로는 `store-order-bundles-pg17.yml`이다.
 
-## 적용 방식 (승인 뒤)
+## 적용 뒤 읽기 확인 (모두 기대값)
+- `store_order_bundles`·`store_order_bundle_items`: RLS 켬, 정책 0, anon/authenticated select 권한 없음.
+- `save_store_order_bundles_v1`: anon·authenticated 실행 불가, service_role 실행 가능.
+- 행 0 / 0. 감사 기록(`admin_audit_logs`, `db_migration_applied`) 1건.
+
+## 적용 방식
 1. 승인 파일과 sha256을 대조한다.
 2. 미적용(`to_regclass('public.store_order_bundles') is null`)을 확인한다.
 3. 원본 SQL과 감사 기록 1줄을 같은 단일 트랜잭션에서 적용한다(`lock_timeout` 5s).
@@ -42,8 +49,6 @@ CI 워크플로는 `store-order-bundles-pg17.yml`이다.
 
 06:00~07:30 KST에는 적용하지 않는다.
 
-## 승인 문구 (대표가 그대로 보내 주면 적용)
-`fcmdvveqmcgtioelzqun 운영 DB에 20261221-store-order-bundles.sql 적용 승인`
 
 ## 화면 (적용과 별개, 플래그 뒤)
 - 새 플래그 `STORE_ORDER_BUNDLES`: 기본 OFF, 대표 회사만.
