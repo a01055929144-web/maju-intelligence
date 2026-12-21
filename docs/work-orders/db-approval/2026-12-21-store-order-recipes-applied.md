@@ -1,7 +1,8 @@
-# 2026-12-21 운영 DB 승인 요청 — 매장 "레시피" (미적용)
+# 2026-12-21 운영 DB 적용 기록 — 매장 "레시피"
 
 - 프로젝트: `fcmdvveqmcgtioelzqun` (운영)
-- 상태: **승인 대기** — 아직 적용하지 않음
+- 승인: 대표 2026-12-21 12:20 KST — `fcmdvveqmcgtioelzqun 운영 DB에 20261221-store-order-recipes.sql 적용 승인`
+- 적용: 2026-12-21 12:21 KST(감사 기록 03:21:21 UTC), 관제탑(Claude Code). 운영 기록 이름 `store_order_recipes_approved_20261221`. 적용 직전 미적용(표·함수 없음) 확인.
 - 근거: 스티치 시안 `docs/design/stitch/store-order-v2`(#2202)의 레시피 탭
 
 ## 무엇을 만드나
@@ -33,11 +34,13 @@ PG17 시험 항목:
 
 CI 워크플로는 `store-order-recipes-pg17.yml`이다.
 
-## 적용 방식 (승인 뒤)
+## 적용 뒤 읽기 확인 (모두 기대값)
+- `store_order_recipes`·`store_order_recipe_items`: RLS 켬, 정책 0, anon/authenticated select 권한 없음.
+- `save_store_order_recipes_v1`: anon·authenticated 실행 불가, service_role 실행 가능.
+- 행 0 / 0. 감사 기록(`admin_audit_logs`, `db_migration_applied`) 1건.
+
+## 적용 방식
 - 내 묶음과 같다.
 - sha256을 대조하고 미적용을 확인한 뒤, 원본 SQL과 감사 기록(`admin_audit_logs`) 1줄을 단일 트랜잭션에서 적용한다.
 - 읽기로 확인하고, 이 파일을 `…-applied.md`로 바꿔 기록한다.
 - 06:00~07:30 KST에는 적용하지 않는다.
-
-## 승인 문구
-`fcmdvveqmcgtioelzqun 운영 DB에 20261221-store-order-recipes.sql 적용 승인`
