@@ -9,7 +9,8 @@ async function scope(request: NextRequest, write: boolean) {
   if (!auth.ok) return { error: NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 }) };
   if (!auth.companyId || !isFeatureEnabled("COMPANY_RECONTACT_RULES", auth.companyId))
     return { error: NextResponse.json({ message: "사용할 수 없는 기능입니다." }, { status: 404 }) };
-  if (!scopeHasCapability(auth, write ? "manage_company" : "manage_customers"))
+  if (!(write ? scopeHasCapability(auth, "manage_company")
+    : scopeHasCapability(auth, "manage_customers") || scopeHasCapability(auth, "manage_company")))
     return { error: NextResponse.json({ message: "권한이 없습니다." }, { status: 403 }) };
   return { companyId: auth.companyId };
 }

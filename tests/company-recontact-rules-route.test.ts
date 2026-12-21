@@ -29,6 +29,11 @@ describe("CX-S2 company-scoped settings", () => {
     expect((await PUT(request("PUT", { rules: { "단가표 전달": 7 } }))).status).toBe(403);
     expect(mocks.db).not.toHaveBeenCalled();
   });
+  it("lets a company settings manager read without the sales permission", async () => {
+    mocks.allowed.mockImplementation((_scope, capability: string) => capability === "manage_company");
+    expect((await GET(request("GET"))).status).toBe(200);
+    expect(mocks.db).toHaveBeenCalledOnce();
+  });
   it("rejects unknown and out-of-range days", async () => {
     expect((await PUT(request("PUT", { rules: { "단가표 전달": 366 } }))).status).toBe(400);
     expect((await PUT(request("PUT", { rules: { "알 수 없음": 2 } }))).status).toBe(400);
