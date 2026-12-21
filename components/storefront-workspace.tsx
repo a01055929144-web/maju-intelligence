@@ -48,6 +48,7 @@ import { StorefrontCartLines, StorefrontCartPanel } from "./storefront/storefron
 import { StoreOrderBoard, StoreOrderPosTile } from "./storefront/store-order-pos-grid";
 import { StoreOrderBundleEditor } from "./storefront/store-order-bundle-editor";
 import { StoreRecipeEditor, StoreRecipeSection } from "./storefront/store-order-recipes";
+import { StoreHistoryV2 } from "./storefront/store-history-v2";
 import type { StoreOrderRecipe } from "@/domains/order/store-order-recipes";
 import { linesForBundle, type StoreOrderBundle } from "@/domains/order/store-order-bundles";
 import { buildRecentOrderIndex, recentOrderBadgeLabel, sortForOrderBoard } from "@/domains/order/store-recent-order";
@@ -1408,7 +1409,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         const current = steps.indexOf(order.status as typeof steps[number]);
         return <section aria-label="배송 확인" className="space-y-3 rounded-lg border bg-white p-4">
           <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">배송 확인</h3><Button className="min-h-11" size="inline" variant="link" onClick={() => setDeliveryOrderId(null)} type="button">목록으로</Button></div>
-          <p className="text-sm">주문번호 {order.id} · 배송일 {order.deliveryDate || DELIVERY_CONFIRMATION_NOTICE}</p>
+          {/* 12/21 스티치 store-history-v2: 긴 주문번호 대신 앞 8자리, 지금 단계를 글로. */}
+          <p className="text-sm">주문번호 {homeV2 ? order.id.slice(0, 8).toUpperCase() : order.id} · 배송일 {order.deliveryDate || DELIVERY_CONFIRMATION_NOTICE}
+            {homeV2 && order.status !== "cancelled" ? ` · 지금은 ${storeOrderStatusLabel(order.status)} 단계입니다.` : ""}</p>
           {order.status === "cancelled" ? <Notice kind="error">취소된 주문입니다.</Notice> : <ol className="grid grid-cols-4 gap-2" aria-label="배송 상태 단계">
             {steps.map((step, index) => <li className={`rounded border p-2 text-center text-xs ${index <= current ? "border-teal-600 bg-teal-50 font-semibold text-teal-800" : "text-slate-500"}`} key={step} aria-current={index === current ? "step" : undefined}>{storeOrderStatusLabel(step)}</li>)}
           </ol>}
@@ -1416,7 +1419,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       })()}
       {!store.priceAvailable ? <p className="text-sm text-slate-600">문서 유효기간이 지나 주문 금액과 내역을 숨겼습니다. 담당자에게 새 링크를 요청해 주세요.</p> :
         !pricesReady ? retryLoad : !data?.orders.length && (mobileOrder ? <EmptyState message="아직 주문이 없습니다." description="주문할 품목을 골라 첫 주문을 시작해 보세요." action={<StoreButton onClick={() => setTab("order")}>주문하기</StoreButton>} /> : <p className="text-sm text-slate-600">아직 주문이 없습니다.</p>)}
-      {pricesReady && store.priceAvailable && Boolean(data?.orders.length) && <table className="w-full border-collapse text-sm"><thead className="hidden bg-slate-50 md:table-header-group"><tr>
+      {pricesReady && store.priceAvailable && data && Boolean(data.orders.length) && homeV2 && <StoreHistoryV2 busy={busy} canOrder={store.canOrder}
+        canEdit={order => (order.status === "submitted" || (data.oneOrderPerDay === true && order.status === "received")) && Boolean(order.deliveryDate) && store.priceAvailable &&
+          store.policy.weekdays.length > 0 && canOrderForDelivery(order.deliveryDate!, store.policy)}
+        onDelivery={order => { setDeliveryOrderId(order.id); window.scrollTo({ top: 0, behavior: "smooth" }); }} onEdit={order => fromOrder(order, true)} onReorder={order => fromOrder(order, false)}
+        orders={data.orders} pricesVisible={pricesVisible}
+        renderDetail={order => data.orderDetailsEnabled === true && order.knownTotal !== null ? <StorefrontOrderDetail key={`${token}:${order.id}:${order.revision}:true`}
+          token={token} order={{ ...order, knownTotal: order.knownTotal }} documentReadEnabled /> : null} />}
+      {pricesReady && store.priceAvailable && Boolean(data?.orders.length) && !homeV2 && <table className="w-full border-collapse text-sm"><thead className="hidden bg-slate-50 md:table-header-group"><tr>
         <th scope="col" className="p-3 text-left">주문일 · 배송일</th><th scope="col" className="p-3 text-left">상태</th>
         <th scope="col" className="p-3 text-left">품목</th><th scope="col" className="p-3 text-left">합계</th><th scope="col" className="p-3 text-left">동작</th>
       </tr></thead><tbody className="block space-y-3 md:table-row-group md:space-y-0">{data?.orders.map((order) => <Fragment key={order.id}><tr data-store-order-id={order.id} className="block rounded-lg border border-slate-200 bg-white px-1 py-1 md:table-row md:rounded-none md:border-0 md:border-b md:px-0">
