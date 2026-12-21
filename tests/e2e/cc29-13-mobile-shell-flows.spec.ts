@@ -21,7 +21,9 @@ test("기사: 하단 메뉴는 모두 주소 이동이고 오늘 코스 → 배�
   const links = page.getByRole("navigation", { name: "기사 하단 메뉴" }).getByRole("link");
   expect(await links.count()).toBeGreaterThanOrEqual(4);
   for (const link of await links.all()) expect(await link.getAttribute("href"), "스크롤 앵커가 아닌 실제 주소").toMatch(/^\/(?!\/)/);
-  await page.getByRole("link", { name: "배송 완료" }).first().click();
+  // 12/21 대표: [도착]·[배송 완료] 대신 [사진 찍고 완료] 하나 — 누르면 바로 카메라(파일 선택)가 열린다.
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("photo-complete").click()]);
+  expect(chooser.isMultiple()).toBe(true);
   // 새 틀의 완료 조작은 슬라이더가 아니라 큰 버튼 하나(CC29-13b ②)
   await expect(page.getByRole("button", { name: "배송 완료 (사진 찍기)" })).toBeVisible();
   await page.getByText("수량 다름", { exact: false }).first().click();

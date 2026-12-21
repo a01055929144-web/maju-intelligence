@@ -239,6 +239,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                   point={selectedStop.navigationPoint}
                   receiptWorkflowEnabled={receiptWorkflowEnabled}
                   stopId={routeStopByCustomer.get(selectedStop.id)}
+                  quickComplete={mobileShellV2}
                 />
                 <dl className="mt-3 grid gap-2 rounded-lg bg-slate-50 p-3 text-sm">
                   <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">배송 연락처</dt><dd className="text-right font-semibold">위 전화 버튼에서 권한 확인</dd></div>

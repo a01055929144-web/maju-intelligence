@@ -19,7 +19,8 @@ export function MobileRouteActionPanel({
   hidePhoneNumber = false,
   point,
   receiptWorkflowEnabled,
-  stopId
+  stopId,
+  quickComplete = false
 }: {
   address: string;
   customerId: string;
@@ -30,6 +31,8 @@ export function MobileRouteActionPanel({
   point?: GeoPoint | null;
   receiptWorkflowEnabled?: boolean;
   stopId?: string;
+  /** 12/21 대표(스티치 mobile-today-course): [도착] 단계 없이 [사진 찍고 완료] 하나. 누르면 도착 시각을 조용히 남기고 바로 카메라. */
+  quickComplete?: boolean;
 }) {
   const [copyMessage, setCopyMessage] = useState<{ kind: NoticeKind; text: string } | null>(null);
   const [arrived, setArrived] = useState(false);
@@ -66,7 +69,7 @@ export function MobileRouteActionPanel({
       : { kind: "error", text: "복사 권한을 받을 수 없습니다." });
   }
 
-  async function markArrived() {
+  async function markArrived(quiet = false) {
     if (!stopId || savingArrival) return;
     setSavingArrival(true);
     const response = await fetch("/api/mobile/driver-stop-outcomes", {
@@ -76,12 +79,21 @@ export function MobileRouteActionPanel({
     }).catch(() => null);
     setSavingArrival(false);
     if (!response?.ok) {
+      if (quiet) return;
       const body = await response?.json().catch(() => null) as { message?: string } | null;
       setCopyMessage({ kind: "error", text: body?.message || "도착 상태를 저장하지 못했습니다." });
       return;
     }
     setArrived(true);
-    setCopyMessage({ kind: "success", text: "도착 시각을 저장했습니다." });
+    if (!quiet) setCopyMessage({ kind: "success", text: "도착 시각을 저장했습니다." });
+  }
+
+  function photoComplete() {
+    // 도착 기록은 완료 흐름을 막지 않는다(실패해도 사진·완료 저장은 그대로).
+    if (receiptWorkflowEnabled && stopId && !arrived) void markArrived(true);
+    const input = document.querySelector<HTMLInputElement>('#delivery-proof input[type="file"]');
+    if (input && !input.disabled) input.click();
+    else document.getElementById("delivery-proof")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   return (
@@ -120,6 +132,10 @@ export function MobileRouteActionPanel({
           <Camera className="h-4 w-4" />
           적재위치
         </a>
+        {quickComplete ? <Button className="mobile-primary-action order-last col-span-3 flex min-h-14 text-base" data-testid="photo-complete" onClick={photoComplete} size="lg" type="button">
+          <Camera className="h-4 w-4" />
+          사진 찍고 완료
+        </Button> : <>
         <Button
           className="mobile-card-raised col-span-2 flex disabled:opacity-45" size="lg" variant="outline"
           disabled={!receiptWorkflowEnabled || !stopId || savingArrival || arrived}
@@ -135,9 +151,9 @@ export function MobileRouteActionPanel({
         >
           <CheckCircle2 className="h-4 w-4" />
           배송 완료
-        </a>
+        </a></>}
         <a
-          className="mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-lg border border-amber-300 px-3 text-sm font-bold text-amber-800"
+          className={`mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-lg border border-amber-300 px-3 text-sm font-bold text-amber-800 ${quickComplete ? "col-span-2" : ""}`}
           href="#delivery-status"
           onClick={() => document.getElementById("delivery-status")?.setAttribute("open", "")}
         >
