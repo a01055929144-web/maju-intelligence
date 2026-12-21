@@ -28,6 +28,8 @@ import type { PermitLeadActionItem, PermitLeadItem } from "@/lib/store";
 import type { PermitLeadActionKind, PermitLeadActionResult } from "@/components/sales-route-map-workspace";
 import { isLeadBusinessHoursDraftEnabled } from "@/lib/feature-modules";
 import { createStructuredSaveSnapshot, resolveStructuredSaveAttempt, type StructuredSaveAttempt } from "@/lib/structured-record-idempotency";
+import { enqueueOfflineRequest, listOfflineRequests, removeOfflineRequest, flushOfflineRequests, type OfflineQueueItem } from "@/lib/offline-queue";
+import { prepareSalesPhoto, sendSalesPhoto, type QueuedSalesPhoto } from "@/application/mobile-sales/photo-record";
 import { MobileMapSheet } from "@/components/mobile-map-sheet";
 import { readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
 import { matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
@@ -63,7 +65,7 @@ const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").t
   ssr: false
 });
 
-export function MobileSalesWorkspace({ actorName, canAccessSales = true, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, orderPushScope = "", page, structuredRecordsEnabled = false, recontactRulesEnabled = false }: { actorName: string; canAccessSales?: boolean; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route" | "reminder"; kakaoMapAppKey?: string; orderPushScope?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean; recontactRulesEnabled?: boolean }) {
+export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", canAccessSales = true, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, orderPushScope = "", page, structuredRecordsEnabled = false, recontactRulesEnabled = false, photoRequired = false }: { actorName: string; companyId?: string; userId?: string; canAccessSales?: boolean; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route" | "reminder"; kakaoMapAppKey?: string; orderPushScope?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean; recontactRulesEnabled?: boolean; photoRequired?: boolean }) {
   const [leads, setLeads] = useState<PermitLeadItem[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
@@ -102,6 +104,8 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   const [businessHoursDraft, setBusinessHoursDraft] = useState("");
   const [businessHoursSaving, setBusinessHoursSaving] = useState(false);
   const [queuedActionCount, setQueuedActionCount] = useState(0);
+  const [salesPhoto, setSalesPhoto] = useState<File | null>(null);
+  const [queuedPhotoCount, setQueuedPhotoCount] = useState(0);
   const [sampleItem, setSampleItem] = useState("");
   const [sampleQuantity, setSampleQuantity] = useState("");
   const [salesPriceItem, setSalesPriceItem] = useState("");
@@ -115,6 +119,25 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   const { confirm, confirmDialog } = useConfirm();
   const [bulkMessage, setBulkMessage] = useState("");
   const structuredSaveAttemptRef = useRef<StructuredSaveAttempt | null>(null);
+  const flushSalesPhotos = useCallback(async () => {
+    if (!photoRequired || !companyId || !userId) return;
+    try {
+      const own = (item: OfflineQueueItem<QueuedSalesPhoto>) => item.payload.companyId === companyId && item.payload.userId === userId;
+      const queued = await listOfflineRequests<QueuedSalesPhoto>("sales_photo", own);
+      setQueuedPhotoCount(queued.length);
+      if (!navigator.onLine) return;
+      await flushOfflineRequests(queued, async item => {
+        try { await sendSalesPhoto(item.payload, item.idempotencyKey); await removeOfflineRequest(item.idempotencyKey); return true; }
+        catch { return false; }
+      });
+      setQueuedPhotoCount((await listOfflineRequests<QueuedSalesPhoto>("sales_photo", own)).length);
+    } catch { setSaveMessage("전송 대기 기록을 확인하지 못했습니다. 다시 시도해 주세요."); }
+  }, [companyId, photoRequired, userId]);
+  useEffect(() => {
+    if (!photoRequired) return;
+    void flushSalesPhotos(); window.addEventListener("online", flushSalesPhotos);
+    return () => window.removeEventListener("online", flushSalesPhotos);
+  }, [flushSalesPhotos, photoRequired]);
   const openLeadRequestRef = useRef(0);
 
   // 12/15 대표 "업종·지역구 필터가 안 된다": 휴대폰에는 지역·업종 고르는 칸이 없었다. 서버에서 그 지역·업종 전체를 받는다.
@@ -308,6 +331,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
     setConversionFailed(false);
     setBusinessHoursDraft("");
     setMemo("");
+    setSalesPhoto(null);
     setReminderDate("");
     setManualRecontactDate(false);
     setSampleItem("");
@@ -404,6 +428,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
       setSaveMessage("컨택 메모를 입력해야 저장할 수 있습니다.");
       return;
     }
+    if (photoRequired && !salesPhoto) { setSaveMessage("사진 1장을 찍어 주세요."); return; }
     const contactResult = resultOverride || result;
     const followUpDate = recontactRulesEnabled && !manualRecontactDate
       ? nextRecontactDate(kstToday(), recontactRules[contactResult]) || "" : reminderDate;
@@ -426,6 +451,30 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
       salesPriceItem.trim() ? { itemName: salesPriceItem.trim(), offeredPrice: toNumericString(salesPrice) || undefined, currencyCode: "KRW", validUntil: salesPriceValidUntil || undefined } : null
     ].filter(Boolean);
     const usesStructuredOffer = structuredRecordsEnabled && structuredItems.length > 0;
+    if (photoRequired && salesPhoto) {
+      try {
+        const pending = await listOfflineRequests<QueuedSalesPhoto>("sales_photo", item => item.payload.companyId === companyId && item.payload.userId === userId && item.payload.leadId === selected.id);
+        if (pending.length) { setSaveMessage("이 매장 기록이 전송 대기 중입니다. 다시 보내기를 눌러 주세요."); return; }
+        const ready = await prepareSalesPhoto(salesPhoto);
+        const idempotencyKey = crypto.randomUUID();
+        const payload: QueuedSalesPhoto = { companyId, userId, leadId: selected.id, photo: ready, memo: actionPayload.memo,
+          action: actionPayload, items: structuredItems };
+        await enqueueOfflineRequest({ createdAt: new Date().toISOString(), id: idempotencyKey, idempotencyKey, kind: "sales_photo", payload });
+        setQueuedPhotoCount(count => count + 1);
+        setSalesPhoto(null);
+        if (!navigator.onLine) { setSaveMessage("전송 대기 1건. 연결되면 자동으로 다시 보냅니다."); return; }
+        try {
+          await sendSalesPhoto(payload, idempotencyKey);
+          await removeOfflineRequest(idempotencyKey);
+          setQueuedPhotoCount(count => Math.max(0, count - 1));
+          setMemo(""); setReminderDate("");
+          await openLead(selected);
+          setSaveMessage("사진과 영업 기록을 저장했습니다.");
+        } catch { setSaveMessage("사진과 기록을 전송 대기로 보관했습니다. 다시 보내기를 눌러 주세요."); }
+      } catch (error) { setSaveMessage(error instanceof Error ? error.message : "사진 기록을 보관하지 못했습니다. 다시 시도해 주세요."); }
+      finally { setSaving(false); }
+      return;
+    }
     const structuredSnapshot = usesStructuredOffer
       ? createStructuredSaveSnapshot({ action: actionPayload, items: structuredItems, leadId: selected.id, memo: actionPayload.memo })
       : "";
@@ -534,6 +583,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
             {fieldRecordsEnabled ? <Link className="mobile-secondary-action order-0 grid min-h-11 place-items-center rounded-lg border text-sm font-bold" href="/mobile/field">현장 기록(사진·위치 남기기)</Link> : null}
             {!page ? <section className="mobile-card order-1 rounded-lg border p-3" aria-label="오늘 할 일">
               <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold">오늘 할 일</p><p className="mobile-muted text-xs">카드를 누르면 바로 실행할 매장만 모아봅니다.</p></div>{queuedActionCount ? <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">전송 대기 {queuedActionCount}</span> : null}</div>
+              {photoRequired && queuedPhotoCount > 0 ? <div className="mt-2 flex items-center justify-between gap-2"><span className="text-sm text-amber-800">사진 기록 전송 대기 {queuedPhotoCount}건</span><MobileButton onClick={() => void flushSalesPhotos()} size="sm" type="button" variant="secondary">다시 보내기</MobileButton></div> : null}
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {taskGroups.map((group) => <TaskCard count={group.count} key={group.kind} kind={group.kind} onClick={() => { setView(group.kind); document.getElementById("lead-list")?.scrollIntoView({ behavior: "smooth" }); }} />)}
               </div>
@@ -602,6 +652,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
           </div>
           {isLeadBusinessHoursDraftEnabled() ? <section className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-xs font-semibold text-amber-950">영업시간·브레이크타임 빠른 입력</p><p className="mt-1 text-xs text-amber-800">현재 · {formatLeadBusinessHours(selected.businessHourIntervals || [])}</p><input className="mobile-input mt-2 min-h-11 w-full rounded-lg border px-3 text-sm" onChange={(event) => setBusinessHoursDraft(event.target.value)} placeholder="예: 매일 15:00~17:00 브레이크 · 월 휴무" value={businessHoursDraft} /><MobileButton className="mt-2 w-full text-xs" size="sm" variant="warning" disabled={businessHoursSaving || !businessHoursDraft.trim()} onClick={() => void saveBusinessHours()} type="button">{businessHoursSaving ? "저장 중" : "저장"}</MobileButton></section> : null}
           <div className="mt-4"><label className="text-xs font-semibold" htmlFor="contact-result">방문 결과</label><select className="mobile-input mt-1 min-h-11 w-full rounded-lg border px-3 text-sm" id="contact-result" onChange={(event) => { const value = event.target.value as StandardVisitResult; setResult(value); if (!recontactRulesEnabled && needsVisitFollowUp(value) && !reminderDate) setReminderDate(getDefaultVisitFollowUpDate()); }} value={result}>{STANDARD_VISIT_RESULTS.map((option) => <option key={option}>{option}</option>)}</select></div>
+          {photoRequired ? <label className="mobile-secondary-action mt-4 flex min-h-11 cursor-pointer items-center justify-center rounded-lg border text-sm font-semibold">{salesPhoto ? "사진 1장 선택됨 · 다시 찍기" : "사진 1장 찍기 (필수)"}<input accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={event => setSalesPhoto(event.target.files?.[0] || null)} type="file" /></label> : null}
           <fieldset className="mt-4"><legend className="text-xs font-semibold">전달 자료</legend><div className="mt-2 grid grid-cols-2 gap-2">{collateralOptions.filter((item) => holdModulesEnabled || item !== "견적서").map((item) => <label className={`flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border text-xs font-semibold ${collateral.includes(item) ? "mobile-accent-soft" : "border-[var(--mobile-border)]"}`} key={item}><input className="sr-only" type="checkbox" checked={collateral.includes(item)} onChange={() => setCollateral((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])} />{item === "카탈로그" || item === "단가표" ? <MessageCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}{item}</label>)}</div></fieldset>
           {recentStructuredOffer ? <section aria-label="최근 구조화 영업 기록" className="mobile-card-raised mt-4 rounded-lg border p-3">
             <p className="text-xs font-semibold">최근 기록 · 읽기 전용</p>
@@ -629,7 +680,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
           {saveMessage ? <p className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${/실패|입력해|필수/.test(saveMessage) ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{saveMessage}</p> : null}
           {conversionFailed ? <Button className="mt-2 w-full" size="touch" variant="danger" onClick={() => { setSaving(true); void convertSelectedLead().then(() => setSaveMessage("거래처 연결을 완료했습니다.")).catch((error) => setSaveMessage(error instanceof Error ? error.message : "거래처 연결 실패 — 다시 시도해 주세요.")).finally(() => setSaving(false)); }} type="button">거래처 연결 다시 시도</Button> : null}
           {convertedCustomerId ? <div className="mt-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs font-semibold text-teal-900"><p>배송지 · {selected.address || "주소 확인 필요"}</p><p className="mt-1">권역·오늘 코스는 지도에서 바로 확인하고 수정할 수 있습니다.</p><Link className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-teal-700 px-3 text-white" href={`/map?view=customers&customerId=${encodeURIComponent(convertedCustomerId)}`}>지도에서 배송 설정</Link></div> : null}
-          <MobileButton className="mt-4 w-full" disabled={saving} onClick={() => void saveContact()} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{saving ? "저장 중" : "컨택 기록 저장"}</MobileButton>
+          <MobileButton className="mt-4 w-full" disabled={saving} onClick={() => void saveContact()} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{saving ? "저장 중" : photoRequired ? "사진과 컨택 기록 저장" : "컨택 기록 저장"}</MobileButton>
           <div className="mt-5 border-t border-[var(--mobile-border)] pt-4"><p className="text-sm font-semibold">과거 컨택 전체 흐름</p>{historyLoading ? <StateMessage icon={Loader2} text="이력을 불러오는 중입니다." spin /> : <div className="mt-2 space-y-2">{history.map((item) => <div className="mobile-card-raised rounded-lg border p-3" key={item.id}><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">{getVisitResultDisplayLabel(item.result || item.actionType)}</span><span className="mobile-muted text-xs">{item.createdAt}</span></div><p className="mt-2 whitespace-pre-wrap text-xs leading-5">{item.memo || "메모 없음"}</p>{extractReminderDate(item.memo) ? <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-700"><CalendarClock className="h-3.5 w-3.5" />{extractReminderDate(item.memo)} 재연락</p> : null}<p className="mobile-muted mt-1 text-xs">{item.actorName || "담당자 미확인"}</p></div>)}{history.length === 0 ? <p className="mobile-muted py-4 text-center text-xs">아직 저장된 컨택 이력이 없습니다.</p> : null}</div>}</div>
         </div></BottomSheet> : null}
       </MobileThemeShell>

@@ -73,6 +73,9 @@ export async function POST(request: NextRequest) {
 
   const body = (await request.json().catch(() => null)) as StructuredRecordRequest | null;
   if (!body || !isObject(body)) return NextResponse.json({ message: "요청 형식이 올바르지 않습니다." }, { status: 400 });
+  if (body.kind !== "lead_sales_photo" && !areStructuredFieldRecordsEnabled(scope.companyId)) {
+    return NextResponse.json({ message: "구조화 현장 기록 기능은 아직 활성화되지 않았습니다." }, { status: 404 });
+  }
 
   const actorName = getCustomerOperationalName(scope.customerSession) || scope.adminSession?.name || "담당자";
   if (body.kind === "delivery") {
@@ -110,7 +113,7 @@ export async function POST(request: NextRequest) {
     const result = await supabaseRequest<{ actionId: string; offerId?: string; replayed: boolean }>("rpc/record_mobile_sales_photo_v1", {
       method: "POST", body: JSON.stringify({ p_company_id: scope.companyId, p_lead_id: body.leadId,
         p_actor_user_id: scope.customerSession?.userId || null, p_actor_name: actorName,
-        p_action: { ...body.action, memo: body.memo.trim() }, p_items: body.items,
+        p_action: { ...body.action, memo: body.memo.trim(), followUpAt: await resolveRecontactAt(scope.companyId!, typeof body.action.result === "string" ? body.action.result : undefined, typeof body.action.followUpAt === "string" ? body.action.followUpAt : undefined) }, p_items: body.items,
         p_idempotency_key: body.idempotencyKey, p_path: photo.path, p_mime_type: photo.mimeType, p_size: photo.size })
     });
     return NextResponse.json({ record: result });

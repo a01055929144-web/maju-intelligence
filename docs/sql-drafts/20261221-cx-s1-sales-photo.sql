@@ -5,12 +5,15 @@ set local statement_timeout = '30s';
 
 create table public.lead_action_photos (
   company_id uuid not null,
-  action_id uuid not null references public.lead_actions(id) on delete cascade,
+  lead_id uuid not null,
+  action_id uuid not null,
   storage_path text not null,
   mime_type text not null check (mime_type in ('image/jpeg','image/png','image/webp')),
   size_bytes bigint not null check (size_bytes between 1 and 8388608),
   primary key (company_id, action_id),
-  unique (company_id, storage_path)
+  unique (company_id, storage_path),
+  foreign key (company_id, lead_id, action_id)
+    references public.lead_actions(company_id, lead_id, id) on delete cascade
 );
 alter table public.lead_action_photos enable row level security;
 alter table public.lead_action_photos force row level security;
@@ -50,8 +53,8 @@ begin
       coalesce(array(select jsonb_array_elements_text(coalesce(p_action->'collateralTypes','[]'::jsonb))),'{}'::text[]),
       jsonb_build_object('structuredIdempotencyKey',p_idempotency_key)) returning id into v_action_id;
   end if;
-  insert into public.lead_action_photos(company_id,action_id,storage_path,mime_type,size_bytes)
-    values(p_company_id,v_action_id,p_path,p_mime_type,p_size);
+  insert into public.lead_action_photos(company_id,lead_id,action_id,storage_path,mime_type,size_bytes)
+    values(p_company_id,p_lead_id,v_action_id,p_path,p_mime_type,p_size);
   return jsonb_build_object('actionId',v_action_id,'offerId',v_offer_id,'replayed',false);
 end $$;
 revoke all on function public.record_mobile_sales_photo_v1(uuid,uuid,uuid,text,jsonb,jsonb,text,text,text,bigint) from public,anon,authenticated;
