@@ -388,7 +388,7 @@ test('owner confirmation reaches the real dispatch RPC and records one complete 
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/orders/fulfillment') posts++;
   });
   await page.goto(`/orders/fulfillment?companyId=${company}&deliveryDate=${date}`);
-  await expect(page.getByText('합성 T4 품목', { exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '합성 T4 품목 1개', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '출고 확정', exact: true }).click();
   await expect(page.getByRole('dialog', { name: '확인' })).toBeVisible();
   let backgroundClickBlocked = false;
