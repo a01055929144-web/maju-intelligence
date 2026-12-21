@@ -6779,6 +6779,8 @@ type ExistingCanonicalLeadRow = {
   business_number: string | null;
   address: string | null;
   phone: string | null;
+  latitude: number | null;
+  longitude: number | null;
   canonical_fingerprint: string | null;
   source_list: string[] | null;
   keyword_volume: number | null;
@@ -6795,7 +6797,7 @@ async function listExistingCanonicalLeadRows(companyId: string, areas: readonly 
   for (let offset = 0; ; offset += pageSize) {
     const areaFilter = areas.length ? `&${salesAreaPostgrestFilter(areas)}` : "";
     const page = await supabaseRequest<ExistingCanonicalLeadRow[]>(
-      `business_permit_leads?select=id,business_name,business_number,address,phone,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw,kakao_category_name&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null${areaFilter}&order=id.asc&offset=${offset}&limit=${pageSize}`
+      `business_permit_leads?select=id,business_name,business_number,address,phone,latitude,longitude,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw,kakao_category_name&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null${areaFilter}&order=id.asc&offset=${offset}&limit=${pageSize}`
     ).catch(() => []);
     rows.push(...page);
     if (page.length < pageSize) break;
@@ -6808,7 +6810,7 @@ async function listExistingLeadsByBusinessNumbers(companyId: string, businessNum
   for (let offset = 0; offset < businessNumbers.length; offset += 100) {
     const batch = businessNumbers.slice(offset, offset + 100).map(encodeURIComponent).join(",");
     rows.push(...await supabaseRequest<ExistingCanonicalLeadRow[]>(
-      `business_permit_leads?select=id,business_name,business_number,address,phone,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw,kakao_category_name&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&business_number=in.(${batch})`
+      `business_permit_leads?select=id,business_name,business_number,address,phone,latitude,longitude,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw,kakao_category_name&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&business_number=in.(${batch})`
     ).catch(() => []));
   }
   return rows;
@@ -6958,7 +6960,13 @@ export async function ingestPermitLeadRows(
     sourceRecords: Array<{ sourceRecordKey: string; row: PermitLeadIngestRow }>;
   }> = [];
   const pendingInsertByFingerprint = new Map<string, number>();
-  const updates: Array<{ id: string; payload: Record<string, unknown>; sourceRecordKey: string; row: PermitLeadIngestRow }> = [];
+  const updates: Array<{
+    id: string;
+    payload: Record<string, unknown>;
+    sourceRecordKey: string;
+    row: PermitLeadIngestRow;
+    coordinateSnapshot?: Pick<ExistingCanonicalLeadRow, "latitude" | "longitude">;
+  }> = [];
 
   for (const row of eligibleRows) {
     const businessName = (row.businessName || "").trim();
@@ -7122,6 +7130,14 @@ export async function ingestPermitLeadRows(
       result.crossSourceLinked += 1;
     }
 
+    const incomingCoordinates = !isAutoPermitSync || isValidKoreanCoordinate(row.latitude, row.longitude)
+      ? { latitude: row.latitude ?? null, longitude: row.longitude ?? null }
+      : { latitude: null, longitude: null };
+    // 자동 재수집은 이미 확인된 위치를 보존하고 비어 있거나 잘못된 좌표만 보완합니다.
+    const updateCoordinates = isAutoPermitSync && existingLead
+      && !isValidKoreanCoordinate(existingLead.latitude, existingLead.longitude)
+      && (incomingCoordinates.latitude !== existingLead.latitude || incomingCoordinates.longitude !== existingLead.longitude);
+    const coordinates = !isAutoPermitSync || !existingLead || updateCoordinates ? incomingCoordinates : {};
     const payload = {
       company_id: companyId,
       business_name: businessName,
@@ -7135,8 +7151,7 @@ export async function ingestPermitLeadRows(
       administrative_area: extractLeadAdministrativeArea(row.address) || null,
       administrative_subarea: extractLeadAdministrativeSubarea(row.address) || null,
       phone: existingLead?.phone || row.phone || null,
-      latitude: row.latitude ?? null,
-      longitude: row.longitude ?? null,
+      ...coordinates,
       jurisdiction: row.jurisdiction || null,
       source,
       source_list: Array.from(new Set([...(existingLead?.source_list || []), source])),
@@ -7184,6 +7199,9 @@ export async function ingestPermitLeadRows(
       updates.push({
         id: existingId,
         payload: { ...payload, ...storeAreaWriteFields(row.storeAreaSqm, "update", true) },
+        coordinateSnapshot: updateCoordinates && existingLead
+          ? { latitude: existingLead.latitude, longitude: existingLead.longitude }
+          : undefined,
         sourceRecordKey,
         row
       });
@@ -7221,13 +7239,30 @@ export async function ingestPermitLeadRows(
   // 2026-08-26 효율화: 기존 리드 갱신을 한 건씩 순차 PATCH하던 것을 mapWithConcurrency로 묶어
   // 동시에 처리합니다(각 요청 자체는 그대로 개별 PATCH라 동작은 동일, 왕복 대기 시간만 줄어듭니다).
   if (updates.length) {
-    await mapWithConcurrency(updates, PERMIT_LEAD_UPDATE_CONCURRENCY, (update) =>
-      supabaseRequest(`business_permit_leads?id=eq.${encodeURIComponent(update.id)}`, {
+    await mapWithConcurrency(updates, PERMIT_LEAD_UPDATE_CONCURRENCY, async (update) => {
+      const path = `business_permit_leads?id=eq.${encodeURIComponent(update.id)}`;
+      let payload = update.payload;
+      if (update.coordinateSnapshot) {
+        // 조회 이후 다른 수집/보강이 좌표를 갱신했으면 좌표를 제외하고 나머지 필드만 저장합니다.
+        const filters = Object.entries(update.coordinateSnapshot).map(([key, value]) =>
+          `${key}=${value === null ? "is.null" : `eq.${encodeURIComponent(String(value))}`}`
+        );
+        const saved = await supabaseRequest<Array<{ id: string }>>(`${path}&${filters.join("&")}&select=id`, {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify(payload)
+        });
+        if (saved?.length) return;
+        payload = { ...payload };
+        delete payload.latitude;
+        delete payload.longitude;
+      }
+      await supabaseRequest(path, {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
-        body: JSON.stringify(update.payload)
-      })
-    );
+        body: JSON.stringify(payload)
+      });
+    });
   }
   await upsertPermitLeadSourceRecords(companyId, source, updates.map((update) => ({
     leadId: update.id,
