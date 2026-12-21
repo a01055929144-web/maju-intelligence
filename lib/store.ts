@@ -8840,11 +8840,11 @@ export async function voidLeadAction(companyId: string, actionId: string, actor:
 
 /** 모바일에서 쌓인 회사 전체 컨택 이력과 후속 일정을 PC 원장용으로 조회합니다. */
 const SALES_CONTACT_LEDGER_SELECT = "id,lead_id,action_type,result,memo,actor_name,collateral_types,follow_up_at,created_at";
-const SALES_CONTACT_LEDGER_ACTION_FILTER = `or=(action_type.neq.hold,result.is.null,result.not.in.("외부 정보 보강","인스타 정보 수정"))`;
+const SALES_CONTACT_LEDGER_BASE_FILTER = `&voided_at=is.null&or=(action_type.neq.hold,result.is.null,result.not.in.("외부 정보 보강","인스타 정보 수정"))`;
 
 async function fetchSalesContactLedgerRows(companyId: string, filter: string, limit: number, offset = 0) {
   return supabaseRequest<SalesContactLedgerRow[]>(
-    `lead_actions?select=${SALES_CONTACT_LEDGER_SELECT}&company_id=eq.${encodeURIComponent(companyId)}&voided_at=is.null&${SALES_CONTACT_LEDGER_ACTION_FILTER}${filter}&order=created_at.desc&limit=${limit}&offset=${offset}`
+    `lead_actions?select=${SALES_CONTACT_LEDGER_SELECT}&company_id=eq.${encodeURIComponent(companyId)}${SALES_CONTACT_LEDGER_BASE_FILTER}${filter}&order=created_at.desc&limit=${limit}&offset=${offset}`
   );
 }
 
