@@ -23,6 +23,7 @@ import type { ExportOrder } from "../domains/order/order-export";
 import { buildOrderExportSheets } from "../domains/order/order-export";
 import { buildOrderPrintHtml } from "../domains/order/order-print";
 import { readOrderPrintPreferences } from "@/lib/order-print-preferences";
+import { TabButton } from "./ui/tab-button";
 
 type Line = { id?: string; memo?: string; memoKind?: string | null; memoTags?: string[]; name: string; spec: string; unit: string; quantity: number; unitPrice?: number | null; supply?: number | null; tax?: number | null; total?: number | null; marketPrice?: boolean; promotion: boolean };
 type Order = {
@@ -47,6 +48,7 @@ const historySummary = (event: NonNullable<Order["history"]>[number]) => {
 };
 
 type Candidate = { customerId: string; name: string; address: string | null; reason: "business_number" | "name_address" };
+type DetailTab = "lines" | "history" | "status" | "photos";
 const kst = (iso: string) => new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const won = (value: number | null | undefined) => typeof value === "number" && Number.isFinite(value) ? formatWon(value) : "금액 비공개";
 const dateValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -106,6 +108,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
   const [failedDocumentOrder, setFailedDocumentOrder] = useState("");
   const [review, setReview] = useState<{ order: Order; candidates: Candidate[] | null } | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [detailTab, setDetailTab] = useState<DetailTab>("lines");
   const [historyV2, setHistoryV2] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
@@ -115,6 +118,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
   const closeOrderDetail = () => {
     detailController.current?.abort();
     setSelectedOrder(null);
+    setDetailTab("lines");
     setDetailLoading(false);
     setDetailError("");
   };
@@ -122,7 +126,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     detailController.current?.abort();
     const controller = new AbortController();
     detailController.current = controller;
-    setSelectedOrder(order); setDetailError(""); setDetailLoading(true);
+    setSelectedOrder(order); setDetailTab("lines"); setDetailError(""); setDetailLoading(true);
     try {
       const params = new URLSearchParams({ companyId, orderId: order.id });
       const response = await fetch(`/api/orders?${params}`, { cache: "no-store", signal: controller.signal });
@@ -353,7 +357,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     { key: "total", label: "금액", align: "right", sortable: true, value: (row) => row.knownTotal ?? "",
       render: (row) => `${won(row.knownTotal)}${row.hasMarketPrice ? " + 시가" : ""}` },
     { key: "lines", label: "주문 내용", value: (row) => row.lines.length, render: (row) => <details>
-      <summary className="min-h-11 cursor-pointer content-center">{row.lines.length}개 품목 · 배송지·주문자</summary>
+      <summary className="min-h-11 cursor-pointer content-center font-semibold">{row.lines[0]?.name || "품목 없음"}{row.lines.length > 1 ? ` + 외 ${row.lines.length - 1}개` : ""}<span className="ml-1 font-normal text-slate-500">· 배송지·주문자</span></summary>
       <dl className="mt-1 space-y-1 text-sm text-slate-600">
         <div><dt className="inline font-semibold">배송지 </dt><dd className="inline break-words">{row.deliveryAddress || "거래처 주소 미등록"}</dd></div>
         <div><dt className="inline font-semibold">주문자 </dt><dd className="inline">{row.orderedBy}</dd></div>
@@ -415,6 +419,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
   </section>;
   const detailAmountsVisible = typeof selectedOrder?.knownTotal === "number" && Number.isFinite(selectedOrder.knownTotal);
   const detailNextAction = selectedOrder ? nextOrderAction(selectedOrder, { confirm: canConfirm, fulfillment: fulfillmentEnabled }) : null;
+  const detailStatusTimeline = selectedOrder ? buildStatusTimeline(selectedOrder) : [];
   const detailDocumentStatus = !selectedOrder?.orderDocument
     ? selectedOrder?.status === "submitted" ? selectedOrder.draftReceipt ? "접수 확인 시 연결 예정" : "연결 대기" : "전표 없음"
     : selectedOrder.orderDocument.status === "unlinked" ? "미연결"
@@ -441,6 +446,13 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
           <div className="sm:col-span-2"><dt className="font-semibold">요청사항</dt><dd className="whitespace-pre-wrap">{selectedOrder.requestMemo || "없음"}</dd></div>
           <details className="sm:col-span-2"><summary className="min-h-11 cursor-pointer content-center font-semibold">내부 상세</summary><Button onClick={() => void navigator.clipboard.writeText(selectedOrder.id).then(() => setNotice("주문 번호를 복사했습니다."))} size="sm" type="button" variant="outline">주문 번호 복사</Button></details>
         </dl>
+        <div aria-label="주문 상세 영역" className="flex gap-1 overflow-x-auto border-b" role="tablist">
+          <TabButton onClick={() => setDetailTab("lines")} selected={detailTab === "lines"}>품목 {selectedOrder.lines.length}</TabButton>
+          <TabButton onClick={() => setDetailTab("history")} selected={detailTab === "history"}>변경 이력 {selectedOrder.history?.length ?? 0}</TabButton>
+          <TabButton onClick={() => setDetailTab("status")} selected={detailTab === "status"}>상태 이력 {detailStatusTimeline.length}</TabButton>
+          <TabButton onClick={() => setDetailTab("photos")} selected={detailTab === "photos"}>배송 사진 {selectedOrder.deliveryStatus?.attachmentCount ?? 0}</TabButton>
+        </div>
+        {detailTab === "lines" ? <>
         <ul className="space-y-2 sm:hidden" aria-label="주문 품목">
           {selectedOrder.lines.map((line, index) => <li className="rounded-lg border bg-white p-3" key={index}>
             <div className="flex items-start justify-between gap-3"><p className="min-w-0 break-words font-semibold">{line.name}{line.spec ? ` · ${line.spec}` : ""}{line.promotion ? <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-700">행사</span> : null}</p><span className="shrink-0 font-semibold">{line.quantity}{line.unit}</span></div>
@@ -453,10 +465,11 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
         </tbody></table></div>
         {detailAmountsVisible ? <dl className="ml-auto grid max-w-sm grid-cols-2 gap-2 rounded-lg border p-3"><dt>공급가</dt><dd className="text-right">{won(selectedOrder.supplyAmount)}</dd><dt>세액</dt><dd className="text-right">{won(selectedOrder.taxAmount)}</dd><dt className="font-bold">저장된 주문 합계</dt><dd className="text-right font-bold">{won(selectedOrder.knownTotal)}{selectedOrder.hasMarketPrice ? " + 시가" : ""}</dd></dl> : <p className="text-slate-600">금액 정보가 제공되지 않았습니다. 금액 보기 권한을 확인해 주세요.</p>}
         {selectedOrder.lineActivity?.length ? <div><h3 className="font-bold">품목별 작성자</h3><ul className="mt-1 list-disc pl-5" data-testid="line-authors">{selectedOrder.lineActivity.map((item, index) => <li key={index}>{item.name} · {item.addedBy}{item.addedAt ? ` ${kst(item.addedAt)} 추가` : ""}{item.updatedBy ? ` · ${item.updatedBy}${item.updatedAt ? ` ${kst(item.updatedAt)}` : ""} 수량 변경` : ""}</li>)}</ul></div> : null}
-        {selectedOrder.history?.length ? <div><h3 className="font-bold">변경 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="order-history">{selectedOrder.history.map((event, index) => <li key={index}>{HISTORY_LABEL[event.kind] ?? event.kind} · {event.by} · {kst(event.at)}{historySummary(event) ? ` · ${historySummary(event)}` : ""}</li>)}</ul></div> : null}
-        <div><h3 className="font-bold">상태 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="status-timeline">{buildStatusTimeline(selectedOrder).map((entry, index) => <li key={index}>{entry.label} · {kst(entry.at)}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul></div>
-        {selectedOrder.orderDocument?.status === "confirmed" && selectedOrder.orderDocument.receipt ? <p data-testid="store-receipt-status"><b>매장 수령</b> · {selectedOrder.orderDocument.receipt.status === "confirmed" ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · {kst(selectedOrder.orderDocument.receipt.confirmedAt)}</p> : null}
-        {deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={selectedOrder.id} /> : null}
+        </> : null}
+        {detailTab === "history" ? selectedOrder.history?.length ? <div><h3 className="font-bold">변경 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="order-history">{selectedOrder.history.map((event, index) => <li key={index}>{HISTORY_LABEL[event.kind] ?? event.kind} · {event.by} · {kst(event.at)}{historySummary(event) ? ` · ${historySummary(event)}` : ""}</li>)}</ul></div> : <p className="rounded-lg bg-slate-50 p-4 text-slate-600">표시할 변경 이력이 없습니다.</p> : null}
+        {detailTab === "status" ? <><div><h3 className="font-bold">상태 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="status-timeline">{detailStatusTimeline.map((entry, index) => <li key={index}>{entry.label} · {kst(entry.at)}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul></div>
+        {selectedOrder.orderDocument?.status === "confirmed" && selectedOrder.orderDocument.receipt ? <p data-testid="store-receipt-status"><b>매장 수령</b> · {selectedOrder.orderDocument.receipt.status === "confirmed" ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · {kst(selectedOrder.orderDocument.receipt.confirmedAt)}</p> : null}</> : null}
+        {detailTab === "photos" ? deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={selectedOrder.id} /> : <p className="rounded-lg bg-slate-50 p-4 text-slate-600">배송 사진 기능이 꺼져 있습니다.</p> : null}
         <section aria-label="다음 처리" className="sticky bottom-0 z-20 space-y-2 border-t bg-white p-3 shadow-lg" data-testid="next-action">
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1"><p className="font-bold">다음 처리</p><p className="text-slate-700">{detailNextAction?.hint}</p></div>
@@ -483,13 +496,13 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     {overdue > 0 ? <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-rose-400 bg-rose-50 p-3 text-sm" data-testid="overdue-complete"><b>완료 처리 필요 {overdue}건</b><span className="text-slate-700">배송일이 지났는데 아직 확인됨·배송 중입니다. 상세에서 [배송 완료 처리]를 해 주세요.</span></div> : null}
     <section aria-label="오늘 할 일" className="flex flex-wrap items-center gap-2 rounded-lg border bg-white p-3 text-sm" data-testid="today-todo">
       <b>오늘 할 일</b>
-      {([["확인", "submitted"], ["출고", "received"], ["배송", "in_delivery"]] as const).map(([label, key]) => <button className={`min-h-11 rounded-full px-3 font-bold ${storeOrderStatusTone(key)}`} key={key} onClick={() => { setStatus(key); setPage(1); }} type="button">{label} {statusCounts[key] || 0}</button>)}
+      {([["확인", "submitted"], ["출고", "received"], ["배송", "in_delivery"]] as const).map(([label, key]) => <button aria-pressed={status === key} className={`min-h-11 rounded-full px-3 font-bold ${storeOrderStatusTone(key)}`} key={key} onClick={() => { setStatus(key); setPage(1); }} type="button">{label} {statusCounts[key] || 0}</button>)}
     </section>
     <section aria-labelledby="order-search-title" className="space-y-3 rounded-lg border bg-white p-3 sm:p-4">
     <div><h2 className="font-bold text-slate-900" id="order-search-title">주문 찾기</h2><p className="text-sm text-slate-600">상태와 기간을 먼저 고른 뒤 매장 이름으로 좁혀 보세요.</p></div>
     <div aria-label="주문 상태" className="flex gap-2 overflow-x-auto pb-1" role="tablist">
       {["all", ...STORE_ORDER_STATUSES].map((key) => <Button aria-selected={status === key} className="min-h-11 shrink-0" key={key} onClick={() => { setStatus(key); setPage(1); }} role="tab" size="sm" variant={status === key ? "default" : "outline"}>
-        {key === "all" ? "전체" : key === "submitted" ? `새 주문 ${statusCounts.submitted || 0}` : storeOrderStatusLabel(key)}
+        {key === "all" ? "전체" : `${key === "submitted" ? "새 주문" : storeOrderStatusLabel(key)} ${statusCounts[key] || 0}`}
       </Button>)}
     </div>
     <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); setStoreName(query.trim()); setPage(1); }} role="search">
