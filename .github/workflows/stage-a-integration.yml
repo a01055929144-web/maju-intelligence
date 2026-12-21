@@ -70,6 +70,7 @@ jobs:
       - name: Exercise real browser API PostgREST PG17 path
         run: |
           npx playwright test --config playwright.stage-a.config.ts --grep "owner confirmation reaches the real dispatch RPC"
+          node scripts/stage-a-test-db.mjs seed 1
           node scripts/stage-a-test-db.mjs seed-dispatch
           npx playwright test --config playwright.stage-a.config.ts
       - uses: actions/upload-artifact@v4
