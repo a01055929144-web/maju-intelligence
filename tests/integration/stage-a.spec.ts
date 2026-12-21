@@ -376,6 +376,42 @@ test('lost purchase confirmation response does not duplicate the voucher ledger 
   expect(state()).toEqual(recorded);
 });
 
+test('owner confirmation reaches the real dispatch RPC and records one complete fulfillment', async ({page}) => {
+  db('seed', 1);
+  const orderId = db('seed-dispatch');
+  expect((await page.request.post('/api/customer/login', {
+    data: { email: 'ci-owner@example.test', password: process.env.STAGE_A_OWNER_PASSWORD! },
+  })).status()).toBe(200);
+
+  let posts = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/orders/fulfillment') posts++;
+  });
+  await page.goto(`/orders/fulfillment?companyId=${company}&deliveryDate=${date}`);
+  await expect(page.getByRole('cell', { name: '합성 T4 품목 1개', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '출고 확정', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: '확인' })).toBeVisible();
+  let backgroundClickBlocked = false;
+  try { await page.getByRole('button', { name: '출고 확정', exact: true }).last().click({ timeout: 500 }); }
+  catch { backgroundClickBlocked = true; }
+  expect(backgroundClickBlocked).toBe(true);
+  expect(posts).toBe(0);
+  const response = page.waitForResponse(candidate => candidate.request().method() === 'POST'
+    && new URL(candidate.url()).pathname === '/api/orders/fulfillment');
+  await page.getByRole('dialog', { name: '확인' }).getByRole('button', { name: '이 주문 출고 확정', exact: true }).click();
+  expect((await response).status()).toBe(200);
+  await expect(page.getByRole('status')).toHaveText('1건 출고를 확정했습니다.');
+  expect(posts).toBe(1);
+  const [year, month] = date.split('-').map(Number);
+  const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  expect(JSON.parse(db('dispatch-state'))).toMatchObject({
+    status: 'in_delivery', shipped: true, document_status: 'confirmed', confirmed: true,
+    payment_due_rule_snapshot: '월말', payment_due_date: monthEnd,
+    requests: 1, ledger: 1, inventory: 1, linked: true,
+  });
+  expect(orderId).toBe('60000000-0000-4000-8000-000000000001');
+});
+
 test('recovered CSV survives reload and a new batch keeps real PG17 receipt and master counts', async ({page}) => {
   db('seed', 1);
   db('install-recovery-replacement');

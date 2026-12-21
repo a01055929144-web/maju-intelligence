@@ -48,6 +48,8 @@ jobs:
       - run: npm ci
       - name: Load canonical contracts into disposable PG17
         run: node scripts/setup-stage-a-integration.mjs
+      - name: Preflight synthetic fulfillment fixture
+        run: node scripts/stage-a-test-db.mjs seed 1 && node scripts/stage-a-test-db.mjs seed-dispatch
       - name: Start isolated PostgREST
         run: >-
           docker run --detach --network host
@@ -66,7 +68,9 @@ jobs:
           FEATURE_PURCHASE_HISTORY_ONLY_DEFAULT_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
       - run: npx playwright install chromium
       - name: Exercise real browser API PostgREST PG17 path
-        run: npx playwright test --config playwright.stage-a.config.ts
+        run: |
+          npx playwright test --config playwright.stage-a.config.ts --grep "owner confirmation reaches the real dispatch RPC"
+          npx playwright test --config playwright.stage-a.config.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
