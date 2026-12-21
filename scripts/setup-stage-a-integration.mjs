@@ -65,7 +65,11 @@ try {
   ]) await db.query(sql(path));
   await db.query(`alter table public.store_orders
     add column if not exists shipped_at timestamptz,
-    add column if not exists sale_document_id uuid;
+    add column if not exists sale_document_id uuid,
+    add column if not exists needs_reconfirm boolean not null default false;
+    alter table public.store_order_lines
+      add column if not exists line_memo text,
+      add column if not exists memo_tags text[];
     alter table public.store_orders add constraint store_orders_sale_document_fk
       foreign key(company_id,sale_document_id) references public.business_documents(company_id,id) on delete restrict;
     alter table public.store_order_customer_rules add column if not exists payment_due_rule text;`);

@@ -63,6 +63,8 @@ try {
       values($1,$2,$3,'synthetic-month-end-store','합성 월말 매장','합성 주소','000-0000-0000')`,[customer,company,imported]);
     await db.query(`update product_catalog set sales_unit='EA',purchase_unit='EA',tax_type='taxable',is_active=true
       where company_id=$1 and id=$2`,[company,uuid('2',1)]);
+    await db.query(`insert into product_inventory_settings(company_id,product_catalog_id,tracking_enabled)
+      values($1,$2,true) on conflict(company_id,product_catalog_id) do update set tracking_enabled=true`,[company,uuid('2',1)]);
     const published = JSON.stringify({lines:[{visible:true,productId:uuid('2',1),unit:'EA',taxType:'taxable'}]});
     await db.query(`insert into pricing_documents(id,company_id,owner_key,kind,revision,content)
       values($1,$2,repeat('a',64),'sheet',1,$3::jsonb)`,[document,company,published]);
