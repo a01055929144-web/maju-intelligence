@@ -16,7 +16,7 @@ test("기사 화면: 새 틀은 슬라이더·근무 표시·오늘 요약·revi
   await expect(page.getByText(/근무 중|위치 공유 중|운행 종료|오늘 요약/)).toHaveCount(0);
   await expect(page.getByTestId("driver-run-extras")).toHaveCount(0);
   await expect(page.getByText(/revision/)).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "배송 완료" }).first()).toBeVisible();
+  await expect(page.getByTestId("photo-complete")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.screenshot({ path: info.outputPath("driver-shell-on-390.png") });
 });

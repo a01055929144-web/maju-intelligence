@@ -111,7 +111,9 @@ test("R26 M1 OFF/ON에서도 기사 정류장 카드·배송 완료·수령 확�
     await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
     await expect(page.getByText("후문 냉장고 옆").first()).toBeVisible();
     await expect(page.getByText("깐양파 · 10kg")).toBeVisible();
-    await expect(page.getByRole("link", { name: "배송 완료" })).toBeVisible();
+    // 12/21: 새 틀(shell=on)은 [도착]·[배송 완료] 대신 [사진 찍고 완료] 하나.
+    if (shell === "on") await expect(page.getByTestId("photo-complete")).toBeVisible();
+    else await expect(page.getByRole("link", { name: "배송 완료" })).toBeVisible();
     // 새 틀은 받은 수량이 기본(주문 수량)이라 접혀 있다 — [수량 다름]을 누른 뒤 같은 값을 확인한다.
     if (shell === "on") await page.getByText("수량 다름", { exact: false }).first().click();
     await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
