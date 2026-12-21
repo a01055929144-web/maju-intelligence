@@ -23,7 +23,7 @@ import type { ExportOrder } from "../domains/order/order-export";
 import { buildOrderExportSheets } from "../domains/order/order-export";
 import { buildOrderPrintHtml } from "../domains/order/order-print";
 import { readOrderPrintPreferences } from "@/lib/order-print-preferences";
-import { TabButton } from "./ui/tab-button";
+import { Tabs, type TabItem } from "./ui/tabs";
 
 type Line = { id?: string; memo?: string; memoKind?: string | null; memoTags?: string[]; name: string; spec: string; unit: string; quantity: number; unitPrice?: number | null; supply?: number | null; tax?: number | null; total?: number | null; marketPrice?: boolean; promotion: boolean };
 type Order = {
@@ -357,7 +357,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     { key: "total", label: "금액", align: "right", sortable: true, value: (row) => row.knownTotal ?? "",
       render: (row) => `${won(row.knownTotal)}${row.hasMarketPrice ? " + 시가" : ""}` },
     { key: "lines", label: "주문 내용", value: (row) => row.lines.length, render: (row) => <details>
-      <summary className="min-h-11 cursor-pointer content-center font-semibold">{row.lines[0]?.name || "품목 없음"}{row.lines.length > 1 ? ` + 외 ${row.lines.length - 1}개` : ""}<span className="ml-1 font-normal text-slate-500">· 배송지·주문자</span></summary>
+      <summary className="min-h-11 cursor-pointer content-center font-semibold">{row.lines[0]?.name || "품목 없음"}{row.lines.length > 1 ? ` 외 ${row.lines.length - 1}개` : ""}<span className="ml-1 font-normal text-slate-500">· 배송지·주문자</span></summary>
       <dl className="mt-1 space-y-1 text-sm text-slate-600">
         <div><dt className="inline font-semibold">배송지 </dt><dd className="inline break-words">{row.deliveryAddress || "거래처 주소 미등록"}</dd></div>
         <div><dt className="inline font-semibold">주문자 </dt><dd className="inline">{row.orderedBy}</dd></div>
@@ -420,6 +420,12 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
   const detailAmountsVisible = typeof selectedOrder?.knownTotal === "number" && Number.isFinite(selectedOrder.knownTotal);
   const detailNextAction = selectedOrder ? nextOrderAction(selectedOrder, { confirm: canConfirm, fulfillment: fulfillmentEnabled }) : null;
   const detailStatusTimeline = selectedOrder ? buildStatusTimeline(selectedOrder) : [];
+  const detailTabs: TabItem[] = selectedOrder ? [
+    { id: "lines", label: `품목 ${selectedOrder.lines.length}`, panelId: "order-detail-lines-panel" },
+    { id: "history", label: `변경 이력 ${selectedOrder.history?.length ?? 0}`, panelId: "order-detail-history-panel" },
+    { id: "status", label: `상태 이력 ${detailStatusTimeline.length}`, panelId: "order-detail-status-panel" },
+    { id: "photos", label: `배송 사진 ${selectedOrder.deliveryStatus?.attachmentCount ?? 0}`, panelId: "order-detail-photos-panel" },
+  ] : [];
   const detailDocumentStatus = !selectedOrder?.orderDocument
     ? selectedOrder?.status === "submitted" ? selectedOrder.draftReceipt ? "접수 확인 시 연결 예정" : "연결 대기" : "전표 없음"
     : selectedOrder.orderDocument.status === "unlinked" ? "미연결"
@@ -446,12 +452,8 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
           <div className="sm:col-span-2"><dt className="font-semibold">요청사항</dt><dd className="whitespace-pre-wrap">{selectedOrder.requestMemo || "없음"}</dd></div>
           <details className="sm:col-span-2"><summary className="min-h-11 cursor-pointer content-center font-semibold">내부 상세</summary><Button onClick={() => void navigator.clipboard.writeText(selectedOrder.id).then(() => setNotice("주문 번호를 복사했습니다."))} size="sm" type="button" variant="outline">주문 번호 복사</Button></details>
         </dl>
-        <div aria-label="주문 상세 영역" className="flex gap-1 overflow-x-auto border-b" role="tablist">
-          <TabButton onClick={() => setDetailTab("lines")} selected={detailTab === "lines"}>품목 {selectedOrder.lines.length}</TabButton>
-          <TabButton onClick={() => setDetailTab("history")} selected={detailTab === "history"}>변경 이력 {selectedOrder.history?.length ?? 0}</TabButton>
-          <TabButton onClick={() => setDetailTab("status")} selected={detailTab === "status"}>상태 이력 {detailStatusTimeline.length}</TabButton>
-          <TabButton onClick={() => setDetailTab("photos")} selected={detailTab === "photos"}>배송 사진 {selectedOrder.deliveryStatus?.attachmentCount ?? 0}</TabButton>
-        </div>
+        <Tabs ariaLabel="주문 상세 영역" items={detailTabs} onChange={(value) => setDetailTab(value as DetailTab)} value={detailTab} />
+        <section aria-labelledby={`order-detail-${detailTab}-panel-tab`} id={`order-detail-${detailTab}-panel`} role="tabpanel">
         {detailTab === "lines" ? <>
         <ul className="space-y-2 sm:hidden" aria-label="주문 품목">
           {selectedOrder.lines.map((line, index) => <li className="rounded-lg border bg-white p-3" key={index}>
@@ -470,6 +472,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
         {detailTab === "status" ? <><div><h3 className="font-bold">상태 이력</h3><ul className="mt-1 list-disc pl-5" data-testid="status-timeline">{detailStatusTimeline.map((entry, index) => <li key={index}>{entry.label} · {kst(entry.at)}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul></div>
         {selectedOrder.orderDocument?.status === "confirmed" && selectedOrder.orderDocument.receipt ? <p data-testid="store-receipt-status"><b>매장 수령</b> · {selectedOrder.orderDocument.receipt.status === "confirmed" ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · {kst(selectedOrder.orderDocument.receipt.confirmedAt)}</p> : null}</> : null}
         {detailTab === "photos" ? deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={selectedOrder.id} /> : <p className="rounded-lg bg-slate-50 p-4 text-slate-600">배송 사진 기능이 꺼져 있습니다.</p> : null}
+        </section>
         <section aria-label="다음 처리" className="sticky bottom-0 z-20 space-y-2 border-t bg-white p-3 shadow-lg" data-testid="next-action">
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1"><p className="font-bold">다음 처리</p><p className="text-slate-700">{detailNextAction?.hint}</p></div>
