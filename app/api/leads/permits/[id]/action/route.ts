@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { recordLeadContact } from "@/application/lead/manage-lead-actions";
+import { resolveRecontactAt } from "@/application/lead/resolve-recontact";
 import { LEAD_ACTION_TYPES, LeadActionType, resolveLeadContactActorName } from "@/domains/lead/lead-action";
 import { isSelectableLeadStatus } from "@/domains/lead/lead-status";
 import { getCustomerOperationalName, getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const result = await recordLeadContact(leadActionRepository, scope.companyId!, id, {
       actionType: body.actionType as LeadActionType,
       collateralTypes: body.collateralTypes,
-      followUpAt: body.followUpAt,
+      followUpAt: await resolveRecontactAt(scope.companyId!, body.result, body.followUpAt),
       result: body.result,
       memo: body.memo,
       actorName
