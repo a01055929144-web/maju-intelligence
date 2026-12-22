@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { supplierLinkTargets, type CostProduct } from "../domains/pricing/purchase-cost";
+import { aliasKey, supplierLinkTargets, unlinkedSourceTargets, type CostProduct } from "../domains/pricing/purchase-cost";
 
 const base = (id: string, name: string, spec: string, extra: Partial<CostProduct> = {}): CostProduct =>
   ({ id, code: "", name, spec, unit: "EA", cost: 1000, ...extra }) as CostProduct;
@@ -25,5 +25,27 @@ describe("supplierLinkTargets", () => {
       line("콘센트치킨스타", "콘센트치킨스타", "1.2KG*6EA", ""),
       line("처음보는품목", "처음보는품목", "", "(주)가짜푸드"),
     ], products)).toEqual([]);
+  });
+
+  it("uses the same source text confirmed under another supplier when only the unit tells products apart", () => {
+    const radish = [
+      base("ea", "무", "", { unit: "EA", supplierName: "기본 매입처", supplierProductId: "s-ea", supplierRawKey: aliasKey("무 [ea]", "", "ea") }),
+      base("kg", "무", "", { unit: "KG", supplierName: "기본 매입처", supplierProductId: "s-kg", supplierRawKey: aliasKey("무 [kg]", "", "kg") }),
+    ];
+    const row = (unit: string) => ({ ...line(`무 [${unit}]`, "무", "", "(유)합성농산"), unit });
+    expect(supplierLinkTargets([row("ea"), row("kg")], radish).map((target) => target.productId)).toEqual(["ea", "kg"]);
+  });
+});
+
+describe("unlinkedSourceTargets", () => {
+  const row = (extra: object) => ({ rawName: "무 [ea]", name: "무", spec: "", unit: "ea", code: "", supplier: "합성농산", cost: 900, productId: "p1", ...extra });
+
+  it("keeps hand-picked products once and skips rows that are already linked or have no supplier", () => {
+    expect(unlinkedSourceTargets([row({}), row({ cost: 950 }), row({ rawName: "배", supplierProductId: "s1" }), row({ rawName: "귤", supplier: "" }), row({ rawName: "감", productId: undefined })]))
+      .toEqual([{ productId: "p1", rawName: "무 [ea]", spec: "", unit: "ea", cost: 900, supplierName: "합성농산" }]);
+  });
+
+  it("does not guess when one source text points at two products", () => {
+    expect(unlinkedSourceTargets([row({}), row({ productId: "p2" }), row({})])).toEqual([]);
   });
 });
