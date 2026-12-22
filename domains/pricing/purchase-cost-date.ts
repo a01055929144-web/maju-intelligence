@@ -78,6 +78,14 @@ export function relinkedPriceHolds(lines: readonly DatedPurchaseLine[], relinked
 }
 
 /** Keeps every receipt row but holds current price until units match or a conversion contract is confirmed. */
+/**
+ * ERP 매입 파일은 "[1KG*10EA]"처럼 규격만 있고 단위가 빈 행이 많다. 낱개(EA)로 파는 상품이면 그 단가를 낱개 단가로 본다.
+ * KG·BOX처럼 무게나 묶음으로 파는 상품은 포장 단가일 수 있어 추정하지 않는다. 30% 넘는 급변 보류는 화면에서 따로 적용한다.
+ */
+export function blankUnitIsEach(purchaseUnit: string, salesUnit: string) {
+  return !purchaseUnit.trim() && ["ea", "개"].includes(salesUnit.trim().toLocaleLowerCase("ko"));
+}
+
 export function holdUnitMismatchedPrices(
   rows: readonly PurchaseDateRow[],
   salesUnits: ReadonlyMap<string, string>,
@@ -89,7 +97,7 @@ export function holdUnitMismatchedPrices(
     const purchaseUnit = row.unit.trim().toLocaleLowerCase("ko");
     const conversionConfirmed = Boolean(row.supplierProductId && confirmedSupplierProducts.has(`${row.productId}|${row.supplierProductId}`))
       || Boolean(purchaseUnit && confirmedProductUnits.has(`${row.productId}|${purchaseUnit}`));
-    if (!row.priceSelected || purchaseUnit && salesUnit && (purchaseUnit === salesUnit || conversionConfirmed)) return row;
+    if (!row.priceSelected || blankUnitIsEach(purchaseUnit, salesUnit) || purchaseUnit && salesUnit && (purchaseUnit === salesUnit || conversionConfirmed)) return row;
     return { ...row, priceSelected: false, priceHeld: true, replaceUndatedCurrent: undefined, expectedPurchasePrice: undefined };
   });
 }

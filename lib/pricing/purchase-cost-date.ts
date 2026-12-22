@@ -1,5 +1,5 @@
 import { supabaseRequest } from "../store";
-import { holdFuturePrices, holdUnitMismatchedPrices, type PurchaseDateRow } from "../../domains/pricing/purchase-cost-date";
+import { blankUnitIsEach, holdFuturePrices, holdUnitMismatchedPrices, type PurchaseDateRow } from "../../domains/pricing/purchase-cost-date";
 
 export type PurchaseDateBatch = { id: string; status: "completed" | "restored" | "processing"; recalcRunId: string | null; rowCount: number; historyOnlyProductCount: number; sourceFileName?: string; receiptDate?: string };
 export function purchaseDateEnabled(companyId: string) {
@@ -38,7 +38,7 @@ export async function savePurchaseDateBatch(companyId: string, batchId: string, 
       if (!product.sales_unit && Number(product.purchase_to_sales_ratio) > 1) unconfirmedPacks.add(product.id);
     });
   }
-  const unitReviewRows = rows.filter(row => row.priceSelected && (!row.unit.trim() || !units.get(row.productId)
+  const unitReviewRows = rows.filter(row => row.priceSelected && !blankUnitIsEach(row.unit, units.get(row.productId) || "") && (!row.unit.trim() || !units.get(row.productId)
     || row.unit.trim().toLocaleLowerCase("ko") !== units.get(row.productId)));
   const supplierProductIds = Array.from(new Set(unitReviewRows.flatMap(row => row.supplierProductId ? [row.supplierProductId] : [])));
   for (let offset = 0; offset < supplierProductIds.length; offset += 100) {

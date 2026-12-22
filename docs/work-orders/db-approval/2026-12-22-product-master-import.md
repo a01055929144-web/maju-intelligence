@@ -1,6 +1,11 @@
-# ERP 품목 마스터 SQL 승인 요청
+# ERP 품목 마스터 SQL 운영 적용 기록
 
-상태: **승인 대기 · 운영 미적용**
+상태: **운영 적용 완료 (2026-12-22 21:2x KST)** · 원문 SHA-256 `2685e692b02475cf0ac111940a0de987b6641fb0c7f1ea4f706b6799e2bbcd0d`
+
+- 승인: 대표 21:20 "SQL(20261222-product-master-import.sql)을 적용 품목 코드 맞추기 기능 켜" → 첫 실행은 Supabase 확인 시간 초과로 미적용 → 21:24 "다시 적용"
+- 적용: Claude Code. 원문(begin/commit 포함)을 1회 실행. Supabase migration 기록은 만들지 않았다.
+- 읽기 검증: 상품 950개·매입 이력 6,736행 그대로, 상품 코드·상태·매입가·기준일 해시 적용 전후 일치, 새 열에 값이 들어간 상품 0개, 반영 이력 0건, RLS 켜짐, anon·authenticated 표·함수 권한 없음, 트리거 4개 켜짐.
+- 기능 플래그: `FEATURE_PRODUCT_MASTER_IMPORT_COMPANY_IDS`에 제이에스리테일만 등록(Production). 다음 배포부터 적용.
 
 - SQL: `docs/sql-drafts/20261222-product-master-import.sql` · 되돌리기 `docs/sql-drafts/20261222-product-master-import.down.sql`
 - 시험: `tests/sql/product-master-import.pg17.test.sql` (`Product master import PG17`)
