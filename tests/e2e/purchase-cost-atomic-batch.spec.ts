@@ -832,6 +832,49 @@ test("already linked supplier product saves without creating another catalog pro
   expect(registration).toEqual({ imports: 1, standards: 0 });
 });
 
+for (const width of [1440, 390]) test(`매입가 화면에서 상품을 골라 확인 뒤 삭제한다 at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await purchaseUpload(page);
+  const requests: Array<{ action: string; ids: string[]; apply: boolean }> = [];
+  await page.route("**/api/product-catalog", route => {
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    return route.fulfill({ json: { requested: 1, found: 1, deletable: 0, hideOnly: 1, applied: body.apply } });
+  });
+  await page.getByRole("navigation", { name: "매입가 보기", exact: true }).getByRole("button", { name: "전체", exact: true }).click();
+  await expect(page.getByRole("button", { name: "상품 선택 후 삭제", exact: true })).toBeDisabled();
+  await page.getByRole("checkbox", { name: "줄 선택", exact: true }).locator("visible=true").first().check();
+  const remove = page.getByRole("button", { name: "선택 1개 삭제", exact: true });
+  await remove.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("0개 완전 삭제 · 1개 숨김");
+  await dialog.getByRole("button", { name: "취소", exact: true }).click();
+  expect(requests.map(item => item.apply)).toEqual([false]);
+  await remove.click();
+  await dialog.getByRole("button", { name: "삭제", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "0개 완전 삭제 · 1개 숨김" })).toBeVisible();
+  expect(requests.map(item => item.apply)).toEqual([false, false, true]);
+  expect(requests[2]).toMatchObject({ action: "delete-products", ids: ["20000000-0000-4000-8000-000000000001"] });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("새 상품 줄을 이번 업로드에서 삭제하면 저장·등록하지 않는다", async ({ page }) => {
+  const { dateWrites, registration } = await purchaseUpload(page, { mixed: true });
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-11-07,110\nNEW-9,지울 신규 품목,3kg,봉,2026-11-06,300\nNEW-9,지울 신규 품목,3kg,봉,2026-11-07,310\n");
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("navigation", { name: "매입가 보기", exact: true }).getByRole("button", { name: /^신규/ }).click();
+  await page.getByRole("button", { name: "지울 신규 품목 이번 업로드에서 삭제", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("새 상품 1개 · 원본 2행");
+  await dialog.getByRole("button", { name: "삭제", exact: true }).click();
+  await expect(page.getByText("새 상품 1개(원본 2행)를 이번 업로드에서 지웠습니다.")).toBeVisible();
+  await page.getByRole("button", { name: "③ 저장 전 확인", exact: true }).click();
+  await page.getByRole("region", { name: "저장 전 적용일 확인" }).getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  await expect.poll(() => dateWrites.length).toBe(1);
+  expect(dateWrites[0].rows.map(row => row.erpCode)).toEqual(["ERP-1"]);
+  expect(registration).toEqual({ imports: 0, standards: 0 });
+});
+
 test("unresolved catalog mapping reports source rows and never guesses an ID", async ({ page }) => {
   const { dateWrites } = await purchaseUpload(page, { newProducts: true, unresolvedMapping: true });
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-11-07,300\n");
