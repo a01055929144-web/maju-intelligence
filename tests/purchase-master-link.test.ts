@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { aliasKey, matchCostImportRow, type CostProduct } from "../domains/pricing/purchase-cost";
+import { aliasKey, findDuplicateSuspects, matchCostImportRow, type CostProduct } from "../domains/pricing/purchase-cost";
+import { newProductSourceRows, type PurchaseImportLine } from "../domains/pricing/purchase-import";
 import { relinkedPriceHolds, type DatedPurchaseLine } from "../domains/pricing/purchase-cost-date";
 
 const product = (id: string, unit: string, over: Partial<CostProduct> = {}): CostProduct => ({
@@ -36,4 +37,22 @@ describe("저장 중 기존 상품에 연결된 행의 가격 보류", () => {
     // 고른 행과 보류한 행이 같은 상품으로 합쳐지면 저장이 막히지 않게 함께 보류한다.
     expect(relinkedPriceHolds(lines, relinked, costs, new Set([5]), new Set([4]))).toEqual([4, 5]);
   });
+});
+
+describe("이번 업로드에서 새 상품 삭제", () => {
+  const line = (rowNumber: number, over: Partial<PurchaseImportLine & { productId: string }> = {}) => ({ rowNumber, code: "", rawName: "합성 배추 [망]", spec: "", unit: "망", sourceUnit: "망", supplier: "합성상사", ...over }) as PurchaseImportLine & { productId?: string };
+  const row = { rowId: "2", code: "", rawName: "합성 배추 [망]", fileSpec: "", fileUnit: "망", supplier: "합성상사" };
+  it("같은 새 상품의 모든 날짜 행을 지우고 연결된 행·다른 매입처·다른 단위는 남긴다", () => {
+    const lines = [line(2), line(3, { unit: "EA" }), line(4, { productId: "p" }), line(5, { supplier: "다른상사" }), line(6, { sourceUnit: "단", unit: "단" }), line(7, { code: "X" })];
+    expect(newProductSourceRows(lines, [row])).toEqual([2, 3]);
+  });
+  it("코드가 있으면 코드로 찾는다", () => {
+    expect(newProductSourceRows([line(8, { code: "A", rawName: "이름 변경" }), line(9, { code: "B" })], [{ ...row, rowId: "1", code: "A" }])).toEqual([8]);
+  });
+});
+
+it("숨긴 상품은 중복 의심 연결 후보로 제안하지 않는다", () => {
+  const row2 = { name: "합성 번", spec: "720g", unit: "EA" };
+  expect(findDuplicateSuspects(row2, [product("a", "EA")])).toHaveLength(1);
+  expect(findDuplicateSuspects(row2, [product("a", "EA", { hidden: true })])).toHaveLength(0);
 });

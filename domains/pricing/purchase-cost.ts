@@ -9,6 +9,8 @@ export type CostProduct = {
   unit: string;
   cost: number;
   createdAt?: string;
+  /** 판매중지·숨김 상품. 매입처 연결은 유지하지만 목록과 새 연결 후보에는 보이지 않습니다. */
+  hidden?: boolean;
   taxType?: "taxable" | "exempt";
   supplierProductId?: string;
   supplierCode?: string;
@@ -198,7 +200,7 @@ export function findDuplicateSuspects(row: { name: string; spec: string; unit: s
   const rowName = looseKey(row.name);
   const rowSpecification = purchaseSpecification(row.name, row.spec, row.unit);
   for (const product of products) {
-    if (seen.has(product.id)) continue;
+    if (product.hidden || seen.has(product.id)) continue;
     seen.add(product.id);
     const sameName = looseKey(product.name) === rowName;
     const productSpecification = purchaseSpecification(product.name, product.spec, product.unit);

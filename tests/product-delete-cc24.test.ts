@@ -41,16 +41,20 @@ describe("product delete (CC-24)", () => {
 
 describe("product delete screen and API gate", () => {
   const route = readFileSync("app/api/product-catalog/route.ts", "utf8");
-  const screen = readFileSync("components/product-catalog-admin.tsx", "utf8");
+  const screen = readFileSync("components/product-delete.ts", "utf8");
   it("only owners/managers may delete or restore (staff get 403)", () => {
     expect(route).toContain('body?.action === "delete-products" || body?.action === "restore-products"');
     expect(route).toContain("canManagePriceSheets(scope.customerSession)");
     expect(route).toContain("status: 403");
   });
   it("the confirm dialog shows the two numbers and the screen counts before deleting", () => {
-    expect(screen).toContain('action: "delete-products", apply: false');
+    expect(screen).toContain('await call(false)');
     expect(screen).toContain("개 완전 삭제 · ${hideOnly}개 숨김");
-    expect(screen).toContain('action: "delete-products", apply: true');
+    expect(screen).toContain('await call(true)');
     expect(screen).toContain("되돌릴 수 없습니다");
+  });
+  it("상품관리와 매입가 업로드가 같은 삭제를 쓴다", () => {
+    for (const file of ["components/product-catalog-admin.tsx", "components/purchase-cost-workspace.tsx"])
+      expect(readFileSync(file, "utf8")).toContain("confirmAndDeleteProducts(companyId,");
   });
 });

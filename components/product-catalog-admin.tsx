@@ -5,6 +5,7 @@ import { formatWon } from "@/domains/shared/money";
 import { MoneyInput } from "@/components/money-input";
 import { SearchInput } from "@/components/ui/search-input";
 import { Dialog } from "@/components/ui/dialog";
+import { confirmAndDeleteProducts } from "@/components/product-delete";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useEffect, useMemo, useState } from "react";
 import { compareCategoryPath, toFolderOrder, type FolderOrder } from "@/domains/pricing/category-tree";
@@ -166,11 +167,9 @@ export function ProductCatalogAdmin({
   async function deletePicked() {
     setError(""); setMoveMessage("");
     try {
-      const count = await productAction({ action: "delete-products", apply: false }); // 먼저 숫자만 센다
-      const deletable = count.deletable ?? 0, hideOnly = count.hideOnly ?? 0;
-      if (!await confirm({ title: "선택한 상품 삭제", body: `${deletable}개 완전 삭제 · ${hideOnly}개 숨김\n\n완전 삭제는 되돌릴 수 없습니다(매입가·마진·행사 연결도 함께 지워짐). 주문·문서·재고·계약 단가에 쓰인 상품은 지우지 않고 숨기며, 판매중지 필터에서 되살릴 수 있습니다. 이미 발행한 문서는 그대로입니다.`, confirmLabel: "진행" })) return;
-      const done = await productAction({ action: "delete-products", apply: true });
-      setMoveMessage(`${done.deletable ?? 0}개 완전 삭제 · ${done.hideOnly ?? 0}개 숨김(문서·매입 기록에 쓰여 보관 — 가격·문서·주문 화면에서 안 보임)`);
+      const done = await confirmAndDeleteProducts(companyId, pickedItems.map((item) => item.id), confirm);
+      if (!done) return;
+      setMoveMessage(done);
       setPicked(new Set());
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "상품을 처리하지 못했습니다."); }
@@ -371,7 +370,7 @@ export function ProductCatalogAdmin({
           <select aria-label="옮길 폴더" className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-2" onChange={(event) => setMoveTarget(event.target.value)} value={moveTarget}>
             <option value="">옮길 폴더 선택</option>{moveTargets.map((path) => <option key={path} value={path}>{"  ".repeat(splitCategory(path).length - 1)}{splitCategory(path).slice(-1)[0]}</option>)}</select>
           <button className="maju-button-primary min-h-[36px] px-3 disabled:bg-slate-300" disabled={!moveTarget} onClick={() => void moveProducts(pickedItems, moveTarget)} type="button">옮기기</button></span> : null}
-        <button className="maju-button-primary min-h-[36px] px-3" onClick={() => void deletePicked()} type="button">삭제</button>
+        <Button className="min-h-[36px]" variant="danger" onClick={() => void deletePicked()} type="button">삭제</Button>
         {pickedItems.some((item) => !item.isActive) ? <Button className="min-h-[36px]" variant="outline" onClick={() => void restorePicked()} type="button">되살리기</Button> : null}
         {soldOutAvailable ? <><Button className="min-h-[36px]" variant="outline" disabled={pickedItems.length > 50} onClick={() => void saveSoldOut(pickedItems.map((item) => item.id), true)} type="button">선택 품절</Button>
           <Button className="min-h-[36px]" variant="outline" disabled={pickedItems.length > 50} onClick={() => void saveSoldOut(pickedItems.map((item) => item.id), false)} type="button">선택 판매 재개</Button></> : null}
@@ -389,6 +388,7 @@ export function ProductCatalogAdmin({
           </div>
           <div className="flex flex-wrap gap-2">
             <button className="maju-button-secondary" onClick={() => setReviewingCategories(true)} type="button">분류 추천 검토</button>
+            {canManageCategories ? <Button disabled={!pickedItems.length} onClick={() => void deletePicked()} title={pickedItems.length ? undefined : "표에서 지울 상품을 먼저 선택해 주세요"} type="button" variant="danger">{pickedItems.length ? `선택 ${pickedItems.length}개 삭제` : "상품 선택 후 삭제"}</Button> : null}
             <button className="maju-button-primary inline-flex items-center gap-2" onClick={() => setEditing({ ...blank })}>
               <PackagePlus className="h-4 w-4" />상품 등록
             </button>
