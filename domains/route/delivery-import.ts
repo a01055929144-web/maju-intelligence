@@ -1,3 +1,5 @@
+import { isValidBusinessRegistrationNumber } from "../../lib/business-number";
+
 export type DeliveryImportRow = {
   address?: string;
   businessNumber?: string;
@@ -114,13 +116,14 @@ export function parseEcountDeliverySheet(sheet: readonly (readonly unknown[])[],
     const deliveryDate = `${match[1]}-${match[2]}-${match[3]}`;
     if (deliveryDate !== selectedDate) { excludedOtherDates++; continue; }
     const customer = String(read(source, "거래처명") || "").trim();
+    const customerCode = String(read(source, "거래처코드") || "").trim() || undefined;
     if (format === "document-summary") {
-      rows.push({ customerName: customer, deliveryDate, documentKey: dateNo, documentSummaryOnly: true, totalAmount: numberText(read(source, "금액합계")) });
+      rows.push({ customerCode, customerName: customer, deliveryDate, documentKey: dateNo, documentSummaryOnly: true, totalAmount: numberText(read(source, "금액합계")) });
       continue;
     }
     const product = splitProductSpecification(read(source, "품목명(규격)"));
     rows.push({
-      customerName: customer, deliveryDate, documentKey: dateNo, productName: product.productName,
+      customerCode, customerName: customer, deliveryDate, documentKey: dateNo, productName: product.productName,
       quantity: numberText(read(source, "수량")), specification: product.specification,
       supplyAmount: numberText(read(source, "공급가액")), totalAmount: numberText(read(source, "합계")),
       unitPrice: numberText(read(source, "단가")), vat: numberText(read(source, "부가세"), "0") || "0"
@@ -129,8 +132,13 @@ export function parseEcountDeliverySheet(sheet: readonly (readonly unknown[])[],
   return { excludedOtherDates, format, ignoredRows, rows };
 }
 
+/** 이카운트의 거래처코드는 매장 사업자등록번호다. 다른 프로그램의 코드와 섞이지 않게 번호 검증을 통과할 때만 사업자번호로 본다. */
+function rowBusinessNumber(row: DeliveryImportRow) {
+  return digits(row.businessNumber) || (isValidBusinessRegistrationNumber(row.customerCode || "") ? digits(row.customerCode) : "");
+}
+
 export function deliveryImportMatchKey(row: DeliveryImportRow) {
-  if (digits(row.businessNumber)) return `business:${digits(row.businessNumber)}`;
+  if (rowBusinessNumber(row)) return `business:${rowBusinessNumber(row)}`;
   if (text(row.customerCode)) return `code:${text(row.customerCode)}`;
   if (digits(row.phone)) return `phone:${digits(row.phone)}`;
   return `name:${customerName(row.customerName)}`;
@@ -171,7 +179,7 @@ export function matchDeliveryImportRow(
   if (remembered) return { candidates: [remembered], customer: remembered, key, method: "memory", status: "matched" };
 
   const rules: Array<[DeliveryImportMatch["method"], (customer: DeliveryImportCustomer) => boolean]> = [
-    ["business_number", (customer) => Boolean(digits(row.businessNumber)) && digits(row.businessNumber) === digits(customer.businessNumber)],
+    ["business_number", (customer) => Boolean(rowBusinessNumber(row)) && rowBusinessNumber(row) === digits(customer.businessNumber)],
     ["customer_code", (customer) => Boolean(text(row.customerCode)) && text(row.customerCode) === text(customer.customerCode)],
     ["phone", (customer) => Boolean(digits(row.phone)) && digits(row.phone) === digits(customer.phone)],
     ["name", (customer) => Boolean(customerName(row.customerName)) && customerName(row.customerName) === customerName(customer.name)],

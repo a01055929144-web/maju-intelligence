@@ -74,7 +74,8 @@ function matchConfirmedSource(row: CostImportRow, choices: readonly CostProduct[
   const hits = choices.filter((product) => {
     if (!product.supplierProductId || !product.supplierName || !product.supplierRawKey) return false;
     const [rawName, rawSpec = "", rawUnit = ""] = product.supplierRawKey.split("|");
-    return `${rawName}${rawSpec}` === identity && (!unit || !rawUnit || unit === rawUnit);
+    // 원문 이름에 규격이 이미 들어 있으면("피스타치오 [1KG*10EA]") 규격을 두 번 붙이지 않는다.
+    return (`${rawName}${rawSpec}` === identity || Boolean(rawSpec) && rawName.endsWith(rawSpec) && rawName === identity) && (!unit || !rawUnit || unit === rawUnit);
   });
   return new Set(hits.map((product) => product.id)).size === 1 ? hits[0] : null;
 }
