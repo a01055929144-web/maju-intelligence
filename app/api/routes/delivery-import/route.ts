@@ -5,7 +5,7 @@ import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getExcelMappingPreset, supabaseRequest } from "@/lib/store";
 
-type CustomerRow = { id: string; customer_name: string; business_registration_number: string | null; normalized_key: string | null; phone: string | null; address: string | null };
+type CustomerRow = { id: string; customer_name: string; business_registration_number: string | null; phone: string | null; address: string | null };
 type MemoryRow = { match_key: string; customer_id: string };
 type SavedRouteRow = ReturnType<typeof toImportedDeliveryRow> & { matchKey: string; matchMethod: string; raw: DeliveryImportRow; rowNumber: number };
 type RouteConfirmation = { customerIds: string[]; driverName: string };
@@ -35,13 +35,12 @@ export async function POST(request: NextRequest) {
   }
 
   const [customerRows, memoryRows] = await Promise.all([
-    supabaseRequest<CustomerRow[]>(`normalized_customers?select=id,customer_name,business_registration_number,normalized_key,phone,address&company_id=eq.${scope.companyId}&duplicate_of=is.null&limit=10000`),
+    supabaseRequest<CustomerRow[]>(`normalized_customers?select=id,customer_name,business_registration_number,phone,address&company_id=eq.${scope.companyId}&duplicate_of=is.null&limit=10000`),
     supabaseRequest<MemoryRow[]>(`delivery_route_import_match_memory?select=match_key,customer_id&company_id=eq.${scope.companyId}&limit=10000`).catch(() => [])
   ]);
   const customers = customerRows.map((row) => ({
     address: row.address || undefined,
     businessNumber: row.business_registration_number || undefined,
-    customerCode: row.normalized_key || undefined,
     id: row.id,
     name: row.customer_name,
     phone: row.phone || undefined
