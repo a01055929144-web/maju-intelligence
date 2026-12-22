@@ -264,20 +264,22 @@ export function ProductCatalogAdmin({
   );
   const sideItems = useMemo(() => {
     const counts = new Map<string, number>();
+    // 표와 같은 상태(기본 판매중)만 센다. 숨긴 상품이 미분류·매입처 없음 개수에 섞이지 않게 한다.
+    const counted = items.filter((item) => active === "all" || (active === "active") === item.isActive);
     if (sideTab === "category") {
       // 대 › 중 › 소 트리(위 분류에 아래 상품 수를 더함), 순서는 경로 순
-      for (const item of items) for (const path of item.category ? categoryAncestors(item.category) : ["미분류"]) counts.set(path, (counts.get(path) || 0) + 1);
+      for (const item of counted) for (const path of item.category ? categoryAncestors(item.category) : ["미분류"]) counts.set(path, (counts.get(path) || 0) + 1);
       return Array.from(counts, ([name, count]) => ({ name, count, depth: name === "미분류" ? 0 : splitCategory(name).length - 1 }))
         .sort((a, b) => (a.name === "미분류" ? 1 : b.name === "미분류" ? -1 : compareCategoryPath(a.name, b.name, folderOrder)));
     }
-    for (const item of items) {
+    for (const item of counted) {
       const names = sideTab === "supplier"
         ? item.supplierNames?.length ? item.supplierNames : ["매입처 없음"]
         : ["공통 카테고리 미연결"];
       for (const name of names) counts.set(name, (counts.get(name) || 0) + 1);
     }
     return Array.from(counts, ([name, count]) => ({ name, count, depth: 0 })).sort((a, b) => a.name.localeCompare(b.name, "ko"));
-  }, [items, sideTab, folderOrder]);
+  }, [items, active, sideTab, folderOrder]);
   const sideVisible = sideItems.filter((item) => {
     if (item.depth === 0) return true;
     const parent = splitCategory(item.name).slice(0, -1).join(" > ");

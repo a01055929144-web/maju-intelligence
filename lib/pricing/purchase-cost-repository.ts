@@ -2,7 +2,9 @@ import { supabaseRequest } from "../store";
 import { purchaseDateEnabled } from "./purchase-cost-date";
 import type { PurchaseCostChange, PurchaseCostRepository } from "../../application/pricing/update-purchase-cost";
 import { aliasKey, selectPurchaseCostCandidate, type CostProduct, type PurchaseCostCandidate } from "../../domains/pricing/purchase-cost";
+import { splitNameSpec } from "../../domains/pricing/purchase-import";
 import { convertedUnitCost } from "../../domains/product/catalog-import";
+import { isFeatureEnabled } from "../feature-flags";
 
 type Row = Record<string, unknown>;
 const enc = encodeURIComponent;
@@ -31,8 +33,9 @@ async function patchOne(path: string, body: Row) {
 export const purchaseCostRepository = {
   async list(companyId) {
     const dated = purchaseDateEnabled(companyId);
+    const master = isFeatureEnabled("PRODUCT_MASTER_IMPORT", companyId);
     const [catalog, matches, supplierProducts, suppliers] = await Promise.all([
-      pages(`product_catalog?select=id,product_code,canonical_name,spec_value,spec_unit,sales_unit,purchase_price,tax_type,created_at,is_active${dated ? ",purchase_price_date" : ""}&company_id=eq.${enc(companyId)}&order=id`),
+      pages(`product_catalog?select=id,product_code,canonical_name,spec_value,spec_unit,sales_unit,purchase_price,tax_type,created_at,is_active${dated ? ",purchase_price_date" : ""}${master ? ",purchase_product_name,auto_activate" : ""}&company_id=eq.${enc(companyId)}&order=id`),
       pages(`supplier_product_matches?select=product_catalog_id,supplier_product_id,match_status,purchase_to_sales_ratio,conversion_confirmed&company_id=eq.${enc(companyId)}&match_status=in.(auto,confirmed)&order=supplier_product_id`),
       pages(`supplier_products?select=id,supplier_id,supplier_code,raw_name,raw_spec,raw_unit,latest_cost,cost_confirmed&company_id=eq.${enc(companyId)}&is_active=eq.true&order=id`),
       pages(`product_suppliers?select=id,name&company_id=eq.${enc(companyId)}&order=id`),
@@ -57,6 +60,11 @@ export const purchaseCostRepository = {
         ...(row.tax_type === "taxable" || row.tax_type === "exempt" ? { taxType: row.tax_type as "taxable" | "exempt" } : {}),
       };
       const linked = byCatalog.get(base.id) || [];
+      if (!linked.length && base.hidden && row.auto_activate === true) {
+        // 마스터에만 있던 상품: 매입 파일과 같은 방식으로 나눈 원문 키로만 찾는다.
+        const source = String(row.purchase_product_name || ""), { spec, unit } = splitNameSpec(source, "");
+        return [{ ...base, sourceOnly: true, supplierRawKey: aliasKey(source, spec, unit) }];
+      }
       if (!linked.length && base.hidden) return []; // 연결도 없는 숨긴 상품은 이름으로 다시 붙지 않게 뺀다.
       return linked.length ? linked.map((supplier) => ({ ...base, supplierProductId: String(supplier.id), supplierCode: String(supplier.supplier_code || ""), supplierName: supplierNames.get(String(supplier.supplier_id)) || "", supplierRawKey: aliasKey(String(supplier.raw_name || ""), String(supplier.raw_spec || ""), String(supplier.raw_unit || "")), supplierRawCost: supplier.latest_cost == null ? null : Number(supplier.latest_cost) })) : [base];
     });

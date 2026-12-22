@@ -11,6 +11,8 @@ export type CostProduct = {
   createdAt?: string;
   /** 판매중지·숨김 상품. 매입처 연결은 유지하지만 목록과 새 연결 후보에는 보이지 않습니다. */
   hidden?: boolean;
+  /** ERP 마스터에서 숨김으로 등록해 아직 매입한 적 없는 상품. 원문이나 코드가 똑같을 때만 붙이고 이름으로는 추정하지 않는다. */
+  sourceOnly?: boolean;
   taxType?: "taxable" | "exempt";
   supplierProductId?: string;
   supplierCode?: string;
@@ -84,6 +86,10 @@ export function matchCostImportRow(row: CostImportRow, products: readonly CostPr
   const byCode = code ? choices.filter((product) => [product.supplierCode, product.code].some((value) => value && normalized(value) === code)) : [];
   if (byCode.length === 1) return byCode[0];
   if (byCode.length > 1) return null;
+  return matchByNameAndSpec(row, choices.filter((product) => !product.sourceOnly));
+}
+
+function matchByNameAndSpec(row: CostImportRow, choices: readonly CostProduct[]) {
   const linked = matchConfirmedSource(row, choices);
   if (linked) return linked;
   const name = normalized(row.name);

@@ -4,6 +4,7 @@ import { productOrderCutoff } from "../domains/product/order-cutoff";
 import { cleanCategory, suggestCategory } from "../domains/pricing/product-category";
 import { PLACEHOLDER_SUPPLIER } from "../domains/pricing/supplier-name";
 import { allRows as readAllRows } from "./all-rows";
+import { isFeatureEnabled } from "./feature-flags";
 import { supabaseRequest as request } from "./store";
 import { ciLayoutProducts, isCiLayoutFixturesEnabled } from "./ci-layout-fixtures";
 
@@ -77,13 +78,13 @@ export function productOrderCutoffEnabled(companyId: string) {
 }
 
 /** A missing S-3b column hides the controls without changing the existing catalog path. */
-export async function listProductOrderCutoffsForAdmin(companyId: string, limit = 1000, query = "") {
+export async function listProductOrderCutoffsForAdmin(companyId: string, limit?: number, query = "") {
   if (!productOrderCutoffEnabled(companyId)) return null;
   const search = query.trim() ? `&or=(canonical_name.ilike.*${enc(query.trim())}*,purchase_product_name.ilike.*${enc(query.trim())}*,product_code.ilike.*${enc(query.trim())}*)` : "";
   try {
-    return await request<Array<{ id: string; order_cutoff_days_before: number | null; order_cutoff_time: string | null }>>(
-      `product_catalog?select=${cutoffFields}&company_id=eq.${enc(companyId)}${search}&order=updated_at.desc&limit=${limit}`,
-    );
+    type Cutoff = { id: string; order_cutoff_days_before: number | null; order_cutoff_time: string | null };
+    const path = `product_catalog?select=${cutoffFields}&company_id=eq.${enc(companyId)}${search}&order=updated_at.desc,id`;
+    return await (limit ? request<Cutoff[]>(`${path}&limit=${limit}`) : allRows<Cutoff>(path));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (/order_cutoff_(days_before|time)/.test(message) && /42703|does not exist|PGRST204|schema cache/i.test(message)) return null;
@@ -166,7 +167,7 @@ export async function listProductCatalogForAdmin(
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); // 한국 날짜
   const [rows, matches, supplierProducts, supplierRows, inventorySettings, balances, effective, promotions] = await Promise.all([
     allRows<Row>(
-      `product_catalog?select=${select}&company_id=eq.${enc(companyId)}${search}&order=updated_at.desc,id`,
+      `product_catalog?select=${select}${isFeatureEnabled("PRODUCT_MASTER_IMPORT", companyId) ? ",default_supplier_id" : ""}&company_id=eq.${enc(companyId)}${search}&order=updated_at.desc,id`,
     ),
     allRows<Row>(
       `supplier_product_matches?select=product_catalog_id,supplier_product_id,purchase_to_sales_ratio,conversion_confirmed&company_id=eq.${enc(companyId)}&match_status=in.(auto,confirmed)&order=id`,
@@ -213,6 +214,8 @@ export async function listProductCatalogForAdmin(
       linked = grouped.get(item.id) || [],
       costs: Array<{ cost: number; isDefault: boolean; supplierName: string }> = [],
       linkedSupplierNames = new Set<string>();
+    const defaultSupplier = supplierNames.get(String(r.default_supplier_id || ""));
+    if (defaultSupplier) linkedSupplierNames.add(defaultSupplier); // ERP 마스터의 기본 구매처를 맨 앞에 둔다.
     let pending = false;
     for (const m of linked) {
       const s = sp.get(String(m.supplier_product_id));
