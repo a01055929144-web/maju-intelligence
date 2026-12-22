@@ -1,6 +1,7 @@
 import { readSoldOutProductIds } from "./product-sold-out";
 import { koreaDay } from "@/domains/pricing/document";
 import { priceOrNull, todayBaseOnly, type CatalogLine } from "@/domains/pricing/storefront-catalog";
+import { allRows } from "../all-rows";
 import { supabaseRequest } from "@/lib/store";
 
 const PAGE = 50;
@@ -29,7 +30,7 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
   const filter = `company_id=eq.${company}&is_active=is.true${receivedOnly ? `&id=in.(${Array.from(receivedBy.keys()).join(",")})` : ""}${productIds?.length ? `&id=in.(${productIds.join(",")})` : ""}${q ? `&or=(${["canonical_name", "sales_product_name", "purchase_product_name", "category", ...(priceSearch ? ["sales_spec"] : [])].map((column) => `${column}.ilike.*${encodeURIComponent(q)}*`).join(",")})` : ""}`;
   // 12/15: 첫 쪽(50개)만 보고 분류를 만들면 이름순 첫 분류(예: 공산품)만 보였다 → 첫 쪽에서 전체 분류 개수를 같이 준다.
   const categoryRows = page === 1 && !productIds?.length && !priceSearch
-    ? await supabaseRequest<Array<{ category: string | null }>>(`product_catalog?select=category&company_id=eq.${company}&is_active=is.true${receivedOnly ? `&id=in.(${Array.from(receivedBy.keys()).join(",")})` : ""}&limit=5000`).catch(() => null)
+    ? await allRows<{ category: string | null }>((path) => supabaseRequest(path), `product_catalog?select=category&company_id=eq.${company}&is_active=is.true${receivedOnly ? `&id=in.(${Array.from(receivedBy.keys()).join(",")})` : ""}&order=id`).catch(() => null)
     : null;
   const categoryCounts = new Map<string, number>();
   for (const row of categoryRows ?? []) { const key = row.category?.trim() || "미분류"; categoryCounts.set(key, (categoryCounts.get(key) ?? 0) + 1); }

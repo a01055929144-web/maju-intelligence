@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { validateIndustryBasket, type IndustryBasketInput } from "@/domains/pricing/industry-basket";
 import { industryBasketsEnabled } from "@/lib/pricing/industry-basket-feature";
+import { allRows } from "@/lib/all-rows";
 import { supabaseRequest } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +20,8 @@ export async function GET(request: NextRequest) {
   if (auth instanceof NextResponse) return auth;
   try {
     const [products, rows] = await Promise.all([
-      supabaseRequest<Array<{ id: string; product_code: string | null; canonical_name: string | null; purchase_product_name: string; sales_unit: string | null }>>(
-        `product_catalog?company_id=eq.${encodeURIComponent(auth.companyId!)}&is_active=eq.true&select=id,product_code,canonical_name,purchase_product_name,sales_unit&order=updated_at.desc&limit=5000`,
+      allRows<{ id: string; product_code: string | null; canonical_name: string | null; purchase_product_name: string; sales_unit: string | null }>((path) => supabaseRequest(path),
+        `product_catalog?company_id=eq.${encodeURIComponent(auth.companyId!)}&is_active=eq.true&select=id,product_code,canonical_name,purchase_product_name,sales_unit&order=updated_at.desc,id`,
       ),
       supabaseRequest<Array<{ industry_key: string; product_catalog_id: string; default_qty: number; is_core: boolean; sort_order: number }>>(
         `company_industry_baskets?company_id=eq.${encodeURIComponent(auth.companyId!)}&select=industry_key,product_catalog_id,default_qty,is_core,sort_order&order=industry_key,sort_order&limit=1000`,
