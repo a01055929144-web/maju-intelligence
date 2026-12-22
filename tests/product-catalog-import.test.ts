@@ -131,6 +131,28 @@ describe("product catalog import data access", () => {
     expect(result.unresolvedSourceFingerprints).toEqual([]);
   });
 
+  it.each(["confirmed", "auto"])("returns the existing %s catalog link instead of leaving the row unresolved", async (match_status) => {
+    supabaseRequest.mockImplementation(async (path: string, init?: { method?: string }) => {
+      if (path.startsWith("product_suppliers?select")) return [];
+      if (path.startsWith("product_suppliers?on_conflict")) return [{ id: "supplier-1" }];
+      if (path === "product_catalog_imports") return [{ id: "import-1" }];
+      if (path.startsWith("supplier_products?on_conflict")) return [{ id: "supplier-product-1", source_fingerprint: "bun" }];
+      if (path.startsWith("supplier_product_matches?select")) return [
+        { supplier_product_id: "supplier-product-1", product_catalog_id: "wrong", match_status: "candidate" },
+        { supplier_product_id: "supplier-product-1", product_catalog_id: "catalog-1", match_status },
+      ];
+      return init?.method ? undefined : [];
+    });
+    const result = await saveProductCatalogImport({
+      companyId: "company-1", createdByName: "대표", excludedCount: 0, fileName: "purchase.xlsx",
+      mapping: { cost: "매입가", productName: "상품명" }, supplierName: "supplier", warnings: [],
+      products: [{ cost: 100, costConfirmed: true, name: "bun", observations: [], rawName: "bun", rawUnit: "EA", sourceFingerprint: "bun", unit: "EA", usageTags: [] }],
+    });
+    expect(result.productMappings).toEqual([{ supplierProductId: "supplier-product-1", productCatalogId: "catalog-1" }]);
+    expect(result.unmatchedSupplierProductIds).toEqual([]);
+    supabaseRequest.mockReset();
+  });
+
   it("splits supplier product and source key filters into bounded requests", async () => {
     const ids = Array.from({ length: 101 }, (_, index) => `product-${index}`);
     const products = ids.map((id) => ({ id }));
