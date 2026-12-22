@@ -63,7 +63,7 @@ for (const width of [1280, 390]) test(`atomic purchase cost save and restore rem
 
 
 // Date UI contracts use only synthetic catalog/receipt/batch responses, never an operating DB.
-async function purchaseUpload(page: Page, options: { recovery?: boolean; pendingReturn?: boolean; count?: number; currentDate?: string; supported?: boolean; multipleSuppliers?: boolean; linkedSupplierConflict?: boolean; newProducts?: boolean; failFirstSave?: boolean; failFirstLink?: boolean; unresolvedMapping?: boolean; undatedCurrent?: boolean; loseFirstResponse?: boolean; failFirstSaveThenReload?: boolean; newerLatestBatch?: boolean; mixed?: boolean; historyOnlyDefault?: boolean; blankUnit?: boolean } = {}) {
+async function purchaseUpload(page: Page, options: { recovery?: boolean; pendingReturn?: boolean; count?: number; currentDate?: string; supported?: boolean; multipleSuppliers?: boolean; linkedSupplierConflict?: boolean; newProducts?: boolean; failFirstSave?: boolean; failFirstLink?: boolean; alreadyLinked?: boolean; unresolvedMapping?: boolean; undatedCurrent?: boolean; loseFirstResponse?: boolean; failFirstSaveThenReload?: boolean; newerLatestBatch?: boolean; mixed?: boolean; historyOnlyDefault?: boolean; blankUnit?: boolean } = {}) {
   const companyId = "00000000-0000-4000-8000-000000000001";
   const products = Array.from({ length: options.mixed ? 5 : options.linkedSupplierConflict ? 2 : options.count || 1 }, (_, index) => ({ id: `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
     code: options.linkedSupplierConflict ? `ERP-${index ? "B" : "A"}` : `ERP-${index + 1}`, name: options.linkedSupplierConflict ? "합성 상품" : index ? `합성 상품 ${index + 1}` : "합성 상품", spec: options.mixed ? ["1kg", "500g", "2kg", "1kg", "750ml"][index] : "1kg", unit: options.blankUnit ? "" : options.mixed ? ["봉", "EA", "BOX", "봉", "병"][index] : "봉", cost: 100, priceDate: options.undatedCurrent ? undefined : options.currentDate || "2026-11-05" })).flatMap(product => options.multipleSuppliers ? [
@@ -176,7 +176,7 @@ async function purchaseUpload(page: Page, options: { recovery?: boolean; pending
     if (body.action === "save-import") {
       registration.imports++;
       catalogImports.push({ supplierName: body.supplierName, products: body.products });
-      return route.fulfill({ json: { unmatchedSupplierProductIds: [supplierProductId], productMappings: [], supplierProductMappings: [{ sourceFingerprint: body.products[0].sourceFingerprint, supplierProductId }] } });
+      return route.fulfill({ json: { unmatchedSupplierProductIds: options.alreadyLinked ? [] : [supplierProductId], productMappings: options.alreadyLinked ? [{ supplierProductId, productCatalogId: products[0].id }] : [], supplierProductMappings: [{ sourceFingerprint: body.products[0].sourceFingerprint, supplierProductId }] } });
     }
     if (body.action === "create-dated-standards") {
       registration.standards++;
@@ -817,6 +817,19 @@ test("390px maps a registered BOX product back to its corrected EA receipt and k
   await expect(page.getByRole("status").filter({ hasText: "원본 거래 3행 저장과" })).toBeVisible();
   expect(dateWrites).toEqual([dateWrites[0], dateWrites[0]]);
   expect(registration).toEqual({ imports: 1, standards: 1 });
+});
+
+test("already linked supplier product saves without creating another catalog product", async ({ page }) => {
+  const { dateWrites, registration } = await purchaseUpload(page, { newProducts: true, alreadyLinked: true });
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-11-07,300\n");
+  await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+  await page.getByRole("combobox", { name: "1행 과세" }).selectOption("taxable");
+  await page.getByRole("button", { name: /③ 저장/ }).click();
+  const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
+  await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+  await expect.poll(() => dateWrites.length).toBe(1);
+  expect(dateWrites[0].rows[0]).toMatchObject({ productId: "20000000-0000-4000-8000-000000000001", supplierProductId: "40000000-0000-4000-8000-000000000001" });
+  expect(registration).toEqual({ imports: 1, standards: 0 });
 });
 
 test("unresolved catalog mapping reports source rows and never guesses an ID", async ({ page }) => {

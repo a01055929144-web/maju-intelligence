@@ -57,6 +57,24 @@ export type CostImportRow = {
 
 const normalized = (value: string) => value.normalize("NFKC").toLocaleLowerCase("ko").replace(/\s+/g, "").trim();
 
+/**
+ * 상품관리에 이미 연결된 매입처 원문(이름+규격)과 같으면 그 상품으로 봅니다.
+ * 상품관리 규격은 "720g(60g*12)" → "720g"처럼 줄어 저장돼 규격끼리 비교하면 놓칩니다.
+ * 단위가 서로 다르거나 후보 상품이 둘 이상이면 추정하지 않습니다.
+ */
+function matchConfirmedSource(row: CostImportRow, choices: readonly CostProduct[]) {
+  if (!row.supplier.trim()) return null;
+  const identity = looseKey(`${row.name}${row.spec}`);
+  const unit = looseKey(row.unit);
+  if (!identity) return null;
+  const hits = choices.filter((product) => {
+    if (!product.supplierProductId || !product.supplierName || !product.supplierRawKey) return false;
+    const [rawName, rawSpec = "", rawUnit = ""] = product.supplierRawKey.split("|");
+    return `${rawName}${rawSpec}` === identity && (!unit || !rawUnit || unit === rawUnit);
+  });
+  return new Set(hits.map((product) => product.id)).size === 1 ? hits[0] : null;
+}
+
 export function matchCostImportRow(row: CostImportRow, products: readonly CostProduct[]) {
   const supplier = supplierNameKey(row.supplier);
   const choices = supplier ? products.filter((product) => !product.supplierName || supplierNameKey(product.supplierName) === supplier) : products;
@@ -64,6 +82,8 @@ export function matchCostImportRow(row: CostImportRow, products: readonly CostPr
   const byCode = code ? choices.filter((product) => [product.supplierCode, product.code].some((value) => value && normalized(value) === code)) : [];
   if (byCode.length === 1) return byCode[0];
   if (byCode.length > 1) return null;
+  const linked = matchConfirmedSource(row, choices);
+  if (linked) return linked;
   const name = normalized(row.name);
   const spec = normalized(row.spec);
   const byName = choices.filter((product) => normalized(product.name) === name && normalized(product.spec) === spec);

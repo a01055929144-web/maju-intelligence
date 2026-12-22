@@ -464,6 +464,10 @@ export async function saveProductCatalogImport(input: {
         body: JSON.stringify({ status: "completed", applied_rows: input.editedRows!.length, completed_at: new Date().toISOString() }),
       });
     }
+    const linkedMatches = [...existingMatches, ...matches].filter((match) =>
+      ["auto", "confirmed"].includes(String(match.match_status)),
+    );
+    const linkedIds = new Set(linkedMatches.map((match) => String(match.supplier_product_id)));
     return {
       importId,
       supplierId,
@@ -472,10 +476,12 @@ export async function saveProductCatalogImport(input: {
         return supplierProductId ? [{ sourceFingerprint: product.sourceFingerprint, supplierProductId }] : [];
       }),
       unresolvedSourceFingerprints: input.products.filter((product) => !idByKey.has(product.sourceFingerprint)).map((product) => product.sourceFingerprint),
-      unmatchedSupplierProductIds: supplierProductIds.filter((id) =>
-        !existingMatches.some((match) => match.supplier_product_id === id && ["auto", "confirmed"].includes(match.match_status)) &&
-        !matches.some((match) => match.supplier_product_id === id && match.match_status === "auto"),
-      ),
+      // 이미 상품관리에 연결된 매입처 상품은 새로 만들지 않으므로, 그 연결을 여기서 돌려줘야 화면이 원본 행을 확정한다.
+      productMappings: linkedMatches.map((match) => ({
+        productCatalogId: String(match.product_catalog_id),
+        supplierProductId: String(match.supplier_product_id),
+      })),
+      unmatchedSupplierProductIds: supplierProductIds.filter((id) => !linkedIds.has(id)),
       createdCount: payload.filter(
         (p) => !existingKeys.has(String(p.source_fingerprint)),
       ).length,

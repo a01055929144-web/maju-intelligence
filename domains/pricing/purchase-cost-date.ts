@@ -48,6 +48,31 @@ export function buildPurchaseDateRows(lines: readonly DatedPurchaseLine[], selec
   return rows;
 }
 
+const PRICE_MULTIPLIERS = [4, 6, 8, 10, 12, 20, 24, 30];
+export function purchasePriceJump(previous: number, next: number) {
+  if (previous <= 0 || next <= 0) return false;
+  const ratio = Math.max(previous, next) / Math.min(previous, next);
+  return Math.abs(next / previous - 1) > 0.3 || PRICE_MULTIPLIERS.some(value => Math.abs(ratio - value) / value <= 0.05);
+}
+
+/**
+ * 저장 중에 기존 상품으로 연결된 행은 화면의 급변·상이 단가 확인을 거치지 않았습니다.
+ * 이력은 남기고, 급변이거나 같은 날 단가가 다른 상품은 현재 매입가 변경만 보류할 행을 돌려줍니다.
+ */
+export function relinkedPriceHolds(lines: readonly DatedPurchaseLine[], relinkedRows: ReadonlySet<number>, currentCosts: ReadonlyMap<string, number>) {
+  const groups = new Map<string, DatedPurchaseLine[]>();
+  for (const line of lines) {
+    const key = `${line.productId}|${line.purchaseDate}`;
+    groups.set(key, [...(groups.get(key) || []), line]);
+  }
+  return Array.from(groups.values()).flatMap(group => {
+    if (!group.some(line => relinkedRows.has(line.rowNumber))) return [];
+    const current = currentCosts.get(group[0].productId || "") || 0;
+    const review = new Set(group.map(line => line.cost)).size > 1 || group.some(line => purchasePriceJump(current, line.cost));
+    return review ? group.map(line => line.rowNumber) : [];
+  });
+}
+
 /** Keeps every receipt row but holds current price until units match or a conversion contract is confirmed. */
 export function holdUnitMismatchedPrices(
   rows: readonly PurchaseDateRow[],
