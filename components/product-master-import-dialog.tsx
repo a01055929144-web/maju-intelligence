@@ -82,7 +82,7 @@ export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { com
             {[["코드·구매처 반영", changed], ["숨김으로 새로 등록", plan.create.length], ["확인 필요", plan.review.length]].map(([label, value]) =>
               <div className="rounded-lg border border-slate-200 p-3" key={label}><dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 text-lg font-bold">{count(Number(value))}</dd></div>)}
           </dl>
-          <p className="leading-6 text-slate-600">한 번 저장한 ERP 품목코드는 바꿀 수 없습니다. 숨김 상품은 매입가 업로드에 처음 나오면 판매중으로 바뀝니다.</p>
+          <p className="leading-6 text-slate-600">한 번 저장한 ERP 품목코드는 바꿀 수 없습니다. 숨김 상품은 규격에 단위가 없으면 EA로 등록하고, 매입가 업로드에 처음 나오면 판매중으로 바뀝니다.</p>
           {plan.review.length ? <section aria-label="확인이 필요한 상품" className="space-y-2">
             <h3 className="font-bold">확인이 필요한 상품</h3>
             <p className="text-slate-600">고르지 않은 상품과 그 후보 코드는 이번에 바꾸지 않습니다.</p>

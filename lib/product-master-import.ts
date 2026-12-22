@@ -47,7 +47,8 @@ export async function applyProductMaster(input: { companyId: string; fileName: s
   const plan = planErpMaster(input.rows, products, input.picks);
   if (plan.matched.length !== input.expected.matched || plan.create.length !== input.expected.create)
     throw new ProductMasterError("미리보기 뒤 상품 목록이 바뀌었습니다. 다시 확인한 뒤 저장해 주세요.");
-  const write = (row: ErpMasterRow, productId: string | null) => ({ ...row, supplier: row.supplier ? resolveExistingSupplierName(row.supplier, supplierNames) : "", productId });
+  // 규격에 단위가 없는 새 상품은 낱개로 등록한다(기존 상품도 같은 경우 대부분 EA). 기존 상품의 단위는 바꾸지 않는다.
+  const write = (row: ErpMasterRow, productId: string | null) => ({ ...row, unit: row.unit || (productId ? "" : "EA"), supplier: row.supplier ? resolveExistingSupplierName(row.supplier, supplierNames) : "", productId });
   const payload = [...plan.matched.filter((item) => item.changed).map((item) => write(item.row, item.productId)), ...plan.create.map((row) => write(row, null))];
   if (!payload.length) return { importId: null, updated: 0, created: 0 };
   return db<{ importId: string | null; updated: number; created: number }>("rpc/apply_product_master", {
