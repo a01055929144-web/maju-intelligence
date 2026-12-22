@@ -2,6 +2,8 @@ import { convertedUnitCost } from "../domains/product/catalog-import";
 import { customerErpCode } from "../domains/product/customer-erp-code";
 import { productOrderCutoff } from "../domains/product/order-cutoff";
 import { cleanCategory, suggestCategory } from "../domains/pricing/product-category";
+import { PLACEHOLDER_SUPPLIER } from "../domains/pricing/supplier-name";
+import { allRows as readAllRows } from "./all-rows";
 import { supabaseRequest as request } from "./store";
 import { ciLayoutProducts, isCiLayoutFixturesEnabled } from "./ci-layout-fixtures";
 
@@ -64,6 +66,7 @@ export type SaveProductCatalogInput = Omit<
 
 type Row = Record<string, unknown>;
 const enc = encodeURIComponent;
+const allRows = <T>(path: string) => readAllRows<T>((next) => request<T[]>(next), path);
 const select =
   "id,product_code,canonical_name,purchase_product_name,brand_name,barcodes,origin_name,spec_value,spec_unit,sales_unit,purchase_unit,purchase_to_sales_ratio,tax_type,category,photo_url,is_active,default_sales_price,purchase_price,created_at";
 const num = (v: unknown) => (v == null ? undefined : Number(v));
@@ -162,31 +165,31 @@ export async function listProductCatalogForAdmin(
     : "";
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); // 한국 날짜
   const [rows, matches, supplierProducts, supplierRows, inventorySettings, balances, effective, promotions] = await Promise.all([
-    request<Row[]>(
-      `product_catalog?select=${select}&company_id=eq.${enc(companyId)}${search}&order=updated_at.desc&limit=1000`,
+    allRows<Row>(
+      `product_catalog?select=${select}&company_id=eq.${enc(companyId)}${search}&order=updated_at.desc,id`,
     ),
-    request<Row[]>(
-      `supplier_product_matches?select=product_catalog_id,supplier_product_id,purchase_to_sales_ratio,conversion_confirmed&company_id=eq.${enc(companyId)}&match_status=in.(auto,confirmed)&limit=5000`,
+    allRows<Row>(
+      `supplier_product_matches?select=product_catalog_id,supplier_product_id,purchase_to_sales_ratio,conversion_confirmed&company_id=eq.${enc(companyId)}&match_status=in.(auto,confirmed)&order=id`,
     ).catch(() => []),
-    request<Row[]>(
-      `supplier_products?select=id,supplier_id,latest_cost,cost_confirmed&company_id=eq.${enc(companyId)}&is_active=eq.true&limit=5000`,
+    allRows<Row>(
+      `supplier_products?select=id,supplier_id,latest_cost,cost_confirmed&company_id=eq.${enc(companyId)}&is_active=eq.true&order=id`,
     ).catch(() => []),
-    request<Row[]>(
-      `product_suppliers?select=id,name&company_id=eq.${enc(companyId)}&is_active=eq.true&limit=5000`,
+    allRows<Row>(
+      `product_suppliers?select=id,name&company_id=eq.${enc(companyId)}&is_active=eq.true&order=id`,
     ).catch(() => []),
-    request<Row[]>(
-      `product_inventory_settings?select=product_catalog_id,tracking_enabled&company_id=eq.${enc(companyId)}&limit=5000`,
+    allRows<Row>(
+      `product_inventory_settings?select=product_catalog_id,tracking_enabled&company_id=eq.${enc(companyId)}&order=product_catalog_id`,
     ).catch(() => []),
-    request<Row[]>(
-      `inventory_balances?select=product_catalog_id,on_hand_quantity&company_id=eq.${enc(companyId)}&limit=5000`,
+    allRows<Row>(
+      `inventory_balances?select=product_catalog_id,on_hand_quantity&company_id=eq.${enc(companyId)}&order=product_catalog_id`,
     ).catch(() => []),
     // 11/5: 마진 설정으로 계산된 판매가(단가표·주문 링크와 같은 값)
-    request<Row[]>(
-      `pricing_p0_effective?select=product_id,price&company_id=eq.${enc(companyId)}&limit=5000`,
+    allRows<Row>(
+      `pricing_p0_effective?select=product_id,price&company_id=eq.${enc(companyId)}&order=product_id`,
     ).catch(() => []),
     // CC-20b: 오늘 진행 중인 행사(읽기만). 못 읽어도 상품 목록은 그대로.
-    request<Row[]>(
-      `pricing_promotions?select=product_id,badge,price,starts_on,ends_on&company_id=eq.${enc(companyId)}&starts_on=lte.${today}&ends_on=gte.${today}&order=ends_on.asc&limit=5000`,
+    allRows<Row>(
+      `pricing_promotions?select=product_id,badge,price,starts_on,ends_on&company_id=eq.${enc(companyId)}&starts_on=lte.${today}&ends_on=gte.${today}&order=ends_on.asc,id`,
     ).catch(() => []),
   ]);
   const promotionByProduct = new Map<string, NonNullable<ProductCatalogAdminItem["promotion"]>>();
@@ -230,12 +233,13 @@ export async function listProductCatalogForAdmin(
       });
     }
     const minimum = costs.length ? Math.min(...costs.map((x) => x.cost)) : undefined;
-    const names = Array.from(linkedSupplierNames);
+    // 파일에 매입처가 없던 첫 등록용 이름이라 실제 매입처로 보지 않는다.
+    const names = Array.from(linkedSupplierNames).filter((name) => name !== PLACEHOLDER_SUPPLIER);
     const setting = settings.get(item.id);
     return {
       ...item,
-      // 11/5: 매입가 반영 화면은 상품 원장 매입가(판매 단위)를 바로 고칩니다. 환산 확정된 매입처 원가가 없으면 그 값을 씁니다.
-      purchasePrice: minimum ?? item.purchasePrice,
+      // 12/22: 현재 매입가는 상품 원장 값이다. 매입처별 최저가는 오래된 단가일 수 있어 원장이 비었을 때만 쓴다.
+      purchasePrice: item.purchasePrice || minimum,
       salesPrice: item.salesPrice ?? effectivePrice.get(item.id),
       linkedSupplierCount: linked.length,
       minimumUnitCost: minimum,

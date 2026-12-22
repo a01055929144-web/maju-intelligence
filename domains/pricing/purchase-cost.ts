@@ -234,12 +234,29 @@ export function supplierLinkTargets(
   for (const line of lines) {
     const supplierName = line.supplier.trim();
     if (!supplierName || !line.rawName.trim()) continue;
-    const direct = matchByAlias(aliasKey(line.rawName, line.spec, line.unit), supplierName, products) || matchCostImportRow(line, products);
+    const alias = aliasKey(line.rawName, line.spec, line.unit);
+    const direct = matchByAlias(alias, supplierName, products) || matchCostImportRow(line, products);
     if (direct?.supplierProductId && direct.supplierName && supplierNameKey(direct.supplierName) === supplierNameKey(supplierName)) continue;
-    const existing = direct || matchCostImportRow({ ...line, supplier: "" }, products);
+    // 다른 매입처로 이미 확정된 같은 원문이 먼저다. 이름만 보면 "무 [ea]"와 "무 [kg]"처럼 단위만 다른 상품을 못 가린다.
+    const existing = direct || matchByAlias(alias, "", products) || matchCostImportRow({ ...line, supplier: "" }, products);
     if (!existing) continue;
     const key = [supplierNameKey(supplierName), line.rawName.trim(), line.spec, line.unit].join("|");
     if (!targets.has(key)) targets.set(key, { productId: existing.id, rawName: line.rawName.trim(), spec: line.spec, unit: line.unit, cost: line.cost, supplierName });
   }
   return Array.from(targets.values());
+}
+
+/** 저장할 행 가운데 상품은 정해졌지만 그 매입처 원문 연결이 아직 없는 것. 한 원문이 여러 상품으로 갈리면 추정하지 않는다. */
+export function unlinkedSourceTargets(lines: readonly (CostImportRow & { rawName: string; productId?: string; supplierProductId?: string })[]): SupplierLinkTarget[] {
+  const targets = new Map<string, SupplierLinkTarget | null>();
+  for (const line of lines) {
+    const supplierName = line.supplier.trim(), rawName = line.rawName.trim();
+    if (!line.productId || line.supplierProductId || !supplierName || !rawName) continue;
+    const key = `${supplierNameKey(supplierName)}|${aliasKey(rawName, line.spec, line.unit)}`;
+    const known = targets.get(key);
+    if (known === null) continue;
+    targets.set(key, known && known.productId !== line.productId ? null
+      : known || { productId: line.productId, rawName, spec: line.spec, unit: line.unit, cost: line.cost, supplierName });
+  }
+  return Array.from(targets.values()).filter((target): target is SupplierLinkTarget => target !== null);
 }

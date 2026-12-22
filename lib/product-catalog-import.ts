@@ -1,4 +1,5 @@
 import { kstToday } from "../domains/shared/kst-date";
+import { allRows as readAllRows } from "./all-rows";
 import { runLimited } from "./run-limited";
 import {
   buildSupplierProductWrite,
@@ -32,15 +33,7 @@ async function collectInChunks<T>(
   return rows;
 }
 
-/** 서버가 한 번에 주는 행 수(기본 1,000)에서 잘리지 않게 끝까지 읽는다. path에는 고정된 order가 있어야 한다. */
-async function allRows<T>(path: string, size = 500) {
-  const rows: T[] = [];
-  for (;;) {
-    const part = await db<T[]>(`${path}&limit=${size}&offset=${rows.length}`);
-    rows.push(...part);
-    if (part.length < size) return rows;
-  }
-}
+const allRows = <T>(path: string) => readAllRows<T>((next) => db<T[]>(next), path);
 
 export type SupplierProductAdminItem = {
   id: string;

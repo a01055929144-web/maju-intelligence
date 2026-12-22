@@ -15,3 +15,6 @@ export function resolveExistingSupplierName(name: string, existing: readonly str
   if (!key) return name.trim();
   return existing.find((candidate) => supplierNameKey(candidate) === key) ?? name.trim();
 }
+
+/** 매입처 열이 없는 파일로 등록할 때 쓰는 자리표시 이름. */
+export const PLACEHOLDER_SUPPLIER = "기본 매입처";
