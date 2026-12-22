@@ -57,9 +57,11 @@ export function purchasePriceJump(previous: number, next: number) {
 
 /**
  * 저장 중에 기존 상품으로 연결된 행은 화면의 급변·상이 단가 확인을 거치지 않았습니다.
- * 이력은 남기고, 급변이거나 같은 날 단가가 다른 상품은 현재 매입가 변경만 보류할 행을 돌려줍니다.
+ * 가격에 쓸 행(pickedRows)이 급변이거나, 단가가 서로 다르거나, 보류한 행과 섞이면 이력만 남기고 현재 매입가 변경을 보류합니다.
+ * 이미 하나로 고른 가격은 그대로 존중합니다.
  */
-export function relinkedPriceHolds(lines: readonly DatedPurchaseLine[], relinkedRows: ReadonlySet<number>, currentCosts: ReadonlyMap<string, number>) {
+export function relinkedPriceHolds(lines: readonly DatedPurchaseLine[], relinkedRows: ReadonlySet<number>, currentCosts: ReadonlyMap<string, number>,
+  pickedRows: ReadonlySet<number>, heldRows: ReadonlySet<number>) {
   const groups = new Map<string, DatedPurchaseLine[]>();
   for (const line of lines) {
     const key = `${line.productId}|${line.purchaseDate}`;
@@ -68,7 +70,9 @@ export function relinkedPriceHolds(lines: readonly DatedPurchaseLine[], relinked
   return Array.from(groups.values()).flatMap(group => {
     if (!group.some(line => relinkedRows.has(line.rowNumber))) return [];
     const current = currentCosts.get(group[0].productId || "") || 0;
-    const review = new Set(group.map(line => line.cost)).size > 1 || group.some(line => purchasePriceJump(current, line.cost));
+    const picks = group.filter(line => pickedRows.has(line.rowNumber) && !heldRows.has(line.rowNumber));
+    const review = picks.length > 0 && (group.some(line => heldRows.has(line.rowNumber))
+      || new Set(picks.map(line => line.cost)).size > 1 || picks.some(line => purchasePriceJump(current, line.cost)));
     return review ? group.map(line => line.rowNumber) : [];
   });
 }
