@@ -19,7 +19,7 @@ export function LeadFavoriteButton({ busy, compact = false, leadName, onToggle, 
   starred: boolean;
 }) {
   const shape = compact
-    ? `relative z-10 -mx-1.5 -my-2.5 h-11 w-11 ${starred ? "text-amber-500" : "text-slate-300 hover:text-amber-500"}`
+    ? `relative z-10 -mx-1.5 -my-2.5 h-11 min-h-[44px] w-11 min-w-[44px] ${starred ? "text-amber-500" : "text-slate-300 hover:text-amber-500"}`
     : `h-[44px] min-h-[44px] w-[44px] min-w-[44px] border ${starred ? "border-amber-300 bg-amber-50 text-amber-600" : "border-slate-200 text-slate-400 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-600"}`;
   return (
     <button

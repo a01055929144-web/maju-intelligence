@@ -105,3 +105,15 @@ export function rankInstagramCandidates(lead: InstagramDiscoveryLead, documents:
     .sort((a, b) => Number(b.confidence === "strong") - Number(a.confidence === "strong") || b.score - a.score || b.mentions - a.mentions)
     .slice(0, limit);
 }
+
+/**
+ * 12/25 대표(CX-LB1): 표에서 여러 리드를 한 번에 불러올 때 사람 확인 없이 리드에 저장해도 되는 인스타 아이디.
+ * 상호명·지역(구)이 모두 맞고 프로필 링크가 있는 "strong" 후보가 딱 하나일 때만 고른다. 둘 이상이거나 없으면
+ * null — 후보는 작업 결과로만 남고 사람이 상세에서 고른다(엉뚱한 계정에 연락이 가는 사고 방지).
+ */
+export function pickAutoSaveInstagramHandle(candidates: readonly InstagramCandidate[]): string | null {
+  const strong = candidates.filter((candidate) => candidate.confidence === "strong" && candidate.nameMatched && candidate.regionMatched);
+  if (strong.length !== 1) return null;
+  const handle = strong[0].handle.replace(/^@/, "").trim();
+  return /^[a-z0-9._]{2,30}$/i.test(handle) ? `@${handle}` : null;
+}
