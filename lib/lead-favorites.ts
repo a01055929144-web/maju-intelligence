@@ -43,8 +43,9 @@ export const leadFavoriteRepository: LeadFavoriteRepository = {
   }
 };
 
+// 12/25: 회사 목록(FEATURE_LEAD_FAVORITES_COMPANY_IDS)만 본다. 예전에는 FEATURE_LEAD_FAVORITES=true도 함께
+// 요구해, 12/20 그 값을 "전 회사 스위치"로 오해해 false로 바꾸자 대표 회사 ★가 사라졌다. 전 회사 켜기는 없다.
 export function leadFavoritesEnabled(companyId: string) {
-  if (process.env.FEATURE_LEAD_FAVORITES !== "true") return false;
   return (process.env.FEATURE_LEAD_FAVORITES_COMPANY_IDS || "")
     .split(",")
     .some((id) => id.trim() === companyId);

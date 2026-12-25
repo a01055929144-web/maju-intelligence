@@ -77,7 +77,7 @@ import { LeadStageSelect } from "@/components/lead-stage-select";
 import { InstagramCandidateFinder } from "@/components/instagram-candidate-finder";
 import { GovSyncOverview } from "@/components/gov-sync-overview";
 import { LeadRouteStopButton } from "@/components/lead-route-stop-button";
-import { LeadFavoriteButton, LeadFavoriteFilter } from "@/components/lead-favorite-button";
+import { LEAD_FAVORITE_MARKER_COLOR, LeadFavoriteButton, LeadFavoriteFilter } from "@/components/lead-favorite-button";
 import { useLeadFavorites } from "@/components/use-lead-favorites";
 import { PlaceLinkBadges } from "@/components/place-link-badges";
 import { PermitLeadActionItem, PermitLeadItem, PermitLeadPeriod, PermitLeadQueues } from "@/lib/store";
@@ -1613,8 +1613,9 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         id: lead.id,
         name: lead.businessName,
         address: lead.address!,
-        label: lead.leadPeriod === "today" ? "오늘" : lead.grade || "신규",
+        label: `${favorites.favoriteIds.has(lead.id) ? "★ " : ""}${lead.leadPeriod === "today" ? "오늘" : lead.grade || "신규"}`,
         leadType: "new" as const,
+        markerColor: favorites.favoriteIds.has(lead.id) ? LEAD_FAVORITE_MARKER_COLOR : undefined,
         tone: "lead" as const,
         grade: (lead.grade || undefined) as "A" | "B" | "C" | undefined,
         // 2026-09-07 피드백("신규 리드가 의정부쪽으로 모여져있어서 확인이 필요해") 대응: 서울/카카오
@@ -1627,7 +1628,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         x: 0,
         y: 0
       }));
-  }, [filteredLeads, viewMode]);
+  }, [favorites.favoriteIds, filteredLeads, viewMode]);
 
   const summary = queues?.summary;
   const govRestaurantConfigured = Boolean(sourceStatus?.sources?.govRestaurant);
@@ -2645,6 +2646,13 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                         </td> : null}
                         <td className="min-w-[240px] max-w-[340px] border-r border-slate-100 px-3 py-2">
                           <div className="flex min-w-0 items-center gap-1.5">
+                            {favorites.status === "ready" ? <LeadFavoriteButton
+                              busy={favorites.busyLeadId === lead.id}
+                              compact
+                              leadName={lead.businessName}
+                              onToggle={() => void favorites.toggle(lead.id)}
+                              starred={favorites.favoriteIds.has(lead.id)}
+                            /> : null}
                             <span
                               className={`h-1.5 w-1.5 shrink-0 rounded-full ${getPermitLeadType(lead) === "new" ? "lead-theme-new bg-[var(--lead-500)]" : "bg-emerald-500"}`}
                               title={`${PERMIT_LEAD_TYPE_LABEL[getPermitLeadType(lead)]} · ${PERMIT_LEAD_TYPE_DESCRIPTION[getPermitLeadType(lead)]}`}
@@ -2774,12 +2782,6 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex flex-nowrap items-center justify-end gap-1">
-                            {favorites.status === "ready" ? <LeadFavoriteButton
-                              busy={favorites.busyLeadId === lead.id}
-                              leadName={lead.businessName}
-                              onToggle={() => void favorites.toggle(lead.id)}
-                              starred={favorites.favoriteIds.has(lead.id)}
-                            /> : null}
                             <button
                               aria-label={`${lead.businessName} 관심 없음 · 숨김 처리`}
                               className="maju-icon-btn grid h-7 w-7 shrink-0 place-items-center rounded-md border border-slate-200 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
@@ -2827,6 +2829,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         <PermitLeadDetailPanel
           areaUnit={areaUnit}
           detailMode={detailMode}
+          favorite={favorites}
           listType={leadQualityMode}
           lead={selectedLead}
           intent={selectedLeadIntent}
@@ -3029,9 +3032,12 @@ function PermitLeadDetailPanel({
   onNext,
   onPrevious,
   onLeadUpdated,
-  onOpenQuote
+  onOpenQuote,
+  favorite
 }: {
   readonly areaUnit?: StoreAreaUnit;
+  /** 12/25: 목록이 ★ 상태를 가지고 있으면 넘겨 같은 상태를 쓴다. 없으면(지도 상세) 이 리드 하나만 읽는다. */
+  readonly favorite?: ReturnType<typeof useLeadFavorites>;
   readonly detailMode?: "drawer" | "page";
   readonly listType?: "permit" | "keyword";
   readonly documentEntry?: LeadDocumentEntryAccess;
@@ -3055,6 +3061,8 @@ function PermitLeadDetailPanel({
   readonly onOpenQuote?: (lead: PermitLeadItem) => void;
 }) {
   const confidence = getLeadConfidence(lead);
+  const ownFavorite = useLeadFavorites(favorite ? [] : [lead.id]);
+  const leadFavorite = favorite || ownFavorite;
   // Esc로 상세를 닫고 목록으로 돌아갑니다(입력칸에서 쓰는 Esc는 각 입력칸이 먼저 처리).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -3598,6 +3606,7 @@ function PermitLeadDetailPanel({
               ) : null}
             </span>
             <div className="mt-1 flex min-w-0 items-center gap-2">
+              {leadFavorite.status === "ready" ? <LeadFavoriteButton busy={leadFavorite.busyLeadId === lead.id} compact leadName={lead.businessName} onToggle={() => void leadFavorite.toggle(lead.id)} starred={leadFavorite.favoriteIds.has(lead.id)} /> : null}
               <h3 className="min-w-0 truncate text-lg font-black text-slate-950">{lead.businessName}</h3>
               {/* 11/4: 지도 오른쪽 목록처럼 상호명 옆에 지도 바로가기(카카오·네이버·구글). */}
               <span className="flex shrink-0 items-center gap-1"><PlaceLinkBadges places={{ google: placeLinks.googleMapUrl, kakao: placeLinks.kakaoPlaceUrl, naver: placeLinks.naverPlaceUrl }} /></span>

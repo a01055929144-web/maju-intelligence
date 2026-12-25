@@ -19,6 +19,8 @@ import {
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { MapLeadChannelIcons, resolvePlaceUrls } from "@/components/map-lead-channel-icons";
 import { MapListRow, StageChipSelect } from "@/components/map/map-list-row";
+import { LeadFavoriteButton } from "@/components/lead-favorite-button";
+import type { useLeadFavorites } from "@/components/use-lead-favorites";
 import { LIST_CHUNK, visibleCount } from "@/domains/route/list-chunk";
 import {
   getPermitLeadOpenDate,
@@ -246,6 +248,7 @@ export function StoreManagementPanel({
  * 이미 카드에도 쓰는 getLeadConfidence 점수를 그대로 재사용합니다(새 산정 로직 없음). */
 export function LeadListPanel({
   areaUnit,
+  favorites,
   collapsed,
   leads,
   loadState,
@@ -261,6 +264,8 @@ export function LeadListPanel({
 }: {
   readonly areaUnit: StoreAreaUnit;
   readonly collapsed: boolean;
+  /** 12/25: 회사 공용 ★(주요 세일즈 팔로업). 상호명 왼쪽에 둔다. */
+  readonly favorites?: ReturnType<typeof useLeadFavorites>;
   readonly leads: Array<PermitLeadItem & { distanceKm?: number }>;
   readonly loadState: "idle" | "loading" | "ready" | "error";
   readonly onSelectLead: (leadId: string) => void;
@@ -589,6 +594,7 @@ export function LeadListPanel({
                       itemRefs.current[lead.id] = el;
                     }}
                     key={lead.id}
+                    leading={favorites?.status === "ready" ? <LeadFavoriteButton busy={favorites.busyLeadId === lead.id} compact leadName={lead.businessName} onToggle={() => void favorites.toggle(lead.id)} starred={favorites.favoriteIds.has(lead.id)} /> : undefined}
                     name={lead.businessName}
                     nameTitle={[lead.businessName, lead.address].filter(Boolean).join(" · ")}
                     onEdit={() => onOpenDetail(lead.id)}
