@@ -8,8 +8,8 @@ import { MAJU_STATUS_COLORS } from "@/lib/design/colors";
 export const LEAD_FAVORITE_MARKER_COLOR = MAJU_STATUS_COLORS.warning.solid;
 
 /**
- * 12/25 대표: ★는 상호명 바로 왼쪽. compact는 표·지도 목록용 — 테두리 없이 별만, 휴대폰(터치)에서는 44×44,
- * PC에서는 28×28로 행 높이를 늘리지 않는다.
+ * 12/25 대표: ★는 상호명 바로 왼쪽. compact는 표·지도 목록용 — 테두리 없이 별만. 누르는 칸은 PC·휴대폰 모두
+ * 44×44이고, 음수 여백으로 행 높이는 늘리지 않는다.
  */
 export function LeadFavoriteButton({ busy, compact = false, leadName, onToggle, starred }: {
   busy: boolean;
@@ -19,7 +19,7 @@ export function LeadFavoriteButton({ busy, compact = false, leadName, onToggle, 
   starred: boolean;
 }) {
   const shape = compact
-    ? `relative z-10 -my-1 h-11 w-11 sm:h-7 sm:w-7 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ${starred ? "text-amber-500" : "text-slate-300 hover:text-amber-500"}`
+    ? `relative z-10 -mx-1.5 -my-2.5 h-11 w-11 ${starred ? "text-amber-500" : "text-slate-300 hover:text-amber-500"}`
     : `h-[44px] min-h-[44px] w-[44px] min-w-[44px] border ${starred ? "border-amber-300 bg-amber-50 text-amber-600" : "border-slate-200 text-slate-400 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-600"}`;
   return (
     <button
