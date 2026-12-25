@@ -2,9 +2,10 @@
 
 import { Loader2, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MAJU_STATUS_COLORS } from "@/lib/design/colors";
 
 /** ★ 즐겨찾기 리드 지도 마커 색(호박색). ★ 버튼과 같은 뜻 — 주요 세일즈 팔로업. */
-export const LEAD_FAVORITE_MARKER_COLOR = "#d97706";
+export const LEAD_FAVORITE_MARKER_COLOR = MAJU_STATUS_COLORS.warning.solid;
 
 /**
  * 12/25 대표: ★는 상호명 바로 왼쪽. compact는 표·지도 목록용 — 테두리 없이 별만, 휴대폰(터치)에서는 44×44,
