@@ -9041,13 +9041,13 @@ export async function acknowledgeSalesOutreachPolicy(input: {
 export async function getPermitLeadIdentityForCompany(
   companyId: string,
   leadId: string
-): Promise<{ id: string; businessName: string; address?: string; industry?: string } | null> {
+): Promise<{ id: string; businessName: string; address?: string; industry?: string; instagramUrl?: string } | null> {
   if (!isProductionStoreConfigured()) return null;
-  const rows = await supabaseRequest<Array<{ id: string; business_name: string; address: string | null; industry_primary: string | null }>>(
-    `business_permit_leads?select=id,business_name,address,industry_primary&id=eq.${encodeURIComponent(leadId)}&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&limit=1`
+  const rows = await supabaseRequest<Array<{ id: string; business_name: string; address: string | null; industry_primary: string | null; instagram_url: string | null }>>(
+    `business_permit_leads?select=id,business_name,address,industry_primary,instagram_url&id=eq.${encodeURIComponent(leadId)}&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&limit=1`
   );
   const row = rows[0];
-  return row ? { id: row.id, businessName: row.business_name, address: row.address || undefined, industry: row.industry_primary || undefined } : null;
+  return row ? { id: row.id, businessName: row.business_name, address: row.address || undefined, industry: row.industry_primary || undefined, instagramUrl: row.instagram_url || undefined } : null;
 }
 
 export type PermitLeadProfileInput = {
