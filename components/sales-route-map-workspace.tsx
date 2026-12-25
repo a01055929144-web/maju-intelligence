@@ -1271,8 +1271,9 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   // 반경 검색 결과에 이미 있는 id는 걸러냅니다.
   // 12/25 대표: ★ 리드(주요 세일즈 팔로업)를 지도 마커·왼쪽 목록에도 표시. 유통사 보기는 리드가 아니라 읽지 않는다.
   const leadFavoriteIds = useMemo(
-    () => mapTargetType === "distributor" ? [] : Array.from(new Set([...(leadRadiusResult?.leads || []), ...filteredAllLeadsForMap].map((lead) => lead.id))),
-    [filteredAllLeadsForMap, leadRadiusResult, mapTargetType]
+    // /leads 표 화면도 이 작업 공간 안에서 그려지므로, 지도 화면일 때만 읽는다(표는 자기 ★ 상태를 따로 읽음).
+    () => activeView !== "map" || mapTargetType === "distributor" ? [] : Array.from(new Set([...(leadRadiusResult?.leads || []), ...filteredAllLeadsForMap].map((lead) => lead.id))),
+    [activeView, filteredAllLeadsForMap, leadRadiusResult, mapTargetType]
   );
   const leadFavorites = useLeadFavorites(leadFavoriteIds);
   const starLeadMarkers = useCallback((list: KakaoMapMarker[]) => leadFavorites.favoriteIds.size
