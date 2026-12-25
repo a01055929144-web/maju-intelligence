@@ -93,6 +93,8 @@ export type { StoreRow };
 import { StoreEdit, StoreHistoryItem, StoreAttachment, FuelPriceByType, resolveDisplayIndustry, withPermitLeadCompanyQuery } from "@/components/map/map-place-helpers";
 import { Chip } from "@/components/ui/chip";
 import { Button } from "@/components/ui/button";
+import { LEAD_FAVORITE_MARKER_COLOR } from "@/components/lead-favorite-button";
+import { useLeadFavorites } from "@/components/use-lead-favorites";
 // M4b: 지도 거래처 상세·빠른 카드는 열 때만 내려받는다(components/map/map-place-detail.tsx). 옛 경로 이름은 그대로 내보낸다.
 export const StoreQuickCard = dynamic(() => import("@/components/map/map-place-detail").then((m) => m.StoreQuickCard));
 const StoreDetail = dynamic(() => import("@/components/map/map-place-detail").then((m) => m.StoreDetail));
@@ -1267,6 +1269,15 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   const knownAreaLeadCount = useMemo(() => statusScopedLeadsForMap.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length, [statusScopedLeadsForMap]);
   // "전체 리드 보기"는 반경 검색 결과와 별개입니다 — 둘 다 켜져 있으면 중복 마커를 피하려고
   // 반경 검색 결과에 이미 있는 id는 걸러냅니다.
+  // 12/25 대표: ★ 리드(주요 세일즈 팔로업)를 지도 마커·왼쪽 목록에도 표시. 유통사 보기는 리드가 아니라 읽지 않는다.
+  const leadFavoriteIds = useMemo(
+    () => mapTargetType === "distributor" ? [] : Array.from(new Set([...(leadRadiusResult?.leads || []), ...filteredAllLeadsForMap].map((lead) => lead.id))),
+    [filteredAllLeadsForMap, leadRadiusResult, mapTargetType]
+  );
+  const leadFavorites = useLeadFavorites(leadFavoriteIds);
+  const starLeadMarkers = useCallback((list: KakaoMapMarker[]) => leadFavorites.favoriteIds.size
+    ? list.map((marker) => marker.id && leadFavorites.favoriteIds.has(marker.id) ? { ...marker, label: `★ ${marker.label}`, markerColor: LEAD_FAVORITE_MARKER_COLOR } : marker)
+    : list, [leadFavorites.favoriteIds]);
   const allLeadsMapMarkers: KakaoMapMarker[] = useMemo(() => {
     if (!showAllLeadsOnMap) return [];
     const radiusLeadIds = new Set(leadRadiusMapMarkers.map((marker) => marker.id));
@@ -1332,8 +1343,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   // 되돌아가지 않습니다. 빈 결과 자체가 현재 필터의 유효한 상태이므로 리드 패널에서 안내합니다.
   const activeRightPanelTab: "stores" | "leads" = rightPanelTab;
   const mapDisplayMarkers = useMemo(
-    () => [...(customersLayerOn ? markers : markers.filter((marker) => marker.tone !== "customer")), ...unregisteredMapMarkers, ...leadRadiusMapMarkers, ...allLeadsMapMarkers, ...liveVehicleMarkers],
-    [customersLayerOn, markers, unregisteredMapMarkers, leadRadiusMapMarkers, allLeadsMapMarkers, liveVehicleMarkers]
+    () => [...(customersLayerOn ? markers : markers.filter((marker) => marker.tone !== "customer")), ...unregisteredMapMarkers, ...starLeadMarkers([...leadRadiusMapMarkers, ...allLeadsMapMarkers]), ...liveVehicleMarkers],
+    [customersLayerOn, markers, unregisteredMapMarkers, leadRadiusMapMarkers, allLeadsMapMarkers, liveVehicleMarkers, starLeadMarkers]
   );
   const visibleMapLayerCounts = useMemo(() => {
     const leadMarkers = [...leadRadiusMapMarkers, ...allLeadsMapMarkers];
@@ -2969,6 +2980,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               <LeadListPanel
                 areaUnit={areaUnit}
                 collapsed={rightCollapsed}
+                favorites={leadFavorites}
                 leads={leadsForRightPanel}
                 loadState={allLeadsLoadState}
                 onSelectLead={selectLeadFromList}
