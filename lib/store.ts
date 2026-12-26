@@ -10296,8 +10296,10 @@ export async function findNearbyPermitLeads(companyId: string, input: FindNearby
 
   let unresolvedLeadCount = 0;
   const leadPoints = await mapWithConcurrency(rows, NEARBY_LEAD_GEOCODE_CONCURRENCY, async (row) => {
-    if (row.latitude != null && row.longitude != null) return { lat: row.latitude, lng: row.longitude } as GeoPoint;
-    const point = await resolveAddressPoint(row.address || "");
+    if (isValidKoreanCoordinate(Number(row.latitude), Number(row.longitude))) return { lat: Number(row.latitude), lng: Number(row.longitude) } as GeoPoint;
+    const resolved = await resolveAddressPoint(row.address || "");
+    // 12/27: 한국 밖 좌표는 저장하지 않는다(주소 속 "12, 1층"이 좌표로 읽혀 저장되던 문제).
+    const point = resolved && isValidKoreanCoordinate(resolved.lat, resolved.lng) ? resolved : null;
     if (point) {
       await supabaseRequest(`business_permit_leads?id=eq.${encodeURIComponent(row.id)}`, {
         method: "PATCH",
