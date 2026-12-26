@@ -33,6 +33,8 @@ describe("영업 동선 보내기", () => {
     expect(diagnostics.map((entry) => entry.segment)).toEqual(expect.arrayContaining(["members", "monthly_sales", "monthly_delivery", "lead_wave"]));
     expect(diagnostics.find((entry) => entry.segment === "lead_wave")).toMatchObject({ rows: 0, pages: 6, offset: 0 });
     expect(JSON.stringify(diagnostics)).not.toContain(company);
+    expect(mocks.db.mock.calls.find(([path]) => String(path).startsWith("business_permit_leads"))?.[0])
+      .toContain("select=administrative_area,administrative_subarea");
     info.mockRestore();
   });
 
