@@ -40,6 +40,8 @@ test("모바일 지역·업종은 목록과 지도에 같은 리드를 남기고
   });
 
   await page.goto("/mobile/map?fixture=m2&tab=new");
+  // 12/26: 지도 화면의 지역·업종은 아래 시트 [필터] 안에 있다.
+  await page.locator("#map-filters > summary").click();
   await page.getByLabel("지역", { exact: true }).selectOption("서울 중구");
   await page.getByLabel("업종", { exact: true }).selectOption("한식");
   const mapList = page.getByRole("dialog", { name: "지도 목록" });

@@ -1,7 +1,8 @@
 "use client";
 
 import { MobileButton } from "@/components/ui/mobile/mobile-button";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ChevronRight, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { BottomSheet } from "@/components/ui/mobile";
 import type { SheetHeight } from "@/components/ui/mobile/bottom-sheet";
@@ -17,7 +18,7 @@ export type MobileMapSheetItem = {
   storeAreaSqm?: number | null;
 };
 
-export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaCount, onAreaFilterChange, onAreaUnitChange, onFilterChange, onOpen, onSortChange, selectedId, sort }: {
+export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaCount, onAreaFilterChange, onAreaUnitChange, onFilterChange, onOpen, onSortChange, scopeFilters, scopeSummary, selectedId, sort }: {
   areaFilter: StoreAreaFilter;
   areaUnit: StoreAreaUnit;
   filter: "new" | "sales" | "reminder" | "route";
@@ -28,6 +29,8 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
   onFilterChange(value: "new" | "sales" | "reminder" | "route"): void;
   onOpen(id: string): void;
   onSortChange(value: "sales" | "near"): void;
+  scopeFilters?: ReactNode;
+  scopeSummary?: string;
   selectedId?: string;
   sort: "sales" | "near";
 }) {
@@ -46,15 +49,22 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
           <MobileButton aria-pressed={filter === value} className="whitespace-nowrap px-1 text-xs" size="sm" variant={filter === value ? "primary" : "secondary"} key={value} onClick={() => onFilterChange(value)} type="button">{label}</MobileButton>
         ))}
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <Button aria-pressed={sort === "near"} className="min-h-10 text-xs" size="touch" variant="outline" onClick={() => onSortChange("near")} type="button">가까운 순</Button>
-        <Button aria-pressed={sort === "sales"} className="min-h-10 text-xs" size="touch" variant="outline" onClick={() => onSortChange("sales")} type="button">추천 순</Button>
-      </div>
-      <details className="mt-2 rounded-lg border p-2">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-1 text-sm font-semibold">
-          <span>매장 면적 필터</span><span className="text-xs text-teal-700">{formatStoreAreaFilterLabel(areaFilter, areaUnit) === "면적" ? "전체" : formatStoreAreaFilterLabel(areaFilter, areaUnit)}</span>
+      {/* 12/26 Stitch 점검: 정렬·지역·업종·면적을 [필터] 한 줄 안으로 — 목록이 바로 보이게. */}
+      <details className="group/filters mt-2 rounded-lg border" id="map-filters">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm">
+          <SlidersHorizontal aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span className="font-semibold">필터</span>
+          <span className="min-w-0 flex-1 truncate text-xs text-teal-700">{[sort === "near" ? "가까운 순" : "추천 순", scopeSummary, formatStoreAreaFilterLabel(areaFilter, areaUnit) === "면적" ? "" : formatStoreAreaFilterLabel(areaFilter, areaUnit)].filter(Boolean).join(" · ")}</span>
+          <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 transition-transform group-open/filters:rotate-90" />
         </summary>
-        <StoreAreaRangeFilter knownCount={knownAreaCount} onChange={onAreaFilterChange} onUnitChange={onAreaUnitChange} unit={areaUnit} value={areaFilter} />
+        <div className="space-y-3 border-t p-2">
+          <div className="grid grid-cols-2 gap-2">
+            <Button aria-pressed={sort === "near"} className="min-h-10 text-xs" size="touch" variant="outline" onClick={() => onSortChange("near")} type="button">가까운 순</Button>
+            <Button aria-pressed={sort === "sales"} className="min-h-10 text-xs" size="touch" variant="outline" onClick={() => onSortChange("sales")} type="button">추천 순</Button>
+          </div>
+          {scopeFilters}
+          <div><p className="mb-1 text-xs font-semibold text-slate-600">매장 면적</p><StoreAreaRangeFilter knownCount={knownAreaCount} onChange={onAreaFilterChange} onUnitChange={onAreaUnitChange} unit={areaUnit} value={areaFilter} /></div>
+        </div>
       </details>
       <div className="mt-3 space-y-2">
         {items.slice(0, limit).map((item) => (

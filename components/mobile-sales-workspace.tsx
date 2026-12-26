@@ -155,15 +155,16 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
     }
   }, [scope]);
   const scopeFilters = scope ? <div className="grid grid-cols-2 gap-2" aria-label="지역·업종">
-    <select aria-label="지역" className="mobile-input min-h-11 w-full rounded-lg border px-2 text-base" onChange={(event) => setScope({ ...scope, region: event.target.value })} value={scope.region}>
+    <div className="min-w-0"><span aria-hidden="true" className="mb-1 block text-xs font-semibold text-slate-600">지역</span><select aria-label="지역" className="mobile-input min-h-11 w-full rounded-lg border px-2 text-base" onChange={(event) => setScope({ ...scope, region: event.target.value })} value={scope.region}>
       <option value="">지역 전체</option>
       {Array.from(new Set([...(scope.region ? [scope.region] : []), ...regionOptions])).map((value) => <option key={value} value={value}>{value}</option>)}
-    </select>
-    <select aria-label="업종" className="mobile-input min-h-11 w-full rounded-lg border px-2 text-base" onChange={(event) => setScope({ ...scope, industry: event.target.value })} value={scope.industry}>
+    </select></div>
+    <div className="min-w-0"><span aria-hidden="true" className="mb-1 block text-xs font-semibold text-slate-600">업종</span><select aria-label="업종" className="mobile-input min-h-11 w-full rounded-lg border px-2 text-base" onChange={(event) => setScope({ ...scope, industry: event.target.value })} value={scope.industry}>
       <option value="">업종 전체</option>
       {STANDARD_LEAD_INDUSTRIES.map((value) => <option key={value} value={value}>{value}</option>)}
-    </select>
+    </select></div>
   </div> : null;
+  const scopeSummary = scope ? [scope.region || "지역 전체", scope.industry || "업종 전체"].join(" · ") : "";
 
   useEffect(() => {
     setAreaUnit(readStoredStoreAreaUnit());
@@ -570,13 +571,19 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
               </div>
             </section> : null}
 
-            {(!page || page === "map") ? <section className="mobile-card order-3 overflow-hidden rounded-lg border" id="lead-map">
+            {page === "map" ? <section aria-label="내 주변 영업 지도" className="relative -mx-3 -mt-3 overflow-hidden" id="lead-map">
+              {/* 12/26 Stitch 점검(카카오 T 참고): 제목·필터를 걷어 내고 지도를 화면 가득 — 필터는 아래 시트 [필터] 안. */}
+              <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={mapSelectedId ?? selected?.id} mapClassName="h-[calc(100dvh-5rem)] w-full" markers={markers} onMarkerClick={(marker) => setMapSelectedId(marker.id)} showList={false} />
+              <Button aria-label="내 위치" className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 rounded-full bg-white shadow-md" size="icon" variant="outline" onClick={requestLocation} type="button"><Crosshair className="h-5 w-5" /></Button>
+              {locationMessage ? <p className="mobile-card absolute inset-x-3 top-[calc(4.25rem+env(safe-area-inset-top))] z-10 rounded-lg border px-3 py-2 text-xs font-semibold shadow-md">{locationMessage}</p> : null}
+            </section> : null}
+            {!page ? <section className="mobile-card order-3 overflow-hidden rounded-lg border" id="lead-map">
               <div className="flex items-center justify-between border-b border-[var(--mobile-border)] px-3 py-2.5"><div><p className="text-sm font-semibold">내 주변 영업 지도</p><p className="mobile-muted text-xs">보라색 새 매장 · 청록색 기존 매장</p></div><Button className="mobile-secondary-action min-h-10 text-xs" size="touch" variant="outline" onClick={requestLocation} type="button"><Crosshair className="h-4 w-4" />내 위치</Button></div>
               {scopeFilters ? <div className="border-b border-[var(--mobile-border)] px-3 py-2">{scopeFilters}</div> : null}
               <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={mapSelectedId ?? selected?.id} mapClassName="h-[clamp(360px,calc(100dvh-14rem),620px)] w-full" markers={markers} onMarkerClick={(marker) => setMapSelectedId(marker.id)} showList={false} />
               {locationMessage ? <p className="mobile-muted px-3 py-2 text-xs font-semibold">{locationMessage}</p> : null}
             </section> : null}
-            {page === "map" ? <MobileMapSheet areaFilter={areaFilter} areaUnit={areaUnit} filter={view === "new" || view === "reminder" || view === "route" ? view : "sales"} items={view === "route" && routeNearby ? routeNearby.map((item) => ({ address: `${item.distanceM}m · ${item.address}`, id: item.leadId, kind: "sales" as const, name: `${item.starred ? "★ " : ""}${item.name}` })) : visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName, storeAreaSqm: lead.storeAreaSqm }))} knownAreaCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onAreaFilterChange={setAreaFilter} onAreaUnitChange={setAreaUnit} onFilterChange={(value) => { setView(value); if (value === "route") requestLocation(); }} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); else setMapSelectedId(id); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
+            {page === "map" ? <MobileMapSheet scopeFilters={scopeFilters} scopeSummary={scopeSummary} areaFilter={areaFilter} areaUnit={areaUnit} filter={view === "new" || view === "reminder" || view === "route" ? view : "sales"} items={view === "route" && routeNearby ? routeNearby.map((item) => ({ address: `${item.distanceM}m · ${item.address}`, id: item.leadId, kind: "sales" as const, name: `${item.starred ? "★ " : ""}${item.name}` })) : visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName, storeAreaSqm: lead.storeAreaSqm }))} knownAreaCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onAreaFilterChange={setAreaFilter} onAreaUnitChange={setAreaUnit} onFilterChange={(value) => { setView(value); if (value === "route") requestLocation(); }} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); else setMapSelectedId(id); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
 
             {(!page || page === "leads") ? <section className="mobile-card order-4 rounded-lg border p-3" id="lead-list">
               <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="매장명·주소·업종 검색" value={query} /></div><MobileButton className="shrink-0 text-xs" aria-pressed={bulkMode} size="sm" variant={bulkMode ? "primary" : "secondary"} onClick={() => { setBulkMode((current) => !current); setBulkSelection([]); setBulkMessage(""); }} type="button">{bulkMode ? "선택 취소" : "일괄 변경"}</MobileButton>
