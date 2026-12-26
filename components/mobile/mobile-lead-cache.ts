@@ -42,7 +42,11 @@ export function fetchMobileLeads(params: URLSearchParams): Promise<Entry> {
     if (!listResponse.ok) throw new Error(payload?.message || "리드를 불러오지 못했습니다.");
     const activePayload = activeResponse?.ok ? await activeResponse.json().catch(() => null) as { leads?: PermitLeadItem[] } | null : null;
     const seen = new Set<string>();
-    const leads = [...(payload?.leads || []), ...(activePayload?.leads || [])].filter((lead) => (seen.has(lead.id) ? false : (seen.add(lead.id), true)));
+    // [진행 중]은 영업 지역 밖도 받아 오므로, 지금 고른 지역·업종에 맞는 것만 더한다.
+    const region = params.get("region") || "";
+    const industry = params.get("industry") || "";
+    const active = (activePayload?.leads || []).filter((lead) => (!region || mobileSigunguLabel(lead.address) === region) && (!industry || lead.industryPrimary === industry));
+    const leads = [...(payload?.leads || []), ...active].filter((lead) => (seen.has(lead.id) ? false : (seen.add(lead.id), true)));
     const regionOptions = Array.from(new Set(leads.map((lead) => mobileSigunguLabel(lead.address)).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko"));
     const entry = { leads, regionOptions };
     cache.set(key, entry);
