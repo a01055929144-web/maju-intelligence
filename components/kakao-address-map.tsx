@@ -1,5 +1,6 @@
 "use client";
 
+import { MAJU_STATUS_COLORS } from "@/lib/design/colors";
 import { Button } from "@/components/ui/button";
 import { MAP_GRADE_COLORS, MAP_LAYER_COLORS } from "@/domains/route/map-layer-colors";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -49,6 +50,8 @@ export type KakaoMapMarker = {
   // 기거래처 근접 리드 표시(2026-08-24 피드백: "기거래처 주변의 리드들은 별도의 뱃지가 있으면
   // 가독성이 좋을 것 같네") — tone: "lead" 마커에만 의미가 있습니다.
   readonly nearAnchor?: boolean;
+  /** 12/26: ★ 리드(주요 세일즈 팔로업). 마커 오른쪽 위에 ★ 배지. */
+  readonly starred?: boolean;
   readonly name: string;
   /** 지도 화면의 거래처 마커만 true: 원 대신 `[배지] 상호` 알약(축소 시 배지만). 코스 화면 등은 주지 않아 숫자 원 그대로. */
   readonly showName?: boolean;
@@ -2018,16 +2021,20 @@ function createMarkerOverlay(marker: KakaoMapMarker, compactLead = false, compac
     const nearAnchorHaloShadow = marker.nearAnchor ? "0 0 0 3px #0891b2," : "";
     const nearAnchorTitleSuffix = marker.nearAnchor ? " · 기거래처 인근" : "";
     const leadShapeStyle = marker.leadType === "new" ? "border-radius:5px;transform:rotate(45deg);" : "border-radius:999px;";
+    // ★ 배지는 마커(회전될 수 있음) 밖 형제 요소로 둬서 늘 똑바로 보이게 한다.
+    const starBadge = marker.starred ? `<span aria-hidden="true" style="position:absolute;top:-8px;right:-8px;pointer-events:none;width:16px;height:16px;border-radius:999px;background:white;color:${MAJU_STATUS_COLORS.warning.solid};font-size:12px;line-height:16px;text-align:center;box-shadow:0 1px 3px rgba(15,23,42,.3);">★</span>` : "";
+    const starTitleSuffix = marker.starred ? " · ★ 팔로업" : "";
+    const wrap = (inner: string) => marker.starred ? `<div style="position:relative;display:inline-block;">${inner}${starBadge}</div>` : inner;
     if (compactLead) {
-      return htmlToElement(`
-        <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}" style="cursor:pointer;${toneClass}width:24px;height:24px;padding:0;border:2px solid #ffffff;${leadShapeStyle}box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.28);font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;">${industryIcon}</button>
-      `);
+      return htmlToElement(wrap(`
+        <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}${starTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}${starTitleSuffix}" style="cursor:pointer;${toneClass}width:24px;height:24px;padding:0;border:2px solid #ffffff;${leadShapeStyle}box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.28);font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;">${industryIcon}</button>
+      `.trim()));
     }
-    return htmlToElement(`
-      <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}" style="cursor:pointer;position:relative;${toneClass}width:24px;height:24px;border:2px solid #ffffff;border-radius:${marker.leadType === "new" ? "7px" : "999px"};padding:0;box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.24);font-size:10px;color:#ffffff;display:flex;align-items:center;justify-content:center;">
+    return htmlToElement(wrap(`
+      <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}${starTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}${starTitleSuffix}" style="cursor:pointer;position:relative;${toneClass}width:24px;height:24px;border:2px solid #ffffff;border-radius:${marker.leadType === "new" ? "7px" : "999px"};padding:0;box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.24);font-size:10px;color:#ffffff;display:flex;align-items:center;justify-content:center;">
         ${industryIcon}${nameHtml}
       </button>
-    `);
+    `.trim()));
   }
 
   if (marker.grade) {

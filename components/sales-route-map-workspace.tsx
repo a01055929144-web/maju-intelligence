@@ -1278,9 +1278,12 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     [activeView, filteredAllLeadsForMap, leadRadiusResult, mapTargetType]
   );
   const leadFavorites = useLeadFavorites(leadFavoriteIds);
-  const starLeadMarkers = useCallback((list: KakaoMapMarker[]) => leadFavorites.favoriteIds.size
-    ? list.map((marker) => marker.id && leadFavorites.favoriteIds.has(marker.id) ? { ...marker, label: `★ ${marker.label}`, markerColor: LEAD_FAVORITE_MARKER_COLOR } : marker)
-    : list, [leadFavorites.favoriteIds]);
+  // 12/26: [★만] 칩 — 켜면 지도와 왼쪽 목록에 ★ 리드만 남긴다(거래처 마커는 그대로).
+  const [mapStarOnly, setMapStarOnly] = useState(false);
+  const starLeadMarkers = useCallback((list: KakaoMapMarker[]) => {
+    const marked = list.map((marker) => marker.id && leadFavorites.favoriteIds.has(marker.id) ? { ...marker, label: `★ ${marker.label}`, markerColor: LEAD_FAVORITE_MARKER_COLOR, starred: true } : marker);
+    return mapStarOnly ? marked.filter((marker) => marker.starred) : marked;
+  }, [leadFavorites.favoriteIds, mapStarOnly]);
   const allLeadsMapMarkers: KakaoMapMarker[] = useMemo(() => {
     if (!showAllLeadsOnMap) return [];
     const radiusLeadIds = new Set(leadRadiusMapMarkers.map((marker) => marker.id));
@@ -1338,10 +1341,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     const seen = new Set<string>();
     return candidates.filter((lead) => {
       if (!visibleLeadIds.has(lead.id) || seen.has(lead.id)) return false;
+      if (mapStarOnly && !leadFavorites.favoriteIds.has(lead.id)) return false;
       seen.add(lead.id);
       return true;
     });
-  }, [leadRadiusResult, filteredAllLeadsForMap, leadRadiusMapMarkers, allLeadsMapMarkers]);
+  }, [leadRadiusResult, filteredAllLeadsForMap, leadRadiusMapMarkers, allLeadsMapMarkers, mapStarOnly, leadFavorites.favoriteIds]);
   // 통합 탐색에서 신규/영업 리드를 명시적으로 고른 경우 결과가 0건이어도 거래처 목록으로
   // 되돌아가지 않습니다. 빈 결과 자체가 현재 필터의 유효한 상태이므로 리드 패널에서 안내합니다.
   const activeRightPanelTab: "stores" | "leads" = rightPanelTab;
@@ -2733,6 +2737,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                   onSelectMarkerMode={() => setMarkerViewMode((mode) => (mode === "vehicle" ? "grade" : "vehicle"))}
                   showAllLeadsOnMap={showAllLeadsOnMap}
                   typeFilter={mapLeadTypeFilter}
+                  {...(leadFavorites.status === "ready" && showAllLeadsOnMap ? { onToggleStarOnly: () => setMapStarOnly((on) => !on), starCount: leadFavorites.favoriteIds.size, starOnly: mapStarOnly } : {})}
                 />
                 <MapLayerLegend counts={visibleMapLayerCounts} />
                 {/* 시안 ⑫: 지도 왼쪽 아래에 지금 걸린 조건을 한 줄로 보여줍니다(범례는 레이어 바의 색 점이 대신). */}
