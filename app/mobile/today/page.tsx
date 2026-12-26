@@ -162,7 +162,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
       <section className="mobile-app-frame mx-auto min-h-screen w-full max-w-[480px] shadow-[0_20px_80px_rgba(0,0,0,0.28)]">
         <MobileLegacyHashRedirect enabled={mobileShellV2} />
         <MobileDriverRouteWorkspace
-          canAccessSales={!deliveryOwner}
+          canAccessSales
           rolePermissions={session.rolePermissionGroup ? session.rolePermissions : undefined}
           driverName={driverName}
           selectedStopId={selectedStop?.id}
