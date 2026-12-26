@@ -54,13 +54,16 @@ export function LeadFavoriteFilter({ active, count, error, onChange, onRetry, st
   );
   return (
     <button
+      aria-label={status === "loading" ? "★ 불러오는 중" : `★ 리드만 보기 (${count.toLocaleString()})`}
       aria-pressed={active}
-      className={`min-h-[44px] rounded-md border px-3 text-xs font-black transition disabled:opacity-50 ${active ? "border-amber-300 bg-amber-50 text-amber-800" : "border-slate-200 bg-white text-slate-600 hover:bg-amber-50"}`}
+      className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-3 text-xs font-black tabular-nums transition disabled:opacity-50 ${active ? "border-amber-300 bg-amber-50 text-amber-800" : "border-slate-200 bg-white text-slate-600 hover:bg-amber-50"}`}
       disabled={status === "loading"}
       onClick={onChange}
+      title="★ 리드만 보기"
       type="button"
     >
-      {status === "loading" ? "★ 불러오는 중" : `★만 ${count.toLocaleString()}`}
+      <Star aria-hidden="true" className={`h-4 w-4 ${active || count ? "fill-amber-400 text-amber-500" : "text-slate-400"}`} />
+      {status === "loading" ? "…" : count.toLocaleString()}
     </button>
   );
 }

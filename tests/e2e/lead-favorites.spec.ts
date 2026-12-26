@@ -35,15 +35,15 @@ for (const width of [1440, 390]) test(`회사 공유 리드 즐겨찾기 목록�
   await openList(page, 200, true, "/leads?type=keyword&tab=active");
   await expect(page.locator('[role="alert"]').filter({ hasText: "즐겨찾기를 불러오지 못했습니다" })).toBeVisible();
   await page.getByRole("button", { name: "다시 시도" }).click();
-  await expect(page.getByRole("button", { name: "★만 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "★ 리드만 보기 (1)" })).toBeVisible();
   await expect(page.locator("tbody tr").filter({ hasText: "합성별식당" })).toHaveCount(1);
   await expect(page.locator("tbody tr").filter({ hasText: "합성일반식당" })).toHaveCount(0);
   const unstar = page.locator('button[aria-label="합성별식당 즐겨찾기 해제"]');
   expect((await unstar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await unstar.click();
-  await expect(page.getByRole("button", { name: "★만 0" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "★ 리드만 보기 (0)" })).toBeVisible();
   await expect(page.locator("tbody tr").filter({ hasText: "합성별식당" })).toHaveCount(1);
-  await page.getByRole("button", { name: "★만 0" }).click();
+  await page.getByRole("button", { name: "★ 리드만 보기 (0)" }).click();
   await expect(page.getByText("즐겨찾기한 리드가 없습니다.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
@@ -72,5 +72,5 @@ test("기능 OFF 회사에는 즐겨찾기 UI를 표시하지 않는다", async 
   await openList(page, 404);
   await expect(page.getByText("즐겨찾기 권한 없음")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /즐겨찾기/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /★만/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /★ 리드만 보기/ })).toHaveCount(0);
 });

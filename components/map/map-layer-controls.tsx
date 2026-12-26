@@ -1,4 +1,5 @@
 // D-6 ②: 지도 파일에서 분리한 탭·레이어 조절·범례(화면·동작 변화 0).
+import { Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { listTabColor, MAP_LAYER_COLORS } from "@/domains/route/map-layer-colors";
 import type { PermitLeadType } from "@/domains/lead/map-filters";
@@ -104,9 +105,9 @@ export function MapLayerControl({
         <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: MAP_LAYER_COLORS.salesLead }} />
         영업 {counts.salesLeads}
       </button>
-      {onToggleStarOnly ? <Button aria-pressed={starOnly} className={layerButtonClass(starOnly)} onClick={onToggleStarOnly} title="★ 리드만 지도에 보기" type="button" variant="ghost">
-        <span aria-hidden="true" className="text-amber-500">★</span>
-        ★만 {starCount ?? 0}
+      {onToggleStarOnly ? <Button aria-label={`★ 리드만 지도에 보기 (${starCount ?? 0})`} aria-pressed={starOnly} className={layerButtonClass(starOnly)} onClick={onToggleStarOnly} title="★ 리드만 지도에 보기" type="button" variant="ghost">
+        <Star aria-hidden="true" className="h-4 w-4 fill-amber-400 text-amber-500" />
+        {starCount ?? 0}
       </Button> : null}
       <button aria-pressed={vehicleOn} className={layerButtonClass(vehicleOn)} onClick={onSelectMarkerMode} title="거래처 마커를 차량별 또는 등급별로 표시" type="button">
         <span aria-hidden="true" className="h-2 w-2 rounded-sm" style={{ backgroundColor: MAP_LAYER_COLORS.vehicle }} />
