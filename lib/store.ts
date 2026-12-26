@@ -70,6 +70,7 @@ import { fetchGovAreaRows, isGovRestaurantApiConfigured } from "./gov-restaurant
 import { getGovAreaCodes, getGovAreaCoverageStatus, getGovChangeCutoff, type GovAreaCursor, type GovDataset } from "./gov-area-scan";
 import { buildGovAreaTasks, createGovRequestLimiter, dedupeGovRows, getGovCollectionOutcome, getGovSyncObservability, GovBudgetDeferredError, GOV_COLLECTION_BUDGET_MS, GOV_FANOUT_CONCURRENCY, GOV_POSTPROCESS_RESERVE_MS, GOV_REQUEST_TIMEOUT_MS, isGovSyncStale, loadGovAreaWithTimeoutRetry, prioritizeGovAreaCodes, runGovAreaTasks, shouldDeferBlockedGovFirstArea, splitGovTasksByTimeouts, updateGovTimeoutCounts, type GovAreaAttempt, type GovRequestLimiter } from "./gov-area-fanout";
 import { exposeManagedCompanyCredentialState } from "../application/admin/managed-company-credentials";
+import { mergeSalesHomeLedgerRows, salesHomeLedgerFilters } from "../application/analytics/sales-home-ledger-scope";
 import { fetchRecentSeoulRestaurantRows, isSeoulOpenDataConfigured } from "./seoul-restaurant";
 import { geocodeRegionLabel, isKakaoKeywordLeadSearchConfigured, searchKakaoKeywordLeads } from "./kakao-keyword-leads";
 import { GoogleReviewSyncResult, isGoogleReviewsApiConfigured, syncGoogleReviewsForCustomer } from "./google-reviews";
@@ -8849,13 +8850,26 @@ export async function voidLeadAction(companyId: string, actionId: string, actor:
 }
 
 /** 모바일에서 쌓인 회사 전체 컨택 이력과 후속 일정을 PC 원장용으로 조회합니다. */
-export async function listSalesContactLedger(companyId: string, limit = 1000): Promise<SalesContactLedgerItem[]> {
-  if (!isProductionStoreConfigured()) return [];
+const SALES_CONTACT_LEDGER_SELECT = "id,lead_id,action_type,result,memo,actor_name,collateral_types,follow_up_at,created_at";
+const SALES_CONTACT_LEDGER_BASE_FILTER = `&voided_at=is.null&or=(action_type.neq.hold,result.is.null,result.not.in.("외부 정보 보강","인스타 정보 수정"))`;
 
-  const safeLimit = Math.max(1, Math.min(5000, Math.trunc(limit)));
-  const actions = await supabaseRequest<SalesContactLedgerRow[]>(
-    `lead_actions?select=id,lead_id,action_type,result,memo,actor_name,collateral_types,follow_up_at,created_at&company_id=eq.${encodeURIComponent(companyId)}&voided_at=is.null&or=(action_type.neq.hold,result.is.null,result.not.in.("외부 정보 보강","인스타 정보 수정"))&order=created_at.desc&limit=${safeLimit}`
+async function fetchSalesContactLedgerRows(companyId: string, filter: string, limit: number, offset = 0) {
+  return supabaseRequest<SalesContactLedgerRow[]>(
+    `lead_actions?select=${SALES_CONTACT_LEDGER_SELECT}&company_id=eq.${encodeURIComponent(companyId)}${SALES_CONTACT_LEDGER_BASE_FILTER}${filter}&order=created_at.desc&limit=${limit}&offset=${offset}`
   );
+}
+
+async function fetchAllSalesContactLedgerRows(companyId: string, filter: string) {
+  const pageSize = 1000;
+  const rows: SalesContactLedgerRow[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await fetchSalesContactLedgerRows(companyId, filter, pageSize, offset);
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
+async function hydrateSalesContactLedger(companyId: string, actions: SalesContactLedgerRow[]): Promise<SalesContactLedgerItem[]> {
   if (!actions.length) return [];
 
   const leadIds = Array.from(new Set(actions.map((action) => action.lead_id)));
@@ -8916,6 +8930,28 @@ export async function listSalesContactLedger(companyId: string, limit = 1000): P
         : undefined
     }];
   });
+}
+
+export async function listSalesContactLedger(companyId: string, limit = 1000): Promise<SalesContactLedgerItem[]> {
+  if (!isProductionStoreConfigured()) return [];
+
+  const safeLimit = Math.max(1, Math.min(5000, Math.trunc(limit)));
+  return hydrateSalesContactLedger(companyId, await fetchSalesContactLedgerRows(companyId, "", safeLimit));
+}
+
+export async function listSalesContactLedgerForHome(companyId: string, now = new Date()): Promise<SalesContactLedgerItem[]> {
+  if (!isProductionStoreConfigured()) return [];
+
+  const [recentFilter, scheduledFilter, legacyReminderFilter] = salesHomeLedgerFilters(now);
+  const [recent, scheduled, legacyReminders] = await Promise.all([
+    fetchAllSalesContactLedgerRows(companyId, recentFilter),
+    fetchAllSalesContactLedgerRows(companyId, scheduledFilter),
+    fetchAllSalesContactLedgerRows(companyId, legacyReminderFilter)
+  ]);
+  const uniqueActions = new Map<string, SalesContactLedgerRow>();
+  for (const action of recent.concat(scheduled, legacyReminders)) uniqueActions.set(action.id, action);
+  const ledger = await hydrateSalesContactLedger(companyId, Array.from(uniqueActions.values()));
+  return mergeSalesHomeLedgerRows(ledger, [], now);
 }
 
 function toPermitLeadActionItem(row: PermitLeadActionRow): PermitLeadActionItem {
