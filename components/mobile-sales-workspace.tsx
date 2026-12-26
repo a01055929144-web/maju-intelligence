@@ -697,7 +697,7 @@ function LeadCard({ checked = false, favorites, lead, location, onOpen, selectab
     {favorites?.status === "ready" && !selectable ? <Button aria-label={starred ? `${lead.businessName} 팔로업 해제` : `${lead.businessName} 팔로업 ★`} aria-pressed={starred}
       className={`shrink-0 text-xl ${starred ? "text-amber-500" : "text-slate-300"}`} disabled={favorites.busyLeadId === lead.id}
       onClick={() => void favorites.toggle(lead.id)} size="icon" type="button" variant="ghost">★</Button> : null}
-    <MobileCardButton aria-pressed={selectable ? checked : undefined} className="flex min-w-0 flex-1 items-center gap-2 border-0 bg-transparent py-2 pl-1 pr-3 shadow-none" selected={checked} onClick={onOpen} type="button">
+    <MobileCardButton aria-pressed={selectable ? checked : undefined} className="flex min-w-0 flex-1 items-center gap-2 !border-0 !bg-transparent py-2 pl-1 pr-3 !shadow-none" selected={checked} onClick={onOpen} type="button">
       {selectable ? <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded border text-xs ${checked ? "border-teal-600 bg-teal-600 text-white" : "border-[var(--mobile-border)]"}`}>{checked ? "✓" : ""}</span> : null}
       <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${tab === "new" ? "lead-theme-new bg-[var(--lead-50)] text-[var(--lead-700)]" : tab === "active" ? "bg-amber-50 text-amber-800" : "bg-teal-50 text-teal-700"}`}>{tabLabel}</span>
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{lead.businessName}</span><span className="mobile-muted block truncate text-xs">{lead.status} · {lead.address || lead.jurisdiction || "주소 확인 필요"}</span></span>
