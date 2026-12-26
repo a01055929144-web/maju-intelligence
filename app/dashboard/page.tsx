@@ -160,8 +160,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   // 지도에서 리드 목록으로 돌아가는 입구(리드 목록 → 지도 버튼과 짝). 0033 지시서 3절.
   const mapLeadListActions = initialView === "map" ? (
     <>
-      <Link className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs shadow-none" href={`/leads?type=permit${companyQuery}`}>신규 리드 목록</Link>
-      <Link className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs shadow-none" href={`/leads?type=keyword${companyQuery}`}>영업 리드 목록</Link>
+      <Link className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs shadow-none" href={`/leads?type=permit&tab=new${companyQuery}`}>새 매장</Link>
+      <Link className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs shadow-none" href={`/leads?type=keyword&tab=active${companyQuery}`}>진행 중 리드</Link>
     </>
   ) : undefined;
   timing.log("/dashboard");

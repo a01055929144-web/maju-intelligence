@@ -77,8 +77,10 @@ import { LeadStageSelect } from "@/components/lead-stage-select";
 import { InstagramCandidateFinder } from "@/components/instagram-candidate-finder";
 import { GovSyncOverview } from "@/components/gov-sync-overview";
 import { LeadRouteStopButton } from "@/components/lead-route-stop-button";
-import { LeadFavoriteButton, LeadFavoriteFilter } from "@/components/lead-favorite-button";
+import { LEAD_FAVORITE_MARKER_COLOR, LeadFavoriteButton, LeadFavoriteFilter } from "@/components/lead-favorite-button";
 import { useLeadFavorites } from "@/components/use-lead-favorites";
+import { LeadBulkFetchControl } from "@/components/lead-bulk-fetch-control";
+import { compareActiveLeads, getLeadWorkflowTab, LEAD_WORKFLOW_TABS, leadWorkflowPageMode, parseLeadWorkflowTab, type LeadWorkflowTab } from "@/domains/lead/workflow-tab";
 import { PlaceLinkBadges } from "@/components/place-link-badges";
 import { PermitLeadActionItem, PermitLeadItem, PermitLeadPeriod, PermitLeadQueues } from "@/lib/store";
 import {
@@ -100,7 +102,6 @@ import {
   PermitLeadActionResult,
   PermitLeadEnrichResponse,
   PermitLeadSourceStatus,
-  PermitLeadType,
   PermitUploadResult,
   QUOTE_DRAFT_UPDATED_EVENT,
   QUOTE_FOLLOW_UP_STATUS_FILTER,
@@ -182,13 +183,11 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   const [documentEntry, setDocumentEntry] = useState<LeadDocumentEntryAccess>({ canCreateQuote: false, canCreateSheet: false });
 
   const [periodFilter, setPeriodFilter] = useState<"all" | PermitLeadPeriod>("all");
-  // 2026-09-07 피드백("신규리드와 영업리드는 구분하면 좋을 것 같다는 생각이 들어") 대응입니다.
-  // period(오늘/이번주/이번달/최근 90일)와는 다른 축입니다 — leadTypeFilter는 "개업일이 확인된
-  // 신규리드인지, 날짜 없이 검색량으로 타겟팅하는 영업리드인지"만 가릅니다.
-  const [leadTypeFilter, setLeadTypeFilter] = useState<"all" | PermitLeadType>(() => {
+  // 12/26 대표: 탭은 일의 순서(새 매장 · 진행 중 · 기존 매장 · 끝난 리드). URL ?tab= 으로 고정한다.
+  const [workflowTab] = useState<LeadWorkflowTab>(() => {
     if (typeof window === "undefined") return "new";
     const params = new URLSearchParams(window.location.search);
-    return (params.get("type") || params.get("leadType")) === "keyword" ? "sales" : "new";
+    return parseLeadWorkflowTab(params.get("tab"), params.get("type") || params.get("leadType"));
   });
   const [openDateFilterMode, setOpenDateFilterMode] = useState<LeadOpenDateFilterMode>("all");
   const [openDateYear, setOpenDateYear] = useState("");
@@ -342,7 +341,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   const [leadQualityMode] = useState<"permit" | "keyword">(() => {
     if (typeof window === "undefined") return "permit";
     const params = new URLSearchParams(window.location.search);
-    return (params.get("type") || params.get("leadType")) === "keyword" ? "keyword" : "permit";
+    return leadWorkflowPageMode(parseLeadWorkflowTab(params.get("tab"), params.get("type") || params.get("leadType")));
   });
   const [keywordVolumeScores, setKeywordVolumeScores] = useState<Record<string, number>>({});
   const [keywordVolumeLoading, setKeywordVolumeLoading] = useState(false);
@@ -516,6 +515,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     if (showTemporaryOperations) params.set("includeTemporaryOperations", "true");
     if (initialLeadId) params.set("leadId", initialLeadId);
     if (targetType === "distributor") params.set("targetType", "distributor");
+    if (workflowTab === "active" || workflowTab === "closed") params.set("workflow", workflowTab);
 
     const contactChannel: LeadContactFilterChannel | undefined = hasPhoneOnly
       ? "sms"
@@ -571,7 +571,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       })
       .catch(() => setLoadState("error"))
       .finally(() => setRefreshingLeads(false));
-  }, [regionFilter, periodFilter, industryFilter, actionFilter, statusFilter, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, excludeExcluded, initialLeadId, showExistingCustomers, showOutsideSalesArea, showTemporaryOperations, targetType]);
+  }, [regionFilter, periodFilter, industryFilter, actionFilter, statusFilter, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, excludeExcluded, initialLeadId, showExistingCustomers, showOutsideSalesArea, showTemporaryOperations, targetType, workflowTab]);
 
   useEffect(() => {
     loadLeads();
@@ -753,10 +753,10 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     const keyword = tableSearch.trim().toLowerCase();
     const normalizedKeyword = normalizeLeadSearchToken(keyword);
     return leads
-      .filter((lead) => showClosedOrNonTarget || (lead.isActive && lead.isTargetIndustry && !isClosedLead(lead)))
+      .filter((lead) => showClosedOrNonTarget || workflowTab === "closed" || (lead.isActive && lead.isTargetIndustry && !isClosedLead(lead)))
       .filter((lead) => !showNearbyOnly || nearbyLeadIds.has(lead.id))
       .filter((lead) => !favoriteOnly || favorites.favoriteIds.has(lead.id))
-      .filter((lead) => leadTypeFilter === "all" || getPermitLeadType(lead) === leadTypeFilter)
+      .filter((lead) => getLeadWorkflowTab(lead, favorites.loadedFavoriteIds.has(lead.id)) === workflowTab)
       .filter((lead) => isPermitLeadInOpenDateFilter(lead, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd))
       .filter((lead) => !actionFilter || !["오늘 문자", "오늘 DM"].includes(actionFilter) || displayLeadNextAction(lead) === actionFilter)
       .filter((lead) => !regionFilter || getLeadSigunguLabel(lead.address) === regionFilter)
@@ -792,7 +792,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               return text.includes(keyword) || (normalizedKeyword && normalizeLeadSearchToken(text).includes(normalizedKeyword));
             })
       );
-  }, [actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, leadTypeFilter, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, areaFilter, reminderOnly]);
+  }, [actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, favorites.loadedFavoriteIds, workflowTab, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, areaFilter, reminderOnly]);
   const regionOptions = useMemo(() => {
     const counts = new Map<string, number>();
     // 지역을 고르면 목록이 그 지역만 남으므로, 고르기 전 목록의 지역을 기억해 메뉴에 계속 보여 준다.
@@ -877,10 +877,29 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     return decorated.map((item) => item.lead);
   }, [filteredLeads, tableSortKey, tableSortDirection]);
 
+  // 탭 숫자: 지금 받아 온 리드 기준. 진행 중·끝난 리드 화면은 그 탭 리드만 받아 오므로 그 탭 숫자만 보인다.
+  const workflowTabCounts = useMemo(() => {
+    const counts: Partial<Record<LeadWorkflowTab, number>> = {};
+    for (const lead of leads) {
+      if (workflowTab !== "closed" && !(lead.isActive && lead.isTargetIndustry && !isClosedLead(lead))) continue;
+      const tab = getLeadWorkflowTab(lead, favorites.loadedFavoriteIds.has(lead.id));
+      counts[tab] = (counts[tab] || 0) + 1;
+    }
+    if (workflowTab === "active" || workflowTab === "closed") return { [workflowTab]: counts[workflowTab] || 0 } as Partial<Record<LeadWorkflowTab, number>>;
+    delete counts.closed;
+    return counts;
+  }, [favorites.loadedFavoriteIds, leads, workflowTab]);
+
   const sortedLeads = useMemo(() => {
     if (tableSortedLeads) return tableSortedLeads;
+    if (workflowTab === "active") {
+      return [...filteredLeads].sort((a, b) => compareActiveLeads(
+        { followUpAt: a.followUpAt, starred: favorites.loadedFavoriteIds.has(a.id) },
+        { followUpAt: b.followUpAt, starred: favorites.loadedFavoriteIds.has(b.id) }
+      ) || compareLeadListDefault(a, b));
+    }
     return [...filteredLeads].sort(compareLeadListDefault);
-  }, [filteredLeads, tableSortedLeads]);
+  }, [favorites.loadedFavoriteIds, filteredLeads, tableSortedLeads, workflowTab]);
   const leadTotalPages = Math.max(1, Math.ceil(sortedLeads.length / leadPageSize));
   const pagedLeads = useMemo(() => {
     const start = (leadPage - 1) * leadPageSize;
@@ -999,7 +1018,6 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   );
   const hasActiveLeadFilters = Boolean(
     periodFilter !== "all" ||
-      leadTypeFilter !== "all" ||
       openDateFilterMode !== "all" ||
       industryFilter.length > 0 ||
       actionFilter ||
@@ -1033,7 +1051,6 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
 
   function clearLeadFilters() {
     setPeriodFilter("all");
-    setLeadTypeFilter(leadQualityMode === "keyword" ? "sales" : "new");
     setOpenDateFilterMode("all");
     setOpenDateYear("");
     setOpenDateMonth("");
@@ -1613,8 +1630,9 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         id: lead.id,
         name: lead.businessName,
         address: lead.address!,
-        label: lead.leadPeriod === "today" ? "오늘" : lead.grade || "신규",
+        label: `${favorites.favoriteIds.has(lead.id) ? "★ " : ""}${lead.leadPeriod === "today" ? "오늘" : lead.grade || "신규"}`,
         leadType: "new" as const,
+        markerColor: favorites.favoriteIds.has(lead.id) ? LEAD_FAVORITE_MARKER_COLOR : undefined,
         tone: "lead" as const,
         grade: (lead.grade || undefined) as "A" | "B" | "C" | undefined,
         // 2026-09-07 피드백("신규 리드가 의정부쪽으로 모여져있어서 확인이 필요해") 대응: 서울/카카오
@@ -1627,7 +1645,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         x: 0,
         y: 0
       }));
-  }, [filteredLeads, viewMode]);
+  }, [favorites.favoriteIds, filteredLeads, viewMode]);
 
   const summary = queues?.summary;
   const govRestaurantConfigured = Boolean(sourceStatus?.sources?.govRestaurant);
@@ -1704,7 +1722,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         eyebrow: "SALES PIPELINE",
         title: "영업 리드",
         description: "선별된 영업 후보의 접촉·견적·후속 일정을 한곳에서 실행합니다.",
-        resultLabel: "영업 후보",
+        resultLabel: LEAD_WORKFLOW_TABS.find((item) => item.id === workflowTab)?.label || "영업 후보",
         searchPlaceholder: "상호명·지역·전화·인스타 ID로 영업 후보 검색",
         role: "배정 후 실행 · 접촉 · 견적"
       }
@@ -1712,7 +1730,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         eyebrow: "NEW OPENING SIGNALS",
         title: "신규 리드",
         description: "인허가·개업 신호를 수집하고 검증해 영업할 후보를 선별합니다.",
-        resultLabel: "신규 개업 후보",
+        resultLabel: "새 매장",
         searchPlaceholder: "상호명·주소·전화로 신규 개업 후보 검색",
         role: "탐색 · 수집 · 후보 발굴"
       };
@@ -1757,27 +1775,25 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         </nav> : null}
         {distributorSales && targetType === "distributor" ? <button className="min-h-[44px] rounded-lg border border-teal-700 bg-white px-3 text-sm font-bold text-teal-800" onClick={() => setKakaoDrawer(true)} type="button">+ 카카오에서 찾기</button> : null}
         {kakaoDrawer ? <DistributorKakaoDrawer buildUrl={withPermitLeadCompanyQuery} onAdded={() => loadLeads()} onClose={() => setKakaoDrawer(false)} /> : null}
-        <nav aria-label="리드 종류" className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
-          {([
-            { count: summary?.newLeadCount, label: "신규 리드", sales: false, type: "permit" },
-            { count: summary?.salesLeadCount, label: "영업 리드", sales: true, type: "keyword" }
-          ] as const).map((item) => {
-            const current = item.sales === isSalesLeadPage;
+        <nav aria-label="리드 탭" className="flex max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
+          {LEAD_WORKFLOW_TABS.map((item) => {
+            const current = item.id === workflowTab;
+            const count = workflowTabCounts[item.id];
             return (
               <button
                 aria-current={current ? "page" : undefined}
-                className={`flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-black transition lg:min-h-0 ${current ? (item.sales ? "bg-emerald-700 text-white" : "lead-theme-new bg-[var(--lead-700)] text-white") : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
-                key={item.type}
-                onClick={() => { if (!current) window.location.assign(withPermitLeadCompanyQuery(`/leads?type=${item.type}`)); }}
+                className={`flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-black transition lg:min-h-0 ${current ? (leadWorkflowPageMode(item.id) === "keyword" ? "bg-emerald-700 text-white" : "lead-theme-new bg-[var(--lead-700)] text-white") : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
+                key={item.id}
+                onClick={() => { if (!current) window.location.assign(withPermitLeadCompanyQuery(`/leads?type=${leadWorkflowPageMode(item.id)}&tab=${item.id}`)); }}
                 type="button"
               >
                 {item.label}
-                {typeof item.count === "number" ? <span className={`text-xs font-bold ${current ? "text-white/80" : "text-slate-400"}`}>{item.count.toLocaleString()}</span> : null}
+                {typeof count === "number" ? <span className={`text-xs font-bold ${current ? "text-white/80" : "text-slate-400"}`}>{count.toLocaleString()}</span> : null}
               </button>
             );
           })}
         </nav>
-        <p className="text-xs font-semibold text-slate-500">{leadPageCopy.description}</p>
+        <p className="text-xs font-semibold text-slate-500">{LEAD_WORKFLOW_TABS.find((item) => item.id === workflowTab)?.description}</p>
       </div>
 
       {leadQualityMode === "keyword" ? <details className="maju-section-card group" open>
@@ -2418,7 +2434,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             <div className="flex min-h-[420px] min-w-0 max-w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
               <div className="shrink-0 divide-y divide-slate-100 border-b border-slate-200 bg-white">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                  {isSalesLeadPage ? <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
                       선택 {selectedLeads.length.toLocaleString()}곳
                     </span>
@@ -2432,7 +2448,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                     <button className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50" onClick={toggleAllVisibleLeads} type="button">
                       {allVisibleSelected ? "페이지 선택 해제" : "현재 페이지 선택"}
                     </button>
-                  </div> : <p className="text-xs font-semibold text-slate-500">후보를 검토해 상세 정보를 확인하세요. 접촉·견적 작업은 영업 리드에서 진행합니다.</p>}
+                    {selectedLeads.length ? <LeadBulkFetchControl leadIds={selectedLeads.map((lead) => lead.id)} onFinished={loadLeads} /> : null}
+                  </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <label className="flex h-9 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-500">
                       보기
@@ -2565,14 +2582,14 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               <table className={`w-max min-w-full border-separate border-spacing-0 whitespace-nowrap text-left text-sm [&_tbody_td]:py-1.5 ${showMoreLeadColumns ? "min-w-[1560px]" : "min-w-[1080px]"}`}>
                 <thead className="sticky top-0 z-10 bg-slate-50/95 text-xs font-black text-slate-500 shadow-[0_1px_0_#e2e8f0] backdrop-blur">
                   <tr>
-                    {isSalesLeadPage ? <th className="w-[40px] border-r border-slate-200 px-2 py-2">
+                    <th className="w-[40px] border-r border-slate-200 px-2 py-2">
                       <input
                         aria-label="현재 페이지 전체 선택"
                         checked={allVisibleSelected}
                         onChange={toggleAllVisibleLeads}
                         type="checkbox"
                       />
-                    </th> : null}
+                    </th>
                     <LeadSortableHeader className="min-w-[240px]" label="거래처" sortKeyValue="businessName" />
                     <LeadSortableHeader
                       className="w-[150px]"
@@ -2634,7 +2651,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                         role="button"
                         tabIndex={0}
                       >
-                        {isSalesLeadPage ? <td className="border-r border-slate-100 px-2 py-2">
+                        <td className="border-r border-slate-100 px-2 py-2">
                           <input
                             aria-label={`${lead.businessName} 선택`}
                             checked={selected}
@@ -2642,9 +2659,16 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                             onClick={(event) => event.stopPropagation()}
                             type="checkbox"
                           />
-                        </td> : null}
+                        </td>
                         <td className="min-w-[240px] max-w-[340px] border-r border-slate-100 px-3 py-2">
                           <div className="flex min-w-0 items-center gap-1.5">
+                            {favorites.status === "ready" ? <LeadFavoriteButton
+                              busy={favorites.busyLeadId === lead.id}
+                              compact
+                              leadName={lead.businessName}
+                              onToggle={() => void favorites.toggle(lead.id)}
+                              starred={favorites.favoriteIds.has(lead.id)}
+                            /> : null}
                             <span
                               className={`h-1.5 w-1.5 shrink-0 rounded-full ${getPermitLeadType(lead) === "new" ? "lead-theme-new bg-[var(--lead-500)]" : "bg-emerald-500"}`}
                               title={`${PERMIT_LEAD_TYPE_LABEL[getPermitLeadType(lead)]} · ${PERMIT_LEAD_TYPE_DESCRIPTION[getPermitLeadType(lead)]}`}
@@ -2774,12 +2798,6 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex flex-nowrap items-center justify-end gap-1">
-                            {favorites.status === "ready" ? <LeadFavoriteButton
-                              busy={favorites.busyLeadId === lead.id}
-                              leadName={lead.businessName}
-                              onToggle={() => void favorites.toggle(lead.id)}
-                              starred={favorites.favoriteIds.has(lead.id)}
-                            /> : null}
                             <button
                               aria-label={`${lead.businessName} 관심 없음 · 숨김 처리`}
                               className="maju-icon-btn grid h-7 w-7 shrink-0 place-items-center rounded-md border border-slate-200 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
@@ -2827,13 +2845,15 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         <PermitLeadDetailPanel
           areaUnit={areaUnit}
           detailMode={detailMode}
+          favorite={favorites}
           listType={leadQualityMode}
+          listTab={workflowTab}
           lead={selectedLead}
           intent={selectedLeadIntent}
           onAction={runLeadAction}
           onClose={() => {
             if (detailMode === "page") {
-              window.location.assign(withPermitLeadCompanyQuery(`/leads?type=${leadQualityMode}`));
+              window.location.assign(withPermitLeadCompanyQuery(`/leads?type=${leadQualityMode}&tab=${workflowTab}`));
               return;
             }
             setSelectedLead(null);
@@ -3018,6 +3038,7 @@ function PermitLeadDetailPanel({
   areaUnit = "pyeong",
   detailMode = "drawer",
   listType = "permit",
+  listTab,
   documentEntry = NO_DOCUMENT_ENTRY,
   hasNext = false,
   hasPrevious = false,
@@ -3029,11 +3050,15 @@ function PermitLeadDetailPanel({
   onNext,
   onPrevious,
   onLeadUpdated,
-  onOpenQuote
+  onOpenQuote,
+  favorite
 }: {
   readonly areaUnit?: StoreAreaUnit;
+  /** 12/25: 목록이 ★ 상태를 가지고 있으면 넘겨 같은 상태를 쓴다. 없으면(지도 상세) 이 리드 하나만 읽는다. */
+  readonly favorite?: ReturnType<typeof useLeadFavorites>;
   readonly detailMode?: "drawer" | "page";
   readonly listType?: "permit" | "keyword";
+  readonly listTab?: LeadWorkflowTab;
   readonly documentEntry?: LeadDocumentEntryAccess;
   readonly hasNext?: boolean;
   readonly hasPrevious?: boolean;
@@ -3055,6 +3080,8 @@ function PermitLeadDetailPanel({
   readonly onOpenQuote?: (lead: PermitLeadItem) => void;
 }) {
   const confidence = getLeadConfidence(lead);
+  const ownFavorite = useLeadFavorites(favorite ? [] : [lead.id]);
+  const leadFavorite = favorite || ownFavorite;
   // Esc로 상세를 닫고 목록으로 돌아갑니다(입력칸에서 쓰는 Esc는 각 입력칸이 먼저 처리).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -3598,6 +3625,7 @@ function PermitLeadDetailPanel({
               ) : null}
             </span>
             <div className="mt-1 flex min-w-0 items-center gap-2">
+              {leadFavorite.status === "ready" ? <LeadFavoriteButton busy={leadFavorite.busyLeadId === lead.id} compact leadName={lead.businessName} onToggle={() => void leadFavorite.toggle(lead.id)} starred={leadFavorite.favoriteIds.has(lead.id)} /> : null}
               <h3 className="min-w-0 truncate text-lg font-black text-slate-950">{lead.businessName}</h3>
               {/* 11/4: 지도 오른쪽 목록처럼 상호명 옆에 지도 바로가기(카카오·네이버·구글). */}
               <span className="flex shrink-0 items-center gap-1"><PlaceLinkBadges places={{ google: placeLinks.googleMapUrl, kakao: placeLinks.kakaoPlaceUrl, naver: placeLinks.naverPlaceUrl }} /></span>
@@ -3625,7 +3653,7 @@ function PermitLeadDetailPanel({
             <button aria-label="이전 매장" className="maju-button-secondary h-8 px-2 text-xs" disabled={!hasPrevious} onClick={onPrevious} type="button"><ArrowLeft className="h-4 w-4" /></button>
             <button aria-label="다음 매장" className="maju-button-secondary h-8 px-2 text-xs" disabled={!hasNext} onClick={onNext} type="button"><ArrowRight className="h-4 w-4" /></button>
             {detailMode === "drawer" ? (
-              <a aria-label="새 페이지에서 열기" className="maju-button-secondary h-8 px-2 text-xs" href={withPermitLeadCompanyQuery(`/leads/${encodeURIComponent(lead.id)}?type=${listType}`)} title="새 페이지에서 열기">
+              <a aria-label="새 페이지에서 열기" className="maju-button-secondary h-8 px-2 text-xs" href={withPermitLeadCompanyQuery(`/leads/${encodeURIComponent(lead.id)}?type=${listType}${listTab ? `&tab=${listTab}` : ""}`)} title="새 페이지에서 열기">
                 <ExternalLink className="h-4 w-4" />
               </a>
             ) : null}

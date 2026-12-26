@@ -9,6 +9,12 @@ type RpcRow = {
   starred_by_user_id: string | null;
 };
 
+/** 12/26: [진행 중] 탭 조회용 — 회사가 ★한 리드 id(최대 500). */
+export async function listCompanyFavoriteLeadIds(companyId: string): Promise<string[]> {
+  const rows = await supabaseRequest<Array<{ lead_id: string }>>(`company_lead_favorites?company_id=eq.${encodeURIComponent(companyId)}&select=lead_id&order=starred_at.desc&limit=500`);
+  return rows.map((row) => row.lead_id);
+}
+
 export const leadFavoriteRepository: LeadFavoriteRepository = {
   async getMany(companyId, leadIds) {
     const rows = await supabaseRequest<RpcRow[]>(`company_lead_favorites?company_id=eq.${encodeURIComponent(companyId)}&lead_id=in.(${leadIds.map((id) => encodeURIComponent(id)).join(",")})&select=lead_id,starred_at,starred_by_name,starred_by_user_id`);
@@ -43,8 +49,9 @@ export const leadFavoriteRepository: LeadFavoriteRepository = {
   }
 };
 
+// 12/25: 회사 목록(FEATURE_LEAD_FAVORITES_COMPANY_IDS)만 본다. 예전에는 FEATURE_LEAD_FAVORITES=true도 함께
+// 요구해, 12/20 그 값을 "전 회사 스위치"로 오해해 false로 바꾸자 대표 회사 ★가 사라졌다. 전 회사 켜기는 없다.
 export function leadFavoritesEnabled(companyId: string) {
-  if (process.env.FEATURE_LEAD_FAVORITES !== "true") return false;
   return (process.env.FEATURE_LEAD_FAVORITES_COMPANY_IDS || "")
     .split(",")
     .some((id) => id.trim() === companyId);

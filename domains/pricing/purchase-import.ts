@@ -248,6 +248,16 @@ export type PurchaseImportLine = {
   purchaseDate?: string;
 };
 
+/** 새 상품 줄에 해당하는 아직 연결되지 않은 원본 행 번호. 같은 품목이 여러 날짜에 있으면 모두 찾습니다. */
+export function newProductSourceRows(
+  lines: readonly (PurchaseImportLine & { productId?: string })[],
+  rows: readonly { rowId: string; code: string; rawName?: string; fileSpec: string; fileUnit?: string; supplier: string }[],
+) {
+  return lines.filter((line) => !line.productId && rows.some((row) => String(line.rowNumber) === row.rowId
+    || line.supplier === row.supplier && line.code === row.code && (row.code !== "" || line.rawName === row.rawName
+      && line.spec === row.fileSpec && (line.sourceUnit ?? line.unit) === (row.fileUnit ?? "")))).map((line) => line.rowNumber);
+}
+
 export function catalogTaxEvidence(taxType: "taxable" | "exempt") {
   return { supplyAmount: 100, vat: taxType === "taxable" ? 10 : 0 };
 }

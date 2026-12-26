@@ -18,10 +18,12 @@ import {
   type RawCatalogRow,
 } from "@/domains/product/catalog-import";
 import { ProductCatalogAdmin } from "@/components/product-catalog-admin";
+import { Button } from "./ui/button";
 import { CategoryHealthCard } from "@/components/category-health-card";
 import { ProductCategoryWorkspace } from "@/components/product-category-manager";
 import { ImportRowEditor } from "@/components/import-row-editor";
 import { CustomerItemsImportDrawer } from "./customer-items-import-drawer";
+import { ProductMasterImportDialog } from "./product-master-import-dialog";
 import type { ImportPreviewField, ImportPreviewRow } from "@/domains/product/import-row-editor";
 import type {
   ProductImportAuditItem,
@@ -80,6 +82,7 @@ export function ProductCatalogWorkspace({
   companyId = "",
   importAuditV2Enabled = false,
   importTargetsEnabled = false,
+  masterImportEnabled = false,
   inventoryHistoryEnabled = false,
   customerItemsEnabled = false,
   rowEditorEnabled = false,
@@ -91,6 +94,7 @@ export function ProductCatalogWorkspace({
   companyId?: string;
   importAuditV2Enabled?: boolean;
   importTargetsEnabled?: boolean;
+  masterImportEnabled?: boolean;
   inventoryHistoryEnabled?: boolean;
   customerItemsEnabled?: boolean;
   rowEditorEnabled?: boolean;
@@ -99,6 +103,7 @@ export function ProductCatalogWorkspace({
 }) {
   const { confirm, confirmDialog } = useConfirm();
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [catalogKey, setCatalogKey] = useState(0);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loading, setLoading] = useState(false);
   const [drawer, setDrawer] = useState(false);
@@ -288,6 +293,7 @@ export function ProductCatalogWorkspace({
       ) : null}
       {tab === "catalog" ? (
         <ProductCatalogAdmin
+          key={catalogKey}
           categoriesEnabled={categoriesEnabled}
           canManageCategories={canManageCategories}
           companyId={companyId}
@@ -484,13 +490,15 @@ export function ProductCatalogWorkspace({
           auditV2Enabled={importAuditV2Enabled}
           companyId={companyId}
           importTargetsEnabled={importTargetsEnabled}
+          masterImportEnabled={masterImportEnabled}
           customerItemsEnabled={customerItemsEnabled}
           rowEditorEnabled={rowEditorEnabled}
           onClose={() => setDrawer(false)}
           onSaved={async (m, target) => {
             setMessage(m);
             setDrawer(false);
-            if (target !== "customer_items") setTab("supplier");
+            if (!target) setTab("supplier");
+            if (target === "master") { setTab("catalog"); setCatalogKey((value) => value + 1); }
             await load();
           }}
         />
@@ -504,6 +512,7 @@ function ImportDrawer({
   auditV2Enabled,
   companyId,
   importTargetsEnabled,
+  masterImportEnabled,
   customerItemsEnabled,
   rowEditorEnabled,
   onClose,
@@ -512,10 +521,11 @@ function ImportDrawer({
   auditV2Enabled: boolean;
   companyId: string;
   importTargetsEnabled: boolean;
+  masterImportEnabled: boolean;
   customerItemsEnabled: boolean;
   rowEditorEnabled: boolean;
   onClose: () => void;
-  onSaved: (message: string, target?: "customer_items") => void;
+  onSaved: (message: string, target?: "customer_items" | "master") => void;
 }) {
   const [target, setTarget] = useState("product");
   const [file, setFile] = useState<File | null>(null),
@@ -626,6 +636,9 @@ function ImportDrawer({
       setSaving(false);
     }
   }
+  if (target === "master" && masterImportEnabled) {
+    return <ProductMasterImportDialog companyId={companyId} onClose={onClose} onSaved={message => onSaved(message, "master")} />;
+  }
   if (target === "customer_items" && customerItemsEnabled && importTargetsEnabled) {
     return <CustomerItemsImportDrawer companyId={companyId} onClose={onClose} onSaved={message => onSaved(message, "customer_items")} onBack={() => setTarget("product")} />;
   }
@@ -651,6 +664,12 @@ function ImportDrawer({
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
           {step === 1 ? (
             <>
+              {masterImportEnabled ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50 p-4">
+                  <p className="min-w-0 flex-1 text-sm leading-6 text-teal-900"><b>ERP 품목등록 파일인가요?</b> 전체 상품의 품목코드와 구매처를 한 번에 맞춥니다. 아래는 매입처 한 곳의 단가표를 올릴 때 씁니다.</p>
+                  <Button onClick={() => setTarget("master")} type="button">품목코드 맞추기</Button>
+                </div>
+              ) : null}
               {importTargetsEnabled ? (
                 <fieldset className="space-y-2">
                   <legend className="text-sm font-bold">가져올 대상</legend>

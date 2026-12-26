@@ -41,6 +41,7 @@ export default async function ProductCatalogPage({ searchParams }: { searchParam
           companyId={isAdminPreview ? companyId : ""}
           importAuditV2Enabled={isFeatureEnabled("PRODUCT_IMPORT_AUDIT_V2", companyId)}
           importTargetsEnabled={isFeatureEnabled("PRODUCT_IMPORT_TARGETS", companyId)}
+          masterImportEnabled={canManageCategories && isFeatureEnabled("PRODUCT_MASTER_IMPORT", companyId)}
           inventoryHistoryEnabled={productInventoryHistoryEnabled(companyId)}
           customerItemsEnabled={customerItemsFileImportEnabled(companyId) && areHoldModulesEnabled(companyId)}
           rowEditorEnabled={isFeatureEnabled("IMPORT_ROW_EDITOR", companyId)}

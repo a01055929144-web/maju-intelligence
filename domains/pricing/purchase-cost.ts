@@ -9,6 +9,10 @@ export type CostProduct = {
   unit: string;
   cost: number;
   createdAt?: string;
+  /** 판매중지·숨김 상품. 매입처 연결은 유지하지만 목록과 새 연결 후보에는 보이지 않습니다. */
+  hidden?: boolean;
+  /** ERP 마스터에서 숨김으로 등록해 아직 매입한 적 없는 상품. 원문이나 코드가 똑같을 때만 붙이고 이름으로는 추정하지 않는다. */
+  sourceOnly?: boolean;
   taxType?: "taxable" | "exempt";
   supplierProductId?: string;
   supplierCode?: string;
@@ -57,6 +61,25 @@ export type CostImportRow = {
 
 const normalized = (value: string) => value.normalize("NFKC").toLocaleLowerCase("ko").replace(/\s+/g, "").trim();
 
+/**
+ * 상품관리에 이미 연결된 매입처 원문(이름+규격)과 같으면 그 상품으로 봅니다.
+ * 상품관리 규격은 "720g(60g*12)" → "720g"처럼 줄어 저장돼 규격끼리 비교하면 놓칩니다.
+ * 단위가 서로 다르거나 후보 상품이 둘 이상이면 추정하지 않습니다.
+ */
+function matchConfirmedSource(row: CostImportRow, choices: readonly CostProduct[]) {
+  if (!row.supplier.trim()) return null;
+  const identity = looseKey(`${row.name}${row.spec}`);
+  const unit = looseKey(row.unit);
+  if (!identity) return null;
+  const hits = choices.filter((product) => {
+    if (!product.supplierProductId || !product.supplierName || !product.supplierRawKey) return false;
+    const [rawName, rawSpec = "", rawUnit = ""] = product.supplierRawKey.split("|");
+    // 원문 이름에 규격이 이미 들어 있으면("피스타치오 [1KG*10EA]") 규격을 두 번 붙이지 않는다.
+    return (`${rawName}${rawSpec}` === identity || Boolean(rawSpec) && rawName.endsWith(rawSpec) && rawName === identity) && (!unit || !rawUnit || unit === rawUnit);
+  });
+  return new Set(hits.map((product) => product.id)).size === 1 ? hits[0] : null;
+}
+
 export function matchCostImportRow(row: CostImportRow, products: readonly CostProduct[]) {
   const supplier = supplierNameKey(row.supplier);
   const choices = supplier ? products.filter((product) => !product.supplierName || supplierNameKey(product.supplierName) === supplier) : products;
@@ -64,6 +87,12 @@ export function matchCostImportRow(row: CostImportRow, products: readonly CostPr
   const byCode = code ? choices.filter((product) => [product.supplierCode, product.code].some((value) => value && normalized(value) === code)) : [];
   if (byCode.length === 1) return byCode[0];
   if (byCode.length > 1) return null;
+  return matchByNameAndSpec(row, choices.filter((product) => !product.sourceOnly));
+}
+
+function matchByNameAndSpec(row: CostImportRow, choices: readonly CostProduct[]) {
+  const linked = matchConfirmedSource(row, choices);
+  if (linked) return linked;
   const name = normalized(row.name);
   const spec = normalized(row.spec);
   const byName = choices.filter((product) => normalized(product.name) === name && normalized(product.spec) === spec);
@@ -178,7 +207,7 @@ export function findDuplicateSuspects(row: { name: string; spec: string; unit: s
   const rowName = looseKey(row.name);
   const rowSpecification = purchaseSpecification(row.name, row.spec, row.unit);
   for (const product of products) {
-    if (seen.has(product.id)) continue;
+    if (product.hidden || seen.has(product.id)) continue;
     seen.add(product.id);
     const sameName = looseKey(product.name) === rowName;
     const productSpecification = purchaseSpecification(product.name, product.spec, product.unit);
@@ -212,12 +241,29 @@ export function supplierLinkTargets(
   for (const line of lines) {
     const supplierName = line.supplier.trim();
     if (!supplierName || !line.rawName.trim()) continue;
-    const direct = matchByAlias(aliasKey(line.rawName, line.spec, line.unit), supplierName, products) || matchCostImportRow(line, products);
+    const alias = aliasKey(line.rawName, line.spec, line.unit);
+    const direct = matchByAlias(alias, supplierName, products) || matchCostImportRow(line, products);
     if (direct?.supplierProductId && direct.supplierName && supplierNameKey(direct.supplierName) === supplierNameKey(supplierName)) continue;
-    const existing = direct || matchCostImportRow({ ...line, supplier: "" }, products);
+    // 다른 매입처로 이미 확정된 같은 원문이 먼저다. 이름만 보면 "무 [ea]"와 "무 [kg]"처럼 단위만 다른 상품을 못 가린다.
+    const existing = direct || matchByAlias(alias, "", products) || matchCostImportRow({ ...line, supplier: "" }, products);
     if (!existing) continue;
     const key = [supplierNameKey(supplierName), line.rawName.trim(), line.spec, line.unit].join("|");
     if (!targets.has(key)) targets.set(key, { productId: existing.id, rawName: line.rawName.trim(), spec: line.spec, unit: line.unit, cost: line.cost, supplierName });
   }
   return Array.from(targets.values());
+}
+
+/** 저장할 행 가운데 상품은 정해졌지만 그 매입처 원문 연결이 아직 없는 것. 한 원문이 여러 상품으로 갈리면 추정하지 않는다. */
+export function unlinkedSourceTargets(lines: readonly (CostImportRow & { rawName: string; productId?: string; supplierProductId?: string })[]): SupplierLinkTarget[] {
+  const targets = new Map<string, SupplierLinkTarget | null>();
+  for (const line of lines) {
+    const supplierName = line.supplier.trim(), rawName = line.rawName.trim();
+    if (!line.productId || line.supplierProductId || !supplierName || !rawName) continue;
+    const key = `${supplierNameKey(supplierName)}|${aliasKey(rawName, line.spec, line.unit)}`;
+    const known = targets.get(key);
+    if (known === null) continue;
+    targets.set(key, known && known.productId !== line.productId ? null
+      : known || { productId: line.productId, rawName, spec: line.spec, unit: line.unit, cost: line.cost, supplierName });
+  }
+  return Array.from(targets.values()).filter((target): target is SupplierLinkTarget => target !== null);
 }
