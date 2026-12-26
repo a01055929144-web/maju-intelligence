@@ -86,6 +86,7 @@ import {
 import { classifyKakaoCategoryIndustry, classifyPermitLeadIndustry, PERMIT_INDUSTRY_RULES, resolveLeadIndustry } from "../domains/lead/industry-classification";
 import { classifyTemporaryPermitLead, resolveTemporaryLeadIngestStatus } from "../domains/lead/temporary-operation";
 import { normalizeDoNotContactValue } from "../domains/lead/outreach-governance";
+import { LEAD_ACTIVE_STATUS_VALUES, LEAD_CLOSED_STAGES } from "../domains/lead/workflow-tab";
 import { computePermitLeadPeriod, resolvePermitLeadStatus, type PermitLeadActionType, type PermitLeadPeriod } from "../domains/lead/permit-lead-state";
 export { computePermitLeadPeriod, resolvePermitLeadStatus, type PermitLeadActionType, type PermitLeadPeriod } from "../domains/lead/permit-lead-state";
 import { mergePendingInsertStoreArea, storeAreaWriteFields, type StoreAreaFilter } from "../domains/lead/store-area";
@@ -8364,6 +8365,9 @@ export async function syncAllCompaniesKakaoKeywordLeads(): Promise<KakaoKeywordL
 
 export type PermitLeadFilters = {
   action?: string;
+  /** 12/26: 리드 탭(진행 중·끝난 리드)을 DB에서 바로 고른다. 진행 중은 ★ 리드 id도 함께 넘긴다. */
+  workflow?: "active" | "closed";
+  favoriteLeadIds?: readonly string[];
   excludeExcluded?: boolean;
   /** CC-21: 대상 유형. 없으면 전체(기존 동작). 유통사는 라우트에서 DISTRIBUTOR_SALES 회사만 허용한다. */
   targetType?: "restaurant" | "distributor";
@@ -8473,6 +8477,13 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   if (mapFilter) params.push(mapFilter);
   if (filters.action) params.push(`next_action=eq.${encodeURIComponent(filters.action)}`);
   if (filters.status) params.push(`status=eq.${encodeURIComponent(filters.status)}`);
+  const quotedList = (values: readonly string[]) => values.map((value) => encodeURIComponent(`"${value}"`)).join(",");
+  if (filters.workflow === "closed") params.push(`status=in.(${quotedList(LEAD_CLOSED_STAGES)})`);
+  if (filters.workflow === "active") {
+    const favoriteIds = (filters.favoriteLeadIds || []).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    const parts = [`status.in.(${quotedList(LEAD_ACTIVE_STATUS_VALUES)})`, "last_contact_at.not.is.null", ...(favoriteIds.length ? [`id.in.(${favoriteIds.join(",")})`] : [])];
+    params.push(`and=(or(${parts.join(",")}),status.not.in.(${quotedList(LEAD_CLOSED_STAGES)}))`);
+  }
   if (filters.grade) params.push(`grade=eq.${encodeURIComponent(filters.grade)}`);
   if (filters.targetType) params.push(`target_type=eq.${filters.targetType}`);
   if (filters.hasPhone) params.push("phone=not.is.null");

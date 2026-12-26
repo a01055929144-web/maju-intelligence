@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { leadFavoritesEnabled, listCompanyFavoriteLeadIds } from "@/lib/lead-favorites";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { getCompanySalesAdministrativeAreas, getPermitLeadQueues, ingestPermitLeadRows, listPermitLeads, PermitLeadIngestRow, PermitLeadPeriod } from "@/lib/store";
 import { parseStoreAreaFilterParams } from "@/domains/lead/store-area";
@@ -75,6 +76,13 @@ export async function GET(request: NextRequest) {
   // 면적 필터: storeAreaMin/storeAreaMax(㎡). 옛 storeArea=lte10 등은 같은 범위로 읽는다.
   const storeAreaFilter = parseStoreAreaFilterParams(params.get("storeAreaMin"), params.get("storeAreaMax"), params.get("storeArea"));
 
+  // 12/26 리드 탭: 진행 중·끝난 리드는 DB에서 바로 고른다(받아 둔 3000곳 밖에 있어도 빠지지 않게).
+  const workflowParam = params.get("workflow");
+  const workflow = workflowParam === "active" || workflowParam === "closed" ? workflowParam : undefined;
+  const favoriteLeadIds = workflow === "active" && leadFavoritesEnabled(scope.companyId!)
+    ? await listCompanyFavoriteLeadIds(scope.companyId!).catch(() => [])
+    : undefined;
+
   const [{ leads, total }, queues, salesAreas] = await Promise.all([
     listPermitLeads(scope.companyId!, {
       period,
@@ -87,14 +95,16 @@ export async function GET(request: NextRequest) {
       contactChannel,
       limit: pageSize,
       offset: pageSize ? (page - 1) * pageSize : undefined,
-      excludeExcluded: leadId ? false : excludeExcluded,
-      includeOutsideSalesArea: Boolean(leadId) || includeOutsideSalesArea,
+      excludeExcluded: leadId || workflow === "closed" ? false : excludeExcluded,
+      includeOutsideSalesArea: Boolean(leadId) || Boolean(workflow) || includeOutsideSalesArea,
       includeExistingCustomers: Boolean(leadId) || includeExistingCustomers,
       includeTemporaryOperations: Boolean(leadId) || includeTemporaryOperations,
       leadId,
       storeAreaFilter,
       targetType,
-      regions
+      regions,
+      workflow,
+      favoriteLeadIds
     }),
     getPermitLeadQueues(scope.companyId!),
     getCompanySalesAdministrativeAreas(scope.companyId!)
