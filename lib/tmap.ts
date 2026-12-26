@@ -1,3 +1,4 @@
+import { isValidKoreanCoordinate } from "../domains/shared/korean-coordinate";
 export type GeoPoint = {
   lat: number;
   lng: number;
@@ -130,8 +131,10 @@ export async function calculateRouteDistance(
   }
 }
 
-function parseGeoPointFromText(value: string): GeoPoint | null {
-  const coordinateMatch = value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+// 12/27: 예전엔 주소 안 아무 "숫자, 숫자"나 좌표로 읽었다("신촌로9길 12, 1층" → 위도 12·경도 1).
+// 그 값이 리드 좌표로 저장돼 지도가 엉뚱한 곳으로 갔다. 이제 글 전체가 좌표 한 쌍이고 한국 안일 때만 좌표로 본다.
+export function parseGeoPointFromText(value: string): GeoPoint | null {
+  const coordinateMatch = value.trim().match(/^\(?\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*\)?$/);
   if (!coordinateMatch) return null;
 
   const first = Number(coordinateMatch[1]);
@@ -140,7 +143,7 @@ function parseGeoPointFromText(value: string): GeoPoint | null {
 
   const lat = Math.abs(first) <= 90 ? first : second;
   const lng = Math.abs(first) <= 90 ? second : first;
-  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  if (!isValidKoreanCoordinate(lat, lng)) return null;
 
   return { lat, lng };
 }
