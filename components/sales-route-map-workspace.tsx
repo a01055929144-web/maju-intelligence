@@ -809,9 +809,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   // 낡은(대개 빈) 목록을 계속 보여주던 것이었습니다. "리드" 버튼을 켤 때마다(즉 showAllLeadsOnMap이
   // false→true로 바뀔 때마다) idle 여부와 무관하게 항상 다시 불러오도록 고쳐, 꺼졌다 켜면 최신
   // 데이터로 새로고침됩니다.
+  // 12/26: /leads 표 화면도 이 작업 공간 안에서 그려진다. 지도가 안 보이는데 리드 전체(수 MB)를 받으면 표 요청과
+  // 서버 시간을 다퉈 첫 접속이 실패했다 → 지도 화면일 때만 받는다.
   useEffect(() => {
-    if (showAllLeadsOnMap) void loadAllLeadsForMap();
-  }, [showAllLeadsOnMap, showOutsideSalesAreaOnMap, mapLeadAreaRange, mapTargetType, mapLeadServerStatus, mapLeadIndustryFilter]);
+    if (showAllLeadsOnMap && activeView === "map") void loadAllLeadsForMap();
+  }, [activeView, showAllLeadsOnMap, showOutsideSalesAreaOnMap, mapLeadAreaRange, mapTargetType, mapLeadServerStatus, mapLeadIndustryFilter]);
   // 검색창에서 "기거래처·리드·미등록 매장"을 한 번에 찾을 수 있어야 한다는 피드백(2026-08-24: "검색창에도
   // 검색하면 기거래처랑, 리드랑, 다른 거래처 검색까지 다양하게 진행하면 될 것 같아")에 맞춰, "리드 전체
   // 보기"를 켜지 않은 상태에서 검색만 하더라도 리드 데이터를 미리 불러와 검색 결과에 포함시킵니다.
