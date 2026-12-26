@@ -173,7 +173,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
         >
         <div className="space-y-3 pb-3">
           {staffOrderScope ? <StaffOrderAlerts scope={staffOrderScope} /> : null}
-          <MobileDriverSalesStops enabled={isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)} undoEnabled={runExperienceEnabled} />
+          {mobileShellV2 ? null : <MobileDriverSalesStops enabled={isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)} undoEnabled={runExperienceEnabled} />}
           {runExperienceEnabled && !mobileShellV2 ? <MobileDriverRunExtras {...daySummary} /> : null}
           <div className={mobileShellV2 ? "hidden" : "flex items-center justify-between gap-2"}>
             <div className="min-w-0"><p className="truncate text-sm font-bold">{driverName}</p><p className="truncate text-xs font-semibold text-slate-500">{session.companyName}</p></div>
@@ -308,6 +308,8 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
             </>
           ) : null}
           {mobileShellV2 ? <MobileRouteList atomicOrderEnabled={runExperienceEnabled} completedCustomerIds={Array.from(completedCustomerIds)} driverName={driverName} initialStops={todayStops} routeArea={routeArea} selectedStopId={selectedStop?.id} /> : null}
+          {/* 12/26: 새 틀은 지금 매장·정류장이 먼저 — "근처 전단 넣을 곳"(배송 중 영업)은 그 아래. */}
+          {mobileShellV2 ? <MobileDriverSalesStops enabled={isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)} undoEnabled={runExperienceEnabled} /> : null}
         </div>
         </MobileDriverRouteWorkspace>
       </section>
