@@ -1,4 +1,5 @@
 "use client";
+import { IconActionButton } from "@/components/ui/icon-action-button";
 import { SearchInput } from "@/components/ui/search-input";
 
 import { formatWon } from "@/domains/shared/money";
@@ -1447,7 +1448,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
             <p className="text-xs font-semibold text-rose-700">{suspect.reason}</p>
             <div className="mt-1 flex flex-wrap gap-1"><Button size="sm" className="sm:h-8 sm:px-2 text-xs" onClick={() => linkNewRow(index, suspect.productId, false)} type="button">이 상품으로 연결</Button><Button size="sm" variant="outline" className="sm:h-8 sm:px-2 text-xs" onClick={() => linkNewRow(index, suspect.productId, true)} title="기존 상품의 품목명·규격·단위를 이 줄 값으로 바꿉니다" type="button">연결 + 상품 정보 변경</Button></div>
           </div>)}<Button size="inline" variant="link" className="text-xs" onClick={() => updateNewRow(index, { notDuplicate: true })} type="button">새 상품 맞음</Button></div> : <span className="text-slate-300">-</span>}</td>
-          <td className="px-2 py-1.5 text-right"><Button aria-label={`${row.name} 이번 업로드에서 삭제`} className="whitespace-nowrap" disabled={busy} size="sm" variant="danger" onClick={() => void removeNewRows([index])} type="button">삭제</Button></td>
+          <td className="px-2 py-1.5 text-right"><IconActionButton action="delete" disabled={busy} label={`${row.name} 이번 업로드에서 삭제`} onClick={() => void removeNewRows([index])} /></td>
         </tr>;
       })}</tbody></table></div> : <p className="text-sm text-slate-500">새 상품이 없습니다.</p>}
       <Link className="text-xs font-bold text-teal-700 underline" href="/revenue/products">상품관리에서 전체 상품 보기</Link>

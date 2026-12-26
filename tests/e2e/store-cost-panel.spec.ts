@@ -37,7 +37,7 @@ test("PC cost search, history, edit, conflict, retry and permission guidance", a
   await page.getByRole("button", { name: "다시 조회", exact: true }).click(); await search;
   await page.getByRole("button", { name: "이력", exact: true }).click();
   await expect(page.getByRole("region", { name: "원가 변경 이력" })).toBeVisible();
-  await page.getByRole("button", { name: "수정", exact: true }).click();
+  await page.getByRole("button", { name: / 수정$/ }).first().click();
   await page.getByLabel("수정 원가 (원)", { exact: true }).fill("-1");
   await page.getByRole("button", { name: "원가 저장", exact: true }).click();
   expect(await page.getByLabel("수정 원가 (원)", { exact: true }).evaluate((input: HTMLInputElement) => input.validity.valid)).toBe(false);
@@ -50,10 +50,10 @@ test("PC cost search, history, edit, conflict, retry and permission guidance", a
   await page.screenshot({ path: info.outputPath("store-cost-pc.png"), fullPage: true });
   row = { ...item }; conflict = true;
   await page.getByRole("button", { name: "다시 조회", exact: true }).click();
-  await page.getByRole("button", { name: "수정", exact: true }).click();
+  await page.getByRole("button", { name: / 수정$/ }).first().click();
   await page.getByRole("button", { name: "원가 저장", exact: true }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("다른 구성원이 먼저 수정");
-  await expect(page.getByRole("button", { name: "수정", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: / 수정$/ }).first()).toHaveCount(0);
   for (const code of [503, 401, 403, 404]) {
     status = code;
     await page.getByRole("button", { name: "다시 조회", exact: true }).click();
@@ -74,7 +74,7 @@ test("staff can read but cannot edit; 390px keeps the PC guidance contained", as
   });
   await page.goto("/store?fixture=store-cost-staff");
   await expect(page.getByText(item.productName, { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "수정", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: / 수정$/ }).first()).toHaveCount(0);
   await expect(page.getByText("직원은 원가를 조회할 수 있습니다.", { exact: false })).toBeVisible();
   await page.screenshot({ path: info.outputPath("store-cost-staff.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -171,7 +171,7 @@ for (const width of [1440, 390]) {
     await expect(guidance).toBeInViewport({ ratio: 1 });
     await expect(guidance).toContainText("로그인한 매장의 전용 주소");
     await expect(page.getByRole("button", { name: "엑셀 원가 업로드", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "수정", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: / 수정$/ }).first()).toHaveCount(0);
     await expect(page.getByRole("table")).toHaveCount(0);
     expect(requests).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

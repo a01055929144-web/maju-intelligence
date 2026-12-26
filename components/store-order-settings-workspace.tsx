@@ -1,4 +1,5 @@
 "use client";
+import { IconActionButton } from "@/components/ui/icon-action-button";
 import { deliveryGuide, type HolidayRule } from "@/domains/order/order-rules";
 import { MoneyInput } from "@/components/money-input";
 import { PAYMENT_DUE_RULE_OPTIONS, type PaymentDueRule } from "@/domains/order/payment-due";
@@ -260,7 +261,7 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
       <ul className="divide-y">{data?.holidays.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
         <span>{item.label || "휴일"} · {item.kind === "date" ? item.holiday_date : item.kind === "weekly"
           ? `매주 ${DAYS[item.weekday ?? 0]}요일` : `매년 ${item.month}/${item.day}`}</span>
-        <button type="button" disabled={busy} className="maju-button-secondary h-8 px-3 text-xs" onClick={() => void removeHoliday(item.id)}>삭제</button>
+        <IconActionButton action="delete" disabled={busy} label="휴무일 삭제" onClick={() => void removeHoliday(item.id)} />
       </li>)}</ul>
     </section>
   </div>;

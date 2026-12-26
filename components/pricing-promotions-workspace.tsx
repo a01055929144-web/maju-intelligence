@@ -1,4 +1,5 @@
 "use client";
+import { IconActionButton } from "@/components/ui/icon-action-button";
 import { ListRowButton } from "@/components/ui/list-row-button";
 import { Notice } from "@/components/ui/notice";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -113,7 +114,7 @@ export function PricingPromotionsWorkspace({ companyId, manager, userKey, audien
     { key: "stock", label: "남은 수량", value: (x) => x.stock ?? "제한 없음", align: "right" },
     ...(audienceEnabled ? [{ key: "audience", label: "대상", value: (x: Promotion) => audienceLabel(audiences[x.id]) }] : []),
     { key: "status", label: "상태", value: (x) => ({ active: "진행 중", upcoming: "예정", ended: "끝남" })[statusOf(x, today)] },
-    ...(manager ? [{ key: "edit", label: "관리", value: () => "", render: (x: Promotion) => <Button className="min-h-[44px] text-sm" size="inline" variant="link" onClick={() => { setPresetProduct(""); setDrawer({ promo: x }); }} type="button">수정</Button> }] : []),
+    ...(manager ? [{ key: "edit", label: "관리", value: () => "", render: (x: Promotion) => <IconActionButton action="edit" label={`${x.name || "행사"} 수정`} onClick={() => { setPresetProduct(""); setDrawer({ promo: x }); }} /> }] : []),
   ];
 
   return <div className="space-y-3">

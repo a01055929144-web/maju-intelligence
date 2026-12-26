@@ -41,7 +41,7 @@ for (const width of [1440, 390]) test(`promotion exclusion picker filters by man
   });
 
   await page.goto(`/revenue/pricing/promotions?companyId=${companyId}`);
-  await page.getByRole("button", { name: "수정", exact: true }).click();
+  await page.getByRole("button", { name: / 수정$/ }).first().click();
   const drawer = page.getByRole("region", { name: "행사 수정", exact: true });
   await drawer.getByRole("radio", { name: "선택 매장 제외", exact: true }).check();
   await drawer.getByLabel("담당자 필터", { exact: true }).selectOption("김담당");
@@ -56,7 +56,7 @@ for (const width of [1440, 390]) test(`promotion exclusion picker filters by man
   await expect(page.getByText("제외: 매장 1", { exact: true })).toBeVisible();
   expect(audienceWrite).toMatchObject({ companyId, promotionId, audience: "except", targets: [{ kind: "customer", id: customerId }] });
 
-  await page.getByRole("button", { name: "수정", exact: true }).click();
+  await page.getByRole("button", { name: / 수정$/ }).first().click();
   await expect(page.getByRole("region", { name: "행사 수정", exact: true }).getByRole("radio", { name: "선택 매장 제외", exact: true })).toBeChecked();
   await expect(page.getByRole("button", { name: "합성 제외 매장 빼기", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
