@@ -20,6 +20,7 @@ import { enqueueOfflineRequest, flushOfflineRequests, listOfflineRequests, remov
 import { DELIVERY_ACTIONS, DELIVERY_EVENT_STATUSES, DELIVERY_ISSUE_CAUSES, DELIVERY_OCCURRENCE_STAGES, DELIVERY_RECORD_TYPES, requiresDeliveryIssueCause, requiresDeliveryItems, type DeliveryAction, type DeliveryEventStatus, type DeliveryIssueCause, type DeliveryOccurrenceStage, type DeliveryRecordType } from "@/domains/delivery/issue-causes";
 import type { RouteOrderLine } from "@/application/route/today-route-order-projection";
 import { Button } from "@/components/ui/button";
+import { DRIVER_PHOTO_COMPLETE_EVENT } from "@/lib/mobile/driver-events";
 
 type DeliveryStatus = DeliveryRecordType;
 type MessageChannel = "kakao" | "sms";
@@ -205,6 +206,7 @@ export function MobileDeliveryProofPanel({
   const geo = evaluateGeofence({ position: location ? { lat: location.lat, lng: location.lng, accuracyMeters: location.accuracy } : null, store: storePoint, radiusMeters: geofenceRadiusM });
   function pressQuickComplete() {
     if (saving || status === "saved") return;
+    window.dispatchEvent(new Event(DRIVER_PHOTO_COMPLETE_EVENT));
     requestLocation();
     if (files.length || status === "error") { void submit(); return; }
     setAutoSubmit(true);
@@ -950,7 +952,7 @@ export function MobileDeliveryProofPanel({
       {queuedRequestCount ? <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-800"><div><p aria-live="polite">전송 대기 {queuedRequestCount.toLocaleString()}건</p>{queuedRequestSummaries.length ? <ul aria-label="배송 전송 대기 내역" className="mt-1 space-y-0.5 font-bold">{queuedRequestSummaries.map((summary, index) => <li key={`${summary}:${index}`}>{summary}</li>)}</ul> : null}</div>{quickComplete ? <Button className="min-h-10 border-amber-300" size="touch" variant="outline" disabled={!isOnline || retryingQueuedRequests} onClick={() => void retryOfflineQueue()} type="button">{retryingQueuedRequests ? "재전송 중…" : "대기 전송 다시 시도"}</Button> : null}</div> : null}
       {quickComplete ? (
         <MobileButton
-          className="w-full" size="xl"
+          className="w-full" data-testid="photo-complete" size="xl"
           disabled={saving || status === "saved"}
           onClick={pressQuickComplete}
           type="button"

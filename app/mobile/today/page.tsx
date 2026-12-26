@@ -175,7 +175,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
           {staffOrderScope ? <StaffOrderAlerts scope={staffOrderScope} /> : null}
           <MobileDriverSalesStops enabled={isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)} undoEnabled={runExperienceEnabled} />
           {runExperienceEnabled && !mobileShellV2 ? <MobileDriverRunExtras {...daySummary} /> : null}
-          <div className="flex items-center justify-between gap-2">
+          <div className={mobileShellV2 ? "hidden" : "flex items-center justify-between gap-2"}>
             <div className="min-w-0"><p className="truncate text-sm font-bold">{driverName}</p><p className="truncate text-xs font-semibold text-slate-500">{session.companyName}</p></div>
             <Badge className="whitespace-nowrap bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100">{roleLabel}</Badge>
           </div>
@@ -195,7 +195,8 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800" role="status">주문 연결 정보를 확인하지 못했습니다. 기존 수동 코스는 그대로 표시합니다.</p>
           ) : null}
 
-          <MobileRouteList atomicOrderEnabled={runExperienceEnabled} completedCustomerIds={Array.from(completedCustomerIds)} driverName={driverName} initialStops={todayStops} routeArea={routeArea} selectedStopId={selectedStop?.id} />
+          {/* 12/26 Stitch 점검: 새 틀은 지금 매장 카드가 먼저, 전체 코스는 아래 "다음 정류장"으로. */}
+          {mobileShellV2 ? null : <MobileRouteList atomicOrderEnabled={runExperienceEnabled} completedCustomerIds={Array.from(completedCustomerIds)} driverName={driverName} initialStops={todayStops} routeArea={routeArea} selectedStopId={selectedStop?.id} />}
 
           {selectedStop ? (
             <section className="mobile-card scroll-mt-24 overflow-hidden rounded-lg border" id="selected-customer">
@@ -306,6 +307,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
               </details>
             </>
           ) : null}
+          {mobileShellV2 ? <MobileRouteList atomicOrderEnabled={runExperienceEnabled} completedCustomerIds={Array.from(completedCustomerIds)} driverName={driverName} initialStops={todayStops} routeArea={routeArea} selectedStopId={selectedStop?.id} /> : null}
         </div>
         </MobileDriverRouteWorkspace>
       </section>
