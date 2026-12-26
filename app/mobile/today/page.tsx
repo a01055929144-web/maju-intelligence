@@ -243,10 +243,13 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                   quickComplete={mobileShellV2}
                 />
                 <dl className="mt-3 grid gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+                  {/* 12/26: 새 틀은 위 카드 머리에 적치 위치가 이미 있고 전화는 위 버튼 — 같은 말을 두 번 쓰지 않는다. */}
+                  {mobileShellV2 ? null : <>
                   <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">배송 연락처</dt><dd className="text-right font-semibold">위 전화 버튼에서 권한 확인</dd></div>
                   <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">적치 위치</dt><dd className="text-right font-semibold">{selectedStop.loadingPosition || "없음"}</dd></div>
+                  </>}
                   <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">출입 비밀번호</dt><dd className="text-right font-semibold"><MobileStoreAccessPassword enabled={isStoreAccessPasswordReadEnabled(session.companyId)} stopId={routeStopByCustomer.get(selectedStop.id)} /></dd></div>
-                  {stopCardDetailsEnabled ? <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">요청사항</dt><dd className="max-w-[65%] text-right font-semibold">{selectedStop.orderRequestMemos?.join(" · ") || "없음"}</dd></div> : null}
+                  {stopCardDetailsEnabled && (!mobileShellV2 || selectedStop.orderRequestMemos?.length) ? <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">요청사항</dt><dd className="max-w-[65%] text-right font-semibold">{selectedStop.orderRequestMemos?.join(" · ") || "없음"}</dd></div> : null}
                 </dl>
                 {selectedStop.orderLines?.length ? (
                   <section className="mt-3" aria-label="주문 품목">
