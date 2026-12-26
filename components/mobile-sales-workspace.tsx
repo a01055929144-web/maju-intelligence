@@ -254,7 +254,8 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   }, [view, location]);
 
   // 12/26 대표: PC와 같은 탭(새 매장 · 진행 중 · 기존). ★ 여부가 탭을 가르므로 목록 앞 300곳의 ★를 먼저 읽는다.
-  const favorites = useLeadFavorites(page === "leads" || !page ? leads.slice(0, 300).map((lead) => lead.id) : []);
+  // 12/26: 지도에서도 ★·진행 중 매장을 마커로 구분하려고 지도 화면도 ★를 읽는다.
+  const favorites = useLeadFavorites(page === "leads" || page === "map" || !page ? leads.slice(0, 300).map((lead) => lead.id) : []);
   const visibleLeads = useMemo(() => {
     const taskIds = view === "follow_up" || view === "sms" || view === "dm" || view === "visit"
       ? new Set(buildMobileSalesTaskGroups(leads, leads.length).find((group) => group.kind === view)?.items.map((lead) => lead.id) || [])
@@ -298,19 +299,26 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   const leadMarkers = useMemo<KakaoMapMarker[]>(() => view === "route" && routeNearby ? routeNearby.map((item, index) => ({
     address: item.address, id: item.leadId, label: item.starred ? "★" : String(index + 1), lat: item.lat, lng: item.lng,
     markerColor: item.starred ? MAJU_STATUS_COLORS.warning.solid : MAJU_COLORS.primary, name: item.name, tone: "lead" as const, x: 50, y: 50
-  })) : visibleLeads.slice(0, 100).map((lead, index) => ({
-    address: lead.address || lead.jurisdiction || lead.businessName,
-    id: lead.id,
-    label: getMobileLeadType(lead) === "new" ? "신규" : "영업",
-    leadType: getMobileLeadType(lead),
-    lat: lead.latitude,
-    lng: lead.longitude,
-    markerColor: getMobileLeadType(lead) === "new" ? "#7c3aed" : "#0f766e",
-    name: lead.businessName,
-    tone: "lead",
-    x: 20 + (index % 8) * 9,
-    y: 25 + (index % 6) * 9
-  })), [visibleLeads, view, routeNearby]);
+  })) : visibleLeads.slice(0, 100).map((lead, index) => {
+    // 12/26 Stitch 점검: 새 매장 = 보라 마름모, 기존 = 청록 원, 진행 중 = 주황 원, ★ = 오른쪽 위 별 배지.
+    const starred = favorites.loadedFavoriteIds.has(lead.id);
+    const active = getLeadWorkflowTab(lead, starred) === "active";
+    const type = getMobileLeadType(lead);
+    return {
+      address: lead.address || lead.jurisdiction || lead.businessName,
+      id: lead.id,
+      label: active ? "진행 중" : type === "new" ? "신규" : "영업",
+      leadType: active ? "sales" as const : type,
+      lat: lead.latitude,
+      lng: lead.longitude,
+      markerColor: active ? MAJU_STATUS_COLORS.warning.solid : type === "new" ? "#7c3aed" : "#0f766e",
+      name: lead.businessName,
+      starred,
+      tone: "lead" as const,
+      x: 20 + (index % 8) * 9,
+      y: 25 + (index % 6) * 9
+    };
+  }), [favorites.loadedFavoriteIds, visibleLeads, view, routeNearby]);
   // 내 위치를 지도에 함께 찍어, 지도가 내 주변으로 맞춰지게 한다.
   const markers = useMemo<KakaoMapMarker[]>(() => location
     ? [...leadMarkers, { address: "", id: "me", label: "나", lat: location.latitude, lng: location.longitude, name: "내 위치", tone: "vehicle" as const, vehicleIcon: "person" as const, x: 50, y: 50 }]
