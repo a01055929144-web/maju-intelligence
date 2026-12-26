@@ -4,7 +4,7 @@ import { formatMoneyInput } from "@/domains/shared/money";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, CheckCircle2, Copy, ExternalLink, FileVideo, ImageIcon, Loader2, MapPin, MessageSquareText, Plus, RefreshCw, Send, X } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, ChevronRight, Copy, ExternalLink, FileVideo, ImageIcon, Loader2, MapPin, MessageSquareText, Plus, RefreshCw, Send, X } from "lucide-react";
 import { Notice } from "@/components/ui/notice";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
 import { SlideToConfirm } from "@/components/ui/mobile";
@@ -763,7 +763,7 @@ export function MobileDeliveryProofPanel({
             <Camera className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <span className="mobile-accent-soft mb-1 inline-flex rounded-full px-2 py-1 text-xs font-black">4 · 완료 저장</span>
+            <span className="mobile-accent-soft mb-1 inline-flex rounded-full px-2 py-1 text-xs font-black">완료 저장</span>
             <p className="truncate font-black">사진 촬영 후 바로 완료</p>
             <p className="mobile-muted mt-1 text-xs font-bold">적치 위치: {loadingPosition || "점주 요청 위치"}</p>
           </div>
@@ -773,7 +773,7 @@ export function MobileDeliveryProofPanel({
         </Button>
       </div>
 
-      <label className="mobile-primary-action proof-capture mt-3 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-black transition">
+      <label className={`mobile-primary-action proof-capture mt-3 ${quickComplete && !files.length ? "hidden" : "flex"} min-h-14 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-black transition`}>
         <input
           accept="image/*"
           {...(quickComplete ? { capture: "environment" as const } : {})}
@@ -792,6 +792,14 @@ export function MobileDeliveryProofPanel({
       {files.length ? <div className="mt-3 grid grid-cols-3 gap-2">{files.map((file, index) => <div className="mobile-card-raised relative rounded-lg border p-2" key={fileKey(file)}><ImageIcon className="mobile-accent h-8 w-8" /><p className="mobile-muted mt-1 truncate pr-7 text-xs font-bold">{file.name}</p><button aria-label={`${file.name} 삭제`} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full" onClick={() => removeFile(index)} type="button"><span className="grid h-7 w-7 place-items-center rounded-full bg-white text-slate-950 ring-1 ring-slate-200"><X className="h-3.5 w-3.5" /></span></button></div>)}</div> : null}
       {fileError ? <p className="mt-2 text-xs font-bold text-rose-600">{fileError}</p> : null}
 
+      {files.length ? (
+        <div className="mobile-accent-soft mt-3 flex items-center justify-between rounded-lg border border-teal-200 px-3 py-2 text-xs font-bold">
+          <span>사진 {files.length}장 준비됨</span>
+          <span>아래 버튼으로 완료</span>
+        </div>
+      ) : null}
+
+      <ProblemDisclosure open={quickComplete && (absent || deliveryStatus !== "arrived")} quick={quickComplete}>
       {orderLines.length ? <QuantityDisclosure quick={quickComplete}><fieldset className="mobile-card-raised mt-3 rounded-lg border p-3"><legend className="px-1 text-xs font-black">2. 받은 수량</legend><div className="mt-1 space-y-2">{orderLines.map((line, index) => <label className="flex items-center justify-between gap-3 text-sm" key={`${line.productName}-${index}`}><span className="min-w-0 truncate font-semibold">{line.productName}</span><span className="flex shrink-0 items-center gap-1"><input aria-label={`${line.productName} 받은 수량`} className="mobile-input h-11 w-24 rounded-lg border px-2 text-right" min="0" onChange={(event) => setReceivedQuantities((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value : value))} step="0.001" type="number" value={receivedQuantities[index] || ""} />{line.unit}</span></label>)}</div></fieldset></QuantityDisclosure> : null}
 
       {driverRunExperienceEnabled ? <DriverItemIssueEditor onChange={(issue) => {
@@ -803,12 +811,6 @@ export function MobileDeliveryProofPanel({
         if (issue.status === "wrong") { setDeliveryStatus("exchange"); setIssueCause("오배송"); }
       }} /> : null}
 
-      {files.length ? (
-        <div className="mobile-accent-soft mt-3 flex items-center justify-between rounded-lg border border-teal-200 px-3 py-2 text-xs font-bold">
-          <span>사진 {files.length}장 준비됨</span>
-          <span>아래 버튼으로 완료</span>
-        </div>
-      ) : null}
 
       {quickComplete ? <div aria-label="문제 배송" className="mt-3 grid grid-cols-3 gap-2" role="group">
         {([["부재", "other", "other"], ["일부만", "partial", "partial"], ["파손·반품", "damage", "damage"]] as const).map(([label, value]) => (
@@ -921,6 +923,7 @@ export function MobileDeliveryProofPanel({
       </div>
         </div>
       </details>
+      </ProblemDisclosure>
       <p className="mobile-accent mt-2 flex items-center gap-1.5 text-xs font-bold">
         <MapPin className="h-3 w-3 shrink-0" />
         {locationStatus === "granted" && location && geo.status === "unknown" && geo.reason === "inaccurate"
@@ -1244,4 +1247,18 @@ function formatHistoryDate(value: string) {
     hour: "2-digit",
     minute: "2-digit"
   }).format(date);
+}
+
+// 12/26 Stitch 점검: 부재·일부만·파손·수량 다름·메시지를 "문제 있음" 한 줄 안에 접어 둔다(정상 배송은 큰 버튼 하나만).
+function ProblemDisclosure({ children, open, quick }: { children: React.ReactNode; open: boolean; quick: boolean }) {
+  if (!quick) return <>{children}</>;
+  return <details className="mobile-card-raised group/problem mt-3 rounded-lg border" id="delivery-problem" open={open ? true : undefined}>
+    <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 text-sm">
+      <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-600" />
+      <span className="font-black">문제 있음</span>
+      <span className="mobile-muted min-w-0 flex-1 truncate text-xs font-bold">부재 · 일부만 · 파손 · 수량 · 메시지</span>
+      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 transition-transform group-open/problem:rotate-90" />
+    </summary>
+    <div className="border-t border-[var(--mobile-border)] px-3 pb-3">{children}</div>
+  </details>;
 }
