@@ -610,7 +610,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
             {page === "history" ? <MySalesRecordsSection leads={leads} onOpen={(lead) => void openLead(lead)} /> : null}
             {(!page || page === "history") ? <section className="mobile-card order-5 rounded-lg border p-3" id="reminders">
               <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">후속 영업 리마인드</p><p className="mobile-muted text-xs">과거 컨택 후 다시 연락할 매장</p></div><Bell className="h-5 w-5 text-amber-600" /></div>
-              <div className="mt-3 space-y-2">{leads.filter((lead) => lead.status === "재연락 예정").slice(0, 10).map((lead) => <Button className="mobile-card-raised flex w-full justify-between text-left" size="lg" variant="outline" key={lead.id} onClick={() => void openLead(lead)} type="button"><span><span className="block text-sm font-semibold">{lead.businessName}</span><span className="mobile-muted mt-0.5 block text-xs">{lead.address || "주소 확인 필요"}</span></span><ChevronRight className="h-4 w-4" /></Button>)}{reminderCount === 0 ? <p className="mobile-muted rounded-lg border border-dashed border-[var(--mobile-border)] p-3 text-center text-xs font-semibold">등록된 리마인드가 없습니다.</p> : null}</div>
+              <div className="mt-3 space-y-2">{leads.filter((lead) => lead.status === "재연락 예정").slice(0, 10).map((lead) => <Button className="mobile-card-raised flex h-auto min-h-12 w-full justify-between gap-2 py-2 text-left" size="lg" variant="outline" key={lead.id} onClick={() => void openLead(lead)} type="button"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{lead.businessName}</span><span className="mobile-muted mt-0.5 block truncate text-xs">{lead.address || "주소 확인 필요"}</span></span><ChevronRight className="h-4 w-4 shrink-0" /></Button>)}{reminderCount === 0 ? <p className="mobile-muted rounded-lg border border-dashed border-[var(--mobile-border)] p-3 text-center text-xs font-semibold">등록된 리마인드가 없습니다.</p> : null}</div>
             </section> : null}
           </div>
 
@@ -735,7 +735,11 @@ function MySalesRecordsSection({ leads, onOpen }: { leads: PermitLeadItem[]; onO
   const time = (value: string) => new Intl.DateTimeFormat("ko-KR", { day: "numeric", hour: "2-digit", minute: "2-digit", month: "numeric", timeZone: "Asia/Seoul" }).format(new Date(value));
   return (
     <section className="mobile-card order-4 rounded-lg border p-3" aria-label="내 영업 기록">
-      <div className="flex items-center justify-between"><p className="text-sm font-semibold">내 영업 기록</p>{data ? <p className="mobile-muted text-xs font-semibold">오늘 {data.todayCount}건 · 이번 주 {data.weekCount}건</p> : null}</div>
+      <p className="text-sm font-semibold">내 영업 기록</p>
+      {data ? <dl aria-label="기록 건수" className="mt-2 grid grid-cols-2 gap-2">
+        <div className="rounded-lg border px-3 py-2"><dt className="mobile-muted text-xs font-semibold">오늘</dt><dd className="text-xl font-bold text-teal-700">{data.todayCount}건</dd></div>
+        <div className="rounded-lg border px-3 py-2"><dt className="mobile-muted text-xs font-semibold">최근 7일</dt><dd className="text-xl font-bold">{data.weekCount}건</dd></div>
+      </dl> : null}
       {!data && !failed ? <StateMessage icon={Loader2} text="기록을 불러오는 중입니다." spin /> : null}
       {failed ? <p className="mt-2 text-xs font-semibold text-rose-700" role="alert">기록을 불러오지 못했습니다.</p> : null}
       {data ? <>
