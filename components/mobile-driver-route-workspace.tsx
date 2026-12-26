@@ -1,5 +1,6 @@
 "use client";
 
+import { prefetchMobileLeads } from "@/components/mobile/mobile-lead-cache";
 import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -42,6 +43,13 @@ export function MobileDriverRouteWorkspace({
   readonly shellV2?: boolean;
   readonly vehicleLabel?: string;
 }) {
+  // 12/26: [오늘]을 보는 동안 리드를 미리 받아 둬서 [리드]·[지도]로 넘어갈 때 기다리지 않게.
+  useEffect(() => {
+    if (!canAccessSales) return;
+    const timer = window.setTimeout(prefetchMobileLeads, 1500);
+    return () => window.clearTimeout(timer);
+  }, [canAccessSales]);
+
   const [height, setHeight] = useState<SheetHeight>("large");
   const [limit, setLimit] = useState(30);
   const [mapOpen, setMapOpen] = useState(false);

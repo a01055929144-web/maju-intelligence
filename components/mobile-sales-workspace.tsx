@@ -35,20 +35,17 @@ import { Button } from "@/components/ui/button";
 import { CardButton } from "@/components/ui/card-button";
 import { STANDARD_LEAD_INDUSTRIES } from "@/domains/lead/industry-classification";
 
-function sigunguLabel(address?: string | null) {
-  const tokens = (address || "").trim().split(/\s+/);
-  if (tokens.length < 2) return "";
-  return `${tokens[0].replace(/(특별자치시|특별자치도|특별시|광역시|도)$/, "")} ${tokens[1]}`;
-}
+const sigunguLabel = mobileSigunguLabel;
 import { useLeadFavorites } from "@/components/use-lead-favorites";
 import { compareActiveLeads, getLeadWorkflowTab } from "@/domains/lead/workflow-tab";
+import { fetchMobileLeads, MOBILE_LEAD_SCOPE_STORAGE_KEY, mobileLeadScopeParams, mobileSigunguLabel, readMobileLeadCache } from "@/components/mobile/mobile-lead-cache";
 import { LEAD_ACTION_TYPE_LABELS } from "@/domains/lead/action-labels";
 import { MAJU_COLORS, MAJU_STATUS_COLORS } from "@/lib/design/colors";
 
 type RouteNearby = { leadId: string; name: string; address: string; distanceM: number; starred: boolean; lat: number; lng: number };
 
 type LeadResponse = { leads?: PermitLeadItem[]; message?: string; salesAreas?: string[] };
-const LEAD_SCOPE_STORAGE_KEY = "maju:mobile-lead-scope:v1";
+const LEAD_SCOPE_STORAGE_KEY = MOBILE_LEAD_SCOPE_STORAGE_KEY;
 type LocationPoint = { latitude: number; longitude: number };
 type ViewMode = "all" | MobileLeadType | "active" | "route" | "contacted" | "reminder" | MobileSalesTaskKind;
 type SalesKpi = { actualContacts: number; actualConversions: number; actualQuotes: number; targetContacts: number; targetConversions: number; targetQuotes: number };
@@ -60,8 +57,6 @@ type RecentStructuredOffer = {
 const collateralOptions = ["명함", "견적서", "단가표", "카탈로그", "샘플"] as const;
 const COLLATERAL_STORAGE_KEY = "maju:mobile-sales:last-collateral:v1";
 const MAP_EXPLORER_STORAGE_KEY = "maju:mobile-map:explorer:v1";
-// 하단 탭 이동 사이에 받아 둔 리드(조건별 최근 1개씩). 모듈에 두어 화면이 바뀌어도 남고, 새로 고침하면 사라진다.
-const mobileLeadCache = new Map<string, { leads: PermitLeadItem[]; regionOptions: string[] }>();
 const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").then((module) => module.KakaoAddressMap), {
   loading: () => <div className="mobile-muted grid h-[260px] place-items-center text-xs font-semibold">지도를 불러오는 중입니다.</div>,
   ssr: false
@@ -137,13 +132,9 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   }, [scope]);
   const loadLeads = useCallback(async () => {
     if (!scope) return;
-    const params = new URLSearchParams({ excludeExcluded: "true" });
-    if (scope.region) params.append("region", scope.region);
-    if (scope.industry) params.append("industry", scope.industry);
-    const cacheKey = params.toString();
-    // 12/26: 하단 탭(지도·리드·기록)을 오갈 때마다 리드 전체를 다시 기다리던 것을, 받아 둔 목록을 바로 보여 주고
-    // 뒤에서 새로 받아 바꾼다(같은 앱 안 이동 동안만 기억, 새로 고침하면 처음부터).
-    const cached = mobileLeadCache.get(cacheKey);
+    const params = mobileLeadScopeParams(scope);
+    // 12/26: 받아 둔 목록(다른 탭·[오늘]에서 미리 받은 것)을 바로 보여 주고 뒤에서 새로 받아 바꾼다.
+    const cached = readMobileLeadCache(params.toString());
     if (cached) {
       setLeads(cached.leads);
       if (!scope.region) setRegionOptions(cached.regionOptions);
@@ -153,14 +144,9 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
     }
     setError("");
     try {
-      const response = await fetch(`/api/leads/permits?${params}`, { cache: "no-store" });
-      const payload = (await response.json().catch(() => null)) as LeadResponse | null;
-      if (!response.ok) throw new Error(payload?.message || "리드를 불러오지 못했습니다.");
-      const nextLeads = payload?.leads || [];
-      const nextRegions = Array.from(new Set(nextLeads.map((lead) => sigunguLabel(lead.address)).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ko"));
-      mobileLeadCache.set(cacheKey, { leads: nextLeads, regionOptions: nextRegions });
-      setLeads(nextLeads);
-      if (!scope.region) setRegionOptions(nextRegions);
+      const fresh = await fetchMobileLeads(params);
+      setLeads(fresh.leads);
+      if (!scope.region) setRegionOptions(fresh.regionOptions);
       setLoadState("ready");
     } catch (loadError) {
       if (cached) return; // 받아 둔 목록이 있으면 그대로 두고 조용히 넘어간다.
