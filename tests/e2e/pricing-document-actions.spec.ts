@@ -332,7 +332,7 @@ for (const width of [1440, 390]) test(`promotion tax: inherit, explicitly correc
   await create.getByRole("button", { name: "저장", exact: true }).click();
   await expect(create).not.toBeVisible();
   expect(writes[0].expected).toBe(0); expect(writes[0].content.taxType).toBe("exempt");
-  await page.getByRole("button", { name: "수정", exact: true }).first().click();
+  await page.getByRole("button", { name: / 수정$/ }).first().click();
   const edit = page.getByRole("region", { name: "행사 수정", exact: true });
   await expect(edit.getByRole("combobox", { name: "행사 과세·면세", exact: true })).toHaveValue("taxable");
   const apply = edit.getByRole("button", { name: "원상품 세금 구분 반영", exact: true });

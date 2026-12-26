@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-26",
   "totals": {
-    "raw-button": 262,
+    "raw-button": 260,
     "hex-color": 185,
     "raw-table": 28
   },
@@ -97,7 +97,7 @@
       "raw-button": 3
     },
     "components/business-document-workspace.tsx": {
-      "raw-button": 11,
+      "raw-button": 9,
       "raw-table": 1
     },
     "components/category-health-card.tsx": {
