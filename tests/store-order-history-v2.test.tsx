@@ -3,7 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ enabled: false }));
 vi.mock("../lib/order-notification-count", () => ({ storeOrderHistoryV2Enabled: () => state.enabled }));
-vi.mock("../components/store-order-receipt-action", () => ({ StoreOrderReceiptAction: () => <p>기존 수령 확인</p> }));
+vi.mock("../components/store-order-receipt-action", () => ({ StoreOrderReceiptAction: (props: {
+  companyId: string; documentId: string; orderId: string; revision: number; storeAccountId: string;
+}) => <p data-company-id={props.companyId} data-document-id={props.documentId} data-order-id={props.orderId}
+  data-revision={props.revision} data-store-account-id={props.storeAccountId}>기존 수령 확인</p> }));
 vi.mock("../components/order-delivery-photos", () => ({ OrderDeliveryPhotos: ({ audience }: { audience: string }) => <p>배송 사진 {audience}</p> }));
 import { StoreOrderHistory } from "../components/store-order-history";
 import { StoreOrderDetail } from "../components/orders/store-order-detail";
@@ -48,6 +51,8 @@ it("projects store cards and change badge without company-only data/actions", ()
   expect(html).not.toContain("<table"); expect(html).not.toMatch(/PRIVATE_|매입가|배송 출발|거래처 확인/);
   const detail = renderToStaticMarkup(<StoreOrderDetail {...scope} order={order} />);
   expect(detail).toContain("합성 친환경 국내산 햇양파 아주 긴 상품 이름"); expect(detail).toContain("요청 사항"); expect(detail).toContain("뒷문 안쪽에 놓아 주세요."); expect(detail).toContain("2 봉"); expect(detail).toContain("기존 수령 확인");
+  expect(detail).toContain('data-company-id="synthetic-company"'); expect(detail).toContain('data-store-account-id="synthetic-store"');
+  expect(detail).toContain('data-order-id="synthetic-order"'); expect(detail).toContain('data-document-id="synthetic-document"'); expect(detail).toContain('data-revision="2"');
   expect(detail).not.toMatch(/PRIVATE_|매입가|배송 출발|거래처 확인/);
 });
 it("has an empty-state next action and shares the same company/store detail container", () => {
