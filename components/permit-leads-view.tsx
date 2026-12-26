@@ -349,6 +349,10 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   const [keywordVolumeLoading, setKeywordVolumeLoading] = useState(false);
   const [keywordVolumeConfigured, setKeywordVolumeConfigured] = useState(true);
   const filterStateReadyRef = useRef(false);
+  // 12/26: 저장된 필터를 읽기 전에 한 번, 읽은 뒤 한 번 — 처음 열 때 같은 요청이 두 번 나가 첫 접속(서버가 깨어나는 중)에
+  // 서로 시간을 잡아먹었다. 저장 필터를 읽은 뒤 한 번만 부른다.
+  const [filtersRestored, setFiltersRestored] = useState(false);
+  const leadRequestSeqRef = useRef(0);
   const [selectionRestored, setSelectionRestored] = useState(false);
   const selectionStorageKey = useMemo(() => {
     if (typeof window === "undefined") return "";
@@ -443,6 +447,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     } catch {
       // 손상된 브라우저 저장값은 기본 필터로 안전하게 무시합니다.
     }
+    setFiltersRestored(true);
     const frame = window.requestAnimationFrame(() => {
       filterStateReadyRef.current = true;
     });
@@ -500,6 +505,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   }, []);
 
   const loadLeads = useCallback(() => {
+    const requestSeq = ++leadRequestSeqRef.current;
     setLoadState((current) => (current === "ready" ? current : "loading"));
     setRefreshingLeads(true);
     const params = new URLSearchParams();
@@ -535,12 +541,20 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       params.set("pageSize", "50");
     }
 
+    // 서버가 막 깨어날 때(배포 직후·한동안 안 쓴 뒤) 첫 요청은 10초 제한에 걸리기도 한다 → 한 번만 다시 부른다.
     const fetchLeadPage = async (page: number) => {
       const pageParams = new URLSearchParams(params);
       if (contactChannel) pageParams.set("page", String(page));
-      const response = await fetchWithTimeout(withPermitLeadCompanyQuery(`/api/leads/permits?${pageParams.toString()}`), { cache: "no-store" }, 12000);
-      if (!response.ok) throw new Error("리드를 불러오지 못했습니다.");
-      return response.json();
+      const url = withPermitLeadCompanyQuery(`/api/leads/permits?${pageParams.toString()}`);
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          const response = await fetchWithTimeout(url, { cache: "no-store" }, 12000);
+          if (response.ok) return response.json();
+          if (response.status < 500 || attempt >= 1) throw new Error("리드를 불러오지 못했습니다.");
+        } catch (error) {
+          if (attempt >= 1 || requestSeq !== leadRequestSeqRef.current) throw error;
+        }
+      }
     };
 
     const fetchCompanyWideLeads = async () => {
@@ -558,6 +572,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
 
     void fetchCompanyWideLeads()
       .then((payload) => {
+        if (requestSeq !== leadRequestSeqRef.current) return; // 뒤에 보낸 요청이 있으면 이 결과는 버린다.
         if (!payload) {
           setLoadState("error");
           return;
@@ -572,13 +587,14 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         setDistributorSales(payload.distributorSales === true);
         setLoadState("ready");
       })
-      .catch(() => setLoadState("error"))
-      .finally(() => setRefreshingLeads(false));
+      .catch(() => { if (requestSeq === leadRequestSeqRef.current) setLoadState("error"); })
+      .finally(() => { if (requestSeq === leadRequestSeqRef.current) setRefreshingLeads(false); });
   }, [regionFilter, periodFilter, industryFilter, actionFilter, statusFilter, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, excludeExcluded, initialLeadId, showExistingCustomers, showOutsideSalesArea, showTemporaryOperations, targetType, workflowTab]);
 
   useEffect(() => {
+    if (!filtersRestored) return;
     loadLeads();
-  }, [loadLeads]);
+  }, [filtersRestored, loadLeads]);
 
   useEffect(() => {
     if (detailMode === "page" || selectedLead || typeof window === "undefined") return;
