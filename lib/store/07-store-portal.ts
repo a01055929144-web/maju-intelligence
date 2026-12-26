@@ -134,7 +134,8 @@ export type StorePortalOrder = {
 };
 
 /** Match existing link history by customer, with an account boundary for member orders. */
-export async function listStorePortalOrders(scope: Pick<StorePortalAccount, "companyId" | "storeAccountId">, includeLines = false) {
+export async function listStorePortalOrders(scope: Pick<StorePortalAccount, "companyId" | "storeAccountId">, includeLines = false,
+  deliveryRange?: { from: string; to: string }) {
   const member = await getStoreMemberContext(scope);
   if (!member) return [];
   const company = encodeURIComponent(member.companyId), account = encodeURIComponent(member.storeAccountId);
@@ -147,10 +148,11 @@ export async function listStorePortalOrders(scope: Pick<StorePortalAccount, "com
   const rows = await supabaseRequest<Array<StorePortalOrder & { revision?: number; store_account_id?: string | null }>>(
     `store_orders?company_id=eq.${company}&customer_id=eq.${encodeURIComponent(customer)}` +
     `&or=(store_account_id.eq.${account},store_account_id.is.null)` +
+    (deliveryRange ? `&delivery_date=gte.${deliveryRange.from}&delivery_date=lte.${deliveryRange.to}` : "") +
     "&select=id,delivery_date,status,known_total,request_memo,submitted_at,updated_at,has_market_price" +
     (deliveryEnabled ? ",revision,store_account_id" : "") +
     (includeLines ? ",lines:store_order_lines!store_order_lines_order_fk(id,product_name,specification,sales_unit,quantity,unit_price,total_amount)" : "") +
-    "&order=submitted_at.desc,id.desc&limit=20",
+    `&order=submitted_at.desc,id.desc&limit=${deliveryRange ? 100 : 20}`,
   );
   const deliveryStatuses = deliveryEnabled ? await readOrderDeliveryStatuses(member.companyId,
     rows.filter(order => order.status === "delivered" && order.delivery_date).map(order => {
