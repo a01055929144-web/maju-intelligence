@@ -35,7 +35,8 @@ export function legacyRoleToStaffAccess(role?: string | null): {
 } {
   if (role === "owner") return { duties: ["sales", "delivery"], permissionRole: "owner" };
   if (role === "manager") return { duties: ["sales", "delivery"], permissionRole: "manager" };
-  if (role === "driver") return { duties: ["delivery"], permissionRole: "staff" };
+  // 12/26 대표: 배송기사도 영업을 한다(오늘 배송이 있으면 [오늘]로, 없으면 영업 화면으로 연다).
+  if (role === "driver") return { duties: ["sales", "delivery"], permissionRole: "staff" };
   if (role === "sales") return { duties: ["sales"], permissionRole: "staff" };
   return { duties: [], permissionRole: "staff" };
 }
