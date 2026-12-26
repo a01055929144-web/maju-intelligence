@@ -756,7 +756,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       .filter((lead) => showClosedOrNonTarget || workflowTab === "closed" || (lead.isActive && lead.isTargetIndustry && !isClosedLead(lead)))
       .filter((lead) => !showNearbyOnly || nearbyLeadIds.has(lead.id))
       .filter((lead) => !favoriteOnly || favorites.favoriteIds.has(lead.id))
-      .filter((lead) => getLeadWorkflowTab(lead, favorites.favoriteIds.has(lead.id)) === workflowTab)
+      .filter((lead) => getLeadWorkflowTab(lead, favorites.loadedFavoriteIds.has(lead.id)) === workflowTab)
       .filter((lead) => isPermitLeadInOpenDateFilter(lead, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd))
       .filter((lead) => !actionFilter || !["오늘 문자", "오늘 DM"].includes(actionFilter) || displayLeadNextAction(lead) === actionFilter)
       .filter((lead) => !regionFilter || getLeadSigunguLabel(lead.address) === regionFilter)
@@ -792,7 +792,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               return text.includes(keyword) || (normalizedKeyword && normalizeLeadSearchToken(text).includes(normalizedKeyword));
             })
       );
-  }, [actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, workflowTab, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, areaFilter, reminderOnly]);
+  }, [actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, favorites.loadedFavoriteIds, workflowTab, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, areaFilter, reminderOnly]);
   const regionOptions = useMemo(() => {
     const counts = new Map<string, number>();
     // 지역을 고르면 목록이 그 지역만 남으므로, 고르기 전 목록의 지역을 기억해 메뉴에 계속 보여 준다.
@@ -882,24 +882,24 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     const counts: Partial<Record<LeadWorkflowTab, number>> = {};
     for (const lead of leads) {
       if (workflowTab !== "closed" && !(lead.isActive && lead.isTargetIndustry && !isClosedLead(lead))) continue;
-      const tab = getLeadWorkflowTab(lead, favorites.favoriteIds.has(lead.id));
+      const tab = getLeadWorkflowTab(lead, favorites.loadedFavoriteIds.has(lead.id));
       counts[tab] = (counts[tab] || 0) + 1;
     }
     if (workflowTab === "active" || workflowTab === "closed") return { [workflowTab]: counts[workflowTab] || 0 } as Partial<Record<LeadWorkflowTab, number>>;
     delete counts.closed;
     return counts;
-  }, [favorites.favoriteIds, leads, workflowTab]);
+  }, [favorites.loadedFavoriteIds, leads, workflowTab]);
 
   const sortedLeads = useMemo(() => {
     if (tableSortedLeads) return tableSortedLeads;
     if (workflowTab === "active") {
       return [...filteredLeads].sort((a, b) => compareActiveLeads(
-        { followUpAt: a.followUpAt, starred: favorites.favoriteIds.has(a.id) },
-        { followUpAt: b.followUpAt, starred: favorites.favoriteIds.has(b.id) }
+        { followUpAt: a.followUpAt, starred: favorites.loadedFavoriteIds.has(a.id) },
+        { followUpAt: b.followUpAt, starred: favorites.loadedFavoriteIds.has(b.id) }
       ) || compareLeadListDefault(a, b));
     }
     return [...filteredLeads].sort(compareLeadListDefault);
-  }, [favorites.favoriteIds, filteredLeads, tableSortedLeads, workflowTab]);
+  }, [favorites.loadedFavoriteIds, filteredLeads, tableSortedLeads, workflowTab]);
   const leadTotalPages = Math.max(1, Math.ceil(sortedLeads.length / leadPageSize));
   const pagedLeads = useMemo(() => {
     const start = (leadPage - 1) * leadPageSize;
