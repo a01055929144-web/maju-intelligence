@@ -6,6 +6,7 @@ import { STANDARD_LEAD_INDUSTRIES } from "@/domains/lead/industry-classification
 import { Chip } from "@/components/ui/chip";
 import { TabButton, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { ListRowButton } from "@/components/ui/list-row-button";
+import { Button } from "@/components/ui/button";
 import { useConfirm, type ConfirmOptions } from "@/components/ui/confirm-dialog";
 import { StoreAreaRangeFilter, readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
 import { formatStoreArea, formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
@@ -46,6 +47,7 @@ import {
   Radar,
   RefreshCw,
   Search,
+  Send,
   Truck,
   Trash2,
   Upload,
@@ -80,6 +82,7 @@ import { LeadRouteStopButton } from "@/components/lead-route-stop-button";
 import { LEAD_FAVORITE_MARKER_COLOR, LeadFavoriteButton, LeadFavoriteFilter } from "@/components/lead-favorite-button";
 import { useLeadFavorites } from "@/components/use-lead-favorites";
 import { LeadBulkFetchControl } from "@/components/lead-bulk-fetch-control";
+import { LeadDmQueue } from "@/components/lead-dm-queue";
 import { compareActiveLeads, getLeadWorkflowTab, LEAD_WORKFLOW_TABS, leadWorkflowPageMode, parseLeadWorkflowTab, type LeadWorkflowTab } from "@/domains/lead/workflow-tab";
 import { PlaceLinkBadges } from "@/components/place-link-badges";
 import { PermitLeadActionItem, PermitLeadItem, PermitLeadPeriod, PermitLeadQueues } from "@/lib/store";
@@ -186,6 +189,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   // 12/26 대표: 탭은 일의 순서(새 매장 · 진행 중 · 기존 매장 · 끝난 리드). URL ?tab= 으로 고정한다.
   // 서버가 알려 준 조건 전체 건수. 받아 온 수(leads.length)보다 크면 "상위 n곳만 보는 중"을 알린다.
   const [leadServerTotal, setLeadServerTotal] = useState(0);
+  const [dmQueueOpen, setDmQueueOpen] = useState(false);
   const [workflowTab] = useState<LeadWorkflowTab>(() => {
     if (typeof window === "undefined") return "new";
     const params = new URLSearchParams(window.location.search);
@@ -2469,6 +2473,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                       {allVisibleSelected ? "페이지 선택 해제" : "현재 페이지 선택"}
                     </button>
                     {selectedLeads.length ? <LeadBulkFetchControl leadIds={selectedLeads.map((lead) => lead.id)} onFinished={loadLeads} /> : null}
+                    {selectedLeads.length ? <Button onClick={() => setDmQueueOpen(true)} title="고른 리드 중 인스타가 있는 곳의 DM 문구를 미리 만들어 둡니다(자동 발송 없음)." type="button" variant="outline"><Send className="h-3.5 w-3.5" />DM 준비함</Button> : null}
+                    {dmQueueOpen ? <LeadDmQueue leads={selectedLeads} onAction={(lead, actionType, result, memo) => runLeadAction(lead, actionType, result, memo)} onClose={() => setDmQueueOpen(false)} /> : null}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <label className="flex h-9 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-500">
