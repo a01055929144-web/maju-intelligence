@@ -1,4 +1,5 @@
 import { syncDeliveryBaseAddress } from "@/lib/customers/sync-delivery-address";
+import { leadServerSearchParam } from "@/domains/lead/lead-search";
 import { kstDateKey } from "../domains/shared/kst-date";
 import { isValidKoreanCoordinate } from "../domains/customer/coordinates";
 import { resolveDeliveryAddress } from "../domains/customer/address-line";
@@ -8366,6 +8367,8 @@ export async function syncAllCompaniesKakaoKeywordLeads(): Promise<KakaoKeywordL
 
 export type PermitLeadFilters = {
   action?: string;
+  /** 12/27: 상호·전화 서버 검색어(받아 둔 범위 밖 리드도 찾기). */
+  search?: string;
   /** 12/26: 리드 탭(진행 중·끝난 리드)을 DB에서 바로 고른다. 진행 중은 ★ 리드 id도 함께 넘긴다. */
   workflow?: "active" | "closed" | "new" | "existing";
   /** 12/26: 지도에 보이는 범위(좌표 없는 리드는 빠진다). */
@@ -8499,6 +8502,7 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
     params.push(`and=(or(${parts.join(",")}),status.not.in.(${quotedList(LEAD_CLOSED_STAGES)}))`);
   }
   if (filters.grade) params.push(`grade=eq.${encodeURIComponent(filters.grade)}`);
+  if (filters.search) { const searchParam = leadServerSearchParam(filters.search); if (searchParam) params.push(searchParam); }
   if (filters.targetType) params.push(`target_type=eq.${filters.targetType}`);
   if (filters.hasPhone) params.push("phone=not.is.null");
   params.push(...permitLeadContactChannelParams(filters.contactChannel));
@@ -10296,8 +10300,10 @@ export async function findNearbyPermitLeads(companyId: string, input: FindNearby
 
   let unresolvedLeadCount = 0;
   const leadPoints = await mapWithConcurrency(rows, NEARBY_LEAD_GEOCODE_CONCURRENCY, async (row) => {
-    if (row.latitude != null && row.longitude != null) return { lat: row.latitude, lng: row.longitude } as GeoPoint;
-    const point = await resolveAddressPoint(row.address || "");
+    if (isValidKoreanCoordinate(Number(row.latitude), Number(row.longitude))) return { lat: Number(row.latitude), lng: Number(row.longitude) } as GeoPoint;
+    const resolved = await resolveAddressPoint(row.address || "");
+    // 12/27: 한국 밖 좌표는 저장하지 않는다(주소 속 "12, 1층"이 좌표로 읽혀 저장되던 문제).
+    const point = resolved && isValidKoreanCoordinate(resolved.lat, resolved.lng) ? resolved : null;
     if (point) {
       await supabaseRequest(`business_permit_leads?id=eq.${encodeURIComponent(row.id)}`, {
         method: "PATCH",

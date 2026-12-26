@@ -83,6 +83,7 @@ import { LEAD_FAVORITE_MARKER_COLOR, LeadFavoriteButton, LeadFavoriteFilter } fr
 import { useLeadFavorites } from "@/components/use-lead-favorites";
 import { LeadBulkFetchControl } from "@/components/lead-bulk-fetch-control";
 import { LeadDmQueue } from "@/components/lead-dm-queue";
+import { normalizeLeadServerSearch, shouldUseLeadServerSearch } from "@/domains/lead/lead-search";
 import { compareActiveLeads, getLeadWorkflowTab, LEAD_WORKFLOW_TABS, leadWorkflowPageMode, parseLeadWorkflowTab, type LeadWorkflowTab } from "@/domains/lead/workflow-tab";
 import { PlaceLinkBadges } from "@/components/place-link-badges";
 import { PermitLeadActionItem, PermitLeadItem, PermitLeadPeriod, PermitLeadQueues } from "@/lib/store";
@@ -189,6 +190,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   // 12/26 대표: 탭은 일의 순서(새 매장 · 진행 중 · 기존 매장 · 끝난 리드). URL ?tab= 으로 고정한다.
   // 서버가 알려 준 조건 전체 건수. 받아 온 수(leads.length)보다 크면 "상위 n곳만 보는 중"을 알린다.
   const [leadServerTotal, setLeadServerTotal] = useState(0);
+  // 12/27: 받아 둔 범위 밖(예: 끝난 리드 6천여 곳) 매장도 찾게, 검색어를 잠시 뒤 서버로도 보낸다.
+  const [serverSearch, setServerSearch] = useState("");
   const [dmQueueOpen, setDmQueueOpen] = useState(false);
   const [workflowTab] = useState<LeadWorkflowTab>(() => {
     if (typeof window === "undefined") return "new";
@@ -528,6 +531,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     if (initialLeadId) params.set("leadId", initialLeadId);
     if (targetType === "distributor") params.set("targetType", "distributor");
     params.set("workflow", workflowTab);
+    if (serverSearch) params.set("q", serverSearch);
 
     const contactChannel: LeadContactFilterChannel | undefined = hasPhoneOnly
       ? "sms"
@@ -593,7 +597,16 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       })
       .catch(() => { if (requestSeq === leadRequestSeqRef.current) setLoadState("error"); })
       .finally(() => { if (requestSeq === leadRequestSeqRef.current) setRefreshingLeads(false); });
-  }, [regionFilter, periodFilter, industryFilter, actionFilter, statusFilter, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, excludeExcluded, initialLeadId, showExistingCustomers, showOutsideSalesArea, showTemporaryOperations, targetType, workflowTab]);
+  }, [serverSearch, regionFilter, periodFilter, industryFilter, actionFilter, statusFilter, gradeFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, excludeExcluded, initialLeadId, showExistingCustomers, showOutsideSalesArea, showTemporaryOperations, targetType, workflowTab]);
+
+  useEffect(() => {
+    const term = normalizeLeadServerSearch(tableSearch);
+    // 검색어를 지우면 바로 원래 목록으로, 범위 밖이 있을 때만 0.4초 뒤 서버 검색.
+    if (!term) { setServerSearch(""); return; }
+    if (!serverSearch && !shouldUseLeadServerSearch(term, leads.length, leadServerTotal)) return;
+    const timer = window.setTimeout(() => setServerSearch(term), 400);
+    return () => window.clearTimeout(timer);
+  }, [leadServerTotal, leads.length, serverSearch, tableSearch]);
 
   useEffect(() => {
     if (!filtersRestored) return;
