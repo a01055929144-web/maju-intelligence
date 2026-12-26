@@ -7,6 +7,7 @@ import { AlertTriangle, Camera, CheckCircle2, Copy, MapPinCheck, MapPinned, Phon
 import { copyText } from "@/lib/copy-text";
 import { startKakaoNavi, type GeoPoint } from "@/lib/navigation-links";
 import { Button } from "@/components/ui/button";
+import { DRIVER_PHOTO_COMPLETE_EVENT } from "@/lib/mobile/driver-events";
 
 export function resolvePhoneActionText(phone: string, phoneLabel: string, hidePhoneNumber: boolean) {
   const text = phone && hidePhoneNumber ? "전화" : phone || phoneLabel;
@@ -88,13 +89,13 @@ export function MobileRouteActionPanel({
     if (!quiet) setCopyMessage({ kind: "success", text: "도착 시각을 저장했습니다." });
   }
 
-  function photoComplete() {
-    // 도착 기록은 완료 흐름을 막지 않는다(실패해도 사진·완료 저장은 그대로).
-    if (receiptWorkflowEnabled && stopId && !arrived) void markArrived(true);
-    const input = document.querySelector<HTMLInputElement>('#delivery-proof input[type="file"]');
-    if (input && !input.disabled) input.click();
-    else document.getElementById("delivery-proof")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+  // 아래 큰 완료 버튼(완료 카드)이 눌리면 도착을 조용히 남긴다 — 실패해도 사진·완료 저장은 그대로.
+  useEffect(() => {
+    if (!quickComplete) return;
+    const onPhotoComplete = () => { if (receiptWorkflowEnabled && stopId && !arrived) void markArrived(true); };
+    window.addEventListener(DRIVER_PHOTO_COMPLETE_EVENT, onPhotoComplete);
+    return () => window.removeEventListener(DRIVER_PHOTO_COMPLETE_EVENT, onPhotoComplete);
+  });
 
   return (
     <section id="contact-actions">
@@ -132,10 +133,8 @@ export function MobileRouteActionPanel({
           <Camera className="h-4 w-4" />
           적재위치
         </a>
-        {quickComplete ? <Button className="mobile-primary-action order-last col-span-3 flex min-h-14 text-base" data-testid="photo-complete" onClick={photoComplete} size="lg" type="button">
-          <Camera className="h-4 w-4" />
-          사진 찍고 완료
-        </Button> : <>
+        {/* 12/26 Stitch 점검: 새 틀의 [사진 찍고 완료]는 화면 아래 큰 버튼 하나뿐(완료 카드). 누르면 도착도 함께 남는다. */}
+        {quickComplete ? null : <>
         <Button
           className="mobile-card-raised col-span-2 flex disabled:opacity-45" size="lg" variant="outline"
           disabled={!receiptWorkflowEnabled || !stopId || savingArrival || arrived}
@@ -154,8 +153,8 @@ export function MobileRouteActionPanel({
         </a></>}
         <a
           className={`mobile-card-raised flex min-h-12 items-center justify-center gap-2 rounded-lg border border-amber-300 px-3 text-sm font-bold text-amber-800 ${quickComplete ? "col-span-2" : ""}`}
-          href="#delivery-status"
-          onClick={() => document.getElementById("delivery-status")?.setAttribute("open", "")}
+          href={quickComplete ? "#delivery-problem" : "#delivery-status"}
+          onClick={() => { document.getElementById("delivery-problem")?.setAttribute("open", ""); document.getElementById("delivery-status")?.setAttribute("open", ""); }}
         >
           <AlertTriangle className="h-4 w-4" />
           못 함
