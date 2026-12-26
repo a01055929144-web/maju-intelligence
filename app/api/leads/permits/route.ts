@@ -4,6 +4,7 @@ import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { getCompanySalesAdministrativeAreas, getPermitLeadQueues, ingestPermitLeadRows, listPermitLeads, PermitLeadIngestRow, PermitLeadPeriod } from "@/lib/store";
 import { parseStoreAreaFilterParams } from "@/domains/lead/store-area";
 import { LEAD_WORKFLOW_FETCH_LIMIT } from "@/domains/lead/workflow-tab";
+import { normalizeLeadServerSearch } from "@/domains/lead/lead-search";
 import { parseViewportBoundsParam } from "@/domains/route/map-viewport";
 import { leadDocumentEntryAccess } from "@/domains/lead/document-entry";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -106,6 +107,7 @@ export async function GET(request: NextRequest) {
       targetType,
       regions,
       workflow,
+      search: normalizeLeadServerSearch(params.get("q")) || undefined,
       favoriteLeadIds,
       viewport: parseViewportBoundsParam(params.get("bounds")) || undefined
     }),
