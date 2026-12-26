@@ -1,4 +1,5 @@
 // D-6 ②: 지도 파일에서 분리한 탭·레이어 조절·범례(화면·동작 변화 0).
+import { Button } from "@/components/ui/button";
 import { listTabColor, MAP_LAYER_COLORS } from "@/domains/route/map-layer-colors";
 import type { PermitLeadType } from "@/domains/lead/map-filters";
 import type { MarkerViewMode } from "@/components/map/route-planner";
@@ -51,9 +52,16 @@ export function MapLayerControl({
   onSelectMarkerMode,
   onToggleCustomers,
   showAllLeadsOnMap,
+  starOnly = false,
+  starCount,
+  onToggleStarOnly,
   typeFilter
 }: {
   readonly className: string;
+  /** 12/26: ★ 리드만 지도에 남긴다(주요 세일즈 팔로업). onToggleStarOnly가 없으면 칩을 그리지 않는다. */
+  readonly starOnly?: boolean;
+  readonly starCount?: number;
+  readonly onToggleStarOnly?: () => void;
   readonly customersOn: boolean;
   readonly onToggleCustomers: () => void;
   readonly counts: {
@@ -96,6 +104,10 @@ export function MapLayerControl({
         <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: MAP_LAYER_COLORS.salesLead }} />
         영업 {counts.salesLeads}
       </button>
+      {onToggleStarOnly ? <Button aria-pressed={starOnly} className={layerButtonClass(starOnly)} onClick={onToggleStarOnly} title="★ 리드만 지도에 보기" type="button" variant="ghost">
+        <span aria-hidden="true" className="text-amber-500">★</span>
+        ★만 {starCount ?? 0}
+      </Button> : null}
       <button aria-pressed={vehicleOn} className={layerButtonClass(vehicleOn)} onClick={onSelectMarkerMode} title="거래처 마커를 차량별 또는 등급별로 표시" type="button">
         <span aria-hidden="true" className="h-2 w-2 rounded-sm" style={{ backgroundColor: MAP_LAYER_COLORS.vehicle }} />
         차량 {counts.activeVehicles}
