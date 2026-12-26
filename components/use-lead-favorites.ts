@@ -26,16 +26,21 @@ export function useLeadFavorites(leadIds: string[]) {
     const controller = new AbortController();
     setStatus("loading"); setError("");
     void (async () => {
-      const next = new Set<string>();
-      for (let index = 0; index < ids.length; index += 100) {
+      // 12/26: 100곳씩 차례로 받던 것을 동시에 받는다(모바일 리드 탭 이동이 5초 걸리던 원인 중 하나).
+      const batches: string[][] = [];
+      for (let index = 0; index < ids.length; index += 100) batches.push(ids.slice(index, index + 100));
+      const companyId = selectedCompanyId();
+      const responses = await Promise.all(batches.map((batch) => {
         const query = new URLSearchParams();
-        ids.slice(index, index + 100).forEach((id) => query.append("leadId", id));
-        const companyId = selectedCompanyId();
+        batch.forEach((id) => query.append("leadId", id));
         if (companyId) query.set("companyId", companyId);
-        const response = await fetch(`/api/leads/favorites?${query}`, { cache: "no-store", signal: controller.signal });
-        if (response.status === 404) { setFavoriteIds(new Set()); setStatus("disabled"); return; }
-        if (response.status === 403) { setFavoriteIds(new Set()); setStatus("forbidden"); return; }
-        if (!response.ok) throw new Error("즐겨찾기를 불러오지 못했습니다.");
+        return fetch(`/api/leads/favorites?${query}`, { cache: "no-store", signal: controller.signal });
+      }));
+      if (responses.some((response) => response.status === 404)) { setFavoriteIds(new Set()); setStatus("disabled"); return; }
+      if (responses.some((response) => response.status === 403)) { setFavoriteIds(new Set()); setStatus("forbidden"); return; }
+      if (responses.some((response) => !response.ok)) throw new Error("즐겨찾기를 불러오지 못했습니다.");
+      const next = new Set<string>();
+      for (const response of responses) {
         const body = await response.json() as { favorites?: Array<{ leadId?: string }> };
         body.favorites?.forEach((favorite) => { if (favorite.leadId) next.add(favorite.leadId); });
       }

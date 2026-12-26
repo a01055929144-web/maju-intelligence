@@ -48,6 +48,8 @@ test("모바일 지역·업종은 목록과 지도에 같은 리드를 남기고
 
   await page.goto("/mobile/leads?fixture=m2");
   const list = page.locator("#lead-list");
+  // 12/26: 리드 화면은 [진행 중]으로 열린다 — 새로 연 매장은 [새 매장] 탭에서 본다.
+  await list.locator('[aria-label="리드 탭"]').getByRole("button", { name: "새 매장", exact: true }).click();
   await expect(list.getByText("합성 한식 매장", { exact: true })).toBeVisible();
   await expect(list.getByText("합성 카페 매장", { exact: true })).toHaveCount(0);
   const favorite = list.getByRole("button", { name: "합성 한식 매장 팔로업 ★" });
