@@ -9,6 +9,12 @@ type RpcRow = {
   starred_by_user_id: string | null;
 };
 
+/** 12/26: [진행 중] 탭 조회용 — 회사가 ★한 리드 id(최대 500). */
+export async function listCompanyFavoriteLeadIds(companyId: string): Promise<string[]> {
+  const rows = await supabaseRequest<Array<{ lead_id: string }>>(`company_lead_favorites?company_id=eq.${encodeURIComponent(companyId)}&select=lead_id&order=starred_at.desc&limit=500`);
+  return rows.map((row) => row.lead_id);
+}
+
 export const leadFavoriteRepository: LeadFavoriteRepository = {
   async getMany(companyId, leadIds) {
     const rows = await supabaseRequest<RpcRow[]>(`company_lead_favorites?company_id=eq.${encodeURIComponent(companyId)}&lead_id=in.(${leadIds.map((id) => encodeURIComponent(id)).join(",")})&select=lead_id,starred_at,starred_by_name,starred_by_user_id`);

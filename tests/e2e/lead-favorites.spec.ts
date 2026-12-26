@@ -9,7 +9,7 @@ const leads = [
   { ...base, id: second, businessName: "합성일반식당", address: "서울 중구 가짜로 84" }
 ];
 
-async function openList(page: import("@playwright/test").Page, favoriteStatus: 200 | 403 | 404, failFirst = false) {
+async function openList(page: import("@playwright/test").Page, favoriteStatus: 200 | 403 | 404, failFirst = false, path = "/leads") {
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   const starred = new Set([first]);
   let firstRead = failFirst;
@@ -26,25 +26,36 @@ async function openList(page: import("@playwright/test").Page, favoriteStatus: 2
     if (body.starred) starred.add(leadId); else starred.delete(leadId);
     return route.fulfill({ json: { favorite: { leadId, starred: body.starred, starredAt: body.starred ? now : null, starredByName: body.starred ? "합성 담당자" : null, starredByUserId: null } } });
   });
-  await page.goto("/leads");
+  await page.goto(path);
 }
 
+// 12/26: ★ 리드는 [진행 중] 탭에 모인다. ★를 눌러도 다시 불러오기 전까지 지금 탭에 그대로 남는다.
 for (const width of [1440, 390]) test(`회사 공유 리드 즐겨찾기 목록과 빈 상태 (${width}px)`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
-  await openList(page, 200, true);
+  await openList(page, 200, true, "/leads?type=keyword&tab=active");
   await expect(page.locator('[role="alert"]').filter({ hasText: "즐겨찾기를 불러오지 못했습니다" })).toBeVisible();
   await page.getByRole("button", { name: "다시 시도" }).click();
   await expect(page.getByRole("button", { name: "★만 1" })).toBeVisible();
-  await page.getByRole("button", { name: "★만 1" }).click();
   await expect(page.locator("tbody tr").filter({ hasText: "합성별식당" })).toHaveCount(1);
   await expect(page.locator("tbody tr").filter({ hasText: "합성일반식당" })).toHaveCount(0);
   const unstar = page.locator('button[aria-label="합성별식당 즐겨찾기 해제"]');
   expect((await unstar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await unstar.click();
-  await expect(page.getByText("즐겨찾기한 리드가 없습니다.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "★만 0" })).toBeVisible();
+  await expect(page.locator("tbody tr").filter({ hasText: "합성별식당" })).toHaveCount(1);
   await page.getByRole("button", { name: "★만 0" }).click();
+  await expect(page.getByText("즐겨찾기한 리드가 없습니다.")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+for (const width of [1440, 390]) test(`새 매장 탭에서 ★를 누르면 그 자리에 남고 숫자가 바뀐다 (${width}px)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await openList(page, 200);
+  await expect(page.locator("tbody tr").filter({ hasText: "합성일반식당" })).toHaveCount(1);
+  await expect(page.locator("tbody tr").filter({ hasText: "합성별식당" })).toHaveCount(0);
   await page.getByRole("button", { name: "합성일반식당 즐겨찾기", exact: true }).click();
-  await expect(page.getByRole("button", { name: "★만 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "합성일반식당 즐겨찾기 해제", exact: true })).toBeVisible();
+  await expect(page.locator("tbody tr").filter({ hasText: "합성일반식당" })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
