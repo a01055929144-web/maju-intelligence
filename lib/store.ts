@@ -87,7 +87,7 @@ import {
 import { classifyKakaoCategoryIndustry, classifyPermitLeadIndustry, PERMIT_INDUSTRY_RULES, resolveLeadIndustry } from "../domains/lead/industry-classification";
 import { classifyTemporaryPermitLead, resolveTemporaryLeadIngestStatus } from "../domains/lead/temporary-operation";
 import { normalizeDoNotContactValue } from "../domains/lead/outreach-governance";
-import { LEAD_ACTIVE_STATUS_VALUES, LEAD_CLOSED_STAGES } from "../domains/lead/workflow-tab";
+import { LEAD_ACTIVE_STATUS_VALUES, LEAD_CLOSED_STAGES, leadNewOpeningCutoffDate } from "../domains/lead/workflow-tab";
 import { computePermitLeadPeriod, resolvePermitLeadStatus, type PermitLeadActionType, type PermitLeadPeriod } from "../domains/lead/permit-lead-state";
 export { computePermitLeadPeriod, resolvePermitLeadStatus, type PermitLeadActionType, type PermitLeadPeriod } from "../domains/lead/permit-lead-state";
 import { mergePendingInsertStoreArea, storeAreaWriteFields, type StoreAreaFilter } from "../domains/lead/store-area";
@@ -8367,7 +8367,7 @@ export async function syncAllCompaniesKakaoKeywordLeads(): Promise<KakaoKeywordL
 export type PermitLeadFilters = {
   action?: string;
   /** 12/26: 리드 탭(진행 중·끝난 리드)을 DB에서 바로 고른다. 진행 중은 ★ 리드 id도 함께 넘긴다. */
-  workflow?: "active" | "closed";
+  workflow?: "active" | "closed" | "new" | "existing";
   favoriteLeadIds?: readonly string[];
   excludeExcluded?: boolean;
   /** CC-21: 대상 유형. 없으면 전체(기존 동작). 유통사는 라우트에서 DISTRIBUTOR_SALES 회사만 허용한다. */
@@ -8480,6 +8480,13 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   if (filters.status) params.push(`status=eq.${encodeURIComponent(filters.status)}`);
   const quotedList = (values: readonly string[]) => values.map((value) => encodeURIComponent(`"${value}"`)).join(",");
   if (filters.workflow === "closed") params.push(`status=in.(${quotedList(LEAD_CLOSED_STAGES)})`);
+  // 12/26: 새 매장·기존 매장은 개업일로 DB에서 먼저 나눈다(점수 상위 1,000곳에 잘려 새 매장이 빠지던 문제).
+  if (filters.workflow === "new" || filters.workflow === "existing") {
+    const cutoff = leadNewOpeningCutoffDate();
+    params.push(filters.workflow === "new"
+      ? `and=(or(open_date.gte.${cutoff},and(open_date.is.null,permit_date.gte.${cutoff})))`
+      : `and=(or(open_date.lt.${cutoff},and(open_date.is.null,or(permit_date.lt.${cutoff},permit_date.is.null))))`);
+  }
   if (filters.workflow === "active") {
     const favoriteIds = (filters.favoriteLeadIds || []).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
     const parts = [`status.in.(${quotedList(LEAD_ACTIVE_STATUS_VALUES)})`, "last_contact_at.not.is.null", ...(favoriteIds.length ? [`id.in.(${favoriteIds.join(",")})`] : [])];
@@ -8519,9 +8526,15 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   const limit = Math.min(5000, filters.limit || 3000);
   const offset = Math.max(0, filters.offset || 0);
 
-  const rows = await supabaseRequest<PermitLeadRow[]>(
-    `business_permit_leads?select=*&${params.join("&")}&order=score_total.desc,permit_date.desc.nullslast${mapFilter ? ",id.asc" : ""}&limit=${limit}&offset=${offset}`
-  ).catch(() => []);
+  // DB(PostgREST)는 한 번에 1,000줄까지만 준다. 탭 조회(workflow)는 1,000줄씩 나눠 동시에 받아 limit까지 채운다.
+  const order = `order=score_total.desc,permit_date.desc.nullslast,id.asc`;
+  const chunkSize = 1000;
+  const chunkOffsets = filters.workflow && limit > chunkSize
+    ? Array.from({ length: Math.ceil(limit / chunkSize) }, (_, index) => offset + index * chunkSize)
+    : [offset];
+  const rows = (await Promise.all(chunkOffsets.map((chunkOffset) => supabaseRequest<PermitLeadRow[]>(
+    `business_permit_leads?select=*&${params.join("&")}&${filters.workflow ? order : `order=score_total.desc,permit_date.desc.nullslast${mapFilter ? ",id.asc" : ""}`}&limit=${chunkOffsets.length > 1 ? Math.min(chunkSize, limit - (chunkOffset - offset)) : limit}&offset=${chunkOffset}`
+  ).catch(() => [] as PermitLeadRow[])))).flat();
 
   let leads = await attachLatestLeadEnrichmentMetadata(companyId, rows.map(toPermitLeadItem));
   leads = await attachPermitLeadPrioritySignals(companyId, leads);

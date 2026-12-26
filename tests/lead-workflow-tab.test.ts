@@ -42,3 +42,11 @@ describe("tab parsing and ordering", () => {
     expect([...rows].sort(compareActiveLeads).map((row) => row.id)).toEqual(["star", "overdue", "late", "none"]);
   });
 });
+
+describe("leadNewOpeningCutoffDate", () => {
+  it("is 90 days before today as YYYY-MM-DD", async () => {
+    const { leadNewOpeningCutoffDate, LEAD_WORKFLOW_FETCH_LIMIT } = await import("../domains/lead/workflow-tab");
+    expect(leadNewOpeningCutoffDate(new Date("2026-12-26T03:00:00Z"))).toBe("2026-09-27");
+    expect(LEAD_WORKFLOW_FETCH_LIMIT.new).toBeGreaterThan(1000);
+  });
+});
