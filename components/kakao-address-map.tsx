@@ -128,6 +128,8 @@ type KakaoAddressMapProps = {
   readonly mapClassName?: string;
   readonly markers: ReadonlyArray<KakaoMapMarker>;
   readonly onCenterChange?: (point: { lat: number; lng: number }) => void;
+  /** 12/26: 지도가 멈출 때(idle)마다 보이는 범위. 부모가 그 범위 안 리드만 받아 온다. */
+  readonly onBoundsChange?: (bounds: MapViewportBounds) => void;
   /** 주소를 좌표로 바꾸지 못한 거래처(tone="customer") 수. 마커를 그릴 때마다 한 번 알린다. */
   /** 두 번째 값: 좌표를 못 찾은 거래처 id(안내에서 "주소 확인"으로 바로 열 때). */
   readonly onCustomerGeocodeFailed?: (count: number, unplacedIds: string[], approximateIds: string[]) => void;
@@ -150,6 +152,8 @@ type KakaoLatLng = {
   getLat: () => number;
   getLng: () => number;
 };
+
+export type MapViewportBounds = { neLat: number; neLng: number; swLat: number; swLng: number };
 
 type KakaoLatLngBounds = {
   extend: (position: KakaoLatLng) => void;
@@ -336,6 +340,7 @@ export function KakaoAddressMap({
   mapClassName = defaultMapClassName,
   markers,
   onCenterChange,
+  onBoundsChange,
   onCustomerGeocodeFailed,
   onMarkerClick,
   radiusOverlay,
@@ -391,6 +396,7 @@ export function KakaoAddressMap({
   // 최신값을 추적합니다. 부모가 매 렌더마다 새 함수를 넘겨도 boot effect를 다시 돌리지 않기 위함입니다.
   const leadSearchRef = useRef(leadSearch);
   const onCenterChangeRef = useRef(onCenterChange);
+  const onBoundsChangeRef = useRef(onBoundsChange);
   const [status, setStatus] = useState<"loading" | "ready" | "fallback">("loading");
   const [fallbackReason, setFallbackReason] = useState("");
   const [bootAttempt, setBootAttempt] = useState(0);
@@ -464,6 +470,9 @@ export function KakaoAddressMap({
   useEffect(() => {
     onCenterChangeRef.current = onCenterChange;
   }, [onCenterChange]);
+  useEffect(() => {
+    onBoundsChangeRef.current = onBoundsChange;
+  }, [onBoundsChange]);
 
   useEffect(() => {
     salesAreaBoundaryRef.current = salesAreaBoundary;
@@ -567,6 +576,10 @@ export function KakaoAddressMap({
         kakao.maps.event.addListener(map, "idle", () => {
           const center = map.getCenter?.();
           if (center) onCenterChangeRef.current?.({ lat: center.getLat(), lng: center.getLng() });
+          const view = map.getBounds?.();
+          const sw = view?.getSouthWest();
+          const ne = view?.getNorthEast?.();
+          if (sw && ne) onBoundsChangeRef.current?.({ neLat: ne.getLat(), neLng: ne.getLng(), swLat: sw.getLat(), swLng: sw.getLng() });
         });
 
       } catch (error) {
