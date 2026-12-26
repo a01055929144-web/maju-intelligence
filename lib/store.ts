@@ -8368,6 +8368,8 @@ export type PermitLeadFilters = {
   action?: string;
   /** 12/26: 리드 탭(진행 중·끝난 리드)을 DB에서 바로 고른다. 진행 중은 ★ 리드 id도 함께 넘긴다. */
   workflow?: "active" | "closed" | "new" | "existing";
+  /** 12/26: 지도에 보이는 범위(좌표 없는 리드는 빠진다). */
+  viewport?: { neLat: number; neLng: number; swLat: number; swLng: number };
   favoriteLeadIds?: readonly string[];
   excludeExcluded?: boolean;
   /** CC-21: 대상 유형. 없으면 전체(기존 동작). 유통사는 라우트에서 DISTRIBUTOR_SALES 회사만 허용한다. */
@@ -8479,6 +8481,10 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   if (filters.action) params.push(`next_action=eq.${encodeURIComponent(filters.action)}`);
   if (filters.status) params.push(`status=eq.${encodeURIComponent(filters.status)}`);
   const quotedList = (values: readonly string[]) => values.map((value) => encodeURIComponent(`"${value}"`)).join(",");
+  if (filters.viewport) {
+    const { neLat, neLng, swLat, swLng } = filters.viewport;
+    params.push(`latitude=gte.${swLat}`, `latitude=lte.${neLat}`, `longitude=gte.${swLng}`, `longitude=lte.${neLng}`);
+  }
   if (filters.workflow === "closed") params.push(`status=in.(${quotedList(LEAD_CLOSED_STAGES)})`);
   // 12/26: 새 매장·기존 매장은 개업일로 DB에서 먼저 나눈다(점수 상위 1,000곳에 잘려 새 매장이 빠지던 문제).
   if (filters.workflow === "new" || filters.workflow === "existing") {

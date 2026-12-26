@@ -4,6 +4,7 @@ import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { getCompanySalesAdministrativeAreas, getPermitLeadQueues, ingestPermitLeadRows, listPermitLeads, PermitLeadIngestRow, PermitLeadPeriod } from "@/lib/store";
 import { parseStoreAreaFilterParams } from "@/domains/lead/store-area";
 import { LEAD_WORKFLOW_FETCH_LIMIT } from "@/domains/lead/workflow-tab";
+import { parseViewportBoundsParam } from "@/domains/route/map-viewport";
 import { leadDocumentEntryAccess } from "@/domains/lead/document-entry";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
@@ -105,7 +106,8 @@ export async function GET(request: NextRequest) {
       targetType,
       regions,
       workflow,
-      favoriteLeadIds
+      favoriteLeadIds,
+      viewport: parseViewportBoundsParam(params.get("bounds")) || undefined
     }),
     // 나눠 받는 2쪽 이후는 화면이 첫 쪽 요약만 쓰므로 다시 계산하지 않는다.
     page > 1 ? Promise.resolve(null) : getPermitLeadQueues(scope.companyId!),
