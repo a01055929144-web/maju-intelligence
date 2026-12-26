@@ -26,6 +26,7 @@ test("기사: 하단 메뉴는 모두 주소 이동이고 오늘 코스 → 배�
   expect(chooser.isMultiple()).toBe(true);
   // 새 틀의 완료 조작은 슬라이더가 아니라 큰 버튼 하나(CC29-13b ②)
   await expect(page.getByRole("button", { name: "배송 완료 (사진 찍기)" })).toBeVisible();
+  await page.locator("#delivery-problem > summary").click();
   await page.getByText("수량 다름", { exact: false }).first().click();
   await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
   await shot(page, info, "driver-complete");

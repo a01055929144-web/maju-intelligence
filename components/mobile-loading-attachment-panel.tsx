@@ -106,7 +106,7 @@ export function MobileLoadingAttachmentPanel({
             <Camera className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <span className="mobile-accent-soft inline-flex rounded-full px-2 py-1 text-xs font-black">3 · 적재 확인</span>
+            <span className="mobile-accent-soft inline-flex rounded-full px-2 py-1 text-xs font-black">적재 확인</span>
             <p className="mt-1 truncate font-black">{loadingPosition || "사진/영상 확인"}</p>
           </div>
         </div>
