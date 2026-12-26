@@ -16,6 +16,7 @@ import { customerMarkerLabel, isCompactCustomerLevel } from "@/components/map/cu
 import { markerIndustryIcon, markerNameLines, markerStatus } from "@/components/map/marker-html";
 import { APPROXIMATE_LOCATION_TITLE } from "@/domains/route/map-customer-notice";
 import { isValidKoreanCoordinate } from "@/domains/shared/korean-coordinate";
+import type { MapViewportSnapshot } from "@/domains/route/map-viewport";
 
 export type KakaoMapMarker = {
   readonly address: string;
@@ -129,6 +130,7 @@ type KakaoAddressMapProps = {
   /** 두 번째 값: 좌표를 못 찾은 거래처 id(안내에서 "주소 확인"으로 바로 열 때). */
   readonly onCustomerGeocodeFailed?: (count: number, unplacedIds: string[], approximateIds: string[]) => void;
   readonly onMarkerClick?: (marker: KakaoMapMarker) => void;
+  readonly onViewportChange?: (snapshot: MapViewportSnapshot) => void;
   readonly radiusOverlay?: KakaoRadiusOverlay;
   readonly routePath?: ReadonlyArray<KakaoRoutePoint>;
   readonly salesAreaBoundary?: KakaoSalesAreaBoundarySelection;
@@ -335,6 +337,7 @@ export function KakaoAddressMap({
   onCenterChange,
   onCustomerGeocodeFailed,
   onMarkerClick,
+  onViewportChange,
   radiusOverlay,
   routePath = emptyRoutePath,
   salesAreaBoundary,
@@ -375,6 +378,7 @@ export function KakaoAddressMap({
   // (마커 클릭과 무관하게) 지도가 통째로 재생성됩니다. ref로 최신 콜백만 따로 추적해 boot effect가
   // 이 값 변화에 반응하지 않도록 분리합니다.
   const onMarkerClickRef = useRef(onMarkerClick);
+  const onViewportChangeRef = useRef(onViewportChange);
   const onCustomerGeocodeFailedRef = useRef(onCustomerGeocodeFailed);
   const radiusCircleRef = useRef<KakaoCircle | null>(null);
   const radiusHandleMarkerRef = useRef<KakaoMarker | null>(null);
@@ -419,6 +423,8 @@ export function KakaoAddressMap({
   const zoomHandlerRef = useRef<(() => void) | null>(null);
   // M5 리드 묶음: idle 때 다시 계산하는 함수·그 리스너·지금 떠 있는 묶음 풍선. placeLayers가 매번 걷어낸다.
   const clusterApplyRef = useRef<(() => void) | null>(null);
+  const viewportIdleRef = useRef<(() => void) | null>(null);
+  const viewportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clusterOverlaysRef = useRef<KakaoCustomOverlay[]>([]);
   const fittedOnceRef = useRef(false);
   // 차량 effect가 "마지막으로 처리한" mapBootId를 기억해뒀다가, 이 값과 최신 mapBootId가 다르면
@@ -449,6 +455,10 @@ export function KakaoAddressMap({
   useEffect(() => {
     onMarkerClickRef.current = onMarkerClick;
   }, [onMarkerClick]);
+
+  useEffect(() => {
+    onViewportChangeRef.current = onViewportChange;
+  }, [onViewportChange]);
 
   useEffect(() => {
     onCustomerGeocodeFailedRef.current = onCustomerGeocodeFailed;
@@ -630,6 +640,14 @@ export function KakaoAddressMap({
         if (clusterApplyRef.current) {
           kakao.maps.event.removeListener(map, "idle", clusterApplyRef.current);
           clusterApplyRef.current = null;
+        }
+        if (viewportIdleRef.current) {
+          kakao.maps.event.removeListener(map, "idle", viewportIdleRef.current);
+          viewportIdleRef.current = null;
+        }
+        if (viewportTimerRef.current) {
+          clearTimeout(viewportTimerRef.current);
+          viewportTimerRef.current = null;
         }
         layerPolylinesRef.current.forEach((line) => line.setMap(null));
         layerPolylinesRef.current = [];
@@ -861,11 +879,31 @@ export function KakaoAddressMap({
           });
         };
 
+        const reportViewport = () => {
+          const view = map.getBounds?.();
+          const sw = view?.getSouthWest();
+          const ne = view?.getNorthEast?.();
+          if (!sw || !ne) return;
+          onViewportChangeRef.current?.({
+            bounds: { east: ne.getLng(), north: ne.getLat(), south: sw.getLat(), west: sw.getLng() },
+            positions: Array.from(markerPositionsRef.current, ([id, position]) => ({ id, lat: position.getLat(), lng: position.getLng() }))
+          });
+        };
+        const scheduleViewportReport = () => {
+          if (viewportTimerRef.current) clearTimeout(viewportTimerRef.current);
+          viewportTimerRef.current = setTimeout(() => {
+            viewportTimerRef.current = null;
+            if (!ignore) reportViewport();
+          }, 250);
+        };
+
         if (ignore) return;
         kakao.maps.event.addListener(map, "zoom_changed", onZoomChanged);
         zoomHandlerRef.current = onZoomChanged;
         kakao.maps.event.addListener(map, "idle", applyLeadClusters);
         clusterApplyRef.current = applyLeadClusters;
+        kakao.maps.event.addListener(map, "idle", scheduleViewportReport);
+        viewportIdleRef.current = scheduleViewportReport;
 
         if (shouldShowMarkerGeocodingFailure({
           found,
@@ -910,6 +948,7 @@ export function KakaoAddressMap({
           isCancelled: () => ignore,
           markReady: () => {
             mapViewportReadyRef.current = true;
+            scheduleViewportReport();
           },
           relayout: () => map.relayout?.()
         });
@@ -930,6 +969,18 @@ export function KakaoAddressMap({
     return () => {
       ignore = true;
       cancelViewportRefresh?.();
+      if (clusterApplyRef.current) {
+        kakao.maps.event.removeListener(map, "idle", clusterApplyRef.current);
+        clusterApplyRef.current = null;
+      }
+      if (viewportIdleRef.current) {
+        kakao.maps.event.removeListener(map, "idle", viewportIdleRef.current);
+        viewportIdleRef.current = null;
+      }
+      if (viewportTimerRef.current) {
+        clearTimeout(viewportTimerRef.current);
+        viewportTimerRef.current = null;
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, mapBootId, markersSignature, routePath]);

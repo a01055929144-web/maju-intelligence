@@ -17,6 +17,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
+import { Button } from "@/components/ui/button";
 import { MapLeadChannelIcons, resolvePlaceUrls } from "@/components/map-lead-channel-icons";
 import { MapListRow, StageChipSelect } from "@/components/map/map-list-row";
 import { LeadFavoriteButton } from "@/components/lead-favorite-button";
@@ -55,6 +56,28 @@ type LeadEnrichmentProgress = {
   total: number;
 };
 
+export type MapViewportListSummary = {
+  readonly inView: number;
+  readonly pending: number;
+  readonly ready: boolean;
+  readonly showAll: boolean;
+  readonly total: number;
+  readonly onToggle: () => void;
+};
+
+function ViewportListSummary({ summary }: { readonly summary?: MapViewportListSummary }) {
+  if (!summary) return null;
+  return (
+    <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 bg-white px-3 py-2 text-xs">
+      <span className="font-bold text-slate-700">{summary.ready ? `지도 안 ${summary.inView.toLocaleString()}곳` : "지도 위치 확인 중"} · 전체 {summary.total.toLocaleString()}곳</span>
+      {summary.pending ? <span className="text-amber-700">위치 확인 중 {summary.pending.toLocaleString()}곳</span> : null}
+      <Button className="ml-auto shrink-0" onClick={summary.onToggle} size="inline" type="button" variant="link">
+        {summary.showAll ? "지도 안 보기" : "전체 보기"}
+      </Button>
+    </div>
+  );
+}
+
 async function leadBulkResponse(response: Response): Promise<LeadBulkJob> {
   const payload = await response.json().catch(() => null) as (LeadBulkJob & { message?: string }) | null;
   if (!response.ok || !payload) throw new Error(payload?.message || "외부 정보 작업을 처리하지 못했습니다.");
@@ -86,7 +109,8 @@ export function StoreManagementPanel({
   sourceReady,
   stores,
   tabs,
-  title
+  title,
+  viewportSummary
 }: {
   readonly collapsed: boolean;
   /** 목록 맨 위 한 줄 안내(거래처 수·위치 못 찾음·추정). 없으면 안 그림. */
@@ -105,6 +129,7 @@ export function StoreManagementPanel({
   /** 시안 ⑫: 신규·영업·거래처 탭. 있으면 제목 줄 대신 얇은 요약 줄 + 탭 순서로 보여줍니다. */
   readonly tabs?: ReactNode;
   readonly title: string;
+  readonly viewportSummary?: MapViewportListSummary;
 }) {
   const storesMissingDistance = stores.filter((store) => !store.distanceKm && store.address);
   // 2026-08-31 피드백("지도 마커를 클릭하면 우측 패널도 동일한 상호명이 나오도록") 대응: 마커를
@@ -178,6 +203,7 @@ export function StoreManagementPanel({
             </button>
           </div>
         )}
+        <ViewportListSummary summary={viewportSummary} />
         {storesMissingDistance.length > 0 ? (
           <div className="shrink-0 border-b border-slate-200/80 bg-amber-50 px-3 py-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -259,8 +285,10 @@ export function LeadListPanel({
   onToggleCollapsed,
   onUpdateStage,
   selectedLeadId,
+  selectionScopeIds,
   tabs,
-  title
+  title,
+  viewportSummary
 }: {
   readonly areaUnit: StoreAreaUnit;
   readonly collapsed: boolean;
@@ -275,9 +303,11 @@ export function LeadListPanel({
   readonly onToggleCollapsed: () => void;
   readonly onUpdateStage: (leadId: string, status: string, memo?: string) => Promise<{ ok: boolean; message?: string }>;
   readonly selectedLeadId: string;
+  readonly selectionScopeIds?: readonly string[];
   /** 시안 ⑫: 일괄 변경 줄 아래에 놓을 "신규 · 영업 · 거래처" 탭. 있으면 제목 줄을 생략합니다. */
   readonly tabs?: ReactNode;
   readonly title: string;
+  readonly viewportSummary?: MapViewportListSummary;
 }) {
   const deliveryResults = useLeadDeliveryResults();
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
@@ -301,14 +331,24 @@ export function LeadListPanel({
   useEffect(() => {
     if (!selectedLeadId) return;
     itemRefs.current[selectedLeadId]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [selectedLeadId]);
+  }, [leadShown, selectedLeadId]);
   useEffect(() => {
-    const visibleIds = new Set(leads.map((lead) => lead.id));
-    setSelectedLeadIds((current) => new Set(Array.from(current).filter((id) => visibleIds.has(id))));
-  }, [leads]);
+    const scopeIds = new Set(selectionScopeIds || leads.map((lead) => lead.id));
+    setSelectedLeadIds((current) => new Set(Array.from(current).filter((id) => scopeIds.has(id))));
+  }, [leads, selectionScopeIds]);
   useEffect(() => () => { enrichmentPollRef.current += 1; }, []);
 
-  const allSelected = leads.length > 0 && selectedLeadIds.size === leads.length;
+  const allSelected = leads.length > 0 && leads.every((lead) => selectedLeadIds.has(lead.id));
+  const toggleVisibleLeadSelection = () => {
+    setSelectedLeadIds((current) => {
+      const next = new Set(current);
+      leads.forEach((lead) => {
+        if (allSelected) next.delete(lead.id);
+        else next.add(lead.id);
+      });
+      return next;
+    });
+  };
   const toggleLeadSelection = (leadId: string) => {
     setSelectedLeadIds((current) => {
       const next = new Set(current);
@@ -465,13 +505,14 @@ export function LeadListPanel({
           </div>
         )}
         {tabs}
+        <ViewportListSummary summary={viewportSummary} />
         <div className="flex shrink-0 flex-col gap-1.5 border-b border-slate-100 bg-slate-50 px-3 py-2 text-[13px]">
           <div className="flex items-center gap-2 whitespace-nowrap">
             <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
               <input
                 checked={allSelected}
                 className="h-[18px] w-[18px] rounded border-slate-300 text-teal-700"
-                onChange={() => setSelectedLeadIds(allSelected ? new Set() : new Set(leads.map((lead) => lead.id)))}
+                onChange={toggleVisibleLeadSelection}
                 type="checkbox"
               />
               전체

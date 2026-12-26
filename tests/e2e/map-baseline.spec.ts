@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installKakaoMapStub } from "./helpers/kakao-map-stub";
 
 // CC-45-2: 지도 분리(45-3) 전 안전망. 점검 보고 R2·R4를 다룬다.
 // R4는 재현 후 같은 PR에서 고침(대시보드 지도에 companyId key). 재현하지 못했거나 아직 못 켜는 것은 test.fixme.
@@ -16,6 +17,35 @@ const closedLead = (id: string, name: string) => ({ ...lead(id, name), status: "
 const salesCount = (page: Page) => page.getByRole("button", { name: /^영업 \d+/ }).and(page.locator("button:not([title])"));
 
 test.use({ viewport: { width: 1440, height: 900 } });
+
+for (const width of [1440, 390]) test(`MAP3 지도 idle은 목록 범위와 전체 보기를 동기화한다 (${width}px)`, async ({ page }, testInfo) => {
+  test.skip(process.env.MAP3_KAKAO_STUB !== "true", "MAP3 synthetic SDK runs in its isolated CI step");
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await installKakaoMapStub(page);
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route(/\/api\/leads\/permits\?/, route => route.fulfill({ json: { leads: [
+    { ...lead("30000000-0000-4000-8000-000000000101", "지도 안 첫째"), latitude: 37.50, longitude: 127.00 },
+    { ...lead("30000000-0000-4000-8000-000000000102", "지도 안 둘째"), latitude: 37.51, longitude: 127.01 },
+    { ...lead("30000000-0000-4000-8000-000000000103", "지도 밖 셋째"), latitude: 37.80, longitude: 127.30 }
+  ], salesRegionsConfigured: true } }));
+  await page.goto("/map?companyId=00000000-0000-4000-8000-000000000001");
+  await page.getByRole("navigation", { name: "지도 통합 탐색" }).getByRole("button", { name: "영업 3" }).click();
+
+  await expect(page.getByTitle(/지도 안 첫째/)).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __setKakaoBounds: (bounds: [number, number, number, number]) => void }).__setKakaoBounds([37.49, 126.99, 37.52, 127.02]));
+  await expect(page.getByText("지도 안 2곳 · 전체 3곳", { exact: true })).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __setKakaoBounds: (bounds: [number, number, number, number]) => void }).__setKakaoBounds([37.505, 127.005, 37.515, 127.015]));
+  await expect(page.getByText("지도 안 1곳 · 전체 3곳", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "지도 안 둘째", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "전체 보기", exact: true }).click();
+  await expect(page).toHaveURL(/mapList=all/);
+  await expect(page.getByRole("button", { name: "지도 밖 셋째", exact: true })).toBeVisible();
+  await page.getByTitle(/지도 안 첫째/).click();
+  await expect(page.getByRole("button", { name: "지도 안 첫째", exact: true })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath(`map3-viewport-${width}.png`), fullPage: false });
+});
 
 for (const width of [390, 1440]) test(`직원 견적 서랍 확장 편집 (${width}px)`, async ({ page }) => {
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
