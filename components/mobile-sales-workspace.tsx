@@ -41,6 +41,7 @@ function sigunguLabel(address?: string | null) {
   return `${tokens[0].replace(/(특별자치시|특별자치도|특별시|광역시|도)$/, "")} ${tokens[1]}`;
 }
 import { useLeadFavorites } from "@/components/use-lead-favorites";
+import { compareActiveLeads, getLeadWorkflowTab } from "@/domains/lead/workflow-tab";
 import { MAJU_COLORS, MAJU_STATUS_COLORS } from "@/lib/design/colors";
 
 type RouteNearby = { leadId: string; name: string; address: string; distanceM: number; starred: boolean; lat: number; lng: number };
@@ -48,7 +49,7 @@ type RouteNearby = { leadId: string; name: string; address: string; distanceM: n
 type LeadResponse = { leads?: PermitLeadItem[]; message?: string; salesAreas?: string[] };
 const LEAD_SCOPE_STORAGE_KEY = "maju:mobile-lead-scope:v1";
 type LocationPoint = { latitude: number; longitude: number };
-type ViewMode = "all" | MobileLeadType | "route" | "contacted" | "reminder" | MobileSalesTaskKind;
+type ViewMode = "all" | MobileLeadType | "active" | "route" | "contacted" | "reminder" | MobileSalesTaskKind;
 type SalesKpi = { actualContacts: number; actualConversions: number; actualQuotes: number; targetContacts: number; targetConversions: number; targetQuotes: number };
 type RecentStructuredOffer = {
   items?: Array<{ item_name?: string; offered_price?: number | string; sample_provided?: boolean; sample_quantity?: number | string; valid_until?: string }>;
@@ -246,6 +247,8 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
     return () => { ignore = true; };
   }, [view, location]);
 
+  // 12/26 대표: PC와 같은 탭(새 매장 · 진행 중 · 기존). ★ 여부가 탭을 가르므로 목록 앞 300곳의 ★를 먼저 읽는다.
+  const favorites = useLeadFavorites(page === "leads" || !page ? leads.slice(0, 300).map((lead) => lead.id) : []);
   const visibleLeads = useMemo(() => {
     const taskIds = view === "follow_up" || view === "sms" || view === "dm" || view === "visit"
       ? new Set(buildMobileSalesTaskGroups(leads, leads.length).find((group) => group.kind === view)?.items.map((lead) => lead.id) || [])
@@ -253,7 +256,13 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
     const token = query.trim().toLowerCase();
     const filtered = leads.filter((lead) => {
       if (taskIds && !taskIds.has(lead.id)) return false;
-      if (view === "new" || view === "sales") if (getMobileLeadType(lead) !== view) return false;
+      // 지도 화면은 신규/영업 레이어 그대로(진행 중 칩이 없다). 목록 화면만 PC와 같은 탭 규칙.
+      if (page === "map") {
+        if (view === "new" || view === "sales") if (getMobileLeadType(lead) !== view) return false;
+      } else if (view === "new" || view === "sales" || view === "active") {
+        const tab = getLeadWorkflowTab(lead, favorites.loadedFavoriteIds.has(lead.id));
+        if (tab !== (view === "sales" ? "existing" : view)) return false;
+      }
       if (view === "route" && (!lead.address || (distanceKm(location, lead) ?? Number.POSITIVE_INFINITY) > 0.5)) return false;
       if (view === "contacted" && !isContactedLead(lead.status)) return false;
       if (view === "reminder" && lead.status !== "재연락 예정") return false;
@@ -262,6 +271,10 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
       return [lead.businessName, lead.address, lead.industryPrimary, lead.phone].some((value) => value?.toLowerCase().includes(token));
     });
     return [...filtered].sort((a, b) => {
+      if (view === "active" && sort !== "near") {
+        const order = compareActiveLeads({ followUpAt: a.followUpAt, starred: favorites.loadedFavoriteIds.has(a.id) }, { followUpAt: b.followUpAt, starred: favorites.loadedFavoriteIds.has(b.id) });
+        if (order) return order;
+      }
       if (sort === "near") {
         const aDistance = distanceKm(location, a) ?? Number.POSITIVE_INFINITY;
         const bDistance = distanceKm(location, b) ?? Number.POSITIVE_INFINITY;
@@ -269,10 +282,9 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
       }
       return b.scoreTotal - a.scoreTotal;
     });
-  }, [areaFilter, leads, location, query, sort, view]);
+  }, [areaFilter, favorites.loadedFavoriteIds, leads, location, page, query, sort, view]);
 
   const taskGroups = useMemo(() => buildMobileSalesTaskGroups(leads), [leads]);
-  const favorites = useLeadFavorites(page === "leads" || !page ? visibleLeads.slice(0, 50).map((lead) => lead.id) : []);
 
   const leadMarkers = useMemo<KakaoMapMarker[]>(() => view === "route" && routeNearby ? routeNearby.map((item, index) => ({
     address: item.address, id: item.leadId, label: item.starred ? "★" : String(index + 1), lat: item.lat, lng: item.lng,
@@ -522,9 +534,9 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0"><h1 className="text-lg font-bold leading-6">영업</h1><p className="mobile-muted truncate text-xs font-semibold">{actorName} · {companyName} · <span className="text-emerald-700">근무 중</span></p></div>
             </div>
-            <nav className={`mt-3 grid grid-cols-4 ${tabSegmentGroupClass}`} aria-label="업무 모드">
+            <nav className={`mt-3 grid grid-cols-5 ${tabSegmentGroupClass}`} aria-label="업무 모드">
               <Link className="grid min-h-11 place-items-center rounded-md text-sm font-semibold text-slate-600" href="/mobile/today">배송</Link>
-              {([["new", "신규"], ["sales", "영업"], ["route", "가는 길"]] as const).map(([id, label]) => <TabButton className="min-h-11" key={id} onClick={() => { setView(id); if (id === "route") { requestLocation(); document.getElementById("lead-map")?.scrollIntoView({ behavior: "smooth" }); } }} role="button" selected={view === id} variant="segment">{label}</TabButton>)}
+              {([["new", "새 매장"], ["active", "진행 중"], ["sales", "기존"], ["route", "가는 길"]] as const).map(([id, label]) => <TabButton className="min-h-11" key={id} onClick={() => { setView(id); if (id === "route") { requestLocation(); document.getElementById("lead-map")?.scrollIntoView({ behavior: "smooth" }); } }} role="button" selected={view === id} variant="segment">{label}</TabButton>)}
             </nav>
           </header> : null}
 
@@ -565,7 +577,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
               </div>
               <div className="mt-2">{scopeFilters}</div>
               <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
-                {([['all','전체'],['new','신규'],['sales','영업'],['contacted','컨택 이력'],['reminder','리마인드']] as const).map(([value,label]) => <MobileChip className="shrink-0" selected={view === value} key={value} onClick={() => setView(value)} type="button">{label}</MobileChip>)}
+                {([['all','전체'],['new','새 매장'],['active','진행 중'],['sales','기존'],['reminder','리마인드']] as const).map(([value,label]) => <MobileChip className="shrink-0" selected={view === value} key={value} onClick={() => setView(value)} type="button">{label}</MobileChip>)}
               </div>
 
               {loadState === "loading" ? <StateMessage icon={Loader2} text="영업 후보를 불러오는 중입니다." spin /> : null}
