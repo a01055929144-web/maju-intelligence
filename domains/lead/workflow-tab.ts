@@ -65,3 +65,13 @@ export function compareActiveLeads(
   if (right) return 1;
   return 0;
 }
+
+/** 새 매장/기존 매장을 가르는 개업일 기준일(오늘 - 90일, YYYY-MM-DD). getPermitLeadType과 같은 90일. */
+export function leadNewOpeningCutoffDate(now = new Date()): string {
+  const cutoff = new Date(now);
+  cutoff.setDate(cutoff.getDate() - 90);
+  return cutoff.toISOString().slice(0, 10);
+}
+
+/** 한 번에 받는 리드 수. DB는 한 번에 1,000곳까지만 주므로 새 매장은 1,000곳씩 나눠 3,000곳까지, 기존 매장은 점수 상위 1,000곳. */
+export const LEAD_WORKFLOW_FETCH_LIMIT: Record<LeadWorkflowTab, number> = { active: 1000, closed: 1000, existing: 1000, new: 3000 };

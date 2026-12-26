@@ -184,6 +184,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
 
   const [periodFilter, setPeriodFilter] = useState<"all" | PermitLeadPeriod>("all");
   // 12/26 대표: 탭은 일의 순서(새 매장 · 진행 중 · 기존 매장 · 끝난 리드). URL ?tab= 으로 고정한다.
+  // 서버가 알려 준 조건 전체 건수. 받아 온 수(leads.length)보다 크면 "상위 n곳만 보는 중"을 알린다.
+  const [leadServerTotal, setLeadServerTotal] = useState(0);
   const [workflowTab] = useState<LeadWorkflowTab>(() => {
     if (typeof window === "undefined") return "new";
     const params = new URLSearchParams(window.location.search);
@@ -515,7 +517,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
     if (showTemporaryOperations) params.set("includeTemporaryOperations", "true");
     if (initialLeadId) params.set("leadId", initialLeadId);
     if (targetType === "distributor") params.set("targetType", "distributor");
-    if (workflowTab === "active" || workflowTab === "closed") params.set("workflow", workflowTab);
+    params.set("workflow", workflowTab);
 
     const contactChannel: LeadContactFilterChannel | undefined = hasPhoneOnly
       ? "sms"
@@ -562,6 +564,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
         }
         const nextLeads = Array.isArray(payload.leads) ? payload.leads : [];
         setLeads(nextLeads);
+        setLeadServerTotal(Number(payload.total) || nextLeads.length);
         if (initialLeadId) setSelectedLead(nextLeads.find((lead: PermitLeadItem) => lead.id === initialLeadId) || null);
         setQueues(payload.queues || null);
         setDocumentEntry(payload.documentEntry || { canCreateQuote: false, canCreateSheet: false });
@@ -2240,6 +2243,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
                 {filteredLeads.length.toLocaleString()}곳
               </span>
               {activeFilterCount ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-black text-slate-500">필터 {activeFilterCount}개 적용</span> : null}
+              {leadServerTotal > leads.length ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800" title="한 번에 다 받으면 화면이 느려져 점수 높은 순으로 일부만 받았습니다. 지역·업종을 고르면 그 조건 전체를 받아 옵니다.">전체 {leadServerTotal.toLocaleString()}곳 중 점수 상위 {leads.length.toLocaleString()}곳 · 지역·업종으로 좁혀 보세요</span> : null}
             </div>
             <p className="mt-0.5 text-xs font-semibold text-slate-500">
               {isSalesLeadPage ? "우선순위를 검토하고 바로 연락하거나 후속 일정을 관리하세요." : "개업 시점과 업종을 좁혀 먼저 확인할 매장을 선별하세요."}
