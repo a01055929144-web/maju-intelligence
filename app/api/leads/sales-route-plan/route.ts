@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
     const monthStart = `${kstDay(0).slice(0, 8)}01`;
     const [members, leads, salesDone, deliveryNotes] = await Promise.all([
       measuredRows("members", () => supabaseRequest<Array<{ id: string; app_users: { name: string | null } | null }>>(`company_members?select=id,app_users(name)&company_id=eq.${q(checked.companyId)}&status=eq.active&order=created_at.asc`)),
-      pagedLeads(checked.companyId, "id,administrative_area,administrative_subarea", "&latitude=not.is.null", true),
+      pagedLeads(checked.companyId, "administrative_area,administrative_subarea", "&latitude=not.is.null", true),
       // 12/15 대표: 직원별로 한 달에 몇 곳 넣는지, 배송이 적은 날 더 돌 수 있는지 보려고 이번 달 넣고 옴·배송 완료를 함께 센다.
       measuredRows("monthly_sales", () => supabaseRequest<Array<{ driver_name_snapshot: string | null; route_date: string }>>(`delivery_route_stops?select=driver_name_snapshot,route_date&company_id=eq.${q(checked.companyId)}&stop_type=eq.sales&status=eq.completed&route_date=gte.${monthStart}&limit=20000`)).catch(() => []),
       measuredRows("monthly_delivery", () => supabaseRequest<Array<{ created_by_name: string | null; created_at: string }>>(`customer_notes?select=created_by_name,created_at&company_id=eq.${q(checked.companyId)}&note_type=eq.delivery&created_at=gte.${monthStart}T00:00:00%2B09:00&limit=20000`)).catch(() => [])
