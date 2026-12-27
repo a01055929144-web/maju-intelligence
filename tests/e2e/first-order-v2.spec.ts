@@ -134,3 +134,24 @@ test("FO-4 단가표 기간이 지나면 안내 카드가 보인다", async ({ p
   await expect(card).toContainText("합성 정기 단가표는 11월 30일에 끝났어요");
   await page.screenshot({ path: info.outputPath("first-order-expired-390.png") });
 });
+
+test("12/28: 행사 품목은 맨 위에 행사 배지로 보인다 (390)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const line = (id: string, name: string, extra: object = {}) => ({ key: `${id}:`, productId: id, promotionId: null, name, category: "농산", brand: "", spec: "1kg", unit: "봉", badge: "",
+    taxType: "exempt", unitPrice: 1000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null, ...extra });
+  await page.route("**/api/storefront", route => route.fulfill({ json: {
+    mobileOrderPages: true, firstOrderV2Enabled: true,
+    store: { source: "document", title: "합성 단가표", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 주소", companyPhone: "02-000-0000",
+      version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true, nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05", notice: "", marketPriceNotice: "",
+      policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 1, cutoffTime: "23:00", minimumAmount: 0, minimumPolicy: "block", deliveryFee: 0 },
+      lines: [line("onion", "합성 양파"), line("leek", "합성 대파"),
+        { ...line("egg", "합성 계란"), key: "egg:p1", promotionId: "p1", badge: "행사" }] },
+    preferences: [], orders: [], historyPage: 1, historyHasMore: false,
+  } }));
+  await page.goto("/store?view=order#synthetic-first-order");
+  const items = page.getByTestId("first-order-picker").getByRole("list", { name: "주문 품목" }).getByRole("listitem");
+  await expect(items).toHaveCount(3);
+  await expect(items.first()).toContainText("합성 계란");
+  await expect(items.first().getByText("행사", { exact: true })).toBeVisible();
+  await expect(items.nth(1)).toContainText("합성 양파");
+});

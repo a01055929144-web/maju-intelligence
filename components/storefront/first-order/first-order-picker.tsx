@@ -8,12 +8,15 @@ import { storePriceView } from "../../../domains/order/store-price-display";
 import type { ProductCutoffRule } from "../../../domains/order/product-cutoff-label";
 import { splitCategory } from "../../../domains/pricing/product-category";
 import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 /** R32 FO-1 ① 첫 주문 · 품목 고르기 (390px). FIRST_ORDER_V2 가 켜졌을 때만 storefront-workspace 가 이 화면을 쓴다. */
 export type FirstOrderLine = {
   key: string; name: string; spec: string; unit: string; brand?: string; category?: string;
   taxType: "taxable" | "exempt"; unitPrice: number | null; priceIncludesTax: boolean; isMarketPrice: boolean;
   productCutoff?: ProductCutoffRule;
+  /** 행사·임박·품절 표시(예: "행사 ~12/31"). 있으면 맨 위로 올리고 배지로 보인다. */
+  promotionId?: string | null; badge?: string | null;
 };
 
 const won = (value: number) => value.toLocaleString("ko-KR");
@@ -29,7 +32,10 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("전체");
   const roots = Array.from(new Set(lines.map((line) => splitCategory(line.category ?? "")[0]).filter(Boolean)));
-  const shown = lines.filter((line) => matchesFirstOrderQuery(line, query) && (category === "전체" || splitCategory(line.category ?? "")[0] === category));
+  const filtered = lines.filter((line) => matchesFirstOrderQuery(line, query) && (category === "전체" || splitCategory(line.category ?? "")[0] === category));
+  // 12/28: 행사 품목은 공개 단가표처럼 맨 위에(같은 묶음 안 순서는 그대로).
+  const isPromo = (line: L) => Boolean(line.promotionId || line.badge?.includes("행사"));
+  const shown = [...filtered.filter(isPromo), ...filtered.filter((line) => !isPromo(line))];
   const note = pricesVisible ? firstOrderFooterNote({ subtotal, policy, deliveryDate, today }) : null;
 
   return <section aria-label="첫 주문 품목 고르기" className="min-h-dvh bg-slate-50 pb-40 text-slate-900" data-testid="first-order-picker">
@@ -72,7 +78,7 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
         const price = !pricesVisible ? "가격 확인 필요" : line.isMarketPrice ? "시가" : line.unitPrice === null ? "가격 문의" : `${won(storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive)}원`;
         return <li className={`${storeCardClass} flex items-center gap-3 py-3`} key={line.key}>
           <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-1.5 text-[15px] font-bold">{line.name}
+            <p className="flex flex-wrap items-center gap-1.5 text-[15px] font-bold">{line.badge && <StatusBadge tone={line.badge.includes("행사") ? "promo" : "warning"}>{line.badge}</StatusBadge>}{line.name}
               {badge && <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-xs font-bold text-orange-800">{badge}</span>}
               {line.taxType === "exempt" && <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700">면세</span>}
             </p>
