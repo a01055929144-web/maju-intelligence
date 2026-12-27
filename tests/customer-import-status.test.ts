@@ -37,6 +37,10 @@ beforeAll(() => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ body, method, path });
 
+    if (method === "GET" && path.startsWith("normalized_customers?select=id&company_id=eq.company-1&import_id=eq.")) {
+      return json([{ id: "customer-1" }]);
+    }
+    if (path === "rpc/link_customer_lead_v2") return new Response("synthetic failure", { status: 400 });
     if (method === "POST" && path === "uploaded_files") return json([{ id: "file-1" }], 201);
     if (method === "POST" && path === "customer_imports") return json([{ id: "import-1" }], 201);
     if (method === "POST" && path === "rpc/save_customer_import_atomic_draft") {
@@ -77,6 +81,33 @@ afterAll(() => {
 });
 
 describe("customer import history status", () => {
+  it.each([false, true])("저장 완료 뒤 한 번 연결하며 연결 실패를 격리한다 (atomic=%s)", async atomic => {
+    vi.stubEnv("FEATURE_CUSTOMER_LEAD_LINK_COMPANY_IDS", "company-1");
+    vi.stubEnv("CUSTOMER_IMPORT_ATOMIC_RPC_ENABLED", String(atomic));
+    try {
+      const result = await saveAnalysis([{ companyName: "합성", customerName: "가상 거래처", region: "서울", address: "서울",
+        industry: "한식", monthlyRevenue: 1, lastOrderDays: 1, visitCount: 1, deliveryKm: 1 }], "합성", {
+        companyId: "company-1", uploadType: "customer-master"
+      });
+      expect(result.persisted).toBe(true);
+      expect(calls.filter(call => call.path === "rpc/link_customer_lead_v2").map(call => call.body))
+        .toEqual([{ p_company: "company-1", p_customer: "customer-1" }]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("신규 단건 연결 오류 시에도 저장 성공을 유지한다", async () => {
+    vi.stubEnv("FEATURE_CUSTOMER_LEAD_LINK_COMPANY_IDS", "company-1");
+    try {
+      const result = await upsertCustomerMaster({ customerName: "합성 거래처", address: "서울" }, "company-1");
+      expect(result.persisted).toBe(true);
+      expect(calls.filter(call => call.path === "rpc/link_customer_lead_v2")).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("moves a manual create from processing to completed after saving the customer", async () => {
     const result = await upsertCustomerMaster({ customerName: "테스트 거래처", address: "서울" }, "company-1");
     expect(result.persisted).toBe(true);

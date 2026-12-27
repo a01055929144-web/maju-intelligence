@@ -4630,7 +4630,7 @@ export async function upsertCustomerMaster(
       businessNumber: rawBusinessNumber,
       phone: input.phone || ""
     }, options.skipLeadCleanupForLeadId).catch(() => null);
-    await linkNewCustomers(id, [savedCustomer.id]);
+    if (!options.skipLeadCleanupForLeadId) await linkNewCustomers(id, [savedCustomer.id]);
   }
 
   return {
@@ -10179,6 +10179,8 @@ export async function convertPermitLeadToCustomer(
     }
   );
 
+  // 명시 전환은 원래 리드를 먼저 연결해야 자동 매칭이 다른 후보를 고르지 않는다.
+  await linkNewCustomers(companyId, [created.customer.id]);
   const completion = await completePermitLeadConversionAfterLink(
     companyId,
     leadId,
