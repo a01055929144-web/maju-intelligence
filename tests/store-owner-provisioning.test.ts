@@ -127,12 +127,26 @@ describe("store owner activation repository", () => {
   it("revalidates the public document link and price period before OAuth completion", async () => {
     mocks.db.mockResolvedValueOnce([{ company_id: "company", customer_id: null, store_account_id: "store",
       business_registration_number: "1234567890", document_id: "document", document_version_id: "version", share_link_id: "share" }])
-      .mockResolvedValueOnce([{ id: "share" }]).mockResolvedValueOnce([{ id: "document" }])
+      .mockResolvedValueOnce([{ id: "share", document_version_id: "version" }]).mockResolvedValueOnce([{ id: "document" }])
       .mockResolvedValueOnce([{ content: { validUntil: "2099-12-31" } }]);
     await expect(getPreparedStoreOwnerActivation("a".repeat(43))).resolves.toMatchObject({ companyId: "company", customerId: null,
       storeAccountId: "store", businessRegistrationNumber: "1234567890" });
     expect(mocks.db.mock.calls[1][0]).toContain("revoked_at=is.null&expires_at=gt.");
     expect(mocks.db.mock.calls[2][0]).toContain("archived_at=is.null");
+  });
+
+  it("12/27: accepts the document's latest published version when the public link still points at its first version", async () => {
+    const request = { company_id: "company", customer_id: null, store_account_id: "store", business_registration_number: null,
+      document_id: "document", document_version_id: "latest", share_link_id: "share" };
+    mocks.db.mockResolvedValueOnce([request]).mockResolvedValueOnce([{ id: "share", document_version_id: "first" }])
+      .mockResolvedValueOnce([{ id: "latest" }]).mockResolvedValueOnce([{ id: "document" }])
+      .mockResolvedValueOnce([{ content: { validUntil: "2099-12-31" } }]);
+    await expect(getPreparedStoreOwnerActivation("a".repeat(43))).resolves.toMatchObject({ storeAccountId: "store", publicOnboarding: true });
+    expect(mocks.db.mock.calls[2][0]).toContain("published_at=not.is.null&order=version.desc&limit=1");
+    mocks.db.mockReset();
+    mocks.db.mockResolvedValueOnce([request]).mockResolvedValueOnce([{ id: "share", document_version_id: "first" }])
+      .mockResolvedValueOnce([{ id: "newer-than-request" }]);
+    await expect(getPreparedStoreOwnerActivation("a".repeat(43))).resolves.toBeNull();
   });
 
   it("binds activation to the hashed token, verified business and server terms version", async () => {
