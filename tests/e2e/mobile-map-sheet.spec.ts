@@ -69,3 +69,22 @@ test("M3 모바일 코스는 정류장 이름으로 이동 버튼을 읽고 끝 
   await expect(page.getByRole("button", { name: "테스트 거래처 01 아래로 이동" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "테스트 거래처 01 길게 눌러 순서 이동" })).toBeEnabled();
 });
+
+test("12/27 지도 가는 길: 내 위치에서 가까운 순서로 번호를 매기고 첫 매장 길 안내를 보여 준다", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 37.5, longitude: 127.0 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/mobile/driver-sales-stops?nearby=1**", (route) => route.fulfill({ json: { nearby: [
+    { address: "합성로 3", distanceM: 330, lat: 37.503, leadId: "00000000-0000-4000-8000-0000000000c3", lng: 127.0, name: "합성 먼 매장", starred: false },
+    { address: "합성로 1", distanceM: 110, lat: 37.501, leadId: "00000000-0000-4000-8000-0000000000c1", lng: 127.0, name: "합성 가까운 매장", starred: false },
+    { address: "합성로 2", distanceM: 220, lat: 37.502, leadId: "00000000-0000-4000-8000-0000000000c2", lng: 127.0, name: "합성 중간 매장", starred: false }
+  ], doneToday: 0, stops: [] } }));
+  await page.goto("/mobile/map?fixture=m2&tab=route");
+  const next = page.getByTestId("visit-route-next");
+  await expect(next).toContainText("내 위치에서 3곳");
+  await expect(next.getByRole("button", { name: /1\. 합성 가까운 매장 길 안내/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /2\. 합성 중간 매장/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /3\. 합성 먼 매장/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
