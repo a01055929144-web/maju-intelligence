@@ -655,8 +655,10 @@ for (const width of [1440, 390]) test(`confirmed store order shows its saved pay
 // CX-N2: server version acceptance is covered separately by source/provisioning unit contracts.
 // This scenario proves client continuity only; public/API responses and Kakao callback are synthetic.
 for (const width of [390]) test(`CX-N2 old-link latest-publication mocked continuity at ${width}px`, async ({ page }, info) => {
-  test.setTimeout(180000);
+  test.setTimeout(240000);
   page.setDefaultTimeout(15000);
+  const signupIntent = `${"a".repeat(80)}.${"b".repeat(43)}`;
+  const activationPosts: Array<Record<string, unknown>> = [];
   const linkVersion = { id: "synthetic-expired-v1", validUntil: "2000-01-01" };
   const latestVersion = { id: "synthetic-current-v2", validUntil: "2099-12-31" };
   expect(linkVersion.validUntil < new Date().toISOString().slice(0, 10)).toBe(true);
@@ -716,18 +718,47 @@ for (const width of [390]) test(`CX-N2 old-link latest-publication mocked contin
   await page.route("**/api/pricing-documents/order-intent", route => {
     expect(route.request().postDataJSON()).toEqual({ token: "cx70", cart });
     return route.fulfill({ json: member ? { next: "order", storeUrl: `/store?products=all#${signedToken}`,
-      cart: [{ productId, promotionId: null, quantity: 3 }] } : { intent: "synthetic.cx70", next: "kakao" } });
+      cart: [{ productId, promotionId: null, quantity: 3 }] } : { intent: signupIntent, next: "kakao" } });
   });
   await page.route("**/api/pricing-documents/shopping-cart", route => {
     expect(member).toBe(true);
     expect(route.request().postDataJSON()).toEqual({ token: "cx70" });
     return route.fulfill({ json: { quantities: { [itemKey]: 3 } } });
   });
-  await page.route(url => url.pathname === "/store/activate", route => route.fulfill({ body: "<h1>합성 가입</h1>", contentType: "text/html; charset=utf-8" }));
-  await start.click();
-  await expect(page).toHaveURL(/\/store\/activate#synthetic\.cx70$/);
-  member = true;
-  await page.goto("/pricing-document?continueOrder=1#cx70");
+  // Use the existing isolated activation fixture UI, not a replacement signup HTML page.
+  await page.route(url => url.pathname === "/store/activate" && !url.search, route => route.fulfill({ status: 302,
+    headers: { location: `/store/activate?fixture=store-owner-activation#${signupIntent}` }, body: "" }));
+  await page.route("**/api/auth/kakao/start?**", route => route.fulfill({ status: 302,
+    headers: { location: "/store/activate?fixture=store-owner-activation&profile=1" }, body: "" }));
+  await page.route("**/api/address-search?**", route => route.fulfill({ json: { results: [{ address: "서울 중구 합성로 1", postalCode: "00000" }] } }));
+  await page.route("**/api/store/accounts/activate", route => {
+    const body = route.request().postDataJSON() as Record<string, unknown>; activationPosts.push(body);
+    if (activationPosts.length === 1) {
+      expect(body).toEqual({ onboardingIntent: signupIntent, termsAccepted: true });
+      return route.fulfill({ json: { next: "kakao", loginUrl: `/api/auth/kakao/start?store=1&companyId=${loginAccess.companyId}&storeAccountId=${loginAccess.storeAccountId}&activation=1`, termsVersion: "synthetic-terms" } });
+    }
+    expect(body).toEqual({ store: { storeName: "합성 매장", representativeName: "합성 대표", businessRegistrationNumber: "1234567890",
+      phone: "01000000000", address: "서울 중구 합성로 1", addressDetail: "합성 2층" } });
+    member = true;
+    return route.fulfill({ json: { next: "document", redirectTo: "/pricing-document#cx70" } });
+  });
+  await start.click({ timeout: 60000 });
+  await expect(page).toHaveURL(/\/store\/activate\?fixture=store-owner-activation/, { timeout: 60000 });
+  await expect(page.getByText("1/2 카카오로 시작", { exact: true })).toBeVisible({ timeout: 60000 });
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "카카오로 시작 (1분)", exact: true }).click({ timeout: 60000 });
+  await expect(page).toHaveURL(/\/store\/activate\?fixture=store-owner-activation&profile=1/, { timeout: 60000 });
+  await expect(page.getByText("2/2 매장 정보", { exact: true })).toBeVisible({ timeout: 60000 });
+  // The profile fields are server-rendered; wait for the existing client effect before typing.
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("maju_store_owner_profile_draft") !== null), { timeout: 60000 }).toBe(true);
+  for (const [label, value] of [["매장명", "합성 매장"], ["사업자 대표자명", "합성 대표"], ["사업자등록번호", "1234567890"],
+    ["매장 연락처", "01000000000"], ["매장 주소", "서울 중구 합성로 1"], ["상세주소 (선택)", "합성 2층"]] as const)
+    await page.getByLabel(label, { exact: true }).fill(value);
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("maju_store_owner_profile_draft") || "{}").address)).toBe("서울 중구 합성로 1");
+  await page.getByRole("button", { name: "주소 검색", exact: true }).click();
+  await page.getByRole("button", { name: "서울 중구 합성로 1 (00000)", exact: true }).click();
+  await page.getByRole("button", { name: "매장 등록 완료", exact: true }).click({ timeout: 60000 });
+  expect(activationPosts).toHaveLength(2);
   await expect(page).toHaveURL(/\/pricing-document\?view=cart#cx70$/);
   const savedCart = page.getByRole("region", { name: "장바구니" });
   await expect(savedCart).toContainText("합성 새우");
