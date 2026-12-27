@@ -124,10 +124,15 @@ export async function getPreparedStoreOwnerActivation(token: string): Promise<Pr
   if (!request.customer_id) {
     if (!request.document_id || !request.document_version_id || !request.share_link_id) return null;
     const now = new Date().toISOString();
-    const links = await supabaseRequest<Array<{ id: string }>>(`pricing_document_share_links?select=id&company_id=eq.${request.company_id}` +
-      `&id=eq.${request.share_link_id}&document_id=eq.${request.document_id}&document_version_id=eq.${request.document_version_id}` +
+    const links = await supabaseRequest<Array<{ id: string; document_version_id: string }>>(`pricing_document_share_links?select=id,document_version_id&company_id=eq.${request.company_id}` +
+      `&id=eq.${request.share_link_id}&document_id=eq.${request.document_id}` +
       `&revoked_at=is.null&expires_at=gt.${encodeURIComponent(now)}&limit=1`);
-    const documents = links[0] ? await supabaseRequest<Array<{ id: string }>>(
+    // 12/27 장애: 공개 링크(CX-140)는 같은 주소로 최신 게시본을 연다 — 링크 행의 처음 판이 아니어도 그 문서의 최신 게시본이면 받는다
+    // (prepare_public_store_owner_activation_v1과 같은 기준, docs/sql-drafts/20261227-public-onboarding-latest-version.sql).
+    const linkVersionOk = links[0] && (links[0].document_version_id === request.document_version_id ||
+      (await supabaseRequest<Array<{ id: string }>>(`pricing_document_versions?select=id&company_id=eq.${request.company_id}` +
+        `&document_id=eq.${request.document_id}&published_at=not.is.null&order=version.desc&limit=1`))[0]?.id === request.document_version_id);
+    const documents = linkVersionOk ? await supabaseRequest<Array<{ id: string }>>(
       `pricing_documents?select=id&company_id=eq.${request.company_id}&id=eq.${request.document_id}&archived_at=is.null&limit=1`) : [];
     const versions = documents[0] ? await supabaseRequest<Array<{ content: { validUntil?: string } }>>(
       `pricing_document_versions?select=content&company_id=eq.${request.company_id}&document_id=eq.${request.document_id}&id=eq.${request.document_version_id}&limit=1`) : [];
