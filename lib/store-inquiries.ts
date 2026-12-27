@@ -7,6 +7,7 @@ import { companySalesLinkId } from "@/domains/pricing/company-sales-link";
 import { companyIdBySalesSlug } from "@/lib/pricing/company-sales-link";
 import { supabaseRequest } from "@/lib/store";
 import { getStaffAccessState } from "@/lib/store/07-staff-access";
+import { storeInquiryEnabled } from "@/lib/store-inquiry-feature";
 import { validPushEndpoint, validPushKeys } from "@/lib/order-push";
 
 const preferredTimes = ["morning", "break", "evening", "anytime"] as const;
@@ -37,11 +38,6 @@ type InquiryRow = {
 
 export class StoreInquiryError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
-}
-
-export function storeInquiryEnabled(companyId: string) {
-  return (process.env.FEATURE_STORE_INQUIRY_COMPANY_IDS || "")
-    .split(",").some((id) => id.trim() === companyId);
 }
 
 export async function resolveStoreInquiryCompany(input: InquiryInput) {
