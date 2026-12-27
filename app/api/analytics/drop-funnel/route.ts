@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isIsoDate } from "@/domains/shared/kst-date";
-import { dropFunnelEnabled, readLeadDropFunnel } from "@/application/analytics/drop-funnel-read";
+import { dropFunnelEnabled, readLeadDropFunnel, readRegionalLeadDropFunnel } from "@/application/analytics/drop-funnel-read";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { isProductionStoreConfigured } from "@/lib/store";
 
@@ -20,10 +20,15 @@ export async function GET(request: NextRequest) {
   if (fromValues.length !== 1 || toValues.length !== 1 || !isIsoDate(from) || !isIsoDate(to) ||
     (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS > 91 || from > to)
     return NextResponse.json({ message: "조회 기간은 최대 92일로 입력해 주세요." }, { status: 400, headers });
+  const groupValues = request.nextUrl.searchParams.getAll("groupBy");
+  if (groupValues.length > 1 || (groupValues.length === 1 && groupValues[0] !== "region"))
+    return NextResponse.json({ message: "지원하지 않는 집계 기준입니다." }, { status: 400, headers });
   if (!isProductionStoreConfigured()) return NextResponse.json({ message: "반응 집계를 불러오지 못했습니다." }, { status: 503, headers });
 
   try {
-    const funnel = await readLeadDropFunnel(scope.companyId, { from, to });
+    const funnel = groupValues.length === 1
+      ? await readRegionalLeadDropFunnel(scope.companyId, { from, to })
+      : await readLeadDropFunnel(scope.companyId, { from, to });
     return NextResponse.json({ period: { from, to }, ...funnel }, { headers });
   } catch {
     return NextResponse.json({ message: "반응 집계를 불러오지 못했습니다." }, { status: 503, headers });
