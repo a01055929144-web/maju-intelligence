@@ -14,8 +14,8 @@ const dateLabel = (value: string) => {
 
 export function StorePaymentDueStrip({ banner, account }: { banner: StorePaymentDueBanner; account?: StoreSettlementAccount }) {
   const [copyStatus, setCopyStatus] = useState<"" | "copied" | "failed">("");
-  const tone = banner.tone === "overdue" ? "border-rose-300 bg-rose-50 text-rose-900"
-    : banner.tone === "warning" ? "border-amber-300 bg-amber-50 text-amber-950" : "border-slate-300 bg-slate-50 text-slate-900";
+  const tone = banner.tone === "overdue" ? "border-rose-200 bg-rose-50 text-rose-700"
+    : banner.tone === "warning" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-slate-200 bg-slate-50 text-slate-600";
   const copy = async () => setCopyStatus(await copyText(account!.number) ? "copied" : "failed");
   return <section aria-label="결제일 안내" className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-4 py-3 text-sm ${tone}`} role="status">
     <strong>결제일 {dateLabel(banner.date)}</strong><span>{banner.label}</span>
