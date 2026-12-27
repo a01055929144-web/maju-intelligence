@@ -390,7 +390,7 @@ S8 주소·인쇄는 확인했다. T4 완료는 운영에서 출고 시각과 �
 
 ### 6차 · 12/27 [#2365](https://github.com/a01055929144-web/maju-intelligence/pull/2365)
 
-- 02 CX-N4 ② · [#2367](https://github.com/a01055929144-web/maju-intelligence/pull/2367) `97138045` Draft · CI·Stage A 진행 중. 이카운트 판매조회에서 같은 매장 (부식)·(홀)·(행사) 선택 키 공유. 개별 기억 우선, 등록 코드 충돌 시 재확인, 행·전표 보존. 합성 4파일 22건·격리 tsc 통과. 04는 기본차·기사와 선택 화면 전담. 실제 파일·운영·SQL 변경 없음. T5 실코스는 대표 입력 대기.
+- 02 CX-N4 ② · [#2367](https://github.com/a01055929144-web/maju-intelligence/pull/2367) `97138045` Ready · 병합 가능. 부식·홀·행사 매칭 기억 1곳, 원본 전표 3건 보존, 개별 기억 우선·코드 충돌 재확인. 합성 22건, 격리 tsc·lint·빌드 통과. 전체 3,618건 통과(별도 skip 8·todo 10), 원격 CI 5건 성공·문서 2건 조건부 생략. 04 [#2368](https://github.com/a01055929144-web/maju-intelligence/pull/2368) 배차·공유 선택 패널과 변경 파일 중복 0건. T5 실제 파일·호차·기사 대표 준비 대기. 병합·배포·운영 변경 없음.
 
 ### 5차 진행표 · 12/27 [#2356](https://github.com/a01055929144-web/maju-intelligence/pull/2356)
 
