@@ -1,4 +1,5 @@
 import { isIP } from "net";
+import { supabaseRequest } from "../../../../lib/store";
 import { connectPublicDocumentOrder } from "../../../../lib/pricing/public-document-order-connection";
 import { randomUUID } from "crypto";
 import { createPublicStoreOwnerOnboardingIntent } from "../../../../lib/store/07-store-owner-provisioning";
@@ -33,14 +34,20 @@ export async function POST(request: NextRequest) {
       return reply(403, "같은 화면에서 다시 시도해 주세요.");
   } catch { return reply(403, "같은 화면에서 다시 시도해 주세요."); }
   let token: string;
+  let requestedSource: string | undefined;
+  const sourcePattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const cart: Array<{ key: string; quantity: number }> = [];
   try {
     const body = await smallBody(request);
     if (!body || typeof body !== "object" || Array.isArray(body) ||
-      Object.keys(body).some(key => key !== "token" && key !== "cart") || !("token" in body) ||
+      Object.keys(body).some(key => key !== "token" && key !== "cart" && key !== "sourceCode") || !("token" in body) ||
       typeof body.token !== "string" || body.token.length > 200 || !/^[\x21-\x7e]+$/.test(body.token) || request.nextUrl.search)
       return unavailable();
     token = body.token;
+    if ("sourceCode" in body) {
+      if (typeof body.sourceCode !== "string" || !sourcePattern.test(body.sourceCode)) return unavailable();
+      requestedSource = body.sourceCode.toLowerCase();
+    }
     if ("cart" in body) {
       if (!Array.isArray(body.cart) || body.cart.length > 100) return unavailable();
       const seen = new Set<string>();
@@ -59,13 +66,19 @@ export async function POST(request: NextRequest) {
     const context = await getPublicDocumentOrderContext(token, requester);
     if (!publicDocumentSignupEnabled(context.companyId)) return reply(503, "카카오 점주 가입 연결을 준비 중입니다. 발행 회사 담당자에게 문의해 주세요.");
     if (cart.length && !publicDocumentShoppingEnabled(context.companyId)) return unavailable();
+    // CX-F4 contract, without importing its unmerged module or writing funnel events.
+    let sourceCode: string | undefined;
+    if (requestedSource && (process.env.FEATURE_DROP_FUNNEL_COMPANY_IDS || "").split(",").some(id => id.trim() === context.companyId)) {
+      const rows = await supabaseRequest<Array<{ id: string }>>(`delivery_route_stops?select=id&id=eq.${requestedSource}&company_id=eq.${encodeURIComponent(context.companyId)}&stop_type=eq.sales&status=eq.completed&limit=1`).catch(() => []);
+      if (rows[0]?.id?.toLowerCase() === requestedSource) sourceCode = requestedSource;
+    }
     const connected = cart.length
       ? await connectPublicDocumentOrder(context, cart) : await connectPublicDocumentOrder(context);
-    if (connected) return NextResponse.json(connected, { headers });
+    if (connected) return NextResponse.json({ ...connected, ...(sourceCode ? { sourceCode } : {}) }, { headers });
     const intent = createPublicStoreOwnerOnboardingIntent({ companyId: context.companyId, documentId: context.documentId,
       documentVersionId: context.documentVersionId, shareLinkId: context.shareLinkId, nonce: randomUUID(), returnTo: `/pricing-document#${token}` });
     if (!intent) return reply(503, "카카오 점주 가입 연결을 준비 중입니다. 발행 회사 담당자에게 문의해 주세요.");
-    return NextResponse.json({ intent, next: "kakao", expiresAt: new Date(Math.min(Date.now() + 300_000, Date.parse(context.expiresAt))).toISOString() }, { headers });
+    return NextResponse.json({ intent, next: "kakao", ...(sourceCode ? { sourceCode } : {}), expiresAt: new Date(Math.min(Date.now() + 300_000, Date.parse(context.expiresAt))).toISOString() }, { headers });
   } catch (error) {
     if (error instanceof DocumentSendError) return reply(error.status, error.message);
     return reply(503, "문서를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.");
