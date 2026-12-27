@@ -229,7 +229,8 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       <div className={shopping || separateScreenTable ? "hidden print:block" : "hidden md:block print:block"}>
         <PricingDocPaper output={safeDocument} />
       </div>
-      {shopping && <PublicShoppingRows rows={shoppingRows.filter((_, index) => lines.includes(safeDocument.lines[index]))}
+      {/* 12/27 대표 "행사단가 노출 안 됨": 담기 모드도 보기 모드처럼 행사 품목을 맨 위에. */}
+      {shopping && <PublicShoppingRows rows={promoFirst(shoppingRows.filter((_, index) => lines.includes(safeDocument.lines[index])))}
         quantities={quantities} change={changeQuantity} />}
       {!shopping && separateScreenTable && desktopTable && <div className="hidden md:block print:hidden">
         {lines.length ? <PricingDocPaper output={{ ...desktopTable, lines }} /> : <EmptyState bare message="검색에 맞는 품목이 없습니다." />}
@@ -313,6 +314,11 @@ export function PublicSheetMobilePreview({ document, footer }: { document: Publi
       <Button className="min-h-[48px] w-full" disabled tabIndex={-1} type="button">{document.expired ? "주문 기간 종료" : "이 단가로 주문 시작"}</Button>
     </div>
   </div>;
+}
+
+/** 행사(배지) 품목을 앞으로, 나머지는 원래 순서. */
+export function promoFirst<Row extends { badge?: string | null }>(rows: readonly Row[]): Row[] {
+  return [...rows.filter((row) => row.badge), ...rows.filter((row) => !row.badge)];
 }
 
 /** 휴대폰 공개 단가표: 위쪽 핵심 안내(마감·배송 요일·기한·문의). */
