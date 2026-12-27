@@ -1,6 +1,6 @@
 -- Synthetic only; isolated empty PG17 database. Real CX-122/CX-142 functions, not RPC stubs.
 \set ON_ERROR_STOP on
-create role service_role nologin; create role anon nologin; create role authenticated nologin;
+create role service_role nologin bypassrls; create role anon nologin; create role authenticated nologin;
 create table companies(id uuid primary key);
 create table company_members(id uuid primary key,company_id uuid not null,status text default 'active',role text default 'owner',permission_role text,unique(company_id,id));
 create table normalized_customers(id uuid primary key,company_id uuid,customer_name text,address text,phone text,business_registration_number text,representative_name text,latitude numeric,longitude numeric);
@@ -84,6 +84,13 @@ insert into business_permit_leads(company_id,business_name,business_number,match
 do $$ begin
  if finalize_store_signup_v2('00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000007','invite')->>'match'<>'conflict' then raise exception 'existing_customer_overwritten'; end if;
 end $$;
+-- Inactive ownership must fail without a finalization write.
+update store_account_members set status='removed' where store_account_id='30000000-0000-4000-8000-000000000010';
+do $$ begin
+ begin perform finalize_store_signup_v2('00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000010','invite'); raise exception 'inactive_owner_accepted'; exception when others then if sqlerrm<>'store_signup_kakao_owner_required' then raise; end if; end;
+ if exists(select 1 from store_signup_lead_finalizations where store_account_id='30000000-0000-4000-8000-000000000010') then raise exception 'rejected_signup_persisted'; end if;
+end $$;
+update store_account_members set status='active' where store_account_id='30000000-0000-4000-8000-000000000010';
 -- Two remaining accounts share one identity for actual concurrent signup checks.
 update normalized_customers set customer_name='동시 합성식당',business_registration_number='1234567899',address='서울 동시로 99' where customer_name in ('합성식당8','합성식당9');
 select 'CX-F3c sequential signup assertions PASS' as result;

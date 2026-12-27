@@ -2,7 +2,7 @@
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '30s';
-create table public.store_signup_lead_finalizations (
+create table if not exists public.store_signup_lead_finalizations (
   company_id uuid not null,
   store_account_id uuid not null,
   result jsonb not null,

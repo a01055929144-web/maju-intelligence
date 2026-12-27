@@ -1,7 +1,8 @@
 // Synthetic PG17 only. Two independent connections; no production URL is accepted.
 import pg from "pg";
 import { readFileSync } from "node:fs";
-const clients = [new pg.Client(), new pg.Client()];
+if (process.env.PGHOST !== "127.0.0.1" || process.env.PGDATABASE !== "cx_f3c_signup_lead_test") throw new Error("isolated local fixture required");
+const clients = [new pg.Client({ query_timeout: 15000 }), new pg.Client({ query_timeout: 15000 })];
 const company = "00000000-0000-4000-8000-000000000001";
 const account = n => `30000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const query = n => ({ text: "select finalize_store_signup_v2($1,$2,'company_link') as result", values: [company, account(n)] });
