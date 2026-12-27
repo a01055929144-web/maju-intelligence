@@ -11,6 +11,7 @@ import { storeInquiryEnabled } from "@/lib/store-inquiry-feature";
 import { validPushEndpoint, validPushKeys } from "@/lib/order-push";
 
 const preferredTimes = ["morning", "break", "evening", "anytime"] as const;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type PreferredTime = (typeof preferredTimes)[number];
 
 type InquiryInput = {
@@ -114,11 +115,12 @@ export async function listStoreInquiries(companyId: string) {
   const rows = await supabaseRequest<InquiryRow[]>(
     `store_inquiries?select=id,store_name,phone,preferred_time,interest,source_code,status,consent_at,created_at&company_id=eq.${encodeURIComponent(companyId)}&order=created_at.desc&limit=100`
   );
-  return rows.map(({ phone: rawPhone, ...row }) => ({ ...row, phoneMasked: maskInquiryPhone(rawPhone) }));
+  return rows.map(({ phone: rawPhone, ...row }) => ({ ...row, phoneMasked: maskInquiryPhone(rawPhone), sourceStaffName: null }));
 }
 
 export async function getStoreInquiryPhone(companyId: string, inquiryId: string) {
   if (!storeInquiryEnabled(companyId)) throw new StoreInquiryError("준비 중인 기능입니다.", 404);
+  if (!uuid.test(inquiryId)) throw new StoreInquiryError("문의를 찾을 수 없습니다.", 404);
   const rows = await supabaseRequest<Array<{ phone: string }>>(
     `store_inquiries?select=phone&company_id=eq.${encodeURIComponent(companyId)}&id=eq.${encodeURIComponent(inquiryId)}&limit=1`
   );
@@ -128,6 +130,7 @@ export async function getStoreInquiryPhone(companyId: string, inquiryId: string)
 
 export async function updateStoreInquiryStatus(companyId: string, inquiryId: string, status: unknown, actor: { name: string; userId?: string }) {
   if (!storeInquiryEnabled(companyId)) throw new StoreInquiryError("준비 중인 기능입니다.", 404);
+  if (!uuid.test(inquiryId)) throw new StoreInquiryError("문의를 찾을 수 없습니다.", 404);
   if (!inquiryStatuses.includes(status as InquiryStatus)) throw new StoreInquiryError("문의 상태를 확인해 주세요.", 400);
   const [updated] = await supabaseRequest<Array<{ status: InquiryStatus }>>("rpc/update_store_inquiry_status_v1", {
     method: "POST",
