@@ -19,9 +19,11 @@ export async function GET(request: NextRequest) {
     const enabled = isFeatureEnabled("STORE_PROFILE_SETTINGS", ids.companyId);
     const businessIdentityEnabled = enabled && isFeatureEnabled("STORE_BUSINESS_IDENTITY", ids.companyId);
     const deliveryEnabled = enabled && isFeatureEnabled("STORE_PROFILE_DELIVERY", ids.companyId);
-    const information = enabled ? await getStoreProfileInformation(ids.companyId, ids.storeAccountId, businessIdentityEnabled, deliveryEnabled) : await getStoreInformation(ids.companyId, ids.storeAccountId);
-    return information ? NextResponse.json({ ...information, canEdit: member.role === "owner", profileSettingsEnabled: enabled,
-      ...(businessIdentityEnabled ? { businessIdentityEnabled: true } : {}), ...(deliveryEnabled ? { deliverySettingsEnabled: true } : {}) }, { headers: noStore }) :
+    // 공개 QR로 막 가입한 개업 준비 매장은 고객사 확인 전이라 store_profile이 아직 없다 → 기본 매장 정보로 보여 준다.
+    const profile = enabled ? await getStoreProfileInformation(ids.companyId, ids.storeAccountId, businessIdentityEnabled, deliveryEnabled) : null;
+    const information = profile ?? await getStoreInformation(ids.companyId, ids.storeAccountId);
+    return information ? NextResponse.json({ ...information, canEdit: member.role === "owner", profileSettingsEnabled: Boolean(profile),
+      ...(profile && businessIdentityEnabled ? { businessIdentityEnabled: true } : {}), ...(profile && deliveryEnabled ? { deliverySettingsEnabled: true } : {}) }, { headers: noStore }) :
       NextResponse.json({ message: "매장 정보를 찾지 못했습니다." }, { status: 404, headers: noStore });
   } catch { return NextResponse.json({ message: "매장 정보를 불러오지 못했습니다." }, { status: 503, headers: noStore }); }
 }
@@ -39,9 +41,8 @@ export async function PATCH(request: NextRequest) {
   try {
     const member = await getStoreMemberContext(ids);
     if (!member || member.role !== "owner") return NextResponse.json({ message: "점주만 매장 정보를 수정할 수 있습니다." }, { status: 403, headers: noStore });
-    if (isFeatureEnabled("STORE_PROFILE_SETTINGS", ids.companyId)) {
-      const information = await getStoreProfileInformation(ids.companyId, ids.storeAccountId);
-      if (!information) return NextResponse.json({ message: "매장 정보를 찾지 못했습니다." }, { status: 404, headers: noStore });
+    const information = isFeatureEnabled("STORE_PROFILE_SETTINGS", ids.companyId) ? await getStoreProfileInformation(ids.companyId, ids.storeAccountId) : null;
+    if (information) {
       const text = (key: string, max: number) => typeof body?.[key] === "string" ? String(body[key]).trim().slice(0, max) : "";
       const baseAddress = text("baseAddress", 300);
       if (!baseAddress) return NextResponse.json({ message: "매장 주소를 입력해 주세요.", code: "store_profile_address_required" }, { status: 400, headers: noStore });

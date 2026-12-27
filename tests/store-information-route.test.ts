@@ -42,6 +42,19 @@ describe("store information route", () => {
     expect(mocks.context).not.toHaveBeenCalled();
   });
 
+  it("12/27: shows and saves basic info for a pre-opening store that has no store profile yet", async () => {
+    mocks.enabled.mockImplementation(feature => feature === "STORE_PROFILE_SETTINGS" || feature === "STORE_PROFILE_DELIVERY");
+    mocks.getProfile.mockResolvedValue(null);
+    const response = await GET(new NextRequest(url));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({ storeName: "홍매장", canEdit: true, profileSettingsEnabled: false });
+    expect(body.deliverySettingsEnabled).toBeUndefined();
+    expect((await PATCH(request({ storeName: "새 매장", representativeName: "대표", phone: "010-1234-5678" }))).status).toBe(200);
+    expect(mocks.update).toHaveBeenCalledWith(companyId, storeAccountId, { storeName: "새 매장", representativeName: "대표", phone: "01012345678" });
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+  });
+
   it("uses the owner-only profile RPC when the company rollout is enabled", async () => {
     mocks.enabled.mockImplementation(feature => feature === "STORE_PROFILE_SETTINGS");
     mocks.getProfile.mockResolvedValue({ storeProfileId: "50000000-0000-4000-8000-000000000001", businessRegistrationNumber: "1234567890",
