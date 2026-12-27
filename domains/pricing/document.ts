@@ -163,6 +163,18 @@ export type Promotion = {
 export function koreaDay(now = new Date()) {
   return kstToday(now);
 }
+export function countUnpublishedActivePromotions(
+  draft: Pick<DocumentContent, "kind" | "lines">,
+  latest: Pick<DocumentVersion, "content"> | null,
+  promotions: readonly Pick<Promotion, "id" | "startsOn" | "endsOn" | "stock" | "allowSheet">[],
+  day = koreaDay(),
+) {
+  if (draft.kind !== "sheet" || !latest) return 0;
+  const draftIds = new Set(draft.lines.map((line) => line.promotionId).filter((id): id is string => id !== null));
+  const publishedIds = new Set(latest.content.lines.map((line) => line.promotionId).filter((id): id is string => id !== null));
+  return promotions.filter((promotion) => promotion.allowSheet && promotion.stock !== 0 && day >= promotion.startsOn && day <= promotion.endsOn
+    && draftIds.has(promotion.id) && !publishedIds.has(promotion.id)).length;
+}
 /** Refresh availability and stock while keeping the draft's selected prices. */
 export function withLivePromotions(
   version: DocumentVersion,

@@ -21,6 +21,7 @@ import {
   withMargin,
   type CatalogChoice,
   fillBlankDocumentSpecs,
+  countUnpublishedActivePromotions,
   documentDisplayPrice,
   documentOutput,
   refreshedDocumentVersion,
@@ -689,6 +690,9 @@ export function PricingDocumentsWorkspace({
   );
   const latestPublished = versions.reduce<DocumentVersion | null>((latest, version) =>
     !latest || version.version > latest.version ? version : latest, null);
+  const unpublishedPromotionCount = draft
+    ? countUnpublishedActivePromotions(draft.content, latestPublished, promotions)
+    : 0;
   const previousVersions = versions.filter(version => version.id !== latestPublished?.id);
   const hiddenVersions = previousVersions.filter(version => hiddenVersionIds.includes(version.id));
   const visiblePreviousVersions = previousVersions.filter(version => !hiddenVersionIds.includes(version.id));
@@ -842,6 +846,12 @@ export function PricingDocumentsWorkspace({
         <div className="flex flex-wrap items-center gap-2">
           <p className="mr-auto">상품 원장과 세금 구분이 다른 품목이 {taxMismatchCount}개 있습니다. 확인 후 초안에 반영하고 저장해 주세요.</p>
           <Button className="min-h-[44px]" disabled={busy || !editable} onClick={() => void task(refreshTaxes)} type="button" variant="outline">현재 세금 구분 반영</Button>
+        </div>
+      </Notice> : null}
+      {draft && unpublishedPromotionCount > 0 ? <Notice kind="success">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="mr-auto">새 행사 {unpublishedPromotionCount}개가 단가표에 아직 없음 ·</p>
+          <Button className="min-h-[44px]" disabled={busy || dirty || !draft.revision || !editable} onClick={() => void task(publish)} type="button">판매가 버전 확정</Button>
         </div>
       </Notice> : null}
       {draft?.archivedAt ? <p role="status" className="rounded border p-3 text-sm">보관된 문서입니다. 내용을 바꾸거나 새 버전을 발행하려면 문서 보관함에서 먼저 복원해 주세요. 기존 발행본과 주문 링크는 유지됩니다.</p> : null}
