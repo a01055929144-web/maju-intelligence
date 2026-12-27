@@ -82,9 +82,29 @@ test("12/27 지도 가는 길: 내 위치에서 가까운 순서로 번호를 �
   ], doneToday: 0, stops: [] } }));
   await page.goto("/mobile/map?fixture=m2&tab=route");
   const next = page.getByTestId("visit-route-next");
-  await expect(next).toContainText("내 위치에서 3곳");
+  await expect(next).toContainText("내 위치 근처 3곳");
   await expect(next.getByRole("button", { name: /1\. 합성 가까운 매장 길 안내/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /2\. 합성 중간 매장/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /3\. 합성 먼 매장/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test("12/27 지도 가는 길: 오늘 내 동선에 담은 매장이 있으면 그 매장들로 순서를 짠다", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 37.5, longitude: 127.0 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/mobile/driver-sales-stops?nearby=1**", (route) => route.fulfill({ json: { doneToday: 1, nearby: [
+    { address: "합성로 9", distanceM: 50, lat: 37.5005, leadId: "00000000-0000-4000-8000-0000000000d9", lng: 127.0, name: "합성 근처 매장", starred: true }
+  ], stops: [
+    { address: "합성로 5", id: "s1", lat: 37.505, leadId: "00000000-0000-4000-8000-0000000000d5", lng: 127.0, name: "합성 담은 먼 매장", order: 1, status: "planned" },
+    { address: "합성로 4", id: "s2", lat: 37.502, leadId: "00000000-0000-4000-8000-0000000000d4", lng: 127.0, name: "합성 담은 가까운 매장", order: 2, status: "planned" },
+    { address: "합성로 3", id: "s3", lat: 37.501, leadId: "00000000-0000-4000-8000-0000000000d3", lng: 127.0, name: "합성 다녀온 매장", order: 3, status: "completed" }
+  ] } }));
+  await page.goto("/mobile/map?fixture=m2&tab=route");
+  const next = page.getByTestId("visit-route-next");
+  await expect(next).toContainText("오늘 내 동선 2곳");
+  await expect(next.getByRole("button", { name: /1\. 합성 담은 가까운 매장 길 안내/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /2\. 합성 담은 먼 매장/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /합성 근처 매장/ })).toHaveCount(0);
 });
