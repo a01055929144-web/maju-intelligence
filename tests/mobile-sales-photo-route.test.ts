@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({
   getRequestAuthScope: vi.fn(), scopeHasCapability: vi.fn(),
   areStructuredFieldRecordsEnabled: vi.fn(), isFeatureEnabled: vi.fn(),
-  verifyUploadedMedia: vi.fn(), resolveRecontactAt: vi.fn(), supabaseRequest: vi.fn()
+  verifyUploadedMedia: vi.fn(), resolveRecontactAt: vi.fn(), supabaseRequest: vi.fn(), recordLeadContact: vi.fn()
 }));
 vi.mock("@/lib/auth", () => ({ getRequestAuthScope: mocks.getRequestAuthScope,
   scopeHasCapability: mocks.scopeHasCapability, getCustomerOperationalName: () => "합성 담당",
@@ -13,9 +13,11 @@ vi.mock("@/lib/feature-modules", () => ({ areStructuredFieldRecordsEnabled: mock
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: mocks.isFeatureEnabled }));
 vi.mock("@/lib/field-records/storage", () => ({ verifyUploadedMedia: mocks.verifyUploadedMedia }));
 vi.mock("@/application/lead/resolve-recontact", () => ({ resolveRecontactAt: mocks.resolveRecontactAt }));
-vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.supabaseRequest, canAccessAssignedCustomer: vi.fn() }));
+vi.mock("@/application/lead/manage-lead-actions", () => ({ recordLeadContact: mocks.recordLeadContact }));
+vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.supabaseRequest, canAccessAssignedCustomer: vi.fn(), leadActionRepository: {} }));
 
 import { POST } from "@/app/api/customer/structured-field-records/route";
+import { POST as legacyActionPOST } from "@/app/api/leads/permits/[id]/action/route";
 
 const body = { kind: "lead_sales_photo", leadId: "lead-a", memo: "합성 방문", idempotencyKey: "photo-key-0001",
   action: { actionType: "visit", result: "interested" }, items: [],
@@ -33,6 +35,22 @@ describe("mobile sales photo atomic route", () => {
     mocks.verifyUploadedMedia.mockResolvedValue({ ok: true });
     mocks.resolveRecontactAt.mockResolvedValue("2026-12-28T09:00:00+09:00");
     mocks.supabaseRequest.mockResolvedValue({ actionId: "action-a", replayed: false });
+    mocks.recordLeadContact.mockResolvedValue({ actionId: "legacy-action-a" });
+  });
+
+  it("keeps the existing contact save available without the photo flag or its SQL", async () => {
+    mocks.isFeatureEnabled.mockReturnValue(false);
+    mocks.supabaseRequest.mockRejectedValue(new Error("photo RPC is not installed"));
+
+    const photoResponse = await POST(request(body));
+    expect(photoResponse.status).toBe(404);
+    const legacyResponse = await legacyActionPOST(request({ actionType: "visit", memo: "합성 방문", result: "interested" }), {
+      params: Promise.resolve({ id: "lead-a" })
+    });
+    expect(legacyResponse.status).toBe(200);
+    expect(mocks.recordLeadContact).toHaveBeenCalledOnce();
+    expect(mocks.verifyUploadedMedia).not.toHaveBeenCalled();
+    expect(mocks.supabaseRequest).not.toHaveBeenCalled();
   });
 
   it("keeps original structured record kinds off while the photo flag alone is on", async () => {
