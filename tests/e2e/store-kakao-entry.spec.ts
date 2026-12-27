@@ -79,7 +79,7 @@ for (const width of [1440, 390]) {
     await context.route("**/api/address-search?**", route => route.fulfill({ json: { results: [{ address: "서울시 중구", postalCode: "04500" }] } }));
     await page.goto(`/store/activate?fixture=store-owner-activation#${intent}`);
     await expect(page.getByLabel("매장명")).toHaveCount(0);
-    await expect(page.getByText("1/2 카카오 인증", { exact: true })).toBeVisible();
+    await expect(page.getByText("1/2 카카오로 시작", { exact: true })).toBeVisible();
     const kakao = page.getByRole("button", { name: "카카오로 시작 (1분)" });
     await expect(kakao).toBeDisabled();
     await page.getByRole("checkbox").check();
