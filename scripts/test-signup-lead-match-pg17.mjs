@@ -30,6 +30,8 @@ try {
   check((await replay).rows[0].result.replayed === true, "same-account concurrent retry must replay");
   const rows = await clients[0].query("select count(*)::int n from store_signup_lead_finalizations where company_id=$1 and store_account_id=$2", [company, account(10)]);
   check(rows.rows[0].n === 1, "concurrent replay ledger duplicate");
+  const registration = await clients[0].query("select business_number from business_permit_leads where matched_customer_id='20000000-0000-4000-8000-000000000010'");
+  check(registration.rows[0]?.business_number === "1234567810", "signup account registration number omitted");
   const before = await clients[0].query("select (select count(*) from business_permit_leads)::int leads, (select count(*) from lead_actions)::int actions");
   await clients[0].query(readFileSync(new URL("../docs/sql-drafts/20261227-cx-f3c-store-signup-lead.down.sql", import.meta.url), "utf8"));
   const after = await clients[0].query("select (select count(*) from business_permit_leads)::int leads, (select count(*) from lead_actions)::int actions");

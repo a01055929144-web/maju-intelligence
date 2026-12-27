@@ -6,6 +6,8 @@ export type SignupLeadIdentity = {
   businessNumber?: string | null;
   address?: string | null;
   phone?: string | null;
+  storePhone?: string | null;
+  ownerMobilePhone?: string | null;
   latitude?: number | null;
   longitude?: number | null;
 };
@@ -22,6 +24,7 @@ const phoneKey = (value?: string | null) => {
   const digits = (value || "").replace(/\D/g, "");
   return digits.length >= 8 ? digits.slice(-8) : "";
 };
+const phoneKeys = (value: SignupLeadIdentity) => [value.phone, value.storePhone, value.ownerMobilePhone].map(phoneKey).filter(Boolean);
 const businessKey = (value?: string | null) => {
   const digits = normalizeLeadBusinessNumber(value || undefined);
   return /^\d{10}$/.test(digits) && !/^(\d)\1{9}$/.test(digits) ? digits : "";
@@ -50,13 +53,13 @@ const within30m = (a: SignupLeadIdentity, b: SignupLeadIdentity) => {
 export function matchSignupLead(input: SignupLeadMatchInput, candidates: readonly SignupLeadCandidate[]): SignupLeadMatchResult {
   const eligible = candidates.filter(candidate => candidate.companyId === input.companyId && !candidate.mergedIntoLeadId);
   const name = normalizeLeadIdentityText(input.businessName);
-  const business = businessKey(input.businessNumber), address = addressKey(input.address), phone = phoneKey(input.phone);
+  const business = businessKey(input.businessNumber), address = addressKey(input.address), phones = phoneKeys(input);
   const sameName = (candidate: SignupLeadCandidate) => Boolean(name && normalizeLeadIdentityText(candidate.businessName) === name);
   const rules: Array<[SignupLeadMatchMethod, (candidate: SignupLeadCandidate) => boolean]> = [
     ["linked_lead", candidate => Boolean(input.linkedLeadId && candidate.id === input.linkedLeadId)],
     ["business_number", candidate => Boolean(business && businessKey(candidate.businessNumber) === business)],
     ["name_address_or_phone", candidate => sameName(candidate) && Boolean(
-      (address && addressKey(candidate.address) === address) || (phone && phoneKey(candidate.phone) === phone))],
+      (address && addressKey(candidate.address) === address) || phones.some(phone => phoneKeys(candidate).includes(phone)))],
     ["name_nearby", candidate => sameName(candidate) && within30m(input, candidate)],
   ];
   for (const [method, matches] of rules) {

@@ -47,7 +47,7 @@ begin
  select to_jsonb(p) into profile from public.store_profiles p where p.id=(to_jsonb(a)->>'store_profile_id')::uuid and p.status='active' for share;
  name_key := public.signup_lead_text_v2(coalesce(nullif(profile->>'store_name',''),c->>'customer_name'));
  if name_key='' then raise exception 'store_signup_business_name_required'; end if;
- business := regexp_replace(coalesce(nullif(profile->>'business_registration_number',''),c->>'business_registration_number',''),'\D','','g');
+ business := regexp_replace(coalesce(nullif(profile->>'business_registration_number',''),nullif(to_jsonb(a)->>'business_registration_number',''),c->>'business_registration_number',''),'\D','','g');
  if business !~ '^\d{10}$' or business ~ '^(\d)\1{9}$' then business:=null; end if;
  address_text := nullif(btrim(concat_ws(' ',coalesce(nullif(profile->>'base_address',''),c->>'address'),nullif(profile->>'address_detail',''))),'');
  v_phone := nullif(regexp_replace(coalesce(c->>'phone',''),'\D','','g'),'');
@@ -75,7 +75,10 @@ begin
   select coalesce(array_agg(id order by id),'{}') into ids from public.business_permit_leads where company_id=p_company and merged_into_lead_id is null
    and public.signup_lead_text_v2(business_name)=name_key and (
     (public.signup_lead_road_v2(address_text)<>'' and public.signup_lead_road_v2(address)=public.signup_lead_road_v2(address_text))
-    or (length(v_phone)>=8 and right(regexp_replace(coalesce(business_permit_leads.phone,''),'\D','','g'),8)=right(v_phone,8)));
+    or exists(select 1 from unnest(array[business_permit_leads.phone,store_phone,owner_mobile_phone]) existing_phone,
+      unnest(array[v_phone,mobile]) signup_phone
+      where length(regexp_replace(coalesce(signup_phone,''),'\D','','g'))>=8
+       and right(regexp_replace(coalesce(existing_phone,''),'\D','','g'),8)=right(regexp_replace(signup_phone,'\D','','g'),8))));
   match_method:='name_address_or_phone';
  end if;
  if cardinality(ids)=0 then
