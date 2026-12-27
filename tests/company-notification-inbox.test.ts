@@ -9,12 +9,14 @@ const company = "00000000-0000-4000-8000-000000000001";
 
 beforeEach(() => request.mockReset());
 
-it("한 회사의 새 주문·새 매장·정보 변경을 같은 목록으로 읽는다", async () => {
-  request.mockResolvedValue([{ id: "n1", notification_type: "new_order", store_account_id: "s", customer_id: "c",
-    before_values: {}, after_values: { storeName: "합성 매장" }, read_at: null, processed_at: null, created_at: "2026-11-17T00:00:00Z" }]);
-  expect((await listCompanyStoreNotifications(company))[0]).toMatchObject({ notificationType: "new_order", subject: "합성 매장" });
+it("한 회사의 알림만 읽고 문의 번호 원문은 목록 모델에서 제거한다", async () => {
+  request.mockResolvedValue([{ id: "n1", notification_type: "store_inquiry", store_account_id: null, customer_id: null,
+    before_values: {}, after_values: { inquiry_id: "inquiry-1", phone: "synthetic-phone-secret" }, read_at: null, processed_at: null, created_at: "2026-11-17T00:00:00Z" }]);
+  expect((await listCompanyStoreNotifications(company))[0]).toEqual({ id: "n1", notificationType: "store_inquiry", subject: "문의 접수",
+    beforeValues: {}, afterValues: {}, readAt: null, processedAt: null, createdAt: "2026-11-17T00:00:00Z" });
   expect(request.mock.calls[0][0]).toContain(`company_id=eq.${company}`);
-  expect(request.mock.calls[0][0]).toContain("notification_type=in.(new_order,new_store,store_review_required,store_profile_changed,delivery_quantity_difference)");
+  expect(request.mock.calls[0][0]).toContain("notification_type=in.(new_order,new_store,store_review_required,store_profile_changed,delivery_quantity_difference,store_inquiry)");
+  expect(JSON.stringify(await listCompanyStoreNotifications(company))).not.toContain("synthetic-phone-secret");
 });
 
 it("주문 확인 뒤 그 주문의 새 주문 알림만 처리 표시한다", async () => {
