@@ -650,3 +650,139 @@ for (const width of [1440, 390]) test(`confirmed store order shows its saved pay
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
   await page.screenshot({ path: info.outputPath(`store-payment-due-${width}.png`), fullPage: true });
 });
+
+
+// CX-N2: server version acceptance is covered separately by source/provisioning unit contracts.
+// This scenario proves client continuity only; public/API responses and Kakao callback are synthetic.
+for (const width of [390]) test(`CX-N2 old-link latest-publication mocked continuity at ${width}px`, async ({ page }, info) => {
+  test.setTimeout(180000);
+  page.setDefaultTimeout(15000);
+  const linkVersion = { id: "synthetic-expired-v1", validUntil: "2000-01-01" };
+  const latestVersion = { id: "synthetic-current-v2", validUntil: "2099-12-31" };
+  expect(linkVersion.validUntil < new Date().toISOString().slice(0, 10)).toBe(true);
+  expect(latestVersion.validUntil > new Date().toISOString().slice(0, 10)).toBe(true);
+  await info.attach("cx-n2-version-scope.json", { body: JSON.stringify({ scope: "synthetic-ui-mocked-api-and-kakao", linkVersion, latestVersion, realAuthentication: false, realOrderWrites: 0 }), contentType: "application/json" });
+  page.setDefaultNavigationTimeout(120000);
+  await page.setViewportSize({ width, height: 740 });
+  await page.route("**/*", route => ["127.0.0.1", "localhost"].includes(new URL(route.request().url()).hostname) ? route.fallback() : route.abort());
+  const enabled = true, expired = false; let member = false, catalogReads = 0;
+  const itemKey = "a".repeat(32), productId = "00000000-0000-4000-8000-000000000001";
+  const cart = [{ key: itemKey, quantity: 3 }];
+  const signedToken = `${productId}.${"a".repeat(32)}.${"b".repeat(64)}`;
+  await page.route("**/api/pricing-documents/public", route => route.fulfill({ json: {
+    expiresAt: "2099-12-31T15:00:00Z",
+    document: {
+      title: "합성 최신판 단가표", companyName: "합성 유통", kind: "sheet", layout: "cards", theme: "green",
+      display: { columns: 2, info: [], productWidth: 65, promoLayout: "table", priceIncludesTax: false },
+      validUntil: latestVersion.validUntil, publishedAt: "2026-12-27T00:00:00Z", version: 2, expired,
+      lines: [{ displayName: "합성 새우", spec: "1kg", unit: "봉", brand: "", price: expired ? null : 29700, badge: "" }],
+    },
+    orderEntry: { available: !expired, member, ...(enabled ? { shopping: true, cartScope: "cx70-fixture", itemKeys: [expired ? null : itemKey] } : {}) },
+    orderFooter: { status: "available", items: [{ key: "delivery_weekdays", label: "배송 요일", value: "화·목 배송" }] },
+  } }));
+  await page.goto("/pricing-document#cx70");
+  // 위쪽은 품목 하나 가격 대신 주문 안내(배송 요일·기한·문의)를 보여 준다.
+  await expect(page.getByRole("heading", { name: "합성 최신판 단가표", exact: true })).toBeVisible();
+  await expect(page.getByText("합성 옛판", { exact: true })).toHaveCount(0);
+  const firstOrder = page.getByRole("region", { name: "주문 안내", exact: true });
+  await expect(firstOrder).toContainText("화·목 배송");
+  await expect(firstOrder.getByRole("button")).toHaveCount(0);
+  const tabs = page.getByRole("navigation", { name: "공개 문서 보기" });
+  await expect(tabs.getByRole("button", { name: "단가표 품목 1", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("29,700원", { exact: true }).filter({ visible: true })).toBeVisible();
+  if (width === 1440) await expect(page.getByRole("table")).toHaveCount(1);
+  const start = page.getByRole("button", { name: "카카오로 시작", exact: true });
+  await expect(start).toBeVisible();
+
+  const quantity = page.getByLabel("합성 새우 수량", { exact: true }).filter({ visible: true });
+  await quantity.fill("3");
+  await quantity.press("Tab");
+  await expect(page.getByText(/담은 품목 1 · 수량 3/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/담은 품목 1 · 수량 3/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath(`cx70-link-${width}.png`) });
+
+  await page.route("**/api/pricing-documents/shopping-catalog", route => {
+    catalogReads++;
+    expect(member).toBe(true);
+    expect(route.request().postDataJSON()).toMatchObject({ token: "cx70", page: 1 });
+    return route.fulfill({ json: { lines: [{ id: productId, name: "가입 후 상품", spec: "2kg", unit: "봉", price: 2000 }], hasMore: false } });
+  });
+  await tabs.getByRole("button", { name: /전체 상품/ }).click();
+  await expect(page.getByRole("region", { name: "전체 상품" })).toContainText("가입하면 단가 추이 · 전체 상품 · 주문을 이용할 수 있습니다.");
+  await expect(page.getByText("29,700원", { exact: true }).filter({ visible: true })).toHaveCount(0);
+  expect(catalogReads).toBe(0);
+  await page.screenshot({ path: info.outputPath(`cx70-catalog-locked-${width}.png`) });
+  await page.route("**/api/pricing-documents/order-intent", route => {
+    expect(route.request().postDataJSON()).toEqual({ token: "cx70", cart });
+    return route.fulfill({ json: member ? { next: "order", storeUrl: `/store?products=all#${signedToken}`,
+      cart: [{ productId, promotionId: null, quantity: 3 }] } : { intent: "synthetic.cx70", next: "kakao" } });
+  });
+  await page.route("**/api/pricing-documents/shopping-cart", route => {
+    expect(member).toBe(true);
+    expect(route.request().postDataJSON()).toEqual({ token: "cx70" });
+    return route.fulfill({ json: { quantities: { [itemKey]: 3 } } });
+  });
+  await page.route(url => url.pathname === "/store/activate", route => route.fulfill({ body: "<h1>합성 가입</h1>", contentType: "text/html; charset=utf-8" }));
+  await start.click();
+  await expect(page).toHaveURL(/\/store\/activate#synthetic\.cx70$/);
+  member = true;
+  await page.goto("/pricing-document?continueOrder=1#cx70");
+  await expect(page).toHaveURL(/\/pricing-document\?view=cart#cx70$/);
+  const savedCart = page.getByRole("region", { name: "장바구니" });
+  await expect(savedCart).toContainText("합성 새우");
+  await expect(savedCart).toContainText("3개");
+  expect(await page.evaluate(() => localStorage.getItem("maju:public-cart:cx70-fixture"))).toBeNull();
+  await page.reload();
+  await expect(savedCart).toContainText("3개");
+  await page.screenshot({ path: info.outputPath(`cx70-cart-${width}.png`) });
+  const companyId=productId,storeAccountId=productId;
+  const labels:Record<string,string>={addressDetail:"상세 주소"};async function mockStore(page: Page, state: { missing: string[]; saved: Array<Record<string, unknown>>; profile: boolean; loadFailures?: number }) {
+  await page.route("**/api/storefront", (route) => {
+    if (route.request().method() === "PUT") return route.fulfill({ json: { result: { id: "o1", revision: 1 } } });
+    const eligible = state.missing.length === 0;
+    return route.fulfill({ json: { mobileOrderPages: true, sharedCartEnabled: true, store: { title: "합성 단가표", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "서울 중구 합성로 1", version: 1, validUntil: "2099-12-31",
+      priceAvailable: true, canOrder: eligible, nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05", notice: "", marketPriceNotice: "",
+      deliveryInfo: { missing: state.missing.map((key) => ({ key, label: labels[key] })) },
+      policy: { weekdays: [0,1,2,3,4,5,6], holidays: [], cutoffDaysBefore: 1, cutoffTime: "22:00", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
+      lines: [{ key: `${productId}:`, productId, promotionId: null, name: "합성 새우", category: "", brand: "", spec: "1kg", unit: "봉", badge: "", taxType: "exempt", unitPrice: 29700, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
+    deliveryEdit: { companyId, storeAccountId }, orders: [], preferences: [], historyPage: 1, historyHasMore: false } });
+  });
+  await page.route("**/api/store/delivery-info**", (route) => {
+    const request = route.request(), url = new URL(request.url());
+    if (request.method() === "PUT") {
+      const body = request.postDataJSON() as Record<string, unknown>; state.saved.push(body);
+      state.missing = []; return route.fulfill({ json: { saved: true } });
+    }
+    if (url.searchParams.has("query")) return route.fulfill({ json: { results: [{ address: "서울 중구 세종대로 110", selectionProof: "synthetic-proof" }] } });
+    if (state.loadFailures) {
+      state.loadFailures -= 1;
+      return route.fulfill({ status: 503, json: { message: "배송 정보를 불러오지 못했습니다." } });
+    }
+    return route.fulfill({ json: { baseAddress: "서울 중구 합성로 1", addressDetail: "", accessNote: "", deliveryContactPhone: "", receiveMethod: "", hasAccessPassword: false, hasProfile: state.profile,
+      required: { profile: state.profile, receiveMethod: state.profile }, missing: [] } });
+  });
+}
+
+  const state={missing:["addressDetail"],saved:[] as Array<Record<string,unknown>>,profile:false};
+  await mockStore(page,state);
+  await page.route("**/api/storefront/cart",r=>r.fulfill({json:{lines:[{productId,promotionId:null,quantity:3,updatedAt:"2099-01-01T00:00:00Z",updatedByName:"합성"}]}}));
+  let submitted=0;
+  await page.route("**/api/storefront",async r=>{if(r.request().method()==="PUT"){submitted++;await new Promise(resolve=>setTimeout(resolve,200));expect(r.request().postDataJSON().lines).toEqual([{productId,promotionId:null,quantity:3}]);return r.fulfill({json:{result:{id:"CXF3-ONE",revision:1,knownTotal:89100}}});}return r.fallback();});
+  await page.route("**/api/pricing-documents/order-intent", r => r.fulfill({json:{next:"order",storeUrl:"/store?products=all#"+signedToken}}));
+  await page.getByRole("button",{name:"주문 화면 열기",exact:true}).click({ timeout: 60000 });
+  await expect(page).toHaveURL(/\/store\?products=all#/,{timeout:60000});
+  await expect(page.getByRole("heading",{name:"주문",exact:true})).toBeVisible();
+  await expect(page.getByTestId("order-dock-summary")).toContainText("89,100원");
+  await page.getByRole("button",{name:"배송 정보 입력",exact:true}).first().click();
+  const sheet=page.getByRole("dialog",{name:"배송 정보 입력"});
+  await sheet.getByLabel("상세 주소").fill("합성 2층");
+  await sheet.getByRole("button",{name:"배송 정보 저장"}).click();
+  await expect.poll(()=>state.saved.length).toBe(1);
+  await page.getByRole("button",{name:"장바구니",exact:true}).click();
+  const box=page.getByRole("region",{name:"장바구니",exact:true});await expect(box).toContainText("합성 새우");await expect(box).toContainText("89,100원");
+  const next=page.getByRole("button",{name:"주문 확인으로",exact:true});if(await next.isVisible())await next.click();
+  const confirm=page.getByRole("region",{name:"주문 확인",exact:true});await expect(confirm).toContainText("89,100원");expect(submitted).toBe(0);
+  await page.getByRole("button",{name:"주문 접수",exact:true}).dblclick({delay:30});await expect(page.getByRole("region",{name:"접수 완료"})).toContainText("CXF3-ONE");expect(submitted).toBe(1);
+  expect(state.saved).toHaveLength(1);
+  await page.screenshot({ path: info.outputPath("cx-n2-latest-confirmed-390.png"), fullPage: true });});
