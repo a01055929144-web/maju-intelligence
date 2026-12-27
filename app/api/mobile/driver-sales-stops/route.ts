@@ -4,6 +4,7 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { recordPermitLeadAction, supabaseRequest } from "@/lib/store";
 import { koreaToday, temporaryTodayFilter } from "../temporary-access";
 import { SALES_REVISIT_DAYS, salesEligibleLeadFilter } from "@/lib/route/sales-lead-filter";
+import { orderSalesVisitPlan, SALES_VISIT_PLAN_MAX } from "@/domains/route/sales-visit-plan";
 
 // 12/15 대표: 새벽 배송하면서 전단을 넣는 일이라 하루 정량(10곳·20곳)을 미리 보낼 수 없다.
 // 지금 위치 근처 신규·영업 리드를 가까운 순으로 보여 주고, 기사가 상황 따라 넣은 곳만 [넣고 옴]으로 바로 기록한다.
@@ -98,4 +99,33 @@ export async function POST(request: NextRequest) {
   if (completed) await recordPermitLeadAction(auth.companyId, stop.lead_id, { actionType: "quote", actorName: auth.customerSession.name || "배송기사", collateralTypes: ["단가표"], memo: `단가표 전달 · 기사 · ${now}`, result: "견적 전달" });
   else if (body.outcome === "moved_or_closed" || body.outcome === "refused") await recordPermitLeadAction(auth.companyId, stop.lead_id, { actionType: body.outcome === "moved_or_closed" ? "exclude" : "status", actorName: auth.customerSession.name || "배송기사", memo: body.outcome === "moved_or_closed" ? "폐업" : "기존 거래처 유지", result: body.outcome === "moved_or_closed" ? "제외" : "거절" });
   return NextResponse.json({ completedAt: now, ok: true, status: completed ? "견적 발송" : "not_delivered", stopId: stop.id });
+}
+
+// 12/27 대표: "내가 고른 매장으로 동선". 고른 매장을 내 위치에서 가까운 순으로 정렬해 오늘 내 영업 정류장(planned)으로 저장한다.
+// 지우지 않는다: 관리자가 PC "영업 코스"로 보낸 정류장도 같은 표(stop_type=sales)라, 이미 오늘 목록에 있는 매장은 건너뛰고 새 매장만 뒤에 붙인다.
+// 실제 방문 순서는 휴대폰 [가는 길]이 그때 내 위치에서 다시 계산한다.
+export async function PUT(request: NextRequest) {
+  const auth = await scope(request);
+  if (!auth.ok || !auth.companyId || !auth.customerSession?.companyMemberId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  if (!isFeatureEnabled("DRIVER_SALES_STOPS", auth.companyId)) return NextResponse.json({ message: "기능이 열리지 않았습니다." }, { status: 404 });
+  if (await temporaryTodayFilter(auth.companyId, auth.customerSession.userId)) return NextResponse.json({ message: "임시 접속에서는 동선을 만들 수 없습니다." }, { status: 403 });
+  const body = await request.json().catch(() => null) as { leadIds?: unknown; latitude?: unknown; longitude?: unknown } | null;
+  const leadIds = Array.from(new Set((Array.isArray(body?.leadIds) ? body.leadIds : []).filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)))).slice(0, SALES_VISIT_PLAN_MAX);
+  if (!leadIds.length) return NextResponse.json({ message: "동선에 넣을 매장을 골라 주세요." }, { status: 400 });
+  const lat = coord(body?.latitude, 32, 39.5), lng = coord(body?.longitude, 124, 132.5);
+  const q = encodeURIComponent, memberId = auth.customerSession.companyMemberId, today = koreaToday();
+  const [leads, mine] = await Promise.all([
+    supabaseRequest<Array<{ id: string; latitude: number | string | null; longitude: number | string | null }>>(`business_permit_leads?select=id,latitude,longitude&${salesEligibleLeadFilter(auth.companyId)}&id=in.(${leadIds.join(",")})&limit=${SALES_VISIT_PLAN_MAX}`),
+    supabaseRequest<Array<{ id: string; lead_id: string | null; stop_order: number; status: string }>>(`delivery_route_stops?select=id,lead_id,stop_order,status&company_id=eq.${q(auth.companyId)}&route_date=eq.${today}&driver_member_id=eq.${q(memberId)}&order=stop_order.desc&limit=1000`)
+  ]);
+  const todayLeadIds = new Set(mine.map((row) => row.lead_id));
+  const ordered = orderSalesVisitPlan(leads.filter((lead) => !todayLeadIds.has(lead.id)).map((lead) => ({ id: lead.id, lat: Number(lead.latitude), lng: Number(lead.longitude) })), lat !== null && lng !== null ? { lat, lng } : undefined);
+  const alreadyPlanned = leads.filter((lead) => todayLeadIds.has(lead.id)).length;
+  if (!ordered.length) return NextResponse.json({ alreadyPlanned, count: 0, ok: true, skipped: leadIds.length });
+  const baseOrder = Math.max(0, ...mine.map((row) => row.stop_order));
+  await supabaseRequest("delivery_route_stops", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(ordered.map((id, index) => ({
+    company_id: auth.companyId, route_date: today, driver_member_id: memberId, driver_name_snapshot: (auth.customerSession!.name || "직원").slice(0, 100),
+    stop_order: baseOrder + index + 1, stop_type: "sales", lead_id: id, source: "manual"
+  }))) });
+  return NextResponse.json({ alreadyPlanned, count: ordered.length, ok: true, skipped: leadIds.length - ordered.length - alreadyPlanned });
 }
