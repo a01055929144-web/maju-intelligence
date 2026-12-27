@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHmac } from "crypto";
 import { sendNotification } from "web-push";
+import { matchSignupLead, type SignupLeadCandidate } from "@/domains/lead/signup-lead-match";
 import { gateByPermission } from "@/domains/organization/permission-gate";
 import { companySalesLinkId } from "@/domains/pricing/company-sales-link";
 import { companyIdBySalesSlug } from "@/lib/pricing/company-sales-link";
@@ -35,6 +36,18 @@ type InquiryRow = {
   source_code: string | null;
   status: string;
   store_name: string;
+};
+
+type LeadCandidateRow = {
+  address: string | null;
+  business_name: string;
+  business_number: string | null;
+  company_id: string;
+  id: string;
+  latitude: number | null;
+  longitude: number | null;
+  merged_into_lead_id: string | null;
+  phone: string | null;
 };
 
 const inquiryStatuses = ["contacted", "closed"] as const;
@@ -77,6 +90,8 @@ export async function createStoreInquiry(input: InquiryInput, deviceId: string) 
   if (input.consent !== true) throw new StoreInquiryError("개인정보 수집 동의가 필요합니다.", 400);
   const companyId = await resolveStoreInquiryCompany(input);
   const normalizedPhone = phone(input.phone);
+  const interest = text(input.interest, 200);
+  const storeName = text(input.storeName, 80, true)!;
   const preferredTime = input.preferredTime == null || input.preferredTime === ""
     ? null
     : preferredTimes.includes(input.preferredTime as PreferredTime) ? input.preferredTime as PreferredTime : null;
@@ -88,15 +103,16 @@ export async function createStoreInquiry(input: InquiryInput, deviceId: string) 
         p_company: companyId,
         p_consent: true,
         p_device_hash: hash(`device:${deviceId}`),
-        p_interest: text(input.interest, 200),
+        p_interest: interest,
         p_phone: normalizedPhone,
         p_phone_hash: hash(`phone:${normalizedPhone}`),
         p_preferred_time: preferredTime,
         p_source_code: text(input.sourceCode, 100),
-        p_store_name: text(input.storeName, 80, true),
+        p_store_name: storeName,
       }),
     });
     if (!created?.id) throw new Error("store_inquiry_not_created");
+    await linkStoreInquiryLead(companyId, { interest, phone: normalizedPhone, preferredTime, storeName }).catch(() => undefined);
     return { companyId, id: created.id };
   } catch (error) {
     if (error instanceof Error && error.message.includes("store_inquiry_rate_limited")) {
@@ -104,6 +120,31 @@ export async function createStoreInquiry(input: InquiryInput, deviceId: string) 
     }
     throw error;
   }
+}
+
+export async function linkStoreInquiryLead(companyId: string, inquiry: {
+  interest: string | null; phone: string; preferredTime: PreferredTime | null; storeName: string;
+}) {
+  const rows = await supabaseRequest<LeadCandidateRow[]>(
+    `business_permit_leads?select=id,company_id,business_name,business_number,address,phone,latitude,longitude,merged_into_lead_id&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&limit=3000`
+  );
+  const candidates: SignupLeadCandidate[] = rows.map((row) => ({
+    address: row.address, businessName: row.business_name, businessNumber: row.business_number,
+    companyId: row.company_id, id: row.id, latitude: row.latitude == null ? null : Number(row.latitude),
+    longitude: row.longitude == null ? null : Number(row.longitude), mergedIntoLeadId: row.merged_into_lead_id, phone: row.phone,
+  }));
+  const match = matchSignupLead({ businessName: inquiry.storeName, companyId, phone: inquiry.phone }, candidates);
+  if (match.kind !== "matched") return match;
+  const time = inquiry.preferredTime ? `연락 시간: ${inquiry.preferredTime}` : "연락 시간: 미지정";
+  const interest = inquiry.interest ? ` · 관심: ${inquiry.interest}` : "";
+  await supabaseRequest("lead_actions", {
+    method: "POST", headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({
+      action_type: "qr_inquiry", actor_name: "공개 QR", company_id: companyId,
+      lead_id: match.candidateIds[0], memo: `${time}${interest}`, result: "QR 문의",
+    }),
+  });
+  return match;
 }
 
 export function maskInquiryPhone(value: string) {
