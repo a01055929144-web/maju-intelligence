@@ -2,7 +2,7 @@
 
 import { MobileButton, MobileChip } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronRight, Navigation, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Crosshair, Navigation, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { BottomSheet } from "@/components/ui/mobile";
 import type { SheetHeight } from "@/components/ui/mobile/bottom-sheet";
@@ -18,7 +18,7 @@ export type MobileMapSheetItem = {
   storeAreaSqm?: number | null;
 };
 
-export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaCount, onAreaFilterChange, onAreaUnitChange, onFilterChange, onOpen, onSortChange, routeNext, scopeFilters, scopeSummary, selectedId, sort }: {
+export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaCount, onAreaFilterChange, onAreaUnitChange, onFilterChange, onLocate, onOpen, onSortChange, routeNext, scopeFilters, scopeSummary, selectedId, sort }: {
   areaFilter: StoreAreaFilter;
   areaUnit: StoreAreaUnit;
   filter: "new" | "sales" | "reminder" | "route";
@@ -29,6 +29,8 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
   onFilterChange(value: "new" | "sales" | "reminder" | "route"): void;
   onOpen(id: string): void;
   onSortChange(value: "sales" | "near"): void;
+  /** 12/27: 시트 제목 옆 [내 위치] — 누르면 지도를 내 위치로 옮긴다. */
+  onLocate?: () => void;
   /** 12/27 가는 길: 다음 매장 길 안내 + 동선 요약. */
   routeNext?: { label: string; onPress: () => void; summary: string };
   scopeFilters?: ReactNode;
@@ -36,15 +38,20 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
   selectedId?: string;
   sort: "sales" | "near";
 }) {
-  const [height, setHeight] = useState<SheetHeight>("small");
+  // 12/27 대표 "아래 창이 너무 작아": 처음부터 화면 절반, 끌어 올리거나 내릴 수 있다.
+  const [height, setHeight] = useState<SheetHeight>("medium");
   const [limit, setLimit] = useState(30);
   useEffect(() => {
     if (selectedId) setHeight("medium");
   }, [selectedId]);
   useEffect(() => setLimit(30), [filter, sort]);
   return (
-    <BottomSheet aboveBottomNav height={height} mode="docked" onHeightChange={setHeight} title="지도 목록">
+    <BottomSheet aboveBottomNav headerAction={onLocate ? <MobileButton aria-label="내 위치" className="shrink-0 gap-1 text-xs" onClick={onLocate} size="sm" type="button" variant="secondary"><Crosshair aria-hidden="true" className="h-4 w-4" />내 위치</MobileButton> : null} height={height} mode="docked" onHeightChange={setHeight} title="지도 목록">
       {/* 12/15 대표: '가는 길'(다음 정류장 가는 길의 리드)도 새 화면 지도에서 바로. */}
+      {routeNext ? <div className="mb-3 space-y-2 rounded-lg border p-3" data-testid="visit-route-next">
+        <p className="text-xs font-semibold text-slate-600">{routeNext.summary}</p>
+        <MobileButton className="w-full" onClick={routeNext.onPress} size="lg" type="button"><Navigation aria-hidden="true" className="h-4 w-4" />{routeNext.label}</MobileButton>
+      </div> : null}
       <div className="grid grid-cols-5 gap-1" aria-label="지도 목록 종류">
         <Link className="mobile-chip grid min-h-[44px] place-items-center whitespace-nowrap rounded-full text-xs font-bold" href="/mobile/today">정류장</Link>
         {([['new', '새 매장'], ['sales', '기존'], ['route', '가는 길'], ['reminder', '리마인드']] as const).map(([value, label]) => (
@@ -68,10 +75,6 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
           <div><p className="mb-1 text-xs font-semibold text-slate-600">매장 면적</p><StoreAreaRangeFilter knownCount={knownAreaCount} onChange={onAreaFilterChange} onUnitChange={onAreaUnitChange} unit={areaUnit} value={areaFilter} /></div>
         </div>
       </details>
-      {routeNext ? <div className="mt-3 space-y-2 rounded-lg border p-3" data-testid="visit-route-next">
-        <p className="text-xs font-semibold text-slate-600">{routeNext.summary}</p>
-        <MobileButton className="w-full" onClick={routeNext.onPress} size="lg" type="button"><Navigation aria-hidden="true" className="h-4 w-4" />{routeNext.label}</MobileButton>
-      </div> : null}
       <div className="mt-3 space-y-2">
         {items.slice(0, limit).map((item) => (
           <Button aria-current={item.id === selectedId ? "true" : undefined} className="w-full text-left" size="lg" variant="outline" key={item.id} onClick={() => onOpen(item.id)} type="button">
