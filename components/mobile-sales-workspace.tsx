@@ -286,6 +286,25 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
   const routePath = useMemo(() => routePlan?.stops.length && location
     ? [{ lat: location.latitude, lng: location.longitude }, ...routePlan.stops.map((stop) => ({ lat: stop.lat, lng: stop.lng }))]
     : [], [location, routePlan]);
+  // 12/27 대표 "직선 말고 진짜 길대로": 순서가 정해지면 서버(TMAP 보행자 길찾기)에 실제 걷는 길을 받아 그린다. 실패하면 직선 그대로.
+  const routePathKey = routePath.map((point) => `${point.lat.toFixed(5)},${point.lng.toFixed(5)}`).join(";");
+  const [roadRoute, setRoadRoute] = useState<{ distanceM: number; durationSec: number; key: string; path: Array<{ lat: number; lng: number }> } | null>(null);
+  useEffect(() => {
+    if (routePath.length < 2) return;
+    let ignore = false;
+    const key = routePathKey;
+    void fetch("/api/mobile/visit-route-path", { body: JSON.stringify({ points: routePath }), headers: { "Content-Type": "application/json" }, method: "POST" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload: { distanceM?: number; durationSec?: number; path?: Array<{ lat: number; lng: number }> } | null) => {
+        if (!ignore && payload?.path?.length) setRoadRoute({ distanceM: payload.distanceM ?? 0, durationSec: payload.durationSec ?? 0, key, path: payload.path });
+      })
+      .catch(() => undefined);
+    return () => { ignore = true; };
+    // routePathKey가 같으면 다시 부르지 않는다(지도 이동·다시 그리기마다 길찾기 비용이 들지 않게).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routePathKey]);
+  const activeRoadRoute = roadRoute && roadRoute.key === routePathKey ? roadRoute : null;
+  const mapRoutePath = activeRoadRoute?.path.length ? activeRoadRoute.path : routePath;
 
   // 12/26 대표: PC와 같은 탭(새 매장 · 진행 중 · 기존). ★ 여부가 탭을 가르므로 목록 앞 300곳의 ★를 먼저 읽는다.
   // 12/26: 지도에서도 ★·진행 중 매장을 마커로 구분하려고 지도 화면도 ★를 읽는다.
@@ -638,7 +657,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
 
             {page === "map" ? <section aria-label="내 주변 영업 지도" className="relative -mx-3 -mt-3 overflow-hidden" id="lead-map">
               {/* 12/26 Stitch 점검(카카오 T 참고): 제목·필터를 걷어 내고 지도를 화면 가득 — 필터는 아래 시트 [필터] 안. */}
-              <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={mapSelectedId ?? selected?.id} mapClassName="h-[calc(100dvh-5rem)] w-full" markers={markers} onMarkerClick={(marker) => setMapSelectedId(marker.id)} routePath={routePath} showList={false} />
+              <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={mapSelectedId ?? selected?.id} mapClassName="h-[calc(100dvh-5rem)] w-full" markers={markers} onMarkerClick={(marker) => setMapSelectedId(marker.id)} routePath={mapRoutePath} showList={false} />
               <Button aria-label="내 위치" className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 rounded-full bg-white shadow-md" size="icon" variant="outline" onClick={requestLocation} type="button"><Crosshair className="h-5 w-5" /></Button>
               {locationMessage ? <p className="mobile-card absolute inset-x-3 top-[calc(4.25rem+env(safe-area-inset-top))] z-10 rounded-lg border px-3 py-2 text-xs font-semibold shadow-md">{locationMessage}</p> : null}
             </section> : null}
@@ -648,7 +667,7 @@ export function MobileSalesWorkspace({ actorName, canAccessSales = true, company
               <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={mapSelectedId ?? selected?.id} mapClassName="h-[clamp(360px,calc(100dvh-14rem),620px)] w-full" markers={markers} onMarkerClick={(marker) => setMapSelectedId(marker.id)} showList={false} />
               {locationMessage ? <p className="mobile-muted px-3 py-2 text-xs font-semibold">{locationMessage}</p> : null}
             </section> : null}
-            {page === "map" ? <MobileMapSheet scopeFilters={scopeFilters} scopeSummary={scopeSummary} areaFilter={areaFilter} areaUnit={areaUnit} filter={view === "new" || view === "reminder" || view === "route" ? view : "sales"} routeNext={view === "route" ? routeNextInfo(routePlan, routeNearbyById, Boolean(location), () => requestLocation(), routeSource) : undefined} items={view === "route" && routePlan ? routePlan.stops.flatMap((stop) => { const item = routeNearbyById.get(stop.id); return item ? [{ address: `${formatRouteDistance(stop.fromPrevMeters)} · 걸어서 ${walkingMinutes(stop.fromPrevMeters)}분 · ${item.address}`, id: item.leadId, kind: "sales" as const, name: `${stop.order}. ${item.starred ? "★ " : ""}${item.name}` }] : []; }) : visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName, storeAreaSqm: lead.storeAreaSqm }))} knownAreaCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onAreaFilterChange={setAreaFilter} onAreaUnitChange={setAreaUnit} onFilterChange={(value) => { setView(value); if (value === "route") requestLocation(); }} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); else setMapSelectedId(id); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
+            {page === "map" ? <MobileMapSheet scopeFilters={scopeFilters} scopeSummary={scopeSummary} areaFilter={areaFilter} areaUnit={areaUnit} filter={view === "new" || view === "reminder" || view === "route" ? view : "sales"} routeNext={view === "route" ? routeNextInfo(routePlan, routeNearbyById, Boolean(location), () => requestLocation(), routeSource, activeRoadRoute) : undefined} items={view === "route" && routePlan ? routePlan.stops.flatMap((stop) => { const item = routeNearbyById.get(stop.id); return item ? [{ address: `${formatRouteDistance(stop.fromPrevMeters)} · 걸어서 ${walkingMinutes(stop.fromPrevMeters)}분 · ${item.address}`, id: item.leadId, kind: "sales" as const, name: `${stop.order}. ${item.starred ? "★ " : ""}${item.name}` }] : []; }) : visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName, storeAreaSqm: lead.storeAreaSqm }))} knownAreaCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onAreaFilterChange={setAreaFilter} onAreaUnitChange={setAreaUnit} onFilterChange={(value) => { setView(value); if (value === "route") requestLocation(); }} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); else setMapSelectedId(id); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
 
             {(!page || page === "leads") ? <section className="mobile-card order-4 rounded-lg border p-3" id="lead-list">
               <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="매장명·주소·업종 검색" value={query} /></div>{bulkMode ? <MobileButton className="shrink-0 text-xs" aria-pressed size="sm" onClick={() => { setBulkMode(false); setBulkSelection([]); setBulkMessage(""); }} type="button">선택 취소</MobileButton> : null}
@@ -839,7 +858,7 @@ function visitRouteStorageKey() {
 }
 
 /** 시트 맨 위: 다음 매장 길 안내 버튼과 동선 요약. 위치가 없으면 위치부터 잡게 한다. */
-function routeNextInfo(plan: NearbyVisitRoute | null, byId: ReadonlyMap<string, RouteNearby>, hasLocation: boolean, onLocate: () => void, source: "plan" | "nearby" = "nearby") {
+function routeNextInfo(plan: NearbyVisitRoute | null, byId: ReadonlyMap<string, RouteNearby>, hasLocation: boolean, onLocate: () => void, source: "plan" | "nearby" = "nearby", road?: { distanceM: number; durationSec: number } | null) {
   if (!hasLocation) return { label: "내 위치 잡고 동선 만들기", onPress: onLocate, summary: "내 위치에서 가까운 매장부터 들르는 순서를 만듭니다." };
   const first = plan?.stops[0];
   const next = first ? byId.get(first.id) : undefined;
@@ -847,6 +866,8 @@ function routeNextInfo(plan: NearbyVisitRoute | null, byId: ReadonlyMap<string, 
   return {
     label: `1. ${next.name} 길 안내`,
     onPress: () => void startKakaoNavi({ address: next.address, name: next.name, point: { lat: first.lat, lng: first.lng } }),
-    summary: `${source === "plan" ? "오늘 내 동선" : "내 위치 근처"} ${plan.stops.length}곳 · 약 ${formatRouteDistance(plan.totalMeters)} · 걸어서 ${walkingMinutes(plan.totalMeters)}분 (직선거리)`
+    summary: road?.distanceM
+      ? `${source === "plan" ? "오늘 내 동선" : "내 위치 근처"} ${plan.stops.length}곳 · 걷는 길 ${formatRouteDistance(road.distanceM)} · 약 ${Math.max(1, Math.round(road.durationSec / 60))}분`
+      : `${source === "plan" ? "오늘 내 동선" : "내 위치 근처"} ${plan.stops.length}곳 · 약 ${formatRouteDistance(plan.totalMeters)} · 걸어서 ${walkingMinutes(plan.totalMeters)}분 (직선거리)`
   };
 }

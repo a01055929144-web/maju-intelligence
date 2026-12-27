@@ -108,3 +108,21 @@ test("12/27 지도 가는 길: 오늘 내 동선에 담은 매장이 있으면 �
   await expect(page.getByRole("button", { name: /2\. 합성 담은 먼 매장/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /합성 근처 매장/ })).toHaveCount(0);
 });
+
+test("12/27 지도 가는 길: 실제 걷는 길을 받으면 길 거리·시간으로 보여 준다", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 37.5, longitude: 127.0 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  await page.route("**/api/mobile/driver-sales-stops?nearby=1**", (route) => route.fulfill({ json: { doneToday: 0, nearby: [
+    { address: "합성로 1", distanceM: 110, lat: 37.501, leadId: "00000000-0000-4000-8000-0000000000e1", lng: 127.0, name: "합성 길 매장", starred: false }
+  ], stops: [] } }));
+  let pathPoints = 0;
+  await page.route("**/api/mobile/visit-route-path", async (route) => {
+    pathPoints = (route.request().postDataJSON() as { points: unknown[] }).points.length;
+    await route.fulfill({ json: { distanceM: 1640, durationSec: 1380, path: [{ lat: 37.5, lng: 127.0 }, { lat: 37.5005, lng: 127.0005 }, { lat: 37.501, lng: 127.0 }] } });
+  });
+  await page.goto("/mobile/map?fixture=m2&tab=route");
+  await expect(page.getByTestId("visit-route-next")).toContainText("걷는 길 1.6km · 약 23분");
+  expect(pathPoints).toBe(2);
+});
