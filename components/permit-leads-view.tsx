@@ -11,6 +11,7 @@ import { useConfirm, type ConfirmOptions } from "@/components/ui/confirm-dialog"
 import { StoreAreaRangeFilter, readStoredStoreAreaUnit } from "@/components/map/store-area-range-filter";
 import { formatStoreArea, formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 import { StoreSignupBadge, useStoreSignupStatus } from "@/components/store-signup-badge";
+import { LeadStoreSignupPanel } from "@/components/lead-store-signup-panel";
 import { copyText } from "@/lib/copy-text";
 import { kstToday } from "@/domains/shared/kst-date";
 import { isClosedLead } from "@/lib/leads";
@@ -3787,6 +3788,8 @@ function PermitLeadDetailPanel({
               />
             </div>
           </div>
+
+          <LeadStoreSignupPanel leadId={lead.id} />
 
           <LeadContactChannelsPanel lead={lead} onAction={onAction} onLeadUpdated={onLeadUpdated} requestedChannel={requestedContactChannel} />
 
