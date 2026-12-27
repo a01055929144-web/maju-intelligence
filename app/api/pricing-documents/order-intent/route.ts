@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     // CX-F4 contract, without importing its unmerged module or writing funnel events.
     let sourceCode: string | undefined;
     if (requestedSource && (process.env.FEATURE_DROP_FUNNEL_COMPANY_IDS || "").split(",").some(id => id.trim() === context.companyId)) {
-      const rows = await supabaseRequest<Array<{ id: string }>>(`delivery_route_stops?select=id&id=eq.${requestedSource}&company_id=eq.${encodeURIComponent(context.companyId)}&stop_type=eq.sales&status=eq.completed&limit=1`);
+      const rows = await supabaseRequest<Array<{ id: string }>>(`delivery_route_stops?select=id&id=eq.${requestedSource}&company_id=eq.${encodeURIComponent(context.companyId)}&stop_type=eq.sales&status=eq.completed&limit=1`).catch(() => []);
       if (rows[0]?.id?.toLowerCase() === requestedSource) sourceCode = requestedSource;
     }
     const connected = cart.length

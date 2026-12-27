@@ -48,10 +48,18 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
     const current = sequence.current, token = acceptance.token;
     setOrderBusy(true); setOrderMessage("");
     try {
-      const sourceStorageKey = `maju:public-order-source:${token}`;
+      const sourceScope = orderEntry?.cartScope;
+      const sourceStorageKey = sourceScope && /^[A-Za-z0-9_-]{1,100}$/.test(sourceScope) ? `maju:public-order-source:${sourceScope}` : null;
       const sourcePattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-      let sourceCode = new URLSearchParams(window.location.search).get("sourceCode");
-      if (!sourceCode) try { sourceCode = sessionStorage.getItem(sourceStorageKey); } catch { /* Optional attribution never blocks ordering. */ }
+      const sourceParams = new URLSearchParams(window.location.search);
+      let sourceCode = sourceParams.get("sourceCode");
+      if (!sourceCode && sourceStorageKey) try {
+        if (resume || sourceParams.get("continueOrder") === "1" || sourceParams.get("view") === "cart") {
+          const saved = JSON.parse(sessionStorage.getItem(sourceStorageKey) || "null") as { sourceCode?: unknown; expiresAt?: unknown } | null;
+          if (saved && typeof saved.sourceCode === "string" && typeof saved.expiresAt === "number" && saved.expiresAt > Date.now()) sourceCode = saved.sourceCode;
+          else if (sourceStorageKey) sessionStorage.removeItem(sourceStorageKey);
+        } else sessionStorage.removeItem(sourceStorageKey);
+      } catch { /* Optional attribution never blocks ordering. */ }
       if (!sourceCode || !sourcePattern.test(sourceCode)) sourceCode = null;
       const cart = shopping ? Object.entries(quantities).map(([key, quantity]) => ({ key, quantity })) : [];
       const response = await fetch("/api/pricing-documents/order-intent", { method: "POST", cache: "no-store",
@@ -60,8 +68,8 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       if (!response.ok) throw new Error(result.message || "가입 연결을 확인하지 못했습니다. 다시 시도해 주세요.");
       const verifiedSource = typeof result.sourceCode === "string" && sourcePattern.test(result.sourceCode) ? result.sourceCode.toLowerCase() : null;
       try {
-        if (verifiedSource) sessionStorage.setItem(sourceStorageKey, verifiedSource);
-        else sessionStorage.removeItem(sourceStorageKey);
+        if (sourceStorageKey && verifiedSource) sessionStorage.setItem(sourceStorageKey, JSON.stringify({ sourceCode: verifiedSource, expiresAt: Date.now() + 300_000 }));
+        else if (sourceStorageKey) sessionStorage.removeItem(sourceStorageKey);
       } catch { /* Attribution storage is optional; order/cart behavior is unchanged. */ }
       if (result.next === "order") {
         if (typeof result.storeUrl !== "string" || !/^\/store\?products=all#[0-9a-f-]{36}\.[0-9a-f]{32}\.[0-9a-f]{64}$/.test(result.storeUrl))
@@ -76,6 +84,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
           } else {
             const destination = new URL(result.storeUrl, window.location.origin);
             if (verifiedSource) destination.searchParams.set("sourceCode", verifiedSource);
+            try { if (sourceStorageKey) sessionStorage.removeItem(sourceStorageKey); } catch { /* Optional attribution only. */ }
             window.location.assign(destination.pathname + destination.search + destination.hash);
           }
         }
