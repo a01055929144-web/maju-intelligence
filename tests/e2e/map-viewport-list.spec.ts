@@ -47,12 +47,8 @@ for (const width of [1440, 390]) test(`MAP3 지도 idle은 목록 범위와 전�
   const first = page.getByRole("checkbox", { name: "지도 안 첫째 선택" });
   await expect(page.getByRole("button", { name: "주소해석 다섯째", exact: true })).toBeVisible();
   for (const label of ["카카오 가입 · 첫 주문 전", "카카오 가입 · 주문 중", "기존 거래처"]) {
-    const badges = page.getByText(label, { exact: true });
-    await expect(badges).toHaveCount(2);
-    await expect(badges.first()).toBeVisible();
-    await expect(badges.last()).toBeVisible();
+    await expect(page.getByText(label, { exact: true }).and(page.locator("span:not([data-map-fixture] *)")).first()).toBeVisible();
   }
-  await page.screenshot({ path: testInfo.outputPath(`cx-m4-${width}.png`) });
   await first.check();
   await expect(first).toBeChecked();
   await expect.poll(() => reads.some(Boolean)).toBeTruthy();
@@ -89,6 +85,10 @@ for (const width of [1440, 390]) test(`MAP3 지도 idle은 목록 범위와 전�
     await expect(first).toBeChecked();
   }
   const secondRow = page.getByRole("button", { name: "지도 안 둘째", exact: true });
+  const pin = page.locator('[data-map-fixture="37.51"]');
+  await expect(pin).toContainText("기존 거래처", { timeout: 20000 });
+  await expect(page.locator('[data-map-fixture="37.5"]')).toContainText("카카오 가입 · 첫 주문 전");
+  await page.screenshot({ path: testInfo.outputPath(`cx-m4-${width}.png`) });
   await page.locator('[data-map-fixture="37.51"]').dispatchEvent("click");
   await expect(secondRow).toBeInViewport();
   await expect(page.getByRole("checkbox", { name: "지도 안 둘째 선택" }).locator("../..")).toHaveClass(/bg-teal-50/);

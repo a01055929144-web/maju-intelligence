@@ -3090,11 +3090,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             <div className="min-h-0 flex-1 overflow-hidden">
             {searchTabOpen ? searchResultsPanel : activeRightPanelTab === "leads" ? (
               <LeadListPanel
-                signupStatus={signupStatus}
                 areaUnit={areaUnit}
                 collapsed={rightCollapsed}
                 favorites={leadFavorites}
                 leads={leadsForRightPanel}
+                signupStatus={signupStatus}
                 listHeader={listHeader}
                 selectionScope={JSON.stringify([
                   leadRadiusPoint, leadRadiusResult?.radiusKm,
