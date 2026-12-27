@@ -214,7 +214,7 @@ export function StoreManagementPanel({
                     <>
                       <span className={gradeBadgeClass(store.grade)}>{store.grade}</span>
                       {linkedLeads?.has(store.id) && onOpenLinkedLead ? (
-                        <Button type="button" variant="link" size="inline" onClick={event => {
+                        <Button className="relative z-10 shrink-0" type="button" variant="link" size="inline" onClick={event => {
                           event.stopPropagation();
                           onOpenLinkedLead(linkedLeads.get(store.id)!.id);
                         }}>리드 상세</Button>
