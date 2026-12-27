@@ -16,6 +16,7 @@ import { approximateRoadAddress, isSameDistrict, placeKeywordForAddress } from "
 import { customerMarkerLabel, isCompactCustomerLevel } from "@/components/map/customer-marker-label";
 import { markerIndustryIcon, markerNameLines, markerStatus } from "@/components/map/marker-html";
 import { APPROXIMATE_LOCATION_TITLE } from "@/domains/route/map-customer-notice";
+import type { MapListPosition, ViewportBounds } from "@/domains/route/map-viewport";
 import { isValidKoreanCoordinate } from "@/domains/shared/korean-coordinate";
 
 export type KakaoMapMarker = {
@@ -129,7 +130,8 @@ type KakaoAddressMapProps = {
   readonly markers: ReadonlyArray<KakaoMapMarker>;
   readonly onCenterChange?: (point: { lat: number; lng: number }) => void;
   /** 12/26: 지도가 멈출 때(idle)마다 보이는 범위. 부모가 그 범위 안 리드만 받아 온다. */
-  readonly onBoundsChange?: (bounds: MapViewportBounds) => void;
+  readonly onBoundsChange?: (bounds: MapViewportBounds | null) => void;
+  readonly onGeocodedPositions?: (positions: ReadonlyMap<string, MapListPosition>) => void;
   /** 주소를 좌표로 바꾸지 못한 거래처(tone="customer") 수. 마커를 그릴 때마다 한 번 알린다. */
   /** 두 번째 값: 좌표를 못 찾은 거래처 id(안내에서 "주소 확인"으로 바로 열 때). */
   readonly onCustomerGeocodeFailed?: (count: number, unplacedIds: string[], approximateIds: string[]) => void;
@@ -153,7 +155,7 @@ type KakaoLatLng = {
   getLng: () => number;
 };
 
-export type MapViewportBounds = { neLat: number; neLng: number; swLat: number; swLng: number };
+export type MapViewportBounds = ViewportBounds;
 
 type KakaoLatLngBounds = {
   extend: (position: KakaoLatLng) => void;
@@ -341,6 +343,7 @@ export function KakaoAddressMap({
   markers,
   onCenterChange,
   onBoundsChange,
+  onGeocodedPositions,
   onCustomerGeocodeFailed,
   onMarkerClick,
   radiusOverlay,
@@ -398,6 +401,8 @@ export function KakaoAddressMap({
   const leadSearchRef = useRef(leadSearch);
   const onCenterChangeRef = useRef(onCenterChange);
   const onBoundsChangeRef = useRef(onBoundsChange);
+  // 좌표가 새로 결정될 때만 전달한다. idle 때마다 전체 마커를 복제하지 않는다.
+  const onGeocodedPositionsRef = useRef(onGeocodedPositions);
   const [status, setStatus] = useState<"loading" | "ready" | "fallback">("loading");
   const [fallbackReason, setFallbackReason] = useState("");
   const [layersPending, setLayersPending] = useState(false);
@@ -472,7 +477,9 @@ export function KakaoAddressMap({
   }, [onCenterChange]);
   useEffect(() => {
     onBoundsChangeRef.current = onBoundsChange;
-  }, [onBoundsChange]);
+    if (status === "fallback") onBoundsChange?.(null);
+    onGeocodedPositionsRef.current = onGeocodedPositions;
+  }, [onBoundsChange, onGeocodedPositions, status]);
 
   useEffect(() => {
     salesAreaBoundaryRef.current = salesAreaBoundary;
@@ -573,6 +580,7 @@ export function KakaoAddressMap({
         // 검색" 같은 빠른 선택(프리셋 반경 칩)에 쓸 수 있게 합니다. 드래그 도중 매 프레임이 아니라
         // idle(움직임이 끝났을 때)에만 쏘아 가볍게 유지합니다.
         kakao.maps.event.addListener(map, "idle", () => {
+          if (stale()) return;
           const center = map.getCenter?.();
           if (center) onCenterChangeRef.current?.({ lat: center.getLat(), lng: center.getLng() });
           const view = map.getBounds?.();
@@ -699,6 +707,7 @@ export function KakaoAddressMap({
         let geocodeCacheMissCount = 0;
 
         const approximateCustomerIds: string[] = [];
+        const resolvedAddresses = new Map<string, MapListPosition>();
         const placeMarkerAtPosition = (marker: KakaoMapMarker, lat: number, lng: number, approx = false) => {
           if (!isValidKoreanCoordinate(lat, lng)) return false;
           const position = new kakao.maps.LatLng(lat, lng);
@@ -727,6 +736,7 @@ export function KakaoAddressMap({
           }
           if (marker.id) {
             markerPositionsRef.current.set(marker.id, position);
+            if (!isValidKoreanCoordinate(marker.lat, marker.lng)) resolvedAddresses.set(marker.address, { lat, lng });
             markerElementsRef.current.set(marker.id, overlayContent);
             markerOverlaysRef.current.set(marker.id, { overlay, tone: marker.tone });
             applyPinBadge(overlayContent, pinNumbersRef.current?.get(marker.id));
@@ -811,6 +821,7 @@ export function KakaoAddressMap({
           void fetch("/api/customers/coordinates", { body: JSON.stringify({ entries: Array.from(coordinatesToSave.values()).slice(0, 200) }), headers: { "Content-Type": "application/json" }, method: "POST" }).catch(() => undefined);
         }
         // 주소를 좌표로 못 바꾼 거래처 수(M1 안내용). 주소가 아예 없는 거래처는 이 수에 들지 않는다(주소 보완 필요 쪽).
+        if (!ignore) onGeocodedPositionsRef.current?.(resolvedAddresses);
         if (!ignore) onCustomerGeocodeFailedRef.current?.(unplacedCustomerCount, unplacedCustomerIds, approximateCustomerIds);
 
         // 확대/축소가 끝날 때마다(idle) 리드 마커만 다시 그립니다 — 좌표는 이미 지오코딩해 캐시된
