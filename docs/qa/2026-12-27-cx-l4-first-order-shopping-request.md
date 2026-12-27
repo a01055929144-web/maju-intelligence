@@ -1,5 +1,9 @@
 # CX-L4 대표 회사 첫 주문 확인표와 담기 모드 활성화 요청
 
+- 담기 모드를 켜면 유효 공개 단가표에서 가입 전 품목 수량을 담고 표시 단가 합계를 볼 수 있습니다.
+- 대표가 직접 카카오 인증·매장 등록을 마치면 기존에 담은 품목·수량을 같은 장바구니로 이어서 확인합니다.
+- 회원은 주문 확인 화면으로 이동할 수 있으나 자동 접수되지 않습니다. 대표 회사 담기 ON은 대표 결정 대기이며 관제만 변경합니다.
+
 - 기준: main `555a9322d584aa30624de3c2dd9ba1bde38a6e96`, [R3 L4](../dispatch/2026-12-27-r3-codex-next.md). 이 문서는 **확인표·요청서**이며 운영 완료 보고가 아니다.
 - 담당: 실제 카카오 인증·문의·첫 주문은 대표, 운영 환경/배포·권한 있는 DB 읽기는 관제, 합성 증거 정리는 09. 09는 실제 인증·전화 입력·주문·SQL·설정 변경을 실행하지 않았다.
 - R3 인계상 문의·가입 v2는 대표 회사만 활성화됐다. [운영 SQL 3건 적용 기록](../work-orders/db-approval/2026-12-27-inquiries-signup-lead-customer-link-applied.md)은 재사용하며 **재실행하지 않는다**. 적용 기록의 과거 ‘대기’ 문구보다 R3 최신 인계가 우선한다. 이번에 운영 값을 재조회하지 않았다.
@@ -26,63 +30,12 @@
 
 ## 2. 관제의 읽기 전용 확인 템플릿
 
-아래는 **실행하지 않은** SQL 템플릿이다. `:company_id`, `:document_id`, `:version_id`, `:inquiry_id`, `:store_account_id`, `:customer_id`, `:lead_id`, `:order_id`, `:from_kst`, `:to_kst`는 권한 있는 도구의 비공개 매개변수다. 다른 회사 ID를 대입하지 않는다. 실제 값/행 원문은 문서에 붙이지 않고 count/status/yes-no만 회신한다. 각 확인은 읽기 전용 트랜잭션에서 실행 후 rollback한다. 환경변수·키 원문이나 전화 전용 GET은 조회하지 않는다.
+단계별 SELECT 묶음은 [2026-12-27-first-order-live-check.sql](2026-12-27-first-order-live-check.sql) 한 파일을 사용합니다(CX-M3, 기준 main `fe1c35be`). 09는 실제 데이터를 조회하지 않았습니다. 관제가 대표 확인 직후 기존 읽기 전용 연결에서 실행합니다.
 
-```sql
-begin read only;
--- Q1 지정 기존 발행본의 존재만. 문서 내용/공개 토큰은 출력하지 않음.
-select count(*) as matching_publication
-from public.pricing_document_versions
-where company_id = :company_id and document_id = :document_id and id = :version_id;
-
--- Q2 문의 저장와 직원 알림은 별도 판정.
-select count(*) as matching_inquiry, min(status) as status
-from public.store_inquiries where company_id = :company_id and id = :inquiry_id;
-select count(*) as matching_staff_notification
-from public.company_notifications
-where company_id = :company_id and notification_type = 'store_inquiry'
-  and after_values->>'inquiry_id' = cast(:inquiry_id as text);
-select count(*) as matching_inquiry_action
-from public.lead_actions
-where company_id = :company_id and lead_id = :lead_id and action_type = 'qr_inquiry'
-  and created_at >= :from_kst and created_at < :to_kst;
-
--- Q3 같은 회사 매장/점주·가입 연결 결과. 이름/전화/주소/후보 ID를 출력하지 않음.
-select count(*) as active_store
-from public.store_accounts
-where company_id = :company_id and id = :store_account_id and customer_id = :customer_id and status = 'active';
-select count(*) as active_kakao_owners
-from public.store_account_members m join public.app_users u on u.id = m.auth_user_id
-where m.company_id = :company_id and m.store_account_id = :store_account_id
-  and m.role = 'owner' and m.status = 'active' and u.status = 'active' and u.kakao_user_id is not null;
-select result->>'match' as match_state, result->>'method' as method
-from public.store_signup_lead_finalizations
-where company_id = :company_id and store_account_id = :store_account_id;
-select count(*) as signup_actions
-from public.lead_actions
-where company_id = :company_id and lead_id = :lead_id and action_type = 'store_signup';
-select count(*) as matched_customer
-from public.business_permit_leads
-where company_id = :company_id and id = :lead_id and matched_customer_id = :customer_id and merged_into_lead_id is null;
-
--- Q4 동일 주문 대조. 금액·주소·명세·ID 원문은 출력하지 않음.
-select count(*) as matching_order, min(status) as status, max(revision) as revision
-from public.store_orders
-where company_id = :company_id and customer_id = :customer_id and store_account_id = :store_account_id and id = :order_id;
-select count(*) as all_orders, count(*) filter (where status in ('submitted','received','in_delivery','delivered')) as valid_orders
-from public.store_orders where company_id = :company_id and customer_id = :customer_id;
-
--- Q5 한 리드의 집계 전제만 확인. L3 집계 API의 대체가 아님.
-select count(*) as completed_sales_stops
-from public.delivery_route_stops
-where company_id = :company_id and lead_id = :lead_id and stop_type = 'sales' and status = 'completed'
-  and completed_at >= :from_kst and completed_at < :to_kst;
-select action_type, count(*) as rows
-from public.lead_actions
-where company_id = :company_id and lead_id = :lead_id and action_type in ('qr_inquiry','store_signup')
-  and created_at >= :from_kst and created_at < :to_kst group by action_type;
-rollback;
-```
+- psql의 따옴표 변수 `company_id`, `from_kst`, `to_kst`와 기존 Q1~Q4의 정확한 대상 UUID 7개(`document_id`, `version_id`, `inquiry_id`, `store_account_id`, `customer_id`, `lead_id`, `order_id`)를 승인된 비공개 UI/API 문맥에서 바인딩합니다. 실제 값·명령 원문을 공개 로그에 남기지 않습니다. 실행기는 오류 시 중단(`ON_ERROR_STOP=1`)하고 관제의 읽기 전용 연결을 유지합니다.
+- 시간은 `+09:00`이 명시된 ISO 시각, 시작 포함/종료 제외이며 최대92일입니다. 잘못된 시간 범위는 테이블 조회 결과가 비거나 0이 되므로 첫 `valid_window`가 false이면 후속 판정을 하지 않습니다. 누락/잘못된 UUID·시각을 임의 값으로 채우지 않습니다.
+- 새 문의·알림·지정 주문은 시간 범위로 제한합니다. 매장/점주/연결의 현재 값과 과거 가입 기록은 신규 실행 증거와 분리하고 `recorded_in_window`, `*_in_window`를 봅니다. 과거 완료 영업 방문도 별도 건수로 보여 직접 가입 여부를 잘못 판정하지 않게 합니다.
+- 각 SELECT는 회사 및 대상 ID로 좁히며 출력은 건수·상태·기간 내 여부뿐입니다. 번호/상호/주소/주문 명세/원문 링크/키를 조회하거나 출력하지 않습니다. SQL 파일에는 SELECT 외 문장, RPC, 마이그레이션·활성화 호출이 없습니다. 운영 SQL 5건은 재적용하지 않습니다.
 
 SQL 행 수는 화면 건수 대조용이며 Q5 단순 count를 실적 합계로 쓰지 않는다. 중복 제거·과거 방문·최초 유효 주문은 [既存集計](../../application/analytics/drop-funnel.ts)를 쓰고 L3 API `GET /api/analytics/drop-funnel?from=YYYY-MM-DD&to=YYYY-MM-DD`(최대92일)의 현행 계약에 맞춘다. 직원 이름은 driver_name_snapshot을 대조한다.
 
