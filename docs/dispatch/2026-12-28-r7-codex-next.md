@@ -36,6 +36,11 @@
 
 ## 3. 관제탑(Claude Code)이 직접 하는 것 — 위 파일과 안 겹침
 
+**12/28 08:20 대표 현장 지적 (관제탑 우선 처리, Codex는 아래 파일 건드리지 말 것)**
+- CC-F13 매장 휴대폰 아래 메뉴(홈·주문·주문 내역·내 매장): 화면에 고정 + 눌러도 이동 안 됨 → `components/storefront-workspace.tsx`, `components/store-portal.tsx`의 하단 메뉴만
+- CC-F14 리드 동선 걸어서·차 둘 다 거리·시간 부정확(목록 줄마다 직선거리 30m·0m, "걸어서" 표기 고정 의심) → `domains/route/time-budget-route.ts`, `domains/route/nearby-visit-route.ts`, `components/mobile-sales-workspace.tsx` 동선 부분
+- CC-F15 지도 목록 업종 필터(양식)에 중식·한식 섞임 — DB 업종 값은 맞음(보배반점=중식). 동선(가는 길) 후보를 받을 때 지역·업종 필터가 빠진 것으로 의심 → 같은 파일 동선 후보 부분 + 해당 API 한 곳
+
 - CC-F11 문의 목록 [리드 열기] (`components/store-inquiry-list.tsx`) — M1(#2360) 병합됨
 - CC-F12 인사이트 직원별·지역별 (`components/drop-funnel-section.tsx`, `app/insights/page.tsx`) — M2(#2357) 병합됨
 - 리드 화면 "카카오 가입 · 주문 중" 배지·퍼널 숫자 운영 확인, `/store` 응답 시간 감시
