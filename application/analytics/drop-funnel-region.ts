@@ -66,10 +66,10 @@ export function buildRegionalLeadDropFunnel(
   }
 
   const buckets = new Map<string, { district: string | null; neighborhood: string | null; leadIds: Set<string> }>();
-  for (const leadId of new Set([
+  for (const leadId of Array.from(new Set([
     ...input.drops.filter((item) => item.companyId === companyId).map((item) => item.leadId),
     ...input.reactions.filter((item) => item.companyId === companyId).map((item) => item.leadId),
-  ])) {
+  ]))) {
     const location = locationOf(locations.get(leadId));
     const key = `${location.district ?? ""}\0${location.neighborhood ?? ""}`;
     const bucket = buckets.get(key) ?? { ...location, leadIds: new Set<string>() };
