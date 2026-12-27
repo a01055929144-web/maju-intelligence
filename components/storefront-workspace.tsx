@@ -1389,7 +1389,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     {mobileOrder && checkoutStep === "complete" && completedOrder && <section aria-label="접수 완료" className="space-y-4 p-4 text-center">
       <h2 className="text-xl font-bold">{completedOrder.merged ? "기존 주문에 추가됐습니다" : "주문이 접수됐습니다"}</h2>
       {completedOrder.merged && <p role="status" data-testid="merge-result">{mergeMessage(completedOrder.merged)}</p>}
-      <p>주문번호 {completedOrder.id || "주문 내역에서 확인"}</p>
       <p>배송일 {completedOrder.deliveryDate}{pricesVisible ? ` · 합계 ${won(completedOrder.total)}` : " · 주문 금액 비공개"}</p>
       <Button className="min-h-12 w-full" onClick={() => { setDeliveryOrderId(completedOrder.id); setTab("history"); }} type="button">배송 현황 보기</Button>
       <Button className="min-h-12 w-full" onClick={() => { setCompletedOrder(null); setFirstOrderSheet(false); setCheckoutStep("order"); }} type="button" variant="outline">계속 주문</Button>

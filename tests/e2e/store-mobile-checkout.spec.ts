@@ -146,7 +146,9 @@ test("fixed board product reaches synthetic order completion within three minute
   await expect(cart).toContainText("합성 양파");
   // 12/15: 휴대폰 장바구니 창 안에서 바로 주문 접수(별도 주문 확인 화면 없음).
   await page.getByRole("region", { name: "주문 확인" }).getByRole("button", { name: "주문 접수" }).click();
-  await expect(page.getByRole("region", { name: "접수 완료" })).toContainText("SYNTHETIC-FIXED-ORDER");
+  await expect(page.getByRole("region", { name: "접수 완료" })).toContainText("주문이 접수됐습니다");
+  // 12/28: 긴 주문번호는 접수 화면에 보이지 않는다.
+  await expect(page.getByRole("region", { name: "접수 완료" })).not.toContainText("SYNTHETIC-FIXED-ORDER");
   expect(submitted).toBe(1);
   const elapsedMs = Math.round(performance.now() - started);
   expect(elapsedMs).toBeLessThan(180_000);
@@ -382,7 +384,7 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   await expect(page.getByRole("button", { name: "주문 접수", exact: true })).toHaveCount(1);
   await page.screenshot({ path: info.outputPath("modern-order-confirm-390.png"), fullPage: true });
   await page.getByRole("button", { name: "주문 접수" }).click();
-  await expect(page.getByRole("region", { name: "접수 완료" })).toContainText("CX153-ORDER-1");
+  await expect(page.getByRole("region", { name: "접수 완료" })).not.toContainText("CX153-ORDER-1");
   await expect(page.getByRole("region", { name: "접수 완료" })).toContainText("12,000원");
   await page.getByRole("button", { name: "배송 현황 보기" }).click();
   await expect(page.getByRole("region", { name: "배송 확인" })).toContainText("CX153-ORDER-1");
