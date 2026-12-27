@@ -169,14 +169,30 @@ export function toImportedDeliveryRow(row: DeliveryImportRow, customerId: string
   };
 }
 
+// 판매조회에서 부서별 코드가 달라도 한 번 확인한 매장을 다시 쓴다. 지점명과 원본 행 키는 보존한다.
+function accountMemoryKey(row: DeliveryImportRow) {
+  if (rowBusinessNumber(row) || digits(row.phone)) return;
+  const name = withoutCompanyName(row.customerName).trim();
+  const suffix = /\(\s*(?:부식|홀|행사)\s*\)$/;
+  if (!suffix.test(name)) return;
+  const base = text(name.replace(suffix, ""));
+  return base ? `ecount-account:${base}` : undefined;
+}
+
 export function matchDeliveryImportRow(
   row: DeliveryImportRow,
   customers: DeliveryImportCustomer[],
-  rememberedCustomerId?: string
+  memory?: string | ReadonlyMap<string, string>
 ): DeliveryImportMatch {
-  const key = deliveryImportMatchKey(row);
-  const remembered = rememberedCustomerId ? customers.find((customer) => customer.id === rememberedCustomerId) : undefined;
-  if (remembered) return { candidates: [remembered], customer: remembered, key, method: "memory", status: "matched" };
+  const originalKey = deliveryImportMatchKey(row);
+  const companyMemory = typeof memory === "string" ? undefined : memory;
+  const rememberedId = typeof memory === "string" ? memory : companyMemory?.get(originalKey);
+  const remembered = rememberedId ? customers.find(customer => customer.id === rememberedId) : undefined;
+  if (remembered) return { candidates: [remembered], customer: remembered, key: originalKey, method: "memory", status: "matched" };
+  const accountKey = companyMemory && accountMemoryKey(row);
+  const key = accountKey ?? originalKey;
+  const linkedId = accountKey && companyMemory?.get(accountKey);
+  const linked = linkedId && customers.find(customer => customer.id === linkedId);
 
   const rules: Array<[DeliveryImportMatch["method"], (customer: DeliveryImportCustomer) => boolean]> = [
     ["business_number", (customer) => Boolean(rowBusinessNumber(row)) && rowBusinessNumber(row) === digits(customer.businessNumber)],
@@ -186,7 +202,16 @@ export function matchDeliveryImportRow(
     ["name", (customer) => Boolean(customerNameWithoutSuffix(row.customerName)) && customerNameWithoutSuffix(row.customerName) === customerNameWithoutSuffix(customer.name)]
   ];
   for (const [method, predicate] of rules) {
+    // 계정 기억보다 명시적인 식별값을 먼저 확인한다. 다른 거래처 코드라면 그 행만 다시 묻는다.
+    if (linked && method === "name") return { candidates: [linked], customer: linked, key, method: "memory", status: "matched" };
     const candidates = customers.filter(predicate);
+    if (linked && candidates.some(customer => customer.id !== linked.id)) {
+      return { candidates, key: originalKey, method, status: "needs_review" };
+    }
+    if (candidates.length === 1 && (rememberedId || linkedId) && !linked) {
+      // 저장한 매장이 사라져도 이름이 비슷한 다른 지점으로 자동 배차하지 않는다.
+      return { candidates, key: rememberedId ? originalKey : key, method, status: "needs_review" };
+    }
     if (candidates.length === 1) return { candidates, customer: candidates[0], key, method, status: "matched" };
     if (candidates.length > 1) return { candidates, key, method, status: "needs_review" };
   }

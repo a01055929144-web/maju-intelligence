@@ -1,4 +1,4 @@
-import { deliveryImportMatchKey, deliveryImportRowKey, matchDeliveryImportRow, parseEcountDeliverySheet, toImportedDeliveryRow, type DeliveryImportCustomer } from "@/domains/route/delivery-import";
+import { deliveryImportRowKey, matchDeliveryImportRow, parseEcountDeliverySheet, toImportedDeliveryRow, type DeliveryImportCustomer } from "@/domains/route/delivery-import";
 
 export type ImportRouteFileInput = {
   companyId: string;
@@ -13,7 +13,7 @@ export function importRouteFile(input: ImportRouteFileInput, context: { customer
   const parsed = parseEcountDeliverySheet(input.sheet, input.deliveryDate);
   if (parsed.format === "unknown") throw new Error("delivery_route_mapping_required");
   const items = parsed.rows.map((row, index) => {
-    const match = matchDeliveryImportRow(row, context.customers, context.memory.get(deliveryImportMatchKey(row)));
+    const match = matchDeliveryImportRow(row, context.customers, context.memory);
     return {
       index: index + 1, match, row, rowKey: deliveryImportRowKey(row, index + 1),
       routeRow: match.customer ? toImportedDeliveryRow(row, match.customer.id, input.deliveryDate, index + 1) : undefined
