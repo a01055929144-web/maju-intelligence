@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { salesDropRedirectTarget } from "@/application/analytics/drop-funnel";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     const { companyIdBySalesSlug, resolveCompanySalesLink } = await import("@/lib/pricing/company-sales-link");
     const companyId = await companyIdBySalesSlug(slug);
     const target = companyId ? await resolveCompanySalesLink(companyId) : null;
-    if (target) return NextResponse.redirect(new URL(target, request.url), { status: 302, headers });
+    if (target && companyId) {
+      const destination = await salesDropRedirectTarget(companyId, request, target);
+      return NextResponse.redirect(destination, { status: 302, headers });
+    }
   } catch { /* 아래 안내로 */ }
   return new NextResponse("사용할 수 없는 영업 링크입니다. 발행 회사에 새 링크를 요청해 주세요.", { status: 404, headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" } });
 }

@@ -5,6 +5,7 @@ import { companySalesLinkId } from "@/domains/pricing/company-sales-link";
 import { issueStoreLinkToken } from "@/lib/pricing/store-link-token";
 import { isSharePreviewBot, isShortShareCode, shortShareDevice, shortShareLinksEnabled, shortShareLinksGloballyEnabled } from "@/lib/pricing/short-share-feature";
 import { supabaseRequest } from "@/lib/store";
+import { salesDropRedirectTarget } from "@/application/analytics/drop-funnel";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
     try {
       const { resolveCompanySalesLink } = await import("@/lib/pricing/company-sales-link");
       const target = await resolveCompanySalesLink(salesCompanyId);
-      return target ? NextResponse.redirect(new URL(target, request.url), { status: 302, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" } }) : unavailable();
+      if (!target) return unavailable();
+      const destination = await salesDropRedirectTarget(salesCompanyId, request, target);
+      return NextResponse.redirect(destination, { status: 302, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" } });
     } catch { return unavailable(); }
   }
   if (documentShareLinkId(code)) {

@@ -4,6 +4,7 @@ import { documentSharingEnabled } from "./document-share-feature";
 import { ensureCompanyLink, systemActor } from "./company-links";
 import { companySalesLinkCode, normalizeCompanySalesSlug } from "../../domains/pricing/company-sales-link";
 import { publicDocumentSignupEnabled } from "./public-document-order-feature";
+import { resolveDropSource } from "../../application/analytics/drop-funnel";
 
 export function companySalesLinkEnabled(companyId: string) {
   return isFeatureEnabled("COMPANY_SALES_LINK", companyId) && isFeatureEnabled("COMPANY_LINK_UNIFY", companyId) && documentSharingEnabled(companyId);
@@ -30,9 +31,9 @@ export async function resolveCompanySalesLink(companyId: string) {
  * 문서·견적서에 넣을 회사 영업 링크 주소(/s/co-…). 켜져 있고 가입 받기가 준비된 회사만.
  * base는 공개 주소의 origin(getStorePublicBaseUrl 또는 요청 호스트).
  */
-export async function companySalesLinkUrl(companyId: string, base: string) {
+export async function companySalesLinkUrl(companyId: string, base: string, sourceCode?: string) {
   if (!companySalesLinkEnabled(companyId) || !publicDocumentSignupEnabled(companyId)) return undefined;
-  return companySalesLinkPath(companyId).then((path) => `${salesLinkBase(base)}${path}`);
+  return companySalesLinkPath(companyId, sourceCode).then((path) => `${salesLinkBase(base)}${path}`);
 }
 
 /**
@@ -52,9 +53,11 @@ export async function readCompanySalesSlug(companyId: string) {
 }
 
 /** 영업 링크 경로: 짧은 이름이 있으면 /c/<이름>, 없으면 /s/co-<회사 id>. 둘 다 같은 곳으로 간다. */
-export async function companySalesLinkPath(companyId: string) {
+export async function companySalesLinkPath(companyId: string, sourceCode?: string) {
   const slug = await readCompanySalesSlug(companyId);
-  return slug ? `/c/${slug}` : `/s/${companySalesLinkCode(companyId)}`;
+  const path = slug ? `/c/${slug}` : `/s/${companySalesLinkCode(companyId)}`;
+  const validSource = sourceCode ? await resolveDropSource(companyId, sourceCode) : null;
+  return validSource ? `${path}?sourceCode=${encodeURIComponent(validSource)}` : path;
 }
 
 export async function companyIdBySalesSlug(slug: string) {
