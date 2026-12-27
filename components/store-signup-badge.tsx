@@ -26,9 +26,24 @@ export function useStoreSignupStatus(companyId?: string) {
 
 export const STORE_SIGNUP_LABEL: Record<StoreSignupState, string> = { signed_up: "카카오 가입 · 첫 주문 전", ordering: "카카오 가입 · 주문 중" };
 
-export function StoreSignupBadge({ state }: { state?: StoreSignupState }) {
+export type MapLeadBadgeState = StoreSignupState | "existing";
+
+export function mapLeadBadgeState(lead: { id: string; status?: string }, status: Status | null): MapLeadBadgeState | undefined {
+  if (!status) return undefined;
+  return status.leads[lead.id] ?? (lead.status === "기존 거래처" ? "existing" : undefined);
+}
+
+export function storeBadgePresentation(state: MapLeadBadgeState) {
+  const label = state === "existing" ? "기존 거래처" : STORE_SIGNUP_LABEL[state];
+  const tone = state === "existing" ? "bg-slate-100 text-slate-700 ring-slate-200"
+    : state === "signed_up" ? "bg-amber-50 text-amber-800 ring-amber-200" : "bg-emerald-50 text-emerald-800 ring-emerald-200";
+  return { label, className: `shrink-0 rounded-full px-1.5 py-0.5 text-xs font-black ring-1 ring-inset ${tone}` };
+}
+
+export function StoreSignupBadge({ state }: { state?: MapLeadBadgeState }) {
   if (!state) return null;
-  return <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-black ring-1 ring-inset ${state === "signed_up" ? "bg-amber-50 text-amber-800 ring-amber-200" : "bg-emerald-50 text-emerald-800 ring-emerald-200"}`}>{STORE_SIGNUP_LABEL[state]}</span>;
+  const badge = storeBadgePresentation(state);
+  return <span className={badge.className}>{badge.label}</span>;
 }
 
 /** 대시보드 카드: 최근 7일에 가입했고 아직 주문이 없는 매장 수. 기능이 꺼져 있으면 보이지 않는다. */
