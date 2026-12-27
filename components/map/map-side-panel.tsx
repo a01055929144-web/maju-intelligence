@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -86,6 +87,7 @@ export function StoreManagementPanel({
   sourceReady,
   stores,
   tabs,
+  listHeader,
   title
 }: {
   readonly collapsed: boolean;
@@ -104,6 +106,7 @@ export function StoreManagementPanel({
   readonly stores: StoreRow[];
   /** 시안 ⑫: 신규·영업·거래처 탭. 있으면 제목 줄 대신 얇은 요약 줄 + 탭 순서로 보여줍니다. */
   readonly tabs?: ReactNode;
+  readonly listHeader?: ReactNode;
   readonly title: string;
 }) {
   const storesMissingDistance = stores.filter((store) => !store.distanceKm && store.address);
@@ -114,11 +117,12 @@ export function StoreManagementPanel({
   const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
   // 목록 나눠 그리기: LIST_CHUNK줄씩, 선택한 줄까지는 항상 그린다.
   const [storeLimit, setStoreLimit] = useState(LIST_CHUNK);
-  const storeShown = visibleCount(storeLimit, stores.length, stores.findIndex((store) => store.id === selectedStoreId));
+  const storeShownIndex = stores.findIndex((store) => store.id === selectedStoreId);
+  const storeShown = visibleCount(storeLimit, stores.length, storeShownIndex);
   useEffect(() => {
     if (!selectedStoreId) return;
     itemRefs.current[selectedStoreId]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [selectedStoreId]);
+  }, [selectedStoreId, storeShownIndex]);
   if (collapsed) {
     return (
       <aside className="flex min-h-0 items-center justify-center gap-1.5 border-r border-slate-200/80 bg-white px-1.5 py-2">
@@ -141,7 +145,7 @@ export function StoreManagementPanel({
   }
 
   return (
-    <aside className="h-full min-h-0 border-r border-slate-200/80 bg-white">
+    <aside className="h-full min-h-0 overflow-y-auto border-r border-slate-200/80 bg-white lg:overflow-visible">
       <div className="flex h-full min-h-0 flex-col">
         {tabs ? (
           <>
@@ -151,7 +155,7 @@ export function StoreManagementPanel({
               <span className="shrink-0 text-xs text-slate-400">{stores.length.toLocaleString()}곳</span>
               {onClearFilter ? (
                 <button className="ml-auto h-7 shrink-0 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700 hover:bg-slate-50" onClick={onClearFilter} title="담당자 선택을 풀고 전체 거래처 보기" type="button">
-                  전체 보기
+                  담당자 해제
                 </button>
               ) : null}
             </div>
@@ -165,7 +169,7 @@ export function StoreManagementPanel({
             {onClearFilter ? (
               <button className="maju-button-secondary ml-auto h-8 shrink-0 px-2 text-xs" onClick={onClearFilter} title="담당자 선택을 풀고 전체 거래처 보기" type="button">
                 <ArrowLeft className="h-3.5 w-3.5" />
-                전체 보기
+                담당자 해제
               </button>
             ) : null}
             <button
@@ -178,6 +182,7 @@ export function StoreManagementPanel({
             </button>
           </div>
         )}
+        {listHeader}
         {storesMissingDistance.length > 0 ? (
           <div className="shrink-0 border-b border-slate-200/80 bg-amber-50 px-3 py-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -259,7 +264,9 @@ export function LeadListPanel({
   onToggleCollapsed,
   onUpdateStage,
   selectedLeadId,
+  selectionScope,
   tabs,
+  listHeader,
   title
 }: {
   readonly areaUnit: StoreAreaUnit;
@@ -275,8 +282,10 @@ export function LeadListPanel({
   readonly onToggleCollapsed: () => void;
   readonly onUpdateStage: (leadId: string, status: string, memo?: string) => Promise<{ ok: boolean; message?: string }>;
   readonly selectedLeadId: string;
+  readonly selectionScope?: string;
   /** 시안 ⑫: 일괄 변경 줄 아래에 놓을 "신규 · 영업 · 거래처" 탭. 있으면 제목 줄을 생략합니다. */
   readonly tabs?: ReactNode;
+  readonly listHeader?: ReactNode;
   readonly title: string;
 }) {
   const deliveryResults = useLeadDeliveryResults();
@@ -294,21 +303,32 @@ export function LeadListPanel({
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const sortedLeads = useMemo(() => sortLeadList(leads, sortKey, sortDirection), [leads, sortKey, sortDirection]);
   const [leadLimit, setLeadLimit] = useState(LIST_CHUNK);
-  const leadShown = visibleCount(leadLimit, sortedLeads.length, sortedLeads.findIndex((lead) => lead.id === selectedLeadId));
+  const leadShownIndex = sortedLeads.findIndex((lead) => lead.id === selectedLeadId);
+  const leadShown = visibleCount(leadLimit, sortedLeads.length, leadShownIndex);
   // 2026-08-31 피드백 대응: StoreManagementPanel과 동일하게, 마커 클릭으로 selectedLeadId가
   // 바뀌면 그 리드 항목이 스크롤 밖에 있어도 자동으로 보이도록 스크롤합니다.
   const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
   useEffect(() => {
     if (!selectedLeadId) return;
     itemRefs.current[selectedLeadId]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [selectedLeadId]);
+  }, [selectedLeadId, leadShownIndex]);
   useEffect(() => {
-    const visibleIds = new Set(leads.map((lead) => lead.id));
-    setSelectedLeadIds((current) => new Set(Array.from(current).filter((id) => visibleIds.has(id))));
-  }, [leads]);
+    // 지도 이동·캐시 교체 때는 체크를 보존하되 업무 필터가 바뀌면 이전 대상을 해제한다.
+    setSelectedLeadIds(current => current.size ? new Set() : current);
+  }, [selectionScope]);
   useEffect(() => () => { enrichmentPollRef.current += 1; }, []);
 
-  const allSelected = leads.length > 0 && selectedLeadIds.size === leads.length;
+  const visibleSelected = leads.reduce((sum, lead) => sum + Number(selectedLeadIds.has(lead.id)), 0);
+  const allSelected = leads.length > 0 && visibleSelected === leads.length;
+  const outsideSelected = selectedLeadIds.size - visibleSelected;
+  const toggleVisibleSelection = () => {
+    const next = new Set(selectedLeadIds);
+    for (const lead of leads) {
+      if (allSelected) next.delete(lead.id);
+      else next.add(lead.id);
+    }
+    setSelectedLeadIds(next);
+  };
   const toggleLeadSelection = (leadId: string) => {
     setSelectedLeadIds((current) => {
       const next = new Set(current);
@@ -446,7 +466,7 @@ export function LeadListPanel({
   }
 
   return (
-    <aside className="h-full min-h-0 bg-white">
+    <aside className="h-full min-h-0 overflow-y-auto bg-white lg:overflow-visible">
       <div className="flex h-full min-h-0 flex-col">
         {tabs ? null : (
           <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50 px-3 py-2">
@@ -465,13 +485,14 @@ export function LeadListPanel({
           </div>
         )}
         {tabs}
+        {listHeader}
         <div className="flex shrink-0 flex-col gap-1.5 border-b border-slate-100 bg-slate-50 px-3 py-2 text-[13px]">
           <div className="flex items-center gap-2 whitespace-nowrap">
             <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
               <input
                 checked={allSelected}
                 className="h-[18px] w-[18px] rounded border-slate-300 text-teal-700"
-                onChange={() => setSelectedLeadIds(allSelected ? new Set() : new Set(leads.map((lead) => lead.id)))}
+                onChange={toggleVisibleSelection}
                 type="checkbox"
               />
               전체
@@ -499,6 +520,12 @@ export function LeadListPanel({
               </button>
             </span>
           </div>
+          {outsideSelected > 0 ? (
+            <div className="flex items-center justify-between text-xs text-amber-800">
+              목록 밖 {outsideSelected.toLocaleString()}곳도 일괄 작업에 포함됩니다.
+              <Button onClick={() => setSelectedLeadIds(new Set())} size="inline" type="button" variant="link">선택 해제</Button>
+            </div>
+          ) : null}
           {selectedLeadIds.size ? (
             <div className="space-y-1.5">
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1.5">
@@ -549,7 +576,7 @@ export function LeadListPanel({
           ) : null}
           {enrichmentError ? <p className="text-xs font-bold text-rose-700" role="alert">{enrichmentError}</p> : null}
         </div>
-        <div className="max-h-[calc(100vh-260px)] min-h-0 flex-1 overflow-auto xl:max-h-none">
+        <div className="max-h-[calc(100vh-260px)] min-h-0 flex-1 overflow-auto max-lg:flex-none max-lg:overflow-visible xl:max-h-none">
           {sortedLeads.length ? (
             <>
               {sortedLeads.slice(0, leadShown).map((lead, leadIndex) => {

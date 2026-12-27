@@ -1,7 +1,34 @@
+import { isValidKoreanCoordinate } from "@/domains/shared/korean-coordinate";
+
 // 12/26 대표: 지도는 보이는 범위 안의 리드만 받아 온다(전체를 받으면 DB 1,000줄 한도에 잘리고 무겁다).
 // 지도가 멈출 때마다 범위를 받되, 조금 넓혀(가장자리 여유) 받아 두고 그 안에서 움직이면 다시 받지 않는다.
 
 export type ViewportBounds = { neLat: number; neLng: number; swLat: number; swLng: number };
+
+export type MapListPosition = { lat?: number | null; lng?: number | null; address?: string | null };
+
+/** 서버가 여유분까지 받은 목록에서도 실제 화면의 경계선까지만 포함한다. */
+export function scopeMapList<T>(
+  rows: T[],
+  bounds: ViewportBounds | null,
+  position: (row: T) => MapListPosition | undefined,
+  resolved?: ReadonlyMap<string, MapListPosition>
+) {
+  const inside: T[] = [];
+  let pending = 0;
+  for (const row of rows) {
+    const saved = position(row);
+    const point = saved?.address && !isValidKoreanCoordinate(saved.lat, saved.lng) ? resolved?.get(saved.address) : saved;
+    const lat = point?.lat;
+    const lng = point?.lng;
+    if (typeof lng !== "number" || !isValidKoreanCoordinate(lat, lng)) {
+      pending += 1;
+    } else if (bounds && lat >= bounds.swLat && lat <= bounds.neLat && lng >= bounds.swLng && lng <= bounds.neLng) {
+      inside.push(row);
+    }
+  }
+  return { inside, pending, total: rows.length };
+}
 
 /** 가로·세로를 ratio만큼 넓힌 범위(소수 4자리, 약 10m). */
 export function padViewportBounds(bounds: ViewportBounds, ratio = 0.3): ViewportBounds {
