@@ -1,8 +1,8 @@
 "use client";
 
-import { MobileChip } from "@/components/ui/mobile/mobile-button";
+import { MobileButton, MobileChip } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronRight, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Navigation, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { BottomSheet } from "@/components/ui/mobile";
 import type { SheetHeight } from "@/components/ui/mobile/bottom-sheet";
@@ -18,7 +18,7 @@ export type MobileMapSheetItem = {
   storeAreaSqm?: number | null;
 };
 
-export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaCount, onAreaFilterChange, onAreaUnitChange, onFilterChange, onOpen, onSortChange, scopeFilters, scopeSummary, selectedId, sort }: {
+export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaCount, onAreaFilterChange, onAreaUnitChange, onFilterChange, onOpen, onSortChange, routeNext, scopeFilters, scopeSummary, selectedId, sort }: {
   areaFilter: StoreAreaFilter;
   areaUnit: StoreAreaUnit;
   filter: "new" | "sales" | "reminder" | "route";
@@ -29,6 +29,8 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
   onFilterChange(value: "new" | "sales" | "reminder" | "route"): void;
   onOpen(id: string): void;
   onSortChange(value: "sales" | "near"): void;
+  /** 12/27 가는 길: 다음 매장 길 안내 + 동선 요약. */
+  routeNext?: { label: string; onPress: () => void; summary: string };
   scopeFilters?: ReactNode;
   scopeSummary?: string;
   selectedId?: string;
@@ -66,6 +68,10 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
           <div><p className="mb-1 text-xs font-semibold text-slate-600">매장 면적</p><StoreAreaRangeFilter knownCount={knownAreaCount} onChange={onAreaFilterChange} onUnitChange={onAreaUnitChange} unit={areaUnit} value={areaFilter} /></div>
         </div>
       </details>
+      {routeNext ? <div className="mt-3 space-y-2 rounded-lg border p-3" data-testid="visit-route-next">
+        <p className="text-xs font-semibold text-slate-600">{routeNext.summary}</p>
+        <MobileButton className="w-full" onClick={routeNext.onPress} size="lg" type="button"><Navigation aria-hidden="true" className="h-4 w-4" />{routeNext.label}</MobileButton>
+      </div> : null}
       <div className="mt-3 space-y-2">
         {items.slice(0, limit).map((item) => (
           <Button aria-current={item.id === selectedId ? "true" : undefined} className="w-full text-left" size="lg" variant="outline" key={item.id} onClick={() => onOpen(item.id)} type="button">
