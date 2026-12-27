@@ -131,7 +131,9 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
         try { await sendSalesPhoto(item.payload, item.idempotencyKey); await removeOfflineRequest(item.idempotencyKey); return true; }
         catch { return false; }
       });
-      setQueuedPhotoCount((await listOfflineRequests<QueuedSalesPhoto>("sales_photo", own)).length);
+      const remaining = (await listOfflineRequests<QueuedSalesPhoto>("sales_photo", own)).length;
+      setQueuedPhotoCount(remaining);
+      if (queued.length > 0 && remaining === 0) setSaveMessage("사진과 영업 기록을 전송했습니다.");
     } catch { setSaveMessage("전송 대기 기록을 확인하지 못했습니다. 다시 시도해 주세요."); }
   }, [companyId, photoRequired, userId]);
   useEffect(() => {
