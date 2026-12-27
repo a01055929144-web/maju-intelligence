@@ -792,5 +792,11 @@ export default [
       "PGDATABASE": "cx_f3c_signup_lead_test"
     },
     "script": "createdb \"$PGDATABASE\"\npsql --set=ON_ERROR_STOP=1 --file=docs/sql-drafts/20261227-cx-f3c-store-signup-lead.pg17.test.sql\nnode scripts/test-signup-lead-match-pg17.mjs\n"
+  },
+  {
+    "name": "Verify CX-L2 lead link reviews on PostgreSQL 17",
+    "cwd": "docs/sql-drafts",
+    "env": { "PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "postgres", "PGPASSWORD": "postgres", "PGDATABASE": "cx_l2_lead_link_reviews_test" },
+    "script": "createdb \"$PGDATABASE\"\npsql --set=ON_ERROR_STOP=1 --file=20261227-cx-l2-lead-link-reviews.pg17.test.sql\nnode ../../scripts/test-lead-link-reviews-concurrency-pg17.mjs\npsql --set=ON_ERROR_STOP=1 --file=20261227-cx-l2-lead-link-reviews.down.sql\npsql --set=ON_ERROR_STOP=1 --command=\"do \\\$\\\$ begin assert to_regprocedure('public.resolve_lead_link_review_v1(uuid,uuid,uuid,uuid,text)') is null, 'CX-L2 down failed'; end \\\$\\\$;\"\n"
   }
 ];
