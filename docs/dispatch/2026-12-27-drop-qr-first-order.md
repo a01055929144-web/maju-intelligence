@@ -22,15 +22,16 @@
 | 3 | [이 단가로 주문 시작] | `/store/activate` "매장 전용 개통 · 점주 계정 시작 · 1/2 카카오 인증" | 문구가 "담당자에게 받은 개통 링크에서…"라 QR로 온 사장님에게 안 맞음. 어느 회사 단가표에서 왔는지 안 보임 |
 | 4 | 첫 주문 전 입력 | 카카오 가입 → 주소·상세 주소·받는 방법·적치 위치·배송 연락처(새벽이면 출입 비밀번호) | 주문 전에 할 일이 많음. 품목을 먼저 담아 둘 수 없음 |
 | 5 | 출처 | QR이 회사 하나(`/c/js`) | **어느 직원·어느 동선에서 넣은 QR로 왔는지 알 수 없음** |
-| 6 | 화면 | 아래 고정 [주문 시작]이 두 번째 행사 품목을 가림 | 작은 UI |
+| 6 | 화면 | 아래 고정 [주문 시작]이 스크롤 중 품목을 덮음 | 끝까지 내리면 여백(pb-28)이 있어 가려지지 않음 — 문제 아님 |
+| 7 | 담아 두기 | 코드에 **공개 단가표 담기 모드**(`FEATURE_PUBLIC_DOCUMENT_SHOPPING_COMPANY_IDS`, 수량 담기 → 카카오로 시작)가 이미 있음. 대표 회사 운영 화면은 담기 모드가 아님(꺼져 있는 것으로 보임) | 켜기 전 끝까지 확인 필요 |
 
 ## 작업 분배 (파일이 겹치지 않게)
 
 | ID | 담당 | 고객 행동 | 맡는 파일(이 밖은 건드리지 않음) | DB |
 |---|---|---|---|---|
-| **CC-F1** | Claude Code | QR로 온 사장님이 **[연락 받기]**로 매장명·휴대폰·편한 시간을 남긴다 (화면) + 개통 문구·고정 버튼 가림 수정 | `app/pricing-document/**`, `components/pricing-document-public*`, `app/store/activate/page.tsx` 문구만 | 없음(CX-F2 API 호출, 플래그 OFF면 버튼 숨김) |
+| **CC-F1** | Claude Code | QR로 온 사장님이 **[연락 받기]**로 매장명·휴대폰·편한 시간을 남긴다 (화면) + 가입 화면 문구를 QR로 온 사장님에 맞게 | `components/public-pricing-document.tsx`의 문의 부분(발행 회사 문의 칸), 새 `components/public-store-inquiry*`, `app/store/activate/page.tsx`·`components/store-kakao-entry.tsx` 문구만 | 없음(CX-F2 API 호출, 플래그 OFF면 버튼 숨김) |
 | **CX-F2** | Codex 08 | [연락 받기] 저장 + **담당자 즉시 알림**(기존 웹 푸시 재사용) + 직원 화면 목록 | 새 `app/api/public/store-inquiries/**`, 새 `lib/store-inquiries*`, 새 SQL 초안 | **새 표 `store_inquiries`** 초안·down·PG17 → 대표 승인 |
-| **CX-F3** | Codex 09 | 사장님이 **로그인 전에 품목을 담아 두고**, 카카오 가입 뒤 그대로 첫 주문 | 매장 장바구니·storefront 주문 경로 | 필요 시 초안 |
+| **CX-F3** | Codex 09 | 사장님이 **로그인 전에 품목을 담아 두고**, 카카오 가입 뒤 그대로 첫 주문 — 이미 있는 담기 모드를 격리 환경 390px로 **QR → 담기 → 카카오 가입 → 매장 정보 → 첫 주문 접수**까지 끝까지 검증하고 끊기는 곳만 고친다. 통과하면 대표 회사 allowlist 켜기를 관제탑에 요청 | `components/public-pricing-document.tsx`의 담기 부분(PublicShoppingRows·장바구니), 매장 장바구니·storefront 주문 경로 | 필요 시 초안 |
 | **CX-F4** | Codex 05 | 넣고 온 곳 ↔ 매장 반응 연결: QR에 **출처 코드**(직원·날짜·지역) → 문의·가입·첫 주문에 남김 → "넣고 온 n → QR 열람 n → 문의 n → 가입 n → 첫 주문 n" | `lib/pricing/company-sales-link*`, `app/c/**`, `app/s/**`, 새 `application/analytics/drop-funnel*` | 출처 칸 초안 |
 | **CC-F5** | Claude Code | 직원이 **이동수단(차/걸어서)·쓸 시간(1h/2h)** 을 고르면 안 간 곳·개업 1~4주 우선으로 **그 시간에 최다 매장** 순서 + 영업도 **[넣고 옴] 한 번**(서버 기록, 기사와 같은 표) | `components/mobile-*`, `domains/route/**`, `app/api/mobile/visit-route-path/**`, `app/api/mobile/driver-sales-stops/**`, `lib/kakao-walk-route.ts`, `lib/tmap.ts` | 없음 |
 
