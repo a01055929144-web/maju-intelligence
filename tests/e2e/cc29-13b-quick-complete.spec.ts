@@ -73,15 +73,18 @@ test("기사 새 틀: 배송 완료 버튼 → 사진 → 자동 저장, 문제 
   await expect(page.getByRole("button", { name: "문제 배송 저장" })).toBeVisible();
   await problem.getByRole("button", { name: "일부만" }).click();
   expect(calls).toEqual([]);
+  await expect(page.locator("#delivery-problem")).not.toHaveAttribute("open", "");
 
   // [부재]는 품목·수량 입력 없이 사진 한 장으로 저장된다(저장은 사진을 찍은 뒤에만).
+  await page.locator("#delivery-problem > summary").click();
+  await expect(page.locator("#delivery-problem")).toHaveAttribute("open", "");
   await problem.getByRole("button", { name: "부재" }).click();
   await expect(problem.getByRole("button", { name: "부재" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "부재로 저장 (사진 찍기)" })).toBeVisible();
   await expect(page.getByText("부재입니다. 사진 한 장만 찍으면 저장됩니다.")).toBeVisible();
   expect(calls).toEqual([]);
   await problem.getByRole("button", { name: "부재" }).click();
-  await expect(problem.getByRole("button", { name: "부재" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#delivery-problem")).not.toHaveAttribute("open", "");
 
   const complete = page.getByRole("button", { name: /^배송 완료 \(사진 찍기\)$/ });
   await expect(complete).toBeVisible();
@@ -329,8 +332,10 @@ test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장�
   await page.getByRole("group", { name: "문제 배송" }).getByRole("button", { name: "부재" }).click();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "부재로 저장 (사진 찍기)" }).click()]);
   await chooser.setFiles({ name: "absent.png", mimeType: "image/png", buffer: png });
-  await expect.poll(() => outcomes.length, { timeout: 10_000 }).toBe(1);
-  expect(outcomes[0]).toMatchObject({ outcome: "problem", reasonCode: "absent" });
+  await expect.poll(() => outcomes.map(({ outcome, reasonCode }) => ({ outcome, reasonCode })), { timeout: 10_000 }).toEqual([
+    { outcome: "arrived", reasonCode: undefined },
+    { outcome: "problem", reasonCode: "absent" }
+  ]);
   await expect(page.getByRole("button", { name: "상태 저장 · 이 정류장으로 복귀" })).toBeVisible();
   await expect(page).toHaveURL(/customer=10000000-0000-4000-8000-000000000001/, { timeout: 10_000 });
   await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
