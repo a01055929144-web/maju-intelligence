@@ -1,0 +1,82 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { MessageCircleQuestion, Phone } from "lucide-react";
+import { MobileButton } from "./ui/mobile";
+import { StatusBadge } from "./ui/status-badge";
+
+type Inquiry = { id: string; store_name: string; phoneMasked: string; preferred_time: string | null; interest: string | null; status: "new" | "contacted" | "closed"; created_at: string };
+
+const TIME_LABEL: Record<string, string> = { anytime: "아무 때나", break: "브레이크", evening: "저녁", morning: "오전" };
+const STATUS: Record<Inquiry["status"], { label: string; tone: "warning" | "active" | "neutral" }> = { closed: { label: "끝냄", tone: "neutral" }, contacted: { label: "연락함", tone: "active" }, new: { label: "새 문의", tone: "warning" } };
+const when = (value: string) => new Intl.DateTimeFormat("ko-KR", { day: "numeric", hour: "numeric", minute: "2-digit", month: "numeric", timeZone: "Asia/Seoul" }).format(new Date(value));
+
+/** 새 문의 → 연락함 → 끝냄. 끝낸 것은 목록에서 뺀다. */
+export function openInquiries(rows: readonly Inquiry[]) {
+  return rows.filter((row) => row.status !== "closed").sort((a, b) => (a.status === b.status ? b.created_at.localeCompare(a.created_at) : a.status === "new" ? -1 : 1));
+}
+
+/**
+ * 12/27 대표 "QR로 첫 주문 또는 상담 문의로 연락 오게": 단가표 [번호 남기고 연락 받기]로 들어온 문의를
+ * 직원 휴대폰 홈 맨 위에서 [전화] → [연락함] → [끝냄]. 기능이 꺼진 회사(404)나 열린 문의가 없으면 아무것도 안 보인다.
+ */
+export function StoreInquiryList() {
+  const [rows, setRows] = useState<Inquiry[] | null>(null);
+  const [busyId, setBusyId] = useState("");
+  const [message, setMessage] = useState("");
+  const load = useCallback(async () => {
+    const response = await fetch("/api/public/store-inquiries", { cache: "no-store" }).catch(() => null);
+    const payload = response?.ok ? await response.json().catch(() => null) as { inquiries?: Inquiry[] } | null : null;
+    setRows(payload?.inquiries ?? null);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const open = rows ? openInquiries(rows) : [];
+  if (!open.length) return null;
+
+  const call = async (row: Inquiry) => {
+    setBusyId(row.id); setMessage("");
+    try {
+      const response = await fetch(`/api/public/store-inquiries?id=${encodeURIComponent(row.id)}`, { cache: "no-store" });
+      const payload = await response.json().catch(() => ({})) as { message?: string; phone?: string };
+      if (!response.ok || !payload.phone) { setMessage(payload.message || "번호를 불러오지 못했습니다."); return; }
+      window.location.href = `tel:${payload.phone}`;
+    } catch { setMessage("번호를 불러오지 못했습니다. 연결을 확인해 주세요."); }
+    finally { setBusyId(""); }
+  };
+  const mark = async (row: Inquiry, status: "contacted" | "closed") => {
+    setBusyId(row.id); setMessage("");
+    try {
+      const response = await fetch("/api/public/store-inquiries", { body: JSON.stringify({ id: row.id, status }), headers: { "Content-Type": "application/json" }, method: "PATCH" });
+      const payload = await response.json().catch(() => ({})) as { message?: string };
+      if (!response.ok) { setMessage(payload.message || "상태를 저장하지 못했습니다."); return; }
+      setRows((current) => current?.map((item) => item.id === row.id ? { ...item, status } : item) ?? current);
+    } catch { setMessage("상태를 저장하지 못했습니다. 연결을 확인해 주세요."); }
+    finally { setBusyId(""); }
+  };
+
+  const fresh = open.filter((row) => row.status === "new").length;
+  return <section aria-label="매장 문의" className="mobile-card order-0 rounded-lg border p-3">
+    <div className="flex items-center justify-between gap-2">
+      <p className="flex items-center gap-1.5 text-sm font-semibold"><MessageCircleQuestion aria-hidden="true" className="h-4 w-4 text-teal-700" />매장 문의</p>
+      {fresh ? <StatusBadge tone="warning">새 문의 {fresh}</StatusBadge> : null}
+    </div>
+    <ul className="mt-2 space-y-2">
+      {open.slice(0, 10).map((row) => <li className="rounded-lg border p-2" key={row.id}>
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{row.store_name}</p>
+            <p className="mobile-muted text-xs">{[when(row.created_at), row.preferred_time ? `편한 시간 ${TIME_LABEL[row.preferred_time] ?? row.preferred_time}` : "", row.phoneMasked].filter(Boolean).join(" · ")}</p>
+            {row.interest ? <p className="mt-0.5 break-words text-xs text-slate-700">{row.interest}</p> : null}
+          </div>
+          <StatusBadge tone={STATUS[row.status].tone}>{STATUS[row.status].label}</StatusBadge>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          <MobileButton aria-label={`${row.store_name} 전화`} disabled={busyId === row.id} onClick={() => void call(row)} size="sm" type="button"><Phone aria-hidden="true" className="h-4 w-4" />전화</MobileButton>
+          <MobileButton disabled={busyId === row.id || row.status === "contacted"} onClick={() => void mark(row, "contacted")} size="sm" type="button" variant="secondary">연락함</MobileButton>
+          <MobileButton disabled={busyId === row.id} onClick={() => void mark(row, "closed")} size="sm" type="button" variant="secondary">끝냄</MobileButton>
+        </div>
+      </li>)}
+    </ul>
+    {message ? <p aria-live="polite" className="mt-2 text-xs font-semibold text-rose-700" role="alert">{message}</p> : null}
+  </section>;
+}
