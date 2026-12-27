@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { StatusBadge } from "./ui/status-badge";
 import type { PublicDocumentOutput } from "@/domains/pricing/document-share";
 import { formatWon } from "@/domains/shared/money";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
@@ -30,7 +31,7 @@ export function PublicShoppingRows({ rows, quantities, change }: {
     </div>;
   };
   const columns: CommonTableColumn<ShoppingRow>[] = [
-    { key: "name", label: "품목", value: row => row.displayName, render: row => <>{row.displayName}{row.badge && <span className="ml-2 text-xs">{row.badge}</span>}</> },
+    { key: "name", label: "품목", value: row => row.displayName, render: row => <span className="inline-flex items-center gap-1.5">{row.badge && <StatusBadge tone={row.badge === "행사" ? "promo" : "warning"}>{row.badge}</StatusBadge>}{row.displayName}</span> },
     { key: "spec", label: "규격 · 단위", value: row => [row.spec, row.unit].filter(Boolean).join(" · ") },
     { key: "price", label: "단가", align: "right", value: row => row.price === null ? "—" : formatWon(row.price), render: row => row.price === null ? "—" : <>{formatWon(row.price)}<PriceDirectionMark direction={row.salesPriceDirection} /></> },
     { key: "quantity", label: "수량", value: quantity, editor: {
@@ -42,7 +43,8 @@ export function PublicShoppingRows({ rows, quantities, change }: {
   return <div className="print:hidden">
     <div className="hidden md:block"><CommonDataTable rows={rows} columns={columns} rowKey={row => String(row.rowKey)} settingsKey="cx70-public-document" /></div>
     <ul aria-label="단가표 품목" className="rounded border bg-white md:hidden">{rows.map(row => <li key={row.rowKey}>
-      <MobileListRow title={row.displayName} subtitle={[row.spec, row.unit, row.badge].filter(Boolean).join(" · ")}
+      <MobileListRow title={<span className="inline-flex min-w-0 items-center gap-1.5">{row.badge && <StatusBadge tone={row.badge === "행사" ? "promo" : "warning"}>{row.badge}</StatusBadge>}<span className="min-w-0 truncate">{row.displayName}</span></span>}
+        subtitle={[row.spec, row.unit, row.badge && row.endsOn ? `${row.endsOn.slice(5).replace("-", "/")}까지` : ""].filter(Boolean).join(" · ")}
         trailing={row.price !== null && <><MoneyText value={row.price} /><PriceDirectionMark direction={row.salesPriceDirection} /></>} />
       {row.itemKey && <div className="flex justify-end px-3 pb-2">{control(row)}</div>}
     </li>)}</ul>
