@@ -34,7 +34,8 @@ export async function readLeadStoreSignup(companyId: string, leadId: string): Pr
       `store_profiles?id=eq.${q(account.store_profile_id)}&select=store_name,business_name,base_address,address_detail,representative_name,delivery_contact_phone,business_registration_number&limit=1`) : Promise.resolve([]),
     supabaseRequest<Array<{ customer_name: string | null; owner_mobile: string | null; representative_name: string | null; address: string | null }>>(
       `normalized_customers?company_id=eq.${q(companyId)}&id=eq.${customer}&select=customer_name,owner_mobile,representative_name,address&limit=1`),
-    supabaseRequest<Array<{ created_at: string }>>(`store_orders?company_id=eq.${q(companyId)}&customer_id=eq.${customer}&select=created_at&order=created_at.asc&limit=1`)
+    // store_orders에는 created_at이 없다 — 접수 시각 submitted_at(초안 등 접수 전 행은 제외).
+    supabaseRequest<Array<{ submitted_at: string | null }>>(`store_orders?company_id=eq.${q(companyId)}&customer_id=eq.${customer}&submitted_at=not.is.null&select=submitted_at&order=submitted_at.asc&limit=1`)
   ]);
   const profile = profiles[0];
   const row = customers[0];
@@ -48,7 +49,7 @@ export async function readLeadStoreSignup(companyId: string, leadId: string): Pr
     addressDetail: profile?.address_detail || "",
     deliveryContactPhone: (profile?.delivery_contact_phone || "").replace(/\D/g, ""),
     fields: compareSignupWithLead({ address: lead.address, businessNumber: lead.business_number, ownerMobile: lead.owner_mobile_phone, representativeName: lead.representative_name }, signup),
-    firstOrderAt: orders[0]?.created_at ?? null,
+    firstOrderAt: orders[0]?.submitted_at ?? null,
     ordering: Boolean(orders[0]),
     signedUpAt: account.created_at,
     storeName: profile?.store_name || profile?.business_name || row?.customer_name || ""
