@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { importRouteFile } from "@/application/route/import-route-file";
-import { deliveryImportMatchKey, deliveryImportPresetName, deliveryImportRowKey, matchDeliveryImportRow, missingDeliveryImportFields, suggestDeliveryImportMapping, toImportedDeliveryRow, type DeliveryImportMapping, type DeliveryImportRow } from "@/domains/route/delivery-import";
+import { deliveryImportPresetName, deliveryImportRowKey, matchDeliveryImportRow, missingDeliveryImportFields, suggestDeliveryImportMapping, toImportedDeliveryRow, type DeliveryImportMapping, type DeliveryImportRow } from "@/domains/route/delivery-import";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getExcelMappingPreset, supabaseRequest } from "@/lib/store";
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
     }
   }
   const items = rows.map((row, index) => {
-    const match = matchDeliveryImportRow(row, customers, memory.get(deliveryImportMatchKey(row)));
+    const match = matchDeliveryImportRow(row, customers, memory);
     return {
       index: index + 1,
       rowKey: deliveryImportRowKey(row, index + 1),

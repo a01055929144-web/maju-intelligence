@@ -52,3 +52,9 @@ describe("CX-N4 이카운트 부서별 계정 기억", () => {
     expect(matchDeliveryImportRow(row, stores, memory).customer?.id).toBe("first");
   });
 });
+
+it("공용 기억의 매장이 사라져도 다른 지점으로 자동 배정하지 않는다", () => {
+  const result = matchDeliveryImportRow({ customerName: accounts[0] }, customers.slice(1), new Map([["ecount-account:합성상회", "first"]]));
+  expect(result.status).toBe("needs_review");
+  expect(result.customer).toBeUndefined();
+});

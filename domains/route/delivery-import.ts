@@ -208,6 +208,10 @@ export function matchDeliveryImportRow(
     if (linked && candidates.some(customer => customer.id !== linked.id)) {
       return { candidates, key: originalKey, method, status: "needs_review" };
     }
+    if (candidates.length === 1 && (rememberedId || linkedId) && !linked) {
+      // 저장한 매장이 사라져도 이름이 비슷한 다른 지점으로 자동 배차하지 않는다.
+      return { candidates, key: rememberedId ? originalKey : key, method, status: "needs_review" };
+    }
     if (candidates.length === 1) return { candidates, customer: candidates[0], key, method, status: "matched" };
     if (candidates.length > 1) return { candidates, key, method, status: "needs_review" };
   }
