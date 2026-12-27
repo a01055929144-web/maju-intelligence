@@ -1384,9 +1384,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     [filteredAllLeadsForMap, showAllLeadsOnMap, leadRadiusOpen, leadRadiusResult, leadRadiusMapMarkers, allLeadsMapMarkers]
   );
   const allLeadsPartial = allLeadsResultTotal > allLeadsForMap.length;
+  const [linkedRows, setLinkedRows] = useState<PermitLeadItem[]>([]);
+  const linkedLeads = useMemo(() => new Map(linkedRows.map(lead => [lead.matchedCustomerId, lead] as const)), [linkedRows]);
   const detailLead = useMemo(
-    () => (detailLeadId ? [...(leadRadiusResult?.leads || []), ...allLeadsForMap, ...allLeadsForSearch].find((lead) => lead.id === detailLeadId) || null : null),
-    [detailLeadId, leadRadiusResult, allLeadsForMap, allLeadsForSearch]
+    () => (detailLeadId ? [...(leadRadiusResult?.leads || []), ...allLeadsForMap, ...allLeadsForSearch, ...linkedRows].find((lead) => lead.id === detailLeadId) || null : null),
+    [detailLeadId, leadRadiusResult, allLeadsForMap, allLeadsForSearch, linkedRows]
   );
   const panelCandidates = useMemo(() => {
     // 좌표나 주소가 없어도 전체 목록과 위치 확인 중 집계에는 남긴다.
@@ -1415,6 +1417,27 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     [visibleStores, listBounds, storePositions, resolvedAddresses]);
   const leadsForRightPanel = showFullList || !listBounds ? panelCandidates : leadScope.inside;
   const storesForRightPanel = showFullList || !listBounds ? visibleStores : storeScope.inside;
+  const linkIds = activeView === "map" ? Array.from(new Set([previewStoreId, ...storesForRightPanel.map(store => store.id)].filter(Boolean))).join(",") : "";
+  useEffect(() => {
+    const controller = new AbortController();
+    async function readLinks() {
+      const ids = linkIds ? linkIds.split(",") : [];
+      const leads: PermitLeadItem[] = [];
+      for (let i = 0; i < ids.length; i += 50) {
+        const params = new URLSearchParams();
+        if (churnRiskCompanyId) params.set("companyId", churnRiskCompanyId);
+        ids.slice(i, i + 50).forEach(id => params.append("customerId", id));
+        const response = await fetch(`/api/leads/customer-links?${params}`, { signal: controller.signal });
+        if (!response.ok) break;
+        const result = await response.json();
+        if (!result.enabled) break;
+        leads.push(...result.leads);
+      }
+      if (!controller.signal.aborted) setLinkedRows(leads);
+    }
+    void readLinks().catch(() => undefined);
+    return () => controller.abort();
+  }, [linkIds, churnRiskCompanyId]);
   const listScope = activeRightPanelTab === "leads" ? leadScope : storeScope;
   const listHeader = (
     <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 py-1.5 text-xs">
@@ -2895,6 +2918,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                 ) : null}
                 {previewStore ? (
                   <StoreQuickCard
+                    onOpenLinkedLead={linkedLeads.has(previewStore.id) ? () => setDetailLeadId(linkedLeads.get(previewStore.id)!.id) : undefined}
                     driverOptions={activeStaffNames}
                     onShowOnMap={hiddenOnMapHandler(previewStore)}
                     headerOffsetPx={mapHeaderHeightPx}
@@ -3098,6 +3122,8 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               />
             ) : (
               <StoreManagementPanel
+                linkedLeads={linkedLeads}
+                onOpenLinkedLead={setDetailLeadId}
                 notice={sourceReady ? <MapCustomerNotice
                   inline
                   approximateCount={approximateCustomerIds.length}

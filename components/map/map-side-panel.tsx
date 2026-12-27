@@ -73,6 +73,8 @@ async function getLeadBulk(jobId: string) {
 }
 
 export function StoreManagementPanel({
+  linkedLeads,
+  onOpenLinkedLead,
   collapsed,
   notice,
   dataRegistrationHref,
@@ -98,6 +100,8 @@ export function StoreManagementPanel({
   readonly onEditStore: (storeId: string) => void;
   readonly onRecalculateDistances: (missingStores: StoreRow[]) => Promise<{ ok: boolean; message?: string }>;
   readonly onSelectStore: (storeId: string) => void;
+  readonly linkedLeads?: ReadonlyMap<string | undefined, { id: string }>;
+  readonly onOpenLinkedLead?: (id: string) => void;
   readonly onClearFilter?: () => void;
   readonly onToggleCollapsed: () => void;
   readonly recalculatingDistances: boolean;
@@ -209,6 +213,12 @@ export function StoreManagementPanel({
                   badges={
                     <>
                       <span className={gradeBadgeClass(store.grade)}>{store.grade}</span>
+                      {linkedLeads?.has(store.id) && onOpenLinkedLead ? (
+                        <Button className="relative z-10 shrink-0" type="button" variant="link" size="inline" onClick={event => {
+                          event.stopPropagation();
+                          onOpenLinkedLead(linkedLeads.get(store.id)!.id);
+                        }}>리드 상세</Button>
+                      ) : null}
                       <span className={businessStatusClass(store.businessStatus)}>{getBusinessStatusLabel(store.businessStatus)}</span>
                     </>
                   }
