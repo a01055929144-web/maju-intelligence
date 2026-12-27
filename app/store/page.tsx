@@ -264,11 +264,13 @@ export default async function StorePage({ searchParams }: {
     homeOrder={homeSummaryEnabled && scheduleHref && !firstOrder ? { error: historyError, href: scheduleHref.replace("/store#", "/store?view=order#"), cutoffRemaining,
       summary: storeHomeOrderSummary(orders, fixtureTomorrow) } : undefined}
     unifiedMobileShell={unifiedMobileShell} home={<>
+      {/* 12/28: 첫 주문 전에는 [첫 주문 보내기] 체크리스트를 맨 위에 — 단가 목록 끝까지 내려야 보이던 문제 */}
+      {firstOrder && <div className="md:hidden">{home}</div>}
       {selected && relation && !relation.confirmed && <StoreRelationPreview companyName={(selected as StorePortalAccount).companyName} products={relation.products ?? []} />}
       {selected && PriceSearch && <PriceSearch companyId={selected.companyId} storeAccountId={selected.storeAccountId}
         documents={selected.documents.map(document => ({ key: documentKey(document.href), title: document.title, kind: document.kind }))} />}
       {selected && ReceivedDocuments ? <>
-      <div className="md:hidden">{home}</div>
+      {!firstOrder && <div className="md:hidden">{home}</div>}
       <div className="hidden md:block">
         <ReceivedDocuments account={selected} today={today}
           industry={typeof params.industry === "string" ? params.industry : undefined} cutoff={cutoff}
@@ -277,7 +279,7 @@ export default async function StorePage({ searchParams }: {
           documentHref={documentHref}
           orderHref={document => document.href.replace("/store#", "/store?view=order#")} />
       </div>
-      </> : home}
+      </> : firstOrder ? <div className="hidden md:block">{home}</div> : home}
     </>}
   /> : null;
   return <><meta name="referrer" content="no-referrer" /><PublicStoreTestBanner /><StoreAppShell signedIn={memberAccounts.length > 0} stores={stores} selectedStore={selected && memberAccounts.length > 1 ? keyOf(selected) : undefined}
