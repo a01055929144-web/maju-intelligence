@@ -58,6 +58,45 @@ describe("store order receipts", () => {
     });
   });
 
+  it("rejects a member outside the requested store before reading receipt data", async () => {
+    mocks.context.mockResolvedValue(null);
+    const response = await POST(request());
+    expect(response.status).toBe(401);
+    expect(mocks.context).toHaveBeenCalledWith({ companyId: ids.companyId, storeAccountId: ids.storeAccountId });
+    expect(mocks.db).not.toHaveBeenCalled();
+  });
+
+  it("rejects an order outside the verified store scope or before delivery", async () => {
+    mocks.db.mockReset().mockResolvedValueOnce([{ customer_id: "60000000-0000-4000-8000-000000000001" }]).mockResolvedValueOnce([]);
+    const response = await POST(request());
+    expect(response.status).toBe(409);
+    expect(mocks.db.mock.calls[1][0]).toContain(`company_id=eq.${ids.companyId}`);
+    expect(mocks.db.mock.calls[1][0]).toContain("customer_id=eq.60000000-0000-4000-8000-000000000001");
+    expect(mocks.db.mock.calls[1][0]).toContain(`or=(store_account_id.eq.${ids.storeAccountId},store_account_id.is.null)`);
+    expect(mocks.db.mock.calls[1][0]).toContain("status=eq.delivered");
+    expect(mocks.db).not.toHaveBeenCalledWith("rpc/record_business_document_receipt", expect.anything());
+  });
+
+  it("returns the same receipt when the same confirmation is requested again", async () => {
+    const receipt = { id: "receipt", status: "confirmed" };
+    mocks.db.mockReset().mockImplementation(async (path: string) => {
+      if (path.startsWith("store_accounts?")) return [{ customer_id: "60000000-0000-4000-8000-000000000001" }];
+      if (path.startsWith("store_orders?")) return [{ id: ids.orderId }];
+      if (path.startsWith("business_documents?")) return [{ id: ids.documentId }];
+      if (path === "rpc/record_business_document_receipt") return receipt;
+      throw new Error(`Unexpected receipt test path: ${path}`);
+    });
+    const first = await POST(request());
+    const second = await POST(request());
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(await first.json()).toEqual({ receipt });
+    expect(await second.json()).toEqual({ receipt });
+    const calls = mocks.db.mock.calls.filter(([path]) => path === "rpc/record_business_document_receipt");
+    expect(calls).toHaveLength(2);
+    expect(calls[0][1]).toEqual(calls[1][1]);
+  });
+
   it("requires a memo for an issue report before any membership or database access", async () => {
     expect((await POST(request({ status: "disputed", memo: "" }))).status).toBe(400);
     expect(mocks.context).not.toHaveBeenCalled();
