@@ -60,7 +60,7 @@ export function matchSignupLead(input: SignupLeadMatchInput, candidates: readonl
     ["name_nearby", candidate => sameName(candidate) && within30m(input, candidate)],
   ];
   for (const [method, matches] of rules) {
-    const candidateIds = [...new Set(eligible.filter(matches).map(candidate => candidate.id))].sort();
+    const candidateIds = Array.from(new Set(eligible.filter(matches).map(candidate => candidate.id))).sort();
     if (candidateIds.length) return { kind: candidateIds.length === 1 ? "matched" : "ambiguous", candidateIds, method };
   }
   return { kind: "none", candidateIds: [], method: null };

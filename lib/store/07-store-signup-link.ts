@@ -47,6 +47,15 @@ export async function findSignupLeadId(input: { companyId: string; customerId: s
 export async function finalizeStoreSignup(input: { companyId: string; storeAccountId: string; route: "invite" | "company_link"; token?: string }) {
   if (!signupLinkEnabled(input.companyId)) return;
   try {
+    // CX-F3c is a separate explicit company rollout; OFF preserves the CX-142 v1 path.
+    const v2 = (process.env.FEATURE_STORE_SIGNUP_LEAD_V2_COMPANY_IDS || "").split(",").some(id => id.trim() === input.companyId);
+    if (v2) {
+      await supabaseRequest("rpc/finalize_store_signup_v2", { method: "POST", body: JSON.stringify({
+        p_company: input.companyId, p_store_account: input.storeAccountId, p_route: input.route,
+        p_invite_token_hash: input.token && /^[A-Za-z0-9_-]{43}$/.test(input.token) ? hashToken(input.token) : null,
+      }) });
+      return;
+    }
     const accounts = await supabaseRequest<Array<{ customer_id: string }>>(
       `store_accounts?company_id=eq.${q(input.companyId)}&id=eq.${q(input.storeAccountId)}&select=customer_id&limit=1`);
     const leadId = accounts[0]?.customer_id
