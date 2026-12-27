@@ -7,6 +7,11 @@ import { InsightTrendChart } from "@/components/insight-trend-chart";
 import { InsightsChurnTable } from "@/components/insights-churn-table";
 import { buildBusinessInsights, insightsRoleRedirect, resolveInsightsDateRange, type InsightsPeriod } from "@/application/analytics/business-insights";
 import { getAdminSession, getCustomerSession, resolvePageCompanyId } from "@/lib/auth";
+import { DropFunnelSection } from "@/components/drop-funnel-section";
+import { dropFunnelEnabled, readLeadDropFunnel } from "@/application/analytics/drop-funnel-read";
+import { funnelPeriod, staffFunnelRows } from "@/domains/analytics/drop-funnel-view";
+import { kstDateKey } from "@/domains/shared/kst-date";
+import { readDropStaffNames } from "@/lib/analytics/drop-staff-names";
 import { getChurnRiskCustomers, getCompanySettings, listInsightsDeliveryRecords, listPermitLeads, listSalesContactLedger, listSalesQuotes } from "@/lib/store";
 
 const PERIODS: Array<{ label: string; value: InsightsPeriod }> = [
@@ -47,6 +52,11 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Pr
     getChurnRiskCustomers(companyId).catch(() => [])
   ]);
   const insights = buildBusinessInsights({ churnRisks, deliveries, leads: leadResult.leads, ledger, quotes }, range);
+  // 12/27 CC-F7: 넣고 옴 → 문의 → 카카오 가입 → 첫 주문(스위치 켠 회사만, 실패해도 대시보드는 그대로).
+  const funnelRange = funnelPeriod(range.current.from, range.current.to, kstDateKey);
+  const dropFunnel = dropFunnelEnabled(companyId) ? await readLeadDropFunnel(companyId, funnelRange).then(async (funnel) => ({
+    funnel, names: await readDropStaffNames(companyId, funnel.byStaffDate.flatMap((item) => item.staffId ? [item.staffId] : [])).catch(() => ({}))
+  })).catch(() => null) : null;
   const churnRevenue = insights.risks.churnCustomers.reduce((total, customer) => total + customer.monthlyRevenue, 0);
   const preview = Boolean(adminSession && !customerSession);
   const scoped = (periodValue: InsightsPeriod) => {
@@ -86,6 +96,8 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Pr
           <MetricCard change={change(insights.current.deliveries, insights.previous.deliveries)} label="배송 완료" value={`${formatNumber(insights.current.deliveries)}건`} />
           <MetricCard change={insights.current.shareRate - insights.previous.shareRate} label="배송 공유율" suffix="%p" value={`${insights.current.shareRate}%`} />
         </section>
+
+        {dropFunnel ? <DropFunnelSection directSignups={dropFunnel.funnel.directSignups} periodLabel={`${funnelRange.from} ~ ${funnelRange.to}`} rows={staffFunnelRows(dropFunnel.funnel.byStaffDate, dropFunnel.names)} totals={dropFunnel.funnel.totals} /> : null}
 
         <section className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(360px,1fr)]">
           <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
