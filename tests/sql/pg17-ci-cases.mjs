@@ -774,5 +774,23 @@ export default [
     "cwd": "docs/sql-drafts",
     "env": { "PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "postgres", "PGPASSWORD": "postgres", "PGDATABASE": "cx_s1_sales_photo_test" },
     "script": "createdb \"$PGDATABASE\"\npsql --set=ON_ERROR_STOP=1 --file=20261221-cx-s1-sales-photo.pg17.test.sql\n"
+  },
+  {
+    "name": "Verify CX-F2 store inquiries on PostgreSQL 17",
+    "cwd": "docs/sql-drafts",
+    "env": { "PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "postgres", "PGPASSWORD": "postgres", "PGDATABASE": "cx_f2_store_inquiries_test" },
+    "script": "createdb \"$PGDATABASE\"\npsql --set=ON_ERROR_STOP=1 --file=2026-12-27-store-inquiries.pg17.test.sql\n"
+  },
+  {
+    "name": "Verify CX-F3c signup lead finalization on PostgreSQL 17",
+    "cwd": ".",
+    "env": {
+      "PGHOST": "127.0.0.1",
+      "PGPORT": "5432",
+      "PGUSER": "postgres",
+      "PGPASSWORD": "postgres",
+      "PGDATABASE": "cx_f3c_signup_lead_test"
+    },
+    "script": "createdb \"$PGDATABASE\"\npsql --set=ON_ERROR_STOP=1 --file=docs/sql-drafts/20261227-cx-f3c-store-signup-lead.pg17.test.sql\nnode scripts/test-signup-lead-match-pg17.mjs\n"
   }
 ];
