@@ -129,9 +129,9 @@ export function buildLeadDropFunnel(
     leadsByCustomer.set(link.customerId, leads);
   }
   const orderedLeads = new Set<string>();
-  for (const [leadId, customers] of customersByLead) {
+  for (const [leadId, customers] of Array.from(customersByLead)) {
     if (customers.size !== 1 || !signupLeads.has(leadId)) continue;
-    const customerId = [...customers][0];
+    const customerId = Array.from(customers)[0];
     if (leadsByCustomer.get(customerId)?.size !== 1) continue;
     const order = firstOrders.get(customerId);
     if (!order) continue;
@@ -144,7 +144,7 @@ export function buildLeadDropFunnel(
     }
   }
 
-  const byStaffDate = [...groups.values()].map((group): StaffDayCounts => ({
+  const byStaffDate = Array.from(groups.values()).map((group): StaffDayCounts => ({
     staffId: group.staffId, routeDate: group.routeDate, dropped: group.dropped.size,
     inquiries: group.inquiries.size, signups: group.signups.size, firstOrders: group.firstOrders.size,
   })).sort((a, b) => a.routeDate.localeCompare(b.routeDate) || (a.staffId ?? "").localeCompare(b.staffId ?? ""));
