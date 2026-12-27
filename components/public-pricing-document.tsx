@@ -7,6 +7,7 @@ import { koreaDay } from "@/domains/pricing/document";
 import { PublicMemberCatalog, PublicSavedCart, PublicShoppingRows } from "./public-document-shopping";
 import { formatWon } from "@/domains/shared/money";
 import { formatKoreanPhoneNumber } from "@/domains/lead/contact-channels";
+import { PublicStoreInquiry } from "./public-store-inquiry";
 import { PublicDocumentPaperImages } from "./public-document-paper-images";
 import { PricingDocPaper } from "./pricing-doc-paper";
 import { SharedPricingAcceptance } from "./shared-pricing-acceptance";
@@ -27,6 +28,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
   const [expiresAt, setExpiresAt] = useState("");
   const [orderFooter, setOrderFooter] = useState<PublicOrderFooter | null>(null);
   const [inquiry, setInquiry] = useState<Inquiry | null>(null);
+  const [inquiryCode, setInquiryCode] = useState("");
   const [orderGuidanceAvailable, setOrderGuidanceAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [acceptance, setAcceptance] = useState<{ token: string; available: boolean } | null>(null);
@@ -107,7 +109,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       if (!token || token.length > 200) throw new Error("공유 링크를 확인해 주세요. 담당자에게 새 링크를 요청해 주세요.");
       const response = await fetch("/api/pricing-documents/public", { method: "POST", cache: "no-store",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
-      const result = await response.json() as { document?: PublicDocumentOutput; expiresAt?: string; message?: string; acceptanceAvailable?: boolean; orderEntry?: OrderEntry; inquiry?: Inquiry; orderFooter?: PublicOrderFooter; orderGuidanceAvailable?: boolean };
+      const result = await response.json() as { document?: PublicDocumentOutput; expiresAt?: string; message?: string; acceptanceAvailable?: boolean; orderEntry?: OrderEntry; inquiry?: Inquiry; storeInquiry?: { companyCode?: unknown }; orderFooter?: PublicOrderFooter; orderGuidanceAvailable?: boolean };
       if (!response.ok || !result.document) throw new Error(result.message || "문서를 확인하지 못했습니다. 다시 시도해 주세요.");
       if (!result.expiresAt || !Number.isFinite(Date.parse(result.expiresAt))) throw new Error("링크 유효기간을 확인하지 못했습니다. 다시 시도해 주세요.");
       if (sequence.current === current && result.orderEntry?.shopping && result.orderEntry.cartScope) {
@@ -123,6 +125,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       if (sequence.current === current) {
         setOrderGuidanceAvailable(result.orderGuidanceAvailable === true);
         setOrderFooter(result.orderFooter ?? null);
+        setInquiryCode(typeof result.storeInquiry?.companyCode === "string" && /^co-[0-9a-f]{32}$/.test(result.storeInquiry.companyCode) ? result.storeInquiry.companyCode : "");
         const contact = result.inquiry;
         setInquiry(contact?.status === "available" && typeof contact.phone === "string" &&
           (/^0\d{8,10}$/.test(contact.phone) || /^1[568]\d{6}$/.test(contact.phone)) && typeof contact.label === "string"
@@ -242,7 +245,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
     </section>}
     {safeDocument && (embedded ? <PricingDocPaper output={safeDocument} /> : <div className={`${tableVisible ? "space-y-4" : "hidden print:block"} ${expiredGuidance ? "opacity-50 print:opacity-100" : ""}`}>
       <PublicSheetHeader className={shopping ? "space-y-1 print:hidden" : "space-y-1 md:hidden print:hidden"} document={safeDocument} />
-      {!embedded && <PublicKeyInfo until={until} footer={orderFooter} inquiry={inquiry} companyName={safeDocument.companyName} />}
+      {!embedded && <PublicKeyInfo until={until} footer={orderFooter} inquiry={inquiry} inquiryCode={inquiryCode} companyName={safeDocument.companyName} />}
       {(shopping || safeDocument.lines.length > 15) && <div className="print:hidden">
         <SearchInput aria-label="문서 품목 검색" className="w-full min-h-11" placeholder="품목명·규격 검색" value={query} onChange={setQuery} />
       </div>}
@@ -336,10 +339,10 @@ export function PublicSheetMobilePreview({ document, footer }: { document: Publi
 }
 
 /** 휴대폰 공개 단가표: 위쪽 핵심 안내(마감·배송 요일·기한·문의). */
-function PublicKeyInfo({ until, footer, inquiry, companyName }: { until: string; footer: PublicOrderFooter | null; inquiry: Inquiry | null; companyName: string }) {
+function PublicKeyInfo({ until, footer, inquiry, inquiryCode = "", companyName }: { until: string; footer: PublicOrderFooter | null; inquiry: Inquiry | null; inquiryCode?: string; companyName: string }) {
   const items = footer?.status === "available" ? footer.items.filter(item => (ORDER_FOOTER_KEYS as readonly string[]).includes(item.key)) : [];
   const rows: Array<[string, string]> = [...items.map(item => [item.label, item.value] as [string, string]), ...(until ? [["가격 기한", until] as [string, string]] : [])];
-  if (!rows.length && inquiry?.status !== "available") return null;
+  if (!rows.length && inquiry?.status !== "available" && !inquiryCode) return null;
   return <section aria-label="주문 안내" className="rounded-lg border border-slate-200 bg-white p-4 print:hidden">
     <h2 className="text-sm font-bold text-slate-950">주문 안내</h2>
     {rows.length > 0 && <dl className="mt-2 grid gap-1.5 text-[15px]">
@@ -348,6 +351,7 @@ function PublicKeyInfo({ until, footer, inquiry, companyName }: { until: string;
     {inquiry?.status === "available" && <a className="mt-3 flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-[15px] font-semibold text-slate-800" href={`tel:${inquiry.phone}`}>
       {(inquiry.label && inquiry.label !== companyName ? inquiry.label : companyName) || "발행 회사"} 전화 문의 · {formatKoreanPhoneNumber(inquiry.phone)}
     </a>}
+    {inquiryCode && <PublicStoreInquiry companyCode={inquiryCode} />}
   </section>;
 }
 

@@ -20,11 +20,14 @@ function meters(a: { lat: number; lng: number }, b: { lat: number; lng: number }
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
   return Math.round(6_371_000 * 2 * Math.asin(Math.sqrt(h)));
 }
-async function nearbyLeads(companyId: string, me: { lat: number; lng: number }) {
+// 12/27 [가는 길] 시간 대비 최다 매장: 반경·개수를 넓혀 받을 수 있다(기본은 기사 [오늘]의 1km·8곳 그대로).
+async function nearbyLeads(companyId: string, me: { lat: number; lng: number }, wide?: { radiusM: number; limit: number }) {
   const q = encodeURIComponent;
-  const box = `&latitude=gte.${me.lat - NEARBY_BOX.lat}&latitude=lte.${me.lat + NEARBY_BOX.lat}&longitude=gte.${me.lng - NEARBY_BOX.lng}&longitude=lte.${me.lng + NEARBY_BOX.lng}`;
+  const latSpan = wide ? wide.radiusM / 111_000 : NEARBY_BOX.lat;
+  const lngSpan = wide ? wide.radiusM / (111_000 * Math.cos((me.lat * Math.PI) / 180)) : NEARBY_BOX.lng;
+  const box = `&latitude=gte.${me.lat - latSpan}&latitude=lte.${me.lat + latSpan}&longitude=gte.${me.lng - lngSpan}&longitude=lte.${me.lng + lngSpan}`;
   const [leads, recent, favorites] = await Promise.all([
-    supabaseRequest<Array<{ id: string; business_name: string; address: string | null; latitude: number; longitude: number }>>(`business_permit_leads?select=id,business_name,address,latitude,longitude&${salesEligibleLeadFilter(companyId)}${box}&limit=500`),
+    supabaseRequest<Array<{ id: string; business_name: string; address: string | null; latitude: number; longitude: number; open_date: string | null; permit_date: string | null }>>(`business_permit_leads?select=id,business_name,address,latitude,longitude,open_date,permit_date&${salesEligibleLeadFilter(companyId)}${box}&limit=${wide ? 1000 : 500}`),
     supabaseRequest<Array<{ lead_id: string | null }>>(`delivery_route_stops?select=lead_id&company_id=eq.${q(companyId)}&stop_type=eq.sales&route_date=gte.${kstDay(-(SALES_REVISIT_DAYS - 1))}&status=neq.planned&limit=5000`),
     supabaseRequest<Array<{ lead_id: string }>>(`company_lead_favorites?company_id=eq.${q(companyId)}&select=lead_id&limit=5000`).catch(() => []),
   ]);
@@ -32,8 +35,16 @@ async function nearbyLeads(companyId: string, me: { lat: number; lng: number }) 
   const starred = new Set(favorites.map((row) => row.lead_id));
   // 12/15 대표: ★(팔로업)한 매장은 최근에 넣었어도 다시 들르도록 근처 목록 맨 위에 둔다.
   return leads.filter((lead) => starred.has(lead.id) || !skip.has(lead.id))
-    .map((lead) => ({ leadId: lead.id, name: lead.business_name, address: lead.address || "", lat: lead.latitude, lng: lead.longitude, starred: starred.has(lead.id), recent: skip.has(lead.id), distanceM: meters(me, { lat: lead.latitude, lng: lead.longitude }) }))
-    .sort((a, b) => Number(b.starred) - Number(a.starred) || a.distanceM - b.distanceM).slice(0, NEARBY_LIMIT);
+    .map((lead) => ({ leadId: lead.id, name: lead.business_name, address: lead.address || "", lat: lead.latitude, lng: lead.longitude, openDate: lead.open_date || lead.permit_date || null, starred: starred.has(lead.id), recent: skip.has(lead.id), distanceM: meters(me, { lat: lead.latitude, lng: lead.longitude }) }))
+    .filter((lead) => !wide || lead.distanceM <= wide.radiusM)
+    .sort((a, b) => Number(b.starred) - Number(a.starred) || a.distanceM - b.distanceM).slice(0, wide ? wide.limit : NEARBY_LIMIT);
+}
+
+function wideNearby(params: URLSearchParams) {
+  const radius = Number(params.get("radiusM"));
+  if (!Number.isFinite(radius) || radius <= 0) return undefined;
+  const limit = Number(params.get("limit"));
+  return { limit: Math.min(120, Math.max(8, Number.isFinite(limit) ? Math.round(limit) : 60)), radiusM: Math.min(5000, Math.max(300, Math.round(radius))) };
 }
 
 export const dynamic = "force-dynamic";
@@ -55,7 +66,7 @@ export async function GET(request: NextRequest) {
   const stops = await readStops();
   const lat = coord(request.nextUrl.searchParams.get("lat"), 32, 39.5), lng = coord(request.nextUrl.searchParams.get("lng"), 124, 132.5);
   const nearby = request.nextUrl.searchParams.get("nearby") === "1" && lat !== null && lng !== null && !temporaryDate
-    ? await nearbyLeads(auth.companyId, { lat, lng }).catch(() => [])
+    ? await nearbyLeads(auth.companyId, { lat, lng }, wideNearby(request.nextUrl.searchParams)).catch(() => [])
     : [];
   const doneToday = stops.filter((stop) => stop.status === "completed").length;
   return NextResponse.json({ nearby, doneToday, stops: stops.map((stop) => ({ id: stop.id, leadId: stop.lead_id, order: stop.stop_order, status: stop.status, reasonCode: stop.reason_code, handedToOwner: stop.handed_to_owner, name: stop.business_permit_leads?.business_name || "영업 매장", address: stop.business_permit_leads?.address || "",

@@ -1,4 +1,6 @@
 import { readPublicDocumentOrderFooter } from "./document-order-footer";
+import { storeInquiryEnabled } from "../store-inquiry-feature";
+import { companySalesLinkCode } from "../../domains/pricing/company-sales-link";
 import { createHash, randomUUID } from "crypto";
 import type { DocumentScope } from "../../application/pricing/documents";
 import { DocumentSendError, type DocumentSendInput, type DocumentSendResult } from "../../domains/pricing/document-send";
@@ -253,6 +255,7 @@ export async function readPublicDocument(token: string, requester: string, view?
   const logo = row.lead_id === null ? await import("../company-profile-store").then((m) => m.companyLogoField(row.company_id)).catch(() => ({})) : {};
   return { document: { ...output, ...logo }, expiresAt: row.expires_at,
     ...(row.lead_id === null && documentShareBrandingEnabled(row.company_id) ? { brandingAvailable: true } : {}), ...(orderFooter ? { orderFooter } : {}),
+    ...(row.lead_id === null && storeInquiryEnabled(row.company_id) ? { storeInquiry: { companyCode: companySalesLinkCode(row.company_id) } } : {}),
     ...(row.lead_id === null ? { inquiry: await readPublicInquiry(row.company_id),
       orderGuidanceAvailable: publicDocumentOrderGuidanceEnabled(row.company_id) } : {}),
     acceptanceAvailable: Boolean(row.lead_id && row.send_id && !output.expired && quoteAcceptanceEnabled(row.company_id)),
