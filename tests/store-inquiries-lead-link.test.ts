@@ -21,6 +21,7 @@ describe("CX-F2b QR 문의 리드 연결", () => {
   it("같은 회사 단일 리드만 QR 문의 행동을 남기며 전화 원문을 메모에 넣지 않는다", async () => {
     mocks.request.mockResolvedValueOnce([lead("lead-a")]).mockResolvedValueOnce(undefined);
     expect((await linkStoreInquiryLead(companyId, inquiry)).kind).toBe("matched");
+    expect(mocks.request.mock.calls[0][0]).toContain(`company_id=eq.${companyId}`);
     expect(mocks.request).toHaveBeenNthCalledWith(2, "lead_actions", expect.objectContaining({ method: "POST" }));
     const body = JSON.parse(mocks.request.mock.calls[1][1].body);
     expect(body).toMatchObject({ action_type: "qr_inquiry", company_id: companyId, lead_id: "lead-a", result: "QR 문의" });
