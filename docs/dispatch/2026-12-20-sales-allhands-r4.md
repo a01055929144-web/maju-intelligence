@@ -390,9 +390,12 @@ S8 주소·인쇄는 확인했다. T4 완료는 운영에서 출고 시각과 �
 
 ### 6차 · 12/27 [#2365](https://github.com/a01055929144-web/maju-intelligence/pull/2365)
 
-- 02 CX-N4 ② · [#2367](https://github.com/a01055929144-web/maju-intelligence/pull/2367) `59babbce` · [최신 검사](https://github.com/a01055929144-web/maju-intelligence/pull/2367/checks). 기존 개별 선택 우선, 매장 기억이 조회 대상에서 빠지면 다른 지점 자동 연결 금지. 일반 행과 판매조회 모두 회사별 기억을 전달한다. 이전 97138045 검사 결과는 보완 전 이력이다.
-- 04 CX-N4 ① · [#2368](https://github.com/a01055929144-web/maju-intelligence/pull/2368) `bab9ba6c` [CI](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52120902167)·[Stage A](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52120902170) 통과 후 Ready. 기본 차량과 담당 기사가 모두 유효한 매장은 지정 기사로, 나머지는 화면 선택 기사로 배정한다.
-- 00 통합 · main `32dd0d7e` + 02·04 위 두 커밋. 같은 API 파일의 다른 구간에서 충돌 없이 결합. 격리 6파일 28/28(저장소 21·임시 합성 7), 타입·대상 lint 통과. 합성 XLSX 26매장 28전표 보존, 기본 13·선택 13. 한 매장 세 계정의 공용 선택 저장 요청 1회 후 재조회에서 한 기사·세 전표 확인. T5 실파일·호차·기사 대표 입력 대기. 운영 코스 확정·SQL·배포 0건.
+- [x] 00 · 12/28 00:15 KST 운영 배포 완료 · [main dcd1db85](https://github.com/a01055929144-web/maju-intelligence/commit/dcd1db85b47604d9f340f428e5d5300645d9b7b7) · [CI](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52125647491)·[Stage A](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52125647691) 성공. Vercel `dpl_FDkbsU3uTjgz4jBXEcuinH3PLNeT` READY. 직원·매장 별칭 동일 SHA. 직전 c2263228 / `dpl_8LAbRso23kQjqmmjFcGy2G5jsyyz`. #2369·#2370은 SQL 초안·시험·워크플로·적용 기록, 00 SQL 실행 없음.
+- [x] 02 CX-N4 ② · [#2367](https://github.com/a01055929144-web/maju-intelligence/pull/2367) 병합·배포. 일반 행·이카운트 판매조회 회사별 매칭 기억 공유, 개별 선택 우선, 누락 기억 대상은 타 지점 자동 연결 차단.
+- [x] 04 CX-N4 ① · [#2368](https://github.com/a01055929144-web/maju-intelligence/pull/2368) 병합·배포. 기본차와 담당 기사 모두 유효할 때만 기본 배정. 나머지는 선택 기사. 본문 1440·390 합성 전후 검증. [#2363](https://github.com/a01055929144-web/maju-intelligence/pull/2363) 기록 병합.
+- [x] 00 · 운영 로그인 및 매장 주문·이력·정보 200. 비인증 청구·배차 가져오기 401, 묶음·레시피 403. 배포 후 동일 SHA 격리 환경에서 6파일 29/29 통과(저장소 21·합성 8). 합성 XLSX 26매장·28전표, 기본 13·선택 13. 동일 매장 부식·홀·행사 기억 1회·3전표 보존. 로컬 1440/390에서 합성 파일을 읽어 매칭 저장 모의 요청 각 1회, 확정 0회. 운영 저장·실파일 사용 없음.
+- [ ] 04 T5 실코스 보류. 대표 파일·기사·호차 대기. 합성 검증으로 T5~T9 실사용 완료 수를 올리지 않는다.
+- 01 T6 [#2373](https://github.com/a01055929144-web/maju-intelligence/pull/2373) 도착 선행 요청·접힌 패널 회귀 시험. 08 CX-N1 [#2372](https://github.com/a01055929144-web/maju-intelligence/pull/2372) 알림 제약 초안·PG17 통과, 승인 대기. 운영 변경 없음. 05는 CC-F12 지역 응답, 09는 대표 첫 주문, 07·03·06은 수령·입금·원주문 보존 선행 조건을 확인했다.
 
 ### 5차 진행표 · 12/27 [#2356](https://github.com/a01055929144-web/maju-intelligence/pull/2356)
 
