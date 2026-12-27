@@ -266,7 +266,8 @@ export default async function StorePage({ searchParams }: {
     unifiedMobileShell={unifiedMobileShell} home={<>
       {/* 12/28: 첫 주문 전에는 [첫 주문 보내기] 체크리스트를 맨 위에 — 단가 목록 끝까지 내려야 보이던 문제 */}
       {firstOrder && <div className="md:hidden">{home}</div>}
-      {selected && relation && !relation.confirmed && <StoreRelationPreview companyName={(selected as StorePortalAccount).companyName} products={relation.products ?? []} />}
+      {/* 12/28: 받은 단가표로 주문할 수 있으면 "확인 전 미리보기" 목록은 홈에서 뺀다(같은 품목이 두 번 보이고 안내가 서로 달랐다). */}
+      {selected && relation && !relation.confirmed && !selected.documents.some(document => document.canOrder) && <StoreRelationPreview companyName={(selected as StorePortalAccount).companyName} products={relation.products ?? []} />}
       {selected && PriceSearch && <PriceSearch companyId={selected.companyId} storeAccountId={selected.storeAccountId}
         documents={selected.documents.map(document => ({ key: documentKey(document.href), title: document.title, kind: document.kind }))} />}
       {selected && ReceivedDocuments ? <>
