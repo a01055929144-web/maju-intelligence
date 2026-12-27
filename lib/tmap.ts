@@ -229,3 +229,74 @@ function hashText(value: string) {
 function roundToOneDecimal(value: number) {
   return Math.round(value * 10) / 10;
 }
+
+// ---- 12/27 대표: "직선 말고 진짜 길대로" — 방문 동선을 TMAP 보행자 길찾기로 그린다. ----
+export type RoadPathResult = { path: GeoPoint[]; distanceM: number; durationSec: number };
+const TMAP_PEDESTRIAN_MAX_PASS = 5; // 보행자 길찾기는 경유지 5곳까지(출발·도착 별도).
+
+type TmapPedestrianResponse = {
+  features?: Array<{ geometry?: { type?: string; coordinates?: unknown }; properties?: { totalDistance?: number; totalTime?: number } }>;
+};
+
+/** 점 목록(출발 → 1 → 2 …)을 6~7점씩 끊어 TMAP 보행자 길찾기로 잇는다. 키가 없거나 한 구간이라도 실패하면 null(화면은 직선으로). */
+export async function requestPedestrianRoadPath(points: readonly GeoPoint[], options: { deadlineMs?: number } = {}): Promise<RoadPathResult | null> {
+  const appKey = process.env.TMAP_API_KEY;
+  if (!appKey || appKey === "replace-with-tmap-api-key" || points.length < 2) return null;
+  const deadline = Date.now() + (options.deadlineMs ?? 7000);
+  const chunks: GeoPoint[][] = [];
+  for (let start = 0; start < points.length - 1; start += TMAP_PEDESTRIAN_MAX_PASS + 1) {
+    chunks.push(points.slice(start, Math.min(points.length, start + TMAP_PEDESTRIAN_MAX_PASS + 2)));
+  }
+  const results = await Promise.all(chunks.map(async (chunk) => {
+    const origin = chunk[0], destination = chunk[chunk.length - 1], pass = chunk.slice(1, -1);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(500, deadline - Date.now()));
+    try {
+      const url = new URL(`${TMAP_BASE_URL}/routes/pedestrian`);
+      url.searchParams.set("version", "1");
+      url.searchParams.set("format", "json");
+      const response = await fetch(url, {
+        body: JSON.stringify({
+          endName: "도착", endX: destination.lng, endY: destination.lat,
+          ...(pass.length ? { passList: pass.map((point) => `${point.lng},${point.lat}`).join("_") } : {}),
+          reqCoordType: "WGS84GEO", resCoordType: "WGS84GEO", searchOption: "0",
+          startName: "출발", startX: origin.lng, startY: origin.lat
+        }),
+        cache: "no-store",
+        headers: { appKey, "Content-Type": "application/json" },
+        method: "POST",
+        signal: controller.signal
+      });
+      if (!response.ok) return null;
+      return parsePedestrianResponse(await response.json() as TmapPedestrianResponse);
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }));
+  if (results.some((result) => !result)) return null;
+  return results.reduce<RoadPathResult>((sum, result) => ({
+    distanceM: sum.distanceM + result!.distanceM,
+    durationSec: sum.durationSec + result!.durationSec,
+    path: [...sum.path, ...result!.path]
+  }), { distanceM: 0, durationSec: 0, path: [] });
+}
+
+export function parsePedestrianResponse(body: TmapPedestrianResponse): RoadPathResult | null {
+  const features = Array.isArray(body?.features) ? body.features : [];
+  const summary = features.find((feature) => feature.properties?.totalDistance !== undefined)?.properties;
+  const path: GeoPoint[] = [];
+  for (const feature of features) {
+    if (feature.geometry?.type !== "LineString" || !Array.isArray(feature.geometry.coordinates)) continue;
+    for (const pair of feature.geometry.coordinates as unknown[]) {
+      if (!Array.isArray(pair)) continue;
+      const lng = Number(pair[0]), lat = Number(pair[1]);
+      if (!isValidKoreanCoordinate(lat, lng)) continue;
+      const last = path[path.length - 1];
+      if (!last || last.lat !== lat || last.lng !== lng) path.push({ lat, lng });
+    }
+  }
+  if (path.length < 2) return null;
+  return { distanceM: Math.round(Number(summary?.totalDistance) || 0), durationSec: Math.round(Number(summary?.totalTime) || 0), path };
+}
