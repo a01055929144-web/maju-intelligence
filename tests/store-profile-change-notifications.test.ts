@@ -21,9 +21,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   delete process.env.FEATURE_STORE_PROFILE_CHANGE_NOTIFICATIONS;
   delete process.env.FEATURE_STORE_PROFILE_CHANGE_NOTIFICATIONS_COMPANY_IDS;
+  delete process.env.FEATURE_STORE_INQUIRY_COMPANY_IDS;
   mocks.capability.mockReturnValue(true);
   mocks.feature.mockReturnValue(true);
-  mocks.list.mockResolvedValue([{ id: "profile", notificationType: "store_profile_changed" }, { id: "order", notificationType: "new_order" }]);
+  mocks.list.mockResolvedValue([{ id: "profile", notificationType: "store_profile_changed" }, { id: "inquiry", notificationType: "store_inquiry" }, { id: "order", notificationType: "new_order" }]);
   mocks.session.mockResolvedValue({ companyId, name: "담당자", operationalDisplayName: "현장 담당자", userId: "user-1" });
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -42,6 +43,24 @@ describe("CX-94 store profile change notifications", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ items: [{ id: "order", notificationType: "new_order" }] });
     expect(mocks.list).toHaveBeenCalledWith(companyId);
+  });
+
+  it("shows inquiries only for the authenticated allowlisted company", async () => {
+    process.env.FEATURE_STORE_INQUIRY_COMPANY_IDS = companyId;
+    expect(await (await GET()).json()).toEqual({ items: [{ id: "inquiry", notificationType: "store_inquiry" }, { id: "order", notificationType: "new_order" }] });
+
+    mocks.session.mockResolvedValue({ companyId: "company-b", userId: "user-b" });
+    expect(await (await GET()).json()).toEqual({ items: [{ id: "order", notificationType: "new_order" }] });
+    expect((await PATCH(request({ action: "read", id: "inquiry", type: "store_inquiry" }))).status).toBe(404);
+    expect(mocks.read).not.toHaveBeenCalled();
+  });
+
+  it("allows inquiry read only and rejects process actions", async () => {
+    process.env.FEATURE_STORE_INQUIRY_COMPANY_IDS = companyId;
+    expect((await PATCH(request({ action: "read", id: "inquiry", type: "store_inquiry" }))).status).toBe(200);
+    expect(mocks.read).toHaveBeenCalledWith(companyId, "inquiry", "store_inquiry", "user-1");
+    expect((await PATCH(request({ action: "process", id: "inquiry", type: "store_inquiry" }))).status).toBe(400);
+    expect(mocks.process).not.toHaveBeenCalled();
   });
 
   it("ignores only the authenticated company's profile notification without applying it", async () => {

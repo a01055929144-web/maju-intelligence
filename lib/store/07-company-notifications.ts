@@ -7,10 +7,13 @@ type Row = { id: string; notification_type: string; store_account_id: string | n
 
 export async function listCompanyStoreNotifications(companyId: string): Promise<CompanyNotification[]> {
   const rows = await supabaseRequest<Row[]>(`company_notifications?select=id,notification_type,store_account_id,customer_id,before_values,after_values,read_at,processed_at,created_at` +
-    `&company_id=eq.${encodeURIComponent(companyId)}&notification_type=in.(new_order,new_store,store_review_required,store_profile_changed,delivery_quantity_difference)&order=created_at.desc&limit=100`);
-  return rows.map(row => ({ id: row.id, notificationType: row.notification_type, createdAt: row.created_at, readAt: row.read_at,
-    processedAt: row.processed_at, beforeValues: row.before_values, afterValues: row.after_values,
-    subject: String(row.after_values.storeName || row.before_values.storeName || "매장") }));
+    `&company_id=eq.${encodeURIComponent(companyId)}&notification_type=in.(new_order,new_store,store_review_required,store_profile_changed,delivery_quantity_difference,store_inquiry)&order=created_at.desc&limit=100`);
+  return rows.map(row => {
+    const inquiry = row.notification_type === "store_inquiry";
+    return { id: row.id, notificationType: row.notification_type, createdAt: row.created_at, readAt: row.read_at,
+      processedAt: row.processed_at, beforeValues: inquiry ? {} : row.before_values, afterValues: inquiry ? {} : row.after_values,
+      subject: inquiry ? "문의 접수" : String(row.after_values.storeName || row.before_values.storeName || "매장") };
+  });
 }
 
 export async function markNewOrderNotificationProcessed(companyId: string, orderId: string) {
@@ -18,8 +21,9 @@ export async function markNewOrderNotificationProcessed(companyId: string, order
     `&notification_type=eq.new_order&processed_at=is.null`, { method: "PATCH", body: JSON.stringify({ processed_at: new Date().toISOString() }), headers: { Prefer: "return=minimal" } });
 }
 
-export async function markCompanyNotificationRead(companyId: string, notificationId: string, actorId: string) {
-  await supabaseRequest(`company_notifications?company_id=eq.${encodeURIComponent(companyId)}&id=eq.${encodeURIComponent(notificationId)}&read_at=is.null`, {
+export async function markCompanyNotificationRead(companyId: string, notificationId: string, notificationType: string, actorId: string) {
+  await supabaseRequest(`company_notifications?company_id=eq.${encodeURIComponent(companyId)}&id=eq.${encodeURIComponent(notificationId)}` +
+    `&notification_type=eq.${encodeURIComponent(notificationType)}&read_at=is.null`, {
     method: "PATCH", body: JSON.stringify({ read_at: new Date().toISOString(), read_by_user_id: actorId }), headers: { Prefer: "return=minimal" },
   });
 }

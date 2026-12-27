@@ -14,6 +14,15 @@ export type CompanyNotification = {
 
 export type NotificationStatus = "new" | "read" | "processed";
 
+export const STORE_NOTIFICATION_TITLES: Readonly<Record<string, string>> = {
+  delivery_quantity_difference: "배송 수량 차이",
+  new_order: "새 주문",
+  new_store: "새 매장 확인",
+  store_inquiry: "새 문의",
+  store_profile_changed: "매장 정보 바뀜",
+  store_review_required: "새 매장 확인 필요",
+};
+
 /** 처리됨 > 읽음 > 새 알림 순으로 우선. */
 export function notificationStatus(item: Pick<CompanyNotification, "processedAt" | "readAt">): NotificationStatus {
   if (item.processedAt) return "processed";

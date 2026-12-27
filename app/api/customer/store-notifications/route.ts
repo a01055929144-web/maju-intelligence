@@ -3,6 +3,7 @@ import { customerHasCapability, getCustomerSession } from "@/lib/auth";
 import { gateByPermission } from "@/domains/organization/permission-gate";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { storeProfileChangeNotificationsEnabled } from "@/lib/store/03-profile-change-notification-feature";
+import { storeInquiryEnabled } from "@/lib/store-inquiry-feature";
 import { ignoreStoreProfileNotification, listCompanyStoreNotifications, markCompanyNotificationRead, processCompanyStoreNotification } from "@/lib/store/07-company-notifications";
 
 const noStore = { "Cache-Control": "no-store" };
@@ -14,8 +15,9 @@ export async function GET() {
   if (!canRead(session)) return NextResponse.json({ message: "회사 알림을 볼 권한이 없습니다." }, { status: 403, headers: noStore });
   if (!isFeatureEnabled("STORE_PROFILE_SETTINGS", session.companyId)) return NextResponse.json({ message: "준비 중인 기능입니다." }, { status: 404, headers: noStore });
   const items = await listCompanyStoreNotifications(session.companyId);
-  return NextResponse.json({ items: storeProfileChangeNotificationsEnabled(session.companyId)
-    ? items : items.filter((item) => item.notificationType !== "store_profile_changed") }, { headers: noStore });
+  return NextResponse.json({ items: items.filter((item) =>
+    (item.notificationType !== "store_profile_changed" || storeProfileChangeNotificationsEnabled(session.companyId))
+    && (item.notificationType !== "store_inquiry" || storeInquiryEnabled(session.companyId))) }, { headers: noStore });
 }
 
 export async function PATCH(request: NextRequest) {
@@ -25,10 +27,12 @@ export async function PATCH(request: NextRequest) {
   if (request.headers.get("origin") !== request.nextUrl.origin) return NextResponse.json({ message: "같은 화면에서 다시 시도해 주세요." }, { status: 403, headers: noStore });
   if (!isFeatureEnabled("STORE_PROFILE_SETTINGS", session.companyId)) return NextResponse.json({ message: "준비 중인 기능입니다." }, { status: 404, headers: noStore });
   const body = await request.json().catch(() => null) as { action?: string; id?: string; type?: string } | null;
-  if (!body?.id || !body.action) return NextResponse.json({ message: "알림을 확인해 주세요." }, { status: 400, headers: noStore });
+  if (!body?.id || !body.action || !body.type) return NextResponse.json({ message: "알림을 확인해 주세요." }, { status: 400, headers: noStore });
   if (body.type === "store_profile_changed" && !storeProfileChangeNotificationsEnabled(session.companyId)) return NextResponse.json({ message: "준비 중인 기능입니다." }, { status: 404, headers: noStore });
+  if (body.type === "store_inquiry" && !storeInquiryEnabled(session.companyId)) return NextResponse.json({ message: "준비 중인 기능입니다." }, { status: 404, headers: noStore });
+  if (body.type === "store_inquiry" && body.action !== "read") return NextResponse.json({ message: "처리 방법을 확인해 주세요." }, { status: 400, headers: noStore });
   try {
-    if (body.action === "read") await markCompanyNotificationRead(session.companyId, body.id, session.userId);
+    if (body.action === "read") await markCompanyNotificationRead(session.companyId, body.id, body.type, session.userId);
     else if (!customerHasCapability(session, "manage_customers")) return NextResponse.json({ message: "매출처 정보를 바꿀 권한이 없습니다." }, { status: 403, headers: noStore });
     else if (body.action === "process" && body.type) await processCompanyStoreNotification({ actorId: session.userId,
       actorName: session.operationalDisplayName || session.name, companyId: session.companyId, notificationId: body.id, type: body.type });
