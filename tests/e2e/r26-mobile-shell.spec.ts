@@ -28,17 +28,25 @@ test("M4 map sheet cycles through three measured heights at 390px", async ({ pag
   const sheet = page.getByRole("dialog", { name: "지도 목록" });
   const handle = sheet.getByRole("button", { name: "시트 높이 바꾸기" });
   await expect(sheet).toBeVisible();
-  const small = (await sheet.boundingBox())!.height;
-  await handle.click();
-  await expect.poll(async () => (await sheet.boundingBox())!.height).toBeGreaterThan(small + 100);
+  // 12/27 대표 "아래 창이 너무 작아": 처음은 중간(절반) → 크게 → 작게 → 중간.
   const medium = (await sheet.boundingBox())!.height;
   await handle.click();
   await expect.poll(async () => (await sheet.boundingBox())!.height).toBeGreaterThan(medium + 100);
   const large = (await sheet.boundingBox())!.height;
   await page.screenshot({ path: info.outputPath("m4-sheet-large-390.png") });
   await handle.click();
-  await expect.poll(async () => (await sheet.boundingBox())!.height).toBeLessThan(medium);
-  expect((await sheet.boundingBox())!.height).toBeCloseTo(small, 0);
+  await expect.poll(async () => (await sheet.boundingBox())!.height).toBeLessThan(medium - 100);
+  const small = (await sheet.boundingBox())!.height;
+  await handle.click();
+  await expect.poll(async () => (await sheet.boundingBox())!.height).toBeGreaterThan(small + 100);
+  expect((await sheet.boundingBox())!.height).toBeCloseTo(medium, 0);
+  // 끌어 올리면 가까운 단계(크게)에 붙는다.
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y - 250, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await sheet.boundingBox())!.height).toBeGreaterThan(medium + 100);
   expect(large).toBeLessThanOrEqual(844);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });

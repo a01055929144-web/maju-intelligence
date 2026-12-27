@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { BottomActionBar, BottomNav, BottomSheet, MobileListRow, MobileShell, MoneyText, SlideToConfirm, clampSlide, isSlideComplete, nextSheetHeight } from "../components/ui/mobile";
+import { BottomActionBar, BottomNav, BottomSheet, MobileListRow, MobileShell, MoneyText, SlideToConfirm, clampSlide, isSlideComplete, nextSheetHeight, snapSheetHeight } from "../components/ui/mobile";
 
 it("SlideToConfirm: 85% 이상 밀어야 처리되고, 범위를 벗어나지 않는다", () => {
   expect(isSlideComplete(84, 100)).toBe(false);
@@ -48,4 +48,13 @@ it("MoneyText·MobileListRow·MobileShell·BottomActionBar", () => {
   const bar = renderToStaticMarkup(<BottomActionBar busy onClick={() => undefined}>도착</BottomActionBar>);
   expect(bar).toContain("처리 중");
   expect(bar).toContain("disabled");
+});
+
+it("12/27 BottomSheet: 끌다 놓은 높이는 가장 가까운 단계로 붙고, 제목 옆 버튼을 둘 수 있다", () => {
+  expect(snapSheetHeight(150, 844)).toBe("small");
+  expect(snapSheetHeight(430, 844)).toBe("medium");
+  expect(snapSheetHeight(690, 844)).toBe("large");
+  const html = renderToStaticMarkup(<BottomSheet headerAction={<button type="button">내 위치</button>} height="medium" mode="docked" onHeightChange={() => undefined} title="지도 목록">x</BottomSheet>);
+  expect(html).toContain("내 위치");
+  expect(html).toContain("touch-action:none");
 });

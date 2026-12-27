@@ -116,6 +116,8 @@ type KakaoAddressMapProps = {
   readonly controlsOffsetPx?: number;
   readonly fallbackReason?: string;
   readonly focusedMarkerId?: string;
+  /** 12/27: 값이 바뀔 때마다 지도를 이 좌표로 옮긴다(휴대폰 [내 위치]). seq만 바뀌어도 다시 옮긴다. */
+  readonly recenterRequest?: { lat: number; lng: number; seq: number };
   /** M2b 검색 결과 번호 핀(marker.id → 번호). 마커를 다시 그리지 않고 이미 그린 마커에 배지만 붙인다. */
   readonly pinNumbers?: ReadonlyMap<string, number>;
   /** M2b 검색 결과 줄에 마우스를 올린 마커. 지도는 움직이지 않고 테두리만 강조한다. */
@@ -332,6 +334,7 @@ export function KakaoAddressMap({
   controlsOffsetClassName,
   controlsOffsetPx,
   focusedMarkerId,
+  recenterRequest,
   pinNumbers,
   hoveredMarkerId,
   fitMarkersRequest,
@@ -1247,6 +1250,18 @@ export function KakaoAddressMap({
   // 마커 선택(focusedMarkerId 변경)은 지도를 다시 만들지 않고, 최초 로드 때 이미 지오코딩해
   // 캐시해둔 좌표로 지도만 살짝 이동시킵니다 — 이게 없으면 마커 클릭마다 위 boot effect 전체가
   // 다시 돌면서 모든 마커를 재지오코딩해 브라우저가 멈추는 원인이 됩니다.
+  useEffect(() => {
+    if (status !== "ready" || !recenterRequest) return;
+    const kakao = window.kakao;
+    const map = mapInstanceRef.current;
+    if (!kakao?.maps || !map || !isValidKoreanCoordinate(recenterRequest.lat, recenterRequest.lng)) return;
+    const center = () => { map.setCenter(new kakao.maps.LatLng(recenterRequest.lat, recenterRequest.lng)); map.setLevel(4); };
+    center();
+    // 내 위치 마커가 새로 그려지면서 화면 맞추기(setBounds)가 뒤따라 덮어쓰므로, 그 뒤에 한 번 더 맞춘다.
+    const timer = window.setTimeout(center, 900);
+    return () => window.clearTimeout(timer);
+  }, [recenterRequest, status]);
+
   useEffect(() => {
     if (status !== "ready") return;
     if (highlightedElementRef.current) {
