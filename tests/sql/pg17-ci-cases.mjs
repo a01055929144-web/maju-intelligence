@@ -782,6 +782,12 @@ export default [
     "script": "createdb \"$PGDATABASE\"\npsql --set=ON_ERROR_STOP=1 --file=2026-12-27-store-inquiries.pg17.test.sql\n"
   },
   {
+    "name": "Verify CX-N1 store inquiry notifications on PostgreSQL 17",
+    "cwd": "docs/sql-drafts",
+    "env": { "PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "postgres", "PGPASSWORD": "postgres", "PGDATABASE": "cx_n1_store_inquiry_notification_test" },
+    "script": "createdb \"$PGDATABASE\"\npsql --set=ON_ERROR_STOP=1 --file=2026-12-27-cx-n1-store-inquiry-notification.pg17.test.sql\n"
+  },
+  {
     "name": "Verify CX-F3c signup lead finalization on PostgreSQL 17",
     "cwd": ".",
     "env": {
