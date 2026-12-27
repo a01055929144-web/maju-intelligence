@@ -1,5 +1,6 @@
 "use client";
 
+import { MAJU_STATUS_COLORS } from "@/lib/design/colors";
 import { Button } from "@/components/ui/button";
 import { MAP_GRADE_COLORS, MAP_LAYER_COLORS } from "@/domains/route/map-layer-colors";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,6 +16,7 @@ import { approximateRoadAddress, isSameDistrict, placeKeywordForAddress } from "
 import { customerMarkerLabel, isCompactCustomerLevel } from "@/components/map/customer-marker-label";
 import { markerIndustryIcon, markerNameLines, markerStatus } from "@/components/map/marker-html";
 import { APPROXIMATE_LOCATION_TITLE } from "@/domains/route/map-customer-notice";
+import { isValidKoreanCoordinate } from "@/domains/shared/korean-coordinate";
 
 export type KakaoMapMarker = {
   readonly address: string;
@@ -48,6 +50,8 @@ export type KakaoMapMarker = {
   // 기거래처 근접 리드 표시(2026-08-24 피드백: "기거래처 주변의 리드들은 별도의 뱃지가 있으면
   // 가독성이 좋을 것 같네") — tone: "lead" 마커에만 의미가 있습니다.
   readonly nearAnchor?: boolean;
+  /** 12/26: ★ 리드(주요 세일즈 팔로업). 마커 오른쪽 위에 ★ 배지. */
+  readonly starred?: boolean;
   readonly name: string;
   /** 지도 화면의 거래처 마커만 true: 원 대신 `[배지] 상호` 알약(축소 시 배지만). 코스 화면 등은 주지 않아 숫자 원 그대로. */
   readonly showName?: boolean;
@@ -124,6 +128,8 @@ type KakaoAddressMapProps = {
   readonly mapClassName?: string;
   readonly markers: ReadonlyArray<KakaoMapMarker>;
   readonly onCenterChange?: (point: { lat: number; lng: number }) => void;
+  /** 12/26: 지도가 멈출 때(idle)마다 보이는 범위. 부모가 그 범위 안 리드만 받아 온다. */
+  readonly onBoundsChange?: (bounds: MapViewportBounds) => void;
   /** 주소를 좌표로 바꾸지 못한 거래처(tone="customer") 수. 마커를 그릴 때마다 한 번 알린다. */
   /** 두 번째 값: 좌표를 못 찾은 거래처 id(안내에서 "주소 확인"으로 바로 열 때). */
   readonly onCustomerGeocodeFailed?: (count: number, unplacedIds: string[], approximateIds: string[]) => void;
@@ -146,6 +152,8 @@ type KakaoLatLng = {
   getLat: () => number;
   getLng: () => number;
 };
+
+export type MapViewportBounds = { neLat: number; neLng: number; swLat: number; swLng: number };
 
 type KakaoLatLngBounds = {
   extend: (position: KakaoLatLng) => void;
@@ -332,6 +340,7 @@ export function KakaoAddressMap({
   mapClassName = defaultMapClassName,
   markers,
   onCenterChange,
+  onBoundsChange,
   onCustomerGeocodeFailed,
   onMarkerClick,
   radiusOverlay,
@@ -387,6 +396,7 @@ export function KakaoAddressMap({
   // 최신값을 추적합니다. 부모가 매 렌더마다 새 함수를 넘겨도 boot effect를 다시 돌리지 않기 위함입니다.
   const leadSearchRef = useRef(leadSearch);
   const onCenterChangeRef = useRef(onCenterChange);
+  const onBoundsChangeRef = useRef(onBoundsChange);
   const [status, setStatus] = useState<"loading" | "ready" | "fallback">("loading");
   const [fallbackReason, setFallbackReason] = useState("");
   const [bootAttempt, setBootAttempt] = useState(0);
@@ -460,6 +470,9 @@ export function KakaoAddressMap({
   useEffect(() => {
     onCenterChangeRef.current = onCenterChange;
   }, [onCenterChange]);
+  useEffect(() => {
+    onBoundsChangeRef.current = onBoundsChange;
+  }, [onBoundsChange]);
 
   useEffect(() => {
     salesAreaBoundaryRef.current = salesAreaBoundary;
@@ -563,6 +576,10 @@ export function KakaoAddressMap({
         kakao.maps.event.addListener(map, "idle", () => {
           const center = map.getCenter?.();
           if (center) onCenterChangeRef.current?.({ lat: center.getLat(), lng: center.getLng() });
+          const view = map.getBounds?.();
+          const sw = view?.getSouthWest();
+          const ne = view?.getNorthEast?.();
+          if (sw && ne) onBoundsChangeRef.current?.({ neLat: ne.getLat(), neLng: ne.getLng(), swLat: sw.getLat(), swLng: sw.getLng() });
         });
 
       } catch (error) {
@@ -680,6 +697,7 @@ export function KakaoAddressMap({
 
         const approximateCustomerIds: string[] = [];
         const placeMarkerAtPosition = (marker: KakaoMapMarker, lat: number, lng: number, approx = false) => {
+          if (!isValidKoreanCoordinate(lat, lng)) return false;
           const position = new kakao.maps.LatLng(lat, lng);
           const overlayContent = createMarkerOverlay(marker, marker.tone === "lead" && compactLeadMarkers, compactCustomerMarkers);
           if (approx && marker.tone === "customer") {
@@ -713,6 +731,7 @@ export function KakaoAddressMap({
           if (focusedMarkerId && marker.id === focusedMarkerId) {
             focusedPosition = position;
           }
+          return true;
         };
 
         let unplacedCustomerCount = 0;
@@ -725,16 +744,17 @@ export function KakaoAddressMap({
             // 이제 staticMarkers에서 완전히 빠져 이 경로를 타지 않지만(별도의 차량 effect가 좌표를
             // 직접 씀), 앞으로 좌표를 이미 알고 있는 다른 마커 유형이 추가될 경우를 대비해 lat/lng가
             // 이미 유효하면 지오코딩을 건너뛰고 그 좌표로 바로 배치하는 이 안전장치는 남겨둡니다.
-            if (Number.isFinite(marker.lat) && Number.isFinite(marker.lng)) {
+            if (isValidKoreanCoordinate(marker.lat, marker.lng)) {
               if (!ignore) placeMarkerAtPosition(marker, marker.lat as number, marker.lng as number);
               return;
             }
 
             const cachedPoint = geocodeMemoryCache.get(marker.address);
-            if (cachedPoint) {
+            if (cachedPoint && isValidKoreanCoordinate(cachedPoint.lat, cachedPoint.lng)) {
               if (!ignore) placeMarkerAtPosition(marker, cachedPoint.lat, cachedPoint.lng, cachedPoint.approx === true);
               return;
             }
+            if (cachedPoint) geocodeMemoryCache.delete(marker.address);
 
             geocodeCacheMissCount += 1;
             let placed = false;
@@ -749,10 +769,11 @@ export function KakaoAddressMap({
                   if (geocodeStatus === kakao.maps.services.Status.OK && result[0]) {
                     const lat = Number(result[0].y);
                     const lng = Number(result[0].x);
-                    geocodeMemoryCache.set(marker.address, { lat, lng });
-                    placeMarkerAtPosition(marker, lat, lng);
-                    if (marker.coordinateSaveId) coordinatesToSave.set(marker.coordinateSaveId, { address: marker.address, customerId: marker.coordinateSaveId, lat, lng });
-                    placed = true;
+                    if (isValidKoreanCoordinate(lat, lng)) {
+                      geocodeMemoryCache.set(marker.address, { lat, lng });
+                      placed = placeMarkerAtPosition(marker, lat, lng);
+                      if (placed && marker.coordinateSaveId) coordinatesToSave.set(marker.coordinateSaveId, { address: marker.address, customerId: marker.coordinateSaveId, lat, lng });
+                    }
                   }
 
                   resolve();
@@ -763,14 +784,14 @@ export function KakaoAddressMap({
             ).catch(() => undefined);
             if (!ignore && !placed) {
               const fallbackPoint = await fetchAddressCoordinate(marker.address);
-              if (fallbackPoint && !ignore) {
+              if (fallbackPoint && !ignore && isValidKoreanCoordinate(fallbackPoint.lat, fallbackPoint.lng)) {
                 geocodeMemoryCache.set(marker.address, fallbackPoint);
-                placeMarkerAtPosition(marker, fallbackPoint.lat, fallbackPoint.lng);
-                if (marker.coordinateSaveId) coordinatesToSave.set(marker.coordinateSaveId, { address: marker.address, customerId: marker.coordinateSaveId, lat: fallbackPoint.lat, lng: fallbackPoint.lng });
+                const fallbackPlaced = placeMarkerAtPosition(marker, fallbackPoint.lat, fallbackPoint.lng);
+                if (fallbackPlaced && marker.coordinateSaveId) coordinatesToSave.set(marker.coordinateSaveId, { address: marker.address, customerId: marker.coordinateSaveId, lat: fallbackPoint.lat, lng: fallbackPoint.lng });
               } else if (!ignore && marker.tone === "customer") {
                 // 거래처만: 근사 주소(부번·층 떼기) → 상호+시군구 장소 검색으로 한 번 더 찾는다(11/14 명물길 50-4).
                 const approxPoint = await findCustomerFallbackPoint(kakao, geocoder, marker, kakaoGeocodeTimeoutMs);
-                if (approxPoint && !ignore) {
+                if (approxPoint && !ignore && isValidKoreanCoordinate(approxPoint.lat, approxPoint.lng)) {
                   geocodeMemoryCache.set(marker.address, { ...approxPoint, approx: true });
                   placeMarkerAtPosition(marker, approxPoint.lat, approxPoint.lng, true);
                 } else if (!ignore) {
@@ -1732,7 +1753,7 @@ async function findCustomerFallbackPoint(kakao: KakaoSdk, geocoder: KakaoGeocode
       timeoutMs,
       "Kakao approximate address search timed out"
     ).catch(() => null);
-    if (point && Number.isFinite(point.lat) && Number.isFinite(point.lng)) return point;
+    if (point && isValidKoreanCoordinate(point.lat, point.lng)) return point;
   }
   const Places = kakao.maps.services.Places;
   if (!Places || !marker.name.trim()) return null;
@@ -1743,7 +1764,8 @@ async function findCustomerFallbackPoint(kakao: KakaoSdk, geocoder: KakaoGeocode
         const hit = status === kakao.maps.services.Status.OK
           ? result.find((item) => isSameDistrict(marker.address, item.road_address_name || item.address_name || ""))
           : undefined;
-        resolve(hit ? { lat: Number(hit.y), lng: Number(hit.x) } : null);
+        const point = hit ? { lat: Number(hit.y), lng: Number(hit.x) } : null;
+        resolve(point && isValidKoreanCoordinate(point.lat, point.lng) ? point : null);
       }, { size: 5 });
     }),
     timeoutMs,
@@ -1757,8 +1779,10 @@ async function fetchAddressCoordinate(address: string) {
     if (!response.ok) return null;
     const payload = await response.json() as { results?: Array<{ latitude?: number; longitude?: number }> };
     const result = payload.results?.[0];
-    if (!Number.isFinite(result?.latitude) || !Number.isFinite(result?.longitude)) return null;
-    return { lat: Number(result?.latitude), lng: Number(result?.longitude) };
+    const lat = Number(result?.latitude);
+    const lng = Number(result?.longitude);
+    if (!isValidKoreanCoordinate(lat, lng)) return null;
+    return { lat, lng };
   } catch {
     return null;
   }
@@ -2010,16 +2034,20 @@ function createMarkerOverlay(marker: KakaoMapMarker, compactLead = false, compac
     const nearAnchorHaloShadow = marker.nearAnchor ? "0 0 0 3px #0891b2," : "";
     const nearAnchorTitleSuffix = marker.nearAnchor ? " · 기거래처 인근" : "";
     const leadShapeStyle = marker.leadType === "new" ? "border-radius:5px;transform:rotate(45deg);" : "border-radius:999px;";
+    // ★ 배지는 마커(회전될 수 있음) 밖 형제 요소로 둬서 늘 똑바로 보이게 한다.
+    const starBadge = marker.starred ? `<span aria-hidden="true" style="position:absolute;top:-8px;right:-8px;pointer-events:none;width:16px;height:16px;border-radius:999px;background:white;color:${MAJU_STATUS_COLORS.warning.solid};font-size:12px;line-height:16px;text-align:center;box-shadow:0 1px 3px rgba(15,23,42,.3);">★</span>` : "";
+    const starTitleSuffix = marker.starred ? " · ★ 팔로업" : "";
+    const wrap = (inner: string) => marker.starred ? `<div style="position:relative;display:inline-block;">${inner}${starBadge}</div>` : inner;
     if (compactLead) {
-      return htmlToElement(`
-        <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}" style="cursor:pointer;${toneClass}width:24px;height:24px;padding:0;border:2px solid #ffffff;${leadShapeStyle}box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.28);font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;">${industryIcon}</button>
-      `);
+      return htmlToElement(wrap(`
+        <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}${starTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}${starTitleSuffix}" style="cursor:pointer;${toneClass}width:24px;height:24px;padding:0;border:2px solid #ffffff;${leadShapeStyle}box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.28);font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;">${industryIcon}</button>
+      `.trim()));
     }
-    return htmlToElement(`
-      <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}" style="cursor:pointer;position:relative;${toneClass}width:24px;height:24px;border:2px solid #ffffff;border-radius:${marker.leadType === "new" ? "7px" : "999px"};padding:0;box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.24);font-size:10px;color:#ffffff;display:flex;align-items:center;justify-content:center;">
+    return htmlToElement(wrap(`
+      <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}${starTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}${starTitleSuffix}" style="cursor:pointer;position:relative;${toneClass}width:24px;height:24px;border:2px solid #ffffff;border-radius:${marker.leadType === "new" ? "7px" : "999px"};padding:0;box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.24);font-size:10px;color:#ffffff;display:flex;align-items:center;justify-content:center;">
         ${industryIcon}${nameHtml}
       </button>
-    `);
+    `.trim()));
   }
 
   if (marker.grade) {

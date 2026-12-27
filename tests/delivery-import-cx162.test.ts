@@ -31,6 +31,14 @@ describe("CX-162 delivery import matching", () => {
     expect(matchDeliveryImportRow({ customerCode: "b02" }, customers).customer?.id).toBe("kim");
   });
 
+  it("reads an ECOUNT customer code as the store business number, and other codes as plain codes", () => {
+    const store = [...customers, { id: "real", name: "다른 상호", businessNumber: "2208162517" }];
+    expect(matchDeliveryImportRow({ customerCode: "220-81-62517" }, store)).toMatchObject({ customer: { id: "real" }, key: "business:2208162517", method: "business_number" });
+    expect(matchDeliveryImportRow({ customerCode: "1234567890" }, store).status).toBe("needs_review");
+    const sheet = [["가짜 판매"], ["일자-No.", "품목명(규격)", "수량", "거래처명", "거래처코드"], ["2026/12/01 -1", "가짜 양파", 1, "이름이 다른 매장", "2208162517"]];
+    expect(matchDeliveryImportRow(parseEcountDeliverySheet(sheet, "2026-12-01").rows[0], store).customer?.id).toBe("real");
+  });
+
   it("keeps multiple and missing candidates in review", () => {
     expect(matchDeliveryImportRow({ phone: "01033334444" }, customers).status).toBe("needs_review");
     expect(matchDeliveryImportRow({ customerName: "홍곱창 비슷", address: "서울 강남구 1" }, customers).status).toBe("needs_review");

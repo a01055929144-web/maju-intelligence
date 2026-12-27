@@ -110,16 +110,14 @@ function BoardQuantityInput({ index, name, quantity, busy, onQuantity }: {
 
 /** 주문판: 한 줄에 품목 하나 [★ | 품목·규격 | 최근 주문 | (단가) | − 수량 + 단위]. Enter·↓ = 다음 줄, ↑ = 위 줄.
  *  단가를 끄면(showPrice=false) 넓은 화면에서 3단으로 촘촘하게 보인다. */
-export function StoreOrderBoard<T extends PosLine>({ lines, quantities, busy, pricesVisible, showPrice, stepperEnabled, isFavorite, recentOf, onQuantity, onStep, onFavorite, onFillRecent }: {
+export function StoreOrderBoard<T extends PosLine>({ lines, quantities, busy, pricesVisible, showPrice, stepperEnabled, isFavorite, recentOf, onQuantity, onStep, onFavorite }: {
   lines: T[]; quantities: Record<string, number>; busy: boolean; pricesVisible: boolean; showPrice: boolean; stepperEnabled: boolean;
   isFavorite: (line: T) => boolean; recentOf: (line: T) => StoreRecentOrder;
-  onQuantity: (line: T, value: number | null) => void; onStep: (line: T, delta: number) => void; onFavorite: (line: T) => void; onFillRecent: () => void;
+  onQuantity: (line: T, value: number | null) => void; onStep: (line: T, delta: number) => void; onFavorite: (line: T) => void;
 }) {
-  const fillable = lines.some(line => recentOf(line) && !line.soldOut);
   return <section aria-label="주문판" className="rounded-lg border bg-white">
     <div className="flex flex-wrap items-center gap-2 border-b bg-slate-50 px-3 py-2">
       <p className="min-w-0 flex-1 text-sm text-slate-600">숫자만 넣고 Enter를 누르면 다음 품목으로 넘어갑니다 · 0.5처럼 소수도 됩니다 · 최근 주문을 누르면 그 수량이 들어갑니다.</p>
-      <Button disabled={busy || !fillable} onClick={onFillRecent} size="touch" type="button" variant="outline"><History aria-hidden="true" className="h-4 w-4" />지난 수량 모두 넣기</Button>
     </div>
     <ol className={showPrice ? "" : "lg:grid lg:grid-cols-2 lg:gap-x-4 lg:px-2 2xl:grid-cols-3"}>{lines.map((line, index) => {
       const favorite = isFavorite(line);

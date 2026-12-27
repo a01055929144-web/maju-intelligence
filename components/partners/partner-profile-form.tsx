@@ -1,7 +1,8 @@
 "use client";
 
+import { IconActionButton } from "@/components/ui/icon-action-button";
 import { useState, type FormEvent } from "react";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Plus, Save } from "lucide-react";
 import { formatBusinessNumber } from "@/domains/partner/directory";
 import { formatPhoneNumber } from "@/lib/phone";
 
@@ -81,7 +82,7 @@ export function PartnerProfileForm({ legacyCustomerSave = false, legacySupplierS
             <Field label={phoneLabel(contact.role)}><input className="maju-input w-full" disabled={!existingEditable} inputMode="tel" onChange={(event) => updateContact(index, { phone: formatPhoneNumber(event.target.value) })} placeholder="010-0000-0000" value={formatPhoneNumber(contact.phone)} /></Field>
             <Field label="이메일"><input className="maju-input w-full" disabled={!existingEditable} onChange={(event) => updateContact(index, { email: event.target.value })} type="email" value={contact.email ?? ""} /></Field>
             {schemaReady ? <div className="sm:col-span-2"><Field label="연락처 메모"><input className="maju-input w-full" onChange={(event) => updateContact(index, { memo: event.target.value })} value={contact.memo ?? ""} /></Field></div> : null}
-            {editable ? <div className="flex items-center justify-between gap-2 sm:col-span-2"><label className="flex items-center gap-2 text-sm font-bold"><input checked={contact.isPrimary} onChange={() => updateContact(index, { isPrimary: true })} type="radio" /> 대표 연락처</label>{contacts.length > 1 ? <button aria-label="연락처 삭제" className="maju-button-secondary" onClick={() => setContacts((current) => current.filter((_, cursor) => cursor !== index))} type="button"><Trash2 className="h-4 w-4" /> 삭제</button> : null}</div> : contact.isPrimary ? <p className="text-xs font-bold text-teal-700 sm:col-span-2">대표 연락처</p> : null}
+            {editable ? <div className="flex items-center justify-between gap-2 sm:col-span-2"><label className="flex items-center gap-2 text-sm font-bold"><input checked={contact.isPrimary} onChange={() => updateContact(index, { isPrimary: true })} type="radio" /> 대표 연락처</label>{contacts.length > 1 ? <IconActionButton action="delete" label="연락처 삭제" onClick={() => setContacts((current) => current.filter((_, cursor) => cursor !== index))} /> : null}</div> : contact.isPrimary ? <p className="text-xs font-bold text-teal-700 sm:col-span-2">대표 연락처</p> : null}
           </div>
         ))}
         <datalist id="partner-contact-roles"><option value="매장" /><option value="대표" /><option value="직원" /></datalist>

@@ -9,11 +9,13 @@ afterEach(() => {
 });
 
 describe("lead favorite contract", () => {
-  it("is enabled only when both the global switch and company allowlist match", () => {
-    process.env.FEATURE_LEAD_FAVORITES_COMPANY_IDS = "company-a, company-b";
+  it("is enabled only for companies on the allowlist, whatever the old global switch says", () => {
     expect(leadFavoritesEnabled("company-a")).toBe(false);
-    process.env.FEATURE_LEAD_FAVORITES = "true";
+    process.env.FEATURE_LEAD_FAVORITES_COMPANY_IDS = "company-a, company-b";
+    process.env.FEATURE_LEAD_FAVORITES = "false";
     expect(leadFavoritesEnabled("company-a")).toBe(true);
+    process.env.FEATURE_LEAD_FAVORITES = "true";
+    expect(leadFavoritesEnabled("company-b")).toBe(true);
     expect(leadFavoritesEnabled("company-c")).toBe(false);
   });
 

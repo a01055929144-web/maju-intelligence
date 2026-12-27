@@ -4,9 +4,9 @@ import { StoreHomeV2, storeHomeStepIndex, type StoreHomeV2Props } from "@/compon
 
 const base: StoreHomeV2Props = {
   deliveryLabel: "12/21(월)", cutoff: { open: true, minutes: 200, remaining: "3시간 20분" }, deliveryBlocked: null,
-  favoritesCount: 0, canRepeat: true, canOrder: true, openOrder: null, changedPricesCount: 0,
+  favoritesCount: 0, canOrder: true, openOrder: null, changedPricesCount: 0,
   deliveryAddress: "서울 합성구 합성로 12", policyNote: "후결제 안내",
-  onFavorites: vi.fn(), onAll: vi.fn(), onRepeat: vi.fn(), onPriceChanges: vi.fn(), onHistory: vi.fn(), onInfo: vi.fn(),
+  onFavorites: vi.fn(), onAll: vi.fn(), onPriceChanges: vi.fn(), onHistory: vi.fn(), onInfo: vi.fn(),
 };
 
 describe("매장 홈 새 모양(스티치 #2183)", () => {
@@ -38,5 +38,11 @@ describe("매장 홈 새 모양(스티치 #2183)", () => {
   it("마감이 지나면 rose 띠, 배송 권역 확인 필요면 그 안내", () => {
     expect(renderToStaticMarkup(<StoreHomeV2 {...base} cutoff={{ open: false, minutes: 0, remaining: "0분" }} />)).toContain("주문 마감 — 다른 배송일을 골라 주세요");
     expect(renderToStaticMarkup(<StoreHomeV2 {...base} deliveryBlocked="매장 주소·배송 권역 확인이 필요합니다" />)).toContain("매장 주소·배송 권역 확인이 필요합니다");
+  });
+
+  it("12/21 대표: 홈에 [지난 주문 그대로]가 없다", () => {
+    const html = renderToStaticMarkup(<StoreHomeV2 {...base} favoritesCount={2} />);
+    expect(html).not.toContain("지난 주문 그대로");
+    expect(html).toContain("즐겨찾기로 주문");
   });
 });

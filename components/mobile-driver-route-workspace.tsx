@@ -1,6 +1,7 @@
 "use client";
 
-import { MobileButton } from "@/components/ui/mobile/mobile-button";
+import { prefetchMobileLeads } from "@/components/mobile/mobile-lead-cache";
+import { MobileButton, MobileChip } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Camera, ClipboardList, History, Map, Target } from "lucide-react";
@@ -42,6 +43,13 @@ export function MobileDriverRouteWorkspace({
   readonly shellV2?: boolean;
   readonly vehicleLabel?: string;
 }) {
+  // 12/26: [오늘]을 보는 동안 리드를 미리 받아 둬서 [리드]·[지도]로 넘어갈 때 기다리지 않게.
+  useEffect(() => {
+    if (!canAccessSales) return;
+    const timer = window.setTimeout(prefetchMobileLeads, 1500);
+    return () => window.clearTimeout(timer);
+  }, [canAccessSales]);
+
   const [height, setHeight] = useState<SheetHeight>("large");
   const [limit, setLimit] = useState(30);
   const [mapOpen, setMapOpen] = useState(false);
@@ -75,7 +83,8 @@ export function MobileDriverRouteWorkspace({
         />
       ) : null}
 
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex max-w-[480px] items-center justify-between gap-2 px-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+      {/* 12/27: 지도를 닫으면 시트가 위까지 올라와 떠 있는 줄을 가렸다 → 지도가 열렸을 때만 위에 띄우고, 닫혔을 땐 시트 안 첫 줄로. */}
+      {mapOpen ? <div className="pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex max-w-[480px] items-center justify-between gap-2 px-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
         <span className="pointer-events-auto rounded-full bg-slate-950/90 px-3 py-2 text-xs font-bold text-white shadow-lg">
           운행 중 · {vehicleLabel || driverName}
         </span>
@@ -90,15 +99,30 @@ export function MobileDriverRouteWorkspace({
         >
           {mapOpen ? "지도 접기" : "지도 보기"}
         </button>
-      </div>
+      </div> : null}
 
       <BottomSheet aboveBottomNav height={height} mode="docked" onHeightChange={setHeight} title="지금 할 일">
+        {mapOpen ? null : <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate rounded-full bg-slate-950/90 px-3 py-2 text-xs font-bold text-white">운행 중 · {vehicleLabel || driverName}</span>
+        <MobileButton
+          aria-expanded={false}
+          className="shrink-0 text-xs"
+          onClick={() => {
+            setMapOpen(true);
+            setHeight("medium");
+          }}
+          size="sm"
+          variant="secondary"
+        >
+          지도 보기
+        </MobileButton>
+        </div>}
         {shellV2 ? <div className="mb-3 grid grid-cols-5 gap-1" aria-label="지도 목록 종류">
-          <MobileButton aria-pressed="true" className="text-xs" size="sm" type="button">정류장</MobileButton>
-          <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=new">신규</Link>
-          <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=sales">영업</Link>
-          <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=route">가는 길</Link>
-          <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=reminder">리마인드</Link>
+          <MobileChip className="min-w-0 justify-center whitespace-nowrap px-1 text-xs" selected type="button">정류장</MobileChip>
+          <Link className="mobile-chip grid min-h-[44px] place-items-center whitespace-nowrap rounded-full text-xs font-bold" href="/mobile/map?tab=new">새 매장</Link>
+          <Link className="mobile-chip grid min-h-[44px] place-items-center whitespace-nowrap rounded-full text-xs font-bold" href="/mobile/map?tab=sales">기존</Link>
+          <Link className="mobile-chip grid min-h-[44px] place-items-center whitespace-nowrap rounded-full text-xs font-bold" href="/mobile/map?tab=route">가는 길</Link>
+          <Link className="mobile-chip grid min-h-[44px] place-items-center whitespace-nowrap rounded-full text-xs font-bold" href="/mobile/map?tab=reminder">리마인드</Link>
         </div> : null}
         <div className="mb-3" aria-label={`배송 진행 ${completedCount}/${stops.length}`}>
           <div className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-600">

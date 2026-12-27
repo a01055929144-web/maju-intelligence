@@ -1,4 +1,5 @@
 import { kstToday } from "../domains/shared/kst-date";
+import { allRows as readAllRows } from "./all-rows";
 import { runLimited } from "./run-limited";
 import {
   buildSupplierProductWrite,
@@ -31,6 +32,8 @@ async function collectInChunks<T>(
   }
   return rows;
 }
+
+const allRows = <T>(path: string) => readAllRows<T>((next) => db<T[]>(next), path);
 
 export type SupplierProductAdminItem = {
   id: string;
@@ -83,23 +86,21 @@ export async function listProductImportWorkspace(companyId: string) {
     db<Array<{ id: string; name: string }>>(
       `product_suppliers?select=id,name&company_id=eq.${enc(companyId)}&order=name`,
     ),
-    db<Array<Record<string, unknown>>>(
-      `supplier_products?select=id,supplier_id,supplier_code,barcode,raw_name,raw_spec,raw_unit,latest_cost,cost_confirmed,parsed_name,parsed_brand,parsed_origin,parsed_spec_value,parsed_spec_unit,parsed_pack_quantity&company_id=eq.${enc(companyId)}&is_active=eq.true&order=updated_at.desc&limit=3000`,
+    allRows<Record<string, unknown>>(
+      `supplier_products?select=id,supplier_id,supplier_code,barcode,raw_name,raw_spec,raw_unit,latest_cost,cost_confirmed,parsed_name,parsed_brand,parsed_origin,parsed_spec_value,parsed_spec_unit,parsed_pack_quantity&company_id=eq.${enc(companyId)}&is_active=eq.true&order=updated_at.desc,id`,
     ),
-    db<
-      Array<{
-        supplier_product_id: string;
-        product_catalog_id: string;
-        match_status: "auto" | "candidate" | "confirmed";
-        candidate_rank: number | null;
-        purchase_to_sales_ratio: number | null;
-        conversion_confirmed: boolean;
-      }>
-    >(
-      `supplier_product_matches?select=supplier_product_id,product_catalog_id,match_status,candidate_rank,purchase_to_sales_ratio,conversion_confirmed&company_id=eq.${enc(companyId)}&order=candidate_rank.asc.nullslast`,
+    allRows<{
+      supplier_product_id: string;
+      product_catalog_id: string;
+      match_status: "auto" | "candidate" | "confirmed";
+      candidate_rank: number | null;
+      purchase_to_sales_ratio: number | null;
+      conversion_confirmed: boolean;
+    }>(
+      `supplier_product_matches?select=supplier_product_id,product_catalog_id,match_status,candidate_rank,purchase_to_sales_ratio,conversion_confirmed&company_id=eq.${enc(companyId)}&order=candidate_rank.asc.nullslast,id`,
     ),
-    db<Array<Record<string, unknown>>>(
-      `product_catalog?select=id,canonical_name,purchase_product_name,brand_name,origin_name,spec_value,spec_unit,purchase_unit,sales_unit,barcodes,is_active&company_id=eq.${enc(companyId)}&order=updated_at.desc&limit=3000`,
+    allRows<Record<string, unknown>>(
+      `product_catalog?select=id,canonical_name,purchase_product_name,brand_name,origin_name,spec_value,spec_unit,purchase_unit,sales_unit,barcodes,is_active&company_id=eq.${enc(companyId)}&order=updated_at.desc,id`,
     ),
     db<Array<Record<string, unknown>>>(
       `product_catalog_imports?select=id,supplier_id,file_name,status,total_rows,created_count,updated_count,excluded_count,warning_count,created_by_name,created_at,completed_at,error_message&company_id=eq.${enc(companyId)}&order=created_at.desc&limit=1000`,
@@ -393,8 +394,8 @@ export async function saveProductCatalogImport(input: {
         );
       }
     }
-    const catalog = await db<Array<Record<string, unknown>>>(
-      `product_catalog?select=id,canonical_name,purchase_product_name,brand_name,origin_name,spec_value,spec_unit,purchase_unit,barcodes&company_id=eq.${enc(input.companyId)}&is_active=eq.true`,
+    const catalog = await allRows<Record<string, unknown>>(
+      `product_catalog?select=id,canonical_name,purchase_product_name,brand_name,origin_name,spec_value,spec_unit,purchase_unit,barcodes&company_id=eq.${enc(input.companyId)}&is_active=eq.true&order=id`,
     );
     const matches: Json[] = [];
     for (const p of input.products) {
@@ -464,6 +465,10 @@ export async function saveProductCatalogImport(input: {
         body: JSON.stringify({ status: "completed", applied_rows: input.editedRows!.length, completed_at: new Date().toISOString() }),
       });
     }
+    const linkedMatches = [...existingMatches, ...matches].filter((match) =>
+      ["auto", "confirmed"].includes(String(match.match_status)),
+    );
+    const linkedIds = new Set(linkedMatches.map((match) => String(match.supplier_product_id)));
     return {
       importId,
       supplierId,
@@ -472,10 +477,12 @@ export async function saveProductCatalogImport(input: {
         return supplierProductId ? [{ sourceFingerprint: product.sourceFingerprint, supplierProductId }] : [];
       }),
       unresolvedSourceFingerprints: input.products.filter((product) => !idByKey.has(product.sourceFingerprint)).map((product) => product.sourceFingerprint),
-      unmatchedSupplierProductIds: supplierProductIds.filter((id) =>
-        !existingMatches.some((match) => match.supplier_product_id === id && ["auto", "confirmed"].includes(match.match_status)) &&
-        !matches.some((match) => match.supplier_product_id === id && match.match_status === "auto"),
-      ),
+      // 이미 상품관리에 연결된 매입처 상품은 새로 만들지 않으므로, 그 연결을 여기서 돌려줘야 화면이 원본 행을 확정한다.
+      productMappings: linkedMatches.map((match) => ({
+        productCatalogId: String(match.product_catalog_id),
+        supplierProductId: String(match.supplier_product_id),
+      })),
+      unmatchedSupplierProductIds: supplierProductIds.filter((id) => !linkedIds.has(id)),
       createdCount: payload.filter(
         (p) => !existingKeys.has(String(p.source_fingerprint)),
       ).length,
@@ -516,8 +523,18 @@ export async function createCatalogFromSupplierProducts(
   ids: string[],
   options: { initialPurchasePrice?: "supplier-latest" | "dated-batch" } = {},
 ) {
-  const requestedIds = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
-  if (!requestedIds.length) throw new Error("표준 품목으로 만들 상품을 선택해 주세요.");
+  const allRequestedIds = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
+  if (!allRequestedIds.length) throw new Error("표준 품목으로 만들 상품을 선택해 주세요.");
+  // 이미 상품관리에 연결된 매입처 상품은 새로 만들지 않는다. 매입처 상품당 연결은 1개라, 만들면 연결 없는 중복 상품만 남는다.
+  const linked = await collectInChunks(allRequestedIds, (part) =>
+    db<Array<{ supplier_product_id: string; product_catalog_id: string }>>(
+      `supplier_product_matches?select=supplier_product_id,product_catalog_id&company_id=eq.${enc(companyId)}&match_status=in.(auto,confirmed)&supplier_product_id=in.(${part.map(enc).join(",")})`,
+    ),
+  );
+  const linkedIds = new Set(linked.map((match) => match.supplier_product_id));
+  const linkedMappings = linked.map((match) => ({ productCatalogId: match.product_catalog_id, supplierProductId: match.supplier_product_id }));
+  const requestedIds = allRequestedIds.filter((id) => !linkedIds.has(id));
+  if (!requestedIds.length) return { createdCount: 0, categorySuggestedCount: 0, productMappings: linkedMappings, unresolvedSupplierProductIds: [] as string[] };
   const products = await collectInChunks(requestedIds, (part) =>
     db<Array<Record<string, unknown>>>(
       `supplier_products?select=*&company_id=eq.${enc(companyId)}&id=in.(${part.map(enc).join(",")})`,
@@ -655,10 +672,10 @@ export async function createCatalogFromSupplierProducts(
   return {
     createdCount: created.length,
     categorySuggestedCount: products.filter((product) => suggestCategory(String(product.parsed_name || product.raw_name || ""), String(product.raw_spec || ""))).length,
-    productMappings: products.flatMap((product) => {
+    productMappings: [...linkedMappings, ...products.flatMap((product) => {
       const productCatalogId = catalogBySource.get(`standard:${product.id}`);
       return productCatalogId ? [{ productCatalogId, supplierProductId: String(product.id) }] : [];
-    }),
+    })],
     unresolvedSupplierProductIds: requestedIds.filter((id) => !catalogBySource.has(`standard:${id}`)),
   };
 }

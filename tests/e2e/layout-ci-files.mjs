@@ -49,6 +49,7 @@ export default [
   "tests/e2e/cx65-driver-run-experience.spec.ts",
   "tests/e2e/cx79-lead-status-sync.spec.ts",
   "tests/e2e/product-inventory-history.spec.ts",
+  "tests/e2e/product-master-import.spec.ts",
   "tests/e2e/common-category-mapping.spec.ts",
   "tests/e2e/store-mobile-checkout.spec.ts",
   "tests/e2e/design-sample.spec.ts"

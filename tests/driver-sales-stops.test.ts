@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { isFeatureEnabled } from "../lib/feature-flags";
 
 const route = readFileSync("app/api/mobile/driver-sales-stops/route.ts", "utf8");
@@ -31,4 +31,15 @@ it("넣고 옴 GPS는 국내 범위 숫자일 때만 그 정류장 칸에 남긴
   expect(route).toContain("body.latitude > 32 && body.latitude < 39.5");
   expect(route).toContain("completed_latitude: lat, completed_longitude: lng");
   expect(route).toContain("...gps");
+});
+
+describe("12/27 고른 매장으로 동선 담기 (PUT)", () => {
+  it("기능 스위치·임시 접속을 막고, 지우지 않고 뒤에 붙인다", () => {
+    const put = route.slice(route.indexOf("export async function PUT"));
+    expect(put).toContain('isFeatureEnabled("DRIVER_SALES_STOPS"');
+    expect(put).toContain("temporaryTodayFilter");
+    expect(put).toContain("salesEligibleLeadFilter");
+    expect(put).not.toContain('method: "DELETE"');
+    expect(put).not.toContain('method: "PATCH"');
+  });
 });

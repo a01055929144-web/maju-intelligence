@@ -6,6 +6,7 @@
 // 팩스는 팩스 서비스 연동 전까지 "문구 복사 + 보냈음 기록"만 합니다(보낸 척하지 않습니다).
 // 채널 순위·형식 검사·링크 생성 규칙은 domains/lead/contact-channels.ts가 가지고, 이 컴포넌트는 화면만 담당합니다.
 
+import { IconActionButton } from "@/components/ui/icon-action-button";
 import { type MouseEvent, useEffect, useMemo, useState } from "react";
 import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -641,7 +642,7 @@ export function LeadContactChannelsPanel({
                     <span className="min-w-0 truncate">{line.text}</span>
                   </label>
                   {line.field === "contact" && canEditSalesKit ? (
-                    <Button className="min-h-11 shrink-0 px-2 font-black" onClick={() => setContactEditing((open) => !open)} size="inline" type="button" variant="link">수정</Button>
+                    <IconActionButton action="edit" className="shrink-0" label="연락처 수정" onClick={() => setContactEditing((open) => !open)} />
                   ) : null}
                 </div>
                 {line.field === "contact" && contactEditing ? (

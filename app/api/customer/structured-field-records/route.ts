@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCustomerAssignmentKeys, getCustomerOperationalName, getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
+import { resolveRecontactAt } from "@/application/lead/resolve-recontact";
 import { areStructuredFieldRecordsEnabled } from "@/lib/feature-modules";
 import { canAccessAssignedCustomer, supabaseRequest } from "@/lib/store";
 
@@ -104,7 +105,7 @@ export async function POST(request: NextRequest) {
     const result = await supabaseRequest<{ actionId: string; offerId: string }>("rpc/record_lead_sales_offer_atomic", {
       method: "POST",
       body: JSON.stringify({
-        p_action: body.action,
+        p_action: { ...body.action, followUpAt: await resolveRecontactAt(scope.companyId!, typeof body.action.result === "string" ? body.action.result : undefined, typeof body.action.followUpAt === "string" ? body.action.followUpAt : undefined) },
         p_actor_name: actorName,
         p_actor_user_id: scope.customerSession?.userId || null,
         p_company_id: scope.companyId,

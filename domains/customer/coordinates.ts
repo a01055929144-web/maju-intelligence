@@ -1,4 +1,7 @@
 // 48-5: 거래처 좌표(저장된 위도·경도). DB 칸 check와 같은 범위(한국 안)만 받는다. React·Supabase를 모른다.
+import { isValidKoreanCoordinate } from "../shared/korean-coordinate";
+
+export { isValidKoreanCoordinate } from "../shared/korean-coordinate";
 export const GEOCODE_ACCURACIES = ["exact", "approx", "manual", "lead"] as const;
 export type GeocodeAccuracy = (typeof GEOCODE_ACCURACIES)[number];
 
@@ -8,11 +11,6 @@ export type StoredCoordinate = {
   readonly lat: number;
   readonly lng: number;
 };
-
-export function isValidKoreanCoordinate(lat: unknown, lng: unknown): lat is number {
-  return typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng)
-    && lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132;
-}
 
 export function isGeocodeAccuracy(value: unknown): value is GeocodeAccuracy {
   return typeof value === "string" && (GEOCODE_ACCURACIES as readonly string[]).includes(value);

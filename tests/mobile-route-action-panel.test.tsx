@@ -29,10 +29,11 @@ it("정규 기사는 기존 연락처 번호 표시를 유지한다", () => {
   expect(source).toContain("if (!phone || !stopId) return");
 });
 
-it("12/21 기사: quickComplete면 [도착]·[배송 완료] 대신 [사진 찍고 완료] 하나만 보인다 (MOBILE_SHELL_V2)", () => {
+it("12/26 기사: quickComplete면 카드에는 [도착]·[배송 완료]·[사진 찍고 완료]가 없다 — 완료는 아래 큰 버튼 하나 (MOBILE_SHELL_V2)", () => {
   const quick = renderToStaticMarkup(<MobileRouteActionPanel address="합성로 1" customerId="c" customerName="합성 매장" quickComplete receiptWorkflowEnabled stopId="s" />);
-  expect(quick).toContain("사진 찍고 완료");
+  expect(quick).not.toContain("사진 찍고 완료");
   expect(quick).not.toContain(">도착<");
+  expect(quick).toContain("못 함");
   const legacy = renderToStaticMarkup(<MobileRouteActionPanel address="합성로 1" customerId="c" customerName="합성 매장" receiptWorkflowEnabled stopId="s" />);
   expect(legacy).toContain("배송 완료");
   expect(legacy).not.toContain("사진 찍고 완료");

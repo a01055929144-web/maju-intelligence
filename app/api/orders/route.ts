@@ -166,6 +166,7 @@ export async function GET(request: NextRequest) {
   const status = orderId ? "all" : params.get("status") || "all";
   const storeQuery = orderId ? "" : (params.get("q") || "").trim();
   const dateFilter = orderId ? "" : orderDateFilter(params);
+  const dateField = params.get("dateField") === "delivery" ? "delivery" : "submitted";
   if (status !== "all" && !isStoreOrderStatus(status))
     return NextResponse.json({ message: "주문 상태를 다시 선택해 주세요." }, { status: 400 });
   if (dateFilter === null) return NextResponse.json({ message: "조회 기간을 다시 선택해 주세요." }, { status: 400 });
@@ -185,7 +186,7 @@ export async function GET(request: NextRequest) {
     const orderScope = orderId ? `company_id=eq.${company}&id=eq.${orderId}` : `company_id=eq.${company}${dateFilter}${customerFilter}`;
     const [orders, statusRows] = await Promise.all([
       readOrders(`store_orders?${orderScope}${status === "all" ? "" : `&status=eq.${status}`}` +
-        `&order=submitted_at.desc,id.desc&limit=${orderId ? 1 : pageSize + 1}&offset=${orderId ? 0 : (page - 1) * pageSize}`, lineRequestsEnabled),
+        `&order=${dateField === "delivery" ? "delivery_date" : "submitted_at"}.desc,id.desc&limit=${orderId ? 1 : pageSize + 1}&offset=${orderId ? 0 : (page - 1) * pageSize}`, lineRequestsEnabled),
       orderId ? Promise.resolve([]) : supabaseRequest<Array<{ status: string }>>(`store_orders?${orderScope}&select=status&limit=5000`),
     ]);
     if (orderId && !orders.length)

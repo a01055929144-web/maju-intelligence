@@ -162,7 +162,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
       <section className="mobile-app-frame mx-auto min-h-screen w-full max-w-[480px] shadow-[0_20px_80px_rgba(0,0,0,0.28)]">
         <MobileLegacyHashRedirect enabled={mobileShellV2} />
         <MobileDriverRouteWorkspace
-          canAccessSales={!deliveryOwner}
+          canAccessSales
           rolePermissions={session.rolePermissionGroup ? session.rolePermissions : undefined}
           driverName={driverName}
           selectedStopId={selectedStop?.id}
@@ -173,9 +173,9 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
         >
         <div className="space-y-3 pb-3">
           {staffOrderScope ? <StaffOrderAlerts scope={staffOrderScope} /> : null}
-          <MobileDriverSalesStops enabled={isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)} undoEnabled={runExperienceEnabled} />
+          {mobileShellV2 ? null : <MobileDriverSalesStops enabled={isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)} undoEnabled={runExperienceEnabled} />}
           {runExperienceEnabled && !mobileShellV2 ? <MobileDriverRunExtras {...daySummary} /> : null}
-          <div className="flex items-center justify-between gap-2">
+          <div className={mobileShellV2 ? "hidden" : "flex items-center justify-between gap-2"}>
             <div className="min-w-0"><p className="truncate text-sm font-bold">{driverName}</p><p className="truncate text-xs font-semibold text-slate-500">{session.companyName}</p></div>
             <Badge className="whitespace-nowrap bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100">{roleLabel}</Badge>
           </div>
@@ -195,7 +195,8 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800" role="status">주문 연결 정보를 확인하지 못했습니다. 기존 수동 코스는 그대로 표시합니다.</p>
           ) : null}
 
-          <MobileRouteList atomicOrderEnabled={runExperienceEnabled} completedCustomerIds={Array.from(completedCustomerIds)} driverName={driverName} initialStops={todayStops} routeArea={routeArea} selectedStopId={selectedStop?.id} />
+          {/* 12/26 Stitch 점검: 새 틀은 지금 매장 카드가 먼저, 전체 코스는 아래 "다음 정류장"으로. */}
+          {mobileShellV2 ? null : <MobileRouteList atomicOrderEnabled={runExperienceEnabled} completedCustomerIds={Array.from(completedCustomerIds)} driverName={driverName} initialStops={todayStops} routeArea={routeArea} selectedStopId={selectedStop?.id} />}
 
           {selectedStop ? (
             <section className="mobile-card scroll-mt-24 overflow-hidden rounded-lg border" id="selected-customer">
@@ -242,10 +243,13 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                   quickComplete={mobileShellV2}
                 />
                 <dl className="mt-3 grid gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+                  {/* 12/26: 새 틀은 위 카드 머리에 적치 위치가 이미 있고 전화는 위 버튼 — 같은 말을 두 번 쓰지 않는다. */}
+                  {mobileShellV2 ? null : <>
                   <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">배송 연락처</dt><dd className="text-right font-semibold">위 전화 버튼에서 권한 확인</dd></div>
                   <div className="flex justify-between gap-3"><dt className="font-bold text-slate-500">적치 위치</dt><dd className="text-right font-semibold">{selectedStop.loadingPosition || "없음"}</dd></div>
+                  </>}
                   <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">출입 비밀번호</dt><dd className="text-right font-semibold"><MobileStoreAccessPassword enabled={isStoreAccessPasswordReadEnabled(session.companyId)} stopId={routeStopByCustomer.get(selectedStop.id)} /></dd></div>
-                  {stopCardDetailsEnabled ? <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">요청사항</dt><dd className="max-w-[65%] text-right font-semibold">{selectedStop.orderRequestMemos?.join(" · ") || "없음"}</dd></div> : null}
+                  {stopCardDetailsEnabled && (!mobileShellV2 || selectedStop.orderRequestMemos?.length) ? <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">요청사항</dt><dd className="max-w-[65%] text-right font-semibold">{selectedStop.orderRequestMemos?.join(" · ") || "없음"}</dd></div> : null}
                 </dl>
                 {selectedStop.orderLines?.length ? (
                   <section className="mt-3" aria-label="주문 품목">
@@ -306,6 +310,9 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
               </details>
             </>
           ) : null}
+          {mobileShellV2 ? <MobileRouteList atomicOrderEnabled={runExperienceEnabled} completedCustomerIds={Array.from(completedCustomerIds)} driverName={driverName} initialStops={todayStops} routeArea={routeArea} selectedStopId={selectedStop?.id} /> : null}
+          {/* 12/26: 새 틀은 지금 매장·정류장이 먼저 — "근처 전단 넣을 곳"(배송 중 영업)은 그 아래. */}
+          {mobileShellV2 ? <MobileDriverSalesStops enabled={isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)} undoEnabled={runExperienceEnabled} /> : null}
         </div>
         </MobileDriverRouteWorkspace>
       </section>

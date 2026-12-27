@@ -12,6 +12,9 @@ function selectedCompanyId() {
 export function useLeadFavorites(leadIds: string[]) {
   const key = leadIds.join(",");
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
+  // 12/26: 서버에서 읽은 그대로의 ★(누를 때는 바뀌지 않음). 리드 탭 판정에 쓴다 — ★를 눌러도 다시 불러오기 전까지는
+  // 그 행이 지금 탭에 그대로 남아, 누르자마자 목록에서 사라지지 않게 한다.
+  const [loadedFavoriteIds, setLoadedFavoriteIds] = useState<Set<string>>(new Set());
   const [status, setStatus] = useState<FavoriteStatus>(leadIds.length ? "loading" : "ready");
   const [error, setError] = useState("");
   const [busyLeadId, setBusyLeadId] = useState("");
@@ -19,24 +22,29 @@ export function useLeadFavorites(leadIds: string[]) {
 
   useEffect(() => {
     const ids = key ? key.split(",") : [];
-    if (!ids.length) { setFavoriteIds(new Set()); setStatus("ready"); return; }
+    if (!ids.length) { setFavoriteIds(new Set()); setLoadedFavoriteIds(new Set()); setStatus("ready"); return; }
     const controller = new AbortController();
     setStatus("loading"); setError("");
     void (async () => {
-      const next = new Set<string>();
-      for (let index = 0; index < ids.length; index += 100) {
+      // 12/26: 100곳씩 차례로 받던 것을 동시에 받는다(모바일 리드 탭 이동이 5초 걸리던 원인 중 하나).
+      const batches: string[][] = [];
+      for (let index = 0; index < ids.length; index += 100) batches.push(ids.slice(index, index + 100));
+      const companyId = selectedCompanyId();
+      const responses = await Promise.all(batches.map((batch) => {
         const query = new URLSearchParams();
-        ids.slice(index, index + 100).forEach((id) => query.append("leadId", id));
-        const companyId = selectedCompanyId();
+        batch.forEach((id) => query.append("leadId", id));
         if (companyId) query.set("companyId", companyId);
-        const response = await fetch(`/api/leads/favorites?${query}`, { cache: "no-store", signal: controller.signal });
-        if (response.status === 404) { setFavoriteIds(new Set()); setStatus("disabled"); return; }
-        if (response.status === 403) { setFavoriteIds(new Set()); setStatus("forbidden"); return; }
-        if (!response.ok) throw new Error("즐겨찾기를 불러오지 못했습니다.");
+        return fetch(`/api/leads/favorites?${query}`, { cache: "no-store", signal: controller.signal });
+      }));
+      if (responses.some((response) => response.status === 404)) { setFavoriteIds(new Set()); setStatus("disabled"); return; }
+      if (responses.some((response) => response.status === 403)) { setFavoriteIds(new Set()); setStatus("forbidden"); return; }
+      if (responses.some((response) => !response.ok)) throw new Error("즐겨찾기를 불러오지 못했습니다.");
+      const next = new Set<string>();
+      for (const response of responses) {
         const body = await response.json() as { favorites?: Array<{ leadId?: string }> };
         body.favorites?.forEach((favorite) => { if (favorite.leadId) next.add(favorite.leadId); });
       }
-      setFavoriteIds(next); setStatus("ready");
+      setFavoriteIds(next); setLoadedFavoriteIds(new Set(next)); setStatus("ready");
     })().catch((cause) => {
       if (controller.signal.aborted) return;
       setError(cause instanceof Error ? cause.message : "즐겨찾기를 불러오지 못했습니다.");
@@ -70,6 +78,6 @@ export function useLeadFavorites(leadIds: string[]) {
   }, [favoriteIds]);
 
   return useMemo(() => ({
-    busyLeadId, error, favoriteIds, retry: () => setRevision((value) => value + 1), status, toggle
-  }), [busyLeadId, error, favoriteIds, status, toggle]);
+    busyLeadId, error, favoriteIds, loadedFavoriteIds, retry: () => setRevision((value) => value + 1), status, toggle
+  }), [busyLeadId, error, favoriteIds, loadedFavoriteIds, status, toggle]);
 }

@@ -105,6 +105,8 @@ test("모바일 일괄 제외는 확인 창에서 취소하면 그대로, 확인
     return route.fulfill({ json: { lead: { ...lead, status: "제외" } } });
   });
   await page.goto("/mobile/sales");
+  // 12/27: [일괄 변경]은 [필터] 안에 있다.
+  await page.getByRole("button", { name: "정렬·지역·업종 필터" }).click();
   await page.getByRole("button", { name: "일괄 변경" }).click();
   await page.getByText("가짜식당", { exact: true }).last().click();
   await page.getByRole("button", { name: "제외", exact: true }).click();

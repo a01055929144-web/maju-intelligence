@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
     }
     const query = request.nextUrl.searchParams.get("q") || "";
     const items = await listProductCatalogForAdmin(scope.companyId!, query);
-    const cutoffs = canEditCutoff(scope) ? await listProductOrderCutoffsForAdmin(scope.companyId!, 1000, query) : null;
+    const cutoffs = canEditCutoff(scope) ? await listProductOrderCutoffsForAdmin(scope.companyId!, undefined, query) : null;
     const byId = new Map(cutoffs?.map((row) => [row.id, row]));
     const soldOut = await listSoldOutProductIdsForAdmin(scope.companyId!);
     const withCutoffs = cutoffs === null ? items : items.map((item) => ({

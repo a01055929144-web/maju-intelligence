@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { isValidKoreanCoordinate, usableStoredPoint } from "../domains/customer/coordinates";
+import { usableStoredPoint } from "../domains/customer/coordinates";
+import { isValidKoreanCoordinate } from "../domains/shared/korean-coordinate";
 
 describe("거래처 좌표", () => {
   it("한국 밖·숫자 아님은 받지 않는다", () => {
+    expect(isValidKoreanCoordinate(33, 124)).toBe(true);
+    expect(isValidKoreanCoordinate(39, 132)).toBe(true);
     expect(isValidKoreanCoordinate(37.5, 127)).toBe(true);
+    expect(isValidKoreanCoordinate(1, 136)).toBe(false);
+    expect(isValidKoreanCoordinate(80, 1)).toBe(false);
     expect(isValidKoreanCoordinate(40, 127)).toBe(false);
     expect(isValidKoreanCoordinate(37.5, 140)).toBe(false);
     expect(isValidKoreanCoordinate(Number.NaN, 127)).toBe(false);

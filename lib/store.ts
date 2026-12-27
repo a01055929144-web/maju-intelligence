@@ -1,4 +1,5 @@
 import { syncDeliveryBaseAddress } from "@/lib/customers/sync-delivery-address";
+import { leadServerSearchParam } from "@/domains/lead/lead-search";
 import { kstDateKey } from "../domains/shared/kst-date";
 import { isValidKoreanCoordinate } from "../domains/customer/coordinates";
 import { resolveDeliveryAddress } from "../domains/customer/address-line";
@@ -70,6 +71,7 @@ import { fetchGovAreaRows, isGovRestaurantApiConfigured } from "./gov-restaurant
 import { getGovAreaCodes, getGovAreaCoverageStatus, getGovChangeCutoff, type GovAreaCursor, type GovDataset } from "./gov-area-scan";
 import { buildGovAreaTasks, createGovRequestLimiter, dedupeGovRows, getGovCollectionOutcome, getGovSyncObservability, GovBudgetDeferredError, GOV_COLLECTION_BUDGET_MS, GOV_FANOUT_CONCURRENCY, GOV_POSTPROCESS_RESERVE_MS, GOV_REQUEST_TIMEOUT_MS, isGovSyncStale, loadGovAreaWithTimeoutRetry, prioritizeGovAreaCodes, runGovAreaTasks, shouldDeferBlockedGovFirstArea, splitGovTasksByTimeouts, updateGovTimeoutCounts, type GovAreaAttempt, type GovRequestLimiter } from "./gov-area-fanout";
 import { exposeManagedCompanyCredentialState } from "../application/admin/managed-company-credentials";
+import { mergeSalesHomeLedgerRows, salesHomeLedgerFilters } from "../application/analytics/sales-home-ledger-scope";
 import { fetchRecentSeoulRestaurantRows, isSeoulOpenDataConfigured } from "./seoul-restaurant";
 import { geocodeRegionLabel, isKakaoKeywordLeadSearchConfigured, searchKakaoKeywordLeads } from "./kakao-keyword-leads";
 import { GoogleReviewSyncResult, isGoogleReviewsApiConfigured, syncGoogleReviewsForCustomer } from "./google-reviews";
@@ -86,6 +88,7 @@ import {
 import { classifyKakaoCategoryIndustry, classifyPermitLeadIndustry, PERMIT_INDUSTRY_RULES, resolveLeadIndustry } from "../domains/lead/industry-classification";
 import { classifyTemporaryPermitLead, resolveTemporaryLeadIngestStatus } from "../domains/lead/temporary-operation";
 import { normalizeDoNotContactValue } from "../domains/lead/outreach-governance";
+import { LEAD_ACTIVE_STATUS_VALUES, LEAD_CLOSED_STAGES, leadNewOpeningCutoffDate } from "../domains/lead/workflow-tab";
 import { computePermitLeadPeriod, resolvePermitLeadStatus, type PermitLeadActionType, type PermitLeadPeriod } from "../domains/lead/permit-lead-state";
 export { computePermitLeadPeriod, resolvePermitLeadStatus, type PermitLeadActionType, type PermitLeadPeriod } from "../domains/lead/permit-lead-state";
 import { mergePendingInsertStoreArea, storeAreaWriteFields, type StoreAreaFilter } from "../domains/lead/store-area";
@@ -6779,6 +6782,8 @@ type ExistingCanonicalLeadRow = {
   business_number: string | null;
   address: string | null;
   phone: string | null;
+  latitude: number | null;
+  longitude: number | null;
   canonical_fingerprint: string | null;
   source_list: string[] | null;
   keyword_volume: number | null;
@@ -6795,7 +6800,7 @@ async function listExistingCanonicalLeadRows(companyId: string, areas: readonly 
   for (let offset = 0; ; offset += pageSize) {
     const areaFilter = areas.length ? `&${salesAreaPostgrestFilter(areas)}` : "";
     const page = await supabaseRequest<ExistingCanonicalLeadRow[]>(
-      `business_permit_leads?select=id,business_name,business_number,address,phone,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw,kakao_category_name&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null${areaFilter}&order=id.asc&offset=${offset}&limit=${pageSize}`
+      `business_permit_leads?select=id,business_name,business_number,address,phone,latitude,longitude,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw,kakao_category_name&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null${areaFilter}&order=id.asc&offset=${offset}&limit=${pageSize}`
     ).catch(() => []);
     rows.push(...page);
     if (page.length < pageSize) break;
@@ -6808,7 +6813,7 @@ async function listExistingLeadsByBusinessNumbers(companyId: string, businessNum
   for (let offset = 0; offset < businessNumbers.length; offset += 100) {
     const batch = businessNumbers.slice(offset, offset + 100).map(encodeURIComponent).join(",");
     rows.push(...await supabaseRequest<ExistingCanonicalLeadRow[]>(
-      `business_permit_leads?select=id,business_name,business_number,address,phone,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw,kakao_category_name&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&business_number=in.(${batch})`
+      `business_permit_leads?select=id,business_name,business_number,address,phone,latitude,longitude,canonical_fingerprint,source_list,keyword_volume,review_count,rating,open_date,industry_raw,kakao_category_name&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&business_number=in.(${batch})`
     ).catch(() => []));
   }
   return rows;
@@ -6958,7 +6963,13 @@ export async function ingestPermitLeadRows(
     sourceRecords: Array<{ sourceRecordKey: string; row: PermitLeadIngestRow }>;
   }> = [];
   const pendingInsertByFingerprint = new Map<string, number>();
-  const updates: Array<{ id: string; payload: Record<string, unknown>; sourceRecordKey: string; row: PermitLeadIngestRow }> = [];
+  const updates: Array<{
+    id: string;
+    payload: Record<string, unknown>;
+    sourceRecordKey: string;
+    row: PermitLeadIngestRow;
+    coordinateSnapshot?: Pick<ExistingCanonicalLeadRow, "latitude" | "longitude">;
+  }> = [];
 
   for (const row of eligibleRows) {
     const businessName = (row.businessName || "").trim();
@@ -7122,6 +7133,14 @@ export async function ingestPermitLeadRows(
       result.crossSourceLinked += 1;
     }
 
+    const incomingCoordinates = !isAutoPermitSync || isValidKoreanCoordinate(row.latitude, row.longitude)
+      ? { latitude: row.latitude ?? null, longitude: row.longitude ?? null }
+      : { latitude: null, longitude: null };
+    // 자동 재수집은 이미 확인된 위치를 보존하고 비어 있거나 잘못된 좌표만 보완합니다.
+    const updateCoordinates = isAutoPermitSync && existingLead
+      && !isValidKoreanCoordinate(existingLead.latitude, existingLead.longitude)
+      && (incomingCoordinates.latitude !== existingLead.latitude || incomingCoordinates.longitude !== existingLead.longitude);
+    const coordinates = !isAutoPermitSync || !existingLead || updateCoordinates ? incomingCoordinates : {};
     const payload = {
       company_id: companyId,
       business_name: businessName,
@@ -7135,8 +7154,7 @@ export async function ingestPermitLeadRows(
       administrative_area: extractLeadAdministrativeArea(row.address) || null,
       administrative_subarea: extractLeadAdministrativeSubarea(row.address) || null,
       phone: existingLead?.phone || row.phone || null,
-      latitude: row.latitude ?? null,
-      longitude: row.longitude ?? null,
+      ...coordinates,
       jurisdiction: row.jurisdiction || null,
       source,
       source_list: Array.from(new Set([...(existingLead?.source_list || []), source])),
@@ -7184,6 +7202,9 @@ export async function ingestPermitLeadRows(
       updates.push({
         id: existingId,
         payload: { ...payload, ...storeAreaWriteFields(row.storeAreaSqm, "update", true) },
+        coordinateSnapshot: updateCoordinates && existingLead
+          ? { latitude: existingLead.latitude, longitude: existingLead.longitude }
+          : undefined,
         sourceRecordKey,
         row
       });
@@ -7221,13 +7242,30 @@ export async function ingestPermitLeadRows(
   // 2026-08-26 효율화: 기존 리드 갱신을 한 건씩 순차 PATCH하던 것을 mapWithConcurrency로 묶어
   // 동시에 처리합니다(각 요청 자체는 그대로 개별 PATCH라 동작은 동일, 왕복 대기 시간만 줄어듭니다).
   if (updates.length) {
-    await mapWithConcurrency(updates, PERMIT_LEAD_UPDATE_CONCURRENCY, (update) =>
-      supabaseRequest(`business_permit_leads?id=eq.${encodeURIComponent(update.id)}`, {
+    await mapWithConcurrency(updates, PERMIT_LEAD_UPDATE_CONCURRENCY, async (update) => {
+      const path = `business_permit_leads?id=eq.${encodeURIComponent(update.id)}`;
+      let payload = update.payload;
+      if (update.coordinateSnapshot) {
+        // 조회 이후 다른 수집/보강이 좌표를 갱신했으면 좌표를 제외하고 나머지 필드만 저장합니다.
+        const filters = Object.entries(update.coordinateSnapshot).map(([key, value]) =>
+          `${key}=${value === null ? "is.null" : `eq.${encodeURIComponent(String(value))}`}`
+        );
+        const saved = await supabaseRequest<Array<{ id: string }>>(`${path}&${filters.join("&")}&select=id`, {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify(payload)
+        });
+        if (saved?.length) return;
+        payload = { ...payload };
+        delete payload.latitude;
+        delete payload.longitude;
+      }
+      await supabaseRequest(path, {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
-        body: JSON.stringify(update.payload)
-      })
-    );
+        body: JSON.stringify(payload)
+      });
+    });
   }
   await upsertPermitLeadSourceRecords(companyId, source, updates.map((update) => ({
     leadId: update.id,
@@ -8329,6 +8367,13 @@ export async function syncAllCompaniesKakaoKeywordLeads(): Promise<KakaoKeywordL
 
 export type PermitLeadFilters = {
   action?: string;
+  /** 12/27: 상호·전화 서버 검색어(받아 둔 범위 밖 리드도 찾기). */
+  search?: string;
+  /** 12/26: 리드 탭(진행 중·끝난 리드)을 DB에서 바로 고른다. 진행 중은 ★ 리드 id도 함께 넘긴다. */
+  workflow?: "active" | "closed" | "new" | "existing";
+  /** 12/26: 지도에 보이는 범위(좌표 없는 리드는 빠진다). */
+  viewport?: { neLat: number; neLng: number; swLat: number; swLng: number };
+  favoriteLeadIds?: readonly string[];
   excludeExcluded?: boolean;
   /** CC-21: 대상 유형. 없으면 전체(기존 동작). 유통사는 라우트에서 DISTRIBUTOR_SALES 회사만 허용한다. */
   targetType?: "restaurant" | "distributor";
@@ -8438,7 +8483,26 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   if (mapFilter) params.push(mapFilter);
   if (filters.action) params.push(`next_action=eq.${encodeURIComponent(filters.action)}`);
   if (filters.status) params.push(`status=eq.${encodeURIComponent(filters.status)}`);
+  const quotedList = (values: readonly string[]) => values.map((value) => encodeURIComponent(`"${value}"`)).join(",");
+  if (filters.viewport) {
+    const { neLat, neLng, swLat, swLng } = filters.viewport;
+    params.push(`latitude=gte.${swLat}`, `latitude=lte.${neLat}`, `longitude=gte.${swLng}`, `longitude=lte.${neLng}`);
+  }
+  if (filters.workflow === "closed") params.push(`status=in.(${quotedList(LEAD_CLOSED_STAGES)})`);
+  // 12/26: 새 매장·기존 매장은 개업일로 DB에서 먼저 나눈다(점수 상위 1,000곳에 잘려 새 매장이 빠지던 문제).
+  if (filters.workflow === "new" || filters.workflow === "existing") {
+    const cutoff = leadNewOpeningCutoffDate();
+    params.push(filters.workflow === "new"
+      ? `and=(or(open_date.gte.${cutoff},and(open_date.is.null,permit_date.gte.${cutoff})))`
+      : `and=(or(open_date.lt.${cutoff},and(open_date.is.null,or(permit_date.lt.${cutoff},permit_date.is.null))))`);
+  }
+  if (filters.workflow === "active") {
+    const favoriteIds = (filters.favoriteLeadIds || []).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    const parts = [`status.in.(${quotedList(LEAD_ACTIVE_STATUS_VALUES)})`, "last_contact_at.not.is.null", ...(favoriteIds.length ? [`id.in.(${favoriteIds.join(",")})`] : [])];
+    params.push(`and=(or(${parts.join(",")}),status.not.in.(${quotedList(LEAD_CLOSED_STAGES)}))`);
+  }
   if (filters.grade) params.push(`grade=eq.${encodeURIComponent(filters.grade)}`);
+  if (filters.search) { const searchParam = leadServerSearchParam(filters.search); if (searchParam) params.push(searchParam); }
   if (filters.targetType) params.push(`target_type=eq.${filters.targetType}`);
   if (filters.hasPhone) params.push("phone=not.is.null");
   params.push(...permitLeadContactChannelParams(filters.contactChannel));
@@ -8472,9 +8536,15 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   const limit = Math.min(5000, filters.limit || 3000);
   const offset = Math.max(0, filters.offset || 0);
 
-  const rows = await supabaseRequest<PermitLeadRow[]>(
-    `business_permit_leads?select=*&${params.join("&")}&order=score_total.desc,permit_date.desc.nullslast${mapFilter ? ",id.asc" : ""}&limit=${limit}&offset=${offset}`
-  ).catch(() => []);
+  // DB(PostgREST)는 한 번에 1,000줄까지만 준다. 탭 조회(workflow)는 1,000줄씩 나눠 동시에 받아 limit까지 채운다.
+  const order = `order=score_total.desc,permit_date.desc.nullslast,id.asc`;
+  const chunkSize = 1000;
+  const chunkOffsets = filters.workflow && limit > chunkSize
+    ? Array.from({ length: Math.ceil(limit / chunkSize) }, (_, index) => offset + index * chunkSize)
+    : [offset];
+  const rows = (await Promise.all(chunkOffsets.map((chunkOffset) => supabaseRequest<PermitLeadRow[]>(
+    `business_permit_leads?select=*&${params.join("&")}&${filters.workflow ? order : `order=score_total.desc,permit_date.desc.nullslast${mapFilter ? ",id.asc" : ""}`}&limit=${chunkOffsets.length > 1 ? Math.min(chunkSize, limit - (chunkOffset - offset)) : limit}&offset=${chunkOffset}`
+  ).catch(() => [] as PermitLeadRow[])))).flat();
 
   let leads = await attachLatestLeadEnrichmentMetadata(companyId, rows.map(toPermitLeadItem));
   leads = await attachPermitLeadPrioritySignals(companyId, leads);
@@ -8803,13 +8873,26 @@ export async function voidLeadAction(companyId: string, actionId: string, actor:
 }
 
 /** 모바일에서 쌓인 회사 전체 컨택 이력과 후속 일정을 PC 원장용으로 조회합니다. */
-export async function listSalesContactLedger(companyId: string, limit = 1000): Promise<SalesContactLedgerItem[]> {
-  if (!isProductionStoreConfigured()) return [];
+const SALES_CONTACT_LEDGER_SELECT = "id,lead_id,action_type,result,memo,actor_name,collateral_types,follow_up_at,created_at";
+const SALES_CONTACT_LEDGER_BASE_FILTER = `&voided_at=is.null&or=(action_type.neq.hold,result.is.null,result.not.in.("외부 정보 보강","인스타 정보 수정"))`;
 
-  const safeLimit = Math.max(1, Math.min(5000, Math.trunc(limit)));
-  const actions = await supabaseRequest<SalesContactLedgerRow[]>(
-    `lead_actions?select=id,lead_id,action_type,result,memo,actor_name,collateral_types,follow_up_at,created_at&company_id=eq.${encodeURIComponent(companyId)}&voided_at=is.null&or=(action_type.neq.hold,result.is.null,result.not.in.("외부 정보 보강","인스타 정보 수정"))&order=created_at.desc&limit=${safeLimit}`
+async function fetchSalesContactLedgerRows(companyId: string, filter: string, limit: number, offset = 0) {
+  return supabaseRequest<SalesContactLedgerRow[]>(
+    `lead_actions?select=${SALES_CONTACT_LEDGER_SELECT}&company_id=eq.${encodeURIComponent(companyId)}${SALES_CONTACT_LEDGER_BASE_FILTER}${filter}&order=created_at.desc&limit=${limit}&offset=${offset}`
   );
+}
+
+async function fetchAllSalesContactLedgerRows(companyId: string, filter: string) {
+  const pageSize = 1000;
+  const rows: SalesContactLedgerRow[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await fetchSalesContactLedgerRows(companyId, filter, pageSize, offset);
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
+async function hydrateSalesContactLedger(companyId: string, actions: SalesContactLedgerRow[]): Promise<SalesContactLedgerItem[]> {
   if (!actions.length) return [];
 
   const leadIds = Array.from(new Set(actions.map((action) => action.lead_id)));
@@ -8870,6 +8953,28 @@ export async function listSalesContactLedger(companyId: string, limit = 1000): P
         : undefined
     }];
   });
+}
+
+export async function listSalesContactLedger(companyId: string, limit = 1000): Promise<SalesContactLedgerItem[]> {
+  if (!isProductionStoreConfigured()) return [];
+
+  const safeLimit = Math.max(1, Math.min(5000, Math.trunc(limit)));
+  return hydrateSalesContactLedger(companyId, await fetchSalesContactLedgerRows(companyId, "", safeLimit));
+}
+
+export async function listSalesContactLedgerForHome(companyId: string, now = new Date()): Promise<SalesContactLedgerItem[]> {
+  if (!isProductionStoreConfigured()) return [];
+
+  const [recentFilter, scheduledFilter, legacyReminderFilter] = salesHomeLedgerFilters(now);
+  const [recent, scheduled, legacyReminders] = await Promise.all([
+    fetchAllSalesContactLedgerRows(companyId, recentFilter),
+    fetchAllSalesContactLedgerRows(companyId, scheduledFilter),
+    fetchAllSalesContactLedgerRows(companyId, legacyReminderFilter)
+  ]);
+  const uniqueActions = new Map<string, SalesContactLedgerRow>();
+  for (const action of recent.concat(scheduled, legacyReminders)) uniqueActions.set(action.id, action);
+  const ledger = await hydrateSalesContactLedger(companyId, Array.from(uniqueActions.values()));
+  return mergeSalesHomeLedgerRows(ledger, [], now);
 }
 
 function toPermitLeadActionItem(row: PermitLeadActionRow): PermitLeadActionItem {
@@ -9006,13 +9111,13 @@ export async function acknowledgeSalesOutreachPolicy(input: {
 export async function getPermitLeadIdentityForCompany(
   companyId: string,
   leadId: string
-): Promise<{ id: string; businessName: string; address?: string; industry?: string } | null> {
+): Promise<{ id: string; businessName: string; address?: string; industry?: string; instagramUrl?: string } | null> {
   if (!isProductionStoreConfigured()) return null;
-  const rows = await supabaseRequest<Array<{ id: string; business_name: string; address: string | null; industry_primary: string | null }>>(
-    `business_permit_leads?select=id,business_name,address,industry_primary&id=eq.${encodeURIComponent(leadId)}&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&limit=1`
+  const rows = await supabaseRequest<Array<{ id: string; business_name: string; address: string | null; industry_primary: string | null; instagram_url: string | null }>>(
+    `business_permit_leads?select=id,business_name,address,industry_primary,instagram_url&id=eq.${encodeURIComponent(leadId)}&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&limit=1`
   );
   const row = rows[0];
-  return row ? { id: row.id, businessName: row.business_name, address: row.address || undefined, industry: row.industry_primary || undefined } : null;
+  return row ? { id: row.id, businessName: row.business_name, address: row.address || undefined, industry: row.industry_primary || undefined, instagramUrl: row.instagram_url || undefined } : null;
 }
 
 export type PermitLeadProfileInput = {
@@ -10195,8 +10300,10 @@ export async function findNearbyPermitLeads(companyId: string, input: FindNearby
 
   let unresolvedLeadCount = 0;
   const leadPoints = await mapWithConcurrency(rows, NEARBY_LEAD_GEOCODE_CONCURRENCY, async (row) => {
-    if (row.latitude != null && row.longitude != null) return { lat: row.latitude, lng: row.longitude } as GeoPoint;
-    const point = await resolveAddressPoint(row.address || "");
+    if (isValidKoreanCoordinate(Number(row.latitude), Number(row.longitude))) return { lat: Number(row.latitude), lng: Number(row.longitude) } as GeoPoint;
+    const resolved = await resolveAddressPoint(row.address || "");
+    // 12/27: 한국 밖 좌표는 저장하지 않는다(주소 속 "12, 1층"이 좌표로 읽혀 저장되던 문제).
+    const point = resolved && isValidKoreanCoordinate(resolved.lat, resolved.lng) ? resolved : null;
     if (point) {
       await supabaseRequest(`business_permit_leads?id=eq.${encodeURIComponent(row.id)}`, {
         method: "PATCH",

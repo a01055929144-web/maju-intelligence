@@ -33,7 +33,8 @@ export const ROLE_GROUPS: Record<RoleGroupKey, { label: string; mobileOnly?: boo
   owner: { label: "대표", permissions: [...ROLE_PERMISSION_KEYS] },
   manager: { label: "관리자", permissions: [...ROLE_PERMISSION_KEYS] },
   sales: { label: "영업", permissions: ["pc_access", "sales_leads_map", "quotes_prices", "cost_prices", "customer_contacts", "export_data"] },
-  delivery: { label: "배송", permissions: ["orders_fulfillment", "delivery_app", "customer_contacts"] },
+  // 12/26 대표: 배송기사도 영업을 한다 — 배송 묶음 = 영업(지도·리드·기록) + 내 배송 정류장.
+  delivery: { label: "배송 + 영업", permissions: ["sales_leads_map", "orders_fulfillment", "delivery_app", "customer_contacts"] },
   field_sales: { label: "필드 영업(모바일만)", mobileOnly: true, permissions: ["sales_leads_map", "quotes_prices", "cost_prices", "customer_contacts"] },
   accounting: { label: "경리 (돈 관리)", permissions: ["pc_access", "cost_prices", "vouchers_money", "export_data"] }
 };

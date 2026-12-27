@@ -183,8 +183,18 @@ for (const width of [1440, 390]) test(`order inbox filters, expands and confirms
   await expect(page.getByText("서울 송파구 합성로 1 101호").first()).toBeVisible();
   await expect(page.getByText("합성 점주 · 점주").first()).toBeVisible();
   expect(requests[0].searchParams.get("status")).toBe("all");
-  expect(requests[0].searchParams.get("dateField")).toBe("submitted");
+  expect(requests[0].searchParams.get("dateField")).toBe("delivery");
   expect(requests[0].searchParams.get("from")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByRole("button", { name: "이번 주", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "지난 7일", exact: true }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("period")).toBe("last7");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "지난 7일", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "직접 선택", exact: true }).click();
+  await page.getByLabel("시작일").fill("2026-12-01");
+  await page.getByLabel("종료일").fill("2026-12-21");
+  await expect.poll(() => new URL(page.url()).searchParams.get("from")).toBe("2026-12-01");
+  await expect.poll(() => new URL(page.url()).searchParams.get("to")).toBe("2026-12-21");
 
   await page.getByRole("button", { name: "합성 송파 시험 매장" }).click();
   await expect(page.getByRole("dialog", { name: "합성 송파 시험 매장 주문 상세" })).toBeVisible();
@@ -226,7 +236,21 @@ test("order inbox shows an empty state with the next step", async ({ page }) => 
   await login(page);
   await page.route("**/api/orders*", (route) => route.fulfill({ json: { items: [], hasMore: false } }));
   await page.goto("/orders");
-  await expect(page.getByText("최근 30일 주문이 없습니다. 기간을 바꿔 확인해 주세요.")).toBeVisible();
+  await expect(page.getByText("선택한 기간의 주문이 없습니다. 기간을 바꿔 확인해 주세요.")).toBeVisible();
+});
+
+test("order inbox keeps direct order and company context while normalizing date filters", async ({ page }) => {
+  await login(page);
+  const id = "00000000-0000-4000-8000-000000000042";
+  const item = order(id, "합성 직접 진입 매장");
+  await page.route("**/api/orders*", route => route.fulfill({ json: { items: [item], statusCounts: { submitted: 1 }, hasMore: false } }));
+  await page.goto(`/orders?companyId=company-preview&orderId=${id}`);
+  await expect(page.getByRole("dialog", { name: "합성 직접 진입 매장 주문 상세" })).toBeVisible();
+  const url = new URL(page.url());
+  expect(url.searchParams.get("companyId")).toBe("company-preview");
+  expect(url.searchParams.get("orderId")).toBe(id);
+  expect(url.searchParams.get("period")).toBe("week");
+  expect(url.searchParams.get("basis")).toBe("delivery");
 });
 
 for (const width of [1440, 390]) test(`order inbox keeps the comparison hierarchy and readable detail at ${width}px`, async ({ page }, info) => {
@@ -282,7 +306,7 @@ for (const width of [1440, 390]) test(`order inbox empty state guides the next f
   await login(page);
   await page.route("**/api/orders*", route => route.fulfill({ json: { items: [], statusCounts: {}, hasMore: false } }));
   await page.goto("/orders");
-  await expect(page.getByText("최근 30일 주문이 없습니다. 기간을 바꿔 확인해 주세요.")).toBeVisible();
+  await expect(page.getByText("선택한 기간의 주문이 없습니다. 기간을 바꿔 확인해 주세요.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.screenshot({ path: info.outputPath(`order-inbox-empty-${width}.png`), fullPage: true });
 });
@@ -423,7 +447,7 @@ for (const width of [1440, 390]) test(`주문서 인쇄: 주문당 1장·A4 세�
   expect(html).not.toContain("5678");   // 매장 번호는 인쇄하지 않는다
 });
 
-for (const width of [1440, 390]) test(`X4·X5 오늘 할 일 요약·다음 할 일 버튼 하나·상태 색 통일 at ${width}px`, async ({ page }) => {
+for (const width of [1440, 390]) test(`X4·X5 날짜 바로 아래 상태 요약·다음 할 일 버튼 하나·상태 색 통일 at ${width}px`, async ({ page }) => {
   page.setDefaultTimeout(15_000);
   await page.setViewportSize({ width, height: 900 });
   await login(page);
@@ -439,11 +463,10 @@ for (const width of [1440, 390]) test(`X4·X5 오늘 할 일 요약·다음 할 
     { ...order("o3", "합성 확인된 매장", 2), status: "received", orderDocument: { status: "confirmed", number: "SALE-003" } },
   ], statusCounts: { submitted: 3, received: 2, in_delivery: 1 }, hasMore: false } }));
   await page.goto("/orders");
-  const todo = page.getByTestId("today-todo");
-  await expect(todo).toContainText("오늘 할 일");
-  await expect(todo).toContainText("확인 3");
-  await expect(todo).toContainText("출고 2");
-  await expect(todo).toContainText("배송 1");
+  const statusTabs = page.getByRole("tablist", { name: "주문 상태" });
+  await expect(statusTabs.getByRole("tab", { name: "새 주문 3", exact: true })).toBeVisible();
+  await expect(statusTabs.getByRole("tab", { name: "확인됨 2", exact: true })).toBeVisible();
+  await expect(statusTabs.getByRole("tab", { name: "배송 중 1", exact: true })).toBeVisible();
   const firstOrderRow = page.getByRole(width === 390 ? "listitem" : "row").filter({ has: page.getByRole("button", { name: "합성 새 주문 매장", exact: true }) });
   await expect(firstOrderRow).toContainText("상세 보기 · 2개 품목");
   await expect(firstOrderRow).toContainText("뒷문 냉장고 옆에 놓아 주세요. 오전 10시 전 도착 부탁드립니다.");

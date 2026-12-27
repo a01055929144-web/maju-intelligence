@@ -1,5 +1,6 @@
 "use client";
 
+import { IconActionButton } from "@/components/ui/icon-action-button";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
@@ -99,7 +100,7 @@ export function StoreCostPanel({ access }: { access: StoreCostAccess }) {
   ];
   const listColumns: CommonTableColumn<Cost>[] = [...columns, { key: "actions", label: "동작", value: () => "", sortable: false,
     render: row => <div className="flex gap-2"><Button className="min-h-[44px]" variant="outline" disabled={busy} onClick={() => void showHistory(row)}>이력</Button>
-      {scope?.canManage && <Button className="min-h-[44px]" variant="outline" disabled={busy} onClick={() => { setEditing({ ...row }); setHistory(null); setError(""); setNotice(""); }}>수정</Button>}</div> }];
+      {scope?.canManage && <IconActionButton action="edit" disabled={busy} label={`${row.productName || "원가"} 수정`} onClick={() => { setEditing({ ...row }); setHistory(null); setError(""); setNotice(""); }} />}</div> }];
 
   if (!access) return null;
   return <Card>

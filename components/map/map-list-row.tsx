@@ -17,6 +17,7 @@ export function MapListRow({
   icons,
   index,
   itemRef,
+  leading,
   name,
   nameTitle,
   onEdit,
@@ -34,6 +35,8 @@ export function MapListRow({
   readonly icons?: ReactNode;
   readonly index: number;
   readonly itemRef?: Ref<HTMLDivElement>;
+  /** 12/25: 상호명 바로 왼쪽 칸(리드 ★). */
+  readonly leading?: ReactNode;
   readonly name: string;
   readonly nameTitle?: string;
   readonly onEdit: () => void;
@@ -56,6 +59,7 @@ export function MapListRow({
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-start gap-1.5">
+          {leading ? <span className="relative z-10 shrink-0">{leading}</span> : null}
           <button className="line-clamp-2 min-w-0 flex-1 break-keep text-left text-sm font-black leading-5 text-slate-950 after:absolute after:inset-0 after:content-['']" onClick={onSelect} title={nameTitle ?? name} type="button">{name}</button>
           {stage ? <span className="relative z-10 shrink-0">{stage}</span> : null}
           <span className="relative z-20 w-5 shrink-0 [@media(pointer:coarse)]:hidden">

@@ -14,7 +14,7 @@ import { orderPushStaffScope } from "@/lib/order-push";
 export const dynamic = "force-dynamic";
 
 export default async function OrdersPage({ searchParams }: {
-  searchParams?: Promise<{ companyId?: string; orderId?: string | string[] }>;
+  searchParams?: Promise<{ companyId?: string; orderId?: string | string[]; period?: string; basis?: string; from?: string; to?: string }>;
 }) {
   if (!priceSheetsEnabled() || !storeOrderingEnabled()) notFound();
   const customer = await getCustomerSession();
@@ -39,6 +39,7 @@ export default async function OrdersPage({ searchParams }: {
       {/* 서버와 같은 권한 계산을 쓴다. 조회 전용 계정과 MAJU 관리자 미리보기는 확인할 수 없다. */}
       <OrderInboxWorkspace canConfirm={canConfirm} canManageSales={customer ? customerHasCapability(customer, "manage_sales") : Boolean(admin)} companyId={companyId}
         initialOrderId={Array.isArray(params?.orderId) ? "" : params?.orderId}
+        initialPeriod={params?.period} initialBasis={params?.basis} initialFrom={params?.from} initialTo={params?.to}
         deliveryPhotosEnabled={Boolean(customer && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", companyId))}
         fulfillmentEnabled={orderFulfillmentEnabled(companyId)} listExportEnabled={orderListExportEnabled(companyId)} preview={preview}
         printPreferenceAccountId={customer?.userId || customer?.email || ""} />

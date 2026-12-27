@@ -33,7 +33,6 @@ export type StoreHomeV2Props = {
   cutoff: { open: boolean; minutes: number; remaining: string } | null;
   deliveryBlocked: string | null;
   favoritesCount: number;
-  canRepeat: boolean;
   canOrder: boolean;
   openOrder: StoreHomeOpenOrder | null;
   changedPricesCount: number;
@@ -43,7 +42,6 @@ export type StoreHomeV2Props = {
   extra?: ReactNode;
   onFavorites: () => void;
   onAll: () => void;
-  onRepeat: () => void;
   onPriceChanges: () => void;
   onHistory: () => void;
   onInfo: () => void;
@@ -74,7 +72,7 @@ export function StoreHomeV2(props: StoreHomeV2Props) {
           <div className="grid gap-2 md:flex md:flex-wrap md:items-center">
             <Button className="min-h-12 md:min-h-10" disabled={!props.canOrder} onClick={primaryFavorites ? props.onFavorites : props.onAll} type="button">
               {primaryFavorites ? `★ 즐겨찾기로 주문 (${props.favoritesCount})` : "주문하기"}</Button>
-            <Button className="min-h-12 md:min-h-10" disabled={!props.canRepeat || !props.canOrder} onClick={props.onRepeat} type="button" variant="outline">지난 주문 그대로</Button>
+            {/* 12/21 대표: "지난 주문 그대로"는 뺀다 — 식자재는 매번 수량이 달라 통째 복사는 확인 없이 넘기기 쉽다. 다시 주문은 품목별 최근 주문 뱃지로. */}
             {primaryFavorites ? <Button className="min-h-11 md:min-h-10" onClick={props.onAll} size="inline" type="button" variant="link">전체 상품 보기</Button> : null}
           </div>
           {!primaryFavorites ? <p className="text-xs text-slate-600">자주 시키는 품목에 ★을 누르면 다음부터 한 번에 주문할 수 있습니다.</p> : null}
