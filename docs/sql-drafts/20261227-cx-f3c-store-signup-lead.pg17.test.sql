@@ -6,7 +6,7 @@ create table company_members(id uuid primary key,company_id uuid not null,status
 create table normalized_customers(id uuid primary key,company_id uuid,customer_name text,address text,phone text,business_registration_number text,representative_name text,latitude numeric,longitude numeric);
 create table store_profiles(id uuid primary key,status text,store_name text,base_address text,address_detail text,business_registration_number text,representative_name text);
 create table app_users(id uuid primary key,kakao_user_id text,name text,phone text);
-create table store_accounts(id uuid primary key,company_id uuid not null,customer_id uuid,store_profile_id uuid,status text default 'active',business_status text default 'active',customer_review_status text default 'confirmed',updated_at timestamptz default now(),unique(company_id,id));
+create table store_accounts(id uuid primary key,company_id uuid not null,customer_id uuid,store_profile_id uuid,business_registration_number text,status text default 'active',business_status text default 'active',customer_review_status text default 'confirmed',updated_at timestamptz default now(),unique(company_id,id));
 create table store_account_members(id uuid primary key default gen_random_uuid(),company_id uuid,store_account_id uuid,auth_user_id uuid,status text,role text);
 create table store_owner_activation_requests(id uuid primary key default gen_random_uuid(),company_id uuid,store_account_id uuid,customer_id uuid,share_link_id uuid,invite_token_hash text,consumed_at timestamptz,cancelled_at timestamptz,expires_at timestamptz);
 create table pricing_document_share_links(id uuid primary key,company_id uuid,lead_id uuid);
@@ -38,11 +38,15 @@ do $$ declare c uuid:='00000000-0000-4000-8000-000000000001'; a uuid:='30000000-
 end $$;
 reset role;
 
+-- Authoritative store profile: detailed address is kept separate from the Kakao owner phone.
+insert into store_profiles(id,status,store_name,base_address,address_detail,business_registration_number,representative_name)
+ values('60000000-0000-4000-8000-000000000002','active','합성식당2','서울 합성로 2','합성 2층','1234567802','합성 대표');
+update store_accounts set store_profile_id='60000000-0000-4000-8000-000000000002' where id='30000000-0000-4000-8000-000000000002';
 -- Existing business match: fill only blanks, retain conflict and record incoming value once.
 insert into business_permit_leads(company_id,business_name,business_number,representative_name) values('00000000-0000-4000-8000-000000000001','기존 상호','1234567802','기존 대표');
 do $$ declare r jsonb; l uuid; begin
  r:=finalize_store_signup_v2('00000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002','invite'); l:=(r->>'leadId')::uuid;
- if r->>'method'<>'business_number' or not exists(select 1 from business_permit_leads where id=l and representative_name='기존 대표' and address='서울 합성로 2' and owner_mobile_phone='01000001234') then raise exception 'fill_or_preserve_failed'; end if;
+ if r->>'method'<>'business_number' or not exists(select 1 from business_permit_leads where id=l and representative_name='기존 대표' and address='서울 합성로 2 합성 2층' and owner_mobile_phone='01000001234' and store_phone='0200001234') then raise exception 'fill_or_preserve_failed'; end if;
  if not exists(select 1 from lead_actions where lead_id=l and action_type='store_signup_info' and memo like '가입 정보: %합성 대표%') then raise exception 'conflict_memo_missing'; end if;
 end $$;
 -- Multiple highest-priority matches remain unlinked, memo per candidate once across retries.
@@ -91,6 +95,9 @@ do $$ begin
  if exists(select 1 from store_signup_lead_finalizations where store_account_id='30000000-0000-4000-8000-000000000010') then raise exception 'rejected_signup_persisted'; end if;
 end $$;
 update store_account_members set status='active' where store_account_id='30000000-0000-4000-8000-000000000010';
+-- A registration number present only on the actual signup account is still used.
+update store_accounts set business_registration_number='1234567810' where id='30000000-0000-4000-8000-000000000010';
+update normalized_customers set business_registration_number=null where customer_name='합성식당10';
 -- Two remaining accounts share one identity for actual concurrent signup checks.
 update normalized_customers set customer_name='동시 합성식당',business_registration_number='1234567899',address='서울 동시로 99' where customer_name in ('합성식당8','합성식당9');
 select 'CX-F3c sequential signup assertions PASS' as result;

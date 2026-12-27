@@ -18,6 +18,10 @@ describe("signup lead matching", () => {
   ])("matches normalized name with road/building or last eight phone digits: %j", values => {
     expect(matchSignupLead({ ...input, businessNumber: null }, [lead("a", { ...values, businessName: "합성식당(분점)", businessNumber: null })]).method).toBe("name_address_or_phone");
   });
+  it("compares owner mobile separately from store phone", () => {
+    const signup = { ...input, businessNumber: null, address: null, phone: null, ownerMobilePhone: "01000001234" };
+    expect(matchSignupLead(signup, [lead("a", { businessNumber: null, address: null, phone: null, storePhone: "0200009999", ownerMobilePhone: "01000001234" })]).method).toBe("name_address_or_phone");
+  });
   it("does not conflate building sub-numbers or short phones", () => {
     expect(matchSignupLead({ ...input, businessNumber: null, phone: "1234" }, [lead("a", { businessNumber: null, address: "서울 합성로 12-30", phone: "1234" })]).kind).toBe("none");
   });
