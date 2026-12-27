@@ -2085,7 +2085,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   return (
     <div
       className={`maju-section-card flex min-h-[680px] flex-col text-slate-900 ${
-        activeView === "map" ? "lg:h-full lg:min-h-0" : "!overflow-visible lg:min-h-[760px]"
+        activeView === "map" ? "xl:h-full xl:min-h-0" : "!overflow-visible lg:min-h-[760px]"
       } ${isFullscreen ? "!rounded-none" : ""}`}
       ref={workspaceRef}
     >
