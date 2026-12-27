@@ -12,6 +12,7 @@ import { StoreAreaRangeFilter, readStoredStoreAreaUnit } from "@/components/map/
 import { formatStoreArea, formatStoreAreaFilterLabel, hasStoreAreaFilter, matchesStoreAreaFilter, type StoreAreaFilter, type StoreAreaUnit } from "@/domains/lead/store-area";
 import { StoreSignupBadge, useStoreSignupStatus } from "@/components/store-signup-badge";
 import { LeadStoreSignupPanel } from "@/components/lead-store-signup-panel";
+import { LeadLinkReviewPanel } from "@/components/lead-link-review-panel";
 import { copyText } from "@/lib/copy-text";
 import { kstToday } from "@/domains/shared/kst-date";
 import { isClosedLead } from "@/lib/leads";
@@ -2367,6 +2368,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               <ChevronDown className={`h-3.5 w-3.5 transition ${showAdvancedFilters ? "rotate-180" : ""}`} />
             </button>
           </div>
+          <LeadLinkReviewPanel />
           {openDateFilterMode === "custom" ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-black text-slate-500">인허가일</span>
