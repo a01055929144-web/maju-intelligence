@@ -12,7 +12,8 @@ import {
 
 describe("staff access", () => {
   it("converts legacy roles without guessing custom roles", () => {
-    expect(legacyRoleToStaffAccess("driver")).toEqual({ duties: ["delivery"], permissionRole: "staff" });
+    // 12/26 대표: 배송기사도 영업을 한다.
+    expect(legacyRoleToStaffAccess("driver")).toEqual({ duties: ["sales", "delivery"], permissionRole: "staff" });
     expect(legacyRoleToStaffAccess("sales")).toEqual({ duties: ["sales"], permissionRole: "staff" });
     expect(legacyRoleToStaffAccess("owner")).toEqual({ duties: ["sales", "delivery"], permissionRole: "owner" });
     expect(legacyRoleToStaffAccess("냉동창고 관리")).toEqual({ duties: [], permissionRole: "staff" });

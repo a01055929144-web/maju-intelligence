@@ -279,6 +279,10 @@ describe("order inbox API", () => {
     mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
     await GET(new NextRequest("http://localhost/api/orders?dateField=delivery&from=2026-11-01&to=2026-11-30"));
     expect(mocks.supabase.mock.calls[0][0]).toContain("delivery_date=gte.2026-11-01&delivery_date=lte.2026-11-30");
+    expect(mocks.supabase.mock.calls[0][0]).toContain("order=delivery_date.desc,id.desc");
+    mocks.supabase.mockClear();
+    await GET(new NextRequest("http://localhost/api/orders"));
+    expect(mocks.supabase.mock.calls[0][0]).toContain("order=submitted_at.desc,id.desc");
     mocks.supabase.mockClear();
     expect((await GET(new NextRequest("http://localhost/api/orders?from=2026-12-01&to=2026-11-01"))).status).toBe(400);
     expect(mocks.supabase).not.toHaveBeenCalled();

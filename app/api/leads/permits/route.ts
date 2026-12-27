@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { leadFavoritesEnabled, listCompanyFavoriteLeadIds } from "@/lib/lead-favorites";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { getCompanySalesAdministrativeAreas, getPermitLeadQueues, ingestPermitLeadRows, listPermitLeads, PermitLeadIngestRow, PermitLeadPeriod } from "@/lib/store";
 import { parseStoreAreaFilterParams } from "@/domains/lead/store-area";
+import { LEAD_WORKFLOW_FETCH_LIMIT } from "@/domains/lead/workflow-tab";
+import { normalizeLeadServerSearch } from "@/domains/lead/lead-search";
+import { parseViewportBoundsParam } from "@/domains/route/map-viewport";
 import { leadDocumentEntryAccess } from "@/domains/lead/document-entry";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
@@ -75,6 +79,13 @@ export async function GET(request: NextRequest) {
   // 면적 필터: storeAreaMin/storeAreaMax(㎡). 옛 storeArea=lte10 등은 같은 범위로 읽는다.
   const storeAreaFilter = parseStoreAreaFilterParams(params.get("storeAreaMin"), params.get("storeAreaMax"), params.get("storeArea"));
 
+  // 12/26 리드 탭: 진행 중·끝난 리드는 DB에서 바로 고른다(받아 둔 3000곳 밖에 있어도 빠지지 않게).
+  const workflowParam = params.get("workflow");
+  const workflow = workflowParam === "active" || workflowParam === "closed" || workflowParam === "new" || workflowParam === "existing" ? workflowParam : undefined;
+  const favoriteLeadIds = workflow === "active" && leadFavoritesEnabled(scope.companyId!)
+    ? await listCompanyFavoriteLeadIds(scope.companyId!).catch(() => [])
+    : undefined;
+
   const [{ leads, total }, queues, salesAreas] = await Promise.all([
     listPermitLeads(scope.companyId!, {
       period,
@@ -85,18 +96,23 @@ export async function GET(request: NextRequest) {
       grade,
       hasPhone,
       contactChannel,
-      limit: pageSize,
+      limit: pageSize || (workflow ? LEAD_WORKFLOW_FETCH_LIMIT[workflow] : undefined),
       offset: pageSize ? (page - 1) * pageSize : undefined,
-      excludeExcluded: leadId ? false : excludeExcluded,
-      includeOutsideSalesArea: Boolean(leadId) || includeOutsideSalesArea,
+      excludeExcluded: leadId || workflow === "closed" ? false : excludeExcluded,
+      includeOutsideSalesArea: Boolean(leadId) || workflow === "active" || workflow === "closed" || includeOutsideSalesArea,
       includeExistingCustomers: Boolean(leadId) || includeExistingCustomers,
       includeTemporaryOperations: Boolean(leadId) || includeTemporaryOperations,
       leadId,
       storeAreaFilter,
       targetType,
-      regions
+      regions,
+      workflow,
+      search: normalizeLeadServerSearch(params.get("q")) || undefined,
+      favoriteLeadIds,
+      viewport: parseViewportBoundsParam(params.get("bounds")) || undefined
     }),
-    getPermitLeadQueues(scope.companyId!),
+    // 나눠 받는 2쪽 이후는 화면이 첫 쪽 요약만 쓰므로 다시 계산하지 않는다.
+    page > 1 ? Promise.resolve(null) : getPermitLeadQueues(scope.companyId!),
     getCompanySalesAdministrativeAreas(scope.companyId!)
   ]);
 

@@ -31,3 +31,12 @@ describe("WO-21 role settings", () => {
     expect(rolePermissionsAllowCapability(accounting, "manage_sales")).toBe(false);
   });
 });
+
+describe("12/26 배송기사도 영업", () => {
+  it("배송 묶음은 영업(지도·리드·기록)과 배송 화면을 함께 갖는다", () => {
+    const delivery = resolveRolePermissions("delivery");
+    expect(delivery).toEqual(expect.arrayContaining(["sales_leads_map", "delivery_app"]));
+    expect(delivery).not.toContain("cost_prices");
+    expect(delivery).not.toContain("pc_access");
+  });
+});

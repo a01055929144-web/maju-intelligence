@@ -1,5 +1,6 @@
 "use client";
 
+import { IconActionButton } from "@/components/ui/icon-action-button";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -77,7 +78,7 @@ export function CompanyDocumentsCard({ companyId }: { companyId: string }) {
             <Button onClick={() => void share(doc)} size="touch" type="button" variant="outline">공유</Button>
             {canEdit ? <>
               <Button aria-label={`${doc.title} 이름 변경`} disabled={busy} onClick={() => setEditing({ id: doc.id, title: doc.title })} size="touch" type="button" variant="outline">이름 변경</Button>
-              <Button aria-label={`${doc.title} 삭제`} disabled={busy} onClick={async () => { if (await confirm({ body: `'${doc.title}'을(를) 자료함에서 지웁니다.`, confirmLabel: "삭제" })) void patch({ id: doc.id, remove: true }); }} size="touch" type="button" variant="outline">삭제</Button>
+              <IconActionButton action="delete" disabled={busy} label={`${doc.title} 삭제`} onClick={async () => { if (await confirm({ body: `'${doc.title}'을(를) 자료함에서 지웁니다.`, confirmLabel: "삭제" })) void patch({ id: doc.id, remove: true }); }} />
             </> : null}
           </>}
         </li>)}

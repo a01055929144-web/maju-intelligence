@@ -14,7 +14,7 @@ for (const width of [1440, 390]) test(`M2 지도 시트는 정류장과 리드�
   await page.goto("/mobile/map?fixture=m2&tab=new");
   const tabs = page.getByLabel("지도 목록 종류");
   await expect(tabs.getByText("정류장", { exact: true })).toBeVisible();
-  await expect(tabs.getByRole("button", { name: "신규" })).toHaveAttribute("aria-pressed", "true");
+  await expect(tabs.getByRole("button", { name: "새 매장" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: /테스트 매장 01/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath(`m2-leads-${width}.png`), fullPage: false });
@@ -30,7 +30,7 @@ for (const width of [1440, 390]) test(`매장 면적은 같은 결과를 평과 
 
   await page.goto("/mobile/map?fixture=m2&tab=new");
   await expect(page.getByRole("button", { name: /작은 합성 매장.*6평/ })).toBeVisible();
-  await page.getByText("매장 면적 필터", { exact: true }).click();
+  await page.locator("#map-filters > summary").click();
   const filter = page.getByTestId("store-area-range-filter");
   await expect(filter.getByText("면적 정보 있는 매장 2곳 중")).toBeVisible();
   await filter.getByLabel("최소 면적").evaluate((input: HTMLInputElement) => {

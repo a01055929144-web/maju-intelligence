@@ -1,5 +1,6 @@
 "use client";
 
+import { prefetchMobileLeads } from "@/components/mobile/mobile-lead-cache";
 import { MobileButton } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -42,6 +43,13 @@ export function MobileDriverRouteWorkspace({
   readonly shellV2?: boolean;
   readonly vehicleLabel?: string;
 }) {
+  // 12/26: [오늘]을 보는 동안 리드를 미리 받아 둬서 [리드]·[지도]로 넘어갈 때 기다리지 않게.
+  useEffect(() => {
+    if (!canAccessSales) return;
+    const timer = window.setTimeout(prefetchMobileLeads, 1500);
+    return () => window.clearTimeout(timer);
+  }, [canAccessSales]);
+
   const [height, setHeight] = useState<SheetHeight>("large");
   const [limit, setLimit] = useState(30);
   const [mapOpen, setMapOpen] = useState(false);
@@ -95,8 +103,8 @@ export function MobileDriverRouteWorkspace({
       <BottomSheet aboveBottomNav height={height} mode="docked" onHeightChange={setHeight} title="지금 할 일">
         {shellV2 ? <div className="mb-3 grid grid-cols-5 gap-1" aria-label="지도 목록 종류">
           <MobileButton aria-pressed="true" className="text-xs" size="sm" type="button">정류장</MobileButton>
-          <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=new">신규</Link>
-          <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=sales">영업</Link>
+          <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=new">새 매장</Link>
+          <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=sales">기존</Link>
           <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=route">가는 길</Link>
           <Link className="grid min-h-10 place-items-center rounded-lg border text-xs font-semibold" href="/mobile/map?tab=reminder">리마인드</Link>
         </div> : null}

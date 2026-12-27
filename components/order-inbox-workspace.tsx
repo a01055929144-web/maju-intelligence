@@ -17,13 +17,14 @@ import { OrderStatusBadge } from "./orders/order-status-badge";
 import { OrderAddLines } from "./order-add-lines";
 import { OrderCompleteDelivery } from "./order-complete-delivery";
 import { buildStatusTimeline } from "../domains/order/status-timeline";
-import { nextOrderAction, storeOrderStatusTone } from "../domains/order/order-next-action";
+import { nextOrderAction } from "../domains/order/order-next-action";
 import { hasOrderAmounts } from "./orders/order-amount-response";
 import type { ExportOrder } from "../domains/order/order-export";
 import { buildOrderExportSheets } from "../domains/order/order-export";
 import { buildOrderPrintHtml } from "../domains/order/order-print";
 import { readOrderPrintPreferences } from "@/lib/order-print-preferences";
 import { Tabs, type TabItem } from "./ui/tabs";
+import { StatusBadge } from "./ui/status-badge";
 
 type Line = { id?: string; memo?: string; memoKind?: string | null; memoTags?: string[]; name: string; spec: string; unit: string; quantity: number; unitPrice?: number | null; supply?: number | null; tax?: number | null; total?: number | null; marketPrice?: boolean; promotion: boolean };
 type Order = {
@@ -51,14 +52,19 @@ type Candidate = { customerId: string; name: string; address: string | null; rea
 type DetailTab = "lines" | "history" | "status" | "photos";
 const kst = (iso: string) => new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const won = (value: number | null | undefined) => typeof value === "number" && Number.isFinite(value) ? formatWon(value) : "금액 비공개";
-const dateValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-function rangeFor(period: string) {
-  const today = new Date();
-  const from = new Date(today);
-  const to = new Date(today);
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const PERIODS = ["today", "tomorrow", "week", "last7", "month", "custom"] as const;
+type Period = typeof PERIODS[number];
+type DateBasis = "delivery" | "submitted";
+const dateValue = (date: Date) => date.toISOString().slice(0, 10);
+const kstToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+function rangeFor(period: Period) {
+  const today = new Date(`${kstToday()}T00:00:00Z`);
+  const from = new Date(today), to = new Date(today);
   if (period === "tomorrow") { from.setDate(from.getDate() + 1); to.setDate(to.getDate() + 1); }
-  else if (period === "week") to.setDate(to.getDate() + 6);
-  else if (period === "30d") from.setDate(from.getDate() - 29);
+  else if (period === "week") { const mondayOffset = (today.getUTCDay() + 6) % 7; from.setUTCDate(from.getUTCDate() - mondayOffset); to.setUTCDate(from.getUTCDate() + 6); }
+  else if (period === "last7") from.setUTCDate(from.getUTCDate() - 6);
+  else if (period === "month") { from.setUTCDate(1); to.setUTCMonth(to.getUTCMonth() + 1, 0); }
   return { from: dateValue(from), to: dateValue(to) };
 }
 
@@ -80,22 +86,23 @@ export async function confirmExistingCustomerLink({
   return true;
 }
 
-type OrderInboxWorkspaceProps = { canConfirm: boolean; canManageSales?: boolean; companyId: string; initialOrderId?: string; deliveryPhotosEnabled?: boolean; fulfillmentEnabled?: boolean; listExportEnabled?: boolean; preview?: boolean; printPreferenceAccountId?: string };
+type OrderInboxWorkspaceProps = { canConfirm: boolean; canManageSales?: boolean; companyId: string; initialOrderId?: string; initialPeriod?: string; initialBasis?: string; initialFrom?: string; initialTo?: string; deliveryPhotosEnabled?: boolean; fulfillmentEnabled?: boolean; listExportEnabled?: boolean; preview?: boolean; printPreferenceAccountId?: string };
 
 export function OrderInboxWorkspace(props: OrderInboxWorkspaceProps) {
   // Reset detail and pending requests before displaying a different company or linked order.
   return <OrderInboxContent key={JSON.stringify([props.companyId, props.initialOrderId])} {...props} />;
 }
 
-function OrderInboxContent({ canConfirm, canManageSales = false, companyId, initialOrderId, deliveryPhotosEnabled = false, fulfillmentEnabled = false, listExportEnabled = false, preview = false, printPreferenceAccountId = "" }: OrderInboxWorkspaceProps) {
+function OrderInboxContent({ canConfirm, canManageSales = false, companyId, initialOrderId, initialPeriod, initialBasis, initialFrom, initialTo, deliveryPhotosEnabled = false, fulfillmentEnabled = false, listExportEnabled = false, preview = false, printPreferenceAccountId = "" }: OrderInboxWorkspaceProps) {
   const { confirm: confirmAction, confirmDialog } = useConfirm();
   const [status, setStatus] = useState("all");
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
-  const [period, setPeriod] = useState("30d");
-  const [dateField, setDateField] = useState("submitted");
-  const initialRange = rangeFor("30d");
-  const [from, setFrom] = useState(initialRange.from);
-  const [to, setTo] = useState(initialRange.to);
+  const firstPeriod: Period = PERIODS.includes(initialPeriod as Period) ? initialPeriod as Period : "week";
+  const [period, setPeriod] = useState<Period>(firstPeriod);
+  const [dateField, setDateField] = useState<DateBasis>(initialBasis === "submitted" ? "submitted" : "delivery");
+  const initialRange = rangeFor(firstPeriod);
+  const [from, setFrom] = useState(firstPeriod === "custom" && DATE.test(initialFrom || "") ? initialFrom! : initialRange.from);
+  const [to, setTo] = useState(firstPeriod === "custom" && DATE.test(initialTo || "") ? initialTo! : initialRange.to);
   const [query, setQuery] = useState("");
   const [storeName, setStoreName] = useState("");
   const [page, setPage] = useState(1);
@@ -194,6 +201,14 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     setStatusCounts(result.statusCounts ?? {});
   }, [companyId, dateField, from, page, status, storeName, to]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("period", period);
+    url.searchParams.set("basis", dateField);
+    url.searchParams.set("from", from);
+    url.searchParams.set("to", to);
+    window.history.replaceState(window.history.state, "", `${url.pathname}?${url.searchParams}${url.hash}`);
+  }, [dateField, from, period, to]);
 
   async function confirm(order: Order) {
     setBusyId(order.id); setNotice("");
@@ -280,7 +295,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     });
   }
 
-  function choosePeriod(value: string) {
+  function choosePeriod(value: Period) {
     setPeriod(value);
     if (value === "custom") return;
     if (value === "tomorrow") setDateField("delivery");
@@ -383,9 +398,14 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
       key: "orderDocument", label: "매출 전표", value: (row: Order) => row.orderDocument?.status === "draft"
         ? `작성중 · ${row.orderDocument.number}` : row.orderDocument?.status === "confirmed"
         ? row.orderDocument.number : row.status === "submitted" ? (row.draftReceipt ? "접수 시 전표 연결" : "전표 연결 실패 또는 대기") : "미연결",
-      render: (row: Order) => failedDocumentOrder === row.id ? "전표 연결 실패" : row.orderDocument?.status === "draft"
-        ? `작성중 · ${row.orderDocument.number}` : row.orderDocument?.status === "confirmed"
-        ? row.orderDocument.number : row.status === "submitted" ? (row.draftReceipt ? "접수 시 전표 연결" : "전표 연결 실패 또는 대기") : "미연결",
+      render: (row: Order) => {
+        const failed = failedDocumentOrder === row.id;
+        const label = failed ? "전표 연결 실패" : row.orderDocument?.status === "draft" ? "작성 중" : row.orderDocument?.status === "confirmed" ? "확정"
+          : row.status === "submitted" ? row.draftReceipt ? "접수 시 전표 연결" : "전표 연결 실패 또는 대기" : "미연결";
+        const tone = failed || (row.status === "submitted" && !row.draftReceipt && row.orderDocument?.status === "unlinked") ? "danger"
+          : row.orderDocument?.status === "confirmed" ? "success" : row.orderDocument?.status === "draft" || row.status === "submitted" ? "warning" : "neutral";
+        return <span className="flex flex-wrap items-center gap-1"><StatusBadge tone={tone}>{label}</StatusBadge>{row.orderDocument && row.orderDocument.status !== "unlinked" ? <span className="whitespace-nowrap text-xs text-slate-600">{row.orderDocument.number}</span> : null}</span>;
+      },
     }] : []),
     { key: "action", label: "처리", exportable: false, value: () => "", render: (row) => canConfirm && row.storeAccountId && canConfirmStoreOrder(row.status)
       ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => void openReview(row)} size="sm" variant="outline">거래처 확인</Button>
@@ -395,10 +415,12 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
       ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => void confirm(row)} size="sm" variant="outline">전표 연결 다시 시도</Button>
       : canConfirm && canConfirmStoreOrder(row.status)
       ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => void confirm(row)} size="sm">{busyId === row.id ? "확인 중…" : "확인"}</Button>
-      : null },
+      : row.status === "received" && fulfillmentEnabled
+      ? <a className="maju-button inline-flex min-h-11 items-center" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}${row.deliveryDate ? `&deliveryDate=${encodeURIComponent(row.deliveryDate)}` : ""}`}>출고 준비</a>
+      : <Button className="min-h-11" onClick={() => void openOrderDetail(row)} size="sm" variant="outline">{row.status === "in_delivery" ? "배송 현황" : "상세"}</Button> },
   ];
 
-  const emptyMessage = storeName ? "검색한 매장의 주문이 없습니다. 검색어를 지우거나 기간을 넓혀 주세요." : status === "all" ? "최근 30일 주문이 없습니다. 기간을 바꿔 확인해 주세요." : "이 상태의 주문이 없습니다. 다른 상태를 선택해 주세요.";
+  const emptyMessage = storeName ? "검색한 매장의 주문이 없습니다. 검색어를 지우거나 기간을 넓혀 주세요." : status === "all" ? "선택한 기간의 주문이 없습니다. 기간을 바꿔 확인해 주세요." : "이 상태의 주문이 없습니다. 다른 상태를 선택해 주세요.";
   const orderList = <section aria-labelledby="order-list-title" className="space-y-3 rounded-lg border bg-white p-3 sm:p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div><h2 className="font-bold text-slate-900" id="order-list-title">주문 목록</h2><p className="text-sm text-slate-600">상태·배송일·매장·금액을 비교하고 주문을 선택해 처리하세요.</p>{listExportEnabled ? <a className="text-sm font-semibold text-teal-700 underline" href="/dashboard/settings/maju#order-print-defaults">인쇄 기본값</a> : null}</div>
@@ -430,17 +452,17 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     ? selectedOrder?.status === "submitted" ? selectedOrder.draftReceipt ? "접수 확인 시 연결 예정" : "연결 대기" : "전표 없음"
     : selectedOrder.orderDocument.status === "unlinked" ? "미연결"
     : `${selectedOrder.orderDocument.status === "draft" ? "작성중" : "확정"} · ${selectedOrder.orderDocument.number}`;
-  const orderDetail = selectedOrder ? <div className="mt-4 space-y-4 text-sm">
+  const orderDetail = selectedOrder ? <div className="mt-4 flex flex-col gap-4 text-sm">
         {detailError ? <ErrorState message={detailError} onRetry={() => void openOrderDetail(selectedOrder)} /> : null}
         {listExportEnabled ? <div className="flex flex-wrap justify-end gap-2"><Button className="min-h-11" onClick={() => void downloadWorkbook([selectedOrder])} type="button" variant="outline">이 주문 엑셀</Button><Button className="min-h-11" onClick={() => requestPrint([selectedOrder])} type="button" variant="outline">이 주문서 인쇄</Button></div> : null}
         {notice ? <p className="rounded-lg bg-teal-50 p-3 text-teal-800" role="status">{notice}</p> : null}
-        <section aria-label="주문 처리 요약" className="grid grid-cols-2 gap-2 rounded-lg border bg-white p-3 sm:grid-cols-4">
+        <section aria-label="주문 처리 요약" className="order-10 grid grid-cols-2 gap-2 rounded-lg border bg-white p-3 sm:grid-cols-4">
           <div><p className="text-xs font-semibold text-slate-600">상태</p><OrderStatusBadge status={selectedOrder.status} /></div>
           <div><p className="text-xs font-semibold text-slate-600">배송일</p><p className="font-semibold">{selectedOrder.deliveryDate || "확인 대기"}</p></div>
           <div><p className="text-xs font-semibold text-slate-600">합계</p><p className="font-semibold">{detailAmountsVisible ? `${won(selectedOrder.knownTotal)}${selectedOrder.hasMarketPrice ? " + 시가" : ""}` : "금액 보기 권한 필요"}</p></div>
           <div><p className="text-xs font-semibold text-slate-600">전표 상태</p><p className="font-semibold">{detailDocumentStatus}</p>{canManageSales && selectedOrder.orderDocument && selectedOrder.orderDocument.status !== "unlinked" ? <a className="mt-1 inline-block font-semibold text-teal-700 underline" href={`/operations/documents?orderId=${encodeURIComponent(selectedOrder.id)}`}>연결 매출전표 보기</a> : null}</div>
         </section>
-        <dl className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
+        <dl className="order-30 grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
           <div><dt className="font-semibold">접수 시각</dt><dd>{kst(selectedOrder.submittedAt)}</dd></div>
           {selectedOrder.needsReconfirm ? <div className="sm:col-span-2"><dt className="font-semibold">재확인</dt><dd className="font-bold text-amber-900">매장이 확인 뒤 품목을 추가했습니다. 다시 확인해 주세요.</dd></div> : null}
           {selectedOrder.deliveryStatus ? <div data-testid="delivery-status-detail"><dt className="font-semibold">배송 상태</dt><dd>{selectedOrder.deliveryStatus.confirmedVehicle ? `확정 호차 ${selectedOrder.deliveryStatus.confirmedVehicle} · ` : ""}{kst(selectedOrder.deliveryStatus.completedAt)} · 사진 있음</dd></div> : null}
@@ -452,8 +474,8 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
           <div className="sm:col-span-2"><dt className="font-semibold">요청사항</dt><dd className="whitespace-pre-wrap">{selectedOrder.requestMemo || "없음"}</dd></div>
           <details className="sm:col-span-2"><summary className="min-h-11 cursor-pointer content-center font-semibold">내부 상세</summary><Button onClick={() => void navigator.clipboard.writeText(selectedOrder.id).then(() => setNotice("주문 번호를 복사했습니다."))} size="sm" type="button" variant="outline">주문 번호 복사</Button></details>
         </dl>
-        <Tabs ariaLabel="주문 상세 영역" items={detailTabs} onChange={(value) => setDetailTab(value as DetailTab)} value={detailTab} />
-        <section aria-labelledby={`order-detail-${detailTab}-panel-tab`} id={`order-detail-${detailTab}-panel`} role="tabpanel">
+        <Tabs ariaLabel="주문 상세 영역" className="order-40" items={detailTabs} onChange={(value) => setDetailTab(value as DetailTab)} value={detailTab} />
+        <section aria-labelledby={`order-detail-${detailTab}-panel-tab`} className="order-20" id={`order-detail-${detailTab}-panel`} role="tabpanel">
         {detailTab === "lines" ? <>
         <ul className="space-y-2 sm:hidden" aria-label="주문 품목">
           {selectedOrder.lines.map((line, index) => <li className="rounded-lg border bg-white p-3" key={index}>
@@ -473,7 +495,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
         {selectedOrder.orderDocument?.status === "confirmed" && selectedOrder.orderDocument.receipt ? <p data-testid="store-receipt-status"><b>매장 수령</b> · {selectedOrder.orderDocument.receipt.status === "confirmed" ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · {kst(selectedOrder.orderDocument.receipt.confirmedAt)}</p> : null}</> : null}
         {detailTab === "photos" ? deliveryPhotosEnabled ? <OrderDeliveryPhotos audience="customer" companyId={companyId} orderId={selectedOrder.id} /> : <p className="rounded-lg bg-slate-50 p-4 text-slate-600">배송 사진 기능이 꺼져 있습니다.</p> : null}
         </section>
-        <section aria-label="다음 처리" className="sticky bottom-0 z-20 space-y-2 border-t bg-white p-3 shadow-lg" data-testid="next-action">
+        <section aria-label="다음 처리" className="order-50 sticky bottom-0 z-20 space-y-2 border-t bg-white p-3 shadow-lg" data-testid="next-action">
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1"><p className="font-bold">다음 처리</p><p className="text-slate-700">{detailNextAction?.hint}</p></div>
             {detailNextAction?.kind === "review" ? <Button className="min-h-11" disabled={busyId !== ""} onClick={() => { setSelectedOrder(null); void openReview(selectedOrder); }}>{detailNextAction.label}</Button> : null}
@@ -494,34 +516,27 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
       </div> : null;
 
   return <section className="space-y-4">
-    {!preview ? <StoreNotificationSettings /> : null}
+    {!preview ? <StoreNotificationSettings compactEmpty /> : null}
     {fulfillmentEnabled ? <div className="flex sm:justify-end"><a className="maju-button-secondary min-h-11 w-full sm:w-auto" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>출고 준비·인쇄</a></div> : null}
     {overdue > 0 ? <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-rose-400 bg-rose-50 p-3 text-sm" data-testid="overdue-complete"><b>완료 처리 필요 {overdue}건</b><span className="text-slate-700">배송일이 지났는데 아직 확인됨·배송 중입니다. 상세에서 [배송 완료 처리]를 해 주세요.</span></div> : null}
-    <section aria-label="오늘 할 일" className="flex flex-wrap items-center gap-2 rounded-lg border bg-white p-3 text-sm" data-testid="today-todo">
-      <b>오늘 할 일</b>
-      {([["확인", "submitted"], ["출고", "received"], ["배송", "in_delivery"]] as const).map(([label, key]) => <button aria-pressed={status === key} className={`min-h-11 rounded-full px-3 font-bold ${storeOrderStatusTone(key)}`} key={key} onClick={() => { setStatus(key); setPage(1); }} type="button">{label} {statusCounts[key] || 0}</button>)}
-    </section>
     <section aria-labelledby="order-search-title" className="space-y-3 rounded-lg border bg-white p-3 sm:p-4">
-    <div><h2 className="font-bold text-slate-900" id="order-search-title">주문 찾기</h2><p className="text-sm text-slate-600">상태와 기간을 먼저 고른 뒤 매장 이름으로 좁혀 보세요.</p></div>
-    <div aria-label="주문 상태" className="flex gap-2 overflow-x-auto pb-1" role="tablist">
-      {["all", ...STORE_ORDER_STATUSES].map((key) => <Button aria-selected={status === key} className="min-h-11 shrink-0" key={key} onClick={() => { setStatus(key); setPage(1); }} role="tab" size="sm" variant={status === key ? "default" : "outline"}>
-        {key === "all" ? "전체" : `${key === "submitted" ? "새 주문" : storeOrderStatusLabel(key)} ${statusCounts[key] || 0}`}
-      </Button>)}
+    <div><h2 className="font-bold text-slate-900" id="order-search-title">주문 찾기</h2><p className="text-sm text-slate-600">배송·접수 기간과 상태를 먼저 고른 뒤 매장 이름으로 좁혀 보세요.</p></div>
+    <div className="flex flex-wrap items-center gap-2">
+      <div aria-label="조회 기간" className="flex gap-2 overflow-x-auto pb-1" role="group">
+        {([['today','오늘'],['tomorrow','내일 배송'],['week','이번 주'],['last7','지난 7일'],['month','이번 달'],['custom','직접 선택']] as const).map(([value,label]) => <Button aria-pressed={period === value} className="min-h-11 shrink-0" key={value} onClick={() => choosePeriod(value)} size="sm" variant={period === value ? "default" : "outline"}>{label}</Button>)}
+      </div>
+      <div aria-label="날짜 기준" className="ml-auto flex rounded-lg border p-1" role="group">
+        {([['delivery','배송일'],['submitted','접수일']] as const).map(([value,label]) => <button aria-pressed={dateField === value} className={`min-h-9 rounded-md px-3 text-sm font-semibold ${dateField === value ? 'bg-teal-700 text-white' : 'text-slate-700'}`} key={value} onClick={() => { setDateField(value); setPage(1); }} type="button">{label}</button>)}
+      </div>
     </div>
+    {period === "custom" ? <div className="flex flex-wrap gap-2"><label className="text-sm font-semibold text-slate-700">시작일<input aria-label="시작일" className="maju-input mt-1 block h-11" onChange={(event) => { setFrom(event.target.value); setPage(1); }} type="date" value={from} /></label>
+      <label className="text-sm font-semibold text-slate-700">종료일<input aria-label="종료일" className="maju-input mt-1 block h-11" onChange={(event) => { setTo(event.target.value); setPage(1); }} type="date" value={to} /></label></div> : null}
     <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); setStoreName(query.trim()); setPage(1); }} role="search">
-      {/* 12/15 D-M4: 휴대폰에서 기간·기준은 반반 한 줄, 매장 검색과 검색 버튼도 한 줄(목록이 첫 화면에 보이게). */}
-      <label className="min-w-0 flex-1 text-sm font-semibold text-slate-700 sm:flex-none">기간
-        <select aria-label="조회 기간" className="maju-input mt-1 block h-11 w-full" onChange={(event) => choosePeriod(event.target.value)} value={period}>
-          <option value="today">오늘</option><option value="tomorrow">내일 배송</option><option value="week">이번 주</option><option value="30d">최근 30일</option><option value="custom">직접 선택</option>
-        </select>
-      </label>
-      <label className="min-w-0 flex-1 text-sm font-semibold text-slate-700 sm:flex-none">기준
-        <select aria-label="날짜 기준" className="maju-input mt-1 block h-11 w-full" onChange={(event) => { setDateField(event.target.value); setPage(1); }} value={dateField}>
-          <option value="submitted">접수일 기준</option><option value="delivery">배송일 기준</option>
-        </select>
-      </label>
-      {period === "custom" ? <><label className="text-sm font-semibold text-slate-700">시작일<input aria-label="시작일" className="maju-input mt-1 block h-11" onChange={(event) => { setFrom(event.target.value); setPage(1); }} type="date" value={from} /></label>
-        <label className="text-sm font-semibold text-slate-700">종료일<input aria-label="종료일" className="maju-input mt-1 block h-11" onChange={(event) => { setTo(event.target.value); setPage(1); }} type="date" value={to} /></label></> : null}
+      <div aria-label="주문 상태" className="flex max-w-full gap-2 overflow-x-auto pb-1" role="tablist">
+        {["all", ...STORE_ORDER_STATUSES].map((key) => <Button aria-selected={status === key} className="min-h-11 shrink-0" key={key} onClick={() => { setStatus(key); setPage(1); }} role="tab" size="sm" variant={status === key ? "default" : "outline"}>
+          {key === "all" ? "전체" : `${key === "submitted" ? "새 주문" : storeOrderStatusLabel(key)} ${statusCounts[key] || 0}`}
+        </Button>)}
+      </div>
       <div className="flex w-full items-end gap-2 sm:w-auto sm:min-w-0 sm:flex-1">
         <div className="min-w-0 flex-1 text-sm font-semibold text-slate-700"><span>매장 이름</span>
           <SearchInput aria-label="매장 이름 검색" className="mt-1 max-sm:!h-11 max-sm:w-full" inputProps={{ maxLength: 50, role: "textbox" }} onChange={setQuery} placeholder="두 글자 이상" value={query} />
@@ -545,7 +560,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     </div> : null}
     {detailLoading ? <LoadingState label="주문 상세를 불러오는 중입니다..." /> : null}
     {detailError && !selectedOrder ? <ErrorState message={detailError} description="주문 목록에서 다시 선택하거나 링크를 확인해 주세요." onRetry={() => setDetailAttempt(value => value + 1)} /> : null}
-    {historyV2 ? <div className="xl:[&>[data-order-audience=company]]:grid-cols-[minmax(0,1.5fr)_minmax(380px,0.75fr)]"><OrderListDetail audience="company" detail={orderDetail} list={orderList} onClose={closeOrderDetail} title={selectedOrder ? `${selectedOrder.customerName} 주문 상세` : "주문 상세"} /></div> : <>
+    {historyV2 ? <div className="xl:[&>[data-order-audience=company]]:grid-cols-[minmax(0,0.85fr)_minmax(560px,1.15fr)]"><OrderListDetail audience="company" detail={orderDetail} list={orderList} onClose={closeOrderDetail} title={selectedOrder ? `${selectedOrder.customerName} 주문 상세` : "주문 상세"} /></div> : <>
       {orderList}
       {selectedOrder ? <Dialog fullScreenOnMobile onClose={closeOrderDetail} size="lg" title={`${selectedOrder.customerName} 주문 상세`}>{orderDetail}</Dialog> : null}
     </>}

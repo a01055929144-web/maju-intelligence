@@ -61,6 +61,8 @@ test("기사 새 틀: 배송 완료 버튼 → 사진 → 자동 저장, 문제 
   await expect(page.getByTestId("next-stop-card")).toHaveAttribute("data-state", "next");
   await expect(page.getByTestId("next-stop-card")).toContainText("다음 정류장");
   await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toBeHidden();
+  await expect(page.getByRole("group", { name: "문제 배송" })).toBeHidden();
+  await page.locator("#delivery-problem > summary").click();
   await page.getByText("수량 다름", { exact: false }).first().click();
   await expect(page.getByRole("spinbutton", { name: "깐양파 받은 수량" })).toHaveValue("2");
 
@@ -323,6 +325,7 @@ test("기사 새 틀: [부재]는 품목·수량 없이 사진만으로 저장�
   await page.route("**/api/mobile/driver-stop-outcomes", (route) => { outcomes.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true, status: "problem" } }); });
   await page.goto("/mobile/today?fixture=r22&shell=on");
   await expect(page.getByRole("heading", { name: "테스트 거래처 01" })).toBeVisible();
+  await page.locator("#delivery-problem > summary").click();
   await page.getByRole("group", { name: "문제 배송" }).getByRole("button", { name: "부재" }).click();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "부재로 저장 (사진 찍기)" }).click()]);
   await chooser.setFiles({ name: "absent.png", mimeType: "image/png", buffer: png });
@@ -345,6 +348,7 @@ test("기사 새 틀: 부재 전송 실패는 재접속 뒤 같은 거래처와 
     : route.fulfill({ json: { ok: true, status: "problem" } }));
 
   await page.goto("/mobile/today?fixture=r22&shell=on");
+  await page.locator("#delivery-problem > summary").click();
   await page.getByRole("group", { name: "문제 배송" }).getByRole("button", { name: "부재" }).click();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "부재로 저장 (사진 찍기)" }).click()]);
   await chooser.setFiles({ name: "absent.png", mimeType: "image/png", buffer: png });
@@ -366,12 +370,14 @@ test("기사 새 틀: [일부만] 저장 뒤 같은 정류장으로 돌아온다
   await page.route("**/api/customer-messages/send", (route) => route.fulfill({ json: { sent: false, log: { id: "m1", status: "pending" } } }));
   await page.route("**/api/mobile/driver-stop-outcomes", (route) => { outcomes.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true, status: "partial" } }); });
   await page.goto("/mobile/today?fixture=r22&shell=on");
+  await page.locator("#delivery-problem > summary").click();
   await page.getByRole("group", { name: "문제 배송" }).getByRole("button", { name: "일부만" }).click();
   await page.getByRole("textbox", { name: "품목" }).fill("깐양파");
   await page.getByRole("textbox", { name: "수량" }).fill("1망 부족");
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByText("1. 완료 사진 촬영").click()]);
+  // 12/26: 사진 버튼은 아래 큰 버튼 하나뿐 — 누르면 사진을 찍고 바로 저장된다.
+  await expect(page.getByText("1. 완료 사진 촬영")).toBeHidden();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "문제 배송 저장" }).click()]);
   await chooser.setFiles({ name: "partial.png", mimeType: "image/png", buffer: png });
-  await page.getByRole("button", { name: "문제 배송 저장" }).click();
   await expect.poll(() => outcomes.length, { timeout: 10_000 }).toBe(1);
   expect(outcomes[0]).toMatchObject({ outcome: "partial", reasonCode: "quantity_short" });
   await expect(page.getByRole("button", { name: "상태 저장 · 이 정류장으로 복귀" })).toBeVisible();

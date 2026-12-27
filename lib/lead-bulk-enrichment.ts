@@ -1,7 +1,8 @@
 import { LEAD_BULK_MAX_ITEMS, type LeadBulkJob, type LeadBulkJobItem } from "@/domains/lead/bulk-enrichment";
 import type { LeadBulkRepository } from "@/application/lead/run-bulk-enrichment";
 import { discoverInstagramCandidates } from "@/lib/instagram-discovery";
-import { enrichPermitLeadExternalInfo, getPermitLeadIdentityForCompany, supabaseRequest } from "@/lib/store";
+import { pickAutoSaveInstagramHandle } from "@/domains/lead/instagram-discovery";
+import { enrichPermitLeadExternalInfo, getPermitLeadIdentityForCompany, supabaseRequest, updatePermitLeadProfile } from "@/lib/store";
 
 type JobRow = {
   id: string; company_id: string; action: LeadBulkJob["action"]; status: LeadBulkJob["status"];
@@ -62,7 +63,13 @@ export async function executeLeadBulkItem(value: LeadBulkJobItem) {
   }
   const lead = await getPermitLeadIdentityForCompany(value.companyId, value.leadId);
   if (!lead) throw new Error("리드를 찾을 수 없습니다.");
-  // 후보는 작업 결과 JSON에만 저장한다. 리드 확정 칸과 발송 경로는 호출하지 않는다.
-  return discoverInstagramCandidates({ businessName: lead.businessName, address: lead.address, industry: lead.industry });
+  // 후보는 작업 결과 JSON에 남긴다. 12/25(CX-LB1): 이미 저장된 아이디가 없고 확실한 후보가 딱 하나일 때만
+  // 리드 인스타 칸에 저장한다(pickAutoSaveInstagramHandle). 발송 경로는 호출하지 않는다.
+  const result = await discoverInstagramCandidates({ businessName: lead.businessName, address: lead.address, industry: lead.industry });
+  if (!result.ok || lead.instagramUrl) return { ...result, autoSavedHandle: null };
+  const handle = pickAutoSaveInstagramHandle(result.candidates);
+  if (!handle) return { ...result, autoSavedHandle: null };
+  const saved = await updatePermitLeadProfile(value.companyId, value.leadId, { instagramUrl: handle }, { actorName: "일괄 불러오기", source: "manual", trigger: "manual" });
+  return { ...result, autoSavedHandle: saved.ok ? handle : null };
 }
 

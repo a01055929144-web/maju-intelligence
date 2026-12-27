@@ -3,6 +3,7 @@ import { getRequestAuthScope } from "../../../../lib/auth";
 import { isFeatureEnabled } from "../../../../lib/feature-flags";
 import { priceSheetsEnabled } from "../../../../lib/pricing/feature";
 import { canManagePriceSheets } from "../../../../domains/pricing/access";
+import { allRows } from "@/lib/all-rows";
 import { supabaseRequest } from "../../../../lib/store";
 import { catalogDisplaySpec } from "../../../../domains/pricing/document";
 import { customerErpCode } from "../../../../domains/product/customer-erp-code";
@@ -23,8 +24,8 @@ export async function GET(request: NextRequest) {
   const manager = !auth.customerSession || canManagePriceSheets(auth.customerSession);
   if (!manager && auth.customerSession?.workspaceRole !== "sales") return NextResponse.json({ message: "문서 작성 권한이 없습니다." }, { status: 403 });
   try {
-    const rows = await supabaseRequest<Row[]>(
-      `product_catalog?select=id,product_code,canonical_name,purchase_product_name,sales_product_name,category,sales_spec,spec_value,spec_unit,sales_unit&company_id=eq.${encodeURIComponent(auth.companyId)}&is_active=eq.true&order=product_code.asc.nullslast&limit=5000`
+    const rows = await allRows<Row>((path) => supabaseRequest<Row[]>(path),
+      `product_catalog?select=id,product_code,canonical_name,purchase_product_name,sales_product_name,category,sales_spec,spec_value,spec_unit,sales_unit&company_id=eq.${encodeURIComponent(auth.companyId)}&is_active=eq.true&order=product_code.asc.nullslast,id`
     );
     const items = rows.flatMap((row) => {
       const sales = (row.sales_product_name || "").trim();

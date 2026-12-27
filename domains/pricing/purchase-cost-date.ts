@@ -48,7 +48,44 @@ export function buildPurchaseDateRows(lines: readonly DatedPurchaseLine[], selec
   return rows;
 }
 
+const PRICE_MULTIPLIERS = [4, 6, 8, 10, 12, 20, 24, 30];
+export function purchasePriceJump(previous: number, next: number) {
+  if (previous <= 0 || next <= 0) return false;
+  const ratio = Math.max(previous, next) / Math.min(previous, next);
+  return Math.abs(next / previous - 1) > 0.3 || PRICE_MULTIPLIERS.some(value => Math.abs(ratio - value) / value <= 0.05);
+}
+
+/**
+ * 저장 중에 기존 상품으로 연결된 행은 화면의 급변·상이 단가 확인을 거치지 않았습니다.
+ * 가격에 쓸 행(pickedRows)이 급변이거나, 단가가 서로 다르거나, 보류한 행과 섞이면 이력만 남기고 현재 매입가 변경을 보류합니다.
+ * 이미 하나로 고른 가격은 그대로 존중합니다.
+ */
+export function relinkedPriceHolds(lines: readonly DatedPurchaseLine[], relinkedRows: ReadonlySet<number>, currentCosts: ReadonlyMap<string, number>,
+  pickedRows: ReadonlySet<number>, heldRows: ReadonlySet<number>) {
+  const groups = new Map<string, DatedPurchaseLine[]>();
+  for (const line of lines) {
+    const key = `${line.productId}|${line.purchaseDate}`;
+    groups.set(key, [...(groups.get(key) || []), line]);
+  }
+  return Array.from(groups.values()).flatMap(group => {
+    if (!group.some(line => relinkedRows.has(line.rowNumber))) return [];
+    const current = currentCosts.get(group[0].productId || "") || 0;
+    const picks = group.filter(line => pickedRows.has(line.rowNumber) && !heldRows.has(line.rowNumber));
+    const review = picks.length > 0 && (group.some(line => heldRows.has(line.rowNumber))
+      || new Set(picks.map(line => line.cost)).size > 1 || picks.some(line => purchasePriceJump(current, line.cost)));
+    return review ? group.map(line => line.rowNumber) : [];
+  });
+}
+
 /** Keeps every receipt row but holds current price until units match or a conversion contract is confirmed. */
+/**
+ * ERP 매입 파일은 "[1KG*10EA]"처럼 규격만 있고 단위가 빈 행이 많다. 낱개(EA)로 파는 상품이면 그 단가를 낱개 단가로 본다.
+ * KG·BOX처럼 무게나 묶음으로 파는 상품은 포장 단가일 수 있어 추정하지 않는다. 30% 넘는 급변 보류는 화면에서 따로 적용한다.
+ */
+export function blankUnitIsEach(purchaseUnit: string, salesUnit: string) {
+  return !purchaseUnit.trim() && ["ea", "개"].includes(salesUnit.trim().toLocaleLowerCase("ko"));
+}
+
 export function holdUnitMismatchedPrices(
   rows: readonly PurchaseDateRow[],
   salesUnits: ReadonlyMap<string, string>,
@@ -60,7 +97,7 @@ export function holdUnitMismatchedPrices(
     const purchaseUnit = row.unit.trim().toLocaleLowerCase("ko");
     const conversionConfirmed = Boolean(row.supplierProductId && confirmedSupplierProducts.has(`${row.productId}|${row.supplierProductId}`))
       || Boolean(purchaseUnit && confirmedProductUnits.has(`${row.productId}|${purchaseUnit}`));
-    if (!row.priceSelected || purchaseUnit && salesUnit && (purchaseUnit === salesUnit || conversionConfirmed)) return row;
+    if (!row.priceSelected || blankUnitIsEach(purchaseUnit, salesUnit) || purchaseUnit && salesUnit && (purchaseUnit === salesUnit || conversionConfirmed)) return row;
     return { ...row, priceSelected: false, priceHeld: true, replaceUndatedCurrent: undefined, expectedPurchasePrice: undefined };
   });
 }

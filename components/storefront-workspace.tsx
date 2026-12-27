@@ -1,5 +1,6 @@
 "use client";
 
+import { IconActionButton } from "@/components/ui/icon-action-button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatWon } from "@/domains/shared/money";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -1008,7 +1009,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <div className="flex items-center justify-end gap-2"><QuantityStepButton aria-label={`${line.name} 수량 줄이기`} className="rounded" onStep={() => changeQuantity(line, -1)} repeatEnabled={quantityStepperEnabled} variant="outline">−</QuantityStepButton>
         <span aria-label={`${line.name} 수량`} className="min-w-8 text-center">{cart[line.key]}</span>
         <QuantityStepButton aria-label={`${line.name} 수량 늘리기`} className="rounded" onStep={() => changeQuantity(line, 1)} repeatEnabled={quantityStepperEnabled} variant="outline">＋</QuantityStepButton>
-        <Button className="min-h-11 text-sm" size="inline" variant="link" onClick={() => setQuantity(line, 0)} type="button">삭제</Button></div>
+        <IconActionButton action="delete" label={`${line.name} 빼기`} onClick={() => setQuantity(line, 0)} /></div>
       {data?.lineRequestsEnabled && !editing ? <LineRequestField disabled={busy} name={line.name} onChange={(next) => setLineMemos((current) => ({ ...current, [line.key]: next }))} recent={recentLineFor(line.productId)} value={lineMemos[line.key] ?? ""} /> : null}
     </li>)}</ul> : <EmptyState message="담은 품목이 없습니다." />}
     {homeV2 && !editing && selected.length > 0 && <Button className="min-h-11 w-full text-rose-700" disabled={busy} onClick={() => void clearCart(selected.length)} type="button" variant="outline">

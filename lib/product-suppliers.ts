@@ -1,3 +1,4 @@
+import { allRows as readAllRows } from "./all-rows";
 import { supabaseRequest } from "./store";
 import {
   normalizeProductSupplierProfile,
@@ -5,6 +6,7 @@ import {
 } from "../domains/purchasing/supplier-profile";
 
 const enc = encodeURIComponent;
+const allRows = <T>(path: string) => readAllRows<T>((next) => supabaseRequest<T[]>(next), path);
 
 export type ProductSupplierDirectory = {
   suppliers: ProductSupplierSummary[];
@@ -150,25 +152,25 @@ export async function saveProductSupplierProfile(
 
 export async function listProductSupplierDirectory(companyId: string): Promise<ProductSupplierDirectory> {
   const [supplierRows, productRows, matchRows, catalogRows, historyRows, importRows] = await Promise.all([
-    supabaseRequest<ProductSupplierRow[]>(
+    allRows<ProductSupplierRow>(
       "product_suppliers?select=id,name,is_active,address,address_detail,business_number,business_license_file_url,representative_name,"
         + "contact_name,contact_phone,contact_email,payment_terms,memo,tax_invoice_email"
-        + `&company_id=eq.${enc(companyId)}&order=name`
+        + `&company_id=eq.${enc(companyId)}&order=name,id`
     ),
-    supabaseRequest<Array<{ id: string; supplier_id: string; raw_name: string; raw_spec: string | null; raw_unit: string | null; latest_cost: number | null; cost_confirmed: boolean; last_seen_date: string | null }>>(
-      `supplier_products?select=id,supplier_id,raw_name,raw_spec,raw_unit,latest_cost,cost_confirmed,last_seen_date&company_id=eq.${enc(companyId)}&order=updated_at.desc&limit=5000`
+    allRows<{ id: string; supplier_id: string; raw_name: string; raw_spec: string | null; raw_unit: string | null; latest_cost: number | null; cost_confirmed: boolean; last_seen_date: string | null }>(
+      `supplier_products?select=id,supplier_id,raw_name,raw_spec,raw_unit,latest_cost,cost_confirmed,last_seen_date&company_id=eq.${enc(companyId)}&order=updated_at.desc,id`
     ),
-    supabaseRequest<Array<{ supplier_product_id: string; product_catalog_id: string }>>(
-      `supplier_product_matches?select=supplier_product_id,product_catalog_id&company_id=eq.${enc(companyId)}&match_status=in.(auto,confirmed)&limit=5000`
+    allRows<{ supplier_product_id: string; product_catalog_id: string }>(
+      `supplier_product_matches?select=supplier_product_id,product_catalog_id&company_id=eq.${enc(companyId)}&match_status=in.(auto,confirmed)&order=id`
     ),
-    supabaseRequest<Array<{ id: string; canonical_name: string | null; purchase_product_name: string }>>(
-      `product_catalog?select=id,canonical_name,purchase_product_name&company_id=eq.${enc(companyId)}&limit=5000`
+    allRows<{ id: string; canonical_name: string | null; purchase_product_name: string }>(
+      `product_catalog?select=id,canonical_name,purchase_product_name&company_id=eq.${enc(companyId)}&order=id`
     ),
-    supabaseRequest<Array<{ id: string; supplier_product_id: string; price_date: string; purchase_price: number }>>(
-      `supplier_product_cost_history?select=id,supplier_product_id,price_date,purchase_price&company_id=eq.${enc(companyId)}&order=price_date.desc,created_at.desc&limit=5000`
+    allRows<{ id: string; supplier_product_id: string; price_date: string; purchase_price: number }>(
+      `supplier_product_cost_history?select=id,supplier_product_id,price_date,purchase_price&company_id=eq.${enc(companyId)}&order=price_date.desc,created_at.desc,id`
     ),
-    supabaseRequest<Array<{ id: string; supplier_id: string; file_name: string; status: string; total_rows: number; created_count: number; updated_count: number; excluded_count: number; created_at: string; completed_at: string | null }>>(
-      `product_catalog_imports?select=id,supplier_id,file_name,status,total_rows,created_count,updated_count,excluded_count,created_at,completed_at&company_id=eq.${enc(companyId)}&order=created_at.desc&limit=1000`
+    allRows<{ id: string; supplier_id: string; file_name: string; status: string; total_rows: number; created_count: number; updated_count: number; excluded_count: number; created_at: string; completed_at: string | null }>(
+      `product_catalog_imports?select=id,supplier_id,file_name,status,total_rows,created_count,updated_count,excluded_count,created_at,completed_at&company_id=eq.${enc(companyId)}&order=created_at.desc,id`
     )
   ]);
 

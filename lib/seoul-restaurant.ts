@@ -18,6 +18,7 @@
 
 import proj4 from "proj4";
 import { parseStoreAreaSqm } from "../domains/lead/store-area";
+import { isValidKoreanCoordinate } from "../domains/customer/coordinates";
 
 const SEOUL_API_BASE = "http://openapi.seoul.go.kr:8088";
 const SEOUL_RESTAURANT_SERVICE = "LOCALDATA_072404";
@@ -30,13 +31,11 @@ const EPSG_5174 = "+proj=tmerc +lat_0=38 +lon_0=127.002890277778 +k=1 +x_0=20000
 const WGS84 = "+proj=longlat +datum=WGS84 +no_defs";
 
 function convertTmToWgs84(x: number, y: number): { lat: number; lng: number } | null {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  // 공란은 mapRow에서 걸러지며, 0은 서울의 TM 좌표가 아닙니다.
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x <= 0 || y <= 0) return null;
   try {
     const [lng, lat] = proj4(EPSG_5174, WGS84, [x, y]);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    // 대한민국 대략 범위를 벗어나면 변환이 잘못됐을 가능성이 높아 좌표 없이(주소만) 넘깁니다.
-    if (lat < 33 || lat > 39 || lng < 124 || lng > 132) return null;
-    return { lat, lng };
+    return isValidKoreanCoordinate(lat, lng) ? { lat, lng } : null;
   } catch {
     return null;
   }

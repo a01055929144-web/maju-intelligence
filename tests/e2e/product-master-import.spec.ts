@@ -1,0 +1,49 @@
+import { expect, test } from "@playwright/test";
+import * as XLSX from "xlsx";
+
+const file = () => {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["회사명 : 합성회사"], ["품목코드", "품목명", "품목구분", "규격정보", "구매처명"], ["000002", "합성 양파", "[상품]", "kg", "합성농산"], ["02089", "합성 고수", "[상품]", "kg", ""], ["01500", "합성 귤", "[상품]", "box", ""], ["2026/12/15 오후 6:02:01"]]), "품목등록");
+  return { name: "합성 품목등록.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer };
+};
+
+for (const width of [1440, 390]) {
+  test(`ERP master upload previews, asks about unclear products, then saves once at ${width}px`, async ({ browser, baseURL }, info) => {
+    const context = await browser.newContext({ baseURL, viewport: { width, height: width === 390 ? 844 : 900 } });
+    try {
+      expect((await context.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+      const page = await context.newPage();
+      const calls: Array<{ action: string; picks?: Record<string, string>; rows: Array<{ code: string }>; expected?: unknown }> = [];
+      const clear = "10000000-0000-4000-8000-000000000001", unclear = "10000000-0000-4000-8000-000000000002", missing = "10000000-0000-4000-8000-000000000003";
+      await page.route("**/api/product-catalog/master", async (route) => {
+        const body = route.request().postDataJSON(); calls.push(body);
+        if (body.action === "apply") return route.fulfill({ json: { importId: clear, updated: 2, created: 1 } });
+        const [onion, coriander, tangerine] = body.rows;
+        const picked = body.picks?.[unclear];
+        const matched = (productId: string, row: object) => ({ productId, productName: "합성", fromCode: "P-000001", row, changed: true, supplierDiffers: false });
+        return route.fulfill({ json: { matched: [matched(clear, onion), ...(picked ? [matched(unclear, coriander)] : [])], create: [tangerine],
+          review: [...(picked ? [] : [{ productId: unclear, name: "합성 고수", unit: "단", reason: "규격이 다름", candidates: [coriander] }]), { productId: missing, name: "없는 상품", unit: "EA", reason: "마스터에 같은 이름이 없음", candidates: [] }] } });
+      });
+      await page.goto("/revenue/products", { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: "전체 상품 업로드" }).first().click();
+      await page.getByRole("button", { name: "품목코드 맞추기" }).click();
+      const dialog = page.getByRole("dialog", { name: "ERP 품목등록 파일로 품목코드 맞추기" });
+      await expect(dialog.getByRole("button", { name: "확인하고 저장" })).toBeDisabled();
+      await dialog.getByLabel("품목등록 파일").setInputFiles(file());
+      await expect(dialog.getByText("숨김으로 새로 등록")).toBeVisible();
+      expect(calls[0].rows.map((row) => row.code)).toEqual(["000002", "02089", "01500"]);
+      await dialog.getByLabel("없는 상품 품목코드 직접 입력").filter({ visible: true }).fill("999");
+      await expect(dialog.getByText("품목코드 999가 파일에 없습니다.")).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "확인하고 저장" })).toBeDisabled();
+      await dialog.getByLabel("없는 상품 품목코드 직접 입력").filter({ visible: true }).fill("");
+      await dialog.getByLabel("합성 고수 품목코드").filter({ visible: true }).selectOption("02089");
+      await page.screenshot({ path: info.outputPath(`master-${width}.png`) });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(3);
+      await dialog.getByRole("button", { name: "확인하고 저장" }).click();
+      await expect(page.getByText(/품목코드·기본 구매처 2개 반영, 숨김 상품 1개 등록/)).toBeVisible();
+      const saved = calls.filter((call) => call.action === "apply");
+      expect(saved).toHaveLength(1);
+      expect(saved[0]).toMatchObject({ picks: { [unclear]: "02089" }, expected: { matched: 2, create: 1 } });
+    } finally { await context.close(); }
+  });
+}

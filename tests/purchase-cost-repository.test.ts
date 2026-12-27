@@ -95,3 +95,20 @@ it("reads current effective dates only for companies enabled for the date contra
   expect(request.mock.calls[0][0]).toContain("purchase_price_date");
   expect(on.products[0].priceDate).toBe("2026-11-07");
 });
+
+it("숨긴 상품은 매입처 연결이 있을 때만 숨김 표시로 남기고 가격 후보에서 뺀다", async () => {
+  request.mockImplementation(async (path: string) => {
+    if (path.startsWith("product_catalog?")) return [
+      { id: "linked", canonical_name: "숨긴 연결", sales_unit: "EA", purchase_price: 100, is_active: false },
+      { id: "orphan", canonical_name: "숨긴 미연결", sales_unit: "EA", purchase_price: 100, is_active: false },
+      { id: "active", canonical_name: "판매중", sales_unit: "EA", purchase_price: 100, is_active: true },
+    ];
+    if (path.startsWith("supplier_product_matches?")) return [{ product_catalog_id: "linked", supplier_product_id: "sp", match_status: "confirmed" }];
+    if (path.startsWith("supplier_products?")) return [{ id: "sp", supplier_id: "s", raw_name: "숨긴 연결", raw_unit: "EA", latest_cost: 90, cost_confirmed: true }];
+    if (path.startsWith("product_suppliers?")) return [{ id: "s", name: "합성" }];
+    return [];
+  });
+  const result = await purchaseCostRepository.list("company") as unknown as { products: Array<{ id: string; hidden?: boolean }>; changes: unknown[] };
+  expect(result.products.map((row) => [row.id, row.hidden])).toEqual([["linked", true], ["active", undefined]]);
+  expect(result.changes).toEqual([]);
+});

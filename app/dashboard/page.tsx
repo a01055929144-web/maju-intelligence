@@ -27,7 +27,7 @@ import { areHoldModulesEnabled, resolveLegacyDashboardHref } from "@/lib/feature
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
-import { getChurnRiskCustomers, getCompanySettings, getCompanyStaffInvitations, getCustomerMapSummaries, getDeliveryCompletionEvents, getDeliveryVehicleFuelTypes, getStaffVehicleLocations, getTodayRoutePlan, listDeliveryRouteUnits, listPermitLeadsForHomeSummary, listSalesContactLedger, vehicleMasterRepository } from "@/lib/store";
+import { getChurnRiskCustomers, getCompanySettings, getCompanyStaffInvitations, getCustomerMapSummaries, getDeliveryCompletionEvents, getDeliveryVehicleFuelTypes, getStaffVehicleLocations, getTodayRoutePlan, listDeliveryRouteUnits, listPermitLeadsForHomeSummary, listSalesContactLedgerForHome, vehicleMasterRepository } from "@/lib/store";
 
 const CHURN_RISK_MARKER_COLOR = "#e11d48";
 
@@ -80,7 +80,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     const [homeCompany, homeLeads, ledger, homeRoutePlan, todayTasks, homeProfile, deliveryEvents, purchaseUploadMissing] = await timing.measure("db_home_parallel_total", () => Promise.all([
       getCompanySettings(companyId, customerSession?.companyName || "선택 고객사"),
       listPermitLeadsForHomeSummary(companyId),
-      listSalesContactLedger(companyId, 5000),
+      listSalesContactLedgerForHome(companyId),
       getTodayRoutePlan(companyId, { assignmentKeys }),
       loadTodayTaskCounts({ actor, companyId, includeDocuments, includeLinks, manager }),
       getCompanyProfile(companyId).catch(() => null),
@@ -160,8 +160,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   // 지도에서 리드 목록으로 돌아가는 입구(리드 목록 → 지도 버튼과 짝). 0033 지시서 3절.
   const mapLeadListActions = initialView === "map" ? (
     <>
-      <Link className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs shadow-none" href={`/leads?type=permit${companyQuery}`}>신규 리드 목록</Link>
-      <Link className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs shadow-none" href={`/leads?type=keyword${companyQuery}`}>영업 리드 목록</Link>
+      <Link className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs shadow-none" href={`/leads?type=permit&tab=new${companyQuery}`}>새 매장</Link>
+      <Link className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs shadow-none" href={`/leads?type=keyword&tab=active${companyQuery}`}>진행 중 리드</Link>
     </>
   ) : undefined;
   timing.log("/dashboard");

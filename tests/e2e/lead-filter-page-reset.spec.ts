@@ -23,9 +23,9 @@ for (const width of [1440, 390]) test(`리드 2페이지 필터 변경 후 첫 �
   const firstPage = () => expect(page.getByText("1 / 2", { exact: true })).toBeVisible();
 
   await secondPage();
-  await page.getByRole("button", { name: "★만 40" }).click();
+  await page.getByRole("button", { name: "★ 리드만 보기 (40)" }).click();
   await firstPage();
-  await page.getByRole("button", { name: "★만 40" }).click();
+  await page.getByRole("button", { name: "★ 리드만 보기 (40)" }).click();
 
   await secondPage();
   await page.getByRole("button", { name: "가입 · 첫 주문 전", exact: true }).click();
