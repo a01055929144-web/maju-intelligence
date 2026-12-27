@@ -1,6 +1,18 @@
 import "server-only";
+import { after } from "next/server";
 import { dispatchOrderPush } from "./order-push-sender";
 import { orderPushEnabled } from "./order-push";
+
+/** Best-effort post-response wake-up. The scheduled drain remains the retry path. */
+export function scheduleOrderPushAfterResponse(companyId: string) {
+  if (!orderPushEnabled(companyId)) return false;
+  try {
+    after(() => dispatchOrderPush(companyId).catch(() => undefined));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Bounded pilot drain: one existing claim (at most 20 deliveries), no caller-selected company. */
 export async function dispatchConfiguredOrderPush() {
