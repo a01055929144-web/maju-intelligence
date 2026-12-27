@@ -27,7 +27,7 @@
 | ID | 방 | 고객 행동 | Files (이것만) | 핵심 |
 |---|---|---|---|---|
 | CX-Q1 | 09 | 점주가 품목 많이 담아도 장바구니·주문 확인이 느려지지 않는다 | `docs/sql-drafts/20261228-cx-q1-*.sql`(+down, PG17), 필요 시 `lib/pricing/*` 한 파일 | `self_order_price_v2`→`received_document_price_candidates_v1`가 **품목마다 받은 문서 전체를 다시 파싱**. 주문 제출·장바구니 가격·`received_document_products_v1` 경로 측정(운영 읽기 전용, 945품목·50품목 장바구니) → 후보를 한 번만 계산하는 SQL 초안. 결과 동일성 PG17 테스트(12/28 `store-catalog-page-first` 테스트 방식) |
-| CX-Q2 | 06 | 확인 전 매장이 홈·단가 화면에서 같은 말을 본다 | `components/store-relation-preview*.tsx`, `components/storefront/first-order/store-home-checklist.tsx` | 홈 "주문은 지금 미리 보낼 수 있어요" vs 단가 화면 "주문은 확인 뒤에 가능합니다" 모순, "아직 보여 드릴 상품이 없습니다" 바로 아래 가격 목록 노출. 실제 동작(주문 가능·받은 단가표 가격 표시)에 맞춰 문구 하나로. 390/1440 e2e |
+| ~~CX-Q2~~ | 06 | **(12/28 08:30 관제탑이 가져감 — #2392. 06은 하지 말 것)** 확인 전 매장이 홈·단가 화면에서 같은 말을 본다 | `components/store-relation-preview*.tsx`, `components/storefront/first-order/store-home-checklist.tsx` | 홈 "주문은 지금 미리 보낼 수 있어요" vs 단가 화면 "주문은 확인 뒤에 가능합니다" 모순, "아직 보여 드릴 상품이 없습니다" 바로 아래 가격 목록 노출. 실제 동작(주문 가능·받은 단가표 가격 표시)에 맞춰 문구 하나로. 390/1440 e2e |
 | CX-Q3 | 07 | 고객사가 QR 가입 매장을 [매장 확인]하면 가격이 열린다 | 읽기 전용 점검 → 필요 시 `lib/store/*confirm*` 한 파일 + 테스트 | 프로필 자동 연결 후 `confirm_new_store_account_v1`가 "테스트" 매장에서 막히지 않는지 합성 재현. 가격 공개 `pending`인데 받은 단가표 가격이 주문 화면에 보이는 것이 의도(받은 문서 가격)인지 판정·문서화 |
 | CX-Q4 | 01 | 기사가 12/29 "테스트" 매장 배송을 도착·완료로 남긴다 (T6) | 시험 계획 `docs/qa/2026-12-28-t6-test-order.md`만 | 테스트 주문 44a6a64f… 코스 배정은 **대표 지시 전 금지**. 지정 기사 단말 기록 순서·확인 SELECT만 준비 |
 | CX-Q5 | 04·02 | 판매조회 파일 26곳이 기본 기사·호차로 코스에 들어간다 (T5) | 기존 #2368 경로, 파일 대조 표 `docs/qa/2026-12-28-t5-file-match.md` | 이카운트 거래처 목록 파일 도착 전에는 불일치 13곳 대조 표·매칭 규칙만. 실코스 확정은 대표 지시 대기 |
