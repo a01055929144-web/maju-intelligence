@@ -41,7 +41,8 @@ language sql security invoker set search_path = public, pg_temp as $$
       case when count(n.id)=1 then (array_agg(n.id order by n.id))[1] end customer_id, g.customer_name, null::uuid store_account_id,
       case when count(n.id)=1 then null else 'ambiguous_customer' end blocked_reason, g.candidate_ids
     from customer_groups g
-    left join public.normalized_customers n on n.company_id=p_company and n.duplicate_of is null and n.customer_name=g.customer_name
+    left join public.normalized_customers n on n.company_id=p_company and n.duplicate_of is null
+      and coalesce(nullif(btrim(n.business_name),''),n.customer_name)=g.customer_name
     group by g.memo,g.created_at,g.customer_name,g.candidate_ids
   ), reviews as (
     select * from signup union all select * from customer_reviews
@@ -100,8 +101,9 @@ begin
       order by la.created_at desc limit 1 for update;
     if v_memo is null then raise exception 'lead_link_review_not_found'; end if;
     if (select count(*) from public.normalized_customers n where n.company_id=p_company and n.duplicate_of is null
-          and n.customer_name=split_part(split_part(v_memo,'거래처: ',2),' · 후보:',1)) <> 1
-      or v_customer.customer_name<>split_part(split_part(v_memo,'거래처: ',2),' · 후보:',1) then
+          and coalesce(nullif(btrim(n.business_name),''),n.customer_name)=split_part(split_part(v_memo,'거래처: ',2),' · 후보:',1)) <> 1
+      or coalesce(nullif(btrim(v_customer.business_name),''),v_customer.customer_name)
+        <>split_part(split_part(v_memo,'거래처: ',2),' · 후보:',1) then
       insert into public.admin_audit_logs(actor_user_id,company_id,action,target_type,target_id,metadata)
         values(p_actor_user,p_company,'lead_link_review_blocked','lead',p_lead,jsonb_build_object('reason','ambiguous_customer','customerId',p_customer));
       raise exception 'lead_link_review_ambiguous_customer';

@@ -36,13 +36,13 @@ create function public.finalize_store_signup_v1(uuid,uuid,text,uuid default null
 
 \ir 20261227-cx-l2-lead-link-reviews.sql
 
-insert into normalized_customers(id,company_id,customer_name,business_registration_number,representative_name,address,phone,owner_mobile) values
- ('10000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','A매장','1234567890','새대표','새주소','0212345678','01012345678'),
- ('10000000-0000-4000-8000-000000000002','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','동명매장',null,null,null,null,null),
- ('10000000-0000-4000-8000-000000000003','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','동명매장',null,null,null,null,null),
- ('10000000-0000-4000-8000-000000000004','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','A매장',null,null,null,null,null),
- ('10000000-0000-4000-8000-000000000005','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','가입매장',null,'가입대표','가입주소',null,null),
- ('10000000-0000-4000-8000-000000000007','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','사업자번호충돌매장',null,null,null,null,null);
+insert into normalized_customers(id,company_id,customer_name,business_name,business_registration_number,representative_name,address,phone,owner_mobile) values
+ ('10000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','A매장',null,'1234567890','새대표','새주소','0212345678','01012345678'),
+ ('10000000-0000-4000-8000-000000000002','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','동명매장',null,null,null,null,null,null),
+ ('10000000-0000-4000-8000-000000000003','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','동명매장',null,null,null,null,null,null),
+ ('10000000-0000-4000-8000-000000000004','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','A매장',null,null,null,null,null,null),
+ ('10000000-0000-4000-8000-000000000005','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','가입매장',null,null,'가입대표','가입주소',null,null),
+ ('10000000-0000-4000-8000-000000000007','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','내부거래처명','사업자번호충돌매장',null,null,null,null,null);
 insert into store_profiles values('20000000-0000-4000-8000-000000000001','프로필대표','프로필주소','101호');
 insert into store_accounts values('30000000-0000-4000-8000-000000000001','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','10000000-0000-4000-8000-000000000005','20000000-0000-4000-8000-000000000001','active');
 insert into business_permit_leads(id,company_id,business_name,representative_name,address,status) values
@@ -71,6 +71,7 @@ begin
   select jsonb_agg(to_jsonb(x)) into r from public.list_lead_link_reviews_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') x;
   assert jsonb_array_length(r)=4, '1 company-scoped unresolved reviews include business-number conflict';
   assert not r::text like '%40000000-0000-4000-8000-000000000004%', '2 other-company candidate hidden';
+  assert r::text like '%10000000-0000-4000-8000-000000000007%', '2b v2 business-name review keeps stable customer ownership';
 
   perform * from public.resolve_lead_link_review_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','40000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001',null,'관리자');
   assert (select matched_customer_id from business_permit_leads where id='40000000-0000-4000-8000-000000000002')='10000000-0000-4000-8000-000000000001', '3 chosen lead linked';
@@ -93,5 +94,5 @@ begin
 end $$;
 
 do $$ begin
-  raise notice 'CX-L2 lead link reviews PG17 PASS (11 checks before concurrency)';
+  raise notice 'CX-L2 lead link reviews PG17 PASS (12 checks before concurrency)';
 end $$;
