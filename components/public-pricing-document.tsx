@@ -48,11 +48,21 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
     const current = sequence.current, token = acceptance.token;
     setOrderBusy(true); setOrderMessage("");
     try {
+      const sourceStorageKey = `maju:public-order-source:${token}`;
+      const sourcePattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      let sourceCode = new URLSearchParams(window.location.search).get("sourceCode");
+      if (!sourceCode) try { sourceCode = sessionStorage.getItem(sourceStorageKey); } catch { /* Optional attribution never blocks ordering. */ }
+      if (!sourceCode || !sourcePattern.test(sourceCode)) sourceCode = null;
       const cart = shopping ? Object.entries(quantities).map(([key, quantity]) => ({ key, quantity })) : [];
       const response = await fetch("/api/pricing-documents/order-intent", { method: "POST", cache: "no-store",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, ...(cart.length ? { cart } : {}) }) });
-      const result = await response.json() as { cart?: unknown[]; intent?: string; message?: string; next?: string; storeUrl?: string };
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, ...(cart.length ? { cart } : {}), ...(sourceCode ? { sourceCode } : {}) }) });
+      const result = await response.json() as { cart?: unknown[]; intent?: string; sourceCode?: unknown; message?: string; next?: string; storeUrl?: string };
       if (!response.ok) throw new Error(result.message || "가입 연결을 확인하지 못했습니다. 다시 시도해 주세요.");
+      const verifiedSource = typeof result.sourceCode === "string" && sourcePattern.test(result.sourceCode) ? result.sourceCode.toLowerCase() : null;
+      try {
+        if (verifiedSource) sessionStorage.setItem(sourceStorageKey, verifiedSource);
+        else sessionStorage.removeItem(sourceStorageKey);
+      } catch { /* Attribution storage is optional; order/cart behavior is unchanged. */ }
       if (result.next === "order") {
         if (typeof result.storeUrl !== "string" || !/^\/store\?products=all#[0-9a-f-]{36}\.[0-9a-f]{32}\.[0-9a-f]{64}$/.test(result.storeUrl))
           throw new Error("주문 연결을 확인하지 못했습니다. 다시 시도해 주세요.");
@@ -62,8 +72,12 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
             try { localStorage.removeItem(draftStorageKey); } catch { /* The server cart is already saved. */ }
             setQuantities({});
             setView("cart");
-            window.history.replaceState(null, "", `/pricing-document?view=cart#${token}`);
-          } else window.location.assign(result.storeUrl);
+            window.history.replaceState(null, "", `/pricing-document?view=cart${verifiedSource ? `&sourceCode=${encodeURIComponent(verifiedSource)}` : ""}#${token}`);
+          } else {
+            const destination = new URL(result.storeUrl, window.location.origin);
+            if (verifiedSource) destination.searchParams.set("sourceCode", verifiedSource);
+            window.location.assign(destination.pathname + destination.search + destination.hash);
+          }
         }
         return;
       }
