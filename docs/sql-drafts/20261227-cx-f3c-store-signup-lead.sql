@@ -78,7 +78,7 @@ begin
     or exists(select 1 from unnest(array[business_permit_leads.phone,store_phone,owner_mobile_phone]) existing_phone,
       unnest(array[v_phone,mobile]) signup_phone
       where length(regexp_replace(coalesce(signup_phone,''),'\D','','g'))>=8
-       and right(regexp_replace(coalesce(existing_phone,''),'\D','','g'),8)=right(regexp_replace(signup_phone,'\D','','g'),8))));
+       and right(regexp_replace(coalesce(existing_phone,''),'\D','','g'),8)=right(regexp_replace(signup_phone,'\D','','g'),8)));
   match_method:='name_address_or_phone';
  end if;
  if cardinality(ids)=0 then
