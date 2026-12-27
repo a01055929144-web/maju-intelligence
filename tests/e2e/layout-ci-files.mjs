@@ -31,6 +31,7 @@ export default [
   "tests/e2e/search-input-clear.spec.ts",
   "tests/e2e/confirm-dialog.spec.ts",
   "tests/e2e/map-baseline.spec.ts",
+  "tests/e2e/map-container-retry.spec.ts",
   "tests/e2e/lead-contact-channels.spec.ts",
   "tests/e2e/lead-contact-server-filter.spec.ts",
   "tests/e2e/lead-favorites.spec.ts",
