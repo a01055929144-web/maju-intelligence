@@ -1,5 +1,5 @@
 "use client";
-import { StoreSignupBadge, useStoreSignupStatus } from "@/components/store-signup-badge";
+import { mapLeadBadgeState, StoreSignupBadge, useStoreSignupStatus } from "@/components/store-signup-badge";
 import { CustomerDirectoryView, OperationalEmptyState, countGrades } from "@/components/map/customer-directory-view";
 export { DirectoryStat, OperationalEmptyState } from "@/components/map/customer-directory-view";
 import { QuickRegisterDrawer } from "@/components/map/quick-register-drawer";
@@ -1140,6 +1140,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       .filter((lead) => mapLeadTypeFilter === "all" || getPermitLeadType(lead) === mapLeadTypeFilter)
       .filter((lead) => showClosedLeadsOnMap || !isClosedLead(lead));
   }, [leadRadiusOpen, leadRadiusResult, mapLeadTypeFilter, showClosedLeadsOnMap]);
+  const signupStatus = useStoreSignupStatus();
   const leadRadiusMapMarkers: KakaoMapMarker[] = useMemo(() => {
     return radiusPanelLeads
       .filter((lead) => lead.address)
@@ -1152,6 +1153,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         leadType: getPermitLeadType(lead),
         markerColor: leadLayerColor(getPermitLeadType(lead) === "new" ? "new" : "sales"),
         name: lead.businessName,
+        leadBadge: mapLeadBadgeState(lead, signupStatus),
         tone: "lead" as const,
         // 2026-09-07 피드백("신규 리드가 의정부쪽으로 모여져있어서") 대응: 저장된 위경도가 있으면
         // 그대로 넘겨 재지오코딩을 건너뜁니다(주소 텍스트 지오코딩은 부정확한 매칭도 성공 처리되어
@@ -1161,7 +1163,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         x: 0,
         y: 0
       }));
-  }, [radiusPanelLeads]);
+  }, [radiusPanelLeads, signupStatus]);
   // "활성/숨김" 토글의 1차 분리 — 숨김 보기에서는 status가 "제외"인 것만, 활성 보기에서는 그 외
   // 전부를 보여줍니다(2026-08-24 피드백: 숨김 리드도 별도로 조회 가능해야 함).
   const statusScopedLeadsForMap = useMemo(
@@ -1358,6 +1360,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         // 앰버는 등급 마커 색과 섞여 탁해 보인다는 지적을 받아 청록으로 변경).
         nearAnchor: (lead.scoreBreakdown?.route_fit_score ?? 0) >= 11,
         name: lead.businessName,
+        leadBadge: mapLeadBadgeState(lead, signupStatus),
         tone: "lead" as const,
         // 2026-09-07 피드백("신규 리드가 의정부쪽으로 모여져있어서") 대응: 저장된 위경도가 있으면
         // 그대로 넘겨 재지오코딩을 건너뜁니다.
@@ -1373,7 +1376,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
         // 유통사는 수가 적어 마커 범위로 지도를 맞춥니다.
         excludeFromAutoBounds: mapTargetType !== "distributor"
       }));
-  }, [showAllLeadsOnMap, filteredAllLeadsForMap, leadRadiusMapMarkers, mapTargetType]);
+  }, [showAllLeadsOnMap, filteredAllLeadsForMap, leadRadiusMapMarkers, mapTargetType, signupStatus]);
   const mapLeadVisibility = useMemo(
     () => summarizeMapLeadVisibility(filteredAllLeadsForMap, {
       layerOn: showAllLeadsOnMap,
@@ -3087,6 +3090,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
             <div className="min-h-0 flex-1 overflow-hidden">
             {searchTabOpen ? searchResultsPanel : activeRightPanelTab === "leads" ? (
               <LeadListPanel
+                signupStatus={signupStatus}
                 areaUnit={areaUnit}
                 collapsed={rightCollapsed}
                 favorites={leadFavorites}
@@ -3547,7 +3551,7 @@ function PermitLeadMapQuickCard({
         <div className="min-w-0 flex-1">
           <p className="min-w-0 truncate text-[15px] font-black leading-5 text-slate-950">{lead.businessName}</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
-            <StoreSignupBadge state={storeSignupStatus?.leads[lead.id]} />
+            <StoreSignupBadge state={mapLeadBadgeState(lead, storeSignupStatus)} />
             <Badge className={`px-1.5 py-0 text-xs ${permitGradeToneClassName(lead.grade, isPermitLeadUnscored(lead))}`}>{lead.grade || (isPermitLeadUnscored(lead) ? "채점 전" : "-")}</Badge>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-black text-slate-700">{lead.industryPrimary}</span>
             {typeof lead.distanceKm === "number" ? (

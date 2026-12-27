@@ -1,5 +1,6 @@
 "use client";
 
+import { mapLeadBadgeState, StoreSignupBadge, type useStoreSignupStatus } from "@/components/store-signup-badge";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -262,6 +263,7 @@ export function StoreManagementPanel({
  * (신규 리드 클릭 시 지도 포커스 버그 수정과 같은 focusedMarkerId 경로를 그대로 씁니다), 우선순위·안정도는
  * 이미 카드에도 쓰는 getLeadConfidence 점수를 그대로 재사용합니다(새 산정 로직 없음). */
 export function LeadListPanel({
+  signupStatus,
   areaUnit,
   favorites,
   collapsed,
@@ -283,6 +285,7 @@ export function LeadListPanel({
   readonly collapsed: boolean;
   /** 12/25: 회사 공용 ★(주요 세일즈 팔로업). 상호명 왼쪽에 둔다. */
   readonly favorites?: ReturnType<typeof useLeadFavorites>;
+  readonly signupStatus?: ReturnType<typeof useStoreSignupStatus>;
   readonly leads: Array<PermitLeadItem & { distanceKm?: number }>;
   readonly loadState: "idle" | "loading" | "ready" | "error";
   readonly onSelectLead: (leadId: string) => void;
@@ -655,7 +658,7 @@ export function LeadListPanel({
                         {LEAD_STAGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </StageChipSelect>
                     }
-                    subText={subText}
+                    subText={<><StoreSignupBadge state={mapLeadBadgeState(lead, signupStatus ?? null)} /> {subText}</>}
                     subTitle={subTitle}
                     total={sortedLeads.length}
                   />

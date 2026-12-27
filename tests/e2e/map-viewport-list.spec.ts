@@ -22,12 +22,18 @@ for (const width of [1440, 390]) test(`MAP3 지도 idle은 목록 범위와 전�
     reads.push(new URL(route.request().url()).searchParams.get("bounds") || "");
     return route.fulfill({ json: { leads: [
       { ...lead("30000000-0000-4000-8000-000000000101", "지도 안 첫째"), latitude: 37.50, longitude: 127.00 },
-      { ...lead("30000000-0000-4000-8000-000000000102", "지도 안 둘째"), latitude: 37.51, longitude: 127.01 },
+      { ...lead("30000000-0000-4000-8000-000000000102", "지도 안 둘째"), latitude: 37.51, longitude: 127.01, status: "기존 거래처" },
       { ...lead("30000000-0000-4000-8000-000000000103", "지도 밖 셋째"), latitude: 37.95, longitude: 127.50 },
       { ...lead("30000000-0000-4000-8000-000000000104", "미정 넷째"), latitude: null, longitude: null },
       { ...lead("30000000-0000-4000-8000-000000000105", "주소해석 다섯째"), latitude: null, longitude: null }
     ], total: 5, salesRegionsConfigured: true } });
   });
+  await page.route("**/api/store-signups**", route => route.fulfill({ json: {
+    newCount: 1, leads: {
+      "30000000-0000-4000-8000-000000000101": "signed_up",
+      "30000000-0000-4000-8000-000000000105": "ordering"
+    }
+  } }));
   await page.goto("/map?panel=salesLead&companyId=00000000-0000-4000-8000-000000000001");
   const sales = page.getByRole("navigation", { name: "지도 통합 탐색" }).getByRole("button", { name: /^영업 / });
   async function openSales() {
@@ -40,6 +46,13 @@ for (const width of [1440, 390]) test(`MAP3 지도 idle은 목록 범위와 전�
   await expect(page.getByText("위치 확인 중 1곳", { exact: true })).toBeVisible();
   const first = page.getByRole("checkbox", { name: "지도 안 첫째 선택" });
   await expect(page.getByRole("button", { name: "주소해석 다섯째", exact: true })).toBeVisible();
+  for (const label of ["카카오 가입 · 첫 주문 전", "카카오 가입 · 주문 중", "기존 거래처"]) {
+    const badges = page.getByText(label, { exact: true });
+    await expect(badges).toHaveCount(2);
+    await expect(badges.first()).toBeVisible();
+    await expect(badges.last()).toBeVisible();
+  }
+  await page.screenshot({ path: testInfo.outputPath(`cx-m4-${width}.png`) });
   await first.check();
   await expect(first).toBeChecked();
   await expect.poll(() => reads.some(Boolean)).toBeTruthy();

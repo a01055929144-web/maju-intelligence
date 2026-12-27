@@ -1,5 +1,6 @@
 "use client";
 
+import { storeBadgePresentation, type MapLeadBadgeState } from "@/components/store-signup-badge";
 import { MAJU_STATUS_COLORS } from "@/lib/design/colors";
 import { Button } from "@/components/ui/button";
 import { MAP_GRADE_COLORS, MAP_LAYER_COLORS } from "@/domains/route/map-layer-colors";
@@ -20,6 +21,7 @@ import type { MapListPosition, ViewportBounds } from "@/domains/route/map-viewpo
 import { isValidKoreanCoordinate } from "@/domains/shared/korean-coordinate";
 
 export type KakaoMapMarker = {
+  readonly leadBadge?: MapLeadBadgeState;
   readonly address: string;
   // 2026-09-07 피드백("배송이완료되면 완료가 표시되었으면 해") 대응: 오늘 배송완료 기록(customer_notes
   // note_type=delivery)이 있는 거래처 마커에 작은 완료 배지를 그리기 위한 플래그입니다. tone: "customer"
@@ -459,7 +461,7 @@ export function KakaoAddressMap({
   // 서명은 그대로라 지도가 다시 만들어지지 않습니다(그 대신 차량 좌표가 실제로 바뀌면 아래 차량
   // effect가 알아서 부드럽게 이동시킵니다).
   const markersSignature = useMemo(
-    () => staticMarkers.map((marker) => `${marker.id || ""}|${marker.name || ""}|${marker.address || ""}|${marker.tone || ""}|${marker.industry || ""}`).join(";;"),
+    () => staticMarkers.map((marker) => `${marker.id || ""}|${marker.name || ""}|${marker.address || ""}|${marker.tone || ""}|${marker.industry || ""}|${marker.leadBadge || ""}`).join(";;"),
     [staticMarkers]
   );
 
@@ -2065,7 +2067,12 @@ function createMarkerOverlay(marker: KakaoMapMarker, compactLead = false, compac
     // ★ 배지는 마커(회전될 수 있음) 밖 형제 요소로 둬서 늘 똑바로 보이게 한다.
     const starBadge = marker.starred ? `<span aria-hidden="true" style="position:absolute;top:-8px;right:-8px;pointer-events:none;width:16px;height:16px;border-radius:999px;background:white;color:${MAJU_STATUS_COLORS.warning.solid};font-size:12px;line-height:16px;text-align:center;box-shadow:0 1px 3px rgba(15,23,42,.3);">★</span>` : "";
     const starTitleSuffix = marker.starred ? " · ★ 팔로업" : "";
-    const wrap = (inner: string) => marker.starred ? `<div style="position:relative;display:inline-block;">${inner}${starBadge}</div>` : inner;
+    const badge = marker.leadBadge && storeBadgePresentation(marker.leadBadge);
+    const wrap = (inner: string) => {
+      if (!marker.starred && !badge) return inner;
+      const chip = badge ? `<span class="pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap ${badge.className}">${escapeHtml(badge.label)}</span>` : "";
+      return `<div style="position:relative;display:inline-block;">${inner}${marker.starred ? starBadge : ""}${chip}</div>`;
+    };
     if (compactLead) {
       return htmlToElement(wrap(`
         <button type="button" aria-label="${label} · ${name}${nearAnchorTitleSuffix}${starTitleSuffix}" title="${label} · ${name}${nearAnchorTitleSuffix}${starTitleSuffix}" style="cursor:pointer;${toneClass}width:24px;height:24px;padding:0;border:2px solid #ffffff;${leadShapeStyle}box-shadow:${nearAnchorHaloShadow}0 3px 8px rgba(15,23,42,.28);font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;">${industryIcon}</button>
