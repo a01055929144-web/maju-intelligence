@@ -45,11 +45,15 @@ export function MobileRouteActionPanel({
   useEffect(() => {
     setPhone("");
     setPhoneLabel("연락처 확인 중");
-    if (!stopId) return;
+    // 12/27: 정류장 번호가 없거나 번호가 비었거나 요청이 실패하면 "확인 중"에 멈춰 있지 않게 끝 상태를 보여 준다.
+    if (!stopId) { setPhoneLabel("연락처 없음"); return; }
     void fetch(`/api/mobile/driver-stop-contact?stopId=${encodeURIComponent(stopId)}`)
-      .then(async (response) => ({ body: await response.json() as { message?: string; phone?: string }, ok: response.ok }))
-      .then(({ body, ok }) => ok ? setPhone(body.phone || "") : setPhoneLabel(body.message || "연락처 확인 불가"))
-      .catch(() => undefined);
+      .then(async (response) => ({ body: await response.json().catch(() => ({})) as { message?: string; phone?: string }, ok: response.ok }))
+      .then(({ body, ok }) => {
+        if (ok && body.phone) setPhone(body.phone);
+        else setPhoneLabel(ok ? "연락처 없음" : body.message || "연락처 확인 불가");
+      })
+      .catch(() => setPhoneLabel("연락처 확인 불가"));
   }, [stopId]);
 
   async function callStore() {
@@ -101,12 +105,14 @@ export function MobileRouteActionPanel({
     <section id="contact-actions">
       <div className="grid grid-cols-[1fr_1fr_44px] gap-2">
         <MobileButton
+          aria-label="카카오내비 길 안내"
+          className="whitespace-nowrap"
           size="lg"
           onClick={() => void openNavigation()}
           type="button"
         >
           <MapPinned className="h-4 w-4" />
-          카카오내비 길 안내
+          길 안내
         </MobileButton>
         <MobileButton
           aria-label={phoneAction.ariaLabel}
