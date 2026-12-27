@@ -43,6 +43,7 @@ import { useLeadFavorites } from "@/components/use-lead-favorites";
 import { haversineMeters } from "@/domains/route/distance";
 import { SALES_VISIT_PLAN_MAX } from "@/domains/route/sales-visit-plan";
 import { formatRouteDistance, planNearbyVisitRoute } from "@/domains/route/nearby-visit-route";
+import { SAME_BUILDING_METERS, splitRoadPathByStops } from "@/domains/route/road-legs";
 import { isFreshOpening, planTimeBudgetRoute, searchRadiusMeters, TIME_BUDGETS, TRAVEL_MODES, travelMinutes, type TimeBudget, type TravelMode } from "@/domains/route/time-budget-route";
 import { startKakaoNavi } from "@/lib/navigation-links";
 import { compareActiveLeads, getLeadWorkflowTab } from "@/domains/lead/workflow-tab";
@@ -312,7 +313,11 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
   useEffect(() => {
     if (view !== "route" || !location) return;
     let ignore = false;
-    void fetch(`/api/mobile/driver-sales-stops?nearby=1&lat=${location.latitude.toFixed(6)}&lng=${location.longitude.toFixed(6)}&radiusM=${routeRadiusM}&limit=120`, { cache: "no-store" })
+    // 12/28: [가는 길] 후보도 고른 지역·업종 안에서만(목록과 같은 기준).
+    const scoped = new URLSearchParams();
+    if (scope?.region) scoped.append("region", scope.region);
+    if (scope?.industry) scoped.append("industry", scope.industry);
+    void fetch(`/api/mobile/driver-sales-stops?nearby=1&lat=${location.latitude.toFixed(6)}&lng=${location.longitude.toFixed(6)}&radiusM=${routeRadiusM}&limit=120${scoped.size ? `&${scoped}` : ""}`, { cache: "no-store" })
       .then((response) => response.ok ? response.json() : null)
       .then((payload: { doneToday?: number; nearby?: RouteNearby[]; stops?: Array<{ address?: string; lat?: number; leadId?: string; lng?: number; name?: string; status?: string }> } | null) => {
         if (ignore) return;
@@ -324,7 +329,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
       })
       .catch(() => { if (!ignore) { setRouteNearby([]); setRoutePlanned([]); } });
     return () => { ignore = true; };
-  }, [view, location, routeRadiusM]);
+  }, [view, location, routeRadiusM, scope?.region, scope?.industry]);
 
   const routeSource: "plan" | "nearby" = routePlanned.some((item) => !visitedRouteIds.has(item.leadId)) ? "plan" : "nearby";
   const routeCandidates = routeSource === "plan" ? routePlanned : routeNearby;
@@ -360,6 +365,16 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routePathKey]);
   const activeRoadRoute = roadRoute && roadRoute.key === routePathKey ? roadRoute : null;
+  // 12/28: 실제 길이 오면 줄마다 그 길의 구간 거리·시간, 없으면 "직선 약"으로 어림임을 밝힌다.
+  const roadLegs = useMemo(() => activeRoadRoute && routePlan
+    ? splitRoadPathByStops(activeRoadRoute.path, routePlan.stops, activeRoadRoute) : null, [activeRoadRoute, routePlan]);
+  const legLabel = useCallback((index: number, straightMeters: number) => {
+    const road = roadLegs?.[index];
+    const meters = road ? road.meters : straightMeters;
+    if (meters < SAME_BUILDING_METERS) return "같은 건물";
+    const minutes = road?.minutes || Math.max(1, Math.round(travelMinutes(straightMeters, travelMode)));
+    return `${road ? "" : "직선 약 "}${formatRouteDistance(meters)} · ${TRAVEL_MODES[travelMode].label} ${minutes}분`;
+  }, [roadLegs, travelMode]);
   // 12/27 대표 "기본은 브로셔·단가표를 넣고 와서 반응을 본다": 영업도 기사와 같은 [넣고 옴] 한 번(서버 기록) → 동선에서 빠지고 다시 짠다.
   const [dropBusyId, setDropBusyId] = useState("");
   const [dropMessage, setDropMessage] = useState("");
@@ -771,7 +786,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
               <KakaoAddressMap appKey={kakaoMapAppKey} focusedMarkerId={mapSelectedId ?? selected?.id} mapClassName="h-[clamp(360px,calc(100dvh-14rem),620px)] w-full" markers={markers} onMarkerClick={(marker) => setMapSelectedId(marker.id)} showList={false} />
               {locationMessage ? <p className="mobile-muted px-3 py-2 text-xs font-semibold">{locationMessage}</p> : null}
             </section> : null}
-            {page === "map" ? <MobileMapSheet onLocate={requestLocation} scopeFilters={scopeFilters} scopeSummary={scopeSummary} areaFilter={areaFilter} areaUnit={areaUnit} filter={view === "new" || view === "reminder" || view === "route" ? view : "sales"} routeNext={view === "route" ? routeNextInfo(routePlan, routeNearbyById, Boolean(location), () => requestLocation(), routeSource, activeRoadRoute, { budget: timeBudget, doneToday, message: dropMessage, mode: travelMode }) : undefined} routeOptions={view === "route" ? { budget: timeBudget, mode: travelMode, onChange: changeRoutePrefs, planned: routeSource === "plan" } : undefined} items={view === "route" && routePlan ? routePlan.stops.flatMap((stop) => { const item = routeNearbyById.get(stop.id); return item ? [{ actionBusy: dropBusyId === item.leadId, actionLabel: "넣고 옴", address: `${formatRouteDistance(stop.fromPrevMeters)} · ${TRAVEL_MODES[travelMode].label} ${Math.max(1, Math.round(travelMinutes(stop.fromPrevMeters, travelMode)))}분 · ${item.address}`, id: item.leadId, kind: "sales" as const, name: `${stop.order}. ${item.starred ? "★ " : ""}${isFreshOpening(item.openDate, new Date()) ? "[개업] " : ""}${item.name}`, onAction: () => void dropLead(item.leadId) }] : []; }) : visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName, storeAreaSqm: lead.storeAreaSqm }))} knownAreaCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onAreaFilterChange={setAreaFilter} onAreaUnitChange={setAreaUnit} onFilterChange={(value) => { setView(value); if (value === "route") requestLocation(); }} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); else setMapSelectedId(id); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
+            {page === "map" ? <MobileMapSheet onLocate={requestLocation} scopeFilters={scopeFilters} scopeSummary={scopeSummary} areaFilter={areaFilter} areaUnit={areaUnit} filter={view === "new" || view === "reminder" || view === "route" ? view : "sales"} routeNext={view === "route" ? routeNextInfo(routePlan, routeNearbyById, Boolean(location), () => requestLocation(), routeSource, activeRoadRoute, { budget: timeBudget, doneToday, message: dropMessage, mode: travelMode }) : undefined} routeOptions={view === "route" ? { budget: timeBudget, mode: travelMode, onChange: changeRoutePrefs, planned: routeSource === "plan" } : undefined} items={view === "route" && routePlan ? routePlan.stops.flatMap((stop, stopIndex) => { const item = routeNearbyById.get(stop.id); return item ? [{ actionBusy: dropBusyId === item.leadId, actionLabel: "넣고 옴", address: `${legLabel(stopIndex, stop.fromPrevMeters)} · ${item.address}`, id: item.leadId, kind: "sales" as const, name: `${stop.order}. ${item.starred ? "★ " : ""}${isFreshOpening(item.openDate, new Date()) ? "[개업] " : ""}${item.name}`, onAction: () => void dropLead(item.leadId) }] : []; }) : visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName, storeAreaSqm: lead.storeAreaSqm }))} knownAreaCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onAreaFilterChange={setAreaFilter} onAreaUnitChange={setAreaUnit} onFilterChange={(value) => { setView(value); if (value === "route") requestLocation(); }} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); else setMapSelectedId(id); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
 
             {(!page || page === "leads") ? <section className="mobile-card order-4 rounded-lg border p-3" id="lead-list">
               <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="매장명·주소·업종 검색" value={query} /></div>{bulkMode ? <MobileButton className="shrink-0 text-xs" aria-pressed size="sm" onClick={() => { setBulkMode(false); setBulkSelection([]); setBulkMessage(""); }} type="button">선택 취소</MobileButton> : null}
@@ -980,6 +995,7 @@ function routeNextInfo(plan: VisitRoutePlan | null, byId: ReadonlyMap<string, Ro
     label: `1. ${next.name} 길 안내`,
     message: extra?.message || undefined,
     onPress: () => void startKakaoNavi({ address: next.address, name: next.name, point: { lat: first.lat, lng: first.lng } }),
-    summary: `${done}${head} · ${distance} · 넣는 시간 포함 약 ${plan.totalMinutes}분${road?.distanceM ? "" : " (직선거리)"}`
+    // 12/28: 실제 길 시간이 있으면 그 시간 + 넣는 시간으로(직선 어림 대신).
+    summary: `${done}${head} · ${distance} · 넣는 시간 포함 약 ${road?.durationSec ? Math.round(road.durationSec / 60 + plan.stops.length * TRAVEL_MODES[mode].dwellMinutes) : plan.totalMinutes}분${road?.distanceM ? "" : " (직선거리)"}`
   };
 }
