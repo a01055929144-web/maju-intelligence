@@ -1,36 +1,43 @@
-# 2026-12-27 2차 — 넣고 옴 → QR → 문의·첫 주문 (Codex 다음 작업)
+# 2026-12-27 2차 — 넣고 옴 → QR → 카카오 가입 = 리드 갱신 → 첫 주문 (Codex 다음 작업)
 
-1차 분배서: `docs/dispatch/2026-12-27-drop-qr-first-order.md`. 관제탑 쪽 병합 상태: CC-F5 #2321(가는 길·넣고 옴) 운영 배포 완료, CC-F1 #2327([번호 남기고 연락 받기] 화면, 스위치 OFF) 병합.
+1차 분배서: `docs/dispatch/2026-12-27-drop-qr-first-order.md`. 병합: CC-F5 #2321(가는 길·넣고 옴, 운영 배포), CC-F1 #2327([번호 남기고 연락 받기], 스위치 OFF).
 
-## 0. 먼저 정할 것 — 출처 코드 모양 (관제탑 판단, 대표 이견 없으면 이대로)
-인쇄한 브로셔·단가표의 QR은 **모든 매장에 같은 그림**이다. "넣고 온 정류장 id"(#2323 현재안)는 매장마다 다른 QR을 찍어야 해서 실제로 들어올 일이 거의 없다.
-- **기본 출처 = 직원 QR**: `/c/<회사>?src=<직원 코드>`(직원마다 QR 1장, 인쇄 가능). 서버가 직원·QR 열람 날짜만 남긴다.
-- **매장 연결 = 서버 짝맞추기**: 문의·가입·첫 주문이 들어오면, 그 직원이 **최근 14일 안에 [넣고 옴]한 매장**(`delivery_route_stops` stop_type=sales·completed → lead) 중 **매장 이름(공백·기호 무시) 또는 휴대폰 끝 4자리**가 맞는 곳에 잇는다. 못 맞추면 "직원 출처만"으로 센다.
-- 정류장 id `sourceCode`는 직원이 휴대폰 화면으로 QR을 보여 주거나 링크를 보낸 경우에만 쓰는 **보조 경로**로 남긴다(지금 계약 그대로 유효).
+## 0. 대표 결정 (12/27 15:38) — 1차 "출처 코드" 안을 바꾼다
+- **영업 QR은 고객사(회사)당 하나**: 단가표 공개 링크(`/c/<회사>`). 직원별·매장별 QR을 만들지 않는다. **견적서는 따로**(리드별 공유 링크 — 이미 `pricing_document_share_links.lead_id`로 리드에 붙음).
+- **추적은 카카오 가입으로**: 매장이 카카오로 가입하면 매장 정보(상호·사업자번호·주소·점주 이름·휴대폰)가 생긴다 → **그 매장을 리드에 잇고, 리드에 "카카오 가입 매장"이 뜨고, 점주 기본정보·매장 정보가 리드에 갱신**돼야 한다.
+- 그러면 "누가 넣고 왔나"는 출처 코드 없이 **리드의 [넣고 옴] 기록**(`delivery_route_stops` sales·completed, 직원·날짜)으로 자연히 나온다.
 
-## CX-F4b · Codex 05 — 직원 QR 출처 + 짝맞추기 (#2323 이어서)
-- Files: `application/analytics/drop-funnel*`, `lib/pricing/company-sales-link*`, `app/c/**`, `app/s/**`, SQL 초안(출처 칸·이벤트 표).
-- 할 일: ① `src`(직원 코드: 회사 안에서만 풀리는 짧은 불투명 값, 직원 id 원문 노출 금지) 검증·보존 ② `matchDropLead(companyId, staffId, {storeName, phoneLast4}, at)` 순수 함수 + 시험(동명이인·14일 경계·다른 회사) ③ 집계 "넣고 옴 n → QR 열람 n → 문의 n → 가입 n → 첫 주문 n"을 직원·날짜별로.
-- 같이: `docs/backend/01_SCHEMA.md`는 `node scripts/gen-schema-doc.mjs`로 생성해서 **PR에 포함**(이 파일은 05방이 써도 됨 — 관제 허용). 새 PG17 시험 파일은 CI 목록(`.github/workflows` 의 pg17 단계)에 **등록한 채로** 올린다.
-- Do Not Touch: `components/**`(화면은 관제탑), `app/api/public/store-inquiries/**`(08), 주문 접수 경로(09).
+## 지금 코드·운영 상태 (관제탑 확인)
+- 있음(CX-142): 가입 마무리 `finalizeStoreSignup` → `finalize_store_signup_v1`이 리드를 찾으면 `matched_customer_id`(method `store_signup`) + `lead_actions` "카카오 가입·매장 등록". 리드 목록 배지(가입함/주문 중)·필터 "가입 · 첫 주문 전"도 있음. 대표 회사 스위치 `STORE_SIGNUP_LINK` **켜짐**.
+- 빠진 것:
+  1. **리드에 없는 매장이 가입하면 아무것도 안 생긴다** — 운영 가입 1곳이 바로 이 경우(사업자번호·상호 일치 리드 0 → 연결 0, 리드 목록에 안 보임).
+  2. 찾는 규칙이 좁다: 사업자번호 일치 또는 **상호 완전 일치(ilike)** 뒤 상호+전화/주소. 띄어쓰기·지점명 차이면 놓친다.
+  3. 연결돼도 **리드의 점주 이름·점주 휴대폰·사업자번호·상세주소가 갱신되지 않는다**(`representative_name`, `owner_mobile_phone`, `business_number`, `address` 그대로).
+  4. 후보가 둘 이상이면 아무것도 안 하고, 담당자도 모른다.
+
+## CX-F3c · Codex 09 — 카카오 가입 매장 → 리드 연결·갱신 (핵심, 가장 먼저)
+- Files: `lib/store/07-store-signup-link.ts`, 새 `domains/lead/signup-lead-match*`(순수 함수), SQL 초안 `finalize_store_signup_v2`(+down+PG17, CI 등록·`01_SCHEMA.md` 생성 갱신 포함).
+- 찾기 순서: ① 견적서 등 리드별 링크로 가입 → 그 리드 ② 사업자번호 일치 ③ 상호 정규화(공백·기호·괄호 지점명 무시) + (주소 도로명·번지 일치 **또는** 전화 끝 8자리 일치) ④ 같은 건물 반경 30m + 상호 정규화 일치.
+- 정확히 1곳 → 연결. **0곳 → 새 리드 만들기**(source `store_signup`, 상호·주소·좌표·사업자번호·점주, 상태 "가입함"), 2곳 이상 → 연결하지 않고 `lead_actions`에 "가입 매장 연결 확인 필요"(후보 id 메모)를 남겨 담당자가 고르게(화면은 관제탑).
+- 갱신 규칙: 리드의 **빈 칸만 채운다**(점주 이름, 점주 휴대폰=카카오 가입 휴대폰, 사업자번호, 상세주소, 매장 전화). 이미 값이 다르면 덮지 않고 `lead_actions` 메모에 "가입 정보: …" 로 남긴다. 실제 번호는 시험·PR에 쓰지 않는다(합성 값).
+- 같이: #2324의 order-intent `sourceCode` 정류장 조회는 **빼고**(출처 코드 안 씀) 한 줄 수정(장바구니 주문 진입)만 Ready로.
 
 ## CX-F2b · Codex 08 — 문의 API 마무리 (#2325 이어서)
-- ① `storeInquiryEnabled`는 #2327의 `lib/store-inquiry-feature.ts`를 가져다 쓰고 자체 정의를 지운다(기준 한 곳).
-- ② PG17 시험 `docs/sql-drafts/2026-12-27-store-inquiries.pg17.test.sql`을 CI 목록에 **남긴 채로** 통과시키고, `01_SCHEMA.md` 생성 갱신을 PR에 포함.
-- ③ 직원용 상태 바꾸기 `PATCH /api/public/store-inquiries/:id {status:"contacted"|"closed"}`(manage_sales, 회사 경계, 감사 기록). GET 응답에 `sourceStaffName?`(05 짝맞추기 결과 있으면) 자리만 열어 둔다.
-- ④ 화면은 만들지 않는다 — 직원 목록 화면은 관제탑 CC-F6.
-- 끝나면 Ready + 본문에 "운영 SQL 승인 요청 문구 초안" 한 줄.
+- ① `storeInquiryEnabled`는 `lib/store-inquiry-feature.ts`(#2327) 사용, 자체 정의 삭제.
+- ② 문의가 들어오면 09의 순수 함수로 **리드 찾기**(상호 정규화 + 휴대폰) → 맞으면 `lead_actions` "QR 문의"(편한 시간·궁금한 점 메모), 없으면 문의 행에만 남김. `sourceCode`는 받되 쓰지 않아도 됨.
+- ③ `PATCH` 상태(contacted/closed, 감사 기록) + manage_sales 직원에게는 전화할 수 있게 번호 원문(또는 tel 전용 조회). 목록은 마스킹 유지 가능.
+- ④ PG17 시험 CI 등록 유지 + `01_SCHEMA.md` 생성 갱신 포함. 화면은 관제탑.
 
-## CX-F3b · Codex 09 — 담기 → 가입 → 첫 주문 (#2324 이어서)
-- ① order-intent의 정류장 조회 복사본을 지우고, #2323 병합 뒤 `resolveDropSource`(또는 4b의 직원 출처 검증)를 **가져다 쓴다**(같은 규칙 두 벌 금지). #2323이 아직이면 출처 부분은 빼고 한 줄 수정만 먼저 Ready.
-- ② 첫 주문 접수 성공(`app/api/storefront/route.ts`) 때 "이 고객의 첫 유효 주문"이면 `recordDropEvent(..., "first_order", orderId)` 호출 — 05 계약.
-- ③ 대표 회사 담기 모드(`FEATURE_PUBLIC_DOCUMENT_SHOPPING_COMPANY_IDS`) 켜기 요청서: 켜면 바뀌는 화면 3장(390) + 되돌리는 법 한 줄.
+## CX-F4b · Codex 05 — 반응 집계는 리드 기준으로 (#2323 방향 바꿈)
+- `/c/**`·`/s/**` 출처 query 변경과 `sales_drop_funnel_events` 표는 **필요 없음** → 빼거나 #2323을 닫고 새로.
+- `application/analytics/drop-funnel*` 순수 집계: 기간 안 [넣고 옴]한 리드 n → 그중 QR 문의 n(08) → 카카오 가입 n(`lead_actions` store_signup) → 첫 주문 n(`matched_customer_id`의 첫 유효 주문), **직원·날짜별**. 넣고 옴 없이 가입한 곳은 "직접 가입"으로 따로. DB 변경 없음(읽기만).
+- 화면 금지(관제탑).
 
-## 관제탑(Claude Code) 이번 차수 — 겹치지 않게
-- **CC-F6** 직원 [문의] 목록 화면(휴대폰 홈 + PC 리드): 새 문의 배지, [전화]·[연락함]·[끝냄], 출처 직원 표시. CX-F2b API만 호출. Files: `components/mobile-*`, 새 `components/store-inquiry-*`, 메뉴 한 줄.
-- **CC-F7** 직원 휴대폰 [내 QR]: 직원 코드 QR 크게 보기·저장(인쇄용) — CX-F4b 계약 나오면.
+## 관제탑(Claude Code) 이번 차수
+- **CC-F6** 리드 화면 "카카오 가입 매장": 리드 상세에 가입 매장 칸(점주·매장 정보, 가입일, 첫 주문 전/주문 중, 가입 정보가 리드와 다르면 [리드에 반영]), "연결 확인 필요" 후보 고르기, 휴대폰 홈 [문의] 목록([전화]·[연락함]).
+- **CC-F7** 반응 숫자(넣고 옴 → 문의 → 가입 → 첫 주문) 화면 — 05 집계 나오면.
 - 병합·배포·운영 SQL 적용(승인 문구 받은 뒤)은 관제탑.
 
 ## 공통
-- 한 PR = 한 고객 행동, 첫 줄 `Ponytail: 사용함`, 실제 번호·개인정보 금지(합성 값), 스위치 기본 OFF.
-- Draft로 두면 관제탑이 병합 못 한다(GraphQL 막힘) — **CI 전체 초록이면 Ready로** 바꿔 둔다.
+- 한 PR = 한 고객 행동, 첫 줄 `Ponytail: 사용함`, 실제 번호·개인정보 금지(합성 값), 새 기능 스위치 기본 OFF.
+- Draft는 관제탑이 병합 못 한다(GraphQL 막힘) — CI 전체 초록이면 Ready로.
