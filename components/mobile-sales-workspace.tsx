@@ -1,6 +1,7 @@
 "use client";
 
 import { MobileButton, MobileCardButton, MobileChip, mobileButtonClass } from "@/components/ui/mobile/mobile-button";
+import { StoreInquiryList } from "./store-inquiry-list";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { kstToday } from "@/domains/shared/kst-date";
 import { memoRecontactDate, nextRecontactDate, type RecontactRules } from "@/domains/lead/recontact-rule";
@@ -738,6 +739,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
           <div className="flex flex-1 flex-col gap-3 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-3">
             {orderPushScope ? <StaffOrderAlerts scope={orderPushScope} /> : null}
             {page === undefined ? <MobileLocationReporter autoStart /> : null}
+            {!page ? <StoreInquiryList /> : null}
             {/* 12/26: 위쪽 "현장 기록" 큰 버튼은 아래 가운데 카메라 버튼과 같아 뺐다(예전 화면만 남김). */}
             {fieldRecordsEnabled && !page ? <Link className="mobile-secondary-action order-0 grid min-h-11 place-items-center rounded-lg border text-sm font-bold" href="/mobile/field">현장 기록(사진·위치 남기기)</Link> : null}
             {!page ? <section className="mobile-card order-1 rounded-lg border p-3" aria-label="오늘 할 일">
