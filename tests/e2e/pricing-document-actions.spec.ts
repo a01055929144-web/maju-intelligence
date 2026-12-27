@@ -473,8 +473,9 @@ for (const width of [1440, 390]) test(`document editor toolbar keeps title and a
   else await page.getByRole("button", { name: "초안 저장", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "초안을 저장했습니다." })).toBeVisible();
   expect(saves).toBe(1); expect(revision).toBe(20);
-  await expect(publish).toBeEnabled();
-  expect(await publish.evaluate(element => {
+  const publishSaved = page.getByRole("button", { name: "판매가 버전 확정", exact: true });
+  await expect(publishSaved).toBeEnabled();
+  expect(await publishSaved.evaluate(element => {
     const box = element.getBoundingClientRect();
     return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
   })).toBe(true);
