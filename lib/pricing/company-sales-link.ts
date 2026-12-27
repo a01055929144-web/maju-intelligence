@@ -56,7 +56,7 @@ export async function readCompanySalesSlug(companyId: string) {
 export async function companySalesLinkPath(companyId: string, sourceCode?: string) {
   const slug = await readCompanySalesSlug(companyId);
   const path = slug ? `/c/${slug}` : `/s/${companySalesLinkCode(companyId)}`;
-  const validSource = sourceCode ? await resolveDropSource(companyId, sourceCode) : null;
+  const validSource = sourceCode ? await resolveDropSource(companyId, sourceCode).catch(() => null) : null;
   return validSource ? `${path}?sourceCode=${encodeURIComponent(validSource)}` : path;
 }
 
