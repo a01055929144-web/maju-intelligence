@@ -18,7 +18,7 @@
 
 select
   :'from_kst'::timestamptz < :'to_kst'::timestamptz
-    and :'to_kst'::timestamptz - :'from_kst'::timestamptz <= interval '92 days' 
+    and :'to_kst'::timestamptz - :'from_kst'::timestamptz <= interval '92 days'
     and :'from_kst' ~ '[+]09:00$' and :'to_kst' ~ '[+]09:00$' as valid_window;
 
 -- Q1 지정 기존 발행본의 존재만. 문서 내용/공개 토큰은 출력하지 않음.
