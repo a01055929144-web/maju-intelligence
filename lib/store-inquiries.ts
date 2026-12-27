@@ -125,23 +125,8 @@ export async function createStoreInquiry(input: InquiryInput, deviceId: string) 
 export async function linkStoreInquiryLead(companyId: string, inquiry: {
   interest: string | null; phone: string; preferredTime: PreferredTime | null; storeName: string;
 }) {
-  const rows: LeadCandidateRow[] = [];
-  const pageSize = 1000;
-  let complete = false;
-  for (let offset = 0; offset < 50_000; offset += pageSize) {
-    const page = await supabaseRequest<LeadCandidateRow[]>(
-      `business_permit_leads?select=id,company_id,business_name,business_number,address,phone,latitude,longitude,merged_into_lead_id&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&limit=${pageSize}&offset=${offset}`
-    );
-    rows.push(...page);
-    if (page.length < pageSize) { complete = true; break; }
-  }
-  if (!complete) throw new Error("store_inquiry_lead_candidates_incomplete");
-  const candidates: SignupLeadCandidate[] = rows.map((row) => ({
-    address: row.address, businessName: row.business_name, businessNumber: row.business_number,
-    companyId: row.company_id, id: row.id, latitude: row.latitude == null ? null : Number(row.latitude),
-    longitude: row.longitude == null ? null : Number(row.longitude), mergedIntoLeadId: row.merged_into_lead_id, phone: row.phone,
-  }));
-  const match = matchSignupLead({ businessName: inquiry.storeName, companyId, phone: inquiry.phone }, candidates);
+  const rows = await listStoreInquiryLeadCandidates(companyId);
+  const match = matchSignupLead({ businessName: inquiry.storeName, companyId, phone: inquiry.phone }, leadCandidates(rows));
   if (match.kind !== "matched") return match;
   const time = inquiry.preferredTime ? `연락 시간: ${inquiry.preferredTime}` : "연락 시간: 미지정";
   const interest = inquiry.interest ? ` · 관심: ${inquiry.interest}` : "";
@@ -155,6 +140,29 @@ export async function linkStoreInquiryLead(companyId: string, inquiry: {
   return match;
 }
 
+async function listStoreInquiryLeadCandidates(companyId: string) {
+  const rows: LeadCandidateRow[] = [];
+  const pageSize = 1000;
+  let complete = false;
+  for (let offset = 0; offset < 50_000; offset += pageSize) {
+    const page = await supabaseRequest<LeadCandidateRow[]>(
+      `business_permit_leads?select=id,company_id,business_name,business_number,address,phone,latitude,longitude,merged_into_lead_id&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&limit=${pageSize}&offset=${offset}`
+    );
+    rows.push(...page);
+    if (page.length < pageSize) { complete = true; break; }
+  }
+  if (!complete) throw new Error("store_inquiry_lead_candidates_incomplete");
+  return rows;
+}
+
+function leadCandidates(rows: LeadCandidateRow[]): SignupLeadCandidate[] {
+  return rows.map((row) => ({
+    address: row.address, businessName: row.business_name, businessNumber: row.business_number,
+    companyId: row.company_id, id: row.id, latitude: row.latitude == null ? null : Number(row.latitude),
+    longitude: row.longitude == null ? null : Number(row.longitude), mergedIntoLeadId: row.merged_into_lead_id, phone: row.phone,
+  }));
+}
+
 export function maskInquiryPhone(value: string) {
   return value.length >= 8 ? `${value.slice(0, 3)}-****-${value.slice(-4)}` : "번호 확인 필요";
 }
@@ -164,7 +172,16 @@ export async function listStoreInquiries(companyId: string) {
   const rows = await supabaseRequest<InquiryRow[]>(
     `store_inquiries?select=id,store_name,phone,preferred_time,interest,source_code,status,consent_at,created_at&company_id=eq.${encodeURIComponent(companyId)}&order=created_at.desc&limit=100`
   );
-  return rows.map(({ phone: rawPhone, ...row }) => ({ ...row, phoneMasked: maskInquiryPhone(rawPhone), sourceStaffName: null }));
+  if (!rows.length) return [];
+  const leads = await listStoreInquiryLeadCandidates(companyId);
+  const candidates = leadCandidates(leads);
+  const names = new Map(leads.map((lead) => [lead.id, lead.business_name]));
+  return rows.map(({ phone: rawPhone, ...row }) => {
+    const match = matchSignupLead({ businessName: row.store_name, companyId, phone: rawPhone }, candidates);
+    const leadId = match.kind === "matched" ? match.candidateIds[0] : null;
+    return { ...row, leadId, leadName: leadId ? names.get(leadId) ?? null : null,
+      phoneMasked: maskInquiryPhone(rawPhone), sourceStaffName: null };
+  });
 }
 
 export async function getStoreInquiryPhone(companyId: string, inquiryId: string) {

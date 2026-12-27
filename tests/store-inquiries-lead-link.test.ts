@@ -4,9 +4,10 @@ const mocks = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/store", () => ({ supabaseRequest: mocks.request }));
 vi.mock("@/lib/store/07-staff-access", () => ({ getStaffAccessState: vi.fn() }));
+vi.mock("@/lib/store-inquiry-feature", () => ({ storeInquiryEnabled: () => true }));
 vi.mock("web-push", () => ({ sendNotification: vi.fn() }));
 
-import { linkStoreInquiryLead } from "@/lib/store-inquiries";
+import { linkStoreInquiryLead, listStoreInquiries } from "@/lib/store-inquiries";
 
 const companyId = "00000000-0000-4000-8000-000000000001";
 const lead = (id: string, values: Record<string, unknown> = {}) => ({
@@ -55,5 +56,26 @@ describe("CX-F2b QR 문의 리드 연결", () => {
     mocks.request.mockResolvedValueOnce([lead("foreign", { company_id: "00000000-0000-4000-8000-000000000099" })]);
     expect((await linkStoreInquiryLead(companyId, inquiry)).kind).toBe("none");
     expect(mocks.request).toHaveBeenCalledTimes(1);
+  });
+
+  it("목록은 같은 회사 단일 리드만 연결하고 전화 원문은 반환하지 않는다", async () => {
+    mocks.request.mockResolvedValueOnce([
+      { consent_at: "2026-12-27T00:00:00Z", created_at: "2026-12-27T00:00:00Z", id: "inquiry-a",
+        interest: "가격표", phone: "01012345678", preferred_time: "morning", source_code: null,
+        status: "new", store_name: "합성식당" },
+      { consent_at: "2026-12-27T00:01:00Z", created_at: "2026-12-27T00:01:00Z", id: "inquiry-b",
+        interest: null, phone: "01099998888", preferred_time: null, source_code: null,
+        status: "new", store_name: "미일치 매장" },
+    ]).mockResolvedValueOnce([lead("lead-a")]);
+
+    const rows = await listStoreInquiries(companyId);
+
+    expect(mocks.request.mock.calls[0][0]).toContain(`company_id=eq.${companyId}`);
+    expect(mocks.request.mock.calls[1][0]).toContain(`company_id=eq.${companyId}`);
+    expect(rows).toEqual([
+      expect.objectContaining({ id: "inquiry-a", leadId: "lead-a", leadName: "합성 식당 (시험점)", phoneMasked: "010-****-5678" }),
+      expect.objectContaining({ id: "inquiry-b", leadId: null, leadName: null, phoneMasked: "010-****-8888" }),
+    ]);
+    expect(rows.some((row) => "phone" in row)).toBe(false);
   });
 });
