@@ -37,6 +37,7 @@ const dependencies: Record<string, unknown> = {
   "@/lib/store/07-store-activity": { recordStoreActivity: async () => undefined, relationHomeEnabled: () => false },
   "@/domains/order/order-cutoff-guidance": { orderCutoffGuidance: () => ({ open: false, message: "" }) },
   "@/domains/order/store-home-order-summary": { storeHomeOrderSummary: () => null },
+  "@/domains/order/store-history-period": { storeHistoryDateRange: () => null },
   "@/application/storefront/first-order-home": { readFirstOrderHome: async () => null },
   "@/domains/organization/store-cost-access": accessRules,
 };

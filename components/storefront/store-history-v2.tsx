@@ -14,7 +14,7 @@ import { StoreChip } from "../ui/store/store-button";
 
 type HistoryLine = { product_name: string; quantity: number; sales_unit?: string | null; specification?: string | null };
 export type StoreHistoryOrder = { id: string; status: string; deliveryDate: string | null; submittedAt: string; knownTotal: number | null;
-  marketPricePending: boolean; authorLabel?: string; needsReconfirm?: boolean; lines: HistoryLine[] };
+  marketPricePending: boolean; authorLabel?: string; needsReconfirm?: boolean; overduePayment?: boolean; lines: HistoryLine[] };
 
 const OPEN = new Set(["submitted", "received", "in_delivery"]);
 const monthDay = (value: string) => { const [, m, d] = value.slice(0, 10).split("-"); return `${Number(m)}.${Number(d)}`; };
@@ -22,8 +22,8 @@ const kstDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { tim
 const lineText = (line: HistoryLine) => `${line.product_name} ${line.quantity}${line.sales_unit || "개"}`;
 
 export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisible, busy, canOrder, canEdit, onDelivery, onReorder, onEdit, renderDetail }: {
-  orders: T[]; pricesVisible: boolean; busy: boolean; canOrder: boolean; canEdit: (order: T) => boolean;
-  onDelivery: (order: T) => void; onReorder: (order: T) => void; onEdit: (order: T) => void; renderDetail: (order: T) => ReactNode;
+  orders: T[]; pricesVisible: boolean; busy: boolean; canOrder: boolean; canEdit?: (order: T) => boolean;
+  onDelivery?: (order: T) => void; onReorder?: (order: T) => void; onEdit?: (order: T) => void; renderDetail: (order: T) => ReactNode;
 }) {
   const [filter, setFilter] = useState<"all" | "open" | "done">("all");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisi
     {shown.length === 0 ? <EmptyState bare message={filter === "open" ? "진행 중인 주문이 없습니다." : "배송 완료된 주문이 없습니다."} /> :
     <ul className="divide-y">{shown.map(order => {
       const expanded = openId === order.id;
-      const editable = canEdit(order);
+      const editable = canEdit?.(order) === true;
       const first = order.lines[0];
       const rest = order.lines.length - 1;
       return <Fragment key={order.id}><li className="grid gap-2 p-3 md:grid-cols-[9rem_7rem_minmax(0,1fr)_8rem_auto] md:items-center" data-store-order-id={order.id} data-testid="store-history-v2-row">
@@ -55,18 +55,19 @@ export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisi
         <Button aria-expanded={expanded} className="h-auto min-h-11 justify-start px-0 text-left font-normal" onClick={() => setOpenId(expanded ? null : order.id)} size="inline" type="button" variant="ghost">
           <span className="min-w-0 truncate">{first ? lineText(first) : "품목 없음"}{rest > 0 && <span className="text-slate-500"> 외 {rest}개</span>}</span>
           {expanded ? <ChevronUp aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" /> : <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" />}</Button>
-        <p className="flex justify-between font-semibold tabular-nums md:block md:text-right"><span className="text-sm font-normal text-slate-500 md:hidden">합계</span>{total(order)}</p>
-        <div className="grid grid-cols-3 gap-2 md:flex md:justify-end">
-          <Button onClick={() => onDelivery(order)} size="touch" type="button" variant="outline">배송 현황</Button>
-          <Button disabled={busy || !canOrder} onClick={() => onReorder(order)} size="touch" type="button" variant={editable ? "outline" : "default"}>다시 담기</Button>
-          {editable && <Button disabled={busy || !canOrder} onClick={() => onEdit(order)} size="touch" type="button">마감 전 수정</Button>}
-        </div>
+        <p className="flex flex-wrap justify-between gap-1 font-semibold tabular-nums md:block md:text-right"><span className="text-sm font-normal text-slate-500 md:hidden">합계</span>{total(order)}
+          {order.overduePayment ? <span className="block text-xs font-semibold text-rose-700">미결제</span> : null}</p>
+        {onDelivery || onReorder || (editable && onEdit) ? <div className="grid grid-cols-3 gap-2 md:flex md:justify-end">
+          {onDelivery ? <Button onClick={() => onDelivery(order)} size="touch" type="button" variant="outline">배송 현황</Button> : null}
+          {onReorder ? <Button disabled={busy || !canOrder} onClick={() => onReorder(order)} size="touch" type="button" variant={editable ? "outline" : "default"}>주문 링크에서 다시 담기</Button> : null}
+          {editable && onEdit ? <Button disabled={busy || !canOrder} onClick={() => onEdit(order)} size="touch" type="button">마감 전 수정</Button> : null}
+        </div> : null}
       </li>
       {expanded && <li className="bg-slate-50 px-3 pb-3 pt-2">
         <ul aria-label="주문 품목 전체" className="space-y-1 text-sm">{order.lines.map((line, index) => <li key={index}>{lineText(line)}{line.specification ? <span className="text-slate-500"> · {line.specification}</span> : null}</li>)}</ul>
         <div className="mt-2">{renderDetail(order)}</div>
       </li>}</Fragment>;
     })}</ul>}
-    <p className="border-t p-3 text-xs text-slate-500">품목이 많으면 첫 품목과 &lsquo;외 n개&rsquo;로 줄였습니다. 줄을 누르면 전체 품목을 봅니다. 마감 전(진행 중) 주문만 [마감 전 수정]이 보입니다.</p>
+    <p className="border-t p-3 text-xs text-slate-500">품목이 많으면 첫 품목과 &lsquo;외 n개&rsquo;로 줄였습니다. 줄을 누르면 전체 품목을 봅니다. 기존 주문 링크가 있으면 그 링크에서 다시 담을 수 있습니다.</p>
   </section>;
 }

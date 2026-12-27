@@ -17,7 +17,7 @@ const account = {
 const render = (latestPriceSheet?: { href: string; title: string; validUntil: string }) => renderToStaticMarkup(
   <StoreMemberViews account={account} historyDetails={false} historyError={false} home={<p>홈</p>}
     latestPriceSheet={latestPriceSheet} menu={["/store", "/store", "/store", "/store", "/store"]}
-    orders={[]} stores={[]} view="home" />,
+    orders={[]} stores={[]} today="2026-12-21" view="home" />,
 );
 
 describe("store home latest price sheet", () => {

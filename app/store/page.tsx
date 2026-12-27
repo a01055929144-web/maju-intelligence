@@ -28,6 +28,7 @@ import { recordStoreActivity, relationHomeEnabled } from "@/lib/store/07-store-a
 import { orderCutoffGuidance } from "@/domains/order/order-cutoff-guidance";
 import { storeHomeOrderSummary } from "@/domains/order/store-home-order-summary";
 import { catalogPriceVisibilityEnabled, readStoreCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
+import { storeHistoryDateRange, type StoreHistoryPeriod } from "@/domains/order/store-history-period";
 
 export const dynamic = "force-dynamic";
 
@@ -141,12 +142,18 @@ export default async function StorePage({ searchParams }: {
   };
   const stores = memberAccounts.map(account => ({ key: keyOf(account), name: account.customerName, href: storeHref(view, account) }));
   const paymentEnabled = Boolean(selected && isStorePaymentStatusEnabled(selected.companyId));
+  const homeV2 = Boolean(selected && (fixture === "s23-payment" || isFeatureEnabled("STORE_HOME_V2", selected.companyId)));
+  const today = fixture === "s23-payment" ? "2099-01-21" : new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const historyPeriod = (["month", "previous", "three", "custom"].includes(String(params.historyPeriod)) ? params.historyPeriod : "month") as StoreHistoryPeriod;
+  const historyFrom = typeof params.historyFrom === "string" ? params.historyFrom : "";
+  const historyTo = typeof params.historyTo === "string" ? params.historyTo : "";
+  const historyRange = view === "history" && homeV2 ? storeHistoryDateRange(historyPeriod, today, historyFrom, historyTo) : null;
   const historyDetails = fixture === "s6-history" || fixture === "s23-payment" || paymentEnabled || Boolean(selected && isFeatureEnabled("STORE_ORDER_HISTORY", selected.companyId));
   const homeSummaryEnabled = Boolean(selected && view === "home" && !params.document &&
     ((fixture === "x8-order" || fixture === "x8-empty") || isFeatureEnabled("STORE_ORDER_HISTORY", selected.companyId)));
   let orders: StorePortalOrder[] = [], historyError = false;
   let paymentSummary: Awaited<ReturnType<typeof readStorePaymentStatus>> = null, paymentError = false;
-  if ((view === "history" || homeSummaryEnabled) && selected) {
+  if ((view === "history" || homeSummaryEnabled || (view === "home" && homeV2 && paymentEnabled)) && selected) {
     if (fixture === "x8-order") orders = [{ id: "synthetic-tomorrow", delivery_date: fixtureTomorrow, status: "submitted", known_total: 23100,
       submitted_at: new Date().toISOString(), has_market_price: false, lines: [
         { id: "x8-line-1", product_name: "합성 양파", specification: "10kg", sales_unit: "박스", quantity: 1, unit_price: 11000, total_amount: 11000 },
@@ -172,18 +179,18 @@ export default async function StorePage({ searchParams }: {
           document: { id: "30000000-0000-4000-8000-000000000022", revision: 1, documentNumber: "합성-전표-입금", totalAmount: 22000,
             lines: [{ id: "synthetic-payment-line-2", name: "합성 대파", unit: "단", quantity: 2, unitPrice: 11000, lineAmount: 22000 }] } },
       ];
-      paymentSummary = { month: "2099-01", orderTotal: 33000, unpaidTotal: 11000, amountIncomplete: false, orders: [
-        { orderId: "synthetic-payment-pending", amount: 11000, unpaid: 11000, status: "pending", documentNumber: "합성-전표-대기", amountIncomplete: false },
-        { orderId: "synthetic-payment-confirmed", amount: 22000, unpaid: 0, status: "confirmed", documentNumber: "합성-전표-입금", amountIncomplete: false },
+      paymentSummary = { month: "2099-01", orderTotal: 33000, unpaidTotal: 11000, amountIncomplete: false, paymentDueDate: "2099-01-31", orders: [
+        { orderId: "synthetic-payment-pending", amount: 11000, unpaid: 11000, status: "pending", documentNumber: "합성-전표-대기", paymentDueDate: "2099-01-31", amountIncomplete: false },
+        { orderId: "synthetic-payment-confirmed", amount: 22000, unpaid: 0, status: "confirmed", documentNumber: "합성-전표-입금", paymentDueDate: "2099-01-31", amountIncomplete: false },
       ] };
       if (params.payment === "error") { paymentSummary = null; paymentError = true; }
-      if (params.payment === "empty") { orders = []; paymentSummary = { month: "2099-01", orderTotal: 0, unpaidTotal: 0, amountIncomplete: false, orders: [] }; }
+      if (params.payment === "empty") { orders = []; paymentSummary = { month: "2099-01", orderTotal: 0, unpaidTotal: 0, amountIncomplete: false, paymentDueDate: "", orders: [] }; }
     }
     else if (fixture) orders = [{ id: "synthetic-order", delivery_date: "2099-01-02", status: "submitted", known_total: selected === memberAccounts[0] ? 11100 : 22200, submitted_at: "2099-01-01T00:00:00Z", has_market_price: false }];
     else {
-      try { orders = await listStorePortalOrders(selected, historyDetails); } catch { historyError = true; }
-      if (view === "history" && paymentEnabled && !historyError) {
-        try { paymentSummary = await readStorePaymentStatus(selected, orders as Array<StorePortalOrder & { known_total: number }>); } catch { paymentError = true; }
+      try { orders = await listStorePortalOrders(selected, historyDetails, historyRange ?? undefined); } catch { historyError = true; }
+      if ((view === "history" || (view === "home" && homeV2)) && paymentEnabled && !historyError) {
+        try { paymentSummary = await readStorePaymentStatus(selected, orders as Array<StorePortalOrder & { known_total: number }>, new Date(), homeV2); } catch { paymentError = true; }
       }
     }
   }
@@ -214,8 +221,8 @@ export default async function StorePage({ searchParams }: {
   </div> : null;
   const receivedDocuments = Boolean(selected && view === "home" && !requestedDocument &&
     (fixture === "s4-documents" || isFeatureEnabled("STORE_RECEIVED_DOCUMENTS_HOME", selected.companyId) || relationHomeEnabled(selected.companyId)));
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
-  const latestPriceSheet = selected?.documents.find(document => document.kind === "sheet" && document.validUntil >= today);
+  const currentDate = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const latestPriceSheet = selected?.documents.find(document => document.kind === "sheet" && document.validUntil >= currentDate);
   const orderHref = selected?.documents.find(document => document.canOrder && document.href.startsWith("/store#"))?.href;
   const scheduleHref = orderHref ?? selected?.catalogHref;
   let cutoff: string | undefined, cutoffRemaining: string | undefined;
@@ -248,7 +255,7 @@ export default async function StorePage({ searchParams }: {
     ? (await import("@/components/store-price-search")).StorePriceSearch : null;
   const memberView = memberAccounts.length ? <StoreMemberViews
     autoOrderEnabled={Boolean(selected && isFeatureEnabled("STORE_AUTO_ORDER", selected.companyId))}
-    infoV2={Boolean(selected && isFeatureEnabled("STORE_HOME_V2", selected.companyId))}
+    homeV2={homeV2} infoV2={homeV2} today={today} historyPeriod={historyPeriod} historyFrom={historyFrom} historyTo={historyTo}
     key={selected ? keyOf(selected) : "choose"} account={selected} view={view} stores={stores}
     deliveryPhotosEnabled={fixture === "s6-history" || Boolean(selected && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", selected.companyId))}
     menu={STORE_VIEWS.map(value => storeHref(value, selected))}
