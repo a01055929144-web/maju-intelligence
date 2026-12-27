@@ -11,7 +11,7 @@
 - 지도 화면 거래처 표·마커: 연결된 리드가 있으면 [리드 상세]로 기존 `PermitLeadDetailDrawer`를 연다(거래처 상세와 같은 옆 창). 새 화면 만들지 않음.
 - Files: 거래처 생성 경로(`lib/store.ts`는 한 번에 한 작업 — 관제탑에 먼저 알림), `components/sales-route-map-workspace.tsx`의 거래처 줄.
 - 시험: 입구별 호출 1회·실패 무시, 다른 회사 거래처 호출 안 함.
-- **(18:2x 추가 · 대표 결정 "고객사 정보가 다 맞다고 봐야")**: 호출 함수 이름은 **한 곳(상수)** 에 두고, 지금은 `link_customer_lead_v1`로 붙인다. 관제탑이 만드는 `link_customer_lead_v2`(거래처 값 우선 — 지도·검색에서 DB에 없는 상호를 등록하면 그 값 그대로 리드로, 기존 리드와 맞으면 거래처 값이 리드 값을 덮고 이전 값은 기록)가 운영에 적용되면 상수만 v2로 바꾼다. 인자는 같다(`p_company, p_customer`).
+- **(18:2x 추가 · 대표 결정 "고객사 정보가 다 맞다고 봐야")**: 호출 함수 이름은 **한 곳(상수)** 에 두고, 지금은 `link_customer_lead_v1`로 붙인다. 관제탑이 만든 `link_customer_lead_v2`(**18:4x 운영 적용 완료 → 처음부터 v2로 붙여도 됨**; 거래처 값 우선 — 지도·검색에서 DB에 없는 상호를 등록하면 그 값 그대로 리드로, 기존 리드와 맞으면 거래처 값이 리드 값을 덮고 이전 값은 기록)가 운영에 적용되면 상수만 v2로 바꾼다. 인자는 같다(`p_company, p_customer`).
 
 ## CX-L2 · Codex 08 — "연결 확인 필요" 처리 API
 - `GET /api/leads/link-reviews`: `lead_actions` `store_signup_review`·`customer_link_review` 중 아직 안 끝난 것 → 후보 리드(상호·주소·상태·좌표)와 가입 매장/거래처 요약. manage_sales, 회사 경계.
