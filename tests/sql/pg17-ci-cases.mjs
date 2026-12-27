@@ -768,5 +768,11 @@ export default [
       "PGPASSWORD": "postgres"
     },
     "script": "createdb storefront_synthetic_fixture_test\npsql --dbname=storefront_synthetic_fixture_test --set=ON_ERROR_STOP=1 --file=tests/sql/pricing-p1-fixture.sql\npsql --dbname=storefront_synthetic_fixture_test --set=ON_ERROR_STOP=1 --file=supabase/migrations/20261102114600_pricing_p0.sql\npsql --dbname=storefront_synthetic_fixture_test --set=ON_ERROR_STOP=1 --file=supabase/migrations/20261102114601_pricing_p1.sql\npsql --dbname=storefront_synthetic_fixture_test --set=ON_ERROR_STOP=1 --file=tests/sql/pricing-p2-fixture.sql\npsql --dbname=storefront_synthetic_fixture_test --set=ON_ERROR_STOP=1 --file=supabase/migrations/20261102114602_pricing_p2_store_ordering.sql\npsql --dbname=storefront_synthetic_fixture_test --set=ON_ERROR_STOP=1 --file=tests/sql/storefront-synthetic-fixture.pg17.sql\n"
+  },
+  {
+    "name": "Verify CX-S1 atomic mobile sales photo on PostgreSQL 17",
+    "cwd": "docs/sql-drafts",
+    "env": { "PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "postgres", "PGPASSWORD": "postgres", "PGDATABASE": "cx_s1_sales_photo_test" },
+    "script": "createdb \"$PGDATABASE\"\npsql --set=ON_ERROR_STOP=1 --file=20261221-cx-s1-sales-photo.pg17.test.sql\n"
   }
 ];
