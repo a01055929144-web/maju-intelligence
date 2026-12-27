@@ -1,4 +1,12 @@
 -- CX-F2 draft only. Do not apply to production without representative approval.
+begin;
+
+do $$ begin
+  if to_regclass('public.admin_audit_logs') is null then
+    raise exception 'store_inquiries_admin_audit_logs_required';
+  end if;
+end $$;
+
 create table public.store_inquiries (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies(id) on delete cascade,
@@ -54,3 +62,33 @@ end $$;
 
 revoke all on function public.create_store_inquiry_v1(uuid,text,text,text,text,text,text,text,boolean) from public, anon, authenticated;
 grant execute on function public.create_store_inquiry_v1(uuid,text,text,text,text,text,text,text,boolean) to service_role;
+
+create or replace function public.update_store_inquiry_status_v1(
+  p_company uuid, p_inquiry uuid, p_status text, p_actor_user uuid, p_actor_name text
+) returns table(status text)
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_before text;
+begin
+  if p_status not in ('contacted','closed') or nullif(btrim(p_actor_name),'') is null then
+    raise exception 'store_inquiry_status_invalid' using errcode='22023';
+  end if;
+  select i.status into v_before from public.store_inquiries i
+    where i.company_id=p_company and i.id=p_inquiry for update;
+  if not found then return; end if;
+
+  update public.store_inquiries i set status=p_status
+    where i.company_id=p_company and i.id=p_inquiry and i.status is distinct from p_status;
+  insert into public.admin_audit_logs(actor_user_id,company_id,action,target_type,target_id,metadata)
+  values(
+    case when exists(select 1 from public.app_users where id=p_actor_user) then p_actor_user else null end,
+    p_company,'store_inquiry_status_changed','store_inquiry',p_inquiry,
+    jsonb_build_object('actorName',left(btrim(p_actor_name),100),'beforeStatus',v_before,'afterStatus',p_status,'changed',v_before is distinct from p_status)
+  );
+  return query select p_status;
+end $$;
+
+revoke all on function public.update_store_inquiry_status_v1(uuid,uuid,text,uuid,text) from public, anon, authenticated;
+grant execute on function public.update_store_inquiry_status_v1(uuid,uuid,text,uuid,text) to service_role;
+
+commit;

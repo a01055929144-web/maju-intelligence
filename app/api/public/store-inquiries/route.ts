@@ -2,7 +2,8 @@ import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import {
-  createStoreInquiry, listStoreInquiries, notifyStoreInquiryStaff, StoreInquiryError,
+  createStoreInquiry, getStoreInquiryPhone, listStoreInquiries, notifyStoreInquiryStaff,
+  StoreInquiryError, updateStoreInquiryStatus,
 } from "@/lib/store-inquiries";
 
 const deviceCookie = "maju_store_inquiry_device";
@@ -30,9 +31,29 @@ export async function GET(request: NextRequest) {
   if (!scope.ok || !scope.companyId) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
   if (!scopeHasCapability(scope, "manage_sales")) return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   try {
+    const inquiryId = request.nextUrl.searchParams.get("id");
+    if (inquiryId) return NextResponse.json({ phone: await getStoreInquiryPhone(scope.companyId, inquiryId) });
     return NextResponse.json({ inquiries: await listStoreInquiries(scope.companyId) });
   } catch (error) {
     if (error instanceof StoreInquiryError) return NextResponse.json({ message: error.message }, { status: error.status });
     return NextResponse.json({ message: "문의 목록을 불러오지 못했습니다." }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const scope = await getRequestAuthScope(request);
+  if (!scope.ok || !scope.companyId) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
+  if (!scopeHasCapability(scope, "manage_sales")) return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
+  try {
+    const body = await request.json().catch(() => { throw new StoreInquiryError("입력 내용을 확인해 주세요.", 400); });
+    if (!body || typeof body.id !== "string") throw new StoreInquiryError("입력 내용을 확인해 주세요.", 400);
+    const inquiry = await updateStoreInquiryStatus(scope.companyId, body.id, body.status, {
+      name: scope.customerSession?.name || scope.adminSession?.name || "운영자",
+      userId: scope.customerSession?.userId || scope.adminSession?.userId,
+    });
+    return NextResponse.json({ inquiry });
+  } catch (error) {
+    if (error instanceof StoreInquiryError) return NextResponse.json({ message: error.message }, { status: error.status });
+    return NextResponse.json({ message: "문의 상태를 저장하지 못했습니다." }, { status: 500 });
   }
 }

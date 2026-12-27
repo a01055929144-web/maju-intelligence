@@ -36,6 +36,9 @@ type InquiryRow = {
   store_name: string;
 };
 
+const inquiryStatuses = ["contacted", "closed"] as const;
+type InquiryStatus = (typeof inquiryStatuses)[number];
+
 export class StoreInquiryError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
@@ -112,6 +115,29 @@ export async function listStoreInquiries(companyId: string) {
     `store_inquiries?select=id,store_name,phone,preferred_time,interest,source_code,status,consent_at,created_at&company_id=eq.${encodeURIComponent(companyId)}&order=created_at.desc&limit=100`
   );
   return rows.map(({ phone: rawPhone, ...row }) => ({ ...row, phoneMasked: maskInquiryPhone(rawPhone) }));
+}
+
+export async function getStoreInquiryPhone(companyId: string, inquiryId: string) {
+  if (!storeInquiryEnabled(companyId)) throw new StoreInquiryError("준비 중인 기능입니다.", 404);
+  const rows = await supabaseRequest<Array<{ phone: string }>>(
+    `store_inquiries?select=phone&company_id=eq.${encodeURIComponent(companyId)}&id=eq.${encodeURIComponent(inquiryId)}&limit=1`
+  );
+  if (!rows[0]) throw new StoreInquiryError("문의를 찾을 수 없습니다.", 404);
+  return rows[0].phone;
+}
+
+export async function updateStoreInquiryStatus(companyId: string, inquiryId: string, status: unknown, actor: { name: string; userId?: string }) {
+  if (!storeInquiryEnabled(companyId)) throw new StoreInquiryError("준비 중인 기능입니다.", 404);
+  if (!inquiryStatuses.includes(status as InquiryStatus)) throw new StoreInquiryError("문의 상태를 확인해 주세요.", 400);
+  const [updated] = await supabaseRequest<Array<{ status: InquiryStatus }>>("rpc/update_store_inquiry_status_v1", {
+    method: "POST",
+    body: JSON.stringify({
+      p_actor_name: actor.name.slice(0, 100), p_actor_user: actor.userId || null,
+      p_company: companyId, p_inquiry: inquiryId, p_status: status,
+    }),
+  });
+  if (!updated) throw new StoreInquiryError("문의를 찾을 수 없습니다.", 404);
+  return updated;
 }
 
 type Member = { role: string; user_id: string; app_users: { status: string } | null };

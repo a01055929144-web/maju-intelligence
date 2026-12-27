@@ -8,6 +8,7 @@ do $$ begin
   if exists (select 1 from public.store_inquiries) then raise exception 'store_inquiries_not_empty'; end if;
 end $$;
 
+drop function if exists public.update_store_inquiry_status_v1(uuid,uuid,text,uuid,text);
 drop function if exists public.create_store_inquiry_v1(uuid,text,text,text,text,text,text,text,boolean);
 drop table if exists public.store_inquiries;
 commit;
