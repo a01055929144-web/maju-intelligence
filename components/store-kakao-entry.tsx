@@ -162,9 +162,9 @@ export function StoreOwnerActivationPanel({ enabled, preopeningEnabled = false, 
     }
   }
   return <Card>
-    <CardHeader><CardTitle>점주 계정 시작</CardTitle><p className="text-sm font-medium">{profileStep ? "2/2 매장 정보" : "1/2 카카오 인증"}</p><p className="text-sm">담당자에게 받은 개통 링크에서 점주 본인이 동의하고 카카오 인증을 진행합니다.</p></CardHeader>
+    <CardHeader><CardTitle>사장님 매장 가입</CardTitle><p className="text-sm font-medium">{profileStep ? "2/2 매장 정보" : "1/2 카카오로 시작"}</p><p className="text-sm">{profileStep ? "매장 정보 네 가지만 확인하면 받은 단가로 바로 주문할 수 있습니다." : "카카오로 1분이면 가입하고, 받은 단가표 가격 그대로 주문할 수 있습니다."}</p></CardHeader>
     <CardContent className="min-w-0 space-y-4">
-      {!enabled && <p role="status">점주 개통은 아직 준비 중입니다. 담당자의 안내 후 원래 개통 링크를 다시 열어 주세요.</p>}
+      {!enabled && <p role="status">매장 가입을 준비 중입니다. 단가표에 있는 전화로 문의해 주세요.</p>}
       {error && <p role="alert">{error}</p>}
       {!profileStep && error && !ready ? <p className="text-sm">이미 가입하셨다면 <a className="maju-button-secondary ml-1 inline-flex min-h-[44px] items-center justify-center" href="/store">매장 로그인</a></p> : null}
       {profileStep && ready && <fieldset className="min-w-0 space-y-3" disabled={!enabled || busy}>
