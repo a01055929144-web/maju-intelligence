@@ -1,6 +1,6 @@
 "use client";
 
-import { MobileButton } from "@/components/ui/mobile/mobile-button";
+import { MobileChip } from "@/components/ui/mobile/mobile-button";
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronRight, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
@@ -44,9 +44,9 @@ export function MobileMapSheet({ areaFilter, areaUnit, filter, items, knownAreaC
     <BottomSheet aboveBottomNav height={height} mode="docked" onHeightChange={setHeight} title="지도 목록">
       {/* 12/15 대표: '가는 길'(다음 정류장 가는 길의 리드)도 새 화면 지도에서 바로. */}
       <div className="grid grid-cols-5 gap-1" aria-label="지도 목록 종류">
-        <Link className="grid min-h-10 place-items-center whitespace-nowrap rounded-lg border text-xs font-semibold" href="/mobile/today">정류장</Link>
+        <Link className="mobile-chip grid min-h-[44px] place-items-center whitespace-nowrap rounded-full text-xs font-bold" href="/mobile/today">정류장</Link>
         {([['new', '새 매장'], ['sales', '기존'], ['route', '가는 길'], ['reminder', '리마인드']] as const).map(([value, label]) => (
-          <MobileButton aria-pressed={filter === value} className="whitespace-nowrap px-1 text-xs" size="sm" variant={filter === value ? "primary" : "secondary"} key={value} onClick={() => onFilterChange(value)} type="button">{label}</MobileButton>
+          <MobileChip className="min-w-0 justify-center whitespace-nowrap px-1 text-xs" key={value} onClick={() => onFilterChange(value)} selected={filter === value} type="button">{label}</MobileChip>
         ))}
       </div>
       {/* 12/26 Stitch 점검: 정렬·지역·업종·면적을 [필터] 한 줄 안으로 — 목록이 바로 보이게. */}
