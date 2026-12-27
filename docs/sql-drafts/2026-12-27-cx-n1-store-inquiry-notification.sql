@@ -35,4 +35,7 @@ alter table public.company_notifications
     )
   );
 
+insert into public.admin_audit_logs(action, target_type, metadata)
+values ('db_migration_applied', 'sql_draft', jsonb_build_object('file', 'docs/sql-drafts/2026-12-27-cx-n1-store-inquiry-notification.sql'));
+
 commit;

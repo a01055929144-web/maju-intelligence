@@ -1,6 +1,7 @@
 \set ON_ERROR_STOP on
 create extension if not exists pgcrypto;
 
+create table public.admin_audit_logs (action text, target_type text, metadata jsonb);
 create table public.company_notifications (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null,
