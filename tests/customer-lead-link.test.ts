@@ -49,7 +49,7 @@ it("신규 단건은 회사와 거래처를 한 번 전달한다", async () => {
   vi.stubEnv("FEATURE_CUSTOMER_LEAD_LINK_COMPANY_IDS", "b, a");
   await linkNewCustomers("a", ["one"]);
   expect(supabaseRequest).toHaveBeenCalledTimes(1);
-  expect(supabaseRequest).toHaveBeenCalledWith("rpc/link_customer_lead_v1", {
+  expect(supabaseRequest).toHaveBeenCalledWith("rpc/link_customer_lead_v2", {
     method: "POST", body: JSON.stringify({ p_company: "a", p_customer: "one" })
   });
 });

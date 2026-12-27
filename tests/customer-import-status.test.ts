@@ -7,7 +7,8 @@ vi.mock("../lib/place-links", () => ({
   }))
 }));
 
-import { saveAnalysis, upsertCustomerMaster } from "../lib/store";
+import { convertPermitLeadToCustomer, saveAnalysis, upsertCustomerMaster } from "../lib/store";
+import { createBusinessPartner } from "../lib/business-partners";
 
 type RequestCall = { body: unknown; method: string; path: string };
 const calls: RequestCall[] = [];
@@ -40,7 +41,11 @@ beforeAll(() => {
     if (method === "GET" && path.startsWith("normalized_customers?select=id&company_id=eq.company-1&import_id=eq.")) {
       return json([{ id: "customer-1" }]);
     }
+    if (method === "POST" && path === "lead_actions?select=id") return json([{ id: "synthetic-action" }], 201);
     if (path === "rpc/link_customer_lead_v2") return new Response("synthetic failure", { status: 400 });
+    if (method === "GET" && path.startsWith("business_permit_leads?select=*&id=eq.synthetic-lead&company_id=eq.company-1")) {
+      return json([{ id: "synthetic-lead", company_id: "company-1", business_name: "합성 전환", status: "신규" }]);
+    }
     if (method === "POST" && path === "uploaded_files") return json([{ id: "file-1" }], 201);
     if (method === "POST" && path === "customer_imports") return json([{ id: "import-1" }], 201);
     if (method === "POST" && path === "rpc/save_customer_import_atomic_draft") {
@@ -103,6 +108,34 @@ describe("customer import history status", () => {
       const result = await upsertCustomerMaster({ customerName: "합성 거래처", address: "서울" }, "company-1");
       expect(result.persisted).toBe(true);
       expect(calls.filter(call => call.path === "rpc/link_customer_lead_v2")).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("관리자 거래처 등록도 저장 뒤 1회만 연결한다", async () => {
+    vi.stubEnv("FEATURE_CUSTOMER_LEAD_LINK_COMPANY_IDS", "company-1");
+    try {
+      const result = await createBusinessPartner("company-1", {
+        partnerType: "customer", displayName: "합성 거래처", representativeName: "합성 담당", phone: "000-0000-0000",
+        address: "서울", businessStatus: "active", businessNumber: "0000000000", businessEntityType: "individual", taxInvoiceEmail: "fixture@example.test"
+      });
+      expect(result.id).toBe("customer-1");
+      expect(calls.filter(call => call.path === "rpc/link_customer_lead_v2")).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("리드 전환은 원본 연결 후 v2를 한 번 호출한다", async () => {
+    vi.stubEnv("FEATURE_CUSTOMER_LEAD_LINK_COMPANY_IDS", "company-1");
+    try {
+      const result = await convertPermitLeadToCustomer("company-1", "synthetic-lead");
+      expect(result.customerId).toBe("customer-1");
+      const patch = calls.findIndex(call => call.method === "PATCH" && call.path.startsWith("business_permit_leads?id=eq.synthetic-lead"));
+      expect(patch).toBeGreaterThanOrEqual(0);
+      expect(calls.filter(call => call.path === "rpc/link_customer_lead_v2")).toHaveLength(1);
+      expect(calls.findIndex(call => call.path === "rpc/link_customer_lead_v2")).toBeGreaterThan(patch);
     } finally {
       vi.unstubAllEnvs();
     }
