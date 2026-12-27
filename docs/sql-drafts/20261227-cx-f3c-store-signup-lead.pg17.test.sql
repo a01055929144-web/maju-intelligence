@@ -1,6 +1,11 @@
 -- Synthetic only; isolated empty PG17 database. Real CX-122/CX-142 functions, not RPC stubs.
 \set ON_ERROR_STOP on
-create role service_role nologin bypassrls; create role anon nologin; create role authenticated nologin;
+-- Roles are cluster-wide; earlier dedicated databases in the CI chain already create them.
+do $$ begin create role service_role nologin; exception when duplicate_object then null; end $$;
+do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
+do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
+-- This disposable fixture mirrors Supabase service_role; no production policy or role is modified.
+alter role service_role bypassrls;
 create table companies(id uuid primary key);
 create table company_members(id uuid primary key,company_id uuid not null,status text default 'active',role text default 'owner',permission_role text,unique(company_id,id));
 create table normalized_customers(id uuid primary key,company_id uuid,customer_name text,address text,phone text,business_registration_number text,representative_name text,latitude numeric,longitude numeric);
