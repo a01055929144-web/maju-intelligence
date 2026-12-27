@@ -65,3 +65,20 @@ test("매장: 하단 메뉴 탭이 주소를 바꾸고 뒤로가기로 돌아온
   await page.goBack();
   await expect(page).toHaveURL(/view=order/);
 });
+
+test("12/28 매장: 아래 메뉴는 스크롤해도 화면 아래에 붙어 있고 주문 화면에서도 누를 수 있다 (390)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/store?fixture=s1-single");
+  const nav = page.getByRole("navigation", { name: "매장 메뉴" });
+  await expect(nav).toBeVisible();
+  await page.mouse.wheel(0, 3000);
+  await expect.poll(async () => {
+    const box = await nav.boundingBox();
+    return box ? Math.round(box.y + box.height) : 0;
+  }).toBeGreaterThanOrEqual(840);
+  await nav.getByRole("link", { name: "주문", exact: true }).click();
+  await expect(page).toHaveURL(/view=order/);
+  await page.mouse.wheel(0, 3000);
+  await nav.getByRole("link", { name: "주문 내역", exact: true }).click();
+  await expect(page).toHaveURL(/view=(history|orders)/);
+});

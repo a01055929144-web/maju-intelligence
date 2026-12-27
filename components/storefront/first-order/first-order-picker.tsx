@@ -94,7 +94,7 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
       })}
     </ul>
 
-    <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-xl flex-col gap-2 border-t border-slate-200 bg-white px-5 pb-5 pt-2.5">
+    <div className="fixed inset-x-0 bottom-[var(--store-bottom-nav,0px)] z-30 mx-auto flex max-w-xl flex-col gap-2 border-t border-slate-200 bg-white px-5 pb-5 pt-2.5">
       {note && <p className={`text-center text-[13px] font-bold ${note.kind === "short" ? "text-orange-800" : "text-teal-700"}`} data-testid="first-order-note" role="status">{note.text}</p>}
       <StoreButton className="w-full justify-between" disabled={busy || count === 0} onClick={onConfirm} size="lg">
         <span>{count}개 담음 · 확인하기</span><span>{pricesVisible ? `${won(total)}원${estimate ? " + 시가" : ""}` : ""}</span>

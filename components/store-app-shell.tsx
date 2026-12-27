@@ -79,8 +79,9 @@ export function StoreAppShell({ children, mobile, mobileShellV2 = false, signedI
             renderFooter={signedIn ? (collapsed) => <div className={collapsed ? "flex shrink-0 justify-center" : "flex shrink-0 flex-col items-start gap-2"}><StoreLogoutButton compact={collapsed} sidebar />{collapsed ? null : <LogoutAllLink className="text-white/60 hover:text-white" to="/store" />}</div> : undefined} />
         </div>
         <div className={`flex min-w-0 flex-1 flex-col ${mobileShellV2 ? "sm:[&>div>header]:hidden" : ""}`}>
-          {mobile && mobileShellV2 ? <MobileShell backHref={active === "home" ? undefined : homeHref} bottom={<div className="sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>} title={<span className="block min-w-0"><span className="block truncate">{title}</span><span className="block truncate text-xs font-normal text-slate-600">{mobile.storeName}</span></span>}>
-            <div className="w-full pb-[calc(4.5rem+env(safe-area-inset-bottom))] max-sm:[&>main>header]:hidden max-sm:[&>main>nav]:hidden sm:pb-0">{content}</div>
+          {mobile && mobileShellV2 ? <MobileShell backHref={active === "home" ? undefined : homeHref} bottom={<div className="fixed inset-x-0 bottom-0 z-40 sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>} title={<span className="block min-w-0"><span className="block truncate">{title}</span><span className="block truncate text-xs font-normal text-slate-600">{mobile.storeName}</span></span>}>
+            {/* 12/28 대표 "아래 메뉴 고정·버튼 이동이 안 됨": 메뉴를 화면 아래에 고정하고, 안쪽 고정 바(주문 담기 등)는 이 높이만큼 위에 띄운다. */}
+            <div className="w-full pb-[calc(4.5rem+env(safe-area-inset-bottom))] [--store-bottom-nav:calc(4.5rem+env(safe-area-inset-bottom))] max-sm:[&>main>header]:hidden max-sm:[&>main>nav]:hidden sm:pb-0 sm:[--store-bottom-nav:0px]">{content}</div>
           </MobileShell> : <>
           {mobile && <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b border-slate-200 bg-white px-2 sm:hidden">
             {active !== "home" ? <Link aria-label="뒤로" className="grid h-11 w-11 place-items-center" href={homeHref}><ChevronLeft aria-hidden className="h-5 w-5" /></Link> : <span className="w-2" />}
