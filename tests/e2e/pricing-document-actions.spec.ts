@@ -47,7 +47,9 @@ for (const width of [1440, 390]) test(`draft save failures preserve revision19 a
     await save();
     await expect(page.getByRole("alert").filter({ hasText: failure.message })).toBeVisible();
     await expect(title).toHaveValue("수정한 제목 보존");
-    await expect(page.getByRole("button", { name: "판매가 버전 확정", exact: true })).toBeDisabled();
+    // 12/27: 저장 안 된 변경이 있으면 [저장하고 버전 확정] — 저장이 실패하면 확정하지 않는다(그 저장본만 확정).
+    await expect(page.getByRole("button", { name: "판매가 버전 확정", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "저장하고 버전 확정", exact: true })).toBeVisible();
     expect(revision).toBe(19);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
     await expect(page.getByRole("alert").filter({ hasText: failure.message })).not.toContainText("PRIVATE_");
@@ -451,10 +453,10 @@ for (const width of [1440, 390]) test(`document editor toolbar keeps title and a
   const title = page.getByRole("textbox", { name: "문서 제목", exact: true }).first();
   await title.fill(editedTitle);
   const back = page.getByRole("button", { name: "← 문서 목록", exact: true });
-  const publish = page.getByRole("button", { name: "판매가 버전 확정", exact: true });
+  const publish = page.getByRole("button", { name: "저장하고 버전 확정", exact: true });
   const more = page.getByRole("button", { name: "더보기", exact: true });
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(publish).toBeDisabled();
+  await expect(publish).toBeEnabled();
   for (const button of [back, more]) expect(await button.evaluate(element => {
     const box = element.getBoundingClientRect();
     return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));

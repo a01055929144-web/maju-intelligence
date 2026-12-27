@@ -192,7 +192,7 @@ export function PricingDocumentsWorkspace({
     setLibraryReady(true);
     return p;
   }, [read]);
-  async function task(action: () => Promise<void>) {
+  async function task(action: () => Promise<unknown>) {
     setBusy(true);
     setError("");
     setMessage("");
@@ -395,8 +395,8 @@ export function PricingDocumentsWorkspace({
     setView("editor");
     setTab("documents");
   }
-  async function save() {
-    if (!draft || draft.archivedAt) return;
+  async function save(): Promise<DocumentDraft | null> {
+    if (!draft || draft.archivedAt) return null;
     const content = parseDocument(draft.content);
     const r = await documentRequest<DocumentDraft>(
       companyId,
@@ -408,6 +408,12 @@ export function PricingDocumentsWorkspace({
     setDirty(false);
     setMessage("초안을 저장했습니다.");
     await loadList();
+    return r.result;
+  }
+  // 12/27 대표 "초안을 왜 저장해야 해?": 저장 안 된 변경이 있으면 한 번에 저장 → 그 저장본으로 확정(저장 실패면 확정 안 함).
+  async function saveAndPublish() {
+    const saved = await save();
+    if (saved) await publish(saved);
   }
   async function refreshTaxes() {
     const source = currentDraft.current;
@@ -426,11 +432,12 @@ export function PricingDocumentsWorkspace({
     change({ ...source.content, lines: review.lines });
     setMessage(`${review.changed}개 품목의 세금 구분을 초안에 반영했습니다. 확인 후 초안을 저장해 주세요. 기존 발행본은 유지됩니다.`);
   }
-  async function publish() {
-    if (!draft || draft.archivedAt || dirty) return;
+  async function publish(savedDraft?: DocumentDraft) {
+    const target = savedDraft ?? draft;
+    if (!target || target.archivedAt || (!savedDraft && dirty)) return;
     if (extension) {
-      const review = await reviewDocumentExtension(companyId, { id: draft.id, expected: draft.revision,
-        mode: extension.mode, validUntil: draft.content.validUntil, stage: "review", content: draft.content });
+      const review = await reviewDocumentExtension(companyId, { id: target.id, expected: target.revision,
+        mode: extension.mode, validUntil: target.content.validUntil, stage: "review", content: target.content });
       setExtensionReview(review);
       extensionRetry.current = crypto.randomUUID();
       return;
@@ -438,11 +445,11 @@ export function PricingDocumentsWorkspace({
     const r = await documentRequest<DocumentVersion>(
       companyId,
       "publish",
-      { id: draft.id, expected: draft.revision },
+      { id: target.id, expected: target.revision },
       true,
     );
     // 11/4: 확정 후 미리보기 창을 자동으로 띄우지 않습니다(필요할 때 '미리보기·인쇄' 또는 버전 미리보기).
-    setVersions(await read<DocumentVersion[]>("versions", { id: draft.id }));
+    setVersions(await read<DocumentVersion[]>("versions", { id: target.id }));
     setMessage(`버전 ${r.result.version}을 확정했습니다. 아래 '버전 ${r.result.version} 미리보기'에서 인쇄할 수 있습니다.${leadContext ? " 작성·게시만 완료됐으며 리드에게 전달하지 않았습니다." : ""}`);
   }
   useEffect(() => {
@@ -772,7 +779,7 @@ export function PricingDocumentsWorkspace({
               right={<>
                 <Button className="max-sm:hidden" disabled={busy} onClick={() => openPreview(false)} type="button" variant="outline">미리보기·인쇄</Button>
                 <Button className="max-sm:hidden" disabled={busy || !editable || draft.content.lines.some((l) => l.taxType === "unknown")} onClick={() => void task(save)} type="button" variant="outline">초안 저장</Button>
-                <Button disabled={busy || dirty || !draft.revision || !editable} onClick={() => void task(publish)} type="button">판매가 버전 확정</Button>
+                <Button disabled={busy || !editable || (dirty ? draft.content.lines.some((l) => l.taxType === "unknown") : !draft.revision)} onClick={() => void task(dirty ? saveAndPublish : () => publish())} title={dirty ? "저장 안 된 변경을 저장한 뒤 그 내용으로 버전을 확정합니다" : undefined} type="button">{dirty ? "저장하고 버전 확정" : "판매가 버전 확정"}</Button>
                 {publicSharingAvailable && !leadContext && !draft.archivedAt ? <Button className="max-sm:hidden" disabled={busy || !latestPublished} onClick={() => latestPublished && void task(() => openPublishedPreview(latestPublished, true))} title={latestPublished ? undefined : "판매가 버전을 확정하면 쓸 수 있습니다"} type="button" variant="outline">{latestPublished ? `공개 링크·QR · 버전 ${latestPublished.version}` : "버전 확정 후 링크 공유"}</Button> : null}
                 <DropdownMenu items={[
                   { label: "미리보기·인쇄", mobileOnly: true, disabled: busy, onSelect: () => openPreview(false) },
