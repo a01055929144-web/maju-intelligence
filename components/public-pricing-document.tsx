@@ -155,7 +155,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
   const expiredGuidance = Boolean(safeDocument?.expired && orderGuidanceAvailable);
   const Container = embedded ? "section" : "main";
   const orderHref = embedded?.orderHref ?? "/store?view=order";
-  const showOrder = Boolean(safeDocument && (orderEntry || member)) && view !== "cart";
+  const showOrder = Boolean(safeDocument && (orderEntry || member)) && (view !== "cart" || (shopping && member));
   const orderDisabled = Boolean(safeDocument?.expired || (!member && !orderEntry?.available));
   const firstPricedLine = safeDocument?.lines.find(line => line.price !== null);
   const orderLabel = safeDocument?.expired ? "주문 기간 종료"
