@@ -390,7 +390,9 @@ S8 주소·인쇄는 확인했다. T4 완료는 운영에서 출고 시각과 �
 
 ### 6차 · 12/27 [#2365](https://github.com/a01055929144-web/maju-intelligence/pull/2365)
 
-- 02 CX-N4 ② · [#2367](https://github.com/a01055929144-web/maju-intelligence/pull/2367) `97138045` Ready · 병합 가능. 부식·홀·행사 매칭 기억 1곳, 원본 전표 3건 보존, 개별 기억 우선·코드 충돌 재확인. 합성 22건, 격리 tsc·lint·빌드 통과. 전체 3,618건 통과(별도 skip 8·todo 10), 원격 CI 5건 성공·문서 2건 조건부 생략. 04 [#2368](https://github.com/a01055929144-web/maju-intelligence/pull/2368) 배차·공유 선택 패널과 변경 파일 중복 0건. T5 실제 파일·호차·기사 대표 준비 대기. 병합·배포·운영 변경 없음.
+- 02 CX-N4 ② · [#2367](https://github.com/a01055929144-web/maju-intelligence/pull/2367) `59babbce` · [최신 검사](https://github.com/a01055929144-web/maju-intelligence/pull/2367/checks). 기존 개별 선택 우선, 매장 기억이 조회 대상에서 빠지면 다른 지점 자동 연결 금지. 일반 행과 판매조회 모두 회사별 기억을 전달한다. 이전 97138045 검사 결과는 보완 전 이력이다.
+- 04 CX-N4 ① · [#2368](https://github.com/a01055929144-web/maju-intelligence/pull/2368) `bab9ba6c` [CI](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52120902167)·[Stage A](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52120902170) 통과 후 Ready. 기본 차량과 담당 기사가 모두 유효한 매장은 지정 기사로, 나머지는 화면 선택 기사로 배정한다.
+- 00 통합 · main `32dd0d7e` + 02·04 위 두 커밋. 같은 API 파일의 다른 구간에서 충돌 없이 결합. 격리 6파일 28/28(저장소 21·임시 합성 7), 타입·대상 lint 통과. 합성 XLSX 26매장 28전표 보존, 기본 13·선택 13. 한 매장 세 계정의 공용 선택 저장 요청 1회 후 재조회에서 한 기사·세 전표 확인. T5 실파일·호차·기사 대표 입력 대기. 운영 코스 확정·SQL·배포 0건.
 
 ### 5차 진행표 · 12/27 [#2356](https://github.com/a01055929144-web/maju-intelligence/pull/2356)
 
