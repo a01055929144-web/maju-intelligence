@@ -396,13 +396,19 @@ S8 주소·인쇄는 확인했다. T4 완료는 운영에서 출고 시각과 �
 
 - [x] [#2347 운영 기록](/docs/work-orders/db-approval/2026-12-27-customer-lead-link-v2-applied.md) · 18:41 승인 후 관제탑 적용. 제이에스리테일 22/22 거래처 값 우선 동기화, 이전 값 `customer_lead_sync_log` 22행 보존. 운영 재적용 금지.
 
-12/27 19:26 KST · 4/4 Ready 이력 포함, main 2/4. 02·08 최신 CI와 Stage A 성공, 관제 병합 대기. 새 기능 기본 OFF.
+### 4차 운영 결과 · 12/27 19:5x KST
+
+- [x] **구현 4/4 병합·운영 반영**. 운영 [main 0cdecb3](https://github.com/a01055929144-web/maju-intelligence/commit/0cdecb3307746cfa59145c3a12c44df0884d0f34) READY. #2341·#2342·#2351 문서 포함. 관제탑이 병합 뒤 타입 검사와 관련 시험 29건 통과를 확인했다.
+- [x] 제이에스리테일만 CC-F7 반응 숫자(직원명 `driver_name_snapshot`), CC-F9 모바일 문의, 거래처 저장 후 v2 연결·지도 리드 상세 반영. `FEATURE_DROP_FUNNEL`·`FEATURE_CUSTOMER_LEAD_LINK` 설정 완료.
+- [x] CX-L2 [19:53 SQL 적용 기록](https://github.com/a01055929144-web/maju-intelligence/pull/2352) · 관제탑 적용 완료, 재적용 금지. 연결 확인 API는 배포됐고 `FEATURE_LEAD_LINK_REVIEWS`는 다음 배포부터 적용된다. CC-F10 선택 화면은 관제탑 담당.
+- [ ] 대표 휴대폰 실등록과 첫 주문 대기. 관제탑은 지도 등록 뒤 리드 생성과 09 확인표의 단계별 결과를 DB 읽기로 대조한다.
+- [ ] 05 구·동별 반응 읽기 함수 진행. 02·08은 22절 코스 및 동일 주문·확정 전표 조건을 병렬 점검한다. 이카운트 파일·기사·호차 확인은 관제탑 단일 창구.
 
 | 방 | PR | 확인 근거 |
 | --- | --- | --- |
 | 02 L1 | [#2346](https://github.com/a01055929144-web/maju-intelligence/pull/2346) | link_customer_lead_v2 상수 1곳, 저장 경로·실패 격리·회사 경계 20건, 1440px 표·390px 마커로 리드 상세 확인 |
-| 08 L2 | [#2349](https://github.com/a01055929144-web/maju-intelligence/pull/2349) | 사업자번호 충돌 목록 포함. API 4건·격리 PG17 12건 및 동시성·중복·감사 3건, down 확인. 별도 검토 SQL은 초안만 |
-| 05 L3 | [#2344](https://github.com/a01055929144-web/maju-intelligence/pull/2344) main 반영 | 17건 통과. 권한·회사·92일. FEATURE_DROP_FUNNEL_COMPANY_IDS는 CC-F7과 함께 관제탑이 대표 회사에만 설정 |
+| 08 L2 | [#2349](https://github.com/a01055929144-web/maju-intelligence/pull/2349) | 사업자번호 충돌 목록 포함. API 4건·격리 PG17 12건 및 동시성·중복·감사 3건, down 확인. 19:53 관제탑 적용 완료 |
+| 05 L3 | [#2344](https://github.com/a01055929144-web/maju-intelligence/pull/2344) main 반영 | 17건 통과. 권한·회사·92일. CC-F7 대표 회사 활성화 완료 |
 | 09 L4 | [#2342](https://github.com/a01055929144-web/maju-intelligence/pull/2342) main 반영 | [대표 확인표](/docs/qa/2026-12-27-cx-l4-first-order-shopping-request.md)·390px 합성 3장. 실제 주문 제출 0건. 대표가 휴대폰에서 진행하고 관제탑이 읽기 대조 |
 
 T5~T9 병렬 점검: T6 지정 정류장·촬영·완료 시각, T7 점주 수령 감사·중복 차단, T8 실제 입금 근거·배분·미수 잔액 일치, T9 승인된 정리 및 변경 이력 보존이 필요하다. 테스트 주문을 실입금으로 계산하지 않는다.
@@ -423,11 +429,12 @@ T5~T9 병렬 점검: T6 지정 정류장·촬영·완료 시각, T7 점주 수�
 - [x] 격리 검증 완료. 단일 후보는 연결하고 기존 값 보존, 미일치 시 가입함 리드 생성, 복수 후보는 확인 기록. 09 가입·매장 동시 처리와 08 문의 권한 검사 통과.
 - [x] #2324·#2331 main 병합. #2332·#2325 각 PR의 현재 검증 커밋에서 필수 자동 검사와 Ready 전환 확인. 실제 고객 가입·문의나 주문은 위 진행률에서 제외한다.
 - [x] #2325가 #2332에 포함됨. 아래 통합 확인 결과 참조.
-- [ ] 운영 SQL·스위치 활성화는 별도 승인 대기. 합성 값만 사용. 실제 카카오·직원 푸시 수신·실제 첫 유효 주문은 운영 근거 대기.
+- [x] 문의·가입 v2 운영 반영 완료. 4차 운영 결과 참조.
+- [ ] 실제 카카오·직원 푸시 수신·실제 첫 유효 주문은 운영 근거 대기.
 - [ ] 22절 T4 테스트 출고 완료. T5 이카운트 파일·기사·호차 → T6 기사 배송 → T7 수령 → T8 입금 배분. T9 조건부. 9개 중 완료 4·부분 2·미확인 3, 약 62%는 기존 실사용 기준.
 
 **12/27 17:03 KST 통합 확인** · [#2325](https://github.com/a01055929144-web/maju-intelligence/pull/2325)는 선행 [#2332](https://github.com/a01055929144-web/maju-intelligence/pull/2332) 브랜치로 병합했다. main 검토 대상은 [통합 커밋 da758277](https://github.com/a01055929144-web/maju-intelligence/commit/da7582771b338b8ef6aa37aade39e79795db1a01) 한 건이다. 회사 공용 QR과 리드별 견적 링크 계약을 유지한다.
 
 - [x] 00 변경 파일 17/17이 문의 통합 시험본과 동일. 가입·문의 SQL 초안 두 건, 생성 스키마 표 2개와 PG17 전용 목록 2건을 모두 확인했다.
 - [x] 통합 [CI](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52077317115)·[Stage A](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52077317162) 통과, Ready. [PG17 원격 로그](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52077317115/job/161025751257)에서 문의 10/10, 순차·동시 가입·재시도·이력 보존 down 통과를 확인했다.
-- [x] #2332 main 병합 및 운영 반영 완료. 3차 진행표 참조.
+- [x] #2332 main 병합 및 운영 반영 완료. 4차 운영 결과 참조.
