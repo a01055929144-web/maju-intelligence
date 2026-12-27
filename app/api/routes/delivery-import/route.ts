@@ -3,10 +3,11 @@ import { importRouteFile } from "@/application/route/import-route-file";
 import { deliveryImportMatchKey, deliveryImportPresetName, deliveryImportRowKey, matchDeliveryImportRow, missingDeliveryImportFields, suggestDeliveryImportMapping, toImportedDeliveryRow, type DeliveryImportMapping, type DeliveryImportRow } from "@/domains/route/delivery-import";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
-import { getExcelMappingPreset, supabaseRequest } from "@/lib/store";
+import { getCompanyStaffMemberOptions, getExcelMappingPreset, supabaseRequest } from "@/lib/store";
 
-type CustomerRow = { id: string; customer_name: string; business_registration_number: string | null; phone: string | null; address: string | null };
+type CustomerRow = { id: string; customer_name: string; business_registration_number: string | null; phone: string | null; address: string | null; assigned_staff_member_id: string | null; delivery_vehicle_id: string | null };
 type MemoryRow = { match_key: string; customer_id: string };
+type DefaultAssignment = { driverName: string; vehicleId: string; vehicleName: string };
 type SavedRouteRow = ReturnType<typeof toImportedDeliveryRow> & { matchKey: string; matchMethod: string; raw: DeliveryImportRow; rowNumber: number };
 type RouteConfirmation = { customerIds: string[]; driverName: string };
 const savedMatchMethods = new Set(["business_number", "customer_code", "phone", "name", "memory"]);
@@ -34,10 +35,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ mapping, matched: 0, missingFields: missingDeliveryImportFields(mapping), needsReview: 0, presetName, presetSaved: Boolean(preset.preset) });
   }
 
-  const [customerRows, memoryRows] = await Promise.all([
-    supabaseRequest<CustomerRow[]>(`normalized_customers?select=id,customer_name,business_registration_number,phone,address&company_id=eq.${scope.companyId}&duplicate_of=is.null&limit=10000`),
-    supabaseRequest<MemoryRow[]>(`delivery_route_import_match_memory?select=match_key,customer_id&company_id=eq.${scope.companyId}&limit=10000`).catch(() => [])
+  const [customerRows, memoryRows, staff] = await Promise.all([
+    supabaseRequest<CustomerRow[]>(`normalized_customers?select=id,customer_name,business_registration_number,phone,address,assigned_staff_member_id,delivery_vehicle_id&company_id=eq.${scope.companyId}&duplicate_of=is.null&limit=10000`),
+    supabaseRequest<MemoryRow[]>(`delivery_route_import_match_memory?select=match_key,customer_id&company_id=eq.${scope.companyId}&limit=10000`).catch(() => []),
+    getCompanyStaffMemberOptions(scope.companyId)
   ]);
+  const vehicleIds = Array.from(new Set(customerRows.flatMap((row) => row.delivery_vehicle_id ? [row.delivery_vehicle_id] : [])));
+  const vehicles = vehicleIds.length ? await supabaseRequest<Array<{ id: string; name: string }>>(
+    `delivery_vehicle_master?select=id,name&company_id=eq.${scope.companyId}&operational_status=eq.active&id=in.(${vehicleIds.join(",")})`
+  ) : [];
+  const staffNameById = new Map(staff.map((item) => [item.id, item.name?.trim()]));
+  const vehicleNameById = new Map(vehicles.map((item) => [item.id, item.name?.trim()]));
+  const defaultAssignmentByCustomerId = new Map(customerRows.flatMap((row) => {
+    const driverName = row.assigned_staff_member_id ? staffNameById.get(row.assigned_staff_member_id) : undefined;
+    const vehicleName = row.delivery_vehicle_id ? vehicleNameById.get(row.delivery_vehicle_id) : undefined;
+    return driverName && row.delivery_vehicle_id && vehicleName
+      ? [[row.id, { driverName, vehicleId: row.delivery_vehicle_id, vehicleName } satisfies DefaultAssignment] as const]
+      : [];
+  }));
   const customers = customerRows.map((row) => ({
     address: row.address || undefined,
     businessNumber: row.business_registration_number || undefined,
@@ -52,7 +67,10 @@ export async function POST(request: NextRequest) {
         companyId: scope.companyId, deliveryDate: String(body.deliveryDate || ""), runId: String(body.runId || ""),
         sheet: body.sheet, source: body.source === "bot" ? "bot" : "manual"
       }, { customers, memory });
-      return NextResponse.json({ ...preview, items: preview.items.map((item) => ({ ...item, ...item.match, match: undefined })) });
+      return NextResponse.json({ ...preview, items: preview.items.map((item) => ({
+        ...item, ...item.match, match: undefined,
+        defaultAssignment: item.match.customer ? defaultAssignmentByCustomerId.get(item.match.customer.id) : undefined
+      })) });
     } catch (error) {
       return NextResponse.json({ message: error instanceof Error ? error.message : "판매 파일을 해석하지 못했습니다." }, { status: 400 });
     }
@@ -64,6 +82,7 @@ export async function POST(request: NextRequest) {
       rowKey: deliveryImportRowKey(row, index + 1),
       row,
       ...match,
+      defaultAssignment: match.customer ? defaultAssignmentByCustomerId.get(match.customer.id) : undefined,
       routeRow: match.customer ? toImportedDeliveryRow(row, match.customer.id, row.deliveryDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()), index + 1) : undefined
     };
   });
