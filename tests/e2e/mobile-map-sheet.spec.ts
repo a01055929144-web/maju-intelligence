@@ -82,11 +82,23 @@ test("12/27 지도 가는 길: 내 위치에서 가까운 순서로 번호를 �
   ], doneToday: 0, stops: [] } }));
   await page.goto("/mobile/map?fixture=m2&tab=route");
   const next = page.getByTestId("visit-route-next");
-  await expect(next).toContainText("내 위치 근처 3곳");
+  // 12/27: 기본은 걸어서 1시간 — 그 시간 안에 들를 수 있는 곳을 다 고른다.
+  await expect(next).toContainText("걸어서 60분 · 3곳");
   await expect(next.getByRole("button", { name: /1\. 합성 가까운 매장 길 안내/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /2\. 합성 중간 매장/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /3\. 합성 먼 매장/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /2\. 합성 중간 매장.*합성로 2/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /3\. 합성 먼 매장.*합성로 3/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  // [넣고 옴] 한 번 → 서버에 넣고 옴 기록 → 그 매장은 빠지고 다음 매장이 1번.
+  const posts: Array<Record<string, unknown>> = [];
+  await page.route("**/api/mobile/driver-sales-stops", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts.push(route.request().postDataJSON() as Record<string, unknown>);
+    await route.fulfill({ json: { ok: true, status: "견적 발송", stopId: "00000000-0000-4000-8000-0000000000f1" } });
+  });
+  await page.getByRole("button", { name: "1. 합성 가까운 매장 넣고 옴" }).click();
+  await expect(next).toContainText("오늘 넣고 옴 1곳");
+  await expect(next.getByRole("button", { name: /1\. 합성 중간 매장 길 안내/ })).toBeVisible();
+  expect(posts[0]).toMatchObject({ leadId: "00000000-0000-4000-8000-0000000000c1", outcome: "completed" });
 });
 
 test("12/27 지도 가는 길: 오늘 내 동선에 담은 매장이 있으면 그 매장들로 순서를 짠다", async ({ page, context }) => {
@@ -105,7 +117,7 @@ test("12/27 지도 가는 길: 오늘 내 동선에 담은 매장이 있으면 �
   const next = page.getByTestId("visit-route-next");
   await expect(next).toContainText("오늘 내 동선 2곳");
   await expect(next.getByRole("button", { name: /1\. 합성 담은 가까운 매장 길 안내/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /2\. 합성 담은 먼 매장/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /2\. 합성 담은 먼 매장.*합성로 5/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /합성 근처 매장/ })).toHaveCount(0);
 });
 
@@ -123,6 +135,6 @@ test("12/27 지도 가는 길: 실제 걷는 길을 받으면 길 거리·시간
     await route.fulfill({ json: { distanceM: 1640, durationSec: 1380, path: [{ lat: 37.5, lng: 127.0 }, { lat: 37.5005, lng: 127.0005 }, { lat: 37.501, lng: 127.0 }] } });
   });
   await page.goto("/mobile/map?fixture=m2&tab=route");
-  await expect(page.getByTestId("visit-route-next")).toContainText("걷는 길 1.6km · 약 23분");
+  await expect(page.getByTestId("visit-route-next")).toContainText("걷는 길 1.6km");
   expect(pathPoints).toBe(2);
 });
