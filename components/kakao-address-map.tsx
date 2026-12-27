@@ -348,7 +348,8 @@ export function KakaoAddressMap({
   salesAreaBoundary,
   showList = true
 }: KakaoAddressMapProps) {
-  const mapRef = useRef<HTMLDivElement | null>(null);
+  // 오류 화면·탭 전환으로 지도 칸이 빠지면 이전 부팅을 취소하고, 다시 붙은 칸에서만 시작한다.
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<KakaoMap | null>(null);
   const mapViewportReadyRef = useRef(false);
   const boundsRef = useRef<KakaoLatLngBounds | null>(null);
@@ -399,7 +400,6 @@ export function KakaoAddressMap({
   const onBoundsChangeRef = useRef(onBoundsChange);
   const [status, setStatus] = useState<"loading" | "ready" | "fallback">("loading");
   const [fallbackReason, setFallbackReason] = useState("");
-  const [bootAttempt, setBootAttempt] = useState(0);
   const [layersPending, setLayersPending] = useState(false);
   const layerRunsRef = useRef(createMapLayerRunTracker());
   // 2026-09-07 피드백("자동차가 스르륵 미끄러지듯 이동하는 진짜 부드러운 애니메이션"): 아래 boot
@@ -484,9 +484,11 @@ export function KakaoAddressMap({
   }, [radiusOverlay?.onClear, radiusOverlay?.centerPoint, radiusOverlay?.centerMarkerId]);
 
   useEffect(() => {
+    if (!container) return;
+    const element = container;
     let ignore = false;
     // 11/17 핫픽스: 운영에서 SDK는 불러왔는데 지도 객체가 만들어지지 않고 "불러오는 중"에 계속 머무는 일이 있었다.
-    // 단계마다 기록하고, 7초 안에 준비되지 않거나 중간에 끊기면 같은 effect 안에서 최대 4번 다시 부팅한다(이전 시도는 run 번호로 무시).
+    // SDK 부팅은 7초 간격으로 최대 4번 다시 시도한다.
     let currentRun = 0;
     let runStartedAt = 0;
     let booted = false;
@@ -502,7 +504,8 @@ export function KakaoAddressMap({
       setStatus("loading");
       setFallbackReason("");
 
-      if (!canUseKakao || !mapRef.current) {
+      if (!canUseKakao) {
+        booted = true;
         console.error(`[KakaoAddressMap] 카카오맵 JavaScript 키가 현재 배포 런타임에 없습니다. Vercel Production에 NEXT_PUBLIC_KAKAO_MAP_APP_KEY를 다시 등록하고 재배포하세요.${getKakaoDomainHint()}`);
         setFallbackReason(KAKAO_MAP_USER_FALLBACK_MESSAGE);
         setStatus("fallback");
@@ -513,32 +516,28 @@ export function KakaoAddressMap({
         stage = "sdk";
         await withTimeout(loadKakaoMapSdk(appKey!), kakaoSdkTimeoutMs, "Kakao map SDK load timed out");
         if (stale()) return;
-        if (!mapRef.current || !window.kakao?.maps) {
-          // 여기서 조용히 끝나면 "불러오는 중"에 계속 머문다 → 이유를 남기고 아래 감시가 1초 안에 다시 시도한다.
-          // 운영 확인(11/17): SDK를 불러오는 사이 지도 칸이 잠깐 빠졌다가 다시 붙는다("지도 칸 없음").
-          console.warn(`[KakaoAddressMap] SDK 뒤 지도 준비 중단: ${!mapRef.current ? "지도 칸 없음" : "kakao.maps 없음"}`);
+        if (!window.kakao?.maps) {
           runStartedAt = Number.NEGATIVE_INFINITY;
           return;
         }
         // 접힌 패널·탭 전환 중에는 컨테이너가 잠시 0×0이 될 수 있습니다. 이때 Kakao Map을
         // 생성하면 타일 캔버스가 빈 크기로 고정되므로 실제 크기가 생길 때까지 초기화를 미룹니다.
         stage = "container";
-        await waitForVisibleMapContainer(mapRef.current, stale);
+        await waitForVisibleMapContainer(element, stale);
         if (stale()) return;
-        if (!mapRef.current || !window.kakao?.maps) {
-          // 여기서 조용히 끝나면 "불러오는 중"에 계속 머문다 → 이유를 남기고 아래 감시가 다시 시도한다.
-          console.warn(`[KakaoAddressMap] 칸 크기 확인 뒤 지도 준비 중단: ${!mapRef.current ? "지도 칸 없음" : "kakao.maps 없음"}`);
+        if (!window.kakao?.maps) {
+          stage = "sdk";
           runStartedAt = Number.NEGATIVE_INFINITY;
           return;
         }
         stage = "create";
-        mapRef.current.innerHTML = "";
+        element.innerHTML = "";
 
         const kakao = window.kakao;
         // 출발지·영업 지역·거래처가 모두 없는 첫 고객사도 빈 지도를 정상적으로 볼 수 있게
         // 최종 기본 중심은 서울시청으로 둡니다. 출발지나 경계가 있으면 아래 fitViewport가 덮어씁니다.
         const initialCenter = new kakao.maps.LatLng(37.5665, 126.9780);
-        const map = new kakao.maps.Map(mapRef.current, {
+        const map = new kakao.maps.Map(element, {
           center: initialCenter,
           level: 8
         });
@@ -603,8 +602,11 @@ export function KakaoAddressMap({
     void bootMap(currentRun);
     const watchdog = window.setInterval(() => {
       if (ignore || booted) { window.clearInterval(watchdog); return; }
+      // 숨긴 탭은 크기가 돌아올 때 기존 관찰자가 깨운다. SDK 재시도 횟수를 소진하지 않는다.
+      if (stage === "container") return;
       if (performance.now() - runStartedAt < 7000) return;
       if (retries >= 4) {
+        currentRun += 1;
         window.clearInterval(watchdog);
         console.error(`[KakaoAddressMap] 지도 준비가 ${stage} 단계에서 멈췄습니다(다시 시도 4번 실패).${getKakaoDomainHint()}`);
         setFallbackReason(KAKAO_MAP_USER_FALLBACK_MESSAGE);
@@ -620,11 +622,12 @@ export function KakaoAddressMap({
     return () => {
       ignore = true;
       window.clearInterval(watchdog);
+      mapInstanceRef.current = null;
       mapViewportReadyRef.current = false;
     };
     // focusedMarkerId·onMarkerClick은 의도적으로 제외합니다 — 마커 선택/부모 리렌더마다 지도를 다시 만들면 안 됩니다.
     // 마커·길 선이 바뀌어도 지도는 다시 만들지 않고 아래 배치 effect가 레이어만 교체합니다(CC-42a).
-  }, [appKey, canUseKakao, salesAreaBoundary?.province, bootAttempt]);
+  }, [appKey, canUseKakao, salesAreaBoundary?.province, container]);
 
   // 마커·길 선 배치: 지도가 준비된 뒤, 마커 구성(markersSignature)이나 길(routePath)이 바뀔 때마다 레이어만 교체한다.
   useEffect(() => {
@@ -1451,7 +1454,6 @@ export function KakaoAddressMap({
   // 여백이 남는 등 타일이 실제 컨테이너 크기에 맞춰 다시 그려지지 않습니다. 컨테이너 크기 변화를 계속
   // 감시하다가 바뀔 때마다 relayout()을 호출해 이 문제를 근본적으로 막습니다.
   useEffect(() => {
-    const container = mapRef.current;
     if (!container || typeof ResizeObserver === "undefined") return;
     let animationFrame = 0;
     const relayoutPreservingViewport = () => {
@@ -1475,7 +1477,7 @@ export function KakaoAddressMap({
       document.removeEventListener("fullscreenchange", relayoutPreservingViewport);
       document.removeEventListener("visibilitychange", relayoutPreservingViewport);
     };
-  }, []);
+  }, [container]);
 
   if (status === "fallback") {
     return (
@@ -1484,7 +1486,7 @@ export function KakaoAddressMap({
         controlsOffsetPx={controlsOffsetPx}
         fallbackReason={fallbackReason}
         focusedMarkerId={focusedMarkerId}
-        onRetry={() => { resetKakaoMapSdk(); setFallbackReason(""); setStatus("loading"); setBootAttempt((n) => n + 1); }}
+        onRetry={() => { resetKakaoMapSdk(); setFallbackReason(""); setStatus("loading"); }}
         mapClassName={mapClassName}
         markers={markers}
         onMarkerClick={onMarkerClick}
@@ -1525,7 +1527,7 @@ export function KakaoAddressMap({
   return (
     <div className={wrapperClassName}>
       <div className={`relative ${mapClassName} overflow-hidden rounded-md border border-border bg-muted`}>
-        <div ref={mapRef} className="h-full w-full" />
+        <div ref={setContainer} className="h-full w-full" />
         <MapCornerControls
           offsetClassName={controlsOffsetClassName}
           onLocation={moveToCurrentLocation}
