@@ -24,7 +24,7 @@ export function useStoreSignupStatus(companyId?: string) {
   return status;
 }
 
-export const STORE_SIGNUP_LABEL: Record<StoreSignupState, string> = { signed_up: "가입 · 첫 주문 전", ordering: "주문 시작" };
+export const STORE_SIGNUP_LABEL: Record<StoreSignupState, string> = { signed_up: "카카오 가입 · 첫 주문 전", ordering: "카카오 가입 · 주문 중" };
 
 export function StoreSignupBadge({ state }: { state?: StoreSignupState }) {
   if (!state) return null;
