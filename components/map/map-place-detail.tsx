@@ -111,6 +111,7 @@ function HiddenOnMapNotice({ onShow }: { readonly onShow: () => void }) {
 }
 
 export function StoreQuickCard({
+  onOpenLinkedLead,
   driverOptions,
   headerOffsetPx,
   isInRoute,
@@ -139,6 +140,7 @@ export function StoreQuickCard({
   readonly onSave?: (edit: StoreEdit) => Promise<{ persisted: boolean }>;
   /** 거래 종료라 지도에서 숨겨진 거래처일 때만 전달 — "지도에 보기"를 누르면 호출. */
   readonly onShowOnMap?: () => void;
+  readonly onOpenLinkedLead?: () => void;
   readonly store: StoreRow;
   /**
    * "floating": 지도 홈처럼 지도 위에 떠 있는 좌측 패널을 피해야 하는 전체화면 지도용 위치 계산.
@@ -550,6 +552,7 @@ export function StoreQuickCard({
                   견적서
                 </button>
               ) : null}
+              {onOpenLinkedLead ? <Button type="button" size="inline" variant="link" onClick={onOpenLinkedLead}>리드 상세</Button> : null}
               <button className="maju-button-primary h-8 shrink-0 px-3 text-xs" onClick={onOpenDetail} type="button">
                 상세 열기
               </button>

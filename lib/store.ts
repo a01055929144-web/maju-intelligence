@@ -1,3 +1,4 @@
+import { customerLeadLinkEnabled, linkNewCustomers } from "./customers/customer-lead-link";
 import { syncDeliveryBaseAddress } from "@/lib/customers/sync-delivery-address";
 import { leadServerSearchParam } from "@/domains/lead/lead-search";
 import { kstDateKey } from "../domains/shared/kst-date";
@@ -4629,6 +4630,7 @@ export async function upsertCustomerMaster(
       businessNumber: rawBusinessNumber,
       phone: input.phone || ""
     }, options.skipLeadCleanupForLeadId).catch(() => null);
+    await linkNewCustomers(id, [savedCustomer.id]);
   }
 
   return {
@@ -6281,6 +6283,21 @@ export async function saveAnalysis(
     }
   }
 
+  if (normalizedRowsSaved > 0 && resolvedImportId && customerLeadLinkEnabled(companyId)) {
+    try {
+      const ids: string[] = [];
+      while (ids.length < normalizedRowsSaved) {
+        const saved = await supabaseRequest<Array<{ id: string }>>(
+          `normalized_customers?select=id&company_id=eq.${encodeURIComponent(companyId)}&import_id=eq.${encodeURIComponent(resolvedImportId)}&order=id.asc&limit=500&offset=${ids.length}`
+        );
+        ids.push(...saved.map(row => row.id));
+        if (saved.length < 500) break;
+      }
+      await linkNewCustomers(companyId, ids);
+    } catch {
+      console.warn("[customer-lead] 연결 대상 조회 실패");
+    }
+  }
   const masterRows = await getNormalizedCustomersForAnalysis(companyId);
   report = analyzeCompany(masterRows.length ? masterRows : rows);
   report = {
@@ -8366,6 +8383,7 @@ export async function syncAllCompaniesKakaoKeywordLeads(): Promise<KakaoKeywordL
 }
 
 export type PermitLeadFilters = {
+  linkedCustomerIds?: string[];
   action?: string;
   /** 12/27: 상호·전화 서버 검색어(받아 둔 범위 밖 리드도 찾기). */
   search?: string;
@@ -8471,6 +8489,7 @@ export async function listPermitLeads(companyId: string, filters: PermitLeadFilt
   if (!isProductionStoreConfigured()) return { leads: [], total: 0 };
 
   const params = [`company_id=eq.${encodeURIComponent(companyId)}`, "merged_into_lead_id=is.null"];
+  if (filters.linkedCustomerIds?.length) params.push(`matched_customer_id=in.(${filters.linkedCustomerIds.map(encodeURIComponent).join(",")})`);
   if (filters.leadId) params.push(`id=eq.${encodeURIComponent(filters.leadId)}`);
   if (filters.period && filters.period !== "all") params.push(`lead_period=eq.${encodeURIComponent(filters.period)}`);
   // 업종은 여러 개 고를 수 있다(2026-12-14). 지도 업종 필터와 같은 or 조건을 쓰고, 둘 다 오면 겹치는 업종만.
