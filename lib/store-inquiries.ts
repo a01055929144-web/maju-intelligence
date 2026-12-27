@@ -125,9 +125,17 @@ export async function createStoreInquiry(input: InquiryInput, deviceId: string) 
 export async function linkStoreInquiryLead(companyId: string, inquiry: {
   interest: string | null; phone: string; preferredTime: PreferredTime | null; storeName: string;
 }) {
-  const rows = await supabaseRequest<LeadCandidateRow[]>(
-    `business_permit_leads?select=id,company_id,business_name,business_number,address,phone,latitude,longitude,merged_into_lead_id&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&limit=3000`
-  );
+  const rows: LeadCandidateRow[] = [];
+  const pageSize = 1000;
+  let complete = false;
+  for (let offset = 0; offset < 50_000; offset += pageSize) {
+    const page = await supabaseRequest<LeadCandidateRow[]>(
+      `business_permit_leads?select=id,company_id,business_name,business_number,address,phone,latitude,longitude,merged_into_lead_id&company_id=eq.${encodeURIComponent(companyId)}&merged_into_lead_id=is.null&limit=${pageSize}&offset=${offset}`
+    );
+    rows.push(...page);
+    if (page.length < pageSize) { complete = true; break; }
+  }
+  if (!complete) throw new Error("store_inquiry_lead_candidates_incomplete");
   const candidates: SignupLeadCandidate[] = rows.map((row) => ({
     address: row.address, businessName: row.business_name, businessNumber: row.business_number,
     companyId: row.company_id, id: row.id, latitude: row.latitude == null ? null : Number(row.latitude),

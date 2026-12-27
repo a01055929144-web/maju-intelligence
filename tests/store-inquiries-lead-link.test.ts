@@ -35,6 +35,16 @@ describe("CX-F2b QR 문의 리드 연결", () => {
     expect(mocks.request).toHaveBeenCalledTimes(1);
   });
 
+  it("후속 페이지의 중복 후보까지 읽기 전에는 단일 리드로 연결하지 않는다", async () => {
+    const firstPage = [lead("lead-a"), ...Array.from({ length: 999 }, (_, index) => lead(`other-${index}`, {
+      business_name: `다른 매장 ${index}`, phone: "010-9999-8888",
+    }))];
+    mocks.request.mockResolvedValueOnce(firstPage).mockResolvedValueOnce([lead("lead-b")]);
+    expect((await linkStoreInquiryLead(companyId, inquiry)).kind).toBe("ambiguous");
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+    expect(mocks.request.mock.calls[1][0]).toContain("offset=1000");
+  });
+
   it("미일치면 문의 행만 유지한다", async () => {
     mocks.request.mockResolvedValueOnce([lead("lead-a", { business_name: "다른 매장", phone: "010-9999-8888" })]);
     expect((await linkStoreInquiryLead(companyId, inquiry)).kind).toBe("none");
