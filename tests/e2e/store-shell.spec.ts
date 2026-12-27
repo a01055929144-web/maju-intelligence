@@ -517,7 +517,7 @@ test("S-4 leaves the mobile member home available", async ({ page }) => {
   await expect(latest).not.toContainText("합성 기간 지난 단가표");
   await expect(latest.getByRole("link", { name: "단가표 열기" })).toHaveAttribute("href", /document=issued-synthetic-s4-valid/);
   await expect(page.getByRole("heading", { name: "받은 단가표", exact: true })).toBeHidden();
-  await expect(page.getByRole("heading", { name: "견적서·단가표와 주문" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^받은 단가표/ }).first()).toBeVisible();
   await expect(page.getByText(/1일 후 만료 · .*부터 끝납니다/).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
 });
@@ -596,7 +596,7 @@ for (const width of [1440, 390]) test(`CX-63 searches prices and handles access 
   await search.getByRole("button", { name: "전체 상품" }).click();
   await expect(search.getByText(/최근 출고가/).filter({ visible: true })).toBeVisible();
   await expect(search.getByText("합성 공급사 · 식자재 · 전체 상품", { exact: true })).toBeVisible();
-  if (width === 390) await expect(search.getByText(/농산 > 채소 · 전체 상품 · 10kg · 박스/).filter({ visible: true })).toBeVisible();
+  if (width === 390) await expect(search.getByText("채소 · 10kg · 박스", { exact: true }).filter({ visible: true })).toBeVisible();
   else {
     await expect(search.getByRole("columnheader", { name: "분류" })).toBeVisible();
     await expect(search.getByRole("columnheader", { name: "출처" })).toBeVisible();

@@ -33,7 +33,7 @@ export function StorePortal({ accounts, error = false, fixture, loginEnabled, vi
           <li className="flex items-start gap-3" key={step}><span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-teal-50 text-sm font-bold text-teal-800">{step}</span>
             <span><span className="block font-semibold text-slate-900">{title}</span><span className="block text-xs text-slate-500">{sub}</span></span></li>)}
       </ol>
-    </section> : <div><h1 className="text-xl font-semibold sm:hidden">MAJU 매장</h1><p className="text-sm text-slate-600">받은 견적서·단가표를 확인하고 주문과 원가관리를 이어가세요.</p></div>}
+    </section> : memberView ? null : <div><h1 className="text-xl font-semibold sm:hidden">MAJU 매장</h1><p className="text-sm text-slate-600">받은 견적서·단가표를 확인하고 주문과 원가관리를 이어가세요.</p></div>}
     {industries.length ? <div aria-label="연결 유통사 업종" className="flex flex-wrap gap-2">{industries.map((industry) => <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-700" key={industry}>{industry}</span>)}</div> : null}
     </>}
     {error ? <Card><CardContent className="space-y-2 pt-4"><p role="alert">매장 정보를 불러오지 못했습니다.</p><Link className="inline-flex min-h-[44px] items-center underline" href="/store">다시 시도</Link></CardContent></Card> : accounts === null ? (storeNoLinkV2 ? <NoLinkCard loginHref={loginEnabled ? "/api/auth/kakao/start?storePortal=1" : undefined} /> : <Card><CardHeader><CardTitle>카카오로 시작</CardTitle></CardHeader><CardContent className="space-y-3">
@@ -53,13 +53,14 @@ export function StorePortal({ accounts, error = false, fixture, loginEnabled, vi
           {account.canManageAddress && <Link className={buttonClass({ variant: "outline", size: "touch" })} href={memberView ? `/store?view=info&${scope}#store-address-management` : `/store?${scope}#store-address-management`}>배송지 주소</Link>}
           {account.canManageMembers && <Link className={buttonClass({ variant: "outline", size: "touch" })} href={`/store/members?${scope}`}>구성원</Link>}
         </div>
-        <div><h2 className="font-semibold">견적서·단가표와 주문</h2>
-          {account.documents.length ? <ul className="mt-2 space-y-2">{account.documents.map(document => {
+        {/* 12/28 대표 "문서라는 말 대신 그냥 주문, 이번 달 단가표가 왜 2개": 같은 단가표(종류·이름·기한)는 하나만, 주문되는 쪽을 남긴다. */}
+        <div><h2 className="font-semibold">{account.documents.some(document => document.kind === "quote") ? "받은 단가표·견적서" : "받은 단가표"}</h2>
+          {account.documents.length ? <ul className="mt-2 space-y-2">{uniqueDocuments(account.documents).map(document => {
             const expiry = documentExpiryNotice(document.validUntil, today);
             return <li key={document.href}>
             <Link className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-lg border p-3 underline" href={documentHref?.(document) ?? document.href}>
-              <span>{document.kind === "quote" ? "견적서" : "단가표"} · {document.title}{document.industry ? ` · ${document.industry}` : ""}</span>
-              <span className="text-sm">{document.canOrder ? "문서 확인·주문" : "문서 확인"}</span>
+              <span>{document.kind === "quote" ? "견적서 · " : ""}{document.title}</span>
+              <span className="text-sm">{document.canOrder ? "주문하기" : "보기"}</span>
             </Link>
             {expiry && ["today", "tomorrow", "soon"].includes(expiry.level) ? <p className="mt-1 text-sm font-semibold text-amber-800" role="status">{expiry.label} · {expiry.endsFrom}부터 끝납니다.</p> : null}
           </li>})}</ul> : <p role="status" className="mt-2 text-sm text-slate-600">연결된 문서가 없습니다. 유통사에서 받은 공개 링크를 열거나 담당자에게 문서 공유를 요청해 주세요.</p>}
@@ -68,4 +69,15 @@ export function StorePortal({ accounts, error = false, fixture, loginEnabled, vi
     })}
     {directSignup && accounts && accounts.length > 0 ? <StoreDirectSignup connected fixture={fixture} /> : null}
   </section>;
+}
+
+/** 같은 종류·이름·기한의 문서는 하나만(주문 가능한 쪽 우선). */
+function uniqueDocuments<T extends { kind?: string; title: string; validUntil?: string | null; canOrder?: boolean }>(documents: readonly T[]) {
+  const byKey = new Map<string, T>();
+  for (const document of documents) {
+    const key = `${document.kind ?? ""}|${document.title.trim()}|${document.validUntil ?? ""}`;
+    const kept = byKey.get(key);
+    if (!kept || (!kept.canOrder && document.canOrder)) byKey.set(key, document);
+  }
+  return Array.from(byKey.values());
 }

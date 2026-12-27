@@ -91,7 +91,7 @@ export function StorePriceSearch({ companyId, storeAccountId, documents }: {
         <div className="hidden md:block"><CommonDataTable rows={result.rows} columns={columns} rowKey={row => row.id}
           settingsKey="store-price-search" /></div>
         <ul aria-label="품목 단가" className="md:hidden">{result.rows.map(row => <li key={row.id}>
-          <MobileListRow title={row.name} subtitle={[result.supplierName, result.industry, row.category, labels[row.source], row.spec, row.unit].filter(Boolean).join(" · ")}
+          <MobileListRow title={row.name} subtitle={[row.category?.split(">").pop()?.trim(), row.spec, row.unit].filter(Boolean).join(" · ")}
             trailing={row.price !== null ? <MoneyText value={row.price} />
               : row.recent ? <span className="block text-[13px]">최근 출고가 {row.recent.date.slice(5).replace("-", "/")}<br /><MoneyText value={row.recent.price} /> (참고)</span>
                 : "단가 문의"} />
