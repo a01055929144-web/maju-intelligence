@@ -1299,9 +1299,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </>}
       </div>
       {mobileOrder ? <>
-        {/* 12/15 대표: 주문 화면에는 아래 매장 메뉴가 없으므로 주문 줄을 화면 맨 아래에 붙인다.
+        {/* 12/15 대표: 주문 줄은 화면 맨 아래(12/28: 매장 앱 틀의 고정 메뉴가 있으면 그 바로 위 — --store-bottom-nav).
             (예전에는 첫 화면의 메뉴 유무를 기억해 4.5rem 위에 떠 있었고, 그 아래로 품목이 비쳤다.) */}
-        <div className="fixed inset-x-0 bottom-0 z-20 bg-white pb-[env(safe-area-inset-bottom)]">
+        <div className="fixed inset-x-0 bottom-[var(--store-bottom-nav,0px)] z-20 bg-white pb-[env(safe-area-inset-bottom)]">
           {/* 12/15 대표: 마감까지 남은 시간을 주문 줄 위 띠로 고정(1분마다 갱신). */}
           {cutoff && !confirmingAfterCutoff ? <p aria-live="polite" data-testid="order-deadline-strip" role="status"
             className={`border-t px-4 py-2 text-center text-sm font-semibold ${!cutoff.open ? "border-rose-200 bg-rose-50 text-rose-700" : cutoff.minutes < 60 ? "border-amber-200 bg-amber-50 text-amber-900" : "border-teal-200 bg-teal-50 text-teal-900"}`}>
@@ -1310,7 +1310,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           <StoreOrderDock showOrderAction={false} count={selected.length} marketCount={summary?.marketCount} onCart={() => setCheckoutStep("cart")} onOrder={() => setCheckoutStep("confirm")} orderDisabled={!selected.length} total={pricesVisible && summary ? summary.knownTotal : null} />
         </div>
       </> : legacyMobileOrder ? <>
-        <div className="fixed inset-x-0 bottom-0 z-20">
+        <div className="fixed inset-x-0 bottom-[var(--store-bottom-nav,0px)] z-20">
           <BottomActionBar onClick={() => setCartOpen(true)}>장바구니 확인 · {selected.length}개 품목</BottomActionBar>
         </div>
         {cartOpen && <BottomSheet title="장바구니" onClose={() => setCartOpen(false)}>
