@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { MessageCircleQuestion, Phone } from "lucide-react";
+import { ChevronRight, MessageCircleQuestion, Phone } from "lucide-react";
 import { MobileButton } from "./ui/mobile";
 import { StatusBadge } from "./ui/status-badge";
 
-type Inquiry = { id: string; store_name: string; phoneMasked: string; preferred_time: string | null; interest: string | null; status: "new" | "contacted" | "closed"; created_at: string };
+type Inquiry = { id: string; store_name: string; phoneMasked: string; preferred_time: string | null; interest: string | null; status: "new" | "contacted" | "closed"; created_at: string; leadId?: string | null; leadName?: string | null };
 
 const TIME_LABEL: Record<string, string> = { anytime: "아무 때나", break: "브레이크", evening: "저녁", morning: "오전" };
 const STATUS: Record<Inquiry["status"], { label: string; tone: "warning" | "active" | "neutral" }> = { closed: { label: "끝냄", tone: "neutral" }, contacted: { label: "연락함", tone: "active" }, new: { label: "새 문의", tone: "warning" } };
@@ -67,6 +68,9 @@ export function StoreInquiryList() {
             <p className="truncate text-sm font-semibold">{row.store_name}</p>
             <p className="mobile-muted text-xs">{[when(row.created_at), row.preferred_time ? `편한 시간 ${TIME_LABEL[row.preferred_time] ?? row.preferred_time}` : "", row.phoneMasked].filter(Boolean).join(" · ")}</p>
             {row.interest ? <p className="mt-0.5 break-words text-xs text-slate-700">{row.interest}</p> : null}
+            {/* CC-F11: 같은 회사 리드 하나와 맞으면(전화·상호) 그 리드로 바로 간다 — 넣고 온 매장인지·이력을 보고 전화. */}
+            {row.leadId ? <Link className="mt-1 inline-flex min-h-11 items-center gap-0.5 text-xs font-semibold text-teal-700 underline" href={`/leads?type=permit&lead=${encodeURIComponent(row.leadId)}`}>
+              리드 보기{row.leadName ? ` · ${row.leadName}` : ""}<ChevronRight aria-hidden="true" className="h-3.5 w-3.5" /></Link> : null}
           </div>
           <StatusBadge tone={STATUS[row.status].tone}>{STATUS[row.status].label}</StatusBadge>
         </div>
