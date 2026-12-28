@@ -211,6 +211,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   const [statusFilter, setStatusFilter] = useState("");
   // 11/4: 지도에서 쓰던 핵심 필터(영업 지역·규모·리마인드)를 리드 목록에도 둡니다.
   const [regionFilter, setRegionFilter] = useState("");
+  // 12/29: 시·군·구 다음 단계 — 행정동·읍·면. 지역을 바꾸면 비운다.
+  const [dongFilter, setDongFilter] = useState("");
   const [regionBaseOptions, setRegionBaseOptions] = useState<Array<[string, number]>>([]);
   const [areaFilter, setAreaFilter] = useState<StoreAreaFilter>({});
   const [areaUnit, setAreaUnit] = useState<StoreAreaUnit>("pyeong");
@@ -799,6 +801,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
       .filter((lead) => isPermitLeadInOpenDateFilter(lead, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd))
       .filter((lead) => !actionFilter || !["오늘 문자", "오늘 DM"].includes(actionFilter) || displayLeadNextAction(lead) === actionFilter)
       .filter((lead) => !regionFilter || getLeadSigunguLabel(lead.address) === regionFilter)
+      .filter((lead) => !regionFilter || !dongFilter || lead.administrativeDong === dongFilter)
       .filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, areaFilter))
       .filter((lead) => !reminderOnly || Boolean(lead.followUpAt && lead.followUpAt.slice(0, 10) <= kstToday()))
       .filter((lead) => !hasPhoneOnly || isMobilePhoneNumber(lead.phone))
@@ -831,7 +834,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               return text.includes(keyword) || (normalizedKeyword && normalizeLeadSearchToken(text).includes(normalizedKeyword));
             })
       );
-  }, [actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, favorites.loadedFavoriteIds, workflowTab, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, areaFilter, reminderOnly]);
+  }, [dongFilter, actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, favorites.loadedFavoriteIds, workflowTab, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, areaFilter, reminderOnly]);
   // 12/28 장애(중앙식자재 "다른 메뉴가 안 눌림"): 예전에는 regionOptions가 regionBaseOptions에 의존하고, 지역 필터가 없을 때
   // 그 값을 다시 regionBaseOptions에 넣어 렌더가 1초에 50번씩 무한 반복 → 메뉴 이동(전환)이 끝나지 못했다.
   // 목록에서 센 지역(leadRegionOptions)은 leads만 보고, 기억해 둔 값은 지역을 고른 동안에만 쓴다.
@@ -843,6 +846,13 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
   // 지역을 고르면 목록이 그 지역만 남으므로, 고르기 전 목록의 지역을 기억해 메뉴에 계속 보여 준다.
   const regionOptions = regionFilter && regionBaseOptions.length ? regionBaseOptions : leadRegionOptions;
   useEffect(() => { if (!regionFilter) setRegionBaseOptions(leadRegionOptions); }, [regionFilter, leadRegionOptions]);
+  const dongOptions = useMemo(() => {
+    if (!regionFilter) return [] as Array<[string, number]>;
+    const counts = new Map<string, number>();
+    leads.forEach((lead) => { if (lead.administrativeDong && getLeadSigunguLabel(lead.address) === regionFilter) counts.set(lead.administrativeDong, (counts.get(lead.administrativeDong) || 0) + 1); });
+    return Array.from(counts.entries()).sort((left, right) => right[1] - left[1]);
+  }, [leads, regionFilter]);
+  useEffect(() => { setDongFilter(""); }, [regionFilter]);
 
   // "영업리드(키워드 검색량순)"로 바꾸면 지금 화면에 보이는 리드 중 아직 점수가 없는 것만 조회합니다
   // (전체 리드를 한 번에 조회하지 않아 API 호출을 아낍니다). 이미 값이 있으면(캐시 또는 리드 자체의
@@ -2347,6 +2357,12 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               <option value="">영업 지역 전체</option>
               {regionOptions.map(([label, count]) => <option key={label} value={label}>{label} ({count.toLocaleString()})</option>)}
             </select>
+            {regionFilter && dongOptions.length ? (
+              <select aria-label="동·읍·면" className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-950 outline-none focus:border-teal-300 focus:ring-2 focus:ring-teal-100" onChange={(event) => setDongFilter(event.target.value)} value={dongFilter}>
+                <option value="">동·읍·면 전체</option>
+                {dongOptions.map(([label, count]) => <option key={label} value={label}>{label} ({count.toLocaleString()})</option>)}
+              </select>
+            ) : null}
             <MultiSelectMenu allLabel="업종 전체" label="업종" onChange={setIndustryFilter} options={industryMenuOptions} selected={industryFilter} />
             <select aria-label="인허가일" className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-xs font-bold text-slate-950 outline-none focus:border-teal-300 focus:ring-2 focus:ring-teal-100" onChange={(event) => applyOpenDateChoice(event.target.value)} value={openDateChoice}>
               <option value="all">인허가일 전체</option>

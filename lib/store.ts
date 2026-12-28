@@ -6617,6 +6617,8 @@ export type PermitLeadIngestRow = {
 
 export type PermitLeadItem = {
   id: string;
+  /** 12/29: 행정동·읍·면(좌표 기준). 없으면 아직 못 채움. */
+  administrativeDong?: string;
   /** CC-31: 유통사 리드면 "distributor", 그 밖(없음 포함)은 매장 영업 대상. */
   targetType?: "restaurant" | "distributor";
   businessName: string;
@@ -6717,6 +6719,8 @@ export type PermitLeadRow = {
   address: string | null;
   administrative_area: string | null;
   administrative_subarea: string | null;
+  /** 12/29: 좌표→카카오 행정동(예: 고덕2동). 동선·지역 광고 묶음용. */
+  administrative_dong?: string | null;
   phone: string | null;
   owner_mobile_phone?: string | null;
   store_phone?: string | null;
