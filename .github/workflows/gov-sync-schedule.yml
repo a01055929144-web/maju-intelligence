@@ -49,7 +49,7 @@ jobs:
             if [ "$code" = "404" ]; then exit 0; fi
             [ "$code" = "200" ] || exit 1
             # 숫자만(비밀값·개인정보 없음)
-            python3 -c "import json;d=json.load(open('backfill.json'));r=d.get('results',[]);g=d.get('geocode') or [];n=d.get('dong') or [];print([{k:x.get(k) for k in ('companyId','skipped','fetched','inserted','progress','error')} for x in r]);print(g);print(n);open('work.txt','w').write(str(sum(int(x.get('inserted') or 0) for x in r)+sum(int(x.get('geocoded') or 0) for x in g)+sum(int(x.get('filled') or 0) for x in n)))" || echo 0 > work.txt
+            python3 -c "import json;d=json.load(open('backfill.json'));r=d.get('results',[]);g=d.get('geocode') or [];n=d.get('dong') or [];print([{k:x.get(k) for k in ('companyId','skipped','fetched','inserted','progress','error')} for x in r]);print(g);print(n);print(d.get('placeDong'));p=d.get('placeDong') or {};open('work.txt','w').write(str(int(p.get('customers') or 0)+int(p.get('stores') or 0)+sum(int(x.get('inserted') or 0) for x in r)+sum(int(x.get('geocoded') or 0) for x in g)+sum(int(x.get('filled') or 0) for x in n)))" || echo 0 > work.txt
             work=$(cat work.txt)
             echo "work=$work"
             [ "$work" = "0" ] && break
