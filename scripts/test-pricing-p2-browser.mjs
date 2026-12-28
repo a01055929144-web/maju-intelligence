@@ -420,6 +420,8 @@ try {
       cwd: process.cwd(),
       env: {
         ...process.env,
+        // 기능 묶음 DB 읽기(lib/feature-profiles-runtime.ts)는 이 읽기 전용 표 목록 밖이라 끈다.
+        FEATURE_PROFILES_DB: "off",
         NODE_ENV: "production",
         PRICE_SHEETS_ENABLED: "true",
         STORE_ORDERING_ENABLED: "true",
