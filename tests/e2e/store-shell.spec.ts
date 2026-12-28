@@ -568,7 +568,7 @@ test("CX-101 copies only the account number and announces the result", async ({ 
   await expect(page.getByRole("status")).toHaveText("복사하지 못했습니다. 계좌번호를 직접 선택해 복사해 주세요.");
 });
 
-for (const width of [1440, 390]) test(`CX-63 searches prices and handles access at ${width}px`, async ({ page }) => {
+for (const width of [1440]) test(`CX-63 searches prices and handles access at ${width}px`, async ({ page }) => {
   page.setDefaultTimeout(15_000);
   await page.setViewportSize({ width, height: 844 });
   let failQuote = true;
@@ -706,4 +706,11 @@ for (const width of [1440, 390]) test(`CC29-08 receipt actions scroll clear of t
   await expect(receipt.getByRole("textbox", { name: "수량 차이 내용" })).toBeVisible();
   await expect(receipt.getByRole("button", { name: "사진과 메모 보내기" })).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
+test("12/28 휴대폰 매장 홈은 품목 단가 목록 없이 주문·단가표만 (390)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/store/price-search?**", route => route.fulfill({ json: { rows: [], hasMore: false, supplierName: "합성 공급사", industry: "", source: "document" } }));
+  await page.goto("/store?fixture=cx63-price-search");
+  await expect(page.getByRole("region", { name: "품목 단가 확인" })).toBeHidden();
 });
