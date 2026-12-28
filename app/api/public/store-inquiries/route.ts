@@ -33,6 +33,11 @@ export async function GET(request: NextRequest) {
   try {
     const inquiryId = request.nextUrl.searchParams.get("id");
     if (inquiryId) return NextResponse.json({ phone: await getStoreInquiryPhone(scope.companyId, inquiryId) });
+    // 12/28 대표 "PC 왼쪽 메뉴에 배지가 없음": 메뉴 배지용 — 연락 전(new) 문의 수만.
+    if (request.nextUrl.searchParams.get("count") === "new") {
+      const rows = await listStoreInquiries(scope.companyId);
+      return NextResponse.json({ count: rows.filter((row) => row.status === "new").length }, { headers: { "Cache-Control": "no-store" } });
+    }
     return NextResponse.json({ inquiries: await listStoreInquiries(scope.companyId) });
   } catch (error) {
     if (error instanceof StoreInquiryError) return NextResponse.json({ message: error.message }, { status: error.status });

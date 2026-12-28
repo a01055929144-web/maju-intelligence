@@ -13,7 +13,7 @@ import { StoreHomeChecklist } from "./storefront/first-order/store-home-checklis
 import type { FirstOrderHome } from "../application/storefront/first-order-home";
 import { buttonClass } from "@/components/ui/button";
 
-export function StorePortal({ accounts, error = false, fixture, loginEnabled, view = "home", memberView = false, documentHref, firstOrder }: { accounts: StorePortalAccount[] | null; error?: boolean; fixture?: string; loginEnabled: boolean; view?: string; memberView?: boolean; documentHref?: (document: StorePortalAccount["documents"][number]) => string; firstOrder?: FirstOrderHome | null }) {
+export function StorePortal({ accounts, error = false, fixture, loginEnabled, view = "home", memberView = false, documentHref, firstOrder, hideSingleDocumentOnMobile = false }: { hideSingleDocumentOnMobile?: boolean; accounts: StorePortalAccount[] | null; error?: boolean; fixture?: string; loginEnabled: boolean; view?: string; memberView?: boolean; documentHref?: (document: StorePortalAccount["documents"][number]) => string; firstOrder?: FirstOrderHome | null }) {
   const directSignup = storeDirectSignupEnabled() || Boolean(fixture); // fixture는 CI 전용(page.tsx가 CI 픽스처 모드에서만 넘긴다)
   const today = koreaDay();
   const storeNoLinkV2 = isFeatureEnabled("FIRST_ORDER_V2"); // 링크 없는 방문자는 회사를 알 수 없어 전역 스위치만 본다
@@ -54,7 +54,7 @@ export function StorePortal({ accounts, error = false, fixture, loginEnabled, vi
           {account.canManageMembers && <Link className={buttonClass({ variant: "outline", size: "touch" })} href={`/store/members?${scope}`}>구성원</Link>}
         </div>
         {/* 12/28 대표 "문서라는 말 대신 그냥 주문, 이번 달 단가표가 왜 2개": 같은 단가표(종류·이름·기한)는 하나만, 주문되는 쪽을 남긴다. */}
-        <div><h2 className="font-semibold">{account.documents.some(document => document.kind === "quote") ? "받은 단가표·견적서" : "받은 단가표"}</h2>
+        <div className={hideSingleDocumentOnMobile && uniqueDocuments(account.documents).length <= 1 ? "max-sm:hidden" : undefined}><h2 className="font-semibold">{account.documents.some(document => document.kind === "quote") ? "받은 단가표·견적서" : "받은 단가표"}</h2>
           {account.documents.length ? <ul className="mt-2 space-y-2">{uniqueDocuments(account.documents).map(document => {
             const expiry = documentExpiryNotice(document.validUntil, today);
             return <li key={document.href}>
@@ -72,7 +72,7 @@ export function StorePortal({ accounts, error = false, fixture, loginEnabled, vi
 }
 
 /** 같은 종류·이름·기한의 문서는 하나만(주문 가능한 쪽 우선). */
-function uniqueDocuments<T extends { kind?: string; title: string; validUntil?: string | null; canOrder?: boolean }>(documents: readonly T[]) {
+function uniqueDocuments<T extends { kind?: string | null; title: string; validUntil?: string | null; canOrder?: boolean }>(documents: readonly T[]) {
   const byKey = new Map<string, T>();
   for (const document of documents) {
     const key = `${document.kind ?? ""}|${document.title.trim()}|${document.validUntil ?? ""}`;
