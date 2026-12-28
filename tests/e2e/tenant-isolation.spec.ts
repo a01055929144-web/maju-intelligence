@@ -25,7 +25,7 @@ test.beforeAll(async () => {
   }
 });
 test.afterEach(async ({ browserName }, info) => {
-  if (info.status !== info.expectedStatus) await info.attach("synthetic-server-diagnostics", { body: JSON.stringify({ browserName, trace: app.trace.map(row => ({ table: row.table, method: row.method, companyFilterPresent: new URLSearchParams(row.query).has("company_id"), rpcScoped: Boolean(row.rpcCompany) })), blockedWrites: app.blockedWrites }), contentType: "application/json" });
+  if (info.status !== info.expectedStatus) { console.info("[CX-S1 server failure]", JSON.stringify(app.safeDiagnostics)); await info.attach("synthetic-server-diagnostics", { body: JSON.stringify({ browserName, trace: app.trace.map(row => ({ table: row.table, method: row.method, companyFilterPresent: new URLSearchParams(row.query).has("company_id"), rpcScoped: Boolean(row.rpcCompany) })), blockedWrites: app.blockedWrites }), contentType: "application/json" }); }
 });
 test.afterAll(async () => { await app?.close(); });
 
@@ -200,4 +200,56 @@ test("actual company QR GET handler preserves the issuer with a B cookie", async
   expect(b).toEqual({ status: 302, pathname: "/pricing-document", issuer: "B" });
   expect(app.blockedWrites).toEqual([]);
   await info.attach("actual-handler-safe-summary", { body: JSON.stringify({ a, b, nextRoutingExecuted: false, browserExecuted: false, syntheticStore: true }), contentType: "application/json" });
+});
+
+
+test("admin feature profile GET and POST reject tenant sessions without side effects", async ({ context }, info) => {
+  const endpoint = app.origin + "/api/admin/companies/feature-profile";
+  for (const signedIn of [false, true]) {
+    await context.clearCookies();
+    if (signedIn) await authenticate(context, app.origin, tenantB);
+    const before = app.profileDigest(), start = app.trace.length;
+    for (const company of [tenantA, tenantB]) {
+      const read = await safeGet(context.request, endpoint + "?companyId=" + company);
+      expect([401, 403]).toContain(read.status());
+      const write = await safePost(context.request, endpoint, { data: { companyId: company, groups: ["delivery"], isReference: false } });
+      expect([401, 403]).toContain(write.status());
+    }
+    expect(app.profileDigest() === before).toBe(true);
+    expect(app.trace.slice(start).filter(row => ["company_feature_profiles", "admin_audit_logs"].includes(row.table) && !["GET", "HEAD"].includes(row.method)).length).toBe(0);
+  }
+  await context.clearCookies();
+  await authenticate(context, app.origin, tenantB, { admin: true });
+  const read = await safeGet(context.request, endpoint + "?companyId=" + tenantB);
+  expect(read.status()).toBe(200);
+  expect((await read.json()).groups).toEqual(["store"]);
+  const write = await safePost(context.request, endpoint, { data: { companyId: tenantB, groups: ["sales"], isReference: false } });
+  expect(write.status()).toBe(200);
+  expect((await write.json()).ok).toBe(true);
+  expect((await (await safeGet(context.request, endpoint + "?companyId=" + tenantB)).json()).groups).toEqual(["sales"]);
+  expect((await (await safeGet(context.request, endpoint + "?companyId=" + tenantA)).json()).groups).toEqual(["pricing"]);
+  expect(app.trace.filter(row => row.table === "admin_audit_logs" && row.method === "POST").length).toBe(1);
+  expect(app.blockedWrites).toEqual([]);
+  await info.attach("admin-synthetic-boundary", { body: JSON.stringify({ tenantDenied: true, anonymousDenied: true, deniedWrites: 0, adminGet: 200, adminPost: 200, syntheticPersistenceOnly: true, operatingWrites: 0 }), contentType: "application/json" });
+});
+
+
+test("customer credential cannot be reinterpreted as an admin credential", async ({ context }, info) => {
+  await authenticate(context, app.origin, tenantB);
+  const credential = (await context.cookies(app.origin)).find(row => row.name === "maju_customer_session");
+  if (!credential) throw new Error("Synthetic tenant credential unavailable");
+  await context.addCookies([{ ...credential, name: "maju_admin_session" }]);
+  const endpoint = app.origin + "/api/admin/companies/feature-profile";
+  const before = app.profileDigest(), start = app.trace.length;
+  const read = await safeGet(context.request, endpoint + "?companyId=" + tenantA);
+  const write = await safePost(context.request, endpoint, { data: { companyId: tenantA, groups: ["delivery"], isReference: false } });
+  const mutations = app.trace.slice(start).filter(row => ["company_feature_profiles", "admin_audit_logs"].includes(row.table) && !["GET", "HEAD"].includes(row.method)).length;
+  const unchanged = app.profileDigest() === before;
+  const result = { getStatus: read.status(), postStatus: write.status(), mutations, unchanged, syntheticOnly: true };
+  console.info("[CX-S1 cross-role boundary]", JSON.stringify(result));
+  await info.attach("cross-role-synthetic-result", { body: JSON.stringify(result), contentType: "application/json" });
+  expect([401, 403]).toContain(read.status());
+  expect([401, 403]).toContain(write.status());
+  expect(unchanged).toBe(true);
+  expect(mutations).toBe(0);
 });
