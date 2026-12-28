@@ -83,7 +83,8 @@ export async function runCompanyAreaBackfill(companyId: string, deadlineAt: numb
 export async function runAreaBackfillForAllCompanies(budgetMs = 45_000) {
   if (!isGovRestaurantApiConfigured() || !isProductionStoreConfigured()) return { configured: false, results: [] };
   const deadlineAt = Date.now() + budgetMs;
-  const companies = await supabaseRequest<Array<{ id: string }>>("companies?select=id&status=eq.active&order=created_at.desc").catch(() => []);
+  // 12/28: 첫 채우기는 실제 고객사(company_kind=customer)만. 본사(internal)·파일럿은 이미 리드가 쌓여 있거나 대상이 달라 제외.
+  const companies = await supabaseRequest<Array<{ id: string }>>("companies?select=id&status=eq.active&company_kind=eq.customer&order=created_at.desc").catch(() => []);
   const results = [];
   for (const company of companies) {
     if (Date.now() + REQUEST_TIMEOUT_MS + 5_000 >= deadlineAt) break;
