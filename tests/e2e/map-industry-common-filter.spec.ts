@@ -67,3 +67,70 @@ for (const width of [1440, 390]) test(`지도 업종 필터는 표와 같은 다
   await expect(industryChip).toContainText("한식 +1");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
 });
+
+for (const width of [1440, 390]) test(`CX-R1 지도 행정동을 골라 같은 구의 리드만 영업 동선에 담는다 (${width}px)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+
+  const rows = ["가람동", "가람동", "나래읍", "다솔면", "", "가람동"].map((administrativeDong, index) => ({
+    ...lead(index + 1, `합성 리드 ${index + 1}`, "한식"),
+    administrativeDong,
+    address: index === 5 ? "다른구" : "새빛구 (가람동)",
+    latitude: 37.52 + index / 1000
+  }));
+  await page.route(/\/api\/leads\/permits\?/, (route) => route.fulfill({
+    json: { leads: rows, total: rows.length, salesRegionsConfigured: true }
+  }));
+  const previews: unknown[] = [];
+  await page.route("**/api/leads/sales-route-plan**", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { enabled: true, members: [], areas: [] } });
+    const body = route.request().postDataJSON();
+    expect(body.action).toBe("preview");
+    previews.push(body);
+    return route.fulfill({ json: { available: 0, skippedRecent: 2, visits: [], totalMeters: 0 } });
+  });
+  await page.goto("/map");
+
+  const mapSettings = page.locator('summary[aria-label="지도 화면 설정"]');
+  if (width < 640) await mapSettings.click();
+  const leadLayer = width < 640
+    ? page.getByRole("button", { name: "전체 리드", exact: true })
+    : page.getByRole("button", { name: /^신규 \d+/ }).and(page.locator("button:not([title])"));
+  await leadLayer.click();
+  if (width < 640) {
+    await mapSettings.click();
+    const mobileFilters = page.locator("#map-mobile-filters");
+    const filterToggle = page.locator('button[aria-controls="map-mobile-filters"]');
+    await expect(filterToggle).toBeVisible({ timeout: 5_000 });
+    if ((await filterToggle.getAttribute("aria-expanded")) !== "true") await filterToggle.click();
+    await expect(mobileFilters).toBeVisible();
+  }
+  const region = page.getByTitle("영업 지역");
+  await expect(page.getByText("필터 결과 6곳", { exact: false }).first()).toBeAttached();
+  await region.click();
+  await page.getByRole("checkbox", { name: /새빛구/ }).check();
+  await page.getByRole("button", { name: "적용", exact: true }).click();
+  const dong = page.getByRole("combobox", { name: "동·읍·면" });
+  await expect(dong.locator("option")).toHaveCount(4);
+  await expect(page.getByText("동 미확인 1곳", { exact: true })).toBeVisible();
+  for (const [value, count] of [["나래읍", 1], ["다솔면", 1], ["가람동", 2]] as const) {
+    await dong.selectOption(value);
+    await expect(page.getByText(`필터 결과 ${count}곳`, { exact: false }).first()).toBeAttached();
+  }
+  await page.getByRole("button", { name: "이 동 리드만 담기" }).click();
+  const dialog = page.getByRole("dialog", { name: "지도 리드 동선" });
+  await expect(dialog).toContainText("새빛구 가람동 · 지도에서 선택한 리드 2곳");
+  await dialog.getByRole("button", { name: "동선 미리보기" }).click();
+  await expect.poll(() => previews).toEqual([expect.objectContaining({
+    area: "새빛구", dongs: ["가람동"], mapLeadIds: expect.arrayContaining(rows.slice(0, 2).map((row) => row.id))
+  })]);
+  expect((previews[0] as { mapLeadIds: string[] }).mapLeadIds).toHaveLength(2);
+  await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+  await region.click();
+  await page.getByRole("button", { name: "전체 해제", exact: true }).click();
+  await page.getByRole("button", { name: "적용", exact: true }).click();
+  await expect(dong).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+  await page.goto("/leads");
+  await expect(page).toHaveURL(/\/leads/);
+});
