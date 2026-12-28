@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { Button } from "./ui/button";
 import { useConfirm } from "./ui/confirm-dialog";
+import { TabButton, tabSegmentGroupClass } from "./ui/tab-button";
 import { ClipboardList } from "lucide-react";
 import { SearchInput } from "./ui/search-input";
 import { ErrorState, LoadingState } from "./ui/state";
@@ -115,6 +116,8 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
   const [busyId, setBusyId] = useState("");
   const [failedDocumentOrder, setFailedDocumentOrder] = useState("");
   const [review, setReview] = useState<{ order: Order; candidates: Candidate[] | null } | null>(null);
+  const [mobileOrderId, setMobileOrderId] = useState("");
+  const mobileOrder = orders?.find(order => order.id === mobileOrderId);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [detailTab, setDetailTab] = useState<DetailTab>("lines");
   const [historyV2, setHistoryV2] = useState(false);
@@ -196,6 +199,7 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     const response = await fetch(`/api/orders?${params}`, { cache: "no-store" });
     const result = await response.json().catch(() => ({})) as { items?: Order[]; companyPhone?: string | null; hasMore?: boolean; statusCounts?: Record<string, number>; message?: string };
     if (!response.ok) { setOrders([]); setError(result.message || "주문을 불러오지 못했습니다."); return; }
+    setMobileOrderId("");
     setOrders(result.items ?? []);
     setHasMore(result.hasMore === true);
     setCompanyPhone(result.companyPhone ?? null);
@@ -522,12 +526,22 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     {overdue > 0 ? <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-rose-400 bg-rose-50 p-3 text-sm" data-testid="overdue-complete"><b>완료 처리 필요 {overdue}건</b><span className="text-slate-700">배송일이 지났는데 아직 확인됨·배송 중입니다. 상세에서 [배송 완료 처리]를 해 주세요.</span></div> : null}
     <section aria-labelledby="order-search-title" className="space-y-3 rounded-lg border bg-white p-3 sm:p-4">
     <div><h2 className="flex items-center gap-2 font-bold text-slate-900" id="order-search-title"><ClipboardList aria-hidden="true" className="h-5 w-5 text-teal-700 sm:hidden" />주문 찾기</h2><p className="hidden text-sm text-slate-600 sm:block">배송·접수 기간과 상태를 먼저 고른 뒤 매장 이름으로 좁혀 보세요.</p></div>
+    {orders && !error && <div className="space-y-2 sm:hidden">
+      <p className="text-[15px] font-semibold">새 주문 {statusCounts.submitted ?? 0}건 · 현재 목록 {orders.length}건</p>
+      {orders.length > 0 && <div className="flex items-center gap-2">
+        <select aria-label="상세를 볼 주문" className="maju-input h-11 min-w-0 flex-1 text-[15px]" value={mobileOrder?.id ?? ""} onChange={event => setMobileOrderId(event.target.value)}>
+          <option value="">주문 선택</option>
+          {orders.map(order => <option key={order.id} value={order.id}>{order.customerName} · {order.lines.length}품목 · {order.deliveryDate} · {storeOrderStatusLabel(order.status)}</option>)}
+        </select>
+        <Button className="min-h-12 shrink-0 text-[15px]" disabled={!mobileOrder} onClick={() => mobileOrder && void openOrderDetail(mobileOrder)} type="button">상세 보기</Button>
+      </div>}
+    </div>}
     <div className="flex flex-wrap items-center gap-2">
       <div aria-label="조회 기간" className="flex gap-2 overflow-x-auto pb-1 max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:[&>button]:px-1 max-sm:[&>button]:text-[15px]" role="group">
         {([['today','오늘'],['tomorrow','내일 배송'],['week','이번 주'],['last7','지난 7일'],['month','이번 달'],['custom','직접 선택']] as const).map(([value,label]) => <Button aria-pressed={period === value} className="min-h-11 shrink-0" key={value} onClick={() => choosePeriod(value)} size="sm" variant={period === value ? "default" : "outline"}>{label}</Button>)}
       </div>
-      <div aria-label="날짜 기준" className="ml-auto flex rounded-lg border p-1" role="group">
-        {([['delivery','배송일'],['submitted','접수일']] as const).map(([value,label]) => <button aria-pressed={dateField === value} className={`min-h-9 rounded-md px-3 text-sm font-semibold max-sm:min-h-11 max-sm:text-[15px] ${dateField === value ? 'bg-teal-700 text-white' : 'text-slate-700'}`} key={value} onClick={() => { setDateField(value); setPage(1); }} type="button">{label}</button>)}
+      <div aria-label="날짜 기준" className={tabSegmentGroupClass + " ml-auto sm:gap-0 sm:border sm:bg-transparent"} role="group">
+        {([['delivery','배송일'],['submitted','접수일']] as const).map(([value,label]) => <TabButton role="button" selected={dateField === value} variant="segment" className="max-sm:text-[15px] sm:text-sm sm:font-semibold sm:aria-pressed:bg-teal-700 sm:aria-pressed:text-white" key={value} onClick={() => { setDateField(value); setPage(1); }} type="button">{label}</TabButton>)}
       </div>
     </div>
     {period === "custom" ? <div className="flex flex-wrap gap-2"><label className="text-sm font-semibold text-slate-700">시작일<input aria-label="시작일" className="maju-input mt-1 block h-11" onChange={(event) => { setFrom(event.target.value); setPage(1); }} type="date" value={from} /></label>
