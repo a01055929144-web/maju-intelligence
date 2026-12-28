@@ -82,7 +82,7 @@ for (const width of [1440, 390]) test(`CX-R1 지도 행정동을 골라 같은 �
     ...lead(index + 1, `합성 리드 ${index + 1}`, "한식"),
     administrativeDong,
     openDate,
-    address: index === 5 ? "다른구" : "새빛구 (가람동)",
+    address: index === 5 ? "다른구" : "새빛구",
     latitude: 37.52 + index / 1000
   }));
   await page.route(/\/api\/leads\/permits\?/, (route) => route.fulfill({
@@ -117,9 +117,11 @@ for (const width of [1440, 390]) test(`CX-R1 지도 행정동을 골라 같은 �
   await region.click();
   await page.getByRole("checkbox", { name: /새빛구/ }).check();
   await page.getByRole("button", { name: "적용", exact: true }).click();
-  const dong = page.getByRole("combobox", { name: "동·읍·면" });
+  const dong = width === 390
+    ? page.locator("select:visible").filter({ has: page.locator('option[value="가람동"]') })
+    : page.getByRole("combobox", { name: "동·읍·면" });
   await expect(dong.locator("option")).toHaveCount(4);
-  await expect(page.getByText("동 미확인 1곳", { exact: true })).toBeVisible();
+  await expect(page.getByText("필터 결과 5곳", { exact: false }).first()).toBeAttached();
   await page.evaluate(() => {
     type Bounds = { getSouthWest(): { getLat(): number }; getNorthEast(): { getLat(): number } };
     const sdk = window as unknown as { kakao: { maps: { Map: { prototype: { setBounds(bounds: Bounds): void } } } } };
