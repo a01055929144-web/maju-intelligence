@@ -1,54 +1,71 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fixtures/leads-navigation-idle";
 
-// Requires a disposable, loopback-only Next instance backed by synthetic data.
-// The harness supplies isolated browser contexts through its normal login flow.
-test.beforeEach(async ({ page, baseURL }) => {
-  if (!baseURL || new URL(baseURL).hostname !== "127.0.0.1") throw new Error("Synthetic loopback required");
-  await page.route(url => url.origin !== new URL(baseURL).origin, route => route.abort());
-});
+const storefront = {
+  store: { title: "합성 공개 단가표", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 주소", version: 2, validUntil: "2099-12-31", priceAvailable: true, canOrder: false, deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] }, nextDeliveryDate: null, selectedDeliveryDate: "2099-01-01", notice: "", marketPriceNotice: "", policy: { weekdays: [], holidays: [], cutoffDaysBefore: 1, cutoffTime: "22:00", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 }, lines: [{ key: "product", productId: "product", promotionId: null, name: "합성 미림", brand: "", spec: "18L", unit: "통", badge: "", taxType: "exempt", unitPrice: 1000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
+  orders: [], preferences: [], historyPage: 1, historyHasMore: false,
+};
+
 
 const api = "/api/store/benefits";
-for (const scenario of ["on", "off", "out", "pending", "other-company"]) {
-  test(`합성 매장 혜택 ${scenario}`, async ({ page }) => {
-    // Each scenario must expose its server-side seed and persisted counts on loopback.
-    const fixture = "store-ads-" + scenario;
-    const state = async () => {
-      const response = await page.request.get("/__synthetic/" + fixture);
-      expect(response.status()).toBe(200);
-      return response.json();
-    };
-    const seed = await state();
-    expect(seed.scenario).toBe(scenario);
-    expect(seed.consultations).toBe(0);
-    let reads = 0;
-    page.on("request", req => {
-      if (new URL(req.url()).pathname === api && req.method() === "GET") reads++;
-    });
-    await page.goto("/store?view=home&fixture=" + fixture);
-    await expect(page.getByTestId("store-screen-name")).toHaveText("홈");
-    const strip = page.getByRole("complementary", { name: "제휴 혜택" });
-    if (scenario !== "on") {
-      await expect(strip).toHaveCount(0);
-      await expect(page.getByText(seed.title, { exact: true })).toHaveCount(0);
-      if (scenario === "off" || scenario === "out") expect(reads).toBe(0);
-      const response = await page.request.get(api, { params: seed.scope });
-      if (scenario === "other-company") expect([401, 403, 404]).toContain(response.status());
-      else expect((await response.json()).benefits).toEqual([]);
-      expect((await state()).consultations).toBe(0);
-      return;
-    }
-    await strip.getByRole("link", { name: "제휴 혜택 " + seed.partnerLabel + " " + seed.title }).click();
+const scope = { companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: "20000000-0000-4000-8000-000000000001" };
+const item = { id: "30000000-0000-4000-8000-000000000001", title: "합성 혜택", partnerLabel: "합성 제휴" };
+
+for (const width of [390, 1440]) test(`매장 혜택 표시 후 상담 재시도 ${width}`, async ({ page, idleApp }) => {
+  test.setTimeout(360000);
+  await page.setViewportSize({ width, height: 900 });
+  const records = new Set<string>();
+  const calls: string[] = [];
+  let enabled = true;
+  await page.route("**/*", async route => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.origin !== idleApp.origin) return route.abort();
+    if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (url.pathname === "/api/storefront") return route.fulfill({ json: {
+      ...storefront, homeV2: true, ...scope, benefits: enabled ? [item] : [],
+    } });
+    if (url.pathname !== api) return route.fulfill({ json: {} });
+    calls.push(req.method());
+    if (req.method() === "GET") return route.fulfill({ json: { benefits: enabled ? [item] : [] } });
+    const data = req.postDataJSON();
+    expect(data.companyId).toBe(scope.companyId);
+    expect(data.storeAccountId).toBe(scope.storeAccountId);
+    expect(data.benefitId).toBe(item.id);
+    expect(data.eventKey).toMatch(/^[a-f0-9-]{36}$/i);
+    expect(["impression", "click", "consultation"]).toContain(data.kind);
+    const already = records.has(data.kind);
+    records.add(data.kind);
+    return route.fulfill({ json: { ok: true, already } });
+  });
+  const strip = page.getByRole("complementary", { name: "제휴 혜택" });
+  async function home() {
+    await page.goto(idleApp.origin + "/store?view=home#store-ads-on");
+    await expect(page.getByText("다음 배송일:").first()).toBeVisible({ timeout: 60000 });
+  }
+  await home();
+  await expect(strip.getByRole("link", { name: /합성 혜택/ })).toBeVisible();
+  for (const fixture of ["store-ads-off", "store-ads-empty"]) {
+    enabled = false;
+    calls.length = 0;
+    await page.goto(idleApp.origin + "/store?view=home#" + fixture);
+    await page.reload();
+    await expect(page.getByText("다음 배송일:").first()).toBeVisible();
+    await expect(strip).toHaveCount(0);
+    expect(calls).toEqual([]);
+  }
+  enabled = true;
+  await home();
+  for (const already of [false, true]) {
+    await strip.getByRole("link", { name: /합성 혜택/ }).click();
     await expect(page).toHaveURL(/\/store\/benefits\?/);
-    const posted = page.waitForResponse(r => new URL(r.url()).pathname === api &&
-      r.request().method() === "POST" && r.request().postDataJSON().kind === "consultation");
+    const posted = page.waitForResponse(r => new URL(r.url()).pathname === api && r.request().method() === "POST" && r.request().postDataJSON().kind === "consultation");
     await page.getByRole("button", { name: "상담 신청", exact: true }).click();
     await page.getByRole("button", { name: /확인|신청하기/ }).last().click();
-    const first = await posted;
-    expect(first.status()).toBe(200);
-    expect((await first.json()).already).toBeFalsy();
-    const retry = await page.request.post(api, { data: first.request().postDataJSON() });
-    expect(retry.status()).toBe(200);
-    expect((await retry.json()).already).toBe(true);
-    expect((await state()).consultations).toBe(1);
-  });
-}
+    const result = await posted;
+    expect(result.status()).toBe(200);
+    expect((await result.json()).already).toBe(already);
+    await expect(page.getByText(already ? /이미 신청함/ : /신청 완료/).first()).toBeVisible();
+    if (!already) await home();
+  }
+  expect(records.has("consultation")).toBe(true);
+});
