@@ -50,9 +50,12 @@ export function StoreAppShell({ children, mobile, mobileShellV2 = false, signedI
       const next = new URLSearchParams(params.toString());
       next.set("view", item.active);
       next.delete("document");
-      return { ...item, href: `/store?${next.toString()}${hash}` };
+      // 12/28 대표 "주문 내역·내 매장이 안 눌림": 주문하기(#단가표 토큰)로 들어온 뒤 메뉴가 #토큰을 그대로 붙이면
+      // 화면이 계속 그 단가표 주문 화면에 머문다. 로그인한 매장은 주문 메뉴만 토큰을 지키고, 나머지는 매장 화면(구성원 확인)으로.
+      const keepHash = !signedIn || item.active === "order" || hash === "#store-address-management";
+      return { ...item, href: `/store?${next.toString()}${keepHash ? hash : ""}` };
     }),
-  })), [params, hash]);
+  })), [params, hash, signedIn]);
   const storeGroup = stores.length > 1 && (!hash || hash === "#store-address-management") ? [{
     label: "매장 고르기",
     items: stores.map(store => ({ active: store.key, href: store.href, icon: Store, label: store.name })),
