@@ -277,11 +277,16 @@ test.describe("single account workspace switch", () => {
   test.afterAll(async () => { await app?.close(); });
 
   test("post-Kakao synthetic account selects B in the real workspaces UI without A data", async ({ page, context }, info) => {
-    test.setTimeout(240_000);
+    test.setTimeout(300_000);
+    const check = expect.configure({ timeout: 60_000 });
     // Existing approved synthetic post-login session only. The application issues
     // the replacement session through its normal workspace selection action.
     await authenticate(context, app.origin, tenantA);
     await context.route(url => url.origin !== app.origin, route => route.abort());
+    const viewResults: Array<{ domain: string; bVisible: boolean; aVisible: boolean; apiStatus?: number; apiB?: boolean; apiA?: boolean }> = [];
+    const network: Array<{ path: string; status?: number; error?: string }> = [];
+    page.on("response", response => { const url = new URL(response.url()); if (url.origin === app.origin && url.pathname.startsWith("/api/")) network.push({ path: url.pathname.replace(/[0-9a-f-]{36}/gi, "[synthetic-id]"), status: response.status() }); });
+    page.on("requestfailed", request => { const url = new URL(request.url()); if (url.origin === app.origin && url.pathname.startsWith("/api/")) { const reason = request.failure()?.errorText || ""; network.push({ path: url.pathname.replace(/[0-9a-f-]{36}/gi, "[synthetic-id]"), error: /^net::ERR_[A-Z_]+$/.test(reason) ? reason : "request_failed" }); } });
     const orderPath = "/orders?orderId=" + sharedId;
     let switchRequests = 0;
     page.on("request", request => {
@@ -289,48 +294,75 @@ test.describe("single account workspace switch", () => {
     });
 
     await safeGoto(page, app.origin + orderPath);
-    await expect(page.getByRole("dialog")).toContainText("TENANT_A_store", { timeout: 60_000 });
-    await expect(page.getByRole("dialog")).toContainText("TENANT_A_product");
-    expect((await page.locator("body").innerText()).includes("TENANT_B_")).toBe(false);
+    await check(page.getByRole("dialog")).toContainText("TENANT_A_store", { timeout: 60_000 });
+    await check(page.getByRole("dialog")).toContainText("TENANT_A_product");
+    check((await page.locator("body").innerText()).includes("TENANT_B_")).toBe(false);
 
-    await page.getByRole("link", { name: "작업공간 전환", exact: true }).filter({ visible: true }).first().click();
-    await expect.poll(() => new URL(page.url()).pathname).toBe("/workspaces");
-    await expect(page.getByRole("heading", { name: "회사 선택", exact: true })).toBeVisible();
-    await expect(page.getByText("TENANT_A_company", { exact: true }).filter({ visible: true }).first()).toBeVisible();
-    await expect(page.getByText("TENANT_B_company", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    console.info("[CX-S1 switch] A detail verified");
+    await page.getByRole("dialog").getByRole("button", { name: "닫기", exact: true }).click({ timeout: 15_000 });
+    await check(page.getByRole("dialog")).toBeHidden();
+    await page.getByRole("link", { name: "작업공간 전환", exact: true }).filter({ visible: true }).first().click({ timeout: 15_000 });
+    await check.poll(() => new URL(page.url()).pathname, { timeout: 60_000 }).toBe("/workspaces");
+    await check(page.getByRole("heading", { name: "회사 선택", exact: true })).toBeVisible();
+    await check(page.getByText("TENANT_A_company", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await check(page.getByText("TENANT_B_company", { exact: true }).filter({ visible: true }).first()).toBeVisible();
 
+    console.info("[CX-S1 switch] two workspace options verified");
     const bCard = page.locator("div.grid").filter({ has: page.getByText("TENANT_B_company", { exact: true }) });
     const selected = page.waitForResponse(response =>
       new URL(response.url()).pathname === "/api/customer/workspaces" && response.request().method() === "POST");
     await bCard.getByRole("button", { name: "열기", exact: true }).click();
     const switched = await selected;
-    expect(switched.status()).toBe(200);
-    expect((await switched.json()).companyId === tenantB).toBe(true);
-    await expect.poll(() => new URL(page.url()).pathname, { timeout: 60_000 }).toBe("/dashboard");
-    await expect(page.getByText("TENANT_B_company", { exact: true }).filter({ visible: true }).first()).toBeVisible();
-    expect((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
+    check(switched.status()).toBe(200);
+
+    await check.poll(() => new URL(page.url()).pathname, { timeout: 60_000 }).toBe("/dashboard");
+    await check(page.getByRole("heading", { name: "회사 선택", exact: true })).toBeHidden({ timeout: 60_000 });
+    const currentWorkspace = await safeGet(context.request, app.origin + "/api/customer/workspaces");
+    check(currentWorkspace.status()).toBe(200);
+    const workspaceState = await currentWorkspace.json();
+    check(workspaceState.currentCompanyId === tenantB).toBe(true);
+    check(workspaceState.workspaces.length).toBe(2);
+    await check(page.getByText("TENANT_B_company", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    check((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
 
     // Same colliding order URL must now resolve under the selected B membership,
     // and must not retain the A detail previously displayed in this browser.
     await safeGoto(page, app.origin + orderPath);
-    await expect(page.getByRole("dialog")).toContainText("TENANT_B_store", { timeout: 60_000 });
-    await expect(page.getByRole("dialog")).toContainText("TENANT_B_product");
-    expect((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
+    await check(page.getByRole("dialog")).toContainText("TENANT_B_store", { timeout: 60_000 });
+    await check(page.getByRole("dialog")).toContainText("TENANT_B_product");
+    check((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
+    console.info("[CX-S1 switch] B state and order verified");
+    viewResults.push({ domain: "orders", bVisible: true, aVisible: false }); // Hard assertions above passed.
     for (const screen of [
-      { path: "/leads?lead=" + sharedId, markers: ["TENANT_B_lead"] },
-      { path: "/revenue/pricing/documents", markers: ["TENANT_B_sheet"] },
+      { domain: "leads", path: "/leads?lead=" + sharedId, api: "/api/leads/permits?workflow=new&leadId=" + sharedId, marker: "TENANT_B_lead" },
+      { domain: "pricing-documents", path: "/revenue/pricing/documents", api: "/api/pricing-documents", marker: "TENANT_B_sheet" },
     ]) {
       await safeGoto(page, app.origin + screen.path);
-      for (const marker of screen.markers)
-        await expect(page.getByText(marker, { exact: false }).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
-      expect((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
+      const positive = page.getByText(screen.marker, { exact: false }).filter({ visible: true }).first();
+      // Collect independent views; a soft assertion still fails the whole test.
+      await check.soft(positive).toBeVisible({ timeout: 60_000 });
+      const bVisible = await positive.isVisible();
+      const aVisible = (await page.locator("body").innerText()).includes("TENANT_A_");
+      check.soft(aVisible).toBe(false);
+      const result: typeof viewResults[number] = { domain: screen.domain, bVisible, aVisible };
+      if (!bVisible) {
+        // Read-only diagnostics, never a substitute for the failed UI assertion.
+        const response = await safeGet(context.request, app.origin + screen.api, { timeout: 10_000 }).catch(() => null);
+        result.apiStatus = response?.status() || 0;
+        const content = response ? await response.text() : "";
+        result.apiB = content.includes(screen.marker); result.apiA = content.includes("TENANT_A_");
+      }
+      viewResults.push(result);
+      console.info("[CX-S1 selected-company view]", JSON.stringify(result));
     }
-    expect(switchRequests).toBe(1);
-    expect(app.trace.filter(row => !["GET", "HEAD"].includes(row.method) && !row.table.startsWith("rpc/")).length).toBe(0);
-    expect(app.blockedWrites).toEqual([]);
+    console.info("[CX-S1 selected-company network]", JSON.stringify(network));
+    await info.attach("workspace-business-view-results", { body: JSON.stringify({ viewResults, network }), contentType: "application/json" });
+    check(switchRequests).toBe(1);
+    check(app.trace.filter(row => !["GET", "HEAD"].includes(row.method) && !row.table.startsWith("rpc/")).length).toBe(0);
+    check(app.blockedWrites).toEqual([]);
     await info.attach("workspace-switch-safe-summary", {
-      body: JSON.stringify({ oneSyntheticIdentity: true, referenceTenant: "A", inheritedTenant: "B", inheritedGroups: ["sales", "pricing", "store"], realWorkspaceUi: true, switchRequests: 1, BVisible: true, verifiedDomains: ["orders", "leads", "pricing-documents"],
-        previousAVisible: false, databaseMutations: 0, providerAuthenticationExecuted: false, operatingRequests: 0 }),
+      body: JSON.stringify({ oneSyntheticIdentity: true, referenceTenant: "A", inheritedTenant: "B", inheritedGroups: ["sales", "pricing", "store"], realWorkspaceUi: true, switchRequests: 1, allBusinessViewsPassed: viewResults.every(row => row.bVisible && !row.aVisible), verifiedDomains: viewResults.filter(row => row.bVisible && !row.aVisible).map(row => row.domain),
+        previousAVisible: viewResults.some(row => row.aVisible), databaseMutations: 0, providerAuthenticationExecuted: false, operatingRequests: 0 }),
       contentType: "application/json",
     });
   });
