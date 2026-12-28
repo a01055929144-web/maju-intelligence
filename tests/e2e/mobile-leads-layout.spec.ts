@@ -36,6 +36,19 @@ test("모바일 리드 화면은 진행 중으로 열리고 첫 카드가 위쪽
   }
   const firstCard = await list.getByText("합성 매장 1", { exact: true }).boundingBox();
   expect(firstCard!.y).toBeLessThan(330);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const search = list.getByLabel("리드 검색");
+    await search.fill("합성");
+    await expect(list.getByText("합성 매장 1", { exact: true })).toBeVisible();
+    expect(await list.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+    if (width === 390) {
+      expect((await search.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(search).toHaveCSS("font-size", "15px");
+    }
+    await search.clear();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // 새 매장: 폐업 확인 필요는 아래로.
   await tabs.getByRole("button", { name: "새 매장", exact: true }).click();
