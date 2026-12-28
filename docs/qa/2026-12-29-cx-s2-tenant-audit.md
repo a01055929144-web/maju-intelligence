@@ -293,3 +293,11 @@
 - S upload-history
 - S visits
 - S visits/timeline
+
+## 조회별 재검토 및 관제 수정 후보
+
+- S에서 body/query 회사는 선택 요청이다. 고객 단독이면 헤더 admin도 고객으로 남는다. 관리자 세션만 있는 경우 대상 회사를 지정할 수 있어 각 핸들러의 역할 검사가 필요하다. M은 요청 회사·매장 조합을 회원 조회에 전달한다. 예: store/order-receipts는 getStoreMemberContext로 검증한다. C만 있는 행은 값의 출처 미확인, H는 인증 누락 판정을 유보한다.
+- company-links GET의 companies 목록은 회사 조건 없이 관리자 단독 세션을 요구한다. admin/shared-place-diagnostic의 company_lead_search_regions·delivery_territory_areas·companies는 getAdminSession 뒤 전사 집계용이다. 일반 세션에 재사용 금지. 공개 견적의 최초 sales_quotes 조회는 회사 조건 없이 공개 유효 토큰으로 결정한다. 신규 시험은 그 다음 companies.id와 sales_quote_items의 회사·견적 복합 조건까지 실제 조회 함수에서 검사한다.
+- storefront/cart는 readStorefront의 회사·거래처와 활성 회원을 대조하고 읽기·저장 RPC에 회사/매장/사용자를 전달한다. pricing-documents/shopping-cart는 getPublicDocumentOrderContext와 회원 회사가 같아야 하며 회원 매장의 수량만 문서 품목과 교차한다. 문서 자체의 타 지점 열람 허용 여부는 별도 계약 확인 필요. tests/store-portal-source-documents.test.ts는 활성화 원본의 회사·계정·거래처와 폐기 여부를 대조한다.
+- routes/delivery-completions → application/delivery/complete-order-delivery.ts는 고객 세션 회사와 입력을 대조하고 배차·거래처·주문·메모·첨부·완료 이력을 모두 actor 회사로 제한한다. 완료 RPC에도 같은 회사를 전달한다.
+- 관제탑만 수정 검토할 파일: lib/store-inquiries.ts(공개 코드 위조 방지 필요 여부), app/api/pricing-documents/shopping-cart/route.ts(타 지점 문서 정책), lib/auth.ts(관리자 대상 선택). 현재 타사 접근 재현 전으로 수정 확정 없음. QR 영업 코드와 달리 lib/pricing/store-link-token.ts는 서명과 해시를 사용한다. 전체 위임 함수 내부의 동적 SQL과 실제 RLS는 이 정적 목록 및 합성 시험의 보증 밖이다.
