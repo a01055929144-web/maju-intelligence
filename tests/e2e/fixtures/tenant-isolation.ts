@@ -1,11 +1,12 @@
 import { createHash, createHmac } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { spawn, type ChildProcess } from "node:child_process";
-import { cp, copyFile, mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { spawn, execFileSync, type ChildProcess } from "node:child_process";
+import { cp, copyFile, mkdir, symlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { defineConfig, type BrowserContext } from "@playwright/test";
+import { invokeActualQrHandler } from "./tenant-isolation-transport";
 import { lineFromCatalog } from "../../../domains/pricing/document";
 
 export const tenantA = "00000000-0000-4000-8000-000000000001";
@@ -102,11 +103,9 @@ async function listen(server: Server) {
 }
 export async function createTenantApp() {
   const rows = syntheticRows(), trace: ReadTrace[] = [], blockedWrites: string[] = [];
-  let diagnosticsDir = "";
   const backend = createServer(async (request, response) => {
     const url = new URL(request.url!, "http://synthetic.invalid"), table = url.pathname.replace("/rest/v1/", "");
     const entry: ReadTrace = { table, query: url.search, method: request.method || "GET" }; trace.push(entry);
-    if (diagnosticsDir) void writeFile(path.join(diagnosticsDir, "synthetic-query-trace.json"), JSON.stringify(trace)).catch(() => undefined);
     response.setHeader("content-type", "application/json");
     if (table.startsWith("rpc/")) {
       let raw = ""; for await (const chunk of request) raw += chunk;
@@ -137,13 +136,21 @@ export async function createTenantApp() {
   });
   const db = await listen(backend), reservation = createServer(), origin = await listen(reservation);
   await new Promise<void>(resolve => reservation.close(() => resolve()));
-  const root = process.cwd(), dir = await mkdtemp(path.join(root, "test-results/tenant-isolation-"));
-  for (const name of ["application", "domains", "lib", "hooks", "public", "types", "styles", "node_modules"])
-    if (existsSync(path.join(root, name))) await symlink(path.join(root, name), path.join(dir, name), "junction");
-  for (const name of ["app", "components"]) await cp(path.join(root, name), path.join(dir, name), { recursive: true });
-  for (const name of ["package.json", "tsconfig.json", "next-env.d.ts", "next.config.mjs", "postcss.config.mjs", "tailwind.config.ts"])
-    await copyFile(path.join(root, name), path.join(dir, name));
-  await writeFile(path.join(dir, "next.config.mjs"), `import base from ${JSON.stringify(pathToFileURL(path.join(root, "next.config.mjs")).href)};export default {...base,devIndicators:false};`);
+  const root = process.cwd();
+  const sourceTrees = execFileSync("git", ["rev-parse", "HEAD:app", "HEAD:components", "HEAD:lib", "HEAD:domains", "HEAD:application", "HEAD:hooks", "HEAD:middleware.ts", "HEAD:next.config.mjs", "HEAD:package-lock.json"], { cwd: root, encoding: "utf8" });
+  const key = createHash("sha256").update(sourceTrees).digest("hex").slice(0, 16);
+  const dir = path.join(root, "test-results", `tenant-isolation-app-${key}`);
+  if (!existsSync(path.join(dir, "package.json"))) {
+    await mkdir(dir, { recursive: true });
+    for (const name of ["public", "node_modules"])
+      if (existsSync(path.join(root, name))) await symlink(path.join(root, name), path.join(dir, name), "junction");
+    for (const name of ["app", "components", "application", "domains", "lib", "hooks", "types", "styles"])
+      if (existsSync(path.join(root, name))) await cp(path.join(root, name), path.join(dir, name), { recursive: true });
+    for (const name of ["tsconfig.json", "next-env.d.ts", "next.config.mjs", "postcss.config.mjs", "tailwind.config.ts", "middleware.ts"])
+      await copyFile(path.join(root, name), path.join(dir, name));
+    await writeFile(path.join(dir, "next.config.mjs"), `import base from ${JSON.stringify(pathToFileURL(path.join(root, "next.config.mjs")).href)};export default {...base,devIndicators:false};`);
+    await copyFile(path.join(root, "package.json"), path.join(dir, "package.json"));
+  }
   const env: NodeJS.ProcessEnv = {};
   for (const name of ["PATH", "Path", "SystemRoot", "WINDIR", "TEMP", "TMP", "HOME", "USERPROFILE"]) if (process.env[name]) env[name] = process.env[name];
   const both = [tenantA, tenantB].join(",");
@@ -157,11 +164,11 @@ export async function createTenantApp() {
     FEATURE_COMPANY_SALES_LINK_COMPANY_IDS: both, FEATURE_COMPANY_LINK_UNIFY_COMPANY_IDS: both,
     FEATURE_STORE_LINK_DETAIL_COMPANY_IDS: both });
   const script = `const http=require('node:http');const app=require('next')({dev:true,hostname:'127.0.0.1',port:${new URL(origin).port}});app.prepare().then(()=>http.createServer(app.getRequestHandler()).listen(${new URL(origin).port},'127.0.0.1')).catch(()=>process.exit(1));`;
-  diagnosticsDir = dir;
   let diagnostics = "";
   const processHandle: ChildProcess = spawn(process.execPath, ["-e", script], { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   for (const stream of [processHandle.stdout, processHandle.stderr]) stream?.on("data", chunk => { diagnostics = (diagnostics + String(chunk)).slice(-8000); });
   return { origin, db, trace, blockedWrites, processHandle, get diagnostics() { return diagnostics; },
+    qrHandler(slug: string, cookie: string) { return invokeActualQrHandler({ root: dir, origin, slug, cookie, expectedA: publicToken(tenantA), expectedB: publicToken(tenantB) }, env); },
     async close() { processHandle.kill(); backend.closeAllConnections(); await new Promise<void>(resolve => backend.close(() => resolve())); },
   };
 }
@@ -180,6 +187,6 @@ export async function authenticate(context: BrowserContext, origin: string, comp
 export default defineConfig({
   testDir: path.join(process.cwd(), "tests/e2e"), testMatch: "tenant-isolation.spec.ts",
   outputDir: path.join(process.cwd(), "test-results/tenant-isolation-layout"), workers: 1, retries: 0, timeout: 180_000,
-  use: { headless: true, viewport: { width: 1440, height: 900 }, trace: "retain-on-failure", screenshot: "only-on-failure",
+  use: { headless: true, viewport: { width: 1440, height: 900 }, trace: "off", screenshot: "off",
     launchOptions: existsSync("C:/Program Files/Google/Chrome/Application/chrome.exe") ? { executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe" } : {} },
 });
