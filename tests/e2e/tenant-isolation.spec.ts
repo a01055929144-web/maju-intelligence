@@ -159,12 +159,31 @@ const screens = [
 for (const screen of screens) test(`B direct screen isolates ${screen.name}`, async ({ page, context }, info) => {
   test.setTimeout(240_000);
   await authenticate(context, app.origin, tenantB);
-  await context.route("**/*", route => new URL(route.request().url()).origin === app.origin ? route.continue() : route.abort());
-  const responses: Array<{ path: string; status: number }> = [];
+  await context.route(url => url.origin !== app.origin, route => route.abort());
+  const responses: Array<{ path: string; status: number; html?: boolean; moduleResolution?: boolean; nextError?: boolean }> = [];
   const runtimeErrors: string[] = [];
   page.on("pageerror", error => runtimeErrors.push(error.name));
-  page.on("response", response => { const url = new URL(response.url()); if (url.origin === app.origin && url.pathname.startsWith("/api/")) responses.push({ path: url.pathname.replace(/[0-9a-f-]{36}/gi, "[synthetic-id]"), status: response.status() }); });
+  page.on("response", async response => {
+    const url = new URL(response.url());
+    if (url.origin !== app.origin || !url.pathname.startsWith("/api/")) return;
+    const row = { path: url.pathname.replace(/[0-9a-f-]{36}/gi, "[synthetic-id]"), status: response.status() } as typeof responses[number];
+    responses.push(row);
+    if (response.status() >= 500) {
+      const body = await response.text().catch(() => "");
+      row.html = response.headers()["content-type"]?.includes("text/html");
+      row.moduleResolution = /Module not found|Can.t resolve|Cannot find module/.test(body);
+      row.nextError = /__next_error__|__NEXT_DATA__/.test(body);
+    }
+  });
   try {
+  if (screen.name === "lead and inquiry") {
+    const control = await safeGet(context.request, app.origin + "/api/leads/permits?workflow=new&leadId=" + sharedId);
+    expect(control.status()).toBe(200);
+    const content = await control.text();
+    expect(content.includes("TENANT_B_lead")).toBe(true);
+    expect(content.includes("TENANT_A_")).toBe(false);
+    console.info("[CX-S1 new-lead server control]", JSON.stringify({ status: 200, BVisible: true, AVisible: false }));
+  }
   await safeGoto(page, app.origin + screen.url, { timeout: 120_000 });
   for (const marker of screen.markers) await expect(page.getByText(marker, { exact: false }).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
   expect((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
@@ -175,9 +194,9 @@ for (const screen of screens) test(`B direct screen isolates ${screen.name}`, as
 
 test("public A QR stays with A while B QR remains a positive browser control", async ({ page, context }) => {
   test.setTimeout(240_000);
+  await context.route(url => url.origin !== app.origin, route => route.abort());
   await authenticate(context, app.origin, tenantB);
   await authenticate(context, app.origin, tenantB, { store: true });
-  await context.route("**/*", route => new URL(route.request().url()).origin === app.origin ? route.continue() : route.abort());
   for (const [company, expected, forbidden] of [[tenantA, "TENANT_A_sheet", "TENANT_B_"], [tenantB, "TENANT_B_sheet", "TENANT_A_"]]) {
     await safeGoto(page, `${app.origin}/c/${company === tenantA ? "synthetic-a" : "synthetic-b"}`, { timeout: 120_000 });
     expect(new URL(page.url()).pathname).toBe("/pricing-document");

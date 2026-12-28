@@ -1,4 +1,4 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { cp, copyFile, mkdir, symlink, writeFile, rm } from "node:fs/promises";
@@ -16,9 +16,9 @@ export const sharedId = "10000000-0000-4000-8000-000000000001";
 export const onlyA = "10000000-0000-4000-8000-00000000000a";
 export const onlyB = "10000000-0000-4000-8000-00000000000b";
 export const quoteId = "10000000-0000-4000-8000-000000000003";
-const sessionSecret = "tenant-isolation-synthetic-session-only";
-const linkSecret = "tenant-isolation-synthetic-link-only-secret";
-const shareSecret = "tenant-isolation-synthetic-share-only-secret";
+const sessionSecret = randomBytes(32).toString("hex");
+const linkSecret = randomBytes(32).toString("hex");
+const shareSecret = randomBytes(32).toString("hex");
 export const userFor = (company: string) => company === tenantA ? "20000000-0000-4000-8000-00000000000a" : "20000000-0000-4000-8000-00000000000b";
 type Row = Record<string, unknown>;
 export type ReadTrace = { table: string; query: string; method: string; rpcCompany?: string };
@@ -50,7 +50,7 @@ export function syntheticRows() {
     add("store_account_members", { id: sharedId, company_id: company, auth_user_id: user, store_account_id: sharedId, role: "owner", status: "active", store_accounts: { id: sharedId, customer_id: sharedId } });
     add("store_accounts", { id: sharedId, company_id: company, customer_id: sharedId, status: "active", business_status: "active" });
     for (const id of [sharedId, company === tenantA ? onlyA : onlyB]) {
-      add("business_permit_leads", { id, company_id: company, business_name: label(company, "lead"), address: "", phone: "", industry: "농산", industry_raw: "농산", status: "new", is_active: true,
+      add("business_permit_leads", { id, company_id: company, business_name: label(company, "lead"), address: "", phone: "", industry: "한식", industry_raw: "일반음식점", is_target_industry: true, open_date: new Date().toISOString().slice(0, 10), permit_date: new Date().toISOString().slice(0, 10), status: "new", is_active: true,
         source: "synthetic", source_list: [], merged_into_lead_id: null, matched_customer_id: null, target_type: "restaurant", score_total: 50, score_breakdown: {}, latitude: null, longitude: null });
       add("normalized_customers", { id, company_id: company, customer_name: label(company, "store"), business_name: label(company, "store"), address: "", phone: "", status: "active", business_status: "active", relationship_status: "active", duplicate_of: null, grade_override: null });
       add("store_orders", { id, company_id: company, customer_id: sharedId, delivery_date: "2099-01-05", status: "submitted", known_total: 1000, taxable_supply: 0, exempt_supply: 1000, tax_amount: 0,
@@ -169,21 +169,23 @@ export async function createTenantApp() {
   for (const name of ["PATH", "Path", "SystemRoot", "WINDIR", "TEMP", "TMP", "HOME", "USERPROFILE"]) if (process.env[name]) env[name] = process.env[name];
   const both = [tenantA, tenantB].join(",");
   Object.assign(env, { NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1", TENANT_ISOLATION_DIST_DIR: `.next-cxs1-${new URL(origin).port}`, FEATURE_PROFILES_DB: "off", ADMIN_SESSION_SECRET: sessionSecret,
-    SUPABASE_URL: db, NEXT_PUBLIC_SUPABASE_URL: db, SUPABASE_SERVICE_ROLE_KEY: "synthetic-only",
+    SUPABASE_URL: db, NEXT_PUBLIC_SUPABASE_URL: db, SUPABASE_SERVICE_ROLE_KEY: randomBytes(32).toString("hex"),
     PRICE_SHEETS_ENABLED: "true", STORE_ORDERING_ENABLED: "true", STORE_LINK_SECRET: linkSecret, STORE_PUBLIC_BASE_URL: origin,
     LEAD_DOCUMENT_LINK_SECRET: shareSecret, LEAD_DOCUMENT_SHARING_ENABLED: "true", LEAD_DOCUMENT_SHARING_COMPANY_IDS: both,
-    STORE_PUBLIC_OWNER_ONBOARDING_ENABLED: "true", FEATURE_STORE_PUBLIC_OWNER_ONBOARDING_COMPANY_IDS: both, STORE_OWNER_ONBOARDING_SECRET: "synthetic-onboarding-only-not-production",
+    STORE_PUBLIC_OWNER_ONBOARDING_ENABLED: "true", FEATURE_STORE_PUBLIC_OWNER_ONBOARDING_COMPANY_IDS: both, STORE_OWNER_ONBOARDING_SECRET: randomBytes(32).toString("hex"),
     PUBLIC_DOCUMENT_ORDER_ENTRY_ENABLED: "true", STORE_MEMBER_SESSION_ENABLED: "true", FEATURE_STORE_MEMBER_SESSION_COMPANY_IDS: both,
     FEATURE_PRICING_COMPANY_IDS: both, FEATURE_STORE_ORDERING_COMPANY_IDS: both, FEATURE_STORE_INQUIRY_COMPANY_IDS: both,
     FEATURE_COMPANY_SALES_LINK_COMPANY_IDS: both, FEATURE_COMPANY_LINK_UNIFY_COMPANY_IDS: both,
     FEATURE_STORE_LINK_DETAIL_COMPANY_IDS: both });
-  const script = `const http=require('node:http');const app=require('next')({dev:true,hostname:'127.0.0.1',port:${new URL(origin).port}});app.prepare().then(()=>http.createServer(app.getRequestHandler()).listen(${new URL(origin).port},'127.0.0.1')).catch(()=>process.exit(1));`;
+  const script = `const http=require('node:http');const app=require('next')({dev:true,hostname:'127.0.0.1',port:${new URL(origin).port}});app.prepare().then(()=>http.createServer((req,res)=>{const pathname=new URL(req.url,'http://synthetic.invalid').pathname;if(pathname.startsWith('/api/'))res.once('finish',()=>console.log('[CX-S1 http]'+JSON.stringify({path:pathname.replace(/[0-9a-f-]{36}/gi,'[synthetic-id]'),status:res.statusCode})));return app.getRequestHandler()(req,res)}).listen(${new URL(origin).port},'127.0.0.1')).catch(()=>process.exit(1));`;
   let diagnostics = "";
   const processHandle: ChildProcess = spawn(process.execPath, ["-e", script], { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   for (const stream of [processHandle.stdout, processHandle.stderr]) stream?.on("data", chunk => { diagnostics = (diagnostics + String(chunk)).slice(-32000); });
   return { origin, db, trace, blockedWrites, processHandle, get diagnostics() { return diagnostics; },
     get safeDiagnostics() { return {
+      serverApi: diagnostics.split("\n").filter(line => line.includes("[CX-S1 http]")).flatMap(line => { try { return [JSON.parse(line.split("[CX-S1 http]")[1]) as { path: string; status: number }]; } catch { return []; } }).slice(-30),
       codes: Array.from(new Set(diagnostics.match(/\b(?:ENOENT|ENOSPC|EACCES|ENOMEM|MODULE_NOT_FOUND|ECONNREFUSED|ECONNRESET)\b/g) ?? [])),
+      webpackModuleResolution: /Module not found|Can.t resolve/.test(diagnostics),
       errors: Array.from(new Set(diagnostics.match(/\b(?:TypeError|ReferenceError|SyntaxError|ModuleNotFoundError)\b/g) ?? [])),
       modules: Array.from(new Set(Array.from(diagnostics.matchAll(/Cannot find module ['"]([^'"\r\n]+)['"]/g), match => path.basename(match[1])))),
     }; },
