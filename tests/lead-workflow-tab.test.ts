@@ -48,5 +48,6 @@ describe("leadNewOpeningCutoffDate", () => {
     const { leadNewOpeningCutoffDate, LEAD_WORKFLOW_FETCH_LIMIT } = await import("../domains/lead/workflow-tab");
     expect(leadNewOpeningCutoffDate(new Date("2026-12-26T03:00:00Z"))).toBe("2026-09-27");
     expect(LEAD_WORKFLOW_FETCH_LIMIT.new).toBeGreaterThan(1000);
+    expect(LEAD_WORKFLOW_FETCH_LIMIT.closed).toBeLessThanOrEqual(300);
   });
 });
