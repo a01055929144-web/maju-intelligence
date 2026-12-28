@@ -1479,6 +1479,20 @@ export async function getCustomerWorkspaces(input: { email?: string; userId?: st
  * 회사 데이터 자체는 남겨두지만, 개인(personal) 타입 워크스페이스는 나간 뒤 활성 멤버가 한 명도
  * 남지 않으면 회사 레코드까지 함께 정리합니다(연쇄 삭제로 관련 데이터도 같이 지워집니다).
  */
+/**
+ * 12/28 대표 로그인 막힘 장애 후속(CX-S7 #2433): 대표 소속을 끄거나(비활성·삭제·이탈) 대표가 아닌 역할로 바꾸기 전에 확인.
+ * 본인 대표 계정과 회사의 마지막 활성 대표는 지킨다. 대표가 아닌 사람이면 그냥 통과.
+ */
+async function assertOwnerMembershipKept(companyId: string, userId: string, actorUserId?: string) {
+  const members = await supabaseRequest<Array<{ user_id: string; role: string | null }>>(
+    `company_members?select=user_id,role&company_id=eq.${encodeURIComponent(companyId)}&status=eq.active`
+  );
+  const target = members.find((member) => member.user_id === userId);
+  if (target?.role !== "owner") return;
+  if (actorUserId && actorUserId === userId) throw new Error("지금 로그인한 본인 대표 계정은 끄거나 역할을 바꿀 수 없습니다.");
+  if (members.filter((member) => member.role === "owner").length <= 1) throw new Error("마지막 대표 계정은 끄거나 역할을 바꿀 수 없습니다.");
+}
+
 export async function leaveCustomerWorkspace(
   input: { userId: string; companyId: string },
   auditContext: AuditActorContext = {}
@@ -1494,6 +1508,11 @@ export async function leaveCustomerWorkspace(
   ).catch(() => []);
   const member = memberRows[0];
   if (!member) throw new Error("이 워크스페이스의 멤버가 아닙니다.");
+  if (member.role === "owner") {
+    const company = await getCompanySettings(input.companyId, "워크스페이스").catch(() => null);
+    // 개인 워크스페이스는 혼자 쓰는 공간이라 나가면 회사째 정리(기존 동작). 고객사는 마지막 대표가 나가지 못하게.
+    if (company?.workspaceType !== "personal") await assertOwnerMembershipKept(input.companyId, input.userId);
+  }
 
   await supabaseRequest(`company_members?id=eq.${encodeURIComponent(member.id)}`, {
     method: "DELETE",
@@ -2705,6 +2724,14 @@ export async function updateStaffInvitation(input: StaffInvitationUpdateInput, a
     return { invitation: recovered, persisted: true };
   }
 
+  // 대표 소속을 끄거나(revoked) 대표가 아닌 역할로 바꾸는 변경이면 먼저 확인(본인·마지막 대표 보호).
+  if (input.status === "revoked" || (input.role && input.role !== "owner")) {
+    const current = await staffStoreRequest(supabaseRequest<Array<{ accepted_by: string | null }>>(
+      `staff_invitations?select=accepted_by&id=eq.${encodeURIComponent(input.invitationId)}&company_id=eq.${encodeURIComponent(input.companyId)}&limit=1`
+    ));
+    if (current[0]?.accepted_by) await assertOwnerMembershipKept(input.companyId, current[0].accepted_by, auditContext.actorUserId);
+  }
+
   const rows = await staffStoreRequest(supabaseRequest<
     Array<{
       accepted_by: string | null;
@@ -2832,6 +2859,17 @@ export async function deleteStaffInvitation(
 
   const deletedInvitation = rows[0];
   if (!deletedInvitation) throw new Error("직원 초대 정보를 찾을 수 없습니다.");
+
+  // 12/28 장애: 대표가 자기 이름의 (복구된) 초대를 지우자 대표 계정이 비활성이 되어 로그인이 막혔다.
+  // 연결 해제(member:) 경로와 같은 보호를 초대 경로에도 적용한다 — 본인·마지막 대표는 해제하지 않는다.
+  if (deletedInvitation.accepted_by) {
+    if (auditContext.actorUserId && auditContext.actorUserId === deletedInvitation.accepted_by) {
+      throw new Error("지금 로그인한 본인 계정은 삭제할 수 없습니다.");
+    }
+    await assertOwnerMembershipKept(input.companyId, deletedInvitation.accepted_by, auditContext.actorUserId).catch(() => {
+      throw new Error("마지막 대표 계정은 삭제할 수 없습니다.");
+    });
+  }
 
   if (deletedInvitation.accepted_by) {
     await supabaseRequest(

@@ -1,0 +1,94 @@
+import { fetchGovAreaRows, isGovRestaurantApiConfigured } from "@/lib/gov-restaurant";
+import { getGovAreaCodes, type GovDataset } from "@/lib/gov-area-scan";
+import { getCompanySalesAdministrativeAreas, ingestPermitLeadRows, isProductionStoreConfigured, supabaseRequest } from "@/lib/store";
+
+/**
+ * 12/28 대표 "평택 전체 채우기": 영업 지역을 처음 정한 회사는 자동 수집(최근 2주 변경분)만으로는 리드가 거의 없다.
+ * 영업 지역마다 '영업 중' 매장 전체를 페이지 단위로 이어받아 채운다. 진행은 lead_sync_runs(metadata.kind=area_backfill)에 남긴다.
+ * 일반 수집과 커서가 섞이지 않게 metadata.dataset을 'area_backfill'로 둔다(일반 수집은 데이터셋 이름으로 이전 실행을 찾음).
+ * 공용 매장 원장(shared_business_places)으로 옮기기 전 단계 — 회사 상태값은 기존 적재 규칙대로 덮어쓰지 않는다.
+ */
+export const BACKFILL_DATASETS: readonly GovDataset[] = ["general_restaurants", "rest_cafes"];
+const PAGE_SIZE = 100;
+const REQUEST_TIMEOUT_MS = 15_000;
+
+export type BackfillCursor = { page: number; totalPages: number | null; done: boolean; rows: number; timeouts: number };
+type CursorMap = Record<string, BackfillCursor>;
+
+export function nextBackfillTask(codes: readonly string[], cursors: CursorMap) {
+  for (const dataset of BACKFILL_DATASETS) for (const code of codes) {
+    const key = `${dataset}:${code}`;
+    const cursor = cursors[key];
+    if (!cursor?.done) return { key, dataset, code, page: cursor?.page || 1 };
+  }
+  return null;
+}
+
+export function backfillProgress(codes: readonly string[], cursors: CursorMap) {
+  const keys = BACKFILL_DATASETS.flatMap((dataset) => codes.map((code) => `${dataset}:${code}`));
+  const done = keys.filter((key) => cursors[key]?.done).length;
+  const pages = keys.reduce((sum, key) => sum + Math.max(0, (cursors[key]?.page || 1) - 1), 0);
+  const totalPages = keys.reduce((sum, key) => sum + (cursors[key]?.totalPages || 0), 0);
+  return { done, total: keys.length, pages, totalPages, rows: keys.reduce((sum, key) => sum + (cursors[key]?.rows || 0), 0) };
+}
+
+async function readCursors(companyId: string, codes: readonly string[]): Promise<CursorMap> {
+  const rows = await supabaseRequest<Array<{ metadata: { kind?: string; cursors?: CursorMap; codes?: string[] } | null }>>(
+    `lead_sync_runs?select=metadata&company_id=eq.${encodeURIComponent(companyId)}&source=eq.gov&metadata->>kind=eq.area_backfill&order=started_at.desc&limit=1`
+  ).catch(() => []);
+  const saved = rows[0]?.metadata?.cursors || {};
+  // 영업 지역이 바뀌면 남아 있는 지역 커서만 이어 쓴다(새 지역은 1페이지부터).
+  return Object.fromEntries(Object.entries(saved).filter(([key]) => codes.includes(key.split(":")[1] || "")));
+}
+
+export async function runCompanyAreaBackfill(companyId: string, deadlineAt: number) {
+  const startedAt = new Date().toISOString();
+  const salesAreas = await getCompanySalesAdministrativeAreas(companyId);
+  const { codes } = getGovAreaCodes(salesAreas);
+  if (!codes.length) return { companyId, skipped: "no_sales_area" as const };
+  const cursors = await readCursors(companyId, codes);
+  if (!nextBackfillTask(codes, cursors)) return { companyId, skipped: "done" as const, progress: backfillProgress(codes, cursors) };
+  let fetched = 0; let inserted = 0; let updated = 0; let pages = 0; let error: string | null = null;
+  for (let task = nextBackfillTask(codes, cursors); task && Date.now() + REQUEST_TIMEOUT_MS + 5_000 < deadlineAt; task = nextBackfillTask(codes, cursors)) {
+    const cursor: BackfillCursor = cursors[task.key] || { page: 1, totalPages: null, done: false, rows: 0, timeouts: 0 };
+    try {
+      const result = await fetchGovAreaRows({ dataset: task.dataset, areaCode: task.code, startPage: task.page, maxPages: 1, pageSize: PAGE_SIZE,
+        activeOnly: true, timeoutMs: REQUEST_TIMEOUT_MS, retry: false });
+      pages += 1;
+      if (result.rows.length) {
+        const ingest = await ingestPermitLeadRows(companyId, result.rows, { source: "gov_restaurant_api" });
+        fetched += result.rows.length; inserted += ingest.inserted; updated += ingest.updated;
+      }
+      cursors[task.key] = { page: result.nextPage || task.page + 1, totalPages: result.totalPages || cursor.totalPages, done: !result.nextPage || !result.rows.length,
+        rows: cursor.rows + result.rows.length, timeouts: 0 };
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : String(caught);
+      const timeouts = cursor.timeouts + 1;
+      // 같은 페이지가 3번 연속 늦으면 그 지역·데이터셋은 일반 수집에 맡기고 넘어간다(다른 지역을 막지 않게).
+      cursors[task.key] = { ...cursor, timeouts, done: timeouts >= 3 };
+      error = message.slice(0, 200);
+      break;
+    }
+  }
+  const progress = backfillProgress(codes, cursors);
+  await supabaseRequest("lead_sync_runs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([{
+    company_id: companyId, source: "gov", trigger: "cron", started_at: startedAt, finished_at: new Date().toISOString(),
+    status: error && !pages ? "error" : "success", fetched_count: fetched, inserted_count: inserted, updated_count: updated,
+    error_message: error, metadata: { kind: "area_backfill", dataset: "area_backfill", codes, cursors, progress, pages }
+  }]) }).catch(() => undefined);
+  return { companyId, pages, fetched, inserted, updated, progress, error };
+}
+
+/** 영업 지역 첫 채우기가 끝나지 않은 회사들을 예산 안에서 차례로. */
+export async function runAreaBackfillForAllCompanies(budgetMs = 45_000) {
+  if (!isGovRestaurantApiConfigured() || !isProductionStoreConfigured()) return { configured: false, results: [] };
+  const deadlineAt = Date.now() + budgetMs;
+  // 12/28: 첫 채우기는 실제 고객사(company_kind=customer)만. 본사(internal)·파일럿은 이미 리드가 쌓여 있거나 대상이 달라 제외.
+  const companies = await supabaseRequest<Array<{ id: string }>>("companies?select=id&status=eq.active&company_kind=eq.customer&order=created_at.desc").catch(() => []);
+  const results = [];
+  for (const company of companies) {
+    if (Date.now() + REQUEST_TIMEOUT_MS + 5_000 >= deadlineAt) break;
+    results.push(await runCompanyAreaBackfill(company.id, deadlineAt).catch((caught) => ({ companyId: company.id, error: caught instanceof Error ? caught.message.slice(0, 200) : "failed" })));
+  }
+  return { configured: true, results };
+}
