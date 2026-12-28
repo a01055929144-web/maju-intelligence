@@ -335,10 +335,10 @@ export function ProductCatalogAdmin({
   return (
     <div className="grid gap-4 lg:grid-cols-[176px_minmax(0,1fr)]">
       <aside className="maju-section-card self-start overflow-hidden lg:sticky lg:top-4">
-        <div className="border-b p-2"><div className={tabSegmentGroupClass}>
-          <TabButton role="button" selected={sideTab === "category"} onClick={() => { setSideTab("category"); setSideFilter(""); }} variant="segment">분류</TabButton>
-          <TabButton role="button" selected={sideTab === "supplier"} onClick={() => { setSideTab("supplier"); setSideFilter(""); }} variant="segment">매입처</TabButton>
-          {categoriesEnabled ? <TabButton role="button" selected={sideTab === "maju-category"} onClick={() => setSideTab("maju-category")} variant="segment">마주 공통 카테고리</TabButton> : null}
+        <div className="border-b p-2"><div className={`${tabSegmentGroupClass} !grid grid-cols-2`}>
+          <TabButton className="whitespace-nowrap" role="button" selected={sideTab === "category"} onClick={() => { setSideTab("category"); setSideFilter(""); }} variant="segment">분류</TabButton>
+          <TabButton className="whitespace-nowrap" role="button" selected={sideTab === "supplier"} onClick={() => { setSideTab("supplier"); setSideFilter(""); }} variant="segment">매입처</TabButton>
+          {categoriesEnabled ? <TabButton className="col-span-2 whitespace-nowrap" role="button" selected={sideTab === "maju-category"} onClick={() => setSideTab("maju-category")} variant="segment">마주 공통 카테고리</TabButton> : null}
         </div></div>
         {sideTab === "maju-category" ? <p className="border-b bg-slate-50 px-3 py-2 text-xs font-semibold leading-5 text-slate-600">CategoryMatch 연결 전 상품은 미연결로 모아 봅니다. 연결 편집은 SQL 승인 후 제공합니다.</p> : null}
         <div className="max-h-[70vh] overflow-y-auto p-2">
