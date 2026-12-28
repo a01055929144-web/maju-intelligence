@@ -29,6 +29,7 @@ export function applyFeatureProfileSnapshot(snapshot: FeatureProfileSnapshot, en
 }
 
 export async function refreshFeatureProfiles() {
+  if (process.env.FEATURE_PROFILES_DB === "off") return 0; // 읽기 전용 시험 서버 등
   try {
     return applyFeatureProfileSnapshot(await readFeatureProfileSnapshot());
   } catch {
