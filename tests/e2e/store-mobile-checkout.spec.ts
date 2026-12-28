@@ -816,6 +816,6 @@ for (const width of [390]) test(`CX-N2 old-link latest-publication mocked contin
   const box=page.getByRole("region",{name:"장바구니",exact:true});await expect(box).toContainText("합성 새우");await expect(box).toContainText("89,100원");
   const next=page.getByRole("button",{name:"주문 확인으로",exact:true});if(await next.isVisible())await next.click();
   const confirm=page.getByRole("region",{name:"주문 확인",exact:true});await expect(confirm).toContainText("89,100원");expect(submitted).toBe(0);
-  await page.getByRole("button",{name:"주문 접수",exact:true}).dblclick({delay:30});await expect(page.getByRole("region",{name:"접수 완료"})).toContainText("CXF3-ONE");expect(submitted).toBe(1);
+  await page.getByRole("button",{name:"주문 접수",exact:true}).dblclick({delay:30});await expect(page.getByRole("region",{name:"접수 완료"})).toContainText("주문이 접수됐습니다");await expect(page.getByRole("region",{name:"접수 완료"})).not.toContainText("CXF3-ONE");expect(submitted).toBe(1);
   expect(state.saved).toHaveLength(1);
   await page.screenshot({ path: info.outputPath("cx-n2-latest-confirmed-390.png"), fullPage: true });});
