@@ -4,6 +4,8 @@ import { ListRowButton } from "@/components/ui/list-row-button";
 import { formatPhoneNumberInput } from "@/lib/phone";
 import { kstToday } from "@/domains/shared/kst-date";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { CustomerImportSteps } from "@/components/customers/customer-import-steps";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
@@ -133,6 +135,7 @@ function getUploadTypeFromUrl(): UploadTemplateType {
 }
 
 export default function Home() {
+  const importing = usePathname() === "/customers/import";
   const initialRenderStartedAt = useRef(typeof performance === "undefined" ? 0 : performance.now());
   useEffect(() => {
     reportClientRenderTiming("/", initialRenderStartedAt.current);
@@ -183,7 +186,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    const requestedUploadType = getUploadTypeFromUrl();
+    const requestedUploadType = window.location.pathname === "/customers/import" ? "customer-master" : getUploadTypeFromUrl();
     setUploadType(requestedUploadType);
     setFieldMap(autoMapHeaders(headers, uploadTemplates[requestedUploadType].fields));
     setScreen("onboarding");
@@ -213,6 +216,10 @@ export default function Home() {
   }
 
   function startUploadFlow(nextType: UploadTemplateType) {
+    if (nextType === "customer-master" && !importing) {
+      window.location.assign(adminCompanyId ? `/customers/import?companyId=${encodeURIComponent(adminCompanyId)}` : "/customers/import");
+      return;
+    }
     setUploadType(nextType);
     setFieldMap(autoMapHeaders(headers, uploadTemplates[nextType].fields));
     setScreen("onboarding");
@@ -236,6 +243,13 @@ export default function Home() {
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (importing) {
+      setPipelineMeta({ rows: 0, qualityScore: 0, persisted: false });
+      setRawRows([]);
+      setUploadedFilename("등록 전");
+      setHeaders([]);
+      event.target.value = "";
+    }
 
     setRegistrationStatus({
       actionLabel: "파일 확인 중",
@@ -261,6 +275,17 @@ export default function Home() {
       }
 
       const nextFieldMap = autoMapHeaders(nextHeaders, currentTemplate.fields);
+      if (importing) {
+        const preset = loadMappingPreset("customer-master");
+        for (const [key, header] of Object.entries(preset ?? {})) {
+          if (header && nextHeaders.includes(header)) {
+            for (const other of Object.keys(nextFieldMap)) {
+              if (nextFieldMap[other] === header) nextFieldMap[other] = "";
+            }
+            nextFieldMap[key] = header;
+          }
+        }
+      }
       const requiredCount = currentTemplate.fields.filter((field) => field.required).length;
       const mappedCount = currentTemplate.fields.filter((field) => field.required && nextFieldMap[field.key]).length;
 
@@ -501,7 +526,7 @@ export default function Home() {
       const payload = await response.json().catch(() => null);
       const persisted = Boolean(payload?.persisted && payload?.uploadedFileId && payload?.importId && payload?.reportId);
       setPipelineMeta({
-        rows: payload?.pipeline?.rows || nextRows.length,
+        rows: importing ? payload?.pipeline?.normalizedRowsSaved : payload?.pipeline?.rows || nextRows.length,
         qualityScore: payload?.pipeline?.qualityScore || 0,
         persisted
       });
@@ -561,7 +586,7 @@ export default function Home() {
     await refreshUploadHistory();
     window.setTimeout(() => {
       setIsAnalyzing(false);
-      setScreen("report");
+      if (!importing) setScreen("report");
     }, 120);
   }
 
@@ -586,15 +611,16 @@ export default function Home() {
       mode={isAdminPreview ? "admin-preview" : "customer"}
       previewCompanyId={adminCompanyId || undefined}
       subtitle="아직 없는 거래처 또는 매출 데이터를 새로 등록합니다."
-      title="데이터 등록"
+      title={importing ? "거래처 엑셀 올리기" : "데이터 등록"}
       userName={isAdminPreview ? "관리자" : sessionUserName || "사용자"}
       workspaceRole={isAdminPreview ? undefined : sessionWorkspaceRole || undefined}
     >
       <div className="w-full space-y-3">
-        <WorkspaceModeTabs active={screen} hasReport={pipelineMeta.rows > 0} onMove={setScreen} />
+        {!importing && <WorkspaceModeTabs active={screen} hasReport={pipelineMeta.rows > 0} onMove={setScreen} />}
         {screen === "briefing" && <Briefing analysis={analysis} onStart={startUploadFlow} onGenerateReport={generateCurrentReport} />}
         {screen === "onboarding" && (
           <Onboarding
+            importing={importing}
             headers={headers}
             fieldMap={fieldMap}
             uploadType={uploadType}
@@ -617,6 +643,10 @@ export default function Home() {
             onFile={handleFile}
             onMap={setFieldMap}
             onUploadType={(nextType) => {
+              if (nextType === "customer-master" && !importing && uploadType !== nextType) {
+                startUploadFlow(nextType);
+                return;
+              }
               setUploadType(nextType);
               setFieldMap(autoMapHeaders(headers, uploadTemplates[nextType].fields));
               setManualDraft({});
@@ -907,7 +937,7 @@ function Briefing({
             <p className="mt-1 text-sm font-semibold leading-6 text-teal-800">회사 설정 → 거래처 등록 → 매출 갱신 → 리포트 확인 → 코스 운영</p>
           </div>
           <Link className="inline-flex h-10 items-center justify-center rounded-md bg-teal-700 px-4 text-sm font-black text-white transition hover:bg-teal-800" href="/crm/timeline">
-            거래처 히스토리 보기
+            매출처 보기
           </Link>
         </div>
       </div>
@@ -996,6 +1026,7 @@ function DataRegistrationSidePanel({
 }
 
 function Onboarding({
+  importing,
   headers,
   fieldMap,
   uploadType,
@@ -1045,6 +1076,7 @@ function Onboarding({
   onCancelDuplicate: () => void;
   onConfirmDuplicate: () => void | Promise<void>;
   onFile: (event: ChangeEvent<HTMLInputElement>) => void;
+  importing: boolean;
   onMap: (map: FieldMap) => void;
   onUploadType: (type: UploadTemplateType) => void;
   onManualChange: (draft: RawRow) => void;
@@ -1089,6 +1121,10 @@ function Onboarding({
     });
   }
   function selectDataRegistrationSection(section: DataRegistrationSection) {
+    if (section === "customer" && !importing) {
+      window.location.assign(adminCompanyId ? `/customers/import?companyId=${encodeURIComponent(adminCompanyId)}` : "/customers/import");
+      return;
+    }
     if (section === "history") {
       setReviewTab("save");
       scrollToPanel("save-panel");
@@ -1256,7 +1292,7 @@ function Onboarding({
   const pairedTemplateLabel = uploadType === "customer-master" ? "매출 양식도 받기" : "거래처 양식도 받기";
   const currentLedgerPath = uploadType === "customer-master" ? "/crm/timeline" : "/revenue/transactions";
   const currentLedgerHref = adminCompanyId ? `${currentLedgerPath}?companyId=${encodeURIComponent(adminCompanyId)}` : currentLedgerPath;
-  const currentLedgerLabel = uploadType === "customer-master" ? "거래처 히스토리 보기" : "매출 원장 보기";
+  const currentLedgerLabel = uploadType === "customer-master" ? "매출처 보기" : "매출 원장 보기";
   const dashboardHref = adminCompanyId ? `/leads?type=permit&companyId=${encodeURIComponent(adminCompanyId)}` : "/leads?type=permit";
   const routeHref = adminCompanyId ? `/map?companyId=${encodeURIComponent(adminCompanyId)}` : "/map";
 
@@ -1271,10 +1307,10 @@ function Onboarding({
       return;
     }
 
-    if (complete && hasBlockingQualityIssues) {
+    if (!importing && complete && hasBlockingQualityIssues) {
       setReviewTab("quality");
     }
-  }, [complete, hasBlockingQualityIssues, hasDataRows, hasPersistedResult, uploadType]);
+  }, [complete, hasBlockingQualityIssues, hasDataRows, hasPersistedResult, importing, uploadType]);
 
   const businessNameQuery = String(manualDraft.customerName || "").trim();
 
@@ -1467,6 +1503,16 @@ function Onboarding({
     ]);
   }
 
+  if (importing && isMaster) return (
+    <CustomerImportSteps filename={uploadedFilename} onFile={onFile} busy={isAnalyzing}
+      ready={canAnalyze} saved={pipelineMeta.persisted} savedCount={pipelineMeta.rows} mappingLabel={`${mappedRequiredCount}/${requiredFields.length} 필수 매핑`} statusText={registrationStatus.description}
+      summary={dataQuality} onSave={onAnalyze} ledgerHref={currentLedgerHref}
+      mapping={<ExcelHeaderMappingPreview fields={template.fields} fieldMap={fieldMap} headers={headers}
+        onMap={onMap} onRequestQualityReview={() => setReviewTab("quality")} rows={rawRows} />}
+      preset={<MappingPresetCard canLoad={Boolean(savedPreset)} canSave={headers.length > 0 && Object.keys(fieldMap).length > 0}
+        message={presetMessage} templateLabel={template.label} onLoad={applySavedPreset} onRemove={removeSavedPreset} onSave={saveCurrentPreset} />}
+      review={reviewTab} selectReview={setReviewTab} onDownload={downloadIssueRows} />
+  );
   return (
     <div className="space-y-3">
       <DataRegistrationSidePanel
@@ -1550,7 +1596,12 @@ function Onboarding({
             </Badge>
           </div>
 
-          {entryMode === "excel" ? (
+          {entryMode === "excel" && isMaster ? (
+            <div className="space-y-3 py-3">
+              <p>파일 선택부터 열 연결, 검사와 저장까지 전용 화면에서 진행합니다.</p>
+              <a className="maju-button-secondary" href={adminCompanyId ? `/customers/import?companyId=${encodeURIComponent(adminCompanyId)}` : "/customers/import"}>거래처 엑셀 올리기</a>
+            </div>
+          ) : entryMode === "excel" ? (
             <>
               <div className="mt-3">
                 <label className="maju-panel flex min-h-24 cursor-pointer items-center gap-3 border-2 border-dashed border-slate-300 bg-slate-50 p-3 text-left transition hover:border-slate-400 hover:bg-white">
