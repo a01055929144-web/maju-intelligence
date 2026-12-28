@@ -13,7 +13,7 @@ test.beforeAll(async () => {
     return fetch(`${app.origin}/store`, { signal: AbortSignal.timeout(10_000) }).then(async r => { await r.arrayBuffer(); return r.status; }).catch(() => 0);
   }, { timeout: 180_000, intervals: [1000, 2000] }).toBe(200);
   // Separate cold compilation from authenticated isolation assertions.
-  for (const [route, status] of [["/api/pricing-documents", 401], ["/api/pricing-documents/public", 405], ["/api/storefront", 405], ["/orders", 200]] as const) {
+  for (const [route, status] of [["/api/leads/permits", 401], ["/api/customers", 401], ["/api/public/store-inquiries", 401], ["/api/pricing-store-links", 401], ["/api/pricing-documents", 401], ["/api/pricing-documents/public", 405], ["/api/storefront", 405], ["/orders", 200]] as const) {
     console.info(`[CX-S1 prepare] ${route}`);
     const warmed = await fetch(app.origin + route, { redirect: "manual", signal: AbortSignal.timeout(120_000) });
     const warmBody = await warmed.text();
@@ -161,14 +161,16 @@ for (const screen of screens) test(`B direct screen isolates ${screen.name}`, as
   await authenticate(context, app.origin, tenantB);
   await context.route("**/*", route => new URL(route.request().url()).origin === app.origin ? route.continue() : route.abort());
   const responses: Array<{ path: string; status: number }> = [];
+  const runtimeErrors: string[] = [];
+  page.on("pageerror", error => runtimeErrors.push(error.name));
   page.on("response", response => { const url = new URL(response.url()); if (url.origin === app.origin && url.pathname.startsWith("/api/")) responses.push({ path: url.pathname.replace(/[0-9a-f-]{36}/gi, "[synthetic-id]"), status: response.status() }); });
   try {
   await safeGoto(page, app.origin + screen.url, { timeout: 120_000 });
-  for (const marker of screen.markers) await expect(page.getByText(marker, { exact: false }).first()).toBeVisible({ timeout: 60_000 });
+  for (const marker of screen.markers) await expect(page.getByText(marker, { exact: false }).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
   expect((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
   expect(app.blockedWrites).toEqual([]);
   await info.attach("synthetic-B-screen", { body: JSON.stringify({ screen: screen.name, BVisible: true, AVisible: false }), contentType: "application/json" });
-  } finally { console.info("[CX-S1 screen HTTP]", JSON.stringify({ screen: screen.name, responses })); }
+  } finally { console.info("[CX-S1 screen HTTP]", JSON.stringify({ screen: screen.name, responses, runtimeErrors })); }
 });
 
 test("public A QR stays with A while B QR remains a positive browser control", async ({ page, context }) => {
