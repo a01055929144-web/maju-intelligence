@@ -198,7 +198,7 @@ export async function fillCustomerAndStoreDong(deadlineAt: number) {
   ).catch(() => []);
   for (const row of storeRows) {
     if (Date.now() + 5_000 >= deadlineAt) break;
-    const point = row.base_address ? await geocodeAddress(row.base_address).catch(() => null) : null;
+    const point = row.base_address ? await geocodeAddress(trimAddressForGeocode(row.base_address)).catch(() => null) : null;
     const dong = point ? await lookupAdministrativeDong(point.lat, point.lng) : null;
     if (!dong) continue;
     await supabaseRequest(`store_profiles?id=eq.${row.id}&administrative_dong=is.null`, {
