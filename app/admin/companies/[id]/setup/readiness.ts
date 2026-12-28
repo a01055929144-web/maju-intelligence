@@ -24,14 +24,18 @@ async function hasRows(path: string) {
 }
 
 async function hasStandardFeatureProfile(companyId: string) {
-  const rows = await supabaseRequest<Array<{ company_id: string; groups: string[] | null; is_reference: boolean }>>(
-    "company_feature_profiles?select=company_id,groups,is_reference",
-  ).catch(() => []);
-  const profile = rows.find((row) => row.company_id === companyId);
+  const [profiles, referenceRows] = await Promise.all([
+    supabaseRequest<Array<{ groups: string[] | null; is_reference: boolean }>>(
+      `company_feature_profiles?select=groups,is_reference&company_id=eq.${q(companyId)}&limit=1`,
+    ).catch(() => []),
+    supabaseRequest<Array<{ company_id: string }>>(
+      "company_feature_profiles?select=company_id&is_reference=eq.true&limit=1",
+    ).catch(() => []),
+  ]);
+  const profile = profiles[0];
   if (!profile) return false;
   if (profile.is_reference) return true;
-  const referenceConfigured = rows.some((row) => row.is_reference);
-  return referenceConfigured && STANDARD_FEATURE_GROUPS.every((group) => profile.groups?.includes(group));
+  return referenceRows.length > 0 && STANDARD_FEATURE_GROUPS.every((group) => profile.groups?.includes(group));
 }
 
 async function hasLeadInSalesArea(companyId: string) {
