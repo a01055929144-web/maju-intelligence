@@ -341,7 +341,8 @@ for (const width of [1440, 390]) {
     await page.getByRole("link", { name: /합성 주문 문서/ }).click();
     await expect(page.getByRole("heading", { name: "합성 주문 문서" })).toBeVisible();
     await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "이 단가표로 주문하기" })).toHaveAttribute("href", "/store?view=order#synthetic-s1-order");
+    // 12/28: 주문되는 단가표는 홈에서 바로 주문 화면으로(문서 화면을 한 번 더 거치지 않는다).
+    await expect(page).toHaveURL(/view=order#synthetic-s1-order$/);
     await nav.getByRole("link", { name: "주문", exact: true }).click();
     await expect(page.getByRole("heading", { name: "주문", exact: true })).toBeVisible();
     await expect(page).not.toHaveURL(/document=/);
