@@ -16,7 +16,8 @@ for (const width of [1440, 390]) {
       const calls: Array<{ action: string; picks?: Record<string, string>; rows: Array<{ code: string }>; expected?: unknown }> = [];
       const clear = "10000000-0000-4000-8000-000000000001", unclear = "10000000-0000-4000-8000-000000000002", missing = "10000000-0000-4000-8000-000000000003";
       const items: Array<{ id: string; productCode: string; name: string; isActive: boolean; salesUnit: string }> = [];
-      await page.route("**/api/product-catalog?*", route => route.fulfill({ json: { items } }));
+      await page.route(/\/api\/product-catalog(?:\?.*)?$/, route => route.fulfill({ json: { items } }));
+      await page.route("**/api/product-catalog/imports*", route => route.fulfill({ json: { items: [], suppliers: [], imports: [], catalogCount: items.length } }));
       await page.route("**/api/product-catalog/master", async (route) => {
         const body = route.request().postDataJSON(); calls.push(body);
         if (body.action === "apply") {
@@ -26,7 +27,7 @@ for (const width of [1440, 390]) {
           }
           const [row] = created;
           items.push({ id: crypto.randomUUID(), productCode: row.code, name: row.name, isActive: false, salesUnit: row.unit });
-          return route.fulfill({ json: { importId: clear, updated: Object.keys(body.picks).length + 1, created: items.length } });
+          return route.fulfill({ json: { importId: clear, updated: [clear, unclear].length, created: items.length } });
         }
         const [onion, coriander, tangerine] = body.rows;
         const picked = body.picks?.[unclear];
@@ -35,6 +36,11 @@ for (const width of [1440, 390]) {
           review: [...(picked ? [] : [{ productId: unclear, name: "합성 고수", unit: "단", reason: "규격이 다름", candidates: [coriander] }]), { productId: missing, name: "없는 상품", unit: "EA", reason: "마스터에 같은 이름이 없음", candidates: [] }] } });
       });
       await page.goto("/revenue/products", { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: /매입처 환산 확인/ }).click();
+      await page.getByRole("button", { name: "매입처 단가표 업로드", exact: true }).click();
+      const supplierDrawer = page.getByLabel("매입처 단가표 업로드", { exact: true }).filter({ has: page.locator("input[type=file]") });
+      await expect(supplierDrawer.getByText("유통사명")).toBeVisible();
+      await supplierDrawer.getByRole("button", { name: "닫기" }).click();
       await page.screenshot({ path: info.outputPath(`catalog-before-${width}.png`) });
       await page.getByRole("button", { name: "전체 상품 업로드" }).first().click();
       await expect(page.getByRole("radio")).toHaveCount(0);
