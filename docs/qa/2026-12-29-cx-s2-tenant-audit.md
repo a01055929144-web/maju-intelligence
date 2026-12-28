@@ -301,3 +301,49 @@
 - storefront/cart는 readStorefront의 회사·거래처와 활성 회원을 대조하고 읽기·저장 RPC에 회사/매장/사용자를 전달한다. pricing-documents/shopping-cart는 getPublicDocumentOrderContext와 회원 회사가 같아야 하며 회원 매장의 수량만 문서 품목과 교차한다. 문서 자체의 타 지점 열람 허용 여부는 별도 계약 확인 필요. tests/store-portal-source-documents.test.ts는 활성화 원본의 회사·계정·거래처와 폐기 여부를 대조한다.
 - routes/delivery-completions → application/delivery/complete-order-delivery.ts는 고객 세션 회사와 입력을 대조하고 배차·거래처·주문·메모·첨부·완료 이력을 모두 actor 회사로 제한한다. 완료 RPC에도 같은 회사를 전달한다.
 - 관제탑만 수정 검토할 파일: lib/store-inquiries.ts(공개 코드 위조 방지 필요 여부), app/api/pricing-documents/shopping-cart/route.ts(타 지점 문서 정책), lib/auth.ts(관리자 대상 선택). 현재 타사 접근 재현 전으로 수정 확정 없음. QR 영업 코드와 달리 lib/pricing/store-link-token.ts는 서명과 해시를 사용한다. 전체 위임 함수 내부의 동적 SQL과 실제 RLS는 이 정적 목록 및 합성 시험의 보증 밖이다.
+
+## H 단독 77개 재분류 (위 경로 기준)
+
+|경로 묶음|수|회사 결정 출처 및 예외|
+|---|---:|---|
+|admin 전체|15|아래 관리자 표. 대상 회사는 관리자 확인 뒤 선택|
+|auth 전체|11|OAuth state·초대·비밀번호 복구 증명 또는 기존 로그인 주체. start는 인증 시작이며 회원 귀속은 callback에서 판정|
+|company-job-titles·customer 전체·customers 하위|19|고객 세션 회사. 로그인·로그아웃은 세션 발급/해제, workspaces는 사용자 소속 선택, 매장 직원 초대는 담당 거래처 검사|
+|company-logo·company-signup|2|공개 로고만 경로 ID로 조회, 신규 회사 등록은 생성 경계|
+|cron 전체|4|예약 실행 권한 뒤 배치별 회사 순회. 개별 작업 내부 조건은 미확인|
+|health|1|공개 상태 집계. 전사 진단 수치 공개 범위 검토 P2|
+|leads 3개·map-diagnostics|4|디버그는 requireAdminSession, permits/sync POST는 비활성 응답으로 조회 없음. 전국 인허가 원본과 회사별 영업상태 구분|
+|map/filter-presets·sales-kpi|2|고객 세션의 회사·사용자|
+|pricing-document-acceptance·pricing-documents 3개·public/quotes|5|문서 토큰에서 회사 결정. shopping-catalog는 매장 회원 추가 확인. 견적은 신규 시험 참조|
+|staff 전체|3|초대 미리보기는 초대 증명, 기기 발급·폐기는 고객 세션, batch는 lib/staff-location-device-token.ts에서 만료·폐기 검사 후 해시로 회사와 사용자 복원|
+|store 전체|9|activate·members/accept는 가입 증명, provision은 고객 세션, connect·phone-link·profile은 매장 세션, logout은 해제, costs 두 곳은 application/organization/store-costs.ts의 접근 검사로 위임|
+|storefront/catalog·line-requests|2|readStorefront 링크의 회사, 품목 요청은 회원 대조. 주문 본체 storefront는 H 밖으로 별도 토큰 검증|
+
+합계 77.  공개 링크에서 파생한 회사는 관리 권한이 아니다.
+
+## 관리자 전수 (app/api/admin 기준, #2419 별도)
+
+19경로 중 R 12, G 5, E 2. companies PATCH는 POST로 위임한다. lib/auth.ts의 requireAdminSession도 getAdminSession 실패 시 null이다. #2419 별도 companies/feature-profile GET·POST는 각각 requireAdminSession 실패 시 401(P3), 본 표 집계 제외. 관리자 업무에서 인증 전 회사 조회나 P0/P1 우회가 확인된 사례 없음. R = requireAdminSession, G = getAdminSession 실패 시 401, E = 로그인·세션 종료 예외. P3은 정적 가드 확인으로 한정한다. test-orders는 guard 내부에서 검사하며 두 메서드 모두 checked를 거친다. leads/store-area-backfill은 본문 읽기 전 G, shared-place-diagnostic은 진단 실행 전 G. login은 인증 정보 검증, logout은 세션 해제만 수행한다.
+
+|경로|메서드|가드|등급|
+|---|---|---|---|
+|.|GET|G|P3|
+|accounts|GET, PATCH, POST|R|P3|
+|billing|GET, PATCH|R|P3|
+|companies|GET, POST, PATCH, DELETE|R|P3|
+|companies/kind|POST|R|P3|
+|distributor-industries|GET, POST|R|P3|
+|industry-backfill|GET|R|P3|
+|leads/semas-dry-run|GET|R|P3|
+|leads/store-area-backfill|POST|G|P3|
+|leads/store-area-profile|GET|G|P3|
+|login|POST|E|P3|
+|logout|POST|E|P3|
+|shared-place-diagnostic|GET|G|P3|
+|staff-accounts|POST|R|P3|
+|staff-invitations|POST, PATCH, DELETE|R|P3|
+|store-connections|GET, POST|R|P3|
+|stores/status|POST|R|P3|
+|system|GET|G|P3|
+|test-orders|GET, POST|R|P3|
+
