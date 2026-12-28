@@ -46,3 +46,26 @@ describe("직원 초대 삭제 — 대표 보호", () => {
     expect(patchedMembers().map(([path]) => String(path))).toEqual([expect.stringContaining(`user_id=eq.${STAFF}`)]);
   });
 });
+
+describe("대표 보호 — 역할 변경·비활성·워크스페이스 이탈", () => {
+  it("마지막 대표의 초대를 revoked로 바꾸거나 다른 역할로 바꾸면 막는다", async () => {
+    route([{ user_id: OWNER, role: "owner" }, { user_id: STAFF, role: "member" }], OWNER);
+    const { updateStaffInvitation } = await import("../lib/store");
+    await expect(updateStaffInvitation({ companyId: COMPANY, invitationId: "inv-1", status: "revoked" }, { actorUserId: STAFF })).rejects.toThrow("마지막 대표");
+    await expect(updateStaffInvitation({ companyId: COMPANY, invitationId: "inv-1", role: "manager" }, { actorUserId: OWNER })).rejects.toThrow("본인 대표");
+    expect(patchedMembers()).toHaveLength(0);
+  });
+
+  it("고객사의 마지막 대표는 워크스페이스에서 나갈 수 없다", async () => {
+    request.mockImplementation(async (rawPath: unknown) => {
+      const path = String(rawPath ?? "");
+      if (path.startsWith("company_members?select=id,role")) return [{ id: "m-1", role: "owner" }];
+      if (path.startsWith("company_members?select=user_id,role")) return [{ user_id: OWNER, role: "owner" }];
+      if (path.startsWith("companies?")) return [{ id: COMPANY, workspace_type: "company", name: "합성" }];
+      return [];
+    });
+    const { leaveCustomerWorkspace } = await import("../lib/store");
+    await expect(leaveCustomerWorkspace({ companyId: COMPANY, userId: OWNER })).rejects.toThrow("마지막 대표");
+    expect(request.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+  });
+});
