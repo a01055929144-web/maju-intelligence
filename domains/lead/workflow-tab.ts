@@ -73,5 +73,9 @@ export function leadNewOpeningCutoffDate(now = new Date()): string {
   return cutoff.toISOString().slice(0, 10);
 }
 
-/** 한 번에 받는 리드 수. DB는 한 번에 1,000곳까지만 주므로 새 매장은 1,000곳씩 나눠 3,000곳까지, 기존 매장은 점수 상위 1,000곳. */
-export const LEAD_WORKFLOW_FETCH_LIMIT: Record<LeadWorkflowTab, number> = { active: 1000, closed: 1000, existing: 1000, new: 3000 };
+/**
+ * 한 번에 받는 리드 수. DB는 한 번에 1,000곳까지만 주므로 새 매장은 1,000곳씩 나눠 3,000곳까지, 기존 매장은 점수 상위 1,000곳.
+ * 12/28: 끝난 리드는 6천여 곳이라 첫 화면이 느렸다(1,000곳 × 긴 행 + 보강 조회). 다시 볼 일이 적으니 최근 점수 상위 300곳만 받고,
+ * 그 밖은 검색어를 서버로 보내 찾는다(12/27). 탭 숫자는 전체 건수(count) 그대로.
+ */
+export const LEAD_WORKFLOW_FETCH_LIMIT: Record<LeadWorkflowTab, number> = { active: 1000, closed: 300, existing: 1000, new: 3000 };
