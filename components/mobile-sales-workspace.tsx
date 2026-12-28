@@ -1,5 +1,6 @@
 "use client";
 
+import { leadRegionDong } from "@/domains/lead/map-filters";
 import { MobileButton, MobileCardButton, MobileChip, mobileButtonClass } from "@/components/ui/mobile/mobile-button";
 import { StoreInquiryList } from "./store-inquiry-list";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -75,6 +76,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
   const [leads, setLeads] = useState<PermitLeadItem[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
+  const [dongFilter, setDongFilter] = useState("");
   const [query, setQuery] = useState("");
   // 12/26: 리드 화면은 [진행 중]으로 연다(가장 자주 볼 목록).
   const [view, setView] = useState<ViewMode>(page === "leads" && initialMode === "sales" ? "active" : initialMode);
@@ -400,12 +402,15 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
   // 12/26 대표: PC와 같은 탭(새 매장 · 진행 중 · 기존). ★ 여부가 탭을 가르므로 목록 앞 300곳의 ★를 먼저 읽는다.
   // 12/26: 지도에서도 ★·진행 중 매장을 마커로 구분하려고 지도 화면도 ★를 읽는다.
   const favorites = useLeadFavorites(page === "leads" || page === "map" || !page ? leads.slice(0, 300).map((lead) => lead.id) : []);
+  const dongs = useMemo(() => [...new Set(leads.map(lead => leadRegionDong(lead) || "동 미확인"))].sort(), [leads]);
+  const selectedDong = dongs.includes(dongFilter) ? dongFilter : "";
   const visibleLeads = useMemo(() => {
     const taskIds = view === "follow_up" || view === "sms" || view === "dm" || view === "visit"
       ? new Set(buildMobileSalesTaskGroups(leads, leads.length).find((group) => group.kind === view)?.items.map((lead) => lead.id) || [])
       : null;
     const token = query.trim().toLowerCase();
     const filtered = leads.filter((lead) => {
+      if (page === "leads" && selectedDong && (leadRegionDong(lead) || "동 미확인") !== selectedDong) return false;
       if (taskIds && !taskIds.has(lead.id)) return false;
       // 지도 화면은 신규/영업 레이어 그대로(진행 중 칩이 없다). 목록 화면만 PC와 같은 탭 규칙.
       if (page === "map") {
@@ -436,7 +441,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
       }
       return b.scoreTotal - a.scoreTotal;
     });
-  }, [areaFilter, favorites.loadedFavoriteIds, leads, location, page, query, sort, view]);
+  }, [selectedDong, areaFilter, favorites.loadedFavoriteIds, leads, location, page, query, sort, view]);
 
   const taskGroups = useMemo(() => buildMobileSalesTaskGroups(leads), [leads]);
 
@@ -800,6 +805,12 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
                   <MobileButton className="text-xs" aria-pressed={sort === "near"} size="sm" variant={sort === "near" ? "primary" : "secondary"} onClick={requestLocation} type="button">가까운 순</MobileButton>
                 </div>
                 {scopeFilters}
+                {page === "leads" && <label className="block text-[13px] font-semibold">동·읍·면
+                  <select className="mobile-input mt-1 min-h-11 w-full rounded-md border px-3 text-[15px]" value={selectedDong} onChange={event => setDongFilter(event.target.value)}>
+                    <option value="">전체 동·읍·면</option>
+                    {dongs.map(dong => <option key={dong} value={dong}>{dong}</option>)}
+                  </select>
+                </label>}
               </div> : null}
               <div className="mt-2 grid grid-cols-5 gap-1" aria-label="리드 탭">
                 {([['all','전체'],['new','새 매장'],['active','진행 중'],['sales','기존'],['reminder','리마인드']] as const).map(([value,label]) => <MobileChip className="min-w-0 justify-center whitespace-nowrap px-1 text-xs max-sm:min-h-11 max-sm:text-[13px]" selected={view === value} key={value} onClick={() => setView(value)} type="button">{label}</MobileChip>)}
@@ -917,7 +928,7 @@ function LeadCard({ checked = false, favorites, lead, location, onOpen, selectab
       {showTabBadge ? <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${tab === "new" ? "lead-theme-new bg-[var(--lead-50)] text-[var(--lead-700)]" : tab === "active" ? "bg-amber-50 text-amber-800" : "bg-teal-50 text-teal-700"}`}>{tabLabel}</span> : null}
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{lead.businessName}</span><span className="mobile-muted block truncate text-xs max-sm:text-[13px]">{lead.status} · {lead.address || lead.jurisdiction || "주소 확인 필요"}</span></span>
       <span className="shrink-0 text-right max-sm:[&>span]:text-[13px]"><span className="block text-xs font-semibold">{lead.scoreTotal}점</span>{leadDistance != null ? <span className="mobile-muted block text-xs">{leadDistance.toFixed(1)}km</span> : null}</span>
-      <ChevronRight className="mobile-accent h-4 w-4 shrink-0" />
+      {!selectable && <span className="mobile-accent flex shrink-0 items-center text-[13px] font-semibold sm:hidden"><Target aria-hidden="true" className="mr-1 h-4 w-4" />{tab === "active" ? "연락 기록 보기" : "상세"}</span>}<ChevronRight className="mobile-accent h-4 w-4 shrink-0 max-sm:hidden" />
     </MobileCardButton>
     </div>
   );

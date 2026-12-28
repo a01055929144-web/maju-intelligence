@@ -15,7 +15,7 @@ const lead = (index: number, extra: Record<string, unknown> = {}) => ({
 test("모바일 리드 화면은 진행 중으로 열리고 첫 카드가 위쪽에 보인다 (390px)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
-  const leads = [lead(1, { lastContactAt: `${recent}T03:00:00.000Z`, status: "연락 완료" }), lead(2), lead(3, { status: "폐업 확인 필요" }), lead(4)];
+  const leads = [lead(1, { administrativeDong: "합성동", lastContactAt: `${recent}T03:00:00.000Z`, status: "연락 완료" }), lead(2), lead(3, { status: "폐업 확인 필요" }), lead(4)];
   await page.route(/\/api\/leads\/permits\?/, (route) => route.fulfill({ json: { leads, salesAreas: [], salesRegionsConfigured: true } }));
   await page.route(/\/api\/leads\/favorites\?/, (route) => route.fulfill({ json: { favorites: [] } }));
   await page.goto("/mobile/leads?fixture=m2");
@@ -39,6 +39,8 @@ test("모바일 리드 화면은 진행 중으로 열리고 첫 카드가 위쪽
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     const search = list.getByLabel("리드 검색");
+    await test.info().attach(`leads-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+    if (width === 390) await expect(list.getByText("연락 기록 보기", { exact: true }).first()).toBeInViewport();
     await search.fill("합성");
     await expect(list.getByText("합성 매장 1", { exact: true })).toBeVisible();
     expect(await list.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
@@ -50,6 +52,14 @@ test("모바일 리드 화면은 진행 중으로 열리고 첫 카드가 위쪽
   }
   await page.setViewportSize({ width: 390, height: 844 });
 
+  const filters = list.getByRole("button", { name: "정렬·지역·업종 필터" });
+  await filters.click();
+  const dong = list.getByRole("combobox", { name: "동·읍·면" });
+  await dong.selectOption({ label: "합성동" });
+  await tabs.getByRole("button", { name: "전체", exact: true }).click();
+  await expect(list.getByText("합성 매장 2", { exact: true })).toHaveCount(0);
+  await dong.selectOption("");
+  await filters.click();
   // 새 매장: 폐업 확인 필요는 아래로.
   await tabs.getByRole("button", { name: "새 매장", exact: true }).click();
   const names = await list.locator("button").filter({ hasText: /^.*합성 매장 \d/ }).allInnerTexts();
