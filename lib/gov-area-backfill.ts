@@ -175,20 +175,20 @@ export async function runAreaBackfillForAllCompanies(budgetMs = 45_000) {
     if (Date.now() + REQUEST_TIMEOUT_MS + 5_000 >= deadlineAt) break;
     results.push(await runCompanyAreaBackfill(company.id, deadlineAt).catch((caught) => ({ companyId: company.id, error: caught instanceof Error ? caught.message.slice(0, 200) : "failed" })));
   }
-  // 남은 시간으로 좌표 채우기(첫 채우기가 끝난 회사부터).
-  const geocode = [];
-  for (const company of companies) {
-    if (Date.now() + 10_000 >= deadlineAt) break;
-    geocode.push(await fillCompanyLeadCoordinates(company.id, deadlineAt).catch(() => ({ companyId: company.id, geocoded: 0 })));
-  }
-  // 좌표가 다 찬 뒤 남은 시간으로 행정동(동선·광고 지역용). 12/29: 제이에스리테일(파일럿)·비브도 포함 — 값만 채우고 상태는 안 건드림.
+  // 12/29: 남은 시간은 ① 행정동(좌표만 있으면 빠름) ② 좌표 순서. 모든 활성 회사(파일럿·본사 포함) — 값만 채우고 상태는 안 건드림.
+  // 동을 먼저 하는 이유: 좌표 못 찾는 주소가 많은 회사가 시간을 다 써도 동은 계속 찬다. 새로 찾은 좌표의 동은 다음 회차에.
+  const activeCompanies = await supabaseRequest<Array<{ id: string }>>("companies?select=id&status=eq.active&order=created_at.desc").catch(() => []);
   const dong = [];
-  const dongCompanies = await supabaseRequest<Array<{ id: string }>>("companies?select=id&status=eq.active&order=created_at.desc").catch(() => []);
-  for (const company of dongCompanies) {
+  for (const company of activeCompanies) {
     if (Date.now() + 10_000 >= deadlineAt) break;
     const result = await fillCompanyLeadDong(company.id, deadlineAt).catch(() => ({ companyId: company.id, filled: 0, columnMissing: false }));
     dong.push(result);
     if ("columnMissing" in result && result.columnMissing) break;
+  }
+  const geocode = [];
+  for (const company of activeCompanies) {
+    if (Date.now() + 10_000 >= deadlineAt) break;
+    geocode.push(await fillCompanyLeadCoordinates(company.id, deadlineAt).catch(() => ({ companyId: company.id, geocoded: 0 })));
   }
   return { configured: true, results, geocode, dong };
 }
