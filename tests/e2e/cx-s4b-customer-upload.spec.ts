@@ -47,8 +47,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
       mimeType: "text/csv",
       buffer: Buffer.from(csv, "utf8"),
     });
-    await expect(page.getByText(/필수 필드 4\/4개가 자동 연결됐습니다/)).toBeVisible();
-    await expect(page.getByText("필수 매칭 완료", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("4/4 필수 매핑", { exact: true })).toBeVisible();
   });
 }
 
@@ -58,25 +57,24 @@ test("필수 열 누락·중복 연결·잘못된 머리행을 저장 전에 막
   const file = await openUploader(page);
 
   await file.setInputFiles({ name: "머리행_오류.csv", mimeType: "text/csv", buffer: Buffer.from("알수없는열,다른열\n값,값\n", "utf8") });
-  await expect(page.getByText(/필수 필드 0\/4개가 자동 연결됐습니다/)).toBeVisible();
-  await expect(page.getByText("필수 연결 필요", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("0/4 필수 매핑", { exact: true })).toBeVisible();
 
   await file.setInputFiles({ name: "합성_거래처.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
-  await expect(page.getByText(/필수 필드 4\/4개가 자동 연결됐습니다/)).toBeVisible();
-  await page.getByRole("button", { name: /헤더 매칭/ }).first().click();
+  await expect(page.getByText("4/4 필수 매핑", { exact: true })).toBeVisible();
+  await page.locator("#review-panel").getByRole("button").filter({ hasText: "헤더 매칭" }).click();
 
-  const customerName = page.locator("label").filter({ hasText: "거래처/매장 상호명" }).locator("select");
-  const representative = page.locator("label").filter({ hasText: "대표자명" }).locator("select");
+  const customerName = page.locator('p[title="거래처명"]').locator("xpath=../../..").locator("select");
+  const representative = page.locator('p[title="대표자명"]').locator("xpath=../../..").locator("select");
   await customerName.selectOption("");
-  await expect(page.getByText("필수 1개 남음", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("3/4 필수 매핑", { exact: true })).toBeVisible();
 
-  await representative.selectOption("거래처명");
+  await representative.selectOption("customerName");
   await expect(customerName).toHaveValue("");
-  await expect(representative).toHaveValue("거래처명");
-  await expect(page.getByText("필수 1개 남음", { exact: true }).first()).toBeVisible();
+  await expect(representative).toHaveValue("customerName");
+  await expect(page.getByText("3/4 필수 매핑", { exact: true })).toBeVisible();
 
-  await customerName.selectOption("거래처명");
-  await representative.selectOption("대표자명");
-  await expect(page.getByText("필수 매핑 완료", { exact: true }).first()).toBeVisible();
+  await customerName.selectOption("customerName");
+  await representative.selectOption("representativeName");
+  await expect(page.getByText("4/4 필수 매핑", { exact: true })).toBeVisible();
 });
 
