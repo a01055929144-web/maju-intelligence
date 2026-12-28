@@ -57,6 +57,23 @@
 - [첫 주문 최우선 작업](../dispatch/2026-12-03-store-first-order-followup.md) · [ERP 후속 대기열](../inventory/2026-12-03-maju-erp-gap-analysis.md)
 - 아래는 과거 기록이다. 최신 구현/CI·병합·운영·실사용 근거는 T1~T10 표에 갱신한다.
 
+## CX-R8
+
+12/28 14:45 KST 인계 기준 [운영 인계](../dispatch/board/2026-11-26-R19.md#1227-회사-공통-qr--2330-후속). [#2402](https://github.com/a01055929144-web/maju-intelligence/pull/2402)·[#2407](https://github.com/a01055929144-web/maju-intelligence/pull/2407)·[#2410](https://github.com/a01055929144-web/maju-intelligence/pull/2410)·[#2411](https://github.com/a01055929144-web/maju-intelligence/pull/2411) 병합, 두 운영 주소 main d15473d5 확인. 이전 차수는 당시 기록이다.
+
+| 담당 | 확인한 결과 | 다음 관문 |
+| --- | --- | --- |
+| 09 R1 [#2409](https://github.com/a01055929144-web/maju-intelligence/pull/2409) | 390·1440 각각 토큰·메뉴 이동 → 홈 첫 클릭 → 분류 → 담기 → 합성 접수 1회. 기존 운영 코드 390에서 첫 클릭 실패 재현 | 실카카오 인증은 별도. 지정 파일 하나만 변경해 공용 CI 목록 등록은 후속 |
+| 09 R2 [#2395](https://github.com/a01055929144-web/maju-intelligence/pull/2395) | 격리 PG17 50·200·945개 결과 일치. 200·945개 직접 비교는 문서 가격 50행 조건 | 운영 장바구니·제출 규모별 시간은 집계에서 분리 불가. 대표 승인 대기 |
+| 08 R3 [#2393](https://github.com/a01055929144-web/maju-intelligence/pull/2393) | 13:15 포함 신규 문의 1 → 연결 회사 알림 1 → 명시적 읽음 0·미읽음 1. PC 문의에서 리드 상세 직행. 같은 회사 manage_sales 직원에게 연락처 전체 표시·전화·복사 | 매장·공개 API·알림 after_values·푸시 원문 제외 점검. PC 문의 배지·읽음·기기 수신 확인 |
+| 07 R4 [#2404](https://github.com/a01055929144-web/maju-intelligence/pull/2404) | 격리 PG17 개업 준비 매장은 매장 확인 후에도 일반 가격 비공개. 활성·공개 승인 후 열람, 타사·타 매장 거절. 받은 단가표는 발행가 표시 | QR 화면 한 번의 확인으로 상태 둘 다 바뀌는지 별도 확인 |
+| 01·04 R5 [#2406](https://github.com/a01055929144-web/maju-intelligence/pull/2406) | 12/29 테스트 주문 27,230원. T5 무저장 미리보기에서 26곳 중 상호 불일치 13곳과 기사·호차 보류 해소 필요 | 대표 지시 후 코스 확정 → T6 직전 정류장 1·지정 기사 1·planned·도착/완료 0 확인 |
+| 03 R6 [#2394](https://github.com/a01055929144-web/maju-intelligence/pull/2394) | 격리 48/48. 같은 확정 전표와 입금 한 건의 전액 배분만 미수 0원으로 판정 | 배송·매장 수령·실입금 증거와 지시 대기. 입금 기록 0건 |
+| 02 R7 [#2408](https://github.com/a01055929144-web/maju-intelligence/pull/2408) | 지도앱 도보·차량 3구간씩 6건. 운영 대조 0/6으로 20% 초과 미판정 | 실제 리드 자동 조회와 기기 위치 없이 공공장소 출발점 지정 필요 |
+| 00 R8 [#2405](https://github.com/a01055929144-web/maju-intelligence/pull/2405) | 현황판·공용 체크리스트 갱신, [#2389](https://github.com/a01055929144-web/maju-intelligence/pull/2389) 초안 7건 대조 | 종료 제안 #1865·#1556만 대표 확인 대기 |
+| 05 R9 [#2386](https://github.com/a01055929144-web/maju-intelligence/pull/2386) | #1865 선행 스택 중복. 사진 선택 시점 개선은 지정 경로 밖에 있어 별도 보존 | 대표 확인 전 원본 유지 |
+| 06 [#2398](https://github.com/a01055929144-web/maju-intelligence/pull/2398) | #2392·#2402 대조 후 첫 주문 안내 한 곳만 유지. 390·1440과 단위 5건, CI·Stage A 통과 | Ready 후 관제탑 검토 |
+
 Ponytail: 사용함
 
 기준: [단계 완료 기준](2026-11-07-stage-completion-gates.md). 아래 체크율은 **구현 항목 수**이며 실제 고객 업무 완료율이 아니다. 운영 완료는 각 단계의 실사용 검증으로만 판정한다.
