@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, Copy, MessageCircleQuestion, Phone } from "lucide-react";
 import { MobileButton, mobileButtonClass } from "./ui/mobile";
 import { StatusBadge } from "./ui/status-badge";
+import { STORE_INQUIRIES_CHANGED_EVENT } from "@/hooks/use-inquiry-count";
 
 type Inquiry = { id: string; store_name: string; phoneMasked: string; phone?: string; preferred_time: string | null; interest: string | null; status: "new" | "contacted" | "closed"; created_at: string; leadId?: string | null; leadName?: string | null };
 
@@ -42,6 +43,7 @@ export function StoreInquiryList() {
       const payload = await response.json().catch(() => ({})) as { message?: string };
       if (!response.ok) { setMessage(payload.message || "상태를 저장하지 못했습니다."); return; }
       setRows((current) => current?.map((item) => item.id === row.id ? { ...item, status } : item) ?? current);
+      window.dispatchEvent(new Event(STORE_INQUIRIES_CHANGED_EVENT));
     } catch { setMessage("상태를 저장하지 못했습니다. 연결을 확인해 주세요."); }
     finally { setBusyId(""); }
   };
