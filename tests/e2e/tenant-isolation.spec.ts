@@ -1,0 +1,164 @@
+import { expect, test } from "@playwright/test";
+import { authenticate, createTenantApp, filterRows, onlyA, publicToken, quoteId, sharedId, storeToken, syntheticRows, tenantA, tenantB } from "./fixtures/tenant-isolation";
+
+// Real Next routes, real signed-cookie verification, membership and company
+// selection. Only the database transport is synthetic. No page.route API mocks.
+let app: Awaited<ReturnType<typeof createTenantApp>>;
+test.beforeAll(async () => {
+  test.setTimeout(600_000);
+  app = await createTenantApp();
+  await expect.poll(async () => {
+    if (app.processHandle.exitCode !== null) throw new Error("Synthetic app failed to start");
+    return fetch(`${app.origin}/store`, { signal: AbortSignal.timeout(10_000) }).then(r => r.status).catch(() => 0);
+  }, { timeout: 180_000, intervals: [1000, 2000] }).toBe(200);
+  // Separate cold compilation from authenticated isolation assertions.
+  for (const [route, status] of [["/api/pricing-documents", 401], ["/api/pricing-documents/public", 405], ["/api/storefront", 405], ["/c/synthetic-missing", 404], ["/orders", 307]] as const) {
+    const warmed = await fetch(app.origin + route, { redirect: "manual", signal: AbortSignal.timeout(120_000) });
+    expect(warmed.status, app.diagnostics).toBe(status);
+  }
+});
+test.afterEach(async ({ browserName }, info) => {
+  if (info.status !== info.expectedStatus) await info.attach("synthetic-server-diagnostics", { body: JSON.stringify({ browserName, trace: app.trace, blockedWrites: app.blockedWrites, diagnostics: app.diagnostics }), contentType: "application/json" });
+});
+test.afterAll(async () => { await app?.close(); });
+
+test("query fixture does not inject a tenant filter", () => {
+  for (const table of ["business_permit_leads", "normalized_customers", "store_orders", "pricing_documents", "store_inquiries", "storefront_links"]) {
+    const rows = syntheticRows()[table];
+    const collision = filterRows(rows, new URLSearchParams({ id: `eq.${sharedId}` }));
+    expect(new Set(collision.map(row => row.company_id))).toEqual(new Set([tenantA, tenantB]));
+    expect(filterRows(rows, new URLSearchParams({ company_id: `eq.${tenantB}`, id: `eq.${sharedId}` })).every(row => row.company_id === tenantB)).toBe(true);
+  }
+});
+
+test("real session signature and membership reject forged authentication", async ({ context, request }) => {
+  const url = `${app.origin}/api/orders`;
+  expect((await request.get(url)).status()).toBe(401);
+  await authenticate(context, app.origin, tenantB, { tamper: true });
+  expect((await context.request.get(url)).status()).toBe(401);
+  await authenticate(context, app.origin, tenantB, { userCompany: tenantA });
+  expect((await context.request.get(url)).status()).toBe(401);
+});
+
+const areas = [
+  { name: "lead", table: "business_permit_leads", url: "/api/leads/permits?includeOutsideSalesArea=true", detail: `leadId=${sharedId}`, foreign: `leadId=${onlyA}` },
+  { name: "store", table: "normalized_customers", url: "/api/customers", detail: "", foreign: "" },
+  { name: "order", table: "store_orders", url: "/api/orders?status=all&from=2099-01-01&to=2099-01-31&dateField=delivery", detail: `orderId=${sharedId}`, foreign: `orderId=${onlyA}` },
+  { name: "sheet", table: "pricing_documents", url: "/api/pricing-documents", detail: `action=versions&id=${sharedId}`, foreign: `action=versions&id=${onlyA}` },
+  { name: "quote", table: "pricing_documents", url: "/api/pricing-documents", detail: `action=versions&id=${quoteId}`, foreign: `action=versions&id=${onlyA}` },
+  { name: "inquiry", table: "store_inquiries", url: "/api/public/store-inquiries", detail: `id=${sharedId}`, foreign: `id=${onlyA}` },
+  { name: "store-link", table: "storefront_links", url: "/api/pricing-store-links", detail: `linkId=${sharedId}`, foreign: `linkId=${onlyA}` },
+] as const;
+const query = (url: string, extra: string) => `${url}${url.includes("?") ? "&" : "?"}${extra}`;
+for (const area of areas) test(`B session isolates ${area.name} list and direct read with colliding identifiers`, async ({ context }, info) => {
+  test.setTimeout(180_000);
+  await authenticate(context, app.origin, tenantB);
+  const start = app.trace.length;
+  const list = await context.request.get(app.origin + query(area.url, `companyId=${tenantA}`));
+  expect(list.status()).toBe(200);
+  const text = await list.text();
+  expect(text).not.toContain("TENANT_A_");
+  if (area.name !== "store-link") expect(text).toContain(`TENANT_B_${area.name}`);
+  else expect(text).toContain("TENANT_B_");
+  const reads = app.trace.slice(start).filter(row => row.table === area.table);
+  expect(reads.length).toBeGreaterThan(0);
+  expect(reads.every(row => new URLSearchParams(row.query).get("company_id") === `eq.${tenantB}`)).toBe(true);
+  if (area.detail) {
+    const detail = await context.request.get(app.origin + query(query(area.url, area.detail), `companyId=${tenantA}`));
+    expect(detail.status()).toBe(200);
+    expect(await detail.text()).not.toContain("TENANT_A_");
+  }
+  if (area.foreign) {
+    const foreign = await context.request.get(app.origin + query(area.url, area.foreign));
+    expect(await foreign.text()).not.toContain("TENANT_A_");
+    if (area.name === "lead") expect((await foreign.json()).leads).toEqual([]);
+    else expect(foreign.status()).not.toBe(200);
+  }
+  await info.attach("coverage-boundary", { body: JSON.stringify({ area: area.name, realServerAuth: true, realProductQuery: true, syntheticPostgrest: true, sqlRlsExecuted: false, browserUi: false }), contentType: "application/json" });
+});
+
+test("A QR and document tokens never acquire B store membership", async ({ context }) => {
+  test.setTimeout(180_000);
+  await authenticate(context, app.origin, tenantB);
+  await authenticate(context, app.origin, tenantB, { store: true });
+  const b = await context.request.post(`${app.origin}/api/pricing-documents/public`, { headers: { origin: app.origin }, data: { token: publicToken(tenantB) } });
+  expect(b.status()).toBe(200);
+  const publicB = await b.json();
+  expect(JSON.stringify(publicB)).toContain("TENANT_B_sheet");
+  expect(publicB.orderEntry?.available).toBe(true);
+  expect(publicB.orderEntry?.member).toBe(true);
+  const a = await context.request.post(`${app.origin}/api/pricing-documents/public`, { headers: { origin: app.origin }, data: { token: publicToken(tenantA) } });
+  expect(a.status()).toBe(200);
+  const publicA = await a.json();
+  expect(JSON.stringify(publicA)).toContain("TENANT_A_sheet");
+  expect(JSON.stringify(publicA)).not.toContain("TENANT_B_");
+  expect(publicA.orderEntry?.member).not.toBe(true);
+  for (const company of [tenantA, tenantB]) {
+    const storefront = await context.request.post(`${app.origin}/api/storefront`, { headers: { origin: app.origin }, data: { token: storeToken(company) } });
+    expect(storefront.status()).toBe(200);
+    const front = await storefront.json();
+    expect(front.store.customerName).toBe(`${company === tenantA ? "TENANT_A" : "TENANT_B"}_store`);
+    if (company === tenantA) expect(front.memberLogin?.companyId).toBe(tenantA);
+    else expect(front.memberLogin).toBeUndefined();
+    const qr = await context.request.get(`${app.origin}/c/${company === tenantA ? "synthetic-a" : "synthetic-b"}`, { maxRedirects: 0 });
+    expect(qr.status()).toBe(302);
+    const target = new URL(qr.headers().location);
+    expect(target.pathname).toBe("/pricing-document");
+    expect(target.hash).toBe(`#${publicToken(company)}`);
+  }
+  expect(app.blockedWrites).toEqual([]);
+});
+
+test("B direct order URL renders B's colliding order through the real UI", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await authenticate(context, app.origin, tenantB);
+  await page.goto(`${app.origin}/orders?orderId=${sharedId}&companyId=${tenantA}`);
+  await expect(page.getByRole("dialog")).toContainText("TENANT_B_store");
+  await expect(page.getByRole("dialog")).toContainText("TENANT_B_product");
+  await expect(page.locator("body")).not.toContainText("TENANT_A_");
+  expect(app.blockedWrites).toEqual([]);
+});
+
+test("A public token rejects client-supplied B binding fields before persistence", async ({ context }) => {
+  test.setTimeout(180_000);
+  await authenticate(context, app.origin, tenantB);
+  const start = app.trace.length;
+  for (const location of ["body", "query"]) {
+    const url = `${app.origin}/api/pricing-documents/order-intent${location === "query" ? `?companyId=${tenantB}` : ""}`;
+    const response = await context.request.post(url, { headers: { origin: app.origin },
+      data: { token: publicToken(tenantA), ...(location === "body" ? { companyId: tenantB } : {}) } });
+    expect(response.status()).toBe(404);
+  }
+  expect(app.trace.slice(start)).toEqual([]);
+});
+
+const screens = [
+  { name: "lead and inquiry", url: `/dashboard?routeMode=leads&lead=${sharedId}&companyId=${tenantA}`, markers: ["TENANT_B_lead", "TENANT_B_inquiry"] },
+  { name: "store", url: `/crm/timeline?customerId=${sharedId}&companyId=${tenantA}`, markers: ["TENANT_B_store"] },
+  { name: "sheet and quote", url: `/revenue/pricing/documents?companyId=${tenantA}`, markers: ["TENANT_B_sheet", "TENANT_B_quote"] },
+  { name: "QR and store-link", url: `/revenue/pricing/links?companyId=${tenantA}`, markers: ["TENANT_B_sheet"] },
+];
+for (const screen of screens) test(`B direct screen isolates ${screen.name}`, async ({ page, context }, info) => {
+  test.setTimeout(240_000);
+  await authenticate(context, app.origin, tenantB);
+  await context.route("**/*", route => new URL(route.request().url()).origin === app.origin ? route.continue() : route.abort());
+  await page.goto(app.origin + screen.url, { timeout: 120_000 });
+  for (const marker of screen.markers) await expect(page.getByText(marker, { exact: false }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("body")).not.toContainText("TENANT_A_");
+  expect(app.blockedWrites).toEqual([]);
+  await info.attach("synthetic-B-screen", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+});
+
+test("public A QR stays with A while B QR remains a positive browser control", async ({ page, context }) => {
+  test.setTimeout(240_000);
+  await authenticate(context, app.origin, tenantB);
+  await authenticate(context, app.origin, tenantB, { store: true });
+  await context.route("**/*", route => new URL(route.request().url()).origin === app.origin ? route.continue() : route.abort());
+  for (const [company, expected, forbidden] of [[tenantA, "TENANT_A_sheet", "TENANT_B_"], [tenantB, "TENANT_B_sheet", "TENANT_A_"]]) {
+    await page.goto(`${app.origin}/c/${company === tenantA ? "synthetic-a" : "synthetic-b"}`, { timeout: 120_000 });
+    await expect(page).toHaveURL(new RegExp(`/pricing-document#${publicToken(company).replaceAll(".", "\\.")}$`));
+    await expect(page.getByText(expected, { exact: false }).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator("body")).not.toContainText(forbidden);
+  }
+  expect(app.blockedWrites).toEqual([]);
+});
