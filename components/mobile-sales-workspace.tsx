@@ -402,7 +402,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
   // 12/26 대표: PC와 같은 탭(새 매장 · 진행 중 · 기존). ★ 여부가 탭을 가르므로 목록 앞 300곳의 ★를 먼저 읽는다.
   // 12/26: 지도에서도 ★·진행 중 매장을 마커로 구분하려고 지도 화면도 ★를 읽는다.
   const favorites = useLeadFavorites(page === "leads" || page === "map" || !page ? leads.slice(0, 300).map((lead) => lead.id) : []);
-  const dongs = useMemo(() => [...new Set(leads.map(lead => leadRegionDong(lead) || "동 미확인"))].sort(), [leads]);
+  const dongs = useMemo(() => Array.from(new Set(leads.map(lead => leadRegionDong(lead) || "동 미확인"))).sort(), [leads]);
   const selectedDong = dongs.includes(dongFilter) ? dongFilter : "";
   const visibleLeads = useMemo(() => {
     const taskIds = view === "follow_up" || view === "sms" || view === "dm" || view === "visit"
