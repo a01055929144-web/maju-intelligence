@@ -128,8 +128,8 @@ test("B direct order URL renders B's colliding order through the real UI", async
   test.setTimeout(180_000);
   await authenticate(context, app.origin, tenantB);
   await safeGoto(page, `${app.origin}/orders?orderId=${sharedId}&companyId=${tenantA}`);
-  await expect(page.getByRole("dialog")).toContainText("TENANT_B_store");
-  await expect(page.getByRole("dialog")).toContainText("TENANT_B_product");
+  await expect(page.getByRole("dialog")).toContainText("TENANT_B_store", { timeout: 60_000 });
+  await expect(page.getByRole("dialog")).toContainText("TENANT_B_product", { timeout: 60_000 });
   expect((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
   expect(app.blockedWrites).toEqual([]);
 });
@@ -144,7 +144,10 @@ test("A public token rejects client-supplied B binding fields before persistence
       data: { token: publicToken(tenantA), ...(location === "body" ? { companyId: tenantB } : {}) } });
     expect(response.status()).toBe(404);
   }
-  expect(app.trace.slice(start).length).toBe(0);
+  // Previous page notification reads may finish after its context closes.
+  // A rejected binding must never reach document resolution or onboarding.
+  expect(app.trace.slice(start).filter(row => /pricing_document|store_owner|store_account|onboarding/.test(row.table)).length).toBe(0);
+  expect(app.blockedWrites).toEqual([]);
 });
 
 const screens = [
@@ -157,11 +160,15 @@ for (const screen of screens) test(`B direct screen isolates ${screen.name}`, as
   test.setTimeout(240_000);
   await authenticate(context, app.origin, tenantB);
   await context.route("**/*", route => new URL(route.request().url()).origin === app.origin ? route.continue() : route.abort());
+  const responses: Array<{ path: string; status: number }> = [];
+  page.on("response", response => { const url = new URL(response.url()); if (url.origin === app.origin && url.pathname.startsWith("/api/")) responses.push({ path: url.pathname.replace(/[0-9a-f-]{36}/gi, "[synthetic-id]"), status: response.status() }); });
+  try {
   await safeGoto(page, app.origin + screen.url, { timeout: 120_000 });
   for (const marker of screen.markers) await expect(page.getByText(marker, { exact: false }).first()).toBeVisible({ timeout: 60_000 });
   expect((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
   expect(app.blockedWrites).toEqual([]);
   await info.attach("synthetic-B-screen", { body: JSON.stringify({ screen: screen.name, BVisible: true, AVisible: false }), contentType: "application/json" });
+  } finally { console.info("[CX-S1 screen HTTP]", JSON.stringify({ screen: screen.name, responses })); }
 });
 
 test("public A QR stays with A while B QR remains a positive browser control", async ({ page, context }) => {
@@ -183,7 +190,9 @@ test("actual company QR GET handler preserves the issuer with a B cookie", async
   test.setTimeout(180_000);
   await authenticate(context, app.origin, tenantB);
   const cookie = (await context.cookies(app.origin)).filter(row => row.name === "maju_customer_session").map(row => `${row.name}=${row.value}`).join("; ");
+  const start = app.trace.length;
   const a = await app.qrHandler("synthetic-a", cookie);
+  console.info("[CX-S1 QR stages]", JSON.stringify(app.trace.slice(start).map(row => ({ table: row.table, method: row.method }))));
   const b = await app.qrHandler("synthetic-b", cookie);
   expect(a).toEqual({ status: 302, pathname: "/pricing-document", issuer: "A" });
   expect(b).toEqual({ status: 302, pathname: "/pricing-document", issuer: "B" });

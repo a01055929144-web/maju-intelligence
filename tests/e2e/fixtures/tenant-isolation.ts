@@ -7,6 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { defineConfig, type BrowserContext } from "@playwright/test";
 import { invokeActualQrHandler } from "./tenant-isolation-transport";
+import { publicDocumentLinkExpiry } from "../../../domains/pricing/document-share";
 import { lineFromCatalog } from "../../../domains/pricing/document";
 
 export const tenantA = "00000000-0000-4000-8000-000000000001";
@@ -68,7 +69,7 @@ export function syntheticRows() {
     add("storefront_links", { id: extra, company_id: company, customer_id: extra, document_version_id: extra, revoked_at: null, can_order: true, view_count: 0, token_nonce: "0".repeat(32), token_hash: "0".repeat(64), issued_at: "2099-01-01T00:00:00Z", expires_at: "2099-12-31T00:00:00Z" });
     add("pricing_default_public_documents", { company_id: company, document_id: sharedId });
     add("pricing_document_share_links", { id: sharedId, company_id: company, document_id: sharedId, document_version_id: sharedId, lead_id: null, send_id: null, revoked_at: null,
-      created_by_key: "synthetic", token_nonce: (company === tenantA ? "a" : "b").repeat(32), token_hash: createHash("sha256").update(publicToken(company)).digest("hex"), issued_at: "2099-01-01T00:00:00Z", expires_at: "2099-12-31T00:00:00Z" });
+      created_by_key: "synthetic", token_nonce: (company === tenantA ? "a" : "b").repeat(32), token_hash: createHash("sha256").update(publicToken(company)).digest("hex"), issued_at: "2099-01-01T00:00:00Z", expires_at: publicDocumentLinkExpiry("2099-12-30") });
     add("storefront_links", { id: sharedId, company_id: company, customer_id: sharedId, document_version_id: sharedId, revoked_at: null, can_order: true, view_count: 0,
       token_nonce: (company === tenantA ? "a" : "b").repeat(32), token_hash: createHash("sha256").update(storeToken(company)).digest("hex"), issued_at: "2099-01-01T00:00:00Z", expires_at: "2099-12-31T00:00:00Z" });
     add("product_catalog", { id: sharedId, company_id: company, name: label(company, "product"), is_active: true, order_pricing_mode: "fixed", category: "농산", tax_type: "exempt" });
