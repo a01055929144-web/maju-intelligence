@@ -46,7 +46,12 @@ export async function POST(request: NextRequest) {
   if (isReference && groups.length) return NextResponse.json({ message: "기준 회사는 묶음을 물려받지 않습니다. 묶음을 모두 끄고 지정해 주세요." }, { status: 400 });
   if (groups.includes("money") && !moneyNote) return NextResponse.json({ message: "돈 기능은 대표 승인 메모가 있어야 켤 수 있습니다." }, { status: 400 });
   try {
-    if (isReference) await supabaseRequest(`company_feature_profiles?is_reference=eq.true&company_id=neq.${companyId}`, { method: "PATCH", body: JSON.stringify({ is_reference: false, updated_by: session.name, updated_at: new Date().toISOString() }) });
+    // 12/28 장애: 새 고객사 카드에서 기준 회사를 체크해 제이에스리테일 기준이 풀리고, 다시 체크를 풀어 기준 회사가 없어짐
+    // → 모든 고객사의 묶음이 꺼짐. 다른 회사가 기준이면 바꾸지 않는다(기존 기준 회사 카드에서 먼저 해제).
+    if (isReference) {
+      const others = await supabaseRequest<Array<{ company_id: string }>>(`company_feature_profiles?select=company_id&is_reference=eq.true&company_id=neq.${companyId}&limit=1`);
+      if (others.length) return NextResponse.json({ message: "이미 다른 회사가 기준 회사입니다. 그 회사 카드에서 먼저 해제해 주세요." }, { status: 409 });
+    }
     const [saved] = await supabaseRequest<Row[]>("company_feature_profiles?on_conflict=company_id", {
       method: "POST",
       headers: { Prefer: "resolution=merge-duplicates,return=representation" },
