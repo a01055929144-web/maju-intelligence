@@ -28,7 +28,7 @@ for (const width of [390, 1440]) test(`직원 리드·주문과 매장 홈·주�
     if (pathname === "/api/customer/me") return route.continue();
     if (pathname === "/api/leads/permits") {
       leadRequests++;
-      return route.fulfill({ json: { leads, total: leads.length, salesAreas: [], salesRegionsConfigured: true } });
+      return route.fulfill({ json: { leads: page.url().includes("/mobile/leads") ? [{ ...leads[0], status: "연락 완료", lastContactAt: new Date().toISOString() }] : leads, total: leads.length, salesAreas: [], salesRegionsConfigured: true } });
     }
     const responses: Record<string, object> = {
       "/api/leads/favorites": { favorites: [] }, "/api/store-signups": { newCount: 0, leads: {} },
