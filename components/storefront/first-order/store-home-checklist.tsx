@@ -21,7 +21,7 @@ export function StoreHomeChecklist({ home, customerName, canManageAddress, addre
       <div className="flex items-center gap-3">{atAddress ? num(2, true) : done}
         <span className={`flex-1 text-[15px] ${atAddress ? "font-bold" : "text-slate-600"}`}>배송지 · 출입 안내</span>
         {atAddress ? <span className="text-xs text-slate-600">1분</span> : <span className="text-xs font-bold text-teal-700">완료</span>}</div>
-      {!atAddress && !home.confirmed && <p className="ml-10 rounded-lg bg-slate-100 px-2.5 py-2 text-xs leading-normal text-slate-600" role="status">유통사가 매장 정보를 확인 중이에요. 주문은 지금 미리 보낼 수 있어요.</p>}
+      {!atAddress && !home.confirmed && <p className="ml-10 rounded-lg bg-slate-100 px-2.5 py-2 text-xs leading-normal text-slate-600" role="status">유통사가 매장 정보를 확인 중이에요. 주문은 지금 미리 보낼 수 있어요. 받은 단가표 가격을 확인해 주세요.</p>}
       <div className="flex items-center gap-3">{num(3, !atAddress)}<span className={`flex-1 text-[15px] ${atAddress ? "text-slate-500" : "font-bold"}`}>첫 주문 보내기</span></div>
       {atAddress
         ? canManageAddress ? <Link className={BIG} href={addressHref}>배송지 입력하기</Link> : <p className="rounded-lg bg-slate-100 px-2.5 py-2 text-xs text-slate-600" role="status">점주님이 배송지를 입력하면 주문할 수 있어요.</p>
