@@ -21,7 +21,8 @@ describe("매장 홈 새 모양(스티치 #2183)", () => {
 
   it("★ 품목이 있으면 '★ 즐겨찾기로 주문'이 주 행동, 전체 상품은 링크", () => {
     const html = renderToStaticMarkup(<StoreHomeV2 {...base} favoritesCount={4} />);
-    expect(html).toContain("★ 즐겨찾기로 주문 (4)");
+    expect(html).toContain("lucide-star");
+    expect(html).toContain("즐겨찾기로 주문 (4)");
     expect(html).toContain("전체 상품 보기");
   });
 
