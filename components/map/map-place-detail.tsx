@@ -723,11 +723,10 @@ export function StoreDetail({
   const activeOcrSuggestion = ocrSuggestion || (attachments.businessCertificate ? createBusinessOcrSuggestion(store, attachments.businessCertificate.name) : null);
   const businessNumberValid = isValidBusinessRegistrationNumber(draftBusinessNumber);
   const saveDraft = async () => {
-    if (!businessNumberValid) {
-      setSaveError("사업자번호가 유효하지 않습니다. 사업자등록증 OCR 후보값을 반영하거나 10자리 번호를 확인하세요.");
-      return;
-    }
-
+    // 12/28 대표: 사업자번호가 비었거나 유효하지 않아도 저장은 된다 — 안내만 하고 [사업자번호 확인] 배지로 남긴다.
+    const businessNumberNotice = businessNumberValid ? "" : draftBusinessNumber.trim()
+      ? " · 사업자번호가 유효하지 않습니다(확인 필요)"
+      : " · 사업자번호 미등록";
     setIsSaving(true);
     setSaveError("");
 
@@ -764,7 +763,7 @@ export function StoreDetail({
       representativeName: draftRepresentativeName
       });
       const persistedLabel = result?.persisted === false ? "저장 미확인" : "저장 완료";
-      setSavedAt(`${persistedLabel} · ${new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`);
+      setSavedAt(`${persistedLabel} · ${new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}${businessNumberNotice}`);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "저장 중 오류가 발생했습니다.");
     } finally {
