@@ -20,16 +20,18 @@ const STANDARD_FEATURE_GROUPS = ["sales", "pricing", "store", "delivery", "admin
 const q = encodeURIComponent;
 
 async function hasRows(path: string) {
-  return (await supabaseRequest<Array<{ id: string }>>(path)).length > 0;
+  return (await supabaseRequest<Array<{ id: string }>>(path).catch(() => [])).length > 0;
 }
 
 async function hasStandardFeatureProfile(companyId: string) {
-  const rows = await supabaseRequest<Array<{ groups: string[] | null; is_reference: boolean }>>(
-    `company_feature_profiles?select=groups,is_reference&company_id=eq.${q(companyId)}&limit=1`,
+  const rows = await supabaseRequest<Array<{ company_id: string; groups: string[] | null; is_reference: boolean }>>(
+    "company_feature_profiles?select=company_id,groups,is_reference",
   ).catch(() => []);
-  const profile = rows[0];
+  const profile = rows.find((row) => row.company_id === companyId);
   if (!profile) return false;
-  return profile.is_reference || STANDARD_FEATURE_GROUPS.every((group) => profile.groups?.includes(group));
+  if (profile.is_reference) return true;
+  const referenceConfigured = rows.some((row) => row.is_reference);
+  return referenceConfigured && STANDARD_FEATURE_GROUPS.every((group) => profile.groups?.includes(group));
 }
 
 async function hasLeadInSalesArea(companyId: string) {
@@ -41,24 +43,19 @@ async function hasLeadInSalesArea(companyId: string) {
 }
 
 async function hasPublishedPriceSheet(companyId: string) {
-  const documents = await supabaseRequest<Array<{ id: string }>>(
-    `pricing_documents?select=id&company_id=eq.${q(companyId)}&kind=eq.sheet&archived_at=is.null&limit=100`,
-  );
-  if (!documents.length) return false;
   return hasRows(
-    `pricing_document_versions?select=id&company_id=eq.${q(companyId)}&document_id=in.(${documents.map((document) => q(document.id)).join(",")})&published_at=not.is.null&limit=1`,
+    `pricing_document_versions?select=id,pricing_documents!inner(id)&company_id=eq.${q(companyId)}&published_at=not.is.null&pricing_documents.kind=eq.sheet&pricing_documents.archived_at=is.null&limit=1`,
   );
 }
 
 export async function readCompanySetupReadiness(companyId: string): Promise<CompanySetupReadiness> {
   const company = q(companyId);
-  const now = q(new Date().toISOString());
   const [standardFeatureProfile, leadInSalesArea, product, publishedPriceSheet, salesQr, customer, firstOrder] = await Promise.all([
     hasStandardFeatureProfile(companyId),
     hasLeadInSalesArea(companyId),
     hasRows(`product_catalog?select=id&company_id=eq.${company}&is_active=eq.true&limit=1`),
     hasPublishedPriceSheet(companyId),
-    hasRows(`pricing_document_share_links?select=id&company_id=eq.${company}&lead_id=is.null&send_id=is.null&revoked_at=is.null&expires_at=gt.${now}&limit=1`),
+    hasRows(`companies?select=id&id=eq.${company}&sales_link_slug=not.is.null&limit=1`),
     hasRows(`normalized_customers?select=id&company_id=eq.${company}&duplicate_of=is.null&limit=1`),
     hasRows(`store_orders?select=id&company_id=eq.${company}&limit=1`),
   ]);
