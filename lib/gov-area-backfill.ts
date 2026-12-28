@@ -1,5 +1,6 @@
 import { fetchGovAreaRows, isGovRestaurantApiConfigured } from "@/lib/gov-restaurant";
 import { geocodeAddress } from "@/lib/kakao-address-geocode";
+import { lookupAdministrativeDong } from "@/lib/kakao-region-dong";
 import { getGovAreaCodes, type GovDataset } from "@/lib/gov-area-scan";
 import { getCompanySalesAdministrativeAreas, ingestPermitLeadRows, isProductionStoreConfigured, supabaseRequest } from "@/lib/store";
 
@@ -124,6 +125,45 @@ export async function fillCompanyLeadCoordinates(companyId: string, deadlineAt: 
   return { companyId, geocoded, missed, scanned };
 }
 
+/**
+ * 12/29: 좌표 있는 리드에 행정동(administrative_dong)을 채운다(카카오 좌표→행정동). id 커서로 이어 가기.
+ * 칸이 아직 없으면(DB 승인 전) 첫 저장에서 멈춘다.
+ */
+export async function fillCompanyLeadDong(companyId: string, deadlineAt: number) {
+  if (!process.env.KAKAO_REST_KEY) return { companyId, filled: 0, skipped: "no_kakao_key" as const };
+  const state = await supabaseRequest<Array<{ metadata: { cursor?: string } | null }>>(
+    `lead_sync_runs?select=metadata&company_id=eq.${encodeURIComponent(companyId)}&source=eq.gov&metadata->>kind=eq.lead_dong&order=started_at.desc&limit=1`
+  ).catch(() => []);
+  let cursor = state[0]?.metadata?.cursor || "00000000-0000-0000-0000-000000000000";
+  const startedAt = new Date().toISOString();
+  let filled = 0; let missed = 0; let scanned = 0; let columnMissing = false;
+  while (!columnMissing && Date.now() + 8_000 < deadlineAt) {
+    const rows = await supabaseRequest<Array<{ id: string; latitude: number; longitude: number }>>(
+      `business_permit_leads?select=id,latitude,longitude&company_id=eq.${encodeURIComponent(companyId)}&administrative_dong=is.null&latitude=not.is.null&merged_into_lead_id=is.null&id=gt.${cursor}&order=id.asc&limit=${GEOCODE_BATCH}`
+    ).catch((error) => { if (String(error).includes("administrative_dong")) columnMissing = true; return []; });
+    if (!rows.length) break;
+    let next = 0;
+    await Promise.all(Array.from({ length: GEOCODE_CONCURRENCY }, async () => {
+      while (next < rows.length && Date.now() + 5_000 < deadlineAt) {
+        const row = rows[next++];
+        scanned += 1;
+        const dong = await lookupAdministrativeDong(Number(row.latitude), Number(row.longitude));
+        if (!dong) { missed += 1; continue; }
+        await supabaseRequest(`business_permit_leads?id=eq.${row.id}&company_id=eq.${encodeURIComponent(companyId)}&administrative_dong=is.null`, {
+          method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ administrative_dong: dong })
+        }).then(() => { filled += 1; }).catch(() => undefined);
+      }
+    }));
+    cursor = rows[Math.max(0, Math.min(next, rows.length) - 1)].id;
+    if (next < rows.length) break;
+  }
+  if (scanned) await supabaseRequest("lead_sync_runs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([{
+    company_id: companyId, source: "gov", trigger: "cron", started_at: startedAt, finished_at: new Date().toISOString(), status: "success",
+    fetched_count: scanned, updated_count: filled, metadata: { kind: "lead_dong", dataset: "lead_dong", cursor, filled, missed }
+  }]) }).catch(() => undefined);
+  return { companyId, filled, missed, scanned, columnMissing };
+}
+
 /** 영업 지역 첫 채우기가 끝나지 않은 회사들을 예산 안에서 차례로. */
 export async function runAreaBackfillForAllCompanies(budgetMs = 45_000) {
   if (!isGovRestaurantApiConfigured() || !isProductionStoreConfigured()) return { configured: false, results: [] };
@@ -141,5 +181,14 @@ export async function runAreaBackfillForAllCompanies(budgetMs = 45_000) {
     if (Date.now() + 10_000 >= deadlineAt) break;
     geocode.push(await fillCompanyLeadCoordinates(company.id, deadlineAt).catch(() => ({ companyId: company.id, geocoded: 0 })));
   }
-  return { configured: true, results, geocode };
+  // 좌표가 다 찬 뒤 남은 시간으로 행정동(동선·광고 지역용). 12/29: 제이에스리테일(파일럿)·비브도 포함 — 값만 채우고 상태는 안 건드림.
+  const dong = [];
+  const dongCompanies = await supabaseRequest<Array<{ id: string }>>("companies?select=id&status=eq.active&order=created_at.desc").catch(() => []);
+  for (const company of dongCompanies) {
+    if (Date.now() + 10_000 >= deadlineAt) break;
+    const result = await fillCompanyLeadDong(company.id, deadlineAt).catch(() => ({ companyId: company.id, filled: 0, columnMissing: false }));
+    dong.push(result);
+    if ("columnMissing" in result && result.columnMissing) break;
+  }
+  return { configured: true, results, geocode, dong };
 }
