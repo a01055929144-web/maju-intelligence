@@ -53,7 +53,9 @@ export default function CustomerUploadEntryPage() {
         <details className="mx-auto mt-3 w-full max-w-7xl rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
           <summary className="cursor-pointer font-semibold text-slate-800">파일 오류 해결 안내</summary>
           <ul className="mt-2 space-y-1 pl-4">
-            {CUSTOMER_UPLOAD_ERROR_GUIDANCE.map((guidance) => <li className="list-disc" key={guidance}>{guidance}</li>)}
+            {CUSTOMER_UPLOAD_ERROR_GUIDANCE.map((guidance) => (
+              <li className="list-disc" key={guidance.template}>예시: {guidance.example}</li>
+            ))}
           </ul>
         </details>
       </section>

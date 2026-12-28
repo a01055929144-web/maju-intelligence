@@ -26,7 +26,8 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     await expect(page.getByRole("heading", { name: "거래처 표준 업로드" })).toBeVisible();
     await expect(page.getByText("거래처명 · 사업자등록번호 · 대표자명 · 배송주소")).toBeVisible();
     await page.getByText("파일 오류 해결 안내", { exact: true }).click();
-    await expect(page.getByText("필수 열을 연결해 주세요: 거래처명, 사업자등록번호, 대표자명, 배송주소.", { exact: true })).toBeVisible();
+    await expect(page.getByText("예시: 필수 열을 연결해 주세요: 거래처명, 사업자등록번호, 대표자명, 배송주소.", { exact: true })).toBeVisible();
+    await expect(page.getByText(/[{}]/)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
     const downloadPromise = page.waitForEvent("download");
