@@ -82,3 +82,14 @@ test("12/28 매장: 아래 메뉴는 스크롤해도 화면 아래에 붙어 있
   await nav.getByRole("link", { name: "주문 내역", exact: true }).click();
   await expect(page).toHaveURL(/view=(history|orders)/);
 });
+
+test("12/28 매장: 주문하기(#단가표)로 들어온 뒤에도 [주문 내역]·[내 매장]으로 이동한다 (390)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/store?fixture=fo3-order&view=order#synthetic-fo3");
+  const nav = page.getByRole("navigation", { name: "매장 메뉴" });
+  await expect(nav.getByRole("link", { name: "주문 내역", exact: true })).toHaveAttribute("href", "/store?fixture=fo3-order&view=history");
+  await expect(nav.getByRole("link", { name: "주문", exact: true })).toHaveAttribute("href", /#synthetic-fo3$/);
+  await nav.getByRole("link", { name: "주문 내역", exact: true }).click();
+  await expect(page).toHaveURL(/view=history$/);
+  await expect(page.getByText("매장 링크를 사용할 수 없습니다.")).toHaveCount(0);
+});
