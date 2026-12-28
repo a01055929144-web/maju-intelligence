@@ -134,7 +134,34 @@ for (const width of [1440, 390]) test(`CX-R1 지도 행정동을 골라 같은 �
     await dong.selectOption(value);
     await expect(page.getByText(`필터 결과 ${count}곳`, { exact: false }).first()).toBeAttached();
   }
-  await expect(page.locator("html")).toHaveAttribute("data-dong-bounds", rows.slice(0, 2).map((row) => row.latitude).join(","));
+  const selected = rows.slice(0, 2);
+  const fallback = page.getByText(/^지도를 불러오지 못했습니다/);
+  await expect(fallback.or(page.locator("[data-map-fixture]")).first()).toBeAttached();
+  if (await fallback.count()) {
+    // 키 없는 CI에서는 SDK가 시작되지 않는다. 제품에 시험용 키나 속성을 추가하지 않고
+    // 대체 화면의 React 상위 지도에 실제로 전달된 맞춤 요청과 마커를 대조한다.
+    const fit = await page.getByTitle("전체화면 지도").first().evaluate((element) => {
+      type Marker = { id: string; lat: number; lng: number };
+      type Parent = { return: Parent | null; memoizedProps?: { fitMarkersRequest?: { ids: string[] }; markers?: Marker[] } };
+      const key = Object.keys(element).find((name) => name.startsWith("__reactFiber$"));
+      if (!key) throw new Error("지도 요청 관찰 지점 없음");
+      let fiber = (element as unknown as Record<string, Parent>)[key] as Parent | null;
+      while (fiber) {
+        const props = fiber.memoizedProps;
+        if (props?.fitMarkersRequest && props.markers) {
+          return props.fitMarkersRequest.ids.map((id) => {
+            const marker = props.markers?.find((candidate) => candidate.id === id);
+            return [id, marker?.lat, marker?.lng];
+          });
+        }
+        fiber = fiber.return;
+      }
+      throw new Error("지도에 동 맞춤 요청이 전달되지 않았습니다.");
+    });
+    expect(fit).toEqual(selected.map((row) => [row.id, row.latitude, row.longitude]));
+  } else {
+    await expect(page.locator("html")).toHaveAttribute("data-dong-bounds", selected.map((row) => row.latitude).join(","));
+  }
   await page.getByRole("button", { name: "이 동 리드만 담기" }).click();
   const dialog = page.getByRole("dialog", { name: "지도 리드 동선" });
   await expect(dialog).toContainText("새빛구 가람동 · 지도에서 선택한 리드 2곳");
