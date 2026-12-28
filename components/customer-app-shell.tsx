@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Bell, Building2, ClipboardList, Home, LogOut, Menu, Route, Settings, Smartphone, X } from "lucide-react";
 import { useOrderNotifications } from "@/hooks/use-order-notifications";
+import { useInquiryCount } from "@/hooks/use-inquiry-count";
 import { AppSidebar } from "@/components/app-sidebar";
 import { InfoTooltip } from "@/components/info-tooltip";
 import { CustomerWorkspaceKey, getCustomerNavigationGroups, getCustomerWorkspaceLabel } from "@/lib/customer-navigation";
@@ -57,13 +58,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
   const alerts = useOrderNotifications(notificationScope, canViewOrderNotifications && features.orderLiveUpdates === true, title,
     { syncBadge: Boolean(staffPushScope), badgeOnly: Boolean(staffPushScope) && !canViewOrderNotifications });
   const newOrderCount = alerts.count;
-  const [newInquiryCount, setNewInquiryCount] = useState(0);
-  useEffect(() => {
-    if (mode !== "customer") return;
-    // 기능이 꺼진 회사·권한 없는 직원은 404/403 → 배지 없음.
-    void fetch("/api/public/store-inquiries?count=new", { cache: "no-store" }).then(response => response.ok ? response.json() : null)
-      .then((payload: { count?: unknown } | null) => setNewInquiryCount(typeof payload?.count === "number" ? payload.count : 0)).catch(() => undefined);
-  }, [mode]);
+  const newInquiryCount = useInquiryCount(mode === "customer", sidebarScope);
   const customerMobileEnabled = mode === "customer" && features.companyMobileV1 === true;
 
   useEffect(() => {
