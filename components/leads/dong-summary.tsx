@@ -20,10 +20,13 @@ export function DongSummary({ leads, regionFilter, dongFilter, setDongFilter, fa
     const dong = lead.administrativeDong;
     const row = rows.get(dong ?? "") ?? { total: 0, active: 0, converted: 0, untouched: 0 };
     row.total++;
-    const tab = getLeadWorkflowTab(lead, favoriteIds.has(lead.id));
-    if (tab === "active") row.active++;
-    if (toLeadStageValue(lead.status) === "전환 진행") row.converted++;
-    if (tab === "new" || tab === "existing") row.untouched++;
+    const stage = toLeadStageValue(lead.status);
+    if (stage === "전환 진행") row.converted++;
+    else if (stage !== "검토 필요" && stage !== "보류") {
+      const tab = getLeadWorkflowTab(lead, favoriteIds.has(lead.id));
+      if (tab === "active") row.active++;
+      if (tab === "new" || tab === "existing") row.untouched++;
+    }
     rows.set(dong ?? "", row);
   }
 
