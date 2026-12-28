@@ -13,7 +13,7 @@
 | 주문 제출 직전 | 200 | 미실측 | 미실측 | 제출 품목 수와 읽기 시간을 연결할 표본 없음. 일괄 함수 미설치 |
 | 주문 제출 직전 | 945 | 미실측 | 미실측 | 제출 품목 수와 읽기 시간을 연결할 표본 없음. 일괄 함수 미설치 |
 
-관제에서 12월 28일 15:08 KST에 Vercel production function 로그를 직전 50분간 requestPath로 집계했다. /api/storefront/cart와 /api/storefront 모두 반환 그룹이 0개였다. 실제 요청 수는 알 수 없다. 24시간은 가용 보존 범위를 벗어났다. 배송일별 재계산은 별도 /api/storefront/catalog 요청이므로 두 경로 집계로 이 구간을 분리할 수도 없다.
+관제에서 12월 28일 15:08 KST에 Vercel production function 로그를 직전 50분간 requestPath로 집계했다. /api/storefront/cart와 /api/storefront 모두 반환 그룹이 0개였다. 15:21 KST에 같은 조건으로 /api/storefront/catalog를 별도로 집계한 결과도 반환 그룹이 0개였다. 실제 요청 수는 알 수 없다. 24시간은 가용 보존 범위를 벗어났다. 배송일별 재계산은 별도 /api/storefront/catalog 요청이므로 각 집계의 조회 시간대가 서로 다르고 요청별 연결 정보가 없어 재계산 구간을 분리할 수 없다.
 
 앞선 [승인된 운영 읽기 집계](https://github.com/a01055929144-web/maju-intelligence/pull/2395#issuecomment-8133463488)는 활성 카탈로그 945개 중 받은 문서 상품 목록 48건 134.87ms, 활성 상품 하나 선택과 가격 계산 139.68ms였다. 이 두 값에서 장바구니와 제출 시간을 추정하지 않았다. 이번 검증은 추가 운영 SQL, 장바구니 변경, 주문 제출 없이 진행했다.
 
