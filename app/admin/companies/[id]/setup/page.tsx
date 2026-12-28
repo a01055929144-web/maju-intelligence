@@ -11,12 +11,13 @@ import { LeadWorkspaceSettings } from "@/app/dashboard/settings/leads/workspace"
 import { LeadDmTemplateSettings } from "@/components/lead-dm-template-settings";
 import { AdminCompanySetupWorkspace } from "./workspace";
 import { FeatureProfileCard } from "./feature-profile-card";
+import { readCompanySetupReadiness, type CompanySetupReadiness } from "./readiness";
 
 type SetupStep = {
   description: string;
   href: string;
   label: string;
-  ready: (company: Awaited<ReturnType<typeof getManagedCompanyAccounts>>["companies"][number]) => boolean;
+  ready: (company: Awaited<ReturnType<typeof getManagedCompanyAccounts>>["companies"][number], readiness: CompanySetupReadiness) => boolean;
 };
 
 const SETUP_STEPS: SetupStep[] = [
@@ -28,6 +29,13 @@ const SETUP_STEPS: SetupStep[] = [
   { label: "리드 기본값", description: "영업 업종과 후속 행동 기본값을 점검합니다.", href: "#assisted-setup", ready: (company) => Boolean(company.businessType) },
   { label: "엑셀 가져오기", description: "고객사 자료의 열을 매핑하고 미리 봅니다.", href: "#lead-import", ready: (company) => company.leadImportCount > 0 },
   { label: "구독", description: "요금제와 결제 상태를 확인합니다.", href: "/admin/billing", ready: (company) => ["active", "trialing"].includes(company.subscriptionStatus) },
+  { label: "기능 범위", description: "표준 기능 묶음이 모두 켜졌는지 확인합니다.", href: "#feature-profile", ready: (_company, readiness) => readiness.standardFeatureProfile },
+  { label: "영업 지역 리드", description: "지정한 영업 지역에 리드가 1곳 이상 있는지 확인합니다.", href: "/leads/permits", ready: (_company, readiness) => readiness.leadInSalesArea },
+  { label: "상품", description: "판매할 활성 상품이 1개 이상 있는지 확인합니다.", href: "/revenue/products", ready: (_company, readiness) => readiness.product },
+  { label: "확정 단가표", description: "게시된 확정 단가표가 1개 이상 있는지 확인합니다.", href: "/revenue/pricing/documents", ready: (_company, readiness) => readiness.publishedPriceSheet },
+  { label: "영업 QR", description: "현재 열 수 있는 회사 공용 영업 QR을 확인합니다.", href: "/admin/links", ready: (_company, readiness) => readiness.salesQr },
+  { label: "거래처", description: "중복 처리되지 않은 거래처가 1곳 이상 있는지 확인합니다.", href: "/customers/data", ready: (_company, readiness) => readiness.customer },
+  { label: "첫 주문", description: "회사에 귀속된 첫 주문이 저장되었는지 확인합니다.", href: "/orders", ready: (_company, readiness) => readiness.firstOrder },
   { label: "완료 확인", description: "최초 리드 수집과 고객 안내문을 확인합니다.", href: "/admin/system", ready: (company) => company.leadCount > 0 }
 ];
 
@@ -38,8 +46,9 @@ export default async function AdminCompanySetupPage({ params }: { params: Promis
   const [{ id }, payload] = await Promise.all([params, getManagedCompanyAccounts()]);
   const company = payload.companies.find((item) => item.id === id);
   if (!company) redirect("/admin/companies");
+  const readiness = await readCompanySetupReadiness(company.id);
 
-  const completedCount = SETUP_STEPS.filter((step) => step.ready(company)).length;
+  const completedCount = SETUP_STEPS.filter((step) => step.ready(company, readiness)).length;
   const salesAreaConfigured = company.salesAreaCount > 0;
   const distributorSales = isFeatureEnabled("DISTRIBUTOR_SALES", company.id); // 유통사 회사는 영업 지역 없이도 가져오기를 대행한다(CC-21)
   const withCompany = (href: string) => href.startsWith("#") ? href : `${href}${href.includes("?") ? "&" : "?"}companyId=${encodeURIComponent(company.id)}`;
@@ -55,7 +64,7 @@ export default async function AdminCompanySetupPage({ params }: { params: Promis
           >
             <ArrowLeft className="h-4 w-4" /> 고객사 관리로
           </Link>
-          <Badge className="bg-slate-900 text-white">{completedCount}/9 확인</Badge>
+          <Badge className="bg-slate-900 text-white">{completedCount}/{SETUP_STEPS.length} 확인</Badge>
         </div>
 
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
@@ -71,7 +80,7 @@ export default async function AdminCompanySetupPage({ params }: { params: Promis
 
         <div className="grid gap-3 md:grid-cols-2">
           {SETUP_STEPS.map((step, index) => {
-            const ready = step.ready(company);
+            const ready = step.ready(company, readiness);
             const locked = index > 0 && !salesAreaConfigured;
             const content = (
               <div className="flex items-start gap-3">
