@@ -12,6 +12,7 @@ test("휴대폰 홈 매장 문의: 새 문의가 위에, 연락함·끝냄 저�
   const patches: unknown[] = [];
   await page.route("**/api/public/store-inquiries**", async (route) => {
     if (route.request().method() === "PATCH") { patches.push(route.request().postDataJSON()); return route.fulfill({ json: { inquiry: { status: (route.request().postDataJSON() as { status: string }).status } } }); }
+    if (new URL(route.request().url()).searchParams.get("id")) return route.fulfill({ json: { phone: "01000000002" } });
     return route.fulfill({ json: { inquiries: rows } });
   });
   await page.goto("/mobile/sales");
@@ -24,7 +25,11 @@ test("휴대폰 홈 매장 문의: 새 문의가 위에, 연락함·끝냄 저�
   await expect(items.first()).toContainText("채소 단가");
   await expect(card).not.toContainText("합성 끝난 식당");
   // CC-F11: 리드와 맞은 문의는 [리드 보기]로 그 리드를 연다. 안 맞은 문의엔 없다.
-  await expect(items.first().getByRole("link", { name: /리드 보기/ })).toHaveAttribute("href", "/leads?type=permit&lead=00000000-0000-4000-8000-0000000000a2");
+  await expect(items.first().getByRole("link", { name: /리드 보기/ })).toHaveAttribute("href", "/leads/00000000-0000-4000-8000-0000000000a2?type=permit");
+  // 12/28: [번호 보기] → 그 문의 번호(누르면 전화)·복사. 합성 번호만.
+  await items.first().getByRole("button", { name: /번호 보기/ }).click();
+  await expect(items.first().getByRole("link", { name: /전화 걸기/ })).toHaveAttribute("href", "tel:01000000002");
+  await expect(items.first()).toContainText("010-0000-0002");
   await expect(items.nth(1).getByRole("link", { name: /리드 보기/ })).toHaveCount(0);
   await items.first().getByRole("button", { name: "연락함" }).click();
   await expect(card).not.toContainText("새 문의 1");
