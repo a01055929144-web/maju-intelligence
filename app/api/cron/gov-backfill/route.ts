@@ -16,5 +16,6 @@ export async function GET(request: NextRequest) {
   const result = await runAreaBackfillForAllCompanies();
   return NextResponse.json({ configured: result.configured, results: result.results.map((item) => ({ ...item, companyId: item.companyId.slice(0, 8) })),
     geocode: (("geocode" in result ? result.geocode : undefined) ?? []).map((item) => ({ ...item, companyId: item.companyId.slice(0, 8) })),
+    placeDong: "placeDong" in result ? result.placeDong : undefined,
     dong: (("dong" in result ? result.dong : undefined) ?? []).map((item) => ({ ...item, companyId: item.companyId.slice(0, 8) })) });
 }

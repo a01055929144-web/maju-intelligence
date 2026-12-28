@@ -168,6 +168,38 @@ export async function fillCompanyLeadDong(companyId: string, deadlineAt: number)
   return { companyId, filled, missed, scanned, columnMissing };
 }
 
+/**
+ * 12/29: 거래처(좌표 있음)·매장(주소만 → 좌표 → 동)에도 행정동. 지역 제휴 광고 묶음·동선용. 비어 있는 행만, 한 번에 최대 200곳씩.
+ */
+export async function fillCustomerAndStoreDong(deadlineAt: number) {
+  if (!process.env.KAKAO_REST_KEY) return { customers: 0, stores: 0, skipped: "no_kakao_key" as const };
+  let customers = 0; let stores = 0;
+  const customerRows = await supabaseRequest<Array<{ id: string; company_id: string; latitude: number; longitude: number }>>(
+    "normalized_customers?select=id,company_id,latitude,longitude&administrative_dong=is.null&latitude=not.is.null&order=id.asc&limit=200"
+  ).catch(() => []);
+  for (const row of customerRows) {
+    if (Date.now() + 5_000 >= deadlineAt) break;
+    const dong = await lookupAdministrativeDong(Number(row.latitude), Number(row.longitude));
+    if (!dong) continue;
+    await supabaseRequest(`normalized_customers?id=eq.${row.id}&company_id=eq.${encodeURIComponent(row.company_id)}&administrative_dong=is.null`, {
+      method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ administrative_dong: dong })
+    }).then(() => { customers += 1; }).catch(() => undefined);
+  }
+  const storeRows = await supabaseRequest<Array<{ id: string; base_address: string | null }>>(
+    "store_profiles?select=id,base_address&administrative_dong=is.null&base_address=not.is.null&order=id.asc&limit=200"
+  ).catch(() => []);
+  for (const row of storeRows) {
+    if (Date.now() + 5_000 >= deadlineAt) break;
+    const point = row.base_address ? await geocodeAddress(row.base_address).catch(() => null) : null;
+    const dong = point ? await lookupAdministrativeDong(point.lat, point.lng) : null;
+    if (!dong) continue;
+    await supabaseRequest(`store_profiles?id=eq.${row.id}&administrative_dong=is.null`, {
+      method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ administrative_dong: dong })
+    }).then(() => { stores += 1; }).catch(() => undefined);
+  }
+  return { customers, stores };
+}
+
 /** 영업 지역 첫 채우기가 끝나지 않은 회사들을 예산 안에서 차례로. */
 export async function runAreaBackfillForAllCompanies(budgetMs = 45_000) {
   if (!isGovRestaurantApiConfigured() || !isProductionStoreConfigured()) return { configured: false, results: [] };
@@ -189,10 +221,11 @@ export async function runAreaBackfillForAllCompanies(budgetMs = 45_000) {
     dong.push(result);
     if ("columnMissing" in result && result.columnMissing) break;
   }
+  const placeDong = Date.now() + 10_000 < deadlineAt ? await fillCustomerAndStoreDong(deadlineAt).catch(() => ({ customers: 0, stores: 0 })) : { customers: 0, stores: 0 };
   const geocode = [];
   for (const company of activeCompanies) {
     if (Date.now() + 10_000 >= deadlineAt) break;
     geocode.push(await fillCompanyLeadCoordinates(company.id, deadlineAt).catch(() => ({ companyId: company.id, geocoded: 0 })));
   }
-  return { configured: true, results, geocode, dong };
+  return { configured: true, results, geocode, dong, placeDong };
 }
