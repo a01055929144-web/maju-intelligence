@@ -19,6 +19,7 @@ import { useUnsavedChangesWarning } from "@/lib/use-unsaved-changes-warning";
 import { Chip } from "@/components/ui/chip";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { FeatureProfileCard } from "./[id]/setup/feature-profile-card";
 
 type Props = {
   defaultCompanyId: string;
@@ -779,7 +780,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
                 <p className="font-black">빠른 운영 작업</p>
                 <p className="mt-1 text-xs font-bold text-muted-foreground">선택 고객사의 다음 작업으로 바로 이동합니다.</p>
                 <div className="mt-4 grid gap-2">
-                  <QuickAction href={`/admin/companies/${encodeURIComponent(selectedCompany.id)}/setup`} icon={ClipboardList} label="초기 설정 도우미" primary />
+                  <QuickAction href={`/admin/companies/${encodeURIComponent(selectedCompany.id)}/setup`} icon={ClipboardList} label="초기 설정 도우미 · 영업 지역" primary />
                   <QuickAction href={`/admin/companies/${encodeURIComponent(selectedCompany.id)}/profile`} icon={ClipboardList} label="회사 정보" />
                   <QuickAction href={`/leads?type=permit&companyId=${encodeURIComponent(selectedCompany.id)}`} icon={LayoutDashboard} label="고객사 대시보드" />
                   <QuickAction href={`/?companyId=${encodeURIComponent(selectedCompany.id)}`} icon={UploadCloud} label="거래처 관리 · 등록/업로드" />
@@ -790,6 +791,9 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
               </div>
             </div>
           ) : null}
+
+          {/* 12/28 대표 "그런 화면이 없어": 기능 범위를 고객사 관리 화면에서 바로 본다(초기 설정 도우미와 같은 카드). */}
+          {selectedCompany ? <FeatureProfileCard companyId={selectedCompany.id} key={selectedCompany.id} /> : null}
 
           {selectedCompany ? (
             <section className="rounded-lg border border-slate-200 bg-white">
@@ -805,7 +809,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
                 </div>
                 <Badge className="bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-100">즉시 발급</Badge>
               </div>
-              <div className="grid min-w-0 gap-3 p-4 sm:grid-cols-2 2xl:grid-cols-[minmax(150px,0.8fr)_minmax(220px,1.2fr)_minmax(150px,0.8fr)_150px_auto] 2xl:items-end">
+              <div className="grid min-w-0 gap-3 p-4 sm:grid-cols-2">
                 <Field label="직원명" required value={directForm.employeeName} onChange={(value) => setDirectForm((prev) => ({ ...prev, employeeName: value }))} />
                 <Field
                   help="비워 두면 로그인용 이메일을 자동으로 만듭니다."
@@ -828,7 +832,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
                     <option value="member">일반직원</option>
                   </select>
                 </label>
-                <Button className="h-11 w-full sm:col-span-2 2xl:col-span-1" disabled={creatingDirect} onClick={createDirectAccount} type="button">
+                <Button className="h-11 w-full sm:col-span-2" disabled={creatingDirect} onClick={createDirectAccount} type="button">
                   <UserPlus className="h-4 w-4" />
                   {creatingDirect ? "생성 중" : "계정 생성"}
                 </Button>
@@ -881,7 +885,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
                   </div>
                   <Badge className="bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100">모바일 준비</Badge>
                 </div>
-                <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_minmax(160px,0.8fr)_150px_auto] xl:items-end">
+                <div className="grid min-w-0 gap-3 p-4 sm:grid-cols-2">
                   <Field label="직원명" value={inviteForm.employeeName} onChange={(value) => setInviteForm((prev) => ({ ...prev, employeeName: value }))} />
                   <Field label="연락처" value={inviteForm.employeePhone} onChange={(value) => setInviteForm((prev) => ({ ...prev, employeePhone: value }))} />
                   <label className="block space-y-1.5">
@@ -897,7 +901,7 @@ export function AdminCompaniesWorkspace({ defaultCompanyId, distributorIndustryC
                       <option value="member">일반직원</option>
                     </select>
                   </label>
-                  <Button className="h-11 w-full sm:col-span-2 xl:col-span-1" disabled={creatingInvite} onClick={createInvite} type="button">
+                  <Button className="h-11 w-full sm:col-span-2" disabled={creatingInvite} onClick={createInvite} type="button">
                     <Send className="h-4 w-4" />
                     {creatingInvite ? "생성 중" : "초대 생성"}
                   </Button>
