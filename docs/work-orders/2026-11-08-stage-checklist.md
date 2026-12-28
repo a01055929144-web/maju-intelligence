@@ -1,5 +1,56 @@
 # MAJU 단계별 작업 체크리스트 — 2026-11-08
 
+## 7차 운영 인계 · 2026-12-28 08:15 KST
+
+기준: [관제탑 7차 원문](https://github.com/a01055929144-web/maju-intelligence/pull/2385/files) · [운영 85a1d84f](https://github.com/a01055929144-web/maju-intelligence/commit/85a1d84ffdde9a261bfd4fda607e1b7ae5753bc4). [R19 현황판](/docs/dispatch/board/2026-11-26-R19.md) · 아래 6차 이전 수치·대기 문구는 당시 이력이다.
+
+| 관문 | 판정 | 확인 근거 | 남은 확인 |
+| --- | --- | --- | --- |
+| 00 배포 | 10/10 병합·운영 | #2357 #2358 #2359 #2360 #2372 #2373 #2374 #2375 #2377 #2378. 직원·매장 별칭 동일 SHA READY. | 영업 준비와 실제 사용을 별도 집계 |
+| S2·S5 | 새 매장 첫 주문 27,230원 접수 | 새 QR → 카카오 가입 → 매장 등록 → 배송 정보 → 첫 주문. 12/28 04:01 접수, 04:09 처리, 12/29 배송 예정. 가입 상태·가격 공개는 대기, 거래처 검토는 완료 | CX-P2 접수 1건·리비전 2. 공개 대기 중 받은 문서의 가격 범위는 Q3 |
+| T1 | 주문 매장 2곳 | 기존 시험점과 신규 가입 시험 매장에서 주문 이력 확인 | 알림 대조는 P1에서 기록. 신규 주문과 12/22 출고 시험은 별도 |
+| 운영 DB | 4/4 적용 인계 | [상세주소 선택](https://github.com/a01055929144-web/maju-intelligence/pull/2370) · [프로필 자동 연결](https://github.com/a01055929144-web/maju-intelligence/pull/2379) · [목록 가격 계산](https://github.com/a01055929144-web/maju-intelligence/pull/2381) · [문의 제약](https://github.com/a01055929144-web/maju-intelligence/pull/2384) | 적용 완료분 재실행 금지. 새 SQL은 초안·down·PG17→대표 승인 문구→관제탑 적용 |
+| 매장 홈 | 원인 확인·수정 | 945개 품목의 문서 가격을 모두 계산한 뒤 자르던 부분을 먼저 50개로 제한 | CX-Q1 장바구니·주문 확인은 별도 측정. 홈 성능 관찰은 관제탑 |
+| 문의 알림 | 제약·목록 배포 | 문의 저장 1건은 기존 기록. [P1 #2393](https://github.com/a01055929144-web/maju-intelligence/pull/2393) 대표 제출·직원 목록 열기 후 대상 회사 신규 저장 0·알림 0·읽음 0, 단말 미수신 | 해당 제출 시각·응답부터 대조. 재전송·소급 처리 금지 |
+| T5~T9 | 운영 보류 유지 | 12/22 출고분은 T4까지. 실제 파일 기록 26곳 중 이름 일치 13·불일치 13, 기본 기사·차량 0. 합성 배차 통과와 실코스는 구분 | 거래처 목록과 기사·호차 대기. 12/29 신규 주문은 기사 계획·입금 읽기 대조만. 실코스·수납·삭제 금지 |
+
+**실사용 판정**: T1·T2·T3·T4·T10 완료 5/9, T8 부분 1, T5·T6·T7 미검증 3. T9 조건부. S2·S5 진전은 실가입 및 최초 주문 근거로 기록한다. 같은 주문의 배송 후 수납까지 검증한 사례는 아직 확인되지 않았다. 과거 약 62%는 다시 산출하지 않았다.
+
+### 7차 담당별 진행표
+
+| 담당 | 근거 | 완료 범위와 보류 |
+| --- | --- | --- |
+| 08 P1 | [#2393](https://github.com/a01055929144-web/maju-intelligence/pull/2393) | 기존 1건과 신규 제출 증언 분리. 새 문의 저장 증분·연결 알림·읽음 0/0/0. 직원 알림 읽기와 문의 목록 열람은 다르다. 푸시 코드는 지원하며 단말 도착·발송 로그는 미확정 |
+| 09 P2 | [#2396](https://github.com/a01055929144-web/maju-intelligence/pull/2396) | 첫 주문 1·가입 1·연결 리드 1. 사전 영업 방문 0으로 직접 가입 1, 직원 기여 0. 주문 전 문의 1과 당시 문의 리드 액션 0은 별개다 |
+| 09 Q1 | [#2395](https://github.com/a01055929144-web/maju-intelligence/pull/2395) | PG17 합성 945품목 중 50품목 106.93초 → 1.89초. [운영 SELECT 근거](https://github.com/a01055929144-web/maju-intelligence/pull/2395#issuecomment-8133463488): 받은 문서 목록 48행 134.87ms, 한 품목 139.68ms. 50개 운영 반복·실제 제출 미측정, 호출부 연결·운영 적용 없음 |
+| 06 Q2 | [#2398](https://github.com/a01055929144-web/maju-intelligence/pull/2398) | 확인 전 주문과 받은 단가표 안내를 지정 컴포넌트 2개에 한정. 합성 390·1440 통과. 홈 간소화 #2392 반영 뒤 대조 |
+| 07 Q3 | [문서 가격](https://github.com/a01055929144-web/maju-intelligence/blob/20d4bbe9cd84a79997915b9dbb655cf9cc16235d/lib/pricing/store-portal-source-documents.ts) | 격리 PG17 자동 연결 직후 매장 확인 성공. 확인 전 일반목록 단가 비공개·받은 문서 발행가 표시는 정상, 타 회사·타 매장 경계 합성 5파일 통과. 확인 후 약속가와 동일 금액이라는 뜻은 아니다 |
+| 01 Q4 | [#2390](https://github.com/a01055929144-web/maju-intelligence/pull/2390) | T6 계획과 조회문만. 대표 지시 전 배정·도착·완료 금지 |
+| 02·04 Q5 | [#2391](https://github.com/a01055929144-web/maju-intelligence/pull/2391) | 이름 후보 13곳도 확정 아님. 불일치 13곳은 목록 수령 전 보류. 동명 기사·한 기사 여러 차량 수동 대조 |
+| 03 Q6 | [#2394](https://github.com/a01055929144-web/maju-intelligence/pull/2394) | 안내 금액은 과세 공급 17,300원 + 세금 1,730원 + 면세 8,200원. 합성 22/22. 확정 전표·수납·배분은 별도 확인 |
+| 05 Q7 | [#2386](https://github.com/a01055929144-web/maju-intelligence/pull/2386) | 기존 16파일 통합 대신 사진 선택 함수 한 곳의 재작성 제안. 구 PR은 그대로 둔다 |
+
+### 오래된 Draft 7건 · 변경 전 판정
+
+12/28 GitHub 기준. 유지 3·수정 2·종료 제안 2. 기존 PR·DB를 바꾸거나 닫지 않는다. 종료 제안은 관제탑 검토용이다.
+
+| PR | 판정 | 근거 | 담당·재개 조건 |
+| --- | --- | --- | --- |
+| [#2065](https://github.com/a01055929144-web/maju-intelligence/pull/2065) | 수정 | main 충돌·Stage A 실패. 코스 확정 쓰기 경계는 [#2368](https://github.com/a01055929144-web/maju-intelligence/pull/2368)의 미리보기와 별개다. | 04 · 취소 동시성 계약을 먼저 고정. 현 코스 확정 경로에서 격리 잠금과 실패 시 우회 없음 검증 |
+| [#2064](https://github.com/a01055929144-web/maju-intelligence/pull/2064) | 유지 | #2062 브랜치에 쌓은 합성 PG17 시험. 단건 12·묶음 9 이력은 보존 가치가 있다. | 04 · 독립 main에 시험만 재구성하기 전 직접 병합 중지 |
+| [#2062](https://github.com/a01055929144-web/maju-intelligence/pull/2062) | 수정 | main 충돌. 출고 직후 취소와 매출전표 역분개를 원자 처리하는 경계가 필요하다. | 04·ERP · 회사·미배정·원장·재고·감사 및 재시도 계약 재대조. SQL 별도 승인 |
+| [#1865](https://github.com/a01055929144-web/maju-intelligence/pull/1865) | 종료 제안 | 이미 [#1684](https://github.com/a01055929144-web/maju-intelligence/pull/1684)가 병합된 이전 입력 스택에 종속. 현장 사진 시각·위치와 무관한 변경까지 충돌한다. | 05 · [#2386](https://github.com/a01055929144-web/maju-intelligence/pull/2386) 범위 점검에서 사진 선택 시점만 현행 파일로 분리할지 판단. 원 PR은 열어 둔다 |
+| [#1770](https://github.com/a01055929144-web/maju-intelligence/pull/1770) | 유지 | 다점포 지점 비용·월 비교 설계만 포함. 실제 지출 비교 근거가 없다. | ERP · 지점 간 비용 공유·표시 범위가 정해질 때 설계 재검토 |
+| [#1672](https://github.com/a01055929144-web/maju-intelligence/pull/1672) | 유지 | 자동 주문 초안은 기본 OFF·중복 방지 설계. [현재 설정](https://github.com/a01055929144-web/maju-intelligence/blob/20d4bbe9cd84a79997915b9dbb655cf9cc16235d/components/store-auto-order-settings.tsx)의 체크박스는 비활성이다. | 09 · 자동 주문 재개 전 명시 동의·마감일·실행 중복을 검토. 운영 실행 금지 |
+| [#1556](https://github.com/a01055929144-web/maju-intelligence/pull/1556) | 종료 제안 | 배송일 A/B 화면 비교용 문서. [현행 B 화면 검증](https://github.com/a01055929144-web/maju-intelligence/blob/20d4bbe9cd84a79997915b9dbb655cf9cc16235d/tests/e2e/store-delivery-date.spec.ts)이 날짜·가격·장바구니와 390·1440을 다룬다. | 디자인 · 시안 링크는 보존하고 과거안 병합 필요성만 관제탑이 판단 |
+
+### 추가 확인
+
+- [#2392 반영 main CI](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52189817981/job/161387119410)와 [#2398 CI](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52190395948/job/161388544270)가 공통으로 모바일 가입 복귀 2건·받은 문서 2건·이전 링크 390 한 건에서 실패했다. `#2398`은 Stage A 성공, 일반 CI 통과 전 Draft 유지. CC-F13~F15 구현과 재배포는 관제탑 소관이다.
+
+- [main 검사](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52183420739/job/161370256544) 390px CX-N2 옛 링크 흐름에서 첫 주문 합성 품목 기대가 실패했다. 실제 접수 기록은 별도 증거다. [관제탑 #2397](https://github.com/a01055929144-web/maju-intelligence/pull/2397) 재검 대기. 두 장부의 문서 검사와 별개.
+- P1 실제 알림·P2 실제 숫자는 독립 문서로 확인한다. T5 대조표는 04, 규칙은 02가 맡는다. 코스 확정·실입금·테스트 삭제는 승인 전 실행하지 않는다.
+
 ## 12/3 최신 체크리스트
 
 - [T1~T10 전체 흐름·방별 인계 기준](../dispatch/2026-12-02-T-full-flow-test.md#123-최신-전체-플로우와-인계-기준)
