@@ -15,15 +15,19 @@ for (const width of [1440, 390]) {
       const page = await context.newPage();
       const calls: Array<{ action: string; picks?: Record<string, string>; rows: Array<{ code: string }>; expected?: unknown }> = [];
       const clear = "10000000-0000-4000-8000-000000000001", unclear = "10000000-0000-4000-8000-000000000002", missing = "10000000-0000-4000-8000-000000000003";
-      await page.route("**/api/product-catalog?*", route => route.fulfill({ json: {
-        items: calls.some(call => call.action === "apply") ? [{
-          id: crypto.randomUUID(), productCode: "01500", name: "합성 귤", isActive: false,
-          salesUnit: "box", purchaseUnit: "box", barcodes: [], supplierNames: [], linkedSupplierCount: 0,
-        }] : [],
-      } }));
+      const items: Array<{ id: string; productCode: string; name: string; isActive: boolean; salesUnit: string }> = [];
+      await page.route("**/api/product-catalog?*", route => route.fulfill({ json: { items } }));
       await page.route("**/api/product-catalog/master", async (route) => {
         const body = route.request().postDataJSON(); calls.push(body);
-        if (body.action === "apply") return route.fulfill({ json: { importId: clear, updated: 2, created: 1 } });
+        if (body.action === "apply") {
+          const created = body.rows.filter((row: { code: string }) => row.code === "01500");
+          if (items.length || created.length !== 1 || body.expected?.create !== created.length || body.picks?.[unclear] !== "02089") {
+            return route.fulfill({ status: 409, json: { message: "미리보기와 저장 대상이 다릅니다." } });
+          }
+          const [row] = created;
+          items.push({ id: crypto.randomUUID(), productCode: row.code, name: row.name, isActive: false, salesUnit: row.unit });
+          return route.fulfill({ json: { importId: clear, updated: Object.keys(body.picks).length + 1, created: items.length } });
+        }
         const [onion, coriander, tangerine] = body.rows;
         const picked = body.picks?.[unclear];
         const matched = (productId: string, row: object) => ({ productId, productName: "합성", fromCode: "P-000001", row, changed: true, supplierDiffers: false });
