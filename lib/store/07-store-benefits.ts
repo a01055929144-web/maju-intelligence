@@ -16,14 +16,14 @@ export function storeAdsEnabled(companyId: string) {
   return Boolean(companyId && allowed.includes(companyId));
 }
 
-export async function readStoreBenefits(companyId: string, storeAccountId: string) {
-  return (await eligible(companyId, storeAccountId))?.benefits ?? [];
+export async function readStoreBenefits(companyId: string, storeAccountId: string, verify = getStoreMemberContext) {
+  return (await eligible(companyId, storeAccountId, verify))?.benefits ?? [];
 }
 
-async function eligible(companyId: string, storeAccountId: string) {
+async function eligible(companyId: string, storeAccountId: string, verify: typeof getStoreMemberContext) {
   const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
   if (!storeAdsEnabled(companyId) || !uuid.test(companyId) || !uuid.test(storeAccountId)) return null;
-  const member = await getStoreMemberContext({ companyId, storeAccountId });
+  const member = await verify({ companyId, storeAccountId });
   if (!member || member.companyId !== companyId || member.storeAccountId !== storeAccountId) return null;
 
   const [account] = await supabaseRequest<{ store_profile_id: string; store_profiles: Profile }[]>(
@@ -51,8 +51,8 @@ async function eligible(companyId: string, storeAccountId: string) {
 }
 
 export async function recordStoreBenefitEvent(companyId: string, storeAccountId: string, benefitId: string,
-  kind: "impression" | "click" | "consultation", eventKey: string) {
-  const scope = await eligible(companyId, storeAccountId);
+  kind: "impression" | "click" | "consultation", eventKey: string, verify = getStoreMemberContext) {
+  const scope = await eligible(companyId, storeAccountId, verify);
   if (!scope?.benefits.some(item => item.id === benefitId)) return null;
   const data = { company_id: companyId, benefit_id: benefitId, store_profile_id: scope.profileId, kind, event_key: eventKey };
   try {
