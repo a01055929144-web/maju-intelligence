@@ -320,7 +320,8 @@ describe("CX-118 일반음식점 시간 초과 복구", () => {
   it("두 번 막힌 첫 일반음식점 지역은 나머지 네 지역 실행 뒤로 보낸다", async () => {
     vi.useFakeTimers();
     try {
-      expect(shouldDeferBlockedGovFirstArea("general_restaurants", "slow", { slow: 1 })).toBe(false);
+      expect(shouldDeferBlockedGovFirstArea("general_restaurants", "slow", { slow: 0 })).toBe(false);
+      expect(shouldDeferBlockedGovFirstArea("general_restaurants", "slow", { slow: 1 })).toBe(true);
       expect(shouldDeferBlockedGovFirstArea("general_restaurants", "slow", { slow: 2 })).toBe(true);
       expect(prioritizeGovAreaCodes(["slow", "next", "last"], ["slow", "next"], "slow", false)).toEqual(["slow", "next", "last"]);
       expect(prioritizeGovAreaCodes(["slow", "next", "last"], ["slow", "next"], "slow", "end")).toEqual(["next", "last", "slow"]);

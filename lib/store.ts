@@ -7666,8 +7666,11 @@ export async function syncGovRestaurantLeads(
     const runRegularTasks = () => regularTasks.length ? runGovAreaTasks({
       tasks: regularTasks, deadlineAt: requestDeadlineAt, concurrency: fanoutConcurrency, requestTimeoutMs: GOV_REQUEST_TIMEOUT_MS, load: loadTask
     }) : Promise.resolve([]);
-    const firstResults = deferBlockedFirst ? await runRegularTasks() : await runSoloTasks();
-    const lastResults = deferBlockedFirst ? await runSoloTasks() : await runRegularTasks();
+    // 12/28: 한 번 늦었던 지역(solo)을 먼저 돌리면 그 한 곳이 20초를 다 쓰고 나머지 19곳이 매번 '이월'됐다(3일 연속 0행).
+    // 일반음식점은 늦었던 지역을 항상 맨 뒤로 — 빠른 지역부터 받고, 남은 예산으로 늦은 지역을 다시 시도한다.
+    const slowLast = deferBlockedFirst || dataset === "general_restaurants";
+    const firstResults = slowLast ? await runRegularTasks() : await runSoloTasks();
+    const lastResults = slowLast ? await runSoloTasks() : await runRegularTasks();
     const taskResults = [...firstResults, ...lastResults];
     const rows = dedupeGovRows(taskResults.flatMap((result) => result.status === "success" ? result.value?.rows || [] : []));
     const nextCursors: Record<string, GovAreaCursor> = { ...savedCursors };

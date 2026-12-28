@@ -55,7 +55,8 @@ export function shouldDeferBlockedGovFirstArea(
   previousFirstArea: string | undefined,
   timeoutCounts: Readonly<Record<string, number | undefined>>
 ) {
-  return dataset === "general_restaurants" && Boolean(previousFirstArea) && (timeoutCounts[previousFirstArea || ""] || 0) >= 2;
+  // 12/28: 한 번만 늦어도 다음 실행에선 그 지역을 맨 뒤로 보낸다(두 번 기다리면 하루 1회 수집에서 이틀이 날아감).
+  return dataset === "general_restaurants" && Boolean(previousFirstArea) && (timeoutCounts[previousFirstArea || ""] || 0) >= 1;
 }
 
 export function getGovSyncObservability(
