@@ -180,7 +180,8 @@ export async function listStoreInquiries(companyId: string) {
     const match = matchSignupLead({ businessName: row.store_name, companyId, phone: rawPhone }, candidates);
     const leadId = match.kind === "matched" ? match.candidateIds[0] : null;
     return { ...row, leadId, leadName: leadId ? names.get(leadId) ?? null : null,
-      phoneMasked: maskInquiryPhone(rawPhone), sourceStaffName: null };
+      // 12/28 대표: 직원(manage_sales) 목록에는 번호를 그대로 보여 준다 — 버튼 없이 바로 연락.
+      phone: rawPhone, phoneMasked: maskInquiryPhone(rawPhone), sourceStaffName: null };
   });
 }
 

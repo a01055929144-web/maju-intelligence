@@ -76,6 +76,6 @@ describe("CX-F2b QR 문의 리드 연결", () => {
       expect.objectContaining({ id: "inquiry-a", leadId: "lead-a", leadName: "합성 식당 (시험점)", phoneMasked: "010-****-5678" }),
       expect.objectContaining({ id: "inquiry-b", leadId: null, leadName: null, phoneMasked: "010-****-8888" }),
     ]);
-    expect(rows.some((row) => "phone" in row)).toBe(false);
+    expect(rows.map((row) => row.phone)).toEqual(["01012345678", "01099998888"]);
   });
 });
