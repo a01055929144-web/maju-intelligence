@@ -15,6 +15,8 @@ import { MapExplorerTabs, MapLayerControl, MapLayerLegend, type MapPanelMode } f
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { SalesRoutePlanner } from "@/components/leads/sales-route-planner";
+import { isValidKoreanCoordinate } from "@/domains/shared/korean-coordinate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, } from "react";
 import { areaLabelMatchesSigungu, phoneDigitsMatch, summarizeMultiFilter } from "@/lib/map-filter-multi";
@@ -37,6 +39,7 @@ import { MobileMapSummary } from "@/components/mobile-map-summary";
 import { SalesAreaSelector, type SalesAreaSelectorSnapshot } from "@/components/sales-area-selector";
 import { isClosedLead } from "@/lib/leads";
 import {
+  splitMultiFilter,
   appendMapLeadServerFilters,
   filterMapLeads,
   getPermitLeadOpenDate,
@@ -1135,12 +1138,15 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     [unregisteredResults]
   );
   // 지도 탭에서 "리드 반경 체크"를 켰을 때만 리드를 마커로 함께 보여줍니다(기본은 꺼짐 — 거래처 마커만).
+  const district = splitMultiFilter(mapLeadRegionSigungu).length === 1 && mapTargetType !== "distributor" ? mapLeadRegionSigungu : "";
+  const selectedDong = district ? mapLeadRegionDong : "";
   const radiusPanelLeads = useMemo(() => {
     if (!leadRadiusOpen || !leadRadiusResult) return [];
     return leadRadiusResult.leads
+      .filter((lead) => !selectedDong || (leadRegionDong(lead) === selectedDong && parseLeadRegion(lead.address).sigungu === district))
       .filter((lead) => mapLeadTypeFilter === "all" || getPermitLeadType(lead) === mapLeadTypeFilter)
       .filter((lead) => showClosedLeadsOnMap || !isClosedLead(lead));
-  }, [leadRadiusOpen, leadRadiusResult, mapLeadTypeFilter, showClosedLeadsOnMap]);
+  }, [leadRadiusOpen, leadRadiusResult, mapLeadTypeFilter, showClosedLeadsOnMap, district, selectedDong]);
   const signupStatus = useStoreSignupStatus();
   const leadRadiusMapMarkers: KakaoMapMarker[] = useMemo(() => {
     return radiusPanelLeads
@@ -1312,21 +1318,25 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [mapFilterPop]);
-  const filteredAllLeadsForMap = useMemo(
-    () => filterMapLeads(statusScopedLeadsForMap, {
+  const filterLeadsForDong = useCallback(
+    (regionDong: string) => filterMapLeads(statusScopedLeadsForMap, {
       areaRange: mapLeadAreaRange,
       distributorTarget: mapTargetType === "distributor",
       hasReminder: (lead) => Boolean(getMapLeadReminderLabel(lead)),
       industry: mapLeadIndustryFilter,
       openDateEnd: mapLeadOpenDateEnd,
       openDateStart: mapLeadOpenDateStart,
-      regionDong: mapLeadRegionDong,
+      regionDong,
       regionSigungu: mapLeadRegionSigungu,
       reminderOnly: mapLeadReminderOnly,
       stage: mapLeadStageFilter,
       typeFilter: mapLeadTypeFilter
     }).filter((lead) => gradeFilter === "all" || lead.grade === gradeFilter),
-    [statusScopedLeadsForMap, mapLeadTypeFilter, mapTargetType, mapLeadIndustryFilter, mapLeadStageFilter, mapLeadAreaRange, mapLeadReminderOnly, mapLeadOpenDateStart, mapLeadOpenDateEnd, mapLeadRegionSigungu, mapLeadRegionDong, gradeFilter]
+    [statusScopedLeadsForMap, mapLeadTypeFilter, mapTargetType, mapLeadIndustryFilter, mapLeadStageFilter, mapLeadAreaRange, mapLeadReminderOnly, mapLeadOpenDateStart, mapLeadOpenDateEnd, mapLeadRegionSigungu, gradeFilter]
+  );
+  const filteredAllLeadsForMap = useMemo(
+    () => filterLeadsForDong(mapLeadRegionDong),
+    [filterLeadsForDong, mapLeadRegionDong]
   );
   // 팝오버 아래 회색 한 줄 "면적 정보 있는 매장 n곳 중": 지금 걸러진 리드가 아니라 면적 조건을 뺀 보이는 리드 중 면적이 있는 수.
   const knownAreaLeadCount = useMemo(() => statusScopedLeadsForMap.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length, [statusScopedLeadsForMap]);
@@ -1416,6 +1426,43 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   );
   // 목록만 자른다. 마커·탭 수·표·동선은 원래 필터 결과를 쓴다.
   const storePositions = useMemo(() => new Map(markers.map(marker => [marker.id, marker])), [markers]);
+  const routeLeadIds = selectedDong ? panelCandidates
+    .filter((lead) => lead.administrativeDong === selectedDong && parseLeadRegion(lead.address).sigungu === district)
+    .map((lead) => lead.id) : [];
+  const routeDialog = useRef<HTMLDialogElement>(null);
+  const [routeSelection, setRouteSelection] = useState<{
+    area: string; dong: string; leadIds: string[]; endpoint: string;
+  } | null>(null);
+  const [dongFit, setDongFit] = useState<{ token: number; ids: string[]; district: string; dong: string } | null>(null);
+  function selectDong(dong: string) {
+    setMapLeadRegionDong(dong);
+    // 선택 시점에만 맞춘다. 지도 이동으로 리드를 다시 받아도 새 요청을 만들지 않는다.
+    if (!dong) {
+      setDongFit(null);
+      return;
+    }
+    const radiusLeads = leadRadiusOpen ? leadRadiusResult?.leads ?? [] : [];
+    setDongFit({
+      token: Date.now(),
+      district, dong,
+      ids: Array.from(new Set([...filterLeadsForDong(dong), ...radiusLeads].filter((lead) => leadRegionDong(lead) === dong
+        && parseLeadRegion(lead.address).sigungu === district
+        && (!mapStarOnly || leadFavorites.favoriteIds.has(lead.id))
+        && isValidKoreanCoordinate(lead.latitude, lead.longitude)).map((lead) => lead.id)))
+    });
+  }
+  const routeEndpoint = withPermitLeadCompanyQuery("/api/leads/sales-route-plan?mapSelection=1");
+  const [routeEnabledFor, setRouteEnabledFor] = useState("");
+  useEffect(() => {
+    if (!selectedDong || !showAllLeadsOnMap || activeView !== "map") return;
+    const controller = new AbortController();
+    fetch(routeEndpoint + "&capability=1", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => response.ok && (await response.json()).enabled)
+      .then((enabled) => {
+        if (!controller.signal.aborted) setRouteEnabledFor(enabled ? routeEndpoint : "");
+      }).catch(() => undefined);
+    return () => controller.abort();
+  }, [selectedDong, showAllLeadsOnMap, activeView, routeEndpoint]);
   const leadScope = useMemo(() => scopeMapList(panelCandidates, listBounds, lead =>
     ({ lat: lead.latitude, lng: lead.longitude, address: lead.address }), resolvedAddresses
   ), [panelCandidates, listBounds, resolvedAddresses]);
@@ -2479,6 +2526,27 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               ⋯
             </button>
           </div>
+          {activeView === "map" && showAllLeadsOnMap && district ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+              <select aria-label="동·읍·면" className="hidden lg:block h-11 min-w-0 max-w-full rounded-md border border-slate-300 bg-white px-2"
+                value={selectedDong} onChange={(event) => selectDong(event.target.value)}>
+                <option value="">{district} 전체</option>
+                {mapLeadDongOptions.map(([dong, count]) => <option key={dong} value={dong}>{dong} ({count})</option>)}
+              </select>
+              {selectedDong && routeEnabledFor === routeEndpoint ? (
+                <Button disabled={!routeLeadIds.length} size="touch" type="button" onClick={() => {
+                  setRouteSelection({ area: district, dong: selectedDong, leadIds: routeLeadIds, endpoint: routeEndpoint });
+                  routeDialog.current?.showModal();
+                }}>이 동 리드만 담기</Button>
+              ) : null}
+              <dialog ref={routeDialog} aria-label="지도 리드 동선" className="m-auto max-h-[85dvh] w-[min(94vw,640px)] overflow-auto rounded-lg p-3 backdrop:bg-black/40"
+                onClose={() => setRouteSelection(null)}>
+                <Button type="button" size="touch" variant="outline" className="ml-auto block" onClick={() => routeDialog.current?.close()}>닫기</Button>
+                {routeSelection?.endpoint === routeEndpoint && routeSelection.dong === selectedDong && routeSelection.area === district
+                  ? <SalesRoutePlanner mapSelection={routeSelection} /> : null}
+              </dialog>
+            </div>
+          ) : null}
           {mapFilterPop ? (
             <MapFilterPopover
               date={{
@@ -2701,7 +2769,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               setMapLeadOpenDateStart(mapLeadOpenDateStartDraft);
               setMapLeadOpenDateEnd(mapLeadOpenDateEndDraft);
             }}
-            onChangeDong={setMapLeadRegionDong}
+            onChangeDong={selectDong}
             onChangeOpenDateEndDraft={setMapLeadOpenDateEndDraft}
             onChangeOpenDateStartDraft={setMapLeadOpenDateStartDraft}
             onSelectDismissed={selectDismissedView}
@@ -2752,7 +2820,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                     controlsOffsetPx={mapHeaderHeightPx || undefined}
                     onCustomerGeocodeFailed={handleCustomerGeocodeFailed}
                     focusedMarkerId={previewStoreId || selectedId || previewLeadId || mapFocusId || undefined}
-                    fitMarkersRequest={searchTabOpen ? fitResultsRequest ?? undefined : undefined}
+                    fitMarkersRequest={searchTabOpen ? fitResultsRequest ?? undefined : showAllLeadsOnMap && dongFit?.district === district && dongFit?.dong === selectedDong ? dongFit : undefined}
                     hoveredMarkerId={searchTabOpen && hoveredResultId ? hoveredResultId : undefined}
                     pinNumbers={searchTabOpen ? searchRows.pins : undefined}
                     restoreViewWhenDone={searchTabOpen}

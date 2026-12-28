@@ -71,4 +71,23 @@ describe("영업 동선 보내기", () => {
     expect(info).not.toHaveBeenCalledWith("[sales-route-plan]", expect.anything());
     info.mockRestore();
   });
+
+  it("교차 회사 ID는 세션 회사 조회에서 제외하고 동명이역·행정동 미확인·미선택은 담지 않는다", async () => {
+    const ids = Array.from({ length: 5 }, (_, index) => leads[0].slice(0, -1) + (index + 1));
+    mocks.db.mockImplementation(async (path: string) => {
+      if (!path.startsWith("business_permit_leads")) return [];
+      expect(path).toContain(`company_id=eq.${company}`);
+      expect(path).toContain("administrative_dong=eq.");
+      return ids.slice(0, 4).map((id, index) => ({
+        id, latitude: 37.5, longitude: 127, business_name: "합성",
+        address: index === 1 ? "다른구" : "새빛구", administrative_subarea: "새빛구",
+        administrative_dong: index === 2 ? null : "가람동"
+      }));
+    });
+    const response = await post({ action: "preview", area: "새빛구", dongs: ["가람동"], mapLeadIds: [ids[0], ids[1], ids[2], ids[4]] });
+    if (!response) throw new Error("동선 미리보기 응답 누락");
+    expect(response.status).toBe(200);
+    expect((await response.json()).visits).toEqual([expect.objectContaining({ leadId: ids[0], dong: "가람동" })]);
+    expect((await post({ action: "preview", area: "새빛구", dongs: ["가람동"], mapLeadIds: [] }))?.status).toBe(400);
+  });
 });

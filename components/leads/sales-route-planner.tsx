@@ -23,12 +23,15 @@ const km = (meters: number) => (meters >= 1000 ? `${(meters / 1000).toFixed(1)}k
  * 구·동을 고르면 그 안의 리드(기거래 매장·최근 14일 안에 넣은 곳 제외)를 가까운 순으로 잇고,
  * 날짜·직원을 골라 보내면 그 직원 휴대폰 "가는 길 영업"에 순서대로 뜬다.
  */
-export function SalesRoutePlanner() {
+type MapSelection = { area: string; dong: string; leadIds: string[]; endpoint: string };
+
+export function SalesRoutePlanner({ mapSelection }: { mapSelection?: MapSelection } = {}) {
+  const endpoint = mapSelection?.endpoint ?? "/api/leads/sales-route-plan";
   const [enabled, setEnabled] = useState(false);
   const [members, setMembers] = useState<Array<{ id: string; name: string }>>([]);
   const [areas, setAreas] = useState<Area[]>([]);
-  const [area, setArea] = useState("");
-  const [dongs, setDongs] = useState<string[]>([]);
+  const [area, setArea] = useState(mapSelection?.area ?? "");
+  const [dongs, setDongs] = useState<string[]>(mapSelection ? [mapSelection.dong] : []);
   const [industries, setIndustries] = useState<string[]>([]);
   // 배송 기사는 한 번에 많이 못 돈다(2026-12-15 대표) — 기본 10곳.
   const [limit, setLimit] = useState(10);
@@ -41,7 +44,7 @@ export function SalesRoutePlanner() {
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/leads/sales-route-plan", { cache: "no-store" })
+    fetch(endpoint, { cache: "no-store" })
       .then(async (response) => (response.ok ? response.json() : null))
       .then((payload: { enabled?: boolean; members?: Array<{ id: string; name: string }>; areas?: Area[]; monthStats?: typeof monthStats } | null) => {
         if (!alive || !payload?.enabled) return;
@@ -50,11 +53,11 @@ export function SalesRoutePlanner() {
         setMembers(payload.members ?? []);
         setAreas(payload.areas ?? []);
         const top = [...(payload.areas ?? [])].sort((a, b) => b.count - a.count)[0];
-        if (top) setArea(top.area);
+        if (top && !mapSelection) setArea(top.area);
       })
       .catch(() => undefined);
     return () => { alive = false; };
-  }, []);
+  }, [endpoint, mapSelection]);
 
   const areaNames = useMemo(() => Array.from(new Set(areas.map((a) => a.area))), [areas]);
   const dongOptions = useMemo(() => areas.filter((a) => a.area === area).map((a) => ({ value: a.dong, count: a.count })), [areas, area]);
@@ -69,7 +72,7 @@ export function SalesRoutePlanner() {
   if (!enabled) return null;
 
   async function post(body: Record<string, unknown>) {
-    const response = await fetch("/api/leads/sales-route-plan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.message || "처리하지 못했습니다.");
     return payload;
@@ -77,7 +80,7 @@ export function SalesRoutePlanner() {
 
   async function makePreview() {
     setBusy(true); setMessage(""); setPreview(null);
-    try { setPreview(await post({ action: "preview", area, dongs, industries, limit }) as Preview); }
+    try { setPreview(await post({ action: "preview", area, dongs, industries, limit, mapLeadIds: mapSelection?.leadIds }) as Preview); }
     catch (error) { setMessage(error instanceof Error ? error.message : "동선을 만들지 못했습니다."); }
     finally { setBusy(false); }
   }
@@ -101,6 +104,7 @@ export function SalesRoutePlanner() {
       <p className="text-xs text-slate-500">동을 고르면 가까운 순서로 잇습니다. 리드 목록에서 ★로 지정한 곳은 먼저 넣고 먼저 갑니다. 기거래 매장과 최근 14일 안에 넣은 곳은 뺍니다.</p>
     </div>
     <div className="flex flex-wrap items-end gap-2">
+      {mapSelection ? <p className="text-sm font-semibold">{area} {mapSelection.dong} · 지도에서 선택한 리드 {mapSelection.leadIds.length}곳</p> : <>
       <label className="grid gap-1 text-xs font-semibold text-slate-600">구
         <select aria-label="구" className={selectClass} onChange={(event) => { setArea(event.target.value); setDongs([]); setPreview(null); }} value={area}>
           {areaNames.map((name) => <option key={name} value={name}>{name}</option>)}
@@ -109,6 +113,7 @@ export function SalesRoutePlanner() {
       <div className="grid min-w-40 gap-1 text-xs font-semibold text-slate-600">동
         <MultiSelectMenu allLabel="동 고르기" label="동" onChange={(next) => { setDongs(next); setPreview(null); }} options={dongOptions} selected={dongs} />
       </div>
+      </>}
       <div className="grid min-w-40 gap-1 text-xs font-semibold text-slate-600">업종
         <MultiSelectMenu allLabel="업종 전체" label="업종" onChange={(next) => { setIndustries(next); setPreview(null); }} options={industryOptions} selected={industries} />
       </div>

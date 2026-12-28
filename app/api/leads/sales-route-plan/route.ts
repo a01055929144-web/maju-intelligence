@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { parseLeadRegion } from "@/domains/lead/map-filters";
 import { haversineMeters } from "@/domains/route/distance";
 import { MAX_PLAN_VISITS, nearestTo, orderVisits, pickNearestChain, totalMeters } from "@/domains/route/sales-visit-order";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
@@ -20,7 +21,7 @@ const REVISIT_DAYS = SALES_REVISIT_DAYS;
 const kstDay = (offset: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(Date.now() + offset * 86_400_000));
 const eligible = salesEligibleLeadFilter;
 
-type LeadRow = { id: string; business_name: string; address: string | null; administrative_area: string | null; administrative_subarea: string | null; latitude: number | null; longitude: number | null; industry_primary?: string | null };
+type LeadRow = { id: string; business_name: string; address: string | null; administrative_area: string | null; administrative_subarea: string | null; administrative_dong?: string | null; latitude: number | null; longitude: number | null; industry_primary?: string | null };
 
 async function measuredRows<T>(segment: string, operation: () => Promise<T[]>, context: Record<string, number> = {}) {
   const startedAt = performance.now();
@@ -86,10 +87,11 @@ export async function GET(request: NextRequest) {
   const checked = await guard(request);
   if ("error" in checked) return checked.error;
   try {
+    if (request.nextUrl.searchParams.has("capability")) return NextResponse.json({ enabled: true });
     const monthStart = `${kstDay(0).slice(0, 8)}01`;
     const [members, leads, salesDone, deliveryNotes] = await Promise.all([
       measuredRows("members", () => supabaseRequest<Array<{ id: string; app_users: { name: string | null } | null }>>(`company_members?select=id,app_users(name)&company_id=eq.${q(checked.companyId)}&status=eq.active&order=created_at.asc`)),
-      pagedLeads(checked.companyId, "administrative_area,administrative_subarea", "&latitude=not.is.null", true),
+      request.nextUrl.searchParams.has("mapSelection") ? [] : pagedLeads(checked.companyId, "administrative_area,administrative_subarea", "&latitude=not.is.null", true),
       // 12/15 대표: 직원별로 한 달에 몇 곳 넣는지, 배송이 적은 날 더 돌 수 있는지 보려고 이번 달 넣고 옴·배송 완료를 함께 센다.
       measuredRows("monthly_sales", () => supabaseRequest<Array<{ driver_name_snapshot: string | null; route_date: string }>>(`delivery_route_stops?select=driver_name_snapshot,route_date&company_id=eq.${q(checked.companyId)}&stop_type=eq.sales&status=eq.completed&route_date=gte.${monthStart}&limit=20000`)).catch(() => []),
       measuredRows("monthly_delivery", () => supabaseRequest<Array<{ created_by_name: string | null; created_at: string }>>(`customer_notes?select=created_by_name,created_at&company_id=eq.${q(checked.companyId)}&note_type=eq.delivery&created_at=gte.${monthStart}T00:00:00%2B09:00&limit=20000`)).catch(() => [])
@@ -122,7 +124,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const checked = await guard(request);
   if ("error" in checked) return checked.error;
-  const body = await request.json().catch(() => null) as { action?: string; area?: string; dongs?: unknown; industries?: unknown; limit?: unknown; date?: string; memberId?: string; leadIds?: unknown } | null;
+  const body = await request.json().catch(() => null) as { action?: string; area?: string; dongs?: unknown; industries?: unknown; limit?: unknown; date?: string; memberId?: string; leadIds?: unknown; mapLeadIds?: unknown } | null;
   try {
     if (body?.action === "preview") {
       const dongs = Array.isArray(body.dongs) ? body.dongs.filter((d): d is string => typeof d === "string" && d.length <= 40).slice(0, 20) : [];
@@ -132,11 +134,22 @@ export async function POST(request: NextRequest) {
       const industries = Array.isArray(body.industries) ? body.industries.filter((d): d is string => typeof d === "string" && d.length <= 40).slice(0, 20) : [];
       const industryFilter = industries.length ? `&industry_primary=in.(${industries.map(quoted).join(",")})` : "";
       if (!area || !dongs.length) return NextResponse.json({ message: "구와 동을 골라 주세요." }, { status: 400 });
-      const [leads, recent] = await Promise.all([
-        pagedLeads(checked.companyId, "id,business_name,address,administrative_area,administrative_subarea,latitude,longitude,industry_primary",
-          `&latitude=not.is.null&longitude=not.is.null&administrative_area=eq.${quoted(area)}&administrative_subarea=in.(${dongs.map(quoted).join(",")})${industryFilter}`),
+      const fromMap = body.mapLeadIds !== undefined;
+      const ids = new Set(Array.isArray(body.mapLeadIds) ? body.mapLeadIds.filter((id): id is string => typeof id === "string" && UUID.test(id)) : []);
+      if (fromMap && (dongs.length !== 1 || !ids.size)) {
+        return NextResponse.json({ message: "지도에서 한 동의 리드를 선택해 주세요." }, { status: 400 });
+      }
+      const regionFilter = fromMap
+        ? `&administrative_dong=eq.${quoted(dongs[0])}`
+        : `&administrative_area=eq.${quoted(area)}&administrative_subarea=in.(${dongs.map(quoted).join(",")})`;
+      const [candidates, recent] = await Promise.all([
+        pagedLeads(checked.companyId, `id,business_name,address,administrative_area,administrative_subarea,latitude,longitude,industry_primary${fromMap ? ",administrative_dong" : ""}`,
+          `&latitude=not.is.null&longitude=not.is.null${regionFilter}${industryFilter}`),
         supabaseRequest<Array<{ lead_id: string | null }>>(`delivery_route_stops?select=lead_id&company_id=eq.${q(checked.companyId)}&stop_type=eq.sales&route_date=gte.${kstDay(-(REVISIT_DAYS - 1))}&limit=5000`)
       ]);
+      // 지도에서 고른 ID를 세션 회사의 영업 가능 후보 안에서만 다시 확인한다.
+      const leads = fromMap ? candidates.filter((lead) => ids.has(lead.id)
+        && lead.administrative_dong === dongs[0] && parseLeadRegion(lead.address || undefined).sigungu === area) : candidates;
       const skip = new Set(recent.map((r) => r.lead_id).filter(Boolean));
       const fresh = leads.filter((lead) => !skip.has(lead.id));
       const byId = new Map(fresh.map((lead) => [lead.id, lead]));
@@ -154,7 +167,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         available: fresh.length, skippedRecent: leads.length - fresh.length, totalMeters: totalMeters(ordered),
         visits: ordered.map((v) => ({ leadId: v.id, order: v.order, name: byId.get(v.id)?.business_name ?? "", address: byId.get(v.id)?.address ?? "",
-          dong: byId.get(v.id)?.administrative_subarea ?? "", industry: byId.get(v.id)?.industry_primary ?? "", lat: v.lat, lng: v.lng, priority: starred.has(v.id),
+          dong: fromMap ? dongs[0] : byId.get(v.id)?.administrative_subarea ?? "", industry: byId.get(v.id)?.industry_primary ?? "", lat: v.lat, lng: v.lng, priority: starred.has(v.id),
           fromPrevMeters: v.fromPrevMeters, sameSpotAsPrev: v.sameSpotAsPrev }))
       });
     }
