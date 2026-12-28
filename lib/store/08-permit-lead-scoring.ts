@@ -162,6 +162,7 @@ export function toPermitLeadItem(row: PermitLeadRow): PermitLeadItem {
     source: row.source || undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    storeAreaSqm: row.store_area_sqm ?? undefined
+    storeAreaSqm: row.store_area_sqm ?? undefined,
+    administrativeDong: row.administrative_dong || undefined
   };
 }
