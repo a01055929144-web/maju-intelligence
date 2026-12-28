@@ -84,6 +84,7 @@ type UploadHistoryRow = {
 };
 type DataQualitySummary = {
   duplicateCandidates: number;
+  repeatRows: { rowNumber: number; firstRow: number; byNumber: boolean }[];
   invalidBusinessNumbers: Array<{ rowNumber: number; value: string }>;
   issueRows: Array<{ missingLabels: string[]; rowNumber: number }>;
   readyRows: number;
@@ -1505,7 +1506,7 @@ function Onboarding({
 
   if (importing && isMaster) return (
     <CustomerImportSteps filename={uploadedFilename} onFile={onFile} busy={isAnalyzing}
-      ready={canAnalyze} saved={pipelineMeta.persisted} savedCount={pipelineMeta.rows} mappingLabel={`${mappedRequiredCount}/${requiredFields.length} 필수 매핑`} statusText={registrationStatus.description}
+      ready={canAnalyze} saved={pipelineMeta.persisted} savedCount={pipelineMeta.rows} mappingLabel={`${mappedRequiredCount}/${requiredFields.length} 필수 매핑`} statusText={pipelineMeta.persisted ? "저장 결과를 확인하세요." : registrationStatus.description}
       summary={dataQuality} onSave={onAnalyze} ledgerHref={currentLedgerHref}
       mapping={<ExcelHeaderMappingPreview fields={template.fields} fieldMap={fieldMap} headers={headers}
         onMap={onMap} onRequestQualityReview={() => setReviewTab("quality")} rows={rawRows} />}
@@ -4359,6 +4360,7 @@ function summarizeDataQuality(
   exemptBusinessNumbers: Set<string> = new Set()
 ): DataQualitySummary {
   const seenKeys = new Map<string, number>();
+  const repeatRows: DataQualitySummary["repeatRows"] = [];
   let duplicateCandidates = 0;
   const invalidBusinessNumbers: DataQualitySummary["invalidBusinessNumbers"] = [];
   const issueRows: DataQualitySummary["issueRows"] = [];
@@ -4389,9 +4391,11 @@ function summarizeDataQuality(
     const duplicateKey = keyEligibleBusinessNumber || [customerName, address].filter(Boolean).join("|");
 
     if (duplicateKey) {
-      const count = seenKeys.get(duplicateKey) || 0;
-      if (count > 0) duplicateCandidates += 1;
-      seenKeys.set(duplicateKey, count + 1);
+      const firstRow = seenKeys.get(duplicateKey);
+      if (firstRow) {
+        duplicateCandidates += 1;
+        repeatRows.push({ rowNumber, firstRow, byNumber: Boolean(keyEligibleBusinessNumber) });
+      } else seenKeys.set(duplicateKey, rowNumber);
     }
   });
 
@@ -4399,6 +4403,7 @@ function summarizeDataQuality(
 
   return {
     duplicateCandidates,
+    repeatRows,
     invalidBusinessNumbers,
     issueRows,
     readyRows: Math.max(0, rows.length - blockingRows.size),

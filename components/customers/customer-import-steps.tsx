@@ -2,6 +2,14 @@
 
 import type { ChangeEvent, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
+
+type Issue = { line: number; problem: string; remedy: string };
+const columns: CommonTableColumn<Issue>[] = [
+  { key: "line", label: "원본 행", value: row => row.line },
+  { key: "problem", label: "오류 항목", value: row => row.problem },
+  { key: "remedy", label: "수정 방법", value: row => row.remedy },
+];
 
 type Review = "mapping" | "quality" | "save";
 type Props = {
@@ -13,7 +21,12 @@ type Props = {
   saved: boolean;
   savedCount: number;
   statusText: string;
-  summary: { rows: number; duplicateCandidates: number; issueRows: unknown[]; invalidBusinessNumbers: unknown[] };
+  summary: {
+    rows: number;
+    repeatRows: { rowNumber: number; firstRow: number; byNumber: boolean }[];
+    issueRows: { rowNumber: number; missingLabels: string[] }[];
+    invalidBusinessNumbers: { rowNumber: number }[];
+  };
   onSave: () => void;
   ledgerHref: string;
   mapping: ReactNode;
@@ -25,11 +38,15 @@ type Props = {
 
 export function CustomerImportSteps({ filename, mappingLabel, onFile, busy, ready, saved, savedCount, statusText, summary,
   onSave, ledgerHref, mapping, preset, review, selectReview, onDownload }: Props) {
-  const errors = summary.issueRows.length + summary.invalidBusinessNumbers.length;
-  const tabs = [["mapping", "2 열 연결 · 헤더 매칭"], ["quality", "3 검사"], ["save", "4 저장"]] as const;
+  const issues = [
+    ...summary.issueRows.map(row => ({ line: row.rowNumber, problem: row.missingLabels.join(", "), remedy: "필수값을 채워 파일을 다시 올리세요." })),
+    ...summary.invalidBusinessNumbers.map(row => ({ line: row.rowNumber, problem: "사업자번호 오류", remedy: "원본의 사업자번호를 확인하고 다시 올리세요." })),
+  ].sort((a, b) => a.line - b.line);
+  const errors = issues.length;
+  const tabs = [["mapping", "2 열 맞추기 · 헤더 매칭"], ["quality", "3 검사"], ["save", "4 저장"]] as const;
   return <section aria-label="거래처 엑셀 올리기" className="min-w-0 space-y-4">
     <label className="block space-y-2 text-sm font-semibold">
-      <span>1 파일 선택</span>
+      <span>1 파일</span>
       <input className="maju-input block w-full min-w-0" type="file" accept=".xlsx,.csv" disabled={busy} onChange={onFile} />
     </label>
     <p role="status" className="break-words text-sm text-slate-600">{statusText}</p>
@@ -43,7 +60,16 @@ export function CustomerImportSteps({ filename, mappingLabel, onFile, busy, read
       </div>
       {review === "mapping" && <>{mapping}{preset}</>}
       {review === "quality" && <>
-        <p>필수값 누락 {summary.issueRows.length}행 · 사업자번호 오류 {summary.invalidBusinessNumbers.length}행 · 중복 후보 {summary.duplicateCandidates}건</p>
+        <p>필수값 누락 {summary.issueRows.length}행 · 사업자번호 오류 {summary.invalidBusinessNumbers.length}행</p>
+        {errors > 0 && <CommonDataTable phoneCards settingsKey="customer-import-errors" columns={columns}
+          rowKey={row => String(row.line) + row.problem} rows={issues} />}
+        <p>중복 후보 {summary.repeatRows.length}건 · 지점이 다르면 저장할 수 있습니다.</p>
+        {summary.repeatRows.length > 0 && <CommonDataTable phoneCards settingsKey="customer-import-candidates"
+          columns={columns.map(column => column.key === "problem" ? { ...column, label: "중복 기준" } : column)}
+          rowKey={row => String(row.line)} rows={summary.repeatRows.map(row => ({
+            line: row.rowNumber, problem: row.byNumber ? "사업자번호" : "상호명과 주소",
+            remedy: `${row.firstRow}행과 같은 매장인지 확인하세요.`,
+          }))} />}
         {errors > 0 ? <Button variant="outline" onClick={onDownload}>오류행 내려받기</Button>
           : <Button onClick={() => selectReview("save")}>검사 결과 확인 후 저장 단계로</Button>}
       </>}
