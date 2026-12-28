@@ -2833,6 +2833,21 @@ export async function deleteStaffInvitation(
   const deletedInvitation = rows[0];
   if (!deletedInvitation) throw new Error("직원 초대 정보를 찾을 수 없습니다.");
 
+  // 12/28 장애: 대표가 자기 이름의 (복구된) 초대를 지우자 대표 계정이 비활성이 되어 로그인이 막혔다.
+  // 연결 해제(member:) 경로와 같은 보호를 초대 경로에도 적용한다 — 본인·마지막 대표는 해제하지 않는다.
+  if (deletedInvitation.accepted_by) {
+    if (auditContext.actorUserId && auditContext.actorUserId === deletedInvitation.accepted_by) {
+      throw new Error("지금 로그인한 본인 계정은 삭제할 수 없습니다.");
+    }
+    const activeMembers = await supabaseRequest<Array<{ user_id: string; role: string | null }>>(
+      `company_members?select=user_id,role&company_id=eq.${encodeURIComponent(input.companyId)}&status=eq.active`
+    );
+    const target = activeMembers.find((member) => member.user_id === deletedInvitation.accepted_by);
+    if (target?.role === "owner" && activeMembers.filter((member) => member.role === "owner").length <= 1) {
+      throw new Error("마지막 대표 계정은 삭제할 수 없습니다.");
+    }
+  }
+
   if (deletedInvitation.accepted_by) {
     await supabaseRequest(
       `company_members?company_id=eq.${encodeURIComponent(input.companyId)}&user_id=eq.${encodeURIComponent(deletedInvitation.accepted_by)}`,
