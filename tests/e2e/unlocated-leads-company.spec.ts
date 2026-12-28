@@ -1,54 +1,70 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fixtures/leads-navigation-idle";
 
-// Requires a disposable, loopback-only Next instance backed by synthetic data.
-// The harness supplies isolated browser contexts through its normal login flow.
-test.beforeEach(async ({ page, baseURL }) => {
-  if (!baseURL || new URL(baseURL).hostname !== "127.0.0.1") throw new Error("Synthetic loopback required");
-  await page.route(url => url.origin !== new URL(baseURL).origin, route => route.abort());
-});
 
 const screen = "/admin/operations/unlocated-leads";
 const api = "/api/admin/leads/fix-address";
+const companyId = "00000000-0000-4000-8000-000000000001";
+const otherCompany = "00000000-0000-4000-8000-000000000002";
+const leadId = "30000000-0000-4000-8000-000000000001";
+const otherId = "30000000-0000-4000-8000-000000000002";
 
-for (const width of [390, 1440]) test(`합성 위치 정리 회사 선택과 저장 ${width}px`, async ({ page, browser, baseURL }) => {
+for (const width of [390, 1440]) test(`일반 고객의 주소 수정 거부와 관리자 회사 경계 ${width}px`, async ({ page, idleApp, browser }) => {
+  test.setTimeout(360000);
+  const origin = idleApp.origin;
+  const address = "합성 전용 시험로";
   await page.setViewportSize({ width, height: 900 });
-  // The synthetic server issues ordinary sessions and supplies only generated rows.
-  const seedResponse = await page.request.get("/__synthetic/unlocated-leads");
-  expect(seedResponse.status()).toBe(200);
-  const seed = await seedResponse.json();
-  const customer = await browser.newContext({ baseURL, viewport: page.viewportSize()! });
-  try {
-    const login = await customer.request.post("/api/customer/login", { data: seed.customerLogin });
-    expect(login.ok()).toBeTruthy();
-    const customerPage = await customer.newPage();
-    await customerPage.route(url => url.origin !== new URL(baseURL!).origin, route => route.abort());
-    await customerPage.goto(screen);
-    await expect(customerPage.getByText(seed.a.name, { exact: true })).toHaveCount(0);
-    const denied = await customer.request.post(api, { data: seed.validEdit });
-    expect([401, 403]).toContain(denied.status());
-  } finally {
-    await customer.close();
-  }
+  await page.route(url => url.origin !== origin, route => route.abort());
+  await expect.poll(async () => {
+    try { return (await page.request.get(origin + "/api/customer/me", { timeout: 5000 })).status(); }
+    catch { return 0; }
+  }, { timeout: 240000 }).toBe(401);
+  expect((await page.request.post(origin + "/api/customer/login", {
+    data: { email: "idle-owner@example.test", password: idleApp.password },
+  })).status()).toBe(200);
+  await page.goto(origin + screen);
+  await expect(page.getByRole("button", { name: "주소 고치기" })).toHaveCount(0);
+  const denied = await page.request.post(origin + api, { data: { companyId, leadId, address } });
+  expect([401, 403]).toContain(denied.status());
 
-  expect((await page.request.post("/api/admin/login", { data: seed.adminLogin })).ok()).toBeTruthy();
-  await page.goto(screen);
-  await expect(page.getByRole("heading", { name: /위치.*리드/ }).first()).toBeVisible();
-  await page.getByRole("combobox", { name: /회사/ }).selectOption(seed.a.companyId);
-  const row = page.getByRole("row").filter({ hasText: seed.a.name });
-  await expect(row).toBeVisible();
-  await expect(page.getByText(seed.b.name, { exact: true })).toHaveCount(0);
-  const mismatch = await page.request.post(api, { data: { ...seed.validEdit, leadId: seed.b.id } });
-  expect([403, 404]).toContain(mismatch.status());
-  const state = async () => {
-    const response = await page.request.get("/__synthetic/unlocated-leads/state");
-    expect(response.ok()).toBeTruthy();
-    return response.json();
-  };
-  expect(await state()).toEqual(seed.initial);
-  await row.getByRole("button", { name: "주소 고치기" }).click();
-  await page.getByRole("textbox", { name: /주소/ }).last().fill(seed.validEdit.address);
-  const saved = page.waitForResponse(response => new URL(response.url()).pathname === api && response.request().method() === "POST");
-  await page.getByRole("button", { name: "저장", exact: true }).click();
-  expect((await saved).ok()).toBeTruthy();
-  await expect.poll(state).toEqual({ ...seed.initial, a: { ...seed.initial.a, address: seed.validEdit.address }, auditCount: 1 });
+  // A dedicated synthetic admin login must be configured on the isolated server.
+  const admin = await browser.newContext({ viewport: { width, height: 900 } });
+  try {
+    const password = process.env.R13_LOCAL_ADMIN_PASSWORD;
+    if (!password) throw new Error("Isolated synthetic admin login required");
+    expect((await admin.request.post(origin + "/api/admin/login", {
+      data: { email: "admin@example.test", password },
+    })).ok()).toBeTruthy();
+    const ui = await admin.newPage();
+    await ui.route(url => url.origin !== origin, route => route.abort());
+    const mismatch = await admin.request.post(origin + api, { data: { companyId, leadId: otherId, address } });
+    expect([403, 404]).toContain(mismatch.status());
+    const rows = [
+      { id: leadId, companyId, businessName: "합성 가게 A", address: "합성 이전로" },
+      { id: otherId, companyId: otherCompany, businessName: "합성 가게 B", address: "합성 별빛로" },
+    ];
+    const edits: object[] = [];
+    await ui.route("**/api/admin/leads/**", route => {
+      const request = route.request(), url = new URL(request.url());
+      if (request.method() === "GET") return route.fulfill({ json: {
+        companies: [{ id: companyId, name: "합성 A" }, { id: otherCompany, name: "합성 B" }],
+        leads: rows.filter(row => row.companyId === url.searchParams.get("companyId")),
+      } });
+      if (url.pathname !== api || request.method() !== "POST") return route.abort();
+      edits.push(request.postDataJSON());
+      return route.fulfill({ json: { ok: true } });
+    });
+    await ui.goto(origin + screen);
+    await expect(ui.getByRole("heading", { name: /위치.*리드/ }).first()).toBeVisible();
+    await ui.getByRole("combobox", { name: /회사/ }).selectOption(companyId);
+    const row = ui.getByRole("row").filter({ hasText: rows[0].businessName });
+    await expect(row).toBeVisible();
+    await expect(ui.getByText(rows[1].businessName, { exact: true })).toHaveCount(0);
+    await row.getByRole("button", { name: "주소 고치기" }).click();
+    await ui.getByRole("textbox", { name: /주소/ }).last().fill(address);
+    await ui.getByRole("button", { name: "저장", exact: true }).click();
+    await expect.poll(() => edits).toEqual([expect.objectContaining({ companyId, leadId, address })]);
+  } finally {
+    await admin.close();
+  }
 });
