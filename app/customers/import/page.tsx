@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import Home from "@/app/page";
-import { CUSTOMER_UPLOAD_STANDARD_FIELDS } from "@/domains/customer/customer-upload-standard";
+import {
+  CUSTOMER_UPLOAD_ERROR_GUIDANCE,
+  CUSTOMER_UPLOAD_STANDARD_FIELDS,
+} from "@/domains/customer/customer-upload-standard";
 import { Button } from "@/components/ui/button";
 
 async function downloadTemplate() {
@@ -47,6 +50,12 @@ export default function CustomerUploadEntryPage() {
             {message ? <p aria-live="polite" className="mt-1 text-xs text-slate-600">{message}</p> : null}
           </div>
         </div>
+        <details className="mx-auto mt-3 w-full max-w-7xl rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
+          <summary className="cursor-pointer font-semibold text-slate-800">파일 오류 해결 안내</summary>
+          <ul className="mt-2 space-y-1 pl-4">
+            {CUSTOMER_UPLOAD_ERROR_GUIDANCE.map((guidance) => <li className="list-disc" key={guidance}>{guidance}</li>)}
+          </ul>
+        </details>
       </section>
       <Home />
     </>

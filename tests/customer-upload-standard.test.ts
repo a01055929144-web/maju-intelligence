@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { customerMasterFields } from "@/lib/sample-data";
 import {
+  CUSTOMER_UPLOAD_ERROR_GUIDANCE,
   CUSTOMER_UPLOAD_REQUIRED_HEADERS,
   CUSTOMER_UPLOAD_STANDARD_FIELDS,
   CUSTOMER_UPLOAD_STANDARD_HEADERS,
@@ -27,6 +28,18 @@ describe("거래처 표준 업로드 양식", () => {
       ).toBe(true);
       expect(Boolean(current!.required), `${standard.label} 필수 여부`).toBe(standard.required);
     }
+  });
+
+  it("거래처에 해당하는 표준 오류 문구를 그대로 제공한다", () => {
+    expect(CUSTOMER_UPLOAD_ERROR_GUIDANCE).toContain(
+      "필수 열을 연결해 주세요: 거래처명, 사업자등록번호, 대표자명, 배송주소.",
+    );
+    expect(CUSTOMER_UPLOAD_ERROR_GUIDANCE).toContain(
+      "원본 열 '{원본 머리글}'을 여러 항목에 연결했습니다. 한 항목만 남겨 주세요.",
+    );
+    expect(CUSTOMER_UPLOAD_ERROR_GUIDANCE).toContain(
+      "원본 {행}행 · 배송주소 · 거래처에서 주소를 먼저 확인해 주세요.",
+    );
   });
 });
 
