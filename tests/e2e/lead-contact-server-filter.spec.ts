@@ -77,3 +77,78 @@ test("연락 채널 회사 전체 조회의 빈 상태와 오류를 안내한다
   await expect(page.getByText("신규 리드를 불러오지 못했습니다.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
+
+for (const width of [1440, 390]) test(`CX-R2 지역 뒤 동 건수순·필터·지역 변경 초기화 (${width}px)`, async ({ page }) => {
+  const regionA = "서울 중구", regionB = "부산 중구";
+  // Sparse-first input catches alphabetical/input-order sorting. The second
+  // region deliberately shares a dong name: resetting cannot rely on a missing option.
+  const fixture = [
+    { region: regionA, dong: "가상동" },
+    { region: regionA, dong: "늘봄동" },
+    { region: regionA, dong: "늘봄동" },
+    { region: regionA, dong: "늘봄동" },
+    { region: regionA, dong: "새빛동" },
+    { region: regionA, dong: "새빛동" },
+    { region: regionA, dong: undefined },
+    { region: regionB, dong: "늘봄동" },
+    { region: regionB, dong: "푸른동" },
+  ].map((item, index) => ({
+    ...makeLead(index + 1), address: `${item.region} 합성전용주소`, phone: "", instagramUrl: "",
+    openDate: new Date().toISOString().slice(0, 10), administrativeDong: item.dong,
+  }));
+  await page.setViewportSize({ width, height: 900 });
+  await login(page);
+  const regions: string[] = [];
+  await page.route(/\/api\/leads\/permits\?/, route => {
+    const region = new URL(route.request().url()).searchParams.get("region") || "";
+    regions.push(region);
+    // This models only server region selection. No dong filtering in the mock:
+    // the actual PermitLeadsView must narrow the supplied region's rows itself.
+    const selected = region ? fixture.filter(lead => lead.address.startsWith(`${region} `)) : fixture;
+    return route.fulfill({ json: { leads: selected, total: selected.length, salesRegionsConfigured: true } });
+  });
+  await page.route(/\/api\/leads\/favorites\?/, route => route.fulfill({ json: { favorites: [] } }));
+  await page.route(/\/api\/store-signups(\?|$)/, route => route.fulfill({ json: { newCount: 0, leads: {} } }));
+  await page.goto("/leads");
+  const region = page.getByRole("combobox", { name: "영업 지역", exact: true });
+  const dong = page.getByRole("combobox", { name: "동·읍·면", exact: true });
+  const displayedNames = async () => {
+    const visible = await Promise.all(fixture.map(async lead =>
+      await page.getByRole("checkbox", { name: `${lead.businessName} 선택`, exact: true }).isVisible() ? lead.businessName : null));
+    return visible.filter(name => name !== null);
+  };
+  const names = (items: typeof fixture) => items.map(lead => lead.businessName);
+  await expect.poll(displayedNames).toEqual(names(fixture));
+  await expect(dong).toHaveCount(0);
+
+  await region.selectOption(regionA);
+  await expect.poll(displayedNames).toEqual(names(fixture.slice(0, 7)));
+  await expect(dong).toBeVisible();
+  await expect(dong).toHaveValue("");
+  await expect.poll(() => dong.locator("option").allTextContents()).toEqual([
+    "동·읍·면 전체", "늘봄동 (3)", "새빛동 (2)", "가상동 (1)",
+  ]);
+  // The address's 구 is not an administrative_dong; unknown dong is not invented.
+  await expect(dong.locator('option[value="중구"]')).toHaveCount(0);
+  await dong.selectOption("늘봄동");
+  await expect.poll(displayedNames).toEqual(names(fixture.slice(1, 4)));
+  await expect(dong).toHaveValue("늘봄동");
+
+  await region.selectOption(regionB);
+  await expect.poll(displayedNames).toEqual(names(fixture.slice(7)));
+  await expect(dong).toHaveValue("");
+  await expect.poll(() => dong.locator("option").allTextContents()).toEqual([
+    "동·읍·면 전체", "늘봄동 (1)", "푸른동 (1)",
+  ]);
+  await dong.selectOption("푸른동");
+  await expect.poll(displayedNames).toEqual(names(fixture.slice(8)));
+  await region.selectOption("");
+  await expect(dong).toHaveCount(0);
+  await expect.poll(displayedNames).toEqual(names(fixture));
+  await region.selectOption(regionA);
+  await expect(dong).toHaveValue("");
+  await expect.poll(displayedNames).toEqual(names(fixture.slice(0, 7)));
+  expect(regions).toContain(regionA);
+  expect(regions).toContain(regionB);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});

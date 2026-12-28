@@ -14,8 +14,7 @@ for (const width of [1440,390]) {
     const page=await context.newPage();
     try {
       await page.goto("/customer-items-import/preview");
-      await page.getByRole("button",{name:"전체 상품 업로드",exact:true}).click();
-      await page.getByRole("radio",{name:/^거래처 원장/}).click();
+      await page.getByRole("button",{name:"거래처 원장 업로드",exact:true}).click();
       const upload=page.getByLabel("거래처 품목 파일");
       await expect(upload).toBeEnabled();
       await upload.setInputFiles({name:"합성_거래처_품목.csv",mimeType:"text/csv",buffer:Buffer.from("\uFEFF거래처명,ERP 상품코드,판매 단위,최근 실제 단가,거래일,과세 구분,부가세 포함 여부\n\n합성 매장,001,kg,1100,2026-10-30,과세,별도\n","utf8")});

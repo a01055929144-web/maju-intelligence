@@ -1364,7 +1364,7 @@ export default function CrmTimelinePage() {
       mode={isAdminPreview ? "admin-preview" : "customer"}
       previewCompanyId={adminCompanyId || undefined}
       subtitle="거래처를 선택해 원장을 보완하고 다음 행동을 기록합니다."
-      title="거래처 관리"
+      title="매출처"
       userName={isAdminPreview ? "관리자" : sessionUserName || "사용자"}
     >
       {confirmDialog}
@@ -1378,7 +1378,7 @@ export default function CrmTimelinePage() {
             { active: workspaceSection === "products", description: "매출 전표와 매장 주문을 상품별로 합쳐 봅니다.", href: withCompanyQuery(`/crm/timeline?section=products${selectedCustomer.id ? `&customerId=${encodeURIComponent(selectedCustomer.id)}` : ""}`), icon: PackageCheck, label: "매출 상품" },
             { active: workspaceSection === "transactions", description: "매출 전표·주문·입금을 날짜순으로 봅니다.", href: withCompanyQuery(`/crm/timeline?section=transactions${selectedCustomer.id ? `&customerId=${encodeURIComponent(selectedCustomer.id)}` : ""}`), icon: Banknote, label: "거래내역" }
           ]}
-          title="거래처 관리"
+          title="매출처"
         />
 
         {workspaceSection === "partners" && clientReady ? (
@@ -1716,7 +1716,7 @@ export default function CrmTimelinePage() {
                 <ErrorState className="m-4" description="실제로 거래처가 없는 것이 아니라 API 오류일 수 있습니다." message="거래처 원장을 불러오지 못했습니다." onRetry={loadCustomers} />
               ) : (
                 <EmptyState
-                  action={!hasCustomers ? <div className="flex flex-col gap-2 sm:flex-row sm:justify-center"><Link className="maju-button-primary min-h-11 w-full justify-center sm:w-auto" href={withCompanyQuery("/")}>거래처 등록·가져오기</Link><Link className="maju-button-secondary min-h-11 w-full justify-center sm:w-auto" href={withCompanyQuery("/customers/data")}>기존 가져오기 결과 확인</Link></div> : <button className="maju-button-secondary min-h-10 text-xs" onClick={() => { setCustomerSearch(""); setGradeFilter("all"); setShowTerminated(false); clearOperationFilter(); }} type="button">검색·필터 초기화</button>}
+                  action={!hasCustomers ? <div className="flex flex-col gap-2 sm:flex-row sm:justify-center"><Link className="maju-button-primary min-h-11 w-full justify-center sm:w-auto" href={withCompanyQuery("/customers/import")}>거래처 엑셀 올리기</Link><Link className="maju-button-secondary min-h-11 w-full justify-center sm:w-auto" href={withCompanyQuery("/customers/data")}>기존 가져오기 결과 확인</Link></div> : <button className="maju-button-secondary min-h-10 text-xs" onClick={() => { setCustomerSearch(""); setGradeFilter("all"); setShowTerminated(false); clearOperationFilter(); }} type="button">검색·필터 초기화</button>}
                   className="m-4"
                   description={hasCustomers ? "검색어, 등급, 운영 필터 또는 거래 종료 보기를 바꿔보세요." : `거래처를 업로드하거나 수기로 등록하면 이곳에 표시됩니다.${storeOwnerActivationEnabled ? " 점주 개통 링크는 10자리 사업자번호가 저장된 거래처에서 만들 수 있습니다." : ""}`}
                   message={hasCustomers ? "조건에 맞는 거래처가 없습니다." : "등록된 거래처가 없습니다."}

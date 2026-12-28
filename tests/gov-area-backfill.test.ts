@@ -21,3 +21,12 @@ describe("영업 지역 첫 채우기 순서", () => {
     expect(backfillProgress(["1111111"], all)).toEqual({ done: 2, total: 2, pages: 2, totalPages: 2, rows: 20 });
   });
 });
+
+describe("trimAddressForGeocode", () => {
+  it("호수·건물명·괄호를 떼고 도로명+번호만", async () => {
+    const { trimAddressForGeocode } = await import("../lib/gov-area-backfill");
+    expect(trimAddressForGeocode("경기도 합성시 합성면 합성대로 2651, 203,204호 (외1필지 합성)")).toBe("경기도 합성시 합성면 합성대로 2651");
+    expect(trimAddressForGeocode("경기도 합성시 합성로 4-1 (합성동)")).toBe("경기도 합성시 합성로 4-1");
+    expect(trimAddressForGeocode("경기도 합성시 합성로 4-1")).toBe("경기도 합성시 합성로 4-1");
+  });
+});

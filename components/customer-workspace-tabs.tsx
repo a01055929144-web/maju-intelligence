@@ -14,7 +14,8 @@ type WorkspaceTab = {
 
 const WORKSPACE_TABS: readonly WorkspaceTab[] = [
   { href: "/", icon: FileSpreadsheet, label: "데이터 등록", helper: "거래처·매출 입력" },
-  { href: "/crm/timeline", icon: Building2, label: "거래처 관리", helper: "상세·메모·첨부" },
+  { href: "/crm/timeline", icon: Building2, label: "매출처", helper: "상세·메모·첨부" },
+  { href: "/customers/import", icon: FileSpreadsheet, label: "거래처 엑셀 올리기", helper: "열 연결·검사·저장" },
   { href: "/customers/data", icon: Database, label: "등록 이력 조회", helper: "업로드·저장 상태" }
 ];
 
@@ -52,7 +53,7 @@ export function CustomerWorkspaceTabs() {
           <span className="block text-xs font-semibold text-slate-400">등록부터 이력까지</span>
         </span>
       </div>
-      <div className="flex min-w-max flex-1 gap-1.5 lg:grid lg:min-w-0 lg:grid-cols-3">
+      <div className="flex min-w-max flex-1 gap-1.5 lg:grid lg:min-w-0 lg:grid-cols-4">
         {WORKSPACE_TABS.map((tab, index) => {
           const selected = pathname === tab.href;
           return (
