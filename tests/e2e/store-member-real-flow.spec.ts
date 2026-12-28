@@ -109,11 +109,12 @@ test.describe("CX-R1 signed synthetic member through real store pages", () => {
     page.setDefaultTimeout(30_000);
     page.setDefaultNavigationTimeout(120_000);
     await page.setViewportSize({ width, height: 900 });
+    await page.clock.setFixedTime(new Date("2099-01-01T00:00:00Z"));
     let authenticated = false, authStarts = 0, submissions = 0;
     const submitted: unknown[] = [];
     const store = { source: "document", title: "합성 단가표", companyName: "합성 유통", customerName: "합성 식당",
       deliveryAddress: "합성 배송지", version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true,
-      nextDeliveryDate: day, selectedDeliveryDate: day, deliveryDays: [day], notice: "", marketPriceNotice: "",
+      nextDeliveryDate: day, selectedDeliveryDate: day, deliveryDays: [{ date: day, ok: true }], notice: "", marketPriceNotice: "",
       policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
       lines: ["농산", "가공"].map((category, index) => ({ key: `${index ? "synthetic-tofu" : "synthetic-onion"}:`,
         productId: index ? "synthetic-tofu" : "synthetic-onion", promotionId: null, name: index ? "합성 두부" : "합성 양파",
@@ -167,9 +168,13 @@ test.describe("CX-R1 signed synthetic member through real store pages", () => {
     await expect(page.getByRole("button", { name: "농산", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "농산", exact: true }).click();
     await expect(page.getByText("합성 두부", { exact: true })).not.toBeVisible();
-    const increase = page.getByRole("button", { name: "합성 양파 수량 늘리기", exact: true });
-    await increase.click();
-    await increase.click();
+    if (width === 390) {
+      const increase = page.getByRole("button", { name: "합성 양파 수량 늘리기", exact: true });
+      await increase.click(); await increase.click();
+    } else {
+      const quantity = page.getByRole("textbox", { name: "합성 양파 수량", exact: true });
+      await quantity.fill("2"); await quantity.blur();
+    }
     if (width === 390) await page.getByRole("button", { name: "장바구니", exact: true }).click();
     const cart = width === 390 ? page.getByRole("dialog", { name: "장바구니", exact: true }) : page.getByRole("complementary", { name: "장바구니" });
     await expect(cart).toContainText("2,000원");
