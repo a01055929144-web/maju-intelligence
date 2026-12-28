@@ -32,6 +32,8 @@ const legacyGlobalFlags: Partial<Record<CompanyFeature, string>> = {
 
 /** Existing global switches keep their current behavior while company rollout is introduced. */
 export function isFeatureEnabled(feature: CompanyFeature, companyId?: string | null): boolean {
+  // 기능 묶음(관리자 화면) 새로 읽기 — 서버에서만 등록돼 있음(lib/feature-profiles-runtime.ts). 화면·엣지에서는 아무 일 없음.
+  (globalThis as { __majuFeatureProfileTick?: () => void }).__majuFeatureProfileTick?.();
   if (feature === "PRICING" && !priceSheetsEnabled()) return false;
   if (feature === "STORE_ORDERING" && (!priceSheetsEnabled() || !storeOrderingEnabled())) return false;
   const legacy = legacyGlobalFlags[feature];

@@ -30,6 +30,7 @@ export function applyFeatureProfileSnapshot(snapshot: FeatureProfileSnapshot, en
 
 export async function refreshFeatureProfiles() {
   if (process.env.FEATURE_PROFILES_DB === "off") return 0; // 읽기 전용 시험 서버 등
+  lastRefreshAt = Date.now();
   try {
     return applyFeatureProfileSnapshot(await readFeatureProfileSnapshot());
   } catch {
@@ -38,3 +39,14 @@ export async function refreshFeatureProfiles() {
 }
 
 export function currentFeatureProfileSnapshot() { return lastSnapshot; }
+
+// 12/28: 서버리스 인스턴스는 요청 사이에 멈춰 1분 타이머가 돌지 않는다 → 인스턴스마다 메뉴가 다르게 나옴.
+// 기능 확인(isFeatureEnabled)이 불릴 때 60초가 지났으면 뒤에서 다시 읽는다(그 요청은 기존 값, 다음 요청부터 새 값).
+let lastRefreshAt = 0;
+let refreshing: Promise<number> | null = null;
+export function refreshFeatureProfilesIfStale(maxAgeMs = 60_000) {
+  if (refreshing || Date.now() - lastRefreshAt < maxAgeMs) return;
+  lastRefreshAt = Date.now();
+  refreshing = refreshFeatureProfiles().finally(() => { refreshing = null; });
+}
+(globalThis as { __majuFeatureProfileTick?: () => void }).__majuFeatureProfileTick = () => refreshFeatureProfilesIfStale();
