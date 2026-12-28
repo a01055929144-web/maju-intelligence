@@ -15,9 +15,20 @@ for (const width of [1440, 390]) {
       const page = await context.newPage();
       const calls: Array<{ action: string; picks?: Record<string, string>; rows: Array<{ code: string }>; expected?: unknown }> = [];
       const clear = "10000000-0000-4000-8000-000000000001", unclear = "10000000-0000-4000-8000-000000000002", missing = "10000000-0000-4000-8000-000000000003";
+      const items: Array<{ id: string; productCode: string; name: string; isActive: boolean; salesUnit: string }> = [];
+      await page.route(/\/api\/product-catalog(?:\?.*)?$/, route => route.fulfill({ json: { items } }));
+      await page.route("**/api/product-catalog/imports*", route => route.fulfill({ json: { items: [], suppliers: [], imports: [], catalogCount: items.length } }));
       await page.route("**/api/product-catalog/master", async (route) => {
         const body = route.request().postDataJSON(); calls.push(body);
-        if (body.action === "apply") return route.fulfill({ json: { importId: clear, updated: 2, created: 1 } });
+        if (body.action === "apply") {
+          const created = body.rows.filter((row: { code: string }) => row.code === "01500");
+          if (items.length || created.length !== 1 || body.expected?.create !== created.length || body.picks?.[unclear] !== "02089") {
+            return route.fulfill({ status: 409, json: { message: "미리보기와 저장 대상이 다릅니다." } });
+          }
+          const [row] = created;
+          items.push({ id: crypto.randomUUID(), productCode: row.code, name: row.name, isActive: false, salesUnit: row.unit });
+          return route.fulfill({ json: { importId: clear, updated: [clear, unclear].length, created: items.length } });
+        }
         const [onion, coriander, tangerine] = body.rows;
         const picked = body.picks?.[unclear];
         const matched = (productId: string, row: object) => ({ productId, productName: "합성", fromCode: "P-000001", row, changed: true, supplierDiffers: false });
@@ -25,8 +36,15 @@ for (const width of [1440, 390]) {
           review: [...(picked ? [] : [{ productId: unclear, name: "합성 고수", unit: "단", reason: "규격이 다름", candidates: [coriander] }]), { productId: missing, name: "없는 상품", unit: "EA", reason: "마스터에 같은 이름이 없음", candidates: [] }] } });
       });
       await page.goto("/revenue/products", { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: /매입처 환산 확인/ }).click();
+      await page.getByRole("button", { name: "매입처 단가표 업로드", exact: true }).click();
+      const supplierDrawer = page.getByLabel("매입처 단가표 업로드", { exact: true }).filter({ has: page.locator("input[type=file]") });
+      await expect(supplierDrawer.getByText("유통사명")).toBeVisible();
+      await supplierDrawer.getByRole("button", { name: "닫기" }).click();
+      await page.screenshot({ path: info.outputPath(`catalog-before-${width}.png`) });
       await page.getByRole("button", { name: "전체 상품 업로드" }).first().click();
-      await page.getByRole("button", { name: "품목코드 맞추기" }).click();
+      await expect(page.getByRole("radio")).toHaveCount(0);
+      await expect(page.getByText("유통사명")).toHaveCount(0);
       const dialog = page.getByRole("dialog", { name: "ERP 품목등록 파일로 품목코드 맞추기" });
       await expect(dialog.getByRole("button", { name: "확인하고 저장" })).toBeDisabled();
       await dialog.getByLabel("품목등록 파일").setInputFiles(file());
@@ -41,6 +59,15 @@ for (const width of [1440, 390]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(3);
       await dialog.getByRole("button", { name: "확인하고 저장" }).click();
       await expect(page.getByText(/품목코드·기본 구매처 2개 반영, 숨김 상품 1개 등록/)).toBeVisible();
+      await expect(page.getByText(/전체 상태를 선택해 확인해 주세요/)).toBeVisible();
+      const status = page.locator("select:visible").filter({ has: page.locator('option[value="inactive"]') });
+      if (width === 390) await page.getByRole("button", { name: "상세 필터" }).click();
+      await expect(status).toHaveValue("active");
+      await expect(page.getByText(/^합성 귤/).filter({ visible: true })).toHaveCount(0);
+      await status.selectOption({ label: "전체 상태" });
+      if (width === 390) await page.getByRole("button", { name: "상품 보기", exact: true }).click();
+      await expect(page.getByText(/^합성 귤/).filter({ visible: true }).first()).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`catalog-after-${width}.png`) });
       const saved = calls.filter((call) => call.action === "apply");
       expect(saved).toHaveLength(1);
       expect(saved[0]).toMatchObject({ picks: { [unclear]: "02089" }, expected: { matched: 2, create: 1 } });

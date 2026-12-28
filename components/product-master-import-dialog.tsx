@@ -43,7 +43,7 @@ export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { com
     const latest = await send({ action: "preview", rows, picks }) as ErpMasterPlan;
     const result = await send({ action: "apply", rows, picks, fileName, expected: { matched: latest.matched.length, create: latest.create.length } }) as { updated: number; created: number };
     onSaved(result.updated || result.created
-      ? `품목코드·기본 구매처 ${count(result.updated)}개 반영, 숨김 상품 ${count(result.created)}개 등록.${latest.review.length ? ` 확인이 필요한 ${count(latest.review.length)}개는 바꾸지 않았습니다.` : ""}`
+      ? `품목코드·기본 구매처 ${count(result.updated)}개 반영, 숨김 상품 ${count(result.created)}개 등록.${result.created ? " 신규 상품은 숨김으로 등록됩니다. 상품관리에서 전체 상태를 선택해 확인해 주세요." : ""}${latest.review.length ? ` 확인이 필요한 ${count(latest.review.length)}개는 바꾸지 않았습니다.` : ""}`
       : "이미 모두 반영된 파일입니다. 바뀐 상품이 없습니다.");
   });
 
@@ -69,7 +69,7 @@ export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { com
   return (
     <Dialog fullScreenOnMobile onClose={() => { if (!busy) onClose(); }} size="lg" title="ERP 품목등록 파일로 품목코드 맞추기">
       <div aria-busy={Boolean(busy)} className="mt-4 space-y-4 text-sm">
-        <p className="leading-6 text-slate-600">ERP에서 내려받은 품목등록 파일의 품목코드·품목명·규격·구매처를 읽습니다. 매입가와 매입 이력은 바꾸지 않습니다.</p>
+        <p className="leading-6 text-slate-600">상품 마스터 전용입니다. ERP에서 내려받은 품목등록 파일의 품목코드·품목명·규격·구매처를 읽습니다. 매입가와 매입 이력은 바꾸지 않습니다.</p>
         <label className="block space-y-2 font-semibold">
           <span>품목등록 파일</span>
           <input accept=".xls,.xlsx,.csv" className="block w-full min-w-0" disabled={Boolean(busy)} onChange={(event) => { const file = event.target.files?.[0]; if (file) void read(file); event.target.value = ""; }} type="file" />
