@@ -46,6 +46,8 @@
 
 ### 추가 확인
 
+- [#2392 반영 main CI](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52189817981/job/161387119410)와 [#2398 CI](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52190395948/job/161388544270)가 공통으로 모바일 가입 복귀 2건·받은 문서 2건·이전 링크 390 한 건에서 실패했다. `#2398`은 Stage A 성공, 일반 CI 통과 전 Draft 유지. CC-F13~F15 구현과 재배포는 관제탑 소관이다.
+
 - [main 검사](https://github.com/a01055929144-web/maju-intelligence/actions/runs/52183420739/job/161370256544) 390px CX-N2 옛 링크 흐름에서 첫 주문 합성 품목 기대가 실패했다. 실제 접수 기록은 별도 증거다. [관제탑 #2397](https://github.com/a01055929144-web/maju-intelligence/pull/2397) 재검 대기. 두 장부의 문서 검사와 별개.
 - P1 실제 알림·P2 실제 숫자는 독립 문서로 확인한다. T5 대조표는 04, 규칙은 02가 맡는다. 코스 확정·실입금·테스트 삭제는 승인 전 실행하지 않는다.
 
