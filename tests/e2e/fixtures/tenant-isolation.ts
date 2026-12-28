@@ -103,8 +103,18 @@ async function listen(server: Server) {
   if (!address || typeof address === "string") throw new Error("Synthetic server unavailable");
   return `http://127.0.0.1:${address.port}`;
 }
-export async function createTenantApp() {
+export async function createTenantApp(options: { multiCompanyAccount?: boolean } = {}) {
   const rows = syntheticRows(), trace: ReadTrace[] = [], blockedWrites: string[] = [];
+  if (options.multiCompanyAccount) {
+    // One synthetic post-provider identity, two ordinary company memberships.
+    // This does not exercise Kakao credentials or the provider callback.
+    const user = userFor(tenantA);
+    rows.app_users = rows.app_users.filter(row => row.id === user);
+    rows.company_members = rows.company_members.map(row => ({
+      ...row, user_id: user, id: row.company_id === tenantB ? onlyB : sharedId,
+    }));
+    rows.store_account_members = rows.store_account_members.map(row => ({ ...row, auth_user_id: user }));
+  }
   const backend = createServer(async (request, response) => {
     const url = new URL(request.url!, "http://synthetic.invalid"), table = url.pathname.replace("/rest/v1/", "");
     const entry: ReadTrace = { table, query: url.search, method: request.method || "GET" }; trace.push(entry);

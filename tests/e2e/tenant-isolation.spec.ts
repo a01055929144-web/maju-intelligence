@@ -4,6 +4,7 @@ import { authenticate, createTenantApp, filterRows, onlyA, publicToken, quoteId,
 
 // Real Next routes, real signed-cookie verification, membership and company
 // selection. Only the database transport is synthetic. No page.route API mocks.
+test.describe("existing tenant boundary matrix", () => {
 let app: Awaited<ReturnType<typeof createTenantApp>>;
 test.beforeAll(async () => {
   test.setTimeout(600_000);
@@ -250,4 +251,75 @@ test("admin feature profile GET and POST reject tenant sessions without side eff
   expect(app.trace.filter(row => row.table === "admin_audit_logs" && row.method === "POST").length).toBe(1);
   expect(app.blockedWrites).toEqual([]);
   await info.attach("admin-synthetic-boundary", { body: JSON.stringify({ tenantDenied: true, anonymousDenied: true, deniedWrites: 0, adminGet: 200, adminPost: 200, syntheticPersistenceOnly: true, operatingWrites: 0 }), contentType: "application/json" });
+});
+});
+
+test.describe("single account workspace switch", () => {
+  let app: Awaited<ReturnType<typeof createTenantApp>>;
+
+  test.beforeAll(async () => {
+    test.setTimeout(300_000);
+    app = await createTenantApp({ multiCompanyAccount: true });
+    // Prepare only the new customer action. Do not run the earlier blocked suite.
+    await expect.poll(async () => {
+      if (app.processHandle.exitCode !== null) throw new Error("Synthetic app failed to start");
+      return fetch(app.origin + "/api/customer/workspaces", { signal: AbortSignal.timeout(10_000) })
+        .then(async response => { await response.arrayBuffer(); return response.status; }).catch(() => 0);
+    }, { timeout: 180_000, intervals: [1000, 2000] }).toBe(401);
+    const orderRead = await fetch(app.origin + "/api/orders", { signal: AbortSignal.timeout(120_000) });
+    await orderRead.arrayBuffer();
+    expect(orderRead.status).toBe(401);
+  });
+
+  test.afterAll(async () => { await app?.close(); });
+
+  test("post-Kakao synthetic account selects B in the real workspaces UI without A data", async ({ page, context }, info) => {
+    test.setTimeout(240_000);
+    // Existing approved synthetic post-login session only. The application issues
+    // the replacement session through its normal workspace selection action.
+    await authenticate(context, app.origin, tenantA);
+    await context.route(url => url.origin !== app.origin, route => route.abort());
+    const orderPath = "/orders?orderId=" + sharedId;
+    let switchRequests = 0;
+    page.on("request", request => {
+      if (new URL(request.url()).pathname === "/api/customer/workspaces" && request.method() === "POST") switchRequests += 1;
+    });
+
+    await safeGoto(page, app.origin + orderPath);
+    await expect(page.getByRole("dialog")).toContainText("TENANT_A_store", { timeout: 60_000 });
+    await expect(page.getByRole("dialog")).toContainText("TENANT_A_product");
+    expect((await page.locator("body").innerText()).includes("TENANT_B_")).toBe(false);
+
+    await page.getByRole("link", { name: "작업공간 전환", exact: true }).filter({ visible: true }).first().click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/workspaces");
+    await expect(page.getByRole("heading", { name: "회사 선택", exact: true })).toBeVisible();
+    await expect(page.getByText("TENANT_A_company", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText("TENANT_B_company", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+
+    const bCard = page.locator("div.grid").filter({ has: page.getByText("TENANT_B_company", { exact: true }) });
+    const selected = page.waitForResponse(response =>
+      new URL(response.url()).pathname === "/api/customer/workspaces" && response.request().method() === "POST");
+    await bCard.getByRole("button", { name: "열기", exact: true }).click();
+    const switched = await selected;
+    expect(switched.status()).toBe(200);
+    expect((await switched.json()).companyId === tenantB).toBe(true);
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 60_000 }).toBe("/dashboard");
+    await expect(page.getByText("TENANT_B_company", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    expect((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
+
+    // Same colliding order URL must now resolve under the selected B membership,
+    // and must not retain the A detail previously displayed in this browser.
+    await safeGoto(page, app.origin + orderPath);
+    await expect(page.getByRole("dialog")).toContainText("TENANT_B_store", { timeout: 60_000 });
+    await expect(page.getByRole("dialog")).toContainText("TENANT_B_product");
+    expect((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
+    expect(switchRequests).toBe(1);
+    expect(app.trace.filter(row => !["GET", "HEAD"].includes(row.method) && !row.table.startsWith("rpc/")).length).toBe(0);
+    expect(app.blockedWrites).toEqual([]);
+    await info.attach("workspace-switch-safe-summary", {
+      body: JSON.stringify({ oneSyntheticIdentity: true, realWorkspaceUi: true, switchRequests: 1, BVisible: true,
+        previousAVisible: false, databaseMutations: 0, providerAuthenticationExecuted: false, operatingRequests: 0 }),
+      contentType: "application/json",
+    });
+  });
 });
