@@ -8,7 +8,7 @@ import { consumeInvitePhoneProof, consumeOAuthState, getCustomerSession, getStor
   setCustomerSession, setPublicStoreOwnerProfileProof, setStoreSession, storeMemberSessionEnabled } from "@/lib/auth";
 import { isStoreMemberCompanyAllowlisted } from "@/lib/store/07-store-member-feature";
 import { checkBusinessRegistrationStatusesWithHealth } from "@/lib/business-status";
-import { acceptStaffKakaoInvitation, createPersonalKakaoWorkspace, linkKakaoToAppUser } from "@/lib/store";
+import { acceptStaffKakaoInvitation, createPersonalKakaoWorkspace, getCustomerWorkspaces, linkKakaoToAppUser } from "@/lib/store";
 import { getStoreCostMemberAccess, resolveStoreAuthUserId } from "@/lib/store/08-store-cost-access";
 import { hasAllowedStorePortalMembership } from "@/lib/store/07-store-portal";
 import { storeDirectSignupEnabled } from "@/lib/store/11-store-direct-signup";
@@ -254,6 +254,12 @@ export async function GET(request: NextRequest) {
       invitedEmployeeName: result.invitedEmployeeName
     }, { remember: true });
 
+    // 12/28 대표: 한 카카오 계정이 여러 회사(제이에스리테일·중앙식자재 등)에 속하면 로그인 뒤 회사 선택으로.
+    // 초대 수락 직후는 그 회사로 바로 간다.
+    if (!inviteCode) {
+      const workspaces = await Promise.resolve().then(() => getCustomerWorkspaces({ email: result.email, userId: result.userId })).catch(() => []);
+      if (workspaces.length > 1) return NextResponse.redirect(new URL("/workspaces", returnBase));
+    }
     return NextResponse.redirect(new URL(isOwner ? "/dashboard" : "/mobile/today", returnBase));
   } catch (error) {
     console.error("Kakao staff callback failed:", error);
