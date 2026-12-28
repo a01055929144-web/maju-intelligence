@@ -37,7 +37,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
   historyError: boolean;
   historyDetails: boolean;
   homeOrder?: { error: boolean; href: string; cutoffRemaining?: string; summary: ReturnType<typeof storeHomeOrderSummary> };
-  latestPriceSheet?: { href: string; title: string; validUntil: string };
+  latestPriceSheet?: { href: string; orderHref?: string; title: string; validUntil: string };
   paymentSummary?: Awaited<ReturnType<typeof readStorePaymentStatus>>;
   paymentError?: boolean;
   homeV2?: boolean;
@@ -77,6 +77,16 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
           </header>
           {view === "home" && homeV2 && paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : null}
           {view === "home" && paymentBanner ? <StorePaymentDueStrip account={account.settlementAccount} banner={paymentBanner} /> : null}
+          {/* 12/28: 주문 행동이 맨 위. */}
+          {view === "home" && homeOrder && <Card data-testid="store-home-order-card">
+            <CardHeader><CardTitle>{homeOrder.error ? "주문 현황을 불러오지 못했습니다." : homeOrder.summary
+              ? `내일 배송 주문 ${homeOrder.summary.itemCount}품목${homeOrder.summary.knownTotal === null ? "" : ` 합계 ${formatWon(homeOrder.summary.knownTotal)}${homeOrder.summary.hasMarketPrice ? " + 시가" : ""}`}${homeOrder.cutoffRemaining ? ` · 마감 ${homeOrder.cutoffRemaining}` : ""}`
+              : "아직 주문 없음"}</CardTitle></CardHeader>
+            <CardContent>{homeOrder.error
+              ? <a className={linkClass} href="/store">다시 시도</a>
+              : <Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={homeOrder.href}>{homeOrder.summary ? "이어서 담기" : "주문하기"}</Link>}
+            </CardContent>
+          </Card>}
           {view === "home" && latestPriceSheet && <Card data-testid="store-latest-price-sheet">
             <CardHeader><CardTitle>최신 유효 단가표</CardTitle></CardHeader>
             <CardContent className="flex flex-wrap items-end justify-between gap-3">
@@ -85,16 +95,10 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
                 <p className="font-semibold">{latestPriceSheet.title}</p>
                 <p className="text-sm text-slate-600">유효기간 {latestPriceSheet.validUntil}</p>
               </div>
-              <Link className={linkClass} href={latestPriceSheet.href}>단가표 열기</Link>
-            </CardContent>
-          </Card>}
-          {view === "home" && homeOrder && <Card data-testid="store-home-order-card">
-            <CardHeader><CardTitle>{homeOrder.error ? "주문 현황을 불러오지 못했습니다." : homeOrder.summary
-              ? `내일 배송 주문 ${homeOrder.summary.itemCount}품목${homeOrder.summary.knownTotal === null ? "" : ` 합계 ${formatWon(homeOrder.summary.knownTotal)}${homeOrder.summary.hasMarketPrice ? " + 시가" : ""}`}${homeOrder.cutoffRemaining ? ` · 마감 ${homeOrder.cutoffRemaining}` : ""}`
-              : "아직 주문 없음"}</CardTitle></CardHeader>
-            <CardContent>{homeOrder.error
-              ? <a className={linkClass} href="/store">다시 시도</a>
-              : <Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={homeOrder.href}>{homeOrder.summary ? "이어서 담기" : "주문하기"}</Link>}
+              <div className="flex flex-wrap items-center gap-3">
+                {latestPriceSheet.orderHref ? <Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={latestPriceSheet.orderHref}>주문하기</Link> : null}
+                <Link className={linkClass} href={latestPriceSheet.href}>단가표 열기</Link>
+              </div>
             </CardContent>
           </Card>}
           {view === "home" && (documentView ?? home)}

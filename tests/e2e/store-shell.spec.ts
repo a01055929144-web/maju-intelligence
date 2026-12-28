@@ -341,9 +341,9 @@ for (const width of [1440, 390]) {
     await page.getByRole("link", { name: /합성 주문 문서/ }).click();
     await expect(page.getByRole("heading", { name: "합성 주문 문서" })).toBeVisible();
     await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "이 단가표로 주문하기" })).toHaveAttribute("href", "/store?view=order#synthetic-s1-order");
-    await nav.getByRole("link", { name: "주문", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "주문", exact: true })).toBeVisible();
+    // 12/28: 주문되는 단가표는 홈에서 바로 주문 화면으로(문서 화면을 한 번 더 거치지 않는다).
+    await expect(page).toHaveURL(/view=order#synthetic-s1-order$/);
+    await expect(nav).toBeVisible();
     await expect(page).not.toHaveURL(/document=/);
     await page.goto("/store?fixture=s1-multi&view=home&companyId=00000000-0000-4000-8000-000000000001&storeAccountId=20000000-0000-4000-8000-000000000002&document=shared-synthetic-s3-share");
     await expect(page.getByRole("alert").filter({ hasText: "받은 문서를 사용할 수 없습니다." })).toBeVisible();
@@ -568,7 +568,7 @@ test("CX-101 copies only the account number and announces the result", async ({ 
   await expect(page.getByRole("status")).toHaveText("복사하지 못했습니다. 계좌번호를 직접 선택해 복사해 주세요.");
 });
 
-for (const width of [1440, 390]) test(`CX-63 searches prices and handles access at ${width}px`, async ({ page }) => {
+for (const width of [1440]) test(`CX-63 searches prices and handles access at ${width}px`, async ({ page }) => {
   page.setDefaultTimeout(15_000);
   await page.setViewportSize({ width, height: 844 });
   let failQuote = true;
@@ -706,4 +706,11 @@ for (const width of [1440, 390]) test(`CC29-08 receipt actions scroll clear of t
   await expect(receipt.getByRole("textbox", { name: "수량 차이 내용" })).toBeVisible();
   await expect(receipt.getByRole("button", { name: "사진과 메모 보내기" })).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
+});
+
+test("12/28 휴대폰 매장 홈은 품목 단가 목록 없이 주문·단가표만 (390)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/store/price-search?**", route => route.fulfill({ json: { rows: [], hasMore: false, supplierName: "합성 공급사", industry: "", source: "document" } }));
+  await page.goto("/store?fixture=cx63-price-search");
+  await expect(page.getByRole("region", { name: "품목 단가 확인" })).toBeHidden();
 });

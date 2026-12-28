@@ -248,7 +248,12 @@ export default async function StorePage({ searchParams }: {
     : fixture === "fo3-address" || fixture === "fo3-order" ? { stage: fixture === "fo3-address" ? "address" as const : "order" as const, companyName: "합성 유통", confirmed: false, phone: "0200000000", cutoffLine: "오늘 밤 11시까지 주문하면 내일 도착", catalogHref: null,
       document: fixture === "fo3-order" ? { title: "합성 단가표", itemCount: 24, validUntil: "2099-12-31", canOrder: true, orderHref: "/store?view=order#synthetic-fo3" } : null }
     : isFeatureEnabled("FIRST_ORDER_V2", selected.companyId) ? await readFirstOrderHome(selected, today) : null;
-  const home = selected ? <StorePortal accounts={[selected]} loginEnabled memberView documentHref={documentHref} firstOrder={firstOrder} /> : null;
+  // 12/28 대표 "주문하기로 넘어가면 한 번 더 들어가는 게 이상": 주문되는 단가표는 문서 화면을 거치지 않고 바로 주문(분류 칩 있는 주문 화면)으로.
+  const orderOrDocumentHref = (document: { href: string; canOrder?: boolean }) =>
+    document.canOrder ? document.href.replace("/store#", "/store?view=order#") : documentHref(document);
+  const latestOrderable = latestPriceSheet && selected?.documents.some(document => document.href === latestPriceSheet.href && document.canOrder);
+  const home = selected ? <StorePortal accounts={[selected]} loginEnabled memberView documentHref={orderOrDocumentHref} firstOrder={firstOrder}
+    hideSingleDocumentOnMobile={Boolean(latestPriceSheet && !firstOrder)} /> : null;
   const ReceivedDocuments = receivedDocuments ? (await import("@/components/store-received-documents")).StoreReceivedDocuments : null;
   const PriceSearch = selected && view === "home" && !requestedDocument &&
     (fixture === "cx63-price-search" || isFeatureEnabled("STORE_PRICE_SEARCH", selected.companyId))
@@ -260,7 +265,7 @@ export default async function StorePage({ searchParams }: {
     deliveryPhotosEnabled={fixture === "s6-history" || Boolean(selected && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", selected.companyId))}
     menu={STORE_VIEWS.map(value => storeHref(value, selected))}
     orders={orders} historyError={historyError} historyDetails={historyDetails} paymentSummary={paymentSummary} paymentError={paymentError} documentView={documentView}
-    latestPriceSheet={latestPriceSheet && !firstOrder ? { href: documentHref(latestPriceSheet), title: latestPriceSheet.title, validUntil: latestPriceSheet.validUntil } : undefined}
+    latestPriceSheet={latestPriceSheet && !firstOrder ? { href: documentHref(latestPriceSheet), orderHref: latestOrderable ? latestPriceSheet.href.replace("/store#", "/store?view=order#") : undefined, title: latestPriceSheet.title, validUntil: latestPriceSheet.validUntil } : undefined}
     homeOrder={homeSummaryEnabled && scheduleHref && !firstOrder ? { error: historyError, href: scheduleHref.replace("/store#", "/store?view=order#"), cutoffRemaining,
       summary: storeHomeOrderSummary(orders, fixtureTomorrow) } : undefined}
     unifiedMobileShell={unifiedMobileShell} home={<>
@@ -268,8 +273,9 @@ export default async function StorePage({ searchParams }: {
       {firstOrder && <div className="md:hidden">{home}</div>}
       {/* 12/28: 받은 단가표로 주문할 수 있으면 "확인 전 미리보기" 목록은 홈에서 뺀다(같은 품목이 두 번 보이고 안내가 서로 달랐다). */}
       {selected && relation && !relation.confirmed && !selected.documents.some(document => document.canOrder) && <StoreRelationPreview companyName={(selected as StorePortalAccount).companyName} products={relation.products ?? []} />}
-      {selected && PriceSearch && <PriceSearch companyId={selected.companyId} storeAccountId={selected.storeAccountId}
-        documents={selected.documents.map(document => ({ key: documentKey(document.href), title: document.title, kind: document.kind }))} />}
+      {/* 12/28: 휴대폰 홈은 주문·단가표·입금만 — 품목 단가 목록은 PC 홈과 [주문] 화면에서. */}
+      {selected && PriceSearch && <div className="hidden md:block"><PriceSearch companyId={selected.companyId} storeAccountId={selected.storeAccountId}
+        documents={selected.documents.map(document => ({ key: documentKey(document.href), title: document.title, kind: document.kind }))} /></div>}
       {selected && ReceivedDocuments ? <>
       {!firstOrder && <div className="md:hidden">{home}</div>}
       <div className="hidden md:block">
