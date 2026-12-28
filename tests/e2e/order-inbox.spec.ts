@@ -34,6 +34,15 @@ for (const width of [1440, 390]) test(`current confirmed document receipt is sco
   });
   await page.goto("/orders", { timeout: 60_000 });
   const status = page.getByTestId("store-receipt-status");
+  const periods = page.getByRole("group", { name: "조회 기간" });
+  await expect(periods).toBeVisible();
+  if (width === 390) {
+    expect(await periods.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+    for (const button of await periods.getByRole("button").all()) {
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(button).toHaveCSS("font-size", "15px");
+    }
+  }
   for (let index = 0; index < items.length; index++) {
     await page.getByRole("button", { name: items[index].customerName, exact: true }).click();
     await page.getByRole("tab", { name: /^상태 이력/ }).click();

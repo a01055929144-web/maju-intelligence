@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { Button } from "./ui/button";
 import { useConfirm } from "./ui/confirm-dialog";
+import { ClipboardList } from "lucide-react";
 import { SearchInput } from "./ui/search-input";
 import { ErrorState, LoadingState } from "./ui/state";
 import { STORE_ORDER_STATUSES, canConfirmStoreOrder, storeOrderStatusLabel } from "../domains/order/store-order-status";
@@ -520,19 +521,19 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     {fulfillmentEnabled ? <div className="flex sm:justify-end"><a className="maju-button-secondary min-h-11 w-full sm:w-auto" href={`/orders/fulfillment?companyId=${encodeURIComponent(companyId)}`}>출고 준비·인쇄</a></div> : null}
     {overdue > 0 ? <div className="flex flex-wrap items-center gap-2 rounded-lg border-2 border-rose-400 bg-rose-50 p-3 text-sm" data-testid="overdue-complete"><b>완료 처리 필요 {overdue}건</b><span className="text-slate-700">배송일이 지났는데 아직 확인됨·배송 중입니다. 상세에서 [배송 완료 처리]를 해 주세요.</span></div> : null}
     <section aria-labelledby="order-search-title" className="space-y-3 rounded-lg border bg-white p-3 sm:p-4">
-    <div><h2 className="font-bold text-slate-900" id="order-search-title">주문 찾기</h2><p className="text-sm text-slate-600">배송·접수 기간과 상태를 먼저 고른 뒤 매장 이름으로 좁혀 보세요.</p></div>
+    <div><h2 className="flex items-center gap-2 font-bold text-slate-900" id="order-search-title"><ClipboardList aria-hidden="true" className="h-5 w-5 text-teal-700 sm:hidden" />주문 찾기</h2><p className="hidden text-sm text-slate-600 sm:block">배송·접수 기간과 상태를 먼저 고른 뒤 매장 이름으로 좁혀 보세요.</p></div>
     <div className="flex flex-wrap items-center gap-2">
-      <div aria-label="조회 기간" className="flex gap-2 overflow-x-auto pb-1" role="group">
+      <div aria-label="조회 기간" className="flex gap-2 overflow-x-auto pb-1 max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:[&>button]:px-1 max-sm:[&>button]:text-[15px]" role="group">
         {([['today','오늘'],['tomorrow','내일 배송'],['week','이번 주'],['last7','지난 7일'],['month','이번 달'],['custom','직접 선택']] as const).map(([value,label]) => <Button aria-pressed={period === value} className="min-h-11 shrink-0" key={value} onClick={() => choosePeriod(value)} size="sm" variant={period === value ? "default" : "outline"}>{label}</Button>)}
       </div>
       <div aria-label="날짜 기준" className="ml-auto flex rounded-lg border p-1" role="group">
-        {([['delivery','배송일'],['submitted','접수일']] as const).map(([value,label]) => <button aria-pressed={dateField === value} className={`min-h-9 rounded-md px-3 text-sm font-semibold ${dateField === value ? 'bg-teal-700 text-white' : 'text-slate-700'}`} key={value} onClick={() => { setDateField(value); setPage(1); }} type="button">{label}</button>)}
+        {([['delivery','배송일'],['submitted','접수일']] as const).map(([value,label]) => <button aria-pressed={dateField === value} className={`min-h-9 rounded-md px-3 text-sm font-semibold max-sm:min-h-11 max-sm:text-[15px] ${dateField === value ? 'bg-teal-700 text-white' : 'text-slate-700'}`} key={value} onClick={() => { setDateField(value); setPage(1); }} type="button">{label}</button>)}
       </div>
     </div>
     {period === "custom" ? <div className="flex flex-wrap gap-2"><label className="text-sm font-semibold text-slate-700">시작일<input aria-label="시작일" className="maju-input mt-1 block h-11" onChange={(event) => { setFrom(event.target.value); setPage(1); }} type="date" value={from} /></label>
       <label className="text-sm font-semibold text-slate-700">종료일<input aria-label="종료일" className="maju-input mt-1 block h-11" onChange={(event) => { setTo(event.target.value); setPage(1); }} type="date" value={to} /></label></div> : null}
     <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); setStoreName(query.trim()); setPage(1); }} role="search">
-      <div aria-label="주문 상태" className="flex max-w-full gap-2 overflow-x-auto pb-1" role="tablist">
+      <div aria-label="주문 상태" className="flex max-w-full gap-2 overflow-x-auto pb-1 max-sm:[&>button]:text-[15px]" role="tablist">
         {["all", ...STORE_ORDER_STATUSES].map((key) => <Button aria-selected={status === key} className="min-h-11 shrink-0" key={key} onClick={() => { setStatus(key); setPage(1); }} role="tab" size="sm" variant={status === key ? "default" : "outline"}>
           {key === "all" ? "전체" : `${key === "submitted" ? "새 주문" : storeOrderStatusLabel(key)} ${statusCounts[key] || 0}`}
         </Button>)}
