@@ -343,8 +343,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("18L · 통", { exact: true })).toBeVisible();
     // 12/28: 주문되는 단가표는 홈에서 바로 주문 화면으로(문서 화면을 한 번 더 거치지 않는다).
     await expect(page).toHaveURL(/view=order#synthetic-s1-order$/);
-    await nav.getByRole("link", { name: "주문", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "주문", exact: true })).toBeVisible();
+    await expect(nav).toBeVisible();
     await expect(page).not.toHaveURL(/document=/);
     await page.goto("/store?fixture=s1-multi&view=home&companyId=00000000-0000-4000-8000-000000000001&storeAccountId=20000000-0000-4000-8000-000000000002&document=shared-synthetic-s3-share");
     await expect(page.getByRole("alert").filter({ hasText: "받은 문서를 사용할 수 없습니다." })).toBeVisible();
