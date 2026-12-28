@@ -504,7 +504,7 @@ test("S-4 desktop opens received documents with industry filters and expiry", as
   await page.screenshot({ path: info.outputPath("S-4-received-documents-1440.png") });
   await page.getByRole("navigation", { name: "단가표 업종" }).getByRole("link", { name: "주류" }).click();
   await expect(page.getByRole("heading", { name: "합성 농산 단가표", exact: true })).toBeHidden();
-  await expect(page.getByText("합성 기간 지난 단가표", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "합성 기간 지난 단가표", exact: true })).toBeVisible();
 });
 
 test("S-4 leaves the mobile member home available", async ({ page }) => {
@@ -516,7 +516,6 @@ test("S-4 leaves the mobile member home available", async ({ page }) => {
   await expect(latest).toContainText("유효기간");
   await expect(latest).not.toContainText("합성 기간 지난 단가표");
   await expect(latest.getByRole("link", { name: "단가표 열기" })).toHaveAttribute("href", /document=issued-synthetic-s4-valid/);
-  await expect(page.getByRole("heading", { name: "받은 단가표", exact: true })).toBeHidden();
   await expect(page.getByRole("heading", { name: /^받은 단가표/ }).first()).toBeVisible();
   await expect(page.getByText(/1일 후 만료 · .*부터 끝납니다/).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);

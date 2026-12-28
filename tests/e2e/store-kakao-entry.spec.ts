@@ -411,7 +411,7 @@ for(const width of [1440,390])test(`public signup source returns in store home a
   await page.getByRole("button",{name:"매장 등록 완료",exact:true}).click();
   await expect(page).toHaveURL(/pricing-document\?continueOrder=1#synthetic-source$/);
   await page.getByRole("link",{name:"매장 홈",exact:true}).click();
-  const source=page.getByRole("link",{name:"단가표 · 합성 가입 단가표 문서 확인",exact:true});
+  const source=page.getByRole("link",{name:"합성 가입 단가표 보기",exact:true});
   await expect(source).toHaveCount(1);await expect(source).toHaveAttribute("href","/pricing-document#synthetic-source");
   await page.reload();await expect(source).toHaveCount(1);expect(orderReads).toBe(0);
   await page.screenshot({path:info.outputPath(`CX-07-source-home-${width}.png`),fullPage:true});
