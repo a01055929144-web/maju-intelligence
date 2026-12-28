@@ -175,9 +175,16 @@ const PROFILE_PREFIX = "FEATURE_PROFILE_";
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const list = (value: string | undefined) => (value || "").split(",").map((id) => id.trim()).filter(Boolean);
 
-/** 그 회사가 물려받는 묶음들. 돈 묶음은 MONEY 환경값에 따로 있어야만 들어간다. */
-export function profileGroupsFor(companyId: string, env: Record<string, string | undefined>): Set<FeatureSwitchGroup> {
-  const groups = new Set<FeatureSwitchGroup>();
+export type FeatureProfileSnapshot = {
+  /** 관리자 화면에서 지정한 기준 회사(company_feature_profiles.is_reference). 없으면 환경값을 본다. */
+  reference?: string | null;
+  /** 회사별 물려받는 묶음(company_feature_profiles.groups). */
+  groups?: Record<string, readonly FeatureSwitchGroup[]>;
+};
+
+/** 그 회사가 물려받는 묶음들. 관리자 화면 값 + (옛) 환경값. 돈 묶음은 따로 있어야만 들어간다. */
+export function profileGroupsFor(companyId: string, env: Record<string, string | undefined>, snapshot: FeatureProfileSnapshot = {}): Set<FeatureSwitchGroup> {
+  const groups = new Set<FeatureSwitchGroup>((snapshot.groups?.[companyId] || []).filter((group) => group !== "excluded"));
   if (list(env[`${PROFILE_PREFIX}STANDARD_COMPANY_IDS`]).includes(companyId)) {
     for (const group of ["sales", "pricing", "store", "delivery", "admin"] as const) groups.add(group);
   }
@@ -188,10 +195,10 @@ export function profileGroupsFor(companyId: string, env: Record<string, string |
 }
 
 /** 묶음을 펼쳐 각 스위치 환경값에 회사 ID를 붙인 새 값만 돌려준다(입력은 바꾸지 않음). */
-export function expandFeatureProfiles(env: Record<string, string | undefined>): Record<string, string> {
-  const reference = (env[`${PROFILE_PREFIX}REFERENCE_COMPANY_ID`] || "").trim();
+export function expandFeatureProfiles(env: Record<string, string | undefined>, snapshot: FeatureProfileSnapshot = {}): Record<string, string> {
+  const reference = (snapshot.reference || env[`${PROFILE_PREFIX}REFERENCE_COMPANY_ID`] || "").trim();
   if (!ID.test(reference)) return {};
-  const companies = new Set<string>();
+  const companies = new Set<string>(Object.keys(snapshot.groups || {}).filter((id) => ID.test(id) && id !== reference));
   for (const [key, value] of Object.entries(env)) {
     if (key.startsWith(PROFILE_PREFIX) && key.endsWith("_COMPANY_IDS")) list(value).forEach((id) => { if (ID.test(id) && id !== reference) companies.add(id); });
   }
@@ -202,15 +209,17 @@ export function expandFeatureProfiles(env: Record<string, string | undefined>): 
     const key = `${name}_COMPANY_IDS`;
     const current = list(env[key]);
     if (!current.includes(reference)) continue; // 기준 회사가 안 켠 스위치(실험 중)는 물려주지 않는다.
-    const add = Array.from(companies).filter((id) => profileGroupsFor(id, env).has(group) && !current.includes(id));
+    const add = Array.from(companies).filter((id) => profileGroupsFor(id, env, snapshot).has(group) && !current.includes(id));
     if (add.length) changes[key] = [...current, ...add].join(",");
   }
   return changes;
 }
 
-/** 서버 시작 시 한 번. 몇 개 스위치가 펼쳐졌는지만 남긴다(회사 ID·값은 로그에 남기지 않음). */
-export function applyFeatureProfiles(env: NodeJS.ProcessEnv = process.env) {
-  const changes = expandFeatureProfiles(env);
-  Object.assign(env, changes);
-  return Object.keys(changes).length;
+/** 묶음별로 기준 회사가 켠 스위치 수(관리자 화면 안내용). */
+export function referenceSwitchCounts(env: Record<string, string | undefined>, reference: string) {
+  const counts: Record<FeatureSwitchGroup, number> = { sales: 0, pricing: 0, store: 0, delivery: 0, admin: 0, money: 0, excluded: 0 };
+  for (const [name, group] of Object.entries(FEATURE_SWITCH_GROUPS) as Array<[FeatureSwitchName, FeatureSwitchGroup]>) {
+    if (list(env[`${name}_COMPANY_IDS`]).includes(reference)) counts[group] += 1;
+  }
+  return counts;
 }

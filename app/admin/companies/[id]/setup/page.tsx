@@ -10,6 +10,7 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { LeadWorkspaceSettings } from "@/app/dashboard/settings/leads/workspace";
 import { LeadDmTemplateSettings } from "@/components/lead-dm-template-settings";
 import { AdminCompanySetupWorkspace } from "./workspace";
+import { FeatureProfileCard } from "./feature-profile-card";
 
 type SetupStep = {
   description: string;
@@ -91,6 +92,7 @@ export default async function AdminCompanySetupPage({ params }: { params: Promis
           })}
         </div>
 
+        <FeatureProfileCard companyId={company.id} />
         <div id="assisted-setup"><AdminCompanySetupWorkspace company={company} /></div>
         <div id="lead-dm"><LeadDmTemplateSettings companyId={company.id} /></div>
         <div id="lead-import">

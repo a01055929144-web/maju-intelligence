@@ -54,3 +54,20 @@ describe("기능 묶음", () => {
     expect(unclassified).toEqual([]);
   });
 });
+
+describe("관리자 화면 기능 묶음(DB 스냅샷)", () => {
+  it("스냅샷의 기준 회사·묶음으로 펼친다(환경값 묶음 없이)", () => {
+    const changes = expandFeatureProfiles({ FEATURE_PRICING_COMPANY_IDS: REF, FEATURE_STORE_PAYMENT_STATUS_COMPANY_IDS: REF },
+      { reference: REF, groups: { [NEW]: ["pricing"] } });
+    expect(changes).toEqual({ FEATURE_PRICING_COMPANY_IDS: `${REF},${NEW}` });
+  });
+
+  it("묶음을 끄면 기준선으로 돌아가 그 회사 ID가 빠진다", async () => {
+    const { applyFeatureProfileSnapshot } = await import("../lib/feature-profiles-runtime");
+    const env: NodeJS.ProcessEnv = { FEATURE_PRICING_COMPANY_IDS: REF } as NodeJS.ProcessEnv;
+    applyFeatureProfileSnapshot({ reference: REF, groups: { [NEW]: ["pricing"] } }, env);
+    expect(env.FEATURE_PRICING_COMPANY_IDS).toBe(`${REF},${NEW}`);
+    applyFeatureProfileSnapshot({ reference: REF, groups: { [NEW]: [] } }, env);
+    expect(env.FEATURE_PRICING_COMPANY_IDS).toBe(REF);
+  });
+});
