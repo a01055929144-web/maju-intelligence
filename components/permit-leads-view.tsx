@@ -832,14 +832,17 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             })
       );
   }, [actionFilter, leads, tableSearch, showNearbyOnly, nearbyLeadIds, favoriteOnly, favorites.favoriteIds, favorites.loadedFavoriteIds, workflowTab, openDateFilterMode, openDateYear, openDateMonth, openDateStart, openDateEnd, statusFilter, hasEmailOnly, hasFaxOnly, hasInstagramOnly, hasPhoneOnly, hasTalktalkOnly, uncontactedOnly, storeSignupOnly, storeSignupStatus, kakaoMatchFilter, showClosedOrNonTarget, businessHoursFilter, regionFilter, areaFilter, reminderOnly]);
-  const regionOptions = useMemo(() => {
+  // 12/28 장애(중앙식자재 "다른 메뉴가 안 눌림"): 예전에는 regionOptions가 regionBaseOptions에 의존하고, 지역 필터가 없을 때
+  // 그 값을 다시 regionBaseOptions에 넣어 렌더가 1초에 50번씩 무한 반복 → 메뉴 이동(전환)이 끝나지 못했다.
+  // 목록에서 센 지역(leadRegionOptions)은 leads만 보고, 기억해 둔 값은 지역을 고른 동안에만 쓴다.
+  const leadRegionOptions = useMemo(() => {
     const counts = new Map<string, number>();
-    // 지역을 고르면 목록이 그 지역만 남으므로, 고르기 전 목록의 지역을 기억해 메뉴에 계속 보여 준다.
-    if (regionFilter && regionBaseOptions.length) return regionBaseOptions;
     leads.forEach((lead) => { const label = getLeadSigunguLabel(lead.address); if (label) counts.set(label, (counts.get(label) || 0) + 1); });
     return Array.from(counts.entries()).sort((left, right) => right[1] - left[1]);
-  }, [leads, regionFilter, regionBaseOptions]);
-  useEffect(() => { if (!regionFilter) setRegionBaseOptions(regionOptions); }, [regionFilter, regionOptions]);
+  }, [leads]);
+  // 지역을 고르면 목록이 그 지역만 남으므로, 고르기 전 목록의 지역을 기억해 메뉴에 계속 보여 준다.
+  const regionOptions = regionFilter && regionBaseOptions.length ? regionBaseOptions : leadRegionOptions;
+  useEffect(() => { if (!regionFilter) setRegionBaseOptions(leadRegionOptions); }, [regionFilter, leadRegionOptions]);
 
   // "영업리드(키워드 검색량순)"로 바꾸면 지금 화면에 보이는 리드 중 아직 점수가 없는 것만 조회합니다
   // (전체 리드를 한 번에 조회하지 않아 API 호출을 아낍니다). 이미 값이 있으면(캐시 또는 리드 자체의
@@ -998,7 +1001,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
 
   useEffect(() => {
     const visibleIds = new Set(sortedLeads.map((lead) => lead.id));
-    setSelectedLeadIds((current) => current.filter((id) => visibleIds.has(id)));
+    // 바뀐 게 없으면 같은 배열을 돌려줘 다시 그리지 않는다(무한 렌더 방지).
+    setSelectedLeadIds((current) => { const next = current.filter((id) => visibleIds.has(id)); return next.length === current.length ? current : next; });
   }, [sortedLeads]);
 
   // 새 페이지에서 상세를 열었다 돌아오면 목록이 다시 만들어지므로 현재 회사의 선택만 복원합니다.
