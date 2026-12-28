@@ -52,5 +52,7 @@ export function StoreNotificationSettings({ compactEmpty = false }: { compactEmp
       <Link className="maju-button-secondary inline-flex min-h-11 items-center" href="/orders">주문 관리에서 확인</Link></div> : null}
     <NotificationList busyId={busy} canIgnore={item => item.notificationType === "store_profile_changed"} canProcess={item => !["delivery_quantity_difference", "store_inquiry"].includes(item.notificationType)} items={items.filter(item => item.notificationType !== "new_order")} processLabel="매출처에 반영" emptyMessage="다른 회사 알림이 없습니다."
     onIgnore={id => void act(id, "ignore")} onMarkRead={id => void act(id, "read")} onProcess={id => void act(id, "process")}
-    titles={STORE_NOTIFICATION_TITLES} /></section>;
+    titles={STORE_NOTIFICATION_TITLES} />
+    {/* 12/28 대표 "문의한 내용은 어디서 보나": 문의 내용·전화는 리드 화면 맨 위 매장 문의에서. */}
+    {items.some(item => item.notificationType === "store_inquiry") ? <Link className="maju-button-secondary inline-flex min-h-11 items-center" href="/leads#store-inquiries">문의 내용 보기{counts.store_inquiry ? ` · ${counts.store_inquiry}건` : ""}</Link> : null}</section>;
 }

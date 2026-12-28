@@ -57,6 +57,13 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
   const alerts = useOrderNotifications(notificationScope, canViewOrderNotifications && features.orderLiveUpdates === true, title,
     { syncBadge: Boolean(staffPushScope), badgeOnly: Boolean(staffPushScope) && !canViewOrderNotifications });
   const newOrderCount = alerts.count;
+  const [newInquiryCount, setNewInquiryCount] = useState(0);
+  useEffect(() => {
+    if (mode !== "customer") return;
+    // 기능이 꺼진 회사·권한 없는 직원은 404/403 → 배지 없음.
+    void fetch("/api/public/store-inquiries?count=new", { cache: "no-store" }).then(response => response.ok ? response.json() : null)
+      .then((payload: { count?: unknown } | null) => setNewInquiryCount(typeof payload?.count === "number" ? payload.count : 0)).catch(() => undefined);
+  }, [mode]);
   const customerMobileEnabled = mode === "customer" && features.companyMobileV1 === true;
 
   useEffect(() => {
@@ -94,7 +101,7 @@ export function CustomerAppShell({ active, children, companyName, fullBleed = fa
   return (
     <main className={`maju-app-bg min-h-screen text-slate-950 ${fullBleed ? "xl:h-dvh xl:overflow-y-auto" : ""}`}>
       <div className={`flex min-h-screen flex-col ${fullBleed ? "xl:h-full" : ""} lg:flex-row`}>
-        <AppSidebar active={active} brand="MAJU" context={customerMobileEnabled ? liveCompanyName : ""} mobileTitle={customerMobileEnabled && !compactMapHome && !hidePageTitle && !hideMobileTitle ? title : undefined} groups={getCustomerNavigationGroups(showHoldModules, normalizedRole, features.pricing, features.storeOrdering, newOrderCount, features.orderFulfillment === true, rolePermissions)} homeHref="/dashboard" mobileCompactHeader={customerMobileEnabled} mobileHeaderAction={customerMobileEnabled ? <button aria-label="알림 열기" className="relative grid h-11 w-11 place-items-center rounded-lg text-white/70" onClick={() => setMobileAlertsOpen(true)} type="button"><Bell className="h-5 w-5" />{typeof newOrderCount === "number" && newOrderCount > 0 ? <span className="absolute right-1 top-1 min-w-4 rounded-full bg-rose-600 px-1 text-xs font-black leading-4 text-white">{newOrderCount > 99 ? "99+" : newOrderCount}</span> : null}</button> : undefined} previewCompanyId={mode === "admin-preview" ? previewCompanyId : undefined} storageScope={sidebarScope} renderFooter={(collapsed) => (
+        <AppSidebar active={active} brand="MAJU" context={customerMobileEnabled ? liveCompanyName : ""} mobileTitle={customerMobileEnabled && !compactMapHome && !hidePageTitle && !hideMobileTitle ? title : undefined} groups={getCustomerNavigationGroups(showHoldModules, normalizedRole, features.pricing, features.storeOrdering, newOrderCount, features.orderFulfillment === true, rolePermissions, newInquiryCount)} homeHref="/dashboard" mobileCompactHeader={customerMobileEnabled} mobileHeaderAction={customerMobileEnabled ? <button aria-label="알림 열기" className="relative grid h-11 w-11 place-items-center rounded-lg text-white/70" onClick={() => setMobileAlertsOpen(true)} type="button"><Bell className="h-5 w-5" />{typeof newOrderCount === "number" && newOrderCount > 0 ? <span className="absolute right-1 top-1 min-w-4 rounded-full bg-rose-600 px-1 text-xs font-black leading-4 text-white">{newOrderCount > 99 ? "99+" : newOrderCount}</span> : null}</button> : undefined} previewCompanyId={mode === "admin-preview" ? previewCompanyId : undefined} storageScope={sidebarScope} renderFooter={(collapsed) => (
           <div className={collapsed ? "flex flex-col items-center gap-2" : "flex flex-wrap items-center justify-between gap-2"}>
             {customerMobileEnabled && !collapsed ? <Link className="maju-button-secondary min-h-11 w-full justify-center lg:hidden" href="/mobile/today"><Smartphone className="h-4 w-4" />기사 화면</Link> : null}
             {/* 11/3: 회사명은 맨 아래 — 회사명 / 로그인한 사람 · 직책. 접었을 때는 로그아웃만. */}
