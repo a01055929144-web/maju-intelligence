@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { evaluateGeofence, geofenceAllowsSave, type GeoPoint } from "@/domains/field/geofence";
 import { fieldContactHolidayDates, nextFieldContactFollowUp, type FieldHoliday, type MetPerson } from "@/domains/lead/follow-up-rule";
 import { shrinkPhoto } from "@/lib/field-records/client";
@@ -10,6 +10,28 @@ import { hasPendingContactForLead, isOwnContact, sendQueuedContact, type Contact
 const materials = [["flyer", "전단지"], ["price_sheet", "단가표"], ["quote", "견적서"], ["sample", "샘플"], ["card", "명함"]] as const;
 const people = [["representative", "대표"], ["keyman", "키맨"], ["staff", "직원"], ["absent", "부재"]] as const;
 type Position = GeoPoint & { accuracyMeters: number };
+
+function currentPosition(): Promise<Position | null> {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) { resolve(null); return; }
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (value) => resolve({ lat: value.coords.latitude, lng: value.coords.longitude, accuracyMeters: value.coords.accuracy }),
+        () => resolve(null), { enableHighAccuracy: true, timeout: 12000 }
+      );
+    } catch { resolve(null); }
+  });
+}
+
+/** Take the timestamp and start GPS at selection time, before image processing. */
+export async function prepareContactPhoto(file: File, isCurrent: () => boolean) {
+  const capturedAt = new Date().toISOString();
+  const location = currentPosition();
+  const ready = await shrinkPhoto(file);
+  if (!isCurrent()) return null;
+  const position = await location;
+  return isCurrent() ? { photo: ready, capturedAt, position } : null;
+}
 
 export function ContactEntryPanel({ companyId, userId, leadId, store, targetName, holidays }: { companyId: string; userId: string; leadId?: string; store?: GeoPoint | null; targetName?: string; holidays: FieldHoliday[] }) {
   const [photo, setPhoto] = useState<File | null>(null);
@@ -28,6 +50,7 @@ export function ContactEntryPanel({ companyId, userId, leadId, store, targetName
   const [queueReady, setQueueReady] = useState(false);
   const [queued, setQueued] = useState(false);
   const [key, setKey] = useState(() => crypto.randomUUID());
+  const photoSelection = useRef(0);
 
   const flush = useCallback(async () => {
     try {
@@ -62,7 +85,11 @@ export function ContactEntryPanel({ companyId, userId, leadId, store, targetName
 
   useEffect(() => {
     if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition((value) => setPosition({ lat: value.coords.latitude, lng: value.coords.longitude, accuracyMeters: value.coords.accuracy }), () => setPosition(null), { enableHighAccuracy: true, timeout: 12000 });
+    navigator.geolocation.getCurrentPosition(
+      (value) => { if (photoSelection.current === 0) setPosition({ lat: value.coords.latitude, lng: value.coords.longitude, accuracyMeters: value.coords.accuracy }); },
+      () => { if (photoSelection.current === 0) setPosition(null); },
+      { enableHighAccuracy: true, timeout: 12000 }
+    );
   }, []);
 
   const geo = evaluateGeofence({ position, store });
@@ -75,18 +102,17 @@ export function ContactEntryPanel({ companyId, userId, leadId, store, targetName
   async function choose(file: File | undefined, set: (file: File | null) => void, primary = false) {
     if (!file) return;
     setError("");
+    const selection = primary ? ++photoSelection.current : 0;
+    if (primary) { setPhoto(null); setCapturedAt(""); setPosition(null); }
     try {
-      const ready = await shrinkPhoto(file);
       if (primary) {
-        setCapturedAt(new Date().toISOString());
-        const location = await new Promise<Position | null>((resolve) => navigator.geolocation?.getCurrentPosition(
-          (value) => resolve({ lat: value.coords.latitude, lng: value.coords.longitude, accuracyMeters: value.coords.accuracy }),
-          () => resolve(null), { enableHighAccuracy: true, timeout: 12000 }
-        ) ?? resolve(null));
-        setPosition(location);
-      }
-      set(ready);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "사진을 준비하지 못했습니다."); }
+        const ready = await prepareContactPhoto(file, () => selection === photoSelection.current);
+        if (!ready) return;
+        setCapturedAt(ready.capturedAt); setPosition(ready.position); set(ready.photo);
+      } else set(await shrinkPhoto(file));
+    } catch (cause) {
+      if (!primary || selection === photoSelection.current) setError(cause instanceof Error ? cause.message : "사진을 준비하지 못했습니다.");
+    }
   }
 
   async function save() {
