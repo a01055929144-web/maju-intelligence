@@ -4,8 +4,8 @@
 
 | 테이블 | 파일 상태 | 칸 | 참조 테이블 | RLS | 근거 파일 |
 |---|---|---|---|---|---|
-| `ad_region_groups` | 초안 | `all_dongs`, `company_ids`, `districts`, `dong_pairs`, `id`, `name` | — | 활성화 SQL 있음 | `20261229-cx-r3-store-ads.sql` |
-| `ad_store_benefits` | 초안 | `approved_at`, `approved_by`, `enabled`, `ends_at`, `id`, `partner_label`, `region_group_id`, `starts_at`, `title`, `unit_fee_krw` | ad_region_groups | 활성화 SQL 있음 | `20261229-cx-r3-store-ads.sql` |
+| `ad_region_groups` | 초안 | `all_dongs`, `company_ids`, `created_at`, `districts`, `dong_pairs`, `id`, `name` | — | 활성화 SQL 있음 | `20261229-cx-r3-store-ads.sql` |
+| `ad_store_benefits` | 초안 | `approved_at`, `approved_by`, `created_at`, `enabled`, `ends_at`, `id`, `partner_label`, `region_group_id`, `starts_at`, `title`, `unit_fee_krw` | ad_region_groups | 활성화 SQL 있음 | `20261229-cx-r3-store-ads.sql` |
 | `ad_store_events` | 초안 | `benefit_id`, `company_id`, `event_key`, `kind`, `occurred_at`, `store_profile_id` | ad_store_benefits | 활성화 SQL 있음 | `20261229-cx-r3-store-ads.sql` |
 | `admin_audit_logs` | migration 파일 (운영 확인 별도) | `action`, `actor_user_id`, `company_id`, `created_at`, `id`, `metadata`, `target_id`, `target_type` | app_users, companies | 활성화 SQL 있음 | `20260814_missing_core_tables.sql` |
 | `app_users` | migration 파일 (운영 확인 별도) | `kakao_user_id`, `naver_user_id`<br>초안 추가: login_id, must_change_password | — | 확인 필요 | `20260724_staff_kakao_mobile.sql`, `20260817_app_users_naver_google_columns.sql` |
