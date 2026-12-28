@@ -44,6 +44,7 @@ import {
   isHiddenLeadStatus,
   isPermitLeadInOpenDateFilter,
   PERMIT_LEAD_TYPE_OPTIONS,
+  leadRegionDong,
   parseLeadRegion,
   scopeLeadsByStatus,
   summarizeMapLeadVisibility,
@@ -1204,10 +1205,12 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     const counts = new Map<string, number>();
     statusScopedLeadsForMap.forEach((lead) => {
       const region = parseLeadRegion(lead.address);
-      if (region.sigungu !== mapLeadRegionSigungu || !region.dong) return;
-      counts.set(region.dong, (counts.get(region.dong) || 0) + 1);
+      const dong = leadRegionDong(lead);
+      if (region.sigungu !== mapLeadRegionSigungu || !dong) return;
+      counts.set(dong, (counts.get(dong) || 0) + 1);
     });
-    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 14);
+    // 12/29: 행정동이 채워져 평택 같은 시는 동이 20개를 넘는다 → 30개까지.
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 30);
   }, [statusScopedLeadsForMap, mapLeadRegionSigungu]);
   // 시안 ⑫ 필터 칩 · 팝오버 -------------------------------------------------------------
   const mapLeadStageCounts = useMemo(() => {

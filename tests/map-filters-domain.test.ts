@@ -95,3 +95,18 @@ describe("옛 경로 다시 내보내기·작은 규칙", () => {
     expect(parseLeadRegion("경기 성남시 가짜로 3 (가짜동)")).toEqual({ dong: "가짜동", sigungu: "성남시" });
   });
 });
+
+describe("leadRegionDong (12/29 행정동 우선)", () => {
+  it("행정동이 있으면 그것을, 없으면 주소 괄호 속 동을 쓴다", async () => {
+    const { leadRegionDong, filterMapLeads } = await import("../domains/lead/map-filters");
+    expect(leadRegionDong({ administrativeDong: "합성1동", address: "경기도 합성시 합성로 1 (합성동)" })).toBe("합성1동");
+    expect(leadRegionDong({ address: "경기도 합성시 합성로 1 (합성동)" })).toBe("합성동");
+    const leads = [
+      { id: "a", address: "경기도 합성시 합성로 1", administrativeDong: "합성1동" },
+      { id: "b", address: "경기도 합성시 합성로 2", administrativeDong: "합성2동" }
+    ];
+    const base = { typeFilter: "all", distributorTarget: false, industry: "", stage: "", areaRange: {}, reminderOnly: false, hasReminder: () => false, openDateStart: "", openDateEnd: "" };
+    const out = filterMapLeads(leads as never[], { ...base, regionSigungu: "합성시", regionDong: "합성2동" } as never);
+    expect((out as Array<{ id: string }>).map((lead) => lead.id)).toEqual(["b"]);
+  });
+});
