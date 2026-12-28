@@ -13,6 +13,7 @@ import { formatStoreArea, formatStoreAreaFilterLabel, hasStoreAreaFilter, matche
 import { StoreSignupBadge, useStoreSignupStatus } from "@/components/store-signup-badge";
 import { LeadStoreSignupPanel } from "@/components/lead-store-signup-panel";
 import { LeadLinkReviewPanel } from "@/components/lead-link-review-panel";
+import { StoreInquiryList } from "@/components/store-inquiry-list";
 import { copyText } from "@/lib/copy-text";
 import { kstToday } from "@/domains/shared/kst-date";
 import { isClosedLead } from "@/lib/leads";
@@ -2368,6 +2369,8 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
               <ChevronDown className={`h-3.5 w-3.5 transition ${showAdvancedFilters ? "rotate-180" : ""}`} />
             </button>
           </div>
+          {/* 12/28 대표 "문의한 내용은 어디서 보나": PC 리드 화면 맨 위에도 매장 문의(없으면 안 보임). */}
+          <div className="scroll-mt-4" id="store-inquiries"><StoreInquiryList /></div>
           <LeadLinkReviewPanel />
           {openDateFilterMode === "custom" ? (
             <div className="flex flex-wrap items-center gap-2">

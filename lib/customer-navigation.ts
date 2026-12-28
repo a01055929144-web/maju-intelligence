@@ -157,9 +157,11 @@ const orderNavigationGroup: CustomerNavigationGroup = {
 // 12/1 대표: 주문 관리에서 들어가는 출고 준비가 메뉴에 없음. 출고 준비 기능이 켜진 회사에서만, 페이지 권한(가격 관리자·영업·기사, 대표 12/2 "PC 화면은 일단 다 열기")과 같게 보여 줍니다.
 const fulfillmentNavigationItem: CustomerNavigationItem = { active: "revenue", description: "배송일별 품목 합계·출처별 인쇄", href: "/orders/fulfillment", icon: Truck, label: "출고 준비", workspaceRoles: ["owner", "manager", "sales", "driver"] };
 
-export function getCustomerNavigationGroups(includeHoldModules = false, workspaceRole?: string, pricingEnabled = false, storeOrderingEnabled = false, newOrderCount?: number | "unavailable", orderFulfillmentEnabled = false, rolePermissions?: readonly RolePermissionKey[]) {
+export function getCustomerNavigationGroups(includeHoldModules = false, workspaceRole?: string, pricingEnabled = false, storeOrderingEnabled = false, newOrderCount?: number | "unavailable", orderFulfillmentEnabled = false, rolePermissions?: readonly RolePermissionKey[], newInquiryCount?: number) {
   const [today, sales, routes] = customerNavigationGroups;
-  const groups = [today, sales];
+  // 12/28: 연락 전 매장 문의가 있으면 [리드]에 배지(문의 목록은 리드 화면 맨 위).
+  const groups = [today, newInquiryCount && newInquiryCount > 0 ? { ...sales, items: sales.items.map(item => item.href === "/leads"
+    ? { ...item, badge: `문의 ${newInquiryCount > 99 ? "99+" : newInquiryCount}` } : item) } : sales];
   if (pricingEnabled) groups.push(pricingNavigationGroup);
   if (pricingEnabled && storeOrderingEnabled) groups.push({ ...orderNavigationGroup,
     items: orderNavigationGroup.items.map(item => item.href !== "/orders" ? item : { ...item,
