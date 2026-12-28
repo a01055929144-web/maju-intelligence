@@ -136,12 +136,16 @@ export async function fillCompanyLeadDong(companyId: string, deadlineAt: number)
   ).catch(() => []);
   let cursor = state[0]?.metadata?.cursor || "00000000-0000-0000-0000-000000000000";
   const startedAt = new Date().toISOString();
-  let filled = 0; let missed = 0; let scanned = 0; let columnMissing = false;
+  let filled = 0; let missed = 0; let scanned = 0; let columnMissing = false; let wrapped = false;
   while (!columnMissing && Date.now() + 8_000 < deadlineAt) {
     const rows = await supabaseRequest<Array<{ id: string; latitude: number; longitude: number }>>(
       `business_permit_leads?select=id,latitude,longitude&company_id=eq.${encodeURIComponent(companyId)}&administrative_dong=is.null&latitude=not.is.null&merged_into_lead_id=is.null&id=gt.${cursor}&order=id.asc&limit=${GEOCODE_BATCH}`
     ).catch((error) => { if (String(error).includes("administrative_dong")) columnMissing = true; return []; });
-    if (!rows.length) break;
+    if (!rows.length) {
+      // 12/29: 끝까지 갔으면 처음부터 한 번 더(카카오 일시 실패로 빠진 행 다시 시도).
+      if (wrapped || cursor.startsWith("00000000-0000-0000")) break;
+      cursor = "00000000-0000-0000-0000-000000000000"; wrapped = true; continue;
+    }
     let next = 0;
     await Promise.all(Array.from({ length: GEOCODE_CONCURRENCY }, async () => {
       while (next < rows.length && Date.now() + 5_000 < deadlineAt) {

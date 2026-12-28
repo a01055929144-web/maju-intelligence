@@ -22,3 +22,14 @@ describe("lookupAdministrativeDong", () => {
     expect(await lookupAdministrativeDong(Number.NaN, 127, ok([]))).toBeNull();
   });
 });
+
+describe("lookupAdministrativeDong retry", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+  it("429면 한 번 다시 묻는다", async () => {
+    vi.stubEnv("KAKAO_REST_KEY", "test-key");
+    let calls = 0;
+    const flaky = (async () => { calls += 1; return calls === 1 ? new Response("", { status: 429 }) : new Response(JSON.stringify({ documents: [{ region_type: "H", region_3depth_name: "합성동" }] }), { status: 200 }); }) as unknown as typeof fetch;
+    expect(await lookupAdministrativeDong(37, 127, flaky)).toBe("합성동");
+    expect(calls).toBe(2);
+  });
+});

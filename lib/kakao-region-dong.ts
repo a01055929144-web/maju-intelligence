@@ -9,7 +9,12 @@ export async function lookupAdministrativeDong(lat: number, lng: number, fetcher
   url.searchParams.set("x", String(lng));
   url.searchParams.set("y", String(lat));
   try {
-    const response = await fetcher(url, { headers: { Authorization: `KakaoAK ${key}` }, cache: "no-store" });
+    let response = await fetcher(url, { headers: { Authorization: `KakaoAK ${key}` }, cache: "no-store" });
+    // 12/29: 동시에 많이 부르면 카카오가 잠깐 거절(429) → 한 번만 쉬었다 다시.
+    if (response.status === 429 || response.status >= 500) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      response = await fetcher(url, { headers: { Authorization: `KakaoAK ${key}` }, cache: "no-store" });
+    }
     if (!response.ok) return null;
     const payload = await response.json() as { documents?: Array<{ region_type?: string; region_3depth_name?: string }> };
     const name = payload.documents?.find((item) => item.region_type === "H")?.region_3depth_name?.trim();
