@@ -44,6 +44,6 @@ jobs:
             https://maju-intelligence.vercel.app/api/cron/gov-backfill || echo 000)
           echo "HTTP $code"
           # 숫자만(비밀값·개인정보 없음)
-          python3 -c "import json;d=json.load(open('backfill.json'));print([{k:r.get(k) for k in ('companyId','skipped','pages','fetched','inserted','progress','error')} for r in d.get('results',[])])" 2>/dev/null || true
+          python3 -c "import json;d=json.load(open('backfill.json'));print([{k:r.get(k) for k in ('companyId','skipped','pages','fetched','inserted','progress','error')} for r in d.get('results',[])]);print(d.get('geocode'))" 2>/dev/null || true
           if [ "$code" = "404" ]; then exit 0; fi
           [ "$code" = "200" ]

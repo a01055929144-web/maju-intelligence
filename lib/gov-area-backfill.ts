@@ -1,4 +1,5 @@
 import { fetchGovAreaRows, isGovRestaurantApiConfigured } from "@/lib/gov-restaurant";
+import { geocodeAddress } from "@/lib/kakao-address-geocode";
 import { getGovAreaCodes, type GovDataset } from "@/lib/gov-area-scan";
 import { getCompanySalesAdministrativeAreas, ingestPermitLeadRows, isProductionStoreConfigured, supabaseRequest } from "@/lib/store";
 
@@ -79,6 +80,50 @@ export async function runCompanyAreaBackfill(companyId: string, deadlineAt: numb
   return { companyId, pages, fetched, inserted, updated, progress, error };
 }
 
+/**
+ * 12/28 대표 "리드에는 나오는데 지도에는 안 보임": 공공데이터(1741000)에는 좌표가 없어 첫 채우기 리드 1.1만 곳이 모두 좌표 없음.
+ * 좌표 없는 리드 주소를 카카오 주소 검색으로 좌표화한다. id 순서 커서로 이어 가므로 못 찾은 주소가 앞을 막지 않는다.
+ */
+const GEOCODE_CONCURRENCY = 8;
+const GEOCODE_BATCH = 400;
+export async function fillCompanyLeadCoordinates(companyId: string, deadlineAt: number) {
+  if (!process.env.KAKAO_REST_KEY) return { companyId, geocoded: 0, skipped: "no_kakao_key" as const };
+  const state = await supabaseRequest<Array<{ metadata: { cursor?: string } | null }>>(
+    `lead_sync_runs?select=metadata&company_id=eq.${encodeURIComponent(companyId)}&source=eq.gov&metadata->>kind=eq.lead_geocode&order=started_at.desc&limit=1`
+  ).catch(() => []);
+  let cursor = state[0]?.metadata?.cursor || "00000000-0000-0000-0000-000000000000";
+  const startedAt = new Date().toISOString();
+  let geocoded = 0; let missed = 0; let scanned = 0; let wrapped = false;
+  while (Date.now() + 8_000 < deadlineAt) {
+    const rows = await supabaseRequest<Array<{ id: string; address: string | null }>>(
+      `business_permit_leads?select=id,address&company_id=eq.${encodeURIComponent(companyId)}&latitude=is.null&address=not.is.null&merged_into_lead_id=is.null&id=gt.${cursor}&order=id.asc&limit=${GEOCODE_BATCH}`
+    ).catch(() => []);
+    if (!rows.length) {
+      if (wrapped || cursor.startsWith("00000000-0000-0000")) break;
+      cursor = "00000000-0000-0000-0000-000000000000"; wrapped = true; continue;
+    }
+    let next = 0;
+    await Promise.all(Array.from({ length: GEOCODE_CONCURRENCY }, async () => {
+      while (next < rows.length && Date.now() + 5_000 < deadlineAt) {
+        const row = rows[next++];
+        scanned += 1;
+        const point = row.address ? await geocodeAddress(row.address).catch(() => null) : null;
+        if (!point) { missed += 1; continue; }
+        await supabaseRequest(`business_permit_leads?id=eq.${row.id}&company_id=eq.${encodeURIComponent(companyId)}&latitude=is.null`, {
+          method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ latitude: point.lat, longitude: point.lng })
+        }).then(() => { geocoded += 1; }).catch(() => undefined);
+      }
+    }));
+    cursor = rows[Math.max(0, Math.min(next, rows.length) - 1)].id;
+    if (next < rows.length) break; // 시간 다 씀
+  }
+  if (scanned) await supabaseRequest("lead_sync_runs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify([{
+    company_id: companyId, source: "gov", trigger: "cron", started_at: startedAt, finished_at: new Date().toISOString(), status: "success",
+    fetched_count: scanned, updated_count: geocoded, metadata: { kind: "lead_geocode", dataset: "lead_geocode", cursor, geocoded, missed }
+  }]) }).catch(() => undefined);
+  return { companyId, geocoded, missed, scanned };
+}
+
 /** 영업 지역 첫 채우기가 끝나지 않은 회사들을 예산 안에서 차례로. */
 export async function runAreaBackfillForAllCompanies(budgetMs = 45_000) {
   if (!isGovRestaurantApiConfigured() || !isProductionStoreConfigured()) return { configured: false, results: [] };
@@ -90,5 +135,11 @@ export async function runAreaBackfillForAllCompanies(budgetMs = 45_000) {
     if (Date.now() + REQUEST_TIMEOUT_MS + 5_000 >= deadlineAt) break;
     results.push(await runCompanyAreaBackfill(company.id, deadlineAt).catch((caught) => ({ companyId: company.id, error: caught instanceof Error ? caught.message.slice(0, 200) : "failed" })));
   }
-  return { configured: true, results };
+  // 남은 시간으로 좌표 채우기(첫 채우기가 끝난 회사부터).
+  const geocode = [];
+  for (const company of companies) {
+    if (Date.now() + 10_000 >= deadlineAt) break;
+    geocode.push(await fillCompanyLeadCoordinates(company.id, deadlineAt).catch(() => ({ companyId: company.id, geocoded: 0 })));
+  }
+  return { configured: true, results, geocode };
 }

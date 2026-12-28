@@ -14,5 +14,6 @@ export async function GET(request: NextRequest) {
   const header = request.headers.get("authorization") ?? "";
   if (!allowed.some((secret) => header === `Bearer ${secret}`)) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   const result = await runAreaBackfillForAllCompanies();
-  return NextResponse.json({ configured: result.configured, results: result.results.map((item) => ({ ...item, companyId: item.companyId.slice(0, 8) })) });
+  return NextResponse.json({ configured: result.configured, results: result.results.map((item) => ({ ...item, companyId: item.companyId.slice(0, 8) })),
+    geocode: (("geocode" in result ? result.geocode : undefined) ?? []).map((item) => ({ ...item, companyId: item.companyId.slice(0, 8) })) });
 }
