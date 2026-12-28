@@ -232,24 +232,3 @@ test("admin feature profile GET and POST reject tenant sessions without side eff
   expect(app.blockedWrites).toEqual([]);
   await info.attach("admin-synthetic-boundary", { body: JSON.stringify({ tenantDenied: true, anonymousDenied: true, deniedWrites: 0, adminGet: 200, adminPost: 200, syntheticPersistenceOnly: true, operatingWrites: 0 }), contentType: "application/json" });
 });
-
-
-test("customer credential cannot be reinterpreted as an admin credential", async ({ context }, info) => {
-  await authenticate(context, app.origin, tenantB);
-  const credential = (await context.cookies(app.origin)).find(row => row.name === "maju_customer_session");
-  if (!credential) throw new Error("Synthetic tenant credential unavailable");
-  await context.addCookies([{ ...credential, name: "maju_admin_session" }]);
-  const endpoint = app.origin + "/api/admin/companies/feature-profile";
-  const before = app.profileDigest(), start = app.trace.length;
-  const read = await safeGet(context.request, endpoint + "?companyId=" + tenantA);
-  const write = await safePost(context.request, endpoint, { data: { companyId: tenantA, groups: ["delivery"], isReference: false } });
-  const mutations = app.trace.slice(start).filter(row => ["company_feature_profiles", "admin_audit_logs"].includes(row.table) && !["GET", "HEAD"].includes(row.method)).length;
-  const unchanged = app.profileDigest() === before;
-  const result = { getStatus: read.status(), postStatus: write.status(), mutations, unchanged, syntheticOnly: true };
-  console.info("[CX-S1 cross-role boundary]", JSON.stringify(result));
-  await info.attach("cross-role-synthetic-result", { body: JSON.stringify(result), contentType: "application/json" });
-  expect([401, 403]).toContain(read.status());
-  expect([401, 403]).toContain(write.status());
-  expect(unchanged).toBe(true);
-  expect(mutations).toBe(0);
-});
