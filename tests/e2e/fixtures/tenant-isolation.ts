@@ -109,6 +109,10 @@ export async function createTenantApp(options: { multiCompanyAccount?: boolean }
     // One synthetic post-provider identity, two ordinary company memberships.
     // This does not exercise Kakao credentials or the provider callback.
     const user = userFor(tenantA);
+    rows.company_feature_profiles = rows.company_feature_profiles.map(row => ({
+      ...row, is_reference: row.company_id === tenantA,
+      groups: row.company_id === tenantA ? [] : ["sales", "pricing", "store"],
+    }));
     rows.app_users = rows.app_users.filter(row => row.id === user);
     rows.company_members = rows.company_members.map(row => ({
       ...row, user_id: user, id: row.company_id === tenantB ? onlyB : sharedId,
@@ -187,11 +191,18 @@ export async function createTenantApp(options: { multiCompanyAccount?: boolean }
     FEATURE_PRICING_COMPANY_IDS: both, FEATURE_STORE_ORDERING_COMPANY_IDS: both, FEATURE_STORE_INQUIRY_COMPANY_IDS: both,
     FEATURE_COMPANY_SALES_LINK_COMPANY_IDS: both, FEATURE_COMPANY_LINK_UNIFY_COMPANY_IDS: both,
     FEATURE_STORE_LINK_DETAIL_COMPANY_IDS: both });
+  if (options.multiCompanyAccount) {
+    // Seed only A's switches. B must receive its permitted groups through the
+    // unchanged production instrumentation/runtime, never a fixture B allowlist.
+    for (const [key, value] of Object.entries(env))
+      if (key.endsWith("_COMPANY_IDS") && value === both) env[key] = tenantA;
+    env.FEATURE_PROFILES_DB = "on";
+  }
   const script = `const http=require('node:http');const app=require('next')({dev:true,hostname:'127.0.0.1',port:${new URL(origin).port}});app.prepare().then(()=>http.createServer((req,res)=>{const pathname=new URL(req.url,'http://synthetic.invalid').pathname;if(pathname.startsWith('/api/'))res.once('finish',()=>console.log('[CX-S1 http]'+JSON.stringify({path:pathname.replace(/[0-9a-f-]{36}/gi,'[synthetic-id]'),status:res.statusCode})));return app.getRequestHandler()(req,res)}).listen(${new URL(origin).port},'127.0.0.1')).catch(()=>process.exit(1));`;
   let diagnostics = "";
   const processHandle: ChildProcess = spawn(process.execPath, ["-e", script], { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   for (const stream of [processHandle.stdout, processHandle.stderr]) stream?.on("data", chunk => { diagnostics = (diagnostics + String(chunk)).slice(-32000); });
-  return { origin, db, trace, blockedWrites, processHandle, get diagnostics() { return diagnostics; },
+  return { origin, db, trace, blockedWrites, processHandle, referenceOnlyBaseline: Boolean(options.multiCompanyAccount && env.FEATURE_PRICING_COMPANY_IDS === tenantA && env.FEATURE_STORE_ORDERING_COMPANY_IDS === tenantA), get diagnostics() { return diagnostics; },
     get safeDiagnostics() { return {
       serverApi: diagnostics.split("\n").filter(line => line.includes("[CX-S1 http]")).flatMap(line => { try { return [JSON.parse(line.split("[CX-S1 http]")[1]) as { path: string; status: number }]; } catch { return []; } }).slice(-30),
       codes: Array.from(new Set(diagnostics.match(/\b(?:ENOENT|ENOSPC|EACCES|ENOMEM|MODULE_NOT_FOUND|ECONNREFUSED|ECONNRESET)\b/g) ?? [])),

@@ -266,9 +266,12 @@ test.describe("single account workspace switch", () => {
       return fetch(app.origin + "/api/customer/workspaces", { signal: AbortSignal.timeout(10_000) })
         .then(async response => { await response.arrayBuffer(); return response.status; }).catch(() => 0);
     }, { timeout: 180_000, intervals: [1000, 2000] }).toBe(401);
-    const orderRead = await fetch(app.origin + "/api/orders", { signal: AbortSignal.timeout(120_000) });
-    await orderRead.arrayBuffer();
-    expect(orderRead.status).toBe(401);
+    for (const route of ["/api/orders", "/api/leads/permits", "/api/pricing-documents"]) {
+      const read = await fetch(app.origin + route, { signal: AbortSignal.timeout(120_000) });
+      await read.arrayBuffer();
+      expect(read.status).toBe(401);
+    }
+    expect(app.referenceOnlyBaseline).toBe(true);
   });
 
   test.afterAll(async () => { await app?.close(); });
@@ -313,11 +316,20 @@ test.describe("single account workspace switch", () => {
     await expect(page.getByRole("dialog")).toContainText("TENANT_B_store", { timeout: 60_000 });
     await expect(page.getByRole("dialog")).toContainText("TENANT_B_product");
     expect((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
+    for (const screen of [
+      { path: "/leads?lead=" + sharedId, markers: ["TENANT_B_lead"] },
+      { path: "/revenue/pricing/documents", markers: ["TENANT_B_sheet"] },
+    ]) {
+      await safeGoto(page, app.origin + screen.path);
+      for (const marker of screen.markers)
+        await expect(page.getByText(marker, { exact: false }).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
+      expect((await page.locator("body").innerText()).includes("TENANT_A_")).toBe(false);
+    }
     expect(switchRequests).toBe(1);
     expect(app.trace.filter(row => !["GET", "HEAD"].includes(row.method) && !row.table.startsWith("rpc/")).length).toBe(0);
     expect(app.blockedWrites).toEqual([]);
     await info.attach("workspace-switch-safe-summary", {
-      body: JSON.stringify({ oneSyntheticIdentity: true, realWorkspaceUi: true, switchRequests: 1, BVisible: true,
+      body: JSON.stringify({ oneSyntheticIdentity: true, referenceTenant: "A", inheritedTenant: "B", inheritedGroups: ["sales", "pricing", "store"], realWorkspaceUi: true, switchRequests: 1, BVisible: true, verifiedDomains: ["orders", "leads", "pricing-documents"],
         previousAVisible: false, databaseMutations: 0, providerAuthenticationExecuted: false, operatingRequests: 0 }),
       contentType: "application/json",
     });
