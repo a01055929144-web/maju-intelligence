@@ -129,7 +129,14 @@ export type MapFilterLead = LeadDateFields & {
   readonly industryPrimary?: string | null;
   readonly address?: string | null;
   readonly storeAreaSqm?: number | null;
+  /** 12/29: 좌표→카카오 행정동. 있으면 주소 괄호 속 법정동보다 우선. */
+  readonly administrativeDong?: string | null;
 };
+
+/** 지도 동 필터에 쓰는 동 이름: 행정동(DB) → 없으면 주소 괄호 속 동. */
+export function leadRegionDong(lead: { administrativeDong?: string | null; address?: string | null }) {
+  return lead.administrativeDong || parseLeadRegion(lead.address || undefined).dong;
+}
 
 /** 활성 보기에서 빼는 단계: 우리가 뺀 "제외"와 고객이 거절한 "거절"(CC-50). */
 export const HIDDEN_LEAD_STATUSES = ["제외", "거절"] as const;
@@ -172,7 +179,7 @@ export function filterMapLeads<T extends MapFilterLead>(leads: readonly T[], o: 
     if (o.regionSigungu) {
       const region = parseLeadRegion(lead.address || undefined);
       if (!splitMultiFilter(o.regionSigungu).includes(region.sigungu)) return false;
-      if (o.regionDong && region.dong !== o.regionDong) return false;
+      if (o.regionDong && leadRegionDong(lead) !== o.regionDong) return false;
     }
     return true;
   });
