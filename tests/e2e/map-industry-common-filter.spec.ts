@@ -76,9 +76,12 @@ for (const width of [1440, 390]) test(`CX-R1 지도 행정동을 골라 같은 �
   await installKakaoMapStub(page);
   await page.route("https://**/*", (route) => route.abort());
   await page.route("**/api/customers/coordinates", (route) => route.abort());
+  // 지도는 leadPeriod 대신 개업일·인허가일로 신규 레이어를 판단한다. 양쪽 날짜가 비면 영업으로 분류된다.
+  const openDate = new Date().toISOString().slice(0, 10);
   const rows = ["가람동", "가람동", "나래읍", "다솔면", "", "가람동"].map((administrativeDong, index) => ({
     ...lead(index + 1, `합성 리드 ${index + 1}`, "한식"),
     administrativeDong,
+    openDate,
     address: index === 5 ? "다른구" : "새빛구 (가람동)",
     latitude: 37.52 + index / 1000
   }));
