@@ -63,8 +63,8 @@ export function StoreOrderPosTile<T extends PosLine>({ line, quantity, busy, pri
       disabled={busy || line.soldOut} onClick={() => onAdd(line)} size="inline" type="button" variant="ghost" />
     <div className={`pointer-events-none relative flex h-full flex-col items-start gap-1 p-3 ${picked ? "pb-16" : ""}`}>
       <LineBadge line={line} />
-      <span className="line-clamp-2 break-words pr-9 font-semibold leading-snug">{line.name}</span>
-      {detail && <span className="w-full truncate text-xs text-slate-600">{detail}</span>}
+      <span className="line-clamp-2 break-words pr-10 text-[15px] font-semibold leading-snug">{line.name}</span>
+      {detail && <span className="w-full break-words text-[13px] text-slate-600">{detail}</span>}
       <span className="pointer-events-auto"><RecentOrderButton busy={busy || Boolean(line.soldOut)} name={line.name} quantity={quantity} recent={recent} onApply={value => onSet(line, value)} /></span>
       {note && <span className="text-xs text-amber-800">{note}</span>}
       {line.soldOut && <span className="text-xs font-semibold text-rose-700">품절</span>}
