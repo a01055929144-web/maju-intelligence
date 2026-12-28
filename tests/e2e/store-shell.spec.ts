@@ -714,3 +714,39 @@ test("12/28 휴대폰 매장 홈은 품목 단가 목록 없이 주문·단가�
   await page.goto("/store?fixture=cx63-price-search");
   await expect(page.getByRole("region", { name: "품목 단가 확인" })).toBeHidden();
 });
+
+for (const width of [390, 1440]) test(`CX-R13 매장 홈에서 즐겨찾기·지난 주문·전체 상품으로 이동 ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  const item = storefront.store.lines[0];
+  await page.route("**/api/storefront", (route) => route.fulfill({ json: {
+    ...storefront, homeV2: true, catalogPriceVisible: false, orderDetailsEnabled: true,
+    store: { ...storefront.store, canOrder: true, deliveryAddress: "합성 배송지", nextDeliveryDate: "2099-01-02",
+      policy: { ...storefront.store.policy, weekdays: [0, 1, 2, 3, 4, 5, 6] } },
+    preferences: [{ productId: item.productId, isFavorite: true, isHidden: false }],
+    orders: [{ id: "synthetic-open", status: "received", deliveryDate: "2099-01-02", knownTotal: 2000,
+      submittedAt: "2099-01-01T00:00:00Z", revision: 1, marketPricePending: false,
+      lines: [{ id: "synthetic-line", product_id: item.productId, product_name: item.name,
+        sales_unit: item.unit, quantity: 2, specification: item.spec, unit_price: null, total_amount: null }] }]
+  } }));
+  await page.goto("/store?view=home#synthetic-home-r13");
+  const home = page.getByTestId("store-home-v2");
+  const primary = home.getByRole("button", { name: "즐겨찾기로 주문 (1)" });
+  await expect(primary).toBeInViewport();
+  await expect(home.getByTestId("store-home-delivery-strip")).toBeVisible();
+  await expect(home.getByTestId("store-home-open-order")).toContainText(item.name);
+  await expect(home.getByRole("region", { name: "결제 안내" })).toContainText("후결제");
+  await expect(home).not.toContainText("2,000원");
+  for (const button of await home.getByRole("button").all()) {
+    expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await info.attach(`store-home-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+  await primary.click();
+  await expect(page.getByText(item.name, { exact: true }).first()).toBeVisible();
+  await storeTab(page, "홈").click();
+  await home.getByRole("button", { name: /지난 주문/ }).click();
+  await expect(page.getByTestId("store-history-v2-row").first()).toBeVisible();
+  await storeTab(page, "홈").click();
+  await home.getByRole("button", { name: /전체 상품 보기/ }).click();
+  await expect(page.getByText(item.name, { exact: true }).first()).toBeVisible();
+});
