@@ -82,6 +82,14 @@ export async function runCompanyAreaBackfill(companyId: string, deadlineAt: numb
 }
 
 /**
+ * 12/29: 인허가 주소 뒤의 호수·건물명(", 203,204호 (외1필지 …")가 붙으면 카카오 주소 검색이 못 찾는다 → 도로명+건물번호까지만.
+ */
+export function trimAddressForGeocode(address: string) {
+  const head = address.split(",")[0].replace(/\s*\(.*$/, "").trim();
+  return head.length >= 6 ? head : address.trim();
+}
+
+/**
  * 12/28 대표 "리드에는 나오는데 지도에는 안 보임": 공공데이터(1741000)에는 좌표가 없어 첫 채우기 리드 1.1만 곳이 모두 좌표 없음.
  * 좌표 없는 리드 주소를 카카오 주소 검색으로 좌표화한다. id 순서 커서로 이어 가므로 못 찾은 주소가 앞을 막지 않는다.
  */
@@ -108,7 +116,7 @@ export async function fillCompanyLeadCoordinates(companyId: string, deadlineAt: 
       while (next < rows.length && Date.now() + 5_000 < deadlineAt) {
         const row = rows[next++];
         scanned += 1;
-        const point = row.address ? await geocodeAddress(row.address).catch(() => null) : null;
+        const point = row.address ? await geocodeAddress(trimAddressForGeocode(row.address)).catch(() => null) : null;
         if (!point) { missed += 1; continue; }
         await supabaseRequest(`business_permit_leads?id=eq.${row.id}&company_id=eq.${encodeURIComponent(companyId)}&latitude=is.null`, {
           method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ latitude: point.lat, longitude: point.lng })
@@ -190,7 +198,7 @@ export async function fillCustomerAndStoreDong(deadlineAt: number) {
   ).catch(() => []);
   for (const row of storeRows) {
     if (Date.now() + 5_000 >= deadlineAt) break;
-    const point = row.base_address ? await geocodeAddress(row.base_address).catch(() => null) : null;
+    const point = row.base_address ? await geocodeAddress(trimAddressForGeocode(row.base_address)).catch(() => null) : null;
     const dong = point ? await lookupAdministrativeDong(point.lat, point.lng) : null;
     if (!dong) continue;
     await supabaseRequest(`store_profiles?id=eq.${row.id}&administrative_dong=is.null`, {
