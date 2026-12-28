@@ -14,18 +14,16 @@ async function mockSession(page: import("@playwright/test").Page) {
 }
 
 async function openUploader(page: import("@playwright/test").Page) {
-  await mockSession(page);
-  await page.getByRole("link", { name: "열 골라 업로드" }).click();
-  await expect(page).toHaveURL(/\?uploadType=customer-master$/);
   return page.locator('input[type="file"][accept=".xlsx,.csv"]');
 }
 
 for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
   test(`${viewport.width}px 거래처 표준 양식에서 열 선택으로 이어진다`, async ({ page }) => {
     await page.setViewportSize(viewport);
+    await mockSession(page);
     await page.goto("/customers/import");
 
-    await expect(page.getByRole("heading", { name: "거래처 업로드" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "거래처 표준 업로드" })).toBeVisible();
     await expect(page.getByText("거래처명 · 사업자등록번호 · 대표자명 · 배송주소")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
@@ -52,6 +50,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
 }
 
 test("필수 열 누락·중복 연결·잘못된 머리행을 저장 전에 막는다", async ({ page }) => {
+  await mockSession(page);
   await page.goto("/customers/import");
   const file = await openUploader(page);
 
