@@ -69,13 +69,6 @@ const importPreviewFields: ImportPreviewField[] = [
   { key: "cost", label: "확정 원가" },
   { key: "salesMedian", label: "판매가" },
 ];
-const importTargets = [
-  ["상품 마스터", "매입처 단가표를 적재한 뒤 확인 품목을 상품 마스터로 전환합니다.", true],
-  ["매출처 · 매입처", "거래처 기본정보 가져오기 · SQL 승인 대기", false],
-  ["거래처 원장", "거래처별 품목 · 단가 가져오기 · SQL 승인 대기", false],
-  ["재고", "기준일 재고와 위치 가져오기 · 재고 원장 승인 대기", false],
-] as const;
-
 export function ProductCatalogWorkspace({
   categoriesEnabled = false,
   canManageCategories = false,
@@ -106,7 +99,7 @@ export function ProductCatalogWorkspace({
   const [catalogKey, setCatalogKey] = useState(0);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loading, setLoading] = useState(false);
-  const [drawer, setDrawer] = useState(false);
+  const [drawer, setDrawer] = useState<"master" | "customer" | "supplier" | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [conversionSelected, setConversionSelected] = useState<string[]>([]);
   const [conversionRatios, setConversionRatios] = useState<Record<string, string>>({});
@@ -259,17 +252,15 @@ export function ProductCatalogWorkspace({
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-b border-slate-200">
         <div className="flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(
-            // 2149 지시서: 탭은 전체 상품 · 전체 상품 업로드 · 업로드 이력 3개만. 매입처 상품·표준 품목 연결 탭은 두지 않는다
-            // (매입처 가격 파일은 매입가 반영, 품목 맞추기는 업로드 미리보기에서).
             [
               ["catalog", "전체 상품"],
               ...(canManageCategories ? ([["categories", "분류·마진"]] as const) : []),
-              ["upload", "전체 상품 업로드"],
+              ...(masterImportEnabled ? ([["upload", "전체 상품 업로드"]] as const) : []),
             ] as const
           ).map(([id, label]) => (
             <TabButton
               key={id}
-              onClick={() => (id === "upload" ? setDrawer(true) : setTab(id))}
+              onClick={() => (id === "upload" ? setDrawer("master") : setTab(id))}
               role="button"
               selected={tab === id}
               variant="underline"
@@ -278,6 +269,9 @@ export function ProductCatalogWorkspace({
             </TabButton>
           ))}
         </div>
+        {customerItemsEnabled && importTargetsEnabled ? (
+          <Button variant="outline" onClick={() => setDrawer("customer")}>거래처 원장 업로드</Button>
+        ) : null}
         <button
           className="maju-button-secondary mb-2 min-h-11"
           onClick={() => setTab("supplier")}
@@ -345,6 +339,7 @@ export function ProductCatalogWorkspace({
           </div>
           {tab === "supplier" ? (
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3">
+              <Button variant="outline" onClick={() => setDrawer("supplier")}>매입처 단가표 업로드</Button>
               <label className="text-sm font-semibold" htmlFor="supplier-conversion-search">매입처 상품 검색</label>
               <SearchInput
                 aria-label="매입처 상품 검색"
@@ -485,20 +480,31 @@ export function ProductCatalogWorkspace({
           )}
         </section>
       )}
-      {drawer ? (
+      {drawer === "master" && masterImportEnabled ? (
+        <ProductMasterImportDialog companyId={companyId} onClose={() => setDrawer(null)} onSaved={(message) => {
+          setMessage(message);
+          setDrawer(null);
+          setTab("catalog");
+          setCatalogKey((value) => value + 1);
+        }} />
+      ) : null}
+      {drawer === "customer" && customerItemsEnabled && importTargetsEnabled ? (
+        <CustomerItemsImportDrawer companyId={companyId} onClose={() => setDrawer(null)} onBack={() => setDrawer(null)} onSaved={(message) => {
+          setMessage(message);
+          setDrawer(null);
+          void load();
+        }} />
+      ) : null}
+      {drawer === "supplier" ? (
         <ImportDrawer
           auditV2Enabled={importAuditV2Enabled}
           companyId={companyId}
-          importTargetsEnabled={importTargetsEnabled}
-          masterImportEnabled={masterImportEnabled}
-          customerItemsEnabled={customerItemsEnabled}
           rowEditorEnabled={rowEditorEnabled}
-          onClose={() => setDrawer(false)}
-          onSaved={async (m, target) => {
+          onClose={() => setDrawer(null)}
+          onSaved={async (m) => {
             setMessage(m);
-            setDrawer(false);
-            if (!target) setTab("supplier");
-            if (target === "master") { setTab("catalog"); setCatalogKey((value) => value + 1); }
+            setDrawer(null);
+            setTab("supplier");
             await load();
           }}
         />
@@ -511,23 +517,16 @@ export function ProductCatalogWorkspace({
 function ImportDrawer({
   auditV2Enabled,
   companyId,
-  importTargetsEnabled,
-  masterImportEnabled,
-  customerItemsEnabled,
   rowEditorEnabled,
   onClose,
   onSaved,
 }: {
   auditV2Enabled: boolean;
   companyId: string;
-  importTargetsEnabled: boolean;
-  masterImportEnabled: boolean;
-  customerItemsEnabled: boolean;
   rowEditorEnabled: boolean;
   onClose: () => void;
-  onSaved: (message: string, target?: "customer_items" | "master") => void;
+  onSaved: (message: string) => void;
 }) {
-  const [target, setTarget] = useState("product");
   const [file, setFile] = useState<File | null>(null),
     [supplier, setSupplier] = useState(""),
     [rows, setRows] = useState<RawCatalogRow[]>([]),
@@ -636,22 +635,16 @@ function ImportDrawer({
       setSaving(false);
     }
   }
-  if (target === "master" && masterImportEnabled) {
-    return <ProductMasterImportDialog companyId={companyId} onClose={onClose} onSaved={message => onSaved(message, "master")} />;
-  }
-  if (target === "customer_items" && customerItemsEnabled && importTargetsEnabled) {
-    return <CustomerItemsImportDrawer companyId={companyId} onClose={onClose} onSaved={message => onSaved(message, "customer_items")} onBack={() => setTarget("product")} />;
-  }
   return (
     <div className="fixed inset-0 z-[70] flex justify-end bg-slate-950/45">
       <section
-        aria-label="전체 상품 업로드"
+        aria-label="매입처 단가표 업로드"
         className="flex h-full w-full max-w-3xl flex-col bg-white shadow-2xl"
       >
         <header className="flex items-center justify-between border-b p-5">
           <div>
             <p className="text-xs font-black text-teal-700">STEP {step} / 4</p>
-            <h2 className="text-xl font-black">전체 상품 업로드</h2>
+            <h2 className="text-xl font-black">매입처 단가표 업로드</h2>
           </div>
           <button
             aria-label="닫기"
@@ -664,34 +657,6 @@ function ImportDrawer({
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
           {step === 1 ? (
             <>
-              {masterImportEnabled ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50 p-4">
-                  <p className="min-w-0 flex-1 text-sm leading-6 text-teal-900"><b>ERP 품목등록 파일인가요?</b> 전체 상품의 품목코드와 구매처를 한 번에 맞춥니다. 아래는 매입처 한 곳의 단가표를 올릴 때 씁니다.</p>
-                  <Button onClick={() => setTarget("master")} type="button">품목코드 맞추기</Button>
-                </div>
-              ) : null}
-              {importTargetsEnabled ? (
-                <fieldset className="space-y-2">
-                  <legend className="text-sm font-bold">가져올 대상</legend>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {importTargets.map(([label, description, ready]) => {
-                      const isCustomerItems = label === "거래처 원장";
-                      const enabled = ready || (isCustomerItems && customerItemsEnabled);
-                      return (
-                      <label
-                        className={`rounded-lg border p-3 text-left ${enabled ? "border-teal-600 bg-teal-50" : "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-500"}`}
-                        key={label}
-                      >
-                        <span className="flex items-center gap-2 text-sm font-black">
-                          <input checked={isCustomerItems ? target === "customer_items" : ready} disabled={!enabled} name="import-target" onChange={() => setTarget(isCustomerItems ? "customer_items" : "product")} type="radio" />
-                          {label}
-                        </span>
-                        <span className="mt-1 block text-xs leading-5">{isCustomerItems && customerItemsEnabled ? "거래처별 품목과 최근 실제 단가를 확인하고 가져옵니다." : description}</span>
-                      </label>
-                    ); })}
-                  </div>
-                </fieldset>
-              ) : null}
               <label className="space-y-2">
                 <span className="text-sm font-bold">유통사명</span>
                 <input
