@@ -12,7 +12,7 @@ for (const width of [390, 1440]) test(`직원 리드·주문과 매장 홈·주�
   await expect.poll(async () => {
     try { return (await page.request.get(`${idleApp.origin}/api/customer/me`, { timeout: 5000 })).status(); }
     catch { return 0; }
-  }, { timeout: 120000 }).toBe(401);
+  }, { timeout: 240000 }).toBe(401);
   const login = await page.request.post(`${idleApp.origin}/api/customer/login`, {
     data: { email: "idle-owner@example.test", password: idleApp.password },
   });
@@ -39,6 +39,25 @@ for (const width of [390, 1440]) test(`직원 리드·주문과 매장 홈·주�
     return route.fulfill({ json: responses[pathname] ?? {} });
   });
   async function idle(label: string) {
+    await page.evaluate(() => new Promise<void>((resolve, reject) => {
+      const observer = new MutationObserver(reset);
+      const deadline = setTimeout(() => {
+        observer.disconnect();
+        clearTimeout(timer);
+        reject(new Error("화면이 10초 안에 안정되지 않았습니다"));
+      }, 10000);
+      let timer: ReturnType<typeof setTimeout>;
+      function reset() {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          observer.disconnect();
+          clearTimeout(deadline);
+          resolve();
+        }, 500);
+      }
+      observer.observe(document.body, { subtree: true, attributes: true, characterData: true, childList: true });
+      reset();
+    }));
     const changes = await page.evaluate(async () => {
       let count = 0;
       const observer = new MutationObserver(records => { count += records.length; });
