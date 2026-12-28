@@ -6216,6 +6216,19 @@ export async function saveAnalysis(
       return baseRow;
     })
     .filter((row): row is Record<string, unknown> => row !== null);
+  // 12/28 장애(중앙식자재 거래처 82곳 업로드 → 0곳 저장): 한 파일 안에 같은 사업자번호가 두 줄 있으면 같은 normalized_key가
+  // 한 요청에 두 번 들어가 PostgREST upsert 전체가 "같은 행을 두 번 수정할 수 없음"으로 실패했다.
+  // 같은 키가 다시 나오면 그 줄은 상호+주소 키로 따로 저장한다(같은 사업자번호의 다른 지점일 수 있음 — 사업자번호 중복 허용과 같은 규칙).
+  {
+    const seenKeys = new Set<string>();
+    normalizedRows.forEach((row, index) => {
+      const key = String(row.normalized_key || "");
+      if (!seenKeys.has(key)) { seenKeys.add(key); return; }
+      const fallback = makeNormalizedKey({ customerName: String(row.customer_name || ""), address: String(row.address || "") } as CustomerRow);
+      row.normalized_key = seenKeys.has(fallback) ? `${fallback}#${index + 1}` : fallback;
+      seenKeys.add(String(row.normalized_key));
+    });
+  }
 
   const normalizedBatchFailures: Array<{ batch: number; rows: number; message: string }> = [];
   let normalizedRowsSaved = 0;
