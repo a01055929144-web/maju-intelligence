@@ -28,7 +28,7 @@ for (const width of [390, 1440]) test(`직원 리드·주문과 매장 홈·주�
     if (pathname === "/api/customer/me") return route.continue();
     if (pathname === "/api/leads/permits") {
       leadRequests++;
-      return route.fulfill({ json: { leads, total: leads.length, salesRegionsConfigured: true } });
+      return route.fulfill({ json: { leads, total: leads.length, salesAreas: [], salesRegionsConfigured: true } });
     }
     const responses: Record<string, object> = {
       "/api/leads/favorites": { favorites: [] }, "/api/store-signups": { newCount: 0, leads: {} },
@@ -56,6 +56,15 @@ for (const width of [390, 1440]) test(`직원 리드·주문과 매장 홈·주�
   await page.goto(idleApp.origin + "/leads");
   await expect(page.getByText("합성리드 0001", { exact: true }).first()).toBeVisible({ timeout: 60000 });
   await idle("직원 리드");
+  if (width === 390) {
+    await page.goto(idleApp.origin + "/mobile/leads?fixture=m2");
+    const list = page.locator("#lead-list");
+    await expect(list.getByRole("button", { name: "진행 중", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(list.getByText("합성리드 0001", { exact: true }).first()).toBeVisible({ timeout: 60000 });
+    await idle("모바일 전용 리드");
+    await page.goto(idleApp.origin + "/leads");
+    await expect(page.getByText("합성리드 0001", { exact: true }).first()).toBeVisible();
+  }
   async function navigate(path: string) {
     const link = page.locator(`a[href="${path}"]:visible`).first();
     if (width === 390 && !await link.isVisible()) await page.getByLabel("메뉴 열기", { exact: true }).click();
