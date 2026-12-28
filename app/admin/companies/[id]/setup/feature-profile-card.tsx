@@ -55,9 +55,11 @@ export function FeatureProfileCard({ companyId }: { companyId: string }) {
       </div>
       {data?.unavailable ? <Notice kind="error">{data.message}</Notice> : null}
       <p className="text-sm text-slate-600">기준 회사가 켜 둔 기능을 묶음 단위로 물려받습니다. 실험 중이거나 회사 전용 기능은 넘어가지 않습니다.</p>
-      <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
-        <input checked={isReference} onChange={(event) => setIsReference(event.target.checked)} type="checkbox" />이 회사를 기준 회사로 지정 (한 곳만)
-      </label>
+      {/* 기준 회사는 전체에 한 곳. 다른 회사가 기준이면 이 카드에서는 바꾸지 않는다(실수로 기준이 풀리는 것 방지). */}
+      {!data?.referenceCompanyId || data.referenceCompanyId === companyId ? <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+        <input checked={isReference} onChange={(event) => setIsReference(event.target.checked)} type="checkbox" />이 회사를 기준 회사로 지정 (전체에 한 곳, 최초 1번)
+      </label> : <p className="text-xs text-slate-600">기준 회사는 이미 정해져 있습니다. 아래에서 이 회사가 쓸 묶음만 고르면 됩니다.</p>}
+      {isReference && data?.referenceCompanyId === companyId ? <p className="text-xs font-semibold text-amber-800">체크를 풀면 기준 회사가 없어져 다른 고객사의 묶음 기능이 모두 꺼집니다.</p> : null}
       {!isReference ? <>
         <div className="flex flex-wrap gap-2">
           {GROUPS.map((group) => <Chip aria-pressed={groups.includes(group)} key={group} onClick={() => toggle(group)} selected={groups.includes(group)}>
