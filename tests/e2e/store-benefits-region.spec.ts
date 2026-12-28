@@ -14,6 +14,13 @@ const item = { id: "30000000-0000-4000-8000-000000000001", title: "합성 혜택
 for (const width of [390, 1440]) test(`매장 혜택 표시 후 상담 재시도 ${width}`, async ({ page, idleApp }) => {
   test.setTimeout(360000);
   await page.setViewportSize({ width, height: 900 });
+  const denied = await page.request.get(idleApp.origin + api, { params: scope, timeout: 120000 });
+  expect(denied.status()).toBe(200);
+  expect(await denied.json()).toEqual({ benefits: [] });
+  const blocked = await page.request.post(idleApp.origin + api, { data: {
+    ...scope, benefitId: item.id, eventKey: "40000000-0000-4000-8000-000000000001", kind: "consultation",
+  } });
+  expect(blocked.status()).toBe(404);
   const records = new Set<string>();
   const calls: string[] = [];
   let enabled = true;
@@ -40,11 +47,12 @@ for (const width of [390, 1440]) test(`매장 혜택 표시 후 상담 재시도
   const strip = page.getByRole("complementary", { name: "제휴 혜택" });
   async function home() {
     await page.goto(idleApp.origin + "/store?view=home#store-ads-on");
+    await page.reload();
     await expect(page.getByText("다음 배송일:").first()).toBeVisible({ timeout: 60000 });
   }
   await home();
   await expect(strip.getByRole("link", { name: /합성 혜택/ })).toBeVisible();
-  for (const fixture of ["store-ads-off", "store-ads-empty"]) {
+  for (const fixture of ["store-ads-off", "store-ads-empty", "store-ads-out", "store-ads-pending", "store-ads-other-company"]) {
     enabled = false;
     calls.length = 0;
     await page.goto(idleApp.origin + "/store?view=home#" + fixture);
