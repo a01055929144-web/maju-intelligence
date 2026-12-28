@@ -1,3 +1,4 @@
+import { installKakaoMapStub } from "./helpers/kakao-map-stub";
 import { expect, test } from "@playwright/test";
 
 const lead = (n: number, name: string, industryPrimary: string | null) => ({
@@ -72,6 +73,9 @@ for (const width of [1440, 390]) test(`CX-R1 지도 행정동을 골라 같은 �
   await page.setViewportSize({ width, height: 900 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
 
+  await installKakaoMapStub(page);
+  await page.route("https://**/*", (route) => route.abort());
+  await page.route("**/api/customers/coordinates", (route) => route.abort());
   const rows = ["가람동", "가람동", "나래읍", "다솔면", "", "가람동"].map((administrativeDong, index) => ({
     ...lead(index + 1, `합성 리드 ${index + 1}`, "한식"),
     administrativeDong,
@@ -113,10 +117,21 @@ for (const width of [1440, 390]) test(`CX-R1 지도 행정동을 골라 같은 �
   const dong = page.getByRole("combobox", { name: "동·읍·면" });
   await expect(dong.locator("option")).toHaveCount(4);
   await expect(page.getByText("동 미확인 1곳", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    type Bounds = { getSouthWest(): { getLat(): number }; getNorthEast(): { getLat(): number } };
+    const sdk = window as unknown as { kakao: { maps: { Map: { prototype: { setBounds(bounds: Bounds): void } } } } };
+    const prototype = sdk.kakao.maps.Map.prototype;
+    const original = prototype.setBounds;
+    prototype.setBounds = function (bounds) {
+      original.call(this, bounds);
+      document.documentElement.dataset.dongBounds = [bounds.getSouthWest().getLat(), bounds.getNorthEast().getLat()].join(",");
+    };
+  });
   for (const [value, count] of [["나래읍", 1], ["다솔면", 1], ["가람동", 2]] as const) {
     await dong.selectOption(value);
     await expect(page.getByText(`필터 결과 ${count}곳`, { exact: false }).first()).toBeAttached();
   }
+  await expect(page.locator("html")).toHaveAttribute("data-dong-bounds", rows.slice(0, 2).map((row) => row.latitude).join(","));
   await page.getByRole("button", { name: "이 동 리드만 담기" }).click();
   const dialog = page.getByRole("dialog", { name: "지도 리드 동선" });
   await expect(dialog).toContainText("새빛구 가람동 · 지도에서 선택한 리드 2곳");
@@ -131,6 +146,11 @@ for (const width of [1440, 390]) test(`CX-R1 지도 행정동을 골라 같은 �
   await page.getByRole("button", { name: "적용", exact: true }).click();
   await expect(dong).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 3)).toBe(true);
-  await page.goto("/leads");
-  await expect(page).toHaveURL(/\/leads/);
+  if (width === 390) await page.getByRole("button", { name: "메뉴 열기", exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "주요 작업공간" });
+  const salesMenu = nav.locator("details").filter({ has: page.locator('a[href="/leads"]') }).first();
+  if (await salesMenu.count() && await salesMenu.getAttribute("open") === null) await salesMenu.locator("summary").click();
+  await nav.locator('a[href="/leads"]').click();
+  await expect(page).toHaveURL(/\/leads(\?|$)/);
+  await expect(page.getByRole("button", { name: "현재 페이지 선택", exact: true })).toBeVisible();
 });

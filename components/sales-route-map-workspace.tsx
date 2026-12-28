@@ -1439,10 +1439,10 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
     setDongFit(dong ? {
       token: Date.now(),
       district, dong,
-      ids: [...new Set([...leadsBeforeDong, ...(leadRadiusOpen ? leadRadiusResult?.leads ?? [] : [])].filter((lead) => lead.administrativeDong === dong
+      ids: Array.from(new Set([...leadsBeforeDong, ...(leadRadiusOpen ? leadRadiusResult?.leads ?? [] : [])].filter((lead) => lead.administrativeDong === dong
         && parseLeadRegion(lead.address).sigungu === district
         && (!mapStarOnly || leadFavorites.favoriteIds.has(lead.id))
-        && isValidKoreanCoordinate(lead.latitude, lead.longitude)).map((lead) => lead.id))]
+        && isValidKoreanCoordinate(lead.latitude, lead.longitude)).map((lead) => lead.id)))
     } : null);
   }
   const routeEndpoint = withPermitLeadCompanyQuery("/api/leads/sales-route-plan?mapSelection=1");
@@ -2536,7 +2536,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
               ) : null}
               <dialog ref={routeDialog} aria-label="지도 리드 동선" className="m-auto max-h-[85dvh] w-[min(94vw,640px)] overflow-auto rounded-lg p-3 backdrop:bg-black/40"
                 onClose={() => setRouteSelection(null)}>
-                <button type="button" className="ml-auto block min-h-11 px-3" onClick={() => routeDialog.current?.close()}>닫기</button>
+                <Button type="button" size="touch" variant="outline" className="ml-auto block" onClick={() => routeDialog.current?.close()}>닫기</Button>
                 {routeSelection?.endpoint === routeEndpoint && routeSelection.dong === selectedDong && routeSelection.area === district
                   ? <SalesRoutePlanner mapSelection={routeSelection} /> : null}
               </dialog>
