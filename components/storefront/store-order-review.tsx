@@ -22,9 +22,13 @@ export function StoreOrderReview({ lines, pricesVisible }: { lines: ReviewLine[]
       {pricesVisible && <span className="text-[13px] text-slate-600">부가세 포함</span>}
     </div>
     <ul className={`${storeCardClass} divide-y divide-slate-200 py-0`}>
-      {lines.map(line => <li className="flex items-center justify-between gap-3 py-4" key={line.key}>
-        <span className="min-w-0 break-words text-[15px] font-semibold">{line.name} · {line.quantity}{line.unit}</span>
-        <strong className="shrink-0 text-[15px] tabular-nums">{line.amount}</strong>
+      {lines.map(line => <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-4" key={line.key}>
+        <span className="min-w-0 flex-auto basis-36 break-words text-[15px] font-semibold">
+          {line.name} · <span className="whitespace-nowrap tabular-nums text-teal-700">{line.quantity}{line.unit}</span>
+        </span>
+        <strong className="ml-auto max-w-full break-words text-right text-[15px] tabular-nums">
+          {pricesVisible ? line.amount : "가격 확인 필요"}
+        </strong>
       </li>)}
     </ul>
   </section>;
