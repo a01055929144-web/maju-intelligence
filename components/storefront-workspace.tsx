@@ -22,6 +22,7 @@ import { Badge } from "./ui/badge";
 import { Chip } from "./ui/chip";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { BottomActionBar } from "./ui/mobile/bottom-action-bar";
+import { StoreOrderReceipt } from "./storefront/store-order-receipt";
 import { StoreOrderDock } from "./store-order-dock";
 import { storeLineInclusive, storePriceView } from "../domains/order/store-price-display";
 import { BottomSheet } from "./ui/mobile/bottom-sheet";
@@ -1403,13 +1404,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {infoMissing.length > 0 && memberScope && <Button className="min-h-12 w-full" onClick={() => setDeliverySheet(true)} type="button">배송 정보 입력</Button>}
       <Button className="min-h-12 w-full" disabled={infoMissing.length > 0 || !deliveryReady || !confirmationDayState?.ok || !pricesReady || !summary?.canSubmit || busy || promotionBlocked || productCutoffBlocked} onClick={() => void submit()} type="button">{busy ? "접수 중" : "주문 접수"}</Button>
     </section>}
-    {mobileOrder && checkoutStep === "complete" && completedOrder && <section aria-label="접수 완료" className="space-y-4 p-4 text-center">
-      <h2 className="text-xl font-bold">{completedOrder.merged ? "기존 주문에 추가됐습니다" : "주문이 접수됐습니다"}</h2>
+    {mobileOrder && checkoutStep === "complete" && completedOrder && <StoreOrderReceipt
+      title={completedOrder.merged ? "기존 주문에 추가됐습니다" : "주문이 접수됐습니다"}
+      deliveryDate={completedOrder.deliveryDate}
+      total={pricesVisible ? won(completedOrder.total) : "주문 금액 비공개"}
+      onHistory={() => { setDeliveryOrderId(completedOrder.id); setTab("history"); }}
+      onContinue={() => { setCompletedOrder(null); setFirstOrderSheet(false); setCheckoutStep("order"); }}>
       {completedOrder.merged && <p role="status" data-testid="merge-result">{mergeMessage(completedOrder.merged)}</p>}
-      <p>배송일 {completedOrder.deliveryDate}{pricesVisible ? ` · 합계 ${won(completedOrder.total)}` : " · 주문 금액 비공개"}</p>
-      <Button className="min-h-12 w-full" onClick={() => { setDeliveryOrderId(completedOrder.id); setTab("history"); }} type="button">배송 현황 보기</Button>
-      <Button className="min-h-12 w-full" onClick={() => { setCompletedOrder(null); setFirstOrderSheet(false); setCheckoutStep("order"); }} type="button" variant="outline">계속 주문</Button>
-    </section>}
+    </StoreOrderReceipt>}
     {tab === "history" && <section aria-label={!homeV2 ? "주문 내역" : undefined} className="space-y-3 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6"><h2 className="font-semibold">주문 내역</h2>
       {deliveryOrderId && (() => {
         const order = data?.orders.find((item) => item.id === deliveryOrderId);
