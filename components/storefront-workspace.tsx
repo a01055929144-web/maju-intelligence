@@ -40,6 +40,7 @@ import { DELIVERY_CONFIRMATION_NOTICE } from "../domains/order/delivery-confirma
 import { deliveryBlockGuide, deliveryEligibilityMessage } from "../domains/order/delivery-eligibility";
 import { storeOrderStatusLabel } from "../domains/order/store-order-status";
 import { StoreBenefitSlot, type StoreBenefitPlacement } from "./store/store-benefit-slot";
+import { StoreOrderSummary } from "./storefront/store-order-summary";
 import { StoreHomeV2 } from "./storefront/store-home-v2";
 import type { StoreSettlementAccount } from "@/lib/store/07-store-settlement-account";
 import { fetchCatalogPage, SourceToggle, type StoreBadgeFilter, StorefrontCatalogPanel, type CatalogPage } from "./storefront-catalog-panel";
@@ -1463,6 +1464,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </div>}</section>}
     {tab === "data" && <section className="space-y-4 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6"><h2 className="font-semibold">매장 데이터</h2>
       <p className="text-sm text-slate-600">이 매장의 현재 주문 링크에서 확인할 수 있는 자료입니다.</p>
+      {data && <StoreOrderSummary pricesVisible={pricesVisible} orders={data.orders} page={data.historyPage} hasMore={data.historyHasMore} />}
       <div className="grid gap-3 md:grid-cols-3">
         <div className="rounded border p-4"><h3 className="font-semibold">최근 주문</h3>
           <p className="mt-2 text-2xl">{data?.orders.length ?? 0}건</p><p className="text-xs text-slate-600">현재 불러온 내역 페이지 기준</p>
