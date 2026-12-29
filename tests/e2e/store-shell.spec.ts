@@ -728,7 +728,8 @@ for (const width of [390, 1440]) test(`CX-R13 매장 홈에서 즐겨찾기·지
       lines: [{ id: "synthetic-line", product_id: item.productId, product_name: item.name,
         sales_unit: item.unit, quantity: 2, specification: item.spec, unit_price: null, total_amount: null }] }]
   } }));
-  await page.goto("/store?view=home#synthetic-home-r13");
+  // PC 사이드바가 ?view=home으로 이동하므로 최초 홈은 기본 경로로 연다.
+  await page.goto("/store#synthetic-home-r13");
   const home = page.getByTestId("store-home-v2");
   const primary = home.getByRole("button", { name: "즐겨찾기로 주문 (1)" });
   await expect(primary).toBeInViewport();
