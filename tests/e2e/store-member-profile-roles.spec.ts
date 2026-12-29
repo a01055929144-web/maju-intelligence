@@ -38,7 +38,7 @@ for (const width of [390, 1440]) test(`매장 통합 점장은 목록만 보고 
   await expect(page.getByRole("button", { name: "관리자 초대" })).toHaveCount(0);
   denied = true;
   await reload.click();
-  await expect(page.getByRole("alert")).toHaveText("구성원 조회 권한이 없습니다.");
+  await expect(page.getByRole("alert").and(page.getByText("구성원 조회 권한이 없습니다.", { exact: true }))).toBeVisible();
   await expect(page.getByText("합성 직원")).toHaveCount(0);
   await expect(staff).toHaveCount(0);
   await expect(remove).toHaveCount(0);
