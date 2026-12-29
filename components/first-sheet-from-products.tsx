@@ -66,7 +66,7 @@ export function FirstSheetFromProducts({ companyId, busy, onStart }: Props) {
         <fieldset disabled={reading} className="flex flex-wrap gap-3">
           <legend>상품 상태</legend>
           <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={selling} disabled={!activeCount} onChange={e => { setSelling(e.target.checked); setError(""); }} />판매중 {activeCount}개</label>
-          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={hidden} disabled={!hiddenItems.length} onChange={e => { setHidden(e.target.checked); setError(""); }} />숨김 {hiddenItems.length}개</label>
+          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={hidden} disabled={!hiddenItems.length} onChange={e => { setHidden(e.target.checked); setError(""); }} />숨김 {hiddenItems.length}개 (확인만)</label>
         </fieldset>
         <p role="status">담을 상품 {priced.length}개 · 판매가 없음 {missing.length}개</p>
         {missing.length > 0 && <details><summary className="cursor-pointer">판매가 없는 상품 확인</summary>
@@ -77,7 +77,7 @@ export function FirstSheetFromProducts({ companyId, busy, onStart }: Props) {
           <summary>숨김 상품 확인</summary>
           <ul className="max-h-48 overflow-auto">{hiddenItems.map(item =>
             <li key={item.id} className="break-words">{item.name} · {item.price > 0 ? "숨김" : "판매가 없음"}</li>)}</ul>
-          <p>숨김 상품은 판매중으로 바꾼 뒤 담을 수 있습니다.</p>
+          <p>숨김 상품은 초안에 담기지 않습니다. 판매중으로 바꾼 뒤 담을 수 있습니다.</p>
         </details>}
         {selected.length > 0 && !priced.length && <p>담을 수 있는 판매중 상품이 없습니다. 판매가와 상품 상태를 확인해 주세요.</p>}
         {priced.length > MAX_DOCUMENT_LINES && <p>한 번에 {MAX_DOCUMENT_LINES}개까지 담을 수 있습니다. 선택 범위를 줄여 주세요.</p>}

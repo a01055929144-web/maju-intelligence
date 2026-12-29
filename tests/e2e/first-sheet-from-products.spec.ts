@@ -25,10 +25,11 @@ for (const width of [390, 1440]) test(`상품으로 첫 단가표를 작성만 �
   await page.getByRole("button", { name: "상품으로 첫 단가표 만들기" }).click();
   const dialog = page.getByRole("dialog", { name: "단가표에 담을 상품 선택" });
   await expect(dialog.getByLabel(/판매중/)).toBeChecked();
-  await expect(dialog.getByLabel(/숨김/)).not.toBeChecked();
+  await expect(dialog.getByLabel("숨김 1개 (확인만)")).not.toBeChecked();
   await dialog.getByText("판매가 없는 상품 확인").click();
   await expect(dialog.getByText("합성 나 · 판매가 없음")).toBeVisible();
-  await dialog.getByLabel(/숨김/).check();
+  await dialog.getByLabel("숨김 1개 (확인만)").check();
+  await expect(dialog.getByText(/숨김 상품은 초안에 담기지 않습니다/)).toBeVisible();
   await dialog.getByLabel(/판매중/).uncheck();
   await expect(dialog.getByText("합성 다 · 숨김")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "초안 작성 시작" })).toBeDisabled();
