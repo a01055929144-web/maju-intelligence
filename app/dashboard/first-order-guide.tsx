@@ -25,6 +25,7 @@ export function FirstOrderCard({ status }: { status: OrderReadiness }) {
   const { next } = firstOrderProgress(status);
   const action = status.order ? orderSteps.find(step => step.key === "order") : next;
   if (!action) return null;
+  const href = status.order && status.firstOrderId ? `/orders?orderId=${encodeURIComponent(status.firstOrderId)}` : action.href;
   const done = orderSteps.filter(step => status[step.key] === true);
   return (
     <section aria-labelledby="first-order-title" className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
@@ -49,7 +50,7 @@ export function FirstOrderCard({ status }: { status: OrderReadiness }) {
             ))}
           </ol>
         )}
-        <Link className={buttonClass({ size: "touch", className: "w-full sm:w-auto" })} href={action.href}>
+        <Link className={buttonClass({ size: "touch", className: "w-full sm:w-auto" })} href={href}>
           {status[action.key] === null ? `${action.label} 확인하기` : action.action}
         </Link>
         {done.length > 0 && (

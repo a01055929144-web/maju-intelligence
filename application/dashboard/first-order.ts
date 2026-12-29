@@ -38,14 +38,32 @@ export async function readFirstOrderProgress(companyId: string): Promise<OrderRe
     }
   }
 
-  const [product, customer, territory, sheet, link, order] = await Promise.all([
+  async function firstOrderId(): Promise<string | false | null> {
+    try {
+      const rows = await supabaseRequest<{ company_id: string; id: string }[]>(
+        `store_orders?${scope}&select=company_id,id&status=neq.cancelled&order=submitted_at.asc,id.asc&limit=1`,
+        { method: "GET", cache: "no-store" },
+      );
+      if (!Array.isArray(rows)) return null;
+      if (rows.length === 0) return false;
+      const row = rows[0];
+      if (row?.company_id !== companyId || typeof row.id !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.id)) return null;
+      return row.id;
+    } catch {
+      return null;
+    }
+  }
+
+  const [product, customer, territory, sheet, link, firstId] = await Promise.all([
     exists("product_catalog", "select=company_id"),
     exists("normalized_customers", "select=company_id&duplicate_of=is.null"),
     exists("delivery_territories", "select=company_id&is_active=eq.true"),
     exists("pricing_document_versions", `select=company_id,pricing_documents!inner(id)&pricing_documents.${scope}` +
       "&pricing_documents.kind=eq.sheet&pricing_documents.archived_at=is.null&published_at=not.is.null"),
     hasOrderLink(),
-    exists("store_orders", "select=company_id&status=neq.cancelled"),
+    firstOrderId(),
   ]);
-  return { product, customer, territory, sheet, link, order };
+  const setup = { product, customer, territory, sheet, link };
+  return typeof firstId === "string" ? { ...setup, order: true, firstOrderId: firstId } : { ...setup, order: firstId };
 }
