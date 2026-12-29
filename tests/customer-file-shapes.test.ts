@@ -20,6 +20,10 @@ describe("고객사 실제 파일 모양 — 중앙식자재 (12/29)", () => {
     expect(mapping.cost).toBeDefined();
     expect(mapping.purchaseDate).toBeDefined();
     const parsed = parsePurchaseLines(sheet, mapping, "auto");
+    // 대표 12/29: 세액(부가세) 칸이 0이면 면세, 0보다 크면 과세.
+    expect(mapping.vatAmount).toBeDefined();
+    expect(parsed.lines.find((line) => line.name.startsWith("합성케찹"))?.taxType).toBe("taxable");
+    expect(parsed.lines.filter((line) => !line.name.startsWith("합성케찹")).every((line) => line.taxType === "exempt")).toBe(true);
     const lines = parsed.lines.map((line, index) => ({ ...line, productId: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}` }));
     // 같은 이름은 같은 상품으로(화면의 상품 연결을 흉내 냄)
     const idByName = new Map<string, string>();
