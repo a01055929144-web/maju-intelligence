@@ -6,8 +6,8 @@ let app: Awaited<ReturnType<typeof createTenantApp>>;
 test.beforeAll(async () => {
   test.setTimeout(300_000);
   app = await createTenantApp({ multiCompanyAccount: true });
-  await expect.poll(() => fetch(app.origin + "/store", { signal: AbortSignal.timeout(20_000) })
-    .then(r => r.status).catch(() => 0), { timeout: 180_000 }).toBe(200);
+  await expect.poll(() => fetch(app.origin + "/store", { signal: AbortSignal.timeout(135_000) })
+    .then(async r => { await r.arrayBuffer(); return r.status; }).catch(() => 0), { timeout: 240_000 }).toBe(200);
 });
 test.afterAll(async () => { await app?.close(); });
 
@@ -17,6 +17,10 @@ for (const width of [390, 1440]) {
     page.setDefaultTimeout(60_000);
     await page.setViewportSize({ width, height: 900 });
     await authenticate(page.context(), app.origin, tenantA);
+    // Next dev가 화면 전환 도중 회사 설정을 처음 컴파일하지 않게 준비한다.
+    const warm = await page.request.get(app.origin + "/dashboard/settings/company?tab=order", { timeout: 145_000 });
+    expect(warm.status()).toBe(200);
+    await warm.dispose();
     const a = { id: onlyA, name: "합성 A권역", is_active: true };
     const b = { id: onlyB, name: "합성 B권역", is_active: true };
     const writes: unknown[] = [];
@@ -77,9 +81,15 @@ for (const width of [390, 1440]) {
     await expect(day("월")).toBeChecked();
     const switchTo = async (label: string) => {
       await go("/workspaces");
+      await page.waitForLoadState("load", { timeout: 120_000 });
+      await expect(page.getByRole("heading", { name: "회사 선택", exact: true })).toBeVisible();
       await expect.poll(() => new URL(page.url()).pathname, { timeout: 90_000 }).toBe("/workspaces");
       const card = page.locator("div.grid").filter({ has: page.getByText(label, { exact: true }) }).last();
+      const changed = page.waitForResponse(r => new URL(r.url()).pathname === "/api/customer/workspaces" &&
+        r.request().method() === "POST", { timeout: 30_000 });
       await card.getByRole("button", { name: "열기", exact: true }).click();
+      const switched = await changed;
+      expect(switched.status()).toBe(200);
       await expect.poll(() => new URL(page.url()).pathname, { timeout: 90_000 }).toBe("/dashboard");
     };
     await switchTo("TENANT_B_company");
