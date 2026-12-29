@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 
 const file = () => {
   const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["회사명 : 합성회사"], ["품목코드", "품목명", "품목구분", "규격정보", "구매처명"], ["000002", "합성 양파", "[상품]", "kg", "합성농산"], ["02089", "합성 고수", "[상품]", "시범규격", ""], ["01500", "합성 귤", "[상품]", "box", ""], ["2026/12/15 오후 6:02:01"]]), "품목등록");
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["회사명 : 합성회사"], ["품목코드", "품목명", "품목구분", "규격정보", "구매처명", "과세구분"], ["000002", "합성 양파", "[상품]", "kg", "합성농산"], ["02089", "합성 고수", "[상품]", "시범규격", ""], ["01500", "합성 귤", "[상품]", "box", "", "면세"], ["2026/12/15 오후 6:02:01"]]), "품목등록");
   return { name: "합성 품목등록.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer };
 };
 
@@ -22,6 +22,7 @@ for (const width of [1440, 390]) {
       await page.route("**/api/product-catalog/master", async (route) => {
         const body = route.request().postDataJSON(); calls.push(body);
         const rows: ErpMasterRow[] = body.rows;
+        expect(rows[2].taxType).toBe("exempt");
         const plan = planErpMaster(rows, [
           { id: clear, code: "000002", name: "합성 양파", unit: "kg", hidden: false, sources: [] },
           { id: unclear, code: "P-000001", name: "합성 고수", unit: "단", hidden: false, sources: [] },
@@ -61,7 +62,7 @@ for (const width of [1440, 390]) {
       await page.screenshot({ path: info.outputPath(`master-${width}.png`) });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(3);
       await dialog.getByRole("button", { name: "확인하고 저장" }).click();
-      await expect(page.getByText(/품목코드·기본 구매처 2개 반영, 숨김 상품 1개 등록/)).toBeVisible();
+      await expect(page.getByText(/품목코드·기본 구매처·과세 정보 2개 반영, 숨김 상품 1개 등록/)).toBeVisible();
       await expect(page.getByText(/전체 상태를 선택해 확인해 주세요/)).toBeVisible();
       const status = page.locator("select:visible").filter({ has: page.locator('option[value="inactive"]') });
       if (width === 390) await page.getByRole("button", { name: "상세 필터" }).click();
