@@ -19,7 +19,8 @@ export type ErpMasterPlan = {
 
 export const MAX_ERP_MASTER_ROWS = 5_000;
 const HEADERS = {
-  code: ["품목코드", "상품코드"], name: ["품목명", "상품명"], spec: ["규격정보", "규격"], supplier: ["구매처명", "매입처명", "매입처"],
+  // 12/29: 중앙식자재 ERP는 "물품코드·물품명"으로 내려준다(품목·상품과 같은 뜻).
+  code: ["품목코드", "상품코드", "물품코드"], name: ["품목명", "상품명", "물품명"], spec: ["규격정보", "규격"], supplier: ["구매처명", "매입처명", "매입처"],
 } as const;
 const text = (value: unknown) => String(value ?? "").trim();
 const key = (value: string) => value.normalize("NFKC").replace(/\s+/g, "").toLocaleLowerCase("ko");
