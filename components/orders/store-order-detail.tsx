@@ -15,7 +15,7 @@ function StoreStatement({ voucher }: { voucher: NonNullable<StorePortalOrder["do
   return (
     <Card aria-label="거래명세서" role="region" className="min-w-0 p-4">
       <h4 className="text-base font-bold">거래명세서</h4>
-      <p className="mt-1 break-all text-sm text-slate-600">전표 {voucher.documentNumber}</p>
+      <p className="mt-1 break-all text-sm text-slate-600">전표 {voucher.documentNumber}{voucher.totalAmount === null ? "" : ` · ${formatWon(voucher.totalAmount)}`}</p>
       <ul aria-label="전표 품목" className="mt-3 divide-y border-y border-slate-200">
         {voucher.lines.map(line => (
           <li key={line.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3">
