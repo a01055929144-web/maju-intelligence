@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_PURCHASE_DATE_BODY_BYTES, type PurchaseDateRow } from "../domains/pricing/purchase-cost-date";
+import { MAX_PURCHASE_DATE_BODY_BYTES, buildPurchaseDateRows, validPurchaseDateRows, type PurchaseDateRow } from "../domains/pricing/purchase-cost-date";
+import { parsePurchaseLines } from "../domains/pricing/purchase-import";
 import { purchaseSavePlan, splitPurchaseDates } from "../lib/pricing/purchase-date-chunks";
 
 const header = { action: "save" as const, companyId: "synthetic", fileName: "합성.csv", receiptDate: "2026-03-31" };
@@ -10,6 +11,31 @@ function days(counts: number[]) {
 }
 
 describe("purchase date save boundaries", () => {
+  it("keeps three-decimal ERP costs valid across monthly uploads and preserves the newest cost", () => {
+    const monthly = [
+      { dates: [["2026-10-30", 1256], ["2026-10-01", 1300]], raw: "414.285", rounded: 414.29 },
+      { dates: [["2026-11-30", 1200], ["2026-11-01", 1300]], raw: "415.555", rounded: 415.56 },
+      { dates: [["2026-12-28", 1250], ["2026-12-01", 1251]], raw: "416.129", rounded: 416.13 },
+    ] as const;
+    for (const { dates, raw, rounded } of monthly) {
+      const sheet = {
+        headerRowNumber: 1,
+        columns: ["품목명", "단가", "날짜"].map((header, index) => ({ index, letter: "ABC"[index], header })),
+        rows: dates.flatMap(([date, count]) => Array.from({ length: count }, () => ["합성 거래", raw, date]))
+          .map((cells, i) => ({ rowNumber: i + 2, cells })),
+      };
+      const { lines } = parsePurchaseLines(sheet, { name: 0, cost: 1, purchaseDate: 2 }, "excluded");
+      expect(lines).toHaveLength(sheet.rows.length);
+      const linked = lines.map(line => ({ ...line, productId: "20000000-0000-4000-8000-000000000001" }));
+      const rows = buildPurchaseDateRows(linked, [2, dates[0][1] + 2], []);
+      const groups = splitPurchaseDates(rows, header);
+      expect(groups.map(group => group.length)).toEqual(sheet.rows.length === 2500 ? [2500] : [dates[1][1], dates[0][1]]);
+      expect(groups.every(group => validPurchaseDateRows(group))).toBe(true);
+      expect(groups.flat().every(row => row.unitPrice === rounded && row.rawValues.includes(raw))).toBe(true);
+      expect(groups.flat().filter(row => row.priceSelected).at(-1)).toMatchObject({ priceDate: dates[0][0], cost: rounded });
+    }
+  });
+
   it("orders 7,600 rows without crossing day boundaries or changing order within a day", () => {
     const rows = days([...Array(75).fill(100), 100]).reverse();
     const groups = splitPurchaseDates(rows, header);

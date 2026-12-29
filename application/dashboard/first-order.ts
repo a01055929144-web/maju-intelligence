@@ -1,5 +1,6 @@
 import type { OrderReadiness } from "../../domains/dashboard/first-order";
-import { supabaseRequest } from "../../lib/store/00-core";
+import { priceSheetsEnabled } from "../../lib/pricing/feature";
+import { getSupabaseConfig, supabaseRequest } from "../../lib/store/00-core";
 
 export async function readFirstOrderProgress(companyId: string): Promise<OrderReadiness> {
   const scope = `company_id=eq.${encodeURIComponent(companyId)}`;
@@ -64,6 +65,31 @@ export async function readFirstOrderProgress(companyId: string): Promise<OrderRe
     hasOrderLink(),
     firstOrderId(),
   ]);
-  const setup = { product, customer, territory, sheet, link };
+  const setup: Omit<OrderReadiness, "order"> = { product, customer, territory, sheet, link };
+  if (product && firstId === false && priceSheetsEnabled()) {
+    setup.unpricedCount = await countUnpricedProducts(scope);
+  }
   return typeof firstId === "string" ? { ...setup, order: true, firstOrderId: firstId } : { ...setup, order: firstId };
+}
+
+async function countUnpricedProducts(scope: string): Promise<number | null> {
+  try {
+    const config = getSupabaseConfig();
+    if (!config) return null;
+    const response = await fetch(
+      `${config.url}/rest/v1/pricing_p0_effective?${scope}&select=product_id&active=eq.true&cost=gt.0&price=eq.0`,
+      {
+        method: "HEAD", cache: "no-store",
+        headers: {
+          apikey: config.serviceRoleKey,
+          Authorization: `Bearer ${config.serviceRoleKey}`,
+          Prefer: "count=exact",
+        },
+      },
+    );
+    const count = response.headers.get("content-range")?.split("/")[1];
+    return response.ok && count && /^\d+$/.test(count) ? Number(count) : null;
+  } catch {
+    return null;
+  }
 }

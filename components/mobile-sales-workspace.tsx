@@ -1,6 +1,7 @@
 "use client";
 
 import { leadRegionDong } from "@/domains/lead/map-filters";
+import { ActivityMemo } from "@/components/mobile/sales/activity-memo";
 import { MobileButton, MobileCardButton, MobileChip, mobileButtonClass } from "@/components/ui/mobile/mobile-button";
 import { StoreInquiryList } from "./store-inquiry-list";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -49,7 +50,7 @@ import { isFreshOpening, planTimeBudgetRoute, searchRadiusMeters, TIME_BUDGETS, 
 import { startKakaoNavi } from "@/lib/navigation-links";
 import { compareActiveLeads, getLeadWorkflowTab } from "@/domains/lead/workflow-tab";
 import { fetchMobileLeads, MOBILE_LEAD_SCOPE_STORAGE_KEY, mobileLeadScopeParams, mobileSigunguLabel, readMobileLeadCache } from "@/components/mobile/mobile-lead-cache";
-import { LEAD_ACTION_TYPE_LABELS } from "@/domains/lead/action-labels";
+import { SalesActivityList } from "@/components/mobile/sales/sales-activity-list";
 import { MAJU_COLORS, MAJU_STATUS_COLORS } from "@/lib/design/colors";
 
 type RouteNearby = { leadId: string; name: string; address: string; distanceM: number; starred: boolean; lat: number; lng: number; openDate?: string | null };
@@ -872,7 +873,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
             <label className="mt-2 block text-xs font-bold">단가 유효 기간<input className="mobile-input mt-1 min-h-11 w-full rounded-lg border px-3 text-sm" onChange={(event) => setSalesPriceValidUntil(event.target.value)} type="date" value={salesPriceValidUntil} /></label>
             <textarea aria-label="중요 특이사항" className="mobile-input mt-2 min-h-20 w-full rounded-lg border p-3 text-sm" onChange={(event) => setImportantNote(event.target.value)} placeholder="상세 맨 위에 고정할 중요 특이사항" value={importantNote} />
           </details>
-          <div className="mt-4"><label className="text-xs font-semibold" htmlFor="contact-memo">컨택 메모 <span className="text-rose-600">필수</span></label><textarea className="mobile-input mt-1 min-h-24 w-full rounded-lg border p-3 text-sm" id="contact-memo" onChange={(event) => setMemo(event.target.value)} placeholder="반응, 필요한 품목, 다음 행동을 기록하세요." value={memo} /></div>
+          <ActivityMemo memo={memo} saving={saving} setMemo={setMemo} />
           {holdModulesEnabled ? <Button className="mobile-secondary-action mt-3 w-full" size="touch" variant="outline" onClick={() => { setQuoteOpen((current) => !current); setCollateral((current) => current.includes("견적서") ? current : [...current, "견적서"]); }} type="button"><FileText className="h-4 w-4" />{quoteOpen ? "견적 작성 닫기" : "품목 선택·견적 작성"}</Button> : null}
           {holdModulesEnabled && quoteOpen ? <MobileQuoteBuilder contactMemo={memo} leadId={selected.id} onIssued={({ publicUrl }) => { setIssuedQuoteUrl(publicUrl); setCollateral((current) => current.includes("견적서") ? current : [...current, "견적서"]); setSaveMessage("견적 링크가 생성되었습니다. 방문 결과를 선택해 기록하세요."); }} recipientName={selected.businessName} recipientPhone={selected.phone} /> : null}
           {recontactRulesEnabled ? <div className="mt-4"><p className="text-sm text-slate-900">다시 연락: {manualRecontactDate ? reminderDate || "날짜 선택" : recontactRulesState === "error" ? "영업 기준을 불러오지 못했습니다. 저장 시 서버 기준으로 계산합니다." : recontactRulesState === "loading" ? "영업 기준 불러오는 중" : nextRecontactDate(kstToday(), recontactRules[result]) || "자동 일정 없음"}{!manualRecontactDate && recontactRulesState === "ready" && recontactRules[result] !== undefined ? " (자동)" : ""}</p><Button className="mt-2 min-h-11" onClick={() => { setManualRecontactDate(true); setReminderDate(recontactRulesState === "ready" ? nextRecontactDate(kstToday(), recontactRules[result]) || "" : ""); }} type="button" variant="outline">이번만 날짜 바꾸기</Button>{manualRecontactDate ? <input className="mobile-input mt-1 min-h-11 w-full rounded-lg border px-3 text-sm" min={kstToday()} onChange={event => setReminderDate(event.target.value)} type="date" value={reminderDate} /> : null}</div>
@@ -952,7 +953,6 @@ function MySalesRecordsSection({ leads, onOpen }: { leads: PermitLeadItem[]; onO
   }, []);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
   const open = (leadId: string) => { const lead = leads.find((item) => item.id === leadId); if (lead) onOpen(lead); };
-  const time = (value: string) => new Intl.DateTimeFormat("ko-KR", { day: "numeric", hour: "2-digit", minute: "2-digit", month: "numeric", timeZone: "Asia/Seoul" }).format(new Date(value));
   return (
     <section className="mobile-card order-4 rounded-lg border p-3" aria-label="내 영업 기록">
       <p className="text-sm font-semibold">내 영업 기록</p>
@@ -973,14 +973,7 @@ function MySalesRecordsSection({ leads, onOpen }: { leads: PermitLeadItem[]; onO
             </MobileCardButton>;
           }) : <p className="mobile-muted rounded-lg border border-dashed p-2 text-center text-xs">다시 연락할 날짜를 잡은 곳이 없습니다.</p>}
         </div>
-        <p className="mt-3 text-xs font-bold text-slate-600">최근 7일</p>
-        <div className="mt-1 space-y-1">
-          {data.recent.length ? data.recent.map((item) => <MobileCardButton className="flex w-full items-center gap-2 px-3 py-2 text-left" key={item.id} onClick={() => open(item.leadId)} type="button">
-            <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-700">{LEAD_ACTION_TYPE_LABELS[item.actionType] || item.actionType}</span>
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.businessName}</span>
-            <span className="mobile-muted shrink-0 text-xs">{time(item.createdAt)}</span>
-          </MobileCardButton>) : <p className="mobile-muted rounded-lg border border-dashed p-2 text-center text-xs">최근 7일 동안 남긴 기록이 없습니다.</p>}
-        </div>
+        <SalesActivityList recent={data.recent} availableIds={new Set(leads.map(lead => lead.id))} onOpen={open} />
       </> : null}
     </section>
   );

@@ -141,6 +141,7 @@ export function PricingDocumentsWorkspace({
   const extensionRetry = useRef<string | null>(null);
   const [orderFooterAvailable, setOrderFooterAvailable] = useState(false);
   const [qrDisplayAvailable, setQrDisplayAvailable] = useState(false);
+  const zeroPriceCount = view === "editor" && tab === "documents" && draft?.content.kind === "sheet" ? draft.content.lines.filter(line => line.price === 0).length : 0;
   const [taxMismatchCount, setTaxMismatchCount] = useState(0);
   /* 11/4: 같은 데이터를 문서(A4 종이)로 보거나 표로 봅니다. 기본은 문서 보기. */
   const [docView, setDocView] = useState<"doc" | "table">("doc"),
@@ -850,6 +851,9 @@ export function PricingDocumentsWorkspace({
           </div>
         )}
       </header>
+      {zeroPriceCount > 0 && <Notice kind="error">
+        이 초안에 판매가가 0원인 품목이 {zeroPriceCount}개 있습니다. 확정 전에 품목별 판매가를 확인해 주세요.
+      </Notice>}
       {draft && taxMismatchCount > 0 ? <Notice kind="error">
         <div className="flex flex-wrap items-center gap-2">
           <p className="mr-auto">상품 원장과 세금 구분이 다른 품목이 {taxMismatchCount}개 있습니다. 확인 후 초안에 반영하고 저장해 주세요.</p>

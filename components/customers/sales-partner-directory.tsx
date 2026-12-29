@@ -77,16 +77,20 @@ export function SalesPartnerDirectory({ companyId = "", customers, onReload, onS
         body: JSON.stringify({ companyId: companyId || undefined, customerIds: ids })
       });
       if (!response.ok) {
-        setNotice(response.status === 403 ? "조회 권한이 없습니다." : response.status === 501 ? "사업자 조회 설정을 확인하세요." : "조회 실패 · 선택을 확인하고 다시 시도하세요.");
+        setNotice(response.status === 403 ? "조회 권한이 없습니다." : response.status === 501 ? "사업자 조회 설정을 확인하세요." : "국세청 조회 실패(잠시 후 다시)");
         return;
       }
       const result = await response.json();
       if (!result?.configured || ![result.checked, result.updated, result.skippedNoBusinessNumber, result.apiFailures].every(Number.isSafeInteger)) throw new Error();
+      if (result.apiFailures > 0 && result.updated === 0) {
+        setNotice(`국세청 조회 실패(잠시 후 다시) · 성공 0건 · 실패 ${result.apiFailures}개 번호 · 번호 없음·오류 ${result.skippedNoBusinessNumber}곳`);
+        return;
+      }
       const remaining = ids.length - result.updated - result.skippedNoBusinessNumber;
       setNotice(`선택 ${ids.length}곳 · 갱신 ${result.updated}곳 · 신규 폐업 ${result.closed?.length ?? 0}곳 · 번호 없음·오류 ${result.skippedNoBusinessNumber}곳 · 조회 실패 ${result.apiFailures}개 번호 · 미처리 ${remaining}곳${remaining ? " · 미확인 거래처를 다시 선택해 주세요." : ""}`);
       if (result.updated) onReload?.();
     } catch {
-      setNotice("결과를 확인하지 못했습니다. 선택을 확인하고 다시 시도하세요.");
+      setNotice("국세청 조회 실패(잠시 후 다시)");
     } finally {
       setChecking(false);
     }
