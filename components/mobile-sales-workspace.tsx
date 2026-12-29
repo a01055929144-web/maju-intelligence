@@ -824,7 +824,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
               {loadState === "ready" ? <div className="mt-3 space-y-2">{visibleLeads.slice(0, 50).map((lead) => <LeadCard showDong={page === "leads"} favorites={favorites} showTabBadge={view === "all"} checked={bulkSelection.includes(lead.id)} key={lead.id} lead={lead} location={location} selectable={bulkMode} onOpen={() => bulkMode ? setBulkSelection((current) => current.includes(lead.id) ? current.filter((id) => id !== lead.id) : [...current, lead.id]) : void openLead(lead)} />)}{visibleLeads.length === 0 ? <StateMessage icon={MapPin} text="조건에 맞는 리드가 없습니다." /> : null}</div> : null}
             </section> : null}
 
-            {page === "history" ? <MySalesRecordsSection leads={leads} onOpen={(lead) => void openLead(lead)} /> : null}
+            {page === "history" ? <MySalesRecordsSection key={JSON.stringify([companyId, userId])} leads={leads} onOpen={(lead) => void openLead(lead)} /> : null}
             {/* 12/27: 기록 화면은 위 "다시 연락할 곳"과 같은 내용이라 예전 화면에서만 보인다. */}
             {!page ? <section className="mobile-card order-5 rounded-lg border p-3" id="reminders">
               <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">후속 영업 리마인드</p><p className="mobile-muted text-xs">과거 컨택 후 다시 연락할 매장</p></div><Bell className="h-5 w-5 text-amber-600" /></div>
@@ -952,7 +952,12 @@ function MySalesRecordsSection({ leads, onOpen }: { leads: PermitLeadItem[]; onO
     return () => { active = false; };
   }, []);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
-  const open = (leadId: string) => { const lead = leads.find((item) => item.id === leadId); if (lead) onOpen(lead); };
+  const [unavailableId, setUnavailableId] = useState<string | null>(null);
+  const open = (leadId: string) => {
+    const lead = leads.find(item => item.id === leadId);
+    setUnavailableId(lead ? null : leadId);
+    if (lead) onOpen(lead);
+  };
   return (
     <section className="mobile-card order-4 rounded-lg border p-3" aria-label="내 영업 기록">
       <p className="text-sm font-semibold">내 영업 기록</p>
@@ -967,10 +972,15 @@ function MySalesRecordsSection({ leads, onOpen }: { leads: PermitLeadItem[]; onO
         <div className="mt-1 space-y-1">
           {data.upcoming.length ? data.upcoming.map((item) => {
             const due = (item.followUpAt || "").slice(0, 10);
-            return <MobileCardButton className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left" key={item.id} onClick={() => open(item.leadId)} type="button">
+            return <div key={item.id}>
+              <MobileCardButton className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left" onClick={() => open(item.leadId)} type="button">
               <span className="min-w-0 truncate text-sm font-semibold">{item.businessName}</span>
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${due < today ? "bg-rose-50 text-rose-700" : due === today ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{due === today ? "오늘" : due.slice(5).replace("-", "/")}</span>
-            </MobileCardButton>;
+              </MobileCardButton>
+              {unavailableId === item.leadId && !leads.some(lead => lead.id === item.leadId) && (
+                <p role="alert" className="mobile-muted px-3 py-2 text-sm">현재 목록에서 이 방문처를 열 수 없습니다. 리드 목록에서 지역·업종 필터와 조회 권한을 확인해 주세요.</p>
+              )}
+            </div>;
           }) : <p className="mobile-muted rounded-lg border border-dashed p-2 text-center text-xs">다시 연락할 날짜를 잡은 곳이 없습니다.</p>}
         </div>
         <SalesActivityList recent={data.recent} availableIds={new Set(leads.map(lead => lead.id))} onOpen={open} />
