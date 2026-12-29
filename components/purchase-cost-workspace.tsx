@@ -68,7 +68,13 @@ const undatedColumns: CommonTableColumn<UndatedTarget>[] = [
   { key: "date", label: "선택 날짜", value: row => row.date }
 ];
 
-export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { companyId: string; checklistV2?: boolean }) {
+type PurchaseWorkspaceProps = { companyId: string; checklistV2?: boolean };
+
+export function PurchaseCostWorkspace(props: PurchaseWorkspaceProps) {
+  return <CompanyPurchaseWorkspace key={props.companyId} {...props} />;
+}
+
+function CompanyPurchaseWorkspace({ companyId, checklistV2 = false }: PurchaseWorkspaceProps) {
   const { confirm, confirmDialog } = useConfirm();
   // R33 PU-7: 스위치가 켜진 회사만 쓰는 확인 → 요약 → 결과 단계의 상태
   const [v2Step, setV2Step] = useState<"checklist" | "summary">("checklist");
