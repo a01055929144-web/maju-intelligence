@@ -191,6 +191,9 @@ export async function POST(request: NextRequest) {
       method: "POST", headers: { Prefer: body.action === "holiday" ? "return=representation" : "resolution=merge-duplicates,return=representation" },
       body: JSON.stringify(payload),
     });
+    if ((body.action === "company" || body.action === "territory") && !rows?.length) {
+      return NextResponse.json({ message: "주문 설정 저장 결과를 확인하지 못했습니다. 새로고침 후 확인해 주세요." }, { status: 502 });
+    }
     return NextResponse.json({ result: rows?.[0] ?? null });
   } catch (error) {
     return NextResponse.json({ message: error instanceof Error && !error.message.startsWith("Supabase request failed")
