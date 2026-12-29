@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
-import type { PriceItem, PriceState } from "@/domains/pricing/price-rules";
+import { type PriceItem, type PriceState } from "@/domains/pricing/price-rules";
+import { previewBulkMargin, needsSalesPrice } from "@/domains/pricing/bulk-preview";
 import type { MarginTreeNode } from "@/domains/pricing/margin-tree";
 import { categoryParts, inFolder } from "@/domains/pricing/margin-tree";
 import type { PricingBulkCommand, PricingCommand } from "@/application/pricing/manage-price-sheets";
@@ -28,7 +29,7 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
   catalog?: { prices: ReadonlyMap<string, number> } | null;
 }) {
   const { confirm, confirmDialog } = useConfirm();
-  const [chip, setChip] = useState<"changed" | "fixed" | "loss" | "low" | "hidden" | null>(null);
+  const [chip, setChip] = useState<"zero" | "changed" | "fixed" | "loss" | "low" | "hidden" | null>(null);
   // CC-40: 숨긴(비활성) 상품은 기본 목록·개수·손해 경고·일괄 대상에서 뺀다. `숨긴 상품 N` 칩에서만 본다.
   const { visible: activeItems, hidden: hiddenAll } = useMemo(() => splitHidden(items), [items]);
   const hiddenItems = useMemo(() => hiddenAll.filter((item) => inFolder(item.category, folder)), [hiddenAll, folder]);
@@ -42,7 +43,8 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
   const [bulkMargin, setBulkMargin] = useState("");
   const lossItems = useMemo(() => inScope.filter(isLoss), [inScope]);
   const lowItems = useMemo(() => inScope.filter((i) => isLowProfit(i, state.defaultMargin)), [inScope, state.defaultMargin]);
-  const rows = chip === "changed" ? changedItems : chip === "fixed" ? fixedItems : chip === "loss" ? lossItems : chip === "low" ? lowItems : chip === "hidden" ? hiddenItems : inScope;
+  const zeroItems = useMemo(() => inScope.filter(needsSalesPrice), [inScope]);
+  const rows = chip === "zero" ? zeroItems : chip === "changed" ? changedItems : chip === "fixed" ? fixedItems : chip === "loss" ? lossItems : chip === "low" ? lowItems : chip === "hidden" ? hiddenItems : inScope;
   const columns: CommonTableColumn<PriceItem>[] = [
     { key: "name", label: "상품", value: (i) => i.name, sortable: true, searchable: true, weight: 3, render: (i) => <span className="font-semibold">{i.name}{!i.active ? <span className="text-xs text-slate-400"> (비활성)</span> : null}</span> },
     { key: "category", path: true, label: "분류", value: (i) => i.category || "미분류", sortable: true, searchable: true, priority: 3 },
@@ -80,11 +82,13 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
         {i.directPrice !== null ? <Button className="text-xs" size="inline" variant="link" disabled={busy || chip === "hidden"} onClick={() => void run([{ action: "direct", productId: i.id, price: null }], `${i.name} 고정 가격을 풀고 마진으로 계산합니다.`)} type="button">마진으로 계산</Button> : null}</span>;
     } },
   ];
-  const ids = Array.from(selected);
+  const targets = rows.filter(item => selected.has(item.id));
+  const ids = targets.map(item => item.id);
   const tooMany = ids.length > 300;
   const bulk = async (command: PricingBulkCommand, done: string) => { await run([command], done); setSelected(new Set()); setBulkOpen(false); setBulkMargin(""); };
   const marginValue = Number(bulkMargin);
   const marginOk = bulkMargin.trim() !== "" && Number.isFinite(marginValue) && marginValue >= 0 && marginValue <= 1000;
+  const preview = bulkOpen && marginOk && !tooMany ? previewBulkMargin(targets, state, marginValue) : [];
   return <div className={`grid gap-4 lg:items-start ${treeOpen ? "lg:grid-cols-[240px_minmax(0,1fr)]" : "lg:grid-cols-[auto_minmax(0,1fr)]"}`}>
     {confirmDialog}
     {!treeOpen ? <Button aria-expanded={false} className="text-xs" size="sm" variant="outline" onClick={() => setTreeOpen(true)} type="button">분류 펼치기 ▸</Button> : null}
@@ -100,7 +104,19 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
         <b>{ids.length}개 선택</b>
         {bulkOpen ? <>
           <input aria-label="일괄 마진율" className="h-8 w-16 rounded border border-slate-300 px-1.5 text-right" inputMode="decimal" onChange={(e) => setBulkMargin(e.target.value)} placeholder="12" value={bulkMargin} />%
-          <button className="maju-button-primary min-h-[36px] px-3" disabled={busy || tooMany || !marginOk} onClick={() => void bulk({ action: "bulk-margin", productIds: ids, margin: marginValue }, `${ids.length}개 상품의 마진을 ${marginValue}%로 바꿨습니다.`)} type="button">적용</button>
+          {preview === null && <span role="alert">계산할 수 없는 판매가가 있습니다. 매입가와 마진율을 확인하세요.</span>}
+          {preview && preview.length > 0 && <details className="w-full">
+            <summary className="min-h-11 cursor-pointer py-3 font-semibold">적용 전 미리보기 · 기본 판매가 {ids.length}개</summary>
+            <ul className="max-h-56 divide-y overflow-auto" aria-live="polite">
+              {preview.map(({ item, price }) => {
+                return <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2">
+                  <span className="break-all">{item.name}{item.directPrice !== null ? " (고정 유지)" : ""}</span>
+                  <span className="tabular-nums">{formatWon(item.price)} → {formatWon(price)}</span>
+                </li>;
+              })}
+            </ul>
+          </details>}
+          <button className="maju-button-primary min-h-[36px] px-3" disabled={busy || tooMany || !marginOk || !preview} onClick={() => void bulk({ action: "bulk-margin", productIds: ids, margin: marginValue }, `${ids.length}개 상품의 마진을 ${marginValue}%로 바꿨습니다.`)} type="button">적용</button>
           <Button className="min-h-[36px] text-xs text-slate-600" size="inline" variant="link" onClick={() => setBulkOpen(false)} type="button">닫기</Button>
         </> : <button className="maju-button-primary min-h-[36px] px-3" disabled={busy || tooMany} onClick={() => setBulkOpen(true)} type="button">마진 일괄 변경</button>}
         <Button className="min-h-[36px]" variant="outline" disabled={busy || tooMany} onClick={() => void bulk({ action: "bulk-direct", productIds: ids, price: null }, `${ids.length}개 상품의 고정 가격을 풀고 마진으로 계산합니다.`)} type="button">고정 해제</Button>
@@ -108,8 +124,8 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
         {tooMany ? <span className="text-xs font-bold text-rose-700">한 번에 300개까지 바꿀 수 있습니다.</span> : null}
       </div> : <Button className="self-start text-xs" size="inline" variant="link" disabled={!rows.length} onClick={() => setSelected(new Set(rows.slice(0, 300).map((i) => i.id)))} type="button">이 목록 선택{rows.length > 300 ? " (앞 300개)" : ""}</Button>}
       <div aria-label="필터" className="flex flex-wrap gap-1.5" role="group">
-        {([["changed", "바뀐 상품", changedItems.length, ""], ["fixed", "고정 가격", fixedItems.length, ""], ["loss", "손해", lossItems.length, "rose"], ["low", "이익 낮음", lowItems.length, "amber"], ["hidden", "숨긴 상품", hiddenItems.length, "gray"]] as const).filter(([id, , n]) => n > 0 || id === chip).map(([id, label, n, tone]) =>
-          <button aria-pressed={chip === id} className={`min-h-[32px] rounded-full border px-3 text-xs font-bold ${chip === id ? "border-teal-700 bg-teal-700 text-white" : tone === "rose" ? "border-rose-300 bg-rose-50 text-rose-800" : tone === "amber" ? "border-amber-300 bg-amber-50 text-amber-900" : tone === "gray" ? "border-slate-300 bg-slate-100 text-slate-500" : "border-slate-300 bg-white text-slate-600"}`} key={id} onClick={() => setChip(chip === id ? null : id)} type="button">{label} {n}</button>)}
+        {([["zero", "판매가 0 상품만", zeroItems.length, "amber"], ["changed", "바뀐 상품", changedItems.length, ""], ["fixed", "고정 가격", fixedItems.length, ""], ["loss", "손해", lossItems.length, "rose"], ["low", "이익 낮음", lowItems.length, "amber"], ["hidden", "숨긴 상품", hiddenItems.length, "gray"]] as const).filter(([id, , n]) => n > 0 || id === chip).map(([id, label, n, tone]) =>
+          <button aria-pressed={chip === id} className={`min-h-[32px] rounded-full border px-3 text-xs font-bold ${chip === id ? "border-teal-700 bg-teal-700 text-white" : tone === "rose" ? "border-rose-300 bg-rose-50 text-rose-800" : tone === "amber" ? "border-amber-300 bg-amber-50 text-amber-900" : tone === "gray" ? "border-slate-300 bg-slate-100 text-slate-500" : "border-slate-300 bg-white text-slate-600"}`} key={id} onClick={() => { setSelected(new Set()); setBulkOpen(false); setChip(chip === id ? null : id); }} type="button">{label} {n}</button>)}
       </div>
       {chip === "hidden" ? <p className="text-sm text-slate-600" role="status">숨긴 상품은 가격·문서·주문 화면에 나오지 않습니다. 다시 판매하려면 <a className="font-bold text-teal-700 underline" href="/revenue/products">상품관리</a>에서 되살려 주세요.</p> : null}
       {lossItems.length && chip !== "loss" ? <p className="text-sm font-bold text-rose-700"><Button size="inline" variant="link" onClick={() => setChip("loss")} type="button">손해 {lossItems.length}개</Button> — 이익이 0원 이하인 상품입니다.</p> : null}
