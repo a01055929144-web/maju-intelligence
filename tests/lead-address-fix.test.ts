@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { GET, PATCH, POST } from "@/app/api/admin/leads/missing-locations/route";
+import { GET, PATCH, POST } from "@/app/api/admin/leads/fix-address/route";
 
 const mock = vi.hoisted(() => ({ session: vi.fn(), db: vi.fn(), geo: vi.fn(), dong: vi.fn(), audit:vi.fn() }));
 vi.mock("@/lib/store", () => ({ writeAdminAuditLog:mock.audit }));
@@ -9,8 +9,8 @@ vi.mock("@/lib/kakao-address-geocode", () => ({ geocodeAddress: mock.geo }));
 vi.mock("@/lib/kakao-region-dong", () => ({ lookupAdministrativeDong: mock.dong }));
 
 const companyId = "a".repeat(8) + "-aaaa-4aaa-8aaa-" + "a".repeat(12);
-const row = { id: companyId.replace(/^a/, "b"), address: "fixture-old", latitude: null, longitude: null, administrative_dong: null, updated_at: "2026-01-01T00:00:00Z" };
-const url = "http://localhost/api/admin/leads/missing-locations";
+const row = { id: companyId.replace(/^a/, "b"), business_name: "합성 매장", address: "fixture-old", latitude: null, longitude: null, administrative_dong: null, updated_at: "2026-01-01T00:00:00Z" };
+const url = "http://localhost/api/admin/leads/fix-address";
 beforeEach(() => {
   vi.resetAllMocks();
   mock.session.mockResolvedValue({});
@@ -23,7 +23,7 @@ async function input() {
   const result = await (await GET(new Request(url + "?companyId=" + companyId + "&page=2"))).json();
   expect(result).toMatchObject({ total:26, page:2, pageSize:25 });
   expect(mock.db.mock.calls[1][0]).toContain("limit=25&offset=25");
-  return { companyId, leadId:row.id, revision:result.items[0].revision, address:"fixture-new" };
+  return { companyId, leadId:row.id, revision:result.items[0].revision, address:"fixture-new", immediate:true };
 }
 
 it("rejects unauthenticated requests before reading", async () => {
@@ -67,4 +67,24 @@ it.each([POST, PATCH])("checks the conditional write result", async handler => {
   expect(response.status).toBe(handler === POST ? 409 : 200);
   expect(mock.audit).toHaveBeenCalledTimes(handler === POST ? 0 : 1);
   expect(JSON.stringify(mock.audit.mock.calls)).not.toContain("fixture");
+});
+
+it("주소 저장은 다음 회차에 찾도록 기존 좌표와 행정동을 비우고 감사를 남긴다", async () => {
+  const body = await input();
+  mock.db.mockResolvedValueOnce([row]).mockResolvedValueOnce([{...row,address:body.address}]);
+  const response = await PATCH(new Request(url, { method:"PATCH", body:JSON.stringify({...body,immediate:false}) }));
+  expect(await response.json()).toMatchObject({status:"saved"});
+  expect(JSON.parse(mock.db.mock.calls[3][1].body)).toMatchObject({
+    address:body.address,latitude:null,longitude:null,administrative_dong:null
+  });
+  expect(mock.geo).not.toHaveBeenCalled();
+  expect(mock.audit).toHaveBeenCalledWith(expect.objectContaining({action:"lead_address_fixed", companyId, targetId:row.id}));
+});
+
+it("이미 바뀐 주소는 다시 쓰지 않는다", async () => {
+  const body = await input();
+  mock.db.mockResolvedValueOnce([{...row,address:"fixture-changed"}]);
+  expect((await PATCH(new Request(url,{method:"PATCH",body:JSON.stringify(body)}))).status).toBe(409);
+  expect(mock.db).toHaveBeenCalledTimes(3);
+  expect(mock.audit).not.toHaveBeenCalled();
 });

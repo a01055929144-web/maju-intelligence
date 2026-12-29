@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { writeAdminAuditLog } from "@/lib/store";
 import { supabaseRequest } from "@/lib/store/00-core";
+import { trimAddressForGeocode } from "@/lib/gov-area-backfill";
 import { geocodeAddress } from "@/lib/kakao-address-geocode";
 import { lookupAdministrativeDong } from "@/lib/kakao-region-dong";
 
-type Lead = { id: string; address: string | null; latitude: number | null; longitude: number | null; administrative_dong: string | null; updated_at: string };
+type Lead = { id: string; business_name: string | null; address: string | null; latitude: number | null; longitude: number | null; administrative_dong: string | null; updated_at: string };
 const table = "business_permit_leads";
-const fields = "id,address,latitude,longitude,administrative_dong,updated_at";
+const fields = "id,business_name,address,latitude,longitude,administrative_dong,updated_at";
 const locationFilter = 'or=(latitude.is.null,longitude.is.null,administrative_dong.is.null,administrative_dong.eq."")';
 const missing = "merged_into_lead_id=is.null&" + locationFilter;
 const revision = (row: Lead) => createHash("sha256").update(JSON.stringify(row)).digest("hex");
@@ -31,11 +32,11 @@ async function list(companyId: string, page: number) {
   const rows = companyId ? await supabaseRequest<Lead[]>(
     `${table}?select=${fields}&company_id=eq.${companyId}&${missing}&order=id.asc&limit=25&offset=${(page-1)*pageSize}`
   ) : [];
-  const items = rows.map(row => ({leadId:row.id, address:row.address ?? "", status:"waiting", revision:revision(row)}));
+  const items = rows.map(row => ({leadId:row.id, businessName:row.business_name, address:row.address ?? "", status:"waiting", revision:revision(row)}));
   return {companies, items, total, page, pageSize};
 }
 
-export async function missingLocations(request: Request) {
+export async function handleLeadAddressFix(request: Request) {
   const query = new URL(request.url).searchParams;
   const read = request.method === "GET";
   const input = read ? Object.fromEntries(query) : await request.json().catch(() => null);
@@ -54,16 +55,24 @@ export async function missingLocations(request: Request) {
   const raw = request.method === "PATCH" ? input.address : row.address;
   const address = typeof raw === "string" ? raw.trim() : "";
   if (!address || address.length > 200 || /[\u0000-\u001f]/.test(address)) return Response.json({}, {status:422});
-  const point = await geocodeAddress(address).catch(() => null);
-  const dong = point && await lookupAdministrativeDong(point.lat, point.lng).catch(() => null);
-  if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng) || !dong || !/[동읍면가리]$/.test(dong.trim())) {
-    return Response.json({status:"failed", revision:input.revision});
+  const immediate = request.method === "POST" || input.immediate === true;
+  let location: { latitude: number | null; longitude: number | null; administrative_dong: string | null } = {
+    latitude: null, longitude: null, administrative_dong: null
+  };
+  if (immediate) {
+    const point = await geocodeAddress(trimAddressForGeocode(address)).catch(() => null);
+    const dong = point && Number.isFinite(point.lat) && Number.isFinite(point.lng)
+      ? await lookupAdministrativeDong(point.lat, point.lng).catch(() => null) : null;
+    if (!point || !dong || !/[동읍면가리]$/.test(dong.trim())) {
+      return Response.json({status:"failed", revision:input.revision});
+    }
+    location = {latitude:point.lat, longitude:point.lng, administrative_dong:dong.trim()};
   }
   const [saved] = await supabaseRequest<Lead[]>(scope + "&updated_at=eq." + encodeURIComponent(row.updated_at) + "&" + locationFilter, {
     method:"PATCH", headers:{Prefer:"return=representation"},
-    body:JSON.stringify({address, latitude:point.lat, longitude:point.lng, administrative_dong:dong.trim(), updated_at:new Date().toISOString()})
+    body:JSON.stringify({address, ...location, updated_at:new Date().toISOString()})
   });
   if (!saved) return Response.json({}, {status:409});
-  await writeAdminAuditLog({action:"lead_address_fixed", companyId, targetType:table, targetId:row.id, metadata:{method:request.method}});
-  return Response.json({status:"resolved", revision:revision(saved)});
+  await writeAdminAuditLog({action:"lead_address_fixed", companyId, targetType:table, targetId:row.id, metadata:{method:request.method, immediate}});
+  return Response.json({status:immediate ? "resolved" : "saved", revision:revision(saved)});
 }

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Building2, CreditCard, FileSpreadsheet, Home, MapPinned, Palette, ServerCog, ShieldCheck, Store } from "lucide-react";
+import { Building2, CreditCard, FileSpreadsheet, Home, MapPinned, MapPinOff, Palette, ServerCog, ShieldCheck, Store } from "lucide-react";
 import { AppSidebar, type AppSidebarGroup } from "@/components/app-sidebar";
 import type { AdminSession } from "@/lib/auth";
 import { AdminLogoutButton } from "@/app/admin/logout-button";
@@ -15,7 +15,8 @@ const adminNavigation: AppSidebarGroup[] = [
       { active: "overview", href: "/admin", icon: Home, label: "관리자 홈" },
       { active: "companies", href: "/admin/companies", icon: Building2, label: "고객사 관리" },
       { active: "stores", href: "/admin/stores", icon: Store, label: "매장 관리" },
-      { active: "map", href: "/admin/map", icon: MapPinned, label: "지도·현황" },
+      { active: "map", href: "/admin/map", icon: MapPinned, MapPinOff, label: "지도·현황" },
+      { active: "system", href: "/admin/operations/unlocated-leads", icon: MapPinOff, label: "위치 못 찾은 리드" },
       { active: "billing", href: "/admin/billing", icon: CreditCard, label: "결제 관리" },
       { active: "uploads", href: "/admin/uploads", icon: FileSpreadsheet, label: "가져오기 이력" },
       { active: "storeAds", href: "/admin/store-ads", icon: Store, label: "제휴 혜택" },
