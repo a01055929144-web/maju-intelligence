@@ -3,9 +3,9 @@ import { supplierNameKey } from "../pricing/supplier-name";
 import { customerErpCode } from "./customer-erp-code";
 
 /** ERP 품목등록 파일 한 줄. sourceName은 매입 파일과 같은 "품목명 [규격]" 모양의 원문이다. */
-export type ErpMasterRow = { code: string; sourceName: string; name: string; spec: string; unit: string; supplier: string };
+export type ErpMasterRow = { code: string; sourceName: string; name: string; spec: string; unit: string; supplier: string; taxType?: "taxable" | "exempt" };
 export type ErpMasterProduct = {
-  id: string; code: string; name: string; managementName?: string; unit: string; hidden: boolean;
+  id: string; code: string; name: string; taxType?: "taxable" | "exempt"; managementName?: string; unit: string; hidden: boolean;
   /** 이 상품에 확정 연결된 매입처 원문. */
   sources: { name: string; spec: string; supplier: string }[];
   defaultSupplier?: string;
@@ -27,6 +27,25 @@ const key = (value: string) => value.normalize("NFKC").replace(/\s+/g, "").toLoc
 const fullName = (name: string, spec: string) => spec ? `${name} [${spec}]` : name;
 
 /** 첫 줄 회사명과 마지막 출력 시각처럼 코드·이름이 함께 없는 줄은 건너뛴다. */
+function readTax(header: readonly unknown[], cells: readonly unknown[]) {
+  let result: ErpMasterRow["taxType"];
+  for (let i = 0; i < header.length; i++) {
+    const label = key(text(header[i])).replace(/^과세구분\(과세\/면세\)$/, "과세구분");
+    if (!["과세구분", "과세여부", "면세여부"].includes(label)) continue;
+    const value = key(text(cells[i]));
+    if (!value) continue;
+    const yes = label === "면세여부" ? "exempt" : "taxable";
+    const no = label === "면세여부" ? "taxable" : "exempt";
+    const tax = value === "과세" ? "taxable" : value === "면세" ? "exempt"
+      : label === "과세구분" ? undefined
+      : ["y", "예", "1", "true", "o"].includes(value) ? yes
+      : ["n", "아니오", "0", "false", "x"].includes(value) ? no : undefined;
+    if (!tax || (result && result !== tax)) throw new Error("과세구분을 확인해 주세요. 과세 또는 면세 중 하나만 입력해 주세요.");
+    result = tax;
+  }
+  return result;
+}
+
 export function parseErpMaster(matrix: readonly (readonly unknown[])[]): ErpMasterRow[] {
   const find = (row: readonly unknown[], names: readonly string[]) => row.findIndex((cell) => names.includes(text(cell).replace(/\s+/g, "")));
   const headerIndex = matrix.slice(0, 20).findIndex((row) => find(row, HEADERS.code) >= 0 && find(row, HEADERS.name) >= 0);
@@ -41,7 +60,8 @@ export function parseErpMaster(matrix: readonly (readonly unknown[])[]): ErpMast
     if (seen.has(code)) throw new Error(`품목코드 ${code}가 파일에 두 번 이상 있습니다. ERP에서 확인한 뒤 다시 내려받아 주세요.`);
     seen.add(code);
     const sourceName = fullName(name, spec);
-    return [{ code, sourceName, ...splitNameSpec(sourceName, ""), supplier: read(at.supplier) }];
+    const taxType = readTax(header, cells);
+    return [{ code, sourceName, ...splitNameSpec(sourceName, ""), supplier: read(at.supplier), ...(taxType ? { taxType } : {}) }];
   });
   if (!rows.length) throw new Error("파일에서 품목을 찾지 못했습니다.");
   if (rows.length > MAX_ERP_MASTER_ROWS) throw new Error(`한 번에 ${MAX_ERP_MASTER_ROWS.toLocaleString("ko-KR")}개까지 올릴 수 있습니다.`);
@@ -78,7 +98,7 @@ export function planErpMaster(rows: readonly ErpMasterRow[], products: readonly 
     taken.add(row.code);
     const real = product.sources.map((source) => source.supplier).filter(Boolean);
     plan.matched.push({ productId: product.id, productName: product.name, fromCode: product.code, row,
-      changed: product.code !== row.code || Boolean(row.supplier) && supplierNameKey(row.supplier) !== supplierNameKey(product.defaultSupplier || ""),
+      changed: product.code !== row.code || Boolean(row.taxType && !product.taxType) || Boolean(row.supplier) && supplierNameKey(row.supplier) !== supplierNameKey(product.defaultSupplier || ""),
       supplierDiffers: Boolean(row.supplier && real.length) && !real.some((name) => supplierNameKey(name) === supplierNameKey(row.supplier)) });
   };
   const waiting: typeof found = [];

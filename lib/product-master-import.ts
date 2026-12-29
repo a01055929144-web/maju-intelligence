@@ -10,7 +10,7 @@ export class ProductMasterError extends Error {}
 async function loadProducts(companyId: string) {
   const read = (path: string) => allRows<Row>((next) => db<Row[]>(next), `${path}&company_id=eq.${enc(companyId)}`);
   const [products, matches, sources, suppliers] = await Promise.all([
-    read("product_catalog?select=id,product_code,canonical_name,purchase_product_name,sales_unit,purchase_unit,is_active,default_supplier_id&order=id"),
+    read("product_catalog?select=id,product_code,canonical_name,purchase_product_name,sales_unit,purchase_unit,tax_type,is_active,default_supplier_id&order=id"),
     read("supplier_product_matches?select=product_catalog_id,supplier_product_id&match_status=in.(auto,confirmed)&order=id"),
     read("supplier_products?select=id,supplier_id,raw_name,raw_spec&order=id"),
     read("product_suppliers?select=id,name&order=id"),
@@ -30,6 +30,7 @@ async function loadProducts(companyId: string) {
     products: products.map((row): ErpMasterProduct => ({
       id: String(row.id), code: String(row.product_code || ""), name: String(row.canonical_name || row.purchase_product_name || ""),
       managementName: String(row.purchase_product_name || ""), unit: String(row.sales_unit || row.purchase_unit || ""),
+      taxType: row.tax_type === "taxable" || row.tax_type === "exempt" ? row.tax_type : undefined,
       hidden: row.is_active === false, sources: linked.get(String(row.id)) || [],
       defaultSupplier: row.default_supplier_id ? names.get(String(row.default_supplier_id)) : undefined,
     })),

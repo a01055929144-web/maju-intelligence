@@ -80,3 +80,24 @@ describe("물품코드·물품명 머리글 (12/29 중앙식자재 ERP)", () => 
     expect(rows[0].supplier).toBe("");
   });
 });
+
+describe("상품 마스터 과세", () => {
+  it.each([
+    ["과세구분", "과세", "taxable"], ["과세구분(과세/면세)", "면세", "exempt"],
+    ["과세여부", "Y", "taxable"], ["과세 여부", "N", "exempt"],
+    ["면세여부", "예", "exempt"], ["면세여부", "아니오", "taxable"],
+  ])("%s %s 값을 해석한다", (header, cell, expected) => {
+    const [item] = parseErpMaster([["물품코드", "물품명", header], ["SYN", "합성", cell]]);
+    expect(item.taxType).toBe(expected);
+    const existing = product("1", "합성", { code: "SYN" });
+    expect(planErpMaster([item], [existing]).matched[0].changed).toBe(true);
+    expect(planErpMaster([item], [{ ...existing, taxType: "exempt" }]).matched[0].changed).toBe(false);
+  });
+  it("빈 값은 유지하고 모호하거나 충돌하는 값은 차단한다", () => {
+    const parse = (tax: string, exempt: string) => parseErpMaster([["품목코드", "품목명", "과세구분", "면세여부"], ["SYN", "합성", tax, exempt]]);
+    expect(parse("", "")[0].taxType).toBeUndefined();
+    expect(parse("과세", "N")[0].taxType).toBe("taxable");
+    expect(() => parse("과세", "Y")).toThrow(/과세구분/);
+    expect(() => parse("미확인", "")).toThrow(/과세구분/);
+  });
+});
