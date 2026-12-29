@@ -15,7 +15,7 @@ export function SalesActivityList({ recent, availableIds, onOpen }: { recent: re
   const time = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
   return (
-    <section className="mt-3 space-y-2" aria-label="최근 7일">
+    <section className="mt-4 space-y-2 border-t border-[var(--mobile-border)] pt-4" aria-label="최근 7일">
       <h3 className="text-sm font-bold">최근 7일 · {visible.length}건</h3>
       {types.length > 1 && <div className="flex flex-wrap gap-2" role="group" aria-label="기록 종류">
         <MobileChip selected={!selected} onClick={() => setFilter("")}>전체</MobileChip>
