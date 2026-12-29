@@ -190,6 +190,26 @@ describe("customer import history status", () => {
     expect(importStatuses()).toEqual(["processing", "failed"]);
   });
 
+  it("같은 사업자번호 두 지점을 한 요청 안에서 서로 다른 키로 저장한다", async () => {
+    const rows = ["합성 가점", "합성 나점"].map((customerName) => ({
+      companyName: "합성", customerName, region: "합성", address: customerName,
+      industry: "합성", monthlyRevenue: 0, lastOrderDays: 0, visitCount: 0, deliveryKm: 0,
+    }));
+    const result = await saveAnalysis(rows, "합성", {
+      companyId: "company-1", uploadType: "customer-master",
+      rawRows: rows.map(() => ({ 사업자등록번호: "0000000000" })),
+      columnMapping: { businessRegistrationNumber: "사업자등록번호" },
+    });
+    expect(result.persisted).toBe(true);
+    const writes = calls.filter(call => call.method === "POST" && call.path.startsWith("normalized_customers?"));
+    expect(writes).toHaveLength(1);
+    const batch = writes[0].body as Array<{ normalized_key: string; customer_name: string; business_registration_number: string }>;
+    expect(batch.map(row => row.customer_name)).toEqual(rows.map(row => row.customerName));
+    expect(batch.map(row => row.business_registration_number)).toEqual(["0000000000", "0000000000"]);
+    expect(new Set(batch.map(row => row.normalized_key)).size).toBe(2);
+    expect(importStatuses()).toEqual(["processing", "completed"]);
+  });
+
   it("moves a successful Excel import from processing to completed", async () => {
     const result = await saveAnalysis([{ companyName: "테스트", customerName: "테스트 거래처", region: "서울", address: "서울",
       industry: "한식", monthlyRevenue: 1, lastOrderDays: 1, visitCount: 1, deliveryKm: 1 }], "테스트", {
