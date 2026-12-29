@@ -84,7 +84,7 @@ export function StoreInformationPanel({ autoOrderEnabled = false, canManageAddre
         <div className="min-w-0 flex-1">
           <h2 className="break-words text-lg font-bold">{information.storeName}</h2>
           <p className="mt-1 flex items-center gap-1 text-[13px] font-semibold text-teal-700">
-            <BadgeCheck aria-hidden="true" className="h-4 w-4 shrink-0" />{information.canEdit ? "점주" : "조회 전용"}
+            <BadgeCheck aria-hidden="true" className="h-4 w-4 shrink-0" />{information.canEdit ? "점주" : canManageAddress || canManageMembers ? "기본 정보 조회 전용" : "조회 전용"}
           </p>
         </div>
         {information.canEdit && <StoreButton onClick={() => { setEditing(true); setSaved(false); setStep(1); }} variant="outline"><Pencil aria-hidden="true" className="h-4 w-4" />정보 수정</StoreButton>}
