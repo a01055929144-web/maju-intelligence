@@ -302,6 +302,9 @@ for (const width of [1280,390]) test(`history-only saves one 3389-row date in on
   await expect.poll(()=>writes.length,{timeout:60_000}).toBe(1);
   expect(writes[0].rows).toBe(3389);
   await expect.poll(()=>state().receipts,{timeout:60_000}).toBe(3389);
+  // Start the two-day retry scenario from a fresh seed.
+  db('seed',741);
+  writes.length=0;
   await page.reload();
   await expect(page.getByRole('button',{name:'① 엑셀 올리기',exact:true})).toBeEnabled();
   await page.locator('input[type="file"]').setInputFiles({name:'stage-a-history-two-days.csv',mimeType:'text/csv',buffer:historyOnlyFile(true)});
