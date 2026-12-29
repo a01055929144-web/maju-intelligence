@@ -87,6 +87,22 @@ const messageChannels: Array<{ label: string; value: MessageChannel }> = [
   { label: "SMS", value: "sms" }
 ];
 
+function ProofPreview({ file }: { file: File }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const image = ref.current;
+    if (!image) return;
+    const url = URL.createObjectURL(file);
+    image.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  if (failed) return <p className="mobile-muted text-[13px]">사진을 미리 볼 수 없습니다.</p>;
+  // Local file previews only exist in this browser.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img alt="선택한 적치 사진" className="aspect-square w-full rounded-md object-contain" onError={() => setFailed(true)} ref={ref} />;
+}
+
 export function MobileDeliveryProofPanel({
   companyId,
   companyName,
@@ -791,7 +807,18 @@ export function MobileDeliveryProofPanel({
         <Plus className="h-4 w-4" />
         {files.length ? `사진 추가 (${files.length}/5)` : "1. 완료 사진 촬영"}
       </label>
-      {files.length ? <div className="mt-3 grid grid-cols-3 gap-2">{files.map((file, index) => <div className="mobile-card-raised relative rounded-lg border p-2" key={fileKey(file)}><ImageIcon className="mobile-accent h-8 w-8" /><p className="mobile-muted mt-1 truncate pr-7 text-xs font-bold">{file.name}</p><button aria-label={`${file.name} 삭제`} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full" onClick={() => removeFile(index)} type="button"><span className="grid h-7 w-7 place-items-center rounded-full bg-white text-slate-950 ring-1 ring-slate-200"><X className="h-3.5 w-3.5" /></span></button></div>)}</div> : null}
+      {quickComplete && files.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{files.map((file, index) => <div className="mobile-card-raised relative rounded-lg border p-2" key={fileKey(file)}><ImageIcon className="mobile-accent h-8 w-8" /><p className="mobile-muted mt-1 truncate pr-7 text-xs font-bold">{file.name}</p><button aria-label={`${file.name} 삭제`} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full" onClick={() => removeFile(index)} type="button"><span className="grid h-7 w-7 place-items-center rounded-full bg-white text-slate-950 ring-1 ring-slate-200"><X className="h-3.5 w-3.5" /></span></button></div>)}</div>}
+      {!quickComplete && files.length > 0 && <section aria-label="적치 사진 확인" className="mt-3 space-y-2">
+        <h3 className="text-[15px] font-semibold">적치 사진 확인</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {files.map((file, index) => <div className="mobile-card-raised min-w-0 rounded-lg border p-2" key={fileKey(file)}>
+            <ProofPreview file={file} />
+            <MobileButton aria-label={`사진 ${index + 1} 삭제`} className="mt-2 w-full gap-1 text-[13px]" onClick={() => removeFile(index)} size="sm" type="button" variant="secondary">
+              <X aria-hidden="true" className="h-5 w-5" />사진 삭제
+            </MobileButton>
+          </div>)}
+        </div>
+      </section>}
       {fileError ? <p className="mt-2 text-xs font-bold text-rose-600">{fileError}</p> : null}
 
       {files.length ? (
