@@ -36,7 +36,7 @@ export default async function RouteSettingsPage() {
     <SettingsShell activePath="/dashboard/settings/routes" routeTabLabel={onePageEnabled ? "배송 편성" : undefined} session={session} showHoldModules={areHoldModulesEnabled(session.companyId)} subtitle={onePageEnabled ? "호차를 중심으로 배송 직원과 차량을 한 곳에서 연결합니다." : "배송 권역과 호차·차량 연결을 관리합니다."} title={onePageEnabled ? "배송 편성" : "권역·호차"}>
       <RouteUnitManagementPanel canManage={canManage} initialRouteUnits={routeUnits} initialStaff={staff} initialTerritories={territories} initialVehicles={vehicleMaster.vehicles} onePageEnabled={onePageEnabled} />
       {onePageEnabled ? <RouteLinkCheckPanel canManage={canManage} customers={linkCustomers} units={routeUnits} /> : null}
-      <TerritoryManagementPanel canManage={canManage} initialStaff={staff} initialTerritories={territories} />
+      <TerritoryManagementPanel key={session.companyId} companyId={session.companyId} canManage={canManage} initialStaff={staff} initialTerritories={territories} />
     </SettingsShell>
   );
 }

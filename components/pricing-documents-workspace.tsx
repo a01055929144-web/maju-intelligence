@@ -34,7 +34,8 @@ import {
   withLivePromotions,
 } from "@/domains/pricing/document";
 import { PricingDocumentPreview } from "./pricing-document-preview";
-import { Button } from "./ui/button";
+import Link from "next/link";
+import { Button, buttonClass } from "./ui/button";
 import { PricingDocPaper } from "./pricing-doc-paper";
 import { PricingProductPicker } from "./pricing-product-picker";
 import { PricingInfoPanel } from "./pricing-info-panel";
@@ -129,6 +130,7 @@ export function PricingDocumentsWorkspace({
     });
   const [promotionBasketKind, setPromotionBasketKind] = useState<Promotion["badge"] | null>(null);
   const [error, setError] = useState(""),
+    [publishedLink, setPublishedLink] = useState<DocumentVersion | null>(null),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [tab, setTab] = useState("documents");
@@ -139,6 +141,7 @@ export function PricingDocumentsWorkspace({
   const extensionRetry = useRef<string | null>(null);
   const [orderFooterAvailable, setOrderFooterAvailable] = useState(false);
   const [qrDisplayAvailable, setQrDisplayAvailable] = useState(false);
+  const zeroPriceCount = view === "editor" && tab === "documents" && draft?.content.kind === "sheet" ? draft.content.lines.filter(line => line.price === 0).length : 0;
   const [taxMismatchCount, setTaxMismatchCount] = useState(0);
   /* 11/4: 같은 데이터를 문서(A4 종이)로 보거나 표로 봅니다. 기본은 문서 보기. */
   const [docView, setDocView] = useState<"doc" | "table">("doc"),
@@ -196,6 +199,7 @@ export function PricingDocumentsWorkspace({
   async function task(action: () => Promise<unknown>) {
     setBusy(true);
     setError("");
+    setPublishedLink(null);
     setMessage("");
     try {
       await action();
@@ -451,6 +455,7 @@ export function PricingDocumentsWorkspace({
     );
     // 11/4: 확정 후 미리보기 창을 자동으로 띄우지 않습니다(필요할 때 '미리보기·인쇄' 또는 버전 미리보기).
     setVersions(await read<DocumentVersion[]>("versions", { id: target.id }));
+    setPublishedLink(r.result);
     setMessage(`버전 ${r.result.version}을 확정했습니다. 아래 '버전 ${r.result.version} 미리보기'에서 인쇄할 수 있습니다.${leadContext ? " 작성·게시만 완료됐으며 리드에게 전달하지 않았습니다." : ""}`);
   }
   useEffect(() => {
@@ -715,7 +720,10 @@ export function PricingDocumentsWorkspace({
       <button className="maju-button-secondary min-h-11 w-full px-3 text-sm sm:h-9 sm:min-h-0 sm:w-auto sm:text-xs" onClick={() => { setTab("profile"); setView("editor"); }} type="button">인쇄 기본값</button>
     </div>
     <PricingDocumentSheets companyId={companyId} manager={manager}
-      onCreate={(kind) => setStarting(kind)} onOpen={select}
+      onCreate={(kind, items) => {
+        if (!items) { setStarting(kind); return; }
+        create("sheet", { ...blankContent("sheet"), lines: items.map(lineFromCatalog) });
+      }} onOpen={select}
       onExtend={extensionEnabled ? document => void task(async () => {
         const published = (await read<DocumentVersion[]>("versions", { id: document.id })).filter(v => v.documentId === document.id)
           .sort((a, b) => b.version - a.version)[0];
@@ -764,6 +772,7 @@ export function PricingDocumentsWorkspace({
           const version = await publishDocumentExtension(companyId, { id: draft.id, expected: draft.revision,
             mode: extension.mode, token: extensionReview.token, idempotencyKey: extensionRetry.current });
           setVersions(await read<DocumentVersion[]>("versions", { id: draft.id }));
+          setPublishedLink(version);
           setMessage(`버전 ${version.version} 연장 게시 완료 · 같은 링크 유지 · 연장 방법 기록 완료`);
           setExtensionReview(null); setExtension(null); extensionRetry.current = null;
         })}>새 약속가로 게시</Button>
@@ -842,6 +851,9 @@ export function PricingDocumentsWorkspace({
           </div>
         )}
       </header>
+      {zeroPriceCount > 0 && <Notice kind="error">
+        이 초안에 판매가가 0원인 품목이 {zeroPriceCount}개 있습니다. 확정 전에 품목별 판매가를 확인해 주세요.
+      </Notice>}
       {draft && taxMismatchCount > 0 ? <Notice kind="error">
         <div className="flex flex-wrap items-center gap-2">
           <p className="mr-auto">상품 원장과 세금 구분이 다른 품목이 {taxMismatchCount}개 있습니다. 확인 후 초안에 반영하고 저장해 주세요.</p>
@@ -866,6 +878,12 @@ export function PricingDocumentsWorkspace({
       {message && (
         <p role="status" className="pricing-no-print">
           {message}
+          {manager && storeLinksEnabled && !leadContext && publishedLink && publishedLink.documentId === draft?.id && !dirty && !draft?.archivedAt && (
+            <Link className={buttonClass({ variant: "outline", size: "touch", className: "mt-2 flex w-fit max-w-full" })}
+              href={{ pathname: "/revenue/pricing/links", query: { companyId, documentId: publishedLink.documentId, versionId: publishedLink.id } }}>
+              이 단가표로 매장 링크 만들기
+            </Link>
+          )}
         </p>
       )}
       {tab === "profile" && (

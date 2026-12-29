@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { buttonClass } from "@/components/ui/button";
 import { requireAdminSession } from "@/lib/auth";
 import { supabaseRequest } from "@/lib/store";
 import { extractLeadAdministrativeAreas } from "@/domains/lead/lead-policy";
@@ -44,6 +46,11 @@ export default async function StoreAdsPage() {
     <AdminPageHeader active="stores" badge="관리자" session={session} title="제휴 혜택" subtitle="허용된 회사의 매장에만 표시됩니다." />
     <div className="mx-auto max-w-7xl space-y-5 p-4 text-[15px]">
       {!companies.length && <p role="status">매장 표시가 꺼져 있습니다. 허용된 회사가 없습니다.</p>}
+      <div className="flex flex-wrap gap-2">
+        <Link className={buttonClass({ variant: "outline", size: "touch" })} href="/admin/store-ads/register">혜택 등록</Link>
+        <Link className={buttonClass({ variant: "outline", size: "touch" })} href="/admin/store-ads/approvals">승인 관리</Link>
+        <Link className={buttonClass({ variant: "outline", size: "touch" })} href="/admin/store-ads/settlement">기간 정산</Link>
+      </div>
       <AdGroups groups={groups} companies={companies} areas={choices} />
     </div>
   </main>;

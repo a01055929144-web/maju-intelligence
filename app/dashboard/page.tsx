@@ -1,3 +1,5 @@
+import { canViewFirstOrderGuide } from "@/application/dashboard/first-order-access";
+import { FirstOrderGuide } from "./first-order-guide";
 import { NewSignupsCard } from "@/components/store-signup-badge";
 import { createHash } from "crypto";
 import { redirect } from "next/navigation";
@@ -106,6 +108,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         workspaceRole={customerSession?.workspaceRole}
       >
         {companyMobileV1 && customerSession ? <><CustomerMobileDeliveryAlerts /><CustomerMobileOrderCards /><CustomerMobileLocationReviewCard items={locationReviews} />{isFeatureEnabled("FIELD_CONTACT_V1", companyId) && customerSession.workspaceRole !== "temporary" ? <CustomerMobileRecontactCard count={recontactCount} /> : null}</> : null}
+        {includeLinks && (!isHomeTab(params.tab) || params.tab === "today") && canViewFirstOrderGuide(customerSession) &&
+          <FirstOrderGuide key={companyId} companyId={companyId} />}
         <HomeSalesDashboard
           companyQuery={customerSession ? "" : `&companyId=${encodeURIComponent(companyId)}`}
           delivery={{ groups: homeRoutePlan.groups.length, stops: homeRoutePlan.totalStops }}

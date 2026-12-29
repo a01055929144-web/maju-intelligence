@@ -11,10 +11,12 @@ type Draft = { id?: string; name: string; isActive: boolean; areasText: string; 
 const EMPTY_DRAFT: Draft = { name: "", isActive: true, areasText: "", staffMemberIds: [] };
 
 export function TerritoryManagementPanel({
+  companyId,
   canManage,
   initialStaff,
   initialTerritories
 }: {
+  companyId: string;
   canManage: boolean;
   initialStaff: CompanyStaffMemberOption[];
   initialTerritories: DeliveryTerritoryItem[];
@@ -23,6 +25,7 @@ export function TerritoryManagementPanel({
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
   const editing = Boolean(draft.id || draft.name || draft.areasText || draft.staffMemberIds.length);
   const staffById = useMemo(() => new Map(initialStaff.map((staff) => [staff.id, staff])), [initialStaff]);
   const takenAreas = useMemo(() => new Map(territories.filter((item) => item.id !== draft.id && item.isActive).flatMap((item) => item.areas.map((area) => [area, item.name] as const))), [draft.id, territories]);
@@ -43,16 +46,18 @@ export function TerritoryManagementPanel({
   async function save(nextActive = draft.isActive) {
     if (!draft.name.trim() || saving) return;
     setSaving(true);
+    setFailed(false);
     setMessage("저장 중입니다...");
     const areas = draft.areasText.split(/[\n,]/).map((value) => value.trim()).filter(Boolean);
     const response = await fetch("/api/customer/territories", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...draft, isActive: nextActive, areas, staffMemberIds: draft.staffMemberIds })
+      body: JSON.stringify({ ...draft, companyId, isActive: nextActive, areas, staffMemberIds: draft.staffMemberIds })
     }).catch(() => null);
     const payload = await response?.json().catch(() => null);
     setSaving(false);
-    if (!response?.ok) {
+    if (!response?.ok || !Array.isArray(payload?.territories) || !payload.territories.some((item: DeliveryTerritoryItem) => item.id === payload.id)) {
+      setFailed(true);
       setMessage(payload?.error || "권역을 저장하지 못했습니다.");
       return;
     }
@@ -107,7 +112,7 @@ export function TerritoryManagementPanel({
             </select>
           </div>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-            <p className={`text-sm font-semibold ${message.includes("못") ? "text-rose-700" : "text-slate-600"}`}>{message}</p>
+            <p role={failed ? "alert" : "status"} className={`text-sm font-semibold ${failed ? "text-rose-700" : "text-slate-600"}`}>{message}</p>
             <div className="flex gap-2">
               {draft.id && draft.isActive ? <Button variant="danger" disabled={!canManage || saving} onClick={() => save(false)} type="button">비활성화</Button> : null}
               <Button  disabled={!canManage || saving || !editing || !draft.name.trim()} onClick={() => save(true)} type="button"><Save className="mr-1 inline h-4 w-4" />{saving ? "저장 중" : "권역 저장"}</Button>

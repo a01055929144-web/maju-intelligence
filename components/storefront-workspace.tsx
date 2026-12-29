@@ -22,6 +22,8 @@ import { Badge } from "./ui/badge";
 import { Chip } from "./ui/chip";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { BottomActionBar } from "./ui/mobile/bottom-action-bar";
+import { StoreOrderReview, StoreOrderSteps } from "./storefront/store-order-review";
+import { StoreOrderReceipt } from "./storefront/store-order-receipt";
 import { StoreOrderDock } from "./store-order-dock";
 import { storeLineInclusive, storePriceView } from "../domains/order/store-price-display";
 import { BottomSheet } from "./ui/mobile/bottom-sheet";
@@ -30,7 +32,7 @@ import { MoneyText } from "./ui/mobile/money-text";
 import { Button } from "./ui/button";
 import { TabButton, tabSegmentGroupClass } from "./ui/tab-button";
 import { SearchInput } from "./ui/search-input";
-import { StoreButton, StoreChip } from "./ui/store/store-button";
+import { storeCardClass, StoreButton, StoreChip } from "./ui/store/store-button";
 import { DropdownMenu } from "./ui/dropdown-menu";
 import { EmptyState, LoadingState } from "./ui/state";
 import { QuantityStepButton } from "./ui/quantity-step-button";
@@ -40,6 +42,7 @@ import { DELIVERY_CONFIRMATION_NOTICE } from "../domains/order/delivery-confirma
 import { deliveryBlockGuide, deliveryEligibilityMessage } from "../domains/order/delivery-eligibility";
 import { storeOrderStatusLabel } from "../domains/order/store-order-status";
 import { StoreBenefitSlot, type StoreBenefitPlacement } from "./store/store-benefit-slot";
+import { StoreOrderSummary } from "./storefront/store-order-summary";
 import { StoreHomeV2 } from "./storefront/store-home-v2";
 import type { StoreSettlementAccount } from "@/lib/store/07-store-settlement-account";
 import { fetchCatalogPage, SourceToggle, type StoreBadgeFilter, StorefrontCatalogPanel, type CatalogPage } from "./storefront-catalog-panel";
@@ -1368,8 +1371,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         </div>
       </div>
     </BottomSheet>}
-    {tab === "order" && (mobileOrder || (data?.mobileOrderPages && desktop)) && checkoutStep === "confirm" && <section aria-label="주문 확인" className="mx-auto max-w-2xl space-y-4 p-4 md:p-6">
-      <h2 className="text-lg font-semibold">주문 확인</h2>
+    {tab === "order" && (mobileOrder || (data?.mobileOrderPages && desktop)) && checkoutStep === "confirm" && <section aria-label="주문 확인" className="mx-auto max-w-2xl space-y-4 bg-slate-50 p-4 text-[15px] md:p-6">
+      <h2 className="text-xl font-bold">주문 확인</h2>
+      <StoreOrderSteps />
       {!pricesReady ? retryLoad : null}
       {desktop && <Button variant="outline" onClick={() => setCheckoutStep("order")} type="button">품목 목록으로</Button>}
       {!deliveryReady ? <Notice kind="error">{deliveryEligibilityMessage(blockReason)}</Notice> : <>
@@ -1388,28 +1392,26 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           onChange={day => { setDeliveryDate(day); setDateOpen(false); retryKey.current = null; void load(day).catch(() => undefined); }} /> : null}
       </>}
       {openOrderNotice}
-      {desktop && <section aria-label="주문 품목 확인" className="rounded border bg-white p-3 text-sm">
-        <h3 className="font-semibold">주문 품목</h3>
-        <ul className="mt-2 divide-y">{selected.map(line => <li className="flex justify-between gap-3 py-2" key={line.key}>
-          <span>{line.name} · {cart[line.key]}{line.unit}</span>
-          <strong>{!pricesVisible ? "가격 확인 필요" : line.isMarketPrice || line.unitPrice === null ? "시가" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}</strong>
-        </li>)}</ul>
-      </section>}
-      <div className="rounded border bg-white p-3 text-sm"><p className="font-semibold">배송지</p><p>{store.deliveryAddress || "배송지 입력이 필요합니다."}</p></div>
-      <label className="block text-sm">배송 요청사항<textarea disabled={busy} className="mt-1 w-full rounded border p-2 text-base" maxLength={400} value={memo} onChange={event => setMemo(event.target.value)} /></label>
+      <StoreOrderReview pricesVisible={pricesVisible} lines={selected.map(line => ({
+        key: line.key, name: line.name, quantity: cart[line.key], unit: line.unit,
+        amount: !pricesVisible ? "가격 확인 필요" : line.isMarketPrice || line.unitPrice === null ? "시가" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key])),
+      }))} />
+      <div className={storeCardClass}><p className="mb-1 font-semibold">배송지</p><p className="break-words">{store.deliveryAddress || "배송지 입력이 필요합니다."}</p></div>
+      <label className="block text-sm">배송 요청사항<textarea disabled={busy} className="maju-input mt-1 min-h-12 w-full py-2 text-base" maxLength={400} value={memo} onChange={event => setMemo(event.target.value)} /></label>
       {productInquiry.trim() ? <p className="rounded border bg-white p-3 text-sm"><span className="font-semibold">신규 상품 문의</span> {productInquiry.trim()}</p> : null}
-      {pricesVisible && summary && <div className="rounded bg-slate-50 p-3 text-sm"><p>공급가 {won(summary.taxableSupply + summary.exemptSupply)}</p><p>부가세 {won(summary.tax)}</p><p className="font-semibold">합계 <MoneyText value={summary.knownTotal} /></p></div>}
+      {pricesVisible && summary && <div className={`${storeCardClass} space-y-1 text-sm text-slate-600`}><p>공급가 {won(summary.taxableSupply + summary.exemptSupply)}</p><p>부가세 {won(summary.tax)}</p><p className="flex flex-wrap items-baseline justify-between gap-1 pt-1 text-base font-semibold text-slate-900">합계 <span className="text-xl font-bold text-teal-700"><MoneyText value={summary.knownTotal} /></span></p>{summary.marketCount > 0 && <p>시가 {summary.marketCount}개 별도</p>}</div>}
       {infoMissing.length > 0 && <Notice kind="error">배송 정보를 먼저 입력해 주세요 — 빠진 항목: {infoMissing.map(item => item.label).join(", ")}</Notice>}
       {infoMissing.length > 0 && memberScope && <Button className="min-h-12 w-full" onClick={() => setDeliverySheet(true)} type="button">배송 정보 입력</Button>}
-      <Button className="min-h-12 w-full" disabled={infoMissing.length > 0 || !deliveryReady || !confirmationDayState?.ok || !pricesReady || !summary?.canSubmit || busy || promotionBlocked || productCutoffBlocked} onClick={() => void submit()} type="button">{busy ? "접수 중" : "주문 접수"}</Button>
+      <StoreButton className="w-full" disabled={infoMissing.length > 0 || !deliveryReady || !confirmationDayState?.ok || !pricesReady || !summary?.canSubmit || busy || promotionBlocked || productCutoffBlocked} onClick={() => void submit()} type="button">{busy ? "접수 중" : "주문 접수"}</StoreButton>
     </section>}
-    {mobileOrder && checkoutStep === "complete" && completedOrder && <section aria-label="접수 완료" className="space-y-4 p-4 text-center">
-      <h2 className="text-xl font-bold">{completedOrder.merged ? "기존 주문에 추가됐습니다" : "주문이 접수됐습니다"}</h2>
+    {mobileOrder && checkoutStep === "complete" && completedOrder && <StoreOrderReceipt
+      title={completedOrder.merged ? "기존 주문에 추가됐습니다" : "주문이 접수됐습니다"}
+      deliveryDate={completedOrder.deliveryDate}
+      total={pricesVisible ? won(completedOrder.total) : "주문 금액 비공개"}
+      onHistory={() => { setDeliveryOrderId(completedOrder.id); setTab("history"); }}
+      onContinue={() => { setCompletedOrder(null); setFirstOrderSheet(false); setCheckoutStep("order"); }}>
       {completedOrder.merged && <p role="status" data-testid="merge-result">{mergeMessage(completedOrder.merged)}</p>}
-      <p>배송일 {completedOrder.deliveryDate}{pricesVisible ? ` · 합계 ${won(completedOrder.total)}` : " · 주문 금액 비공개"}</p>
-      <Button className="min-h-12 w-full" onClick={() => { setDeliveryOrderId(completedOrder.id); setTab("history"); }} type="button">배송 현황 보기</Button>
-      <Button className="min-h-12 w-full" onClick={() => { setCompletedOrder(null); setFirstOrderSheet(false); setCheckoutStep("order"); }} type="button" variant="outline">계속 주문</Button>
-    </section>}
+    </StoreOrderReceipt>}
     {tab === "history" && <section aria-label={!homeV2 ? "주문 내역" : undefined} className="space-y-3 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6"><h2 className="font-semibold">주문 내역</h2>
       {deliveryOrderId && (() => {
         const order = data?.orders.find((item) => item.id === deliveryOrderId);
@@ -1463,6 +1465,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </div>}</section>}
     {tab === "data" && <section className="space-y-4 p-4 md:mx-4 md:my-4 md:rounded-lg md:border md:bg-white md:p-6"><h2 className="font-semibold">매장 데이터</h2>
       <p className="text-sm text-slate-600">이 매장의 현재 주문 링크에서 확인할 수 있는 자료입니다.</p>
+      {data && <StoreOrderSummary pricesVisible={pricesVisible} orders={data.orders} page={data.historyPage} hasMore={data.historyHasMore} />}
       <div className="grid gap-3 md:grid-cols-3">
         <div className="rounded border p-4"><h3 className="font-semibold">최근 주문</h3>
           <p className="mt-2 text-2xl">{data?.orders.length ?? 0}건</p><p className="text-xs text-slate-600">현재 불러온 내역 페이지 기준</p>

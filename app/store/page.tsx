@@ -31,6 +31,7 @@ import { catalogPriceVisibilityEnabled, readStoreCatalogPriceVisible } from "@/l
 import { storeHistoryDateRange, type StoreHistoryPeriod } from "@/domains/order/store-history-period";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export default async function StorePage({ searchParams }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;

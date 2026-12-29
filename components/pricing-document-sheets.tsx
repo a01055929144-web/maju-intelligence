@@ -1,5 +1,6 @@
 "use client";
 
+import { FirstSheetFromProducts } from "./first-sheet-from-products";
 import Link from "next/link";
 import { SlidersHorizontal } from "lucide-react";
 import { Button } from "./ui/button";
@@ -18,7 +19,7 @@ type SheetRow = DocumentDraft & { published: boolean; stale: boolean; status: st
 type Props = {
   companyId: string;
   manager: boolean;
-  onCreate: (kind: DocumentKind) => void;
+  onCreate: (kind: DocumentKind, items?: CatalogChoice[]) => void;
   onOpen: (document: DocumentDraft) => Promise<void>;
   onCopy: (document: DocumentDraft) => void;
   onExtend?: (document: DocumentDraft) => void;
@@ -45,6 +46,7 @@ export function PricingDocumentSheets({ companyId, manager, onCreate, onOpen, on
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [completeList, setCompleteList] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadSequence = useRef(0);
@@ -68,6 +70,7 @@ export function PricingDocumentSheets({ companyId, manager, onCreate, onOpen, on
     // ponytail: P1 lists 50 rows per call; add a bulk summary endpoint if companies exceed 1,000 documents.
     if (all.length < total) setMessage(`최근 ${all.length}개 문서만 표시합니다. 전체 ${total}개 중 이전 문서는 다음 조회 범위 확장이 필요합니다.`);
     if (all.some(document => !document.recalculation)) throw new Error("문서 가격 상태를 확인하지 못했습니다. 다시 불러와 주세요.");
+    setCompleteList(all.length === total);
     setDocuments(all);
     } catch (cause) { if (sequence === loadSequence.current) throw cause; }
     finally { if (sequence === loadSequence.current) setLoading(false); }
@@ -212,6 +215,9 @@ export function PricingDocumentSheets({ companyId, manager, onCreate, onOpen, on
   ], [onOpen, selected, today]);
   return <div className="space-y-4" aria-busy={busy}>
     {confirmDialog}
+    {manager && completeList && !loading && !error && !showArchived && !documents.some(doc => doc.content.kind === "sheet") ? (
+      <FirstSheetFromProducts key={companyId} companyId={companyId} busy={busy} onStart={items => onCreate("sheet", items)} />
+    ) : null}
     <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-semibold">견적서·단가표</h1><p className="text-sm text-slate-600">작성한 문서를 고르고 편집하거나 새로 만드세요.</p></div><div className="flex flex-wrap gap-2"><Link className="maju-button-secondary" href="/dashboard/settings/company?tab=order">주문 설정</Link><button className="maju-button-secondary" disabled={!manager || busy} onClick={() => void run(() => priceCommand("restore"))} type="button">직전 변동분 복구</button><button className="maju-button-secondary" disabled={!manager || busy} onClick={() => void run(() => priceCommand("recalculate"))} type="button">변동분 일괄 계산</button><button className="maju-button-primary" onClick={() => onCreate("quote")} type="button">+ 견적서</button>{manager ? <button className="maju-button-primary" onClick={() => onCreate("sheet")} type="button">+ 단가표</button> : null}</div></header>
     {archiveAvailable ? <div className="flex flex-wrap items-center gap-2"><Button disabled={busy || loading} aria-pressed={!showArchived} onClick={() => { setShowArchived(false); setSelected([]); }} type="button">사용 중 문서</Button><Button disabled={busy || loading} aria-pressed={showArchived} onClick={() => { setShowArchived(true); setSelected([]); }} type="button">문서 보관함</Button><Button disabled={busy || loading || !selected.length} onClick={() => void run(archiveSelected)} type="button">{showArchived ? "선택 문서 복원" : "선택 문서 보관"}</Button><p className="text-sm">보관은 목록 정리입니다. 발행본·링크·주문은 삭제되지 않습니다.</p></div> : null}
     {error ? <ErrorState message={error} onRetry={() => void load().catch(cause => setError(cause instanceof Error ? cause.message : "문서를 불러오지 못했습니다."))} /> : null}

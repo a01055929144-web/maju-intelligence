@@ -1,5 +1,7 @@
 # MAJU 단계별 작업 체크리스트 — 2026-11-08
 
+> 2026-12-29부터 현재 체크리스트는 docs/work-orders/CHECKLIST.md. 이 파일은 기록용.
+
 ## 7차 운영 인계 · 2026-12-28 08:15 KST
 
 기준: [관제탑 7차 원문](https://github.com/a01055929144-web/maju-intelligence/pull/2385/files) · [운영 85a1d84f](https://github.com/a01055929144-web/maju-intelligence/commit/85a1d84ffdde9a261bfd4fda607e1b7ae5753bc4). [R19 현황판](/docs/dispatch/board/2026-11-26-R19.md) · 아래 6차 이전 수치·대기 문구는 당시 이력이다.

@@ -30,6 +30,8 @@ update public.product_catalog set is_active=false where product_code='P-000003';
 \ir ../../docs/sql-drafts/20261222-product-master-import.sql
 \ir ../../docs/sql-drafts/20261222-product-master-import.sql
 
+alter table public.product_catalog add column tax_type text check(tax_type in ('taxable','exempt'));
+\ir ../../docs/sql-drafts/20261222-product-master-import-tax.sql
 create function pg_temp.fails(p_sql text, p_like text) returns void language plpgsql as $$
 begin
   begin execute p_sql; exception when others then
@@ -44,13 +46,17 @@ select pg_temp.fails($q$select public.apply_product_master('00000000-0000-4000-8
 select pg_temp.fails($q$select public.apply_product_master('00000000-0000-4000-8000-000000000001','f.xlsx','대표','[{"code":"P-000009","sourceName":"a","name":"a"}]')$q$,'product_master_invalid_rows');
 select pg_temp.fails($q$select public.apply_product_master('00000000-0000-4000-8000-000000000001','f.xlsx','대표','[]')$q$,'product_master_invalid_rows');
 
-\set rows '''[{"code":"000002","sourceName":"무 [ea]","name":"무","unit":"ea","supplier":"합성농산","productId":"10000000-0000-4000-8000-000000000001"},{"code":"02089","sourceName":"배 [ea]","name":"배","unit":"ea","supplier":"새매입처","productId":"10000000-0000-4000-8000-000000000002"},{"code":"01500","sourceName":"귤 [box]","name":"귤","unit":"box","supplier":"새매입처"},{"code":"01501","sourceName":"감 [1KG*10EA]","name":"감","spec":"1KG*10EA"},{"code":"01502","sourceName":"밤","name":"밤"}]'''
+update public.product_catalog set tax_type='exempt' where company_id=:c and product_code='P-000001';
+\set rows '''[{"code":"000002","taxType":"taxable","sourceName":"무 [ea]","name":"무","unit":"ea","supplier":"합성농산","productId":"10000000-0000-4000-8000-000000000001"},{"code":"02089","taxType":"exempt","sourceName":"배 [ea]","name":"배","unit":"ea","supplier":"새매입처","productId":"10000000-0000-4000-8000-000000000002"},{"code":"01500","taxType":"taxable","sourceName":"귤 [box]","name":"귤","unit":"box","supplier":"새매입처"},{"code":"01501","sourceName":"감 [1KG*10EA]","name":"감","spec":"1KG*10EA"},{"code":"01502","sourceName":"밤","name":"밤"}]'''
 select public.apply_product_master(:c,'master.xlsx','대표',:rows::jsonb) as r \gset
 select pg_temp.ok((:'r'::jsonb->>'updated')::int=2 and (:'r'::jsonb->>'created')::int=3,'counts');
 select pg_temp.ok((select product_code from public.product_catalog where id='10000000-0000-4000-8000-000000000001')='000002','leading zeros kept');
 select pg_temp.ok((select count(*) from public.product_catalog where company_id=:c and not is_active and auto_activate and purchase_price=0)=3,'new products hidden');
 select pg_temp.ok((select s.name from public.product_catalog p join public.product_suppliers s on s.id=p.default_supplier_id where p.product_code='02089')='새매입처','supplier created');
 select pg_temp.ok((select product_code from public.product_catalog where company_id=:o)='P-000001','other company untouched');
+select pg_temp.ok((select tax_type from public.product_catalog where company_id=:c and product_code='000002')='exempt','existing tax wins');
+select pg_temp.ok((select tax_type from public.product_catalog where company_id=:c and product_code='02089')='exempt','fill blank');
+select pg_temp.ok((select tax_type from public.product_catalog where company_id=:c and product_code='01500')='taxable','new tax');
 -- 같은 파일을 다시 올리면 바뀌는 것이 없다(id는 화면이 코드로 찾아 채운다).
 select pg_temp.ok((public.apply_product_master(:c,'master.xlsx','대표',(select jsonb_agg(e||jsonb_build_object('productId',(select id from public.product_catalog p where p.company_id=:c and p.product_code=e->>'code'))) from jsonb_array_elements(:rows::jsonb) e))->>'importId') is null,'idempotent');
 select pg_temp.fails($q$select public.apply_product_master('00000000-0000-4000-8000-000000000001','f.xlsx','대표','[{"code":"01500","sourceName":"a","name":"a"}]')$q$,'product_master_code_conflict%');
@@ -74,6 +80,8 @@ select pg_temp.ok((:'u'::jsonb->>'restoredCodes')::int=2 and (:'u'::jsonb->>'del
 select pg_temp.ok((select product_code from public.product_catalog where id='10000000-0000-4000-8000-000000000001')='P-000001','code restored');
 select pg_temp.ok(not has_function_privilege('anon','public.apply_product_master(uuid,text,text,jsonb)','execute') and not has_function_privilege('authenticated','public.restore_product_master_import(uuid,uuid)','execute') and has_function_privilege('service_role','public.apply_product_master(uuid,text,text,jsonb)','execute'),'permissions');
 
+select pg_temp.ok((select tax_type is null from public.product_catalog where company_id=:c and product_code='P-000002'),'restore blank');
+\ir ../../docs/sql-drafts/20261222-product-master-import-tax.down.sql
 update public.product_catalog set auto_activate=false;
 \ir ../../docs/sql-drafts/20261222-product-master-import.down.sql
 select pg_temp.ok(not exists(select 1 from information_schema.columns where table_name='product_catalog' and column_name='auto_activate'),'down');

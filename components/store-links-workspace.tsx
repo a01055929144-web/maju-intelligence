@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { matchIssuedLinks } from "@/domains/pricing/match-issued-links";
 import { Button } from "./ui/button";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { formatWon } from "@/domains/shared/money";
@@ -13,7 +14,7 @@ import { documentOrderQr } from "@/lib/pricing/document-order-qr";
 import { documentExpiryNotice } from "@/domains/pricing/document-expiry";
 
 type Draft = { id: string; content: { title: string }; revision: number };
-type Version = { id: string; version: number; content: { title: string }; publishedAt: string };
+type Version = { id: string; documentId: string; version: number; content: { title: string }; publishedAt: string };
 type Customer = { id: string; customer_name: string; address?: string | null };
 type Link = { id: string; kind?: "document" | "catalog"; customerId: string; customerName: string; documentTitle: string; documentVersion: number | null;
   documentValidUntil?: string | null;
@@ -24,11 +25,12 @@ type Event = { id: string; event_type: string; occurred_at: string;
   device_class: string | null; actor_name: string | null };
 type DetailItem = { name: string; spec: string; source: "promotion" | "store" | "grade" | "base" | "edited" | "document" };
 
-export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { companyId: string; detailEnabled?: boolean }) {
+export function StoreLinksWorkspace({ companyId, detailEnabled = false, initial }: { companyId: string; initial?: { documentId: string; versionId: string }; detailEnabled?: boolean }) {
   const { confirm, confirmDialog } = useConfirm();
   const [documents, setDocuments] = useState<Draft[]>([]);
   const [kind, setKind] = useState<"document" | "catalog">("document");
   const [catalogEnabled, setCatalogEnabled] = useState(false);
+  const [requestedVersion, setRequestedVersion] = useState(initial?.versionId);
   const [documentId, setDocumentId] = useState("");
   const [versions, setVersions] = useState<Version[]>([]);
   const [versionId, setVersionId] = useState("");
@@ -44,6 +46,7 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
   const [detail, setDetail] = useState<{ link: Link; events: Event[]; items: DetailItem[]; ledgerExposure?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [batch, setBatch] = useState<{ version: string; rows: NonNullable<ReturnType<typeof matchIssuedLinks>> } | null>(null);
   const [createdUrl, setCreatedUrl] = useState("");
   const [documentFilter, setDocumentFilter] = useState("");
   const [expiredOnly, setExpiredOnly] = useState(false);
@@ -61,20 +64,35 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
   }, [base, page]);
   useEffect(() => { void loadLinks().catch((error) => setMessage(String(error))); }, [loadLinks]);
   useEffect(() => {
+    let active = true;
     void fetch(`/api/pricing-documents?${base}&action=list`, { cache: "no-store" })
-      .then((response) => response.json()).then((result: { result?: { items?: Draft[] } }) =>
-        setDocuments(result.result?.items ?? [])).catch(() => setMessage("발행 문서를 불러오지 못했습니다."));
-  }, [base]);
+      .then(async response => { if (!response.ok) throw new Error(); return response.json(); })
+      .then((result: { result?: { items?: Draft[] } }) => {
+          if (!active) return;
+          const items = result.result?.items ?? [];
+          setDocuments(items);
+          if (!initial) return;
+          if (items.some(item => item.id === initial.documentId)) setDocumentId(initial.documentId);
+          else setMessage("이 단가표를 찾을 수 없습니다. 문서를 다시 선택해 주세요.");
+        }).catch(() => { if (active) setMessage("발행 문서를 불러오지 못했습니다."); });
+    return () => { active = false; };
+  }, [base, initial]);
   useEffect(() => {
     let active = true;
     setVersions([]);
     if (!documentId) return;
     void fetch(`/api/pricing-documents?${base}&action=versions&id=${encodeURIComponent(documentId)}`, { cache: "no-store" })
       .then(async (response) => { if (!response.ok) throw new Error(); return response.json(); }).then((result: { result?: Version[] }) => {
-        if (active) setVersions(result.result ?? []);
+        if (!active) return;
+        const items = (result.result ?? []).filter(item => item.documentId === documentId);
+        setVersions(items);
+        if (requestedVersion) {
+          if (items.some(item => item.id === requestedVersion)) setVersionId(requestedVersion);
+          else setMessage("해당 발행 버전을 찾을 수 없습니다. 버전을 다시 선택해 주세요.");
+        }
       }).catch(() => { if (active) setMessage("문서 버전을 불러오지 못했습니다. 문서를 다시 선택해 주세요."); });
     return () => { active = false; };
-  }, [base, documentId]);
+  }, [base, documentId, requestedVersion]);
   async function checkSettings() {
     setSettingsNotice("");
     const response = await fetch(`/api/pricing-order-settings?${base}`, { cache: "no-store" });
@@ -87,34 +105,43 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
       : "저장된 회사 주문 설정이 없습니다. 기존 기본값을 사용하며, 배송 권역·요일은 주문 설정 화면에서 확인해 주세요.");
   }
   async function searchCustomers() {
-    setBusy(true); setMessage(""); setCustomerId(""); setSelectedCustomerIds([]); setCustomers([]); setCustomersSearched(false);
+    setBatch(null); setBusy(true); setMessage(""); setCustomerId(""); setSelectedCustomerIds([]); setCustomers([]); setCustomersSearched(false);
     try {
       const response = await fetch(`/api/pricing-order-settings?${base}&customerQuery=${encodeURIComponent(customerQuery)}`);
       const result = await response.json() as { customers?: Customer[]; message?: string };
       if (!response.ok) throw new Error(result.message || "거래처를 찾지 못했습니다.");
-      setCustomers(result.customers ?? []);
+      setCustomers(Array.from(new Map((result.customers ?? []).map(item => [item.id, item] as const)).values()));
       setCustomersSearched(true);
     } catch (error) { setMessage(error instanceof Error ? error.message : "거래처를 찾지 못했습니다."); }
     finally { setBusy(false); }
   }
-  const issueReady = kind === "catalog" || Boolean(versionId);
+  const issueReady = kind === "catalog" || versions.some(version => version.id === versionId);
   const issueBody = kind === "catalog" ? { kind } : { documentVersionId: versionId };
   async function action(payload: Record<string, unknown>) {
+    setBatch(null); setCreatedUrl("");
     setBusy(true); setMessage("");
     try {
       if (payload.action === "create" || payload.action === "create-batch") await checkSettings();
       const response = await fetch("/api/pricing-store-links", { method: "POST",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ companyId, ...payload }) });
       const result = await response.json() as { message?: string; url?: string;
-        links?: { customerId: string; url: string }[] };
+        links?: { customerId: string; url: string; created: boolean }[] };
       if (!response.ok) throw new Error(result.message || "링크를 저장하지 못했습니다.");
-      const copyText = result.url || result.links?.map((item) =>
-        `${customers.find((customer) => customer.id === item.customerId)?.customer_name || "매장"}  ${item.url}`).join("\n");
+      if (payload.action === "create-batch") {
+        const rows = matchIssuedLinks(selectedCustomerIds, customers, result.links ?? []);
+        if (!rows) throw new Error("발급 결과와 선택 매장이 다릅니다. 링크 목록을 확인해 주세요.");
+        setBatch({ version: versionId, rows });
+        setSelectedCustomerIds([]);
+        setMessage(`${rows.length}곳 발급 완료 · 매장별로 링크를 복사해 주세요.`);
+        await loadLinks();
+        return;
+      }
+      const copyText = result.url;
       if (copyText) {
         setCreatedUrl(copyText);
         try {
           if (!await copyToClipboard(copyText)) throw new Error("복사 권한이 없어 문구를 복사하지 못했습니다.");
-          setMessage(`${result.links?.length ?? 1}개 매장 링크를 만들고 복사했습니다. 각 매장에 해당 링크만 전달해 주세요.`);
+          setMessage("매장 링크를 만들고 복사했습니다.");
         } catch {
           setMessage("매장 링크는 만들어졌습니다. 아래 주소를 직접 복사해 주세요.");
         }
@@ -129,7 +156,7 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
       confirmLabel: "전체 발급",
       title: "회사 전체 매장 링크 발급"
     })) return;
-    setBusy(true); setMessage(""); setCreatedUrl("");
+    setBusy(true); setMessage(""); setBatch(null); setCreatedUrl("");
     let afterId: string | null = null;
     let processed = 0;
     let created = 0;
@@ -214,7 +241,7 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
       return notice && notice.level !== "active" ? notice.label : "정상";
     }, sortable: true },
     { key: "actions", label: "동작", sortable: false, value: () => "", render: (link) => <span className="flex items-center gap-1"><Button size="sm" variant="outline" onClick={() => {
-        setCreatedUrl(link.url);
+        setBatch(null); setCreatedUrl(link.url);
         void copyToClipboard(link.url).then((copied) => setMessage(copied ? "매장 링크를 복사했습니다." : "복사 권한이 없어 링크를 복사하지 못했습니다."))
           .catch(() => setMessage("복사 권한이 없어 위 주소를 직접 복사해 주세요."));
       }} type="button">복사</Button>
@@ -230,6 +257,14 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
     <header><h1 className="text-xl font-semibold">공개 범위 · 매장 링크</h1>
       <p className="text-sm text-slate-600">매장마다 별도 링크를 만듭니다. 받은 매장만 해당 매장의 주문과 내역을 볼 수 있습니다.</p></header>
     {message && <p role="status" className="rounded border p-3 text-sm">{message}</p>}
+    {batch && batch.version === versionId && <section aria-label="매장별 발급 결과" className="space-y-2">
+      {batch.rows.map(item => <div key={item.customerId} className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="min-w-0 flex-1 break-words">{item.name} · {item.created ? "새로 발급" : "기존 링크 재사용"}</span>
+        <Button size="touch" variant="outline" onClick={() => void copyToClipboard(item.url)
+          .then(ok => setMessage(ok ? "이 매장의 링크를 복사했습니다." : "아래 링크를 직접 복사해 주세요."))}>링크 복사</Button>
+        <input aria-label={`${item.name} 매장 링크`} className="maju-input w-full" readOnly value={item.url} onFocus={event => event.currentTarget.select()} />
+      </div>)}
+    </section>}
     {createdUrl && <textarea aria-label="방금 만든 매장 링크" readOnly value={createdUrl} rows={Math.min(8, createdUrl.split("\n").length)}
       onFocus={(event) => event.currentTarget.select()} className="w-full rounded border p-2 text-sm" />}
     <section className="space-y-3 rounded border p-4"><h2 className="font-semibold">링크 만들기</h2>
@@ -240,17 +275,17 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
         {settingsNotice && <p role="status">{settingsNotice}</p>}
       </div>
       {catalogEnabled && <fieldset className="flex flex-wrap gap-4 text-sm"><legend className="font-medium">링크 종류</legend>
-        <label className="flex min-h-11 items-center gap-2"><input type="radio" name="link-kind" checked={kind === "document"} onChange={() => setKind("document")} />문서 링크 (단가표·견적서)</label>
-        <label className="flex min-h-11 items-center gap-2"><input type="radio" name="link-kind" checked={kind === "catalog"} onChange={() => setKind("catalog")} />전체 상품 링크 (문서 없이 유효기간 1년)</label></fieldset>}
+        <label className="flex min-h-11 items-center gap-2"><input type="radio" name="link-kind" checked={kind === "document"} onChange={() => { setBatch(null); setKind("document"); }} />문서 링크 (단가표·견적서)</label>
+        <label className="flex min-h-11 items-center gap-2"><input type="radio" name="link-kind" checked={kind === "catalog"} onChange={() => { setBatch(null); setKind("catalog"); }} />전체 상품 링크 (문서 없이 유효기간 1년)</label></fieldset>}
       {kind === "document" && <><label className="block text-sm">문서 선택<select className="mt-1 w-full rounded border p-2" value={documentId}
-        onChange={(event) => { setDocumentId(event.target.value); setVersionId(""); }}>
+        onChange={(event) => { setRequestedVersion(undefined); setDocumentId(event.target.value); setVersionId(""); }}>
         <option value="">문서 선택</option>{documents.map((item) => <option key={item.id} value={item.id}>{item.content.title}</option>)}
       </select></label>
       <label className="block text-sm">발행 버전<select className="mt-1 w-full rounded border p-2" value={versionId}
         onChange={(event) => setVersionId(event.target.value)}><option value="">발행 버전 선택</option>
         {versions.map((item) => <option key={item.id} value={item.id}>{item.content.title} · v{item.version}</option>)}</select></label></>}
       <div className="flex gap-2"><SearchInput aria-label="거래처 검색" className="min-w-0 flex-1 max-sm:!h-11" inputProps={{ disabled: busy }} value={customerQuery}
-        onChange={(value) => { setCustomerQuery(value); setCustomerId(""); setSelectedCustomerIds([]); setCustomers([]); setCustomersSearched(false); }} placeholder="매장 이름 검색" />
+        onChange={(value) => { setBatch(null); setCustomerQuery(value); setCustomerId(""); setSelectedCustomerIds([]); setCustomers([]); setCustomersSearched(false); }} placeholder="매장 이름 검색" />
         <Button variant="outline" className="min-h-[44px]" disabled={busy} onClick={() => void searchCustomers()}>검색</Button></div>
       {customersSearched && !customers.length && <EmptyState message="검색된 거래처가 없습니다." description="검색어를 바꾸거나 거래처 등록 상태를 확인한 뒤 다시 검색해 주세요." action={<NextLink href="/" className="inline-flex min-h-[44px] items-center underline">거래처 등록 화면 열기</NextLink>} />}
       <select aria-label="링크를 받을 매장" className="w-full rounded border p-2" value={customerId}
@@ -260,16 +295,15 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
         onClick={() => void action({ action: "create", customerId, ...issueBody })}>링크 만들고 복사</Button>
       {customers.length > 0 && <div className="space-y-2 rounded border p-3 text-sm">
         <label className="flex min-h-11 items-center gap-2 font-semibold"><input type="checkbox"
-          checked={selectedCustomerIds.length === customers.length}
+          disabled={busy} checked={selectedCustomerIds.length === customers.length}
           onChange={(event) => setSelectedCustomerIds(event.target.checked ? customers.map((item) => item.id) : [])} />
           검색 결과 전체 선택 ({customers.length}곳)</label>
         <div className="grid max-h-48 gap-1 overflow-y-auto sm:grid-cols-2">{customers.map((item) =>
           <label key={item.id} className="flex min-h-11 items-center gap-2"><input type="checkbox"
-            checked={selectedCustomerIds.includes(item.id)} onChange={(event) => setSelectedCustomerIds((old) =>
+            disabled={busy} checked={selectedCustomerIds.includes(item.id)} onChange={(event) => setSelectedCustomerIds((old) =>
               event.target.checked ? [...old, item.id] : old.filter((id) => id !== item.id))} />
             {item.customer_name}</label>)}</div>
         <Button disabled={busy || !issueReady || selectedCustomerIds.length === 0}
-          
           onClick={() => void action({ action: "create-batch", customerIds: selectedCustomerIds, ...issueBody })}>선택한 {selectedCustomerIds.length}곳 링크 일괄 발급</Button>
         <p className="text-slate-600">한 번에 최대 30곳의 검색 결과를 발급합니다. 각 링크는 해당 매장에만 전달해 주세요.</p>
       </div>}

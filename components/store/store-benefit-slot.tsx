@@ -14,7 +14,49 @@ export function StoreBenefitSlot({ placement }: { placement?: StoreBenefitPlacem
   return <BenefitStrip key={JSON.stringify([placement.companyId, placement.storeAccountId, placement.benefits])} {...placement} />;
 }
 
-function BenefitStrip({ companyId, storeAccountId, benefits }: StoreBenefitPlacement) {
+/** 다른 탭에서 매장 계정을 바꿀 수 있어 복귀할 때 서버가 승인한 목록만 다시 쓴다. */
+export function useStoreBenefits({ companyId, storeAccountId, benefits }: StoreBenefitPlacement) {
+  const [items, setItems] = useState(benefits);
+  useEffect(() => {
+    let request: AbortController | undefined;
+    const clear = () => {
+      request?.abort();
+      request = undefined;
+      setItems([]);
+    };
+    const refresh = async () => {
+      clear();
+      if (document.hidden) return;
+      const controller = new AbortController();
+      request = controller;
+      const query = new URLSearchParams({ companyId, storeAccountId });
+      try {
+        const response = await fetch(`/api/store/benefits?${query}`, { cache: "no-store", signal: controller.signal });
+        const result = response.ok ? await response.json() : null;
+        if (!controller.signal.aborted && Array.isArray(result?.benefits)) setItems(result.benefits);
+      } catch { /* 조회 실패 시 혜택만 숨긴다. */ }
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pagehide", clear);
+    const restore = (event: PageTransitionEvent) => { if (event.persisted && !request) void refresh(); };
+    window.addEventListener("pageshow", restore);
+    return () => {
+      request?.abort();
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pagehide", clear);
+      window.removeEventListener("pageshow", restore);
+    };
+  }, [companyId, storeAccountId]);
+  return items;
+}
+
+function BenefitStrip(props: StoreBenefitPlacement) {
+  const benefits = useStoreBenefits(props);
+  if (!benefits.length) return null;
+  return <RotatingStrip key={JSON.stringify(benefits)} {...props} benefits={benefits} />;
+}
+
+function RotatingStrip({ companyId, storeAccountId, benefits }: StoreBenefitPlacement) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [hidden, setHidden] = useState(false);

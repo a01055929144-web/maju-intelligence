@@ -100,6 +100,10 @@ function DeliveryPreview({ value, parent = {}, company, data, territoryId }: {
 }
 
 export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }) {
+  return <CompanyOrderSettings key={companyId} companyId={companyId} />;
+}
+
+function CompanyOrderSettings({ companyId }: { companyId: string }) {
   const [showPriceDirection, setShowPriceDirection] = useState(false);
   const [data, setData] = useState<SettingsResponse | null>(null);
   const [company, setCompany] = useState<Rule & { notice: string; marketPriceNotice: string }>({
@@ -117,11 +121,12 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
     month: 1, day: 1, territoryId: "", label: "" });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [success, setSuccess] = useState("");
   const url = `/api/pricing-order-settings?companyId=${encodeURIComponent(companyId)}`;
   const load = useCallback(async () => {
     const response = await fetch(url, { cache: "no-store" });
     const result = await response.json() as SettingsResponse & { message?: string };
-    if (!response.ok) throw new Error(result.message || "주문 설정을 불러오지 못했습니다.");
+    if (!response.ok || !Array.isArray(result.territories) || !Array.isArray(result.territoryRules)) throw new Error(result.message || "주문 설정을 불러오지 못했습니다.");
     setData(result);
     setShowPriceDirection(result.settings?.show_storefront_price_direction === true);
     if (result.settings) setCompany({
@@ -146,7 +151,7 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
       .catch(() => setMessage("매장별 예외를 불러오지 못했습니다."));
   }, [data, customerId, url]);
   async function save(body: Record<string, unknown>) {
-    setBusy(true); setMessage("");
+    setBusy(true); setMessage(""); setSuccess("");
     try {
       const response = await fetch("/api/pricing-order-settings", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -154,12 +159,13 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
       });
       const result = await response.json() as { message?: string };
       if (!response.ok) throw new Error(result.message || "저장하지 못했습니다.");
-      await load(); setMessage("저장되었습니다.");
+      await load().catch(() => { throw new Error("저장 후 설정을 다시 불러오지 못했습니다. 새로고침해 확인해 주세요."); });
+      setSuccess("저장되었습니다.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "저장하지 못했습니다."); }
     finally { setBusy(false); }
   }
   async function searchCustomers() {
-    setMessage("");
+    setMessage(""); setSuccess("");
     try {
       const response = await fetch(`${url}&customerQuery=${encodeURIComponent(customerQuery)}`, { cache: "no-store" });
       const result = await response.json() as { customers?: Customer[]; message?: string };
@@ -168,17 +174,18 @@ export function StoreOrderSettingsWorkspace({ companyId }: { companyId: string }
     } catch (error) { setMessage(error instanceof Error ? error.message : "거래처를 찾지 못했습니다."); }
   }
   async function removeHoliday(id: string) {
-    setBusy(true); setMessage("");
+    setBusy(true); setMessage(""); setSuccess("");
     try {
       const response = await fetch(`${url}&holidayId=${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!response.ok) throw new Error("휴일을 삭제하지 못했습니다.");
-      await load(); setMessage("휴일을 삭제했습니다.");
+      await load(); setSuccess("휴일을 삭제했습니다.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "휴일을 삭제하지 못했습니다."); }
     finally { setBusy(false); }
   }
   return <div className="space-y-4">
     <p className="text-xs font-semibold text-slate-500">MAJU 결제 연동 전까지 실제 주문은 후불로 운영합니다. 신규 매장은 회사 공통값 없이 합의한 7일·15일·월말 조건을 매장별로 지정합니다.</p>
-    {message && <p role="status" className="rounded-md bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800">{message}</p>}
+    {message ? <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-sm font-bold text-rose-800">{message}</p>
+      : success && <p role="status" className="rounded-md bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800">{success}</p>}
     <section className="space-y-3 rounded-lg border border-slate-200 p-4"><h2 className="text-sm font-black text-slate-950">회사 기본값</h2>
       <PolicyFields value={company} onChange={(rule) => setCompany({ ...company, ...rule })} weekdaysNote="배송 요일은 아래 ‘권역별 배송’(매장별 예외는 매장 설정)에서 정합니다. 단가표 하단도 같은 배송 규칙을 따릅니다." />
       <DeliveryPreview value={company} company={company} data={data} />
