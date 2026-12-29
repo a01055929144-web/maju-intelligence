@@ -323,6 +323,9 @@ export function parsePurchaseLines(
       vatIncluded
     });
   }
+  // 12/30 중앙식자재: 세액 열이 파일 전체에서 0뿐이면 ERP가 세액을 채우지 않은 것이다(라면·용기 같은 과세 품목도 0).
+  // 이때 0을 면세 근거로 쓰면 모든 품목이 면세가 되므로, 과세 행이 하나라도 있는 파일에서만 0을 면세로 본다.
+  if (!lines.some(line => line.taxType === "taxable")) for (const line of lines) line.taxType = undefined;
   return { lines, skipped, dateIssues, excludedReturnRows };
 }
 

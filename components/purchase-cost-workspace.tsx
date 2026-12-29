@@ -21,7 +21,7 @@ import { PurchaseSheetMapper } from "@/components/purchase-sheet-mapper";
 import { aliasKey, findDuplicateSuspects, matchByAlias, matchCostImportRow, mergePurchaseLinesForCatalog, supplierLinkTargets, unlinkedSourceTargets, type CostImportRow, type CostProduct, type PurchaseCostCandidate } from "@/domains/pricing/purchase-cost";
 import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, COMMON_UNITS, costExcludingVat, newProductSourceRows, parsePurchaseLines, purchaseCatalogMappingKey, suggestPurchaseMapping, type PurchaseImportLine, type PurchasePriceConflict, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
 import { buildCatalogPreview, type CatalogMapping } from "@/domains/product/catalog-import";
-import { MAX_PURCHASE_DATE_BODY_BYTES, blankUnitIsEach, purchaseRowHolds, buildPurchaseDateRows, holdFuturePrices, purchasePriceJump, relinkedPriceHolds, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
+import { MAX_PURCHASE_DATE_BODY_BYTES, blankUnitIsEach, effectivePurchaseUnit, purchaseRowHolds, buildPurchaseDateRows, holdFuturePrices, purchasePriceJump, relinkedPriceHolds, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
 import { dateRequestDigest, pendingDateRequest, rememberDateRequest, forgetDateRequest } from "@/lib/pricing/purchase-cost-date-client";
 import { MAX_FILE_ROWS, groupPurchaseDays, heldPurchaseDaysNote, oversizedPurchaseDays, purchaseSavePlan } from "@/lib/pricing/purchase-date-chunks";
 import type { PurchaseDateBatch } from "@/lib/pricing/purchase-cost-date";
@@ -401,9 +401,9 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     const salesUnits = new Map(unique.map(product => [product.id, product.unit]));
     return importedLines.filter(line => {
       if ((!updateCurrentPrices && !checklistV2) || !line.productId || !selected.includes(line.productId) || !dateSelectedRows.includes(line.rowNumber)) return false;
-      const purchaseUnit = line.unit.trim().toLocaleLowerCase("ko"), salesUnit = (salesUnits.get(line.productId) || "").trim().toLocaleLowerCase("ko");
+      const purchaseUnit = effectivePurchaseUnit(line.unit, line.spec).toLocaleLowerCase("ko"), salesUnit = (salesUnits.get(line.productId) || "").trim().toLocaleLowerCase("ko");
       return !blankUnitIsEach(purchaseUnit, salesUnit) && (!purchaseUnit || !salesUnit || purchaseUnit !== salesUnit);
-    }).map(line => ({ rowNumber: line.rowNumber, productId: line.productId!, name: line.rawName, purchaseUnit: line.unit || "미기재", salesUnit: salesUnits.get(line.productId!) || "미지정" }));
+    }).map(line => ({ rowNumber: line.rowNumber, productId: line.productId!, name: line.rawName, purchaseUnit: effectivePurchaseUnit(line.unit, line.spec) || "미기재", salesUnit: salesUnits.get(line.productId!) || "미지정" }));
   }, [checklistV2, dateSelectedRows, importedLines, selected, unique, updateCurrentPrices]);
   const matchingUnitGroups = useMemo(() => {
     const salesUnits = new Map(unique.map(product => [product.id, product.unit.trim().toLocaleLowerCase("ko")]));
@@ -1559,7 +1559,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     const saveNow = () => void save().catch((cause) => { setBusy(false); setError(`저장 중 화면 오류가 났습니다: ${cause instanceof Error ? cause.message : String(cause)}. 이 문구를 캡처해 담당자에게 보내 주세요. 아무것도 저장되지 않았습니다.`); });
     const historyOnly = historyOnlyDefaultEnabled && usesDateBatch && !updateCurrentPrices;
     const salesUnits = new Map(unique.map(product => [product.id, product.unit]));
-    const unitBlank = importedLines.filter(line => !line.unit.trim() && !blankUnitIsEach(line.unit, salesUnits.get(line.productId || "") || ""));
+    const unitBlank = importedLines.filter(line => !effectivePurchaseUnit(line.unit, line.spec) && !blankUnitIsEach(line.unit, salesUnits.get(line.productId || "") || ""));
     const unitMismatch = usesDateBatch ? unitConversionHolds.filter(row => row.purchaseUnit !== "미기재") : [];
     const unitHoldIds = new Set(usesDateBatch ? unitConversionHolds.map(row => row.productId) : []);
     const zeroRows = importedLines.filter(line => line.cost <= 0);
