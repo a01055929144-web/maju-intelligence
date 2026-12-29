@@ -88,3 +88,15 @@ it("이미 바뀐 주소는 다시 쓰지 않는다", async () => {
   expect(mock.db).toHaveBeenCalledTimes(3);
   expect(mock.audit).not.toHaveBeenCalled();
 });
+
+it("주소 없음도 회사별 집계와 목록을 같은 조건으로 제한한 뒤 페이지를 나눈다", async () => {
+  mock.db.mockResolvedValueOnce([{ id: companyId, name: "fixture", business_permit_leads: [{ count: 26 }] }])
+    .mockResolvedValueOnce([{ ...row, address: null }]);
+  const response = await GET(new Request(url + "?companyId=" + companyId + "&page=2&group=empty"));
+  expect(await response.json()).toMatchObject({ total: 26, items: [{ address: "" }] });
+  for (const [path] of mock.db.mock.calls) {
+    expect(decodeURIComponent(path)).toContain('and=(or(latitude.is.null,longitude.is.null,administrative_dong.is.null,administrative_dong.eq.""),or(address.is.null,address.match.^[[:space:]]*$))');
+    expect(path).toContain("merged_into_lead_id=is.null");
+  }
+  expect(mock.db.mock.calls[1][0]).toContain("limit=25&offset=25");
+});

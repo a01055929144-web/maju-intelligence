@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, RefreshCw, Save, Search, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
@@ -21,6 +21,7 @@ type Result = {
 
 export function MissingLocations() {
   const [companyId, setCompanyId] = useState("");
+  const [emptyOnly, setEmptyOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Result>();
   const [error, setError] = useState("");
@@ -28,13 +29,20 @@ export function MissingLocations() {
   const [saving, setSaving] = useState("");
   const [edit, setEdit] = useState<{ leadId: string; address: string }>();
 
-  async function load(company = companyId, next = page) {
+  const load = useCallback(async (company: string, next: number, empty: boolean) => {
     setData(undefined);
     setError("");
     setEdit(undefined);
+    setEmptyOnly(empty);
     setCompanyId(company);
     setPage(next);
-    const query = company ? "?" + new URLSearchParams({ companyId: company, page: String(next) }) : "";
+    const params = new URLSearchParams();
+    if (company) {
+      params.set("companyId", company);
+      params.set("page", String(next));
+    }
+    if (empty) params.set("group", "empty");
+    const query = params.size ? "?" + params : "";
     try {
       const response = await fetch(endpoint + query, { cache: "no-store" });
       if (response.status === 401 || response.status === 403) {
@@ -47,11 +55,11 @@ export function MissingLocations() {
     } catch {
       setError("목록을 불러오지 못했습니다.");
     }
-  }
+  }, []);
 
   useEffect(() => {
-    void load("", 1);
-  }, []);
+    void load("", 1, false);
+  }, [load]);
 
   async function locate(item: Lead, immediate = false) {
     if (saving || !data) return;
@@ -72,7 +80,7 @@ export function MissingLocations() {
       }
       if (response.status === 404 || response.status === 409) {
         setNotice("대상이 바뀌었습니다. 최신 목록을 확인하세요.");
-        await load(companyId, 1);
+        await load(companyId, 1, emptyOnly);
         return;
       }
       if (response.status === 422) {
@@ -83,7 +91,7 @@ export function MissingLocations() {
       const { status, revision }: { status: "saved" | "resolved" | "retrying" | "failed"; revision: string } = await response.json();
       if (status === "saved" || status === "resolved") {
         setNotice(status === "saved" ? "주소를 저장했습니다. 다음 회차에 위치를 찾습니다." : "위치를 찾았습니다.");
-        await load(companyId, status === "resolved" && data.items.length === 1 && page > 1 ? page - 1 : page);
+        await load(companyId, status === "resolved" && data.items.length === 1 && page > 1 ? page - 1 : page, emptyOnly);
         return;
       }
       setData({ ...data, items: data.items.map(row => row.leadId === item.leadId ? { ...row, status, revision } : row) });
@@ -103,25 +111,33 @@ export function MissingLocations() {
         <ArrowLeft aria-hidden size={18} /> 관리자 홈
       </Link>
       {notice && <p role="status" className="text-sm font-semibold">{notice}</p>}
-      {error ? <ErrorState message={error} onRetry={() => load()} /> : !data ? <LoadingState /> : (
+      {error ? <ErrorState message={error} onRetry={() => load(companyId, page, emptyOnly)} /> : !data ? <LoadingState /> : (
         <>
+          <div className="flex gap-2" role="group" aria-label="주소 구분">
+            <Button size="touch" variant={emptyOnly ? "outline" : "default"} aria-pressed={!emptyOnly} disabled={locked} onClick={() => { setNotice(""); void load(companyId, 1, false); }}>
+              <Search aria-hidden size={18} /> 전체
+            </Button>
+            <Button size="touch" variant={emptyOnly ? "default" : "outline"} aria-pressed={emptyOnly} disabled={locked} onClick={() => { setNotice(""); void load(companyId, 1, true); }}>
+              <Pencil aria-hidden size={18} /> 주소 없음
+            </Button>
+          </div>
           <div className="flex flex-wrap items-end gap-3">
             <label className="grid min-w-0 flex-1 gap-1 text-sm font-semibold">
               회사별 미확인 건수
               <select className="maju-input min-h-12 w-full min-w-0 text-base" value={companyId} disabled={locked}
-                onChange={event => { setNotice(""); void load(event.target.value, 1); }}>
+                onChange={event => { setNotice(""); void load(event.target.value, 1, emptyOnly); }}>
                 <option value="">회사 선택</option>
                 {data.companies.map(row => <option key={row.companyId} value={row.companyId}>{row.companyName} · {row.count}건</option>)}
               </select>
             </label>
-            <Button size="lg" variant="outline" disabled={locked} onClick={() => { setNotice(""); void load(); }}>
+            <Button size="lg" variant="outline" disabled={locked} onClick={() => { setNotice(""); void load(companyId, page, emptyOnly); }}>
               <RefreshCw aria-hidden size={18} /> 새로고침
             </Button>
           </div>
           {!companyId ? <EmptyState message={data.companies.length ? "회사를 고르면 주소가 표시됩니다." : "확인할 주소가 없습니다."} /> : (
             <Card>
               <CardContent className="space-y-3 p-4">
-                <h2 className="break-words font-bold">{company?.companyName} · {data.total}건</h2>
+                <h2 className="break-words font-bold">{company?.companyName || "선택한 회사"} · {emptyOnly ? "주소 없음" : "전체"} · {data.total}건</h2>
                 {!data.items.length && <EmptyState message="확인할 주소가 없습니다." />}
                 <ul className="divide-y">
                   {data.items.map(item => {
@@ -163,9 +179,9 @@ export function MissingLocations() {
                 </ul>
                 {data.total > data.pageSize && (
                   <nav aria-label="주소 목록" className="flex items-center justify-between">
-                    <Button size="touch" variant="outline" disabled={locked || page === 1} onClick={() => load(companyId, page - 1)}><ChevronLeft aria-hidden size={18} /> 이전</Button>
+                    <Button size="touch" variant="outline" disabled={locked || page === 1} onClick={() => load(companyId, page - 1, emptyOnly)}><ChevronLeft aria-hidden size={18} /> 이전</Button>
                     {page} / {Math.ceil(data.total / data.pageSize)}
-                    <Button size="touch" variant="outline" disabled={locked || page * data.pageSize >= data.total} onClick={() => load(companyId, page + 1)}>다음 <ChevronRight aria-hidden size={18} /></Button>
+                    <Button size="touch" variant="outline" disabled={locked || page * data.pageSize >= data.total} onClick={() => load(companyId, page + 1, emptyOnly)}>다음 <ChevronRight aria-hidden size={18} /></Button>
                   </nav>
                 )}
               </CardContent>
