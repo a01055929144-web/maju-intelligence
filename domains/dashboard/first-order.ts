@@ -1,9 +1,9 @@
 export const orderSteps = [
   { key: "product", label: "상품", href: "/revenue/products", action: "상품 등록하기" },
-  { key: "customer", label: "거래처", href: "/customers/data", action: "거래처 등록하기" },
+  { key: "customer", label: "거래처", href: "/customers/import?type=customer-master", action: "거래처 등록하기" },
   { key: "territory", label: "배송 권역", href: "/dashboard/settings/routes", action: "배송 권역 설정하기" },
-  { key: "sheet", label: "단가표", href: "/revenue/pricing/documents", action: "단가표 게시하기" },
-  { key: "link", label: "매장 링크", href: "/revenue/pricing/links", action: "주문 링크 발급하기" },
+  { key: "sheet", label: "단가표", href: "/revenue/pricing/documents?start=sheet", action: "단가표 게시하기" },
+  { key: "link", label: "매장 링크", href: "/revenue/pricing/links", action: "매장 링크 확인하기" },
   { key: "order", label: "첫 주문", href: "/orders", action: "주문 내역 확인하기" },
 ] as const;
 

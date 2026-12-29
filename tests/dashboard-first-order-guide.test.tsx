@@ -1,0 +1,41 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it } from "vitest";
+import { FirstOrderCard } from "../app/dashboard/first-order-guide";
+import type { OrderReadiness } from "../domains/dashboard/first-order";
+
+const empty: OrderReadiness = { product: false, customer: false, territory: false, sheet: false, link: false, order: false };
+
+it("준비 단계마다 회사나 외부 이동 주소를 덧붙이지 않고 다음 행동 하나만 제공한다", () => {
+  const status = { ...empty };
+  const destinations = {
+    product: "/revenue/products",
+    customer: "/customers/import?type=customer-master",
+    territory: "/dashboard/settings/routes",
+    sheet: "/revenue/pricing/documents?start=sheet",
+    link: "/revenue/pricing/links",
+    order: "/orders",
+  } as const;
+  for (const key of Object.keys(destinations) as Array<keyof OrderReadiness>) {
+    const html = renderToStaticMarkup(<FirstOrderCard status={status} />);
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html).toContain(`href="${destinations[key]}"`);
+    expect(html).toContain('aria-current="step"');
+    status[key] = true;
+  }
+});
+
+it("건너뛴 완료 단계는 접고 미확인은 확인 행동으로 보낸다", () => {
+  const html = renderToStaticMarkup(<FirstOrderCard status={{ ...empty, product: null, sheet: true }} />);
+  expect(html).toContain("상품 확인하기");
+  expect(html).toContain("<details>");
+  expect(html.split("<details>")[1]).toContain("단가표");
+  expect(html.split("<details>")[0]).not.toContain("단가표");
+});
+
+it("주문 접수 전 준비 5개가 끝나면 내역으로만 이동한다", () => {
+  const html = renderToStaticMarkup(<FirstOrderCard status={{ ...empty, product: true, customer: true, territory: true, sheet: true, link: true }} />);
+  expect(html).toContain("주문 준비를 마쳤습니다");
+  expect(html).toContain('href="/orders"');
+  expect(html.match(/<a /g)).toHaveLength(1);
+  expect(html).toContain("<summary");
+});
