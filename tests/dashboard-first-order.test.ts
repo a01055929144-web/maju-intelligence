@@ -13,6 +13,10 @@ vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: mocks.feature }));
 vi.mock("../lib/store/00-core", () => ({ supabaseRequest: mocks.db }));
 
 const owner = { companyId: "fixture-a", workspaceRole: "owner" };
+const matchingLink = {
+  company_id: owner.companyId, customer_id: "fixture-store-a",
+  pricing_document_versions: { company_id: owner.companyId, recipient: "fixture-store-a" },
+};
 function read(companyId = owner.companyId) {
   return GET({ nextUrl: new URL(`https://fixture.invalid/api/dashboard/first-order?companyId=${companyId}`) } as unknown as NextRequest);
 }
@@ -33,14 +37,18 @@ it("다른 회사 요청, 관리자 미리보기, 제한된 직원과 기능 OFF
 it("여섯 단계는 세션 회사로만 읽고 완료한 항목을 건너뛴다", async () => {
   mocks.auth.mockResolvedValue({ ok: true, customerSession: owner, companyId: owner.companyId });
   mocks.feature.mockReturnValue(true);
-  mocks.db.mockImplementation((path: string) => path.startsWith("delivery_territories?") || path.startsWith("store_orders?") ? [] : [{ company_id: owner.companyId }]);
+  mocks.db.mockImplementation((path: string) => {
+    if (path.startsWith("delivery_territories?") || path.startsWith("store_orders?")) return [];
+    if (path.startsWith("storefront_links?")) return [matchingLink];
+    return [{ company_id: owner.companyId }];
+  });
   const response = await read();
   expect(response.headers.get("Cache-Control")).toContain("no-store");
   expect(firstOrderProgress(await response.json())).toMatchObject({ completed: 4, next: { key: "territory" } });
   expect(mocks.db).toHaveBeenCalledTimes(6);
   for (const [path, init] of mocks.db.mock.calls) {
     expect(path).toContain("?company_id=eq.fixture-a&");
-    expect(path).toContain("&limit=1");
+    expect(path).toContain(path.startsWith("storefront_links?") ? "&limit=50" : "&limit=1");
     expect(init.method).toBe("GET");
   }
 });
@@ -61,4 +69,25 @@ it("첫 주문까지 순서대로 다음 행동 하나를 고른다", () => {
     status[step.key] = true;
   }
   expect(firstOrderProgress(status)).toEqual({ completed: 6, next: undefined });
+});
+
+it("별도 단가표와 다른 거래처 링크만 있으면 링크 발급을 안내하고 뒤쪽 일치도 찾는다", async () => {
+  mocks.auth.mockResolvedValue({ ok: true, customerSession: owner, companyId: owner.companyId });
+  mocks.feature.mockReturnValue(true);
+  const other = { ...matchingLink, customer_id: "fixture-store-b" };
+  const links: Array<{ company_id: string; customer_id: string; pricing_document_versions: { company_id: string; recipient: string | null } }> = [other];
+  mocks.db.mockImplementation((path: string) => {
+    if (path.startsWith("store_orders?")) return [];
+    if (!path.startsWith("storefront_links?")) return [{ company_id: owner.companyId }];
+    expect(path).toContain("pricing_document_versions!inner");
+    expect(path).toContain("pricing_document_versions.pricing_documents.company_id=eq.fixture-a");
+    expect(path).toContain("pricing_document_versions.published_at=not.is.null");
+    expect(path).toContain("can_order=eq.true&revoked_at=is.null&expires_at=gt.");
+    return links.slice(Number(new URLSearchParams(path.split("?")[1]).get("offset")));
+  });
+  expect(firstOrderProgress(await (await read()).json()).next?.key).toBe("link");
+  links[0] = { ...other, pricing_document_versions: { company_id: owner.companyId, recipient: null } };
+  expect(firstOrderProgress(await (await read()).json()).next?.key).toBe("order");
+  links.splice(0, 1, ...Array(50).fill(other), matchingLink);
+  expect(firstOrderProgress(await (await read()).json()).next?.key).toBe("order");
 });

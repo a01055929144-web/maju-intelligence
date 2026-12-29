@@ -39,3 +39,12 @@ it("주문 접수 전 준비 5개가 끝나면 내역으로만 이동한다", ()
   expect(html.match(/<a /g)).toHaveLength(1);
   expect(html).toContain("<summary");
 });
+
+it("첫 주문 후에도 확인된 단계만 펼칠 수 있고 이동은 주문 내역 하나다", () => {
+  const html = renderToStaticMarkup(<FirstOrderCard status={{ ...empty, order: true }} />);
+  expect(html).toContain("첫 주문 완료");
+  expect(html).toContain('href="/orders"');
+  expect(html.match(/<a /g)).toHaveLength(1);
+  expect(html).toContain("<summary");
+  expect(html).not.toContain("상품 완료");
+});
