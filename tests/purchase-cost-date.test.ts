@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { buildPurchaseSheet, parsePurchaseLines, suggestPurchaseMapping } from "../domains/pricing/purchase-import";
-import { buildPurchaseDateRows, holdFuturePrices, holdUnitMismatchedPrices, validPurchaseDateRows } from "../domains/pricing/purchase-cost-date";
+import { purchaseRowHolds, buildPurchaseDateRows, holdFuturePrices, holdUnitMismatchedPrices, validPurchaseDateRows } from "../domains/pricing/purchase-cost-date";
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), db: vi.fn(), manage: vi.fn(), feature: vi.fn(), legacy: vi.fn(), legacySave: vi.fn(), legacyRestore: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getRequestAuthScope: mocks.auth }));
 vi.mock("../lib/store", () => ({ supabaseRequest: mocks.db }));
@@ -302,4 +302,15 @@ it("checks browser origin against the request host when the server URL is intern
   expect((await send("https://evil.test")).status).toBe(403);
   expect((await send("ftp://127.0.0.1:3101")).status).toBe(403);
   expect(mocks.db).toHaveBeenCalledTimes(writes);
+});
+
+it("preserves held source lines and applies the independent product", () => {
+  const lines = fixture(5, 5);
+  lines[0].cost = lines[0].rawCost = 0;
+  lines[1].quantity = 0;
+  lines[3] = { ...lines[3], productId: lines[2].productId, purchaseDate: lines[2].purchaseDate, cost: lines[2].cost + 1 };
+  const plan = purchaseRowHolds(lines, lines.map(line => line.rowNumber), []);
+  expect(plan.selected).toEqual([lines[4].rowNumber]);
+  expect(plan.notes).toHaveLength(4);
+  expect(plan.held).toHaveLength(3);
 });
