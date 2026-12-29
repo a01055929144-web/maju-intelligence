@@ -767,8 +767,12 @@ for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 
     } }));
     const filter = async (index: number) => {
       await page.goto("/mobile/leads");
-      const industry = page.locator('[aria-label="지역·업종"]:visible select[aria-label="업종"]');
-      if (await industry.count() === 0) await page.getByLabel("정렬·지역·업종 필터", { exact: true }).click();
+      const list = page.locator("#lead-list");
+      const toggle = list.getByRole("button", { name: "정렬·지역·업종 필터", exact: true });
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const industry = list.locator('[aria-label="지역·업종"]:visible select[aria-label="업종"]');
       await expect(industry).toHaveCount(1);
       await industry.selectOption({ index });
       await expect.poll(() => excluded).toBe(index !== 0);
