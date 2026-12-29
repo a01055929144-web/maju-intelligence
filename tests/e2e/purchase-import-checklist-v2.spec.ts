@@ -54,7 +54,10 @@ test("확인 목록만 따라 저장하고 되돌린다 at 1440px", async ({ pag
   await expect(next).toBeDisabled();
   await shot(page, "after-checklist-1440");
 
+  const automatic = page.getByText("최저가 자동 선택 · 확인 전", { exact: true });
+  await expect(page.getByRole("button", { name: /원본 2행/ })).toContainText("최저가 자동 선택 · 확인 전");
   await page.getByRole("button", { name: /원본 3행/ }).click();
+  await expect(automatic).toHaveCount(0);
   await expect(list).toContainText("1개 남음");
   await page.getByRole("group", { name: "저장하려면" }).getByRole("button", { name: "새 상품 · 중복 의심 1건" }).click();
   // 과세 구분을 고르고 기존 상품에 연결
@@ -92,6 +95,7 @@ test("이력만 저장은 현재가를 하나도 고르지 않고 새 상품을 
   await page.locator('input[type="file"]').setInputFiles({ name: "합성-이력만.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
   await page.getByRole("button", { name: "② 열 확인하고 상품 연결", exact: true }).click();
   await page.getByRole("button", { name: "남은 것 모두 이번엔 보류" }).click();
+  await expect(page.getByText("최저가 자동 선택 · 확인 전", { exact: true })).toHaveCount(0);
   await page.getByRole("group", { name: "저장하려면" }).getByRole("button", { name: "새 상품 · 중복 의심 1건" }).click();
   await page.getByRole("button", { name: "새 상품 맞음" }).click();
   await page.getByLabel("1행 과세").selectOption("taxable");

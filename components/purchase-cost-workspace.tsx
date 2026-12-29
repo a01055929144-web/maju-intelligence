@@ -1489,7 +1489,9 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
             columns={[{ key: "name", label: "품목", value: group => `${group.name} ${group.spec} ${group.unit}` }, { key: "date", label: "적용일", value: group => group.purchaseDate || receiptDate },
               { key: "choice", label: "후보 행", value: group => conflictChoices[group.key] || "선택 필요", render: group => <div className="grid min-w-[220px] gap-2 sm:grid-cols-2">{group.candidates.map(line => {
                 const chosen = conflictChoices[group.key] === String(line.rowNumber);
-                return <button aria-pressed={chosen} className={`${chosen ? "maju-button-primary" : "maju-button-secondary"} min-h-[44px] whitespace-normal text-left text-xs`} key={line.rowNumber} onClick={() => choose(group.key, String(line.rowNumber))} type="button">원본 {line.rowNumber}행 · {line.supplier || "매입처 미지정"}<br />수량 {line.quantity ?? "-"} · {money(line.cost)}</button>;
+                const automatic = checklistV2 && purchaseDateEnabled && !conflictChoices[group.key]
+                  && linkedPriceChoice(group.candidates)?.rowNumber === line.rowNumber;
+                return <button aria-pressed={chosen} className={`${chosen ? "maju-button-primary" : "maju-button-secondary"} min-h-[44px] whitespace-normal text-left text-xs`} key={line.rowNumber} onClick={() => choose(group.key, String(line.rowNumber))} type="button">원본 {line.rowNumber}행 · {line.supplier || "매입처 미지정"}<br />수량 {line.quantity ?? "-"} · {money(line.cost)}{automatic && <span className="block font-semibold text-amber-800">최저가 자동 선택 · 확인 전</span>}</button>;
               })}</div> },
               { key: "hold", label: "이번 반영", exportable: false, value: group => conflictChoices[group.key] === "hold" ? "보류" : "", render: group => <button aria-pressed={conflictChoices[group.key] === "hold"} className={`${conflictChoices[group.key] === "hold" ? "maju-button-primary" : "maju-button-secondary"} min-h-[44px] whitespace-nowrap`} onClick={() => choose(group.key, "hold")} type="button">이번엔 보류</button> }]} /></section>;
   // 함수로 두어 보일 때만 그립니다(행마다 중복 의심을 계산해서 비쌉니다).
