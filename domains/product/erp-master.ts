@@ -29,8 +29,8 @@ const fullName = (name: string, spec: string) => spec ? `${name} [${spec}]` : na
 /** 첫 줄 회사명과 마지막 출력 시각처럼 코드·이름이 함께 없는 줄은 건너뛴다. */
 function readTax(header: readonly unknown[], cells: readonly unknown[]) {
   let result: ErpMasterRow["taxType"];
-  for (const [i, column] of header.entries()) {
-    const label = key(text(column)).replace(/^과세구분\(과세\/면세\)$/, "과세구분");
+  for (let i = 0; i < header.length; i++) {
+    const label = key(text(header[i])).replace(/^과세구분\(과세\/면세\)$/, "과세구분");
     if (!["과세구분", "과세여부", "면세여부"].includes(label)) continue;
     const value = key(text(cells[i]));
     if (!value) continue;
