@@ -10,7 +10,7 @@ vi.mock("@/lib/auth", () => ({
   customerHasCapability: () => true,
 }));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: mocks.feature }));
-vi.mock("../lib/store/00-core", () => ({ supabaseRequest: mocks.db }));
+vi.mock("../lib/store/00-core", () => ({ supabaseRequest: mocks.db, getSupabaseConfig: () => ({ url: "https://fixture.invalid", serviceRoleKey: "fixture" }) }));
 
 const owner = { companyId: "fixture-a", workspaceRole: "owner" };
 const matchingLink = {
@@ -107,4 +107,25 @@ it("취소 외 최초 주문을 세션 회사에서 선택하고 타사·잘못�
   const denied = await (await read()).json();
   expect(denied.order).toBeNull();
   expect(denied).not.toHaveProperty("firstOrderId");
+});
+
+it("회사 판매중 상품 중 매입가가 있고 판매가가 0원인 건수만 읽는다", async () => {
+  vi.stubEnv("PRICE_SHEETS_ENABLED", "true");
+  const request = vi.fn().mockResolvedValue(new Response(null, { headers: { "content-range": "*/1201" } }));
+  vi.stubGlobal("fetch", request);
+  try {
+    mocks.auth.mockResolvedValue({ ok: true, customerSession: owner, companyId: owner.companyId });
+    mocks.feature.mockReturnValue(true);
+    mocks.db.mockImplementation((path: string) => path.startsWith("product_catalog?") ? [{ company_id: owner.companyId }] : []);
+    expect((await (await read()).json()).unpricedCount).toBe(1201);
+    expect(request).toHaveBeenCalledWith(
+      "https://fixture.invalid/rest/v1/pricing_p0_effective?company_id=eq.fixture-a&select=product_id&active=eq.true&cost=gt.0&price=eq.0",
+      expect.objectContaining({ method: "HEAD", headers: expect.objectContaining({ Prefer: "count=exact" }) }),
+    );
+    request.mockRejectedValueOnce(new Error("offline"));
+    expect((await (await read()).json()).unpricedCount).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
 });

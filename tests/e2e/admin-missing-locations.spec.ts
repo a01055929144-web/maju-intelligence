@@ -30,7 +30,7 @@ for (const width of [1440, 390]) {
       calls.push(url.search);
       if (request.method() === "GET") {
         const company = url.searchParams.get("companyId");
-        const items = company === "alpha" ? [first, second].slice(attempts >= 2 ? 1 : 0) : company === "beta" ? [{ ...second, address: "모의 구역 다" }] : [];
+        const items = url.searchParams.get("group") === "empty" ? [{ ...first, address: "" }] : company === "alpha" ? [first, second].slice(attempts >= 2 ? 1 : 0) : company === "beta" ? [{ ...second, address: "모의 구역 다" }] : [];
         return route.fulfill({ json: { companies, items, page: 1, pageSize: 25, total: items.length } });
       }
       expect(url.search).toBe("");
@@ -53,6 +53,13 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("모의 구역 다")).toHaveCount(0);
     await expect(page.getByText(first.address)).toBeVisible();
     expect(calls.at(-1)).toBe("?companyId=alpha&page=1");
+    await page.getByRole("button", { name: "주소 없음", exact: true }).click();
+    await expect(page.getByText(/주소를 입력하세요/)).toBeVisible();
+    await expect(page.getByText(first.address)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "다시 찾기" })).toBeDisabled();
+    expect(calls.at(-1)).toBe("?companyId=alpha&page=1&group=empty");
+    await page.getByRole("button", { name: "전체", exact: true }).click();
+    await expect(page.getByText(first.address)).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("list.png"), fullPage: true });
     await page.getByRole("button", { name: "주소 고치기" }).first().click();
     const input = page.getByLabel("새 주소");

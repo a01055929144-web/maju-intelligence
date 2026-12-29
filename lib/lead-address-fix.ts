@@ -8,19 +8,23 @@ import { lookupAdministrativeDong } from "@/lib/kakao-region-dong";
 type Lead = { id: string; business_name: string | null; address: string | null; latitude: number | null; longitude: number | null; administrative_dong: string | null; updated_at: string };
 const table = "business_permit_leads";
 const fields = "id,business_name,address,latitude,longitude,administrative_dong,updated_at";
-const locationFilter = 'or=(latitude.is.null,longitude.is.null,administrative_dong.is.null,administrative_dong.eq."")';
-const missing = "merged_into_lead_id=is.null&" + locationFilter;
+const locationClause = 'or(latitude.is.null,longitude.is.null,administrative_dong.is.null,administrative_dong.eq."")';
+const locationFilter = locationClause.replace("or(", "or=(");
 const revision = (row: Lead) => createHash("sha256").update(JSON.stringify(row)).digest("hex");
 const pageSize = 25;
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
-async function list(companyId: string, page: number) {
+async function list(companyId: string, page: number, emptyOnly: boolean) {
+  // 집계와 목록에 같은 조건을 적용한 뒤 페이징한다. 공백만 있는 주소도 포함한다.
+  const filter = emptyOnly
+    ? `and=(${locationClause},or(address.is.null,address.match.^%5B%5B%3Aspace%3A%5D%5D*%24))`
+    : locationFilter;
   const companies = [];
   let total = 0;
   const scope = companyId ? "&id=eq." + companyId : "";
   for (let offset = 0; ; offset += 100) {
     const rows = await supabaseRequest<{id:string; name:string; business_permit_leads:{count:number}[]}[]>(
-      `companies?select=id,name,business_permit_leads(count)&order=id.asc&limit=100&offset=${offset}${scope}&business_permit_leads.merged_into_lead_id=is.null&business_permit_leads.${locationFilter}`
+      `companies?select=id,name,business_permit_leads(count)&order=id.asc&limit=100&offset=${offset}${scope}&business_permit_leads.merged_into_lead_id=is.null&business_permit_leads.${filter}`
     );
     for (const row of rows) {
       const count = row.business_permit_leads[0]?.count ?? 0;
@@ -30,7 +34,7 @@ async function list(companyId: string, page: number) {
     if (rows.length < 100) break;
   }
   const rows = companyId ? await supabaseRequest<Lead[]>(
-    `${table}?select=${fields}&company_id=eq.${companyId}&${missing}&order=id.asc&limit=25&offset=${(page-1)*pageSize}`
+    `${table}?select=${fields}&company_id=eq.${companyId}&merged_into_lead_id=is.null&${filter}&order=id.asc&limit=25&offset=${(page-1)*pageSize}`
   ) : [];
   const items = rows.map(row => ({leadId:row.id, businessName:row.business_name, address:row.address ?? "", status:"waiting", revision:revision(row)}));
   return {companies, items, total, page, pageSize};
@@ -44,8 +48,9 @@ export async function handleLeadAddressFix(request: Request) {
   if (typeof companyId !== "string" || ((!read || companyId) && !uuid.test(companyId))) return Response.json({}, {status:400});
   if (read) {
     const page = Number(input.page ?? 1);
+    if (input.group && input.group !== "empty") return Response.json({}, {status:400});
     if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(page * pageSize)) return Response.json({}, {status:400});
-    return Response.json(await list(companyId, page), {headers:{"Cache-Control":"private, no-store"}});
+    return Response.json(await list(companyId, page, input.group === "empty"), {headers:{"Cache-Control":"private, no-store"}});
   }
   if (typeof input.leadId !== "string" || !uuid.test(input.leadId) || typeof input.revision !== "string") return Response.json({}, {status:400});
   const scope = `${table}?select=${fields}&company_id=eq.${companyId}&id=eq.${input.leadId}&merged_into_lead_id=is.null`;
