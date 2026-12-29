@@ -1,0 +1,63 @@
+name: 09 R22-b web push synthetic
+on:
+  pull_request:
+    paths:
+      - '**/order-push*'
+      - 'app/orders/notifications/**'
+      - 'docs/sql-drafts/2026-11-30-R22b-order-web-push*'
+      - 'tests/order-push*'
+      - '.github/workflows/09-order-web-push.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pg17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: order_push_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d order_push_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Isolated PG17 subscriptions, queue, permissions and down
+        working-directory: docs/sql-drafts
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: order_push_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: psql --set=ON_ERROR_STOP=1 --file=2026-11-30-R22b-order-web-push.pg17.test.sql
+
+  settings-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          CI_LAYOUT_FIXTURES: enabled
+      - run: npx playwright install --with-deps chromium
+      - name: Push settings and merged F3 order dock baseline at PC and mobile widths
+        run: npx playwright test tests/e2e/order-push-settings.spec.ts tests/e2e/store-delivery-date.spec.ts --config=playwright.order-push.config.ts --grep 'R22-b|F3·U4·U5' --workers=1 --retries=0
+        env:
+          CI_LAYOUT_FIXTURES: enabled
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: order-push-settings-report
+          path: |
+            playwright-report
+            test-results/layout

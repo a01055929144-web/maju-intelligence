@@ -1,0 +1,41 @@
+name: lead-industry-schedule
+
+# 대표 12/14 23:31: 리드 업종 카카오 기준 맞추기를 새벽에 자동으로.
+# 한국 02:00~05:59(UTC 17~20시) 10분마다 운영의 /api/cron/lead-industry를 불러 40초씩 이어서 처리.
+# 운영 데이터 변경 금지 시간(06:00~07:30) 전에 끝난다. 수동 실행(workflow_dispatch)으로 표준 업종 다시 계산도 가능.
+on:
+  schedule:
+    - cron: "*/10 17-20 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "kakao_match(기본) 또는 reclassify"
+        required: false
+        default: "kakao_match"
+
+concurrency:
+  group: lead-industry-schedule
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  call:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: 리드 업종 맞추기 한 번
+        env:
+          GOV_SYNC_CRON_SECRET: ${{ secrets.GOV_SYNC_CRON_SECRET }}
+          MODE: ${{ github.event.inputs.mode || 'kakao_match' }}
+        run: |
+          if [ -z "$GOV_SYNC_CRON_SECRET" ]; then echo "::warning::GOV_SYNC_CRON_SECRET 없음 — 건너뜀"; exit 0; fi
+          case "$MODE" in kakao_match|reclassify) ;; *) echo "::error::mode 확인"; exit 1;; esac
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 75 \
+            -H "Authorization: Bearer ${GOV_SYNC_CRON_SECRET}" \
+            "https://maju-intelligence.vercel.app/api/cron/lead-industry?mode=${MODE}" || echo 000)
+          echo "HTTP $code"
+          python3 -c "import json;print(json.load(open('body.json')))" 2>/dev/null || true
+          if [ "$code" = "404" ]; then echo "::notice::아직 배포 전(404) — 다음 배포 뒤부터 동작"; exit 0; fi
+          [ "$code" = "200" ]

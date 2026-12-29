@@ -1,0 +1,20 @@
+name: CX-165 ERP import PG17
+on:
+  pull_request:
+    paths:
+      - 'docs/sql-drafts/2026-12-01-CX-165-erp-import-executions*'
+      - '.github/workflows/cx165-erp-import-pg17.yml'
+jobs:
+  pg17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+    env: { PGPASSWORD: postgres, PGHOST: localhost, PGUSER: postgres, PGDATABASE: postgres }
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -X --set=ON_ERROR_STOP=1 --file=docs/sql-drafts/2026-12-01-CX-165-erp-import-executions.pg17.test.sql

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+
+<html lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MAJU 관리자 - 업체/계정 승인 관리</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-surface": "#2d3133",
+            "surface-container-highest": "#e0e3e5",
+            "surface-container": "#eceef0",
+            "primary-container": "#f0fdfa",
+            "surface-container-low": "#f8fafc",
+            "on-error": "#ffffff",
+            "inverse-on-surface": "#eff1f3",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed": "#00201d",
+            "tertiary-container": "#fffbeb",
+            "error-container": "#ffdad6",
+            "primary": "#0f766e",
+            "on-surface-variant": "#64748b",
+            "outline-variant": "#bdc9c6",
+            "error": "#dc2626",
+            "inverse-primary": "#80d5cb",
+            "surface": "#ffffff",
+            "on-primary-fixed-variant": "#00504a",
+            "surface-variant": "#e0e3e5",
+            "outline": "#e2e8f0",
+            "on-surface": "#0f172a",
+            "surface-tint": "#0f766e",
+            "success": "#047857",
+            "on-primary": "#ffffff",
+            "on-background": "#191c1e",
+            "background": "#f6f7f9",
+            "on-primary-container": "#115e59"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "8px",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "fontFamily": {
+            "sans": ["Inter", "sans-serif"]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="bg-[#f6f7f9] text-on-surface font-sans text-[14px] antialiased">
+<div class="flex min-h-screen">
+<!-- SideNavBar (Purple ONLY here) -->
+<aside class="fixed left-0 top-0 h-screen w-64 bg-[#4c1d95] text-white z-30">
+<div class="flex flex-col justify-between h-full px-4 py-6">
+<div>
+<!-- Brand Header -->
+<div class="flex items-center gap-3 px-2 mb-8">
+<div class="w-8 h-8 rounded-lg bg-white/15 text-white flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined">hub</span>
+</div>
+<div class="min-w-0">
+<div class="text-[18px] font-bold text-white truncate">MAJU 관리자</div>
+<div class="text-[12px] text-white/75">운영 관리 시스템</div>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="주 메뉴" class="space-y-1">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/80 text-[14px] hover:bg-white/10 hover:text-white transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span>대시보드</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white/20 text-white font-bold text-[14px] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+<span>업체/계정 승인 관리</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/80 text-[14px] hover:bg-white/10 hover:text-white transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">storefront</span>
+<span>전체 업체</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/80 text-[14px] hover:bg-white/10 hover:text-white transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">account_balance_wallet</span>
+<span>정산/여신 관리</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/80 text-[14px] hover:bg-white/10 hover:text-white transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>시스템 설정</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Operator Info -->
+<div class="pt-4 border-t border-white/15">
+<div class="flex items-center gap-3 px-2 py-2 rounded-lg bg-white/10">
+<img class="w-8 h-8 rounded-full object-cover border border-white/30 shrink-0" data-alt="A clean, professional corporate headshot of a Korean B2B operations manager in a bright, minimalist office setting. Crisp white background, subtle slate grey suit, natural soft daylight, high-key modern corporate aesthetic matching a calm teal and slate UI palette." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC_4y5nQ5_k-8SzdHU4bW2G-mdhRWzEyXEN6mEuDgxX3VcyYg_BQC4vWv2pdYvPivgtGNz1eX3GjtrrvvWUpNVblVjC_gfpU5QXEYdmdwD1SrVBZ662WfuFB_nGydmVncIE6XK3KfNS_97YzxNJYg21BlWO8vWAKX46cZ0EBPU9fVCnXzOY421FT8yPNv4CO_OqhJb2n1n5IBotu1iOVhfqAnFrNr1nwGu8RbnXRp7r4EILJzyqSoZ1AapdbxBrWw"/>
+<div class="min-w-0">
+<div class="text-[14px] font-bold text-white truncate">김민수 관리자</div>
+<div class="text-[12px] text-white/75 truncate">운영본부 총괄</div>
+</div>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Wrapper -->
+<div class="flex-1 ml-64 flex flex-col min-w-0">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-20 bg-white border-b border-[#e2e8f0]">
+<div class="flex justify-between items-center w-full px-6 h-16">
+<div class="flex items-center gap-3">
+<h1 class="text-[20px] font-bold text-on-surface">업체/계정 승인 관리</h1>
+</div>
+<div class="flex items-center gap-3">
+<!-- Search Bar -->
+<div class="relative w-72">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">search</span>
+<input class="w-full h-10 pl-9 pr-3 bg-white border border-[#e2e8f0] rounded-lg text-[14px] text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/20 transition-colors duration-150" id="searchInput" placeholder="업체명, 대표자명 검색..." type="text"/>
+</div>
+<!-- Trailing Icon Actions -->
+<button aria-label="알림" class="w-10 h-10 rounded-lg border border-[#e2e8f0] bg-white text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface flex items-center justify-center transition-colors duration-150" type="button">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button aria-label="도움말" class="w-10 h-10 rounded-lg border border-[#e2e8f0] bg-white text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface flex items-center justify-center transition-colors duration-150" type="button">
+<span class="material-symbols-outlined">help_outline</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Workspace -->
+<main class="p-6 space-y-6 max-w-7xl w-full mx-auto">
+<!-- 1. Top Summary Cards (3-Column Grid) -->
+<section aria-label="승인 현황 요약" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<!-- 승인 대기 (Amber Highlight) -->
+<div class="bg-[#ffffff] border border-[#e2e8f0] shadow-none rounded-lg p-4 flex items-center justify-between">
+<div>
+<div class="text-[12px] font-bold text-[#b45309] mb-1">승인 대기</div>
+<div class="text-[20px] font-bold text-[#b45309]" id="pendingCountStat">5건</div>
+</div>
+<div class="w-10 h-10 rounded-lg bg-[#fffbeb] border border-[#fde68a] text-[#b45309] flex items-center justify-center">
+<span class="material-symbols-outlined">pending_actions</span>
+</div>
+</div>
+<!-- 활성 업체 -->
+<div class="bg-[#ffffff] border border-[#e2e8f0] shadow-none rounded-lg p-4 flex items-center justify-between">
+<div>
+<div class="text-[12px] font-bold text-on-surface-variant mb-1">활성 업체</div>
+<div class="text-[20px] font-bold text-on-surface">148개</div>
+</div>
+<div class="w-10 h-10 rounded-lg bg-surface-container-low border border-[#e2e8f0] text-[#0f766e] flex items-center justify-center">
+<span class="material-symbols-outlined">storefront</span>
+</div>
+</div>
+<!-- 정지 계정 -->
+<div class="bg-[#ffffff] border border-[#e2e8f0] shadow-none rounded-lg p-4 flex items-center justify-between">
+<div>
+<div class="text-[12px] font-bold text-on-surface-variant mb-1">정지 계정</div>
+<div class="text-[20px] font-bold text-on-surface">3개</div>
+</div>
+<div class="w-10 h-10 rounded-lg bg-surface-container-low border border-[#e2e8f0] text-on-surface-variant flex items-center justify-center">
+<span class="material-symbols-outlined">block</span>
+</div>
+</div>
+</section>
+<!-- 2. Main White Section Card (승인 대기 목록) -->
+<section class="bg-[#ffffff] border border-[#e2e8f0] shadow-none rounded-lg overflow-hidden">
+<!-- Card Header Strip -->
+<div class="bg-surface-container-low border-b border-[#e2e8f0] px-4 py-3 flex items-center justify-between">
+<div class="flex items-center gap-2">
+<h2 class="text-[14px] font-bold text-on-surface">승인 대기 목록</h2>
+<span class="px-2 py-0.5 rounded-[6px] bg-[#fffbeb] border border-[#fde68a] text-[12px] font-bold text-[#b45309]" id="pendingBadge">5건</span>
+</div>
+<div class="text-[14px] text-on-surface-variant">최근 가입 신청순</div>
+</div>
+<!-- Dense Company List -->
+<div class="divide-y divide-[#e2e8f0]" id="approvalList">
+<!-- Row 1 -->
+<div class="company-row min-h-[56px] px-4 py-3 flex items-center justify-between gap-4 hover:bg-surface-container-low transition-colors duration-150" data-name="(주)프레시푸드 유통 김도현">
+<div class="flex items-center gap-6 min-w-0 flex-1">
+<div class="min-w-0 w-56">
+<div class="text-[14px] font-bold text-on-surface truncate">(주)프레시푸드 유통</div>
+</div>
+<div class="w-32 text-on-surface-variant text-[14px] truncate">대표자: 김도현</div>
+<div class="w-36 text-on-surface-variant text-[14px]">가입일: 2025-02-24</div>
+<div>
+<span class="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#fffbeb] border border-[#fde68a] text-[12px] font-bold text-[#b45309]">승인 대기</span>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="h-10 px-3.5 rounded-lg bg-white border border-slate-300 text-[14px] font-medium text-on-surface hover:bg-slate-50 transition-colors duration-150" type="button">상세</button>
+<button class="h-10 px-3.5 rounded-lg bg-white border border-slate-300 text-[14px] font-medium text-on-surface hover:bg-slate-50 transition-colors duration-150" onclick="handleAction(this, '반려')" type="button">반려</button>
+<button class="h-10 px-4 rounded-lg bg-[#0f766e] text-[14px] font-bold text-white hover:bg-[#115e59] transition-colors duration-150" onclick="handleAction(this, '승인')" type="button">승인</button>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="company-row min-h-[56px] px-4 py-3 flex items-center justify-between gap-4 hover:bg-surface-container-low transition-colors duration-150" data-name="한빛 식자재마트 이서연">
+<div class="flex items-center gap-6 min-w-0 flex-1">
+<div class="min-w-0 w-56">
+<div class="text-[14px] font-bold text-on-surface truncate">한빛 식자재마트</div>
+</div>
+<div class="w-32 text-on-surface-variant text-[14px] truncate">대표자: 이서연</div>
+<div class="w-36 text-on-surface-variant text-[14px]">가입일: 2025-02-23</div>
+<div>
+<span class="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#fffbeb] border border-[#fde68a] text-[12px] font-bold text-[#b45309]">승인 대기</span>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="h-10 px-3.5 rounded-lg bg-white border border-slate-300 text-[14px] font-medium text-on-surface hover:bg-slate-50 transition-colors duration-150" type="button">상세</button>
+<button class="h-10 px-3.5 rounded-lg bg-white border border-slate-300 text-[14px] font-medium text-on-surface hover:bg-slate-50 transition-colors duration-150" onclick="handleAction(this, '반려')" type="button">반려</button>
+<button class="h-10 px-4 rounded-lg bg-[#0f766e] text-[14px] font-bold text-white hover:bg-[#115e59] transition-colors duration-150" onclick="handleAction(this, '승인')" type="button">승인</button>
+</div>
+</div>
+<!-- Row 3 -->
+<div class="company-row min-h-[56px] px-4 py-3 flex items-center justify-between gap-4 hover:bg-surface-container-low transition-colors duration-150" data-name="맛있는반찬 본점 박준호">
+<div class="flex items-center gap-6 min-w-0 flex-1">
+<div class="min-w-0 w-56">
+<div class="text-[14px] font-bold text-on-surface truncate">맛있는반찬 본점</div>
+</div>
+<div class="w-32 text-on-surface-variant text-[14px] truncate">대표자: 박준호</div>
+<div class="w-36 text-on-surface-variant text-[14px]">가입일: 2025-02-22</div>
+<div>
+<span class="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#fffbeb] border border-[#fde68a] text-[12px] font-bold text-[#b45309]">승인 대기</span>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="h-10 px-3.5 rounded-lg bg-white border border-slate-300 text-[14px] font-medium text-on-surface hover:bg-slate-50 transition-colors duration-150" type="button">상세</button>
+<button class="h-10 px-3.5 rounded-lg bg-white border border-slate-300 text-[14px] font-medium text-on-surface hover:bg-slate-50 transition-colors duration-150" onclick="handleAction(this, '반려')" type="button">반려</button>
+<button class="h-10 px-4 rounded-lg bg-[#0f766e] text-[14px] font-bold text-white hover:bg-[#115e59] transition-colors duration-150" onclick="handleAction(this, '승인')" type="button">승인</button>
+</div>
+</div>
+<!-- Row 4 -->
+<div class="company-row min-h-[56px] px-4 py-3 flex items-center justify-between gap-4 hover:bg-surface-container-low transition-colors duration-150" data-name="서울청과 도매 최민지">
+<div class="flex items-center gap-6 min-w-0 flex-1">
+<div class="min-w-0 w-56">
+<div class="text-[14px] font-bold text-on-surface truncate">서울청과 도매</div>
+</div>
+<div class="w-32 text-on-surface-variant text-[14px] truncate">대표자: 최민지</div>
+<div class="w-36 text-on-surface-variant text-[14px]">가입일: 2025-02-21</div>
+<div>
+<span class="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#fffbeb] border border-[#fde68a] text-[12px] font-bold text-[#b45309]">승인 대기</span>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="h-10 px-3.5 rounded-lg bg-white border border-slate-300 text-[14px] font-medium text-on-surface hover:bg-slate-50 transition-colors duration-150" type="button">상세</button>
+<button class="h-10 px-3.5 rounded-lg bg-white border border-slate-300 text-[14px] font-medium text-on-surface hover:bg-slate-50 transition-colors duration-150" onclick="handleAction(this, '반려')" type="button">반려</button>
+<button class="h-10 px-4 rounded-lg bg-[#0f766e] text-[14px] font-bold text-white hover:bg-[#115e59] transition-colors duration-150" onclick="handleAction(this, '승인')" type="button">승인</button>
+</div>
+</div>
+<!-- Row 5 -->
+<div class="company-row min-h-[56px] px-4 py-3 flex items-center justify-between gap-4 hover:bg-surface-container-low transition-colors duration-150" data-name="그린키친 케이터링 정우성">
+<div class="flex items-center gap-6 min-w-0 flex-1">
+<div class="min-w-0 w-56">
+<div class="text-[14px] font-bold text-on-surface truncate">그린키친 케이터링</div>
+</div>
+<div class="w-32 text-on-surface-variant text-[14px] truncate">대표자: 정우성</div>
+<div class="w-36 text-on-surface-variant text-[14px]">가입일: 2025-02-20</div>
+<div>
+<span class="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-[#fffbeb] border border-[#fde68a] text-[12px] font-bold text-[#b45309]">승인 대기</span>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="h-10 px-3.5 rounded-lg bg-white border border-slate-300 text-[14px] font-medium text-on-surface hover:bg-slate-50 transition-colors duration-150" type="button">상세</button>
+<button class="h-10 px-3.5 rounded-lg bg-white border border-slate-300 text-[14px] font-medium text-on-surface hover:bg-slate-50 transition-colors duration-150" onclick="handleAction(this, '반려')" type="button">반려</button>
+<button class="h-10 px-4 rounded-lg bg-[#0f766e] text-[14px] font-bold text-white hover:bg-[#115e59] transition-colors duration-150" onclick="handleAction(this, '승인')" type="button">승인</button>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. Bottom Empty State Card -->
+<section class="border border-[#e2e8f0] bg-[#ffffff] shadow-none rounded-lg py-10 px-4 flex flex-col items-center justify-center text-center gap-3">
+<span class="material-symbols-outlined text-on-surface-variant">inbox</span>
+<p class="text-[14px] text-on-surface-variant">처리할 요청이 없습니다</p>
+<button class="h-10 px-4 rounded-lg bg-white border border-slate-300 text-[14px] font-medium text-on-surface hover:bg-slate-50 transition-colors duration-150" type="button">전체 업체 보기</button>
+</section>
+</main>
+</div>
+</div>
+<!-- Toast Notification -->
+<div class="fixed bottom-6 right-6 bg-inverse-surface text-inverse-on-surface px-4 py-2.5 rounded-lg text-[14px] hidden items-center gap-2 z-50" id="toast">
+<span class="material-symbols-outlined text-inverse-primary">check_circle</span>
+<span id="toastMessage">처리되었습니다.</span>
+</div>
+<script>
+    const searchInput = document.getElementById('searchInput');
+    const rows = document.querySelectorAll('.company-row');
+
+    searchInput.addEventListener('input', (e) => {
+      const query = e.target.value.trim().toLowerCase();
+      rows.forEach((row) => {
+        const text = row.getAttribute('data-name').toLowerCase();
+        row.style.display = text.includes(query) ? 'flex' : 'none';
+      });
+    });
+
+    function handleAction(btn, actionType) {
+      const row = btn.closest('.company-row');
+      const companyName = row.querySelector('.font-bold').textContent;
+      row.remove();
+
+      const remaining = document.querySelectorAll('.company-row').length;
+      document.getElementById('pendingCountStat').textContent = `${remaining}건`;
+      document.getElementById('pendingBadge').textContent = `${remaining}건`;
+
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMessage');
+      toastMsg.textContent = `${companyName} — ${actionType} 처리되었습니다.`;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2500);
+    }
+  </script>
+</body></html>

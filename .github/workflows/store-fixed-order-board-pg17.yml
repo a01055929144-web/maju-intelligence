@@ -1,0 +1,42 @@
+name: Store fixed order board PG17
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/store-fixed-order-board-pg17.yml"
+      - "docs/sql-drafts/20261204-store-fixed-order-board.sql"
+      - "docs/sql-drafts/20261204-store-fixed-order-board.down.sql"
+      - "tests/sql/store-fixed-order-board.pg17.test.sql"
+
+permissions:
+  contents: read
+
+jobs:
+  pg17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: store_fixed_order_board_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify fixed store order board on PostgreSQL 17
+        run: |
+          createdb "$PGDATABASE"
+          psql --set=ON_ERROR_STOP=1 --file=tests/sql/store-fixed-order-board.pg17.test.sql

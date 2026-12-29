@@ -1,0 +1,122 @@
+# R29 — Claude Code 개발 작업지시서 (12/1 21:35, 관제탑)
+
+> 대표 12/1 21:31: "대체 품목·시장사입은 문서로만. 나머지는 Claude Code로 개발, 작업지시서 자세하게 어긋나지 않도록, 개발 속도는 빠르게."
+> 기준 문서: `2026-12-01-S-store-order-redesign.md`(S1~S8) · `2026-12-01-R27-flows-100-finish.md` · `2026-12-01-R28-claude-only.md`.
+> 역할: **Claude Code(대표 PC) = 구현·시험·PR** / **관제탑(클라우드) = 검토·병합·SQL 검토·운영 DB 적용(승인 문구 후)·배포(대표 "배포해")**. Codex는 12/4 복귀 후 남은 칸만.
+
+## 0. 속도·충돌 규칙 (반드시)
+1. **한 번에 한 작업지시서만**, 아래 순서대로. 다음 작업은 앞 PR을 올린 직후 시작해도 되지만 **같은 파일을 고치는 작업은 앞 PR 병합 후** `git fetch && git rebase origin/main`.
+2. 브랜치 `claude/cc29-<번호>-<짧은이름>` → PR 1개. 본문 첫 줄 `Ponytail: 사용함 (Claude Code ponytail-review)`. **Draft로 올리지 말 것**(관제탑이 CI 초록이면 바로 병합).
+3. 로컬 검증은 **고친 파일 시험 + `npx tsc --noEmit` + 고친 파일 lint**까지만(속도). 전체 e2e는 CI에 맡김. 화면을 바꾸면 해당 e2e 파일 하나는 로컬로 돌림.
+4. 새 기능은 **기능 플래그 기본 OFF**(`lib/feature-flags.ts` `companyFeatures`에 추가, 회사 allowlist `FEATURE_<이름>_COMPANY_IDS`). 플래그 켜기·운영 DB·배포는 하지 않음.
+5. **SQL**: `docs/sql-drafts/2026-12-0X-<ID>-<이름>.sql` + `.down.sql` + `.pg17.test.sql`(CI `lead-customer-continuity-pg17`가 도는 체인에 `\ir` 추가). `begin; set local lock_timeout='3s'; set local statement_timeout='30s'; … commit;` 형식, 새 함수는 `security invoker`(꼭 필요할 때만 definer) + `set search_path=''` 또는 `public,pg_temp`, `revoke … from public,anon,authenticated` + `grant … to service_role`. **SQL PR은 SQL·시험만**(화면 코드와 섞지 않음). 관제탑이 검토 후 대표 승인 문구를 받는다.
+6. 금지: `lib/store.ts`에 **새 함수 추가**(기존 함수 수정은 최소로 가능), `components/ui/mobile/*` 수정(07방 소유), 기존 e2e 문구·요소 수 줄이기, 시험 약화, 실제 거래처·단가·연락처를 코드·시험·문서·로그에 넣기(공개 저장소), 비밀값 출력, 매입가를 매장 화면에 노출.
+7. 새 비즈니스 규칙은 `domains/<도메인>/` 순수 함수, 서버 흐름은 `application/<도메인>/` Use Case, 화면은 호출만(CLAUDE.md 11절).
+8. 막히면 추측으로 우회하지 말고 PR 본문 "막힌 점"에 적고 다음 작업으로 넘어감.
+
+## 1. 순서 한눈에
+| 순서 | ID | 고객 행동 | DB | 주요 파일 |
+|---|---|---|---|---|
+| 1 | CC29-01 | 고객사 주문 관리에 배송 상태(#1599 이어받기) | 없음 | `application/delivery/order-delivery-status-read.ts` 외 |
+| 2 | CC29-02 | 매장 추가·수정 주문도 고객사 알림(N3b) | **SQL** | `docs/sql-drafts/` |
+| 3 | CC29-03 | 지도 체크 표시 = 주문 완료 기준 | 없음 | 지도 정류장 상태 계산 |
+| 4 | CC29-04 | 매장 주문 화면: 탭 머리줄 + 표 크게 + 오른쪽 장바구니 패널 + 과세·부가세 칸(S1+S1e) | 없음 | `components/storefront-workspace.tsx` |
+| 5 | CC29-05 | 품목 요청사항 저장(S1b) | **SQL** + 화면 | 제출 API |
+| 6 | CC29-06 | 매장 공용 장바구니(S1c) | **SQL** + 화면 | `store_order_cart` |
+| 7 | CC29-07 | 전체 상품 분류·최근 주문 5건·즐겨찾기 탭(S2) | 없음 | storefront |
+| 8 | CC29-08 | 주문 내역 공용화 + 배송 현황 + 매장 알림(S3) | 없음(알림은 기존 표) | `store-order-history`·`order-inbox-workspace` |
+| 9 | CC29-09 | 배송 편성 미연결 점검·일괄 호차 지정(V4) | 없음 | 배송 편성 페이지 |
+| 10 | CC29-10 | 장바구니 자동 주문(S1d) | **SQL** | 06 뒤 |
+| 11 | CC29-11 | 선주문 배지·분류별 일괄 마감 지정(S8 ①) | 없음 | 상품관리·storefront |
+| 문서만 | S8 ② | 대체 품목·시장사입 — **개발하지 않음**, `S-store-order-redesign.md` S8 설계만 유지 | — | — |
+| 뒤로 | S4·S5·S6·S7 | 확인 단계·자주 주문·단가표 배지·발주판 — 이 R29 끝난 뒤 별도 지시 | — | — |
+
+---
+
+## CC29-01 고객사 주문 관리에 배송 상태 (#1599 이어받기)
+- **Objective**: 고객사 주문 관리 목록·상세에 매장 주문 내역과 **같은** 배송 상태(코스 확정 호차, 배송 완료 시각, 사진 있음)를 보여 준다.
+- **시작점**: 열린 PR #1599(`codex/…` 브랜치, Draft). 브랜치를 받아 main으로 rebase 후 이어서 고치고, **같은 PR에 push**(새 PR 만들지 말 것). 권한이 없으면 같은 diff로 `claude/cc29-01-order-delivery-status` 새 PR을 만들고 #1599 본문에 "CC29-01로 대체" 댓글(닫지 않음).
+- **실패 원인부터**: CI `build`의 unit `tests/today-route-completion-read-model.test.ts` 1건 실패. #1599가 `application/route/today-route-completion-read-model.ts`를 18+/50− 줄여 공용 읽기(`application/delivery/order-delivery-status-read.ts`)로 옮기면서 기존 반환 모양이 바뀐 것 — **시험 기대값을 바꾸지 말고** 기존 반환(필드·순서·revision 계산)을 그대로 내도록 Use Case를 맞춘다.
+- **Files**: `application/delivery/order-delivery-status-read.ts`, `application/route/today-route-completion-read-model.ts`, `app/api/orders/route.ts`, `components/order-inbox-workspace.tsx`, `lib/feature-flags.ts`, 시험 2개.
+- **Do Not Touch**: `store-order-history.tsx`(매장 쪽은 CC29-08), DB.
+- **Preserve**: 기존 `r23-order-status-cross-flow` e2e 문구, 매장 화면 결과 동일.
+- **Done**: CI 초록, 주문 관리 목록에 "1호차 · 배송완료 19:17 · 사진" 형태(합성 fixture) 캡처 1440.
+
+## CC29-02 매장 추가·수정 주문 → 고객사 알림 (N3b, SQL만)
+- **문제**: N3 트리거 `notify_company_store_order_n3`(운영 적용됨)가 `store_order_change_events.kind='created'`만 알림. 이벤트 종류는 `created·merged·edited·reopened·customer_added·manual_delivery_completed·driver_delivery_completed`. 매장이 같은 날 추가(`merged`)·재접수(`reopened`)·수정(`edited`)해도 고객사 알림 0.
+- **SQL** `docs/sql-drafts/2026-12-02-N3b-store-order-change-notification.sql`:
+  - 새 트리거 함수 `notify_company_store_order_change_n3b()` (after insert on `store_order_change_events`), `kind in ('merged','edited','reopened')`이고 **행위자가 매장 쪽**(`actor_member_id`가 매장 구성원 / 기존 이벤트 detail 기준 — 기존 CX-157 SQL에서 행위자 구분 방법 확인 후 같은 방식)일 때만.
+  - `company_notifications(notification_type='order_changed', order_id, store_account_id, customer_id, idempotency_key='n3b:order:'||order_id||':'||revision)` — **같은 주문에 미처리(`processed_at is null`) `order_changed` 알림이 이미 있으면 새로 만들지 않음**(묶기).
+  - 기존 N3 함수·트리거는 건드리지 않음.
+  - `queue_order_web_push_v1`(O4, 운영 적용됨)는 `created·reopened`만 큐에 넣음 → `merged` 포함 여부는 **이번 SQL에서 바꾸지 않고** PR 본문에 "검토 필요"로만 적기(웹 푸시 발송 연결 전이라 영향 없음).
+  - down: 트리거·함수 drop. PG17 시험: merged·edited·reopened 각 1회 → 알림 1개(묶임), 처리 후 다시 merged → 새 알림 1개, 고객사 쪽 `customer_added`는 알림 없음.
+- **화면**: 이번 PR에서 안 함. 알림 목록 부품(`components/ui/notification-list.tsx`)이 `order_changed` 종류를 "주문 변경"으로 표시하는지 확인만 하고, 안 되면 CC29-08에서.
+- **Done**: PG17 CI 초록, 승인용 up SHA-256을 PR 본문에.
+
+## CC29-03 지도 체크 표시 = 주문 완료 기준
+- **문제(12/1 19:17 실사용)**: 기사 [배송 완료] 중 주문 완료가 실패했는데, 지도는 배송 메모(`customer_notes.note_type='delivery'`)만 보고 체크를 붙였다 → 지도와 주문 상태 불일치.
+- **변경**: 지도 정류장 완료 판정에서, **그날 그 거래처에 주문이 있으면** `store_orders.status='delivered'`(또는 `store_order_delivery_completion_orders_09` 존재)일 때만 "완료" 체크. 주문이 없는 거래처는 지금처럼 메모 기준. 메모만 있고 주문 미완료면 **주황 "확인 필요"** 표시 + 카드 문구 "사진·메모는 저장됨, 주문 완료 안 됨".
+- **찾기**: 완료 체크를 만드는 곳 — `components/sales-route-map-workspace.tsx`·`application/route/today-route-*`에서 delivery note/완료 판정 검색(`delivery` note, `completionHistory`). 규칙은 `domains/delivery/`에 순수 함수로.
+- **기사 화면**: `components/mobile-delivery-proof-panel.tsx`의 주문 완료 실패 문구를 빨간 상자 + "다시 누르기" 버튼으로(기존 재시도 로직 그대로).
+- **Done**: 순수 함수 시험 3경우(주문 있음·완료 / 주문 있음·미완료 / 주문 없음·메모), CI 초록.
+
+## CC29-04 매장 주문 화면 개편 (S1 + S1e)
+- **Objective**: 주문 품목 표를 크게, 머리줄 탭, 오른쪽 장바구니 패널, 과세·부가세를 칸으로.
+- **Files**: `components/storefront-workspace.tsx`(924줄 — **새 부품은 `components/storefront/` 아래 새 파일로 분리**: `storefront-tabs.tsx`, `storefront-cart-panel.tsx`, `storefront-order-header.tsx`), `components/store-order-dock.tsx`(PC에서 숨김), e2e `tests/e2e/` 중 storefront 관련 파일.
+- **변경**:
+  1. 머리줄 한 줄: 탭 `[받은 단가표] [전체 상품] [즐겨찾기]`(최근 주문·자주 주문·발주판 탭은 이번엔 자리만 만들지 말 것 — CC29-07에서 추가) + 오른쪽에 `배송 12/2(수) [변경] · 마감 23:59 (2시간 58분)`. 지금의 마감 안내 상자·배송 가능 요일·배송 요청일 3줄을 이 한 줄로 합침(문구 내용은 유지, 툴팁/작은 글씨로).
+  2. 본문: 왼쪽 표(가능한 넓게) + 오른쪽 **장바구니 패널 340px, sticky**. 패널: 매장명·배송일, 품목 줄(이름·규격·수량 스테퍼 ±·삭제·소계), 공급가/부가세/합계, 요청 사항, [주문하기]. 표에서 수량을 바꾸면 패널이 즉시 바뀌고 반대도 같음(같은 상태 하나).
+  3. 화면 폭 < 1024px: 패널 대신 기존 하단 고정줄 + 누르면 아래 시트(지금 동작 유지).
+  4. 표 칸: 품목 | 분류(전체 상품일 때) | 규격 | **과세/면세** | **부가세(별도/포함)** | 단가 | 수량 | 합계. 단가 아래 작은 글씨 "과세 · 부가세 별도" 제거. 인쇄·엑셀에도 같은 두 칸.
+  5. "품목 요청사항" 입력칸은 **패널 줄마다 자리만**(접힘 "요청 추가") 만들고 저장은 CC29-05.
+- **Preserve**: 주문 제출 payload·서버 API 불변, 기존 e2e의 버튼 이름("장바구니", "주문하기", "최근 주문 다시 담기" 등)·요소 수, 받은 단가표 없음 안내 문구, 행사·임박 배지, 시가 표시, 가격 숨김(`pricesVisible`) 규칙.
+- **Test**: 새 부품 단위 시험(패널 합계 계산은 기존 함수 재사용), storefront e2e 1440·390 캡처.
+- **Done**: CI 초록 + 1440·390 캡처 PR에 첨부.
+
+## CC29-05 품목 요청사항 저장 (S1b)
+- **사실**: `store_order_lines.line_memo`·`memo_kind`·`memo_tags` 칸은 운영 DB에 있음. 쓰기는 고객사 `/api/orders`만. 매장 제출(`app/api/storefront/route.ts` → `place_store_order`·`place_store_member_order`·`place_store_catalog_order_v1`·`place_store_catalog_member_order_v1`·`place_store_order_with_delivery_snapshot_09`)은 `productId·promotionId·quantity`만 넘김.
+- **방식(빠르고 안전하게)**: 제출 RPC 5개를 고치지 않고 **새 RPC 하나** `set_store_order_line_requests_v1(p_company uuid, p_store_account_id uuid, p_order_id uuid, p_expected_revision int, p_requests jsonb)` — `[{productId, promotionId, memo}]`, memo ≤ 200자, 해당 주문이 그 매장 것이고 revision 일치·수정 가능 상태일 때만 `line_memo`·`memo_kind='store_request'` 갱신, 이벤트 `edited` 남기지 않음(알림 폭주 방지). 제출 성공 직후 화면이 이어서 호출, 실패하면 "요청사항만 저장 실패 [다시 저장]".
+- **PR 2개**: ① SQL(+down+PG17) ② 화면·API(`app/api/storefront/route.ts`에 `lineRequests` 받아 제출 후 호출, 플래그 `STORE_LINE_REQUESTS` 기본 OFF). ②는 ① 승인·적용 전 병합 가능(플래그 OFF).
+- **고객사 쪽**: 주문 관리 상세의 기존 `line_memo` 표시가 매장 요청도 보여 주는지 확인(`memo_kind` 구분 배지 "매장 요청").
+
+## CC29-06 매장 공용 장바구니 (S1c)
+- **사실**: 운영 DB `store_order_cart`(매장×품목×행사 고유, RLS on, service_role만), RPC `store_order_cart_lines(p_company,p_account,p_user)`·`save_store_order_cart_line(…, p_quantity)`(마지막 쓰기 승리) 있음. 사용처는 `app/api/pricing-documents/shopping-cart/route.ts`(공개 문서 쇼핑)뿐. 매장 주문 화면은 `localStorage`(브라우저별).
+- **SQL**(PR ①): `save_store_order_cart_line_v2(p_company, p_account, p_user, p_product, p_promotion, p_quantity numeric, p_expected_updated_at timestamptz)` → 현재 줄의 `updated_at`이 기대값과 다르면 저장하지 않고 `{conflict:true, quantity, updated_by_name, updated_at}` 반환, 같으면 저장 후 새 `updated_at` 반환. 새 줄은 기대값 null. `store_order_cart_lines_v2`는 `updated_by` 이름·`updated_at` 포함. 주문 접수 시 그 매장 장바구니 비우기 — 기존 제출 RPC가 비우는지 **먼저 확인**(`cx75_place_store_account_order_impl`은 참조함), 안 비우면 제출 후 화면이 `clear_store_order_cart_v1` 호출(새 RPC, 같은 PR).
+- **화면**(PR ②, 플래그 `STORE_SHARED_CART` 기본 OFF): 로그인한 매장 구성원일 때만 공용 장바구니, 토큰 링크(비로그인)는 지금처럼 브라우저 저장. 처음 켜질 때 브라우저 장바구니를 공용에 한 번 합침(같은 품목은 큰 수량). 15초마다 다시 읽기(실시간 `ORDER_LIVE_UPDATES` 켜진 회사는 그것 사용), 줄마다 "김OO · 3분 전". 충돌이면 덮어쓰지 않고 "김OO님이 3→5로 바꿈 [5로 두기] [내 값 3으로]".
+- 같은 배송일 기존 주문이 있으면 패널에 "이미 주문됨 n개" 표시, [주문하기] 문구를 "기존 주문에 추가"로(제출 경로는 지금 하루 1건 규칙 그대로).
+- **Test**: 충돌 시나리오 단위 시험, PG17 시험(동시 두 세션 기대값).
+
+## CC29-07 전체 상품 분류 · 최근 주문 · 즐겨찾기 탭 (S2)
+- 전체 상품(`source='all'`)에 분류 칸·분류 버튼 — 받은 단가표에서 쓰는 `categories` 계산(`storefront-workspace.tsx` 325줄 근처)을 공용 함수로 빼서 두 탭이 같이 씀. 분류 없으면 "미분류". 정렬 기본 분류→품목명.
+- 탭 `[최근 주문]`: 최근 5건 카드(배송일·품목 수·합계) + 건별 [다시 담기](지금 `fromOrder(data.orders[0])`을 일반화). `[즐겨찾기]`: 기존 `productView='favorites'`를 탭으로.
+- DB 없음. **Done**: e2e 1개(탭 전환·다시 담기).
+
+## CC29-08 주문 내역 공용화 + 배송 현황 + 매장 알림 (S3)
+- 공용 부품 `components/orders/order-list-detail.tsx`(목록 + 오른쪽 상세) 만들고 고객사 `order-inbox-workspace.tsx`와 매장 `store-order-history.tsx`가 같이 씀. **보는 사람별 칸 목록**을 props로(`audience: "company" | "store"`) — 매장에는 매입가·내부 메모·확인/출고 버튼 없음(시험으로 고정).
+- 상태 배지·배송 상태는 CC29-01의 `order-delivery-status-read` 재사용. 사진은 기존 `OrderDeliveryPhotos`.
+- 매장 홈 "오늘 배송" 카드(호차·상태·완료 시각·사진 1장).
+- 매장 알림: 고객사가 수량 조정·품목 추가(`customer_added`)·배송 완료하면 매장 알림 목록에 표시 — 기존 매장 알림 표/부품이 있으면 재사용, 없으면 **SQL 필요 여부를 PR 본문에 적고 화면은 주문 내역 "변경됨" 배지까지만**.
+- 엑셀·인쇄: 고객사 주문 목록 내보내기(`ORDER_LIST_EXPORT`) 부품을 매장 보기에도.
+- 플래그 `STORE_ORDER_HISTORY_V2` 기본 OFF.
+
+## CC29-09 배송 편성 미연결 점검 · 일괄 호차 지정 (V4)
+- 사실: 대표 회사 거래처 22곳 중 21곳 배송차 없음(12/1 21:30).
+- 설정 › 배송 편성(`app/dashboard/settings/route-unit-management-panel.tsx`, 플래그 `DELIVERY_OPS_ONE_PAGE` 대표 회사 ON)에 "미연결" 칸: 배송차 없는 거래처 n · 호차 없는 기사 n · 차량 없는 호차 n. 거래처 목록에서 여러 개 골라 [호차 지정] 일괄 저장(기존 거래처 저장 API 재사용, 값 = 호차 이름 — #1613과 같은 규칙).
+- 시험: 호차 이름 바꿔도 배송 완료 매칭이 깨지지 않는지(이름 변경 시 거래처 값 같이 바뀌는지 확인 → 안 바뀌면 **호차 이름 변경 시 거래처 값 일괄 갱신**을 같은 PR에).
+
+## CC29-10 장바구니 자동 주문 (S1d) — CC29-06 병합 후
+- 점주 설정(기본 OFF) "담아 둔 장바구니 자동 주문" + 시각(기본 마감 30분 전). 저장 표 `store_auto_order_settings(company_id, store_account_id, enabled, run_at time, updated_by_member_id, updated_at)` — **SQL PR**.
+- 실행기: `app/api/cron/store-auto-order/route.ts`(CRON_SECRET 확인) — 실행 주기는 Vercel 요금제 제한이면 **GitHub Actions 예약(10분마다, 무료)**이 호출. 30분 전 매장 알림, 시각이 되면 공용 장바구니를 **기존 제출 함수**로 접수(멱등 키 `auto:<store>:<deliveryDate>`), 빈 장바구니 건너뜀, 이미 주문 있으면 추가, 품절·가격변경 품목 빼고 접수 후 알림. 감사 로그 `store_auto_order_submitted`.
+- 플래그 `STORE_AUTO_ORDER` 기본 OFF, 매장에 켜는 것은 **대표 승인**.
+
+## CC29-11 선주문 배지 · 분류별 일괄 마감 (S8 ①)
+- 사실: 상품별 마감 `product_catalog.order_cutoff_days_before/time`, 상품관리 "주문 마감" 칸(`components/product-catalog-admin.tsx` 269줄), 매장 표시·차단(`storefront-workspace.tsx` `productCutoffLabel`) **이미 있음**. 설정 0/793.
+- 변경: 상품관리에서 분류 골라 일괄 "N일 전 HH:MM" 지정(기존 `update-cutoffs` 액션 재사용, ids 여러 개). 매장 표에 **"선주문 · 배송 전날 14:00 마감"** 배지(지금 작은 글씨 → 배지), 마감 지남이면 "다음 가능 배송일 12/4" 안내.
+- DB 없음.
+
+## 문서만 (개발 금지)
+- **S8 ② 대체 품목·시장사입** — `2026-12-01-S-store-order-redesign.md` S8 설계 유지. 구현·SQL·플래그 만들지 않음.
+
+## 관제탑이 할 일
+- PR 오면 CI 초록 확인 → 병합(Draft 해제 포함). SQL PR은 관제탑 검토(00방 없음) → 대표 승인 문구 요청 → 적용·기록.
+- 배포는 대표 "배포해"에 묶음으로.

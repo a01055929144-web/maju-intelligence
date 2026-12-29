@@ -1,0 +1,28 @@
+{
+  "framework": "nextjs",
+  "regions": [
+    "icn1"
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/business-status",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/cron/recommend-refresh",
+      "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/cron/lead-industry",
+      "schedule": "0 18 * * *"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": false,
+      "codex/**": false,
+      "claude/**": false
+    }
+  }
+}

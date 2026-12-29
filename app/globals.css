@@ -1,0 +1,413 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  /* 정보 밀도는 유지하되 본문이 지나치게 작아 보이지 않도록 기본 축소 폭을 완화합니다. */
+  font-size: 94%;
+}
+
+/* 2026-08-28 피드백 대응(모바일 가독성이 떨어짐: 글자·버튼이 너무 작고 정보가 빽빽함).
+   위 90% 축소가 데스크톱 정보 밀도에는 맞았지만, 좁은 화면에서는 text-xs/text-[11px] 같은
+   이미 작은 유틸리티들과 겹치면서 글자가 너무 작아졌습니다. 모바일 폭(768px 미만)에서만
+   기준 폰트를 되돌리고, rem 스케일을 안 타는 임의값(text-[9~11px]) 글자도 함께 키우고,
+   버튼류의 최소 터치 영역을 44px(iOS 권장 기준)로 확보합니다. 데스크톱 레이아웃은 그대로 둡니다. */
+@media (max-width: 767px) {
+  html {
+    font-size: 100%;
+  }
+
+  .text-\[9px\] {
+    font-size: 11px;
+  }
+
+  .text-\[10px\] {
+    font-size: 12px;
+  }
+
+  .text-\[11px\] {
+    font-size: 13px;
+  }
+
+  .maju-button,
+  .maju-button-primary,
+  .maju-button-secondary,
+  .maju-button-blue {
+    min-height: 2.75rem;
+  }
+
+  /* maju-button-* 클래스를 안 쓰는 개별 아이콘 버튼(예: 신규 리드 표의 숨김 처리 버튼)에
+     붙이는 클래스입니다. 데스크톱 표의 기존 밀도는 그대로 두고, 모바일에서만 44px를 확보합니다. */
+  .maju-icon-btn {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
+/* 2026-08-28 피드백 대응(지도 상단 KPI·전체화면·필터초기화 아이콘 버튼이 36px로 작음): 이
+   버튼들은 h-11(44px) 고정 높이 툴바 안에 촘촘히 배치돼 있어, 버튼 자체를 키우면 툴바 밖으로
+   튀어나오거나 옆 버튼과 겹칠 위험이 있습니다. 대신 시각적 크기는 그대로 두고, 보이지 않는
+   ::after 레이어로 클릭 가능 영역만 살짝 넓힙니다(레이아웃에 영향 없음 — Radix/Reach UI 등에서
+   쓰는 "hit slop" 기법). PC/모바일 공통 적용해도 마우스 사용자에게는 해가 없습니다. */
+.maju-hit-slop {
+  position: relative;
+}
+
+.maju-hit-slop::after {
+  content: "";
+  position: absolute;
+  /* 이 클래스를 쓰는 버튼들은 보통 gap-1(4px) 간격으로 촘촘히 붙어 있어, 확장 폭을 절반인
+     -2px로 보수적으로 잡아 옆 버튼 클릭 영역과 겹치지 않게 합니다. */
+  inset: -2px;
+}
+
+:root {
+  --background: 220 20% 97%;
+  --foreground: 222 33% 13%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 33% 13%;
+  --primary: 173 78% 26%;
+  --primary-foreground: 0 0% 100%;
+  --muted: 216 20% 95%;
+  --muted-foreground: 215 14% 40%;
+  --accent: 172 55% 92%;
+  --accent-foreground: 173 78% 20%;
+  --destructive: 0 72% 50%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 216 18% 88%;
+  --input: 216 18% 85%;
+  --ring: 173 72% 38%;
+  --maju-ink: #172033;
+  --maju-ink-soft: #202b3d;
+  --maju-lime: #0f8f80;
+  --maju-lime-strong: #087568;
+  --maju-canvas: #f6f7f9;
+  --maju-sidebar: #111827;
+  --maju-sidebar-muted: #94a3b8;
+  --maju-surface-border: #e2e8f0;
+}
+
+/* 플랫폼 내비게이션은 콘텐츠보다 먼저 눈에 띄지 않아야 합니다. Windows 기본
+   스크롤바 대신 좁고 투명한 레일을 사용하고, 포인터가 메뉴 안에 있을 때만 손잡이의
+   대비를 높입니다. 스크롤 기능과 키보드 접근성은 그대로 유지합니다. */
+.maju-sidebar-scroll {
+  scrollbar-color: rgba(148, 163, 184, 0.34) transparent;
+  scrollbar-width: thin;
+  scroll-behavior: smooth;
+}
+
+.maju-sidebar-scroll:hover {
+  scrollbar-color: rgba(148, 163, 184, 0.64) transparent;
+}
+
+.maju-sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.maju-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.maju-sidebar-scroll::-webkit-scrollbar-thumb {
+  min-height: 48px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.34);
+  background-clip: padding-box;
+}
+
+.maju-sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.64);
+  background-clip: padding-box;
+}
+
+.maju-sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(203, 213, 225, 0.82);
+  background-clip: padding-box;
+}
+
+/* 페이지 내부의 탭·지도 도구는 좁은 화면에서 줄바꿈해 높이를 키우는 대신 한 줄 작업대로
+   유지합니다. 가로 스크롤은 입력 장치로 사용할 수 있지만 시각적인 레일은 감춥니다. */
+.maju-toolbar-scroll {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.maju-toolbar-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--maju-canvas);
+  color: hsl(var(--foreground));
+  font-family:
+    var(--font-maju-sans), "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", ui-sans-serif,
+    system-ui, sans-serif;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: -0.014em;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 기존 화면 곳곳의 800~900 굵기는 작은 글자에서 뭉쳐 보였습니다.
+   400/500/600/700의 네 단계로 정돈해 제목과 버튼의 위계는 유지하면서 인상을 가볍게 합니다. */
+body .font-extrabold,
+body .font-black {
+  font-weight: 700;
+}
+
+/* 2026-10-29 대표 피드백("100%인데 너무 크고 굵직하다"): PC(1024px 이상)에서만 한 단계 작고 가볍게.
+   - 기준 글자 94% → 88%: rem을 쓰는 글자·여백·버튼 높이가 함께 약 6% 줄어듭니다.
+   - rem을 안 타는 임의 px 글자(13/12/11px)도 같은 비율로 맞춥니다.
+   - 굵기: 700(굵게·더 굵게) → 600. 제목·버튼 위계는 유지됩니다.
+   휴대폰·태블릿(1023px 이하)은 터치 크기 때문에 그대로 둡니다. */
+@media (min-width: 1024px) {
+  html {
+    font-size: 88%;
+  }
+
+  .text-\[13px\] {
+    font-size: 12.25px;
+  }
+
+  .text-\[12px\] {
+    font-size: 11.25px;
+  }
+
+  .text-\[11px\] {
+    font-size: 10.5px;
+  }
+
+  body .font-bold,
+  body .font-extrabold,
+  body .font-black {
+    font-weight: 600;
+  }
+}
+
+.mobile-theme-shell[data-mobile-theme="dark"] {
+  --mobile-bg: #0b1120;
+  --mobile-surface: #121b2b;
+  --mobile-surface-raised: #192437;
+  --mobile-text: #f8fafc;
+  --mobile-muted: #a8b5c8;
+  --mobile-border: #34445c;
+  --mobile-accent: #5eead4;
+  --mobile-accent-soft: #153c3b;
+  --mobile-accent-text: #ccfbf1;
+  --mobile-on-accent: #062b28;
+  --mobile-warning: #f7b955;
+  --mobile-danger: #fda4af;
+  background: var(--mobile-bg);
+  color: var(--mobile-text);
+  color-scheme: dark;
+}
+
+/* 12/15: 테마 틀 밖(새 직원 화면 MobileShell)에서도 아래 메뉴·카드 배경이 투명해지지 않게 밝은 값을 기본으로 둔다. */
+:root,
+.mobile-theme-shell[data-mobile-theme="light"] {
+  --mobile-bg: #f3f6fa;
+  --mobile-surface: #ffffff;
+  --mobile-surface-raised: #e8eef5;
+  --mobile-text: #172033;
+  --mobile-muted: #5b687b;
+  --mobile-border: #c8d2df;
+  --mobile-accent: #087f72;
+  --mobile-accent-soft: #d9f3ed;
+  --mobile-accent-text: #115e59;
+  --mobile-on-accent: #ffffff;
+  --mobile-warning: #c87916;
+  --mobile-danger: #be123c;
+  background: var(--mobile-bg);
+  color: var(--mobile-text);
+  color-scheme: light;
+}
+
+.mobile-theme-toggle {
+  border-color: #475569;
+  background: #1e293b;
+  color: #f8fafc;
+}
+
+.mobile-theme-shell[data-mobile-theme="light"] .mobile-theme-toggle {
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+.mobile-app-frame { background: var(--mobile-bg); color: var(--mobile-text); }
+.mobile-card { background: var(--mobile-surface) !important; border-color: var(--mobile-border) !important; color: var(--mobile-text) !important; }
+.mobile-card-raised { background: var(--mobile-surface-raised) !important; border-color: var(--mobile-border) !important; color: var(--mobile-text) !important; }
+.mobile-muted { color: var(--mobile-muted) !important; }
+.mobile-accent { color: var(--mobile-accent) !important; }
+.mobile-accent-soft { background: var(--mobile-accent-soft) !important; color: var(--mobile-accent-text) !important; }
+.mobile-warning { color: var(--mobile-warning) !important; }
+.mobile-bottom-nav { background: var(--mobile-surface); border-color: var(--mobile-border); box-shadow: 0 -10px 26px rgba(2,6,23,.16); }
+.mobile-bottom-nav-item { color: var(--mobile-muted); }
+.mobile-bottom-nav-item.is-active { background: var(--mobile-accent-soft); color: var(--mobile-accent-text); }
+.mobile-route-active-row { background: var(--mobile-accent-soft); color: var(--mobile-text); }
+.mobile-route-active-title { color: var(--mobile-text); }
+.mobile-primary-action { background: var(--mobile-accent) !important; color: var(--mobile-on-accent) !important; }
+.mobile-primary-action:hover { filter: brightness(.94); }
+.mobile-secondary-action { background: var(--mobile-accent-soft) !important; border-color: var(--mobile-border) !important; color: var(--mobile-accent-text) !important; }
+/* 휴대폰(기사·직원) 화면 공용 부품 모양 — components/ui/mobile/mobile-button.tsx만 쓴다(DESIGN_SYSTEM 3-1). */
+.mobile-danger-action { background: transparent !important; border: 1px solid var(--mobile-danger, #be123c) !important; color: var(--mobile-danger, #be123c) !important; }
+.mobile-warning-action { background: transparent !important; border: 1px solid var(--mobile-warning, #c87916) !important; color: var(--mobile-warning, #c87916) !important; }
+.mobile-ghost-action { background: transparent !important; color: var(--mobile-accent-text, #115e59) !important; }
+.mobile-chip { background: var(--mobile-surface, #ffffff); border: 1px solid var(--mobile-border, #c8d2df); color: var(--mobile-text, #172033); }
+.mobile-chip[aria-pressed="true"] { background: var(--mobile-accent-soft, #d9f3ed); border-color: var(--mobile-accent, #087f72); color: var(--mobile-accent-text, #115e59); }
+.mobile-card-button { background: var(--mobile-surface, #ffffff); border: 1px solid var(--mobile-border, #c8d2df); color: var(--mobile-text, #172033); }
+.mobile-card-button[aria-pressed="true"], .mobile-card-button[aria-current="true"] { border-color: var(--mobile-accent, #087f72); box-shadow: inset 0 0 0 1px var(--mobile-accent, #087f72); }
+.mobile-input { background: var(--mobile-surface-raised) !important; border-color: var(--mobile-border) !important; color: var(--mobile-text) !important; }
+.mobile-input::placeholder { color: var(--mobile-muted) !important; }
+.mobile-theme-shell input,.mobile-theme-shell textarea,.mobile-theme-shell select { background: var(--mobile-surface-raised); border-color: var(--mobile-border); color: var(--mobile-text); }
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+::selection {
+  background: rgba(13, 148, 136, 0.2);
+}
+
+@layer base {
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  select,
+  textarea {
+    @apply border-slate-200 bg-white shadow-none transition placeholder:text-slate-400 focus:border-lime-500 focus:ring-2 focus:ring-lime-400/20;
+  }
+}
+
+@layer components {
+  .maju-app-bg {
+    @apply bg-[#f6f7f9];
+  }
+
+  .maju-surface {
+    @apply border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.03)];
+  }
+
+  .maju-panel {
+    @apply rounded-[10px] border border-slate-200/90 bg-white shadow-none;
+  }
+
+  .maju-section-card {
+    @apply w-full min-w-0 overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.035),0_6px_18px_rgba(15,23,42,0.02)];
+  }
+
+  .maju-card-header {
+    @apply border-b border-slate-200/80 bg-slate-50/40 px-4 py-3 sm:px-5;
+  }
+
+  .maju-stat-card {
+    @apply min-w-0 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-none;
+  }
+
+  .maju-filter-box {
+    @apply rounded-[10px] border border-slate-200/90 bg-slate-50/60 p-2 shadow-none;
+  }
+
+  /* 16개 화면이 쓰지만 정의가 없어 테두리 없는 글자처럼 보였다(CC-05). 높이·폭은 각 화면 클래스가 정한다. */
+  .maju-input {
+    @apply rounded-md border border-slate-200 bg-white px-3 py-2 text-sm disabled:bg-slate-50 disabled:text-slate-600;
+  }
+
+  /* 2026-12-15 고객사 휴대폰 고정값(D-M3): 입력칸·선택칸은 화면마다 36·34·26px로 제각각이었다.
+     휴대폰(<lg)에서는 누르는 곳 44px, 글자 16px(아이폰이 입력칸을 누를 때 화면을 확대해 틀어지는 것 방지). PC는 그대로. */
+  @media (max-width: 1023.98px) {
+    .maju-app-bg :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="color"]), select, textarea) {
+      min-height: 44px;
+      font-size: 16px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .maju-app-bg .common-data-table-tools :is(button, select) {
+      min-height: 44px;
+    }
+  }
+
+  .maju-search-field {
+    @apply flex h-10 items-center gap-2 rounded-lg border border-slate-300/80 bg-white px-3 shadow-none transition focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/10;
+  }
+
+  .maju-empty-state {
+    @apply rounded-[10px] border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center;
+  }
+
+  .maju-button {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition duration-150;
+  }
+
+  .maju-button-primary {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md bg-teal-700 px-4 text-sm font-semibold text-white shadow-none transition duration-150 hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/30 focus-visible:ring-offset-2 active:translate-y-px;
+  }
+
+  .maju-button-secondary {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300/80 bg-white px-4 text-sm font-semibold text-slate-800 shadow-none transition duration-150 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/20 focus-visible:ring-offset-2 active:translate-y-px;
+  }
+
+  .maju-button-blue {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-md border border-teal-200 bg-teal-50 px-4 text-sm font-semibold text-teal-800 shadow-none transition duration-150 hover:border-teal-300 hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/20 focus-visible:ring-offset-2 active:translate-y-px;
+  }
+
+  .maju-nav-item {
+    @apply flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium tracking-[-0.01em] transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70;
+  }
+
+  .maju-nav-item-active {
+    @apply bg-white/[0.09] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)];
+  }
+
+  .maju-nav-item-idle {
+    @apply text-slate-300 hover:bg-white/[0.07] hover:text-white;
+  }
+
+  .maju-section-title {
+    @apply text-[15px] font-semibold leading-6 tracking-[-0.018em] text-slate-950;
+  }
+
+  .maju-muted-label {
+    @apply text-xs font-medium text-slate-500;
+  }
+}
+
+.maju-nav-item-active {
+  position: relative;
+}
+
+.maju-nav-item-active::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 3px;
+  height: 20px;
+  border-radius: 0 999px 999px 0;
+  background: #2dd4bf;
+  content: "";
+  transform: translateY(-50%);
+}
+
+/* 11/5: 리드 화면 색 — 신규 리드는 보라, 영업 리드는 녹색. 화면 안의 기본(청록) 버튼·강조색을 리드 종류 색으로 맞춥니다. */
+.lead-theme-new { --lead-50: #f5f3ff; --lead-100: #ede9fe; --lead-500: #8b5cf6; --lead-600: #7c3aed; --lead-700: #6d28d9; --lead-800: #5b21b6; }
+.lead-theme-sales { --lead-50: #ecfdf5; --lead-100: #d1fae5; --lead-500: #10b981; --lead-600: #059669; --lead-700: #047857; --lead-800: #065f46; }
+:is(.lead-theme-new, .lead-theme-sales) :is(.maju-button-primary, .bg-teal-700, .bg-teal-600) { background-color: var(--lead-700) !important; }
+:is(.lead-theme-new, .lead-theme-sales) :is(.maju-button-primary:hover, .hover\:bg-teal-800:hover, .hover\:bg-teal-700:hover) { background-color: var(--lead-800) !important; }
+:is(.lead-theme-new, .lead-theme-sales) :is(.text-teal-600, .text-teal-700, .text-teal-800, .text-teal-900) { color: var(--lead-700) !important; }
+:is(.lead-theme-new, .lead-theme-sales) :is(.bg-teal-50) { background-color: var(--lead-50) !important; }
+:is(.lead-theme-new, .lead-theme-sales) :is(.bg-teal-100) { background-color: var(--lead-100) !important; }
+:is(.lead-theme-new, .lead-theme-sales) :is(.bg-teal-500) { background-color: var(--lead-500) !important; }
+:is(.lead-theme-new, .lead-theme-sales) :is(.border-teal-200, .border-teal-300, .border-teal-400, .border-teal-500, .border-teal-600, .border-teal-700) { border-color: var(--lead-600) !important; }
+:is(.lead-theme-new, .lead-theme-sales) :is(.ring-teal-500, .ring-teal-600, .focus\:border-teal-400:focus, .focus\:border-teal-500:focus) { --tw-ring-color: var(--lead-500); border-color: var(--lead-500); }

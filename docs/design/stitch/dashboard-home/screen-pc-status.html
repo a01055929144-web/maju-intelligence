@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>홈 - /dashboard (PC)</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{sans:['Noto Sans KR','sans-serif']}}}}</script>
+<style>body{font-family:'Noto Sans KR',sans-serif}.ms{font-family:'Material Symbols Outlined';font-size:20px;line-height:1}</style>
+</head>
+<!-- 손으로 조립한 시안(Stitch 생성 시간 초과). 기능은 components/home-sales-dashboard.tsx(오늘 할 일 탭) 기준. 가짜 데이터·2026 날짜. -->
+<body class="bg-slate-50 text-slate-900 flex min-h-screen text-[13px]">
+<aside class="fixed inset-y-0 left-0 w-60 bg-[#111827] text-slate-300 flex flex-col overflow-y-auto">
+<div class="h-14 flex items-center px-4 text-white text-[16px] font-black shrink-0">MAJU</div>
+<nav class="px-2 pb-4 space-y-3 text-[13px]">
+<a class="flex items-center h-9 px-3 rounded-md bg-teal-700 text-white font-bold" href="#">홈</a>
+<div><p class="px-3 text-[12px] text-slate-500 mb-1">영업</p><a class="flex h-9 items-center px-3" href="#">리드</a><a class="flex h-9 items-center px-3" href="#">영업 기록</a></div>
+<div><p class="px-3 text-[12px] text-slate-500 mb-1">판매</p><a class="flex h-9 items-center px-3" href="#">매입가 업로드</a><a class="flex h-9 items-center px-3" href="#">가격 관리</a><a class="flex h-9 items-center px-3" href="#">인쇄 기본값</a></div>
+<div><p class="px-3 text-[12px] text-slate-500 mb-1">주문</p><a class="flex h-9 items-center justify-between px-3" href="#">주문 관리<span class="bg-rose-600 text-white text-[12px] font-bold rounded-full px-1.5">3</span></a><a class="flex h-9 items-center px-3" href="#">링크 관리</a></div>
+<div><p class="px-3 text-[12px] text-slate-500 mb-1">물류</p><a class="flex h-9 items-center px-3" href="#">지도</a><a class="flex h-9 items-center px-3" href="#">오늘 코스</a><a class="flex h-9 items-center px-3" href="#">배송 이력</a></div>
+<div><p class="px-3 text-[12px] text-slate-500 mb-1">ERP</p><a class="flex h-9 items-center px-3" href="#">상품관리</a><a class="flex h-9 items-center px-3" href="#">매출처</a><a class="flex h-9 items-center px-3" href="#">매입처</a></div>
+<div><p class="px-3 text-[12px] text-slate-500 mb-1">설정</p><a class="flex h-9 items-center px-3" href="#">회사 정보</a><a class="flex h-9 items-center px-3" href="#">직원·권한</a></div>
+</nav></aside>
+<div class="ml-60 flex-1 min-w-0"><main class="max-w-6xl mx-auto px-8 py-6 space-y-5">
+<header class="flex items-end justify-between"><div><p class="text-[14px] font-bold text-teal-700">홈</p><h1 class="text-[24px] font-black mt-1">현황판</h1><div class="mt-3"><nav class="inline-flex gap-1 rounded-lg border border-slate-200 bg-white p-1 text-[13px]"><span class="rounded-md font-medium px-4 py-2">오늘 할 일</span><span class="rounded-md bg-teal-700 text-white font-bold px-4 py-2">현황판</span><span class="rounded-md font-medium px-4 py-2">성과</span></nav></div></div><div class="flex gap-2"><a class="h-10 px-4 rounded-md border border-slate-300 bg-white font-bold inline-flex items-center gap-2" href="#"><span class="ms">map</span>지도</a><a class="h-10 px-4 rounded-md bg-teal-700 text-white font-bold inline-flex items-center gap-2" href="#"><span class="ms">route</span>모바일 영업</a></div></header>
+<section class="rounded-lg border border-slate-200 bg-white p-5"><h2 class="text-[16px] font-bold mb-3">오늘 숫자</h2><div class="grid grid-cols-2 gap-3"><a class="rounded-lg bg-teal-700 p-5 text-white" href="#"><p class="text-[14px] font-bold text-teal-100">신규 리드 · 최근 7일</p><p class="text-[28px] font-black mt-2">72곳</p><span class="text-[12px] font-bold mt-3 inline-block">새로 들어온 매장 보기 →</span></a><a class="rounded-lg bg-teal-800 p-5 text-white" href="#"><p class="text-[14px] font-bold text-teal-100">영업 리드</p><p class="text-[28px] font-black mt-2">128곳</p><span class="text-[12px] font-bold mt-3 inline-block">영업 후보 보기 →</span></a></div></section>
+<section class="rounded-lg bg-slate-800 p-5 text-white flex items-center justify-between"><div><p class="text-[14px] font-bold text-teal-300">오늘 배송 운영</p><p class="text-[20px] font-black mt-1">3개 권역 · 24곳 코스</p><p class="text-[12px] text-slate-300 mt-1">배송 코스는 영업 홈과 분리되어 기존 운영 흐름을 그대로 유지합니다.</p></div><a class="h-10 px-4 rounded-md bg-white text-slate-900 font-bold inline-flex items-center" href="#">오늘 코스 보기 →</a></section>
+</main></div></body></html>

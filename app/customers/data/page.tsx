@@ -1,0 +1,392 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, ArrowRight, CheckCircle2, FileSpreadsheet, Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { SearchInput } from "@/components/ui/search-input";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state";
+import { CustomerAppShell } from "@/components/customer-app-shell";
+import { DashboardConsistencyCheck } from "@/components/dashboard-consistency-check";
+import { SortableTh } from "@/components/sortable-th";
+import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
+import { useTableSort } from "@/lib/use-table-sort";
+import { Chip } from "@/components/ui/chip";
+import { Button } from "@/components/ui/button";
+
+type UploadHistoryItem = {
+  id: string;
+  filename: string;
+  rows: number;
+  status: "completed" | "running" | "failed";
+  qualityScore: number;
+  duplicateCount: number;
+  healthScore: number;
+  createdAt: string;
+};
+
+const LIST_PAGE_SIZE_OPTIONS = [10, 30, 50, 100] as const;
+type HistoryPageSize = (typeof LIST_PAGE_SIZE_OPTIONS)[number];
+type UploadStatusFilter = "all" | UploadHistoryItem["status"];
+
+function getUploadStatusLabel(status: UploadHistoryItem["status"]) {
+  return status === "completed" ? "완료" : status === "failed" ? "실패" : "진행 중";
+}
+
+function getUploadStatusClass(status: UploadHistoryItem["status"]) {
+  return status === "completed"
+    ? "bg-emerald-100 text-emerald-800"
+    : status === "failed"
+      ? "bg-rose-100 text-rose-800"
+      : "bg-amber-100 text-amber-800";
+}
+
+function getUploadDateKey(createdAt: string) {
+  const match = createdAt.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  if (!match) return "";
+  return `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}`;
+}
+
+function getAdminCompanyIdFromUrl() {
+  if (typeof window === "undefined") return "";
+  return new URLSearchParams(window.location.search).get("companyId") || "";
+}
+
+function useAdminCompanyId() {
+  const [companyId, setCompanyId] = useState("");
+  useEffect(() => {
+    setCompanyId(getAdminCompanyIdFromUrl());
+  }, []);
+  return companyId;
+}
+
+// 2026-08-30 피드백("다수 고객들 사용할 수 있도록 개선된거야?") 대응: 이 페이지는 클라이언트
+// 컴포넌트라 서버 세션을 직접 읽지 못해, 지금까지는 모든 일반 고객 로그인에 회사명/이름을
+// "마주식자재"/"정두영"으로 고정 표시하고 있었습니다(다른 고객사가 로그인해도 항상 이렇게 보임 —
+// 실제 데이터 자체는 세션 쿠키로 서버에서 이미 회사별로 분리돼 있지만 헤더 표시만 틀렸던 것).
+// /api/customer/me로 실제 로그인한 회사명·이름을 가져와 어떤 고객사든 자기 정보를 보게 합니다.
+function useCustomerIdentity(isAdminPreview: boolean) {
+  const [companyName, setCompanyName] = useState("");
+  const [userName, setUserName] = useState("");
+  useEffect(() => {
+    if (isAdminPreview) return;
+    let ignore = false;
+    fetchWithTimeout("/api/customer/me", { cache: "no-store" }, 12000)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        if (ignore || !payload?.session) return;
+        setCompanyName(payload.session.companyName || "");
+        setUserName(payload.session.name || "");
+      })
+      .catch(() => undefined);
+    return () => {
+      ignore = true;
+    };
+  }, [isAdminPreview]);
+  return { companyName, userName };
+}
+
+
+export default function CustomerDataManagementPage() {
+  const adminCompanyId = useAdminCompanyId();
+  const isAdminPreview = Boolean(adminCompanyId);
+  const { companyName: sessionCompanyName, userName: sessionUserName } = useCustomerIdentity(isAdminPreview);
+  const [uploads, setUploads] = useState<UploadHistoryItem[]>([]);
+  const [uploadsLoaded, setUploadsLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<HistoryPageSize>(10);
+  const [hasMore, setHasMore] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<UploadStatusFilter>("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String((page - 1) * pageSize) });
+    if (adminCompanyId) params.set("companyId", adminCompanyId);
+    const endpoint = `/api/upload-history?${params.toString()}`;
+
+    setLoadError(false);
+    setUploadsLoaded(false);
+    fetchWithTimeout(endpoint, { cache: "no-store" }, 12000)
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
+      .then((payload) => {
+        if (!active) return;
+        setUploads(Array.isArray(payload?.uploads) ? payload.uploads : []);
+        setHasMore(Boolean(payload?.hasMore));
+        setUploadsLoaded(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLoadError(true);
+        setUploadsLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [adminCompanyId, page, pageSize, reloadToken]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [adminCompanyId]);
+
+  const dataRegistrationHref = adminCompanyId ? `/?companyId=${encodeURIComponent(adminCompanyId)}` : "/";
+  const customerLedgerHref = adminCompanyId ? `/crm/timeline?companyId=${encodeURIComponent(adminCompanyId)}` : "/crm/timeline";
+  const completedCount = uploads.filter((upload) => upload.status === "completed").length;
+  const failedCount = uploads.filter((upload) => upload.status === "failed").length;
+  const duplicateCount = uploads.reduce((sum, upload) => sum + upload.duplicateCount, 0);
+  const runningCount = uploads.filter((upload) => upload.status === "running").length;
+  const filteredUploads = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase("ko");
+    return uploads.filter((upload) => {
+      const matchesStatus = statusFilter === "all" || upload.status === statusFilter;
+      const matchesQuery = !normalizedQuery || [upload.filename, getUploadStatusLabel(upload.status), upload.createdAt]
+        .some((value) => value.toLocaleLowerCase("ko").includes(normalizedQuery));
+      const uploadDate = getUploadDateKey(upload.createdAt);
+      const matchesDateFrom = !dateFrom || uploadDate >= dateFrom;
+      const matchesDateTo = !dateTo || uploadDate <= dateTo;
+      return matchesStatus && matchesQuery && matchesDateFrom && matchesDateTo;
+    });
+  }, [dateFrom, dateTo, query, statusFilter, uploads]);
+
+  const hasActiveFilters = Boolean(query || dateFrom || dateTo || statusFilter !== "all");
+  const resetFilters = () => {
+    setQuery("");
+    setStatusFilter("all");
+    setDateFrom("");
+    setDateTo("");
+  };
+
+  const paginationControls = (
+    <div className="flex flex-wrap items-center gap-1" aria-label="등록 이력 페이지 이동">
+      <span className="rounded-full bg-slate-50 px-2 py-1 text-xs font-black text-slate-500">
+        {uploads.length ? `${(page - 1) * pageSize + 1}-${(page - 1) * pageSize + uploads.length}` : "0"}
+      </span>
+      <span className="px-1 text-xs font-black text-slate-600">{page}페이지</span>
+      <Button className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline" disabled={page <= 1 || !uploadsLoaded} onClick={() => setPage((value) => Math.max(1, value - 1))} type="button">이전</Button>
+      <Button className="text-xs text-slate-600 disabled:opacity-40" size="sm" variant="outline" disabled={!hasMore || !uploadsLoaded} onClick={() => setPage((value) => value + 1)} type="button">다음</Button>
+    </div>
+  );
+
+  // 2026-09-01 피드백: "서비스 내에 모든 표헤더들은 클릭하면 오름차순/내림차순으로 정렬되도록 만들어"
+  type UploadSortKey = "createdAt" | "duplicateCount" | "filename" | "qualityScore" | "rows" | "status";
+  const { sortDirection, sortKey, sortedRows: sortedUploads, toggleSort } = useTableSort<UploadHistoryItem, UploadSortKey>(filteredUploads, {
+    createdAt: (a, b) => a.createdAt.localeCompare(b.createdAt),
+    duplicateCount: (a, b) => a.duplicateCount - b.duplicateCount,
+    filename: (a, b) => (a.filename || "").localeCompare(b.filename || "", "ko"),
+    qualityScore: (a, b) => a.qualityScore - b.qualityScore,
+    rows: (a, b) => a.rows - b.rows,
+    status: (a, b) => a.status.localeCompare(b.status)
+  });
+
+  return (
+    <CustomerAppShell
+      active="data-management"
+      companyName={isAdminPreview ? "선택 고객사" : sessionCompanyName || "고객사"}
+      mode={isAdminPreview ? "admin-preview" : "customer"}
+      previewCompanyId={adminCompanyId || undefined}
+      subtitle="등록 작업의 진행 상태와 재처리 대상을 확인합니다."
+      title="등록 이력 조회"
+      userName={isAdminPreview ? "관리자" : sessionUserName || "사용자"}
+    >
+      <div className="w-full space-y-4">
+        <DashboardConsistencyCheck companyId={isAdminPreview ? adminCompanyId : undefined} />
+
+        <section className="maju-section-card overflow-hidden">
+          <div className="flex flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-black text-slate-950">
+                {failedCount ? `${failedCount.toLocaleString()}건 재시도 필요` : runningCount ? `${runningCount.toLocaleString()}건 처리 중` : uploads.length ? "등록 결과 확인" : "첫 데이터 등록"}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-slate-500" aria-label="등록 작업 요약">
+                <span>현재 {uploads.length.toLocaleString()}건</span>
+                <span className="text-emerald-700">완료 {completedCount.toLocaleString()}</span>
+                <span className="text-amber-700">중복 {duplicateCount.toLocaleString()}</span>
+                <span className={failedCount ? "text-rose-700" : undefined}>실패 {failedCount.toLocaleString()}</span>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {completedCount ? (
+                <Link className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-black text-slate-700 hover:bg-slate-50" href={customerLedgerHref}>
+                  거래처 원장 확인
+                </Link>
+              ) : null}
+              <Link className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-teal-700 px-4 text-sm font-black text-white hover:bg-teal-800" href={dataRegistrationHref}>
+                새 데이터 등록 <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <div aria-busy={!uploadsLoaded} aria-live="polite" className="maju-section-card">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 p-4">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-bold text-slate-950">
+                <FileSpreadsheet className="h-4 w-4 text-teal-700" />
+                등록 작업
+              </h2>
+              <p className="mt-1 text-xs font-bold text-slate-500">상태를 확인하고 실패 작업은 다시 등록하세요.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <label className="flex h-9 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-black text-slate-500">
+                보기
+                <select
+                  className="h-6 border-0 bg-transparent p-0 text-xs font-black text-slate-900 outline-none focus:ring-0"
+                  onChange={(event) => {
+                    setPageSize(Number(event.target.value) as HistoryPageSize);
+                    setPage(1);
+                  }}
+                  value={pageSize}
+                >
+                  {LIST_PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size}개</option>)}
+                </select>
+              </label>
+              {paginationControls}
+            </div>
+          </div>
+          <div className="border-b border-slate-200/80 bg-slate-50/70 px-3 py-2.5 sm:px-4">
+            <div className="grid gap-2 lg:grid-cols-[minmax(260px,1fr)_auto] lg:items-center">
+              <SearchInput aria-label="업로드 이력 검색" onChange={(value) => { setQuery(value); setPage(1); }} placeholder="현재 페이지의 파일명·등록일 검색" size="sm" value={query} />
+              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5">
+                <div className="flex flex-nowrap gap-1.5" role="group" aria-label="등록 작업 상태 필터">
+                {([
+                  { key: "all", label: "전체", count: uploads.length },
+                  { key: "failed", label: "재시도 필요", count: failedCount },
+                  { key: "running", label: "처리 중", count: runningCount },
+                  { key: "completed", label: "완료", count: completedCount }
+                ] as const).map((item) => (
+                  <Chip
+                    aria-pressed={statusFilter === item.key}
+                     selected={statusFilter === item.key}
+                    key={item.key}
+                    onClick={() => { setStatusFilter(item.key); setPage(1); }}
+                    type="button"
+                  >
+                    {item.label} {item.count.toLocaleString()}
+                  </Chip>
+                ))}
+                </div>
+              </div>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <details className="group rounded-md border border-slate-200 bg-white px-2 py-1.5">
+                <summary className="cursor-pointer list-none text-xs font-black text-slate-600">기간 필터{dateFrom || dateTo ? " · 적용 중" : ""}</summary>
+                <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
+                  <label className="flex h-8 items-center gap-2 text-xs font-black text-slate-500">시작일<input className="w-[116px] bg-transparent text-xs font-bold text-slate-800 outline-none" max={dateTo || undefined} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} type="date" value={dateFrom} /></label>
+                  <label className="flex h-8 items-center gap-2 text-xs font-black text-slate-500">종료일<input className="w-[116px] bg-transparent text-xs font-bold text-slate-800 outline-none" min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} type="date" value={dateTo} /></label>
+                </div>
+              </details>
+              {hasActiveFilters ? <p className="text-xs font-semibold text-slate-500">결과 {filteredUploads.length.toLocaleString()}건</p> : null}
+              {hasActiveFilters ? <Button className="ml-auto text-xs" size="sm" variant="outline" onClick={resetFilters} type="button">초기화</Button> : null}
+            </div>
+          </div>
+          <div>
+            {!uploadsLoaded ? (
+              <LoadingState className="min-h-40" description="처리 결과를 확인하고 있으니 잠시만 기다려주세요." label="업로드 이력을 불러오는 중입니다" />
+            ) : loadError ? (
+              <ErrorState className="m-4" description="이 화면에서 바로 다시 확인할 수 있습니다." message="업로드 이력을 불러오지 못했습니다." onRetry={() => setReloadToken((value) => value + 1)} />
+            ) : uploads.length === 0 ? (
+              <EmptyState action={<Link className="maju-button-primary min-h-11" href={dataRegistrationHref}>데이터 등록하기</Link>} className="m-4 min-h-48" description="거래처 데이터를 처음 등록하면 파일별 처리 결과와 중복 후보를 이곳에서 확인할 수 있습니다." message="아직 등록된 업로드 이력이 없습니다" />
+            ) : filteredUploads.length === 0 ? (
+              <EmptyState action={<button className="maju-button-secondary min-h-11" onClick={resetFilters} type="button">검색·필터 초기화</button>} className="m-4 min-h-40" description="검색어나 상태 필터를 바꿔보세요." message="조건과 일치하는 등록 작업이 없습니다" />
+            ) : (
+              <>
+              <div className="divide-y divide-slate-100 md:hidden">
+                {sortedUploads.map((upload) => (
+                  <article className="space-y-3 p-4" key={upload.id}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-slate-900">{upload.filename || "파일명 없음"}</p>
+                        <p className="mt-1 text-xs text-slate-500">{upload.createdAt}</p>
+                      </div>
+                      <Badge className={`shrink-0 ${getUploadStatusClass(upload.status)}`}>
+                        {upload.status === "running" && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+                        {getUploadStatusLabel(upload.status)}
+                      </Badge>
+                    </div>
+                    <dl className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-3 text-center">
+                      <div><dt className="text-xs font-semibold text-slate-500">처리 건수</dt><dd className="mt-1 text-sm font-bold text-slate-900">{upload.rows.toLocaleString()}행</dd></div>
+                      <div><dt className="text-xs font-semibold text-slate-500">품질점수</dt><dd className="mt-1 text-sm font-bold text-slate-900">{upload.qualityScore}점</dd></div>
+                      <div><dt className="text-xs font-semibold text-slate-500">중복</dt><dd className={`mt-1 text-sm font-bold ${upload.duplicateCount > 0 ? "text-amber-700" : "text-slate-900"}`}>{upload.duplicateCount}건</dd></div>
+                    </dl>
+                    {upload.status === "failed" && (
+                      <Link className="flex h-10 w-full items-center justify-center rounded-md bg-rose-600 px-3 text-xs font-bold text-white transition hover:bg-rose-700" href={dataRegistrationHref}>
+                        다시 업로드
+                      </Link>
+                    )}
+                    {upload.status === "completed" && (
+                      <Link className="flex h-10 w-full items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50" href={customerLedgerHref}>
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" /> 결과 확인
+                      </Link>
+                    )}
+                    {upload.status === "running" && (
+                      <p className="flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> 처리 완료 후 결과를 확인할 수 있습니다.
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[760px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-500">
+                    <SortableTh active={sortKey === "filename"} className="px-4 py-2.5" direction={sortDirection} label="파일명" onClick={() => toggleSort("filename")} />
+                    <SortableTh active={sortKey === "rows"} className="px-4 py-2.5" direction={sortDirection} label="건수" onClick={() => toggleSort("rows")} />
+                    <SortableTh active={sortKey === "qualityScore"} className="px-4 py-2.5" direction={sortDirection} label="품질점수" onClick={() => toggleSort("qualityScore")} />
+                    <SortableTh active={sortKey === "duplicateCount"} className="px-4 py-2.5" direction={sortDirection} label="중복" onClick={() => toggleSort("duplicateCount")} />
+                    <SortableTh active={sortKey === "status"} className="px-4 py-2.5" direction={sortDirection} label="상태" onClick={() => toggleSort("status")} />
+                    <SortableTh active={sortKey === "createdAt"} className="px-4 py-2.5" direction={sortDirection} label="등록일시" onClick={() => toggleSort("createdAt")} />
+                    <th className="px-4 py-2.5">작업</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedUploads.map((upload) => (
+                    <tr className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70" key={upload.id}>
+                      <td className="max-w-[280px] px-4 py-3 font-bold text-slate-800"><span className="block truncate" title={upload.filename || "파일명 없음"}>{upload.filename || "파일명 없음"}</span></td>
+                      <td className="px-4 py-2.5 text-slate-600">{upload.rows.toLocaleString()}행</td>
+                      <td className="px-4 py-2.5 text-slate-600">{upload.qualityScore}점</td>
+                      <td className="px-4 py-2.5 text-slate-600">{upload.duplicateCount}건</td>
+                      <td className="px-4 py-2.5">
+                        <Badge
+                          className={getUploadStatusClass(upload.status)}
+                        >
+                          {upload.status === "running" && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+                          {getUploadStatusLabel(upload.status)}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-500">{upload.createdAt}</td>
+                      <td className="px-4 py-2.5">
+                        {upload.status === "failed" ? (
+                          <Link className="inline-flex h-9 items-center rounded-md bg-rose-600 px-3 text-xs font-bold text-white transition hover:bg-rose-700" href={dataRegistrationHref}>
+                            <AlertTriangle className="mr-1.5 h-3.5 w-3.5" /> 다시 업로드
+                          </Link>
+                        ) : upload.status === "completed" ? (
+                          <Link className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50" href={customerLedgerHref}>
+                            결과 확인 <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700"><Loader2 className="h-3.5 w-3.5 animate-spin" /> 처리 중</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+              <div className="flex flex-col gap-2 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs font-semibold text-slate-500">한 페이지에 {pageSize}개씩 표시합니다.</p>
+                {paginationControls}
+              </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </CustomerAppShell>
+  );
+}

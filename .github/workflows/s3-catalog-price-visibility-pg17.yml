@@ -1,0 +1,40 @@
+name: S3 catalog price visibility PG17
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/s3-catalog-price-visibility-pg17.yml"
+      - "docs/sql-drafts/2026-12-13-S3-catalog-price-visibility*.sql"
+
+permissions:
+  contents: read
+
+jobs:
+  pg17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: s3_catalog_price_visibility_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify S3 catalog price visibility up and down on PostgreSQL 17
+        run: |
+          createdb "$PGDATABASE"
+          cd docs/sql-drafts && psql --set=ON_ERROR_STOP=1 --file=2026-12-13-S3-catalog-price-visibility.pg17.test.sql
