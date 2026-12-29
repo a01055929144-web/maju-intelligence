@@ -597,7 +597,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         if (matched && (!line.supplier || matched.supplierProductId)) productByLine.set(`${line.lineKey}|${line.code}|${line.supplier}`, matched.id);
       }
       // V2: 아직 고르지 않은 가격 2개는 일단 보류로 계산하고, 확인 목록에서 고르면 chooseConflict가 바꿉니다.
-      const choices = checklistV2 || (purchaseDateEnabled && !historyOnlyDefaultEnabled) ? Object.fromEntries(reconciled.conflicts.map(group => [group.key, conflictChoices[group.key] || "hold"])) : conflictChoices;
+      const choices = checklistV2 || (purchaseDateEnabled && !historyOnlyDefaultEnabled) ? Object.fromEntries(reconciled.conflicts.map(group => [group.key, conflictChoices[group.key] || (purchaseDateEnabled ? linkedPriceChoice(group.candidates)?.rowNumber?.toString() : undefined) || "hold"])) : conflictChoices;
+      if (purchaseDateEnabled) setConflictChoices(choices);
       setV2Step("checklist"); setV2Result(null); setV2Confirmed(0); setV2Conflicts(reconciled.conflicts); setV2Skipped(importPreview.all.filter(line => skipRows.has(line.rowNumber)));
       if (!checklistV2 && historyOnlyDefaultEnabled && !updateCurrentPrices) {
         const matchedLines = lines.flatMap(line => {
