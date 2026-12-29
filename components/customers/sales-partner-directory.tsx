@@ -39,6 +39,12 @@ export type SalesPartnerSource = {
   readonly [key: string]: unknown;
 };
 
+function areaLabel(source: SalesPartnerSource) {
+  if (!source.address?.trim()) return "주소 없음";
+  if (source.deliveryTerritoryId) return "권역 연결";
+  return source.outsideDeliveryArea === true ? "배송 권역 밖" : "미조회";
+}
+
 type Row = PartnerRow & { source: SalesPartnerSource; grade: string };
 
 /** "n일 전 주문" → 날짜(한국 시간). 값이 없거나 비정상이면 비움. */
@@ -56,21 +62,23 @@ export function SalesPartnerDirectory({ companyId = "", customers, onSelect, par
   selectedId?: string;
 }) {
   const [savedById, setSavedById] = useState<Record<string, SalesPartnerSource>>({});
+  const [outsideOnly, setOutsideOnly] = useState(false);
   const rows = useMemo<Row[]>(() => customers.flatMap((original) => {
     const customer = original.id && savedById[original.id] ? savedById[original.id] : original;
-    return customer.id ? [{
+    return customer.id && (!outsideOnly || areaLabel(customer) === "배송 권역 밖") ? [{
     id: customer.id, displayName: customer.customerName, businessName: customer.businessName, subBusinessNumber: customer.subBusinessNumber, businessNumber: customer.businessNumber, representativeName: customer.representativeName, phone: customer.phone,
     lastTradeDate: lastTradeDateFromDays(customer.lastOrderDays), monthAmount: customer.monthlyRevenue > 0 ? customer.monthlyRevenue * 10000 : null,
     status: customer.businessStatus === "closed" ? "폐업" : customer.businessStatus === "suspended" ? "휴업" : "거래중", grade: customer.grade, source: customer
     }] : [];
-  }), [customers, savedById]);
+  }), [customers, savedById, outsideOnly]);
   // 매출처에서만 기본으로 보이는 열(등급 · 업종).
   const extraColumns = useMemo<CommonTableColumn<Row>[]>(() => [
+    { key: "deliveryArea", label: "배송 권역", value: row => areaLabel(row.source), sortable: true, priority: 1 },
     { key: "grade", label: "등급", value: (row) => row.grade, sortable: true, priority: 2 },
     { key: "industry", label: "업종", value: (row) => row.source.industry, sortable: true, priority: 3 }
   ], []);
   const tabs = useMemo(() => ({
-    info: (row: Row) => partnerPagesV2 ? <div className="space-y-4"><PartnerProfileForm key={row.id} legacyCustomerSave onSave={async (value) => {
+    info: (row: Row) => <><p className="mb-2 text-sm font-semibold">배송 권역 · {areaLabel(row.source)}</p>{partnerPagesV2 ? <div className="space-y-4"><PartnerProfileForm key={row.id} legacyCustomerSave onSave={async (value) => {
         const saved = await patchCustomerProfile(companyId, row.source, value);
         setSavedById((current) => ({ ...current, [row.id]: saved }));
       }} value={{
@@ -93,7 +101,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onSelect, par
         <Link className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={query("/crm/timeline?section=ledger", row.id)}>원장에서 수정</Link>
         <CustomerOrderStatusCard key={row.id} customerId={row.id} />
       </div>
-    ),
+    )}</>,
     items: (row: Row) => <SalesPartnerPanel companyId={companyId} customerId={row.id} customerName={row.displayName} view="products" />,
     memo: (row: Row) => (
       <p className="text-sm text-slate-700">메모·상담 기록 {row.source.memoCount.toLocaleString("ko-KR")}건 <Link className="ml-2 font-bold text-teal-700 underline" href={query("/crm/timeline?section=history", row.id)}>기록 열기</Link></p>
@@ -118,7 +126,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onSelect, par
   const traded = rows.filter((row) => (row.monthAmount ?? 0) > 0).length;
   const balancesAvailable = rows.some((row) => row.balance != null);
   const receivables = rows.filter((row) => (row.balance ?? 0) > 0).length;
-  return <><div className="mb-3 flex sm:justify-end"><Link className="maju-button-secondary inline-flex min-h-11 w-full items-center px-3 text-sm sm:w-auto" href={query("/partners/new-stores")}>새 매장 확인</Link></div><PartnerDirectory companyId={companyId} extraColumns={extraColumns} extraTabs={partnerPagesV2 ? fixedTabs : [...fixedTabs, ...extraTabs]} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
+  return <><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={outsideOnly} onChange={event => setOutsideOnly(event.target.checked)} />배송 권역 밖만 보기</label><Link className="maju-button-secondary inline-flex min-h-11 w-full items-center px-3 text-sm sm:w-auto" href={query("/partners/new-stores")}>새 매장 확인</Link></div><PartnerDirectory companyId={companyId} extraColumns={extraColumns} extraTabs={partnerPagesV2 ? fixedTabs : [...fixedTabs, ...extraTabs]} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
 }
 
 export function StoreOwnerInvitationAction({ businessNumber, customerId }: { businessNumber?: string; customerId: string }) {

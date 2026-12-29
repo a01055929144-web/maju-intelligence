@@ -328,7 +328,7 @@ export default function CrmTimelinePage() {
     setCustomerSource("loading");
     setCustomerLoadError("");
 
-    fetchWithTimeout(withCompanyQuery("/api/customers"), { cache: "no-store" }, 12000)
+    fetchWithTimeout(withCompanyQuery("/api/customers?territory=1"), { cache: "no-store" }, 12000)
       .then(async (response) => {
         const payload = await response.json().catch(() => null);
         return { ok: response.ok, payload, status: response.status };
@@ -400,7 +400,7 @@ export default function CrmTimelinePage() {
     setLoadMoreError("");
 
     try {
-      const response = await fetchWithTimeout(withCompanyQuery(`/api/customers?offset=${customers.length}`), { cache: "no-store" }, 12000);
+      const response = await fetchWithTimeout(withCompanyQuery(`/api/customers?territory=1&offset=${customers.length}`), { cache: "no-store" }, 12000);
       if (!response.ok) throw new Error("추가 거래처를 불러오지 못했습니다.");
       const payload = await response.json();
       if (payload?.source !== "supabase") throw new Error("추가 거래처를 불러오지 못했습니다.");
