@@ -597,7 +597,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         if (matched && (!line.supplier || matched.supplierProductId)) productByLine.set(`${line.lineKey}|${line.code}|${line.supplier}`, matched.id);
       }
       // V2: 아직 고르지 않은 가격 2개는 일단 보류로 계산하고, 확인 목록에서 고르면 chooseConflict가 바꿉니다.
-      const choices = checklistV2 || (purchaseDateEnabled && !historyOnlyDefaultEnabled) ? Object.fromEntries(reconciled.conflicts.map(group => [group.key, conflictChoices[group.key] || "hold"])) : conflictChoices;
+      const choices = checklistV2 || (purchaseDateEnabled && !historyOnlyDefaultEnabled) ? Object.fromEntries(reconciled.conflicts.map(group => [group.key, conflictChoices[group.key] || (purchaseDateEnabled ? linkedPriceChoice(group.candidates)?.rowNumber?.toString() : undefined) || "hold"])) : conflictChoices;
+      if (purchaseDateEnabled && !checklistV2) setConflictChoices(choices);
       setV2Step("checklist"); setV2Result(null); setV2Confirmed(0); setV2Conflicts(reconciled.conflicts); setV2Skipped(importPreview.all.filter(line => skipRows.has(line.rowNumber)));
       if (!checklistV2 && historyOnlyDefaultEnabled && !updateCurrentPrices) {
         const matchedLines = lines.flatMap(line => {
@@ -1583,7 +1584,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     const touch = (label: string, onClick: () => void) => <Button onClick={onClick} size="sm" type="button" variant="outline">{label}</Button>;
     const bodies = {
       summaryRows: <><CheckRows rows={v2Skipped.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · ${money(line.cost)}` }))} /><p className="text-slate-600">다시 넣으려면 이번 업로드를 취소하고 파일을 다시 올려 ‘제외’를 풀어 주세요.</p></>,
-      priceConflict: <>{v2Conflicts.some(group => !conflictChoices[group.key]) ? touch("남은 것 모두 이번엔 보류", () => setConflictChoices(current => ({ ...Object.fromEntries(v2Conflicts.map(group => [group.key, "hold"])), ...current }))) : null}{conflictTable(v2Conflicts, (key, choice) => { const group = v2Conflicts.find(item => item.key === key); if (group) chooseConflict(group, choice); })}</>,
+      priceConflict: <>{v2Conflicts.some(group => !conflictChoices[group.key]) ? touch("남은 것 모두 이번엔 보류", () => { for (const group of v2Conflicts) if (!conflictChoices[group.key]) chooseConflict(group, "hold"); }) : null}{conflictTable(v2Conflicts, (key, choice) => { const group = v2Conflicts.find(item => item.key === key); if (group) chooseConflict(group, choice); })}</>,
       newProduct: unmatched.length ? newProductEditor() : null,
       unit: <>
         {unitRelinkBlockedRows.length ? <CheckRows rows={unitRelinkBlockedRows.map(row => ({ key: row, text: `원본 ${row}행 · 단위를 바꿔 상품 연결이 달라졌어요`, action: touch("상품 다시 고르기", () => relinkRow(row)) }))} /> : null}
