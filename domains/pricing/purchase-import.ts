@@ -155,7 +155,7 @@ const toPurchaseDate = (value: string | undefined) => {
   const monthFirst = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   const normalized = monthFirst
     ? `${monthFirst[3]}-${monthFirst[1]}-${monthFirst[2]}`
-    : raw.replace(/\s/g, "").replace(/[.일]$/, "").replace(/[년월./]/g, "-");
+    : raw.replace(/\s/g, "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3").replace(/[.일]$/, "").replace(/[년월./]/g, "-");
   const match = normalized.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (!match) return undefined;
   const date = `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}`;
