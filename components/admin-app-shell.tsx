@@ -18,6 +18,7 @@ const adminNavigation: AppSidebarGroup[] = [
       { active: "map", href: "/admin/map", icon: MapPinned, label: "지도·현황" },
       { active: "billing", href: "/admin/billing", icon: CreditCard, label: "결제 관리" },
       { active: "uploads", href: "/admin/uploads", icon: FileSpreadsheet, label: "가져오기 이력" },
+      { active: "storeAds", href: "/admin/store-ads", icon: Store, label: "제휴 혜택" },
       { active: "accounts", href: "/admin/accounts", icon: ShieldCheck, label: "계정 관리" },
       { active: "system", href: "/admin/system", icon: ServerCog, label: "시스템 점검" },
       { active: "design", href: "/admin/design", icon: Palette, label: "디자인 규칙" }
@@ -29,6 +30,7 @@ export function AdminAppShell({ adminMapEnabled, adminStoresEnabled, children, s
   const pathname = usePathname();
   if (pathname === "/admin/login") return children;
   const navigation = adminNavigation.map((group) => ({ ...group, items: group.items.filter((item) =>
+    (item.active !== "storeAds" || (session.role === "super_admin" && Boolean(session.userId))) &&
     (adminMapEnabled || item.active !== "map") && (adminStoresEnabled || item.active !== "stores")) }));
   const displayName = resolveDisplayName({ loginId: session.loginId, name: session.name });
 
