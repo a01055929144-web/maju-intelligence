@@ -19,10 +19,7 @@ function StoreStatement({ voucher }: { voucher: NonNullable<StorePortalOrder["do
       <ul aria-label="전표 품목" className="mt-3 divide-y border-y border-slate-200">
         {voucher.lines.map(line => (
           <li key={line.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3">
-            <div className="min-w-0 break-words">
-              <p className="font-semibold">{line.name}</p>
-              <p className="text-sm text-slate-600">{line.specification ? `${line.specification} · ` : ""}{line.quantity} {line.unit}</p>
-            </div>
+            <p className="min-w-0 break-words font-medium">{line.name}{line.specification ? ` · ${line.specification}` : ""} · {line.quantity} {line.unit}</p>
             {voucher.totalAmount !== null && line.lineAmount !== null && (
               <span className="font-semibold tabular-nums">{formatWon(line.lineAmount)}</span>
             )}
