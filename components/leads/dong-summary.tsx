@@ -52,7 +52,7 @@ function RegionSummary({ leads, regionFilter, dongFilter, setDongFilter, favorit
     rows.set(dong ?? "", row);
   }
 
-  for (const dong of counts?.keys() ?? []) {
+  for (const dong of Array.from(counts?.keys() ?? [])) {
     if (!rows.has(dong)) rows.set(dong, { total: 0, active: 0, converted: 0, untouched: 0 });
   }
 
