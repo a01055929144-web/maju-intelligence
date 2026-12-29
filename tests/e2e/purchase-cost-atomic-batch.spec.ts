@@ -1542,3 +1542,25 @@ test("저장 상태가 파일을 읽는 중에 도착해도 기본 저장 방식
   await page.evaluate(() => (window as unknown as { releaseFile: () => void }).releaseFile());
   await expect(page.getByLabel("현재 매입가 변경", { exact: true })).toBeChecked();
 });
+
+for (const width of [390, 1440]) test(`매입 열 직접 선택 복구 ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const { writes, receipts, dateWrites } = await purchaseUpload(page);
+  await selectPurchaseCsv(page, "품목 코드,품명,임의값,합계\n00017,합성열상품,450,900\n");
+  const mapper = page.locator("#purchase-mapping");
+  await expect(mapper.getByLabel("A열 항목")).toHaveValue("code");
+  await expect(mapper.getByLabel("C열 항목")).toHaveValue("");
+  const align = page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ });
+  await expect(align).toBeDisabled();
+  await expect(mapper.getByText(/필수 항목을 골라 주세요: 단가/)).toBeVisible();
+  await mapper.getByLabel("C열 항목").selectOption("cost");
+  await expect(align).toBeEnabled();
+  const row = mapper.getByRole("row").filter({ hasText: "합성열상품" });
+  await expect(row.getByRole("cell", { name: "450", exact: true })).toBeVisible();
+  await expect(row.getByRole("cell", { name: "00017", exact: true })).toBeVisible();
+  await mapper.getByLabel("C열 항목").selectOption("");
+  await expect(align).toBeDisabled();
+  await mapper.getByLabel("C열 항목").selectOption("cost");
+  await expect(align).toBeEnabled();
+  expect([...writes, ...receipts, ...dateWrites]).toHaveLength(0);
+});
