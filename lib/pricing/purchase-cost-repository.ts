@@ -62,8 +62,10 @@ export const purchaseCostRepository = {
       const linked = byCatalog.get(base.id) || [];
       if (!linked.length && base.hidden && row.auto_activate === true) {
         // 마스터에만 있던 상품: 매입 파일과 같은 방식으로 나눈 원문 키로만 찾는다.
-        const source = String(row.purchase_product_name || ""), { spec, unit } = splitNameSpec(source, "");
-        return [{ ...base, sourceOnly: true, supplierRawKey: aliasKey(source, spec, unit) }];
+        const source = String(row.purchase_product_name || ""), { name, spec, unit } = splitNameSpec(source, "");
+        // 12/29 중앙식자재: 마스터 원문은 "품목명 [규격]" 한 칸인데 매입 파일은 품목명·규격이 나뉘어 있어 하나도 안 맞고
+        // 상품 229개가 새로 중복 등록됐다 → 나뉜 품목명으로 만든 키도 함께 둔다.
+        return [{ ...base, sourceOnly: true, supplierRawKey: aliasKey(source, spec, unit), supplierRawKeyAlt: aliasKey(name, spec, unit) }];
       }
       if (!linked.length && base.hidden) return []; // 연결도 없는 숨긴 상품은 이름으로 다시 붙지 않게 뺀다.
       return linked.length ? linked.map((supplier) => ({ ...base, supplierProductId: String(supplier.id), supplierCode: String(supplier.supplier_code || ""), supplierName: supplierNames.get(String(supplier.supplier_id)) || "", supplierRawKey: aliasKey(String(supplier.raw_name || ""), String(supplier.raw_spec || ""), String(supplier.raw_unit || "")), supplierRawCost: supplier.latest_cost == null ? null : Number(supplier.latest_cost) })) : [base];
