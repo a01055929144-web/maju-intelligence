@@ -184,7 +184,7 @@ function CompanyOrderSettings({ companyId }: { companyId: string }) {
   }
   return <div className="space-y-4">
     <p className="text-xs font-semibold text-slate-500">MAJU 결제 연동 전까지 실제 주문은 후불로 운영합니다. 신규 매장은 회사 공통값 없이 합의한 7일·15일·월말 조건을 매장별로 지정합니다.</p>
-    {message ? <p role="status" className="rounded-md bg-rose-50 px-3 py-2 text-sm font-bold text-rose-800">{message}</p>
+    {message ? <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-sm font-bold text-rose-800">{message}</p>
       : success && <p role="status" className="rounded-md bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800">{success}</p>}
     <section className="space-y-3 rounded-lg border border-slate-200 p-4"><h2 className="text-sm font-black text-slate-950">회사 기본값</h2>
       <PolicyFields value={company} onChange={(rule) => setCompany({ ...company, ...rule })} weekdaysNote="배송 요일은 아래 ‘권역별 배송’(매장별 예외는 매장 설정)에서 정합니다. 단가표 하단도 같은 배송 규칙을 따릅니다." />
