@@ -1,13 +1,23 @@
 import { expect, test } from "@playwright/test";
 import { authenticate, createTenantApp, onlyA, onlyB, tenantA, tenantB } from "./fixtures/tenant-isolation";
-import { safeGoto } from "./fixtures/tenant-isolation-transport";
 
 let app: Awaited<ReturnType<typeof createTenantApp>>;
-test.beforeAll(async () => {
-  test.setTimeout(300_000);
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(600_000);
   app = await createTenantApp({ multiCompanyAccount: true });
-  await expect.poll(() => fetch(app.origin + "/store", { signal: AbortSignal.timeout(135_000) })
-    .then(async r => { await r.arrayBuffer(); return r.status; }).catch(() => 0), { timeout: 240_000 }).toBe(200);
+  const context = await browser.newContext();
+  try {
+    await authenticate(context, app.origin, tenantA);
+    for (const path of ["/dashboard/settings/routes", "/dashboard/settings/company?tab=order", "/revenue/pricing/order-settings", "/workspaces"]) {
+      await expect.poll(async () => {
+        const response = await context.request.get(app.origin + path, { timeout: 120_000, maxRedirects: 0 }).catch(() => null);
+        if (!response) return 0;
+        const status = response.status();
+        await response.dispose();
+        return status;
+      }, { timeout: 150_000, message: path }).toBe(200);
+    }
+  } finally { await context.close(); }
 });
 test.afterAll(async () => { await app?.close(); });
 
@@ -17,10 +27,6 @@ for (const width of [390, 1440]) {
     page.setDefaultTimeout(60_000);
     await page.setViewportSize({ width, height: 900 });
     await authenticate(page.context(), app.origin, tenantA);
-    // Next dev가 화면 전환 도중 회사 설정을 처음 컴파일하지 않게 준비한다.
-    const warm = await page.request.get(app.origin + "/dashboard/settings/company?tab=order", { timeout: 145_000 });
-    expect(warm.status()).toBe(200);
-    await warm.dispose();
     const a = { id: onlyA, name: "합성 A권역", is_active: true };
     const b = { id: onlyB, name: "합성 B권역", is_active: true };
     const writes: unknown[] = [];
@@ -31,7 +37,8 @@ for (const width of [390, 1440]) {
     await page.route(app.origin + "/api/company-profile**", route => route.fulfill({
       json: { company: { name: "합성 회사" }, values: {}, fileUrls: {}, canEdit: true, canEditLocked: true, isAdmin: false },
     }));
-    await page.route(app.origin + "/api/customer/territories", async route => {
+    const routesPage = await page.context().newPage();
+    await routesPage.route(app.origin + "/api/customer/territories", async route => {
       const body = route.request().postDataJSON();
       writes.push({ name: body.name, areas: body.areas });
       await route.fulfill({ json: { id: a.id, territories: [{ ...a, isActive: true, areas: body.areas, defaultStaff: [] }] } });
@@ -53,37 +60,50 @@ for (const width of [390, 1440]) {
         territoryRules: [{ territory_id: item.id, delivery_weekdays: days.get(company!) }] } });
     });
     const go = async (path: string) => {
-      const response = await safeGoto(page, app.origin + path, { waitUntil: "commit", timeout: 240_000 });
+      const response = await page.goto(app.origin + path, { waitUntil: "commit", timeout: 150_000 }).catch(error => {
+        throw new Error(path.split("?")[0] + " " + (String(error).match(/net::ERR_[A-Z_]+/)?.[0] ?? error.name));
+      });
       expect(response?.status()).toBe(200);
     };
     const save = page.getByRole("button", { name: "권역 저장", exact: true });
-    await go("/dashboard/settings/routes");
-    const input = page.getByPlaceholder("예: 강남권");
+    const areaSave = routesPage.getByRole("button", { name: "권역 저장", exact: true });
+    const routesResponse = await routesPage.goto(app.origin + "/dashboard/settings/routes", { waitUntil: "commit", timeout: 150_000 });
+    expect(routesResponse?.status()).toBe(200);
+    const input = routesPage.getByPlaceholder("예: 강남권");
     await expect(async () => {
       await input.clear();
       await input.fill(a.name);
-      await expect(save).toBeEnabled({ timeout: 1000 });
+      await expect(areaSave).toBeEnabled({ timeout: 1000 });
     }).toPass({ timeout: 45_000 });
-    await page.getByRole("checkbox", { name: "서울특별시 전체", exact: true }).check();
+    await routesPage.getByRole("checkbox", { name: "서울특별시 전체", exact: true }).check();
     await expect(input).toHaveValue(a.name);
-    await save.click();
-    await expect(page.getByText("권역을 저장했습니다.", { exact: true })).toBeVisible();
+    await areaSave.click();
+    await expect(routesPage.getByText("권역을 저장했습니다.", { exact: true })).toBeVisible();
     expect(writes).toEqual([{ name: a.name, areas: ["서울특별시"] }]);
+    await routesPage.close();
 
     const select = page.getByLabel("배송 권역", { exact: true });
     const region = page.locator("section").filter({ has: page.getByRole("heading", { name: "권역별 배송", exact: true }) }).last();
     const day = (name: string) => region.getByRole("checkbox", { name, exact: true });
     const companyPath = "/dashboard/settings/company?tab=order";
     const pricing = "/revenue/pricing/order-settings";
-    await go(companyPath);
-    await expect(select.locator("option", { hasText: a.name })).toHaveCount(1);
+    const openA = async (path: string) => {
+      const loaded = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/pricing-order-settings" && response.request().method() === "GET" &&
+          url.searchParams.get("companyId") === tenantA;
+      }, { timeout: 120_000 });
+      const [, response] = await Promise.all([go(path), loaded]);
+      expect(response.status()).toBe(200);
+      await expect(select.locator("option", { hasText: a.name })).toHaveCount(1, { timeout: 30_000 });
+    };
+    await openA(companyPath);
     await select.selectOption(a.id);
     await expect(day("월")).toBeChecked();
     await day("수").check();
     await save.click();
     await expect(page.getByText("저장되었습니다.", { exact: true }).first()).toBeVisible();
-    await go(pricing);
-    await expect(select.locator("option", { hasText: a.name })).toHaveCount(1);
+    await openA(pricing);
     await select.selectOption(a.id);
     await expect(day("수")).toBeChecked();
     await expect(day("월")).toBeChecked();
@@ -99,6 +119,8 @@ for (const width of [390, 1440]) {
       const switched = await changed;
       expect(switched.status()).toBe(200);
       await expect.poll(() => new URL(page.url()).pathname, { timeout: 90_000 }).toBe("/dashboard");
+      await page.waitForLoadState("domcontentloaded");
+      await expect(page.getByRole("heading", { name: "회사 선택", exact: true })).toBeHidden();
     };
     await switchTo("TENANT_B_company");
     const loading = page.waitForRequest(r => r.url().startsWith(app.origin + "/api/pricing-order-settings?") &&
@@ -119,7 +141,7 @@ for (const width of [390, 1440]) {
     await expect(day("화")).toBeChecked();
     await expect(day("금")).toBeChecked();
     await switchTo("TENANT_A_company");
-    await go(companyPath);
+    await openA(companyPath);
     await expect(select.locator("option", { hasText: b.name })).toHaveCount(0);
     await select.selectOption(a.id);
     await expect(day("월")).toBeChecked();
