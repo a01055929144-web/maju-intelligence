@@ -46,7 +46,7 @@ function RecentOrderButton({ name, recent, quantity, busy, onApply, compact = fa
   const applied = quantity === recent.quantity;
   const label = compact ? recent.label.replace(/^최근 /, "") : recent.label;
   return <Button aria-label={`${name} ${recent.label} 수량 넣기`} aria-pressed={applied} data-testid="store-recent-order-badge" disabled={busy} size="inline" variant="outline"
-    className={`min-h-8 gap-1 rounded-md px-2 text-xs ${applied ? "border-teal-700 bg-teal-700 text-white hover:border-teal-700 hover:bg-teal-700 aria-pressed:border-teal-700 aria-pressed:bg-teal-700 aria-pressed:text-white" : "border-teal-200 text-teal-800"}`}
+    className={`min-h-[44px] gap-1 rounded-md px-2 text-xs ${applied ? "border-teal-700 bg-teal-700 text-white hover:border-teal-700 hover:bg-teal-700 aria-pressed:border-teal-700 aria-pressed:bg-teal-700 aria-pressed:text-white" : "border-teal-200 text-teal-800"}`}
     onClick={() => onApply(recent.quantity)} type="button">
     {applied ? <Check aria-hidden="true" className="h-3.5 w-3.5" /> : <History aria-hidden="true" className="h-3.5 w-3.5" />}{label}</Button>;
 }
@@ -58,7 +58,7 @@ export function StoreOrderPosTile<T extends PosLine>({ line, quantity, busy, pri
   const picked = quantity > 0;
   const detail = [line.spec, line.unit].filter(Boolean).join(" · ");
   // 칸 전체가 "1개 담기" 버튼(뒤에 깔림)이고, 그 위의 ★·최근 주문·[−]만 따로 누른다(버튼 안에 버튼을 넣지 않기 위해).
-  return <li className={`relative min-h-36 min-w-0 rounded-lg border transition ${picked ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600/30" : "border-slate-200 bg-white hover:border-teal-600"} ${line.soldOut ? "opacity-60" : ""}`} data-testid="store-pos-tile">
+  return <li className={`relative min-h-36 min-w-0 rounded-lg border transition last:mb-[calc(3rem+env(safe-area-inset-bottom))] md:last:mb-0 ${picked ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600/30" : "border-slate-200 bg-white hover:border-teal-600"} ${line.soldOut ? "opacity-60" : ""}`} data-testid="store-pos-tile">
     <Button aria-label={`${line.name} 1${line.unit || "개"} 담기${picked ? ` (지금 ${quantity})` : ""}`} className="absolute inset-0 h-full w-full rounded-lg bg-transparent hover:bg-transparent active:bg-teal-600/5"
       disabled={busy || line.soldOut} onClick={() => onAdd(line)} size="inline" type="button" variant="ghost" />
     <div className={`pointer-events-none relative flex h-full flex-col items-start gap-1 p-3 ${picked ? "pb-16" : ""}`}>
