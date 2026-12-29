@@ -71,3 +71,12 @@ describe("purchase upload finds hidden master products", () => {
     expect(matchCostImportRow(line("kg", "01500"), [hidden])?.id).toBe("m1");
   });
 });
+
+describe("물품코드·물품명 머리글 (12/29 중앙식자재 ERP)", () => {
+  it("물품코드·물품명·규격 열을 읽고 앞자리 0을 지킨다", () => {
+    const rows = parseErpMaster([["물품코드", "물품명", "규격", "과세구분", "메모", "바코드"], ["0001", "합성랩/50CM", "EA", "과세", "", "창고"], ["0003", "합성소스", "EA(283G)", "과세", "", ""]]);
+    expect(rows.map((row) => row.code)).toEqual(["0001", "0003"]);
+    expect(rows[1].sourceName).toBe("합성소스 [EA(283G)]");
+    expect(rows[0].supplier).toBe("");
+  });
+});
