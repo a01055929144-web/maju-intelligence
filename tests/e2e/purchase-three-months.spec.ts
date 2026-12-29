@@ -155,16 +155,18 @@ for (const width of [390, 1440]) test(`합성 세 달 매입 이력과 최신가
   const { dateWrites, reads } = await purchaseUpload(page, { count: 2, currentDate: "2026-09-30" });
   for (const month of [10, 11, 12]) {
     const start = dateWrites.length;
-    const price = 100 + month;
+    const price = 100 + 2 * month;
     const rows = [[1, 2, price], [1, 1, price + 1], [1, 1, 0], [1, 0, price], [1, 1, price + 2], [1, 1, price + 3]];
     const count = [2556, 2500, 2501][month - 10];
-    for (let j = 6; j < count; j++) rows.push([2, 1, price + 4]);
+    for (let j = 6; j < count; j++) rows.push([j < 2500 ? 2 : 4, 1, price + 4]);
     await selectPurchaseCsv(page, ["거래처명,날짜,물품코드,품목명,규격,단위,수량,단가,금액,세액,구분",
       ...rows.map(([day, qty, cost], i) => `합성 매입처,2026.${month}.0${day},${i < 4 ? "ERP-1,합성 상품" : "ERP-2,합성 상품 2"},1kg,봉,${qty},${cost ? cost + 0.125 : 0},${qty * (cost ? cost + 0.125 : 0)},0,면세`),
     ].join("\n"));
-    await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+    const align = page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ });
+    await expect(align).toBeEnabled();
     const choices = page.getByRole("region", { name: "상이 단가 선택", exact: true });
     if (month === 11) await choices.getByRole("button", { name: /^원본 3행/ }).click();
+    await align.click();
     await (await saveReviewButton(page, 2)).click();
     const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
     await confirmPurchasePriceJumps(page);
@@ -179,12 +181,15 @@ for (const width of [390, 1440]) test(`합성 세 달 매입 이력과 최신가
     expect(part.every(batch => batch.rows.length <= 2500)).toBe(true);
     expect(new Set(saved.map(row => row.selectedSourceRowNumber)).size).toBe(count);
     expect(saved).toHaveLength(count);
-    expect(saved.filter(r => r.priceSelected).slice(-1)).toMatchObject([{ priceDate: `2026-${month}-04`, unitPrice: price + 2.13 }]);
-    expect(saved.filter(r => !r.priceSelected && r.selectedSourceRowNumber <= 5).map(r => r.selectedSourceRowNumber).sort()).toEqual([2, 3, 4, 5]);
+    const selected = saved.filter(r => r.priceSelected);
+    expect(selected.filter(r => r.selectedSourceRowNumber <= 5).map(r => r.selectedSourceRowNumber)).toEqual([month === 11 ? 3 : 2]);
+    expect(selected.slice(-1)).toMatchObject([{ priceDate: `2026-${month}-0${month === 11 ? 2 : 4}`, unitPrice: price + 4.13 }]);
+    expect(saved.filter(r => !r.priceSelected && r.selectedSourceRowNumber <= 5).map(r => r.selectedSourceRowNumber).sort()).toEqual([month === 11 ? 2 : 3, 4, 5]);
     const before = reads.length;
     await page.reload();
     await expect(page.getByRole("textbox", { name: "합성 상품 품목명", exact: true }).first()).toBeAttached();
     await expect.poll(() => reads.length).toBeGreaterThan(before);
     expect(reads.at(-1)).toEqual({ priceDate: `2026-${month}-01`, cost: price + (month === 11 ? 1 : 0) + 0.13 });
+    console.info("monthly", width, month, saved.length, part.length, reads.at(-1)?.cost);
   }
 });
