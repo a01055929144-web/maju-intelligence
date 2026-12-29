@@ -81,7 +81,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onSelect, par
         address: row.source.address,
         taxInvoiceEmail: row.source.taxInvoiceEmail,
         contacts: [{ role: "대표", name: row.source.representativeName ?? "", phone: row.source.phone ?? "", email: row.source.email, isPrimary: true }]
-      }} /><SalesPartnerDocuments bankAccountFileUrl={row.source.bankAccountFileUrl} businessLicenseFileUrl={row.source.businessLicenseFileUrl} /><StoreOwnerInvitationAction businessNumber={row.businessNumber} customerId={row.id} /><SalesPartnerProfileLinks customerId={row.id} query={query} /></div> : (
+      }} /><SalesPartnerDocuments bankAccountFileUrl={row.source.bankAccountFileUrl} businessLicenseFileUrl={row.source.businessLicenseFileUrl} /><StoreOwnerInvitationAction businessNumber={row.businessNumber} customerId={row.id} /><SalesPartnerProfileLinks customerId={row.id} query={query} /><CustomerOrderStatusCard key={row.id} customerId={row.id} /></div> : (
       <div className="space-y-2 text-sm">
         <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[7rem_1fr]">
           <dt className="font-bold text-slate-500">주소</dt><dd>{row.source.address || "-"}</dd>
@@ -91,7 +91,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onSelect, par
         </dl>
         <StoreOwnerInvitationAction businessNumber={row.businessNumber} customerId={row.id} />
         <Link className="maju-button-secondary inline-flex min-h-11 px-3 text-xs sm:min-h-9" href={query("/crm/timeline?section=ledger", row.id)}>원장에서 수정</Link>
-        <CustomerOrderStatusCard customerId={row.id} />
+        <CustomerOrderStatusCard key={row.id} customerId={row.id} />
       </div>
     ),
     items: (row: Row) => <SalesPartnerPanel companyId={companyId} customerId={row.id} customerName={row.displayName} view="products" />,
