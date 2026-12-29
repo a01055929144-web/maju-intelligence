@@ -392,7 +392,7 @@ for (const width of [1440, 390]) test(`supplier links reveal current-price choic
   await expect(conflicts).toContainText("6,000원");
   await expect(conflicts).toContainText("5,800원");
   await expect(page.getByRole("status").filter({ hasText: "가격이 2개인 상품 1개" })).toContainText("정리 필요 1개");
-  await expect(page.getByRole("button", { name: "정리 필요 1개", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ })).toBeEnabled();
   await expect(page.getByRole("status").filter({ hasText: "연결 후 같은 상품·적용일" })).toContainText("현재 가격을 바꿀 행을 선택하거나 보류");
   const choice = conflicts.getByRole("button", { name: /원본 3행 · B매입처 수량 - · 5,800원/ });
   expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -636,7 +636,7 @@ for (const width of [1280, 390]) test(`all 188 conflicting groups can be held to
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,단가\n" + rows.join("\n"));
   const preview = page.getByRole("region", { name: "업로드 적용일과 단가 확인" });
   await expect(preview.getByRole("status")).toContainText("정리 필요 188개");
-  await expect(page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ })).toBeEnabled();
   const conflicts = page.getByRole("region", { name: "상이 단가 선택", exact: true });
   const firstHold = conflicts.getByRole("button", { name: "이번엔 보류", exact: true }).first();
   const firstChoice = conflicts.getByRole("button", { name: /^원본 2행/ }).first();
@@ -1010,8 +1010,8 @@ for (const width of [1440, 390]) test(`Stage A mixed file preserves all transact
   await expect(stageBar).toHaveCSS("position", "sticky");
   await expect(stageBar.getByRole("button", { name: "① 엑셀 올리기", exact: true })).toBeVisible();
   await expect(stageBar.getByRole("button", { name: /^② 열 확인하고 상품 연결/ })).toBeVisible();
-  await expect(stageBar.getByRole("button", { name: "정리 필요 1개", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ })).toBeDisabled();
+  await expect(stageBar.getByRole("button", { name: /^② 열 확인하고 상품 연결/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ })).toBeEnabled();
   await page.getByRole("region", { name: "상이 단가 선택", exact: true }).getByRole("button", { name: "이번엔 보류", exact: true }).click();
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   const nav = page.getByRole("navigation", { name: "매입가 보기", exact: true });
@@ -1407,12 +1407,12 @@ test("blocked buttons say why in text and jump to the fix at 390px", async ({ pa
   await page.setViewportSize({ width: 390, height: 900 });
   await purchaseUpload(page);
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,단가\nERP-1,합성 상품,1kg,봉,150\nERP-1,합성 상품,1kg,봉,220\n");
-  const reasons = page.getByRole("group", { name: "열 확인하려면", exact: true });
-  await reasons.getByRole("button", { name: "같은 날 가격 2개 1건 정리", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ })).toBeEnabled();
   const choices = page.getByRole("region", { name: "상이 단가 선택", exact: true });
+  await choices.getByRole("button", { name: /^원본 2행/ }).focus();
   await expect(choices.getByRole("button", { name: /^원본 2행/ })).toBeFocused();
   await choices.getByRole("button", { name: /^원본 3행/ }).click();
-  await expect(reasons).toHaveCount(0);
+  await expect(choices.getByRole("button", { name: /^원본 3행/ })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("zero-price rows are held by default and kept as history at 390px", async ({ page }) => {

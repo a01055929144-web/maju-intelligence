@@ -19,6 +19,8 @@ export type CostProduct = {
   supplierName?: string;
   /** 매입처 상품이 기억하는 엑셀 원문 키(원문 상품명|규격|단위). 이름을 고쳐도 원문으로 다시 찾습니다. */
   supplierRawKey?: string;
+  /** 12/29: 마스터 원문("품목명 [규격]")을 품목명·규격이 나뉜 매입 파일 줄과도 맞추기 위한 두 번째 키. */
+  supplierRawKeyAlt?: string;
   /** Raw supplier-unit amount for the atomic batch's optimistic concurrency check. */
   supplierRawCost?: number | null;
 };
@@ -144,7 +146,7 @@ export function aliasKey(rawName: string, spec = "", unit = "") {
 export function matchByAlias(key: string, supplier: string, products: readonly CostProduct[]) {
   if (!key.replaceAll("|", "")) return null;
   const supplierKey = supplierNameKey(supplier);
-  const hits = products.filter((product) => product.supplierRawKey === key && (!supplierKey || !product.supplierName || supplierNameKey(product.supplierName) === supplierKey));
+  const hits = products.filter((product) => (product.supplierRawKey === key || product.supplierRawKeyAlt === key) && (!supplierKey || !product.supplierName || supplierNameKey(product.supplierName) === supplierKey));
   if (!hits.length) return null;
   return new Set(hits.map((product) => product.id)).size === 1 ? hits[0] : null;
 }
