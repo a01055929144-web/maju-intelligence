@@ -57,9 +57,9 @@ type NtsStatusPayload = {
 // 오류, HTTP 오류, status_code 이상)와 "정상 응답했지만 매칭되는 사업자가 없음"을 똑같이 빈 배열로
 // 돌려줘서 구분할 수 없었습니다. 이제 { ok, rows }로 감싸 호출부(checkBusinessRegistrationStatusesWithHealth)가
 // "이 번호들은 조회 자체가 실패했다"를 알 수 있게 합니다.
-async function fetchStatusBatch(businessNumbers: string[]): Promise<{ ok: boolean; rows: NtsStatusRow[] }> {
+async function fetchStatusBatch(businessNumbers: string[]): Promise<{ ok: boolean; rows: NtsStatusRow[]; reason?: string }> {
   const serviceKey = getBusinessStatusApiKey();
-  if (!serviceKey) return { ok: false, rows: [] };
+  if (!serviceKey) return { ok: false, rows: [], reason: "no_key" };
 
   try {
     const response = await fetch(`${NTS_BUSINESS_STATUS_URL}?serviceKey=${encodeURIComponent(serviceKey)}`, {
@@ -72,13 +72,14 @@ async function fetchStatusBatch(businessNumbers: string[]): Promise<{ ok: boolea
       cache: "no-store"
     });
 
-    if (!response.ok) return { ok: false, rows: [] };
+    // 12/29: 실패 이유를 남긴다(값·키는 남기지 않고 상태 코드만) — 하루 정기 조회가 조용히 전부 실패하던 것을 알아채기 위해.
+    if (!response.ok) return { ok: false, rows: [], reason: `http_${response.status}` };
     const payload = (await response.json()) as NtsStatusPayload;
     const statusCode = String(payload.status_code || "").toUpperCase();
-    if (statusCode && statusCode !== "OK" && statusCode !== "200") return { ok: false, rows: [] };
+    if (statusCode && statusCode !== "OK" && statusCode !== "200") return { ok: false, rows: [], reason: `nts_${statusCode.slice(0, 40)}` };
     return { ok: true, rows: Array.isArray(payload.data) ? payload.data : [] };
   } catch {
-    return { ok: false, rows: [] };
+    return { ok: false, rows: [], reason: "network" };
   }
 }
 
@@ -101,13 +102,14 @@ export async function checkBusinessRegistrationStatuses(businessNumbers: string[
  */
 export async function checkBusinessRegistrationStatusesWithHealth(
   businessNumbers: string[]
-): Promise<{ results: Map<string, BusinessStatusResult>; failedNumbers: Set<string> }> {
+): Promise<{ results: Map<string, BusinessStatusResult>; failedNumbers: Set<string>; failureReasons: string[] }> {
   const results = new Map<string, BusinessStatusResult>();
   const failedNumbers = new Set<string>();
-  if (!isBusinessStatusApiConfigured()) return { results, failedNumbers };
+  const failureReasons = new Set<string>();
+  if (!isBusinessStatusApiConfigured()) return { results, failedNumbers, failureReasons: [] };
 
   const uniqueNumbers = Array.from(new Set(businessNumbers.map(normalizeBusinessNumberDigits).filter((value) => value.length === 10)));
-  if (!uniqueNumbers.length) return { results, failedNumbers };
+  if (!uniqueNumbers.length) return { results, failedNumbers, failureReasons: [] };
 
   const batches: string[][] = [];
   for (let index = 0; index < uniqueNumbers.length; index += BATCH_SIZE) {
@@ -118,6 +120,7 @@ export async function checkBusinessRegistrationStatusesWithHealth(
   for (const { batch, result } of batchResults) {
     if (!result.ok) {
       batch.forEach((number) => failedNumbers.add(number));
+      if (result.reason) failureReasons.add(result.reason);
       continue;
     }
     for (const row of result.rows) {
@@ -131,5 +134,5 @@ export async function checkBusinessRegistrationStatusesWithHealth(
     }
   }
 
-  return { results, failedNumbers };
+  return { results, failedNumbers, failureReasons: Array.from(failureReasons) };
 }
