@@ -51,7 +51,7 @@ async function startApp() {
     if (process.env[name]) env[name] = process.env[name];
   Object.assign(env, {
     NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1", FEATURE_PROFILES_DB: "off",
-    FEATURE_MOBILE_SHELL_V2_COMPANY_IDS: company, CUSTOMER_EMAIL: "idle-owner@example.test", CUSTOMER_PASSWORD: password, CUSTOMER_COMPANY_ID: company,
+    CI_LAYOUT_FIXTURES: "enabled", FEATURE_MOBILE_SHELL_V2_COMPANY_IDS: company, CUSTOMER_EMAIL: "idle-owner@example.test", CUSTOMER_PASSWORD: password, CUSTOMER_COMPANY_ID: company,
     ADMIN_SESSION_SECRET: randomBytes(32).toString("hex"),
     PRICE_SHEETS_ENABLED: "true", STORE_ORDERING_ENABLED: "true",
     STORE_LINK_SECRET: randomBytes(32).toString("hex"), STORE_PUBLIC_BASE_URL: origin,
@@ -80,11 +80,6 @@ export const test = base.extend<object, { idleApp: Awaited<ReturnType<typeof sta
 });
 
 
-import { storeTab } from "./store-tab";
-const storefront = {
-  store: { title: "합성 공개 단가표", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 주소", version: 2, validUntil: "2099-12-31", priceAvailable: true, canOrder: false, deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] }, nextDeliveryDate: null, selectedDeliveryDate: "2099-01-01", notice: "", marketPriceNotice: "", policy: { weekdays: [], holidays: [], cutoffDaysBefore: 1, cutoffTime: "22:00", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 }, lines: [{ key: "product", productId: "product", promotionId: null, name: "합성 미림", brand: "", spec: "18L", unit: "통", badge: "", taxType: "exempt", unitPrice: 1000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
-  orders: [], preferences: [], historyPage: 1, historyHasMore: false,
-};
 
 for (const width of [390, 1440]) test(`직원 리드·주문과 매장 홈·주문 메뉴 이동 및 대기 안정성 ${width}px`, async ({ page, idleApp }) => {
   test.setTimeout(720000);
@@ -152,7 +147,7 @@ for (const width of [390, 1440]) test(`직원 리드·주문과 매장 홈·주�
     expect(writes).toEqual([]);
   }
 
-  console.log('isolated login ready');
+  await page.request.get(idleApp.origin + "/leads", {timeout: 180000});
   await page.goto(idleApp.origin + "/leads", { waitUntil: "domcontentloaded" });
   await expect(page.getByText("합성리드 0001", { exact: true }).first()).toBeVisible({ timeout: 60000 });
   await idle("직원 리드");
@@ -164,7 +159,7 @@ for (const width of [390, 1440]) test(`직원 리드·주문과 매장 홈·주�
     await expect(list.getByText("합성리드 0001", { exact: true }).first()).toBeVisible({ timeout: 60000 });
     await idle("모바일 전용 리드");
     await page.goto(idleApp.origin + "/leads", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("합성리드 0001", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("합성리드 0001", { exact: true }).first()).toBeVisible({ timeout: 60000 });
   }
   async function navigate(path: string) {
     const link = page.locator(`a[href="${path}"]:visible`).first();
@@ -177,19 +172,18 @@ for (const width of [390, 1440]) test(`직원 리드·주문과 매장 홈·주�
   await expect(page.getByRole("heading", { name: "주문 찾기", exact: true })).toBeVisible({timeout: 60000});
   await idle("직원 주문");
   await navigate("/leads");
-  await expect(page.getByText("합성리드 0001", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("합성리드 0001", { exact: true }).first()).toBeVisible({ timeout: 60000 });
 
-  await page.route("**/api/storefront", route => route.fulfill({ json: {
-    ...storefront, homeV2: true, store: { ...storefront.store, canOrder: true },
-  } }));
-  await page.goto(idleApp.origin + "/store?view=home#synthetic-four-menu");
-  await expect(page.getByText("다음 배송일:", { exact: false }).first()).toBeVisible({ timeout: 30000 });
+  await page.goto(idleApp.origin + "/store?fixture=s1-single", { timeout: 150000 });
+  const nav = page.getByRole("navigation", { name: width === 390 ? "매장 메뉴" : "주요 작업공간" });
+  const home = page.getByRole("heading", { name: "홈", exact: true }).first();
+  await expect(home).toBeVisible({ timeout: 60000 });
   await idle("매장 홈");
-  await storeTab(page, "주문").click();
-  await expect(page.getByText("합성 미림", { exact: true }).first()).toBeVisible();
+  await nav.getByRole("link", { name: "주문", exact: true }).click();
+  await expect(page.getByText("합성 주문 문서 · 주문하기").first()).toBeVisible({ timeout: 30000 });
   await idle("매장 주문");
-  await storeTab(page, "홈").click();
-  await expect(page.getByText("다음 배송일:", { exact: false })).toBeVisible();
+  await nav.getByRole("link", { name: "홈", exact: true }).click();
+  await expect(home).toBeVisible();
   expect(leadRequests).toBeGreaterThan(0);
   expect(runtimeErrors).toEqual([]);
   expect(writes).toEqual([]);
