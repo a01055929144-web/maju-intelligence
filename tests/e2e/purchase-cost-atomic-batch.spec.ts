@@ -63,7 +63,7 @@ for (const width of [1280, 390]) test(`atomic purchase cost save and restore rem
 
 
 // Date UI contracts use only synthetic catalog/receipt/batch responses, never an operating DB.
-async function purchaseUpload(page: Page, options: { recovery?: boolean; pendingReturn?: boolean; count?: number; currentDate?: string; supported?: boolean; multipleSuppliers?: boolean; linkedSupplierConflict?: boolean; newProducts?: boolean; failSecondSave?: boolean; failFirstSave?: boolean; failFirstLink?: boolean; alreadyLinked?: boolean; unresolvedMapping?: boolean; undatedCurrent?: boolean; loseFirstResponse?: boolean; failFirstSaveThenReload?: boolean; newerLatestBatch?: boolean; mixed?: boolean; historyOnlyDefault?: boolean; blankUnit?: boolean } = {}) {
+async function purchaseUpload(page: Page, options: { recovery?: boolean; pendingReturn?: boolean; count?: number; currentDate?: string; supported?: boolean; multipleSuppliers?: boolean; linkedSupplierConflict?: boolean; newProducts?: boolean; chunkedFile?: boolean; failSecondSave?: boolean; failFirstSave?: boolean; failFirstLink?: boolean; alreadyLinked?: boolean; unresolvedMapping?: boolean; undatedCurrent?: boolean; loseFirstResponse?: boolean; failFirstSaveThenReload?: boolean; newerLatestBatch?: boolean; mixed?: boolean; historyOnlyDefault?: boolean; blankUnit?: boolean } = {}) {
   const companyId = "00000000-0000-4000-8000-000000000001";
   const products = Array.from({ length: options.mixed ? 5 : options.linkedSupplierConflict ? 2 : options.count || 1 }, (_, index) => ({ id: `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
     code: options.linkedSupplierConflict ? `ERP-${index ? "B" : "A"}` : `ERP-${index + 1}`, name: options.linkedSupplierConflict ? "합성 상품" : index ? `합성 상품 ${index + 1}` : "합성 상품", spec: options.mixed ? ["1kg", "500g", "2kg", "1kg", "750ml"][index] : "1kg", unit: options.blankUnit ? "" : options.mixed ? ["봉", "EA", "BOX", "봉", "병"][index] : "봉", cost: 100, priceDate: options.undatedCurrent ? undefined : options.currentDate || "2026-11-05" })).flatMap(product => options.multipleSuppliers ? [
@@ -129,7 +129,7 @@ async function purchaseUpload(page: Page, options: { recovery?: boolean; pending
         const chosen = group.find(row => row.priceDate === latest && row.priceSelected);
         return !chosen || (options.currentDate && latest < options.currentDate) || (options.undatedCurrent && !chosen.replaceUndatedCurrent);
       }).length;
-      if (options.mixed || options.blankUnit || options.newProducts || options.recovery) {
+      if (options.mixed || options.blankUnit || options.newProducts || options.recovery || options.chunkedFile) {
         if (body.action === "save") {
           beforePrices = structuredClone(products);
           for (const [id, group] of Array.from(groups)) {
@@ -728,7 +728,7 @@ for (const width of [390, 1440]) {
   for (const size of [7600, 7500, 2501]) test(`매입가 날짜 묶음 ${size}행 ${width}px`, async ({ page }) => {
     test.setTimeout(240_000);
     await page.setViewportSize({ width, height: 900 });
-    const { dateWrites, writes, receipts } = await purchaseUpload(page, { count: 1, failSecondSave: size === 7600 });
+    const { dateWrites, writes, receipts } = await purchaseUpload(page, { count: 1, chunkedFile: true, failSecondSave: size === 7600 });
     // 최신 거래를 맨 앞에 넣어 파일 순서와 날짜 순서를 구분한다.
     const days = size === 2501 ? [2501] : size === 7600 ? [2500, 2500, 2500, 100] : [2500, 2500, 2500];
     const rows = days.flatMap((count, day) => Array(count).fill(
@@ -766,7 +766,14 @@ for (const width of [390, 1440]) {
       });
       const saved = committed.flatMap(batch => batch.rows);
       expect(new Set(saved.map(row => row.selectedSourceRowNumber)).size).toBe(size);
-      expect(saved.filter(row => row.priceSelected)).toMatchObject([{ priceDate: `2026-11-0${5 + days.length}`, unitPrice: 109 + days.length }]);
+      // The API picks one price per product and day. The catalog must end on the newest day.
+      expect(saved.filter(row => row.priceSelected)).toMatchObject(days.map((_, i) => ({
+        priceDate: `2026-11-0${6 + i}`, unitPrice: 110 + i, cost: 110 + i,
+      })));
+      const refresh = page.waitForResponse(response => new URL(response.url()).pathname === "/api/price-sheets/costs" && response.request().method() === "GET");
+      await page.reload();
+      const catalog = await (await refresh).json();
+      expect(catalog.products).toMatchObject([{ cost: 109 + days.length, priceDate: `2026-11-0${5 + days.length}` }]);
     }
     expect(writes).toHaveLength(0);
     expect(receipts).toHaveLength(0);
