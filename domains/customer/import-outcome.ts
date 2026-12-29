@@ -25,6 +25,6 @@ export function customerImportOutcome(total: number, saved: number, result: Resu
   if (saved + skipped.size + failed !== total) return null;
   return {
     empty: empty.length, duplicates: duplicates.length, failed,
-    lines: [...skipped].sort(([a], [b]) => a - b).map(([line, reason]) => ({ line, reason })),
+    lines: Array.from(skipped).sort(([a], [b]) => a - b).map(([line, reason]) => ({ line, reason })),
   };
 }
