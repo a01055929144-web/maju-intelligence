@@ -41,13 +41,33 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
       "이메일", "개업일", "지역", "업종", "기존배송거리km",
     ]);
 
-    const file = await openUploader(page);
-    await file.setInputFiles({
-      name: "합성_거래처.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(csv, "utf8"),
+    const saved: Array<{ customerName: string }> = [];
+    await page.route("**/api/analyze", async route => {
+      const body = route.request().postDataJSON();
+      expect(body.uploadType).toBe("customer-master");
+      expect(body.rows.map((row: { customerName: string }) => row.customerName)).toEqual(["합성 가점", "합성 나점"]);
+      expect(saved).toHaveLength(0);
+      saved.push(...body.rows);
+      await route.fulfill({ json: { persisted: true, uploadedFileId: "test-file", importId: "test-import",
+        reportId: "test-report", pipeline: { normalizedRowsSaved: saved.length } } });
     });
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
+      ["거래처코드", "거래처명", "사업자등록번호", "대표자명", "배송주소"],
+      ["S-A", "합성 가점", "0000000000", "합성 대표", "합성 배송지 가"],
+      ["S-B", "합성 나점", "0000000000", "합성 대표", "합성 배송지 나"],
+    ]), "거래처등록");
+    const file = await openUploader(page);
+    await file.setInputFiles({ name: "합성.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: XLSX.write(book, { type: "buffer", bookType: "xlsx" }) });
     await expect(page.getByText("4/4 필수 매핑", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /^2 열 맞추기/ }).click();
+    await page.getByRole("button", { name: "3 검사" }).click();
+    await expect(page.getByText(/중복 후보 1건/)).toBeVisible();
+    await page.getByRole("button", { name: "검사 결과 확인 후 저장 단계로" }).click();
+    await page.getByRole("button", { name: "거래처 저장", exact: true }).click();
+    await expect(page.getByRole("link", { name: "매출처 보기" })).toBeVisible({ timeout: 20000 });
+    expect(saved).toHaveLength(2);
   });
 }
 

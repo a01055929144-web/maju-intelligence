@@ -1,3 +1,4 @@
+import { planErpMaster, type ErpMasterRow } from "../../domains/product/erp-master";
 import { expect, test } from "@playwright/test";
 import * as XLSX from "xlsx";
 
@@ -20,20 +21,22 @@ for (const width of [1440, 390]) {
       await page.route("**/api/product-catalog/imports*", route => route.fulfill({ json: { items: [], suppliers: [], imports: [], catalogCount: items.length } }));
       await page.route("**/api/product-catalog/master", async (route) => {
         const body = route.request().postDataJSON(); calls.push(body);
-        if (body.action === "apply") {
-          const created = body.rows.filter((row: { code: string }) => row.code === "01500");
-          if (items.length || created.length !== 1 || body.expected?.create !== created.length || body.picks?.[unclear] !== "02089") {
-            return route.fulfill({ status: 409, json: { message: "미리보기와 저장 대상이 다릅니다." } });
-          }
-          const [row] = created;
-          items.push({ id: crypto.randomUUID(), productCode: row.code, name: row.name, isActive: false, salesUnit: row.unit });
-          return route.fulfill({ json: { importId: clear, updated: [clear, unclear].length, created: items.length } });
+        const rows: ErpMasterRow[] = body.rows;
+        const plan = planErpMaster(rows, [
+          { id: clear, code: "000002", name: "합성 양파", unit: "kg", hidden: false, sources: [] },
+          { id: unclear, code: "P-000001", name: "합성 고수 [단]", unit: "단", hidden: false, sources: [] },
+          { id: missing, code: "P-000003", name: "없는 상품", unit: "EA", hidden: false, sources: [] },
+        ], body.picks);
+        if (body.action === "preview") return route.fulfill({ json: plan });
+        const updated = plan.matched.filter(item => item.changed).length;
+        if (body.action !== "apply" || items.length || body.expected?.create !== plan.create.length ||
+          body.expected?.matched !== plan.matched.length || body.picks?.[unclear] !== "02089") {
+          return route.fulfill({ status: 409, json: { message: "미리보기와 저장 대상이 다릅니다." } });
         }
-        const [onion, coriander, tangerine] = body.rows;
-        const picked = body.picks?.[unclear];
-        const matched = (productId: string, row: object) => ({ productId, productName: "합성", fromCode: "P-000001", row, changed: true, supplierDiffers: false });
-        return route.fulfill({ json: { matched: [matched(clear, onion), ...(picked ? [matched(unclear, coriander)] : [])], create: [tangerine],
-          review: [...(picked ? [] : [{ productId: unclear, name: "합성 고수", unit: "단", reason: "규격이 다름", candidates: [coriander] }]), { productId: missing, name: "없는 상품", unit: "EA", reason: "마스터에 같은 이름이 없음", candidates: [] }] } });
+        for (const row of plan.create) {
+          items.push({ id: crypto.randomUUID(), productCode: row.code, name: row.name, isActive: false, salesUnit: row.unit });
+        }
+        return route.fulfill({ json: { importId: clear, updated, created: items.length } });
       });
       await page.goto("/revenue/products", { waitUntil: "domcontentloaded" });
       await page.getByRole("button", { name: /매입처 환산 확인/ }).click();
