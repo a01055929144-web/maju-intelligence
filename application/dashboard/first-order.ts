@@ -15,13 +15,36 @@ export async function readFirstOrderProgress(companyId: string): Promise<OrderRe
       return null;
     }
   }
+  // 링크에 연결된 게시본을 기준으로 검사한다. 거래처를 지정하지 않은 공용 단가표도 발급할 수 있다.
+  async function hasOrderLink(): Promise<boolean | null> {
+    const now = encodeURIComponent(new Date().toISOString());
+    const query = `storefront_links?${scope}&select=company_id,customer_id,pricing_document_versions!inner(company_id,recipient:content->>customerId,pricing_documents!inner(id))` +
+      `&can_order=eq.true&revoked_at=is.null&expires_at=gt.${now}&pricing_document_versions.${scope}` +
+      `&pricing_document_versions.published_at=not.is.null&pricing_document_versions.pricing_documents.${scope}` +
+      "&pricing_document_versions.pricing_documents.kind=eq.sheet&pricing_document_versions.pricing_documents.archived_at=is.null";
+    type LinkRow = { company_id: string; customer_id: string; pricing_document_versions: { company_id: string; recipient: string | null } };
+    try {
+      for (let offset = 0; ; offset += 50) {
+        const links = await supabaseRequest<LinkRow[]>(`${query}&order=id.asc&offset=${offset}&limit=50`, { method: "GET", cache: "no-store" });
+        for (const row of links) {
+          const version = row.pricing_document_versions;
+          if (row.company_id !== companyId || version?.company_id !== companyId || !row.customer_id) return null;
+          if (version.recipient === null || version.recipient === row.customer_id) return true;
+        }
+        if (links.length < 50) return false;
+      }
+    } catch {
+      return null;
+    }
+  }
+
   const [product, customer, territory, sheet, link, order] = await Promise.all([
     exists("product_catalog", "select=company_id"),
     exists("normalized_customers", "select=company_id&duplicate_of=is.null"),
     exists("delivery_territories", "select=company_id&is_active=eq.true"),
     exists("pricing_document_versions", `select=company_id,pricing_documents!inner(id)&pricing_documents.${scope}` +
       "&pricing_documents.kind=eq.sheet&pricing_documents.archived_at=is.null&published_at=not.is.null"),
-    exists("storefront_links", `select=company_id&can_order=eq.true&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}`),
+    hasOrderLink(),
     exists("store_orders", "select=company_id&status=neq.cancelled"),
   ]);
   return { product, customer, territory, sheet, link, order };

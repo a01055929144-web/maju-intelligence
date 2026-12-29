@@ -10,7 +10,7 @@ import { Notice } from "./ui/notice";
 const count = (value: number) => value.toLocaleString("ko-KR");
 
 /** ERP 품목등록 파일로 품목코드를 맞춘다. 파일을 고르면 미리보기만 하고, 확인한 뒤 저장한다. */
-export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { companyId: string; onClose: () => void; onSaved: (message: string) => void }) {
+export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { companyId: string; onClose: () => void; onSaved: (message: string, created: number) => void }) {
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<ErpMasterRow[]>([]);
   const [plan, setPlan] = useState<ErpMasterPlan | null>(null);
@@ -43,8 +43,8 @@ export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { com
     const latest = await send({ action: "preview", rows, picks }) as ErpMasterPlan;
     const result = await send({ action: "apply", rows, picks, fileName, expected: { matched: latest.matched.length, create: latest.create.length } }) as { updated: number; created: number };
     onSaved(result.updated || result.created
-      ? `품목코드·기본 구매처 ${count(result.updated)}개 반영, 숨김 상품 ${count(result.created)}개 등록.${result.created ? " 신규 상품은 숨김으로 등록됩니다. 상품관리에서 전체 상태를 선택해 확인해 주세요." : ""}${latest.review.length ? ` 확인이 필요한 ${count(latest.review.length)}개는 바꾸지 않았습니다.` : ""}`
-      : "이미 모두 반영된 파일입니다. 바뀐 상품이 없습니다.");
+      ? `품목코드·기본 구매처 ${count(result.updated)}개 반영, 숨김 ${count(result.created)}개 등록.${latest.review.length ? ` 확인이 필요한 ${count(latest.review.length)}개는 바꾸지 않았습니다.` : ""}`
+      : "이미 모두 반영된 파일입니다. 바뀐 상품이 없습니다.", result.created);
   });
 
   const codes = new Map(rows.map((row) => [row.code, row]));

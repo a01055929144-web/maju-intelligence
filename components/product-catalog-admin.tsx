@@ -49,12 +49,14 @@ export function ProductCatalogAdmin({
   canManageCategories = false,
   inventoryHistoryEnabled = false,
   companyId = "",
+  showAllAfterSave = false,
   settingsKey = "products:current",
 }: {
   categoriesEnabled?: boolean;
   canManageCategories?: boolean;
   inventoryHistoryEnabled?: boolean;
   companyId?: string;
+  showAllAfterSave?: boolean;
   settingsKey?: string;
 }) {
   const { confirm, confirmDialog } = useConfirm();
@@ -63,7 +65,7 @@ export function ProductCatalogAdmin({
     [mobileSearch, setMobileSearch] = useState(""),
     [mobileFiltersOpen, setMobileFiltersOpen] = useState(false),
     [tax, setTax] = useState<"all" | ProductTaxType>("all"),
-    [active, setActive] = useState<"all" | "active" | "inactive">("active"),
+    [active, setActive] = useState<"all" | "active" | "inactive">(showAllAfterSave ? "all" : "active"),
     [mapped, setMapped] = useState<"all" | "mapped" | "unmapped">("all"),
     [view, setView] = useState<View>("all"),
     [sideTab, setSideTab] = useState<SideTab>("category"),
@@ -199,8 +201,8 @@ export function ProductCatalogAdmin({
   }
   // 매입가 업로드 완료 안내의 "미분류 상품 보기" 링크(?category=unsorted)로 들어오면 미분류만 보여 준다.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("category") === "unsorted") { setSideTab("category"); setSideFilter("미분류"); }
-  }, []);
+    if (!showAllAfterSave && new URLSearchParams(window.location.search).get("category") === "unsorted") { setSideTab("category"); setSideFilter("미분류"); }
+  }, [showAllAfterSave]);
   async function load() {
     setLoading(true);
     setError("");
