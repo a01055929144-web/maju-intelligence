@@ -39,11 +39,12 @@ export function LeadStageSelect({
   }
 
   function change(next: string) {
+    setPending("");
+    setReason("");
     if (!next || next === current) return;
     // 거절·제외는 사유(선택)를 받은 뒤 저장한다. 나머지 단계는 바로 저장.
     if (LEAD_STAGE_REASONS[next]) {
       setPending(next);
-      setReason("");
       return;
     }
     void save(next);
