@@ -44,3 +44,32 @@ for (const width of [390, 1440]) test(`매장 통합 점장은 목록만 보고 
   await expect(remove).toHaveCount(0);
   expect(writes).toEqual([]);
 });
+
+for (const width of [390, 1440]) test(`점주 권한 회수 후 이전 초대 링크와 목록이 남지 않는다 ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  const scope = new URLSearchParams({ companyId: randomUUID(), storeAccountId: randomUUID() });
+  let revoked = false;
+  let writes = 0;
+  await page.route("**/api/store/members**", route => {
+    if (revoked) return route.fulfill({ status: 403, json: { message: "구성원 조회 권한이 없습니다." } });
+    if (route.request().method() === "POST") {
+      writes++;
+      return route.fulfill({ json: { inviteUrl: "https://synthetic.invalid/store/member-invite#fixture" } });
+    }
+    return route.fulfill({ json: { actorMemberId: "owner", actorRole: "owner", profileMode: true,
+      members: [{ id: "staff", name: "합성 직원", role: "staff", status: "active", joinedAt: null }] } });
+  });
+  await page.goto("/store/members?" + scope);
+  await page.getByLabel("이름 (구분용)").fill("합성 직원");
+  await page.getByRole("button", { name: "초대 링크 만들기" }).click();
+  const copy = page.getByRole("button", { name: "링크 복사", exact: true });
+  await expect(copy).toBeVisible();
+  await expect(page.getByText("합성 직원", { exact: true })).toBeVisible();
+  revoked = true;
+  await page.getByRole("button", { name: "다시 불러오기" }).click();
+  await expect(page.getByText("구성원 조회 권한이 없습니다.", { exact: true })).toBeVisible();
+  await expect(copy).toHaveCount(0);
+  await expect(page.getByText("합성 직원", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /초대|내보내기|공유/ })).toHaveCount(0);
+  expect(writes).toBe(1);
+});
