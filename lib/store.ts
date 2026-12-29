@@ -6192,6 +6192,7 @@ export async function saveAnalysis(
         phone: rawRow ? getRawCell(rawRow, options.columnMapping?.phone) || null : null,
         email: rawRow ? getRawCell(rawRow, options.columnMapping?.email) || null : null,
         birth_date: rawRow ? toPostgresDate(rawRow[options.columnMapping?.birthDate || ""]) : null,
+        // 12/29 대표: 거래처 엑셀에 메모·(출입)비밀번호 열. 열을 연결했을 때만 넣어 기존 값을 지우지 않는다(아래).
         industry: row.industry,
         monthly_revenue: row.monthlyRevenue,
         last_order_days: row.lastOrderDays,
@@ -6211,6 +6212,14 @@ export async function saveAnalysis(
 
       if (options.uploadType !== "sales-analysis" || row.deliveryKm > 0) {
         baseRow.delivery_km = row.deliveryKm;
+      }
+      if (rawRow && options.columnMapping?.memo) {
+        const memo = getRawCell(rawRow, options.columnMapping.memo);
+        if (memo) baseRow.memo = memo.slice(0, 2000);
+      }
+      if (rawRow && options.columnMapping?.accessPassword) {
+        const accessPassword = getRawCell(rawRow, options.columnMapping.accessPassword);
+        if (accessPassword) baseRow.access_password = accessPassword.slice(0, 100);
       }
 
       return baseRow;
@@ -6347,6 +6356,19 @@ export async function saveAnalysis(
       await linkNewCustomers(companyId, ids);
     } catch {
       console.warn("[customer-lead] 연결 대상 조회 실패");
+    }
+  }
+  // 12/29: 업로드 직후 지도·목록이 전부 "확인필요"로 보이던 문제 — 사업자 상태를 다음 날 새벽 정기 조회까지 기다리지 않고
+  // 이번에 올린 거래처만 바로 국세청 조회(최대 10초, 실패해도 업로드는 그대로 성공).
+  if (options.uploadType !== "sales-analysis" && normalizedRowsSaved > 0 && resolvedImportId) {
+    const uploadedIds = await supabaseRequest<Array<{ id: string }>>(
+      `normalized_customers?select=id&company_id=eq.${encodeURIComponent(companyId)}&import_id=eq.${encodeURIComponent(resolvedImportId)}&business_registration_number=not.is.null&limit=300`
+    ).catch(() => []);
+    if (uploadedIds.length) {
+      await Promise.race([
+        refreshCustomerBusinessStatuses(companyId, uploadedIds.map((row) => row.id)).catch(() => null),
+        new Promise((resolve) => setTimeout(resolve, 10_000))
+      ]);
     }
   }
   const masterRows = await getNormalizedCustomersForAnalysis(companyId);

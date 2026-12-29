@@ -9,6 +9,8 @@ export const CUSTOMER_UPLOAD_STANDARD_FIELDS = [
   { key: "region", label: "지역", required: false },
   { key: "industry", label: "업종", required: false },
   { key: "deliveryKm", label: "기존배송거리km", required: false },
+  { key: "memo", label: "메모", required: false },
+  { key: "accessPassword", label: "출입 비밀번호", required: false },
 ] as const;
 
 export const CUSTOMER_UPLOAD_REQUIRED_HEADERS = CUSTOMER_UPLOAD_STANDARD_FIELDS

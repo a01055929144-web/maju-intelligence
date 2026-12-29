@@ -48,7 +48,9 @@ export const customerMasterFields = [
   { key: "industry", label: "업종", aliases: ["업종", "업태", "종목", "카테고리", "분류", "industry", "category"], required: false },
   { key: "naverPlaceUrl", label: "네이버 플레이스 링크", aliases: ["네이버", "네이버플레이스", "naver", "naver place", "place url"], required: false, description: "매장 정보와 리뷰 추적을 위한 외부 링크입니다." },
   { key: "kakaoPlaceUrl", label: "카카오맵 링크", aliases: ["카카오", "카카오맵", "kakao", "kakao map"], required: false, description: "장소 상세와 지도 확인을 위한 외부 링크입니다." },
-  { key: "googleMapUrl", label: "구글맵 링크", aliases: ["구글", "구글맵", "google", "google map"], required: false, description: "리뷰와 해외 지도 정보를 확인하기 위한 외부 링크입니다." }
+  { key: "googleMapUrl", label: "구글맵 링크", aliases: ["구글", "구글맵", "google", "google map"], required: false, description: "리뷰와 해외 지도 정보를 확인하기 위한 외부 링크입니다." },
+  { key: "memo", label: "메모", aliases: ["메모", "비고", "특이사항", "참고", "memo", "note", "remark"], required: false, description: "배송·영업 메모. 비워 두면 기존 메모를 지우지 않습니다." },
+  { key: "accessPassword", label: "출입 비밀번호", aliases: ["비밀번호", "출입비밀번호", "출입 비밀번호", "도어락", "현관비밀번호", "공동현관", "password"], required: false, description: "새벽·무인 배송용 출입 비밀번호. 화면에는 가려서 보이고, 볼 때마다 기록이 남습니다." }
 ] as const satisfies readonly UploadTemplateField[];
 
 export const salesAnalysisFields = [
