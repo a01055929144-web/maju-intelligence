@@ -49,3 +49,17 @@ describe("고객사 실제 파일 모양 — 중앙식자재 (12/29)", () => {
     expect(JUNGANG_CUSTOMERS[0]).toContain("메모");
   });
 });
+
+it.each([
+  ["물품명", "입고단가", "거래일자"],
+  ["상품명", "매입단가", "입고일자"],
+  ["품목명", "단가", "매입일자"],
+  ["물품 명", "입고 단가", "구매 일자"],
+])("합성 %s · %s · %s 열 순서가 달라도 원문 구매일을 유지한다", (name, cost, date) => {
+  const sheet = buildPurchaseSheet([["합성 내역"], [date, "물품코드", cost, name], ["2026.10.01", "0007", "150", "합성"]]);
+  const mapping = suggestPurchaseMapping(sheet);
+  expect(mapping).toMatchObject({ purchaseDate: 0, code: 1, cost: 2, name: 3 });
+  expect(parsePurchaseLines(sheet, mapping, "excluded").lines[0]).toMatchObject({
+    rowNumber: 3, purchaseDate: "2026-10-01", code: "0007", cost: 150, name: "합성",
+  });
+});
