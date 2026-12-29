@@ -266,7 +266,7 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
   });
 }
 
-for (const width of [1280,390]) test(`history-only rejects one oversized date, retries 3389 matched receipts and restores the last 2500 at ${width}px`, async ({page})=>{
+for (const width of [1280,390]) test(`history-only saves one 3389-row date in one request (AGENTS.md 0-0-6) at ${width}px`, async ({page})=>{
   db('seed',741);
   await page.setViewportSize({width,height:900});
   const writes: Array<{id:string;digest:string;rows:number}>=[];
@@ -298,9 +298,13 @@ for (const width of [1280,390]) test(`history-only rejects one oversized date, r
   await expect(review).toContainText('2026-11-01 · 3389행');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await review.getByRole('button',{name:'확인한 날짜로 저장',exact:true}).click();
-  await expect(page.getByRole('alert').filter({hasText:'하루 최대 2,500행'})).toBeVisible();
-  expect(writes).toHaveLength(0);
-  expect(state()).toMatchObject({receipts:0,batches:0,price_runs:0});
+  // A day of 2,501~5,000 rows is sent alone; only a day over 5,000 rows is held.
+  await expect.poll(()=>writes.length,{timeout:60_000}).toBe(1);
+  expect(writes[0].rows).toBe(3389);
+  await expect.poll(()=>state().receipts,{timeout:60_000}).toBe(3389);
+  // Start the two-day retry scenario from a fresh seed.
+  db('seed',741);
+  writes.length=0;
   await page.reload();
   await expect(page.getByRole('button',{name:'① 엑셀 올리기',exact:true})).toBeEnabled();
   await page.locator('input[type="file"]').setInputFiles({name:'stage-a-history-two-days.csv',mimeType:'text/csv',buffer:historyOnlyFile(true)});

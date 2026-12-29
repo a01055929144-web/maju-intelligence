@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { MAX_PURCHASE_DATE_BODY_BYTES, buildPurchaseDateRows, validPurchaseDateRows, type PurchaseDateRow } from "../domains/pricing/purchase-cost-date";
 import { parsePurchaseLines } from "../domains/pricing/purchase-import";
-import { purchaseSavePlan, splitPurchaseDates } from "../lib/pricing/purchase-date-chunks";
+import { oversizedPurchaseDays, planPurchaseDates, purchaseSavePlan, splitPurchaseDates } from "../lib/pricing/purchase-date-chunks";
 
 const header = { action: "save" as const, companyId: "synthetic", fileName: "합성.csv", receiptDate: "2026-03-31" };
 function days(counts: number[]) {
@@ -45,10 +45,16 @@ describe("purchase date save boundaries", () => {
     expect(splitPurchaseDates(days([2000, 501, 1000]), header).map(chunk => chunk.length)).toEqual([2000, 1501]);
   });
 
-  it("checks the full file and rejects an oversized day before the first write", () => {
+  it("sends a 2,501~5,000-row day alone and holds only a day over 5,000 rows (AGENTS.md 0-0-6)", () => {
     expect(splitPurchaseDates(days(Array(12).fill(2500)), header)).toHaveLength(12);
     expect(() => splitPurchaseDates(days([...Array(12).fill(2500), 1]), header)).toThrow("30,000");
-    expect(() => splitPurchaseDates(days([2500, 2501]), header)).toThrow("2026-01-02");
+    expect(splitPurchaseDates(days([2500, 2501]), header).map(chunk => chunk.length)).toEqual([2500, 2501]);
+    expect(splitPurchaseDates(days([100, 4000, 100]), header).map(chunk => chunk.length)).toEqual([100, 4000, 100]);
+    const plan = planPurchaseDates(days([100, 5001, 200]), header);
+    expect(plan.batches.map(chunk => chunk.length)).toEqual([300]);
+    expect(plan.batches.flat().map(row => row.priceDate)).not.toContain("2026-01-02");
+    expect(plan.held).toEqual([{ date: "2026-01-02", rows: 5001, reason: "rows" }]);
+    expect(oversizedPurchaseDays(days([100, 5001]), row => row.priceDate)).toEqual([{ date: "2026-01-02", rows: 5001, reason: "rows" }]);
   });
 
   it("counts UTF-8, escaped cells and envelope bytes including the UUID", () => {
@@ -56,7 +62,9 @@ describe("purchase date save boundaries", () => {
     const chunks = splitPurchaseDates([row, { ...row, priceDate: "2026-01-02" }], header);
     expect(chunks).toHaveLength(2);
     for (const rows of chunks) expect(new Blob([JSON.stringify({ ...header, rows, batchId: crypto.randomUUID() })]).size).toBeLessThanOrEqual(MAX_PURCHASE_DATE_BODY_BYTES);
-    expect(() => splitPurchaseDates([row, row], header)).toThrow("400만");
+    const big = planPurchaseDates([row, row, { ...row, priceDate: "2026-01-03", value: "작은 행" }], header);
+    expect(big.held).toEqual([{ date: "2026-01-01", rows: 2, reason: "bytes" }]);
+    expect(big.batches.flat().map(item => item.priceDate)).toEqual(["2026-01-03"]);
   });
 
   it("resumes only the matching company and file without storing prices or raw cells", async () => {
