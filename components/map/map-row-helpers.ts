@@ -96,7 +96,8 @@ export function getLeadConfidence(lead: PermitLeadItem) {
 export function getBusinessStatusLabel(status: StoreRow["businessStatus"]) {
   if (status === "active") return "정상";
   if (status === "closed") return "폐업";
-  return "확인필요";
+  // 12/29: "확인필요"만 보면 무엇을 확인할지 몰라 배송지·리드 문제로 오해 → 국세청 휴·폐업 조회 전/실패라는 뜻을 그대로.
+  return "사업자 미확인";
 }
 
 /** 거래 상태 칩 모양: 거래 종료 = 회색, 그 밖(거래중 등) = 초록. */
