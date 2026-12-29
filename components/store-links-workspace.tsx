@@ -82,7 +82,7 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false, initial 
     void fetch(`/api/pricing-documents?${base}&action=versions&id=${encodeURIComponent(documentId)}`, { cache: "no-store" })
       .then(async (response) => { if (!response.ok) throw new Error(); return response.json(); }).then((result: { result?: Version[] }) => {
         if (!active) return;
-        const items = (result.result ?? []).filter(item => !item.documentId || item.documentId === documentId);
+        const items = (result.result ?? []).filter(item => item.documentId === documentId);
         setVersions(items);
         if (requestedVersion) {
           if (items.some(item => item.id === requestedVersion)) setVersionId(requestedVersion);
