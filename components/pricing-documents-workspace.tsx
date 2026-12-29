@@ -719,7 +719,10 @@ export function PricingDocumentsWorkspace({
       <button className="maju-button-secondary min-h-11 w-full px-3 text-sm sm:h-9 sm:min-h-0 sm:w-auto sm:text-xs" onClick={() => { setTab("profile"); setView("editor"); }} type="button">인쇄 기본값</button>
     </div>
     <PricingDocumentSheets companyId={companyId} manager={manager}
-      onCreate={(kind) => setStarting(kind)} onOpen={select}
+      onCreate={(kind, items) => {
+        if (!items) { setStarting(kind); return; }
+        create("sheet", { ...blankContent("sheet"), lines: items.map(lineFromCatalog) });
+      }} onOpen={select}
       onExtend={extensionEnabled ? document => void task(async () => {
         const published = (await read<DocumentVersion[]>("versions", { id: document.id })).filter(v => v.documentId === document.id)
           .sort((a, b) => b.version - a.version)[0];
