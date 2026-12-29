@@ -81,6 +81,15 @@ export async function runCompanyAreaBackfill(companyId: string, deadlineAt: numb
   return { companyId, pages, fetched, inserted, updated, progress, error };
 }
 
+/** 12/29: 카카오 한 번이 늦으면 cron 전체가 60초를 넘겨 끊겼다 → 주소 검색 한 번은 4초, 지역명 대체 검색까지 합쳐 6초에서 자른다. */
+const timedFetch: typeof fetch = (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4_000) });
+async function geocodeForBackfill(address: string) {
+  return Promise.race([
+    geocodeAddress(trimAddressForGeocode(address), timedFetch).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 6_000))
+  ]);
+}
+
 /**
  * 12/29: 인허가 주소 뒤의 호수·건물명(", 203,204호 (외1필지 …")가 붙으면 카카오 주소 검색이 못 찾는다 → 도로명+건물번호까지만.
  */
@@ -116,7 +125,7 @@ export async function fillCompanyLeadCoordinates(companyId: string, deadlineAt: 
       while (next < rows.length && Date.now() + 5_000 < deadlineAt) {
         const row = rows[next++];
         scanned += 1;
-        const point = row.address ? await geocodeAddress(trimAddressForGeocode(row.address)).catch(() => null) : null;
+        const point = row.address ? await geocodeForBackfill(row.address) : null;
         if (!point) { missed += 1; continue; }
         await supabaseRequest(`business_permit_leads?id=eq.${row.id}&company_id=eq.${encodeURIComponent(companyId)}&latitude=is.null`, {
           method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ latitude: point.lat, longitude: point.lng })
@@ -198,7 +207,7 @@ export async function fillCustomerAndStoreDong(deadlineAt: number) {
   ).catch(() => []);
   for (const row of storeRows) {
     if (Date.now() + 5_000 >= deadlineAt) break;
-    const point = row.base_address ? await geocodeAddress(trimAddressForGeocode(row.base_address)).catch(() => null) : null;
+    const point = row.base_address ? await geocodeForBackfill(row.base_address) : null;
     const dong = point ? await lookupAdministrativeDong(point.lat, point.lng) : null;
     if (!dong) continue;
     await supabaseRequest(`store_profiles?id=eq.${row.id}&administrative_dong=is.null`, {
@@ -209,7 +218,7 @@ export async function fillCustomerAndStoreDong(deadlineAt: number) {
 }
 
 /** 영업 지역 첫 채우기가 끝나지 않은 회사들을 예산 안에서 차례로. */
-export async function runAreaBackfillForAllCompanies(budgetMs = 45_000) {
+export async function runAreaBackfillForAllCompanies(budgetMs = 40_000) {
   if (!isGovRestaurantApiConfigured() || !isProductionStoreConfigured()) return { configured: false, results: [] };
   const deadlineAt = Date.now() + budgetMs;
   // 12/28: 첫 채우기는 실제 고객사(company_kind=customer)만. 본사(internal)·파일럿은 이미 리드가 쌓여 있거나 대상이 달라 제외.
