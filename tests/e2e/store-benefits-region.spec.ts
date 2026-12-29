@@ -12,8 +12,12 @@ const scope = { companyId: "00000000-0000-4000-8000-000000000001", storeAccountI
 const item = { id: "30000000-0000-4000-8000-000000000001", title: "합성 혜택", partnerLabel: "합성 제휴" };
 
 for (const width of [390, 1440]) test(`매장 혜택 표시 후 상담 재시도 ${width}`, async ({ page, idleApp }) => {
-  test.setTimeout(360000);
+  test.setTimeout(540000);
   await page.setViewportSize({ width, height: 900 });
+  await expect.poll(async () => {
+    try { return (await page.request.get(idleApp.origin + "/api/customer/me", { timeout: 8000 })).status(); }
+    catch { return 0; }
+  }, { timeout: 240000 }).toBe(401);
   const denied = await page.request.get(idleApp.origin + api, { params: scope, timeout: 120000 });
   expect(denied.status()).toBe(200);
   expect(await denied.json()).toEqual({ benefits: [] });
@@ -22,6 +26,7 @@ for (const width of [390, 1440]) test(`매장 혜택 표시 후 상담 재시도
   } });
   expect(blocked.status()).toBe(404);
   const records = new Set<string>();
+  const consultations: string[] = [];
   const calls: string[] = [];
   let enabled = true;
   await page.route("**/*", async route => {
@@ -40,6 +45,7 @@ for (const width of [390, 1440]) test(`매장 혜택 표시 후 상담 재시도
     expect(data.benefitId).toBe(item.id);
     expect(data.eventKey).toMatch(/^[a-f0-9-]{36}$/i);
     expect(["impression", "click", "consultation"]).toContain(data.kind);
+    if (data.kind === "consultation") consultations.push(data.eventKey);
     const already = records.has(data.kind);
     records.add(data.kind);
     return route.fulfill({ json: { ok: true, already } });
@@ -68,12 +74,13 @@ for (const width of [390, 1440]) test(`매장 혜택 표시 후 상담 재시도
     await expect(page).toHaveURL(/\/store\/benefits\?/);
     const posted = page.waitForResponse(r => new URL(r.url()).pathname === api && r.request().method() === "POST" && r.request().postDataJSON().kind === "consultation");
     await page.getByRole("button", { name: "상담 신청", exact: true }).click();
-    await page.getByRole("button", { name: /확인|신청하기/ }).last().click();
+    await page.getByRole("button", { name: "신청 확인", exact: true }).click();
     const result = await posted;
     expect(result.status()).toBe(200);
     expect((await result.json()).already).toBe(already);
     await expect(page.getByText(already ? /이미 신청함/ : /신청 완료/).first()).toBeVisible();
     if (!already) await home();
   }
+  expect(consultations).toHaveLength(2);
   expect(records.has("consultation")).toBe(true);
 });
