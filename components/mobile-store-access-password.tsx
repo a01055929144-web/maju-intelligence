@@ -4,10 +4,13 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 export function MobileStoreAccessPassword({ enabled, stopId }: { enabled: boolean; stopId?: string }) {
+  if (!enabled || !stopId) return <span>없음</span>;
+  return <AccessValue key={stopId} stopId={stopId} />;
+}
+
+function AccessValue({ stopId }: { stopId: string }) {
   const [value, setValue] = useState<string | null>(null);
   const [message, setMessage] = useState("");
-
-  if (!enabled || !stopId) return <span>없음</span>;
 
   async function reveal() {
     setMessage("");
@@ -19,7 +22,7 @@ export function MobileStoreAccessPassword({ enabled, stopId }: { enabled: boolea
     setValue(body?.accessPassword || "없음");
   }
 
-  return value ? <span>{value}</span> : <span>
+  return value ? <span className="flex flex-wrap items-center justify-end gap-2"><span className="min-w-0 break-all">{value}</span><Button size="touch" variant="outline" type="button" onClick={() => setValue(null)}>가리기</Button></span> : <span>
     <Button size="touch" variant="outline" onClick={() => void reveal()} type="button">출입 비밀번호 보기</Button>
     {message ? <span className="mt-1 block text-xs text-amber-700" role="status">{message}</span> : null}
   </span>;
