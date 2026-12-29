@@ -1383,6 +1383,7 @@ export default function CrmTimelinePage() {
 
         {workspaceSection === "partners" && clientReady ? (
           <SalesPartnerDirectory
+            onReload={loadCustomers}
             companyId={adminCompanyId || ""}
             customers={customers}
             onSelect={jumpToCustomer}
