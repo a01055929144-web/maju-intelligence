@@ -1077,7 +1077,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const plan = await purchaseSavePlan(header, rows, sourceDigest);
       const { batches, completed } = plan;
       const multiple = batches.length > 1;
-      let pending;
+      let pending: ReturnType<typeof pendingDateRequest>;
       try { pending = pendingDateRequest(companyId); }
       catch { throw new Error("브라우저의 이전 저장 요청을 확인하지 못했습니다. 중복 저장을 막기 위해 쓰기를 멈췄습니다. 담당자에게 문의해 주세요."); }
       let lastBatch: PurchaseDateBatch | null = null;
@@ -1100,7 +1100,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         // The startup status check can clear the global pending ID after a lost response.
         // Keep the file's original request ID until this batch is confirmed locally.
         const inFlight = !confirmed ? plan.pendingId : undefined;
-        const checkId = confirmed || inFlight || pending?.id;
+        const checkId: string | undefined = confirmed || inFlight || pending?.id;
         if (checkId) {
           const checked = await fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId, batchId: checkId })}`, { cache: "no-store" });
           const previous = await checked.json();
@@ -1123,7 +1123,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
             result = { ...batch, batchId: batch.id };
           }
         }
-        const id = checkId || crypto.randomUUID();
+        const id: string = checkId || crypto.randomUUID();
         if (!result) {
           if (pending && multiple && (pending.digest !== digest || pending.id !== id)) throw new Error("앞선 요청과 묶음이 다릅니다. 처음 선택한 파일과 가격 설정을 확인해 주세요.");
           const body = JSON.stringify({ ...payload, batchId: id });
