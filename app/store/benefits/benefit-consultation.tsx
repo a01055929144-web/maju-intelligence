@@ -2,6 +2,28 @@
 
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useStoreBenefits, type StoreBenefitPlacement } from "@/components/store/store-benefit-slot";
+
+export function BenefitList(props: StoreBenefitPlacement) {
+  const { companyId, storeAccountId } = props;
+  const items = useStoreBenefits(props);
+  if (!items.length) return <p role="status">현재 표시할 혜택이 없습니다.</p>;
+  return (
+    <ul className="space-y-3">
+      {items.map(item => (
+        <li className="rounded-lg border bg-white p-4" key={item.id}>
+          <p className="flex items-center gap-2 break-all text-sm text-slate-600">
+            <span className="shrink-0 rounded-md bg-slate-200 px-1 text-xs font-semibold">광고</span>
+            {item.partnerLabel}
+          </p>
+          <h2 className="my-3 break-words font-semibold">{item.title}</h2>
+          <BenefitConsultation key={`${companyId}:${storeAccountId}:${item.id}`}
+            companyId={companyId} storeAccountId={storeAccountId} benefitId={item.id} />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function BenefitConsultation({ companyId, storeAccountId, benefitId }: {
   companyId: string; storeAccountId: string; benefitId: string;
