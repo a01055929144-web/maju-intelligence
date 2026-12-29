@@ -47,7 +47,7 @@ export function StoreOrderSummary({ orders, page, hasMore, pricesVisible }: { pr
       </div>
       {top && <div className="min-w-0 rounded-lg border p-4"><h3 className="text-sm text-slate-600">주문 수량이 가장 많은 품목</h3>
         <p className="mt-2 break-all text-lg font-semibold">{top.name} · {top.quantity}{top.unit}</p></div>}
-    </div> : <p role="status">현재 페이지에 이 기간의 주문이 없습니다.</p>}
+    </div> : <p aria-live="polite">현재 페이지에 이 기간의 주문이 없습니다.</p>}
   </section>;
 }
 
