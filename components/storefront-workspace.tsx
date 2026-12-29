@@ -39,6 +39,7 @@ import { publicSalesPriceDirection, type SalesPriceDirection } from "@/domains/p
 import { DELIVERY_CONFIRMATION_NOTICE } from "../domains/order/delivery-confirmation";
 import { deliveryBlockGuide, deliveryEligibilityMessage } from "../domains/order/delivery-eligibility";
 import { storeOrderStatusLabel } from "../domains/order/store-order-status";
+import { StoreBenefitSlot, type StoreBenefitPlacement } from "./store/store-benefit-slot";
 import { StoreHomeV2 } from "./storefront/store-home-v2";
 import type { StoreSettlementAccount } from "@/lib/store/07-store-settlement-account";
 import { fetchCatalogPage, SourceToggle, type StoreBadgeFilter, StorefrontCatalogPanel, type CatalogPage } from "./storefront-catalog-panel";
@@ -112,6 +113,9 @@ type Response = { store: Store; orders: Order[]; preferences: Preference[]; oneO
   mobileShellV2?: boolean;
   /** 12/20 매장 홈 새 모양(STORE_HOME_V2, 대표 회사만). */
   homeV2?: boolean;
+  companyId?: string;
+  storeAccountId?: string;
+  benefits?: StoreBenefitPlacement["benefits"];
   settlementAccount?: StoreSettlementAccount | null;
   sharedCartEnabled?: boolean;
   bundlesEnabled?: boolean;
@@ -456,6 +460,12 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     }
   }, [endpoint, token]);
   useEffect(() => { if (token) void load().catch(() => undefined); }, [load, token]);
+  // Never restore the previous member's offers from the browser back/forward cache.
+  useEffect(() => {
+    const clearBenefits = () => setData(old => old?.benefits ? { ...old, benefits: undefined } : old);
+    window.addEventListener("pagehide", clearBenefits);
+    return () => window.removeEventListener("pagehide", clearBenefits);
+  }, []);
   useEffect(() => {
     if (!data?.sharedCartEnabled) { setSharedReady(false); setSharedLines({}); return; }
     let active = true;
@@ -1000,6 +1010,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     {infoMissing.length > 0 && memberScope && <Button className="min-h-12 w-full" onClick={() => setDeliverySheet(true)} type="button">배송 정보 입력</Button>}
     {cutoff && !cutoff.open ? <Notice kind="error">{cutoff.message}</Notice> : null}
   </section> : null;
+  const placement = !preview && !memberAccessChanged && !loading && !loadError && data?.benefits?.length && data.companyId && data.storeAccountId
+    ? { companyId: data.companyId, storeAccountId: data.storeAccountId, benefits: data.benefits }
+    : undefined;
   const mobileCart = <>
     {sharedCartNotice}
     {existingLines}
@@ -1054,6 +1067,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {!store.priceAvailable && <p className="mt-2 rounded bg-amber-50 p-2 text-sm">문서 유효기간이 지났습니다. 품목은 볼 수 있지만 가격과 주문은 잠시 숨겼습니다.</p>}
       {store.priceAvailable && data?.catalogPriceVisible === false && <p className="mt-2 rounded bg-amber-50 p-2 text-sm">이 매장은 상품 단가와 주문 금액을 표시하지 않습니다. 주문 금액은 유통사가 확인합니다.</p>}
     </header>}
+    {placement && ((tab === "home" && !homeV2) || (tab === "order" && (!legacyMobileOrder || !cartOpen) && !editing && checkoutStep === "order")) &&
+      <StoreBenefitSlot placement={placement} />}
     {!mobileOrder && !legacyMobileOrder && <nav aria-label="매장 메뉴" className={`fixed bottom-0 left-1/2 z-20 grid w-full max-w-xl -translate-x-1/2 ${data?.homeV2 ? "grid-cols-4" : "grid-cols-5"} border-t bg-white text-sm sm:hidden`}>
       {(["home", "order", "history", "data", "info"] as const).filter((item) => !(data?.homeV2 && item === "data")).map((item) =>
         <button key={item} className={`min-h-14 ${tab === item ? "font-semibold text-teal-700" : "text-slate-600"}`}
@@ -1073,6 +1088,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       const homeDate = deliveryDate || store.nextDeliveryDate || "";
       const open = data.orders.find((order) => ["submitted", "received", "in_delivery"].includes(order.status));
       return <StoreHomeV2
+        benefitPlacement={placement}
         canOrder={store.canOrder}
         changedPricesCount={pricesVisible ? changedPrices.length : 0}
         cutoff={cutoff ? { open: cutoff.open, minutes: cutoff.minutes, remaining: cutoff.remaining } : null}
