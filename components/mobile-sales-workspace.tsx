@@ -49,7 +49,7 @@ import { isFreshOpening, planTimeBudgetRoute, searchRadiusMeters, TIME_BUDGETS, 
 import { startKakaoNavi } from "@/lib/navigation-links";
 import { compareActiveLeads, getLeadWorkflowTab } from "@/domains/lead/workflow-tab";
 import { fetchMobileLeads, MOBILE_LEAD_SCOPE_STORAGE_KEY, mobileLeadScopeParams, mobileSigunguLabel, readMobileLeadCache } from "@/components/mobile/mobile-lead-cache";
-import { LEAD_ACTION_TYPE_LABELS } from "@/domains/lead/action-labels";
+import { SalesActivityList } from "@/components/mobile/sales/sales-activity-list";
 import { MAJU_COLORS, MAJU_STATUS_COLORS } from "@/lib/design/colors";
 
 type RouteNearby = { leadId: string; name: string; address: string; distanceM: number; starred: boolean; lat: number; lng: number; openDate?: string | null };
@@ -952,7 +952,6 @@ function MySalesRecordsSection({ leads, onOpen }: { leads: PermitLeadItem[]; onO
   }, []);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
   const open = (leadId: string) => { const lead = leads.find((item) => item.id === leadId); if (lead) onOpen(lead); };
-  const time = (value: string) => new Intl.DateTimeFormat("ko-KR", { day: "numeric", hour: "2-digit", minute: "2-digit", month: "numeric", timeZone: "Asia/Seoul" }).format(new Date(value));
   return (
     <section className="mobile-card order-4 rounded-lg border p-3" aria-label="내 영업 기록">
       <p className="text-sm font-semibold">내 영업 기록</p>
@@ -973,14 +972,7 @@ function MySalesRecordsSection({ leads, onOpen }: { leads: PermitLeadItem[]; onO
             </MobileCardButton>;
           }) : <p className="mobile-muted rounded-lg border border-dashed p-2 text-center text-xs">다시 연락할 날짜를 잡은 곳이 없습니다.</p>}
         </div>
-        <p className="mt-3 text-xs font-bold text-slate-600">최근 7일</p>
-        <div className="mt-1 space-y-1">
-          {data.recent.length ? data.recent.map((item) => <MobileCardButton className="flex w-full items-center gap-2 px-3 py-2 text-left" key={item.id} onClick={() => open(item.leadId)} type="button">
-            <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-700">{LEAD_ACTION_TYPE_LABELS[item.actionType] || item.actionType}</span>
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.businessName}</span>
-            <span className="mobile-muted shrink-0 text-xs">{time(item.createdAt)}</span>
-          </MobileCardButton>) : <p className="mobile-muted rounded-lg border border-dashed p-2 text-center text-xs">최근 7일 동안 남긴 기록이 없습니다.</p>}
-        </div>
+        <SalesActivityList recent={data.recent} availableIds={new Set(leads.map(lead => lead.id))} onOpen={open} />
       </> : null}
     </section>
   );
