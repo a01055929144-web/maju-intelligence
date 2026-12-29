@@ -1,7 +1,7 @@
 import { supabaseRequest } from "../store";
 import { purchaseDateEnabled } from "./purchase-cost-date";
 import type { PurchaseCostChange, PurchaseCostRepository } from "../../application/pricing/update-purchase-cost";
-import { aliasKey, selectPurchaseCostCandidate, type CostProduct, type PurchaseCostCandidate } from "../../domains/pricing/purchase-cost";
+import { aliasKey, masterSourceKeys, selectPurchaseCostCandidate, type CostProduct, type PurchaseCostCandidate } from "../../domains/pricing/purchase-cost";
 import { splitNameSpec } from "../../domains/pricing/purchase-import";
 import { convertedUnitCost } from "../../domains/product/catalog-import";
 import { isFeatureEnabled } from "../feature-flags";
@@ -62,8 +62,9 @@ export const purchaseCostRepository = {
       const linked = byCatalog.get(base.id) || [];
       if (!linked.length && base.hidden && row.auto_activate === true) {
         // 마스터에만 있던 상품: 매입 파일과 같은 방식으로 나눈 원문 키로만 찾는다.
-        const source = String(row.purchase_product_name || ""), { spec, unit } = splitNameSpec(source, "");
-        return [{ ...base, sourceOnly: true, supplierRawKey: aliasKey(source, spec, unit) }];
+        // 12/29 중앙식자재: 품목명·규격이 나뉜 매입 파일과도 맞도록 키 2개(domains/pricing/purchase-cost.ts masterSourceKeys).
+        const keys = masterSourceKeys(String(row.purchase_product_name || ""));
+        return [{ ...base, sourceOnly: true, supplierRawKey: keys.supplierRawKey, supplierRawKeyAlt: keys.supplierRawKeyAlt }];
       }
       if (!linked.length && base.hidden) return []; // 연결도 없는 숨긴 상품은 이름으로 다시 붙지 않게 뺀다.
       return linked.length ? linked.map((supplier) => ({ ...base, supplierProductId: String(supplier.id), supplierCode: String(supplier.supplier_code || ""), supplierName: supplierNames.get(String(supplier.supplier_id)) || "", supplierRawKey: aliasKey(String(supplier.raw_name || ""), String(supplier.raw_spec || ""), String(supplier.raw_unit || "")), supplierRawCost: supplier.latest_cost == null ? null : Number(supplier.latest_cost) })) : [base];

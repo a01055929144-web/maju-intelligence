@@ -1,4 +1,4 @@
-import { mergeDuplicateLines, purchaseSpecification, type PurchaseImportLine, type PurchasePriceConflict } from "./purchase-import";
+import { mergeDuplicateLines, purchaseSpecification, splitNameSpec, type PurchaseImportLine, type PurchasePriceConflict } from "./purchase-import";
 import { supplierNameKey } from "./supplier-name";
 
 export type CostProduct = {
@@ -19,6 +19,8 @@ export type CostProduct = {
   supplierName?: string;
   /** 매입처 상품이 기억하는 엑셀 원문 키(원문 상품명|규격|단위). 이름을 고쳐도 원문으로 다시 찾습니다. */
   supplierRawKey?: string;
+  /** 12/29: 마스터 원문("품목명 [규격]")을 품목명·규격이 나뉜 매입 파일 줄과도 맞추기 위한 두 번째 키. */
+  supplierRawKeyAlt?: string;
   /** Raw supplier-unit amount for the atomic batch's optimistic concurrency check. */
   supplierRawCost?: number | null;
 };
@@ -140,11 +142,26 @@ export function aliasKey(rawName: string, spec = "", unit = "") {
   return [rawName, spec, unit].map((value) => looseKey(value)).join("|");
 }
 
+/**
+ * 12/29: 마스터 원문("품목명 [규격]")으로 만드는 키 2개.
+ * - 첫 키: 원문 그대로(품목명 칸에 "[규격]"까지 들어 있는 매입 파일용)
+ * - 둘째 키: 품목명·규격 열이 나뉜 매입 파일이 줄을 읽는 방식(splitNameSpec(품목명, 규격열))을 그대로 따라 만든 키
+ *   예) "가스점화기 [EA]" ↔ 매입 줄 품목명 "가스점화기"·규격 "EA"
+ */
+export function masterSourceKeys(source: string) {
+  const whole = splitNameSpec(source, "");
+  const bracket = source.match(/^(.*?)\s*\[([^\[\]]*)\]\s*$/);
+  const namePart = bracket ? bracket[1].trim() : whole.name;
+  const split = bracket ? splitNameSpec(namePart, bracket[2], "") : whole;
+  return { name: whole.name, spec: whole.spec, unit: whole.unit,
+    supplierRawKey: aliasKey(source, whole.spec, whole.unit), supplierRawKeyAlt: aliasKey(namePart, split.spec, split.unit) };
+}
+
 /** 한 번 연결한 원문이면 이름이 달라도 같은 상품으로 붙입니다. */
 export function matchByAlias(key: string, supplier: string, products: readonly CostProduct[]) {
   if (!key.replaceAll("|", "")) return null;
   const supplierKey = supplierNameKey(supplier);
-  const hits = products.filter((product) => product.supplierRawKey === key && (!supplierKey || !product.supplierName || supplierNameKey(product.supplierName) === supplierKey));
+  const hits = products.filter((product) => (product.supplierRawKey === key || product.supplierRawKeyAlt === key) && (!supplierKey || !product.supplierName || supplierNameKey(product.supplierName) === supplierKey));
   if (!hits.length) return null;
   return new Set(hits.map((product) => product.id)).size === 1 ? hits[0] : null;
 }

@@ -1,4 +1,6 @@
 "use client";
+
+import { conflictingPurchaseRows, linkedPriceChoice } from "@/domains/pricing/purchase-linked-holds";
 import { IconActionButton } from "@/components/ui/icon-action-button";
 import { SearchInput } from "@/components/ui/search-input";
 
@@ -19,7 +21,7 @@ import { PurchaseSheetMapper } from "@/components/purchase-sheet-mapper";
 import { aliasKey, findDuplicateSuspects, matchByAlias, matchCostImportRow, mergePurchaseLinesForCatalog, supplierLinkTargets, unlinkedSourceTargets, type CostImportRow, type CostProduct, type PurchaseCostCandidate } from "@/domains/pricing/purchase-cost";
 import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, COMMON_UNITS, costExcludingVat, newProductSourceRows, parsePurchaseLines, purchaseCatalogMappingKey, suggestPurchaseMapping, type PurchaseImportLine, type PurchasePriceConflict, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
 import { buildCatalogPreview, type CatalogMapping } from "@/domains/product/catalog-import";
-import { MAX_PURCHASE_DATE_BODY_BYTES, blankUnitIsEach, buildPurchaseDateRows, holdFuturePrices, purchasePriceJump, relinkedPriceHolds, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
+import { MAX_PURCHASE_DATE_BODY_BYTES, blankUnitIsEach, purchaseRowHolds, buildPurchaseDateRows, holdFuturePrices, purchasePriceJump, relinkedPriceHolds, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
 import { dateRequestDigest, pendingDateRequest, rememberDateRequest, forgetDateRequest } from "@/lib/pricing/purchase-cost-date-client";
 import type { PurchaseDateBatch } from "@/lib/pricing/purchase-cost-date";
 import { customerErpCode } from "@/domains/product/customer-erp-code";
@@ -578,7 +580,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const { lines, skipped } = importPreview;
       const reconciled = mergePurchaseLinesForCatalog(lines, catalogProducts);
       const unresolved = reconciled.conflicts.filter(group => !conflictChoices[group.key]).length;
-      if (!checklistV2 && (!historyOnlyDefaultEnabled || updateCurrentPrices) && unresolved) {
+      if (!(purchaseDateEnabled && !historyOnlyDefaultEnabled) && !checklistV2 && (!historyOnlyDefaultEnabled || updateCurrentPrices) && unresolved) {
         setMessage(`${notePrefix}연결 후 같은 상품·적용일의 상이 단가 ${reconciled.conflicts.length}그룹을 확인했습니다. 현재 가격을 바꿀 행을 선택하거나 보류해 주세요.`);
         return;
       }
@@ -590,7 +592,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         if (matched && (!line.supplier || matched.supplierProductId)) productByLine.set(`${line.lineKey}|${line.code}|${line.supplier}`, matched.id);
       }
       // V2: 아직 고르지 않은 가격 2개는 일단 보류로 계산하고, 확인 목록에서 고르면 chooseConflict가 바꿉니다.
-      const choices = checklistV2 ? Object.fromEntries(reconciled.conflicts.map(group => [group.key, conflictChoices[group.key] || "hold"])) : conflictChoices;
+      const choices = checklistV2 || (purchaseDateEnabled && !historyOnlyDefaultEnabled) ? Object.fromEntries(reconciled.conflicts.map(group => [group.key, conflictChoices[group.key] || "hold"])) : conflictChoices;
       setV2Step("checklist"); setV2Result(null); setV2Confirmed(0); setV2Conflicts(reconciled.conflicts); setV2Skipped(importPreview.all.filter(line => skipRows.has(line.rowNumber)));
       if (!checklistV2 && historyOnlyDefaultEnabled && !updateCurrentPrices) {
         const matchedLines = lines.flatMap(line => {
@@ -612,8 +614,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const merged = [...reconciled.merged, ...reconciled.conflicts.flatMap(group =>
         group.candidates.filter(line => String(line.rowNumber) === choices[group.key]))]
         .sort((a, b) => (b.purchaseDate || "").localeCompare(a.purchaseDate || ""));
-      setDateSelectedRows(merged.map(line => line.rowNumber)); setDateHeldRows(held.map(group => group.candidates[0].rowNumber)); setDatePartial(""); setDateMappedIds([]); setDateCreatedCount(0); setReplaceUndatedCurrent(false);
-      setHeldCount(held.length); setFileHasDates(importPreview.hasDates); setFileHadConflicts(importPreview.conflicts.length > 0); setSaveReview(false); setZeroHeldCount(0);
+      setDatePartial(""); setDateMappedIds([]); setDateCreatedCount(0); setReplaceUndatedCurrent(false);
+      setFileHasDates(importPreview.hasDates); setFileHadConflicts(importPreview.conflicts.length > 0); setSaveReview(false); setZeroHeldCount(0);
       setExcludedImportRows(0);
       const target = (line: PurchaseImportLine) => matchedRows.get(line.rowNumber)?.id || `${line.code || line.lineKey}|${line.supplier}`;
       const latest = new Map<string, string>();
@@ -625,21 +627,38 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       }
       const heldTargets = new Set(held.flatMap(group => group.candidates.filter(line =>
         (line.purchaseDate || receiptDate) === latest.get(target(line))).map(target)));
-      const selectedPrices = new Map<string, Set<number>>();
-      for (const line of merged) {
-        const key = `${target(line)}|${line.purchaseDate}`;
-        const prices = selectedPrices.get(key) || new Set<number>();
-        prices.add(line.cost); selectedPrices.set(key, prices);
+      const lateHolds = conflictingPurchaseRows(merged, target, receiptDate);
+      const linkedGroups = new Map<string, PurchasePriceConflict>();
+      for (const line of lateHolds) {
+        const purchaseDate = line.purchaseDate || receiptDate;
+        const key = JSON.stringify(["linked", target(line), purchaseDate]);
+        const group = linkedGroups.get(key) ?? { key, purchaseDate, name: line.name, spec: line.spec, unit: line.unit, supplier: line.supplier, candidates: [] as PurchaseImportLine[] };
+        group.candidates.push(line);
+        linkedGroups.set(key, group);
       }
+      const linkedChoices: Record<string, string> = {};
+      const linkedHeld: number[] = [];
+      const lateHeldRows = new Set(lateHolds.map(line => line.rowNumber));
+      for (const group of Array.from(linkedGroups.values())) {
+        const pick = linkedPriceChoice(group.candidates, conflictChoices[group.key]);
+        linkedChoices[group.key] = pick ? String(pick.rowNumber) : "hold";
+        if (pick) lateHeldRows.delete(pick.rowNumber);
+        else linkedHeld.push(group.candidates[0].rowNumber);
+      }
+      if (linkedGroups.size) {
+        setV2Conflicts([...reconciled.conflicts, ...Array.from(linkedGroups.values())]);
+        setConflictChoices(current => ({ ...current, ...linkedChoices }));
+      }
+      setDateSelectedRows(merged.filter(line => !lateHeldRows.has(line.rowNumber)).map(line => line.rowNumber));
+      setDateHeldRows([...held.map(group => group.candidates[0].rowNumber), ...linkedHeld]);
+      setHeldCount(held.length + linkedHeld.length);
       const next: Record<string, Candidate> = {};
       const priceJumps: number[] = [];
       const missing: NewRow[] = [], seen = new Set<string>();
       for (const line of merged) {
         const key = target(line), date = line.purchaseDate || receiptDate;
         if (date !== latest.get(key) || heldTargets.has(key) || seen.has(key)) continue;
-        if ((selectedPrices.get(`${key}|${line.purchaseDate}`)?.size || 0) > 1) {
-          throw new Error(`${line.name}: 서로 다른 원문이 같은 상품·적용일로 연결됩니다. 원본 파일의 단가를 확인해 한 가지로 정리해 주세요.`);
-        }
+        if (lateHeldRows.has(line.rowNumber)) continue;
         seen.add(key);
         const row: CostImportRow = { code: line.code, cost: line.cost, name: line.name, spec: line.spec, supplier: line.supplier, unit: line.unit };
         const matched = matchedRows.get(line.rowNumber);
@@ -667,10 +686,11 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       else if (missing.some((row) => findDuplicateSuspects(row, catalogUnique, 1).length)) openFilter("suspect", missing);
       else if (!Object.keys(next).length && missing.length) setTab("신규");
       setAlignResult(alignResultCard({ historyRows: lines.length, priceProducts: Object.keys(next).length, supplierLinks: linkedSuppliers, newProducts: missing.length, suspects: missing.filter((row) => findDuplicateSuspects(row, catalogUnique, 1).length).length, excludedRows: skipped.length }));
+      const holdNotice = lateHolds.filter(line => lateHeldRows.has(line.rowNumber)).map(line => `${line.rowNumber}행 ${line.name} · 같은 날 단가 겹침`).join(" / ");
       const vatCount = Object.values(next).filter((candidate) => candidate.vatIncluded).length;
       const exemptCount = lines.filter((line) => line.taxType === "exempt").length;
       const taxableCount = lines.filter((line) => line.taxType === "taxable").length;
-      setMessage(`${notePrefix}변경 후보 ${Object.keys(next).length}개 · 새 상품/확인 필요 ${missing.length}개${skipped.length ? ` · 품목·단가가 없어 건너뛴 행 ${skipped.length}개` : ""}${vatCount ? ` · 부가세 포함으로 본 품목 ${vatCount}개(별도 금액으로 바꿔 저장)` : ""}${mapping.vatAmount !== undefined ? ` · 부가세 열 기준 과세 ${taxableCount}개 · 면세 ${exemptCount}개` : ""}. 내용을 고친 뒤 '저장'을 누르면 새 상품은 상품관리에 등록되고 매입가·매입 기록이 함께 저장됩니다.`);
+      setMessage(`${notePrefix}${holdNotice ? `선택 제외 이력: ${holdNotice}. ` : ""}변경 후보 ${Object.keys(next).length}개 · 새 상품/확인 필요 ${missing.length}개${skipped.length ? ` · 품목·단가가 없어 건너뛴 행 ${skipped.length}개` : ""}${vatCount ? ` · 부가세 포함으로 본 품목 ${vatCount}개(별도 금액으로 바꿔 저장)` : ""}${mapping.vatAmount !== undefined ? ` · 부가세 열 기준 과세 ${taxableCount}개 · 면세 ${exemptCount}개` : ""}. 내용을 고친 뒤 '저장'을 누르면 새 상품은 상품관리에 등록되고 매입가·매입 기록이 함께 저장됩니다.`);
     } catch (cause) { const text = cause instanceof Error ? cause.message : "열 맞추기를 확인해 주세요."; setError(text); setAlignResult({ ok: false, text: `열 정렬을 끝내지 못했습니다 — ${text}` }); }
   }
 
@@ -1051,7 +1071,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       conflictHoldCount = conflicted.size;
       const priceJumpHeld = new Set([...priceJumpHeldRows, ...relinkHolds]);
       const historyHeld = new Map(mappedLines.map(line => [`${line.productId}|${line.purchaseDate}`, line.rowNumber]));
-      const allRows = historyOnly ? buildPurchaseDateRows(mappedLines, [], Array.from(historyHeld.values())) : holdFuturePrices(buildPurchaseDateRows(mappedLines, dateSelectedRows.filter(row => !excluded.has(row) && !priceJumpHeld.has(row)), [...dateHeldRows, ...Array.from(priceJumpHeld), ...Array.from(excluded)]), today).map(row => {
+      const safeRows = purchaseRowHolds(mappedLines, dateSelectedRows.filter(row => !excluded.has(row) && !priceJumpHeld.has(row)), [...dateHeldRows, ...Array.from(priceJumpHeld), ...Array.from(excluded)], conflicted);
+      const allRows = historyOnly ? buildPurchaseDateRows(mappedLines, [], Array.from(historyHeld.values())) : holdFuturePrices(buildPurchaseDateRows(mappedLines, safeRows.selected, safeRows.held), today).map(row => {
         const target = undatedTargets.find(item => item.productId === row.productId && item.date === row.priceDate);
         return replaceUndatedCurrent && row.priceSelected && target ? { ...row, replaceUndatedCurrent: true, expectedPurchasePrice: target.previous } : row;
       });
@@ -1101,7 +1122,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       setSaveResult({ currentCount, historyOnlyCount: result.historyOnlyProductCount });
       setV2Result(pendingResult.current);
       setTab(deferredLines.length ? "신규" : "매입 이력");
-      setMessage(`${deferredLines.length ? `정상 ${result.rowCount}행을 저장했습니다. 오류 ${deferredLines.length}행은 기록·가격에 반영하지 않고 이 화면에 보존했습니다. 상품을 연결하거나 입력을 고친 뒤 남은 행만 저장해 주세요. 같은 파일 전체 재업로드는 하지 마세요. ` : ""}${returnRows.length ? `반품 ${returnRows.length}행은 수량·금액을 포함한 이력으로 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${result.rowCount}행 저장과 판매가 재계산을 한 요청으로 완료했습니다.${result.recalcRunId ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${relinkHolds.length ? ` 기존 상품에 연결된 원본 ${relinkHolds.join(", ")}행은 가격 차이를 확인해야 해 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length && !historyOnly ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""}${recoverySave ? " 같은 날짜의 기존 매입 이력은 유지했습니다." : " 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다."} 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.${conflictHoldCount ? ` 현재 매입가 후보가 겹친 ${conflictHoldCount}품목은 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${recoveryNote}${linkNote}`);
+      setMessage(`${deferredLines.length ? `정상 ${result.rowCount}행을 저장했습니다. 오류 ${deferredLines.length}행은 기록·가격에 반영하지 않고 이 화면에 보존했습니다. 상품을 연결하거나 입력을 고친 뒤 남은 행만 저장해 주세요. 같은 파일 전체 재업로드는 하지 마세요. ` : ""}${returnRows.length ? `반품 ${returnRows.length}행은 수량·금액을 포함한 이력으로 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${result.rowCount}행 저장과 판매가 재계산을 한 요청으로 완료했습니다.${result.recalcRunId ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${relinkHolds.length ? ` 기존 상품에 연결된 원본 ${relinkHolds.join(", ")}행은 가격 차이를 확인해야 해 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length && !historyOnly ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""}${recoverySave ? " 같은 날짜의 기존 매입 이력은 유지했습니다." : " 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다."} 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.${conflictHoldCount ? ` 현재 매입가 후보가 겹친 ${conflictHoldCount}품목은 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${recoveryNote}${linkNote}${!historyOnly && safeRows.notes.length ? " 이력만 저장: " + safeRows.notes.join(" · ") : ""}`);
       await load().catch(() => setError("저장은 완료됐지만 목록을 불러오지 못했습니다. 목록을 새로고침해 주세요."));
     } catch (cause) {
       const unresolvedRows = mappedLines.filter(line => !line.productId).map(line => line.rowNumber);
@@ -1113,7 +1134,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   async function save() {
     if (unitRelinkBlockedRows.length) { setError(`단위 변경으로 상품 연결을 다시 확인해야 하는 원본 행이 있습니다: ${unitRelinkBlockedRows.join(", ")}행. 단위 열을 채운 원본 파일을 다시 올려 열 확인하고 상품 연결을 눌러 주세요.`); return; }
     if (!catalogReady) { setError("상품 목록을 정상적으로 불러온 뒤 적용 날짜와 가격을 다시 확인해 주세요."); return; }
-    if (invalidSelectedPrices.length || zeroSelectedRows.length) { setError(`0원 확인: 현재 매입가로 선택된 0원·음수 후보 ${Math.max(invalidSelectedPrices.length, zeroSelectedRows.length)}건을 수정하거나 가격 반영을 보류해 주세요.`); return; }
+    if (!usesDateBatch && (invalidSelectedPrices.length || zeroSelectedRows.length)) { setError(`0원 확인: 현재 매입가로 선택된 0원·음수 후보 ${Math.max(invalidSelectedPrices.length, zeroSelectedRows.length)}건을 수정하거나 가격 반영을 보류해 주세요.`); return; }
     if (purchaseDateEnabled && !importedLines.length) { setError("날짜별 저장 사용 중에는 직접 원가 수정을 저장할 수 없습니다. 적용일과 단가가 있는 파일을 올려 날짜별 저장으로 진행해 주세요."); return; }
     if (importedLines.some(line => !line.purchaseDate || !/^\d{4}-\d{2}-\d{2}$/.test(line.purchaseDate))) { setError("저장할 원본 거래의 적용일을 확인해 주세요."); return; }
     const changes = selected.filter((id) => candidates[id] && unique.some((item) => item.id === id) && candidates[id].cost !== unique.find((item) => item.id === id)?.cost &&
@@ -1360,7 +1381,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const saveableImportCount = importedLines.filter(line => !blockingRowNumbers.includes(line.rowNumber)).length;
   const unitOptions = Array.from(new Set([...COMMON_UNITS, ...products.map((product) => product.unit).filter(Boolean)]));
   const saveCount = historyOnlyDefaultEnabled && importedLines.length ? importedLines.length : selected.length + unmatched.length;
-  const cleanupNeeded = !checklistV2 && sheet && (!historyOnlyDefaultEnabled || updateCurrentPrices) ? unresolvedConflicts : 0;
+  const cleanupNeeded = !purchaseDateEnabled && !checklistV2 && sheet && (!historyOnlyDefaultEnabled || updateCurrentPrices) ? unresolvedConflicts : 0;
   const conflictsBlockAlign = cleanupNeeded > 0;
   const alignReasons = sheet ? alignBlockers({
     missingColumns: [...(mapping.name === undefined ? ["품목"] : []), ...(mapping.cost === undefined ? ["단가"] : [])],
