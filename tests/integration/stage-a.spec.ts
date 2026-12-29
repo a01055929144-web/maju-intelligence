@@ -10,6 +10,9 @@ const company = '00000000-0000-4000-8000-000000000001';
 // 앱은 날짜 없는 줄을 한국 '오늘'(kstToday)로 저장한다(#780) → 시험도 같은 기준. UTC로 구하면 한국 00~09시에 하루 어긋나 매입 이력 합계가 어긋난다.
 const date = process.env.STAGE_A_TEST_DATE || kstToday();
 const priorDate = new Date(Date.parse(date+'T00:00:00Z')-172800000).toISOString().slice(0,10);
+// Keep product/date conflict groups intact. The two requests must retain every source line.
+const earlierDay = new Date(Date.parse(date+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+const productDay = (i: number) => i < 400 ? earlierDay : date;
 const units = ['EA','BOX','봉','병'];
 type Product = { catalog_code: string; code: string; id: string; cost: string; date: string | null; purchase_unit: string; sales_unit: string | null; price: string };
 type State = { products_count: number; unpriced: number; receipts: number; batches: number; price_runs: number; corrections: number; other_cost: string;
@@ -29,15 +32,15 @@ function syntheticFile(existing: number) {
   const rows = Array.from({length:3417},(_,index)=>{
     const i=index%745, occurrence=Math.floor(index/745), quantity=index%3+1;
     const cost=chosenCost(i,existing)+(i<188 && occurrence>0 ? 20 : 0);
-    return [code(i),name(i,existing),'1kg',index<1552?'':units[i%4],date,cost,quantity,cost*quantity,cost*quantity/10,cost*quantity*11/10,'합성 매입처'];
+    return [code(i),name(i,existing),'1kg',index<1552?'':units[i%4],productDay(i),cost,quantity,cost*quantity,cost*quantity/10,cost*quantity*11/10,'합성 매입처'];
   });
   const workbook=XLSX.utils.book_new();
   const sheet=XLSX.utils.aoa_to_sheet([header,...rows]);
-  rows.forEach((_,index)=> { sheet[XLSX.utils.encode_cell({r:index+1,c:4})]={t:'d',v:new Date(date+'T00:00:00Z'),z:'yyyy-mm-dd'}; });
+  rows.forEach((_,index)=> { sheet[XLSX.utils.encode_cell({r:index+1,c:4})]={t:'d',v:new Date(String(rows[index][4])+'T00:00:00Z'),z:'yyyy-mm-dd'}; });
   XLSX.utils.book_append_sheet(workbook,sheet,'합성 매입');
   return { rows, buffer: XLSX.write(workbook,{type:'buffer',bookType:'xlsx',cellDates:true}) as Buffer };
 }
-function historyOnlyFile() {
+function historyOnlyFile(twoDays=false) {
   const header = 'ERP 코드,품목,규격,단위,단가';
   const rows = Array.from({length:3389},(_,index)=>{
     const i=index<741?index:index<929?index-741:(index-929)%741;
@@ -45,6 +48,11 @@ function historyOnlyFile() {
     return `${code(i)},${name(i,741)},1kg,${units[i%4]},${cost}`;
   });
   for(let i=0;i<28;i++) rows.push(`MISS-${i%4+1},검증 미연결 ${i%4+1},1kg,EA,100`);
+  if (twoDays) {
+    // Keep all 3,389 matched lines. Undo must restore the most recent day only.
+    const dated = rows.map((row, index) => row + (index < 889 ? ',2026-11-01' : ',2026-11-02'));
+    return Buffer.from(header + ',구매일\n' + dated.join('\n'),'utf8');
+  }
   return Buffer.from(`${header}\n${rows.join('\n')}`,'utf8');
 }
 
@@ -137,7 +145,10 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     expect(writes).toHaveLength(1);
     db('fail-off');
     const started=Date.now();
-    await review.getByRole('button',{name:'확인한 날짜로 저장',exact:true}).click();
+    // A failed first date is retried with the same id and body, not a new upload.
+    const retry = review.getByRole('button',{name:'1번째 묶음부터 다시 저장',exact:true});
+    await expect(retry).toBeEnabled({timeout: 15_000});
+    await retry.click();
     const result=page.getByRole('region',{name:'매입가 저장 결과',exact:true});
     await expect(result).toBeVisible();
     const saved=state(), beforeById=new Map(failed.items.map(item=>[item.id,item]));
@@ -148,9 +159,13 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     const expectedChanged=changedIds.size;
     const expectedHistoryOnly=745-expectedChanged;
     await expect(result).toContainText(`현재 매입가 변경 ${expectedChanged}품목 / 이력만 ${expectedHistoryOnly}품목`);
-    expect(writes).toHaveLength(2); expect(writes[1]).toEqual(writes[0]);
-    expect(saved.products_count).toBe(745); expect(saved.receipts).toBe(3417); expect(saved.batches).toBe(1);
-    expect(saved.batch).toMatchObject({id:writes[0].id,status:'completed',row_count:3417,history_only_product_count:expectedHistoryOnly});
+    expect(writes).toHaveLength(3); expect(writes[1]).toEqual(writes[0]);
+    expect(writes.map(w=>w.rows)).toEqual([2000,2000,1417]);
+    expect(writes[2].id).not.toBe(writes[0].id);
+    expect(saved.products_count).toBe(745); expect(saved.receipts).toBe(3417); expect(saved.batches).toBe(2);
+    const latestCodes = new Set(Array.from({length:345},(_,i)=>code(i+400)));
+    const latestHeld=saved.items.filter(item=>latestCodes.has(item.code) && !changedIds.has(item.id)).length;
+    expect(saved.batch).toMatchObject({id:writes[2].id,status:'completed',row_count:1417,history_only_product_count:latestHeld});
     expect(saved.batch!.recalc_run_id).toBeTruthy();
     expect(JSON.parse(db('verify-source',undefined,{rows:file.rows,filledUnit:scenario.existing?'':'EA'}))).toMatchObject({verifiedOriginalRows:3417,allRawValuesAndAmountsPreserved:true});
     expect(saved.items).toHaveLength(745);
@@ -159,7 +174,7 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
       const product=saved.items.find(item=>item.code===code(i))!; expect(product).toBeTruthy();
       const before=beforeById.get(product.id)!; expect(before).toBeTruthy();
       const expectedCost=changedIds.has(product.id)?chosenCost(i,scenario.existing):Number(before.cost);
-      const expectedDate=changedIds.has(product.id)?date:before.date;
+      const expectedDate=changedIds.has(product.id)?productDay(i):before.date;
       expect(Number(product.cost)).toBe(expectedCost); expect(Number(product.price)).toBe(Math.ceil(expectedCost*1.2/10)*10);
       expect(product.date).toBe(expectedDate);
       // A known source unit must survive standard-product creation and be visible after reload.
@@ -251,7 +266,7 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
   });
 }
 
-for (const width of [1280,390]) test(`history-only default retries, reloads and restores 3389 matched receipts at ${width}px`, async ({page})=>{
+for (const width of [1280,390]) test(`history-only rejects one oversized date, retries 3389 matched receipts and restores the last 2500 at ${width}px`, async ({page})=>{
   db('seed',741);
   await page.setViewportSize({width,height:900});
   const writes: Array<{id:string;digest:string;rows:number}>=[];
@@ -282,19 +297,34 @@ for (const width of [1280,390]) test(`history-only default retries, reloads and 
   await expect(review).toContainText('매입 이력 3389행 · 현재 가격 변경 0품목 · 연결되지 않은 원문 28행 제외');
   await expect(review).toContainText('2026-11-01 · 3389행');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await review.getByRole('button',{name:'확인한 날짜로 저장',exact:true}).click();
+  await expect(page.getByRole('alert').filter({hasText:'하루 최대 2,500행'})).toBeVisible();
+  expect(writes).toHaveLength(0);
+  expect(state()).toMatchObject({receipts:0,batches:0,price_runs:0});
+  await page.reload();
+  await expect(page.getByRole('button',{name:'① 엑셀 올리기',exact:true})).toBeEnabled();
+  await page.locator('input[type="file"]').setInputFiles({name:'stage-a-history-two-days.csv',mimeType:'text/csv',buffer:historyOnlyFile(true)});
+  await page.getByRole('radio',{name:'이력만 저장',exact:true}).check();
+  await page.getByRole('button',{name:/^② 열 확인하고 상품 연결/}).click();
+  await page.getByRole('button',{name:/③ 저장/}).click();
+  await expect(review).toContainText('매입 이력 3389행');
+  await expect(review).toContainText('2026-11-01 · 889행');
+  await expect(review).toContainText('2026-11-02 · 2500행');
   db('receipt-fail-on');
   await review.getByRole('button',{name:'확인한 날짜로 저장',exact:true}).click();
   await expect(page.getByRole('alert').filter({hasText:'날짜별 매입가 처리가 완료되지 않았습니다'})).toBeVisible();
   expect(state()).toMatchObject({receipts:0,batches:0,price_runs:0});
   expect(writes).toHaveLength(1);
   db('receipt-fail-off');
-  await review.getByRole('button',{name:'확인한 날짜로 저장',exact:true}).click();
-  await expect.poll(()=>state().batches).toBe(1);
-  expect(writes).toHaveLength(2); expect(writes[1]).toEqual(writes[0]); expect(writes[1].rows).toBe(3389);
+  await review.getByRole('button',{name:'1번째 묶음부터 다시 저장',exact:true}).click();
+  await expect.poll(()=>state().batches).toBe(2);
+  expect(writes).toHaveLength(3); expect(writes[1]).toEqual(writes[0]);
+  expect(writes.map(w=>w.rows)).toEqual([889,889,2500]);
+  expect(writes[2].id).not.toBe(writes[0].id);
   const saved=state();
   expect(saved.receipts).toBe(3389); expect(saved.price_runs).toBe(0);
-  expect([saved.receipt_min_date,saved.receipt_max_date]).toEqual(['2026-11-01','2026-11-01']);
-  expect(saved.batch).toMatchObject({status:'completed',row_count:3389,history_only_product_count:741,recalc_run_id:null});
+  expect([saved.receipt_min_date,saved.receipt_max_date]).toEqual(['2026-11-01','2026-11-02']);
+  expect(saved.batch).toMatchObject({status:'completed',row_count:2500,history_only_product_count:741,recalc_run_id:null});
   expect(saved.items.every(item=>Number(item.cost)===100 && item.date===priorDate)).toBe(true);
   await page.reload();
   const summary=await page.request.get(`/api/price-sheets/receipts?companyId=${company}&summary=1`);
@@ -305,7 +335,7 @@ for (const width of [1280,390]) test(`history-only default retries, reloads and 
   await page.getByRole('dialog',{name:'직전 변경 되돌리기',exact:true}).getByRole('button',{name:'되돌리기',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'원본 거래를 함께 복구했습니다'})).toBeVisible();
   const restored=state();
-  expect(restored.receipts).toBe(0); expect(restored.batch).toMatchObject({status:'restored',row_count:3389,history_only_product_count:741,recalc_run_id:null});
+  expect(restored.receipts).toBe(889); expect(restored.receipt_max_date).toBe('2026-11-01'); expect(restored.batch).toMatchObject({status:'restored',row_count:2500,history_only_product_count:741,recalc_run_id:null});
   expect(restored.items.every(item=>Number(item.cost)===100 && item.date===priorDate)).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

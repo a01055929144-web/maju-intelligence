@@ -157,7 +157,8 @@ try {
       from purchase_receipt_lines where company_id=$1 order by source_row_number`,[company])).rows;
     assert.equal(rows.length,3417);
     rows.forEach((row,i)=>{
-      const value=expected[i]; assert.equal(row.source_row_number,i+2); assert.equal(row.receipt_date,testDate);
+      const value=expected[i]; assert.equal(row.source_row_number,i+2); const expectedDate=Number(value[0].slice(4))<=400 ? new Date(Date.parse(testDate+'T00:00:00Z')-86400000).toISOString().slice(0,10) : testDate;
+      assert.equal(value[4],expectedDate); assert.equal(row.receipt_date,expectedDate);
       assert.equal(row.erp_code,value[0]); assert.equal(Number(row.unit_price),value[5]);
       assert.equal(Number(row.quantity),value[6]); assert.equal(Number(row.supply_amount),value[7]);
       assert.equal(Number(row.vat_amount),value[8]); assert.equal(Number(row.total_amount),value[9]);
