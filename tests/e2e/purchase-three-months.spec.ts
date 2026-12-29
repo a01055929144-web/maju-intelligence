@@ -152,24 +152,26 @@ async function confirmPurchasePriceJumps(page: Page) {
 for (const width of [390, 1440]) test(`합성 세 달 매입 이력과 최신가 ${width}`, async ({ page }) => {
   test.setTimeout(240000);
   await page.setViewportSize({ width, height: 900 });
-  const { dateWrites, reads } = await purchaseUpload(page, { count: 1, currentDate: "2026-09-30" });
+  const { dateWrites, reads } = await purchaseUpload(page, { count: 2, currentDate: "2026-09-30" });
   for (const month of [10, 11, 12]) {
     const start = dateWrites.length;
     const price = 100 + month;
-    const rows = [[1, 2, price], [1, 1, price + 1], [2, 1, 0], [3, 0, price], [4, 1, price + 2]];
+    const rows = [[1, 2, price], [1, 1, price + 1], [1, 1, 0], [1, 0, price], [1, 1, price + 2], [1, 1, price + 3]];
     const count = [2556, 2500, 2501][month - 10];
-    for (let j = 5; j < count; j++) rows.push([j % 2 ? 4 : 3, 1, price + 2]);
+    for (let j = 6; j < count; j++) rows.push([2, 1, price + 4]);
     await selectPurchaseCsv(page, ["거래처명,날짜,물품코드,품목명,규격,단위,수량,단가,금액,세액,구분",
-      ...rows.map(([day, qty, cost]) => `합성 매입처,2026.${month}.0${day},ERP-1,합성 상품,1kg,봉,${qty},${cost ? cost + 0.125 : 0},${qty * (cost ? cost + 0.125 : 0)},0,면세`),
+      ...rows.map(([day, qty, cost], i) => `합성 매입처,2026.${month}.0${day},${i < 4 ? "ERP-1,합성 상품" : "ERP-2,합성 상품 2"},1kg,봉,${qty},${cost ? cost + 0.125 : 0},${qty * (cost ? cost + 0.125 : 0)},0,면세`),
     ].join("\n"));
     await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
-    await (await saveReviewButton(page, 1)).click();
+    const choices = page.getByRole("region", { name: "상이 단가 선택", exact: true });
+    if (month === 11) await choices.getByRole("button", { name: /^원본 3행/ }).click();
+    await (await saveReviewButton(page, 2)).click();
     const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
     await confirmPurchasePriceJumps(page);
     await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
     const batchCount = month === 11 ? 1 : 2;
     await expect.poll(() => dateWrites.length, { timeout: 33000 }).toBe(start + batchCount);
-    for (const [row, reason] of [[2, "같은 날 적용 단가 미확정"], [3, "같은 날 적용 단가 미확정"], [4, "단가 0원"], [5, "수량 0"]] as const) {
+    for (const [row, reason] of [[4, "단가 0원"], [5, "수량 0"]] as const) {
       await expect(page.getByRole("status").filter({ hasText: `원본 거래 ${count}행 저장` })).toContainText(`${row}행 합성 상품: ${reason}`);
     }
     const part = dateWrites.slice(start);
@@ -183,6 +185,6 @@ for (const width of [390, 1440]) test(`합성 세 달 매입 이력과 최신가
     await page.reload();
     await expect(page.getByRole("textbox", { name: "합성 상품 품목명", exact: true }).first()).toBeAttached();
     await expect.poll(() => reads.length).toBeGreaterThan(before);
-    expect(reads.at(-1)).toEqual({ priceDate: `2026-${month}-04`, cost: price + 2.13 });
+    expect(reads.at(-1)).toEqual({ priceDate: `2026-${month}-01`, cost: price + (month === 11 ? 1 : 0) + 0.13 });
   }
 });
