@@ -34,6 +34,7 @@ type Props<Row extends PartnerRow> = {
   readonly partnerPagesV2?: boolean;
   readonly summary?: string;
   /** 매출처만 있는 열(등급 · 영업 단계 · 지도) 같은 추가 열. 렌더마다 새로 만들지 말고 useMemo로 넘긴다. */
+  readonly selectionToolbar?: (keys: string[]) => ReactNode;
   readonly extraColumns?: CommonTableColumn<Row>[];
   /** 탭 내용. 안 주면 "전표"·"원장"은 공통 기본 화면, 나머지는 안내 글. */
   readonly tabs?: Partial<Record<PartnerTabId, (row: Row) => ReactNode>>;
@@ -50,7 +51,7 @@ export const partnerTabsForMode = (partnerPagesV2: boolean): ReadonlyArray<reado
     .filter(([id]) => !partnerPagesV2 || id !== "memo")
     .map(([id, label]) => [id, partnerPagesV2 && id === "info" ? "기본정보" : partnerPagesV2 && id === "ledger" ? "거래원장" : label] as const);
 
-export function PartnerDirectory<Row extends PartnerRow>({ companyId = "", extraColumns = NO_COLUMNS, extraTabs = [], loadError, onRegister, onSelect, partnerPagesV2 = false, partnerType, registerHref, rows, selectedId, summary, tabs = {}, uploadHref }: Props<Row>) {
+export function PartnerDirectory<Row extends PartnerRow>({ companyId = "", extraColumns = NO_COLUMNS, extraTabs = [], loadError, onRegister, onSelect, partnerPagesV2 = false, partnerType, registerHref, rows, selectedId, selectionToolbar, summary, tabs = {}, uploadHref }: Props<Row>) {
   const labels = PARTNER_LABELS[partnerType];
   const [innerId, setInnerId] = useState(rows[0]?.id ?? "");
   const currentId = selectedId ?? innerId;
@@ -137,7 +138,7 @@ export function PartnerDirectory<Row extends PartnerRow>({ companyId = "", extra
         <section aria-label={`${labels.name} 목록`} className="maju-section-card min-w-0 overflow-hidden">
           <ErpPartnerDirectoryToolbar countLabel={`${rows.length}곳`} description="표시 상호를 눌러 상세를 엽니다. 열은 [열 편집]에서 바꿉니다." error={loadError || undefined} onRetry={loadError ? () => window.location.reload() : undefined} title={`${labels.name} 목록`} />
           <div className="p-3">
-            <CommonDataTable phoneCards="compact" columns={columns} compactMobileFilters emptyMessage={`등록된 ${labels.name}가 없습니다.`} filename={`${labels.name}.csv`} rowKey={(row) => row.id} rows={[...rows]} selectable={false} settingsKey={`partners:${partnerType}`} />
+            <CommonDataTable phoneCards="compact" columns={columns} compactMobileFilters emptyMessage={`등록된 ${labels.name}가 없습니다.`} filename={`${labels.name}.csv`} rowKey={(row) => row.id} rows={[...rows]} selectable={Boolean(selectionToolbar)} selectionToolbar={selectionToolbar} settingsKey={`partners:${partnerType}`} />
           </div>
         </section>
         {partnerPagesV2 ? null : <section aria-label={`${labels.name} 상세`} className="maju-section-card min-w-0 scroll-mt-4" ref={detailRef}>{detail}</section>}

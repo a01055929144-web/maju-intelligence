@@ -110,6 +110,7 @@ export function CommonDataTable<Row>({
   facets,
   majorOrder,
   selection: selectionProp,
+  selectionToolbar,
   selectable = true,
   numbered = true,
   bulkActions,
@@ -149,6 +150,7 @@ export function CommonDataTable<Row>({
   /** 휴대폰에서 검색·선택 필터를 한 줄로 유지한다. 거래처처럼 목록 공간을 우선하는 화면만 켠다. */
   compactMobileFilters?: boolean;
   /** 줄 선택(체크 열 + 머리 전체 선택). 없으면 체크 열 없음. */
+  selectionToolbar?: (keys: string[]) => React.ReactNode;
   selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void };
   /** CC-38: 1열 선택 상자(기본 켜짐). selection을 주면 그것을 쓰고, 없으면 표가 내부 상태로 선택하며 일괄 도구 띠를 보여 준다. 읽기 전용 표 등 꼭 필요할 때만 끈다. */
   selectable?: boolean;
@@ -530,7 +532,8 @@ export function CommonDataTable<Row>({
       </div>; })}
     </div> : null}
     </div>
-    {internalSelection && selection && selection.selected.size ? <div aria-label="일괄 도구" className="common-data-table-tools flex flex-wrap items-center gap-2 border-b border-teal-300 bg-teal-50 px-3 py-2 text-sm" role="group">
+    {internalSelection && selection && selectionToolbar ? selectionToolbar(sortedRows.map(rowKey).filter(key => selection.selected.has(key))) : null}
+    {internalSelection && !selectionToolbar && selection && selection.selected.size ? <div aria-label="일괄 도구" className="common-data-table-tools flex flex-wrap items-center gap-2 border-b border-teal-300 bg-teal-50 px-3 py-2 text-sm" role="group">
       <b>선택 {selection.selected.size.toLocaleString("ko-KR")}개<span className="ml-1 text-xs font-normal text-slate-600">(걸러진 {sortedRows.length.toLocaleString("ko-KR")}줄 중)</span></b>
       <button className="maju-button-secondary h-8 text-xs" onClick={() => exportClick(true)} type="button"><Download className="h-3.5 w-3.5" /> {exportOverride ? exportOverride.selectedLabel ?? "선택 엑셀 내려받기" : exportAllColumns ? "선택 엑셀 · 전체 열" : "엑셀 내려받기"}</button>
       <button className="maju-button-secondary h-8 text-xs" onClick={() => printClick(true)} type="button"><Printer className="h-3.5 w-3.5" /> {printOverride ? `선택 ${printLabel}` : "인쇄"}</button>
