@@ -14,6 +14,7 @@ import { syncStoreOrderSaleDocument } from "@/lib/pricing/store-order-sale-docum
 import { placeStoreOrderWithDelivery } from "@/lib/pricing/store-order-delivery-producer";
 import { readStorefront } from "@/lib/pricing/storefront";
 import { getStoreOrderActor } from "@/lib/pricing/store-order-member";
+import { readStoreBenefits, storeAdsEnabled } from "@/lib/store/07-store-benefits";
 import { getStoreOrderMemberContext } from "@/lib/store/07-store-member-context";
 import { toPublicStorefront } from "@/lib/pricing/storefront-public";
 import { verifyStoreLinkToken } from "@/lib/pricing/store-link-token";
@@ -264,8 +265,13 @@ export async function POST(request: NextRequest) {
     };
     const promotionAvailability = store.priceAvailable && store.canOrder
       ? await readStorePromotionAvailability(store.companyId, store.lines.flatMap(line => line.promotionId ? [line.promotionId] : [])) : undefined;
+    // Only a member matched to this order link can receive a placement. A failed ad read must not block orders.
+    const benefits = orderMember && storeAdsEnabled(store.companyId)
+      ? await readStoreBenefits(store.companyId, orderMember.storeAccountId).catch(() => [])
+      : [];
     return NextResponse.json(
       {
+        ...(orderMember && benefits.length ? { companyId: store.companyId, storeAccountId: orderMember.storeAccountId, benefits } : {}),
         store: {
           ...visibleStore,
           ...(orderMember ? { deliveryAddress: store.deliveryAddress } : {}),
