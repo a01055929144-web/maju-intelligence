@@ -186,6 +186,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
     ? { ...safeDocument, layout: "table" as const } : safeDocument;
   const separateScreenTable = desktopTable !== safeDocument || filtered;
   const until = safeDocument ? untilLabel(safeDocument.validUntil) : "";
+  const searchField = <SearchInput aria-label="문서 품목 검색" className="w-full min-h-11" placeholder="품목명·규격 검색" value={query} onChange={setQuery} />;
   return <Container className={`mx-auto max-w-[900px] space-y-4 p-4 ${showOrder && !embedded ? (shopping ? "pb-32 print:pb-4" : "max-md:pb-28") : ""}`}>
     {embedded && <h1 className="text-lg font-semibold">공유 문서</h1>}
     {signupReturned && <section aria-label="가입 완료 안내" className="space-y-1 rounded border bg-emerald-50 p-4 print:hidden">
@@ -220,11 +221,22 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
         </div>)}
       </div>}
     </section>}
-    {safeDocument && (embedded ? <PricingDocPaper output={safeDocument} /> : <div className={`${tableVisible ? "space-y-4" : "hidden print:block"} ${expiredGuidance ? "opacity-50 print:opacity-100" : ""}`}>
+    {safeDocument && (embedded ? <>
+      <div className="space-y-3 print:hidden">
+        {searchField}
+        {keyword && <p className="text-sm text-slate-600" role="status">
+          {lines.length ? `검색 결과 ${lines.length}개` : "검색에 맞는 품목이 없습니다."}
+        </p>}
+      </div>
+      {keyword ? <>
+        {lines.length > 0 && <div className="print:hidden"><PricingDocPaper output={{ ...safeDocument, lines }} /></div>}
+        <div className="hidden print:block"><PricingDocPaper output={safeDocument} /></div>
+      </> : <PricingDocPaper output={safeDocument} />}
+    </> : <div className={`${tableVisible ? "space-y-4" : "hidden print:block"} ${expiredGuidance ? "opacity-50 print:opacity-100" : ""}`}>
       <PublicSheetHeader className={shopping ? "space-y-1 print:hidden" : "space-y-1 md:hidden print:hidden"} document={safeDocument} />
       {!embedded && <PublicKeyInfo until={until} footer={orderFooter} inquiry={inquiry} inquiryCode={inquiryCode} companyName={safeDocument.companyName} />}
       {(shopping || safeDocument.lines.length > 15) && <div className="print:hidden">
-        <SearchInput aria-label="문서 품목 검색" className="w-full min-h-11" placeholder="품목명·규격 검색" value={query} onChange={setQuery} />
+        {searchField}
       </div>}
       <div className={shopping || separateScreenTable ? "hidden print:block" : "hidden md:block print:block"}>
         <PricingDocPaper output={safeDocument} />
