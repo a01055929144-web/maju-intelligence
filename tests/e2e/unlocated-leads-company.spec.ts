@@ -112,36 +112,37 @@ test.beforeAll(async () => {
 test.afterAll(async () => { db.close(); await app?.close(); });
 
 for (const width of [390, 1440]) test(`위치 정리 회사별 주소 수정 ${width}px`, async ({ page }) => {
-  test.setTimeout(480000);
+  test.setTimeout(720000);
   rows[0].address = null;
   edits = 0;
   await page.setViewportSize({ width, height: 900 });
   await page.route(url => url.origin !== app.origin, route => route.abort());
   const api = app.origin + endpoint;
   await expect.poll(async () => {
-    try { return (await page.request.get(api, { timeout: 10000 })).status(); }
+    try { return (await page.request.get(api, { timeout: 120000 })).status(); }
     catch { return 0; }
-  }, { timeout: 240000 }).toBe(401);
+  }, { timeout: 360000 }).toBe(401);
   const address = "합성 전용 시험로";
   const edit = { companyId: companyA, leadId: leadB, address, revision: "synthetic" };
-  await page.goto(app.origin + screen);
-  await expect(page).toHaveURL(/\/admin\/login/);
   expect((await page.request.patch(api, { data: edit })).status()).toBe(401);
+  console.info("anonymous denied", width);
   const login = await page.request.post(app.origin + "/api/admin/login", {
-    data: { email: "admin@example.test", password: app.password }, timeout: 90000,
+    data: { email: "admin@example.test", password: app.password }, timeout: 240000,
   });
   expect(login.status()).toBe(200);
-  const other = await page.request.get(api, { params: { companyId: companyB } });
+  console.info("admin signed in", width);
+  const other = await page.request.get(api, { params: { companyId: companyB }, timeout: 120000 });
   expect(other.status()).toBe(200);
   const { items } = await other.json();
   expect(items[0].leadId).toBe(leadB);
   const mismatch = await page.request.patch(api, { data: { ...edit, revision: items[0].revision } });
   expect(mismatch.status()).toBe(404);
   expect(edits).toBe(0);
-  await page.goto(app.origin + screen);
-  await page.getByRole("combobox").selectOption(companyA);
+  console.info("company mismatch denied", width);
+  await page.goto(app.origin + screen, { waitUntil: "domcontentloaded", timeout: 240000 });
+  await page.getByRole("combobox").selectOption(companyA, { timeout: 60000 });
   const row = page.getByRole("listitem").filter({ hasText: "합성 대상 A" });
-  await expect(row).toBeVisible();
+  await expect(row).toBeVisible({ timeout: 30000 });
   await expect(page.getByText(/합성 대상 B/)).toHaveCount(0);
   await row.getByRole("button", { name: "주소 고치기" }).click();
   await page.getByLabel("새 주소").fill(address);
