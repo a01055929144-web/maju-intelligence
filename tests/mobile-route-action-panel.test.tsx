@@ -34,7 +34,12 @@ it("12/26 기사: quickComplete면 카드에는 [도착]·[배송 완료]·[사�
   expect(quick).not.toContain("사진 찍고 완료");
   expect(quick).not.toContain(">도착<");
   expect(quick).toContain("못 함");
+  expect(quick).toContain('href="#delivery-proof"');
+  expect(quick).toContain("적치 촬영");
+  expect(quick).toContain('href="#delivery-problem"');
+  expect(quick).toContain('href="#loading-position"');
   const legacy = renderToStaticMarkup(<MobileRouteActionPanel address="합성로 1" customerId="c" customerName="합성 매장" receiptWorkflowEnabled stopId="s" />);
+  expect(legacy).not.toContain("적치 촬영");
   expect(legacy).toContain("배송 완료");
   expect(legacy).not.toContain("사진 찍고 완료");
 });
