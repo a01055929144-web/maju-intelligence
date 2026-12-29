@@ -33,6 +33,7 @@ async function purchaseUpload(page: Page, options: { recovery?: boolean; pending
     createdAt: "2026-12-11T00:00:00Z",
   }] : [];
   await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } });
+  await page.route("**/api/price-sheets/excluded-codes*", route => route.fulfill({ json: { codes: [] } }));
   await page.route("**/api/price-sheets/costs*", route => {
     if (route.request().method() === "POST") {
       writes.push(route.request().postDataJSON());
@@ -149,13 +150,16 @@ async function confirmPurchasePriceJumps(page: Page) {
   while (await confirmations.count()) await confirmations.first().click();
 }
 for (const width of [390, 1440]) test(`합성 세 달 매입 이력과 최신가 ${width}`, async ({ page }) => {
-  test.setTimeout(420000);
+  test.setTimeout(240000);
   await page.setViewportSize({ width, height: 900 });
   const { dateWrites, reads } = await purchaseUpload(page, { count: 1, currentDate: "2026-09-30" });
   for (const month of [10, 11, 12]) {
+    const start = dateWrites.length;
     const price = 100 + month;
     const rows = [[1, 2, price], [1, 1, price + 1], [2, 1, 0], [3, 0, price], [4, 1, price + 2]];
-    await selectPurchaseCsv(page, ["거래처명,날짜,ERP 코드,품목명,규격,단위,수량,단가,금액,세액,구분",
+    const count = [2556, 2500, 2501][month - 10];
+    for (let j = 5; j < count; j++) rows.push([j % 2 ? 4 : 3, 1, price + 2]);
+    await selectPurchaseCsv(page, ["거래처명,날짜,물품코드,품목명,규격,단위,수량,단가,금액,세액,구분",
       ...rows.map(([day, qty, cost]) => `합성 매입처,2026.${month}.0${day},ERP-1,합성 상품,1kg,봉,${qty},${cost ? cost + 0.125 : 0},${qty * (cost ? cost + 0.125 : 0)},0,면세`),
     ].join("\n"));
     await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
@@ -163,14 +167,18 @@ for (const width of [390, 1440]) test(`합성 세 달 매입 이력과 최신가
     const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
     await confirmPurchasePriceJumps(page);
     await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
-    await expect.poll(() => dateWrites.length).toBe(month - 9);
+    const batchCount = month === 11 ? 1 : 2;
+    await expect.poll(() => dateWrites.length, { timeout: 33000 }).toBe(start + batchCount);
     for (const [row, reason] of [[2, "같은 날 적용 단가 미확정"], [3, "같은 날 적용 단가 미확정"], [4, "단가 0원"], [5, "수량 0"]] as const) {
-      await expect(page.getByRole("status").filter({ hasText: "원본 거래 5행 저장" })).toContainText(`${row}행 합성 상품: ${reason}`);
+      await expect(page.getByRole("status").filter({ hasText: `원본 거래 ${count}행 저장` })).toContainText(`${row}행 합성 상품: ${reason}`);
     }
-    const saved = dateWrites[month - 10].rows;
-    expect(saved.map(r => r.selectedSourceRowNumber).sort()).toEqual([2, 3, 4, 5, 6]);
-    expect(saved.filter(r => r.priceSelected)).toMatchObject([{ priceDate: `2026-${month}-04`, unitPrice: price + 2.13 }]);
-    expect(saved.filter(r => !r.priceSelected).map(r => r.selectedSourceRowNumber).sort()).toEqual([2, 3, 4, 5]);
+    const part = dateWrites.slice(start);
+    const saved = part.flatMap(batch => batch.rows);
+    expect(part.every(batch => batch.rows.length <= 2500)).toBe(true);
+    expect(new Set(saved.map(row => row.selectedSourceRowNumber)).size).toBe(count);
+    expect(saved).toHaveLength(count);
+    expect(saved.filter(r => r.priceSelected).slice(-1)).toMatchObject([{ priceDate: `2026-${month}-04`, unitPrice: price + 2.13 }]);
+    expect(saved.filter(r => !r.priceSelected && r.selectedSourceRowNumber <= 5).map(r => r.selectedSourceRowNumber).sort()).toEqual([2, 3, 4, 5]);
     const before = reads.length;
     await page.reload();
     await expect(page.getByRole("textbox", { name: "합성 상품 품목명", exact: true }).first()).toBeAttached();
