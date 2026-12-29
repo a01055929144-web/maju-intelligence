@@ -1,4 +1,6 @@
 "use client";
+
+import { conflictingPurchaseRows, linkedPriceChoice } from "@/domains/pricing/purchase-linked-holds";
 import { IconActionButton } from "@/components/ui/icon-action-button";
 import { SearchInput } from "@/components/ui/search-input";
 
@@ -19,8 +21,9 @@ import { PurchaseSheetMapper } from "@/components/purchase-sheet-mapper";
 import { aliasKey, findDuplicateSuspects, matchByAlias, matchCostImportRow, mergePurchaseLinesForCatalog, supplierLinkTargets, unlinkedSourceTargets, type CostImportRow, type CostProduct, type PurchaseCostCandidate } from "@/domains/pricing/purchase-cost";
 import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, COMMON_UNITS, costExcludingVat, newProductSourceRows, parsePurchaseLines, purchaseCatalogMappingKey, suggestPurchaseMapping, type PurchaseImportLine, type PurchasePriceConflict, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
 import { buildCatalogPreview, type CatalogMapping } from "@/domains/product/catalog-import";
-import { MAX_PURCHASE_DATE_BODY_BYTES, blankUnitIsEach, buildPurchaseDateRows, holdFuturePrices, purchasePriceJump, relinkedPriceHolds, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
+import { MAX_PURCHASE_DATE_BODY_BYTES, blankUnitIsEach, purchaseRowHolds, buildPurchaseDateRows, holdFuturePrices, purchasePriceJump, relinkedPriceHolds, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
 import { dateRequestDigest, pendingDateRequest, rememberDateRequest, forgetDateRequest } from "@/lib/pricing/purchase-cost-date-client";
+import { MAX_FILE_ROWS, groupPurchaseDays, heldPurchaseDaysNote, oversizedPurchaseDays, purchaseSavePlan } from "@/lib/pricing/purchase-date-chunks";
 import type { PurchaseDateBatch } from "@/lib/pricing/purchase-cost-date";
 import { customerErpCode } from "@/domains/product/customer-erp-code";
 import type { PriceItem, PriceState } from "@/domains/pricing/price-rules";
@@ -107,6 +110,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const [rememberScope, setRememberScope] = useState<"supplier" | "company">("supplier");
   const [savedExcluded, setSavedExcluded] = useState<ExcludedCode[]>([]);
   const [saveReview, setSaveReview] = useState(false);
+  const [batchProgress, setBatchProgress] = useState("");
+  const [retryBatch, setRetryBatch] = useState(0);
   const [purchaseDateEnabled, setPurchaseDateEnabled] = useState(false);
   const [dateBatch, setDateBatch] = useState<PurchaseDateBatch | null>(null);
   const [dateSelectedRows, setDateSelectedRows] = useState<number[]>([]);
@@ -327,7 +332,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     try {
       return preparePurchaseImport({ sheet, mapping, vatMode, receiptDate, products, skipRows, excludedCodes: savedExcluded, shouldExcludeReturn });
     } catch (cause) {
-      return { lines: [], merged: [], conflicts: [], skipped: [], hasDates: false, all: [] as PurchaseImportLine[], savedSkipped: 0, excludedReturnRows: [], error: cause instanceof Error ? cause.message : "파일과 열 연결을 확인해 주세요." };
+      return { lines: [], merged: [], conflicts: [], skipped: [], dateHolds: [], hasDates: false, all: [] as PurchaseImportLine[], savedSkipped: 0, excludedReturnRows: [], error: cause instanceof Error ? cause.message : "파일과 열 연결을 확인해 주세요." };
     }
   }, [sheet, mapping, vatMode, receiptDate, products, skipRows, savedExcluded, shouldExcludeReturn]);
   const [droppedChoices, setDroppedChoices] = useState(0);
@@ -496,6 +501,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const matrix = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], { defval: "", header: 1, raw: false, dateNF: "yyyy-mm-dd" });
       const nextSheet = buildPurchaseSheet(matrix);
       if (!nextSheet.rows.length) throw new Error("파일에 품목이 없습니다.");
+      if (nextSheet.rows.length > MAX_FILE_ROWS) throw new Error("파일당 최대 30,000행까지 가능합니다.");
+      setRetryBatch(0);
       setSheet(nextSheet);
       setDeferredReturnRows([]);
       setImportUnitPick([]);
@@ -575,10 +582,10 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       if (!sheet) return;
       setConfirmedUnitGroups([]);
       if (!importPreview || importPreview.error) throw new Error(importPreview?.error || "파일을 확인해 주세요.");
-      const { lines, skipped } = importPreview;
+      const { lines, skipped, dateHolds } = importPreview;
       const reconciled = mergePurchaseLinesForCatalog(lines, catalogProducts);
       const unresolved = reconciled.conflicts.filter(group => !conflictChoices[group.key]).length;
-      if (!checklistV2 && (!historyOnlyDefaultEnabled || updateCurrentPrices) && unresolved) {
+      if (!(purchaseDateEnabled && !historyOnlyDefaultEnabled) && !checklistV2 && (!historyOnlyDefaultEnabled || updateCurrentPrices) && unresolved) {
         setMessage(`${notePrefix}연결 후 같은 상품·적용일의 상이 단가 ${reconciled.conflicts.length}그룹을 확인했습니다. 현재 가격을 바꿀 행을 선택하거나 보류해 주세요.`);
         return;
       }
@@ -590,7 +597,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         if (matched && (!line.supplier || matched.supplierProductId)) productByLine.set(`${line.lineKey}|${line.code}|${line.supplier}`, matched.id);
       }
       // V2: 아직 고르지 않은 가격 2개는 일단 보류로 계산하고, 확인 목록에서 고르면 chooseConflict가 바꿉니다.
-      const choices = checklistV2 ? Object.fromEntries(reconciled.conflicts.map(group => [group.key, conflictChoices[group.key] || "hold"])) : conflictChoices;
+      const choices = checklistV2 || (purchaseDateEnabled && !historyOnlyDefaultEnabled) ? Object.fromEntries(reconciled.conflicts.map(group => [group.key, conflictChoices[group.key] || (purchaseDateEnabled ? linkedPriceChoice(group.candidates)?.rowNumber?.toString() : undefined) || "hold"])) : conflictChoices;
+      if (purchaseDateEnabled && !checklistV2) setConflictChoices(choices);
       setV2Step("checklist"); setV2Result(null); setV2Confirmed(0); setV2Conflicts(reconciled.conflicts); setV2Skipped(importPreview.all.filter(line => skipRows.has(line.rowNumber)));
       if (!checklistV2 && historyOnlyDefaultEnabled && !updateCurrentPrices) {
         const matchedLines = lines.flatMap(line => {
@@ -612,8 +620,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const merged = [...reconciled.merged, ...reconciled.conflicts.flatMap(group =>
         group.candidates.filter(line => String(line.rowNumber) === choices[group.key]))]
         .sort((a, b) => (b.purchaseDate || "").localeCompare(a.purchaseDate || ""));
-      setDateSelectedRows(merged.map(line => line.rowNumber)); setDateHeldRows(held.map(group => group.candidates[0].rowNumber)); setDatePartial(""); setDateMappedIds([]); setDateCreatedCount(0); setReplaceUndatedCurrent(false);
-      setHeldCount(held.length); setFileHasDates(importPreview.hasDates); setFileHadConflicts(importPreview.conflicts.length > 0); setSaveReview(false); setZeroHeldCount(0);
+      setDatePartial(""); setDateMappedIds([]); setDateCreatedCount(0); setReplaceUndatedCurrent(false);
+      setFileHasDates(importPreview.hasDates); setFileHadConflicts(importPreview.conflicts.length > 0); setSaveReview(false); setZeroHeldCount(0);
       setExcludedImportRows(0);
       const target = (line: PurchaseImportLine) => matchedRows.get(line.rowNumber)?.id || `${line.code || line.lineKey}|${line.supplier}`;
       const latest = new Map<string, string>();
@@ -625,21 +633,38 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       }
       const heldTargets = new Set(held.flatMap(group => group.candidates.filter(line =>
         (line.purchaseDate || receiptDate) === latest.get(target(line))).map(target)));
-      const selectedPrices = new Map<string, Set<number>>();
-      for (const line of merged) {
-        const key = `${target(line)}|${line.purchaseDate}`;
-        const prices = selectedPrices.get(key) || new Set<number>();
-        prices.add(line.cost); selectedPrices.set(key, prices);
+      const lateHolds = conflictingPurchaseRows(merged, target, receiptDate);
+      const linkedGroups = new Map<string, PurchasePriceConflict>();
+      for (const line of lateHolds) {
+        const purchaseDate = line.purchaseDate || receiptDate;
+        const key = JSON.stringify(["linked", target(line), purchaseDate]);
+        const group = linkedGroups.get(key) ?? { key, purchaseDate, name: line.name, spec: line.spec, unit: line.unit, supplier: line.supplier, candidates: [] as PurchaseImportLine[] };
+        group.candidates.push(line);
+        linkedGroups.set(key, group);
       }
+      const linkedChoices: Record<string, string> = {};
+      const linkedHeld: number[] = [];
+      const lateHeldRows = new Set(lateHolds.map(line => line.rowNumber));
+      for (const group of Array.from(linkedGroups.values())) {
+        const pick = linkedPriceChoice(group.candidates, conflictChoices[group.key]);
+        linkedChoices[group.key] = pick ? String(pick.rowNumber) : "hold";
+        if (pick) lateHeldRows.delete(pick.rowNumber);
+        else linkedHeld.push(group.candidates[0].rowNumber);
+      }
+      if (linkedGroups.size) {
+        setV2Conflicts([...reconciled.conflicts, ...Array.from(linkedGroups.values())]);
+        setConflictChoices(current => ({ ...current, ...linkedChoices }));
+      }
+      setDateSelectedRows(merged.filter(line => !lateHeldRows.has(line.rowNumber)).map(line => line.rowNumber));
+      setDateHeldRows([...held.map(group => group.candidates[0].rowNumber), ...linkedHeld]);
+      setHeldCount(held.length + linkedHeld.length);
       const next: Record<string, Candidate> = {};
       const priceJumps: number[] = [];
       const missing: NewRow[] = [], seen = new Set<string>();
       for (const line of merged) {
         const key = target(line), date = line.purchaseDate || receiptDate;
         if (date !== latest.get(key) || heldTargets.has(key) || seen.has(key)) continue;
-        if ((selectedPrices.get(`${key}|${line.purchaseDate}`)?.size || 0) > 1) {
-          throw new Error(`${line.name}: 서로 다른 원문이 같은 상품·적용일로 연결됩니다. 원본 파일의 단가를 확인해 한 가지로 정리해 주세요.`);
-        }
+        if (lateHeldRows.has(line.rowNumber)) continue;
         seen.add(key);
         const row: CostImportRow = { code: line.code, cost: line.cost, name: line.name, spec: line.spec, supplier: line.supplier, unit: line.unit };
         const matched = matchedRows.get(line.rowNumber);
@@ -667,10 +692,11 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       else if (missing.some((row) => findDuplicateSuspects(row, catalogUnique, 1).length)) openFilter("suspect", missing);
       else if (!Object.keys(next).length && missing.length) setTab("신규");
       setAlignResult(alignResultCard({ historyRows: lines.length, priceProducts: Object.keys(next).length, supplierLinks: linkedSuppliers, newProducts: missing.length, suspects: missing.filter((row) => findDuplicateSuspects(row, catalogUnique, 1).length).length, excludedRows: skipped.length }));
+      const holdNotice = lateHolds.filter(line => lateHeldRows.has(line.rowNumber)).map(line => `${line.rowNumber}행 ${line.name} · 같은 날 단가 겹침`).join(" / ");
       const vatCount = Object.values(next).filter((candidate) => candidate.vatIncluded).length;
       const exemptCount = lines.filter((line) => line.taxType === "exempt").length;
       const taxableCount = lines.filter((line) => line.taxType === "taxable").length;
-      setMessage(`${notePrefix}변경 후보 ${Object.keys(next).length}개 · 새 상품/확인 필요 ${missing.length}개${skipped.length ? ` · 품목·단가가 없어 건너뛴 행 ${skipped.length}개` : ""}${vatCount ? ` · 부가세 포함으로 본 품목 ${vatCount}개(별도 금액으로 바꿔 저장)` : ""}${mapping.vatAmount !== undefined ? ` · 부가세 열 기준 과세 ${taxableCount}개 · 면세 ${exemptCount}개` : ""}. 내용을 고친 뒤 '저장'을 누르면 새 상품은 상품관리에 등록되고 매입가·매입 기록이 함께 저장됩니다.`);
+      setMessage(`${notePrefix}${dateHolds.length ? `구매일 오류 ${dateHolds.length}행 제외 · ` : ""}${holdNotice ? `선택 제외 이력: ${holdNotice}. ` : ""}변경 후보 ${Object.keys(next).length}개 · 새 상품/확인 필요 ${missing.length}개${skipped.length ? ` · 품목·단가가 없어 건너뛴 행 ${skipped.length}개` : ""}${vatCount ? ` · 부가세 포함으로 본 품목 ${vatCount}개(별도 금액으로 바꿔 저장)` : ""}${mapping.vatAmount !== undefined ? ` · 부가세 열 기준 과세 ${taxableCount}개 · 면세 ${exemptCount}개` : ""}. 내용을 고친 뒤 '저장'을 누르면 새 상품은 상품관리에 등록되고 매입가·매입 기록이 함께 저장됩니다.`);
     } catch (cause) { const text = cause instanceof Error ? cause.message : "열 맞추기를 확인해 주세요."; setError(text); setAlignResult({ ok: false, text: `열 정렬을 끝내지 못했습니다 — ${text}` }); }
   }
 
@@ -987,8 +1013,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   }
 
   async function saveDateBatch() {
-    if (!purchaseDateEnabled) return;
-    if (importedLines.length > 5000) { setError("최대 5,000행까지 가능합니다."); return; }
+    if (!purchaseDateEnabled || busy) return;
+    if (importedLines.length > MAX_FILE_ROWS) { setError("파일당 최대 30,000행까지 가능합니다."); return; }
     // V2는 저장 방식을 저장 직전에 고르므로, 이력만 저장의 규칙(연결된 줄만 · 현재가 선택 없음)을 여기서 적용합니다.
     const historyOnly = checklistV2 && historyOnlyDefaultEnabled && !updateCurrentPrices;
     const deferred = new Set(deferredReturnRows);
@@ -999,11 +1025,22 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     const emptyNames = historyOnly ? [] : unmatched.filter(row => !deferred.has(Number(row.rowId)) && !row.name.trim()).map(row => row.rowId);
     if (emptyNames.length) { setError(`상품 연결 입력이 필요한 원본 행: ${emptyNames.join(", ")}. 품목을 입력한 뒤 같은 요청으로 다시 시도해 주세요.`); return; }
     setBusy(true); setError(""); setMessage("");
+    let retryIndex = 0;
+    setRetryBatch(0);
     let mappedLines = historyOnly ? activeLines.filter(line => line.productId) : activeLines;
     const lineKey = (line: PurchaseImportLine) => purchaseCatalogMappingKey(line);
     let relinkHolds: number[] = [];
     let conflictHoldCount = 0;
+    let dayHoldNote = "";
     try {
+      // AGENTS.md 0-0-6: hold only a day too large to send, before registering its new products.
+      const oversizedDays = oversizedPurchaseDays(mappedLines, line => line.purchaseDate!);
+      if (oversizedDays.length) {
+        const heldDates = new Set(oversizedDays.map(day => day.date));
+        mappedLines = mappedLines.filter(line => !heldDates.has(line.purchaseDate!));
+        dayHoldNote = heldPurchaseDaysNote(oversizedDays);
+        if (!mappedLines.length) throw new Error(`저장할 수 있는 날짜가 없습니다.${dayHoldNote}`);
+      }
       // Registration is a separate stage. Publish each confirmed mapping immediately so retries
       // never infer catalog IDs from names or recreate successfully registered products.
       if (mappedLines.some(line => !line.productId)) {
@@ -1043,77 +1080,135 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       // Only validate candidates that still identify a mapped catalog product; the selected
       // source row remains authoritative for registered products.
       const mappedProductIds = new Set(mappedLines.flatMap(line => line.productId ? [line.productId] : []));
-      // 12/29 대표(중앙식자재 11월 파일): 후보가 겹치는 상품 몇 개 때문에 2,500행 전체가 저장되지 않았다.
-      // 그 상품들만 이번 현재 매입가 반영을 보류(이력은 저장)하고 나머지는 그대로 저장한다.
       const conflicted = historyOnly ? new Set<string>() : new Set(selected.filter(id => mappedProductIds.has(id) && candidates[id]
         && (candidates[id].method !== "엑셀" || !mappedLines.some(line => line.productId === id && line.cost === candidates[id].cost))));
       for (const line of mappedLines) if (line.productId && conflicted.has(line.productId)) excluded.add(line.rowNumber);
       conflictHoldCount = conflicted.size;
       const priceJumpHeld = new Set([...priceJumpHeldRows, ...relinkHolds]);
       const historyHeld = new Map(mappedLines.map(line => [`${line.productId}|${line.purchaseDate}`, line.rowNumber]));
-      const allRows = historyOnly ? buildPurchaseDateRows(mappedLines, [], Array.from(historyHeld.values())) : holdFuturePrices(buildPurchaseDateRows(mappedLines, dateSelectedRows.filter(row => !excluded.has(row) && !priceJumpHeld.has(row)), [...dateHeldRows, ...Array.from(priceJumpHeld), ...Array.from(excluded)]), today).map(row => {
+      const safeRows = purchaseRowHolds(mappedLines, dateSelectedRows.filter(row => !excluded.has(row) && !priceJumpHeld.has(row)), [...dateHeldRows, ...Array.from(priceJumpHeld), ...Array.from(excluded)], conflicted);
+      const chosen = new Set(safeRows.selected);
+      const held = new Set(safeRows.held);
+      // Validate each whole date before the API's 5,000-row validator sees it.
+      const latestHeld = new Set(Array.from(historyHeld.values()));
+      const days = groupPurchaseDays(mappedLines, line => line.purchaseDate!);
+      const checkedRows = Array.from(days.values()).flatMap(day => {
+        const numbers = day.map(line => line.rowNumber);
+        return buildPurchaseDateRows(day, historyOnly ? [] : numbers.filter(n => chosen.has(n)),
+          numbers.filter(n => historyOnly ? latestHeld.has(n) : held.has(n)));
+      });
+      const allRows = historyOnly ? checkedRows : holdFuturePrices(checkedRows, today).map(row => {
         const target = undatedTargets.find(item => item.productId === row.productId && item.date === row.priceDate);
         return replaceUndatedCurrent && row.priceSelected && target ? { ...row, replaceUndatedCurrent: true, expectedPurchasePrice: target.previous } : row;
       });
       const returnRows = mappedLines.filter(line => typeof line.quantity === "number" && line.quantity < 0);
       const rows = allRows.map(row => recoveryIdByRow[row.selectedSourceRowNumber]
         ? { ...row, recoveryId: recoveryIdByRow[row.selectedSourceRowNumber] } : row);
-      const payload = { action: "save", companyId, receiptDate, fileName: fileName || "매입가 반영", rows };
-      const digest = await dateRequestDigest(payload);
-      let pending;
+      const header = { action: "save" as const, companyId, receiptDate, fileName: fileName || "매입가 반영" };
+      const plan = await purchaseSavePlan(header, rows, sourceDigest);
+      const { batches, completed } = plan;
+      if (plan.held.length) dayHoldNote += heldPurchaseDaysNote(plan.held);
+      const multiple = batches.length > 1;
+      let pending: ReturnType<typeof pendingDateRequest>;
       try { pending = pendingDateRequest(companyId); }
       catch { throw new Error("브라우저의 이전 저장 요청을 확인하지 못했습니다. 중복 저장을 막기 위해 쓰기를 멈췄습니다. 담당자에게 문의해 주세요."); }
-      if (pending) {
-        const checked = await fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId, batchId: pending.id })}`, { cache: "no-store" });
-        const previous = await checked.json();
-        if (!checked.ok) throw new Error(previous.message || "이전 저장 결과를 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
-        if (previous.batch?.status === "completed" || previous.batch?.status === "restored") {
-          forgetDateRequest(companyId); setSaveReview(false);
-          const recoveryNote = previous.batch.status === "completed" ? await resolveUploadedRecoveryRows(pending.id) : "";
-          setMessage(`이전 요청의 원본 거래 ${previous.batch.rowCount}행은 이미 ${previous.batch.status === "completed" ? "저장 완료" : "복구 완료"}됐습니다. 이력 전용 ${previous.batch.historyOnlyProductCount}품목은 현재가를 유지했습니다. 이번 추가 쓰기는 실행하지 않았습니다. 목록과 이력을 먼저 확인해 주세요.${recoveryNote}`);
-          if (pending.digest === digest) {
-            setImportedLines(deferredLines); setUnmatched(deferredUnmatched); setCandidates({}); setSelected([]); setDatePartial("");
-            if (deferredLines.length) setTab("신규");
-          }
-          await load(); return;
+      let lastBatch: PurchaseDateBatch | null = null;
+      let recoveryNote = "";
+      let recalculated = false;
+      let currentCount = 0;
+      let historyOnlyCount = 0;
+      for (let i = 0; i < batches.length; i++) {
+        const chunk = batches[i];
+        const digest = plan.digests[i];
+        const payload = { ...header, rows: chunk };
+        const productIds = new Set(chunk.map(row => row.productId));
+        const recoverySave = chunk.every(row => !!row.recoveryId);
+        const confirmed = completed[i];
+        if (multiple) {
+          retryIndex = i + 1;
+          setBatchProgress(`${i + 1}/${batches.length} 묶음 저장 중`);
         }
-        if (previous.batch?.status === "processing") throw new Error("이전 저장을 처리 중입니다. 잠시 후 같은 요청으로 다시 시도해 주세요.");
+        let result;
+        // The startup status check can clear the global pending ID after a lost response.
+        // Keep the file's original request ID until this batch is confirmed locally.
+        const inFlight = !confirmed ? plan.pendingId : undefined;
+        const checkId: string | undefined = confirmed || inFlight || pending?.id;
+        if (checkId) {
+          const checked = await fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId, batchId: checkId })}`, { cache: "no-store" });
+          const previous = await checked.json();
+          if (!checked.ok) throw new Error(previous.message || "이전 저장 결과를 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
+          const batch: PurchaseDateBatch | null = previous.batch;
+          if (batch?.status === "processing") throw new Error("이전 저장을 처리 중입니다. 잠시 후 같은 요청으로 다시 시도해 주세요.");
+          if (confirmed && (batch?.status !== "completed" || batch.id !== confirmed)) throw new Error("앞서 저장한 묶음이 변경됐습니다. 매입 이력을 확인해 주세요.");
+          if (batch?.status === "completed" || batch?.status === "restored") {
+            if (inFlight && (batch.id !== inFlight || batch.status === "restored")) throw new Error("저장 중이던 묶음이 변경됐습니다. 매입 이력에서 확인해 주세요.");
+            if (!confirmed && !inFlight && (!multiple || pending?.digest !== digest || batch.status === "restored")) {
+              forgetDateRequest(companyId); setSaveReview(false);
+              const note = !multiple && batch.status === "completed" ? await resolveUploadedRecoveryRows(checkId) : "";
+              setMessage(`이전 요청의 원본 거래 ${batch.rowCount}행은 이미 ${batch.status === "completed" ? "저장 완료" : "복구 완료"}됐습니다. 이력 전용 ${batch.historyOnlyProductCount}품목은 현재가를 유지했습니다. 이번 추가 쓰기는 실행하지 않았습니다. 목록과 이력을 먼저 확인해 주세요.${note}`);
+              if (!multiple && pending?.digest === digest) {
+                setImportedLines(deferredLines); setUnmatched(deferredUnmatched); setCandidates({}); setSelected([]); setDatePartial("");
+                if (deferredLines.length) setTab("신규");
+              }
+              await load(); return;
+            }
+            result = { ...batch, batchId: batch.id };
+          }
+        }
+        const id: string = checkId || crypto.randomUUID();
+        if (!result) {
+          if (pending && multiple && (pending.digest !== digest || pending.id !== id)) throw new Error("앞선 요청과 묶음이 다릅니다. 처음 선택한 파일과 가격 설정을 확인해 주세요.");
+          const body = JSON.stringify({ ...payload, batchId: id });
+          if (new Blob([body]).size > MAX_PURCHASE_DATE_BODY_BYTES) throw new Error("저장 요청이 400만 바이트를 초과합니다.");
+          try {
+            plan.begin(id);
+            rememberDateRequest(companyId, { digest, id });
+          }
+          catch { throw new Error("브라우저 임시 저장을 사용할 수 없어 중복 방지 요청을 보관하지 못했습니다. 저장 설정을 확인한 뒤 다시 시도해 주세요."); }
+          const response = await fetch("/api/price-sheets/costs/date-batches", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+          result = await response.json();
+          if (!response.ok) throw new Error(result.message || "날짜별 저장에 실패했습니다.");
+        }
+        const replayedRecovery = recoverySave && result.replayedRequestBatchId === id && typeof result.batchId === "string";
+        if (result.status !== "completed" || (result.batchId !== id && !replayedRecovery) || result.rowCount !== chunk.length || !Number.isSafeInteger(result.historyOnlyProductCount) || result.historyOnlyProductCount < 0 || result.historyOnlyProductCount > productIds.size || !(result.recalcRunId === null || typeof result.recalcRunId === "string")) throw new Error("저장 완료 상태를 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
+        if (!confirmed) {
+          const recoveryIds = chunk.flatMap(row => row.recoveryId ? [row.recoveryId] : []);
+          if (recoveryIds.length) recoveryNote = await resolveUploadedRecoveryRows(result.batchId, recoveryIds).catch(() => " 미저장 행 해결 상태는 이력에서 확인해 주세요.");
+          plan.confirm(result.batchId);
+          if (pending?.id === id || !pending) {
+            forgetDateRequest(companyId);
+            pending = null;
+          }
+        }
+        lastBatch = { id: result.batchId, status: "completed", recalcRunId: result.recalcRunId, rowCount: result.rowCount, historyOnlyProductCount: result.historyOnlyProductCount, sourceFileName: header.fileName, receiptDate };
+        recalculated ||= !!result.recalcRunId;
+        currentCount += productIds.size - result.historyOnlyProductCount;
+        historyOnlyCount += result.historyOnlyProductCount;
       }
-      // Reuse an unresolved ID even if the edited payload changed: the SQL digest
-      // conflict guard prevents a delayed first request from creating a second batch.
-      const id = pending?.id || crypto.randomUUID();
-      const body = JSON.stringify({ ...payload, batchId: id });
-      if (new Blob([body]).size > MAX_PURCHASE_DATE_BODY_BYTES) throw new Error("원본을 포함한 저장 요청이 400만 바이트를 초과합니다. 파일을 보관하고 담당자에게 문의해 주세요. 일부 행만 나눠 저장하지 않았습니다.");
-      try { rememberDateRequest(companyId, { digest, id }); }
-      catch { throw new Error("브라우저 임시 저장을 사용할 수 없어 중복 방지 요청을 보관하지 못했습니다. 저장 설정을 확인한 뒤 다시 시도해 주세요."); }
-      const response = await fetch("/api/price-sheets/costs/date-batches", { method: "POST", headers: { "Content-Type": "application/json" }, body });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || "날짜별 저장에 실패했습니다.");
-      const recoverySave = rows.every(row => !!row.recoveryId);
-      const replayedRecovery = recoverySave && result.replayedRequestBatchId === id && typeof result.batchId === "string";
-      if (result.status !== "completed" || (result.batchId !== id && !replayedRecovery) || result.rowCount !== rows.length || !Number.isSafeInteger(result.historyOnlyProductCount) || result.historyOnlyProductCount < 0 || result.historyOnlyProductCount > new Set(rows.map(row => row.productId)).size || !(result.recalcRunId === null || typeof result.recalcRunId === "string")) throw new Error("저장 완료 상태를 확인하지 못했습니다. 같은 요청으로 다시 시도해 주세요.");
-      const recoveryNote = await resolveUploadedRecoveryRows(result.batchId);
-      const linkNote = await saveSourceLinks(mappedLines);
-      setDateBatch({ id: result.batchId, status: "completed", recalcRunId: result.recalcRunId, rowCount: result.rowCount, historyOnlyProductCount: result.historyOnlyProductCount, sourceFileName: fileName || "매입가 반영", receiptDate });
-      forgetDateRequest(companyId);
+      if (!lastBatch) throw new Error("저장할 거래가 없습니다.");
+      retryIndex = 0;
+      const linkNote = await saveSourceLinks(mappedLines).catch(() => " 매입처 연결 상태는 목록에서 확인해 주세요.");
+      setDateBatch(lastBatch);
+      plan.finish();
+      setUploadedRecoveryIds([]);
       setImportedLines(deferredLines); setUnmatched(deferredUnmatched); setCandidates({}); setSelected([]); setPriceJumpHeldRows([]); setDatePartial(""); setSaveReview(false); setHistoryKey(value => value + 1);
-      const currentCount = new Set(rows.map(row => row.productId)).size - result.historyOnlyProductCount;
-      setSaveResult({ currentCount, historyOnlyCount: result.historyOnlyProductCount });
+      setSaveResult({ currentCount, historyOnlyCount });
       setV2Result(pendingResult.current);
       setTab(deferredLines.length ? "신규" : "매입 이력");
-      setMessage(`${deferredLines.length ? `정상 ${result.rowCount}행을 저장했습니다. 오류 ${deferredLines.length}행은 기록·가격에 반영하지 않고 이 화면에 보존했습니다. 상품을 연결하거나 입력을 고친 뒤 남은 행만 저장해 주세요. 같은 파일 전체 재업로드는 하지 마세요. ` : ""}${returnRows.length ? `반품 ${returnRows.length}행은 수량·금액을 포함한 이력으로 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${result.rowCount}행 저장과 판매가 재계산을 한 요청으로 완료했습니다.${result.recalcRunId ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${relinkHolds.length ? ` 기존 상품에 연결된 원본 ${relinkHolds.join(", ")}행은 가격 차이를 확인해야 해 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length && !historyOnly ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""}${recoverySave ? " 같은 날짜의 기존 매입 이력은 유지했습니다." : " 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다."} 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.${conflictHoldCount ? ` 현재 매입가 후보가 겹친 ${conflictHoldCount}품목은 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${recoveryNote}${linkNote}`);
+      setMessage(`${deferredLines.length ? `정상 ${rows.length}행을 저장했습니다. 오류 ${deferredLines.length}행은 기록·가격에 반영하지 않고 이 화면에 보존했습니다. 상품을 연결하거나 입력을 고친 뒤 남은 행만 저장해 주세요. 같은 파일 전체 재업로드는 하지 마세요. ` : ""}${returnRows.length ? `반품 ${returnRows.length}행은 수량·금액을 포함한 이력으로 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${rows.length}행 저장과 판매가 재계산을 ${multiple ? `${batches.length}묶음으로 완료했습니다. 묶음별 저장: ${batches.map(chunk => chunk.length + "행").join(" + ")}. 되돌리기는 묶음별로 한 번씩 가능합니다. 품목 수는 묶음별 합산입니다.` : "한 요청으로 완료했습니다."}${recalculated ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${relinkHolds.length ? ` 기존 상품에 연결된 원본 ${relinkHolds.join(", ")}행은 가격 차이를 확인해야 해 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length && !historyOnly ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""}${rows.every(row => !!row.recoveryId) ? " 같은 날짜의 기존 매입 이력은 유지했습니다." : " 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다."} 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.${conflictHoldCount ? ` 현재 매입가 후보가 겹친 ${conflictHoldCount}품목은 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${recoveryNote}${linkNote}${!historyOnly && safeRows.notes.length ? " 이력만 저장: " + safeRows.notes.join(" · ") : ""}${dayHoldNote}`);
       await load().catch(() => setError("저장은 완료됐지만 목록을 불러오지 못했습니다. 목록을 새로고침해 주세요."));
     } catch (cause) {
       const unresolvedRows = mappedLines.filter(line => !line.productId).map(line => line.rowNumber);
-      setError(`${cause instanceof Error ? cause.message : "저장하지 못했습니다."}${unresolvedRows.length ? ` 연결 미완료 원본 행: ${unresolvedRows.join(", ")}. 이 표시는 상품 연결 상태이며 매입 이력 저장 완료를 뜻하지 않습니다. 상품 등록은 별도 단계입니다.` : ""} 입력과 원본 파일은 유지했습니다. 수정한 뒤 같은 요청으로 다시 시도해 주세요.`);
+      setRetryBatch(retryIndex);
+      setError(`${retryIndex ? `${retryIndex}번째 묶음부터 다시 저장 · 앞선 ${retryIndex - 1}묶음은 다시 보내지 않습니다. ` : ""}${cause instanceof Error ? cause.message : "저장하지 못했습니다."}${unresolvedRows.length ? ` 연결 미완료 원본 행: ${unresolvedRows.join(", ")}. 이 표시는 상품 연결 상태이며 매입 이력 저장 완료를 뜻하지 않습니다. 상품 등록은 별도 단계입니다.` : ""} 입력과 원본 파일은 유지했습니다. ${retryIndex ? "같은 파일과 설정으로 다시 저장해 주세요." : "수정한 뒤 같은 요청으로 다시 시도해 주세요."}`);
     }
-    finally { setBusy(false); }
+    finally { setBusy(false); setBatchProgress(""); }
   }
 
   async function save() {
     if (unitRelinkBlockedRows.length) { setError(`단위 변경으로 상품 연결을 다시 확인해야 하는 원본 행이 있습니다: ${unitRelinkBlockedRows.join(", ")}행. 단위 열을 채운 원본 파일을 다시 올려 열 확인하고 상품 연결을 눌러 주세요.`); return; }
     if (!catalogReady) { setError("상품 목록을 정상적으로 불러온 뒤 적용 날짜와 가격을 다시 확인해 주세요."); return; }
-    if (invalidSelectedPrices.length || zeroSelectedRows.length) { setError(`0원 확인: 현재 매입가로 선택된 0원·음수 후보 ${Math.max(invalidSelectedPrices.length, zeroSelectedRows.length)}건을 수정하거나 가격 반영을 보류해 주세요.`); return; }
+    if (!usesDateBatch && (invalidSelectedPrices.length || zeroSelectedRows.length)) { setError(`0원 확인: 현재 매입가로 선택된 0원·음수 후보 ${Math.max(invalidSelectedPrices.length, zeroSelectedRows.length)}건을 수정하거나 가격 반영을 보류해 주세요.`); return; }
     if (purchaseDateEnabled && !importedLines.length) { setError("날짜별 저장 사용 중에는 직접 원가 수정을 저장할 수 없습니다. 적용일과 단가가 있는 파일을 올려 날짜별 저장으로 진행해 주세요."); return; }
     if (importedLines.some(line => !line.purchaseDate || !/^\d{4}-\d{2}-\d{2}$/.test(line.purchaseDate))) { setError("저장할 원본 거래의 적용일을 확인해 주세요."); return; }
     const changes = selected.filter((id) => candidates[id] && unique.some((item) => item.id === id) && candidates[id].cost !== unique.find((item) => item.id === id)?.cost &&
@@ -1306,12 +1401,12 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     finally { setBusy(false); }
   }
 
-  async function resolveUploadedRecoveryRows(batchId: string) {
-    if (!recoveryEnabled || !uploadedRecoveryIds.length) return "";
+  async function resolveUploadedRecoveryRows(batchId: string, ids = uploadedRecoveryIds) {
+    if (!recoveryEnabled || !ids.length) return "";
     const response = await fetch("/api/price-sheets/costs/date-batches", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "resolve-recovery", companyId, batchId, recoveryIds: uploadedRecoveryIds }) });
+      body: JSON.stringify({ action: "resolve-recovery", companyId, batchId, recoveryIds: ids }) });
     if (!response.ok) return " 미저장 행 해결 표시는 완료하지 못했습니다. 저장된 거래를 다시 올리지 말고 이력에서 확인해 주세요.";
-    setUploadedRecoveryIds([]);
+    setUploadedRecoveryIds(current => current.filter(id => !ids.includes(id)));
     await loadRecoveryRows();
     return " 미저장 행 해결 표시도 완료했습니다.";
   }
@@ -1360,7 +1455,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const saveableImportCount = importedLines.filter(line => !blockingRowNumbers.includes(line.rowNumber)).length;
   const unitOptions = Array.from(new Set([...COMMON_UNITS, ...products.map((product) => product.unit).filter(Boolean)]));
   const saveCount = historyOnlyDefaultEnabled && importedLines.length ? importedLines.length : selected.length + unmatched.length;
-  const cleanupNeeded = !checklistV2 && sheet && (!historyOnlyDefaultEnabled || updateCurrentPrices) ? unresolvedConflicts : 0;
+  const cleanupNeeded = !purchaseDateEnabled && !checklistV2 && sheet && (!historyOnlyDefaultEnabled || updateCurrentPrices) ? unresolvedConflicts : 0;
   const conflictsBlockAlign = cleanupNeeded > 0;
   const alignReasons = sheet ? alignBlockers({
     missingColumns: [...(mapping.name === undefined ? ["품목"] : []), ...(mapping.cost === undefined ? ["단가"] : [])],
@@ -1497,7 +1592,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     const touch = (label: string, onClick: () => void) => <Button onClick={onClick} size="sm" type="button" variant="outline">{label}</Button>;
     const bodies = {
       summaryRows: <><CheckRows rows={v2Skipped.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · ${money(line.cost)}` }))} /><p className="text-slate-600">다시 넣으려면 이번 업로드를 취소하고 파일을 다시 올려 ‘제외’를 풀어 주세요.</p></>,
-      priceConflict: <>{v2Conflicts.some(group => !conflictChoices[group.key]) ? touch("남은 것 모두 이번엔 보류", () => setConflictChoices(current => ({ ...Object.fromEntries(v2Conflicts.map(group => [group.key, "hold"])), ...current }))) : null}{conflictTable(v2Conflicts, (key, choice) => { const group = v2Conflicts.find(item => item.key === key); if (group) chooseConflict(group, choice); })}</>,
+      priceConflict: <>{v2Conflicts.some(group => !conflictChoices[group.key]) ? touch("남은 것 모두 이번엔 보류", () => { for (const group of v2Conflicts) if (!conflictChoices[group.key]) chooseConflict(group, "hold"); }) : null}{conflictTable(v2Conflicts, (key, choice) => { const group = v2Conflicts.find(item => item.key === key); if (group) chooseConflict(group, choice); })}</>,
       newProduct: unmatched.length ? newProductEditor() : null,
       unit: <>
         {unitRelinkBlockedRows.length ? <CheckRows rows={unitRelinkBlockedRows.map(row => ({ key: row, text: `원본 ${row}행 · 단위를 바꿔 상품 연결이 달라졌어요`, action: touch("상품 다시 고르기", () => relinkRow(row)) }))} /> : null}
@@ -1536,7 +1631,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         notes={[
           ["날짜", fileHasDates ? `파일의 날짜(${dateRange})를 씁니다.` : `업로드 적용일 ${receiptDate}로 저장합니다.`],
           ...(usesDateBatch ? [["같은 날짜 기록", `${dateRange}에 예전에 올린 매입 기록이 있으면 이 파일로 바꿔 넣어요.`] as [string, string]] : []),
-          ["되돌리기", "저장 뒤 한 번에 원래대로 돌릴 수 있어요. 새로 등록한 상품은 남아요."]
+          ["되돌리기", "날짜별 저장은 묶음별로 되돌릴 수 있어요. 새로 등록한 상품은 남아요."]
         ]}
         onBack={() => { setV2Step("checklist"); setSaveReview(false); }}
         onSave={() => {
@@ -1548,6 +1643,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         {batchEnabled && !usesDateBatch && priceChangeCount > 100 ? <p className="text-sm text-rose-700" role="alert">가격 변경 {priceChangeCount}건은 한 번에 저장할 수 있는 100건을 넘습니다. 다시 확인에서 보류를 늘려 주세요.</p> : null}
         {dateSaveBlocked ? <p className="text-sm text-amber-800" role="status">구매일 기준 저장은 준비 중입니다. 업로드 적용일을 오늘로 두고 날짜 열 없이 올려 주세요.</p> : null}
         {historyOnly && matchedCount < importedLines.length ? <p className="text-sm text-amber-800" role="status">상품에 연결되지 않은 {importedLines.length - matchedCount}행은 이력만 저장에서 제외됩니다.</p> : null}
+          {batchProgress && <p role="status">{batchProgress}</p>}
         {datePartial ? <p className="text-sm" role="status">{datePartial}</p> : null}
       </SaveSummaryStep> : <ChecklistPanel bodies={bodies} items={items} onCancel={resetCurrentImport} onNext={() => { setV2Step("summary"); setSaveReview(true); }} />}
     </div>;
@@ -1628,7 +1724,11 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       <h3 className="font-semibold">적용 날짜·중복 단가 확인</h3>
       {importPreview.excludedReturnRows.length ? <p role="status">반품 {importPreview.excludedReturnRows.length}행 자동 제외 · 매입 대상 {importPreview.lines.length}행</p> : null}
       {droppedChoices ? <p className="text-sm font-semibold text-amber-800" role="status">{droppedChoices}개 선택이 바뀌었어요. 가격이 2개인 상품이 남아 있으면 다시 골라 주세요.</p> : null}
-      <p className="text-sm">{mapping.purchaseDate !== undefined ? "파일의 구매일을 행별 적용일로 사용합니다. 빈 날짜나 잘못된 날짜는 먼저 수정해 주세요." : `구매일 열이 없어 업로드 적용일 ${receiptDate || "(날짜 선택 필요)"}을 사용합니다.`}</p>
+      <p className="text-sm">{mapping.purchaseDate !== undefined ? "파일의 구매일을 행별 적용일로 사용합니다. 빈 날짜나 잘못된 날짜는 저장에서 제외합니다." : `구매일 열이 없어 업로드 적용일 ${receiptDate || "(날짜 선택 필요)"}을 사용합니다.`}</p>
+      {importPreview.dateHolds.length > 0 && <details open className="max-h-48 overflow-auto text-sm">
+        <summary className="font-semibold">구매일 오류 {importPreview.dateHolds.length}행 · 이력과 현재가에서 제외</summary>
+        <ul>{importPreview.dateHolds.map(row => <li key={row.rowNumber}>{row.rowNumber}행 {row.name} · 구매일 누락 또는 형식 오류</li>)}</ul>
+      </details>}
       {importPreview.all.length ? <>
         <p className="text-sm">{importPreview.savedSkipped ? `저장된 제외 코드 ${importPreview.savedSkipped}줄 건너뜀 · ` : ""}필요 없는 코드는 줄마다 ‘제외’를 체크하세요. ‘다음에도 제외’까지 체크하면 다음 업로드부터 자동으로 빠집니다.</p>
         <CommonDataTable<PurchaseImportLine> selectable={false} settingsKey="purchase-upload-dates" filename="매입가_적용일.csv" rowKey={line => String(line.rowNumber)} rows={importPreview.all}
@@ -1715,8 +1815,9 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       <ul>{reviewDates.map(([date, count]) => <li key={date}>{date || "날짜 없음"} · {count}행</li>)}</ul>
       {batchEnabled && !usesDateBatch && priceChangeCount > 100 ? <p role="alert">가격 변경 {priceChangeCount}건은 최대 100건을 초과합니다. 저장 전 선택 건수를 줄여 주세요. 새 상품·이력을 먼저 저장하지 않습니다.</p> : null}
       {dateSaveBlocked ? <p role="status">구매일 기준 저장은 준비 중입니다. 현재 가격일보다 과거인 단가는 현재 매입가에 반영하지 않는 저장 경로가 필요합니다.</p> : null}
+      {batchProgress && <p role="status">{batchProgress}</p>}
       {datePartial ? <p role="status">{datePartial}</p> : null}
-      {datePartial ? <p>확정 연결 상품 {dateMappedIds.length}개 · 새로 등록한 미가격 상품 {dateCreatedCount}개 · 날짜별 가격 적용 미완료: {importedLines.length}행 · 연결 미완료 {importedLines.filter(line => !line.productId).length}행. 상품 등록 결과와 구분해 확인해 주세요.</p> : null}
+      {datePartial && !retryBatch ? <p>확정 연결 상품 {dateMappedIds.length}개 · 새로 등록한 미가격 상품 {dateCreatedCount}개 · 날짜별 가격 적용 미완료: {importedLines.length}행 · 연결 미완료 {importedLines.filter(line => !line.productId).length}행. 상품 등록 결과와 구분해 확인해 주세요.</p> : null}
       {saveReview ? <>
         {usesDateBatch && reviewDates.length ? <p>파일에 있는 날짜({reviewDates.length === 1 ? reviewDates[0][0] : `${reviewDates[0][0]} ~ ${reviewDates[reviewDates.length - 1][0]}`})에 예전에 올린 매입 기록이 있으면 이 파일을 최신본으로 보고 바꿔 넣습니다. 날짜 없이 업로드한 날로 저장된 기록은 그대로 둡니다. 저장 뒤 [되돌리기]로 원래대로 돌릴 수 있습니다.</p> : null}
         {usesDateBatch && importedLines.some(line => !line.productId) ? <p>연결 미완료 원문 {importedLines.filter(line => !line.productId).length}행은 먼저 상품 연결을 확정합니다. 가격 반영을 보류한 품목도 원문 연결에 필요한 새 미가격 상품이 등록될 수 있습니다.</p> : null}
@@ -1733,7 +1834,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         </div> : null}
         {error ? <p aria-live="assertive" className="rounded border border-rose-300 bg-rose-50 p-3 text-rose-700">{error}</p> : null}
         {busy || message ? <p aria-live="polite" className="rounded border border-slate-200 bg-slate-50 p-3 text-slate-700">{busy ? (message || "저장 중…") : message}</p> : null}
-        <Button className="min-h-[44px]" disabled={!catalogReady || busy || blockingUndeferredRows.length > 0 || unitRelinkBlockedRows.length > 0 || dateSaveBlocked || (batchEnabled && !usesDateBatch && priceChangeCount > 100)} onClick={() => void save().catch((cause) => { setBusy(false); setError(`저장 중 화면 오류가 났습니다: ${cause instanceof Error ? cause.message : String(cause)}. 이 문구를 캡처해 담당자에게 보내 주세요. 아무것도 저장되지 않았습니다.`); })}>확인한 날짜로 저장</Button>
+        <Button className="min-h-[44px]" disabled={!catalogReady || busy || blockingUndeferredRows.length > 0 || unitRelinkBlockedRows.length > 0 || dateSaveBlocked || (batchEnabled && !usesDateBatch && priceChangeCount > 100)} onClick={() => void save().catch((cause) => { setBusy(false); setError(`저장 중 화면 오류가 났습니다: ${cause instanceof Error ? cause.message : String(cause)}. 이 문구를 캡처해 담당자에게 보내 주세요. 아무것도 저장되지 않았습니다.`); })}>{retryBatch ? `${retryBatch}번째 묶음부터 다시 저장` : "확인한 날짜로 저장"}</Button>
       </> : null}
     </section> : null}
     {selected.length && tab !== "신규" ? <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600"><span>선택 {selected.length}개 단가 기준</span><button className="maju-button-secondary h-8 px-2.5 text-xs" disabled={busy} onClick={() => setVatIncluded(selected, true)} type="button">부가세 포함으로</button><button className="maju-button-secondary h-8 px-2.5 text-xs" disabled={busy} onClick={() => setVatIncluded(selected, false)} type="button">부가세 별도로</button><span className="font-semibold text-slate-400">저장되는 매입가는 항상 부가세 별도 금액입니다.</span></div> : null}

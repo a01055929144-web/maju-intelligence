@@ -1,4 +1,5 @@
 "use client";
+import { MAJU_COLORS, MAJU_STATUS_COLORS } from "@/lib/design/colors";
 import { MobileButton, MobileChip } from "@/components/ui/mobile/mobile-button";
 import { formatMoneyInput } from "@/domains/shared/money";
 
@@ -318,14 +319,15 @@ export function MobileDeliveryProofPanel({
   });
   useUnsavedChangesWarning(Boolean(files.length || memo.trim() || manualRecipientPhone.trim() || deliveryStatus !== "arrived" || itemName.trim() || itemQuantity.trim() || supplierName.trim() || issueCause || occurrenceStage || deliveryAction || actionAmount.trim() || eventStatus !== "received"));
 
-  function handleFileSelect(selected: File[]) {
+  function handleFileSelect(selected: File[], replaceIndex?: number) {
+    if (!selected.length) return;
     const oversized = selected.find((file) => file.size > MAX_UPLOAD_SIZE_BYTES);
     if (oversized) {
       setFileError(`${oversized.name} 용량이 ${formatUploadSizeMb(oversized.size)}로 최대 50MB를 초과합니다.`);
       return;
     }
-    const next = [...files, ...selected].slice(0, 5);
-    if (files.length + selected.length > 5) setFileError("사진은 최대 5개까지 선택할 수 있습니다.");
+    const next = replaceIndex === undefined ? [...files, ...selected].slice(0, 5) : files.map((file, index) => index === replaceIndex ? selected[0] : file);
+    if (replaceIndex === undefined && files.length + selected.length > 5) setFileError("사진은 최대 5개까지 선택할 수 있습니다.");
     else setFileError("");
     setFiles(next);
     // 2026-08-31 피드백 대응: 저장 완료 직후 다시 배송완료를 기록하려는(같은 거래처를 하루에 두 번
@@ -813,6 +815,14 @@ export function MobileDeliveryProofPanel({
         <div className="grid grid-cols-2 gap-2">
           {files.map((file, index) => <div className="mobile-card-raised min-w-0 rounded-lg border p-2" key={fileKey(file)}>
             <ProofPreview file={file} />
+            <label className="mobile-secondary-action relative mt-2 flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-md border text-[13px] font-semibold focus-within:ring-2">
+              <Camera aria-hidden="true" className="h-5 w-5" />다시 찍기
+              <input aria-label={`사진 ${index + 1} 다시 찍기`} type="file" accept="image/*" capture="environment" disabled={saving} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={event => {
+                const replacement = event.currentTarget.files?.[0];
+                if (replacement) handleFileSelect([replacement], index);
+                event.currentTarget.value = "";
+              }} />
+            </label>
             <MobileButton aria-label={`사진 ${index + 1} 삭제`} className="mt-2 w-full gap-1 text-[13px]" onClick={() => removeFile(index)} size="sm" type="button" variant="secondary">
               <X aria-hidden="true" className="h-5 w-5" />사진 삭제
             </MobileButton>
@@ -843,14 +853,14 @@ export function MobileDeliveryProofPanel({
 
       {quickComplete ? <div aria-label="문제 배송" className="mt-3 grid grid-cols-3 gap-2" role="group">
         {([["부재", "other", "other"], ["일부만", "partial", "partial"], ["파손·반품", "damage", "damage"]] as const).map(([label, value]) => (
-          <button aria-pressed={label === "부재" ? absent : deliveryStatus === value && !absent} className={`min-h-14 rounded-lg border text-sm font-black ${(label === "부재" ? absent : deliveryStatus === value && !absent) ? "border-amber-600 bg-amber-50 text-amber-900" : "mobile-card border-slate-200"}`}
+          <MobileChip selected={label === "부재" ? absent : deliveryStatus === value && !absent} className="min-h-12 min-w-0 px-1 text-[13px]"
             key={label} onClick={() => {
               const isAbsent = label === "부재";
               const on = isAbsent ? !absent : !(deliveryStatus === value && !absent);
               setAbsent(isAbsent && on);
               setDeliveryStatus(on ? value : "arrived");
               if (isAbsent && on) setMemo((current) => (current.includes("부재") ? current : `부재 ${current}`.trim()));
-            }} type="button">{label}</button>
+            }} type="button">{label}</MobileChip>
         ))}
       </div> : null}
       {quickComplete && absent ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">부재입니다. 사진 한 장만 찍으면 저장됩니다.</p> : null}
@@ -976,14 +986,14 @@ export function MobileDeliveryProofPanel({
       <div className="mobile-card sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-3 rounded-lg border p-2 shadow-[0_-8px_28px_rgba(15,23,42,.14)] backdrop-blur">
       {!isOnline ? <p aria-live="assertive" className="mb-2 rounded-lg bg-amber-100 px-3 py-2 text-center text-xs font-black text-amber-900">오프라인입니다. 사진은 그대로 유지됩니다. 연결 후 같은 버튼을 다시 누르세요.</p> : null}
       {queueConnectionMessage ? <p aria-live="polite" className="mb-2 rounded-lg bg-teal-50 px-3 py-2 text-center text-xs font-black text-teal-800">{queueConnectionMessage}</p> : null}
-      {queuedRequestCount ? <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-800"><div><p aria-live="polite">전송 대기 {queuedRequestCount.toLocaleString()}건</p>{queuedRequestSummaries.length ? <ul aria-label="배송 전송 대기 내역" className="mt-1 space-y-0.5 font-bold">{queuedRequestSummaries.map((summary, index) => <li key={`${summary}:${index}`}>{summary}</li>)}</ul> : null}</div>{quickComplete ? <Button className="min-h-10 border-amber-300" size="touch" variant="outline" disabled={!isOnline || retryingQueuedRequests} onClick={() => void retryOfflineQueue()} type="button">{retryingQueuedRequests ? "재전송 중…" : "대기 전송 다시 시도"}</Button> : null}</div> : null}
+      {queuedRequestCount ? <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-800"><div className="min-w-0 break-all"><p aria-live="polite">전송 대기 {queuedRequestCount.toLocaleString()}건</p>{queuedRequestSummaries.length ? <ul aria-label="배송 전송 대기 내역" className="mt-1 space-y-0.5 font-bold">{queuedRequestSummaries.map((summary, index) => <li key={`${summary}:${index}`}>{summary}</li>)}</ul> : null}</div>{quickComplete ? <MobileButton className="w-full sm:w-auto" size="md" variant="secondary" disabled={!isOnline || retryingQueuedRequests} onClick={() => void retryOfflineQueue()} type="button">{retryingQueuedRequests ? "재전송 중…" : "대기 전송 다시 시도"}</MobileButton> : null}</div> : null}
       {quickComplete ? (
         <MobileButton
           className="w-full" data-testid="photo-complete" size="xl"
           disabled={saving || status === "saved"}
           onClick={pressQuickComplete}
           type="button"
-        >{saving ? "저장 중…" : status === "saved" ? deliveryStatus === "arrived" ? "완료 · 다음 매장으로 이동" : "상태 저장 · 이 정류장으로 복귀" : status === "error" ? "다시 시도" : absent ? (files.length ? "부재로 저장" : "부재로 저장 (사진 찍기)") : deliveryStatus !== "arrived" ? "문제 배송 저장" : files.length ? "배송 완료 저장" : "배송 완료 (사진 찍기)"}</MobileButton>
+        >{files.length > 0 && <span className="shrink-0 text-[13px]">사진 {files.length}/5</span>}{saving ? "저장 중…" : status === "saved" ? deliveryStatus === "arrived" ? "완료 · 다음 매장으로 이동" : "상태 저장 · 이 정류장으로 복귀" : status === "error" ? "다시 시도" : absent ? (files.length ? "부재로 저장" : "부재로 저장 (사진 찍기)") : deliveryStatus !== "arrived" ? "문제 배송 저장" : files.length ? "배송 완료 저장" : "배송 완료 (사진 찍기)"}</MobileButton>
       ) : (
       <SlideToConfirm
         busy={saving}
@@ -1187,14 +1197,14 @@ async function createMessageCardFile(customerName: string, message: string) {
     canvas.height = Math.max(560, 260 + lines.length * lineHeight);
     const context = canvas.getContext("2d");
     if (!context) return null;
-    context.fillStyle = "#f8fafc";
+    context.fillStyle = MAJU_STATUS_COLORS.neutral.soft;
     context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = "#0f766e";
+    context.fillStyle = MAJU_COLORS.primary;
     context.fillRect(0, 0, canvas.width, 24);
-    context.fillStyle = "#0f172a";
+    context.fillStyle = MAJU_COLORS.ink;
     context.font = "700 46px sans-serif";
     context.fillText("배송 안내", padding, 120);
-    context.fillStyle = "#475569";
+    context.fillStyle = MAJU_COLORS.inkMuted;
     context.font = "600 30px sans-serif";
     context.fillText(customerName, padding, 174);
     context.fillStyle = "#172033";

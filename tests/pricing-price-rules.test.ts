@@ -1,3 +1,4 @@
+import { needsSalesPrice, previewBulkMargin } from "../domains/pricing/bulk-preview";
 import { describe, expect, it } from "vitest";
 import { PRICE_ROUNDING_UNITS, calculatePrice, calculateItemPrice, resolvePriceRule, needsRecalculation, type PriceItem } from "../domains/pricing/price-rules";
 import { priceSheetsEnabled } from "../lib/pricing/feature";
@@ -85,4 +86,12 @@ it("queues a fifty-won rule without mutating the confirmed item", () => {
  expect(confirmed).toMatchObject({price:2020,appliedRounding:10});
  expect(calculatePrice(1833,10,50,1997)).toBe(1997);
  expect(()=>calculatePrice(1833,10,25)).toThrow();
+});
+
+it("매입가 있는 0원만 골라 그룹 올림과 고정가를 유지하고 범위 초과를 거절한다", () => {
+  const zero = { ...item, price: 0 };
+  expect([zero, item, { ...zero, cost: 0 }].filter(needsSalesPrice)).toEqual([zero]);
+  const state = { groups, categories: [], defaultMargin: 0, defaultRounding: 1 };
+  expect(previewBulkMargin([zero, { ...zero, directPrice: 0 }], state, 12.1)?.map(row => row.price)).toEqual([900, 0]);
+  expect(previewBulkMargin([{ ...zero, cost: 1e12 }], state, 100)).toBeNull();
 });

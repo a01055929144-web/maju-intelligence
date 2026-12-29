@@ -93,17 +93,17 @@ export function StoreInformationPanel({ autoOrderEnabled = false, canManageAddre
         <span className="inline-flex items-center gap-1 font-semibold"><Truck aria-hidden="true" className="h-4 w-4 text-teal-700" />수령 시간</span>
         <span className="min-w-0 break-words">{information.preferredDeliveryTime || "미등록"}</span>
       </p>}
-      {(canManageAddress || canManageMembers) && <nav aria-label="매장 관리" className="mt-3 flex flex-wrap gap-2">
-        {canManageAddress && <Link className={storeButtonClass({ variant: "outline", className: "flex-1 whitespace-nowrap px-3" })} href={`/store?${query}&view=info#store-address-management`}>
-          <MapPin aria-hidden="true" className="h-4 w-4" />배송지 관리
-        </Link>}
-        {canManageMembers && <Link className={storeButtonClass({ variant: "outline", className: "flex-1 whitespace-nowrap px-3" })} href={`/store/members?${query}`}>
-          <Users aria-hidden="true" className="h-4 w-4" />구성원 관리
-        </Link>}
-      </nav>}
       {!canManageAddress && <p className="mt-2 text-[13px] text-slate-600">배송지 수정은 점주·관리자만 할 수 있습니다.</p>}
       {!information.canEdit && <p className="mt-2 text-[13px] text-slate-600">매장 정보 수정은 점주만 할 수 있습니다.</p>}
     </section>}
+    {!editing && (canManageAddress || canManageMembers) && <nav aria-label="매장 관리" className="grid gap-3 sm:grid-cols-2">
+        {canManageAddress && <div className={storeCardClass}><Link className={storeButtonClass({ variant: "outline", className: "w-full sm:w-auto" })} href={`/store?${query}&view=info#store-address-management`}>
+          <MapPin aria-hidden="true" className="h-4 w-4" />배송지 관리
+        </Link></div>}
+        {canManageMembers && <div className={storeCardClass}><Link className={storeButtonClass({ variant: "outline", className: "w-full sm:w-auto" })} href={`/store/members?${query}`}>
+          <Users aria-hidden="true" className="h-4 w-4" />구성원 관리
+        </Link></div>}
+    </nav>}
     {saved ? <Notice kind="success">매장 정보를 저장했습니다.</Notice> : null}{error ? <Notice kind="error">{error}</Notice> : null}
     {editing && information.deliverySettingsEnabled ? <div aria-label="매장 정보 입력 단계" className="flex flex-wrap gap-2 md:hidden">
       {["사업자 정보", "배송 정보", "보관 정보"].map((label, index) =>

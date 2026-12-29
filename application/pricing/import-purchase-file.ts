@@ -17,15 +17,18 @@ export function preparePurchaseImport(input: {
   const parsed = parsePurchaseLines(sheet, mapping, vatMode, input.shouldExcludeReturn);
   const { excludedReturnRows } = parsed;
   if (!parsed.lines.length && !parsed.dateIssues.length && !excludedReturnRows.length) throw new Error("적용할 품목·단가가 없습니다. 파일과 필수 열을 확인해 주세요.");
-  if (parsed.dateIssues.length) throw new Error(`구매일을 읽지 못한 원본 ${parsed.dateIssues.join(", ")}행을 수정해 주세요. 날짜 오류 행을 생략하고 저장하지 않습니다.`);
+  const invalidDates = new Set(parsed.dateIssues);
+  const dateHolds = sheet.rows.filter(row => invalidDates.has(row.rowNumber))
+    .map(row => ({ rowNumber: row.rowNumber, name: row.cells[mapping.name!] || "품목 미입력" }));
   const hasDates = mapping.purchaseDate !== undefined;
   const savedOut = (line: PurchaseImportLine) => matchesExcludedCode(line, excludedCodes);
   const kept = parsed.lines.filter(line => !skipRows.has(line.rowNumber) && !savedOut(line));
   const all = parsed.lines.map(line => ({ ...line, purchaseDate: hasDates ? line.purchaseDate : receiptDate }));
   const savedSkipped = parsed.lines.filter(savedOut).length;
   if (!kept.length) return {
-    lines: [], merged: [], conflicts: [], skipped: [], hasDates, all, savedSkipped, excludedReturnRows,
-    error: !parsed.lines.length && excludedReturnRows.length
+    lines: [], merged: [], conflicts: [], skipped: parsed.skipped, dateHolds, hasDates, all, savedSkipped, excludedReturnRows,
+    error: !parsed.lines.length && dateHolds.length ? "저장할 수 있는 구매일이 없습니다. 보류 행의 날짜를 수정해 주세요."
+      : !parsed.lines.length && excludedReturnRows.length
       ? "반품 행만 있어 저장할 정상 매입 행이 없습니다."
       : "모든 줄이 제외되었습니다. 제외를 풀거나 다른 파일을 올려 주세요.",
   };
@@ -36,7 +39,7 @@ export function preparePurchaseImport(input: {
     return { ...line, purchaseDate: date };
   });
   const merged = mergePurchaseLinesForCatalog(lines, products);
-  return { lines, merged: merged.merged, conflicts: merged.conflicts, skipped: parsed.skipped, hasDates, all, savedSkipped, excludedReturnRows, error: "" };
+  return { lines, merged: merged.merged, conflicts: merged.conflicts, skipped: parsed.skipped, dateHolds, hasDates, all, savedSkipped, excludedReturnRows, error: "" };
 }
 
 export function matchPurchaseImportLines(lines: readonly PurchaseImportLine[], products: readonly PurchaseImportProduct[]) {
@@ -107,5 +110,5 @@ export async function importPurchaseFile(repository: PurchaseFileRepository, inp
   // Existing company/date/supplier/purchaseLineKey upsert is retry-safe, including partial writes.
   if (rows.length) await repository.saveHistory(input.companyId, rows);
   return { receiptCount: rows.length, targetDates: Array.from(byDate.keys()).sort(), candidates, reviewRows, returnRows,
-    skippedCount: preview.skipped.length + preview.savedSkipped + summaries.length };
+    skippedCount: preview.skipped.length + preview.dateHolds.length + preview.savedSkipped + summaries.length };
 }
