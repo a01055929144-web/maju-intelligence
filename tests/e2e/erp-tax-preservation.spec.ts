@@ -28,6 +28,7 @@ for (const width of [390, 1440]) {
     await page.route("**/api/product-catalog/master", async route => {
       const body = route.request().postDataJSON();
       const plan = planErpMaster(body.rows, products);
+      
       if (body.action === "preview") return route.fulfill({ json: plan });
       expect(body.action).toBe("apply");
       expect(body.expected).toEqual({ matched: 2, create: 1 });
@@ -42,7 +43,9 @@ for (const width of [390, 1440]) {
       XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
         ["품목코드", "품목명", header], ["T01", "합성 유지", taxable], ["T02", "합성 공란", taxable], ["T03", "합성 신규", exempt],
       ]), "합성");
+      const loaded = page.waitForResponse(r => new URL(r.url()).pathname === "/api/product-catalog" && r.ok(), { timeout: 180_000 });
       await page.goto("/revenue/products", { waitUntil: "domcontentloaded", timeout: 150_000 });
+      await loaded;
       await page.getByRole("button", { name: "전체 상품 업로드" }).first().click({ timeout: 60_000 });
       const dialog = page.getByRole("dialog", { name: "ERP 품목등록 파일로 품목코드 맞추기" });
       await dialog.getByLabel("품목등록 파일").setInputFiles({
@@ -50,7 +53,9 @@ for (const width of [390, 1440]) {
         buffer: XLSX.write(book, { type: "buffer", bookType: "xlsx" }),
       });
       await dialog.getByRole("button", { name: "확인하고 저장" }).click();
-      await expect(page.getByText(/1개 반영, 숨김 상품 1개 등록/).first()).toBeVisible();
+      await expect.poll(() => calls.length, { timeout: 20000 }).toBe(headers.findIndex(h => h[0] === header) + 1);
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText(/1개 반영, 숨김 1개 등록/).first()).toBeVisible({ timeout: 9000 });
 
       if (width === 390) await page.getByRole("button", { name: "상세 필터" }).click();
       const status = page.locator("select:visible").filter({ has: page.locator('option[value="inactive"]') });
@@ -58,10 +63,15 @@ for (const width of [390, 1440]) {
       if (width === 390) await page.getByRole("button", { name: "상품 보기", exact: true }).click();
       const show = page.getByRole("button", { name: "전체 상태에서 보기", exact: true });
       await expect(page.getByText(/^합성 신규/).filter({ visible: true })).toHaveCount(0);
+      const reloaded = page.waitForResponse(r => new URL(r.url()).pathname === "/api/product-catalog" && r.ok());
       await show.click();
+      const items = (await (await reloaded).json()).items;
+      expect(items.filter((item: { productCode: string }) => item.productCode === "T03")).toMatchObject([{ name: "합성 신규", isActive: false }]);
       await expect(show).toHaveCount(0);
       if (width === 390) await page.getByRole("button", { name: "상세 필터" }).click();
       await expect(status).toHaveValue("all");
+      await status.selectOption("inactive");
+      await expect(status).toHaveValue("inactive");
       if (width === 390) await page.getByRole("button", { name: "상품 보기", exact: true }).click();
       await expect(page.getByText(/^합성 신규/).filter({ visible: true }).first()).toBeVisible();
       const rows = calls[calls.length - 1];
