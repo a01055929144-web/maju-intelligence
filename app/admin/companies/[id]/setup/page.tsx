@@ -14,6 +14,7 @@ import { FeatureProfileCard } from "./feature-profile-card";
 import { readCompanySetupReadiness, type CompanySetupReadiness } from "./readiness";
 
 type SetupStep = {
+  status?: (readiness: CompanySetupReadiness) => string;
   description: string;
   href: string;
   label: string;
@@ -35,6 +36,19 @@ const SETUP_STEPS: SetupStep[] = [
   { label: "확정 단가표", description: "게시된 확정 단가표가 1개 이상 있는지 확인합니다.", href: "/revenue/pricing/documents", ready: (_company, readiness) => readiness.publishedPriceSheet },
   { label: "영업 QR", description: "현재 열 수 있는 회사 공용 영업 QR을 확인합니다.", href: "/admin/links", ready: (_company, readiness) => readiness.salesQr },
   { label: "거래처", description: "중복 처리되지 않은 거래처가 1곳 이상 있는지 확인합니다.", href: "/customers/data", ready: (_company, readiness) => readiness.customer },
+  {
+    label: "배송 권역·요일·주문 설정",
+    description: "활성 배송 권역 한 곳 이상에 배송 가능 요일을 지정하고 회사 주문 설정을 저장하세요.",
+    href: "/revenue/pricing/order-settings",
+    ready: (_, readiness) => readiness.deliverySetup === "ready",
+    status: ({ deliverySetup }) => ({
+      "no-territory": "보류 · 배송 권역 0곳으로 매장 주문 불가",
+      "no-days": "보류 · 활성 권역의 배송 요일을 확인하세요",
+      "no-settings": "보류 · 주문 설정을 저장하세요",
+      unknown: "보류 · 설정 조회 실패, 다시 확인하세요",
+      ready: "현재 정보 확인됨",
+    })[deliverySetup],
+  },
   { label: "첫 주문", description: "회사에 귀속된 첫 주문이 저장되었는지 확인합니다.", href: "/orders", ready: (_company, readiness) => readiness.firstOrder },
   { label: "완료 확인", description: "최초 리드 수집과 고객 안내문을 확인합니다.", href: "/admin/system", ready: (company) => company.leadCount > 0 }
 ];
@@ -88,7 +102,7 @@ export default async function AdminCompanySetupPage({ params }: { params: Promis
                 <div>
                   <p className="font-black text-slate-950">{index + 1}. {step.label}</p>
                   <p className="mt-1 text-sm leading-5 text-muted-foreground">{step.description}</p>
-                  <p className={`mt-2 text-xs font-black ${ready ? "text-emerald-700" : locked ? "text-slate-500" : "text-amber-700"}`}>{ready ? "현재 정보 확인됨" : locked ? "1단계 완료 후 진행" : "필수 설정"}</p>
+                  <p className={`mt-2 text-xs font-black ${ready ? "text-emerald-700" : locked ? "text-slate-500" : "text-amber-700"}`}>{step.status?.(readiness) ?? (ready ? "현재 정보 확인됨" : locked ? "1단계 완료 후 진행" : "필수 설정")}</p>
                 </div>
               </div>
             );
