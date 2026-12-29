@@ -16,7 +16,9 @@ export function NewLeadSheet({ companyId }: { companyId: string }) {
     const form = new FormData(event.currentTarget);
     const value = (key: string) => String(form.get(key) ?? "").trim();
     const row = { businessName: value("businessName"), industry: value("industry"), address: value("address"), phone: value("phone") };
-    if (!row.businessName || !row.industry || !row.address) {
+    const missing = (["businessName", "industry", "address"] as const).find(key => !row[key]);
+    if (missing) {
+      event.currentTarget.querySelector<HTMLInputElement>(`input[name="${missing}"]`)?.focus();
       setError("매장명, 업종, 매장 주소를 입력해 주세요.");
       return;
     }
