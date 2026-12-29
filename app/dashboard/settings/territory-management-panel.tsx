@@ -11,10 +11,12 @@ type Draft = { id?: string; name: string; isActive: boolean; areasText: string; 
 const EMPTY_DRAFT: Draft = { name: "", isActive: true, areasText: "", staffMemberIds: [] };
 
 export function TerritoryManagementPanel({
+  companyId,
   canManage,
   initialStaff,
   initialTerritories
 }: {
+  companyId: string;
   canManage: boolean;
   initialStaff: CompanyStaffMemberOption[];
   initialTerritories: DeliveryTerritoryItem[];
@@ -50,7 +52,7 @@ export function TerritoryManagementPanel({
     const response = await fetch("/api/customer/territories", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...draft, isActive: nextActive, areas, staffMemberIds: draft.staffMemberIds })
+      body: JSON.stringify({ ...draft, companyId, isActive: nextActive, areas, staffMemberIds: draft.staffMemberIds })
     }).catch(() => null);
     const payload = await response?.json().catch(() => null);
     setSaving(false);

@@ -1,12 +1,18 @@
 import { NextRequest } from "next/server";
+import { POST as saveArea } from "../app/api/customer/territories/route";
 import { expect, it, vi } from "vitest";
 import { GET, POST } from "../app/api/pricing-order-settings/route";
 import { getDeliveryTerritories, saveDeliveryTerritory } from "../lib/store/08-delivery-territories";
 
 const db = vi.hoisted(() => vi.fn());
 const session = vi.hoisted(() => ({ companyId: "fixture-a" }));
-vi.mock("@/lib/auth", () => ({ getRequestAuthScope: async () => ({ ok: true, companyId: session.companyId }) }));
-vi.mock("@/lib/store", () => ({ supabaseRequest: db }));
+vi.mock("@/lib/auth", () => ({
+  getRequestAuthScope: async () => ({ ok: true, companyId: session.companyId, customerSession: session }),
+  getCustomerSession: async () => session,
+  customerHasCapability: () => true,
+}));
+vi.mock("@/domains/pricing/access", () => ({ canManagePriceSheets: () => true }));
+vi.mock("@/lib/store", () => ({ supabaseRequest: db, saveDeliveryTerritory: vi.fn(), getDeliveryTerritories: vi.fn(), getCompanyStaffMemberOptions: vi.fn() }));
 vi.mock("../lib/store/00-core", () => ({ supabaseRequest: db, isProductionStoreConfigured: () => true }));
 vi.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: () => true }));
 vi.mock("@/lib/pricing/feature", () => ({ priceSheetsEnabled: () => true }));
@@ -15,6 +21,15 @@ vi.mock("@/lib/pricing/store-order-feature", () => ({ storeOrderingEnabled: () =
 const url = "https://fixture.test/api/pricing-order-settings";
 const save = (body: object) => POST(new NextRequest(url, { method: "POST", body: JSON.stringify(body) }));
 const values = { cutoffTime: "21:00", cutoffDaysBefore: 1, minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 };
+
+it("rejects a stale A form after switching to B before any write", async () => {
+  session.companyId = "fixture-b";
+  db.mockClear();
+  const stale = { companyId: "fixture-a", name: "fixture" };
+  expect((await saveArea(new Request("https://fixture.test/api/customer/territories", {method:"POST", body:JSON.stringify(stale)}))).status).toBe(409);
+  for (const action of ["company", "territory"]) expect((await save({...stale, action})).status).toBe(409);
+  expect(db).not.toHaveBeenCalled();
+});
 
 it("rejects an empty representation for both saves", async () => {
   db.mockResolvedValue([]);

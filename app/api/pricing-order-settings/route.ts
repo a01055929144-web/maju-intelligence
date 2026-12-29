@@ -136,6 +136,9 @@ export async function POST(request: NextRequest) {
   } catch { return NextResponse.json({ message: "입력값을 확인해 주세요." }, { status: 400 }); }
   const scope = await authorize(request, true, typeof body.companyId === "string" ? body.companyId : undefined);
   if (typeof scope !== "string") return scope;
+  if ((body.action === "territory" || body.action === "company") && body.companyId !== undefined && body.companyId !== scope) {
+    return NextResponse.json({ message: "회사가 변경되었습니다. 새로고침 후 다시 확인해 주세요." }, { status: 409 });
+  }
   try {
     if (body.action === "storefront-price-direction") {
       if (!priceDirectionEnabled()) return unavailable();

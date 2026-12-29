@@ -367,7 +367,7 @@ for (const width of [1440, 390]) {
     if (width === 390) expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await consent.check();
     await save.click();
-    await expect(page.getByRole("alert")).toContainText("합성 저장 실패. 다시 시도해 주세요.");
+    await expect(page.getByRole("alert").filter({ hasText: "합성 저장 실패" })).toHaveText("합성 저장 실패. 다시 시도해 주세요.");
     await expect(consent).toBeChecked();
     await save.click();
     await expect(page.getByRole("status")).toHaveText("저장되었습니다.");
