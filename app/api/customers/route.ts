@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCustomerAssignmentKeys, getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
-import { CustomerMasterInput, getCustomerMaster, upsertCustomerMaster } from "@/lib/store";
+import { CustomerMasterInput, getCustomerMaster, supabaseRequest, upsertCustomerMaster } from "@/lib/store";
 import { RequestTiming } from "@/lib/performance-timing";
 import { parseCustomerBusinessIdentity } from "@/domains/customer/business-identity";
 
@@ -21,6 +21,26 @@ export async function GET(request: NextRequest) {
     const result = await timing.measure("db_customer_master", () =>
       getCustomerMaster(scope.companyId, { assignmentKeys: getCustomerAssignmentKeys(scope.customerSession), offset })
     );
+    // 원장의 하위 조회 단계에서는 null과 미조회가 모두 undefined로 바뀐다.
+    // 권한으로 제한된 현재 목록에서 미배정 후보만 확인한다.
+    if (request.nextUrl.searchParams.get("territory") === "1") {
+      const candidates = result.customers.filter(row => row.id && row.address?.trim() && !row.deliveryTerritoryId);
+      const checked = new Set<string>();
+      const batches = Array.from({ length: Math.ceil(candidates.length / 100) }, (_, index) => index * 100);
+      const checkBatch = async (start: number) => {
+        const ids = candidates.slice(start, start + 100).map(row => encodeURIComponent(row.id));
+        const outside = await supabaseRequest<{ id: string }[]>(
+          `normalized_customers?select=id&company_id=eq.${encodeURIComponent(scope.companyId)}&id=in.(${ids.join(",")})&delivery_territory_id=is.null&limit=100`
+        ).catch(() => []);
+        for (const row of outside) checked.add(row.id);
+      };
+      for (let i = 0; i < batches.length; i += 4) {
+        await Promise.all(batches.slice(i, i + 4).map(checkBatch));
+      }
+      return timedJson(timing, { ...result, customers: result.customers.map(row => ({
+        ...row, outsideDeliveryArea: Boolean(row.id && checked.has(row.id))
+      })) });
+    }
     return timedJson(timing, result);
   } catch (error) {
     // 2026-09-11 버그 수정: 이 예외를 못 잡으면 Next.js가 일반 500(HTML) 응답을 만들고,
