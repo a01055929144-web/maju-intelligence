@@ -767,8 +767,9 @@ for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 
     } }));
     const filter = async (index: number) => {
       await page.goto("/mobile/leads");
-      const industry = page.getByLabel("업종", { exact: true });
-      if (!await industry.isVisible()) await page.getByLabel("정렬·지역·업종 필터").click();
+      const industry = page.locator('[aria-label="지역·업종"]:visible select[aria-label="업종"]');
+      if (await industry.count() === 0) await page.getByLabel("정렬·지역·업종 필터", { exact: true }).click();
+      await expect(industry).toHaveCount(1);
       await industry.selectOption({ index });
       await expect.poll(() => excluded).toBe(index !== 0);
       await expect.poll(() => page.evaluate(() => Boolean(JSON.parse(localStorage.getItem("maju:mobile-lead-scope:v1") || "{}").industry))).toBe(index !== 0);
