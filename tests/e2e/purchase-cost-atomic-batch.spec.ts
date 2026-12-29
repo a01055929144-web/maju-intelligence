@@ -146,8 +146,8 @@ async function purchaseUpload(page: Page, options: { recovery?: boolean; pending
         }
       }
       dateBatch = { id: body.batchId, status: body.action === "restore" ? "restored" : "completed", recalcRunId: null, rowCount: body.rows?.length || 0, historyOnlyProductCount, sourceFileName: body.fileName, receiptDate: body.receiptDate };
-      if (options.loseFirstResponse && dateWrites.length === 1) return route.abort("failed");
       completedBatches.set(body.batchId, dateBatch);
+      if (options.loseFirstResponse && dateWrites.length === 1) return route.abort("failed");
       return route.fulfill({ json: { batchId: body.batchId, status: dateBatch.status, recalcRunId: null, rowCount: dateBatch.rowCount, historyOnlyProductCount } });
     }
     const params = new URL(route.request().url()).searchParams;
@@ -535,7 +535,7 @@ for (const width of [1280, 390]) {
     await page.screenshot({ path: info.outputPath(`purchase-date-review-${width}.png`), fullPage: true });
     await save.click();
     await expect.poll(() => dateWrites.length).toBe(1);
-    expect(dateWrites[0].rows.map(row => [row.selectedSourceRowNumber, row.priceDate, row.unitPrice])).toEqual([[2, "2026-11-07", 300], [3, "2026-11-04", 200]]);
+    expect(dateWrites[0].rows.map(row => [row.selectedSourceRowNumber, row.priceDate, row.unitPrice])).toEqual([[3, "2026-11-04", 200], [2, "2026-11-07", 300]]);
     expect(writes).toHaveLength(0); expect(receipts).toHaveLength(0);
   });
 
@@ -573,7 +573,7 @@ test("held latest-day conflicts preserve all original rows without promoting an 
   await expect(review).toContainText("가격 반영 보류 1그룹");
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(1);
-  expect(dateWrites[0].rows.map(row => row.unitPrice)).toEqual([300, 200, 400]);
+  expect(dateWrites[0].rows.map(row => row.unitPrice)).toEqual([200, 300, 400]);
   expect(dateWrites[0].rows.filter(row => row.priceHeld)).toMatchObject([{ priceDate: "2026-11-07" }]);
   expect(writes).toHaveLength(0); expect(receipts).toHaveLength(0);
 });
@@ -629,7 +629,7 @@ test("purchase rows older than the current price remain history-only", async ({ 
   await expect(review.getByRole("region", { name: "저장 요약", exact: true })).toContainText("현재 매입가 바뀜 0품목");
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(1);
-  expect(dateWrites[0].rows.map(row => row.priceDate)).toEqual(["2026-11-07", "2026-11-04"]);
+  expect(dateWrites[0].rows.map(row => row.priceDate)).toEqual(["2026-11-04", "2026-11-07"]);
   expect(writes).toHaveLength(0); expect(receipts).toHaveLength(0);
 });
 
@@ -835,7 +835,7 @@ for (const width of [1280, 390]) test(`new-product mapping survives failed v2 sa
   expect(dateWrites[0].rows).toHaveLength(2);
   expect(new Set(dateWrites[0].rows.map(row => row.selectedSourceRowNumber)).size).toBe(2);
   expect(dateWrites[0].rows.map(row => [row.unit, row.rawValues[3]])).toEqual([["봉", "봉"], ["봉", "봉"]]);
-  expect(dateWrites[0].rows.map(row => row.quantity)).toEqual([2, 1]);
+  expect(dateWrites[0].rows.map(row => row.quantity)).toEqual([1, 2]);
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(2);
   expect(dateWrites[1]).toEqual(dateWrites[0]);
@@ -1023,8 +1023,8 @@ test("현재 매입가 변경은 기준일 없는 기존가를 자동 교체한�
   await confirmPurchasePriceJumps(page);
   await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
   await expect.poll(() => dateWrites.length).toBe(1);
-  expect(dateWrites[0].rows[0]).toMatchObject({ replaceUndatedCurrent: true, expectedPurchasePrice: 100 });
-  expect(dateWrites[0].rows[1]).not.toHaveProperty("replaceUndatedCurrent");
+  expect(dateWrites[0].rows[1]).toMatchObject({ priceDate: "2026-11-07", replaceUndatedCurrent: true, expectedPurchasePrice: 100 });
+  expect(dateWrites[0].rows[0]).not.toHaveProperty("replaceUndatedCurrent");
   await expect(page.getByRole("region", { name: "매입가 저장 결과" })).toContainText("현재 매입가 변경 1품목 / 이력만 0품목");
   await expect(page.getByRole("status").filter({ hasText: "기준일 없는 상품 1품목은 이번 적용일의 현재 매입가로 자동 교체했습니다" })).toBeVisible();
 });
