@@ -274,7 +274,10 @@ export function parsePurchaseLines(
   const read = (cells: string[], key: PurchaseImportFieldKey) => (mapping[key] === undefined ? "" : cells[mapping[key]!] || "");
   for (const row of sheet.rows) {
     const rawName = read(row.cells, "name");
-    const rawCost = toNumber(read(row.cells, "cost"));
+    // 12/29 중앙식자재: ERP가 단가를 414.285처럼 소수 셋째 자리까지 내보냄 → 저장 검사(원 단위 소수 둘째 자리)에서
+    // 파일 전체가 "최대 5,000행" 오류로 막혔다. 단가는 원 단위 소수 둘째 자리로 반올림해 읽는다(원문은 rawValues에 그대로).
+    const parsedCost = toNumber(read(row.cells, "cost"));
+    const rawCost = parsedCost === undefined ? undefined : Math.round(parsedCost * 100) / 100;
     if (!rawName || rawCost === undefined || rawCost < 0 || rawCost > 1_000_000_000) {
       skipped.push(row.rowNumber);
       continue;
