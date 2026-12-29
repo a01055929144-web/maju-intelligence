@@ -11,7 +11,7 @@ it("준비 단계마다 회사나 외부 이동 주소를 덧붙이지 않고 �
     product: "/revenue/products",
     customer: "/customers/import?type=customer-master",
     territory: "/dashboard/settings/routes",
-    sheet: "/revenue/pricing/documents?start=sheet",
+    sheet: "/revenue/pricing/documents",
     link: "/revenue/pricing/links",
     order: "/orders",
   } as const;
