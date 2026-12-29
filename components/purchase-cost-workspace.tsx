@@ -505,11 +505,12 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       if (nextSheet.rows.length > MAX_FILE_ROWS) throw new Error("파일당 최대 30,000행까지 가능합니다.");
       setRetryBatch(0);
       setSheet(nextSheet);
+      setAutomaticChoices({});
       setDeferredReturnRows([]);
       setImportUnitPick([]);
       setImportBulkUnit("");
       setUnitRelinkBlockedRows([]);
-      setAutomaticChoices({}); setConflictChoices({}); setDroppedChoices(0); setUpdateCurrentPrices(historyOnlyDefaultRef.current); setExcludedImportRows(0); setSaveReview(false);
+      setConflictChoices({}); setDroppedChoices(0); setUpdateCurrentPrices(historyOnlyDefaultRef.current); setExcludedImportRows(0); setSaveReview(false);
       setMapping(suggestPurchaseMapping(nextSheet));
       setFileName(file.name);
       setSourceSheetName(workbook.SheetNames[0] || "");
