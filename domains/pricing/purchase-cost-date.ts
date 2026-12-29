@@ -17,7 +17,7 @@ export const validId = (value: unknown): value is string => typeof value === "st
 const money = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 999999999999.99 && Number(value.toFixed(2)) === value;
 
 /** Price selection may collapse candidates; receipt rows always come from the original parser output. */
-export function purchaseRowHolds(lines: readonly DatedPurchaseLine[], selectedRows: readonly number[], heldRows: readonly number[]) {
+export function purchaseRowHolds(lines: readonly DatedPurchaseLine[], selectedRows: readonly number[], heldRows: readonly number[], conflicted = new Set<string>()) {
   const selected = new Set(selectedRows), held = new Set(heldRows);
   const groups = new Map<string, DatedPurchaseLine[]>();
   const reasons = new Map<number, string>();
@@ -26,10 +26,11 @@ export function purchaseRowHolds(lines: readonly DatedPurchaseLine[], selectedRo
     const group = groups.get(key) ?? [];
     group.push(line);
     groups.set(key, group);
-    if (line.cost === 0) reasons.set(line.rowNumber, "단가 0원");
+    if (line.productId && conflicted.has(line.productId)) reasons.set(line.rowNumber, "현재가 후보 겹침");
+    else if (line.cost === 0) reasons.set(line.rowNumber, "단가 0원");
     else if (line.quantity === 0) reasons.set(line.rowNumber, "수량 0");
   }
-  for (const group of groups.values()) {
+  for (const group of Array.from(groups.values())) {
     const picks = group.filter(line => selected.has(line.rowNumber));
     const blocked = group.some(line => held.has(line.rowNumber));
     const conflict = new Set(picks.map(line => line.cost)).size > 1;

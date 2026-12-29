@@ -313,4 +313,10 @@ it("preserves held source lines and applies the independent product", () => {
   expect(plan.selected).toEqual([lines[4].rowNumber]);
   expect(plan.notes).toHaveLength(4);
   expect(plan.held).toHaveLength(3);
+  const rows = buildPurchaseDateRows(lines, plan.selected, plan.held);
+  expect(rows.map(row => [row.priceSelected, row.priceHeld])).toEqual([
+    [false, true], [false, true], [false, true], [false, false], [true, false],
+  ]);
+  const excluded = purchaseRowHolds([lines[4]], [], [6], new Set([lines[4].productId]));
+  expect(excluded.notes).toEqual([`6행 ${lines[4].name}: 현재가 후보 겹침`]);
 });
