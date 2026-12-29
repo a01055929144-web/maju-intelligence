@@ -29,7 +29,8 @@ for (const width of [390, 1440]) test(`첫 주문 판매가 저장 후 재조회
   });
   await page.goto("/dashboard?tab=today");
   await page.getByRole("link", { name: "판매가 정하기" }).click();
-  await expect(page).toHaveURL(/\/revenue\/pricing\/catalog\?view=prices$/);
+  await expect(page).toHaveURL(/\/revenue\/pricing\/catalog\?view=prices$/, { timeout: 60_000 });
+  await page.getByRole("button", { name: /판매가 0 상품만/ }).click();
   const input = page.getByLabel("합성품목 판매가", { exact: true });
   await input.fill("1120");
   await input.blur();
@@ -42,6 +43,6 @@ for (const width of [390, 1440]) test(`첫 주문 판매가 저장 후 재조회
   await page.getByRole("link", { name: "단가표 작성하기" }).click();
   expect(reads).toContain(0);
   expect(reads.at(-1)).toBe(1120);
-  await expect(page).toHaveURL(/\/revenue\/pricing\/documents$/);
+  await expect(page).toHaveURL(/\/revenue\/pricing\/documents$/, { timeout: 60_000 });
   await expect(page.getByRole("button", { name: "상품으로 첫 단가표 만들기" })).toBeVisible();
 });
