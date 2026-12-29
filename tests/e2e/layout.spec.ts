@@ -1,3 +1,4 @@
+import { leads as historyLeads } from "./fixtures/leads-navigation-idle";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 type AuthKind = "admin" | "customer";
@@ -756,7 +757,7 @@ for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 
     page.setDefaultTimeout(12_000);
     await page.setViewportSize({ width, height: 900 });
     await test.step("합성 로그인", () => loginInContext(page.context(), "customer"));
-    const lead = { id: "synthetic-history", businessName: "합성 방문처", address: "합성시 시험구", status: "신규 수집", isActive: true, isTargetIndustry: true };
+    const lead = { ...historyLeads[0], id: "synthetic-history", businessName: "합성 방문처", address: "합성시 시험구", status: "신규 수집", isActive: true, isTargetIndustry: true };
     const entry = { id: "event-a", leadId: lead.id, businessName: lead.businessName, actionType: "call", createdAt: new Date().toISOString(), followUpAt: new Date().toISOString() };
     let excluded = false;
     const opened: string[] = [];
@@ -798,6 +799,6 @@ for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 
     await test.step("업종 해제 및 저장", () => filter(0));
     await expect(history.locator("button:enabled").filter({ hasText: lead.businessName })).toHaveCount(2);
     await test.step("복원한 기록 클릭", () => row.click());
-    await expect(page.getByText("합성 방문처 컨택 기록", { exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "합성 방문처 컨택 기록", exact: true })).toBeVisible();
     await expect.poll(() => opened).toEqual(["/api/leads/permits/synthetic-history/actions"]);
 });
