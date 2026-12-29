@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, ShoppingBag, Truck } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatWon } from "@/domains/shared/money";
@@ -35,15 +35,15 @@ export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisi
       <span className="ml-auto text-[13px] text-slate-600" role="status">최근 순 · {shown.length}건</span>
     </div>
     {shown.length === 0 ? <EmptyState bare message={filter === "open" ? "진행 중인 주문이 없습니다." : "배송 완료된 주문이 없습니다."} /> :
-    <ul className="space-y-3">{shown.map(order => {
+    <ul>{shown.map(order => {
       const expanded = openId === order.id;
       const editable = canEdit?.(order) === true && Boolean(onEdit);
       const first = order.lines[0];
       const rest = order.lines.length - 1;
       const delivered = order.status === "delivered";
       const toggle = () => setOpenId(expanded ? null : order.id);
-      return <li className={`${storeCardClass} min-w-0 space-y-3`} key={order.id}>
-        <div className="grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,2fr)] lg:items-center"
+      return <Fragment key={order.id}>
+        <li className={`${storeCardClass} mt-3 grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,2fr)] lg:items-center first:mt-0 ${expanded ? "rounded-b-none border-b-0" : ""}`}
           data-store-order-id={order.id} data-testid="store-history-v2-row">
           <div className="flex min-w-0 items-start justify-between gap-2 lg:block">
             <div className="min-w-0">
@@ -79,12 +79,12 @@ export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisi
             </StoreButton>}
             {editable && onEdit && <StoreButton className="w-full lg:w-auto" disabled={busy || !canOrder} onClick={() => onEdit(order)}>마감 전 수정</StoreButton>}
           </div>
-        </div>
-        {expanded && <div className="border-t pt-3">
+        </li>
+        {expanded && <li className={`${storeCardClass} min-w-0 rounded-t-none border-t-0 pt-0`}>
           <ul aria-label="주문 품목 전체" className="space-y-1 break-words text-[15px]">{order.lines.map((line, index) => <li key={index}>{lineText(line)}{line.specification ? <span className="text-slate-500"> · {line.specification}</span> : null}</li>)}</ul>
-        <div className="mt-2">{renderDetail(order)}</div>
-        </div>}
-      </li>;
+          <div className="mt-2">{renderDetail(order)}</div>
+        </li>}
+      </Fragment>;
     })}</ul>}
   </section>;
 }
