@@ -1,5 +1,6 @@
 "use client";
 
+import { leadRegionDong } from "@/domains/lead/map-filters";
 import { MobileButton, MobileCardButton, MobileChip, mobileButtonClass } from "@/components/ui/mobile/mobile-button";
 import { StoreInquiryList } from "./store-inquiry-list";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -75,6 +76,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
   const [leads, setLeads] = useState<PermitLeadItem[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
+  const [dongFilter, setDongFilter] = useState("");
   const [query, setQuery] = useState("");
   // 12/26: 리드 화면은 [진행 중]으로 연다(가장 자주 볼 목록).
   const [view, setView] = useState<ViewMode>(page === "leads" && initialMode === "sales" ? "active" : initialMode);
@@ -400,12 +402,15 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
   // 12/26 대표: PC와 같은 탭(새 매장 · 진행 중 · 기존). ★ 여부가 탭을 가르므로 목록 앞 300곳의 ★를 먼저 읽는다.
   // 12/26: 지도에서도 ★·진행 중 매장을 마커로 구분하려고 지도 화면도 ★를 읽는다.
   const favorites = useLeadFavorites(page === "leads" || page === "map" || !page ? leads.slice(0, 300).map((lead) => lead.id) : []);
+  const dongs = useMemo(() => Array.from(new Set(leads.map(lead => leadRegionDong(lead) || "동 미확인"))).sort(), [leads]);
+  const selectedDong = dongs.includes(dongFilter) ? dongFilter : "";
   const visibleLeads = useMemo(() => {
     const taskIds = view === "follow_up" || view === "sms" || view === "dm" || view === "visit"
       ? new Set(buildMobileSalesTaskGroups(leads, leads.length).find((group) => group.kind === view)?.items.map((lead) => lead.id) || [])
       : null;
     const token = query.trim().toLowerCase();
     const filtered = leads.filter((lead) => {
+      if (page === "leads" && selectedDong && (leadRegionDong(lead) || "동 미확인") !== selectedDong) return false;
       if (taskIds && !taskIds.has(lead.id)) return false;
       // 지도 화면은 신규/영업 레이어 그대로(진행 중 칩이 없다). 목록 화면만 PC와 같은 탭 규칙.
       if (page === "map") {
@@ -436,7 +441,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
       }
       return b.scoreTotal - a.scoreTotal;
     });
-  }, [areaFilter, favorites.loadedFavoriteIds, leads, location, page, query, sort, view]);
+  }, [selectedDong, areaFilter, favorites.loadedFavoriteIds, leads, location, page, query, sort, view]);
 
   const taskGroups = useMemo(() => buildMobileSalesTaskGroups(leads), [leads]);
 
@@ -789,8 +794,8 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
             {page === "map" ? <MobileMapSheet onLocate={requestLocation} scopeFilters={scopeFilters} scopeSummary={scopeSummary} areaFilter={areaFilter} areaUnit={areaUnit} filter={view === "new" || view === "reminder" || view === "route" ? view : "sales"} routeNext={view === "route" ? routeNextInfo(routePlan, routeNearbyById, Boolean(location), () => requestLocation(), routeSource, activeRoadRoute, { budget: timeBudget, doneToday, message: dropMessage, mode: travelMode }) : undefined} routeOptions={view === "route" ? { budget: timeBudget, mode: travelMode, onChange: changeRoutePrefs, planned: routeSource === "plan" } : undefined} items={view === "route" && routePlan ? routePlan.stops.flatMap((stop, stopIndex) => { const item = routeNearbyById.get(stop.id); return item ? [{ actionBusy: dropBusyId === item.leadId, actionLabel: "넣고 옴", address: `${legLabel(stopIndex, stop.fromPrevMeters)} · ${item.address}`, id: item.leadId, kind: "sales" as const, name: `${stop.order}. ${item.starred ? "★ " : ""}${isFreshOpening(item.openDate, new Date()) ? "[개업] " : ""}${item.name}`, onAction: () => void dropLead(item.leadId) }] : []; }) : visibleLeads.map(lead => ({ address: lead.address, id: lead.id, kind: lead.status === "재연락 예정" ? "reminder" : getMobileLeadType(lead), name: lead.businessName, storeAreaSqm: lead.storeAreaSqm }))} knownAreaCount={leads.filter((lead) => matchesStoreAreaFilter(lead.storeAreaSqm, { minSqm: 0.01 })).length} onAreaFilterChange={setAreaFilter} onAreaUnitChange={setAreaUnit} onFilterChange={(value) => { setView(value); if (value === "route") requestLocation(); }} onOpen={(id) => { const lead = leads.find(item => item.id === id); if (lead) void openLead(lead); else setMapSelectedId(id); }} onSortChange={(value) => value === "near" ? requestLocation() : setSort("sales")} selectedId={mapSelectedId} sort={sort} /> : null}
 
             {(!page || page === "leads") ? <section className="mobile-card order-4 rounded-lg border p-3" id="lead-list">
-              <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm" onChange={(event) => setQuery(event.target.value)} placeholder="매장명·주소·업종 검색" value={query} /></div>{bulkMode ? <MobileButton className="shrink-0 text-xs" aria-pressed size="sm" onClick={() => { setBulkMode(false); setBulkSelection([]); setBulkMessage(""); }} type="button">선택 취소</MobileButton> : null}
-                <MobileButton aria-expanded={filtersOpen} aria-label="정렬·지역·업종 필터" className="shrink-0 gap-1 px-2 text-xs" size="sm" variant={filtersOpen || scope?.region || scope?.industry || sort === "near" ? "primary" : "secondary"} onClick={() => setFiltersOpen((open) => !open)} type="button"><SlidersHorizontal aria-hidden="true" className="h-4 w-4" />필터</MobileButton></div>
+              <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm max-sm:min-h-11 max-sm:text-[15px]" onChange={(event) => setQuery(event.target.value)} placeholder="상호·주소·업종 검색" value={query} /></div>{bulkMode ? <MobileButton className="shrink-0 text-xs" aria-pressed size="sm" onClick={() => { setBulkMode(false); setBulkSelection([]); setBulkMessage(""); }} type="button">선택 취소</MobileButton> : null}
+                <MobileButton aria-expanded={filtersOpen} aria-label="정렬·지역·업종 필터" className="shrink-0 gap-1 px-2 text-xs max-sm:text-[13px]" size="sm" variant={filtersOpen || scope?.region || scope?.industry || sort === "near" ? "primary" : "secondary"} onClick={() => setFiltersOpen((open) => !open)} type="button"><SlidersHorizontal aria-hidden="true" className="h-4 w-4" />필터</MobileButton></div>
               {/* 12/26: 목록이 화면 중간에야 보이던 것을 줄인다 — 정렬·지역·업종은 [필터] 안으로. */}
               {filtersOpen ? <div className="mt-2 space-y-2 rounded-lg border border-[var(--mobile-border)] p-2">
                 {/* 12/27: 검색칸이 좁아 글자가 잘렸다 — [일괄 변경]은 자주 안 쓰니 [필터] 안으로. */}
@@ -800,9 +805,15 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
                   <MobileButton className="text-xs" aria-pressed={sort === "near"} size="sm" variant={sort === "near" ? "primary" : "secondary"} onClick={requestLocation} type="button">가까운 순</MobileButton>
                 </div>
                 {scopeFilters}
+                {page === "leads" && <label className="block text-[13px] font-semibold">동·읍·면
+                  <select className="mobile-input mt-1 min-h-11 w-full rounded-md border px-3 text-[15px]" value={selectedDong} onChange={event => setDongFilter(event.target.value)}>
+                    <option value="">전체 동·읍·면</option>
+                    {dongs.map(dong => <option key={dong} value={dong}>{dong}</option>)}
+                  </select>
+                </label>}
               </div> : null}
               <div className="mt-2 grid grid-cols-5 gap-1" aria-label="리드 탭">
-                {([['all','전체'],['new','새 매장'],['active','진행 중'],['sales','기존'],['reminder','리마인드']] as const).map(([value,label]) => <MobileChip className="min-w-0 justify-center whitespace-nowrap px-1 text-xs" selected={view === value} key={value} onClick={() => setView(value)} type="button">{label}</MobileChip>)}
+                {([['all','전체'],['new','새 매장'],['active','진행 중'],['sales','기존'],['reminder','리마인드']] as const).map(([value,label]) => <MobileChip className="min-w-0 justify-center whitespace-nowrap px-1 text-xs max-sm:min-h-11 max-sm:text-[13px]" selected={view === value} key={value} onClick={() => setView(value)} type="button">{label}</MobileChip>)}
               </div>
 
               {loadState === "loading" ? <StateMessage icon={Loader2} text="영업 후보를 불러오는 중입니다." spin /> : null}
@@ -816,7 +827,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
             {/* 12/27: 기록 화면은 위 "다시 연락할 곳"과 같은 내용이라 예전 화면에서만 보인다. */}
             {!page ? <section className="mobile-card order-5 rounded-lg border p-3" id="reminders">
               <div className="flex items-center justify-between"><div><p className="text-sm font-semibold">후속 영업 리마인드</p><p className="mobile-muted text-xs">과거 컨택 후 다시 연락할 매장</p></div><Bell className="h-5 w-5 text-amber-600" /></div>
-              <div className="mt-3 space-y-2">{leads.filter((lead) => lead.status === "재연락 예정").slice(0, 10).map((lead) => <Button className="mobile-card-raised flex h-auto min-h-12 w-full justify-between gap-2 py-2 text-left" size="lg" variant="outline" key={lead.id} onClick={() => void openLead(lead)} type="button"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{lead.businessName}</span><span className="mobile-muted mt-0.5 block truncate text-xs">{lead.address || "주소 확인 필요"}</span></span><ChevronRight className="h-4 w-4 shrink-0" /></Button>)}{reminderCount === 0 ? <p className="mobile-muted rounded-lg border border-dashed border-[var(--mobile-border)] p-3 text-center text-xs font-semibold">등록된 리마인드가 없습니다.</p> : null}</div>
+              <div className="mt-3 space-y-2">{leads.filter((lead) => lead.status === "재연락 예정").slice(0, 10).map((lead) => <Button className="mobile-card-raised flex h-auto min-h-12 w-full justify-between gap-2 py-2 text-left" size="lg" variant="outline" key={lead.id} onClick={() => void openLead(lead)} type="button"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold max-sm:text-[15px]">{lead.businessName}</span><span className="mobile-muted mt-0.5 block truncate text-xs">{lead.address || "주소 확인 필요"}</span></span><ChevronRight className="h-4 w-4 shrink-0" /></Button>)}{reminderCount === 0 ? <p className="mobile-muted rounded-lg border border-dashed border-[var(--mobile-border)] p-3 text-center text-xs font-semibold">등록된 리마인드가 없습니다.</p> : null}</div>
             </section> : null}
           </div>
 
@@ -915,9 +926,9 @@ function LeadCard({ checked = false, favorites, lead, location, onOpen, selectab
     <MobileCardButton aria-pressed={selectable ? checked : undefined} className="flex min-w-0 flex-1 items-center gap-2 !border-0 !bg-transparent py-2 pl-1 pr-3 !shadow-none" selected={checked} onClick={onOpen} type="button">
       {selectable ? <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded border text-xs ${checked ? "border-teal-600 bg-teal-600 text-white" : "border-[var(--mobile-border)]"}`}>{checked ? "✓" : ""}</span> : null}
       {showTabBadge ? <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${tab === "new" ? "lead-theme-new bg-[var(--lead-50)] text-[var(--lead-700)]" : tab === "active" ? "bg-amber-50 text-amber-800" : "bg-teal-50 text-teal-700"}`}>{tabLabel}</span> : null}
-      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{lead.businessName}</span><span className="mobile-muted block truncate text-xs">{lead.status} · {lead.address || lead.jurisdiction || "주소 확인 필요"}</span></span>
-      <span className="shrink-0 text-right"><span className="block text-xs font-semibold">{lead.scoreTotal}점</span>{leadDistance != null ? <span className="mobile-muted block text-xs">{leadDistance.toFixed(1)}km</span> : null}</span>
-      <ChevronRight className="mobile-accent h-4 w-4 shrink-0" />
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{lead.businessName}</span><span className="mobile-muted block truncate text-xs max-sm:text-[13px]">{lead.status} · {lead.address || lead.jurisdiction || "주소 확인 필요"}</span></span>
+      <span className="shrink-0 text-right max-sm:[&>span]:text-[13px]"><span className="block text-xs font-semibold">{lead.scoreTotal}점</span>{leadDistance != null ? <span className="mobile-muted block text-xs">{leadDistance.toFixed(1)}km</span> : null}</span>
+      {!selectable && <span className="mobile-accent flex shrink-0 items-center text-[13px] font-semibold sm:hidden"><Target aria-hidden="true" className="mr-1 h-4 w-4" />{tab === "active" ? "연락 기록 보기" : "상세"}</span>}<ChevronRight className="mobile-accent h-4 w-4 shrink-0 max-sm:hidden" />
     </MobileCardButton>
     </div>
   );
