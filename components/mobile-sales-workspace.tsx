@@ -1,6 +1,7 @@
 "use client";
 
 import { leadRegionDong } from "@/domains/lead/map-filters";
+import { ActivityMemo } from "@/components/mobile/sales/activity-memo";
 import { MobileButton, MobileCardButton, MobileChip, mobileButtonClass } from "@/components/ui/mobile/mobile-button";
 import { StoreInquiryList } from "./store-inquiry-list";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -872,7 +873,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
             <label className="mt-2 block text-xs font-bold">단가 유효 기간<input className="mobile-input mt-1 min-h-11 w-full rounded-lg border px-3 text-sm" onChange={(event) => setSalesPriceValidUntil(event.target.value)} type="date" value={salesPriceValidUntil} /></label>
             <textarea aria-label="중요 특이사항" className="mobile-input mt-2 min-h-20 w-full rounded-lg border p-3 text-sm" onChange={(event) => setImportantNote(event.target.value)} placeholder="상세 맨 위에 고정할 중요 특이사항" value={importantNote} />
           </details>
-          <div className="mt-4"><label className="text-xs font-semibold" htmlFor="contact-memo">컨택 메모 <span className="text-rose-600">필수</span></label><textarea className="mobile-input mt-1 min-h-24 w-full rounded-lg border p-3 text-sm" id="contact-memo" onChange={(event) => setMemo(event.target.value)} placeholder="반응, 필요한 품목, 다음 행동을 기록하세요." value={memo} /></div>
+          <ActivityMemo memo={memo} saving={saving} setMemo={setMemo} />
           {holdModulesEnabled ? <Button className="mobile-secondary-action mt-3 w-full" size="touch" variant="outline" onClick={() => { setQuoteOpen((current) => !current); setCollateral((current) => current.includes("견적서") ? current : [...current, "견적서"]); }} type="button"><FileText className="h-4 w-4" />{quoteOpen ? "견적 작성 닫기" : "품목 선택·견적 작성"}</Button> : null}
           {holdModulesEnabled && quoteOpen ? <MobileQuoteBuilder contactMemo={memo} leadId={selected.id} onIssued={({ publicUrl }) => { setIssuedQuoteUrl(publicUrl); setCollateral((current) => current.includes("견적서") ? current : [...current, "견적서"]); setSaveMessage("견적 링크가 생성되었습니다. 방문 결과를 선택해 기록하세요."); }} recipientName={selected.businessName} recipientPhone={selected.phone} /> : null}
           {recontactRulesEnabled ? <div className="mt-4"><p className="text-sm text-slate-900">다시 연락: {manualRecontactDate ? reminderDate || "날짜 선택" : recontactRulesState === "error" ? "영업 기준을 불러오지 못했습니다. 저장 시 서버 기준으로 계산합니다." : recontactRulesState === "loading" ? "영업 기준 불러오는 중" : nextRecontactDate(kstToday(), recontactRules[result]) || "자동 일정 없음"}{!manualRecontactDate && recontactRulesState === "ready" && recontactRules[result] !== undefined ? " (자동)" : ""}</p><Button className="mt-2 min-h-11" onClick={() => { setManualRecontactDate(true); setReminderDate(recontactRulesState === "ready" ? nextRecontactDate(kstToday(), recontactRules[result]) || "" : ""); }} type="button" variant="outline">이번만 날짜 바꾸기</Button>{manualRecontactDate ? <input className="mobile-input mt-1 min-h-11 w-full rounded-lg border px-3 text-sm" min={kstToday()} onChange={event => setReminderDate(event.target.value)} type="date" value={reminderDate} /> : null}</div>
