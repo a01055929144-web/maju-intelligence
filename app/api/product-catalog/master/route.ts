@@ -15,8 +15,9 @@ const fail = (message: string, status: number) => NextResponse.json({ message },
 function readRows(value: unknown): ErpMasterRow[] | null {
   if (!Array.isArray(value) || !value.length || value.length > MAX_ERP_MASTER_ROWS) return null;
   const ok = value.every((row) => row && typeof row === "object" && fields.every((field) => typeof row[field] === "string" && row[field].length <= 300)
+    && (row.taxType === undefined || row.taxType === "taxable" || row.taxType === "exempt")
     && row.code.trim() && row.code.length <= 80 && row.name.trim() && row.sourceName.trim());
-  return ok ? value.map((row) => Object.fromEntries(fields.map((field) => [field, row[field].trim()])) as ErpMasterRow) : null;
+  return ok ? value.map((row) => ({ ...Object.fromEntries(fields.map((field) => [field, row[field].trim()])), ...(row.taxType ? { taxType: row.taxType } : {}) }) as ErpMasterRow) : null;
 }
 function readPicks(value: unknown): Record<string, string> | null {
   if (value === undefined) return {};

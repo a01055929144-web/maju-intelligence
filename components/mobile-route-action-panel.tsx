@@ -1,6 +1,6 @@
 "use client";
 
-import { MobileButton } from "@/components/ui/mobile/mobile-button";
+import { MobileButton, mobileButtonClass } from "@/components/ui/mobile/mobile-button";
 import { Notice, type NoticeKind } from "@/components/ui/notice";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Camera, CheckCircle2, Copy, MapPinCheck, MapPinned, Phone } from "lucide-react";
@@ -103,7 +103,7 @@ export function MobileRouteActionPanel({
 
   return (
     <section id="contact-actions">
-      <div className="grid grid-cols-[1fr_1fr_44px] gap-2">
+      <div className={quickComplete ? "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_48px] gap-2" : "grid grid-cols-[1fr_1fr_44px] gap-2"}>
         <MobileButton
           aria-label="카카오내비 길 안내"
           className="whitespace-nowrap"
@@ -114,9 +114,15 @@ export function MobileRouteActionPanel({
           <MapPinned className="h-4 w-4" />
           길 안내
         </MobileButton>
+        {quickComplete ? (
+          <a className={mobileButtonClass({ size: "lg", variant: "secondary", className: "col-span-2" })} href="#delivery-proof">
+            <Camera aria-hidden size={18} />
+            적치 촬영
+          </a>
+        ) : null}
         <MobileButton
           aria-label={phoneAction.ariaLabel}
-          className={`px-2 text-sm ${phone ? "" : "pointer-events-none opacity-45"}`} size="lg"
+          className={`px-2 text-sm ${quickComplete ? "col-span-2" : ""} ${phone ? "" : "pointer-events-none opacity-45"}`} size="lg"
           disabled={!phone}
           onClick={() => void callStore()}
           type="button"
@@ -137,7 +143,7 @@ export function MobileRouteActionPanel({
           href="#loading-position"
         >
           <Camera className="h-4 w-4" />
-          적재위치
+          {quickComplete ? "적치위치" : "적재위치"}
         </a>
         {/* 12/26 Stitch 점검: 새 틀의 [사진 찍고 완료]는 화면 아래 큰 버튼 하나뿐(완료 카드). 누르면 도착도 함께 남는다. */}
         {quickComplete ? null : <>

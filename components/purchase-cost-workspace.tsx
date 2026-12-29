@@ -1009,6 +1009,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     let mappedLines = historyOnly ? activeLines.filter(line => line.productId) : activeLines;
     const lineKey = (line: PurchaseImportLine) => purchaseCatalogMappingKey(line);
     let relinkHolds: number[] = [];
+    let conflictHoldCount = 0;
     try {
       // Registration is a separate stage. Publish each confirmed mapping immediately so retries
       // never infer catalog IDs from names or recreate successfully registered products.
@@ -1051,9 +1052,10 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       // Only validate candidates that still identify a mapped catalog product; the selected
       // source row remains authoritative for registered products.
       const mappedProductIds = new Set(mappedLines.flatMap(line => line.productId ? [line.productId] : []));
-      const edited = !historyOnly && selected.some(id => mappedProductIds.has(id) && candidates[id]
-        && (candidates[id].method !== "엑셀" || !mappedLines.some(line => line.productId === id && line.cost === candidates[id].cost)));
-      if (edited) throw new Error("같은 상품·적용일의 현재 매입가 후보가 여러 개입니다. 적용할 행을 선택하거나 이번 가격 반영을 보류해 주세요.");
+      const conflicted = historyOnly ? new Set<string>() : new Set(selected.filter(id => mappedProductIds.has(id) && candidates[id]
+        && (candidates[id].method !== "엑셀" || !mappedLines.some(line => line.productId === id && line.cost === candidates[id].cost))));
+      for (const line of mappedLines) if (line.productId && conflicted.has(line.productId)) excluded.add(line.rowNumber);
+      conflictHoldCount = conflicted.size;
       const priceJumpHeld = new Set([...priceJumpHeldRows, ...relinkHolds]);
       const historyHeld = new Map(mappedLines.map(line => [`${line.productId}|${line.purchaseDate}`, line.rowNumber]));
       const chosen = new Set(dateSelectedRows.filter(row => !excluded.has(row) && !priceJumpHeld.has(row)));
@@ -1163,7 +1165,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       setSaveResult({ currentCount, historyOnlyCount });
       setV2Result(pendingResult.current);
       setTab(deferredLines.length ? "신규" : "매입 이력");
-      setMessage(`${deferredLines.length ? `정상 ${rows.length}행을 저장했습니다. 오류 ${deferredLines.length}행은 기록·가격에 반영하지 않고 이 화면에 보존했습니다. 상품을 연결하거나 입력을 고친 뒤 남은 행만 저장해 주세요. 같은 파일 전체 재업로드는 하지 마세요. ` : ""}${returnRows.length ? `반품 ${returnRows.length}행은 수량·금액을 포함한 이력으로 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${rows.length}행 저장과 판매가 재계산을 ${multiple ? `${batches.length}묶음으로 완료했습니다. 묶음별 저장: ${batches.map(chunk => chunk.length + "행").join(" + ")}. 되돌리기는 묶음별로 한 번씩 가능합니다. 품목 수는 묶음별 합산입니다.` : "한 요청으로 완료했습니다."}${recalculated ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${relinkHolds.length ? ` 기존 상품에 연결된 원본 ${relinkHolds.join(", ")}행은 가격 차이를 확인해야 해 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length && !historyOnly ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""}${rows.every(row => !!row.recoveryId) ? " 같은 날짜의 기존 매입 이력은 유지했습니다." : " 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다."} 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.${recoveryNote}${linkNote}`);
+      setMessage(`${deferredLines.length ? `정상 ${rows.length}행을 저장했습니다. 오류 ${deferredLines.length}행은 기록·가격에 반영하지 않고 이 화면에 보존했습니다. 상품을 연결하거나 입력을 고친 뒤 남은 행만 저장해 주세요. 같은 파일 전체 재업로드는 하지 마세요. ` : ""}${returnRows.length ? `반품 ${returnRows.length}행은 수량·금액을 포함한 이력으로 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${rows.length}행 저장과 판매가 재계산을 ${multiple ? `${batches.length}묶음으로 완료했습니다. 묶음별 저장: ${batches.map(chunk => chunk.length + "행").join(" + ")}. 되돌리기는 묶음별로 한 번씩 가능합니다. 품목 수는 묶음별 합산입니다.` : "한 요청으로 완료했습니다."}${recalculated ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${relinkHolds.length ? ` 기존 상품에 연결된 원본 ${relinkHolds.join(", ")}행은 가격 차이를 확인해야 해 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length && !historyOnly ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""}${rows.every(row => !!row.recoveryId) ? " 같은 날짜의 기존 매입 이력은 유지했습니다." : " 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다."} 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.${conflictHoldCount ? ` 현재 매입가 후보가 겹친 ${conflictHoldCount}품목은 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${recoveryNote}${linkNote}`);
       await load().catch(() => setError("저장은 완료됐지만 목록을 불러오지 못했습니다. 목록을 새로고침해 주세요."));
     } catch (cause) {
       const unresolvedRows = mappedLines.filter(line => !line.productId).map(line => line.rowNumber);
