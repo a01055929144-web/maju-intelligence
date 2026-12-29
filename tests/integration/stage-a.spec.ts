@@ -145,7 +145,10 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     expect(writes).toHaveLength(1);
     db('fail-off');
     const started=Date.now();
-    await review.getByRole('button',{name:'확인한 날짜로 저장',exact:true}).click();
+    // A failed first date is retried with the same id and body, not a new upload.
+    const retry = review.getByRole('button',{name:'1번째 묶음부터 다시 저장',exact:true});
+    await expect(retry).toBeEnabled({timeout: 15_000});
+    await retry.click();
     const result=page.getByRole('region',{name:'매입가 저장 결과',exact:true});
     await expect(result).toBeVisible();
     const saved=state(), beforeById=new Map(failed.items.map(item=>[item.id,item]));
