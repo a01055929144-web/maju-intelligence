@@ -136,6 +136,9 @@ export async function POST(request: NextRequest) {
   } catch { return NextResponse.json({ message: "입력값을 확인해 주세요." }, { status: 400 }); }
   const scope = await authorize(request, true, typeof body.companyId === "string" ? body.companyId : undefined);
   if (typeof scope !== "string") return scope;
+  if ((body.action === "territory" || body.action === "company") && body.companyId !== undefined && body.companyId !== scope) {
+    return NextResponse.json({ message: "회사가 변경되었습니다. 새로고침 후 다시 확인해 주세요." }, { status: 409 });
+  }
   try {
     if (body.action === "storefront-price-direction") {
       if (!priceDirectionEnabled()) return unavailable();
@@ -191,6 +194,9 @@ export async function POST(request: NextRequest) {
       method: "POST", headers: { Prefer: body.action === "holiday" ? "return=representation" : "resolution=merge-duplicates,return=representation" },
       body: JSON.stringify(payload),
     });
+    if ((body.action === "company" || body.action === "territory") && !rows?.length) {
+      return NextResponse.json({ message: "주문 설정 저장 결과를 확인하지 못했습니다. 새로고침 후 확인해 주세요." }, { status: 502 });
+    }
     return NextResponse.json({ result: rows?.[0] ?? null });
   } catch (error) {
     return NextResponse.json({ message: error instanceof Error && !error.message.startsWith("Supabase request failed")
