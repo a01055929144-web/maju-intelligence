@@ -32,7 +32,7 @@ export async function Settlement({ from, to }: { from?: string; to?: string }) {
   }
   return <section className="space-y-3">
     <h2 className="text-base font-semibold">기간 정산</h2>
-    <form className="flex flex-wrap items-end gap-3" action="/admin/store-ads">
+    <form className="flex flex-wrap items-end gap-3" action="/admin/store-ads/settlement">
       <label>시작일<input className="block min-h-11 rounded-md border border-slate-300 px-3" type="date" name="from" defaultValue={start} required /></label>
       <label>종료일<input className="block min-h-11 rounded-md border border-slate-300 px-3" type="date" name="to" defaultValue={end} required /></label>
       <Button type="submit" variant="outline">기간 조회</Button>
