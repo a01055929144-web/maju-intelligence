@@ -18,9 +18,10 @@ for (const width of [390, 1440]) {
       { id: onlyA, name: "합성 유지", code: "T01", taxType: "exempt" as const, unit: "kg", hidden: false, sources: [] },
       { id: onlyB, name: "합성 공란", code: "T02", unit: "kg", hidden: false, sources: [] },
     ];
+    let appliedTax: string | undefined;
     const hidden: { id: string; name: string; productCode: string; isActive: boolean; salesUnit: string; taxType?: string }[] = [];
     await page.route(/\/api\/product-catalog(?:\?.*)?$/, route => route.fulfill({ json: {
-      items: [...products.map(p => ({ id: p.id, name: p.name, productCode: p.code, isActive: true, salesUnit: p.unit, taxType: p.taxType })), ...hidden],
+      items: [...products.map(p => ({ id: p.id, name: p.name, productCode: p.code, isActive: true, salesUnit: p.unit, taxType: p.id === onlyB ? appliedTax : p.taxType })), ...hidden],
     } }));
     const calls: (ErpMasterRow & { taxType?: string })[][] = [];
     await page.route("**/api/product-catalog/imports*", route =>
@@ -28,17 +29,19 @@ for (const width of [390, 1440]) {
     await page.route("**/api/product-catalog/master", async route => {
       const body = route.request().postDataJSON();
       const plan = planErpMaster(body.rows, products);
-      
+
       if (body.action === "preview") return route.fulfill({ json: plan });
       expect(body.action).toBe("apply");
       expect(body.expected).toEqual({ matched: 2, create: 1 });
       calls.push(body.rows);
+      appliedTax = body.rows[1].taxType;
       for (const row of plan.create) hidden.push({ id: crypto.randomUUID(), productCode: row.code, name: row.name,
-        isActive: false, salesUnit: row.unit });
+        isActive: false, taxType: row.taxType, salesUnit: row.unit });
       return route.fulfill({ json: { importId: onlyA, updated: plan.matched.filter(m => m.changed).length, created: plan.create.length } });
     });
-    for (const [header, taxable, exempt] of headers) {
+    for (const [index, [header, taxable, exempt]] of headers.entries()) {
       hidden.length = 0;
+      appliedTax = undefined;
       const book = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
         ["품목코드", "품목명", header], ["T01", "합성 유지", taxable], ["T02", "합성 공란", taxable], ["T03", "합성 신규", exempt],
@@ -53,7 +56,7 @@ for (const width of [390, 1440]) {
         buffer: XLSX.write(book, { type: "buffer", bookType: "xlsx" }),
       });
       await dialog.getByRole("button", { name: "확인하고 저장" }).click();
-      await expect.poll(() => calls.length, { timeout: 20000 }).toBe(headers.findIndex(h => h[0] === header) + 1);
+      await expect.poll(() => calls.length, { timeout: 20000 }).toBe(index + 1);
       await expect(dialog).toBeHidden();
       await expect(page.getByText(/1개 반영, 숨김 1개 등록/).first()).toBeVisible({ timeout: 9000 });
 
@@ -66,7 +69,11 @@ for (const width of [390, 1440]) {
       const reloaded = page.waitForResponse(r => new URL(r.url()).pathname === "/api/product-catalog" && r.ok());
       await show.click();
       const items = (await (await reloaded).json()).items;
-      expect(items.filter((item: { productCode: string }) => item.productCode === "T03")).toMatchObject([{ name: "합성 신규", isActive: false }]);
+      expect(items).toMatchObject([
+        { productCode: "T01", taxType: "exempt" },
+        { productCode: "T02", taxType: "taxable" },
+        { productCode: "T03", name: "합성 신규", isActive: false, taxType: "exempt" },
+      ]);
       await expect(show).toHaveCount(0);
       if (width === 390) await page.getByRole("button", { name: "상세 필터" }).click();
       await expect(status).toHaveValue("all");
