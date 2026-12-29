@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 
 const file = () => {
   const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["회사명 : 합성회사"], ["품목코드", "품목명", "품목구분", "규격정보", "구매처명"], ["000002", "합성 양파", "[상품]", "kg", "합성농산"], ["02089", "합성 고수", "[상품]", "kg", ""], ["01500", "합성 귤", "[상품]", "box", ""], ["2026/12/15 오후 6:02:01"]]), "품목등록");
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["회사명 : 합성회사"], ["품목코드", "품목명", "품목구분", "규격정보", "구매처명"], ["000002", "합성 양파", "[상품]", "kg", "합성농산"], ["02089", "합성 고수", "[상품]", "시범규격", ""], ["01500", "합성 귤", "[상품]", "box", ""], ["2026/12/15 오후 6:02:01"]]), "품목등록");
   return { name: "합성 품목등록.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer };
 };
 
@@ -24,7 +24,7 @@ for (const width of [1440, 390]) {
         const rows: ErpMasterRow[] = body.rows;
         const plan = planErpMaster(rows, [
           { id: clear, code: "000002", name: "합성 양파", unit: "kg", hidden: false, sources: [] },
-          { id: unclear, code: "P-000001", name: "합성 고수 [단]", unit: "단", hidden: false, sources: [] },
+          { id: unclear, code: "P-000001", name: "합성 고수", unit: "단", hidden: false, sources: [] },
           { id: missing, code: "P-000003", name: "없는 상품", unit: "EA", hidden: false, sources: [] },
         ], body.picks);
         if (body.action === "preview") return route.fulfill({ json: plan });
