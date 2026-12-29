@@ -21,7 +21,7 @@ export function FirstSheetFromProducts({ companyId, busy, onStart }: Props) {
   useEffect(() => {
     let current = true;
     void fetchAllPriceItems(companyId).then(items => {
-      if (current) setProducts(items);
+      if (current) { setProducts(items); setHidden(items.every(item => !item.active)); setSelling(items.some(item => item.active)); }
     }).catch(cause => {
       if (current) setError(cause instanceof Error ? cause.message : "상품을 불러오지 못했습니다.");
     });
@@ -32,7 +32,8 @@ export function FirstSheetFromProducts({ companyId, busy, onStart }: Props) {
   const selected = products.filter(item => item.active ? selling : hidden);
   const priced = selected.filter(item => item.active && item.price > 0);
   const missing = selected.filter(item => !(item.price > 0));
-  const activeCount = products.filter(item => item.active).length;
+  const hiddenItems = products.filter(item => !item.active);
+  const activeCount = products.length - hiddenItems.length;
 
   async function start() {
     setReading(true);
@@ -58,26 +59,27 @@ export function FirstSheetFromProducts({ companyId, busy, onStart }: Props) {
     }
   }
 
-  return <div className="maju-section-card p-4">
+  return <div className="flex flex-wrap items-center gap-2">
     <Button type="button" disabled={busy} onClick={() => { setOpen(true); setError(""); }}>상품으로 첫 단가표 만들기</Button>
     {open && <Dialog title="단가표에 담을 상품 선택" onClose={() => { if (!reading) setOpen(false); }}>
       <div className="space-y-3 text-sm">
         <fieldset disabled={reading} className="flex flex-wrap gap-3">
           <legend>상품 상태</legend>
-          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={selling} onChange={e => { setSelling(e.target.checked); setError(""); }} />판매중 {activeCount}개</label>
-          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={hidden} onChange={e => { setHidden(e.target.checked); setError(""); }} />숨김 {products.length - activeCount}개</label>
+          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={selling} disabled={!activeCount} onChange={e => { setSelling(e.target.checked); setError(""); }} />판매중 {activeCount}개</label>
+          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={hidden} disabled={!hiddenItems.length} onChange={e => { setHidden(e.target.checked); setError(""); }} />숨김 {hiddenItems.length}개</label>
         </fieldset>
         <p role="status">담을 상품 {priced.length}개 · 판매가 없음 {missing.length}개</p>
         {missing.length > 0 && <details><summary className="cursor-pointer">판매가 없는 상품 확인</summary>
           <ul className="max-h-48 overflow-auto">{missing.map(item => <li key={item.id} className="break-words">{item.name} · 판매가 없음</li>)}</ul>
           <p>판매가 없는 상품은 제외합니다.</p>
         </details>}
-        {hidden && <details open>
+        {hidden && hiddenItems.length > 0 && <details open>
           <summary>숨김 상품 확인</summary>
-          <ul className="max-h-48 overflow-auto">{products.filter(item => !item.active).map(item =>
+          <ul className="max-h-48 overflow-auto">{hiddenItems.map(item =>
             <li key={item.id} className="break-words">{item.name} · {item.price > 0 ? "숨김" : "판매가 없음"}</li>)}</ul>
           <p>숨김 상품은 판매중으로 바꾼 뒤 담을 수 있습니다.</p>
         </details>}
+        {selected.length > 0 && !priced.length && <p>담을 수 있는 판매중 상품이 없습니다. 판매가와 상품 상태를 확인해 주세요.</p>}
         {priced.length > MAX_DOCUMENT_LINES && <p>한 번에 {MAX_DOCUMENT_LINES}개까지 담을 수 있습니다. 선택 범위를 줄여 주세요.</p>}
         {error && <ErrorState message={error} />}
         <Button type="button" disabled={busy || reading || !priced.length || priced.length > MAX_DOCUMENT_LINES} onClick={() => void start()}>
