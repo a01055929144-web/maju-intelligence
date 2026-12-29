@@ -1,3 +1,4 @@
+import { Button } from "../ui/button";
 import { useState } from "react";
 import { formatWon } from "@/domains/shared/money";
 
@@ -34,8 +35,8 @@ export function StoreOrderSummary({ orders, page, hasMore, pricesVisible }: { pr
 
   return <section aria-label="발주 요약" className="space-y-3">
     <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
-      {periods.map((label, index) => <button key={label} type="button" aria-pressed={period === index} onClick={() => setPeriod(index)}
-        className="min-h-11 rounded-md text-sm font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm">{label}</button>)}
+      {periods.map((label, index) => <Button variant="ghost" key={label} type="button" aria-pressed={period === index} onClick={() => setPeriod(index)}
+        className="min-h-11 rounded-md text-sm font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm">{label}</Button>)}
     </div>
     <p className="text-xs text-slate-600">접수일 기준 · 취소 제외 · {page === 1 && hasMore === false ? "전체 내역" : "현재 페이지 일부 내역만 집계"}</p>
     {selected.length ? <div className="grid gap-3 md:grid-cols-2">
@@ -49,3 +50,4 @@ export function StoreOrderSummary({ orders, page, hasMore, pricesVisible }: { pr
     </div> : <p role="status">현재 페이지에 이 기간의 주문이 없습니다.</p>}
   </section>;
 }
+
