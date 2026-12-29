@@ -572,11 +572,17 @@ test("held latest-day conflicts preserve all original rows without promoting an 
   expect(writes).toHaveLength(0); expect(receipts).toHaveLength(0);
 });
 
-test("invalid purchase dates and unsupported date protection block saving", async ({ page }) => {
+test("hold invalid purchase dates and keep unsupported date protection blocked", async ({ page }) => {
   const { writes, receipts } = await purchaseUpload(page, { supported: false });
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-02-30,300\nERP-1,합성 상품,1kg,봉,2026-11-07,400\n");
-  await expect(page.getByRole("region", { name: "업로드 적용일과 단가 확인" }).getByRole("alert")).toContainText("원본 2행");
-  await expect(page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ })).toBeDisabled();
+  const preview = page.getByRole("region", { name: "업로드 적용일과 단가 확인" });
+  const align = page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ });
+  await expect(preview.getByText("구매일 오류 1행 · 이력과 현재가에서 제외", { exact: true })).toBeVisible();
+  await expect(preview.getByRole("listitem").filter({ hasText: "2행 합성 상품 · 구매일 누락 또는 형식 오류" })).toBeVisible();
+  await expect(align).toBeEnabled();
+  await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-02-30,300\n");
+  await expect(preview.getByRole("alert")).toContainText("저장할 수 있는 구매일이 없습니다");
+  await expect(align).toBeDisabled();
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,구매일,단가\nERP-1,합성 상품,1kg,봉,2026-11-07,300\n");
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
   await (await saveReviewButton(page, 1)).click();
