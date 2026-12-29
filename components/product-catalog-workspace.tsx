@@ -97,6 +97,8 @@ export function ProductCatalogWorkspace({
   const { confirm, confirmDialog } = useConfirm();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [catalogKey, setCatalogKey] = useState(0);
+  const [showAllAfterSave, setShowAllAfterSave] = useState(false);
+  const [importNotice, setImportNotice] = useState("");
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loading, setLoading] = useState(false);
   const [drawer, setDrawer] = useState<"master" | "customer" | "supplier" | null>(null);
@@ -283,11 +285,18 @@ export function ProductCatalogWorkspace({
       {message ? (
         <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900">
           {message}
+          {tab === "catalog" && message === importNotice && !showAllAfterSave ? (
+            <Button className="ml-2" type="button" variant="outline" onClick={() => {
+              setShowAllAfterSave(true);
+              setCatalogKey((value) => value + 1);
+            }}>전체 상태에서 보기</Button>
+          ) : null}
         </div>
       ) : null}
       {tab === "catalog" ? (
         <ProductCatalogAdmin
           key={catalogKey}
+          showAllAfterSave={showAllAfterSave}
           categoriesEnabled={categoriesEnabled}
           canManageCategories={canManageCategories}
           companyId={companyId}
@@ -481,8 +490,10 @@ export function ProductCatalogWorkspace({
         </section>
       )}
       {drawer === "master" && masterImportEnabled ? (
-        <ProductMasterImportDialog companyId={companyId} onClose={() => setDrawer(null)} onSaved={(message) => {
+        <ProductMasterImportDialog companyId={companyId} onClose={() => setDrawer(null)} onSaved={(message, created) => {
           setMessage(message);
+          setImportNotice(created > 0 ? message : "");
+          setShowAllAfterSave(false);
           setDrawer(null);
           setTab("catalog");
           setCatalogKey((value) => value + 1);
