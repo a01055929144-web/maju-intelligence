@@ -7,7 +7,7 @@ import { MobileCardButton, MobileChip } from "@/components/ui/mobile/mobile-butt
 
 type Activity = Pick<MySalesRecordSource, "id" | "leadId" | "businessName" | "actionType" | "createdAt" | "result" | "memo">;
 
-function SalesActivityList({ recent, availableIds, onOpen }: { recent: readonly Activity[]; availableIds: ReadonlySet<string>; onOpen: (leadId: string) => void }) {
+export function SalesActivityList({ recent, availableIds, onOpen }: { recent: readonly Activity[]; availableIds: ReadonlySet<string>; onOpen: (leadId: string) => void }) {
   const [filter, setFilter] = useState("");
   const types = Array.from(new Set(recent.map(item => item.actionType)));
   const selected = types.includes(filter) ? filter : "";
