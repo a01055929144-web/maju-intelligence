@@ -12,3 +12,9 @@ export function conflictingPurchaseRows(lines: readonly PurchaseImportLine[], ta
   }
   return lines.filter(line => conflicts.has(dayKey(line)));
 }
+
+export function linkedPriceChoice(lines: readonly PurchaseImportLine[], choice?: string) {
+  if (choice) return lines.find(line => String(line.rowNumber) === choice);
+  return lines.reduce<PurchaseImportLine | undefined>((best, line) =>
+    line.cost > 0 && (line.quantity === undefined || line.quantity > 0) && (!best || line.cost < best.cost) ? line : best, undefined);
+}

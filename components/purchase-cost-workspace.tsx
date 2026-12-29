@@ -1,6 +1,6 @@
 "use client";
 
-import { conflictingPurchaseRows } from "@/domains/pricing/purchase-linked-holds";
+import { conflictingPurchaseRows, linkedPriceChoice } from "@/domains/pricing/purchase-linked-holds";
 import { IconActionButton } from "@/components/ui/icon-action-button";
 import { SearchInput } from "@/components/ui/search-input";
 
@@ -636,11 +636,22 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         group.candidates.push(line);
         linkedGroups.set(key, group);
       }
-      if (linkedGroups.size) setV2Conflicts([...reconciled.conflicts, ...Array.from(linkedGroups.values())]);
+      const linkedChoices: Record<string, string> = {};
+      const linkedHeld: number[] = [];
       const lateHeldRows = new Set(lateHolds.map(line => line.rowNumber));
+      for (const group of Array.from(linkedGroups.values())) {
+        const pick = linkedPriceChoice(group.candidates, conflictChoices[group.key]);
+        linkedChoices[group.key] = pick ? String(pick.rowNumber) : "hold";
+        if (pick) lateHeldRows.delete(pick.rowNumber);
+        else linkedHeld.push(group.candidates[0].rowNumber);
+      }
+      if (linkedGroups.size) {
+        setV2Conflicts([...reconciled.conflicts, ...Array.from(linkedGroups.values())]);
+        setConflictChoices(current => ({ ...current, ...linkedChoices }));
+      }
       setDateSelectedRows(merged.filter(line => !lateHeldRows.has(line.rowNumber)).map(line => line.rowNumber));
-      setDateHeldRows([...held.map(group => group.candidates[0].rowNumber), ...lateHolds.map(line => line.rowNumber)]);
-      setHeldCount(held.length + linkedGroups.size);
+      setDateHeldRows([...held.map(group => group.candidates[0].rowNumber), ...linkedHeld]);
+      setHeldCount(held.length + linkedHeld.length);
       const next: Record<string, Candidate> = {};
       const priceJumps: number[] = [];
       const missing: NewRow[] = [], seen = new Set<string>();
@@ -675,11 +686,11 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       else if (missing.some((row) => findDuplicateSuspects(row, catalogUnique, 1).length)) openFilter("suspect", missing);
       else if (!Object.keys(next).length && missing.length) setTab("신규");
       setAlignResult(alignResultCard({ historyRows: lines.length, priceProducts: Object.keys(next).length, supplierLinks: linkedSuppliers, newProducts: missing.length, suspects: missing.filter((row) => findDuplicateSuspects(row, catalogUnique, 1).length).length, excludedRows: skipped.length }));
-      const holdNotice = lateHolds.map(line => `${line.rowNumber}행 ${line.name} · 같은 날 단가 겹침`).join(" / ");
+      const holdNotice = lateHolds.filter(line => lateHeldRows.has(line.rowNumber)).map(line => `${line.rowNumber}행 ${line.name} · 같은 날 단가 겹침`).join(" / ");
       const vatCount = Object.values(next).filter((candidate) => candidate.vatIncluded).length;
       const exemptCount = lines.filter((line) => line.taxType === "exempt").length;
       const taxableCount = lines.filter((line) => line.taxType === "taxable").length;
-      setMessage(`${notePrefix}${holdNotice ? `현재가 보류: ${holdNotice}. ` : ""}변경 후보 ${Object.keys(next).length}개 · 새 상품/확인 필요 ${missing.length}개${skipped.length ? ` · 품목·단가가 없어 건너뛴 행 ${skipped.length}개` : ""}${vatCount ? ` · 부가세 포함으로 본 품목 ${vatCount}개(별도 금액으로 바꿔 저장)` : ""}${mapping.vatAmount !== undefined ? ` · 부가세 열 기준 과세 ${taxableCount}개 · 면세 ${exemptCount}개` : ""}. 내용을 고친 뒤 '저장'을 누르면 새 상품은 상품관리에 등록되고 매입가·매입 기록이 함께 저장됩니다.`);
+      setMessage(`${notePrefix}${holdNotice ? `선택 제외 이력: ${holdNotice}. ` : ""}변경 후보 ${Object.keys(next).length}개 · 새 상품/확인 필요 ${missing.length}개${skipped.length ? ` · 품목·단가가 없어 건너뛴 행 ${skipped.length}개` : ""}${vatCount ? ` · 부가세 포함으로 본 품목 ${vatCount}개(별도 금액으로 바꿔 저장)` : ""}${mapping.vatAmount !== undefined ? ` · 부가세 열 기준 과세 ${taxableCount}개 · 면세 ${exemptCount}개` : ""}. 내용을 고친 뒤 '저장'을 누르면 새 상품은 상품관리에 등록되고 매입가·매입 기록이 함께 저장됩니다.`);
     } catch (cause) { const text = cause instanceof Error ? cause.message : "열 맞추기를 확인해 주세요."; setError(text); setAlignResult({ ok: false, text: `열 정렬을 끝내지 못했습니다 — ${text}` }); }
   }
 

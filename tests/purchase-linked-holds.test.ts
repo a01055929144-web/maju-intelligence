@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { buildPurchaseSheet, parsePurchaseLines, suggestPurchaseMapping } from "../domains/pricing/purchase-import";
 import { buildPurchaseDateRows, validPurchaseDateRows } from "../domains/pricing/purchase-cost-date";
-import { conflictingPurchaseRows } from "../domains/pricing/purchase-linked-holds";
+import { conflictingPurchaseRows, linkedPriceChoice } from "../domains/pricing/purchase-linked-holds";
 
 it("연결 후 같은 품목·날짜로 합쳐진 서로 다른 가격만 이력에 남긴다", () => {
   const sheet = buildPurchaseSheet([
@@ -16,6 +16,10 @@ it("연결 후 같은 품목·날짜로 합쳐진 서로 다른 가격만 이력
     ...line,
     productId: line.code === "C" ? "20000000-0000-4000-8000-000000000002" : "20000000-0000-4000-8000-000000000001"
   }));
+  const pair = mapped.slice(0, 2);
+  expect(linkedPriceChoice(pair)?.rowNumber).toBe(2);
+  expect(linkedPriceChoice(pair, "3")?.rowNumber).toBe(3);
+  expect(linkedPriceChoice(pair, "hold")).toBeUndefined();
   const selected = buildPurchaseDateRows(mapped, [3, 4, 5], []);
   expect(selected.map(row => [row.unitPrice, row.priceSelected, row.priceHeld])).toEqual([
     [120, false, false], [135, true, false], [170, true, false], [105, true, false],
