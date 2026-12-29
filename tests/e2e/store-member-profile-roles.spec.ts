@@ -73,3 +73,32 @@ for (const width of [390, 1440]) test(`점주 권한 회수 후 이전 초대 �
   await expect(page.getByRole("button", { name: /초대|내보내기|공유/ })).toHaveCount(0);
   expect(writes).toBe(1);
 });
+
+for (const width of [390, 1440]) test(`초대가 거절되면 변경된 점장 권한으로 목록을 다시 표시한다 ${width}`, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  const scope = new URLSearchParams({ companyId: randomUUID(), storeAccountId: randomUUID() });
+  let role = "owner";
+  const writes: string[] = [];
+  await page.route("**/api/store/members**", route => {
+    const request = route.request();
+    if (request.method() !== "GET") {
+      writes.push(request.method());
+      return route.fulfill({ status: 403, json: { message: "점주만 구성원을 초대할 수 있습니다." } });
+    }
+    return route.fulfill({ json: { actorMemberId: "actor", actorRole: role, profileMode: true,
+      members: [{ id: "staff", name: "합성 직원", role: "staff", status: "active", joinedAt: null }] } });
+  });
+  await page.goto("/store/members?" + scope);
+  await page.getByLabel("이름 (구분용)").fill("합성 초대");
+  const invite = page.getByRole("button", { name: "초대 링크 만들기" });
+  await expect(invite).toBeEnabled();
+  role = "manager";
+  await invite.click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("점주만 구성원을 초대할 수 있습니다.");
+  await expect(page.getByText("점주만 구성원을 초대하거나 내보낼 수 있습니다.")).toBeVisible();
+  await expect(page.getByText("합성 직원", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /초대|내보내기|복사|보내기/ })).toHaveCount(0);
+  expect(writes).toEqual(["POST"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await testInfo.attach("invite-denied-" + width, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+});

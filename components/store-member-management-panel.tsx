@@ -41,6 +41,7 @@ export function StoreMemberManagementPanel({ companyId, storeAccountId }: { comp
     try {
       const response = await fetch("/api/store/members", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyId, displayName, role, storeAccountId }) });
+      if (response.status === 403) await load();
       const body = await response.json() as { inviteUrl?: string; message?: string };
       if (!response.ok || !body.inviteUrl) throw new Error(body.message || "초대 링크를 만들지 못했습니다.");
       setInviteUrl(body.inviteUrl); setDisplayName(""); await load();
