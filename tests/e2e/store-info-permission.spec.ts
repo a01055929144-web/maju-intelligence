@@ -12,10 +12,10 @@ for (const width of [390, 1440]) test(`매장 기본 정보 조회와 관리 권
   await expect(card.getByText("기본 정보 조회 전용", { exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "정보 수정", exact: true })).toHaveCount(0);
   for (const name of ["배송지 관리", "구성원 관리"]) {
-    const link = card.getByRole("link", { name, exact: true });
+    const link = page.getByRole("navigation", { name: "매장 관리" }).getByRole("link", { name, exact: true });
     await expect(link).toBeVisible();
     expect(await link.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  await testInfo.attach("store-info-" + width, { body: await card.screenshot(), contentType: "image/png" });
+  await testInfo.attach("store-info-" + width, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 });
