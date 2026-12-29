@@ -1,4 +1,4 @@
-import { MAX_PURCHASE_DATE_BODY_BYTES, type PurchaseDateRow } from "../../domains/pricing/purchase-cost-date";
+import { MAX_PURCHASE_DATE_BODY_BYTES, validId, type PurchaseDateRow } from "../../domains/pricing/purchase-cost-date";
 import { dateRequestDigest } from "./purchase-cost-date-client";
 
 export const MAX_FILE_ROWS = 30_000;
@@ -50,19 +50,30 @@ export async function purchaseSavePlan(header: Header, rows: PurchaseDateRow[], 
   const signature = await dateRequestDigest(digests);
   const saved = localStorage.getItem(key);
   const completed: string[] = [];
+  let pendingId: string | undefined;
   if (saved) {
     const value = JSON.parse(saved);
     if (value.signature !== signature || !Array.isArray(value.ids) || value.ids.length > batches.length
-      || value.ids.some((id: unknown) => typeof id !== "string")) {
+      || value.ids.some((id: unknown) => !validId(id))
+      || (value.pendingId !== undefined && (!validId(value.pendingId) || value.ids.length === batches.length))) {
       throw new Error("이 파일에 저장한 묶음이 있습니다. 처음 저장할 때와 같은 입력과 가격 선택으로 다시 시도해 주세요.");
     }
     completed.push(...value.ids);
+    pendingId = value.pendingId;
   }
   return {
     batches, digests, completed,
+    get pendingId() { return pendingId; },
+    begin(id: string) {
+      if (batches.length > 1) {
+        localStorage.setItem(key, JSON.stringify({ signature, ids: completed, pendingId: id }));
+        pendingId = id;
+      }
+    },
     confirm(id: string) {
       if (batches.length > 1) localStorage.setItem(key, JSON.stringify({ signature, ids: [...completed, id] }));
       completed.push(id);
+      pendingId = undefined;
     },
     finish() { if (batches.length > 1) localStorage.removeItem(key); },
   };

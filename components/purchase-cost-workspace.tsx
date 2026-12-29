@@ -1013,6 +1013,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       // Registration is a separate stage. Publish each confirmed mapping immediately so retries
       // never infer catalog IDs from names or recreate successfully registered products.
       if (mappedLines.some(line => !line.productId)) {
+        // Reject an oversized day before registering any new products.
+        groupPurchaseDays(mappedLines, line => line.purchaseDate!);
         const pendingBySource = new Map<string, NewRow & { sourceRowNumbers: number[]; transactionUnit: string }>();
         for (const line of mappedLines.filter(line => !line.productId).sort((a, b) => (a.purchaseDate || "").localeCompare(b.purchaseDate || ""))) {
           const editedRow = unmatched.find(row => (row.code ? row.code === line.code
@@ -1095,7 +1097,10 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
           setBatchProgress(`${i + 1}/${batches.length} 묶음 저장 중`);
         }
         let result;
-        const checkId = confirmed || pending?.id;
+        // The startup status check can clear the global pending ID after a lost response.
+        // Keep the file's original request ID until this batch is confirmed locally.
+        const inFlight = !confirmed ? plan.pendingId : undefined;
+        const checkId = confirmed || inFlight || pending?.id;
         if (checkId) {
           const checked = await fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId, batchId: checkId })}`, { cache: "no-store" });
           const previous = await checked.json();
@@ -1104,7 +1109,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
           if (batch?.status === "processing") throw new Error("이전 저장을 처리 중입니다. 잠시 후 같은 요청으로 다시 시도해 주세요.");
           if (confirmed && (batch?.status !== "completed" || batch.id !== confirmed)) throw new Error("앞서 저장한 묶음이 변경됐습니다. 매입 이력을 확인해 주세요.");
           if (batch?.status === "completed" || batch?.status === "restored") {
-            if (!confirmed && (!multiple || pending?.digest !== digest || batch.status === "restored")) {
+            if (inFlight && (batch.id !== inFlight || batch.status === "restored")) throw new Error("저장 중이던 묶음이 변경됐습니다. 매입 이력에서 확인해 주세요.");
+            if (!confirmed && !inFlight && (!multiple || pending?.digest !== digest || batch.status === "restored")) {
               forgetDateRequest(companyId); setSaveReview(false);
               const note = !multiple && batch.status === "completed" ? await resolveUploadedRecoveryRows(checkId) : "";
               setMessage(`이전 요청의 원본 거래 ${batch.rowCount}행은 이미 ${batch.status === "completed" ? "저장 완료" : "복구 완료"}됐습니다. 이력 전용 ${batch.historyOnlyProductCount}품목은 현재가를 유지했습니다. 이번 추가 쓰기는 실행하지 않았습니다. 목록과 이력을 먼저 확인해 주세요.${note}`);
@@ -1117,12 +1123,15 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
             result = { ...batch, batchId: batch.id };
           }
         }
-        const id = confirmed || pending?.id || crypto.randomUUID();
+        const id = checkId || crypto.randomUUID();
         if (!result) {
-          if (pending && multiple && pending.digest !== digest) throw new Error("앞선 요청과 묶음이 다릅니다. 처음 선택한 파일과 가격 설정을 확인해 주세요.");
+          if (pending && multiple && (pending.digest !== digest || pending.id !== id)) throw new Error("앞선 요청과 묶음이 다릅니다. 처음 선택한 파일과 가격 설정을 확인해 주세요.");
           const body = JSON.stringify({ ...payload, batchId: id });
           if (new Blob([body]).size > MAX_PURCHASE_DATE_BODY_BYTES) throw new Error("저장 요청이 400만 바이트를 초과합니다.");
-          try { rememberDateRequest(companyId, { digest, id }); }
+          try {
+            plan.begin(id);
+            rememberDateRequest(companyId, { digest, id });
+          }
           catch { throw new Error("브라우저 임시 저장을 사용할 수 없어 중복 방지 요청을 보관하지 못했습니다. 저장 설정을 확인한 뒤 다시 시도해 주세요."); }
           const response = await fetch("/api/price-sheets/costs/date-batches", { method: "POST", headers: { "Content-Type": "application/json" }, body });
           result = await response.json();
@@ -1134,8 +1143,10 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
           const recoveryIds = chunk.flatMap(row => row.recoveryId ? [row.recoveryId] : []);
           if (recoveryIds.length) recoveryNote = await resolveUploadedRecoveryRows(result.batchId, recoveryIds).catch(() => " 미저장 행 해결 상태는 이력에서 확인해 주세요.");
           plan.confirm(result.batchId);
-          forgetDateRequest(companyId);
-          pending = null;
+          if (pending?.id === id || !pending) {
+            forgetDateRequest(companyId);
+            pending = null;
+          }
         }
         lastBatch = { id: result.batchId, status: "completed", recalcRunId: result.recalcRunId, rowCount: result.rowCount, historyOnlyProductCount: result.historyOnlyProductCount, sourceFileName: header.fileName, receiptDate };
         recalculated ||= !!result.recalcRunId;
