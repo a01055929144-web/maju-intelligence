@@ -6,7 +6,7 @@
  * - 같은 품목이 매일 새로 만들어지지 않도록 비교 키(이름+규격, 괄호·띄어쓰기 무시)를 씁니다.
  */
 export const PURCHASE_IMPORT_FIELDS = [
-  { key: "name", label: "품목", required: true, aliases: ["품목", "품목명", "상품명", "품명", "제품명", "품목명(규격)", "상품명(규격)"] },
+  { key: "name", label: "품목", required: true, aliases: ["품목", "품목명", "물품명", "상품명", "품명", "제품명", "품목명(규격)", "상품명(규격)"] },
   { key: "cost", label: "단가", required: true, aliases: ["단가", "매입가", "매입단가", "입고단가", "단가(원)", "매입단가(원)", "입고단가(원)", "원가", "원가(원)"] },
   { key: "spec", label: "규격", aliases: ["규격", "상품규격"] },
   { key: "unit", label: "단위", aliases: ["단위", "원가단위"] },
@@ -16,7 +16,7 @@ export const PURCHASE_IMPORT_FIELDS = [
   { key: "totalAmount", label: "합계", aliases: ["합계", "합계금액", "총액", "금액"] },
   { key: "code", label: "ERP 코드", aliases: ["erp코드", "기본코드", "상품코드", "물품코드", "품목코드", "코드"] },
   { key: "supplier", label: "매입처", aliases: ["매입처", "유통사", "공급처", "거래처", "거래처명"] },
-  { key: "purchaseDate", label: "구매일", aliases: ["구매일", "매입일", "입고일", "거래일", "일자", "일자-No.", "날짜"] }
+  { key: "purchaseDate", label: "구매일", aliases: ["구매일", "구매일자", "매입일", "매입일자", "입고일", "입고일자", "거래일", "거래일자", "일자", "일자-No.", "날짜"] }
 ] as const;
 export type PurchaseImportFieldKey = (typeof PURCHASE_IMPORT_FIELDS)[number]["key"];
 export type PurchaseImportMapping = Partial<Record<PurchaseImportFieldKey, number>>;
