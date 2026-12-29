@@ -747,8 +747,9 @@ for (const width of [390, 1440]) {
     await confirmPurchasePriceJumps(page);
     await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
     if (size === 2501) {
-      await expect(page.getByText(/같은 날짜는 나눌 수 없어 하루 최대 2,500행/).first()).toBeVisible();
-      expect(dateWrites).toHaveLength(0);
+      // AGENTS.md 0-0-6: a 2,501-row day is sent alone instead of rejecting the file.
+      await expect.poll(() => dateWrites.length, { timeout: 60_000 }).toBe(1);
+      expect(dateWrites[0].rows).toHaveLength(2501);
     } else {
       if (size === 7600) {
         const retry = page.getByRole("button", { name: "2번째 묶음부터 다시 저장", exact: true });

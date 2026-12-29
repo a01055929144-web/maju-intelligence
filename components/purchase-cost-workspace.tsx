@@ -23,7 +23,7 @@ import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, COMMO
 import { buildCatalogPreview, type CatalogMapping } from "@/domains/product/catalog-import";
 import { MAX_PURCHASE_DATE_BODY_BYTES, blankUnitIsEach, purchaseRowHolds, buildPurchaseDateRows, holdFuturePrices, purchasePriceJump, relinkedPriceHolds, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
 import { dateRequestDigest, pendingDateRequest, rememberDateRequest, forgetDateRequest } from "@/lib/pricing/purchase-cost-date-client";
-import { MAX_FILE_ROWS, groupPurchaseDays, purchaseSavePlan } from "@/lib/pricing/purchase-date-chunks";
+import { MAX_FILE_ROWS, groupPurchaseDays, heldPurchaseDaysNote, oversizedPurchaseDays, purchaseSavePlan } from "@/lib/pricing/purchase-date-chunks";
 import type { PurchaseDateBatch } from "@/lib/pricing/purchase-cost-date";
 import { customerErpCode } from "@/domains/product/customer-erp-code";
 import type { PriceItem, PriceState } from "@/domains/pricing/price-rules";
@@ -1031,12 +1031,19 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     const lineKey = (line: PurchaseImportLine) => purchaseCatalogMappingKey(line);
     let relinkHolds: number[] = [];
     let conflictHoldCount = 0;
+    let dayHoldNote = "";
     try {
+      // AGENTS.md 0-0-6: hold only a day too large to send, before registering its new products.
+      const oversizedDays = oversizedPurchaseDays(mappedLines, line => line.purchaseDate!);
+      if (oversizedDays.length) {
+        const heldDates = new Set(oversizedDays.map(day => day.date));
+        mappedLines = mappedLines.filter(line => !heldDates.has(line.purchaseDate!));
+        dayHoldNote = heldPurchaseDaysNote(oversizedDays);
+        if (!mappedLines.length) throw new Error(`저장할 수 있는 날짜가 없습니다.${dayHoldNote}`);
+      }
       // Registration is a separate stage. Publish each confirmed mapping immediately so retries
       // never infer catalog IDs from names or recreate successfully registered products.
       if (mappedLines.some(line => !line.productId)) {
-        // Reject an oversized day before registering any new products.
-        groupPurchaseDays(mappedLines, line => line.purchaseDate!);
         const pendingBySource = new Map<string, NewRow & { sourceRowNumbers: number[]; transactionUnit: string }>();
         for (const line of mappedLines.filter(line => !line.productId).sort((a, b) => (a.purchaseDate || "").localeCompare(b.purchaseDate || ""))) {
           const editedRow = unmatched.find(row => (row.code ? row.code === line.code
@@ -1100,6 +1107,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const header = { action: "save" as const, companyId, receiptDate, fileName: fileName || "매입가 반영" };
       const plan = await purchaseSavePlan(header, rows, sourceDigest);
       const { batches, completed } = plan;
+      if (plan.held.length) dayHoldNote += heldPurchaseDaysNote(plan.held);
       const multiple = batches.length > 1;
       let pending: ReturnType<typeof pendingDateRequest>;
       try { pending = pendingDateRequest(companyId); }
@@ -1187,7 +1195,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       setSaveResult({ currentCount, historyOnlyCount });
       setV2Result(pendingResult.current);
       setTab(deferredLines.length ? "신규" : "매입 이력");
-      setMessage(`${deferredLines.length ? `정상 ${rows.length}행을 저장했습니다. 오류 ${deferredLines.length}행은 기록·가격에 반영하지 않고 이 화면에 보존했습니다. 상품을 연결하거나 입력을 고친 뒤 남은 행만 저장해 주세요. 같은 파일 전체 재업로드는 하지 마세요. ` : ""}${returnRows.length ? `반품 ${returnRows.length}행은 수량·금액을 포함한 이력으로 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${rows.length}행 저장과 판매가 재계산을 ${multiple ? `${batches.length}묶음으로 완료했습니다. 묶음별 저장: ${batches.map(chunk => chunk.length + "행").join(" + ")}. 되돌리기는 묶음별로 한 번씩 가능합니다. 품목 수는 묶음별 합산입니다.` : "한 요청으로 완료했습니다."}${recalculated ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${relinkHolds.length ? ` 기존 상품에 연결된 원본 ${relinkHolds.join(", ")}행은 가격 차이를 확인해야 해 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length && !historyOnly ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""}${rows.every(row => !!row.recoveryId) ? " 같은 날짜의 기존 매입 이력은 유지했습니다." : " 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다."} 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.${conflictHoldCount ? ` 현재 매입가 후보가 겹친 ${conflictHoldCount}품목은 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${recoveryNote}${linkNote}${!historyOnly && safeRows.notes.length ? " 이력만 저장: " + safeRows.notes.join(" · ") : ""}`);
+      setMessage(`${deferredLines.length ? `정상 ${rows.length}행을 저장했습니다. 오류 ${deferredLines.length}행은 기록·가격에 반영하지 않고 이 화면에 보존했습니다. 상품을 연결하거나 입력을 고친 뒤 남은 행만 저장해 주세요. 같은 파일 전체 재업로드는 하지 마세요. ` : ""}${returnRows.length ? `반품 ${returnRows.length}행은 수량·금액을 포함한 이력으로 보존하고 현재 매입가에 반영하지 않았습니다. ` : ""}원본 거래 ${rows.length}행 저장과 판매가 재계산을 ${multiple ? `${batches.length}묶음으로 완료했습니다. 묶음별 저장: ${batches.map(chunk => chunk.length + "행").join(" + ")}. 되돌리기는 묶음별로 한 번씩 가능합니다. 품목 수는 묶음별 합산입니다.` : "한 요청으로 완료했습니다."}${recalculated ? " 판매가 변경 완료." : " 판매가 추가 변경 없음."}${relinkHolds.length ? ` 기존 상품에 연결된 원본 ${relinkHolds.join(", ")}행은 가격 차이를 확인해야 해 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${heldCount ? ` 가격 변경 보류 ${heldCount}그룹은 현재 매입가를 바꾸지 않았으며 신규 상품이면 미가격 0원으로 남습니다.` : ""}${undatedTargets.length && !historyOnly ? ` 기준일 없는 상품 ${undatedTargets.length}품목은 이번 적용일의 현재 매입가로 자동 교체했습니다.` : ""}${rows.every(row => !!row.recoveryId) ? " 같은 날짜의 기존 매입 이력은 유지했습니다." : " 같은 날짜에 예전에 올린 매입 기록은 이 파일 내용으로 바뀌었습니다."} 실제 현재 매입가는 날짜 보호·보류 조건에 따라 유지될 수 있으니 목록과 이력에서 확인해 주세요.${conflictHoldCount ? ` 현재 매입가 후보가 겹친 ${conflictHoldCount}품목은 이력만 저장하고 현재 매입가는 바꾸지 않았습니다.` : ""}${recoveryNote}${linkNote}${!historyOnly && safeRows.notes.length ? " 이력만 저장: " + safeRows.notes.join(" · ") : ""}${dayHoldNote}`);
       await load().catch(() => setError("저장은 완료됐지만 목록을 불러오지 못했습니다. 목록을 새로고침해 주세요."));
     } catch (cause) {
       const unresolvedRows = mappedLines.filter(line => !line.productId).map(line => line.rowNumber);
