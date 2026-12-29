@@ -21,7 +21,7 @@ import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, COMMO
 import { buildCatalogPreview, type CatalogMapping } from "@/domains/product/catalog-import";
 import { MAX_PURCHASE_DATE_BODY_BYTES, blankUnitIsEach, buildPurchaseDateRows, holdFuturePrices, purchasePriceJump, relinkedPriceHolds, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
 import { dateRequestDigest, pendingDateRequest, rememberDateRequest, forgetDateRequest } from "@/lib/pricing/purchase-cost-date-client";
-import { MAX_FILE_ROWS, purchaseSavePlan } from "@/lib/pricing/purchase-date-chunks";
+import { MAX_FILE_ROWS, groupPurchaseDays, purchaseSavePlan } from "@/lib/pricing/purchase-date-chunks";
 import type { PurchaseDateBatch } from "@/lib/pricing/purchase-cost-date";
 import { customerErpCode } from "@/domains/product/customer-erp-code";
 import type { PriceItem, PriceState } from "@/domains/pricing/price-rules";
@@ -1054,7 +1054,17 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       if (edited) throw new Error("같은 상품·적용일의 현재 매입가 후보가 여러 개입니다. 적용할 행을 선택하거나 이번 가격 반영을 보류해 주세요.");
       const priceJumpHeld = new Set([...priceJumpHeldRows, ...relinkHolds]);
       const historyHeld = new Map(mappedLines.map(line => [`${line.productId}|${line.purchaseDate}`, line.rowNumber]));
-      const allRows = historyOnly ? buildPurchaseDateRows(mappedLines, [], Array.from(historyHeld.values())) : holdFuturePrices(buildPurchaseDateRows(mappedLines, dateSelectedRows.filter(row => !excluded.has(row) && !priceJumpHeld.has(row)), [...dateHeldRows, ...Array.from(priceJumpHeld), ...Array.from(excluded)]), today).map(row => {
+      const chosen = new Set(dateSelectedRows.filter(row => !excluded.has(row) && !priceJumpHeld.has(row)));
+      const held = new Set([...dateHeldRows, ...Array.from(priceJumpHeld), ...Array.from(excluded)]);
+      // Validate each whole date before the API's 5,000-row validator sees it.
+      const latestHeld = new Set(Array.from(historyHeld.values()));
+      const days = groupPurchaseDays(mappedLines, line => line.purchaseDate!);
+      const checkedRows = Array.from(days.values()).flatMap(day => {
+        const numbers = day.map(line => line.rowNumber);
+        return buildPurchaseDateRows(day, historyOnly ? [] : numbers.filter(n => chosen.has(n)),
+          numbers.filter(n => historyOnly ? latestHeld.has(n) : held.has(n)));
+      });
+      const allRows = historyOnly ? checkedRows : holdFuturePrices(checkedRows, today).map(row => {
         const target = undatedTargets.find(item => item.productId === row.productId && item.date === row.priceDate);
         return replaceUndatedCurrent && row.priceSelected && target ? { ...row, replaceUndatedCurrent: true, expectedPurchasePrice: target.previous } : row;
       });
