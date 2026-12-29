@@ -1,4 +1,6 @@
 "use client";
+
+import { conflictingPurchaseRows } from "@/domains/pricing/purchase-linked-holds";
 import { IconActionButton } from "@/components/ui/icon-action-button";
 import { SearchInput } from "@/components/ui/search-input";
 
@@ -612,8 +614,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const merged = [...reconciled.merged, ...reconciled.conflicts.flatMap(group =>
         group.candidates.filter(line => String(line.rowNumber) === choices[group.key]))]
         .sort((a, b) => (b.purchaseDate || "").localeCompare(a.purchaseDate || ""));
-      setDateSelectedRows(merged.map(line => line.rowNumber)); setDateHeldRows(held.map(group => group.candidates[0].rowNumber)); setDatePartial(""); setDateMappedIds([]); setDateCreatedCount(0); setReplaceUndatedCurrent(false);
-      setHeldCount(held.length); setFileHasDates(importPreview.hasDates); setFileHadConflicts(importPreview.conflicts.length > 0); setSaveReview(false); setZeroHeldCount(0);
+      setDatePartial(""); setDateMappedIds([]); setDateCreatedCount(0); setReplaceUndatedCurrent(false);
+      setFileHasDates(importPreview.hasDates); setFileHadConflicts(importPreview.conflicts.length > 0); setSaveReview(false); setZeroHeldCount(0);
       setExcludedImportRows(0);
       const target = (line: PurchaseImportLine) => matchedRows.get(line.rowNumber)?.id || `${line.code || line.lineKey}|${line.supplier}`;
       const latest = new Map<string, string>();
@@ -625,21 +627,18 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       }
       const heldTargets = new Set(held.flatMap(group => group.candidates.filter(line =>
         (line.purchaseDate || receiptDate) === latest.get(target(line))).map(target)));
-      const selectedPrices = new Map<string, Set<number>>();
-      for (const line of merged) {
-        const key = `${target(line)}|${line.purchaseDate}`;
-        const prices = selectedPrices.get(key) || new Set<number>();
-        prices.add(line.cost); selectedPrices.set(key, prices);
-      }
+      const lateHolds = conflictingPurchaseRows(merged, target, receiptDate);
+      const lateHeldRows = new Set(lateHolds.map(line => line.rowNumber));
+      setDateSelectedRows(merged.filter(line => !lateHeldRows.has(line.rowNumber)).map(line => line.rowNumber));
+      setDateHeldRows([...held.map(group => group.candidates[0].rowNumber), ...lateHolds.map(line => line.rowNumber)]);
+      setHeldCount(held.length + new Set(lateHolds.map(target)).size);
       const next: Record<string, Candidate> = {};
       const priceJumps: number[] = [];
       const missing: NewRow[] = [], seen = new Set<string>();
       for (const line of merged) {
         const key = target(line), date = line.purchaseDate || receiptDate;
         if (date !== latest.get(key) || heldTargets.has(key) || seen.has(key)) continue;
-        if ((selectedPrices.get(`${key}|${line.purchaseDate}`)?.size || 0) > 1) {
-          throw new Error(`${line.name}: 서로 다른 원문이 같은 상품·적용일로 연결됩니다. 원본 파일의 단가를 확인해 한 가지로 정리해 주세요.`);
-        }
+        if (lateHeldRows.has(line.rowNumber)) continue;
         seen.add(key);
         const row: CostImportRow = { code: line.code, cost: line.cost, name: line.name, spec: line.spec, supplier: line.supplier, unit: line.unit };
         const matched = matchedRows.get(line.rowNumber);
@@ -667,10 +666,11 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       else if (missing.some((row) => findDuplicateSuspects(row, catalogUnique, 1).length)) openFilter("suspect", missing);
       else if (!Object.keys(next).length && missing.length) setTab("신규");
       setAlignResult(alignResultCard({ historyRows: lines.length, priceProducts: Object.keys(next).length, supplierLinks: linkedSuppliers, newProducts: missing.length, suspects: missing.filter((row) => findDuplicateSuspects(row, catalogUnique, 1).length).length, excludedRows: skipped.length }));
+      const holdNotice = lateHolds.map(line => `${line.rowNumber}행 ${line.name} · 같은 날 단가 겹침`).join(" / ");
       const vatCount = Object.values(next).filter((candidate) => candidate.vatIncluded).length;
       const exemptCount = lines.filter((line) => line.taxType === "exempt").length;
       const taxableCount = lines.filter((line) => line.taxType === "taxable").length;
-      setMessage(`${notePrefix}변경 후보 ${Object.keys(next).length}개 · 새 상품/확인 필요 ${missing.length}개${skipped.length ? ` · 품목·단가가 없어 건너뛴 행 ${skipped.length}개` : ""}${vatCount ? ` · 부가세 포함으로 본 품목 ${vatCount}개(별도 금액으로 바꿔 저장)` : ""}${mapping.vatAmount !== undefined ? ` · 부가세 열 기준 과세 ${taxableCount}개 · 면세 ${exemptCount}개` : ""}. 내용을 고친 뒤 '저장'을 누르면 새 상품은 상품관리에 등록되고 매입가·매입 기록이 함께 저장됩니다.`);
+      setMessage(`${notePrefix}${holdNotice ? `현재가 보류: ${holdNotice}. ` : ""}변경 후보 ${Object.keys(next).length}개 · 새 상품/확인 필요 ${missing.length}개${skipped.length ? ` · 품목·단가가 없어 건너뛴 행 ${skipped.length}개` : ""}${vatCount ? ` · 부가세 포함으로 본 품목 ${vatCount}개(별도 금액으로 바꿔 저장)` : ""}${mapping.vatAmount !== undefined ? ` · 부가세 열 기준 과세 ${taxableCount}개 · 면세 ${exemptCount}개` : ""}. 내용을 고친 뒤 '저장'을 누르면 새 상품은 상품관리에 등록되고 매입가·매입 기록이 함께 저장됩니다.`);
     } catch (cause) { const text = cause instanceof Error ? cause.message : "열 맞추기를 확인해 주세요."; setError(text); setAlignResult({ ok: false, text: `열 정렬을 끝내지 못했습니다 — ${text}` }); }
   }
 
