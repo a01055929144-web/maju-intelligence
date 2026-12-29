@@ -4,6 +4,10 @@ import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { CustomerRow } from "@/lib/sample-data";
 import { ColumnMapping, RawUploadRow, saveAnalysis } from "@/lib/store";
 
+// 12/29: 중앙식자재 거래처 82곳 업로드가 저장 뒤 10초(기본값)에 끊김(Vercel 런타임 오류) → 결과 화면이 실패로 보임.
+// 저장·리드 정리·사업자 상태 조회까지 끝나도록 Hobby 최대 60초.
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   const contentLength = Number(request.headers.get("content-length") || 0);
   const sizeLimitMessage = getCustomerImportLimitMessage({ contentLength, mappingCount: 0, rowCount: 0 });
