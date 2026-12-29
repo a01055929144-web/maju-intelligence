@@ -772,6 +772,7 @@ for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 
     } }));
     const filter = async (index: number) => {
       await test.step("리드 탭 진입", () => page.goto("/mobile/leads", { waitUntil: "domcontentloaded" }));
+      await expect(page).toHaveURL(/\/mobile\/leads$/);
       const list = page.locator("#lead-list");
       const toggle = list.getByRole("button", { name: "정렬·지역·업종 필터", exact: true });
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -783,6 +784,8 @@ for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 
       await expect.poll(() => excluded).toBe(index !== 0);
       await expect.poll(() => page.evaluate(() => Boolean(JSON.parse(localStorage.getItem("maju:mobile-lead-scope:v1") || "{}").industry))).toBe(index !== 0);
       await test.step("기록 탭 재진입", () => page.goto("/mobile/history", { waitUntil: "domcontentloaded" }));
+      await expect(page).toHaveURL(/\/mobile\/history$/);
+      await expect(row).toBeVisible();
     };
     const history = page.getByRole("region", { name: "내 영업 기록" });
     const row = history.getByRole("button", { name: /합성 방문처/ }).first();
