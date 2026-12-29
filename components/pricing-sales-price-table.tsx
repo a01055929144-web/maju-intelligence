@@ -86,8 +86,8 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
   const ids = targets.map(item => item.id);
   const tooMany = ids.length > 300;
   const bulk = async (command: PricingBulkCommand, done: string) => { await run([command], done); setSelected(new Set()); setBulkOpen(false); setBulkMargin(""); };
-  const marginValue = Number(bulkMargin);
-  const marginOk = bulkMargin.trim() !== "" && Number.isFinite(marginValue) && marginValue >= 0 && marginValue <= 1000;
+  const marginValue = Math.round(Number(bulkMargin) * 100) / 100;
+  const marginOk = bulkMargin.trim() !== "" && Number.isFinite(marginValue) && Number(bulkMargin) >= 0 && Number(bulkMargin) <= 1000;
   const preview = bulkOpen && marginOk && !tooMany ? previewBulkMargin(targets, state, marginValue) : [];
   return <div className={`grid gap-4 lg:items-start ${treeOpen ? "lg:grid-cols-[240px_minmax(0,1fr)]" : "lg:grid-cols-[auto_minmax(0,1fr)]"}`}>
     {confirmDialog}
@@ -116,8 +116,15 @@ export function PricingSalesPriceTable({ items, state, tree, folder, onFolder, b
               })}
             </ul>
           </details>}
-          <button className="maju-button-primary min-h-[36px] px-3" disabled={busy || tooMany || !marginOk || !preview} onClick={() => void bulk({ action: "bulk-margin", productIds: ids, margin: marginValue }, `${ids.length}개 상품의 마진을 ${marginValue}%로 바꿨습니다.`)} type="button">적용</button>
-          <Button className="min-h-[36px] text-xs text-slate-600" size="inline" variant="link" onClick={() => setBulkOpen(false)} type="button">닫기</Button>
+          <button className="maju-button-primary min-h-[36px] px-3" disabled={busy || tooMany || !marginOk || !preview} onClick={async () => {
+            if (!await confirm({
+              title: "판매가 변경 확인",
+              body: `선택한 상품 ${ids.length}개에 마진 ${marginValue}%를 적용합니다. 고정가는 유지됩니다. 기존 반영 대기 건도 함께 계산되며 공개 중인 매장 가격이 달라질 수 있습니다.`,
+              confirmLabel: "확인", tone: "default",
+            })) return;
+            await bulk({ action: "bulk-margin", productIds: ids, margin: marginValue }, `${ids.length}개 상품의 마진을 ${marginValue}%로 바꿨습니다.`);
+          }} type="button">적용</button>
+          <Button className="min-h-[36px] text-xs text-slate-600" size="inline" variant="link" onClick={() => { setBulkOpen(false); setBulkMargin(""); }} type="button">취소</Button>
         </> : <button className="maju-button-primary min-h-[36px] px-3" disabled={busy || tooMany} onClick={() => setBulkOpen(true)} type="button">마진 일괄 변경</button>}
         <Button className="min-h-[36px]" variant="outline" disabled={busy || tooMany} onClick={() => void bulk({ action: "bulk-direct", productIds: ids, price: null }, `${ids.length}개 상품의 고정 가격을 풀고 마진으로 계산합니다.`)} type="button">고정 해제</Button>
         <Button className="min-h-[36px] text-xs text-slate-600" size="inline" variant="link" onClick={() => { setSelected(new Set()); setBulkOpen(false); }} type="button">선택 해제</Button>
