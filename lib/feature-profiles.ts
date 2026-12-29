@@ -144,6 +144,7 @@ export const FEATURE_SWITCH_GROUPS = {
   FEATURE_STORE_RECEIVED_ORDER_HOME: "store",
   FEATURE_STORE_RELATION_HOME: "store",
   FEATURE_STORE_SETTLEMENT_ACCOUNT: "money",
+  STORE_ADS: "money",
   FEATURE_STORE_SHARED_CART: "store",
   FEATURE_STORE_SIGNUP_LEAD_V2: "sales",
   FEATURE_STORE_SIGNUP_LINK: "store",
@@ -205,7 +206,8 @@ export function expandFeatureProfiles(env: Record<string, string | undefined>, s
   if (!companies.size) return {};
   const changes: Record<string, string> = {};
   for (const [name, group] of Object.entries(FEATURE_SWITCH_GROUPS) as Array<[FeatureSwitchName, FeatureSwitchGroup]>) {
-    if (group === "excluded") continue;
+    // 상담 과금은 대표가 개별 승인한 회사만 허용한다. 돈 묶음에도 자동 전파하지 않는다.
+    if (group === "excluded" || name === "STORE_ADS") continue;
     const key = `${name}_COMPANY_IDS`;
     const current = list(env[key]);
     if (!current.includes(reference)) continue; // 기준 회사가 안 켠 스위치(실험 중)는 물려주지 않는다.

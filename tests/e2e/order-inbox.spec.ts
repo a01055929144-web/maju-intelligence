@@ -34,6 +34,22 @@ for (const width of [1440, 390]) test(`current confirmed document receipt is sco
   });
   await page.goto("/orders", { timeout: 60_000 });
   const status = page.getByTestId("store-receipt-status");
+  const periods = page.getByRole("group", { name: "조회 기간" });
+  await expect(periods).toBeVisible();
+  await expect(page.getByText("합성 수령 매장 1", { exact: true }).first()).toBeVisible();
+  await info.attach(`orders-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+  if (width === 390) {
+    const picker = page.getByRole("combobox", { name: "상세를 볼 주문" });
+    await expect(picker).toBeInViewport();
+    await picker.selectOption({ index: 2 });
+    await expect(page.getByRole("button", { name: "상세 보기", exact: true }).first()).toBeEnabled();
+    await picker.selectOption({ index: 0 });
+    expect(await periods.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+    for (const button of await periods.getByRole("button").all()) {
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(button).toHaveCSS("font-size", "15px");
+    }
+  }
   for (let index = 0; index < items.length; index++) {
     await page.getByRole("button", { name: items[index].customerName, exact: true }).click();
     await page.getByRole("tab", { name: /^상태 이력/ }).click();

@@ -175,9 +175,32 @@ for (const width of [390, 1440]) test(`direct decimal quantity keeps the grid an
   await page.goto("/store?view=order#synthetic-decimal-quantity");
   const products = width === 390 ? page.getByRole("list", { name: "주문 품목" }) : page.locator(".common-data-table");
   const input = products.getByRole("textbox", { name: `${name} 수량`, exact: true });
+  await expect(page.getByLabel("상품 검색", { exact: true })).toBeVisible();
+  const plus = products.getByRole("button", { name: `${name} 수량 늘리기`, exact: true });
+  const minus = products.getByRole("button", { name: `${name} 수량 줄이기`, exact: true });
+  if (width === 390) {
+    for (const step of [minus, plus]) {
+      const box = await step.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    await plus.click();
+    await expect(input).toHaveValue("1");
+    await minus.click();
+    await expect(input).toHaveValue("0");
+  }
   await input.fill("1.001");
   await input.blur();
   await expect(input).toHaveValue("1.001");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2)).toBe(true);
+  if (width === 390) {
+    const confirm = page.getByRole("button", { name: "장바구니", exact: true });
+    await expect(confirm).toHaveText("1개 담음 · 주문 확인");
+    await expect(confirm).toBeInViewport();
+    expect((await confirm.boundingBox())?.height).toBeGreaterThanOrEqual(48);
+    await expect(products).toContainText("최근 주문 정보 없음");
+  }
+  await info.attach(`store-order-${width}`, { body: await page.screenshot(), contentType: "image/png" });
   await input.fill("1.0001");
   await input.blur();
   await expect(input).toHaveValue("1.001");
