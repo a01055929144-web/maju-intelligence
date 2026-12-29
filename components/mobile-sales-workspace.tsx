@@ -969,14 +969,15 @@ function MySalesRecordsSection({ leads, onOpen }: { leads: PermitLeadItem[]; onO
       {!data && !failed ? <StateMessage icon={Loader2} text="기록을 불러오는 중입니다." spin /> : null}
       {failed ? <p className="mt-2 text-xs font-semibold text-rose-700" role="alert">기록을 불러오지 못했습니다.</p> : null}
       {data ? <>
-        <p className="mt-3 text-xs font-bold text-slate-600">다시 연락할 곳</p>
+        <section className="mt-4 space-y-2" aria-label="다시 연락할 곳">
+        <h3 className="text-sm font-bold">다시 연락할 곳 · {data.upcoming.length}건</h3>
         <div className="mt-1 space-y-1">
           {data.upcoming.length ? data.upcoming.map((item) => {
             const due = (item.followUpAt || "").slice(0, 10);
             return <div key={item.id}>
               <MobileCardButton className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left" onClick={() => open(item.leadId)} type="button">
               <span className="min-w-0 truncate text-sm font-semibold">{item.businessName}</span>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${due < today ? "bg-rose-50 text-rose-700" : due === today ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{due === today ? "오늘" : due.slice(5).replace("-", "/")}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${due < today ? "bg-rose-50 text-rose-700" : due === today ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{due < today ? "기한 지남 · " : ""}{due === today ? "오늘" : due.slice(5).replace("-", "/")}</span>
               </MobileCardButton>
               {unavailableId === item.leadId && !leads.some(lead => lead.id === item.leadId) && (
                 <p role="alert" className="mobile-muted px-3 py-2 text-sm">현재 목록에서 이 방문처를 열 수 없습니다. 리드 목록에서 지역·업종 필터와 조회 권한을 확인해 주세요.</p>
@@ -984,6 +985,7 @@ function MySalesRecordsSection({ leads, onOpen }: { leads: PermitLeadItem[]; onO
             </div>;
           }) : <p className="mobile-muted rounded-lg border border-dashed p-2 text-center text-xs">다시 연락할 날짜를 잡은 곳이 없습니다.</p>}
         </div>
+        </section>
         <SalesActivityList recent={data.recent} availableIds={new Set(leads.map(lead => lead.id))} onOpen={open} />
       </> : null}
     </section>
