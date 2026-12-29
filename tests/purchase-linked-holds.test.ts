@@ -16,6 +16,10 @@ it("연결 후 같은 품목·날짜로 합쳐진 서로 다른 가격만 이력
     ...line,
     productId: line.code === "C" ? "20000000-0000-4000-8000-000000000002" : "20000000-0000-4000-8000-000000000001"
   }));
+  const selected = buildPurchaseDateRows(mapped, [3, 4, 5], []);
+  expect(selected.map(row => [row.unitPrice, row.priceSelected, row.priceHeld])).toEqual([
+    [120, false, false], [135, true, false], [170, true, false], [105, true, false],
+  ]);
   const holds = conflictingPurchaseRows(mapped, line => line.code === "C" ? "other" : "same", "2026-10-01");
   expect(holds.map(row => row.rowNumber)).toEqual([2, 3]);
   const held = holds.map(row => row.rowNumber);

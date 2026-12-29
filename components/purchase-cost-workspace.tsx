@@ -628,10 +628,19 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const heldTargets = new Set(held.flatMap(group => group.candidates.filter(line =>
         (line.purchaseDate || receiptDate) === latest.get(target(line))).map(target)));
       const lateHolds = conflictingPurchaseRows(merged, target, receiptDate);
+      const linkedGroups = new Map<string, PurchasePriceConflict>();
+      for (const line of lateHolds) {
+        const purchaseDate = line.purchaseDate || receiptDate;
+        const key = JSON.stringify(["linked", target(line), purchaseDate]);
+        const group = linkedGroups.get(key) ?? { key, purchaseDate, name: line.name, spec: line.spec, unit: line.unit, supplier: line.supplier, candidates: [] as PurchaseImportLine[] };
+        group.candidates.push(line);
+        linkedGroups.set(key, group);
+      }
+      if (linkedGroups.size) setV2Conflicts([...reconciled.conflicts, ...Array.from(linkedGroups.values())]);
       const lateHeldRows = new Set(lateHolds.map(line => line.rowNumber));
       setDateSelectedRows(merged.filter(line => !lateHeldRows.has(line.rowNumber)).map(line => line.rowNumber));
       setDateHeldRows([...held.map(group => group.candidates[0].rowNumber), ...lateHolds.map(line => line.rowNumber)]);
-      setHeldCount(held.length + new Set(lateHolds.map(target)).size);
+      setHeldCount(held.length + linkedGroups.size);
       const next: Record<string, Candidate> = {};
       const priceJumps: number[] = [];
       const missing: NewRow[] = [], seen = new Set<string>();
