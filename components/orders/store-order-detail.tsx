@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { formatWon } from "@/domains/shared/money";
 import { storeOrderStatusLabel, type StoreOrderStatus } from "@/domains/order/store-order-status";
 import type { StorePortalOrder } from "@/lib/store/07-store-portal";
@@ -9,6 +10,30 @@ import { OrderStatusBadge } from "./order-status-badge";
 const dateTimeFormat = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const steps: StoreOrderStatus[] = ["submitted", "received", "in_delivery", "delivered"];
 
+
+function StoreStatement({ voucher }: { voucher: NonNullable<StorePortalOrder["document"]> }) {
+  return (
+    <Card aria-label="거래명세서" role="region" className="min-w-0 p-4">
+      <h4 className="text-base font-bold">거래명세서</h4>
+      <p className="mt-1 break-all text-sm text-slate-600">전표 {voucher.documentNumber}{voucher.totalAmount === null ? "" : ` · ${formatWon(voucher.totalAmount)}`}</p>
+      <ul aria-label="전표 품목" className="mt-3 divide-y border-y border-slate-200">
+        {voucher.lines.map(line => (
+          <li key={line.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3">
+            <p className="min-w-0 break-words font-medium">{line.name}{line.specification ? ` · ${line.specification}` : ""} · {line.quantity} {line.unit}</p>
+            {voucher.totalAmount !== null && line.lineAmount !== null && (
+              <span className="font-semibold tabular-nums">{formatWon(line.lineAmount)}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {voucher.totalAmount !== null && (
+        <p className="mt-3 flex flex-wrap items-baseline justify-between gap-2 font-semibold">
+          전표 합계 <strong className="text-lg tabular-nums text-slate-900">{formatWon(voucher.totalAmount)}</strong>
+        </p>
+      )}
+    </Card>
+  );
+}
 
 export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPhotosEnabled }: { order: StorePortalOrder; companyId: string; storeAccountId: string; deliveryPhotosEnabled: boolean }) {
   const current = steps.findIndex(step => step === order.status);
@@ -67,8 +92,7 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
       <p className="rounded-lg bg-emerald-50 px-3 py-2 font-semibold text-emerald-900">배송이 완료되었습니다. 사진과 받은 수량을 확인해 주세요.</p>
       <h3 className="pt-2 font-medium">받은 수량 확인</h3>
       {order.document ? <>
-        <p className="font-medium">전표 {order.document.documentNumber}{order.document.totalAmount === null ? "" : ` · ${formatWon(order.document.totalAmount)}`}</p>
-        <ul className="divide-y">{order.document.lines.map(line => <li className="flex flex-wrap justify-between gap-2 py-2" key={line.id}><span>{line.name}{line.specification ? ` · ${line.specification}` : ""} · {line.quantity} {line.unit}</span>{line.lineAmount === null ? null : <span>{formatWon(line.lineAmount)}</span>}</li>)}</ul>
+        <StoreStatement voucher={order.document} />
         {order.document.receipt?.revision === order.document.revision ? <p className={`rounded-lg px-3 py-2 font-semibold ${order.document.receipt.status === "confirmed" ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}>{order.document.receipt.status === "confirmed" ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · {order.document.receipt.memberName} · {dateTimeFormat.format(new Date(order.document.receipt.confirmedAt))}{order.document.receipt.memo ? ` · ${order.document.receipt.memo}` : ""}</p> : <>
           {order.document.receipt ? <p className="rounded-lg bg-amber-50 px-3 py-2 font-semibold text-amber-900">전표가 수정되어 다시 확인이 필요합니다.</p> : null}
           <StoreOrderReceiptAction companyId={companyId} documentId={order.document.id} orderId={order.id} revision={order.document.revision} storeAccountId={storeAccountId} />
