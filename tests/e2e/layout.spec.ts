@@ -746,3 +746,48 @@ for (const viewport of viewports) {
 }
 
 
+
+for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 후 같은 대상 다시 열기 ${width}px`, async ({ browser }) => {
+  const context = await authenticatedContext(browser, "customer", width, 900);
+  try {
+    const page = await context.newPage();
+    const lead = { id: "synthetic-history", businessName: "합성 방문처", address: "합성시 시험구", status: "신규 수집", isActive: true, isTargetIndustry: true };
+    const entry = { id: "event-a", leadId: lead.id, businessName: lead.businessName, actionType: "call", createdAt: new Date().toISOString(), followUpAt: new Date().toISOString() };
+    let excluded = false;
+    const opened: string[] = [];
+    await page.route("**/api/leads/permits**", route => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/actions")) opened.push(url.pathname);
+      if (url.pathname !== "/api/leads/permits") return route.fulfill({ json: { actions: [] } });
+      if (!url.searchParams.has("workflow")) excluded = Boolean(url.searchParams.get("industry"));
+      return route.fulfill({ json: { leads: url.searchParams.has("industry") || url.searchParams.has("workflow") ? [] : [lead] } });
+    });
+    await page.route("**/api/mobile/my-sales-records", route => route.fulfill({ json: {
+      recent: [entry], upcoming: [entry, { ...entry, id: "event-b", leadId: "other-scope", businessName: "합성 범위 밖" }], todayCount: 1, weekCount: 1,
+    } }));
+    const filter = async (index: number) => {
+      await page.goto("/mobile/leads");
+      const industry = page.getByLabel("업종", { exact: true });
+      if (!await industry.isVisible()) await page.getByLabel("정렬·지역·업종 필터").click();
+      await industry.selectOption({ index });
+      await expect.poll(() => excluded).toBe(index !== 0);
+      await expect.poll(() => page.evaluate(() => Boolean(JSON.parse(localStorage.getItem("maju:mobile-lead-scope:v1") || "{}").industry))).toBe(index !== 0);
+      await page.goto("/mobile/history");
+    };
+    const history = page.getByRole("region", { name: "내 영업 기록" });
+    const row = history.getByRole("button", { name: /합성 방문처/ }).first();
+    await filter(1);
+    await row.click();
+    await expect(history.getByRole("alert")).toContainText("현재 목록에서");
+    await history.getByRole("button", { name: /합성 범위 밖/ }).click();
+    await expect(history.getByRole("alert")).toBeVisible();
+    expect(opened).toHaveLength(0);
+    await filter(0);
+    await expect(history.locator("button:enabled").filter({ hasText: lead.businessName })).toHaveCount(2);
+    await row.click();
+    await expect(page.getByText("합성 방문처 컨택 기록", { exact: true })).toBeVisible();
+    await expect.poll(() => opened).toEqual(["/api/leads/permits/synthetic-history/actions"]);
+  } finally {
+    await context.close();
+  }
+});
