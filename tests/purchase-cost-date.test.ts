@@ -320,3 +320,13 @@ it("preserves held source lines and applies the independent product", () => {
   const excluded = purchaseRowHolds([lines[4]], [], [6], new Set([lines[4].productId]));
   expect(excluded.notes).toEqual([`6행 ${lines[4].name}: 현재가 후보 겹침`]);
 });
+
+it("reports both held prices on one day and respects an explicit choice", () => {
+  const lines = fixture(2, 1).map((line, index) => ({ ...line, cost: 300 + index, rawCost: 300 + index }));
+  const plan = purchaseRowHolds(lines, [], [2]);
+  expect(plan.notes).toEqual(lines.map(line => `${line.rowNumber}행 ${line.name}: 같은 날 적용 단가 미확정`));
+  expect(buildPurchaseDateRows(lines, plan.selected, plan.held).map(row => [row.priceSelected, row.priceHeld])).toEqual([[false, true], [false, false]]);
+  const choice = purchaseRowHolds(lines, [3], []);
+  expect(choice.notes).toEqual([]);
+  expect(choice.selected).toEqual([3]);
+});

@@ -37,7 +37,7 @@ export function purchaseRowHolds(lines: readonly DatedPurchaseLine[], selectedRo
     if (blocked || conflict || !picks.length || picks.some(line => reasons.has(line.rowNumber))) {
       held.add(group[0].rowNumber);
       for (const line of picks) selected.delete(line.rowNumber);
-      for (const line of group) if (!reasons.has(line.rowNumber) && (conflict || (!blocked && !picks.length && group.length > 1))) {
+      for (const line of group) if (!reasons.has(line.rowNumber) && (conflict || (!picks.length && new Set(group.map(line => line.cost)).size > 1))) {
         reasons.set(line.rowNumber, "같은 날 적용 단가 미확정");
       }
     }
