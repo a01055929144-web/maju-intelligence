@@ -11384,6 +11384,8 @@ export type BusinessStatusRefreshResult = {
   // 2026-08-28 피드백 대응: 국세청 API 장애로 조회 자체를 못한 건수. 0보다 크면 화면에서 "일부는
   // 장애로 확인하지 못했다"고 알려야 하며, 이 건수는 상태가 덮어써지지 않고 기존 값이 유지됩니다.
   apiFailures: number;
+  /** 12/29: 조회 실패 이유 코드(http_401, nts_…, network 등). 키·값은 넣지 않는다. */
+  apiFailureReasons?: string[];
   closed: Array<{ customerId: string; customerName: string; closedDate: string | null }>;
 };
 
@@ -11585,7 +11587,7 @@ export async function refreshCustomerBusinessStatuses(companyId: string, custome
     return { ...emptyResult, skippedNoBusinessNumber };
   }
 
-  const { results: statusByNumber, failedNumbers } = await checkBusinessRegistrationStatusesWithHealth(
+  const { results: statusByNumber, failedNumbers, failureReasons } = await checkBusinessRegistrationStatusesWithHealth(
     checkable.map((row) => row.business_registration_number || "")
   );
   const checkedAt = new Date().toISOString();
@@ -11626,6 +11628,7 @@ export async function refreshCustomerBusinessStatuses(companyId: string, custome
     updated: updates.filter(Boolean).length,
     skippedNoBusinessNumber,
     apiFailures: failedNumbers.size,
+    apiFailureReasons: failureReasons,
     closed
   };
 }
@@ -11635,6 +11638,8 @@ export type BusinessStatusDailyRefreshResult = {
   companiesProcessed: number;
   totalChecked: number;
   totalUpdated: number;
+  totalApiFailures?: number;
+  apiFailureReasons?: string[];
   closed: Array<{ companyId: string; customerId: string; customerName: string; closedDate: string | null }>;
 };
 
@@ -11665,6 +11670,8 @@ export async function refreshAllCompaniesBusinessStatuses(): Promise<BusinessSta
       companiesProcessed: total.companiesProcessed + 1,
       totalChecked: total.totalChecked + result.checked,
       totalUpdated: total.totalUpdated + result.updated,
+      totalApiFailures: (total.totalApiFailures || 0) + result.apiFailures,
+      apiFailureReasons: Array.from(new Set([...(total.apiFailureReasons || []), ...(result.apiFailureReasons || [])])),
       closed: [...total.closed, ...result.closed.map((item) => ({ companyId, ...item }))]
     }),
     { ...emptyResult, configured: true }

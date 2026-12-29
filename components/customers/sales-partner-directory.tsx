@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { CommonTableColumn } from "@/components/common-data-table";
@@ -53,26 +54,55 @@ export function lastTradeDateFromDays(days: number, now: Date = new Date()): str
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date(now.getTime() - days * 86_400_000));
 }
 
-export function SalesPartnerDirectory({ companyId = "", customers, onSelect, partnerPagesV2 = false, query, selectedId }: {
+export function SalesPartnerDirectory({ companyId = "", customers, onReload, onSelect, partnerPagesV2 = false, query, selectedId }: {
   companyId?: string;
   customers: readonly SalesPartnerSource[];
+  onReload?: () => void;
   onSelect?: (id: string) => void;
   partnerPagesV2?: boolean;
   query: (path: string, customerId?: string) => string;
   selectedId?: string;
 }) {
   const [savedById, setSavedById] = useState<Record<string, SalesPartnerSource>>({});
+  const [unknownOnly, setUnknownOnly] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [notice, setNotice] = useState("");
+  async function checkSelected(ids: string[]) {
+    if (checking || !ids.length || ids.length > 300) return;
+    setChecking(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/customer/business-status", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId: companyId || undefined, customerIds: ids })
+      });
+      if (!response.ok) {
+        setNotice(response.status === 403 ? "조회 권한이 없습니다." : response.status === 501 ? "사업자 조회 설정을 확인하세요." : "조회 실패 · 선택을 확인하고 다시 시도하세요.");
+        return;
+      }
+      const result = await response.json();
+      if (!result?.configured || ![result.checked, result.updated, result.skippedNoBusinessNumber, result.apiFailures].every(Number.isSafeInteger)) throw new Error();
+      const remaining = ids.length - result.updated - result.skippedNoBusinessNumber;
+      setNotice(`선택 ${ids.length}곳 · 갱신 ${result.updated}곳 · 신규 폐업 ${result.closed?.length ?? 0}곳 · 번호 없음·오류 ${result.skippedNoBusinessNumber}곳 · 조회 실패 ${result.apiFailures}개 번호 · 미처리 ${remaining}곳${remaining ? " · 미확인 거래처를 다시 선택해 주세요." : ""}`);
+      if (result.updated) onReload?.();
+    } catch {
+      setNotice("결과를 확인하지 못했습니다. 선택을 확인하고 다시 시도하세요.");
+    } finally {
+      setChecking(false);
+    }
+  }
   const [outsideOnly, setOutsideOnly] = useState(false);
   const rows = useMemo<Row[]>(() => customers.flatMap((original) => {
     const customer = original.id && savedById[original.id] ? savedById[original.id] : original;
-    return customer.id && (!outsideOnly || areaLabel(customer) === "배송 권역 밖") ? [{
+    return customer.id && (!unknownOnly || !customer.businessStatus || ["확인 필요", "미확인"].includes(customer.businessStatus)) && (!outsideOnly || areaLabel(customer) === "배송 권역 밖") ? [{
     id: customer.id, displayName: customer.customerName, businessName: customer.businessName, subBusinessNumber: customer.subBusinessNumber, businessNumber: customer.businessNumber, representativeName: customer.representativeName, phone: customer.phone,
     lastTradeDate: lastTradeDateFromDays(customer.lastOrderDays), monthAmount: customer.monthlyRevenue > 0 ? customer.monthlyRevenue * 10000 : null,
     status: customer.businessStatus === "closed" ? "폐업" : customer.businessStatus === "suspended" ? "휴업" : "거래중", grade: customer.grade, source: customer
     }] : [];
-  }), [customers, savedById, outsideOnly]);
+  }), [customers, savedById, outsideOnly, unknownOnly]);
   // 매출처에서만 기본으로 보이는 열(등급 · 업종).
   const extraColumns = useMemo<CommonTableColumn<Row>[]>(() => [
+    { key: "businessStatus", label: "사업자 상태", value: row => row.source.businessStatus || "미확인", priority: 1 },
     { key: "deliveryArea", label: "배송 권역", value: row => areaLabel(row.source), sortable: true, priority: 1 },
     { key: "grade", label: "등급", value: (row) => row.grade, sortable: true, priority: 2 },
     { key: "industry", label: "업종", value: (row) => row.source.industry, sortable: true, priority: 3 }
@@ -126,7 +156,13 @@ export function SalesPartnerDirectory({ companyId = "", customers, onSelect, par
   const traded = rows.filter((row) => (row.monthAmount ?? 0) > 0).length;
   const balancesAvailable = rows.some((row) => row.balance != null);
   const receivables = rows.filter((row) => (row.balance ?? 0) > 0).length;
-  return <><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={outsideOnly} onChange={event => setOutsideOnly(event.target.checked)} />배송 권역 밖만 보기</label><Link className="maju-button-secondary inline-flex min-h-11 w-full items-center px-3 text-sm sm:w-auto" href={query("/partners/new-stores")}>새 매장 확인</Link></div><PartnerDirectory companyId={companyId} extraColumns={extraColumns} extraTabs={partnerPagesV2 ? fixedTabs : [...fixedTabs, ...extraTabs]} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
+  return <><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={outsideOnly} onChange={event => setOutsideOnly(event.target.checked)} />배송 권역 밖만 보기</label>
+    <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={unknownOnly} onChange={event => setUnknownOnly(event.target.checked)} />사업자 미확인만 보기</label><Link className="maju-button-secondary inline-flex min-h-11 w-full items-center px-3 text-sm sm:w-auto" href={query("/partners/new-stores")}>새 매장 확인</Link></div>
+    {notice && <p role="status" className="mb-2 break-keep text-sm">{notice}</p>}
+    <PartnerDirectory key={JSON.stringify([companyId, outsideOnly, unknownOnly])} selectionToolbar={ids => <div className="flex flex-wrap items-center gap-2 border-b p-3">
+      <span className="text-sm">필터 안 선택 {ids.length}곳{ids.length > 300 && " · 300곳까지 선택하세요"}</span>
+      <Button className="min-h-11" type="button" disabled={checking || !ids.length || ids.length > 300} onClick={() => void checkSelected(ids)}>{checking ? "조회 중…" : "선택한 거래처 조회"}</Button>
+    </div>} companyId={companyId} extraColumns={extraColumns} extraTabs={partnerPagesV2 ? fixedTabs : [...fixedTabs, ...extraTabs]} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
 }
 
 export function StoreOwnerInvitationAction({ businessNumber, customerId }: { businessNumber?: string; customerId: string }) {

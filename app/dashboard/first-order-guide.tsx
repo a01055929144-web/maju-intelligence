@@ -18,31 +18,53 @@ export function FirstOrderGuide({ companyId }: { companyId: string }) {
     return () => controller.abort();
   }, [companyId]);
 
-  if (!status) return null;
-  const { completed, next } = firstOrderProgress(status);
+  return status ? <FirstOrderCard status={status} /> : null;
+}
+
+export function FirstOrderCard({ status }: { status: OrderReadiness }) {
+  const { next } = firstOrderProgress(status);
   const action = status.order ? orderSteps.find(step => step.key === "order") : next;
   if (!action) return null;
+  const href = status.order && status.firstOrderId ? `/orders?orderId=${encodeURIComponent(status.firstOrderId)}` : action.href;
+  const done = orderSteps.filter(step => status[step.key] === true);
   return (
     <section aria-labelledby="first-order-title" className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
       <Card className="space-y-3 p-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="first-order-title" className="font-bold">첫 주문까지</h2>
-          <span className="text-sm font-semibold tabular-nums text-teal-700">{status.order ? "첫 주문 완료" : `${completed}/${orderSteps.length} 완료`}</span>
+          <span className="text-sm font-semibold tabular-nums text-teal-700">
+            {status.order ? "첫 주문 완료" : `${done.length}/${orderSteps.length} 완료`}
+          </span>
         </div>
-        {status.order ? <p className="text-sm">첫 주문을 받았습니다.</p> : <ol className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
-          {orderSteps.map(({ key, label }, index) => (
-            <li key={key} aria-current={key === next?.key ? "step" : undefined}
-              className="rounded-md bg-slate-50 p-2 aria-[current=step]:bg-teal-50">
-              <p className="font-semibold">{index + 1}. {label}</p>
-              <span className={status[key] ? "text-teal-700" : "text-slate-600"}>
-                {status[key] === null ? "확인 필요" : status[key] ? "완료" : "미완료"}
-              </span>
-            </li>
-          ))}
-        </ol>}
-        <Link className={buttonClass({ size: "touch", className: "w-full sm:w-auto" })} href={action.href}>
+        {action.key === "order" && status.order === false && (
+          <p className="text-sm">주문 준비를 마쳤습니다. 매장에 링크를 공유한 뒤 주문 내역을 확인하세요.</p>
+        )}
+        {status.order ? <p className="text-sm">첫 주문을 받았습니다.</p> : (
+          <ol className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
+            {orderSteps.map(({ key, label }, index) => status[key] === true ? null : (
+              <li key={key} aria-current={key === action.key ? "step" : undefined}
+                className="rounded-md bg-slate-50 p-2 aria-[current=step]:bg-teal-50">
+                <p className="font-semibold">{index + 1}. {label}</p>
+                <span className="text-slate-600">{status[key] === null ? "확인 필요" : key === action.key ? "다음 단계" : "미완료"}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <Link className={buttonClass({ size: "touch", className: "w-full sm:w-auto" })} href={href}>
           {status[action.key] === null ? `${action.label} 확인하기` : action.action}
         </Link>
+        {done.length > 0 && (
+          <details>
+            <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-teal-600">
+              완료한 단계 {done.length}개
+            </summary>
+            <ol className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
+              {done.map(step => <li key={step.key} className="p-2 text-slate-700">
+                {orderSteps.indexOf(step) + 1}. {step.label} 완료
+              </li>)}
+            </ol>
+          </details>
+        )}
       </Card>
     </section>
   );

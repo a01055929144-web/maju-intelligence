@@ -7,7 +7,8 @@ import {
   sendDailyChurnRiskDigests,
   syncAllCompaniesGovRestaurantLeads,
   syncAllCompaniesKakaoKeywordLeads,
-  syncAllCompaniesSeoulRestaurantLeads
+  syncAllCompaniesSeoulRestaurantLeads,
+  supabaseRequest
 } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -70,6 +71,15 @@ export async function GET(request: NextRequest) {
   }
 
   const businessStatus = await refreshAllCompaniesBusinessStatuses();
+  // 12/29: 12/28 새벽 정기 조회가 국세청 조회 전부 실패(갱신 0)였는데 기록이 없어 몰랐다 → 숫자·실패 코드만 감사 로그로.
+  await supabaseRequest("admin_audit_logs", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify([{ action: "business_status_daily", metadata: {
+      configured: businessStatus.configured, companies: businessStatus.companiesProcessed, checked: businessStatus.totalChecked,
+      updated: businessStatus.totalUpdated, apiFailures: businessStatus.totalApiFailures || 0, reasons: businessStatus.apiFailureReasons || []
+    } }])
+  }).catch(() => null);
   const [closureAlerts, churnRiskDigest, govRestaurantLeadSync, seoulRestaurantLeadSync, kakaoKeywordLeadSync, subscriptionBilling] = await Promise.all([
     sendBusinessClosureAlerts(businessStatus.closed),
     sendDailyChurnRiskDigests(),

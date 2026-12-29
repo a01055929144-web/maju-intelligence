@@ -91,3 +91,20 @@ it("별도 단가표와 다른 거래처 링크만 있으면 링크 발급을 �
   links.splice(0, 1, ...Array(50).fill(other), matchingLink);
   expect(firstOrderProgress(await (await read()).json()).next?.key).toBe("order");
 });
+
+it("취소 외 최초 주문을 세션 회사에서 선택하고 타사·잘못된 키는 열지 않는다", async () => {
+  mocks.auth.mockResolvedValue({ ok: true, customerSession: owner, companyId: owner.companyId });
+  mocks.feature.mockReturnValue(true);
+  const id = "00000000-0000-4000-8000-000000000001";
+  let company = owner.companyId;
+  mocks.db.mockImplementation((path: string) => {
+    if (!path.startsWith("store_orders?")) return [];
+    expect(path).toContain("?company_id=eq.fixture-a&select=company_id,id&status=neq.cancelled&order=submitted_at.asc,id.asc&limit=1");
+    return [{ company_id: company, id }];
+  });
+  expect(await (await read()).json()).toMatchObject({ order: true, firstOrderId: id });
+  company = "fixture-b";
+  const denied = await (await read()).json();
+  expect(denied.order).toBeNull();
+  expect(denied).not.toHaveProperty("firstOrderId");
+});

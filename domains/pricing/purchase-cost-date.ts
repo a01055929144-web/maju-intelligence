@@ -44,7 +44,17 @@ export function buildPurchaseDateRows(lines: readonly DatedPurchaseLine[], selec
   for (const row of rows) if (typeof row.quantity === "number" && row.quantity < 0) {
     if (row.priceSelected) { row.priceSelected = false; row.priceHeld = true; }
   }
-  if (!validPurchaseDateRows(rows)) throw new Error("저장할 원본 거래행을 확인해 주세요. 최대 5,000행까지 가능합니다.");
+  const candidateRows: PurchaseDateRow[] = rows;
+  if (!validPurchaseDateRows(rows)) {
+    // 12/29: 어떤 줄이 문제인지 몰라 "최대 5,000행" 안내만 보고 행 수 문제로 오해했다 → 형식이 틀린 첫 원본 행 번호를 알려 준다.
+    const prefix = "저장할 원본 거래행을 확인해 주세요.";
+    if (candidateRows.length > 5000) throw new Error(`${prefix} 한 번에 5,000행까지 저장할 수 있습니다. 파일을 나눠 올려 주세요.`);
+    const zero = candidateRows.find(row => row.priceSelected && !(row.cost > 0));
+    if (zero) throw new Error(`${prefix} 원본 ${zero.selectedSourceRowNumber}행(${zero.productName})은 단가가 0원이라 현재 매입가로 쓸 수 없습니다. 보류해 주세요.`);
+    const bad = candidateRows.find(row => !validPurchaseDateRows([{ ...row, priceSelected: true, priceHeld: false, cost: row.cost > 0 ? row.cost : 1 }]));
+    throw new Error(bad ? `${prefix} 원본 ${bad.selectedSourceRowNumber}행(${bad.productName})의 값 형식을 확인해 주세요. 금액은 소수 둘째 자리까지 저장됩니다.`
+      : `${prefix} 같은 상품·같은 날짜에 현재 매입가로 쓸 행을 하나만 고르거나 보류해 주세요.`);
+  }
   return rows;
 }
 
