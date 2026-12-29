@@ -318,14 +318,15 @@ export function MobileDeliveryProofPanel({
   });
   useUnsavedChangesWarning(Boolean(files.length || memo.trim() || manualRecipientPhone.trim() || deliveryStatus !== "arrived" || itemName.trim() || itemQuantity.trim() || supplierName.trim() || issueCause || occurrenceStage || deliveryAction || actionAmount.trim() || eventStatus !== "received"));
 
-  function handleFileSelect(selected: File[]) {
+  function handleFileSelect(selected: File[], replaceIndex?: number) {
+    if (!selected.length) return;
     const oversized = selected.find((file) => file.size > MAX_UPLOAD_SIZE_BYTES);
     if (oversized) {
       setFileError(`${oversized.name} 용량이 ${formatUploadSizeMb(oversized.size)}로 최대 50MB를 초과합니다.`);
       return;
     }
-    const next = [...files, ...selected].slice(0, 5);
-    if (files.length + selected.length > 5) setFileError("사진은 최대 5개까지 선택할 수 있습니다.");
+    const next = replaceIndex === undefined ? [...files, ...selected].slice(0, 5) : files.map((file, index) => index === replaceIndex ? selected[0] : file);
+    if (replaceIndex === undefined && files.length + selected.length > 5) setFileError("사진은 최대 5개까지 선택할 수 있습니다.");
     else setFileError("");
     setFiles(next);
     // 2026-08-31 피드백 대응: 저장 완료 직후 다시 배송완료를 기록하려는(같은 거래처를 하루에 두 번
@@ -813,6 +814,14 @@ export function MobileDeliveryProofPanel({
         <div className="grid grid-cols-2 gap-2">
           {files.map((file, index) => <div className="mobile-card-raised min-w-0 rounded-lg border p-2" key={fileKey(file)}>
             <ProofPreview file={file} />
+            <label className="mobile-secondary-action relative mt-2 flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-md border text-[13px] font-semibold focus-within:ring-2">
+              <Camera aria-hidden="true" className="h-5 w-5" />다시 찍기
+              <input aria-label={`사진 ${index + 1} 다시 찍기`} type="file" accept="image/*" capture="environment" disabled={saving} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={event => {
+                const replacement = event.currentTarget.files?.[0];
+                if (replacement) handleFileSelect([replacement], index);
+                event.currentTarget.value = "";
+              }} />
+            </label>
             <MobileButton aria-label={`사진 ${index + 1} 삭제`} className="mt-2 w-full gap-1 text-[13px]" onClick={() => removeFile(index)} size="sm" type="button" variant="secondary">
               <X aria-hidden="true" className="h-5 w-5" />사진 삭제
             </MobileButton>
