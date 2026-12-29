@@ -24,9 +24,13 @@ for (const width of [390, 1440]) {
     const a = { id: onlyA, name: "합성 A권역", is_active: true };
     const b = { id: onlyB, name: "합성 B권역", is_active: true };
     const writes: unknown[] = [];
-    let days = [1];
+    const days = new Map([[tenantA, [1]], [tenantB, [5]]]);
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
+    // 회사 기본 정보가 준비돼야 주문 탭의 실제 설정 컴포넌트가 마운트된다.
+    await page.route(app.origin + "/api/company-profile**", route => route.fulfill({
+      json: { company: { name: "합성 회사" }, values: {}, fileUrls: {}, canEdit: true, canEditLocked: true, isAdmin: false },
+    }));
     await page.route(app.origin + "/api/customer/territories", async route => {
       const body = route.request().postDataJSON();
       writes.push({ name: body.name, areas: body.areas });
@@ -37,14 +41,16 @@ for (const width of [390, 1440]) {
       if (request.method() === "POST") {
         const { companyId, territoryId, weekdays, action } = request.postDataJSON();
         writes.push({ companyId, territoryId, weekdays, action });
-        if (companyId === tenantA && territoryId === a.id) days = weekdays;
+        expect(territoryId).toBe(companyId === tenantA ? a.id : b.id);
+        days.set(companyId, weekdays);
         return route.fulfill({ json: { ok: true } });
       }
       const company = new URL(request.url()).searchParams.get("companyId");
+      expect([tenantA, tenantB]).toContain(company);
       const item = company === tenantA ? a : b;
       if (company === tenantB) await pending;
       await route.fulfill({ json: { settings: null, holidays: [], customers: [], territories: [item],
-        territoryRules: [{ territory_id: item.id, delivery_weekdays: company === tenantA ? days : [5] }] } });
+        territoryRules: [{ territory_id: item.id, delivery_weekdays: days.get(company!) }] } });
     });
     const go = async (path: string) => {
       const response = await safeGoto(page, app.origin + path, { waitUntil: "commit", timeout: 240_000 });
@@ -70,12 +76,14 @@ for (const width of [390, 1440]) {
     const companyPath = "/dashboard/settings/company?tab=order";
     const pricing = "/revenue/pricing/order-settings";
     await go(companyPath);
+    await expect(select.locator("option", { hasText: a.name })).toHaveCount(1);
     await select.selectOption(a.id);
     await expect(day("월")).toBeChecked();
     await day("수").check();
     await save.click();
     await expect(page.getByText("저장되었습니다.", { exact: true }).first()).toBeVisible();
     await go(pricing);
+    await expect(select.locator("option", { hasText: a.name })).toHaveCount(1);
     await select.selectOption(a.id);
     await expect(day("수")).toBeChecked();
     await expect(day("월")).toBeChecked();
@@ -95,14 +103,21 @@ for (const width of [390, 1440]) {
     await switchTo("TENANT_B_company");
     const loading = page.waitForRequest(r => r.url().startsWith(app.origin + "/api/pricing-order-settings?") &&
       new URL(r.url()).searchParams.get("companyId") === tenantB);
-    await Promise.all([go(pricing), loading]);
     try {
+      await Promise.all([go(pricing), loading]);
       await expect(save).toBeHidden();
       await expect(select.locator("option", { hasText: a.name })).toHaveCount(0);
     } finally { release(); }
     await select.selectOption(b.id);
     await expect(day("금")).toBeChecked();
     await expect(day("수")).not.toBeChecked();
+    await day("화").check();
+    await save.click();
+    await expect(page.getByRole("status").filter({ hasText: "저장되었습니다." })).toBeVisible();
+    await go(pricing);
+    await select.selectOption(b.id);
+    await expect(day("화")).toBeChecked();
+    await expect(day("금")).toBeChecked();
     await switchTo("TENANT_A_company");
     await go(companyPath);
     await expect(select.locator("option", { hasText: b.name })).toHaveCount(0);
@@ -110,6 +125,9 @@ for (const width of [390, 1440]) {
     await expect(day("월")).toBeChecked();
     await expect(day("수")).toBeChecked();
     await expect(day("금")).not.toBeChecked();
-    expect(writes.slice(1)).toEqual([{ companyId: tenantA, territoryId: onlyA, weekdays: [1, 3], action: "territory" }]);
+    expect(writes.slice(1)).toEqual([
+      { companyId: tenantA, territoryId: onlyA, weekdays: [1, 3], action: "territory" },
+      { companyId: tenantB, territoryId: onlyB, weekdays: [2, 5], action: "territory" },
+    ]);
   });
 }
