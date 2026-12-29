@@ -48,3 +48,11 @@ it("첫 주문 후에도 확인된 단계만 펼칠 수 있고 이동은 주문 
   expect(html).toContain("<summary");
   expect(html).not.toContain("상품 완료");
 });
+
+it("미설정 판매가가 있으면 다음 행동 하나를 판매가 탭으로 연결한다", () => {
+  const html = renderToStaticMarkup(<FirstOrderCard status={{ ...empty, product: true, unpricedCount: 12 }} />);
+  expect(html).toContain("12개");
+  expect(html).toContain("판매가 정하기");
+  expect(html).toContain('href="/revenue/pricing/catalog?view=prices"');
+  expect(html.match(/<a /g)).toHaveLength(1);
+});
