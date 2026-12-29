@@ -38,6 +38,8 @@ test("모바일 리드 화면은 진행 중으로 열리고 첫 카드가 위쪽
   expect(firstCard!.y).toBeLessThan(330);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
+    await expect(list.getByText("오늘 연락 0곳", { exact: true })).toBeVisible();
+    await expect(list.getByRole("group", { name: "리드 보기" }).getByRole("link", { name: "지도" })).toHaveAttribute("href", "/mobile/map");
     const search = list.getByLabel("리드 검색");
     await test.info().attach(`leads-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     if (width === 390) await expect(list.getByText("연락 기록 보기", { exact: true }).first()).toBeInViewport();
