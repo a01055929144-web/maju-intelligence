@@ -8,6 +8,16 @@ const NEW = "00000000-0000-4000-8000-0000000000b2";
 const OTHER = "00000000-0000-4000-8000-0000000000c3";
 
 describe("기능 묶음", () => {
+  it("제휴 상담은 돈 기능이지만 대표가 지정한 회사 밖으로 확장하지 않는다", () => {
+    expect(FEATURE_SWITCH_GROUPS.STORE_ADS).toBe("money");
+    const changes = expandFeatureProfiles({
+      FEATURE_PROFILE_REFERENCE_COMPANY_ID: REF,
+      FEATURE_PROFILE_MONEY_COMPANY_IDS: NEW,
+      STORE_ADS_COMPANY_IDS: REF,
+      FEATURE_STORE_PAYMENT_STATUS_COMPANY_IDS: REF,
+    });
+    expect(changes).toEqual({ FEATURE_STORE_PAYMENT_STATUS_COMPANY_IDS: `${REF},${NEW}` });
+  });
   it("묶음 환경값이 없으면 아무것도 바꾸지 않는다(기본 OFF)", () => {
     expect(expandFeatureProfiles({ FEATURE_PRICING_COMPANY_IDS: REF, FEATURE_PROFILE_REFERENCE_COMPANY_ID: REF })).toEqual({});
     expect(expandFeatureProfiles({ FEATURE_PRICING_COMPANY_IDS: REF, FEATURE_PROFILE_STANDARD_COMPANY_IDS: NEW })).toEqual({});
