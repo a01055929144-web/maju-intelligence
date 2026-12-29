@@ -16,18 +16,21 @@ import { companySalesLinkEnabled } from "@/lib/pricing/company-sales-link";
 export const dynamic = "force-dynamic";
 
 export default async function StoreLinksPage({ searchParams }: {
-  searchParams?: Promise<{ companyId?: string }>;
+  searchParams?: Promise<{ companyId?: string; documentId?: string; versionId?: string }>;
 }) {
   if (!priceSheetsEnabled() || !storeOrderingEnabled()) notFound();
   const customer = await getCustomerSession();
   const admin = await getAdminSession();
   if (!customer && !admin) redirect("/dashboard/login");
-  const companyId = resolvePageCompanyId(customer, admin, (await searchParams)?.companyId);
+  const params = await searchParams;
+  const companyId = resolvePageCompanyId(customer, admin, params?.companyId);
+  const initial = params?.documentId && params.versionId && params.companyId === companyId
+    ? { documentId: params.documentId, versionId: params.versionId } : undefined;
   if (!companyId || !(isFeatureEnabled("PRICING", companyId) && isFeatureEnabled("STORE_ORDERING", companyId)) ||
     (customer && !canManagePriceSheets(customer))) notFound();
   // CX-140 ⑤: 플래그가 켜진 회사만 공통 틀(CustomerAppShell + PricingTabs)과 공개 링크 표. 꺼져 있으면 지금과 같다.
   if (!isFeatureEnabled("COMPANY_LINK_UNIFY", companyId))
-    return <main className="w-full p-4"><StoreLinksWorkspace companyId={companyId} detailEnabled={storeLinkDetailEnabled(companyId)} /></main>;
+    return <main className="w-full p-4"><StoreLinksWorkspace key={JSON.stringify([companyId, initial])} initial={initial} companyId={companyId} detailEnabled={storeLinkDetailEnabled(companyId)} /></main>;
   const preview = Boolean(admin && !customer);
   const showStorePrices = await companyUsesStorePrices(companyId);
   const salesLink = companySalesLinkEnabled(companyId);
@@ -37,12 +40,12 @@ export default async function StoreLinksPage({ searchParams }: {
           정해진 카탈로그와 ★ 즐겨찾기로 주문하므로, 매장별 링크는 이미 보낸 것을 확인·회수할 때만 열어 본다. */}
       {salesLink ? <CompanySalesLinkSection companyId={companyId} previewCompanyId={preview ? companyId : undefined} /> : null}
       <CompanyDocumentLinks companyId={preview ? companyId : undefined} showSheetPicker={!salesLink} />
-      <details className="group rounded-lg border border-slate-200 bg-white">
+      <details open={Boolean(initial)} className="group rounded-lg border border-slate-200 bg-white">
         <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 px-4 py-3">
           <span className="font-bold text-slate-900">매장별 링크 (이전 방식)</span>
           <span className="text-sm text-slate-600">예전에 매장마다 보낸 링크를 확인·회수할 때만 엽니다. 새 매장은 회사 영업 링크로 가입합니다.</span>
         </summary>
-        <div className="border-t border-slate-200 p-4"><StoreLinksWorkspace companyId={companyId} detailEnabled={storeLinkDetailEnabled(companyId)} /></div>
+        <div className="border-t border-slate-200 p-4"><StoreLinksWorkspace key={JSON.stringify([companyId, initial])} initial={initial} companyId={companyId} detailEnabled={storeLinkDetailEnabled(companyId)} /></div>
       </details>
     </section>
   </CustomerAppShell>;

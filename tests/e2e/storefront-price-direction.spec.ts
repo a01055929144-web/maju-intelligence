@@ -117,7 +117,8 @@ for (const width of [1440, 390]) test(`store links verify settings before issuan
   let settingsFail = true, customersAvailable = false, issued = 0;
   let minimumAmount: number | null = null;
   await page.route("**/api/pricing-documents*", route => route.fulfill({ json: { result: new URL(route.request().url()).searchParams.get("action") === "versions"
-    ? [{ id: "version", version: 1, content: { title: "합성 발행본" }, publishedAt: "2026-11-08T00:00:00Z" }]
+    ? [{ id: "version", documentId: "document", version: 1, content: { title: "합성 발행본" }, publishedAt: "2026-11-08T00:00:00Z" },
+       { id: "another-version", documentId: "another-document", version: 2, content: { title: "합성 타 문서" }, publishedAt: "2026-11-09T00:00:00Z" }]
     : { items: [{ id: "document", revision: 1, content: { title: "합성 문서" } }] } } }));
   await page.route("**/api/pricing-order-settings*", route => {
     if (new URL(route.request().url()).searchParams.has("customerQuery")) return route.fulfill({ json: { customers: customersAvailable ? [{ id: "customer", customer_name: "합성 매장" }] : [] } });
@@ -131,6 +132,7 @@ for (const width of [1440, 390]) test(`store links verify settings before issuan
   await page.goto("/revenue/pricing/links");
   await page.getByLabel(/^문서 선택/).selectOption("document");
   await page.getByLabel(/^발행 버전/).selectOption("version");
+  await expect(page.getByLabel(/^발행 버전/).locator('option[value="another-version"]')).toHaveCount(0);
   const create = page.getByRole("button", { name: "링크 만들고 복사", exact: true });
   await page.getByRole("button", { name: "검색", exact: true }).click();
   await expect(page.getByText("검색된 거래처가 없습니다.", { exact: false })).toBeVisible();

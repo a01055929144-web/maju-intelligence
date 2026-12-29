@@ -14,7 +14,7 @@ import { documentOrderQr } from "@/lib/pricing/document-order-qr";
 import { documentExpiryNotice } from "@/domains/pricing/document-expiry";
 
 type Draft = { id: string; content: { title: string }; revision: number };
-type Version = { id: string; version: number; content: { title: string }; publishedAt: string };
+type Version = { id: string; documentId: string; version: number; content: { title: string }; publishedAt: string };
 type Customer = { id: string; customer_name: string; address?: string | null };
 type Link = { id: string; kind?: "document" | "catalog"; customerId: string; customerName: string; documentTitle: string; documentVersion: number | null;
   documentValidUntil?: string | null;
@@ -25,11 +25,12 @@ type Event = { id: string; event_type: string; occurred_at: string;
   device_class: string | null; actor_name: string | null };
 type DetailItem = { name: string; spec: string; source: "promotion" | "store" | "grade" | "base" | "edited" | "document" };
 
-export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { companyId: string; detailEnabled?: boolean }) {
+export function StoreLinksWorkspace({ companyId, detailEnabled = false, initial }: { companyId: string; initial?: { documentId: string; versionId: string }; detailEnabled?: boolean }) {
   const { confirm, confirmDialog } = useConfirm();
   const [documents, setDocuments] = useState<Draft[]>([]);
   const [kind, setKind] = useState<"document" | "catalog">("document");
   const [catalogEnabled, setCatalogEnabled] = useState(false);
+  const [requestedVersion, setRequestedVersion] = useState(initial?.versionId);
   const [documentId, setDocumentId] = useState("");
   const [versions, setVersions] = useState<Version[]>([]);
   const [versionId, setVersionId] = useState("");
@@ -63,20 +64,35 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
   }, [base, page]);
   useEffect(() => { void loadLinks().catch((error) => setMessage(String(error))); }, [loadLinks]);
   useEffect(() => {
+    let active = true;
     void fetch(`/api/pricing-documents?${base}&action=list`, { cache: "no-store" })
-      .then((response) => response.json()).then((result: { result?: { items?: Draft[] } }) =>
-        setDocuments(result.result?.items ?? [])).catch(() => setMessage("발행 문서를 불러오지 못했습니다."));
-  }, [base]);
+      .then(async response => { if (!response.ok) throw new Error(); return response.json(); })
+      .then((result: { result?: { items?: Draft[] } }) => {
+          if (!active) return;
+          const items = result.result?.items ?? [];
+          setDocuments(items);
+          if (!initial) return;
+          if (items.some(item => item.id === initial.documentId)) setDocumentId(initial.documentId);
+          else setMessage("이 단가표를 찾을 수 없습니다. 문서를 다시 선택해 주세요.");
+        }).catch(() => { if (active) setMessage("발행 문서를 불러오지 못했습니다."); });
+    return () => { active = false; };
+  }, [base, initial]);
   useEffect(() => {
     let active = true;
     setVersions([]);
     if (!documentId) return;
     void fetch(`/api/pricing-documents?${base}&action=versions&id=${encodeURIComponent(documentId)}`, { cache: "no-store" })
       .then(async (response) => { if (!response.ok) throw new Error(); return response.json(); }).then((result: { result?: Version[] }) => {
-        if (active) setVersions(result.result ?? []);
+        if (!active) return;
+        const items = (result.result ?? []).filter(item => item.documentId === documentId);
+        setVersions(items);
+        if (requestedVersion) {
+          if (items.some(item => item.id === requestedVersion)) setVersionId(requestedVersion);
+          else setMessage("해당 발행 버전을 찾을 수 없습니다. 버전을 다시 선택해 주세요.");
+        }
       }).catch(() => { if (active) setMessage("문서 버전을 불러오지 못했습니다. 문서를 다시 선택해 주세요."); });
     return () => { active = false; };
-  }, [base, documentId]);
+  }, [base, documentId, requestedVersion]);
   async function checkSettings() {
     setSettingsNotice("");
     const response = await fetch(`/api/pricing-order-settings?${base}`, { cache: "no-store" });
@@ -99,7 +115,7 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
     } catch (error) { setMessage(error instanceof Error ? error.message : "거래처를 찾지 못했습니다."); }
     finally { setBusy(false); }
   }
-  const issueReady = kind === "catalog" || Boolean(versionId);
+  const issueReady = kind === "catalog" || versions.some(version => version.id === versionId);
   const issueBody = kind === "catalog" ? { kind } : { documentVersionId: versionId };
   async function action(payload: Record<string, unknown>) {
     setBatch(null); setCreatedUrl("");
@@ -262,7 +278,7 @@ export function StoreLinksWorkspace({ companyId, detailEnabled = false }: { comp
         <label className="flex min-h-11 items-center gap-2"><input type="radio" name="link-kind" checked={kind === "document"} onChange={() => { setBatch(null); setKind("document"); }} />문서 링크 (단가표·견적서)</label>
         <label className="flex min-h-11 items-center gap-2"><input type="radio" name="link-kind" checked={kind === "catalog"} onChange={() => { setBatch(null); setKind("catalog"); }} />전체 상품 링크 (문서 없이 유효기간 1년)</label></fieldset>}
       {kind === "document" && <><label className="block text-sm">문서 선택<select className="mt-1 w-full rounded border p-2" value={documentId}
-        onChange={(event) => { setDocumentId(event.target.value); setVersionId(""); }}>
+        onChange={(event) => { setRequestedVersion(undefined); setDocumentId(event.target.value); setVersionId(""); }}>
         <option value="">문서 선택</option>{documents.map((item) => <option key={item.id} value={item.id}>{item.content.title}</option>)}
       </select></label>
       <label className="block text-sm">발행 버전<select className="mt-1 w-full rounded border p-2" value={versionId}

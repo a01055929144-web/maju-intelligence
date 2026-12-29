@@ -34,7 +34,8 @@ import {
   withLivePromotions,
 } from "@/domains/pricing/document";
 import { PricingDocumentPreview } from "./pricing-document-preview";
-import { Button } from "./ui/button";
+import Link from "next/link";
+import { Button, buttonClass } from "./ui/button";
 import { PricingDocPaper } from "./pricing-doc-paper";
 import { PricingProductPicker } from "./pricing-product-picker";
 import { PricingInfoPanel } from "./pricing-info-panel";
@@ -129,6 +130,7 @@ export function PricingDocumentsWorkspace({
     });
   const [promotionBasketKind, setPromotionBasketKind] = useState<Promotion["badge"] | null>(null);
   const [error, setError] = useState(""),
+    [publishedLink, setPublishedLink] = useState<DocumentVersion | null>(null),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [tab, setTab] = useState("documents");
@@ -196,6 +198,7 @@ export function PricingDocumentsWorkspace({
   async function task(action: () => Promise<unknown>) {
     setBusy(true);
     setError("");
+    setPublishedLink(null);
     setMessage("");
     try {
       await action();
@@ -451,6 +454,7 @@ export function PricingDocumentsWorkspace({
     );
     // 11/4: 확정 후 미리보기 창을 자동으로 띄우지 않습니다(필요할 때 '미리보기·인쇄' 또는 버전 미리보기).
     setVersions(await read<DocumentVersion[]>("versions", { id: target.id }));
+    setPublishedLink(r.result);
     setMessage(`버전 ${r.result.version}을 확정했습니다. 아래 '버전 ${r.result.version} 미리보기'에서 인쇄할 수 있습니다.${leadContext ? " 작성·게시만 완료됐으며 리드에게 전달하지 않았습니다." : ""}`);
   }
   useEffect(() => {
@@ -764,6 +768,7 @@ export function PricingDocumentsWorkspace({
           const version = await publishDocumentExtension(companyId, { id: draft.id, expected: draft.revision,
             mode: extension.mode, token: extensionReview.token, idempotencyKey: extensionRetry.current });
           setVersions(await read<DocumentVersion[]>("versions", { id: draft.id }));
+          setPublishedLink(version);
           setMessage(`버전 ${version.version} 연장 게시 완료 · 같은 링크 유지 · 연장 방법 기록 완료`);
           setExtensionReview(null); setExtension(null); extensionRetry.current = null;
         })}>새 약속가로 게시</Button>
@@ -866,6 +871,12 @@ export function PricingDocumentsWorkspace({
       {message && (
         <p role="status" className="pricing-no-print">
           {message}
+          {manager && storeLinksEnabled && !leadContext && publishedLink && publishedLink.documentId === draft?.id && !dirty && !draft?.archivedAt && (
+            <Link className={buttonClass({ variant: "outline", size: "touch", className: "mt-2 flex w-fit max-w-full" })}
+              href={{ pathname: "/revenue/pricing/links", query: { companyId, documentId: publishedLink.documentId, versionId: publishedLink.id } }}>
+              이 단가표로 매장 링크 만들기
+            </Link>
+          )}
         </p>
       )}
       {tab === "profile" && (
