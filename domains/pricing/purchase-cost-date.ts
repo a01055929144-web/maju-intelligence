@@ -42,7 +42,7 @@ export function purchaseRowHolds(lines: readonly DatedPurchaseLine[], selectedRo
       }
     }
   }
-  return { selected: [...selected], held: [...held], notes: lines.filter(line => reasons.has(line.rowNumber)).map(line => `${line.rowNumber}행 ${line.name}: ${reasons.get(line.rowNumber)}`) };
+  return { selected: Array.from(selected), held: Array.from(held), notes: lines.filter(line => reasons.has(line.rowNumber)).map(line => `${line.rowNumber}행 ${line.name}: ${reasons.get(line.rowNumber)}`) };
 }
 
 export function buildPurchaseDateRows(lines: readonly DatedPurchaseLine[], selectedRows: readonly number[], heldRows: readonly number[]): PurchaseDateRow[] {
