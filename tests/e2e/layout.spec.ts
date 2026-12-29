@@ -504,6 +504,11 @@ async function authenticatedContext(browser: Browser, auth: AuthKind, width: num
     baseURL: `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3100}`,
     viewport: { width, height }
   });
+  await loginInContext(context, auth);
+  return context;
+}
+
+async function loginInContext(context: BrowserContext, auth: AuthKind) {
   const response = await context.request.post(auth === "admin" ? "/api/admin/login" : "/api/customer/login", {
     data:
       auth === "admin"
@@ -511,7 +516,7 @@ async function authenticatedContext(browser: Browser, auth: AuthKind, width: num
         : { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" }
   });
   expect(response.ok(), `${auth} test login failed: ${response.status()}`).toBeTruthy();
-  return context;
+
 }
 
 async function mockCustomerMobileShell(page: Page, enabled: boolean) {
@@ -747,10 +752,10 @@ for (const viewport of viewports) {
 
 
 
-for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 후 같은 대상 다시 열기 ${width}px`, async ({ browser }) => {
-  const context = await authenticatedContext(browser, "customer", width, 900);
-  try {
-    const page = await context.newPage();
+for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 후 같은 대상 다시 열기 ${width}px`, async ({ page }) => {
+    page.setDefaultTimeout(12_000);
+    await page.setViewportSize({ width, height: 900 });
+    await test.step("합성 로그인", () => loginInContext(page.context(), "customer"));
     const lead = { id: "synthetic-history", businessName: "합성 방문처", address: "합성시 시험구", status: "신규 수집", isActive: true, isTargetIndustry: true };
     const entry = { id: "event-a", leadId: lead.id, businessName: lead.businessName, actionType: "call", createdAt: new Date().toISOString(), followUpAt: new Date().toISOString() };
     let excluded = false;
@@ -766,7 +771,7 @@ for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 
       recent: [entry], upcoming: [entry, { ...entry, id: "event-b", leadId: "other-scope", businessName: "합성 범위 밖" }], todayCount: 1, weekCount: 1,
     } }));
     const filter = async (index: number) => {
-      await page.goto("/mobile/leads");
+      await test.step("리드 탭 진입", () => page.goto("/mobile/leads", { waitUntil: "domcontentloaded" }));
       const list = page.locator("#lead-list");
       const toggle = list.getByRole("button", { name: "정렬·지역·업종 필터", exact: true });
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -777,22 +782,19 @@ for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 
       await industry.selectOption({ index });
       await expect.poll(() => excluded).toBe(index !== 0);
       await expect.poll(() => page.evaluate(() => Boolean(JSON.parse(localStorage.getItem("maju:mobile-lead-scope:v1") || "{}").industry))).toBe(index !== 0);
-      await page.goto("/mobile/history");
+      await test.step("기록 탭 재진입", () => page.goto("/mobile/history", { waitUntil: "domcontentloaded" }));
     };
     const history = page.getByRole("region", { name: "내 영업 기록" });
     const row = history.getByRole("button", { name: /합성 방문처/ }).first();
-    await filter(1);
-    await row.click();
+    await test.step("업종 제외 및 저장", () => filter(1));
+    await test.step("목록 밖 기록 클릭", () => row.click());
     await expect(history.getByRole("alert")).toContainText("현재 목록에서");
     await history.getByRole("button", { name: /합성 범위 밖/ }).click();
     await expect(history.getByRole("alert")).toBeVisible();
     expect(opened).toHaveLength(0);
-    await filter(0);
+    await test.step("업종 해제 및 저장", () => filter(0));
     await expect(history.locator("button:enabled").filter({ hasText: lead.businessName })).toHaveCount(2);
-    await row.click();
+    await test.step("복원한 기록 클릭", () => row.click());
     await expect(page.getByText("합성 방문처 컨택 기록", { exact: true })).toBeVisible();
     await expect.poll(() => opened).toEqual(["/api/leads/permits/synthetic-history/actions"]);
-  } finally {
-    await context.close();
-  }
 });
