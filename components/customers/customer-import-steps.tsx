@@ -20,6 +20,8 @@ type Props = {
   ready: boolean;
   saved: boolean;
   savedCount: number;
+  outcome?: ReturnType<typeof import("@/domains/customer/import-outcome").customerImportOutcome>;
+  downloadSkipped: () => void;
   statusText: string;
   summary: {
     rows: number;
@@ -36,7 +38,7 @@ type Props = {
   onDownload: () => void;
 };
 
-export function CustomerImportSteps({ filename, mappingLabel, onFile, busy, ready, saved, savedCount, statusText, summary,
+export function CustomerImportSteps({ filename, mappingLabel, onFile, busy, ready, saved, savedCount, outcome, downloadSkipped, statusText, summary,
   onSave, ledgerHref, mapping, preset, review, selectReview, onDownload }: Props) {
   const issues = [
     ...summary.issueRows.map(row => ({ line: row.rowNumber, problem: row.missingLabels.join(", "), remedy: "필수값을 채워 파일을 다시 올리세요." })),
@@ -74,7 +76,14 @@ export function CustomerImportSteps({ filename, mappingLabel, onFile, busy, read
           : <Button onClick={() => selectReview("save")}>검사 결과 확인 후 저장 단계로</Button>}
       </>}
       {review === "save" && (saved ? <>
-        {Number.isInteger(savedCount) && savedCount >= 0 && savedCount <= summary.rows && <p>저장 {savedCount}행 · 건너뜀 {summary.rows - savedCount}행</p>}
+        {outcome ? <>
+          <p>저장 {savedCount}곳 · 건너뜀 {outcome.lines.length}곳</p>
+          {outcome.lines.length > 0 && <>
+            <p>{[outcome.empty && "상호명 누락 " + outcome.empty + "곳", outcome.duplicates && "같은 이름의 기존 거래처 " + outcome.duplicates + "곳"].filter(Boolean).join(" · ")}</p>
+            <Button type="button" variant="outline" onClick={downloadSkipped}>건너뛴 줄 엑셀 내려받기</Button>
+          </>}
+          {outcome.failed > 0 && <p role="alert">저장 실패 {outcome.failed}행 · 실패 묶음은 내려받기에 포함되지 않습니다.</p>}
+        </> : <p role="alert">저장 건수와 원본 행을 대조할 수 없습니다. 등록 이력을 확인해 주세요.</p>}
         <a href={ledgerHref} className="maju-button-secondary">매출처 보기</a>
       </> : <Button disabled={busy || !ready || errors > 0} onClick={onSave}>{busy ? "저장 중" : "거래처 저장"}</Button>)}
     </div>}

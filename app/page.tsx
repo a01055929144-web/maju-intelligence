@@ -5,6 +5,7 @@ import { formatPhoneNumberInput } from "@/lib/phone";
 import { kstToday } from "@/domains/shared/kst-date";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { customerImportOutcome } from "@/domains/customer/import-outcome";
 import { CustomerImportSteps } from "@/components/customers/customer-import-steps";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -168,7 +169,7 @@ export default function Home() {
   // confirmDuplicate: true로 다시 저장을 시도합니다.
   const [duplicateNotice, setDuplicateNotice] = useState<{ name: string; matches: Array<{ customerName: string; address: string }>; row: RawRow } | null>(null);
   const [pipelineSteps, setPipelineSteps] = useState<PipelineStep[]>(initialPipelineSteps);
-  const [pipelineMeta, setPipelineMeta] = useState({ rows: 0, qualityScore: 0, persisted: false });
+  const [pipelineMeta, setPipelineMeta] = useState<{ rows: number; qualityScore: number; persisted: boolean; outcome?: ReturnType<typeof customerImportOutcome> }>({ rows: 0, qualityScore: 0, persisted: false });
   const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus>(initialRegistrationStatus);
 
   const analysis = useMemo(() => analyzeCompany(customers), [customers]);
@@ -527,6 +528,7 @@ export default function Home() {
       const payload = await response.json().catch(() => null);
       const persisted = Boolean(payload?.persisted && payload?.uploadedFileId && payload?.importId && payload?.reportId);
       setPipelineMeta({
+        outcome: importing && persisted ? customerImportOutcome(nextRawRows.length, payload.pipeline?.normalizedRowsSaved, payload.pipeline ?? {}) : null,
         rows: importing ? payload?.pipeline?.normalizedRowsSaved : payload?.pipeline?.rows || nextRows.length,
         qualityScore: payload?.pipeline?.qualityScore || 0,
         persisted
@@ -1066,7 +1068,7 @@ function Onboarding({
   uploadedFilename: string;
   uploadHistory: UploadHistoryRow[];
   isAnalyzing: boolean;
-  pipelineMeta: { rows: number; qualityScore: number; persisted: boolean };
+  pipelineMeta: { rows: number; qualityScore: number; persisted: boolean; outcome?: ReturnType<typeof customerImportOutcome> };
   pipelineSteps: PipelineStep[];
   registrationStatus: RegistrationStatus;
   isManualSaving: boolean;
@@ -1507,6 +1509,16 @@ function Onboarding({
   if (importing && isMaster) return (
     <CustomerImportSteps filename={uploadedFilename} onFile={onFile} busy={isAnalyzing}
       ready={canAnalyze} saved={pipelineMeta.persisted} savedCount={pipelineMeta.rows} mappingLabel={`${mappedRequiredCount}/${requiredFields.length} 필수 매핑`} statusText={pipelineMeta.persisted ? "저장 결과를 확인하세요." : registrationStatus.description}
+      outcome={pipelineMeta.outcome} downloadSkipped={() => {
+        const lines = pipelineMeta.outcome?.lines;
+        if (!lines?.length) return;
+        void downloadWorkbook("거래처_건너뛴_행.xlsx", [{
+          name: "건너뛴 행",
+          rows: lines.map(({ line, reason }) => ({
+            ...rawRows[line - 1], "데이터 순번": line, "건너뛴 이유": reason,
+          })),
+        }]);
+      }}
       summary={dataQuality} onSave={onAnalyze} ledgerHref={currentLedgerHref}
       mapping={<ExcelHeaderMappingPreview fields={template.fields} fieldMap={fieldMap} headers={headers}
         onMap={onMap} onRequestQualityReview={() => setReviewTab("quality")} rows={rawRows} />}
