@@ -8,6 +8,7 @@ import { formatWon } from "@/domains/shared/money";
 import Link from "next/link";
 import { decodeCsvText } from "@/lib/csv-text";
 import { Button } from "@/components/ui/button";
+import { purchaseColumnKey, readPurchaseColumns } from "@/lib/pricing/purchase-columns";
 import { Chip } from "@/components/ui/chip";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { confirmAndDeleteProducts } from "@/components/product-delete";
@@ -86,6 +87,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const [unmatched, setUnmatched] = useState<NewRow[]>([]);
   const [deferredReturnRows, setDeferredReturnRows] = useState<number[]>([]);
   const [sheet, setSheet] = useState<PurchaseSheet | null>(null);
+  const [columnNotice, setColumnNotice] = useState("");
   const [mapping, setMapping] = useState<PurchaseImportMapping>({});
   const [vatMode, setVatMode] = useState<VatMode>("auto");
   const [importedLines, setImportedLines] = useState<DatedPurchaseLine[]>([]);
@@ -509,7 +511,9 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       setImportBulkUnit("");
       setUnitRelinkBlockedRows([]);
       setConflictChoices({}); setDroppedChoices(0); setUpdateCurrentPrices(historyOnlyDefaultRef.current); setExcludedImportRows(0); setSaveReview(false);
-      setMapping(suggestPurchaseMapping(nextSheet));
+      const saved = readPurchaseColumns(companyId, nextSheet);
+      setMapping(saved ?? suggestPurchaseMapping(nextSheet));
+      setColumnNotice(saved ? "이 회사에서 저장한 열을 적용했습니다. 아래에서 다시 고를 수 있습니다." : "");
       setFileName(file.name);
       setSourceSheetName(workbook.SheetNames[0] || "");
       setSourceHeaders(nextSheet.columns.map(column => column.header));
@@ -1719,7 +1723,16 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       <p className={`text-xl font-black ${saveResult.currentCount ? "text-teal-900" : "text-amber-900"}`} role={saveResult.currentCount ? "status" : "alert"}>현재 매입가 변경 {saveResult.currentCount}품목 / 이력만 {saveResult.historyOnlyCount}품목</p>
       {!saveResult.currentCount ? <div className="mt-3 flex flex-wrap items-center gap-3"><p className="mr-auto text-sm font-semibold text-amber-900">현재 매입가가 바뀐 상품이 없습니다. 저장 방식을 확인해 다시 올려 주세요.</p><Button className="min-h-[44px]" onClick={() => { setSaveResult(null); setMessage(""); fileInput.current?.click(); }} type="button">다시 저장</Button></div> : null}
     </section> : null}
-    {sheet ? <section id="purchase-mapping" className="maju-section-card min-w-0 space-y-3 p-3 [&_select]:min-h-[44px]"><PurchaseSheetMapper mapping={mapping} onMapping={next => { setMapping(next); setConflictChoices({}); }} onVatMode={next => { setVatMode(next); setConflictChoices({}); }} sheet={sheet} vatMode={vatMode} /><div className="flex flex-wrap items-center gap-2"><button className="maju-button-primary" disabled={!catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || conflictsBlockAlign} onClick={() => void applyFile()} type="button">열 확인하고 상품 연결</button><button className="maju-button-secondary" onClick={() => setSheet(null)} type="button">올리기 취소</button></div></section> : null}
+    {sheet ? <section id="purchase-mapping" className="maju-section-card min-w-0 space-y-3 p-3 [&_select]:min-h-[44px]"><div className="flex flex-wrap items-center gap-2">
+      <Button type="button" variant="outline" disabled={!companyId || mapping.name === undefined || mapping.cost === undefined} onClick={() => {
+        try {
+          localStorage.setItem(purchaseColumnKey(companyId, sheet), JSON.stringify(mapping));
+          setColumnNotice("이 브라우저에서 이 회사의 같은 열 구성에 적용합니다. 다시 고른 뒤 저장하면 바뀝니다.");
+        } catch { setColumnNotice("열 구성을 저장하지 못했습니다. 이번 파일은 계속 진행할 수 있습니다."); }
+      }}>이 회사 열 구성 저장</Button>
+      {columnNotice && <p aria-live="polite" className="text-sm">{columnNotice}</p>}
+    </div>
+    <PurchaseSheetMapper mapping={mapping} onMapping={next => { setColumnNotice(""); setMapping(next); setConflictChoices({}); }} onVatMode={next => { setVatMode(next); setConflictChoices({}); }} sheet={sheet} vatMode={vatMode} /><div className="flex flex-wrap items-center gap-2"><button className="maju-button-primary" disabled={!catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || conflictsBlockAlign} onClick={() => void applyFile()} type="button">열 확인하고 상품 연결</button><button className="maju-button-secondary" onClick={() => setSheet(null)} type="button">올리기 취소</button></div></section> : null}
     {importPreview ? <section aria-label="업로드 적용일과 단가 확인" className="maju-section-card min-w-0 space-y-3 p-4">
       <h3 className="font-semibold">적용 날짜·중복 단가 확인</h3>
       {importPreview.excludedReturnRows.length ? <p role="status">반품 {importPreview.excludedReturnRows.length}행 자동 제외 · 매입 대상 {importPreview.lines.length}행</p> : null}
