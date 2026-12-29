@@ -81,7 +81,9 @@ export function FirstSheetFromProducts({ companyId, busy, onStart }: Props) {
           <p>숨김 상품은 초안에 담기지 않습니다. 판매중으로 바꾼 뒤 담을 수 있습니다.</p>
         </details>}
         {!activeCount && hiddenItems.length > 0 ? <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
-          <p>모든 상품이 숨김 상태입니다. 상품관리에서 단가표에 담을 상품을 판매중으로 바꾸고 판매가를 입력해 주세요.</p>
+          <p>모든 상품이 숨김 상태입니다. 상품 마스터에서 자동 전환 대기로 등록된 상품은 매입가를 먼저 올리면 판매중으로 바뀝니다. 해당 상품과 연결된 매입 내역이 양수 수량으로 저장되어야 합니다.</p>
+          <p>직접 숨긴 상품은 상품관리에서 판매중으로 바꿔 주세요. 판매가가 있어야 담을 수 있습니다.</p>
+          <a className="mr-4 inline-flex min-h-11 items-center font-semibold underline" href={`/revenue/pricing?${new URLSearchParams({ companyId })}`}>매입가 올리기</a>
           <a className="inline-flex min-h-11 items-center font-semibold underline" href={`/revenue/products?${new URLSearchParams({ companyId })}`}>상품관리로 이동</a>
         </div> : selected.length > 0 && !priced.length && <p>담을 수 있는 판매중 상품이 없습니다. 판매가와 상품 상태를 확인해 주세요.</p>}
         {priced.length > MAX_DOCUMENT_LINES && <p>한 번에 {MAX_DOCUMENT_LINES}개까지 담을 수 있습니다. 선택 범위를 줄여 주세요.</p>}

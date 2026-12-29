@@ -44,6 +44,8 @@ for (const width of [390, 1440]) test(`상품으로 첫 단가표를 작성만 �
   await page.reload();
   await page.getByRole("button", { name: "상품으로 첫 단가표 만들기" }).click();
   await expect(dialog.getByText(/모든 상품이 숨김 상태입니다/)).toBeVisible();
+  await expect(dialog.getByText(/매입가를 먼저 올리면 판매중으로 바뀝니다/)).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "매입가 올리기" })).toHaveAttribute("href", /^\/revenue\/pricing\?companyId=.+/);
   await expect(dialog.getByRole("link", { name: "상품관리로 이동" })).toHaveAttribute("href", /^\/revenue\/products\?companyId=.+/);
   await expect(dialog.getByRole("button", { name: "초안 작성 시작" })).toBeDisabled();
   expect(writes).toBe(0);
