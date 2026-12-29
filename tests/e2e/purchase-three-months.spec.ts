@@ -3,6 +3,7 @@ import { summarizePurchaseHistory, type PurchaseHistoryRow } from "../../domains
 import type { PurchaseDateRow } from "../../domains/pricing/purchase-cost-date";
 async function purchaseUpload(page: Page, options: { recovery?: boolean; pendingReturn?: boolean; count?: number; currentDate?: string; supported?: boolean; multipleSuppliers?: boolean; linkedSupplierConflict?: boolean; newProducts?: boolean; failFirstSave?: boolean; failFirstLink?: boolean; alreadyLinked?: boolean; unresolvedMapping?: boolean; undatedCurrent?: boolean; loseFirstResponse?: boolean; failFirstSaveThenReload?: boolean; newerLatestBatch?: boolean; mixed?: boolean; historyOnlyDefault?: boolean; blankUnit?: boolean } = {}) {
   const companyId = "00000000-0000-4000-8000-000000000001";
+  const reads: Array<{ priceDate?: string | null; cost?: number }> = [];
   const products = Array.from({ length: options.mixed ? 5 : options.linkedSupplierConflict ? 2 : options.count || 1 }, (_, index) => ({ id: `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
     code: options.linkedSupplierConflict ? `ERP-${index ? "B" : "A"}` : `ERP-${index + 1}`, name: options.linkedSupplierConflict ? "합성 상품" : index ? `합성 상품 ${index + 1}` : "합성 상품", spec: options.mixed ? ["1kg", "500g", "2kg", "1kg", "750ml"][index] : "1kg", unit: options.blankUnit ? "" : options.mixed ? ["봉", "EA", "BOX", "봉", "병"][index] : "봉", cost: 100, priceDate: options.undatedCurrent ? undefined : options.currentDate || "2026-11-05" })).flatMap(product => options.multipleSuppliers ? [
       { ...product, supplierName: "A매입처", supplierProductId: "40000000-0000-4000-8000-000000000001", supplierRawCost: 100 },
@@ -41,6 +42,8 @@ async function purchaseUpload(page: Page, options: { recovery?: boolean; pending
     const linkedProducts = options.linkedSupplierConflict ? visibleProducts.map((product, index) => ({ ...product, id: visibleProducts[0].id,
       supplierName: index ? "B매입처" : "A매입처", supplierProductId: `40000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`, supplierRawCost: 100
     })) : visibleProducts.map(product => ({ ...product, supplierName: "합성 매입처", supplierProductId: "40000000-0000-4000-8000-000000000001" }));
+    const current = (linkSaved ? linkedProducts : visibleProducts)[0];
+    if (current) reads.push({ priceDate: current.priceDate, cost: current.cost });
     return route.fulfill({ json: { products: linkSaved ? linkedProducts : visibleProducts, changes: [], suppliers: [], batchEnabled: true, purchaseDateEnabled: options.supported !== false, latestBatch: null } });
   });
   let dateBatch: { id: string; status: string; recalcRunId: string | null; rowCount: number; historyOnlyProductCount: number; sourceFileName?: string; receiptDate?: string } | null = null;
@@ -62,7 +65,7 @@ async function purchaseUpload(page: Page, options: { recovery?: boolean; pending
         const chosen = group.find(row => row.priceDate === latest && row.priceSelected);
         return !chosen || (options.currentDate && latest < options.currentDate) || (options.undatedCurrent && !chosen.replaceUndatedCurrent);
       }).length;
-      if (options.mixed || options.blankUnit || options.newProducts || options.recovery) {
+      if (options.mixed || options.blankUnit || options.newProducts || options.recovery || options.currentDate) {
         if (body.action === "save") {
           beforePrices = structuredClone(products);
           for (const [id, group] of Array.from(groups)) {
@@ -127,7 +130,7 @@ async function purchaseUpload(page: Page, options: { recovery?: boolean; pending
   });
   await page.goto(`/revenue/pricing?companyId=${companyId}`);
   await expect(page.getByRole("button", { name: "① 엑셀 올리기", exact: true })).toBeVisible();
-  return { writes, receipts, dateWrites, registration, catalogImports, pricingCommands,
+  return { reads, writes, receipts, dateWrites, registration, catalogImports, pricingCommands,
     savedHistory: () => historyRows, registeredSuppliers: () => new Set(catalogImports.map(item => item.supplierName)).size };
 }
 
@@ -148,28 +151,30 @@ async function confirmPurchasePriceJumps(page: Page) {
 for (const width of [390, 1440]) test(`합성 세 달 매입 이력과 최신가 ${width}`, async ({ page }) => {
   test.setTimeout(420000);
   await page.setViewportSize({ width, height: 900 });
-  const { dateWrites } = await purchaseUpload(page, { count: 1, currentDate: "2026-09-30" });
+  const { dateWrites, reads } = await purchaseUpload(page, { count: 1, currentDate: "2026-09-30" });
   for (const month of [10, 11, 12]) {
     const price = 100 + month;
     const rows = [[1, 2, price], [1, 1, price + 1], [2, 1, 0], [3, 0, price], [4, 1, price + 2]];
     await selectPurchaseCsv(page, ["거래처명,날짜,ERP 코드,품목명,규격,단위,수량,단가,금액,세액,구분",
-      ...rows.map(([day, qty, cost]) => `합성 매입처,2026.${month}.0${day},ERP-1,합성 상품,1kg,봉,${qty},${cost}.125,${qty * (cost + 0.125)},0,면세`),
+      ...rows.map(([day, qty, cost]) => `합성 매입처,2026.${month}.0${day},ERP-1,합성 상품,1kg,봉,${qty},${cost ? cost + 0.125 : 0},${qty * (cost ? cost + 0.125 : 0)},0,면세`),
     ].join("\n"));
     await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
     await (await saveReviewButton(page, 1)).click();
     const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
-    for (const [row, reason] of [[2, "같은 날 적용 단가 미확정"], [3, "같은 날 적용 단가 미확정"], [4, "단가 0원"], [5, "수량 0"]] as const) {
-      await expect(page.getByText(`${row}행 합성 상품: ${reason}`, { exact: false }).first()).toBeVisible();
-    }
     await confirmPurchasePriceJumps(page);
     await review.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
     await expect.poll(() => dateWrites.length).toBe(month - 9);
+    for (const [row, reason] of [[2, "같은 날 적용 단가 미확정"], [3, "같은 날 적용 단가 미확정"], [4, "단가 0원"], [5, "수량 0"]] as const) {
+      await expect(page.getByRole("status").filter({ hasText: "원본 거래 5행 저장" })).toContainText(`${row}행 합성 상품: ${reason}`);
+    }
     const saved = dateWrites[month - 10].rows;
     expect(saved.map(r => r.selectedSourceRowNumber).sort()).toEqual([2, 3, 4, 5, 6]);
-    expect(saved.filter(r => r.priceSelected)).toMatchObject([{ priceDate: `2026-${month}-04`, unitPrice: price + 2.125 }]);
-    expect(saved.filter(r => [4, 5].includes(r.selectedSourceRowNumber)).every(r => !r.priceSelected)).toBe(true);
-    const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === "/api/price-sheets/costs" && response.request().method() === "GET");
+    expect(saved.filter(r => r.priceSelected)).toMatchObject([{ priceDate: `2026-${month}-04`, unitPrice: price + 2.13 }]);
+    expect(saved.filter(r => !r.priceSelected).map(r => r.selectedSourceRowNumber).sort()).toEqual([2, 3, 4, 5]);
+    const before = reads.length;
     await page.reload();
-    expect((await (await refreshed).json()).products).toMatchObject([{ priceDate: `2026-${month}-04`, cost: price + 2.125 }]);
+    await expect(page.getByRole("textbox", { name: "합성 상품 품목명", exact: true }).first()).toBeAttached();
+    await expect.poll(() => reads.length).toBeGreaterThan(before);
+    expect(reads.at(-1)).toEqual({ priceDate: `2026-${month}-04`, cost: price + 2.13 });
   }
 });
