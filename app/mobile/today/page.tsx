@@ -7,6 +7,7 @@ import { MobileDriverRunExtras } from "@/components/mobile-driver-run-extras";
 import { MobileDriverSalesStops } from "@/components/mobile-driver-sales-stops";
 import { MobileDeliveryProofPanel } from "@/components/mobile-delivery-proof-panel";
 import { MobileLocationReporter } from "@/components/mobile-location-reporter";
+import { StopOrderItems } from "@/components/mobile/driver/stop-order-items";
 import { NextStopCardHeader, nextStopState } from "@/components/mobile/driver/next-stop-card";
 import { MobileLoadingAttachmentPanel } from "@/components/mobile-loading-attachment-panel";
 import { MobileThemeShell } from "@/components/mobile-theme-shell";
@@ -252,12 +253,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
                   {stopCardDetailsEnabled && (!mobileShellV2 || selectedStop.orderRequestMemos?.length) ? <div className="flex items-start justify-between gap-3"><dt className="font-bold text-slate-500">요청사항</dt><dd className="max-w-[65%] text-right font-semibold">{selectedStop.orderRequestMemos?.join(" · ") || "없음"}</dd></div> : null}
                 </dl>
                 {selectedStop.orderLines?.length ? (
-                  <section className="mt-3" aria-label="주문 품목">
-                    <h3 className="text-sm font-black">주문 품목 · 수량</h3>
-                    <ul className="mt-2 divide-y rounded-lg border bg-white px-3">
-                      {selectedStop.orderLines.map((line, index) => <li className="flex justify-between gap-3 py-2 text-sm" key={`${line.productName}-${line.specification || ""}-${index}`}><span>{line.productName}{line.specification ? ` · ${line.specification}` : ""}</span><strong className="shrink-0">{line.quantity.toLocaleString("ko-KR")}{line.unit}</strong></li>)}
-                    </ul>
-                  </section>
+                  <StopOrderItems key={JSON.stringify([selectedStop.id, selectedStop.orderLines])} lines={selectedStop.orderLines} />
                 ) : selectedStop.orderIds?.length ? <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">주문 품목을 불러오지 못했습니다.</p> : null}
                 {stopCardDetailsEnabled ? nextPendingStop ? <Link className="mobile-primary-action mt-3 flex min-h-12 items-center justify-center rounded-lg px-3 text-sm font-bold shadow-sm" href={`/mobile/today?customer=${encodeURIComponent(nextPendingStop.id)}#selected-customer`}>다음 정류장 · {nextPendingStop.name}</Link> : <span aria-disabled="true" className="mt-3 flex min-h-12 items-center justify-center rounded-lg border bg-slate-50 px-3 text-sm font-bold text-slate-400">다음 정류장 없음</span> : null}
               </div>
