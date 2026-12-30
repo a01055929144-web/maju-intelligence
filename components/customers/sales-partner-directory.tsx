@@ -2,7 +2,6 @@
 
 import { CUSTOMER_MASTER_FETCH_LIMIT } from "@/lib/store/01-customer-master-select";
 import { hasBusinessNumber, readRelatedPlaces, type Place } from "@/domains/customer/related-customer-places";
-import { CustomerReceivable } from "./customer-receivable";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -115,7 +114,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onReload, onS
     { key: "industry", label: "업종", value: (row) => row.source.industry, sortable: true, priority: 3 }
   ], []);
   const tabs = useMemo(() => ({
-    info: (row: Row) => <><p className="mb-2 text-sm font-semibold">배송 권역 · {areaLabel(row.source)}</p>{partnerPagesV2 ? <div className="space-y-4"><PartnerProfileForm key={row.id} legacyCustomerSave onSave={async (value) => {
+    info: (row: Row) => <><RecentLedgerLink key={JSON.stringify([companyId, row.id])} companyId={companyId} customerId={row.id} /><p className="mb-2 text-sm font-semibold">배송 권역 · {areaLabel(row.source)}</p>{partnerPagesV2 ? <div className="space-y-4"><PartnerProfileForm key={row.id} legacyCustomerSave onSave={async (value) => {
         const saved = await patchCustomerProfile(companyId, row.source, value);
         setSavedById((current) => ({ ...current, [row.id]: saved }));
       }} value={{
@@ -174,7 +173,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onReload, onS
     <PartnerDirectory key={JSON.stringify([companyId, outsideOnly, unknownOnly])} selectionToolbar={ids => <div className="flex flex-wrap items-center gap-2 border-b p-3">
       <span className="text-sm">필터 안 선택 {ids.length}곳{ids.length > 300 && " · 300곳까지 선택하세요"}</span>
       <Button className="min-h-11" type="button" disabled={checking || !ids.length || ids.length > 300} onClick={() => void checkSelected(ids)}>{checking ? "조회 중…" : "선택한 거래처 조회"}</Button>
-    </div>} companyId={companyId} extraColumns={extraColumns} extraTabs={[...fixedTabs, placesTab, { id: "receivable", label: "미수", render: (row: Row) => <CustomerReceivable key={JSON.stringify([companyId, row.id])} companyId={companyId} customerId={row.id} /> }, ...(partnerPagesV2 ? [] : extraTabs)]} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
+    </div>} companyId={companyId} extraColumns={extraColumns} extraTabs={[...fixedTabs, placesTab, ...(partnerPagesV2 ? [] : extraTabs)]} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
 }
 
 export function StoreOwnerInvitationAction({ businessNumber, customerId }: { businessNumber?: string; customerId: string }) {
@@ -307,4 +306,26 @@ function RelatedPlaces({ companyId, current }: { companyId: string; current: Pla
       </ul>
     </section>
   );
+}
+
+function RecentLedgerLink({ companyId, customerId }: { companyId: string; customerId: string }) {
+  const [href, setHref] = useState("");
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams({ companyId, customerId });
+    void fetchWithTimeout(`/api/customers/recent-ledger?${params}`, { cache: "no-store" }, 12000)
+      .then(async response => {
+        if (!response.ok) return;
+        const result = await response.json();
+        if (active && result.href?.startsWith("/operations/documents/ledger/print?")) setHref(result.href);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [companyId, customerId]);
+
+  return href ? (
+    <Link className="maju-button-secondary mb-3 inline-flex min-h-11 items-center px-3 text-sm" href={href} prefetch={false}>
+      최근 원장
+    </Link>
+  ) : null;
 }
