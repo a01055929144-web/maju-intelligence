@@ -95,3 +95,13 @@ it("매입가 있는 0원만 골라 그룹 올림과 고정가를 유지하고 �
   expect(previewBulkMargin([zero, { ...zero, directPrice: 0 }], state, 12.1)?.map(row => row.price)).toEqual([900, 0]);
   expect(previewBulkMargin([{ ...zero, cost: 1e12 }], state, 100)).toBeNull();
 });
+
+it("구분별 마진보다 상품 마진을 우선하고 0.5원 경계에서 반올림한다", () => {
+  const state = { groups, categories: [{ category: "채소", groupId: "g" }], defaultMargin: 5, defaultRounding: 100 };
+  const zero = { ...item, groupId: null, price: 0, cost: 101 };
+  const items = [zero, { ...zero, itemMargin: 50 }, { ...zero, category: "기타" }, { ...zero, directPrice: 77 }];
+  expect(previewBulkMargin(items, state, null, true)?.map(row => row.price)).toEqual([121, 152, 106, 77]);
+  expect(previewBulkMargin(items, state, null)?.map(row => row.price)).toEqual([130, 160, 200, 77]);
+  expect(previewBulkMargin([zero], state, 0, true)?.[0].price).toBe(101);
+  expect(previewBulkMargin([{ ...zero, cost: 100.49 }], state, 0, true)?.[0].price).toBe(100);
+});

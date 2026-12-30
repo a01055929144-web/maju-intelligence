@@ -12,4 +12,11 @@ describe("driver day summary", () => {
     ], new Set(["customer-a"]), 4);
     expect(summary).toEqual({ completed: 2, failed: 2, photos: 4, sales: 1 });
   });
+  it("keeps pending orders out of the summary even when the stop is closed", () => {
+    const summary = summarizeDriverDay([
+      { customer_id: "pending", id: "stop-a", status: "completed", stop_type: "delivery" },
+      { customer_id: "done", id: "stop-b", status: "completed", stop_type: "delivery" }
+    ], new Set(["done"]), 2, new Set(["pending"]));
+    expect(summary).toEqual({ completed: 1, failed: 0, photos: 2, sales: 0 });
+  });
 });

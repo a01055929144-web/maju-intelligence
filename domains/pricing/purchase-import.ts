@@ -149,16 +149,13 @@ const toNumber = (value: string | undefined) => {
 /** ERP 일자-No.("2026/11/01 -1")의 뒤 전표 번호를 떼고 날짜만 남깁니다. */
 const ERP_VOUCHER_SUFFIX = /^(\d{4}\s*[./-]\s*\d{1,2}\s*[./-]\s*\d{1,2})\s*-\s*\d{1,6}$/;
 
-const toPurchaseDate = (value: string | undefined, receiptDate?: string) => {
+const toPurchaseDate = (value: string | undefined) => {
   const trimmed = value?.trim();
   if (!trimmed) return undefined;
   const raw = trimmed.match(ERP_VOUCHER_SUFFIX)?.[1] ?? trimmed;
   if (/^\d{5}(?:\.\d+)?$/.test(raw)) return new Date((Number(raw) - 25569) * 86400000).toISOString().slice(0, 10);
   const monthFirst = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  const shortDate = raw.match(/^(\d{1,2})\/(\d{1,2})$/);
-  const normalized = shortDate && receiptDate
-    ? receiptDate.slice(0, 4) + "-" + shortDate[1] + "-" + shortDate[2]
-    : monthFirst
+  const normalized = monthFirst
     ? `${monthFirst[3]}-${monthFirst[1]}-${monthFirst[2]}`
     : raw.replace(/\s/g, "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3").replace(/[.일]$/, "").replace(/[년월./]/g, "-");
   const match = normalized.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
@@ -270,7 +267,7 @@ export function catalogTaxEvidence(taxType: "taxable" | "exempt") {
 export function parsePurchaseLines(
   sheet: PurchaseSheet, mapping: PurchaseImportMapping, vatMode: VatMode,
   shouldExcludeReturn?: (rowNumber: number) => boolean,
-  receiptDate?: string,
+  uploadDate = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }),
 ) {
   if (mapping.name === undefined || mapping.cost === undefined) throw new Error("필수 열(품목·단가)을 골라 주세요.");
   const lines: PurchaseImportLine[] = [];
@@ -279,7 +276,12 @@ export function parsePurchaseLines(
   const dateIssues: number[] = [];
   const excludedReturnRows: number[] = [];
   const read = (cells: string[], key: PurchaseImportFieldKey) => (mapping[key] === undefined ? "" : cells[mapping[key]!] || "");
-  for (const row of sheet.rows) {
+  const dates = sheet.rows.map(row => toPurchaseDate(read(row.cells, "purchaseDate")));
+  const years = new Set(dates.flatMap(date => date ? [date.slice(0, 4)] : []));
+  const fileYear = Array.from(years)[0];
+  const uploadYear = Number(uploadDate.slice(0, 4));
+  for (let index = 0; index < sheet.rows.length; index++) {
+    const row = sheet.rows[index];
     const rawName = read(row.cells, "name");
     // 12/29 중앙식자재: ERP가 단가를 414.285처럼 소수 셋째 자리까지 내보냄 → 저장 검사(원 단위 소수 둘째 자리)에서
     // 파일 전체가 "최대 5,000행" 오류로 막혔다. 단가는 원 단위 소수 둘째 자리로 반올림해 읽는다(원문은 rawValues에 그대로).
@@ -297,10 +299,19 @@ export function parsePurchaseLines(
     }
     const sourceUnit = read(row.cells, "unit");
     const { name, spec, unit } = splitNameSpec(rawName, read(row.cells, "spec"), sourceUnit);
-    const purchaseDate = toPurchaseDate(read(row.cells, "purchaseDate"), receiptDate);
+    let purchaseDate = dates[index];
+    if (mapping.purchaseDate !== undefined && !purchaseDate) {
+      const short = read(row.cells, "purchaseDate").trim().match(/^(\d{1,2})\/(\d{1,2})$/);
+      if (short && years.size <= 1) {
+        const monthDay = short[1].padStart(2, "0") + "-" + short[2].padStart(2, "0");
+        const year = fileYear ?? (monthDay > uploadDate.slice(5) ? uploadYear - 1 : uploadYear);
+        purchaseDate = toPurchaseDate(year + "-" + monthDay);
+      }
+    }
     if (mapping.purchaseDate !== undefined && !purchaseDate) {
       dateIssues.push(row.rowNumber);
-      issues.push({ rowNumber: row.rowNumber, reason: "구매일 누락 또는 형식 오류" });
+      issues.push({ rowNumber: row.rowNumber, reason: years.size > 1 && /^\d{1,2}\/\d{1,2}$/.test(read(row.cells, "purchaseDate"))
+        ? "구매일 연도 확인 필요" : "구매일 누락 또는 형식 오류" });
       continue;
     }
     const supplyAmount = toNumber(read(row.cells, "supplyAmount"));

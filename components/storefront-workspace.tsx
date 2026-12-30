@@ -1201,9 +1201,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       </section>}
       {!mobileOrder && <p className="text-sm text-slate-600">배송 권역·가능 요일·휴일·마감은 주문 제출 직전에 서버에서 다시 확인합니다.</p>}
       {catalog || store.lines.some(line => line.badge) ? <SourceToggle badge={badgeFilter} onBadge={setBadgeFilter} onChange={setSource} showAll={Boolean(catalog)} source={source} /> : null}
-      {catalogMode ? <SearchInput aria-label="상품 검색" className="w-full min-h-11 [&_input]:text-[15px]" onChange={searchCatalog}
+      {catalogMode ? <SearchInput aria-label="상품 검색" className="w-full min-h-[44px] md:min-h-[40px] [&_input]:text-[15px]" onChange={searchCatalog}
         placeholder="품목명 검색" value={catalogQuery} /> :
-      <SearchInput aria-label="상품 검색" className="w-full min-h-11 [&_input]:text-[15px]" onChange={setDocumentQuery} placeholder="품목명 또는 규격 검색" value={documentQuery} />}
+      <SearchInput aria-label="상품 검색" className="w-full min-h-[44px] md:min-h-[40px] [&_input]:text-[15px]" onChange={setDocumentQuery} placeholder="품목명 또는 규격 검색" value={documentQuery} />}
       {(bundlesEnabled || recipesEnabled) && !catalogMode && <div role="tablist" aria-label="주문 품목 고르기" className="flex border-b">
         <TabButton aria-selected={orderSource === "category"} role="tab" selected={orderSource === "category"} onClick={() => setOrderSource("category")}>카테고리</TabButton>
         {recipesEnabled && <TabButton aria-selected={orderSource === "recipe"} role="tab" selected={orderSource === "recipe"} onClick={() => { setOrderSource("recipe"); setProductView("all"); }}>레시피{recipes.length ? ` ${recipes.length}` : ""}</TabButton>}

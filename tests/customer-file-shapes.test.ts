@@ -65,11 +65,10 @@ it.each([
   });
 });
 
-
 it.each(purchaseShapes.map(matrix => ({ matrix })))("합성 매입 파일 $matrix.0", ({ matrix }) => {
   const sheet = buildPurchaseSheet(matrix);
   const mapping = suggestPurchaseMapping(sheet);
-  const result = parsePurchaseLines(sheet, mapping, "excluded", undefined, "2026-12-30");
+  const result = parsePurchaseLines(sheet, mapping, "excluded", undefined, "2027-01-01");
   expect(result.lines.map(line => [line.cost, line.purchaseDate])).toEqual([
     [1200, "2026-10-01"], [1200, matrix === purchaseShapes[2] ? "2026-10-02" : "2026-10-01"],
   ]);
@@ -81,4 +80,18 @@ it.each(purchaseShapes.map(matrix => ({ matrix })))("합성 매입 파일 $matri
       { rowNumber: 4, reason: "단가 형식 또는 범위 오류" },
     ]);
   }
+});
+
+it.each([
+  ["2027-01-01", "12/28", "2026-12-28"],
+  ["2026-12-28", "12/28", "2026-12-28"],
+  ["2026-12-28", "12/29", "2025-12-29"],
+  ["2026-12-28", "1/1", "2026-01-01"],
+  ["2025-01-01", "2/29", "2024-02-29"],
+  ["2026-01-01", "2/29", undefined],
+])("업로드일 %s 기준 %s → %s", (today, value, expected) => {
+  const sheet = buildPurchaseSheet([["상품명", "입고단가", "일자"], ["파", "1200", value]]);
+  const result = parsePurchaseLines(sheet, suggestPurchaseMapping(sheet), "auto", undefined, today);
+  expect(result.lines[0]?.purchaseDate).toBe(expected);
+  if (!expected) expect(result.dateIssues).toEqual([2]);
 });
