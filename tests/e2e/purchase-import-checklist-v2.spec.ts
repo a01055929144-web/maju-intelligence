@@ -135,3 +135,25 @@ test("휴대폰은 PC 안내와 최근 저장·이력만 보여 준다 at 390px"
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await shot(page, "after-mobile-390");
 });
+
+test("회사별 열 복원과 머리글 변경", async ({ page }) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const presets = new Map<string, unknown>();
+  await page.route("**/api/price-sheets/costs/columns?*", async route => {
+    const req = route.request();
+    if (req.method() === "PUT") presets.set(req.url(), req.postDataJSON());
+    return route.fulfill({ json: { mapping: presets.get(req.url()) ?? null } });
+  });
+  await open(page);
+  const upload = (text: string) => page.locator('input[type="file"]').setInputFiles({ name: "합성.csv", mimeType: "text/csv", buffer: Buffer.from(text, "utf8") });
+  const save = page.getByRole("button", { name: "이 회사 열 구성 저장" });
+  await upload(csv);
+  await save.click();
+  await expect(page.getByText("회사 열 연결을 저장했습니다.")).toBeVisible();
+  await upload(csv.replace("양파", "합성양파"));
+  await expect(page.getByText(/회사 열 연결을 적용했습니다/)).toBeVisible();
+  await upload(csv.replace("단가", "매입가"));
+  await expect(save).toBeEnabled();
+  await expect(page.getByText(/회사 열 연결을 적용했습니다/)).toHaveCount(0);
+  expect(presets.size).toBe(1);
+});

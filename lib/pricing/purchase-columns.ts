@@ -1,23 +1,30 @@
 import { PURCHASE_IMPORT_FIELDS, type PurchaseImportMapping, type PurchaseSheet } from "../../domains/pricing/purchase-import";
 
-export function purchaseColumnKey(companyId: string, sheet: PurchaseSheet) {
-  return JSON.stringify(["purchase-columns-v1", companyId, sheet.columns.map(column => column.header)]);
+export async function purchaseColumnKey(sheet: PurchaseSheet) {
+  const headers = JSON.stringify(sheet.columns.map(column => column.header));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(headers));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function readPurchaseColumns(companyId: string, sheet: PurchaseSheet): PurchaseImportMapping | undefined {
-  if (!companyId) return;
-  try {
-    const saved = JSON.parse(localStorage.getItem(purchaseColumnKey(companyId, sheet)) ?? "null");
-    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return;
-    const mapping: PurchaseImportMapping = {};
-    const used = new Set<number>();
-    for (const { key } of PURCHASE_IMPORT_FIELDS) {
-      const index = saved[key];
-      if (index === undefined) continue;
-      if (!Number.isInteger(index) || !sheet.columns[index] || used.has(index)) return;
-      mapping[key] = index;
-      used.add(index);
-    }
-    if (mapping.name !== undefined && mapping.cost !== undefined) return mapping;
-  } catch { return; }
+export function validPurchaseColumns(value: unknown, count: number): value is PurchaseImportMapping {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const mapping = value as PurchaseImportMapping;
+  const entries = Object.entries(mapping);
+  return mapping.name !== undefined && mapping.cost !== undefined
+    && new Set(Object.values(mapping)).size === entries.length
+    && entries.every(([key, index]) => PURCHASE_IMPORT_FIELDS.some(field => field.key === key)
+      && Number.isInteger(index) && index >= 0 && index < count);
+}
+
+export async function purchaseColumns(companyId: string, sheet: PurchaseSheet, mapping?: PurchaseImportMapping) {
+  const key = await purchaseColumnKey(sheet);
+  const query = new URLSearchParams({ companyId, key, count: String(sheet.columns.length) });
+  const response = await fetch(`/api/price-sheets/costs/columns?${query}`, {
+    method: mapping ? "PUT" : "GET",
+    signal: AbortSignal.timeout(5000),
+    ...(mapping && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(mapping) })
+  });
+  if (!response.ok) throw new Error("열 연결 요청 실패");
+  const result = await response.json();
+  return validPurchaseColumns(result.mapping, sheet.columns.length) ? result.mapping : undefined;
 }

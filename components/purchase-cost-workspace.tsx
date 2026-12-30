@@ -8,7 +8,7 @@ import { formatWon } from "@/domains/shared/money";
 import Link from "next/link";
 import { decodeCsvText } from "@/lib/csv-text";
 import { Button } from "@/components/ui/button";
-import { purchaseColumnKey, readPurchaseColumns } from "@/lib/pricing/purchase-columns";
+import { purchaseColumns, validPurchaseColumns } from "@/lib/pricing/purchase-columns";
 import { Chip } from "@/components/ui/chip";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { confirmAndDeleteProducts } from "@/components/product-delete";
@@ -496,7 +496,10 @@ function CompanyPurchaseWorkspace({ companyId, checklistV2 = false }: PurchaseWo
     return { ok: false, note: `매입 기록(수량 등) 보관 실패: ${payload?.message || "다시 시도해 주세요"}` };
   }
 
+  const uploadSequence = useRef(0);
+  const [storedColumns, setStoredColumns] = useState<PurchaseImportMapping | null>();
   async function readFile(file: File) {
+    const sequence = ++uploadSequence.current;
     setError("");
     setSaveResult(null);
     try {
@@ -510,6 +513,8 @@ function CompanyPurchaseWorkspace({ companyId, checklistV2 = false }: PurchaseWo
       const nextSheet = buildPurchaseSheet(matrix);
       if (!nextSheet.rows.length) throw new Error("파일에 품목이 없습니다.");
       if (nextSheet.rows.length > MAX_FILE_ROWS) throw new Error("파일당 최대 30,000행까지 가능합니다.");
+      const saved = await purchaseColumns(companyId, nextSheet).catch(() => null);
+      if (sequence !== uploadSequence.current) return;
       setRetryBatch(0);
       setSheet(nextSheet);
       setDeferredReturnRows([]);
@@ -517,9 +522,9 @@ function CompanyPurchaseWorkspace({ companyId, checklistV2 = false }: PurchaseWo
       setImportBulkUnit("");
       setUnitRelinkBlockedRows([]);
       setConflictChoices({}); setDroppedChoices(0); setUpdateCurrentPrices(historyOnlyDefaultRef.current); setExcludedImportRows(0); setSaveReview(false);
-      const saved = readPurchaseColumns(companyId, nextSheet);
+      setStoredColumns(saved);
       setMapping(saved ?? suggestPurchaseMapping(nextSheet));
-      setColumnNotice(saved ? "이 브라우저에 저장한 회사별 열 연결을 적용했습니다. 아래에서 바꿀 수 있습니다." : "");
+      setColumnNotice(saved ? "회사 열 연결을 적용했습니다. 바꾼 뒤 이 회사 열 구성 저장을 눌러 주세요." : saved === null ? "회사 열 설정을 읽지 못해 자동 인식했습니다. 이번 파일은 계속 진행할 수 있습니다." : "");
       setFileName(file.name);
       setSourceSheetName(workbook.SheetNames[0] || "");
       setSourceHeaders(nextSheet.columns.map(column => column.header));
@@ -530,7 +535,7 @@ function CompanyPurchaseWorkspace({ companyId, checklistV2 = false }: PurchaseWo
       setRecoveryIdByRow(Object.fromEntries(recoveryRows.map(item => [item.row, item.id])));
       const digest = await crypto.subtle.digest("SHA-256", buffer);
       setSourceDigest(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""));
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "엑셀을 읽지 못했습니다."); }
+    } catch (cause) { if (sequence === uploadSequence.current) setError(cause instanceof Error ? cause.message : "엑셀을 읽지 못했습니다."); }
   }
 
   const toggleRow = (set: Set<number>, row: number, on: boolean) => { const next = new Set(set); if (on) next.add(row); else next.delete(row); return next; };
@@ -553,6 +558,16 @@ function CompanyPurchaseWorkspace({ companyId, checklistV2 = false }: PurchaseWo
 
   // 11/17: 엑셀 매입처가 아직 MAJU 매입처로 연결되지 않은 기존 상품이면, 열 정렬 때 매입처를 만들고 기존 상품에 확정 연결한 뒤
   // 상품 목록을 다시 읽어 정렬한다(연결 없이 진행하면 0건이 되거나 같은 품목이 새 상품으로 또 생긴다).
+  async function saveColumns() {
+    if (!sheet || !companyId || !validPurchaseColumns(mapping, sheet.columns.length)) return;
+    const sequence = uploadSequence.current;
+    const saved = await purchaseColumns(companyId, sheet, mapping).catch(() => null);
+    if (sequence === uploadSequence.current) {
+      if (saved) setStoredColumns(saved);
+      setColumnNotice(saved ? "회사 열 연결을 저장했습니다." : "열 연결을 저장하지 못했습니다. 이번 파일은 계속 진행할 수 있습니다.");
+    }
+  }
+
   async function applyFile() {
     if (!catalogReady || !sheet || !importPreview || importPreview.error) { applyFileWith(products); return; }
     const targets = supplierLinkTargets(importPreview.lines, products);
@@ -620,7 +635,9 @@ function CompanyPurchaseWorkspace({ companyId, checklistV2 = false }: PurchaseWo
         const touched = new Set(matchedLines.map(line => line.productId));
         setDateSelectedRows([]); setDateHeldRows(Array.from(held.values())); setPriceJumpHeldRows([]); setHeldCount(0); setExcludedImportRows(lines.length - matchedLines.length);
         setCandidates(current => Object.fromEntries(Object.entries(current).filter(([id]) => !touched.has(id))));
-        setSelected(current => current.filter(id => !touched.has(id))); setUnmatched([]); setImportedLines(matchedLines); setSheet(null);
+        setSelected(current => current.filter(id => !touched.has(id))); setUnmatched([]); setImportedLines(matchedLines);
+        if (storedColumns === undefined) void saveColumns();
+        setSheet(null);
         setDatePartial(""); setDateMappedIds([]); setDateCreatedCount(0); setReplaceUndatedCurrent(false); setFileHasDates(importPreview.hasDates); setFileHadConflicts(importPreview.conflicts.length > 0); setSaveReview(false);
         setAlignResult(alignResultCard({ historyRows: matchedLines.length, priceProducts: 0, supplierLinks: linkedSuppliers, newProducts: 0, suspects: 0, excludedRows: lines.length - matchedLines.length }));
         setMessage(`${notePrefix}과거 매입 이력 ${matchedLines.length}행 · 현재 가격 변경 0품목 · 연결되지 않은 ${lines.length - matchedLines.length}행 제외. 같은 품목·날짜의 서로 다른 단가도 원문 이력으로 모두 보존합니다.`);
@@ -696,6 +713,7 @@ function CompanyPurchaseWorkspace({ companyId, checklistV2 = false }: PurchaseWo
       setDeferredReturnRows([]);
       setRowPick([]);
       setImportedLines(lines.map((line) => ({ ...line, productId: productByLine.get(`${line.lineKey}|${line.code}|${line.supplier}`), supplierProductId: matchedRows.get(line.rowNumber)?.supplierProductId })));
+      if (storedColumns === undefined) void saveColumns();
       setSheet(null);
       if (checklistV2) { setNewFilter("all"); setFilterIds(null); }
       else if (missing.some((row) => missingFields(row).length)) openFilter("unit", missing);
@@ -1731,12 +1749,7 @@ function CompanyPurchaseWorkspace({ companyId, checklistV2 = false }: PurchaseWo
       {!saveResult.currentCount ? <div className="mt-3 flex flex-wrap items-center gap-3"><p className="mr-auto text-sm font-semibold text-amber-900">현재 매입가가 바뀐 상품이 없습니다. 저장 방식을 확인해 다시 올려 주세요.</p><Button className="min-h-[44px]" onClick={() => { setSaveResult(null); setMessage(""); fileInput.current?.click(); }} type="button">다시 저장</Button></div> : null}
     </section> : null}
     {sheet ? <section id="purchase-mapping" className="maju-section-card min-w-0 space-y-3 p-3 [&_select]:min-h-[44px]"><div className="flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" disabled={!companyId || mapping.name === undefined || mapping.cost === undefined} onClick={() => {
-        try {
-          localStorage.setItem(purchaseColumnKey(companyId, sheet), JSON.stringify(mapping));
-          setColumnNotice("이 브라우저에서 이 회사의 같은 열 구성에 적용합니다. 다시 고른 뒤 저장하면 바뀝니다.");
-        } catch { setColumnNotice("열 구성을 저장하지 못했습니다. 이번 파일은 계속 진행할 수 있습니다."); }
-      }}>이 회사 열 구성 저장</Button>
+      <Button type="button" variant="outline" disabled={!companyId || !validPurchaseColumns(mapping, sheet.columns.length)} onClick={() => void saveColumns()}>이 회사 열 구성 저장</Button>
       {columnNotice && <p aria-live="polite" className="text-sm">{columnNotice}</p>}
     </div>
     <PurchaseSheetMapper mapping={mapping} onMapping={next => { setColumnNotice(""); setMapping(next); setConflictChoices({}); }} onVatMode={next => { setVatMode(next); setConflictChoices({}); }} sheet={sheet} vatMode={vatMode} /><div className="flex flex-wrap items-center gap-2"><button className="maju-button-primary" disabled={!catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || conflictsBlockAlign} onClick={() => void applyFile()} type="button">열 확인하고 상품 연결</button><button className="maju-button-secondary" onClick={() => setSheet(null)} type="button">올리기 취소</button></div></section> : null}
