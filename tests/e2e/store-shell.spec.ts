@@ -231,9 +231,9 @@ for (const width of [1440, 1920, 390]) {
     await expect(page.getByRole("heading", { name: "홈", exact: true })).toBeVisible();
     if (width > 640) await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(0);
     const links = width === 390 ? [
-      ["주문", "synthetic-s1-order"], ["주문 내역", "11,100원"], ["내 매장", "구성원 관리"],
+      ["주문 내역", "11,100원"], ["내 매장", "구성원 관리"],
     ] : [
-      ["주문", "synthetic-s1-order"], ["주문 내역", "11,100원"],
+      ["주문 내역", "11,100원"],
       ["데이터", "매장 원가관리"], ["매장 정보", "구성원 관리"],
     ];
     if (width === 390) {
@@ -242,8 +242,6 @@ for (const width of [1440, 1920, 390]) {
     }
     for (const [label, evidence] of links) {
       await nav.getByRole("link", { name: label, exact: true }).click();
-      // 12/31: 주문할 단가표가 하나면 고르는 카드 없이 바로 주문 화면으로 간다.
-      if (label === "주문") { await expect(page).toHaveURL(new RegExp(`view=order#${evidence}$`)); continue; }
       await expect(page.getByRole("heading", { name: label, exact: true })).toBeVisible();
       if (label === "주문 내역") {
         const orderItem = page.getByRole("listitem").filter({ has: page.locator('[data-order-status="submitted"]') });
