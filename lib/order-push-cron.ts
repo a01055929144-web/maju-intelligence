@@ -22,5 +22,9 @@ export async function dispatchConfiguredOrderPush() {
   if (companies.length !== 1 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(companies[0]))
     throw new Error("order_push_pilot_company_configuration");
   if (!orderPushEnabled(companies[0])) return { enabled: false, sent: 0, failed: 0 };
-  return { enabled: true, ...await dispatchOrderPush(companies[0]) };
+  const orders = await dispatchOrderPush(companies[0]);
+  if (process.env.ORDER_CUTOFF_PUSH_COMPANY_ID !== companies[0]) return { enabled: true, ...orders };
+  // Only the authenticated scheduler can wake the independent summary queue.
+  const summary = await dispatchOrderPush(companies[0], true);
+  return { enabled: true, sent: orders.sent + summary.sent, failed: orders.failed + summary.failed };
 }

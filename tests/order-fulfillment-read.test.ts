@@ -85,3 +85,51 @@ describe("CX-162 confirmed Excel fulfillment source", () => {
     expect(supabaseRequest.mock.calls.map(([path]) => path)).toContainEqual(expect.stringContaining("route_date=eq.2026-12-02"));
   });
 });
+
+describe("OPS-37 · 오늘 회사 마감 이후 선택 배송일의 새 주문", () => {
+  const date = "2099-01-01";
+  const company = "fixture-company";
+  const initial = { delivery_date: date, status: "submitted", submitted_at: "2098-12-31T07:59:59Z" };
+  const atClose = { ...initial, status: "received", submitted_at: "2098-12-31T08:00:00Z" };
+  const late = { ...initial, submitted_at: "2098-12-31T17:00:00.001+09:00" };
+  const now = new Date("2098-12-31T17:10:00+09:00");
+  beforeEach(() => {
+    supabaseRequest.mockReset();
+    supabaseRequest.mockImplementation(async (path: string) => {
+      if (!path.includes("company_id=eq." + company)) throw new Error("company");
+      if (path.startsWith("store_order_settings?")) return [{ cutoff_days_before: 1, cutoff_time: "17:00:00" }];
+      if (path.startsWith("store_orders?")) return [
+        initial, atClose, late, { ...late, delivery_date: "2099-01-02" },
+        { ...initial, submitted_at: "invalid" }, { ...initial, submitted_at: "2098-12-31T09:00:00Z" },
+      ];
+      throw new Error("unexpected query");
+    });
+  });
+
+  it("includes the cutoff instant and counts each order once without changing dispatch totals", async () => {
+    const { readOrderFulfillmentOverview } = await import("@/lib/order-fulfillment-read");
+    const summary = await readOrderFulfillmentOverview(company, date, now);
+    expect(summary).toEqual({ deliveryDate: date, confirmedCount: 1, needsConfirmationCount: 4, afterCutoffCount: 2 });
+    expect(supabaseRequest.mock.calls[0][0]).toContain("status=in.(submitted,received)");
+    expect(supabaseRequest.mock.calls[0][0]).toContain("submitted_at");
+    expect(JSON.stringify(summary)).not.toContain("submitted_at");
+    expect(supabaseRequest.mock.calls.every(args => args.length === 1)).toBe(true);
+  });
+
+  it.each([
+    [date, "2098-12-31T16:59:59+09:00"],
+    [date, "2099-01-01T00:00:00+09:00"],
+    ["2099-01-02", "2098-12-31T17:10:00+09:00"],
+  ])("hides a different cutoff on %s at %s", async (selected, instant) => {
+    const { readOrderFulfillmentOverview } = await import("@/lib/order-fulfillment-read");
+    expect(await readOrderFulfillmentOverview(company, selected, new Date(instant))).not.toHaveProperty("afterCutoffCount");
+  });
+
+  it("keeps the original totals when cutoff settings are unavailable", async () => {
+    const { readOrderFulfillmentOverview } = await import("@/lib/order-fulfillment-read");
+    supabaseRequest.mockResolvedValueOnce([atClose]).mockRejectedValueOnce(new Error("unavailable"));
+    expect(await readOrderFulfillmentOverview(company, date, now)).toEqual({
+      deliveryDate: date, confirmedCount: 1, needsConfirmationCount: 0,
+    });
+  });
+});

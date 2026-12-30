@@ -8,7 +8,8 @@ import { OfflineCard, SendFailureCard, useOnline } from "./state-cards";
 /** R32 FO-2 ① 담은 품목 확인 시트. 비로그인이면 카카오로 시작하고 보내기, 로그인이면 바로 주문 보내기. */
 export type CartSheetLine = { key: string; name: string; quantity: number; sum: string };
 
-export function CartSheet({ failure, lines, total, estimate, login, requests, error, busy, canSend, onClose, onSend, onBeforeLogin }: {
+export function CartSheet({ alternatives, failure, lines, total, estimate, login, requests, error, busy, canSend, onClose, onSend, onBeforeLogin }: {
+  alternatives?: import("react").ReactNode;
   lines: readonly CartSheetLine[]; total: string | null; estimate: boolean;
   /** 값이 있으면 아직 로그인 전. */
   login: StoreKakaoLogin | null;
@@ -28,6 +29,7 @@ export function CartSheet({ failure, lines, total, estimate, login, requests, er
         <h2 className="text-lg font-extrabold">담은 품목 {lines.length}개</h2>
         <StoreButton className="min-h-[44px] px-3 text-sm" onClick={onClose} variant="soft">더 담기</StoreButton>
       </div>
+      {alternatives}
       <ul className="flex flex-col gap-2">
         {lines.map((line) => <li className="flex flex-col gap-1.5 rounded-lg border border-slate-200 px-3 py-2.5" key={line.key}>
           <div className="flex justify-between text-sm font-bold"><span>{line.name} ×{line.quantity}</span><span>{line.sum}</span></div>

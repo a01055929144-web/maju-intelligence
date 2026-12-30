@@ -120,7 +120,7 @@ function toSupplierProfile(row: ProductSupplierRow) {
   };
 }
 
-function supplierAliasesEnabled(companyId: string) {
+export function supplierAliasesEnabled(companyId: string) {
   return !!companyId && process.env.ERP_SUPPLIER_ALIASES_ENABLED === "true"
     && companyId === process.env.FEATURE_PROFILE_REFERENCE_COMPANY_ID;
 }
