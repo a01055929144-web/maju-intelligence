@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { notFound } from "next/navigation";
 import { CopyReminder } from "./copy-reminder";
 import { gateByPermission } from "@/domains/organization/permission-gate";
@@ -40,7 +41,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
     <form className="flex flex-wrap items-center gap-2">
       {!customer && <input type="hidden" name="companyId" value={companyId} />}
       <label><input name="overdue" value="1" type="checkbox" defaultChecked={overdue === "1"} /> 기한 지난 전표만 보기</label>
-      <button className="maju-button-secondary" type="submit">조회</button>
+      <Button variant="outline" type="submit">조회</Button>
     </form>
     {!rows.length && <p>조건에 맞는 미수 전표가 없습니다.</p>}
     {rows.map(row => <section key={row.id} className="space-y-2 border-b py-3">
