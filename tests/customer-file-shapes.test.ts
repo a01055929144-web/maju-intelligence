@@ -65,11 +65,10 @@ it.each([
   });
 });
 
-
 it.each(purchaseShapes.map(matrix => ({ matrix })))("합성 매입 파일 $matrix.0", ({ matrix }) => {
   const sheet = buildPurchaseSheet(matrix);
   const mapping = suggestPurchaseMapping(sheet);
-  const result = parsePurchaseLines(sheet, mapping, "excluded", undefined, "2026-12-30");
+  const result = parsePurchaseLines(sheet, mapping, "excluded", undefined, "2027년 매입.xlsx");
   expect(result.lines.map(line => [line.cost, line.purchaseDate])).toEqual([
     [1200, "2026-10-01"], [1200, matrix === purchaseShapes[2] ? "2026-10-02" : "2026-10-01"],
   ]);
@@ -81,4 +80,11 @@ it.each(purchaseShapes.map(matrix => ({ matrix })))("합성 매입 파일 $matri
       { rowNumber: 4, reason: "단가 형식 또는 범위 오류" },
     ]);
   }
+});
+
+it("일자 열에 월/일만 있으면 파일명에서 연도를 찾고 근거가 없으면 보류한다", () => {
+  const sheet = buildPurchaseSheet([["상품명", "입고단가", "일자"], ["파", "1200", "10/1"]]);
+  const mapping = suggestPurchaseMapping(sheet);
+  expect(parsePurchaseLines(sheet, mapping, "auto", undefined, "매입20261001.xlsx").lines[0].purchaseDate).toBe("2026-10-01");
+  expect(parsePurchaseLines(sheet, mapping, "auto").issues).toEqual([{ rowNumber: 2, reason: "구매일 연도 확인 필요" }]);
 });
