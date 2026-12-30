@@ -1,4 +1,5 @@
 export type ProductSupplierProfileInput = {
+  aliases?: string[];
   address?: string;
   addressDetail?: string;
   businessNumber?: string;
@@ -14,6 +15,7 @@ export type ProductSupplierProfileInput = {
 };
 
 export type NormalizedProductSupplierProfile = {
+  aliases?: string[];
   address: string | null;
   address_detail: string | null;
   business_number: string | null;
@@ -48,7 +50,13 @@ export function normalizeProductSupplierProfile(
     throw new Error("상호는 1~200자로 입력해 주세요.");
   }
 
+  const aliases = input.aliases;
+  if (aliases !== undefined && (!Array.isArray(aliases) || aliases.length > 30
+    || aliases.some(alias => typeof alias !== "string" || !alias.trim() || alias.trim().length > 200 || /[\r\n]/.test(alias)))) {
+    throw new Error("매입처 별칭은 한 줄에 한 개씩 200자 이하로 최대 30개까지 입력해 주세요.");
+  }
   return {
+    ...(aliases !== undefined && { aliases: Array.from(new Set(aliases.map(alias => alias.trim()))) }),
     address: text(input.address, 500, "주소 값"),
     address_detail: text(input.addressDetail, 200, "상세주소 값"),
     business_number: businessNumber || null,
