@@ -693,3 +693,106 @@ for (const width of [1440, 390]) test(`CX-74 adjusted promotion remaining and lo
   await expect(page.getByRole('region', { name: '행사 잔량 확인', exact: true })).toHaveCount(0);
   await expect(page.getByText('행사 남은 수량 6.875BOX', { exact: true })).toHaveCount(0);
 });
+
+for (const width of [390, 1440]) test(`OPS-31 item cutoff moves the cart to an open delivery without submitting at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await page.clock.install({ time: new Date("2030-01-01T00:00:00Z") });
+  const firstDay = "2026-11-19", nextDay = "2026-11-21";
+  let serverNow = "2026-11-18T04:59:00Z";
+  const requested: string[] = [];
+  let writes = 0;
+  await page.route("**/api/storefront", async route => {
+    if (route.request().method() !== "POST") { writes++; return route.abort(); }
+    const day = route.request().postDataJSON().deliveryDate || firstDay;
+    requested.push(day);
+    if (day !== firstDay) serverNow = "2026-11-18T05:00:00Z";
+    const result = {
+      orderCutoffGuidance: { serverNow }, mobileCommon: true,
+      store: {
+        title: "합성 단가표", companyName: "합성 공급", customerName: "합성 매장", deliveryAddress: "합성 배송지",
+        version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true,
+        nextDeliveryDate: firstDay, selectedDeliveryDate: day, notice: "", marketPriceNotice: "",
+        deliveryDays: [{ date: firstDay, ok: true }, { date: "2026-11-20", ok: false, reason: "holiday" }, { date: nextDay, ok: true }],
+        policy: { weekdays: [0,1,2,3,4,5,6], holidays: [{ kind: "date", date: "2026-11-20" }], cutoffDaysBefore: 1, cutoffTime: "22:00", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
+        lines: [{ key: "fixture:", productId: "fixture", promotionId: null, name: "합성 선주문", category: "합성", brand: "", spec: "", unit: "팩",
+          badge: "", taxType: "exempt", unitPrice: day === firstDay ? 1200 : 1700, priceIncludesTax: false, isMarketPrice: false,
+          remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null,
+          productCutoff: { daysBefore: 1, time: "14:00", cutoffAtKst: day === firstDay ? "2026-11-18T14:00:00+09:00" : "2026-11-20T14:00:00+09:00" } }],
+      }, preferences: [], orders: [], historyPage: 1, historyHasMore: false,
+    };
+    return route.fulfill({ json: result });
+  });
+  await page.goto("/store#synthetic-ops31");
+  await page.getByRole("button", { name: "주문하기", exact: true }).click();
+  if (width === 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
+  await page.getByRole("button", { name: "합성 선주문 수량 늘리기", exact: true }).click();
+  if (width === 390) await page.getByRole("button", { name: "장바구니 확인 · 1개 품목", exact: true }).click();
+  const submit = page.getByRole("button", { name: "후결제로 주문 신청", exact: true });
+  await expect(submit).toBeEnabled();
+  await expect(page.getByText(/1,200원/).first()).toBeVisible();
+  const initialReads = requested.length;
+  await page.clock.fastForward(61_000);
+  await expect(page.getByRole("status").filter({ hasText: "배송일을 2026-11-19에서 2026-11-21로 변경했습니다" }).first()).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await expect(page.getByText(/1,700원/).first()).toBeVisible();
+  await page.clock.fastForward(60_000);
+  expect(requested.slice(initialReads)).toEqual([nextDay]);
+  expect(writes).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+// OPS-41: 직전 장바구니에 남은 품절 행. 승인된 주문 문서 바깥의 상품은 별도로 조회하지 않는다.
+for (const width of [390, 1440]) test(`OPS-41 replace only the selected sold-out item at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({width, height:width === 390 ? 844 : 900});
+  await page.clock.setFixedTime(new Date("2099-01-05T00:00:00Z"));
+  const hidden = width === 390;
+  let writes = 0;
+  const day='2099-01-05'
+  const line = (key: string, name: string, flags = {}) => ({
+    key: key + ":", productId: key, promotionId: null, name, category: "합성 분류", brand: "", spec: "포장", unit: "팩",
+    badge: "", taxType: "exempt", unitPrice: 17293, priceIncludesTax: false, isMarketPrice: false,
+    remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null, ...flags,
+  });
+  const data = {
+    mobileOrderPages: true, mobileShellV2: true, catalogPriceVisible: !hidden, orderCutoffGuidance: { serverNow: "2099-01-05T00:00:00Z" },
+    store: {
+      title: "합성 단가표", companyName: "합성 공급", customerName: "합성 매장", deliveryAddress: "합성 배송지",
+      version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true, nextDeliveryDate: day, selectedDeliveryDate: day,
+      deliveryGuide: "합성 배송", notice: "", marketPriceNotice: "",
+      policy: { weekdays: [0,1,2,3,4,5,6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
+      lines: [
+        line("source", "합성 원품", { soldOut: true }), line("other", "다른 분류", { category: "기타" }),
+        line("limit", "수량 부족", { remaining: 1 }), line("also", "다른 품절", { soldOut: true }),
+        line("unit", "단위 다름", { unit: "망" }),
+        line("cut", "마감 지남", { productCutoff: { cutoffAtKst: "2099-01-05T08:00:00+09:00", daysBefore: 0, time: "08:00" } }),
+        line("next", "합성 대안 긴 규격 선택용", { unitPrice: 20345 }),
+      ],
+    }, preferences: [], orders: [], historyPage: 1, historyHasMore: false,
+  };
+  await page.route("**/api/storefront", route => {
+    if (route.request().method() !== "POST") {writes++; return route.abort();}
+    return route.fulfill({json:data});
+  });
+  await page.route("**/api/storefront/catalog", route => route.fulfill({json:{lines:[],hasMore:false}}));
+  await page.addInitScript(() => localStorage.setItem("maju:store-cart:synthetic-ops41", JSON.stringify({"source:":2})));
+  await page.goto("/store?view=order#synthetic-ops41");
+  if (width === 390) await page.getByRole("button", { name: "장바구니", exact: true }).click();
+  const panel = page.getByRole("region", { name: "합성 원품 대체 후보" }).first();
+  const cart = () => page.evaluate(() => JSON.parse(localStorage.getItem("maju:store-cart:synthetic-ops41") || "{}"));
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("button")).toHaveCount(1);
+  expect((await cart())["source:"]).toBe(2);
+  await expect(panel).toContainText("2팩");
+  if (hidden) {
+    await expect(page.locator("body")).not.toContainText("40,690원");
+    await expect(panel).not.toContainText("20,345원");
+  } else await expect(panel).toContainText("40,690원");
+  await panel.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("ops41-" + width + ".png") });
+  await panel.getByRole("button", { name: /합성 대안/ }).click();
+  await expect(panel).toHaveCount(0);
+  await expect.poll(async () => (await cart())["next:"]).toBe(2);
+  expect((await cart())["source:"] || 0).toBe(0);
+  expect(writes).toBe(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

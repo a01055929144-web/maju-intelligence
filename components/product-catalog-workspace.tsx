@@ -23,6 +23,7 @@ import { CategoryHealthCard } from "@/components/category-health-card";
 import { ProductCategoryWorkspace } from "@/components/product-category-manager";
 import { ImportRowEditor } from "@/components/import-row-editor";
 import { CustomerItemsImportDrawer } from "./customer-items-import-drawer";
+import { ProductMasterHistoryDialog } from "./product-master-history-dialog";
 import { ProductMasterImportDialog } from "./product-master-import-dialog";
 import type { ImportPreviewField, ImportPreviewRow } from "@/domains/product/import-row-editor";
 import type {
@@ -101,7 +102,7 @@ export function ProductCatalogWorkspace({
   const [importNotice, setImportNotice] = useState("");
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [loading, setLoading] = useState(false);
-  const [drawer, setDrawer] = useState<"master" | "customer" | "supplier" | null>(null);
+  const [drawer, setDrawer] = useState<"master" | "history" | "customer" | "supplier" | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [conversionSelected, setConversionSelected] = useState<string[]>([]);
   const [conversionRatios, setConversionRatios] = useState<Record<string, string>>({});
@@ -257,12 +258,16 @@ export function ProductCatalogWorkspace({
             [
               ["catalog", "전체 상품"],
               ...(canManageCategories ? ([["categories", "분류·마진"]] as const) : []),
-              ...(masterImportEnabled ? ([["upload", "전체 상품 업로드"]] as const) : []),
+              ...(masterImportEnabled ? ([["upload", "전체 상품 업로드"], ["history", "변경 이력"]] as const) : []),
             ] as const
           ).map(([id, label]) => (
             <TabButton
               key={id}
-              onClick={() => (id === "upload" ? setDrawer("master") : setTab(id))}
+              onClick={() => {
+                if (id === "upload") setDrawer("master");
+                else if (id === "history") setDrawer("history");
+                else setTab(id);
+              }}
               role="button"
               selected={tab === id}
               variant="underline"
@@ -489,6 +494,16 @@ export function ProductCatalogWorkspace({
           )}
         </section>
       )}
+      {drawer === "history" && masterImportEnabled ? (
+        <ProductMasterHistoryDialog companyId={companyId} onClose={() => setDrawer(null)} onRestored={(note) => {
+          setMessage(note);
+          setImportNotice("");
+          setShowAllAfterSave(false);
+          setDrawer(null);
+          setTab("catalog");
+          setCatalogKey(value => value + 1);
+        }} />
+      ) : null}
       {drawer === "master" && masterImportEnabled ? (
         <ProductMasterImportDialog companyId={companyId} onClose={() => setDrawer(null)} onSaved={(message, created) => {
           setMessage(message);

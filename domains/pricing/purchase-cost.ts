@@ -17,6 +17,7 @@ export type CostProduct = {
   supplierProductId?: string;
   supplierCode?: string;
   supplierName?: string;
+  supplierAliases?: string[];
   /** 매입처 상품이 기억하는 엑셀 원문 키(원문 상품명|규격|단위). 이름을 고쳐도 원문으로 다시 찾습니다. */
   supplierRawKey?: string;
   /** 12/29: 마스터 원문("품목명 [규격]")을 품목명·규격이 나뉜 매입 파일 줄과도 맞추기 위한 두 번째 키. */
@@ -218,13 +219,27 @@ export type DuplicateSuspect = { productId: string; name: string; spec: string; 
  * - 이름은 같은데 규격·단위만 다름 → '규격·단위 변경?'
  * - 이름이 비슷함(글자 쌍 겹침 60% 이상) → '이름 비슷'
  */
-export function findDuplicateSuspects(row: { name: string; spec: string; unit: string }, products: readonly CostProduct[], limit = 3): DuplicateSuspect[] {
+export function findDuplicateSuspects(
+  row: Pick<CostImportRow, "name" | "spec" | "unit"> & Partial<Pick<CostImportRow, "code" | "supplier">>,
+  products: readonly CostProduct[], limit = 3
+): DuplicateSuspect[] {
   const seen = new Set<string>();
   const out: DuplicateSuspect[] = [];
+  const code = normalized(row.code || "");
+  const supplier = supplierNameKey(row.supplier || "");
+  const codeMatches = new Set<string>();
   const rowName = looseKey(row.name);
   const rowSpecification = purchaseSpecification(row.name, row.spec, row.unit);
   for (const product of products) {
-    if (product.hidden || seen.has(product.id)) continue;
+    if (product.hidden) continue;
+    if (code && !codeMatches.has(product.id)) {
+      const sameSupplier = !supplier || supplierNameKey(product.supplierName || "") === supplier ||
+        product.supplierAliases?.some(alias => supplierNameKey(alias) === supplier);
+      if (normalized(product.code) === code || (sameSupplier && normalized(product.supplierCode || "") === code)) {
+        codeMatches.add(product.id);
+      }
+    }
+    if (seen.has(product.id)) continue;
     seen.add(product.id);
     const sameName = looseKey(product.name) === rowName;
     const productSpecification = purchaseSpecification(product.name, product.spec, product.unit);
@@ -240,7 +255,12 @@ export function findDuplicateSuspects(row: { name: string; spec: string; unit: s
       : sameName ? (diffs.length ? `이름 같음 · ${diffs.join(" · ")}` : "같은 상품") : `이름 비슷 ${Math.round(score * 100)}%${diffs.length ? ` · ${diffs.join(" · ")}` : ""}`;
     out.push({ name: product.name, productId: product.id, reason, score, spec: product.spec, unit: product.unit });
   }
-  return out.sort((a, b) => b.score - a.score).slice(0, limit);
+  // 매입처 연결이 여러 개인 상품도 모든 연결을 살핀 뒤 한 번만 보여 준다. 자동 연결 판정은 바꾸지 않는다.
+  for (const item of out) {
+    if (codeMatches.has(item.productId)) item.reason = "코드 일치 · " + item.reason;
+  }
+  return out.sort((a, b) => Number(codeMatches.has(b.productId)) - Number(codeMatches.has(a.productId)) ||
+    b.score - a.score).slice(0, limit);
 }
 
 export type SupplierLinkTarget = { productId: string; rawName: string; spec: string; unit: string; cost: number; supplierName: string };

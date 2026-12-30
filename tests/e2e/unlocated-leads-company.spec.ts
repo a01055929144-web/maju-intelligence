@@ -152,4 +152,33 @@ for (const width of [390, 1440]) test(`위치 정리 회사별 주소 수정 ${w
   await expect(page.getByText(/주소를 저장했습니다/)).toBeVisible();
   expect(edits).toBe(1);
   expect(rows.map(row => row.address)).toEqual([address, null]);
+
+  // 좌표 재조회는 외부 지오코딩 없이 화면과 요청 계약만 검증한다.
+  const requests: string[] = [];
+  let retryRows = ["A", "B", "C", "D"].map(key => ({
+    leadId: key, businessName: "합성 " + key, address: key === "D" ? "" : "합성 위치", status: "waiting", revision: "v" + key
+  }));
+  await page.route(api + "**", async route => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      return route.fulfill({ json: { companies: [{ companyId: companyA, companyName: "합성", count: retryRows.length }], items: retryRows, total: retryRows.length, page: 1, pageSize: 25 } });
+    }
+    expect(request.method()).toBe("POST");
+    const body = request.postDataJSON();
+    expect(body).toEqual({ companyId: companyA, leadId: body.leadId, revision: "v" + body.leadId });
+    requests.push(body.leadId);
+    if (body.leadId === "C") return route.fulfill({ status: 409, json: {} });
+    if (body.leadId === "A") retryRows = retryRows.filter(item => item.leadId !== "A");
+    return route.fulfill({ json: { status: body.leadId === "A" ? "resolved" : "failed", revision: body.revision } });
+  });
+  await page.getByRole("button", { name: "새로고침", exact: true }).click();
+  await page.getByLabel("이 페이지 전체 선택").check();
+  await expect(page.getByLabel("합성 D 선택")).toBeDisabled();
+  await page.getByRole("button", { name: "선택 3건 다시 찾기" }).click();
+  await expect(page.getByText("위치 확인 1건 · 찾지 못함 1건 · 대상 변경 1건")).toBeVisible();
+  await expect(page.getByRole("button", { name: "선택 0건 다시 찾기" })).toBeDisabled();
+  expect(requests).toEqual(["A", "B", "C"]);
+  await page.getByRole("listitem").filter({ hasText: "합성 B" }).getByRole("button", { name: "다시 찾기", exact: true }).click();
+  await expect(page.getByText(/원래 주소를 유지/)).toBeVisible();
+  expect(requests).toEqual(["A", "B", "C", "B"]);
 });

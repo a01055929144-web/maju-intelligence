@@ -1,3 +1,4 @@
+import { stockLevel } from "@/domains/inventory/availability";
 import { isIsoDate } from "@/domains/shared/kst-date";
 import { conversionPlan, unitKey } from "@/domains/inventory/purchase-conversion";
 import { allRows } from "./all-rows";
@@ -9,7 +10,7 @@ const rpc = <T>(name: string, body: Record<string, unknown>) =>
 const INVENTORY_PAGE_SIZE = 100;
 const ISSUE_PAGE_SIZE = 50;
 
-type ProductRow = { id: string; product_code: string | null; canonical_name: string | null; purchase_product_name: string; sales_unit: string | null };
+type ProductRow = { category?: string | null; id: string; product_code: string | null; canonical_name: string | null; purchase_product_name: string; sales_unit: string | null };
 type BalanceRow = {
   product_catalog_id: string; on_hand_quantity: number; inventory_value: number;
   average_unit_cost: number | null; negative_cost_estimate: boolean; updated_at: string;
@@ -17,7 +18,7 @@ type BalanceRow = {
 };
 type InventoryFilter = "all" | "negative" | "in_stock" | "tracked";
 
-function embeddedProduct(row: BalanceRow) {
+function embeddedProduct(row: Pick<BalanceRow, "product_catalog">) {
   return Array.isArray(row.product_catalog) ? row.product_catalog[0] : row.product_catalog;
 }
 
@@ -35,7 +36,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
     `product_inventory_settings?select=product_catalog_id,tracking_enabled,safety_stock_quantity&company_id=eq.${enc(companyId)}&tracking_enabled=eq.true${input.cursor ? `&product_catalog_id=gt.${enc(input.cursor)}` : ""}&order=product_catalog_id.asc&limit=${INVENTORY_PAGE_SIZE + 1}`,
   ) : null;
   if (trackedSettings && trackedSettings.length === 0) return { items: [], nextCursor: null };
-  const productSelect = "product_catalog!inventory_balances_product_fk!inner(id,product_code,canonical_name,purchase_product_name,sales_unit)";
+  const productSelect = "product_catalog!inventory_balances_product_fk!inner(id,product_code,canonical_name,purchase_product_name,sales_unit,category)";
   const query = [
     `select=product_catalog_id,on_hand_quantity,inventory_value,average_unit_cost,negative_cost_estimate,updated_at,${productSelect}`,
     `company_id=eq.${enc(companyId)}`, "order=product_catalog_id.asc", `limit=${INVENTORY_PAGE_SIZE + 1}`,
@@ -46,7 +47,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
   if (trackedSettings) query.push(`product_catalog_id=in.(${trackedSettings.slice(0, INVENTORY_PAGE_SIZE).map((setting) => enc(setting.product_catalog_id)).join(",")})`);
   if (search) {
     const term = search.replace(/[(),]/g, " ").trim();
-    query.push(`product_catalog.or=(canonical_name.ilike.*${enc(term)}*,purchase_product_name.ilike.*${enc(term)}*,product_code.ilike.*${enc(term)}*)`);
+    query.push(`product_catalog.or=(canonical_name.ilike.*${enc(term)}*,purchase_product_name.ilike.*${enc(term)}*,product_code.ilike.*${enc(term)}*,category.ilike.*${enc(term)}*)`);
   }
   let balances = await supabaseRequest<BalanceRow[]>(`inventory_balances?${query.join("&")}`);
   const hasMore = trackedSettings ? trackedSettings.length > INVENTORY_PAGE_SIZE : balances.length > INVENTORY_PAGE_SIZE;
@@ -63,11 +64,12 @@ export async function listInventory(companyId: string, input: { cursor?: string;
   const items = balances.map((balance) => {
     const product = embeddedProduct(balance); const setting = settingById.get(balance.product_catalog_id);
     return {
-      id: balance.product_catalog_id, code: product?.product_code || null,
+      id: balance.product_catalog_id, code: product?.product_code || null, category: product?.category?.trim() || null,
       name: product?.canonical_name || product?.purchase_product_name || "이름 없는 상품",
       baseUnit: baseUnitById.get(balance.product_catalog_id) || product?.sales_unit || "EA", onHand: Number(balance.on_hand_quantity || 0),
       inventoryValue: Number(balance.inventory_value || 0), averageUnitCost: balance.average_unit_cost == null ? null : Number(balance.average_unit_cost),
       negativeCostEstimate: Boolean(balance.negative_cost_estimate), safetyStock: Number(setting?.safety_stock_quantity || 0),
+      stockLevel: stockLevel(Number(balance.on_hand_quantity), Number(setting?.safety_stock_quantity ?? 0), setting?.tracking_enabled ?? true, product?.category),
       trackingEnabled: setting?.tracking_enabled ?? true, updatedAt: balance.updated_at || null,
     };
   });
@@ -263,6 +265,32 @@ export async function setInventoryTracking(companyId: string, ids: string[], ena
   });
 }
 
+
+// 매장 주문 조회용. 잔액 행이 없는 품목은 품절로 추정하지 않는다.
+export async function listOrderStockLevels(companyId: string, productIds: string[]) {
+  const result = new Map<string, { level: NonNullable<ReturnType<typeof stockLevel>>; asOf: string }>();
+  const ids = Array.from(new Set(productIds));
+  for (let offset = 0; offset < ids.length; offset += INVENTORY_PAGE_SIZE) {
+    const batch = ids.slice(offset, offset + INVENTORY_PAGE_SIZE);
+    const scope = `company_id=eq.${enc(companyId)}&product_catalog_id=in.(${batch.map(enc).join(",")})`;
+    const [balances, settings] = await Promise.all([
+      supabaseRequest<Pick<BalanceRow, "product_catalog_id" | "on_hand_quantity" | "updated_at" | "product_catalog">[]>(
+        `inventory_balances?select=product_catalog_id,on_hand_quantity,updated_at,product_catalog!inventory_balances_product_fk!inner(category)&${scope}`,
+      ),
+      supabaseRequest<{ product_catalog_id: string; tracking_enabled: boolean; safety_stock_quantity: number }[]>(
+        `product_inventory_settings?select=product_catalog_id,tracking_enabled,safety_stock_quantity&${scope}`,
+      ),
+    ]);
+    const byId = new Map(settings.map(setting => [setting.product_catalog_id, setting]));
+    for (const balance of balances) {
+      const setting = byId.get(balance.product_catalog_id);
+      const product = embeddedProduct(balance);
+      const level = stockLevel(Number(balance.on_hand_quantity), Number(setting?.safety_stock_quantity ?? 0), setting?.tracking_enabled ?? true, product?.category);
+      if (level && balance.updated_at) result.set(balance.product_catalog_id, { level, asOf: balance.updated_at });
+    }
+  }
+  return result;
+}
 
 type LedgerMovement = {
   id: string;

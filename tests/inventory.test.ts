@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { supabaseRequest } = vi.hoisted(() => ({ supabaseRequest: vi.fn() }));
 vi.mock("../lib/store", () => ({ supabaseRequest }));
 
-import { inventoryLedger, inventoryCatalog, setInventoryTracking, createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, searchStocktakeProducts } from "../lib/inventory";
+import { listOrderStockLevels, inventoryLedger, inventoryCatalog, setInventoryTracking, createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, searchStocktakeProducts } from "../lib/inventory";
 
 describe("inventory data access", () => {
   beforeEach(() => supabaseRequest.mockReset());
@@ -17,6 +17,7 @@ describe("inventory data access", () => {
     expect(path).toContain("limit=101");
     expect(path).toContain("on_hand_quantity=lt.0");
     expect(path).toContain("product_catalog.or=");
+    expect(path).toContain("category.ilike.*" + encodeURIComponent("두부") + "*");
     expect(path).not.toContain("limit=5000");
   });
 
@@ -175,6 +176,22 @@ it("reads unconfigured items and changes only tracking fields in the scoped comp
   }]);
   await expect(setInventoryTracking("company-1", [], false, "테스트")).rejects.toThrow();
   expect(supabaseRequest).toHaveBeenCalledTimes(3);
+});
+
+
+it("returns dated order stock levels for scoped balances except same-day purchases and disabled products", async () => {
+  const ids = ["negative", "zero", "threshold", "enough", "today", "disabled", "missing"];
+  supabaseRequest.mockReset().mockResolvedValueOnce([-1, 0, 2, 3, 0, 0].map((quantity, index) => ({
+    product_catalog_id: ids[index], on_hand_quantity: quantity, updated_at: "2026-12-30T02:00:00Z",
+    product_catalog: { category: index === 4 ? "당일 사입" : "식품" },
+  }))).mockResolvedValueOnce([
+    { product_catalog_id: "threshold", tracking_enabled: true, safety_stock_quantity: 2 },
+    { product_catalog_id: "disabled", tracking_enabled: false, safety_stock_quantity: 1 },
+  ]);
+  const levels = await listOrderStockLevels("company-1", ids);
+  expect(Array.from(levels.values(), item => item.level)).toEqual(["sold_out", "sold_out", "low", "available"]);
+  expect(levels.get("threshold")?.asOf).toBe("2026-12-30T02:00:00Z");
+  for (const [path] of supabaseRequest.mock.calls) expect(path).toContain("company_id=eq.company-1");
 });
 
 it("keeps zero and decimal counts while holding only ambiguous or invalid stocktake rows", () => {
