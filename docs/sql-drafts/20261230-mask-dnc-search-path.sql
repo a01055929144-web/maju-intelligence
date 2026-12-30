@@ -8,7 +8,7 @@ set local statement_timeout = '30s';
 alter function public.mask_dnc_value(text, text) set search_path = pg_catalog, public;
 
 insert into public.admin_audit_logs (action, target_type, target_id, metadata)
-values ('db_migration_applied', 'function', 'public.mask_dnc_value',
-        jsonb_build_object('file', '20261230-mask-dnc-search-path.sql', 'change', 'set search_path = pg_catalog, public'));
+values ('db_migration_applied', 'function', null,
+        jsonb_build_object('file', '20261230-mask-dnc-search-path.sql', 'function', 'public.mask_dnc_value(text, text)', 'change', 'set search_path = pg_catalog, public'));
 
 commit;
