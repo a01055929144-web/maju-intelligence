@@ -1,3 +1,4 @@
+import { selectReviewPrices } from "./pricing-review-fixture";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { publicDocumentLinkExpiry, publicDocumentOutput } from "../../domains/pricing/document-share";
@@ -128,6 +129,7 @@ for (const width of [1440, 390]) for (const kind of ["sheet", "quote"] as const)
   await page.getByRole("button", { name: /합성 공개 품목.*담기/ }).click();
   await (await toolbarAction(page, "초안 저장")).click();
   await expect(page.getByRole("status")).toContainText("초안을 저장했습니다");
+  await selectReviewPrices(page, [product]);
   await page.getByRole("button", { name: "판매가 버전 확정", exact: true }).click();
   await expect(page.getByRole("button", { name: /버전 1 미리보기/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "공개 링크·QR · 버전 1", exact: true })).toHaveCount(0);
