@@ -18,6 +18,7 @@ type Item = {
   code?: string;
   name: string;
   baseUnit: string;
+  category?: string | null;
   onHand: number;
   inventoryValue: number;
   averageUnitCost: number | null;
@@ -32,6 +33,14 @@ type Conversion = {
   base_quantity: number;
   is_base: boolean;
   is_confirmed: boolean;
+};
+const movementLabels: Record<string, string> = {
+  purchase_in: "매입 입고",
+  sale_out: "매출 출고",
+  sale_return_in: "매출 반품",
+  purchase_return_out: "매입 반품",
+  adjustment: "재고 조정",
+  revision: "전표 수정",
 };
 const money = (n: number) => formatWon(Math.round(n));
 const today = () => kstToday();
@@ -157,7 +166,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
       {tab === "balances" && (
         <>
           <div className="flex flex-wrap gap-2 rounded-lg border bg-white p-3">
-            <SearchInput className="min-w-[240px] flex-1" onChange={setSearch} placeholder="품목명·품목코드 검색" value={search} />
+            <SearchInput className="min-w-[240px] flex-1" onChange={setSearch} placeholder="품목명·품목코드·구분 검색" value={search} />
             {(
               [
                 ["all", "전체"],
@@ -176,6 +185,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
               columns={[
                 { key: "name", label: "상품", value: (x: Item) => x.name, sortable: true, searchable: true, render: (x: Item) => <div><Button className="font-semibold text-slate-900" size="inline" variant="link" onClick={() => void openItem(x)} type="button">{x.name}</Button><div className="text-xs text-slate-500">{x.code || "코드 없음"}</div></div> },
                 { key: "onHand", label: "현재고", value: (x: Item) => x.onHand, align: "right", sortable: true, render: (x: Item) => <span className={`tabular-nums ${x.onHand < 0 ? "font-semibold text-rose-600" : "font-semibold"}`}>{x.onHand.toLocaleString()} {x.baseUnit}</span> },
+                { key: "category", label: "구분", value: (x: Item) => x.category || "미구분", sortable: true, searchable: true },
                 { key: "avg", label: "평균원가", value: (x: Item) => x.averageUnitCost ?? null, align: "right", sortable: true, render: (x: Item) => x.averageUnitCost == null ? "—" : money(x.averageUnitCost) },
                 { key: "value", label: "재고금액", value: (x: Item) => x.inventoryValue, align: "right", sortable: true, total: true, render: (x: Item) => money(x.inventoryValue), totalFormat: (total) => money(total) },
                 { key: "safety", label: "안전재고", value: (x: Item) => x.safetyStock, align: "right", sortable: true, render: (x: Item) => `${x.safetyStock.toLocaleString()} ${x.baseUnit}` }
@@ -255,20 +265,23 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                   현재고 {selected.onHand.toLocaleString()} {selected.baseUnit}
                 </p>
               </div>
-              <button onClick={closeItem}>닫기</button>
+              <Button variant="ghost" onClick={closeItem}>닫기</Button>
             </div>
             <div className="mt-5 space-y-2">
+              <p className="text-sm">재고금액 {money(selected.inventoryValue)} · 최근 입출고 이력 (최대 200건)</p>
               {movements.map((m) => (
-                <div key={String(m.id)} className="grid grid-cols-[110px_1fr_auto] gap-3 rounded-lg border p-3 text-sm">
+                <div key={String(m.id)} className="grid grid-cols-2 gap-2 break-words sm:grid-cols-[110px_minmax(0,1fr)_auto] rounded-lg border p-3 text-sm">
                   <span>{String(m.business_date)}</span>
-                  <span>
-                    {m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} onNavigate={() => {
+                  <span className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:row-start-auto">
+                    {movementLabels[m.movement_type] || m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} onNavigate={() => {
                       window.history.replaceState({
                         ...window.history.state, inventoryMovementReturn: { companyId, item: selected, search, filter },
                       }, "");
                     }} />
                   </span>
-                  <b>{Number(m.quantity_delta).toLocaleString("ko-KR", { signDisplay: "exceptZero" })} {selected.baseUnit}</b>
+                  <div className="text-right"><b>{Number(m.quantity_delta).toLocaleString("ko-KR", { signDisplay: "exceptZero" })} {selected.baseUnit}</b>
+                    {m.value_delta != null && <div>{money(m.value_delta)}</div>}
+                  </div>
                 </div>
               ))}
             </div>
