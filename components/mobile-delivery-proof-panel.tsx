@@ -779,7 +779,7 @@ export function MobileDeliveryProofPanel({
   }, []);
 
   return (
-    <section aria-busy={saving} className={`mobile-card rounded-lg border p-3 ${files.length ? "has-files" : ""}`} id="delivery-proof">
+    <section aria-busy={saving} className={`mobile-card rounded-lg border p-3 ${quickComplete ? "lg:[&_.text-xs]:text-sm" : ""} ${files.length ? "has-files" : ""}`} id="delivery-proof">
       <div className="proof-heading flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="mobile-accent-soft grid h-10 w-10 shrink-0 place-items-center rounded-lg">
