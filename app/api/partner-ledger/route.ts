@@ -32,10 +32,10 @@ export async function GET(request: NextRequest) {
       getPartnerLedger(scope.companyId!, { partnerType, partnerId: s.get("partnerId")!, dateFrom, dateTo }, paymentAllocationEnabled),
       paymentAllocationEnabled ? listAllocatableDocuments(scope.companyId!, partnerType, s.get("partnerId")!) : Promise.resolve([]),
     ]);
-    const receiptEnabled = paymentAllocationEnabled && partnerType === "customer"
-      && process.env.ERP_RECEIPT_ENABLED === "true" && !!scope.companyId
+    const allocationSwitch = partnerType === "customer" ? process.env.ERP_RECEIPT_ENABLED : process.env.ERP_SUPPLIER_PAYMENT_ENABLED;
+    const documentPaymentEnabled = paymentAllocationEnabled && allocationSwitch === "true" && !!scope.companyId
       && scope.companyId === process.env.FEATURE_PROFILE_REFERENCE_COMPANY_ID;
-    return NextResponse.json({ ...ledger, documents, paymentEnabled, paymentAllocationEnabled, receiptEnabled });
+    return NextResponse.json({ ...ledger, documents, paymentEnabled, paymentAllocationEnabled, documentPaymentEnabled });
   }
   catch (e) { return NextResponse.json({ message: e instanceof Error ? e.message : "원장을 불러오지 못했습니다." }, { status: 500 }); }
 }

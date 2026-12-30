@@ -339,13 +339,13 @@ function LedgerPanel({ showReceivables, companyId, options, openingDocument, onO
   const [dateFrom, setDateFrom] = useState(initialTarget?.dateFrom ?? `${today().slice(0, 7)}-01`);
   const [dateTo, setDateTo] = useState(initialTarget?.dateTo ?? today());
   const { confirm, confirmDialog } = useConfirm();
-  const [receiptDocumentId, setReceiptDocumentId] = useState("");
+  const [paymentDocumentId, setPaymentDocumentId] = useState("");
   const [receiptMethod, setReceiptMethod] = useState<"bank" | "card">("bank");
   const [paymentBusy, setPaymentBusy] = useState(false);
   const paymentInFlight = useRef(false);
   const ledgerScope = useRef(0);
   const ledgerRequest = useRef<AbortController | null>(null);
-  const [ledger, setLedger] = useState<{ openingBalance: number; closingBalance: number; paymentEnabled?: boolean; receiptEnabled?: boolean; documents?: Array<{ id: string; document_number: string; remaining_amount: number }>; entries: Array<{ id: string; entry_date: string; entry_type: string; amount: number; runningBalance: number; memo?: string; source_document_id: string | null; payment_allocations?: Array<{ document_id: string; allocated_amount: number }> }> } | null>(null);
+  const [ledger, setLedger] = useState<{ openingBalance: number; closingBalance: number; paymentEnabled?: boolean; documentPaymentEnabled?: boolean; documents?: Array<{ id: string; document_number: string; remaining_amount: number }>; entries: Array<{ id: string; entry_date: string; entry_type: string; amount: number; runningBalance: number; memo?: string; source_document_id: string | null; payment_allocations?: Array<{ document_id: string; allocated_amount: number }> }> } | null>(null);
   const [message, setMessage] = useState(""); const [pendingAttempt, setPendingAttempt] = useState<PartnerPaymentAttempt | null>(null); const pendingPayment = useRef<PartnerPaymentAttempt | null>(null); const partners = type === "customer" ? options.customers : options.suppliers;
   const showPendingPayment = useCallback((attempt: PartnerPaymentAttempt) => { pendingPayment.current = attempt; setPendingAttempt(attempt); setType(attempt.partnerType); setPartnerId(attempt.partnerId); }, []);
   useEffect(() => {
@@ -360,14 +360,15 @@ function LedgerPanel({ showReceivables, companyId, options, openingDocument, onO
     ledgerScope.current += 1;
     ledgerRequest.current?.abort();
   }, [companyId]);
-  const receiptDocuments = type === "customer" && ledger?.receiptEnabled
+  const paymentLabel = type === "customer" ? "입금" : "지급";
+  const paymentDocuments = ledger?.documentPaymentEnabled
     ? ledger.documents?.filter(item => item.remaining_amount > 0) ?? []
     : [];
-  const selectedReceipt = receiptDocuments.find(item => item.id === receiptDocumentId);
+  const selectedPaymentDocument = paymentDocuments.find(item => item.id === paymentDocumentId);
   const clearLedger = () => {
     ledgerScope.current += 1;
     ledgerRequest.current?.abort();
-    setReceiptDocumentId("");
+    setPaymentDocumentId("");
     setLedger(null);
     setMessage("");
   };
@@ -377,7 +378,7 @@ function LedgerPanel({ showReceivables, companyId, options, openingDocument, onO
     const request = new AbortController();
     ledgerRequest.current = request;
     const q = new URLSearchParams({ ...(companyId ? { companyId } : {}), partnerType: type, partnerId, dateFrom, dateTo });
-    setReceiptDocumentId("");
+    setPaymentDocumentId("");
     setLedger(null);
     setMessage("");
     try {
@@ -413,10 +414,10 @@ function LedgerPanel({ showReceivables, companyId, options, openingDocument, onO
         const raw = await prompt({
           title: type === "customer" ? "입금 등록" : "지급 등록",
           label: type === "customer" ? "입금액" : "지급액",
-          body: selectedReceipt ? selectedReceipt.document_number + " · 남은 금액 " + money(selectedReceipt.remaining_amount) : type === "customer" && ledger?.paymentEnabled ? "이미 확인한 수납 금액을 원장에 기록합니다." : undefined,
+          body: selectedPaymentDocument ? selectedPaymentDocument.document_number + " · 남은 금액 " + money(selectedPaymentDocument.remaining_amount) : type === "customer" && ledger?.paymentEnabled ? "이미 확인한 수납 금액을 원장에 기록합니다." : undefined,
           placeholder: "예: 150,000",
           required: true,
-          confirmLabel: selectedReceipt ? "배분 확인" : "등록",
+          confirmLabel: selectedPaymentDocument ? "배분 확인" : "등록",
         });
         if (!raw || scope !== ledgerScope.current) return;
         const amount = Number(raw.replace(/,/g, ""));
@@ -424,20 +425,22 @@ function LedgerPanel({ showReceivables, companyId, options, openingDocument, onO
           setMessage("0보다 큰 금액을 입력해 주세요.");
           return;
         }
-        if (selectedReceipt) {
+        if (selectedPaymentDocument) {
           if (!Number.isSafeInteger(amount)) {
-            setMessage("입금액은 원 단위 정수로 입력해 주세요.");
+            setMessage(paymentLabel + "액은 원 단위 정수로 입력해 주세요.");
             return;
           }
-          const difference = selectedReceipt.remaining_amount - amount;
+          const difference = selectedPaymentDocument.remaining_amount - amount;
           if (difference < 0) {
-            setMessage("전표 잔액보다 " + money(-difference) + " 초과했습니다. 입금액을 확인해 주세요.");
+            setMessage("전표 잔액보다 " + money(-difference) + " 초과했습니다. " + paymentLabel + "액을 확인해 주세요.");
             return;
           }
           const accepted = await confirm({
-            title: selectedReceipt.document_number + " 입금 배분",
-            body: money(amount) + (difference ? " 부분 입금 후 남은 미수금 " + money(difference) : " 입금으로 완납됩니다."),
-            confirmLabel: "입금 확정",
+            title: selectedPaymentDocument.document_number + " " + paymentLabel + " 배분",
+            body: difference
+              ? money(amount) + " 부분 " + paymentLabel + " 후 남은 " + (type === "customer" ? "미수금 " : "미지급금 ") + money(difference)
+              : money(amount) + " " + paymentLabel + "으로 완납됩니다.",
+            confirmLabel: paymentLabel + " 확정",
             tone: "default",
           });
           if (!accepted || scope !== ledgerScope.current) return;
@@ -450,7 +453,7 @@ function LedgerPanel({ showReceivables, companyId, options, openingDocument, onO
           }
           attempt = createPartnerPaymentAttempt({
             ...target,
-            ...(selectedReceipt && { documentId: selectedReceipt.id }),
+            ...(selectedPaymentDocument && { documentId: selectedPaymentDocument.id }),
             entryDate: today(),
             amount,
             paymentMethod: type === "customer" && ledger?.paymentEnabled ? receiptMethod : "bank",
@@ -490,11 +493,11 @@ function LedgerPanel({ showReceivables, companyId, options, openingDocument, onO
     period={dateFrom + " ~ " + dateTo}
     query={new URLSearchParams({ companyId, dateFrom, dateTo, view: "receivables" }).toString()}
   />}
-  {pendingAttempt && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">미완료 {pendingAttempt.partnerType === "customer" ? "입금" : "지급"} {money(pendingAttempt.amount)} · {(pendingAttempt.partnerType === "customer" ? options.customers : options.suppliers).find((partner) => partner.id === pendingAttempt.partnerId)?.name || pendingAttempt.partnerId}. 등록 결과를 확인할 때까지 같은 키로 재시도해 주세요.<button className="ml-3 font-semibold underline" disabled={paymentBusy} onClick={() => void payment()}>같은 키로 재시도</button></div>}{message && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{message}</div>}{ledger && <div className="overflow-hidden rounded-lg border bg-white">    {receiptDocuments.length > 0 && !pendingAttempt && <label className="block p-3">
-      입금 배분 전표
-      <select className="maju-input w-full" disabled={paymentBusy} value={receiptDocumentId} onChange={event => setReceiptDocumentId(event.target.value)}>
-        <option value="">전표 지정 없이 입금</option>
-        {receiptDocuments.map(item => <option key={item.id} value={item.id}>{item.document_number} · 잔액 {money(item.remaining_amount)}</option>)}
+  {pendingAttempt && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">미완료 {pendingAttempt.partnerType === "customer" ? "입금" : "지급"} {money(pendingAttempt.amount)} · {(pendingAttempt.partnerType === "customer" ? options.customers : options.suppliers).find((partner) => partner.id === pendingAttempt.partnerId)?.name || pendingAttempt.partnerId}. 등록 결과를 확인할 때까지 같은 키로 재시도해 주세요.<button className="ml-3 font-semibold underline" disabled={paymentBusy} onClick={() => void payment()}>같은 키로 재시도</button></div>}{message && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{message}</div>}{ledger && <div className="overflow-hidden rounded-lg border bg-white">    {paymentDocuments.length > 0 && !pendingAttempt && <label className="block p-3">
+      {paymentLabel} 배분 전표
+      <select className="maju-input w-full" disabled={paymentBusy} value={paymentDocumentId} onChange={event => setPaymentDocumentId(event.target.value)}>
+        <option value="">전표 지정 없이 {paymentLabel}</option>
+        {paymentDocuments.map(item => <option key={item.id} value={item.id}>{item.document_number} · 잔액 {money(item.remaining_amount)}</option>)}
       </select>
     </label>}
     <div className="grid grid-cols-3 gap-3 border-b bg-slate-50 p-4 text-sm"><span>기초잔액 <b>{money(ledger.openingBalance)}</b></span><span>기말잔액 <b>{money(ledger.closingBalance)}</b></span><div className="ml-auto flex flex-wrap items-center justify-end gap-2">{type === "customer" && ledger.paymentEnabled && !pendingAttempt && <select aria-label="수납 수단" className="maju-input" value={receiptMethod} onChange={(event) => setReceiptMethod(event.target.value === "card" ? "card" : "bank")}><option value="bank">계좌이체</option><option value="card">카드</option></select>}<button className="font-semibold text-teal-700" disabled={paymentBusy} onClick={() => void payment()}>{pendingAttempt ? (type === "customer" ? "입금 재시도" : "지급 재시도") : (type === "customer" ? "입금 등록" : "지급 등록")}</button></div></div><table className="w-full text-sm"><thead><tr className="text-left text-xs text-slate-500"><th className="px-4 py-3">일자</th><th>구분</th><th>메모</th><th className="text-right">금액</th><th className="px-4 text-right">잔액</th></tr></thead><tbody className="divide-y">{ledger.entries.map((x) => {
