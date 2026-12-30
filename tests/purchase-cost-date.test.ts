@@ -332,6 +332,34 @@ it("reports both held prices on one day and respects an explicit choice", () => 
   expect(choice.selected).toEqual([3]);
 });
 
+it("자동 최저가와 직접 고른 같은 단가의 선택 출처를 구분한다", () => {
+  const lines = fixture(1, 1);
+  const original = [...lines[0].raw];
+  for (const origin of ["automatic", "customer"] as const) {
+    const [row] = buildPurchaseDateRows(lines, [2], [], new Map([[2, origin]]));
+    expect(row.rawValues).toEqual([...original, "maju:priceChoice=" + origin]);
+    expect(row.priceSelected).toBe(true);
+  }
+  expect(lines[0].raw).toEqual(original);
+});
+
+it("직접 클릭해도 최종 보류한 행은 선택 출처를 붙이지 않고 원본을 그대로 둔다", () => {
+  const lines = fixture(1, 1);
+  const [row] = buildPurchaseDateRows(lines, [], [2], new Map([[2, "customer"]]));
+  expect(row.priceSelected).toBe(false);
+  expect(row.priceHeld).toBe(true);
+  expect(row.rawValues).toEqual(lines[0].raw);
+});
+
+it("200개 원본 열 뒤에만 선택 출처 한 칸을 허용한다", () => {
+  const raw = Array.from({ length: 200 }, (_, index) => String(index));
+  const [line] = fixture(1, 1);
+  const [row] = buildPurchaseDateRows([{ ...line, raw }], [2], [], new Map([[2, "automatic"]]));
+  expect(row.rawValues).toEqual([...raw, "maju:priceChoice=automatic"]);
+  expect(validPurchaseDateRows([row])).toBe(true);
+  expect(validPurchaseDateRows([{ ...row, rawValues: [...raw, "extra"] }])).toBe(false);
+});
+
 it("매입 전표 기간 반영은 허용된 회사에서만 노출하고 실행한다", async () => {
   vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", companyId);
   vi.stubEnv("FEATURE_PURCHASE_DOCUMENTS_COMPANY_IDS", "other");
