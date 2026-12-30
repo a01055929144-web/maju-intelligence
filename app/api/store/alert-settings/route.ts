@@ -17,9 +17,10 @@ async function settings(request: NextRequest) {
     let preferences: Record<string, unknown> | null = null;
     if (request.method === "PUT") {
       if (request.headers.get("content-type")?.split(";")[0] !== "application/json") return reply(null, 415);
-      preferences = await request.json().catch(() => null);
-      if (!preferences || Object.keys(preferences).length !== 3 ||
-          !["received", "cutoff", "departed"].every(key => typeof preferences[key] === "boolean")) return reply(null, 400);
+      const input = await request.json().catch(() => null);
+      if (!input || Object.keys(input).length !== 3 ||
+          !["received", "cutoff", "departed"].every(key => typeof input[key] === "boolean")) return reply(null, 400);
+      preferences = { received: input.received, cutoff: input.cutoff, departed: input.departed };
     }
     const result = await supabaseRequest("rpc/store_owner_alert_settings_v1", {
       method: "POST", body: JSON.stringify({ p_company: companyId, p_store: storeAccountId, p_actor: member.authUserId, p_settings: preferences }),
