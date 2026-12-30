@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   } catch (e) { return NextResponse.json({ message: e instanceof Error ? e.message : "재고를 불러오지 못했습니다." }, { status: 500 }); }
 }
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => null) as (({ action: "tracking"; ids: string[]; enabled: boolean } | { action: "conversion"; id?: string; productId: string; unitName: string; baseQuantity: number; isBase: boolean; isConfirmed: boolean } | { action: "stocktake"; countedOn: string; reason: string; lines: Array<{ productId: string; countedQuantity: number }> }) & { companyId?: string }) | null;
+  const body = await request.json().catch(() => null) as (({ action: "tracking"; ids: string[]; enabled: boolean } | { action: "conversion"; masterUnit?: string; id?: string; productId: string; unitName: string; baseQuantity: number; isBase: boolean; isConfirmed: boolean } | { action: "stocktake"; countedOn: string; reason: string; lines: Array<{ productId: string; countedQuantity: number }> }) & { companyId?: string }) | null;
   const scope = await getRequestAuthScope(request, body?.companyId); if (!scope.ok) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   if (!scopeHasCapability(scope, "manage_sales")) return NextResponse.json({ message: "재고를 관리할 권한이 없습니다." }, { status: 403 });
   if (!body) return NextResponse.json({ message: "입력값을 확인해 주세요." }, { status: 400 });
