@@ -1268,9 +1268,9 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
             result = { ...batch, batchId: batch.id };
           }
         }
-        // 12/31: 서버에 없는 낡은 "보내다 만 요청" 기록은 버리고 새 요청으로 보낸다(실제 저장은 서버 묶음 번호로만 판단).
+        // 12/31: 다른 입력으로 보내다 만 요청이 서버에 없으면(낡은 기록) 버리고 새 요청으로 보낸다. 같은 입력의 재시도는 같은 번호를 그대로 쓴다.
         let staleId = false;
-        if (!result && !confirmed && !inFlight && pending && checkId === pending.id) {
+        if (!result && !confirmed && !inFlight && pending && checkId === pending.id && pending.digest !== digest) {
           const again = await fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId, batchId: pending.id })}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
           if (again && again.batch === null) { forgetDateRequest(companyId); pending = null; staleId = true; }
         }
