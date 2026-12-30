@@ -49,7 +49,7 @@ export async function ErpSummary({ companyId, preview }: { companyId: string; pr
         if (preview) query.set("companyId", companyId);
         if (target !== "inventory") query.set("view", target);
         const path = target === "inventory" ? "inventory" : "documents";
-        return <a key={target} className="rounded-lg border bg-white p-3 hover:border-blue-600" href={`/operations/${path}?${query}`}>
+        return <a key={target} className="rounded-lg border bg-white p-3 hover:border-slate-600" href={`/operations/${path}?${query}`}>
           <span className="text-sm text-slate-600">{label} →</span>
           <strong className="block break-all text-lg tabular-nums">{amount !== undefined && Number.isSafeInteger(Math.round(amount)) ? formatWon(Math.round(amount)) : "조회 불가"}</strong>
         </a>;

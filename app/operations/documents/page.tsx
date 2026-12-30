@@ -64,7 +64,7 @@ export default async function BusinessDocumentsPage({ searchParams }: { searchPa
   return <CustomerAppShell active="erp-documents" companyName={customerSession?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} subtitle="매출·매입·반품을 전표 한 곳에서 기록하고 거래처원장으로 이어갑니다." title="전표·거래처원장" userName={customerSession?.name || "관리자"} workspaceRole={customerSession?.workspaceRole}><section className="mx-auto max-w-[1560px] lg:p-4">
     {showHistoryLink && <a className="maju-button-secondary mb-3" href="/operations/documents?erpHistory=1">ERP 파일 실행 이력</a>}
     {params?.view === "home" ? <ErpSummary companyId={companyId} preview={preview} /> :
-      <a className="mb-3 inline-block font-semibold text-blue-700" href={`/operations/documents?view=home${preview ? "&companyId=" + encodeURIComponent(companyId) : ""}`}>ERP 요약 홈</a>}
+      <a className="mb-3 inline-block font-semibold text-slate-900 underline" href={`/operations/documents?view=home${preview ? "&companyId=" + encodeURIComponent(companyId) : ""}`}>ERP 요약 홈</a>}
     <form action="/operations/documents" className="mb-4 flex flex-wrap items-end gap-2" method="get">
     {preview && <input name="companyId" type="hidden" value={companyId} />}
     <label className="text-sm font-semibold">매장 주문 ID<input className="maju-input mt-1 block w-72 max-w-full" defaultValue={orderId} name="orderId" required /></label>
