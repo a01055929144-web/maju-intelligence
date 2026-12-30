@@ -68,7 +68,10 @@ for (const width of [390, 1440]) test(`ERP-26 동일 마스터 3개월 매입부
     return route.fulfill({ json: { orders: [{ orderId, status: "in_delivery" }] } });
   });
   await page.goto(`/orders/fulfillment?companyId=${login.companyId}`);
-  await expect(page.getByRole("row").filter({ hasText: product.name + " " + product.spec })).toContainText(customerName);
+  await page.getByRole("tab", { name: "상차표", exact: true }).click();
+  const stop = page.getByTestId("fulfillment-print-paper").locator("tbody tr").filter({ hasText: customerName });
+  await expect(stop).toHaveCount(1);
+  await expect(stop).toContainText(`${product.name} ${product.spec} ${line.quantity}${product.unit}`);
   await page.getByRole("button", { name: "출고 확정", exact: true }).click();
   await page.getByRole("dialog", { name: "확인" }).getByRole("button", { name: "이 주문 출고 확정", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("1건 출고를 확정했습니다.");
