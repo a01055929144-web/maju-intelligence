@@ -65,11 +65,11 @@ export function CustomerImportSteps({ filename, mappingLabel, onFile, busy, read
         <p>필수값 누락 {summary.issueRows.length}행 · 사업자번호 오류 {summary.invalidBusinessNumbers.length}행</p>
         {errors > 0 && <CommonDataTable phoneCards settingsKey="customer-import-errors" columns={columns}
           rowKey={row => String(row.line) + row.problem} rows={issues} />}
-        <p>중복 후보 {summary.repeatRows.length}건 · 지점이 다르면 저장할 수 있습니다.</p>
+        <p>파일 내 중복 후보 {summary.repeatRows.length}건 · 기존 거래처와의 중복은 확인하지 않았습니다.</p>
         {summary.repeatRows.length > 0 && <CommonDataTable phoneCards settingsKey="customer-import-candidates"
           columns={columns.map(column => column.key === "problem" ? { ...column, label: "중복 기준" } : column)}
           rowKey={row => String(row.line)} rows={summary.repeatRows.map(row => ({
-            line: row.rowNumber, problem: row.byNumber ? "사업자번호" : "상호명과 주소",
+            line: row.rowNumber, problem: row.byNumber ? "사업자번호·종사업장번호·배송주소" : "상호명과 주소",
             remedy: `${row.firstRow}행과 같은 매장인지 확인하세요.`,
           }))} />}
         {errors > 0 ? <Button variant="outline" onClick={onDownload}>오류행 내려받기</Button>
