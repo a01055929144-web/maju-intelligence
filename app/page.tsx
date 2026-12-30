@@ -5,6 +5,7 @@ import { formatPhoneNumberInput } from "@/lib/phone";
 import { kstToday } from "@/domains/shared/kst-date";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { customerDeliveryKey } from "@/domains/customer/customer-delivery-key";
 import { customerImportOutcome } from "@/domains/customer/import-outcome";
 import { CustomerImportSteps } from "@/components/customers/customer-import-steps";
 import Link from "next/link";
@@ -1202,8 +1203,8 @@ function Onboarding({
   const mappedRequiredCount = requiredFields.length - missingRequiredFields.length;
   const mappingProgress = requiredFields.length ? Math.round((mappedRequiredCount / requiredFields.length) * 100) : 100;
   const dataQuality = useMemo(
-    () => summarizeDataQuality(rawRows, requiredFields, fieldMap, exemptBusinessNumbers),
-    [exemptBusinessNumbers, fieldMap, rawRows, requiredFields]
+    () => summarizeDataQuality(rawRows, requiredFields, fieldMap, exemptBusinessNumbers, uploadType),
+    [exemptBusinessNumbers, fieldMap, rawRows, requiredFields, uploadType]
   );
   const hasDataRows = rawRows.length > 0;
   const hasBlockingQualityIssues = dataQuality.issueRows.length > 0 || dataQuality.invalidBusinessNumbers.length > 0;
@@ -4142,6 +4143,7 @@ function autoMapHeaders(headers: string[], fields: readonly UploadTemplateField[
   return fields.reduce<FieldMap>((map, field) => {
     const matched = headers.find((header) => {
       const normalized = header.toLowerCase().replace(/\s/g, "");
+      if (field.key === "businessRegistrationNumber" && /^종사업[장자]/.test(normalized)) return false;
       return field.aliases.some((alias) => normalized.includes(alias.toLowerCase().replace(/\s/g, "")));
     });
     if (matched) map[field.key] = matched;
@@ -4369,7 +4371,8 @@ function summarizeDataQuality(
   rows: RawRow[],
   requiredFields: readonly UploadTemplateField[],
   fieldMap: FieldMap,
-  exemptBusinessNumbers: Set<string> = new Set()
+  exemptBusinessNumbers: Set<string>,
+  uploadType: UploadTemplateType
 ): DataQualitySummary {
   const seenKeys = new Map<string, number>();
   const repeatRows: DataQualitySummary["repeatRows"] = [];
@@ -4398,9 +4401,11 @@ function summarizeDataQuality(
 
     const customerName = normalizeTextForCompare(getCell(row, fieldMap.customerName));
     const address = normalizeTextForCompare(getCell(row, fieldMap.address));
-    // 중복 허용 목록에 등록된 사업자번호(종사업자번호 등)는 상호명+주소 기준으로 구분합니다.
-    const keyEligibleBusinessNumber = businessNumber && !exemptBusinessNumbers.has(businessNumber) ? businessNumber : "";
-    const duplicateKey = keyEligibleBusinessNumber || [customerName, address].filter(Boolean).join("|");
+    // 거래처 파일은 예외 등록 여부와 무관하게 세 값을 비교하고 매출 분석은 종전 기준을 유지합니다.
+    const keyEligibleBusinessNumber = uploadType === "customer-master" || !exemptBusinessNumbers.has(businessNumber) ? businessNumber : "";
+    const duplicateKey = keyEligibleBusinessNumber && uploadType === "customer-master"
+      ? customerDeliveryKey(keyEligibleBusinessNumber, getCell(row, fieldMap.subBusinessNumber), getCell(row, fieldMap.address))
+      : keyEligibleBusinessNumber || [customerName, address].filter(Boolean).join("|");
 
     if (duplicateKey) {
       const firstRow = seenKeys.get(duplicateKey);
@@ -4502,6 +4507,7 @@ function buildManualCustomerPayload(row: RawRow) {
     address: String(row.address || ""),
     birthDate: String(row.birthDate || ""),
     businessNumber: String(row.businessRegistrationNumber || ""),
+    subBusinessNumber: String(row.subBusinessNumber || ""),
     businessStatus: "확인 필요",
     customerName: String(row.customerName || ""),
     deliveryKm: toNumber(row.deliveryKm),
