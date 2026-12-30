@@ -2,7 +2,7 @@
 -- 남기는 것: 회사·거래처·매입처 목록(product_suppliers 55)·리드·배송·주문(0건)·기능 설정.
 -- 전제: 이 회사의 주문·재고·문서·견적·약정이 0건일 때만 실행(아니면 중단).
 -- 되돌리기: 같은 트랜잭션에서 reset_bak_jungang_20261230_* 백업 표에 전부 복사 → .down.sql로 복원.
--- Draft only; do not run without DB approval.
+-- 12/30 21:4x 대표 승인 후 적용 완료(db-approval/jungang-pre-use-reset.md).
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '300s';
@@ -37,6 +37,14 @@ create table public.reset_bak_jungang_20261230_product_catalog_imports as select
 create table public.reset_bak_jungang_20261230_product_master_imports as select * from public.product_master_imports where company_id = 'b880a864-621f-4b9c-8b1d-5dab71cae51b';
 create table public.reset_bak_jungang_20261230_product_catalog as select * from public.product_catalog where company_id = 'b880a864-621f-4b9c-8b1d-5dab71cae51b';
 create table public.reset_bak_jungang_20261230_product_code_counters as select * from public.product_code_counters where company_id = 'b880a864-621f-4b9c-8b1d-5dab71cae51b';
+
+-- 백업 표는 API로 보이지 않게 잠근다(적용 시 추가)
+do $$ declare t text; begin
+  for t in select table_name from information_schema.tables where table_schema='public' and table_name like 'reset_bak_jungang_20261230_%' loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+  end loop;
+end $$;
 
 delete from public.price_recalc_changes where company_id = 'b880a864-621f-4b9c-8b1d-5dab71cae51b';
 delete from public.pricing_items where company_id = 'b880a864-621f-4b9c-8b1d-5dab71cae51b';
