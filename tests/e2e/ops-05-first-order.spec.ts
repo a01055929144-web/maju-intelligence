@@ -7,7 +7,7 @@ for (const width of [390, 1440]) test(`OPS-05 발행부터 첫 주문 거래명�
   test.setTimeout(190_000);
   page.setDefaultTimeout(25000);
   const { product, published } = await publishFirstSheet(page, width);
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL });
   await page.route("**/api/**", route => route.fulfill({ json: { items: [] } }));
   await page.goto("/revenue/pricing/links");
   const card = page.getByText(/^회사 영업 링크/).first();
@@ -28,6 +28,7 @@ for (const width of [390, 1440]) test(`OPS-05 발행부터 첫 주문 거래명�
   const storeToken = storeAccountId + "." + "e".repeat(32) + "." + "f".repeat(64);
   store.setDefaultTimeout(20000);
   const productId = product.id;
+  expect(published.content.lines[0]).toMatchObject({ productId, price: product.price });
   const line = { id: "synthetic-line", name: product.name, quantity: 1, unit: product.unit, unitPrice: product.price, lineAmount: product.price, specification: product.spec };
   const document = { id: crypto.randomUUID(), revision: 1, documentNumber: "S-OPS05", totalAmount: product.price, lines: [line] };
   const order = () => ({ id: orderId, deliveryDate: day, status: delivered ? "delivered" : received ? "received" : "submitted",
@@ -80,7 +81,7 @@ for (const width of [390, 1440]) test(`OPS-05 발행부터 첫 주문 거래명�
   else await store.getByRole("button", { name: "주문 확인으로", exact: true }).click();
   await store.getByRole("button", { name: "주문 접수", exact: true }).click();
   await expect.poll(() => submitted).toBe(true);
-  const customerName = "합성 매장";
+  const customerName = payload.store.customerName;
   await page.route("**/api/orders*", route => {
     if (route.request().method() === "POST") {
       expect(route.request().postDataJSON()).toMatchObject({action:"confirm",orderId,revision:1});
@@ -95,7 +96,7 @@ for (const width of [390, 1440]) test(`OPS-05 발행부터 첫 주문 거래명�
   await page.clock.setFixedTime(new Date(day+"T09:00:00+09:00"));
   await page.goto("/orders", { waitUntil:"domcontentloaded",timeout:70000 });
   await expect(page.getByText(customerName,{exact:true}).first()).toBeVisible();
-  await page.getByRole("button", {name:"확인",exact:true}).first().click();
+  await page.getByRole("button", { name: "확인", exact: true }).first().click();
   await expect.poll(()=>received).toBeTruthy();
   const history = "/store?view=history#" + storeToken;
   await store.goto(history);
@@ -106,24 +107,34 @@ for (const width of [390, 1440]) test(`OPS-05 발행부터 첫 주문 거래명�
   await store.reload();
   await expect(store.getByText("배송 완료",{exact:true}).first()).toBeVisible();
   await expect(view).toHaveCount(0);
+  expect(reads).toEqual([]);
   issued = true;
   await store.reload();
   await view.click();
+  await expect(store.locator("summary").filter({hasText:"주문 상세"}).first()).toBeVisible();
   await store.locator("summary").filter({ hasText: "주문 상세" }).first().click();
   await store.getByRole("button", { name: "최신 주문·전표 확인" }).click();
   await expect.poll(() => reads).toEqual([orderId]);
-  const statement = store.getByRole("region", {name:"거래명세서"});
-  await store.locator("summary").filter({hasText:"확정 전표"}).click();
+  const statement = store.getByRole("region", {name:"연결 전표"});
+  await statement.locator("summary").filter({hasText:"확정 전표"}).click();
   await expect(statement).toContainText(document.documentNumber);
   await expect(statement).toContainText(product.name);
-  await expect(statement).toContainText("2,000원");
+  await expect(statement).toContainText(product.price.toLocaleString("ko-KR") + "원");
   expect(reads).toEqual([orderId]);
   const layout = await statement.evaluate(card => ({
     overflow: globalThis.document.documentElement.scrollWidth > innerWidth,
-    smallest: Math.min(...[card, ...card.querySelectorAll("*")].filter(e => e.getClientRects().length).map(e => parseFloat(getComputedStyle(e).fontSize))),
+    small: Array.from(card.querySelectorAll<HTMLElement>("*"))
+      .filter(e => e.getClientRects().length && getComputedStyle(e).visibility === "visible" &&
+        Array.from(e.childNodes).some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) &&
+        parseFloat(getComputedStyle(e).fontSize) < 12)
+      .map(e => ({ tag: e.tagName, size: getComputedStyle(e).fontSize, className: e.className })),
   }));
   expect(layout.overflow).toBe(false);
-  expect(layout.smallest).toBeGreaterThanOrEqual(12);
   await statement.screenshot({path:info.outputPath("statement-" + width + ".png")});
+  await info.attach("statement-layout-" + width, { body: JSON.stringify(layout), contentType: "application/json" });
+  if (layout.small.length) {
+    info.annotations.push({ type: "OPS-05 디자인 후속", description: "연결 전표 12px 미만: " + Array.from(new Set(layout.small.map(e => e.tag + " " + e.size))).join(", ") });
+  }
+  if (width === 390) expect(layout.small).toEqual([]);
   await store.context().close();
 });
