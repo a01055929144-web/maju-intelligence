@@ -68,7 +68,7 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
     <strong className="text-xl tabular-nums">{formatWon(order.known_total)}{order.has_market_price ? " + 시가" : ""}</strong>
   </p> : null}
   {order.document ? <StoreOrderPaymentDue companyId={companyId} key={`${companyId}:${storeAccountId}:${order.id}`} storeAccountId={storeAccountId} orderId={order.id} /> : null}
-  {order.request_memo?.trim() ? <section aria-label="요청 사항" className="rounded-lg border border-slate-200 bg-white p-3">
+  {order.request_memo?.trim() ? <section aria-label="요청 사항" className="print:hidden rounded-lg border border-slate-200 bg-white p-3">
     <h3 className="text-sm font-semibold text-slate-700">요청 사항</h3>
     <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-900">{order.request_memo}</p>
   </section> : null}
@@ -93,9 +93,11 @@ export function StoreOrderDetail({ order, companyId, storeAccountId, deliveryPho
       <h3 className="pt-2 font-medium">받은 수량 확인</h3>
       {order.document ? <>
         <StoreStatement voucher={order.document} />
-        {order.document.receipt?.revision === order.document.revision ? <p className={`rounded-lg px-3 py-2 font-semibold ${order.document.receipt.status === "confirmed" ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}>{order.document.receipt.status === "confirmed" ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · {order.document.receipt.memberName} · {dateTimeFormat.format(new Date(order.document.receipt.confirmedAt))}{order.document.receipt.memo ? ` · ${order.document.receipt.memo}` : ""}</p> : <>
+        {order.document.receipt?.revision === order.document.revision ? <p className={`print:hidden rounded-lg px-3 py-2 font-semibold ${order.document.receipt.status === "confirmed" ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}>{order.document.receipt.status === "confirmed" ? "수량 맞음 확인됨" : "수량 다름 신고됨"} · {order.document.receipt.memberName} · {dateTimeFormat.format(new Date(order.document.receipt.confirmedAt))}{order.document.receipt.memo ? ` · ${order.document.receipt.memo}` : ""}</p> : <>
           {order.document.receipt ? <p className="rounded-lg bg-amber-50 px-3 py-2 font-semibold text-amber-900">전표가 수정되어 다시 확인이 필요합니다.</p> : null}
-          <StoreOrderReceiptAction companyId={companyId} documentId={order.document.id} orderId={order.id} revision={order.document.revision} storeAccountId={storeAccountId} />
+          <div className="print:hidden">
+            <StoreOrderReceiptAction companyId={companyId} documentId={order.document.id} orderId={order.id} revision={order.document.revision} storeAccountId={storeAccountId} />
+          </div>
         </>}
       </> : <p className="text-slate-600">빠진 품목이 있으면 유통사에 문의해 주세요.</p>}
     </section>

@@ -7,8 +7,10 @@ describe("pricing catalog view", () => {
     expect(pricingCatalogViewFrom(null, true)).toBe("prices");
   });
 
-  it("only exposes prices and groups when margin templates are off", () => {
-    expect(pricingCatalogViews(false)).toEqual(["prices", "groups"]);
+  it("exposes profit without enabling margin templates", () => {
+    expect(pricingCatalogViews(false)).toEqual(["prices", "profit", "groups"]);
+    expect(pricingCatalogViewFrom("profit", true)).toBe("profit");
+    expect(pricingCatalogViewFrom("profit", false)).toBe("profit");
     expect(pricingCatalogViewFrom("catalogs", false)).toBe("prices");
     expect(pricingCatalogViewFrom("stores", false)).toBe("prices");
   });
