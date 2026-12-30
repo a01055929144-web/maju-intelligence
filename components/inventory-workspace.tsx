@@ -12,6 +12,7 @@ import { Chip } from "@/components/ui/chip";
 import { TabButton } from "@/components/ui/tab-button";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { Button } from "@/components/ui/button";
+import { unitKey, validConversionQuantity } from "@/domains/inventory/purchase-conversion";
 
 type Item = {
   id: string;
@@ -92,7 +93,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
           setIssuePage(r.nextPage);
         })
         .catch((e) => setMessage(e.message));
-    if (tab === "conversions" || tab === "stocktake")
+    if (tab === "stocktake")
       void api<{ products: Product[]; conversions: Conversion[] }>(`/api/inventory?mode=conversions${suffix}`)
         .then((r) => {
           setProducts(r.products);
@@ -204,12 +205,12 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                   <InventoryDocumentLink companyId={companyId} documentId={x.id} documentNumber={x.document_number} /> · {x.partner_name_snapshot}
                 </b>
                 <div className="text-sm text-slate-500">
-                  {x.document_date} · {x.resolveStatus} {x.lineCount}줄
+                  {x.document_date} · {x.resolveStatus === "no_conversion" ? "단위 환산 없음" : x.resolveStatus} {x.lineCount}줄
                 </div>
               </div>
-              <a className="maju-button-secondary" href="/revenue/products">
-                매핑·환산
-              </a>
+              {x.resolveStatus === "no_conversion" ? (
+                <Button type="button" variant="outline" onClick={() => setTab("conversions")}>환산 등록</Button>
+              ) : <a className="maju-button-secondary" href="/revenue/products">상품 매핑</a>}
               <button className="maju-button-primary" disabled={busy} onClick={() => void reapply(x.id)}>
                 <RefreshCw className="h-4 w-4" />
                 재고 재반영
@@ -233,7 +234,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
         </div>
       )}
       {tab === "settings" && <TrackingPanel key={companyId} companyId={companyId} />}
-      {tab === "conversions" && <ConversionPanel companyId={companyId} conversions={conversions} products={products} onData={handleConversionData} reload={() => setTab("balances")} />}
+      {tab === "conversions" && <ConversionPanel companyId={companyId} conversions={conversions} products={products} onData={handleConversionData} />}
       {tab === "stocktake" && (
         <StocktakePanel
           companyId={companyId}
@@ -305,7 +306,7 @@ function InventoryDocumentLink({ companyId, documentId, documentNumber, onNaviga
   );
 }
 
-function ConversionPanel({ companyId, conversions, products, onData, reload }: { companyId: string; conversions: Conversion[]; products: Product[]; onData: (data: { products: Product[]; conversions: Conversion[] }) => void; reload: () => void }) {
+function ConversionPanel({ companyId, conversions, products, onData }: { companyId: string; conversions: Conversion[]; products: Product[]; onData: (data: { products: Product[]; conversions: Conversion[] }) => void }) {
   const [form, setForm] = useState({
     productId: "",
     unitName: "",
@@ -316,50 +317,63 @@ function ConversionPanel({ companyId, conversions, products, onData, reload }: {
   const [message, setMessage] = useState("");
   const [productSearch, setProductSearch] = useState("");
   useEffect(() => {
+    if (form.productId) return;
+    let active = true;
     const timer = window.setTimeout(() => {
       void api<{ products: Product[]; conversions: Conversion[] }>(`/api/inventory?mode=conversions&search=${encodeURIComponent(productSearch)}${companyId ? `&companyId=${encodeURIComponent(companyId)}` : ""}`)
-        .then(onData)
-        .catch((e) => setMessage(e.message));
+        .then(data => { if (active) onData(data); })
+        .catch((e) => { if (active) setMessage(e.message); });
     }, 250);
-    return () => window.clearTimeout(timer);
-  }, [companyId, onData, productSearch]);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [companyId, onData, productSearch, form.productId]);
+  const selected = products.find(product => product.id === form.productId);
+  const [saving, setSaving] = useState(false);
+  const [loadingUnits, setLoadingUnits] = useState(false);
   const selectProduct = async (productId: string) => {
-    setForm({ ...form, productId });
+    setForm({ ...form, productId, unitName: "", baseQuantity: 1, isBase: false });
+    setMessage("");
+    onData({ products, conversions: [] });
     if (!productId) return;
-    const data = await api<{ products: Product[]; conversions: Conversion[] }>(`/api/inventory?mode=conversions&productId=${encodeURIComponent(productId)}${companyId ? `&companyId=${encodeURIComponent(companyId)}` : ""}`);
-    onData({
-      products: [...products.filter((x) => x.id !== productId), ...data.products],
-      conversions: data.conversions,
-    });
+    setLoadingUnits(true);
+    try {
+      const data = await api<{ products: Product[]; conversions: Conversion[] }>(`/api/inventory?mode=conversions&productId=${encodeURIComponent(productId)}${companyId ? `&companyId=${encodeURIComponent(companyId)}` : ""}`);
+      onData({ products: [...products.filter(x => x.id !== productId), ...data.products], conversions: data.conversions });
+    } catch (e) { setMessage(e instanceof Error ? e.message : "환산 목록을 불러오지 못했습니다."); }
+    finally { setLoadingUnits(false); }
   };
   const save = async () => {
+    if (!selected || saving) return;
+    setSaving(true);
     try {
+      const masterUnit = !form.isBase && form.isConfirmed && selected.salesUnit && unitKey(selected.salesUnit) !== unitKey(form.unitName)
+        ? selected.salesUnit : undefined;
       await api("/api/inventory", {
         method: "POST",
-        body: JSON.stringify({ action: "conversion", companyId, ...form }),
+        body: JSON.stringify({ action: "conversion", companyId, ...form, masterUnit }),
       });
-      setMessage("단위 환산을 저장했습니다.");
-      reload();
+      await selectProduct(form.productId);
+      setMessage("단위 환산 저장 완료 · 재고 확인 대상에서 해당 전표를 다시 반영해 주세요.");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "저장하지 못했습니다.");
-    }
+    } finally { setSaving(false); }
   };
   return (
     <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
       <div className="space-y-3 rounded-lg border bg-white p-4">
         <h3 className="font-bold">단위 환산 추가</h3>
-        <SearchInput className="w-full" onChange={setProductSearch} placeholder="상품명·품목코드 검색" value={productSearch} />
+        <fieldset className="space-y-3" disabled={saving || loadingUnits}>
+        <SearchInput className="w-full" onChange={value => { setProductSearch(value); setForm(current => ({ ...current, productId: "" })); }} placeholder="상품명·품목코드 검색" value={productSearch} />
         <select className="maju-input w-full" value={form.productId} onChange={(e) => void selectProduct(e.target.value)}>
           <option value="">상품 선택</option>
           {products.map((x) => (
             <option key={x.id} value={x.id}>
-              {x.name}
+              {x.name} {x.code && `· ${x.code}`}
             </option>
           ))}
         </select>
         <input className="maju-input w-full" placeholder="단위 (박스, 포대 등)" value={form.unitName} onChange={(e) => setForm({ ...form, unitName: e.target.value })} />
         <label className="text-sm">
-          기본 단위 수량
+          {selected?.salesUnit && !form.isBase ? `매입 1${form.unitName.trim() || "단위"}당 마스터 수량 (${selected.salesUnit})` : "기본 단위 수량"}
           <input className="maju-input mt-1 w-full" type="number" min="0.001" step="0.001" value={form.baseQuantity} onChange={(e) => setForm({ ...form, baseQuantity: Number(e.target.value) })} />
         </label>
         <label className="flex gap-2 text-sm">
@@ -370,10 +384,13 @@ function ConversionPanel({ companyId, conversions, products, onData, reload }: {
           <input type="checkbox" checked={form.isConfirmed} onChange={(e) => setForm({ ...form, isConfirmed: e.target.checked })} />
           사람이 확인함
         </label>
-        <button className="maju-button-primary w-full" onClick={() => void save()}>
-          저장
-        </button>
-        {message && <p className="text-sm text-teal-700">{message}</p>}
+        {selected?.salesUnit && form.unitName.trim() && !form.isBase && validConversionQuantity(form.baseQuantity) &&
+          <p className="font-semibold">1{form.unitName.trim()} = {form.baseQuantity}{selected.salesUnit}</p>}
+        <Button type="button" className="w-full" disabled={saving || !selected || !form.unitName.trim() || !validConversionQuantity(form.baseQuantity)} onClick={() => void save()}>
+          {saving ? "저장 중" : "환산 저장"}
+        </Button>
+        </fieldset>
+        {message && <p role="status" className="text-sm text-teal-700">{message}</p>}
       </div>
       <div className="rounded-lg border bg-white">
         <CommonDataTable<Conversion> phoneCards="compact"
