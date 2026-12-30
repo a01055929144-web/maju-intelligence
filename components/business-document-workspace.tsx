@@ -42,16 +42,19 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export function BusinessDocumentWorkspace({ showStatements = false, showLedgerPrint = false, showReceivables = false, cancellationEnabled = false, companyId = "", ledgerCompanyId, initialPartner, initialDocument, initialMessage = "", returnEnabled = false }: { showStatements?: boolean; showLedgerPrint?: boolean; showReceivables?: boolean; cancellationEnabled?: boolean; companyId?: string; ledgerCompanyId: string; initialPartner?: InitialPartner; initialDocument?: Doc; initialMessage?: string; returnEnabled?: boolean }) {
+export function BusinessDocumentWorkspace({ initialView, showStatements = false, showLedgerPrint = false, showReceivables = false, cancellationEnabled = false, companyId = "", ledgerCompanyId, initialPartner, initialDocument, initialMessage = "", returnEnabled = false }: { initialView?: string; showStatements?: boolean; showLedgerPrint?: boolean; showReceivables?: boolean; cancellationEnabled?: boolean; companyId?: string; ledgerCompanyId: string; initialPartner?: InitialPartner; initialDocument?: Doc; initialMessage?: string; returnEnabled?: boolean }) {
   const { confirm, confirmDialog } = useConfirm();
   const suffix = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
-  const [tab, setTab] = useState<"documents" | "ledger">("documents");
+  const ledgerType = initialView === "supplier" || initialView === "customer" ? initialView : undefined;
+  const type = initialView === "purchase" || initialView === "sale" ? initialView : "";
+  const date = type ? today() : "";
+  const [tab, setTab] = useState<"documents" | "ledger">(ledgerType ? "ledger" : "documents");
   const [ledgerTarget, setLedgerTarget] = useState<LedgerTarget>();
   const [documents, setDocuments] = useState<Doc[]>([]);
   const [options, setOptions] = useState<Options>({ customers: [], suppliers: [], products: [], supplierProducts: [] });
-  const [filters, setFilters] = useState({ dateFrom: "", dateTo: "", type: "", status: "", partnerId: initialPartner?.id || "" });
+  const [filters, setFilters] = useState({ dateFrom: date, dateTo: date, type: String(type), status: type ? "confirmed" : "", partnerId: initialPartner?.id || "" });
   const [includeCancelled, setIncludeCancelled] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(Boolean(type));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<Doc | null>(() => initialDocument ?? (initialPartner ? newDocument(initialPartner) : null));
   const [message, setMessage] = useState(initialMessage);
@@ -223,7 +226,7 @@ export function BusinessDocumentWorkspace({ showStatements = false, showLedgerPr
         {cancellationEnabled && selected.size ? <div className="flex flex-wrap items-center gap-2 border-b border-teal-300 bg-teal-50 px-3 py-2 text-sm"><b>선택 {selected.size}건</b><button className="maju-button-secondary h-8 text-xs text-rose-700" disabled={busy} onClick={() => void removeDocuments(Array.from(selected))} type="button">선택 삭제</button><button className="ml-auto text-xs font-bold underline" onClick={() => setSelected(new Set())} type="button">선택 해제</button></div> : null}
         <CommonDataTable columns={columns} emptyMessage="조건에 맞는 전표가 없습니다." filename="전표.csv" phoneCards rowKey={(doc) => doc.id} rows={documents} selectable={cancellationEnabled} selection={cancellationEnabled ? { selected, onChange: setSelected } : undefined} settingsKey="business-documents" />
       </div>
-    </> : <LedgerPanel showStatements={showStatements} showLedgerPrint={showLedgerPrint} showReceivables={showReceivables} key={ledgerCompanyId} companyId={ledgerCompanyId} options={options} openingDocument={busy} onOpenDocument={openDocument} initialTarget={ledgerTarget} />}
+    </> : <LedgerPanel initialType={ledgerType} showStatements={showStatements} showLedgerPrint={showLedgerPrint} showReceivables={showReceivables} key={ledgerCompanyId} companyId={ledgerCompanyId} options={options} openingDocument={busy} onOpenDocument={openDocument} initialTarget={ledgerTarget} />}
     {editor && <DocumentEditor key={`${editor.id}:${editor.status}`} busy={busy} confirmationError={confirmationError?.id === editor.id ? confirmationError.message : undefined} cancellationEnabled={cancellationEnabled} companyId={companyId} doc={editor} options={options} returnEnabled={returnEnabled} onAct={act} onOpenDocument={openDocument} onClose={() => setEditor(null)} onOpenLedger={tab === "documents" ? (target) => {
       setLedgerTarget(target);
       setEditor(null);
@@ -325,10 +328,11 @@ function DocumentEditor({ busy, cancellationEnabled, companyId, confirmationErro
   </div></div>;
 }
 
-function LedgerPanel({ showStatements, showLedgerPrint, showReceivables, companyId, options, openingDocument, onOpenDocument, initialTarget }: {
+function LedgerPanel({ initialType, showStatements, showLedgerPrint, showReceivables, companyId, options, openingDocument, onOpenDocument, initialTarget }: {
   showStatements: boolean;
   showLedgerPrint: boolean;
   showReceivables: boolean;
+  initialType?: InitialPartner["type"];
   initialTarget?: LedgerTarget;
   companyId: string;
   options: Options;
@@ -336,7 +340,7 @@ function LedgerPanel({ showStatements, showLedgerPrint, showReceivables, company
   onOpenDocument: (documentId: string) => Promise<void>;
 }) {
   const { prompt, promptDialog } = usePrompt();
-  const [type, setType] = useState<InitialPartner["type"]>(initialTarget?.type ?? "customer");
+  const [type, setType] = useState<InitialPartner["type"]>(initialTarget?.type ?? initialType ?? "customer");
   const [partnerId, setPartnerId] = useState(initialTarget?.id ?? "");
   const [dateFrom, setDateFrom] = useState(initialTarget?.dateFrom ?? `${today().slice(0, 7)}-01`);
   const [dateTo, setDateTo] = useState(initialTarget?.dateTo ?? today());

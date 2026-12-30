@@ -1,4 +1,5 @@
 "use client";
+import { isSameDayPurchase, stockLabels, type StockLevel } from "@/domains/inventory/availability";
 import { previewStocktake, type CountRow } from "@/domains/inventory/stocktake-import";
 import Link from "next/link";
 import type { InventoryMovement } from "@/lib/inventory";
@@ -25,6 +26,7 @@ type Item = {
   inventoryValue: number;
   averageUnitCost: number | null;
   safetyStock: number;
+  stockLevel?: StockLevel | null;
   trackingEnabled: boolean;
 };
 type Product = { id: string; code?: string; name: string; salesUnit?: string };
@@ -184,13 +186,19 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
             ))}
           </div>
           <div className="overflow-hidden rounded-lg border bg-white">
-            <CommonDataTable phoneCards="compact"
+            {items.some(item => item.stockLevel === "low" || item.stockLevel === "sold_out") && (
+            <p role="status" className="p-3 text-sm text-amber-800">
+              불러온 품목 중 품절 {items.filter(item => item.stockLevel === "sold_out").length}건 · 재고 적음 {items.filter(item => item.stockLevel === "low").length}건
+            </p>
+          )}
+          <CommonDataTable phoneCards="compact"
               columns={[
                 { key: "name", label: "상품", value: (x: Item) => x.name, sortable: true, searchable: true, render: (x: Item) => <div><Button className="font-semibold text-slate-900" size="inline" variant="link" onClick={() => void openItem(x)} type="button">{x.name}</Button><div className="text-xs text-slate-500">{x.code || "코드 없음"}</div></div> },
                 { key: "onHand", label: "현재고", value: (x: Item) => x.onHand, align: "right", sortable: true, render: (x: Item) => <span className={`tabular-nums ${x.onHand < 0 ? "font-semibold text-rose-600" : "font-semibold"}`}>{x.onHand.toLocaleString()} {x.baseUnit}</span> },
                 { key: "category", label: "구분", value: (x: Item) => x.category || "미구분", sortable: true, searchable: true },
                 { key: "avg", label: "평균원가", value: (x: Item) => x.averageUnitCost ?? null, align: "right", sortable: true, render: (x: Item) => x.averageUnitCost == null ? "—" : money(x.averageUnitCost) },
                 { key: "value", label: "재고금액", value: (x: Item) => x.inventoryValue, align: "right", sortable: true, total: true, render: (x: Item) => money(x.inventoryValue), totalFormat: (total) => money(total) },
+                { key: "availability", label: "재고 상태", value: (x: Item) => x.stockLevel ? stockLabels[x.stockLevel] : "—", sortable: true },
                 { key: "safety", label: "안전재고", value: (x: Item) => x.safetyStock, align: "right", sortable: true, render: (x: Item) => `${x.safetyStock.toLocaleString()} ${x.baseUnit}` }
               ] satisfies CommonTableColumn<Item>[]}
               filename="재고.csv"
@@ -639,7 +647,7 @@ function TrackingPanel({ companyId }: { companyId: string }) {
         { key: "name", label: "품목명", value: row => row.name },
         { key: "tracking", label: "재고 관리", value: row => row.enabled ? "켜짐" : "꺼짐" },
         { key: "category", label: "구분", value: row => row.category || "미구분" },
-        { key: "purchase", label: "당일 사입", value: row => /당일\s*사입/.test(row.category) ? "당일 사입" : "—" },
+        { key: "purchase", label: "당일 사입", value: row => isSameDayPurchase(row.category) ? "당일 사입" : "—" },
         { key: "code", label: "품목코드", value: row => row.code },
       ]}
     />

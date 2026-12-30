@@ -34,7 +34,7 @@ export function PricingSheetFromPrices({ companyId, folder, busy }: { companyId:
   }
   return <div className="flex flex-wrap items-center gap-2">
     {confirmDialog}
-    <button className="maju-button-primary min-h-[44px] px-4" disabled={busy || working} onClick={() => void start()} type="button">이 판매가로 단가표 만들기{folder ? ` (${folder.split(">").pop()?.trim()})` : " (전체)"}</button>
+    <button className="maju-button-primary min-h-[44px] px-4" disabled={busy || working} onClick={() => void start()} type="button">이 판매가로 단가표 초안 만들기{folder ? ` (${folder.split(">").pop()?.trim()})` : " (전체)"}</button>
     {error ? <ErrorState bare message={error} /> : null}
   </div>;
 }

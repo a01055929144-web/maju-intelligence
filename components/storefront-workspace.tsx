@@ -967,6 +967,35 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         return shared?.updatedByName ? [<li className="text-xs" key={line.key}>{line.name} · {shared.updatedByName} · {relativeCartTime(shared.updatedAt)}</li>] : [];
       })}</ul>}
     </section>;
+  // OPS-41: 권한·배송일이 확인된 이번 매장 목록 안에서만 찾는다. 공유 장바구니는 두 품목을 원자적으로 교체할 수 없다.
+  const alternatives = store.canOrder && pricesReady && deliveryReady && cutoff?.open !== false && !editing && !data?.sharedCartEnabled && !pendingRequests
+    ? selected.filter(line => line.soldOut && line.category.trim() && line.unit.trim()).map(line => {
+      const quantity = cart[line.key];
+      const candidates = store.lines.filter(item => item.productId !== line.productId && !item.promotionId &&
+        !item.soldOut && !productCutoffPassed(item) && (!item.endsOn || item.endsOn >= deliveryDate) &&
+        item.category === line.category && item.unit === line.unit && !preferences.get(item.productId)?.isHidden &&
+        !cart[item.key] && !lineMemos[item.key] && (item.isMarketPrice || item.unitPrice !== null) &&
+        maxQuantity(item) >= quantity).slice(0, 2);
+      if (!candidates.length) return null;
+      return <section key={line.key} aria-label={line.name + " 대체 후보"} className={storeCardClass}>
+        <h3 className="break-words text-[15px] font-bold">{line.name} 품절 · 대체 품목</h3>
+        <p className="mb-2 text-[13px] text-slate-600">규격을 확인하세요. 선택한 품목으로 {quantity}{line.unit}을 옮깁니다.</p>
+        {candidates.map(item => <div key={item.key} className="flex items-center justify-between gap-2 border-t py-2">
+          <div className="min-w-0 break-words text-[15px]">
+            <p className="font-semibold">{item.name}</p>
+            <p className="text-[13px] text-slate-600">{[item.brand, item.spec, item.unit].filter(Boolean).join(" · ")}</p>
+            {pricesVisible && <strong>{item.isMarketPrice || item.unitPrice === null ? "시가" : won(storeLineInclusive({ unitPrice: item.unitPrice, taxType: item.taxType, priceIncludesTax: item.priceIncludesTax }, quantity))}</strong>}
+          </div>
+          <StoreButton className="shrink-0 px-3" variant="outline" aria-label={item.name + "로 바꾸기"} disabled={busy || Boolean(lineMemos[line.key]?.trim())}
+            onClick={() => {
+              retryKey.current = null;
+              setCart(old => ({ ...old, [line.key]: 0, [item.key]: quantity }));
+              setMessage(item.name + " 품목으로 바꿨습니다. 주문 전 수량과 금액을 확인해 주세요.");
+            }}>바꾸기</StoreButton>
+        </div>)}
+        {lineMemos[line.key]?.trim() && <p className="text-sm">기존 품목 요청을 먼저 지워 주세요.</p>}
+      </section>;
+    }) : null;
   const cartContent = <>
     {sharedCartNotice}
       <p className="text-sm text-slate-600">{store.companyName}{!deliveryReady ? ` · ${blockGuide.headline}` : deliveryDate ? ` · 배송 ${deliveryDate}` : ""}</p>
@@ -975,6 +1004,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         onClick={() => void load(deliveryDate || undefined).catch(() => undefined)}>행사 잔량 다시 확인</Button>}
       {existingLines}
       {existingLines && selected.length > 0 && <p className="text-xs font-semibold text-slate-600">새로 담는 품목</p>}
+      {alternatives}
       <StorefrontCartLines lines={selected} quantities={cart} pricesVisible={pricesVisible} busy={busy} stepperEnabled={quantityStepperEnabled} cutoffPassed={productCutoffPassed} onStep={changeQuantity} onRemove={line => setQuantity(line, 0)}
         extra={line => <>{line.endsOn && deliveryDate && line.endsOn < deliveryDate && <span className="block text-xs text-amber-800">행사는 {monthDayLabel(line.endsOn)}까지라 이 배송일에는 행사가가 적용되지 않을 수 있습니다.</span>}
           {line.productCutoff && <span className="block text-xs text-amber-800">{productCutoffLabel(line)}</span>}{promotionInfo(line)}
@@ -1039,8 +1069,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     {sharedCartNotice}
     {existingLines}
     {existingLines && selected.length > 0 && <p className="text-sm font-semibold text-slate-600">새로 담는 품목</p>}
+    {alternatives}
     {selected.length ? <ul className="divide-y rounded border bg-white px-3">{selected.map(line => <li className="space-y-2 py-3" key={line.key}>
-      <div className="flex justify-between gap-3"><span>{line.name} · {line.unit}</span><strong>{line.unitPrice === null ? "시가" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}</strong></div>
+      <div className="flex justify-between gap-3"><span>{line.name} · {line.unit}</span><strong>{!pricesVisible ? "가격 확인 필요" : line.isMarketPrice || line.unitPrice === null ? "시가" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key]))}</strong></div>
       <div className="flex items-center justify-end gap-2"><QuantityStepButton aria-label={`${line.name} 수량 줄이기`} className="rounded" onStep={() => changeQuantity(line, -1)} repeatEnabled={quantityStepperEnabled} variant="outline">−</QuantityStepButton>
         <span aria-label={`${line.name} 수량`} className="min-w-8 text-center">{cart[line.key]}</span>
         <QuantityStepButton aria-label={`${line.name} 수량 늘리기`} className="rounded" onStep={() => changeQuantity(line, 1)} repeatEnabled={quantityStepperEnabled} variant="outline">＋</QuantityStepButton>
@@ -1173,7 +1204,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     {firstOrderV2 && <FirstOrderPicker companyName={store.companyName} title={store.title} phone={store.companyPhone} lines={store.lines.filter(line => !preferences.get(line.productId)?.isHidden || (cart[line.key] ?? 0) > 0)} cart={cart}
       busy={busy} pricesVisible={pricesVisible} quantityEnabled={pricesReady && store.canOrder} subtotal={summary?.knownSubtotal ?? 0} total={summary?.knownTotal ?? 0} estimate={(summary?.marketCount ?? 0) > 0} count={selected.reduce((sum, line) => sum + (cart[line.key] ?? 0), 0)}
       policy={store.policy} deliveryDate={deliveryDate} today={today} onChange={changeQuantity} onConfirm={() => setFirstOrderSheet(true)} step={firstOrderSheet ? 1 : 0} />}
-    {firstOrderV2 && firstOrderSheet && selected.length > 0 && <CartSheet failure={(cutoff ? cutoff.open === false && !confirmingAfterCutoff : /마감/.test(message)) ? (() => {
+    {firstOrderV2 && firstOrderSheet && selected.length > 0 && <CartSheet alternatives={alternatives} failure={(cutoff ? cutoff.open === false && !confirmingAfterCutoff : /마감/.test(message)) ? (() => {
         const nextDay = nextDeliveryDay(store.deliveryDays, deliveryDate);
         return { text: cutoffFailureText({ policy: store.policy, deliveryDate, nextDay, today }), phone: store.companyPhone,
           ...(nextDay ? { nextLabel: dayWord(nextDay, today), onNext: () => { setDeliveryDate(nextDay); setMessage(""); retryKey.current = null; void load(nextDay).catch(() => undefined); } } : {}) };
@@ -1411,6 +1442,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           onChange={day => { setDeliveryDate(day); setDateOpen(false); retryKey.current = null; void load(day).catch(() => undefined); }} /> : null}
       </>}
       {openOrderNotice}
+      {alternatives}
       <StoreOrderReview pricesVisible={pricesVisible} lines={selected.map(line => ({
         key: line.key, name: line.name, quantity: cart[line.key], unit: line.unit,
         amount: !pricesVisible ? "가격 확인 필요" : line.isMarketPrice || line.unitPrice === null ? "시가" : won(storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, cart[line.key])),
