@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { notFound } from "next/navigation";
 import { gateByPermission } from "@/domains/organization/permission-gate";
 import { kstToday } from "@/domains/shared/kst-date";
@@ -23,7 +24,7 @@ export default async function TaxSummaryPage({ searchParams }: { searchParams: P
     <form className="flex flex-wrap items-center gap-2">
       {!customer && <input type="hidden" name="companyId" value={companyId} />}
       <label>매출 월 <input className="maju-input" name="month" type="month" required defaultValue={month} /></label>
-      <button className="maju-button-primary" type="submit">조회</button>
+      <Button type="submit">조회</Button>
     </form>
     <p>확정 매출 전표 기준 · 잠긴 전표는 별도 행으로 표시합니다.</p>
     {!rows.length && <p>이달 확정 매출 전표가 없습니다.</p>}

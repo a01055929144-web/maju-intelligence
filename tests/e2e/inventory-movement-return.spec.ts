@@ -25,7 +25,7 @@ test("mobile inventory restores the product and stock filter after viewing its v
   });
 
   await page.goto("/operations/inventory");
-  const search = page.getByPlaceholder("품목명·품목코드 검색");
+  const search = page.getByPlaceholder("품목명·품목코드·구분 검색");
   await search.fill("두부");
   await page.getByRole("button", { name: "마이너스" }).click();
   await page.getByText(item.name, { exact: true }).click();

@@ -84,7 +84,14 @@ export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { com
           </dl>
           <p className="leading-6 text-slate-600">한 번 저장한 ERP 품목코드는 바꿀 수 없습니다. 숨김 상품은 규격에 단위가 없으면 EA로 등록하고, 매입가 업로드에 처음 나오면 판매중으로 바뀝니다.</p>
           {plan.review.length ? <section aria-label="확인이 필요한 상품" className="space-y-2">
-            <h3 className="font-bold">확인이 필요한 상품</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold">확인이 필요한 상품</h3>
+              <a className="text-sm font-semibold text-teal-800 underline" target="_blank" rel="noopener noreferrer"
+                href={`/purchasing/suppliers?review=matches${companyId ? `&companyId=${encodeURIComponent(companyId)}` : ""}`}>
+                매입처 상품 연결 관리 (새 창)
+              </a>
+            </div>
+            <p className="text-slate-600">매입처 상품을 연결하면 저장 전에 파일을 다시 대조합니다. 품목코드는 아래에서 직접 선택할 수 있습니다.</p>
             <p className="text-slate-600">고르지 않은 상품과 그 후보 코드는 이번에 바꾸지 않습니다.</p>
             <CommonDataTable<ErpMasterReview> columns={columns} phoneCards rowKey={(row) => row.productId} rows={plan.review} selectable={false} settingsKey="product-master-review" />
           </section> : null}

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { supabaseRequest } = vi.hoisted(() => ({ supabaseRequest: vi.fn() }));
 vi.mock("../lib/store", () => ({ supabaseRequest }));
 
-import { inventoryCatalog, setInventoryTracking, createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, searchStocktakeProducts } from "../lib/inventory";
+import { inventoryLedger, inventoryCatalog, setInventoryTracking, createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, searchStocktakeProducts } from "../lib/inventory";
 
 describe("inventory data access", () => {
   beforeEach(() => supabaseRequest.mockReset());
@@ -17,6 +17,7 @@ describe("inventory data access", () => {
     expect(path).toContain("limit=101");
     expect(path).toContain("on_hand_quantity=lt.0");
     expect(path).toContain("product_catalog.or=");
+    expect(path).toContain("category.ilike.*" + encodeURIComponent("두부") + "*");
     expect(path).not.toContain("limit=5000");
   });
 
@@ -188,4 +189,25 @@ it("keeps zero and decimal counts while holding only ambiguous or invalid stockt
     expect.objectContaining({ line: 4, productId: "B", quantity: 1.125 }),
   ]);
   expect(preview.filter(row => row.problem)).toHaveLength(7);
+});
+
+
+it("carries prior movements into opening and counts both ledger boundaries without rounding drift", async () => {
+  supabaseRequest.mockReset();
+  await expect(inventoryLedger("company-1", "2026-02-30", "2026-03-01")).rejects.toThrow();
+  expect(supabaseRequest).not.toHaveBeenCalled();
+  supabaseRequest.mockResolvedValueOnce([
+    { product_catalog_id: "a", business_date: "2026-11-30", quantity_delta: 0.1 },
+    { product_catalog_id: "a", business_date: "2026-12-01", quantity_delta: 0.2 },
+    { product_catalog_id: "a", business_date: "2026-12-31", quantity_delta: -0.125 },
+    { product_catalog_id: "b", business_date: "2026-11-29", quantity_delta: -2 },
+  ]).mockResolvedValueOnce([{ id: "a", canonical_name: "합성 A" }, { id: "b", canonical_name: "합성 B" }])
+    .mockResolvedValueOnce([{ product_catalog_id: "a", unit_name: "kg" }]);
+  const rows = await inventoryLedger("company-1", "2026-12-01", "2026-12-31");
+  expect(supabaseRequest.mock.calls[0][0]).toContain("business_date=lte.2026-12-31");
+  for (const [path] of supabaseRequest.mock.calls) expect(path).toContain("company_id=eq.company-1");
+  expect(rows).toMatchObject([
+    { opening: 0.1, received: 0.2, issued: 0.125, closing: 0.175, unit: "kg" },
+    { opening: -2, received: 0, issued: 0, closing: -2 },
+  ]);
 });

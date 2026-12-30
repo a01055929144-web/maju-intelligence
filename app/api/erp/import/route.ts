@@ -1,3 +1,4 @@
+import { purchaseMasterFirst } from "@/lib/pricing/purchase-master-first";
 import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { POST as previewDeliveryImport, PUT as confirmDeliveryImport } from "@/app/api/routes/delivery-import/route";
@@ -110,6 +111,7 @@ export async function POST(request: NextRequest) {
       );
       if (rows.length !== 1) throw new Error("erp_import_history_update_failed");
     };
+    const masterHolds: { rowNumber: number; reason: string }[] = [];
     const result = await ingestErpFile({ companyId, source: "manual", bytes, sheets: [sheet], expectedKind }, {
       async claim(input) {
         const [row] = await supabaseRequest<Array<{ id: string; claimed: boolean }>>("rpc/claim_erp_import_execution_v1", {
@@ -150,9 +152,10 @@ export async function POST(request: NextRequest) {
       },
       async runPurchase() {
         const result = await importPurchaseFile(purchaseFileRepository, {
-          companyId, kind: "purchase", matrix: sheet.rows, receiptDate: date,
+          companyId, masterFirst: purchaseMasterFirst(companyId), kind: "purchase", matrix: sheet.rows, receiptDate: date,
           today: kstToday(), fileName: file.name, actor: scope.customerSession?.name || scope.adminSession?.name || "운영자",
         });
+        masterHolds.push(...(result.masterHolds ?? []));
         return { rowCount: result.receiptCount, targetDates: result.targetDates,
           reviewCount: result.reviewRows.length + result.returnRows.length, purchaseCandidates: result.candidates };
       },
@@ -162,7 +165,7 @@ export async function POST(request: NextRequest) {
       }),
       fail: id => updateHistory(id, { result: "failed" }),
     });
-    return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(masterHolds.length ? { ...result, masterHolds } : result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof ImportRequestError) return reply(error.message, error.status);
     return reply("파일 처리를 완료하지 못했습니다. 실행 이력을 확인해 주세요.", 503);

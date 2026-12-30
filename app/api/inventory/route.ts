@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isStocktakeQuantity, STOCKTAKE_QUANTITY_ERROR } from "@/domains/inventory/stocktake-quantity";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
-import { inventoryCatalog, setInventoryTracking, createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, saveUnitConversion, searchStocktakeProducts } from "@/lib/inventory";
+import { inventoryLedger, inventoryCatalog, setInventoryTracking, createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, saveUnitConversion, searchStocktakeProducts } from "@/lib/inventory";
 export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const scope = await getRequestAuthScope(request, request.nextUrl.searchParams.get("companyId") || undefined); if (!scope.ok) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
@@ -10,6 +10,11 @@ export async function GET(request: NextRequest) {
   const productId = request.nextUrl.searchParams.get("productId") || undefined;
   const search = request.nextUrl.searchParams.get("search") || undefined;
   try {
+    if (mode === "ledger") {
+      const start = request.nextUrl.searchParams.get("start") || "";
+      const end = request.nextUrl.searchParams.get("end") || "";
+      return NextResponse.json({ rows: await inventoryLedger(scope.companyId!, start, end) });
+    }
     if (mode === "settings") return NextResponse.json({ products: await inventoryCatalog(scope.companyId!) });
     if (mode === "movements" && productId) return NextResponse.json({ movements: await listInventoryMovements(scope.companyId!, productId) });
     if (mode === "stocktake-products") return NextResponse.json({ products: await searchStocktakeProducts(scope.companyId!, search) });

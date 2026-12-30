@@ -1,3 +1,5 @@
+import { canManagePriceSheets } from "@/domains/pricing/access";
+import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { redirect } from "next/navigation";
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { ProductSupplierWorkspace } from "@/components/product-supplier-workspace";
@@ -7,7 +9,7 @@ import { listProductSupplierDirectory, type ProductSupplierDirectory } from "@/l
 
 export const dynamic = "force-dynamic";
 
-export default async function ProductSuppliersPage({ searchParams }: { searchParams?: Promise<{ companyId?: string }> }) {
+export default async function ProductSuppliersPage({ searchParams }: { searchParams?: Promise<{ companyId?: string; review?: string }> }) {
   const params = await searchParams;
   const customerSession = await getCustomerSession();
   const adminSession = await getAdminSession();
@@ -23,11 +25,13 @@ export default async function ProductSuppliersPage({ searchParams }: { searchPar
     loadError = "매입처 목록을 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.";
   }
   const isAdminPreview = Boolean(adminSession && !customerSession);
+  const canReviewMatches = priceSheetsEnabled() && isFeatureEnabled("PRICING", companyId)
+    && (isAdminPreview || Boolean(customerSession && canManagePriceSheets(customerSession)));
 
   return (
     <CustomerAppShell active="suppliers" companyName={customerSession?.companyName || "선택 고객사"} mode={isAdminPreview ? "admin-preview" : "customer"} previewCompanyId={isAdminPreview ? companyId : undefined} subtitle="매입처별 상품, 확정 원가, 원가 이력과 업로드 이력을 한 흐름에서 확인합니다." title="매입처 관리" userName={customerSession?.name || "관리자"} workspaceRole={customerSession?.workspaceRole}>
       <section className="w-full space-y-4 lg:p-4">
-        <ProductSupplierWorkspace companyId={isAdminPreview ? companyId : ""} data={data} loadError={loadError} partnerContactsV2={isFeatureEnabled("PARTNER_CONTACTS_V2", companyId)} />
+        <ProductSupplierWorkspace reviewMatches={params?.review === "matches"} canReviewMatches={canReviewMatches} companyId={isAdminPreview ? companyId : ""} data={data} loadError={loadError} partnerContactsV2={isFeatureEnabled("PARTNER_CONTACTS_V2", companyId)} />
       </section>
     </CustomerAppShell>
   );
