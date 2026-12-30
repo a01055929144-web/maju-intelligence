@@ -107,3 +107,70 @@ for (const method of ["POST", "DELETE"]) for (const width of [390, 1440]) test(`
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await testInfo.attach(method + "-denied-" + width, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 });
+
+for (const width of [390, 1440]) test(`매장 역할과 대상에 맞는 관리 버튼만 보인다 ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  const scope = new URLSearchParams({ companyId: randomUUID(), storeAccountId: randomUUID() });
+  const members = [
+    { id: "owner", role: "owner", name: "합성 점주", status: "active" },
+    { id: "manager", role: "manager", name: "합성 점장", status: "active" },
+    { id: "peer", role: "manager", name: "합성 동료", status: "active" },
+    { id: "staff", role: "staff", name: "합성 직원", status: "active" },
+    { id: "pending", role: "staff", name: "합성 대기", status: "invited" },
+  ];
+  const writes: string[] = [];
+  let actor = "owner";
+  let profileMode = true;
+  await page.route("**/api/store/members**", route => {
+    if (route.request().method() !== "GET") {
+      writes.push(route.request().method());
+      return route.abort();
+    }
+    if (actor === "staff" || actor === "driver") {
+      return route.fulfill({ status: 403, json: { message: "구성원을 볼 권한이 없습니다." } });
+    }
+    return route.fulfill({ json: { actorRole: actor, actorMemberId: actor, profileMode, members } });
+  });
+  const main = page.getByRole("main");
+  const reload = main.getByRole("button", { name: "다시 불러오기" });
+  const actions = main.getByRole("button").filter({ hasNotText: "다시 불러오기" });
+  const checkLayout = async () => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const small = await main.locator("*").evaluateAll(nodes => nodes.filter(node =>
+      node.getClientRects().length && Array.from(node.childNodes).some(n => n.nodeType === 3 && n.textContent?.trim()) &&
+      parseFloat(getComputedStyle(node).fontSize) < 12).length);
+    expect(small).toBe(0);
+  };
+  await page.goto("/store/members?" + scope);
+  await expect(main.getByText("합성 직원", { exact: true })).toBeVisible();
+  await expect(actions).toHaveText(["직원", "점장", "초대 링크 만들기", "내보내기", "내보내기", "내보내기"]);
+  await expect(main.getByRole("button", { name: "초대 링크 만들기" })).toBeDisabled();
+  await expect(main.getByRole("listitem").filter({ hasText: /합성 점주|합성 대기/ }).getByRole("button")).toHaveCount(0);
+  await checkLayout();
+
+  profileMode = false;
+  await reload.click();
+  await expect(actions).toHaveText(["관리자 초대", "직원 초대", "내보내기", "내보내기", "내보내기"]);
+  actor = "manager";
+  await reload.click();
+  await expect(actions).toHaveText(["직원 초대", "내보내기"]);
+  await expect(main.getByRole("listitem").filter({ hasText: "합성 직원" }).getByRole("button", { name: "내보내기" })).toBeEnabled();
+  await checkLayout();
+
+  profileMode = true;
+  await reload.click();
+  await expect(main.getByText("점주만 구성원을 초대하거나 내보낼 수 있습니다.")).toBeVisible();
+  await expect(actions).toHaveCount(0);
+  await checkLayout();
+  for (const deniedRole of ["staff", "driver"]) {
+    actor = deniedRole;
+    const response = page.waitForResponse(r => r.url().includes("/api/store/members") && r.status() === 403);
+    await reload.click();
+    await response;
+    await expect(main.getByRole("alert")).toHaveText("구성원을 볼 권한이 없습니다.");
+    await expect(main.getByRole("listitem")).toHaveCount(0);
+    await expect(actions).toHaveCount(0);
+    await checkLayout();
+  }
+  expect(writes).toEqual([]);
+});

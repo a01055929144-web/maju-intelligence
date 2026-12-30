@@ -156,7 +156,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   const stopPhotos = runExperienceEnabled && stopIds.length ? await supabaseRequest<Array<{ id: string }>>(
     `delivery_route_stop_photos?select=id&company_id=eq.${encodeURIComponent(session.companyId)}&stop_id=in.(${stopIds.map(encodeURIComponent).join(",")})&limit=1000`,
   ).catch(() => []) : [];
-  const daySummary = summarizeDriverDay(routeStops, completedCustomerIds, stopPhotos.length);
+  const daySummary = summarizeDriverDay(routeStops, completedCustomerIds, stopPhotos.length, needsCheckCustomerIds);
 
   return (
     <main className="min-h-screen bg-slate-100 text-slate-950">

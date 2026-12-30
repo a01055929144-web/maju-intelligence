@@ -25,6 +25,7 @@ export type ProductCatalogAdminItem = {
   salesSpec?: string;
   salesUnit?: string;
   purchaseUnit: string;
+  missingPurchaseUnit?: boolean;
   purchaseToSalesRatio?: number;
   taxType?: ProductTaxType;
   category?: string;
@@ -134,6 +135,7 @@ function toItem(r: Row): ProductCatalogAdminItem {
     salesSpec: spec,
     salesUnit: r.sales_unit ? String(r.sales_unit) : undefined,
     purchaseUnit: String(r.purchase_unit || "EA"),
+    missingPurchaseUnit: !String(r.purchase_unit ?? "").trim(),
     purchaseToSalesRatio: num(r.purchase_to_sales_ratio),
     taxType: r.tax_type as ProductTaxType | undefined,
     category: r.category ? String(r.category) : undefined,

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
-import { convertPermitLeadToCustomer, getPermitLeadConversionPreview } from "@/lib/store";
+import { getCustomerAssignmentKeys, getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
+import { hasBusinessNumber, readRelatedPlaces } from "@/domains/customer/related-customer-places";
+import { CUSTOMER_MASTER_FETCH_LIMIT } from "@/lib/store/01-customer-master-select";
+import { convertPermitLeadToCustomer, getCustomerMaster, getPermitLeadConversionPreview, supabaseRequest } from "@/lib/store";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -8,7 +10,21 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!scope.ok) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   if (!scopeHasCapability(scope, "manage_customers")) return NextResponse.json({ message: "거래처 전환 정보를 볼 권한이 없습니다." }, { status: 403 });
   try {
-    return NextResponse.json(await getPermitLeadConversionPreview(scope.companyId!, id));
+    const companyId = scope.companyId!;
+    const preview = await getPermitLeadConversionPreview(companyId, id);
+    if (request.nextUrl.searchParams.get("checkPlace") !== "1") return NextResponse.json(preview);
+
+    const [lead] = await supabaseRequest<Array<{ business_name: string; business_number: string | null; address: string | null }>>(
+      `business_permit_leads?select=business_name,business_number,address&company_id=eq.${encodeURIComponent(companyId)}&id=eq.${encodeURIComponent(id)}&merged_into_lead_id=is.null&limit=1`
+    );
+    if (!lead) return NextResponse.json({ message: "리드를 찾을 수 없습니다." }, { status: 404 });
+    const current = { id, customerName: lead.business_name, address: lead.address, businessNumber: lead.business_number };
+    if (!hasBusinessNumber(current)) return NextResponse.json({ ...preview, otherPlace: false });
+    const assignmentKeys = getCustomerAssignmentKeys(scope.customerSession);
+    const places = await readRelatedPlaces(current, CUSTOMER_MASTER_FETCH_LIMIT, offset =>
+      getCustomerMaster(companyId, { assignmentKeys, offset })
+    );
+    return NextResponse.json({ ...preview, otherPlace: places.length > 0 });
   } catch (error) {
     return NextResponse.json({ message: error instanceof Error ? error.message : "배정 추천을 불러오지 못했습니다." }, { status: 400 });
   }

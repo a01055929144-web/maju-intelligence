@@ -1593,10 +1593,16 @@ for (const width of [390, 1440]) {
     const tax = page.getByRole("combobox", { name: "1행 과세", exact: true });
     await expect(tax).toBeVisible();
     await page.getByRole("button", { name: /^③ 저장/ }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "새 상품의 과세 구분을 골라 주세요." }).first()).toBeVisible();
-    expect(registration.standards).toBe(0);
+    const review = page.getByRole("region", { name: "저장 전 적용일 확인" });
+    const blockers = review.locator('section[aria-label="저장 차단 오류 행"]');
+    const confirm = review.getByRole("button", { name: "확인한 날짜로 저장", exact: true });
+    await expect(blockers).toContainText("원본 2행 · 합성 신규 · 오류 열 과세 구분 · 과세 구분 입력 필요");
+    await expect(confirm).toBeDisabled();
+    expect(registration).toEqual({ imports: 0, standards: 0 });
     expect(dateWrites).toHaveLength(0);
     await tax.selectOption("taxable");
-    await expect(page.getByRole("button", { name: /^③ 저장/ })).toBeEnabled();
+    await expect(tax).toHaveValue("taxable");
+    await expect(blockers).toHaveCount(0);
+    await expect(confirm).toBeEnabled();
   });
 }
