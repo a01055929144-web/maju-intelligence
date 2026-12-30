@@ -545,14 +545,22 @@ export function MobileSalesWorkspace({ canFixLocation = false, actorName, compan
 
   async function convertSelectedLead() {
     if (!selected) return;
-    const previewResponse = await fetch(`/api/leads/permits/${encodeURIComponent(selected.id)}/convert`, { cache: "no-store" });
+    const previewResponse = await fetch(`/api/leads/permits/${encodeURIComponent(selected.id)}/convert?checkPlace=1`, { cache: "no-store" });
     const preview = previewResponse.ok ? await previewResponse.json().catch(() => null) : null;
+    if (!preview) throw new Error("거래처 확인 실패 — 연결을 다시 시도해 주세요.");
+    if (preview.otherPlace && !(await confirm({
+      title: "같은 사업자번호의 다른 거래처가 있습니다",
+      body: "상호나 주소가 다른 곳에 연결될 수 있습니다. 거래처 연결을 계속할까요?",
+      confirmLabel: "계속하기",
+      cancelLabel: "연결 취소"
+    }))) return false;
     const response = await fetch(`/api/leads/permits/${encodeURIComponent(selected.id)}/convert`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assignedStaffMemberId: preview?.recommendation?.assignedStaffMemberId, deliveryTerritoryId: preview?.recommendation?.territoryId })
     });
     const payload = await response.json().catch(() => null) as { customerId?: string; message?: string } | null;
     if (!response.ok || !payload?.customerId) throw new Error(payload?.message || "거래처 연결 실패 — 다시 시도해 주세요.");
     setConvertedCustomerId(payload.customerId); setConversionFailed(false);
+    return true;
   }
 
   const saveLeadAction = useCallback(async (
@@ -674,7 +682,10 @@ export function MobileSalesWorkspace({ canFixLocation = false, actorName, compan
       }
       if (view === "route") markRouteVisited(selected.id);
       if (contactResult === "거래 시작") {
-        await convertSelectedLead();
+        if (!await convertSelectedLead()) {
+          setSaveMessage("거래 시작 기록은 저장했고 거래처 연결은 취소했습니다.");
+          return;
+        }
         setSaveMessage("거래 시작을 기록하고 거래처·배송지로 연결했습니다. 주소와 배송 설정을 확인하세요.");
       } else {
         const savedMessage = quoteUrl ? "견적 링크와 컨택 기록이 함께 저장되었습니다." : "방문 기록과 후속 일정이 저장되었습니다.";
@@ -901,7 +912,7 @@ export function MobileSalesWorkspace({ canFixLocation = false, actorName, compan
             : needsVisitFollowUp(result) ? <div className="mt-4"><label className="text-xs font-semibold" htmlFor="reminder-date">후속 일정 <span className="text-rose-600">필수</span></label><input className="mobile-input mt-1 min-h-11 w-full rounded-lg border px-3 text-sm" id="reminder-date" min={kstToday()} onChange={(event) => setReminderDate(event.target.value)} type="date" value={reminderDate} /></div> : null}
           {saveMessage ? <p className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${/실패|입력해|필수/.test(saveMessage) ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{saveMessage}</p> : null}
           {photoRequired && queuedPhotoCount > 0 ? <MobileButton className="mt-2 w-full" onClick={() => void flushSalesPhotos()} type="button" variant="secondary">사진 기록 다시 보내기</MobileButton> : null}
-          {conversionFailed ? <Button className="mt-2 w-full" size="touch" variant="danger" onClick={() => { setSaving(true); void convertSelectedLead().then(() => setSaveMessage("거래처 연결을 완료했습니다.")).catch((error) => setSaveMessage(error instanceof Error ? error.message : "거래처 연결 실패 — 다시 시도해 주세요.")).finally(() => setSaving(false)); }} type="button">거래처 연결 다시 시도</Button> : null}
+          {conversionFailed ? <Button className="mt-2 w-full" size="touch" variant="danger" onClick={() => { setSaving(true); void convertSelectedLead().then(linked => setSaveMessage(linked ? "거래처 연결을 완료했습니다." : "거래처 연결을 취소했습니다.")).catch((error) => setSaveMessage(error instanceof Error ? error.message : "거래처 연결 실패 — 다시 시도해 주세요.")).finally(() => setSaving(false)); }} type="button">거래처 연결 다시 시도</Button> : null}
           {convertedCustomerId ? <div className="mt-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs font-semibold text-teal-900"><p>배송지 · {selected.address || "주소 확인 필요"}</p><p className="mt-1">권역·오늘 코스는 지도에서 바로 확인하고 수정할 수 있습니다.</p><Link className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-teal-700 px-3 text-white" href={`/map?view=customers&customerId=${encodeURIComponent(convertedCustomerId)}`}>지도에서 배송 설정</Link></div> : null}
           <MobileButton className="mt-4 w-full" disabled={saving} onClick={() => void saveContact()} type="button">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{saving ? "저장 중" : photoRequired ? "사진과 컨택 기록 저장" : "컨택 기록 저장"}</MobileButton>
           <div className="mt-5 border-t border-[var(--mobile-border)] pt-4"><p className="text-sm font-semibold">과거 컨택 전체 흐름</p>{historyLoading ? <StateMessage icon={Loader2} text="이력을 불러오는 중입니다." spin /> : <LeadActivityHistory key={selected.id} items={history} renderItem={(item) => <div className="mobile-card-raised rounded-lg border p-3" key={item.id}><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">{getVisitResultDisplayLabel(item.result || item.actionType)}</span><span className="mobile-muted text-xs">{item.createdAt}</span></div><p className="mt-2 whitespace-pre-wrap text-xs leading-5">{item.memo || "메모 없음"}</p>{extractReminderDate(item.memo) ? <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-700"><CalendarClock className="h-3.5 w-3.5" />{extractReminderDate(item.memo)} 재연락</p> : null}<p className="mobile-muted mt-1 text-xs">{item.actorName || "담당자 미확인"}</p></div>} />}</div>
