@@ -1,3 +1,4 @@
+import { nextOrderableDate, type ProductCutoffRule } from "./product-cutoff-label";
 import { canOrderForDelivery, type DeliveryPolicy } from "./order-rules";
 
 /** Display guidance only; submission is still validated by the order RPC. */
@@ -18,4 +19,25 @@ export function orderCutoffGuidance(day: string, policy: DeliveryPolicy, now: Da
   } catch {
     return { open: false, minutes: 0, remaining: "", label: "주문 마감 확인 필요", message: "배송일과 배송 설정을 다시 확인해 주세요." };
   }
+}
+
+/** 배송 요일·휴무·회사 마감은 필수이고, 담은 상품의 마감은 그 기한을 앞당길 수만 있다. */
+export function nextCartDeliveryDate(
+  current: string,
+  days: readonly { date: string; ok: boolean }[],
+  policy: DeliveryPolicy,
+  lines: readonly { productCutoff?: ProductCutoffRule }[],
+  nowMs: number,
+): string | null {
+  const now = new Date(nowMs);
+  const available = days.filter(day => day.ok && day.date > current && canOrderForDelivery(day.date, policy, now));
+  let next = available.map(day => day.date).sort()[0];
+  if (!next) return null;
+  for (const { productCutoff } of lines) {
+    if (!productCutoff) continue;
+    const first = nextOrderableDate(productCutoff, available, nowMs);
+    if (!first) return null;
+    if (first > next) next = first;
+  }
+  return next;
 }
