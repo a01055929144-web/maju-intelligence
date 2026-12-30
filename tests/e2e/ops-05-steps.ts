@@ -1,10 +1,12 @@
-import { expect, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { type DocumentContent } from "../../domains/pricing/document";
 import { publicDocumentOutput } from "../../domains/pricing/document-share";
 
-export async function publishFirstSheet(page: Page, width: number) {
+const defaultProduct = { id: "20000000-0000-4000-8000-0000000000a1", name: "합성 우유", displayName: "합성 우유", active: true, brand: "", spec: "1L", unit: "EA", price: 2000, taxType: "exempt" as const };
+
+export async function publishFirstSheet(page: Page, width: number, product = defaultProduct) {
   let id: string;
-  const product = { id: "20000000-0000-4000-8000-0000000000a1", name: "합성 우유", displayName: "합성 우유", active: true, brand: "", spec: "1L", unit: "EA", price: 2000, taxType: "exempt" as const };
+
   let revision = 0;
   let published: { id: string; documentId: string; version: number; revision: number; content: DocumentContent; publishedAt: string; unavailablePromotions: never[] } | undefined;
   let versionReads = 0;
@@ -156,4 +158,109 @@ export async function registerFromSheet(page: Page, baseURL: string, info: TestI
   await capture("order-entry");
   expect(steps).toEqual(["intent","consent","start","callback","registered","order"]);
 
+}
+
+
+export async function receiveFirstOrder(
+  page: Page, browser: Browser, baseURL: string, info: TestInfo,
+  { product, published }: Awaited<ReturnType<typeof publishFirstSheet>>,
+) {
+  const context = page.context();
+  const width = page.viewportSize()!.width;
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL });
+  await page.route("**/api/**", route => route.fulfill({ json: { items: [] } }));
+  await page.goto("/revenue/pricing/links");
+  const card = page.getByText(/^회사 영업 링크/).first();
+  await expect(card).toBeVisible({ timeout: 15000 });
+  await page.getByRole("button", { name: "링크 복사", exact: true }).first().click();
+  await expect(page.getByText("링크를 복사했습니다.").first()).toBeVisible();
+  const path = new URL(await page.evaluate(() => navigator.clipboard.readText())).pathname;
+  expect(/^\/(?:c|s)\//.test(path)).toBe(true);
+
+  const store = await browser.newPage({ baseURL, viewport: { width, height: 965 } });
+  const day = "2099-01-05";
+  const orderId = crypto.randomUUID();
+  let received = false;
+  const state = { delivered: false, issued: false };
+  const reads: string[] = [];
+  let submitted = false;
+  const login = { companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: crypto.randomUUID(), address: "합성 배송 구역" };
+  const { companyId, storeAccountId, address } = login;
+  const storeToken = storeAccountId + "." + "e".repeat(32) + "." + "f".repeat(64);
+  store.setDefaultTimeout(20000);
+  const productId = product.id;
+  expect(published.content.lines[0]).toMatchObject({ productId, price: product.price });
+  const line = { id: "synthetic-line", name: product.name, quantity: 1, unit: product.unit, unitPrice: product.price, lineAmount: product.price, specification: product.spec };
+  const document = { id: crypto.randomUUID(), revision: 1, documentNumber: "S-OPS05", totalAmount: product.price, lines: [line] };
+  const order = () => ({ id: orderId, deliveryDate: day, status: state.delivered ? "delivered" : received ? "received" : "submitted",
+    knownTotal: product.price, requestMemo: "", marketPricePending: false, submittedAt: "2099-01-01T00:00:00Z", revision: received ? 2 : 1,
+    lines: [{ product_id: productId, product_name: line.name, quantity: line.quantity, sales_unit: line.unit, unit_price: product.price, total_amount: line.lineAmount }]
+  });
+  const payload = {
+    orderDetailsEnabled: true, mobileOrderPages: true,
+    mobileShellV2: true, quantityStepperEnabled:true,
+    store: {
+      source: "document",
+      title: "합성 모바일 주문", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: address,
+      version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true, nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05",
+      deliveryGuide: "오늘 주문하면 내일 배송", deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] },
+      notice: "", marketPriceNotice: "", policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 },
+      lines: [{ key: productId + ":", productId, promotionId: null, name: product.name, category: "농산", brand: "", spec: product.spec, unit: product.unit, badge: "", taxType: "exempt", unitPrice: product.price, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }],
+    },
+    preferences: [], historyPage: 1, historyHasMore: false,
+  };
+  await store.route("**/api/storefront", route => {
+    if (route.request().method() === "POST" && route.request().postDataJSON().orderDetailId) {
+      const body = route.request().postDataJSON();
+      const allowed = body.token === storeToken && body.orderDetailId === orderId;
+      expect(allowed).toBe(true);
+      reads.push(body.orderDetailId);
+      return route.fulfill({ json: { orderDetail: { id:orderId,status:order().status,delivery_date: day, known_total: product.price, lines: order().lines,
+        document: state.delivered && state.issued ? document : null } } });
+    }
+    if (route.request().method() === "PUT") {
+      expect(submitted).toBe(false);
+      const body = route.request().postDataJSON();
+      expect(body.token === storeToken).toBe(true);
+      expect(body.lines).toEqual([{ productId, promotionId: null, quantity: 1 }]);
+      expect(body.deliveryDate).toBe(day);
+      submitted = true;
+      return route.fulfill({ json: { result: { id: orderId } } });
+    }
+    return route.fulfill({ json: { ...payload, homeV2:received, orders: submitted ? [{ ...order(), hasStatement: state.delivered && state.issued }] : [] } });
+  });
+  await store.route("**/api/storefront/catalog*", route => route.fulfill({ json: { page: 1, hasMore: false, marketPriceNotice: "", lines:payload.store.lines.map(item => ({...item,price:item.unitPrice})) } }));
+  await registerFromSheet(store, baseURL, info, publicDocumentOutput(published), path, login);
+  await expect(store.getByText(product.name, {exact:true}).first()).toBeVisible();
+  if (width === 390) await store.getByRole("button", { name: product.name+" 수량 늘리기", exact: true }).click();
+  else {
+    const qty = store.getByRole("textbox", { name: product.name+" 수량", exact: true });
+    await qty.fill("1");
+    await qty.blur();
+  }
+  if (width === 390) await store.getByRole("button", { name: "장바구니", exact: true }).click();
+  else await store.getByRole("button", { name: "주문 확인으로", exact: true }).click();
+  await store.getByRole("button", { name: "주문 접수", exact: true }).click();
+  await expect.poll(() => submitted).toBe(true);
+  const customerName = payload.store.customerName;
+  await page.route("**/api/orders*", route => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toMatchObject({action:"confirm",orderId,revision:1});
+      expect(received).toBe(false);
+      received = true;
+      return route.fulfill({json:{order:{id:orderId,status:"received",revision:2}}});
+    }
+    const item = { ...order(), customerName, deliveryAddress:address, orderedBy:"합성 점주", hasMarketPrice:false,
+      supplyAmount:product.price, taxAmount:0, updatedAt:"2099-01-01T00:00:00Z", lines:[{ ...line,spec:product.spec,unitPrice:product.price,supply:product.price,tax:0,total:product.price,marketPrice:false,promotion:false}] };
+    return route.fulfill({json:{items:[item],statusCounts:{submitted:received?0:1,received:received?1:0},hasMore:false}});
+  });
+  await page.clock.setFixedTime(new Date(day+"T09:00:00+09:00"));
+  await page.goto("/orders", { waitUntil:"domcontentloaded",timeout:70000 });
+  await expect(page.getByText(customerName,{exact:true}).first()).toBeVisible();
+  await page.getByRole("button", { name: "확인", exact: true }).first().click();
+  await expect.poll(()=>received).toBeTruthy();
+  const history = "/store?view=history#" + storeToken;
+  await store.goto(history);
+  await expect(store.getByText("확인됨").first()).toBeVisible();
+  return { store, state, reads, orderId, customerName, day, line, login, document };
 }
