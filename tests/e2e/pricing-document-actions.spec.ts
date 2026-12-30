@@ -1,4 +1,4 @@
-import { useReviewPrices } from "./pricing-review-fixture";
+import { selectReviewPrices } from "./pricing-review-fixture";
 import { expect, test } from "@playwright/test";
 import { mkdir, readFile } from "node:fs/promises";
 import { documentOutput, printPages, lineFromCatalog, parseDocument, type DocumentContent, type DocumentVersion, type Promotion } from "../../domains/pricing/document";
@@ -528,7 +528,7 @@ for (const width of [1440, 390]) test(`footer size, bold and linebreaks survive 
     else await page.getByRole("button", { name: "초안 저장", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "초안을 저장했습니다." })).toBeVisible();
     expect(content.display).toMatchObject({ footerFontSize: size, footerBold: true }); expect(content.footer).toBe(note);
-    await useReviewPrices(page, content.lines.map(line => ({ id: line.productId })));
+    await selectReviewPrices(page, content.lines.map(line => ({ id: line.productId })));
     await page.getByRole("button", { name: "판매가 버전 확정", exact: true }).click();
     const version = index + 2;
     await page.getByRole("button", { name: new RegExp(`^버전 ${version} 미리보기`) }).click();

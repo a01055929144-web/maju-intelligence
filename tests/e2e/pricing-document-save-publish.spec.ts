@@ -1,4 +1,4 @@
-import { useReviewPrices } from "./pricing-review-fixture";
+import { selectReviewPrices } from "./pricing-review-fixture";
 import { publishFirstSheet } from "./ops-05-steps";
 import { expect, test } from "@playwright/test";
 import { lineFromCatalog, type DocumentContent } from "../../domains/pricing/document";
@@ -30,7 +30,7 @@ for (const width of [1440, 390]) test(`저장하고 버전 확정 한 번 (${wid
   await page.goto("/revenue/pricing/documents");
   await page.getByRole("button", { name: "합성 저장확정 문서", exact: true }).click();
   await page.getByRole("textbox", { name: "문서 제목", exact: true }).first().fill("합성 저장확정 문서 수정");
-  await useReviewPrices(page, [product]);
+  await selectReviewPrices(page, [product]);
   await page.getByRole("button", { name: "저장하고 버전 확정", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: /버전 1을 확정했습니다/ })).toBeVisible();
   expect(calls).toEqual([{ action: "save", expected: 5 }, { action: "publish", expected: 6 }]);

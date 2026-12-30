@@ -1,4 +1,4 @@
-import { useReviewPrices } from "./pricing-review-fixture";
+import { selectReviewPrices } from "./pricing-review-fixture";
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { FIXED_PROMOTION_PRICE_CONTRACT, lineFromCatalog, parseDisplay, parseDocument, type DocumentContent, type DocumentVersion } from "../../domains/pricing/document";
@@ -75,7 +75,7 @@ for (const width of [1440, 390]) test(`new document VAT contract keeps fixed pro
   if (width === 390) { await page.getByRole("button", { name: "더보기", exact: true }).click(); await page.getByRole("menuitem", { name: "초안 저장", exact: true }).click(); }
   else await page.getByRole("button", { name: "초안 저장", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "초안을 저장했습니다." })).toBeVisible(); expect(writes).toBe(1);
-  await useReviewPrices(page, [product, exempt]);
+  await selectReviewPrices(page, [product, exempt]);
   await page.getByRole("button", { name: "판매가 버전 확정", exact: true }).click();
   await page.getByRole("button", { name: /버전 1 미리보기/ }).click();
   const preview = page.getByRole("dialog", { name: "미리보기", exact: true });

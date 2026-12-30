@@ -1,4 +1,4 @@
-import { useReviewPrices } from "./pricing-review-fixture";
+import { selectReviewPrices } from "./pricing-review-fixture";
 import { expect, test } from "@playwright/test";
 import { lineFromCatalog, type DocumentContent } from "../../domains/pricing/document";
 
@@ -36,7 +36,7 @@ for (const width of [1440, 390]) test(`단가표 점검에서 4가지 문제를 
   });
   await page.goto("/revenue/pricing/documents");
   await page.getByRole("button", { name: "합성 저장확정 문서", exact: true }).click();
-  await useReviewPrices(page, products, [products[2].id], 1000, 20);
+  await selectReviewPrices(page, products, [products[2].id], 1000, 20);
   await page.getByRole("button", { name: "판매가 버전 확정", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "단가표 발행 전 점검" });
   const publish = dialog.getByRole("button", { name: "점검 후 버전 확정" });
