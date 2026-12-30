@@ -1,5 +1,7 @@
 "use client";
 
+import { PurchaseUploadHistory } from "./purchase-import/purchase-upload-history";
+import type { PurchaseImportRecoveryRow } from "@/domains/pricing/purchase-import-recovery";
 import { formatWon } from "@/domains/shared/money";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { purchaseHistoryMoments, summarizePurchaseHistory, type PurchaseHistoryItem, type PurchaseHistoryMoment, type PurchaseHistoryRow } from "@/domains/pricing/purchase-receipt";
@@ -27,7 +29,7 @@ function renderMoment(value?: PurchaseHistoryMoment) {
 }
 
 /** 11/4: 매일 올린 매입 엑셀의 품목별 단가 변동·수량을 한눈에 봅니다. */
-export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: { readonly batch?: { fileName?: string; receiptDate?: string; rowCount: number; status: string }; readonly companyId: string; readonly refreshKey: number; readonly restore?: { disabled: boolean; label: string; run: () => void } }) {
+export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore, uploadsEnabled, latestId, pending }: { readonly uploadsEnabled?: boolean; readonly latestId?: string; readonly pending?: readonly PurchaseImportRecoveryRow[]; readonly batch?: { fileName?: string; receiptDate?: string; rowCount: number; status: string }; readonly companyId: string; readonly refreshKey: number; readonly restore?: { disabled: boolean; label: string; run: () => void } }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -165,7 +167,7 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: 
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold">매입 이력</h2>
         <span className="text-xs font-semibold text-slate-500">불러온 기록 기준 {dates}일 · 품목 {(items || []).length}개 · 인상 {up} · 인하 {down}</span>
-        {restore ? <button className="maju-button-secondary min-h-11" disabled={restore.disabled} onClick={restore.run} type="button">{restore.label}</button> : null}
+        {!uploadsEnabled && restore ? <button className="maju-button-secondary min-h-11" disabled={restore.disabled} onClick={restore.run} type="button">{restore.label}</button> : null}
         {canCorrect ? <button className="maju-button-secondary min-h-11" onClick={() => { setEditing({ action: "add", receiptDate: new Date().toISOString().slice(0, 10), productName: "", supplier: "", spec: "", unit: "", quantity: "", cost: "", revision: 0 }); setReason(""); setProductId(""); }} type="button">매입 줄 직접 추가</button> : null}
         <label className="text-xs">시작일 <input aria-label="매입 시작일" className="maju-input min-h-11" onChange={(event) => setFrom(event.target.value)} type="date" value={from} /></label>
         <label className="text-xs">종료일 <input aria-label="매입 종료일" className="maju-input min-h-11" onChange={(event) => setTo(event.target.value)} type="date" value={to} /></label>
@@ -176,7 +178,8 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore }: 
         </form>
         {(from || to || searchInput || search) ? <button className="maju-button-secondary min-h-11" onClick={() => { setFrom(""); setTo(""); setSearchInput(""); setSearch(""); }} type="button">전체 보기</button> : null}
       </div>
-      {batch ? <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"><b>직전 업로드 묶음</b> · {batch.receiptDate || "날짜 미확인"} · {batch.fileName || "파일명 미확인"} · 원본 {batch.rowCount.toLocaleString("ko-KR")}행 · {batch.status === "restored" ? "되돌림 완료" : "저장 완료"}</p> : null}
+      {uploadsEnabled ? <PurchaseUploadHistory key={JSON.stringify([companyId, refreshKey, latestId, batch?.status])}
+        companyId={companyId} latestId={latestId} pending={pending} restore={restore} /> : batch ? <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"><b>직전 업로드 묶음</b> · {batch.receiptDate || "날짜 미확인"} · {batch.fileName || "파일명 미확인"} · 원본 {batch.rowCount.toLocaleString("ko-KR")}행 · {batch.status === "restored" ? "되돌림 완료" : "저장 완료"}</p> : null}
       {error ? <div className="flex items-center gap-2 text-sm text-rose-700" role="alert">{error}<button className="maju-button-secondary min-h-11" onClick={() => setReloadKey((value) => value + 1)} type="button">다시 시도</button></div> : null}
       {activeItem ? <section aria-label={activeItem.name + " 매입 이력 상세"} className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 scroll-mt-24" id={detailId} ref={detailRef} tabIndex={-1}>
         <div className="flex flex-wrap items-center justify-between gap-2">
