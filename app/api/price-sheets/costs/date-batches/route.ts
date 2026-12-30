@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ enabled: true, batch: await getPurchaseDateBatch(checked.auth!.companyId!, batchId) }, { headers: { "Cache-Control": "no-store" } });
     }
     const [latestBatch, undatedPrices] = await Promise.all([getPurchaseDateBatch(checked.auth!.companyId!), undatedPurchasePrices(checked.auth!.companyId!)]);
-    return NextResponse.json({ enabled: true, historyOnlyDefaultEnabled: purchaseHistoryOnlyDefaultEnabled(checked.auth!.companyId!), maxRows: 5000, latestBatch, undatedPrices }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ enabled: true, purchaseDocumentsEnabled: purchaseDocumentsEnabled(checked.auth!.companyId!), historyOnlyDefaultEnabled: purchaseHistoryOnlyDefaultEnabled(checked.auth!.companyId!), maxRows: 5000, latestBatch, undatedPrices }, { headers: { "Cache-Control": "no-store" } });
   } catch { return NextResponse.json({ message: "날짜별 저장 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요." }, { status: 503 }); }
 }
 export async function POST(request: NextRequest) {

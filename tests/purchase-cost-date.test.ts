@@ -157,7 +157,7 @@ it("defaults OFF before auth, schema reads and save/restore RPCs", async () => {
 it("scopes latest-batch reads and restores only through the single v2 RPC", async () => {
   vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", companyId);
   mocks.db.mockResolvedValueOnce([{ id: batchId, status: "completed", recalc_run_id: null, row_count: 1, history_only_product_count: 0 }]);
-  expect(await (await GET(new NextRequest(url))).json()).toMatchObject({ enabled: true, latestBatch: { id: batchId } });
+  expect(await (await GET(new NextRequest(url))).json()).toMatchObject({ enabled: true, purchaseDocumentsEnabled: false, latestBatch: { id: batchId } });
   expect(mocks.db.mock.calls[0][0]).toContain(`company_id=eq.${companyId}`);
   mocks.db.mockResolvedValueOnce({ batchId, status: "restored" });
   expect(await (await post({ action: "restore", companyId, batchId })).json()).toEqual({ batchId, status: "restored" });
@@ -330,4 +330,17 @@ it("reports both held prices on one day and respects an explicit choice", () => 
   const choice = purchaseRowHolds(lines, [3], []);
   expect(choice.notes).toEqual([]);
   expect(choice.selected).toEqual([3]);
+});
+
+it("매입 전표 기간 반영은 허용된 회사에서만 노출하고 실행한다", async () => {
+  vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", companyId);
+  vi.stubEnv("FEATURE_PURCHASE_DOCUMENTS_COMPANY_IDS", "other");
+  const body = { companyId, action: "post-documents", from: "2026-12-01", to: "2026-12-01" };
+  expect((await post(body)).status).toBe(404);
+  expect(mocks.db).not.toHaveBeenCalled();
+  vi.stubEnv("FEATURE_PURCHASE_DOCUMENTS_COMPANY_IDS", companyId);
+  mocks.db.mockResolvedValueOnce([]);
+  expect(await (await GET(new NextRequest(url))).json()).toMatchObject({ purchaseDocumentsEnabled: true });
+  mocks.db.mockResolvedValueOnce({ documents_created: 2, lines_posted: 4, inventory_pending_lines: 1 });
+  expect(await (await post(body)).json()).toMatchObject({ purchaseDocuments: { documentsCreated: 2, linesPosted: 4, inventoryPendingLines: 1 } });
 });
