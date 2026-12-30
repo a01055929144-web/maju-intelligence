@@ -63,10 +63,10 @@ for (const width of [1280, 390]) test(`atomic purchase cost save and restore rem
 
 
 // Date UI contracts use only synthetic catalog/receipt/batch responses, never an operating DB.
-async function purchaseUpload(page: Page, options: { recovery?: boolean; pendingReturn?: boolean; count?: number; currentDate?: string; supported?: boolean; multipleSuppliers?: boolean; linkedSupplierConflict?: boolean; newProducts?: boolean; chunkedFile?: boolean; failSecondSave?: boolean; failFirstSave?: boolean; failFirstLink?: boolean; alreadyLinked?: boolean; unresolvedMapping?: boolean; undatedCurrent?: boolean; loseFirstResponse?: boolean; failFirstSaveThenReload?: boolean; newerLatestBatch?: boolean; mixed?: boolean; historyOnlyDefault?: boolean; blankUnit?: boolean } = {}) {
+async function purchaseUpload(page: Page, options: { taxMaster?: boolean; recovery?: boolean; pendingReturn?: boolean; count?: number; currentDate?: string; supported?: boolean; multipleSuppliers?: boolean; linkedSupplierConflict?: boolean; newProducts?: boolean; chunkedFile?: boolean; failSecondSave?: boolean; failFirstSave?: boolean; failFirstLink?: boolean; alreadyLinked?: boolean; unresolvedMapping?: boolean; undatedCurrent?: boolean; loseFirstResponse?: boolean; failFirstSaveThenReload?: boolean; newerLatestBatch?: boolean; mixed?: boolean; historyOnlyDefault?: boolean; blankUnit?: boolean } = {}) {
   const companyId = "00000000-0000-4000-8000-000000000001";
   const products = Array.from({ length: options.mixed ? 5 : options.linkedSupplierConflict ? 2 : options.count || 1 }, (_, index) => ({ id: `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
-    code: options.linkedSupplierConflict ? `ERP-${index ? "B" : "A"}` : `ERP-${index + 1}`, name: options.linkedSupplierConflict ? "합성 상품" : index ? `합성 상품 ${index + 1}` : "합성 상품", spec: options.mixed ? ["1kg", "500g", "2kg", "1kg", "750ml"][index] : "1kg", unit: options.blankUnit ? "" : options.mixed ? ["봉", "EA", "BOX", "봉", "병"][index] : "봉", cost: 100, priceDate: options.undatedCurrent ? undefined : options.currentDate || "2026-11-05" })).flatMap(product => options.multipleSuppliers ? [
+    code: options.linkedSupplierConflict ? `ERP-${index ? "B" : "A"}` : `ERP-${index + 1}`, name: options.linkedSupplierConflict ? "합성 상품" : index ? `합성 상품 ${index + 1}` : "합성 상품", spec: options.mixed ? ["1kg", "500g", "2kg", "1kg", "750ml"][index] : "1kg", unit: options.blankUnit ? "" : options.mixed ? ["봉", "EA", "BOX", "봉", "병"][index] : "봉", taxType: options.taxMaster ? (index ? "exempt" as const : "taxable" as const) : undefined, cost: 100, priceDate: options.undatedCurrent ? undefined : options.currentDate || "2026-11-05" })).flatMap(product => options.multipleSuppliers ? [
       { ...product, supplierName: "A매입처", supplierProductId: "40000000-0000-4000-8000-000000000001", supplierRawCost: 100 },
       { ...product, supplierName: "B매입처", supplierProductId: "40000000-0000-4000-8000-000000000002", supplierRawCost: 100 }
     ] : [product]);
@@ -1565,3 +1565,37 @@ for (const width of [390, 1440]) test(`매입 열 직접 선택 복구 ${width}`
   await expect(align).toBeEnabled();
   expect([...writes, ...receipts, ...dateWrites]).toHaveLength(0);
 });
+
+for (const width of [390, 1440]) {
+  for (const mixedTax of [false, true]) test(`ERP-05 세액 ${mixedTax ? "혼합" : "전부 0"} 과세 출처 ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { dateWrites } = await purchaseUpload(page, { count: 2, taxMaster: true });
+    await selectPurchaseCsv(page, [
+      "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세",
+      "ERP-1,합성 상품,1kg,봉,합성 매입처,2026-11-07,110,1,0",
+      `ERP-2,합성 상품 2,1kg,봉,합성 매입처,2026-11-07,120,1,${mixedTax ? 12 : 0}`,
+    ].join("\n"));
+    await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+    await (await saveReviewButton(page, 2)).click();
+    await confirmPurchasePriceJumps(page);
+    await page.getByRole("button", { name: "확인한 날짜로 저장", exact: true }).click();
+    await expect.poll(() => dateWrites.length).toBe(1);
+    expect(dateWrites[0].rows.map(row => [row.selectedSourceRowNumber, row.taxType])).toEqual([
+      [2, mixedTax ? "exempt" : "taxable"], [3, mixedTax ? "taxable" : "exempt"],
+    ]);
+  });
+
+  test(`ERP-05 신규 상품 과세 결정 전 등록 차단 ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { dateWrites, registration } = await purchaseUpload(page, { newProducts: true });
+    await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nNEW-1,합성 신규,1kg,봉,합성 매입처,2026-11-07,110,1,0\n");
+    await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
+    const tax = page.getByRole("combobox", { name: "1행 과세", exact: true });
+    await expect(tax).toBeVisible();
+    await expect(page.getByRole("button", { name: /^③ 저장/ })).toBeDisabled();
+    expect(registration.standards).toBe(0);
+    expect(dateWrites).toHaveLength(0);
+    await tax.selectOption("taxable");
+    await expect(await saveReviewButton(page, 1)).toBeEnabled();
+  });
+}
