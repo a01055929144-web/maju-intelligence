@@ -59,16 +59,19 @@ export function StoreOrderGridCard<T extends OrderTableProduct>({ line, quantity
   onPreference: (id: string, key: "isFavorite" | "isHidden") => Promise<void>;
 }) {
   const price = line.unitPrice === null ? null : storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax });
-  return <li className="min-w-0 rounded border p-3">
+  return <li className={`flex h-full flex-col ${line.promotionId ? "order-first" : ""} min-w-0 rounded border p-3`}>
     <div className="flex min-w-0 items-start gap-2">
       <div className="min-w-0 flex-1">
-        <strong className="break-words">{line.name}</strong>
-        {line.badge && <Badge className="ml-1">{line.badge}</Badge>}
+        <div className="flex min-h-6 flex-wrap gap-1">
+        {(line.badge || line.promotionId) && <Badge className="ml-1">{line.badge || "행사"}</Badge>}
         {line.documentKind && <Badge className="ml-1">{line.documentKind === "quote" ? "견적서" : "단가표"}</Badge>}
         {Boolean(line.productCutoff) && <Badge className="ml-1">{cutoffLabel}</Badge>}
-        {recentOrderDate && <Badge className="ml-1">최근 주문 {recentOrderDate}</Badge>}
+
         {pricesVisible && publicSalesPriceDirection(line.salesPriceDirection) && <Badge className="ml-1">판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}</Badge>}
-        <p className="break-words text-sm text-slate-600">{[line.brand, line.spec, line.unit].filter(Boolean).join(" · ")}</p>
+        </div>
+        <strong className="block truncate">{line.name}</strong>
+        <p className="h-5 truncate text-sm text-slate-600">{[line.brand, line.spec, line.unit].filter(Boolean).join(" · ")}</p>
+        <div className="h-6 truncate">{recentOrderDate && <Badge className="ml-1">최근 주문 {recentOrderDate}</Badge>}</div>
       </div>
       <Button aria-label={`${line.name} 즐겨찾기`} aria-pressed={preference?.isFavorite === true} className="min-w-11 shrink-0 text-lg" size="touch" variant="outline" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">{preference?.isFavorite ? "★" : "☆"}</Button>
     </div>
@@ -80,7 +83,7 @@ export function StoreOrderGridCard<T extends OrderTableProduct>({ line, quantity
       {line.isMarketPrice && <p className="text-xs text-amber-800">{marketNotice}{pricesVisible && line.recentDispatchPrice !== null && line.recentDispatchDate ? ` 최근 출고 ${line.recentDispatchDate.slice(5)} ${formatWon(line.recentDispatchPrice)} (참고)` : ""}</p>}
     </div>
     {promotionInfo}
-    <div className="mt-2 flex items-center justify-between gap-2">
+    <div className="mt-auto flex items-center justify-between gap-2 pt-2">
       {!catalogMode && <button className="min-h-11 text-xs underline" disabled={busy} onClick={() => void onPreference(line.productId, "isHidden")} type="button">{preference?.isHidden ? "다시 표시" : "품목 숨기기"}</button>}
       <div className="ml-auto w-44 max-w-full"><StoreOrderQuantityInput name={line.name} quantity={quantity} busy={busy} stepperEnabled={stepperEnabled} increaseDisabled={cutoffPassed || promotionLimitReached} onQuantity={value => onQuantity(line, value)} /></div>
     </div>
