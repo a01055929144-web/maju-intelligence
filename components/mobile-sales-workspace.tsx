@@ -20,6 +20,7 @@ import { MobileStaffBottomNav } from "@/components/mobile-staff-bottom-nav";
 import { StaffOrderAlerts } from "@/components/staff-order-alerts";
 import { TabButton, tabButtonClass, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { recontactBucket } from "@/domains/lead/follow-up-rule";
+import { LeadMergeHistory } from "@/components/mobile/lead-merge-history";
 import { LeadMergeCandidates } from "@/components/mobile/lead-merge-candidates";
 import { BottomSheet } from "@/components/ui/mobile/bottom-sheet";
 import { LeadContactChannelsPanel } from "@/components/lead-contact-channels-panel";
@@ -76,7 +77,7 @@ const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").t
   ssr: false
 });
 
-export function MobileSalesWorkspace({ canFixLocation = false, actorName, companyId = "", userId = "", canAccessSales = true, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, orderPushScope = "", page, structuredRecordsEnabled = false, recontactRulesEnabled = false, photoRequired = false }: { canFixLocation?: boolean; actorName: string; companyId?: string; userId?: string; canAccessSales?: boolean; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route" | "reminder"; kakaoMapAppKey?: string; orderPushScope?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean; recontactRulesEnabled?: boolean; photoRequired?: boolean }) {
+export function MobileSalesWorkspace({ showMergeHistory = false, canFixLocation = false, actorName, companyId = "", userId = "", canAccessSales = true, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, orderPushScope = "", page, structuredRecordsEnabled = false, recontactRulesEnabled = false, photoRequired = false }: { showMergeHistory?: boolean; canFixLocation?: boolean; actorName: string; companyId?: string; userId?: string; canAccessSales?: boolean; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route" | "reminder"; kakaoMapAppKey?: string; orderPushScope?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean; recontactRulesEnabled?: boolean; photoRequired?: boolean }) {
   const [leads, setLeads] = useState<PermitLeadItem[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
@@ -829,6 +830,7 @@ export function MobileSalesWorkspace({ canFixLocation = false, actorName, compan
                   좌표 없음{missingOnly && loadState === "ready" ? ` · ${visibleLeads.length}곳` : ""}
                 </MobileButton>
                 {loadState === "ready" && <LeadMergeCandidates leads={visibleLeads} onOpen={openLead} />}
+                {showMergeHistory && <LeadMergeHistory key={companyId} />}
                 {canFixLocation && <Link className="mobile-muted py-2 text-sm font-semibold underline" href="/admin/operations/unlocated-leads">관리자 위치 수정</Link>}
               </div>}
               {/* 12/26: 목록이 화면 중간에야 보이던 것을 줄인다 — 정렬·지역·업종은 [필터] 안으로. */}
