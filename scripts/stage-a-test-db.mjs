@@ -152,6 +152,7 @@ try {
   } else if (action === 'verify-source') {
     const verification = JSON.parse(readFileSync(0,'utf8'));
     const expected = verification.rows;
+    const customerRows = new Set(verification.customerRows);
     const filledUnit = verification.filledUnit || '';
     const rows = (await db.query(`select source_row_number,receipt_date::text,erp_code,quantity,unit_price,unit_cost_ex_vat,supply_amount,vat_amount,total_amount,raw_values,unit
       from purchase_receipt_lines where company_id=$1 order by source_row_number`,[company])).rows;
@@ -162,7 +163,9 @@ try {
       assert.equal(row.erp_code,value[0]); assert.equal(Number(row.unit_price),value[5]);
       assert.equal(Number(row.quantity),value[6]); assert.equal(Number(row.supply_amount),value[7]);
       assert.equal(Number(row.vat_amount),value[8]); assert.equal(Number(row.total_amount),value[9]);
-      assert.deepEqual(row.raw_values,value.map(String)); assert.equal(row.unit ?? '',value[3] || filledUnit);
+      const original = value.map(String);
+      if (customerRows.has(row.source_row_number)) original.push("maju:priceChoice=customer");
+      assert.deepEqual(row.raw_values, original); assert.equal(row.unit ?? '',value[3] || filledUnit);
     });
     console.log(JSON.stringify({verifiedOriginalRows:rows.length,allRawValuesAndAmountsPreserved:true}));
   } else throw new Error('Unsupported isolated test operation');
