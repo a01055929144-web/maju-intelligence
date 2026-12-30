@@ -291,15 +291,15 @@ export function ProductCatalogAdmin({
   const columns = useMemo<CommonTableColumn<ProductCatalogAdminItem>[]>(() => [
     ...(canManageCategories ? [{ key: "dragHandle", label: "이동", width: 52, sortable: false, value: () => "", render: (i: ProductCatalogAdminItem) =>
       <span aria-label={`${i.name} 폴더로 끌어 옮기기`} className="cursor-grab select-none px-2 text-slate-400" draggable onDragEnd={() => setDragProduct(null)} onDragStart={(event) => { setDragProduct(i); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", i.id); }} role="img" title="폴더로 끌어 옮기기">⋮⋮</span> }] : []),
-    { key: "code", priority: 3, label: "ERP 코드", width: 90, value: (i) => i.productCode || "-" },
-    { key: "name", label: "상품명 / 관리명", width: 150, value: (i) => `${i.name} ${i.managementName || ""} ${i.category || "미분류"}`, render: (i) => <button className="text-left font-bold hover:text-teal-700" onClick={() => setEditing(i)} type="button">{i.name}<span className="block text-xs font-normal text-slate-500">{i.managementName || "-"}</span>{view === "quality" && <span className="block text-xs font-bold text-amber-800">{quality.get(i.id)?.join(" · ")} · 바로 고치기</span>}<span className="block max-w-[180px] truncate text-xs font-normal text-teal-700" title={i.category || "미분류"}>{(i.category || "미분류").replaceAll(" > ", " › ")}</span></button> },
+    { key: "code", priority: 3, label: "ERP 코드", width: 90, value: (i) => i.productCode || "", render: (i) => i.productCode ? <span className="block truncate">{i.productCode}</span> : <Button onClick={() => setEditing(i)} size="inline" title="ERP 코드 없음 · 눌러서 입력" type="button" variant="link">코드 입력</Button> },
+    { key: "name", label: "상품명", width: 240, value: (i) => `${i.name} ${i.managementName || ""} ${i.category || "미분류"}`, render: (i) => <button className="block w-full truncate text-left font-bold hover:text-teal-700" onClick={() => setEditing(i)} title={[i.name, i.managementName && i.managementName !== i.name ? `관리명 ${i.managementName}` : "", `분류 ${(i.category || "미분류").replaceAll(" > ", " › ")}`].filter(Boolean).join("\n")} type="button">{i.name}{view === "quality" && <span className="ml-2 text-xs font-bold text-amber-800">{quality.get(i.id)?.join(" · ")} · 바로 고치기</span>}</button> },
     { key: "spec", priority: 3, label: "규격", width: 75, value: (i) => i.spec || "-" },
     { key: "unit", priority: 3, label: "단위", width: 60, value: (i) => i.salesUnit || i.unit },
     ...(cutoffAvailable && canManageCategories ? [{ key: "orderCutoff", label: "주문 마감", width: 240, sortable: false, value: (i: ProductCatalogAdminItem) => i.orderCutoffDaysBefore == null ? "회사 기준" : `${i.orderCutoffDaysBefore}일 전 ${i.orderCutoffTime}`, render: (i: ProductCatalogAdminItem) => {
       const draft = cutoffDrafts[i.id] || { days: i.orderCutoffDaysBefore == null ? "" : String(i.orderCutoffDaysBefore), time: i.orderCutoffTime || "" };
       return <div className="flex flex-wrap items-center gap-1"><input aria-label={`${i.name} 주문 마감 며칠 전`} className="maju-input w-14" min="0" max="365" type="number" value={draft.days} onChange={(event) => setCutoffDrafts((current) => ({ ...current, [i.id]: { ...draft, days: event.target.value } }))} /><input aria-label={`${i.name} 주문 마감 시각`} className="maju-input w-24" type="time" value={draft.time} onChange={(event) => setCutoffDrafts((current) => ({ ...current, [i.id]: { ...draft, time: event.target.value } }))} /><button className="maju-button-secondary" onClick={() => void saveCutoffs([i.id], draft.days, draft.time)} type="button">저장</button></div>;
     } }] : []),
-    { key: "supplier", priority: 3, label: "매입처", width: 110, value: (i) => i.supplierNames?.join(", ") || "매입처 없음" },
+    { key: "supplier", priority: 3, label: "매입처", width: 150, value: (i) => i.supplierNames?.join(", ") || "매입처 없음", render: (i) => <span className="block truncate" title={i.supplierNames?.join(", ") || "매입처 없음"}>{i.supplierNames?.join(", ") || "매입처 없음"}</span> },
     { key: "stockMode", priority: 2, label: "재고 방식", width: 75, value: (i) => i.trackingEnabled == null ? "미설정" : i.trackingEnabled ? "재고" : "사입" },
     { key: "purchase", label: "매입가", align: "right", width: 90, value: (i) => i.purchasePrice, render: (i) => i.hasUnconfirmedConversion ? <span className="text-amber-700">환산 미확인</span> : money(i.purchasePrice) },
     { key: "margin", priority: 2, label: "마진", align: "right", width: 65, value: (i) => margin(i), render: (i) => margin(i) == null ? "-" : <span className={(margin(i) || 0) < 0 ? "font-black text-rose-700" : ""}>{margin(i)!.toFixed(1)}%</span> },
@@ -645,7 +645,10 @@ function Editor({
   const [d, setD] = useState(item),
     [marginRate, setMarginRate] = useState(item.purchasePrice && item.salesPrice != null ? String(Math.round(((item.salesPrice / item.purchasePrice) - 1) * 1000) / 10) : ""),
     [saving, setSaving] = useState(false),
+    [erpCode, setErpCode] = useState(""),
     [error, setError] = useState("");
+  // 자동 번호 상품(ERP 코드 없음)만 고객사 ERP 코드를 한 번 등록할 수 있다.
+  const erpCodeEditable = Boolean(item.id && !item.productCode);
   const put = (k: keyof ProductCatalogAdminItem, v: unknown) =>
     setD((x) => ({ ...x, [k]: v }));
   async function save(keepOpen: boolean) {
@@ -655,7 +658,7 @@ function Editor({
       const r = await fetch("/api/product-catalog", {
           method: d.id ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...d, companyId }),
+          body: JSON.stringify({ ...d, companyId, ...(erpCodeEditable && erpCode.trim() ? { erpCode: erpCode.trim() } : {}) }),
         }),
         j = await r.json();
       if (!r.ok || !j.item) throw new Error(j.message);
@@ -708,7 +711,10 @@ function Editor({
             <input className="maju-input w-full" value={d.managementName || ""} onChange={(e) => put("managementName", e.target.value)} />
           </Field>
           <Field label="고객사 ERP 코드">
-            <input className="maju-input w-full" disabled placeholder="미등록" value={d.productCode || ""} />
+            {erpCodeEditable
+              ? <><input aria-describedby="erp-code-help" className="maju-input w-full" maxLength={30} placeholder="ERP 코드 입력" value={erpCode} onChange={(e) => setErpCode(e.target.value)} />
+                <span className="mt-1 block text-xs text-slate-500" id="erp-code-help">한 번 저장하면 바꿀 수 없습니다. 고객사 ERP와 같은 코드로 넣어 주세요.</span></>
+              : <input className="maju-input w-full" disabled placeholder="미등록" value={d.productCode || ""} />}
           </Field>
           <Field label="바코드">
             <input className="maju-input w-full" value={d.barcodes?.[0] || ""} onChange={(e) => put("barcodes", e.target.value ? [e.target.value] : [])} />
