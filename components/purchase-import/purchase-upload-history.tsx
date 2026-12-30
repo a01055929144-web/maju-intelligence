@@ -16,10 +16,12 @@ const timestamp = (value: string) => new Date(value).toLocaleString("ko-KR", {
   timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short",
 });
 
-async function read<T>(companyId: string, query: string): Promise<T> {
+async function read<T>(companyId: string, query: string, listKey: "uploads" | "documents"): Promise<T> {
   const response = await fetch(`/api/price-sheets/costs/date-batches?companyId=${encodeURIComponent(companyId)}&uploads=1&${query}`, { cache: "no-store" });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.enabled) throw new Error(payload?.message || "업로드 기록을 확인하지 못했습니다.");
+  // 구버전 날짜 저장 API도 enabled만 true로 응답한다. 기존 이력 전체가 닫히지 않게 목록을 검증한다.
+  if (!Array.isArray(payload[listKey])) throw new Error("파일별 이력을 불러오지 못했습니다. 잠시 뒤 다시 조회해 주세요.");
   return payload;
 }
 
@@ -31,7 +33,7 @@ export function PurchaseUploadHistory({ companyId, latestId, pending, restore }:
   useEffect(() => {
     let active = true;
     setList(undefined); setError("");
-    read<UploadList>(companyId, "page=" + page)
+    read<UploadList>(companyId, "page=" + page, "uploads")
       .then(data => { if (active) setList(data); })
       .catch(cause => { if (active) setError(cause.message); });
     return () => { active = false; };
@@ -43,7 +45,10 @@ export function PurchaseUploadHistory({ companyId, latestId, pending, restore }:
       <Button type="button" size="sm" variant="outline" onClick={() => setReload(val => val + 1)}>이력 새로고침</Button>
     </div>
     <p>날짜별 저장 묶음 기준입니다. 보류는 같은 파일명의 현재 미저장 줄이며, 재업로드하면 여러 회차가 함께 표시됩니다.</p>
-    {error && <p role="alert">{error}</p>}
+    {error && <div className="flex flex-wrap items-center gap-2">
+      <p role="alert">{error}</p>
+      {page === 0 && latestId && restore && <Button type="button" variant="outline" disabled={restore.disabled} onClick={restore.run}>{restore.label}</Button>}
+    </div>}
     {!list && !error && <p role="status">파일 목록을 불러오는 중입니다.</p>}
     {list && !list.uploads.length && <p>이 페이지에 저장된 파일이 없습니다.</p>}
     <ul className="divide-y">{list?.uploads.map(item => {
@@ -80,7 +85,7 @@ function UploadDocumentsView({ companyId, batchId }: { companyId: string; batchI
   const [error, setError] = useState("");
   async function lookup() {
     setBusy(true); setError("");
-    try { setData(await read<UploadDocuments>(companyId, "batchId=" + encodeURIComponent(batchId))); }
+    try { setData(await read<UploadDocuments>(companyId, "batchId=" + encodeURIComponent(batchId), "documents")); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "전표 조회에 실패했습니다."); }
     finally { setBusy(false); }
   }

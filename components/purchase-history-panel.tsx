@@ -179,7 +179,8 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore, up
         {(from || to || searchInput || search) ? <button className="maju-button-secondary min-h-11" onClick={() => { setFrom(""); setTo(""); setSearchInput(""); setSearch(""); }} type="button">전체 보기</button> : null}
       </div>
       {uploadsEnabled ? <PurchaseUploadHistory key={JSON.stringify([companyId, refreshKey, latestId, batch?.status])}
-        companyId={companyId} latestId={latestId} pending={pending} restore={restore} /> : batch ? <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"><b>직전 업로드 묶음</b> · {batch.receiptDate || "날짜 미확인"} · {batch.fileName || "파일명 미확인"} · 원본 {batch.rowCount.toLocaleString("ko-KR")}행 · {batch.status === "restored" ? "되돌림 완료" : "저장 완료"}</p> : null}
+        companyId={companyId} latestId={latestId} pending={pending} restore={restore} /> : null}
+      {batch ? <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"><b>직전 업로드 묶음</b> · {batch.receiptDate || "날짜 미확인"} · {batch.fileName || "파일명 미확인"} · 원본 {batch.rowCount.toLocaleString("ko-KR")}행 · {batch.status === "restored" ? "되돌림 완료" : "저장 완료"}</p> : null}
       {error ? <div className="flex items-center gap-2 text-sm text-rose-700" role="alert">{error}<button className="maju-button-secondary min-h-11" onClick={() => setReloadKey((value) => value + 1)} type="button">다시 시도</button></div> : null}
       {activeItem ? <section aria-label={activeItem.name + " 매입 이력 상세"} className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 scroll-mt-24" id={detailId} ref={detailRef} tabIndex={-1}>
         <div className="flex flex-wrap items-center justify-between gap-2">
