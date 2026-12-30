@@ -182,6 +182,9 @@ for (const width of [1440, 390]) test('CX133 saves rounding before applying pric
  await page.getByRole('button',{name:'지금 반영',exact:true}).click();
  await expect(page.getByRole('button',{name:'지금 반영',exact:true})).toBeDisabled();
  expect(commands).toEqual(['defaults','recalculate']);expect(price).toBe(2050);expect(appliedRounding).toBe(50);
+ const applied = page.getByText("판매가에 반영했습니다.", { exact: true }).locator("..").locator("..");
+ await expect(applied.getByRole("button", { name: /단가표 초안 만들기/ })).toBeVisible();
+ await expect(page.getByRole("button", { name: /단가표 초안 만들기/ })).toHaveCount(1);
  await select.selectOption('10');
  await defaults.getByRole('button',{name:'설정 저장 · 판매가 반영 대기',exact:true}).click();
  await expect(page.getByRole('button',{name:'지금 반영',exact:true})).toBeEnabled();
