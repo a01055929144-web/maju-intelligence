@@ -31,6 +31,10 @@ export function calculatePriceForBasis(cost: number, margin: number, basis: Pric
     return Math.ceil((legacyCost / (1 - legacyRate / 100)) / rounding) * rounding;
   }
   if (basis !== "purchase_markup") throw new Error("가격 계산 기준을 확인해 주세요.");
+  return purchaseMarkupPrice(cost, margin, rounding, directPrice);
+}
+
+export function purchaseMarkupPrice(cost: number, margin: number, rounding: number, directPrice: number | null, nearestWon = false) {
   if (directPrice !== null) {
     if (!Number.isSafeInteger(directPrice) || directPrice < 0 || directPrice > 1e12) throw new Error("직접 단가 범위를 확인해 주세요.");
     return directPrice;
@@ -44,7 +48,8 @@ export function calculatePriceForBasis(cost: number, margin: number, basis: Pric
   const cents = BigInt(cost.toFixed(2).replace(".", ""));
   const numerator = cents * BigInt(10000 + basisPoints);
   const divisor = BigInt(100) * BigInt(10000) * BigInt(rounding);
-  const result = Number((numerator + divisor - BigInt(1)) / divisor) * rounding;
+  const adjustment = nearestWon ? divisor / BigInt(2) : divisor - BigInt(1);
+  const result = Number((numerator + adjustment) / divisor) * rounding;
   if (!Number.isSafeInteger(result) || result > 1e12) throw new Error("판매가 범위를 초과했습니다.");
   return result;
 }
