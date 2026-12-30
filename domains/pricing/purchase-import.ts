@@ -149,15 +149,15 @@ const toNumber = (value: string | undefined) => {
 /** ERP 일자-No.("2026/11/01 -1")의 뒤 전표 번호를 떼고 날짜만 남깁니다. */
 const ERP_VOUCHER_SUFFIX = /^(\d{4}\s*[./-]\s*\d{1,2}\s*[./-]\s*\d{1,2})\s*-\s*\d{1,6}$/;
 
-const toPurchaseDate = (value: string | undefined, receiptDate?: string) => {
+const toPurchaseDate = (value: string | undefined, fileYear?: string) => {
   const trimmed = value?.trim();
   if (!trimmed) return undefined;
   const raw = trimmed.match(ERP_VOUCHER_SUFFIX)?.[1] ?? trimmed;
   if (/^\d{5}(?:\.\d+)?$/.test(raw)) return new Date((Number(raw) - 25569) * 86400000).toISOString().slice(0, 10);
   const monthFirst = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   const shortDate = raw.match(/^(\d{1,2})\/(\d{1,2})$/);
-  const normalized = shortDate && receiptDate
-    ? receiptDate.slice(0, 4) + "-" + shortDate[1] + "-" + shortDate[2]
+  const normalized = shortDate && fileYear
+    ? fileYear + "-" + shortDate[1] + "-" + shortDate[2]
     : monthFirst
     ? `${monthFirst[3]}-${monthFirst[1]}-${monthFirst[2]}`
     : raw.replace(/\s/g, "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3").replace(/[.일]$/, "").replace(/[년월./]/g, "-");
@@ -270,7 +270,7 @@ export function catalogTaxEvidence(taxType: "taxable" | "exempt") {
 export function parsePurchaseLines(
   sheet: PurchaseSheet, mapping: PurchaseImportMapping, vatMode: VatMode,
   shouldExcludeReturn?: (rowNumber: number) => boolean,
-  receiptDate?: string,
+  fileName = "",
 ) {
   if (mapping.name === undefined || mapping.cost === undefined) throw new Error("필수 열(품목·단가)을 골라 주세요.");
   const lines: PurchaseImportLine[] = [];
@@ -279,6 +279,19 @@ export function parsePurchaseLines(
   const dateIssues: number[] = [];
   const excludedReturnRows: number[] = [];
   const read = (cells: string[], key: PurchaseImportFieldKey) => (mapping[key] === undefined ? "" : cells[mapping[key]!] || "");
+  // 연도 없는 월/일은 구매일 열의 연도가 하나일 때만 보완한다.
+  const years = new Set<string>();
+  if (mapping.purchaseDate !== undefined) {
+    for (const row of sheet.rows) {
+      const date = toPurchaseDate(read(row.cells, "purchaseDate"));
+      if (date) years.add(date.slice(0, 4));
+      if (years.size > 1) break;
+    }
+    if (!years.size) {
+      for (const match of fileName.matchAll(/(?<!\d)(?:19|20)\d{2}(?=\D|$|\d{4}(?!\d))/g)) years.add(match[0]);
+    }
+  }
+  const fileYear = years.size === 1 ? Array.from(years)[0] : undefined;
   for (const row of sheet.rows) {
     const rawName = read(row.cells, "name");
     // 12/29 중앙식자재: ERP가 단가를 414.285처럼 소수 셋째 자리까지 내보냄 → 저장 검사(원 단위 소수 둘째 자리)에서
@@ -297,10 +310,11 @@ export function parsePurchaseLines(
     }
     const sourceUnit = read(row.cells, "unit");
     const { name, spec, unit } = splitNameSpec(rawName, read(row.cells, "spec"), sourceUnit);
-    const purchaseDate = toPurchaseDate(read(row.cells, "purchaseDate"), receiptDate);
+    const purchaseDate = toPurchaseDate(read(row.cells, "purchaseDate"), fileYear);
     if (mapping.purchaseDate !== undefined && !purchaseDate) {
       dateIssues.push(row.rowNumber);
-      issues.push({ rowNumber: row.rowNumber, reason: "구매일 누락 또는 형식 오류" });
+      issues.push({ rowNumber: row.rowNumber, reason: !fileYear && /^\d{1,2}\/\d{1,2}$/.test(read(row.cells, "purchaseDate"))
+        ? "구매일 연도 확인 필요" : "구매일 누락 또는 형식 오류" });
       continue;
     }
     const supplyAmount = toNumber(read(row.cells, "supplyAmount"));
