@@ -45,7 +45,18 @@ export function StoreMemberHistoryV2({ allowStatementDownload, companyId, storeA
     </a>}
     {orders.length === 100 ? <p className="text-sm text-slate-600">한 번에 최대 100건을 표시합니다. 더 찾으려면 배송일 기간을 좁혀 주세요.</p> : null}
     <StoreHistoryV2 busy={false} canOrder={Boolean(reorderHref)} orders={mapped} pricesVisible={orders.some(order => order.known_total !== null)}
-      onReorder={reorderHref ? () => window.location.assign(reorderHref) : undefined}
+      onReorder={reorderHref ? order => {
+        const url = new URL(reorderHref, window.location.origin);
+        // 링크에는 주문 번호나 품목을 담지 않고 이 탭에서만 선택을 전달한다.
+        try {
+          const key = window.crypto.randomUUID();
+          sessionStorage.setItem("store:reorder:" + key, order.id);
+          url.searchParams.set("reorder", key);
+        } catch {
+          // 저장소가 막혀 있으면 기존 주문 내역에서 직접 고른다.
+        }
+        window.location.assign(url.href);
+      } : undefined}
       renderDetail={order => <StoreOrderDetail companyId={companyId} deliveryPhotosEnabled={deliveryPhotosEnabled}
         order={order as StorePortalOrder} storeAccountId={storeAccountId} />} />
   </div>;

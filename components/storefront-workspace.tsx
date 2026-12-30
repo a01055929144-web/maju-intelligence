@@ -190,6 +190,22 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const searchParams = useSearchParams();
   const viewParam = searchParams.get("view");
   // CX-149: ?received=1 이면 전체 상품 링크에서 "받은 단가표에 있는 품목"만 보여 준다(서버가 조회 단계에서 거른다).
+  const reorderKey = searchParams.get("reorder");
+  const [reorderId, setReorderId] = useState<string | null>(null);
+  useEffect(() => {
+    if (viewParam !== "history" || !reorderKey) return;
+    try {
+      const key = "store:reorder:" + reorderKey;
+      const id = sessionStorage.getItem(key);
+      if (id) {
+        setReorderId(id);
+        sessionStorage.removeItem(key);
+      }
+    } catch { setReorderId(null); }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("reorder");
+    window.history.replaceState(window.history.state, "", url);
+  }, [viewParam, reorderKey]);
   const receivedParam = searchParams.get("received") === "1";
   useEffect(() => { setTabState(storeViewFrom(viewParam)); }, [viewParam]);
   const setTab = (next: StoreView) => {
@@ -821,6 +837,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       setMessage("지금 다시 담을 수 있는 품목이 없습니다.");
       return;
     }
+    setReorderId(null);
     setCart(Object.fromEntries(copied.map((line) => [
       `${line.product_id}:${line.promotion_id ?? ""}`, Number(line.quantity),
     ])));
@@ -939,6 +956,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
             : <Button onClick={() => { setCategory("전체"); setProductView("all"); setTab("order"); }} type="button">고정 품목 주문하기</Button>}
         </section>;
   const todayDelivery = data?.orders.find((order) => order.deliveryDate === today && order.status !== "cancelled");
+  // 현재 주문 링크에 허용된 주문만 사용한다. 누락된 경우 최근 주문으로 대체하지 않는다.
+  const reorderTarget = reorderId ? data?.orders.find(order => order.id === reorderId) : null;
   const lastOrder = data?.orders.find((order) => order.status === "delivered") ?? data?.orders.find((order) => order.status !== "cancelled");
   const quantityStepperEnabled = data?.quantityStepperEnabled === true;
   const legacyMobileOrder = data?.mobileCommon === true && !data.mobileOrderPages && !desktop && tab === "order" && !showCatalog;
@@ -1485,6 +1504,19 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       })()}
       {!store.priceAvailable ? <p className="text-sm text-slate-600">문서 유효기간이 지나 주문 금액과 내역을 숨겼습니다. 담당자에게 새 링크를 요청해 주세요.</p> :
         !pricesReady ? retryLoad : !data?.orders.length && (mobileOrder ? <EmptyState message="아직 주문이 없습니다." description="주문할 품목을 골라 첫 주문을 시작해 보세요." action={<StoreButton onClick={() => setTab("order")}>주문하기</StoreButton>} /> : <p className="text-sm text-slate-600">아직 주문이 없습니다.</p>)}
+      {pricesReady && store.priceAvailable && reorderId && <section aria-label="선택한 주문 다시 담기" className="space-y-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm">
+        {reorderTarget ? <>
+          <h3 className="font-bold">{reorderTarget.deliveryDate || "배송일 미정"} · {reorderTarget.lines.length}품목</h3>
+          <p className="break-words">{reorderTarget.lines.map(line => `${line.product_name} ${line.quantity}${line.sales_unit || "개"}`).join(", ")}</p>
+          <p>현재 주문서에 없거나 마감된 품목은 제외합니다. 담은 뒤 현재 가격과 수량을 확인해 주세요.</p>
+          <Button size="touch" disabled={busy || !store.canOrder || Boolean(editing) || (data?.sharedCartEnabled && !sharedReady)}
+            onClick={async () => {
+              if (selected.length && !(await confirm({ title: "기존 장바구니를 바꿀까요?", body: "지금 담긴 품목을 선택한 주문의 품목으로 교체합니다.", confirmLabel: "교체하기" }))) return;
+              fromOrder(reorderTarget, false);
+            }}>선택한 품목 다시 담기</Button>
+        </> : <p role="status">현재 주문 내역에서 선택한 주문을 찾지 못했습니다. 아래에서 다시 선택해 주세요.</p>}
+        <Button size="touch" variant="outline" onClick={() => setReorderId(null)}>목록 보기</Button>
+      </section>}
       {pricesReady && store.priceAvailable && data && Boolean(data.orders.length) && homeV2 && <StoreHistoryV2 busy={busy} canOrder={store.canOrder}
         canEdit={order => (order.status === "submitted" || (data.oneOrderPerDay === true && order.status === "received")) && Boolean(order.deliveryDate) && store.priceAvailable &&
           store.policy.weekdays.length > 0 && canOrderForDelivery(order.deliveryDate!, store.policy)}

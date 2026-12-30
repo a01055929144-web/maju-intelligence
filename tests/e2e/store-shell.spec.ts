@@ -751,3 +751,35 @@ for (const width of [390, 1440]) test(`CX-R13 매장 홈에서 즐겨찾기·지
   await home.getByRole("button", { name: /전체 상품 보기/ }).click();
   await expect(page.getByText(item.name, { exact: true }).first()).toBeVisible();
 });
+
+for (const width of [390, 1440]) test(`OPS-43 선택한 과거 주문을 확인한 후에만 다시 담기 ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const target = "synthetic-payment-confirmed";
+  const writes: string[] = [];
+  await page.route("**/api/storefront", route => {
+    const body = route.request().postDataJSON();
+    if (body.action || body.lines) {
+      writes.push("unexpected");
+      return route.abort();
+    }
+    return route.fulfill({ json: {
+      ...storefront, homeV2: width === 390,
+      store: { ...storefront.store, lines: [{ ...storefront.store.lines[0], key: "product:" }], canOrder: true, policy: { ...storefront.store.policy, weekdays: [0, 1, 2, 3, 4, 5, 6] } },
+      orders: ["synthetic-payment-pending", target].map((id, index) => ({
+        id, status: "delivered", deliveryDate: "2099-01-01", submittedAt: "2098-12-31T00:00:00Z",
+        revision: 1, knownTotal: null, requestMemo: "", marketPricePending: false,
+        lines: [{ product_id: "product", promotion_id: null, product_name: "합성 미림", quantity: index + 1, unit_price: null, total_amount: null }],
+      })),
+    } });
+  });
+  await page.goto("/store?fixture=s23-payment&view=history");
+  const row = page.locator(`[data-store-order-id="${target}"]`);
+  await row.getByRole("button", { name: "다시 담기" }).click();
+  const review = page.getByRole("region", { name: "선택한 주문 다시 담기" });
+  await expect(review).toContainText("합성 미림 2");
+  expect(page.url()).not.toContain(target);
+  await review.getByRole("button", { name: "선택한 품목 다시 담기" }).click();
+  if (width === 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
+  await expect(page.getByLabel("합성 미림 수량", { exact: true })).toHaveValue("2");
+  expect(writes).toEqual([]);
+});
