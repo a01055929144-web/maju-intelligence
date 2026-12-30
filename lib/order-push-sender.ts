@@ -49,9 +49,18 @@ async function claimCutoff(companyId: string) {
     cutoffTime: rule.cutoff_time.slice(0, 5),
   }, null, null, null, deliveryDate);
   if (!cutoff || now.getTime() < Date.parse(cutoff.cutoffAtKst)) return [];
-  return supabaseRequest<CutoffJob[]>("rpc/claim_order_cutoff_push_v1", {
-    method: "POST", body: JSON.stringify({ p_company: companyId, p_delivery: deliveryDate }),
-  });
+  try {
+    return await supabaseRequest<CutoffJob[]>("rpc/claim_order_cutoff_push_v1", {
+      method: "POST", body: JSON.stringify({ p_company: companyId, p_delivery: deliveryDate }),
+    });
+  } catch (error) {
+    // The pilot may be allowlisted before its draft RPC is installed.
+    // Only the claim itself is optional. A missing dependency inside it must still fail.
+    const reason = error instanceof Error ? error.message : "";
+    if (/\bPGRST202\b/.test(reason) ||
+        (/\b42883\b/.test(reason) && /\bfunction (?:public\.)?claim_order_cutoff_push_v1\b/i.test(reason))) return [];
+    throw error;
+  }
 }
 
 /** Trusted post-commit hook only. Never call before the order transaction commits. No public sender endpoint. */

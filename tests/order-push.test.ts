@@ -10,6 +10,7 @@ vi.mock("web-push", () => ({ sendNotification: m.send }));
 import { GET, POST, DELETE } from "../app/api/customer/order-push/route";
 import { orderPushEnabled, validPushEndpoint } from "../lib/order-push";
 import { dispatchOrderPush } from "../lib/order-push-sender";
+import { dispatchConfiguredOrderPush } from "../lib/order-push-cron";
 
 const company = "00000000-0000-4000-8000-000000000001", user = "20000000-0000-4000-8000-000000000001";
 const staff = { companyId: company, userId: user, companyMemberId: "active-member" };
@@ -218,3 +219,35 @@ it("does not claim before the company cutoff or re-open a previous Korean day", 
   expect(m.request.mock.calls.some(([p]) => p.startsWith("rpc/"))).toBe(false);
   expect(m.send).not.toHaveBeenCalled();
 });
+
+it.each([
+  'Supabase request failed: 404 {"code":"PGRST202","message":"Could not find the function public.claim_order_cutoff_push_v1(p_company,p_delivery) in the schema cache"}',
+  'Supabase request failed: 404 {"code":"42883","message":"function public.claim_order_cutoff_push_v1(uuid, date) does not exist"}',
+])("keeps regular scheduled orders intact without the pilot RPC (%#)", async reason => {
+  mockCutoff();
+  const normal = m.request.getMockImplementation()!;
+  const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+  m.request.mockImplementation(async (path: string, options?: unknown) => {
+    if (path === "rpc/claim_order_cutoff_push_v1") throw new Error(reason);
+    return normal(path, options);
+  });
+  expect(await dispatchConfiguredOrderPush()).toEqual({ enabled: true, sent: 1, failed: 0 });
+  expect(m.request.mock.calls.filter(([p]) => p === "rpc/claim_order_cutoff_push_v1")).toHaveLength(1);
+  expect(m.request.mock.calls.some(([p]) => p.startsWith("order_cutoff_deliveries"))).toBe(false);
+  expect(m.send).toHaveBeenCalledOnce();
+  expect(JSON.parse(m.send.mock.calls[0][1]).url).toBe("/orders?orderId=order");
+  expect(info).not.toHaveBeenCalled();
+});
+
+it.each(["permission denied", "42883 function another_dependency() does not exist", "503 service unavailable"])(
+  "preserves a real summary queue failure (%#)", async reason => {
+    mockCutoff();
+    const normal = m.request.getMockImplementation()!;
+    m.request.mockImplementation(async (path: string, options?: unknown) => {
+      if (path === "rpc/claim_order_cutoff_push_v1") throw new Error(reason);
+      return normal(path, options);
+    });
+    await expect(dispatchOrderPush(company, true)).rejects.toThrow(reason);
+    expect(m.send).not.toHaveBeenCalled();
+  },
+);
