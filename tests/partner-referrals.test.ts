@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { NextRequest } from "next/server";
+import { referralAction, referralRequest } from "@/domains/partner/referral";
+import { referralInbox, referralResponse, requestReferral } from "@/lib/partner-referrals";
+
+const { db, scope, notify, source, target } = vi.hoisted(() => ({
+  db: vi.fn(), scope: vi.fn(), notify: vi.fn(),
+  source: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", target: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/auth", () => ({ getRequestAuthScope: scope, scopeHasCapability: () => true }));
+vi.mock("@/lib/store", () => ({ supabaseRequest: db }));
+vi.mock("@/lib/feature-flags", () => ({
+  companyFeatures: ["PARTNER_NETWORK"],
+  isFeatureEnabled: (_: string, company: string) => process.env.FEATURE_PARTNER_NETWORK_COMPANY_IDS?.split(",").includes(company),
+}));
+vi.mock("@/lib/pricing/company-sales-link", () => ({ companyIdBySalesSlug: async () => source }));
+vi.mock("@/lib/store-inquiries", () => ({ notifyStoreInquiryStaff: notify, storeInquiryPhone: () => "fixture" }));
+
+const input = { slug: "fixture", membershipId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", targetCompanyId: target,
+  region: "합성시", consent: true, consentPolicyVersion: "partner-v1", storeName: "합성 매장",
+  idempotencyKey: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" };
+const request = {} as NextRequest;
+beforeEach(() => {
+  vi.stubEnv("PARTNER_STORE_KEY_SECRET", "synthetic".repeat(5));
+  vi.stubEnv("FEATURE_PARTNER_NETWORK_COMPANY_IDS", [source, target].join(","));
+  scope.mockResolvedValue({ ok: true, role: "customer", companyId: target, customerSession: { userId: target } });
+  notify.mockResolvedValue(undefined);
+});
+afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
+
+it("requires a single recipient, explicit current consent and a stable retry key", async () => {
+  for (const change of [{ consent: false }, { consentPolicyVersion: "old" }, { targetCompanyId: [target] }, { idempotencyKey: "" }]) {
+    expect(referralRequest({ ...input, ...change })).toBeNull();
+    expect((await requestReferral({ ...input, ...change })).status).toBe(400);
+  }
+  expect(db).not.toHaveBeenCalled();
+});
+
+it("does not call storage when either party is off or the draft table is absent", async () => {
+  for (const allowed of ["", source, target]) {
+    vi.stubEnv("FEATURE_PARTNER_NETWORK_COMPANY_IDS", allowed);
+    expect((await requestReferral(input)).status).toBe(404);
+  }
+  expect(db).not.toHaveBeenCalled();
+  vi.stubEnv("FEATURE_PARTNER_NETWORK_COMPANY_IDS", [source,target].join(","));
+  db.mockRejectedValueOnce(new Error("PGRST202"));
+  expect((await referralResponse(() => requestReferral(input))).status).toBe(404);
+  expect(notify).not.toHaveBeenCalled();
+});
+
+it("derives the QR company server-side and notifies only the selected recipient on first insert", async () => {
+  db.mockResolvedValueOnce(input.membershipId).mockResolvedValueOnce(null);
+  for (const retry of [false,true]) {
+    const response = await requestReferral({ ...input, sourceCompanyId: target, retry });
+    expect(await response.json()).toEqual({ ok: true });
+  }
+  expect(db.mock.calls[0][0]).toBe("rpc/request_partner_referral");
+  expect(JSON.parse(db.mock.calls[0][1].body)).toMatchObject({ p_source: source, p_target: target, p_key: input.idempotencyKey });
+  expect(db.mock.calls[1][1].body).toBe(db.mock.calls[0][1].body);
+  expect(notify).toHaveBeenCalledTimes(1);
+  expect(notify).toHaveBeenCalledWith(target, input.membershipId, "partner");
+});
+
+it("scopes the inbox to the recipient and omits contact and store key", async () => {
+  db.mockResolvedValueOnce([{source_company_id: source, target_company_id: target}, {source_company_id: target, target_company_id: source}]);
+  const json = await (await referralInbox(request)).json();
+  expect(json.referrals).toEqual([{source_company_id: source, target_company_id: target}]);
+  expect(db.mock.calls[0][0]).toContain("target_company_id=eq." + target);
+  expect(db.mock.calls[0][0]).not.toMatch(/phone|store_key|\*/);
+});
+
+it("never trusts a supplied company or actor and preserves the full timestamp for optimistic updates", async () => {
+  const change = { id: input.membershipId, action: "accepted", updated_at: "2026-12-31T00:00:00.123456Z" };
+  expect(referralAction({ ...change, action: "schedule" })).toBeNull();
+  expect(referralAction({ ...change, action: "closed" })).toBeNull();
+  db.mockResolvedValueOnce(false);
+  expect((await referralInbox(request, { ...change, companyId: source, actor: source })).status).toBe(409);
+  expect(JSON.parse(db.mock.calls[0][1].body)).toMatchObject({ p_company: target, p_actor: target, p_version: change.updated_at });
+  scope.mockResolvedValue({ ok: true, role: "admin", companyId: target, adminSession: { role: "super_admin" } });
+  expect((await referralInbox(request, change)).status).toBe(404);
+  expect(db).toHaveBeenCalledTimes(1);
+});

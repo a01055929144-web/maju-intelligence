@@ -74,7 +74,7 @@ function text(value: unknown, max: number, required = false) {
   return normalized || null;
 }
 
-function phone(value: unknown) {
+export function storeInquiryPhone(value: unknown) {
   const normalized = String(value ?? "").replace(/\D/g, "");
   if (!/^01[016789]\d{7,8}$/.test(normalized)) throw new StoreInquiryError("휴대폰 번호를 확인해 주세요.", 400);
   return normalized;
@@ -89,7 +89,7 @@ function hash(value: string) {
 export async function createStoreInquiry(input: InquiryInput, deviceId: string) {
   if (input.consent !== true) throw new StoreInquiryError("개인정보 수집 동의가 필요합니다.", 400);
   const companyId = await resolveStoreInquiryCompany(input);
-  const normalizedPhone = phone(input.phone);
+  const normalizedPhone = storeInquiryPhone(input.phone);
   const interest = text(input.interest, 200);
   const storeName = text(input.storeName, 80, true)!;
   const preferredTime = input.preferredTime == null || input.preferredTime === ""
@@ -213,7 +213,7 @@ export async function updateStoreInquiryStatus(companyId: string, inquiryId: str
 type Member = { role: string; user_id: string; app_users: { status: string } | null };
 type Subscription = { auth: string; endpoint: string; id: string; p256dh: string };
 
-export async function notifyStoreInquiryStaff(companyId: string, inquiryId: string) {
+export async function notifyStoreInquiryStaff(companyId: string, inquiryId: string, kind: "inquiry" | "partner" = "inquiry") {
   const publicKey = process.env.ORDER_PUSH_VAPID_PUBLIC_KEY;
   const privateKey = process.env.ORDER_PUSH_VAPID_PRIVATE_KEY;
   const subject = process.env.ORDER_PUSH_VAPID_SUBJECT;
@@ -234,8 +234,8 @@ export async function notifyStoreInquiryStaff(companyId: string, inquiryId: stri
     method: "POST",
     headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
     body: JSON.stringify({
-      after_values: { inquiry_id: inquiryId }, company_id: companyId,
-      idempotency_key: `store-inquiry:${inquiryId}`, notification_type: "store_inquiry",
+      after_values: kind === "partner" ? { referral_id: inquiryId } : { inquiry_id: inquiryId }, company_id: companyId,
+      idempotency_key: `${kind === "partner" ? "partner-referral" : "store-inquiry"}:${inquiryId}`, notification_type: "store_inquiry",
     }),
   }).catch(() => undefined);
 
@@ -248,7 +248,7 @@ export async function notifyStoreInquiryStaff(companyId: string, inquiryId: stri
       try {
         await sendNotification(
           { endpoint: subscription.endpoint, keys: { auth: subscription.auth, p256dh: subscription.p256dh } },
-          JSON.stringify({ body: "연락을 요청한 매장이 있습니다.", tag: `store-inquiry-${inquiryId}`, title: "MAJU 새 상담 문의", url: "/leads" }),
+          JSON.stringify({ body: "연락을 요청한 매장이 있습니다.", tag: `store-inquiry-${inquiryId}`, title: "MAJU 새 상담 문의", url: kind === "partner" ? "/partner-referrals" : "/leads" }),
           { TTL: 300, timeout: 5000, urgency: "high", vapidDetails: { privateKey, publicKey, subject } }
         );
       } catch (error) {

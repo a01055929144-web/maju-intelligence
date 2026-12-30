@@ -1,0 +1,34 @@
+name: D3 partner referrals PG17
+on:
+  pull_request:
+    paths:
+      - "docs/sql-drafts/20261231-d3-partner-referrals*.sql"
+      - "tests/sql/d3-partner-referrals.pg17.test.sql"
+      - ".github/workflows/d3-partner-referrals-pg17.yml"
+permissions:
+  contents: read
+jobs:
+  pg17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: d3_partner_synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: d3_partner_synthetic
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v5
+      - run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/d3-partner-referrals.pg17.test.sql
