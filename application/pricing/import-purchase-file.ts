@@ -14,7 +14,7 @@ export function preparePurchaseImport(input: {
 }) {
   const { sheet, vatMode, receiptDate, products, skipRows = new Set<number>(), excludedCodes = [] } = input;
   const mapping = input.mapping ?? suggestPurchaseMapping(sheet);
-  const parsed = parsePurchaseLines(sheet, mapping, vatMode, input.shouldExcludeReturn);
+  const parsed = parsePurchaseLines(sheet, mapping, vatMode, input.shouldExcludeReturn, receiptDate);
   const { excludedReturnRows } = parsed;
   if (!parsed.lines.length && !parsed.dateIssues.length && !excludedReturnRows.length) throw new Error("적용할 품목·단가가 없습니다. 파일과 필수 열을 확인해 주세요.");
   const invalidDates = new Set(parsed.dateIssues);
@@ -26,7 +26,7 @@ export function preparePurchaseImport(input: {
   const all = parsed.lines.map(line => ({ ...line, purchaseDate: hasDates ? line.purchaseDate : receiptDate }));
   const savedSkipped = parsed.lines.filter(savedOut).length;
   if (!kept.length) return {
-    lines: [], merged: [], conflicts: [], skipped: parsed.skipped, dateHolds, hasDates, all, savedSkipped, excludedReturnRows,
+    lines: [], merged: [], conflicts: [], skipped: parsed.skipped, issues: parsed.issues, dateHolds, hasDates, all, savedSkipped, excludedReturnRows,
     error: !parsed.lines.length && dateHolds.length ? "저장할 수 있는 구매일이 없습니다. 보류 행의 날짜를 수정해 주세요."
       : !parsed.lines.length && excludedReturnRows.length
       ? "반품 행만 있어 저장할 정상 매입 행이 없습니다."
@@ -39,7 +39,7 @@ export function preparePurchaseImport(input: {
     return { ...line, purchaseDate: date };
   });
   const merged = mergePurchaseLinesForCatalog(lines, products);
-  return { lines, merged: merged.merged, conflicts: merged.conflicts, skipped: parsed.skipped, dateHolds, hasDates, all, savedSkipped, excludedReturnRows, error: "" };
+  return { lines, merged: merged.merged, conflicts: merged.conflicts, skipped: parsed.skipped, issues: parsed.issues, dateHolds, hasDates, all, savedSkipped, excludedReturnRows, error: "" };
 }
 
 export function matchPurchaseImportLines(lines: readonly PurchaseImportLine[], products: readonly PurchaseImportProduct[]) {
@@ -70,7 +70,7 @@ export async function importPurchaseFile(repository: PurchaseFileRepository, inp
   if (sheet.rows.length > 5000) throw new Error("최대 5,000행까지 가능합니다.");
   const { products, excludedCodes } = await repository.load(input.companyId);
   const mapping = suggestPurchaseMapping(sheet);
-  const parsed = parsePurchaseLines(sheet, mapping, "auto");
+  const parsed = parsePurchaseLines(sheet, mapping, "auto", undefined, input.receiptDate);
   const summaries = flagSummaryLines(parsed.lines);
   const preview = preparePurchaseImport({ sheet, mapping, vatMode: "auto", receiptDate: input.receiptDate, products,
     excludedCodes, skipRows: new Set(summaries) });
