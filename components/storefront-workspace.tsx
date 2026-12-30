@@ -805,6 +805,10 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       setMessage(`현재 문서에서 ${missing}개 품목을 찾을 수 없어 이 주문을 수정할 수 없습니다. 담당자에게 문의해 주세요.`);
       return;
     }
+    if (!copied.length) {
+      setMessage("지금 다시 담을 수 있는 품목이 없습니다.");
+      return;
+    }
     setCart(Object.fromEntries(copied.map((line) => [
       `${line.product_id}:${line.promotion_id ?? ""}`, Number(line.quantity),
     ])));
