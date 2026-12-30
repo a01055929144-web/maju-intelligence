@@ -14,7 +14,7 @@ async function settings(request: NextRequest) {
   try {
     const member = await getStoreMemberContext({ companyId, storeAccountId });
     if (member?.role !== "owner") return reply(null, 403);
-    let preferences = null;
+    let preferences: Record<string, unknown> | null = null;
     if (request.method === "PUT") {
       if (request.headers.get("content-type")?.split(";")[0] !== "application/json") return reply(null, 415);
       preferences = await request.json().catch(() => null);
