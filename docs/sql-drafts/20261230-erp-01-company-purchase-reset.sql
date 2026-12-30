@@ -16,6 +16,8 @@ set search_path=pg_catalog,pg_temp as $$
  'published',(select count(*) from public.pricing_document_versions where company_id=c),
  'stores',(select count(*) from public.store_accounts where company_id=c),
  'documents',(select count(*) from public.business_documents where company_id=c),
+ 'pending',(select count(*) from public.purchase_cost_import_pending_rows where company_id=c),
+ 'legacy',(select count(*) from public.purchase_cost_batches where company_id=c),
  'batches',(select count(*) from public.purchase_cost_date_batches_v2 where company_id=c),
  'lines',(select count(*) from public.purchase_receipt_lines where company_id=c),
  'overrides',(select count(*) from public.purchase_receipt_line_overrides where company_id=c),
@@ -31,13 +33,13 @@ returns jsonb language plpgsql security definer set search_path=pg_catalog,pg_te
 declare
  affected bigint;
  counts jsonb; snapshot jsonb := '{}'; k text; bid uuid; original jsonb;
- tables constant text[] := array['purchase_cost_date_batches_v2','purchase_receipt_lines','purchase_receipt_line_overrides','purchase_receipt_correction_events','supplier_product_cost_history','price_recalc_runs','price_recalc_changes'];
+ tables constant text[] := array['price_recalc_runs','price_recalc_changes','purchase_cost_date_batches_v2','purchase_cost_batches','purchase_receipt_lines','purchase_receipt_line_overrides','purchase_receipt_correction_events','supplier_product_cost_history','purchase_cost_import_pending_rows'];
 begin
  if c is null or allowed_company is distinct from c or actor is null or current_setting('transaction_isolation') <> 'read committed' then raise exception 'scope denied'; end if;
- if not exists(select from public.app_users where id=actor and status='active' and role='super_admin' for share) then raise exception 'admin required'; end if;
+ if not exists(select from public.app_users where id=actor and status='active' and role='maju_super_admin' for share) then raise exception 'admin required'; end if;
  if not exists(select from public.companies where id=c and name=company_name and btrim(name)<>'' for update) then raise exception 'company mismatch'; end if;
  lock table public.store_orders,public.pricing_document_versions,public.store_accounts,public.business_documents,
- public.product_catalog,public.purchase_cost_date_batches_v2,public.purchase_receipt_lines,public.purchase_receipt_line_overrides,
+ public.product_catalog,public.purchase_cost_batches,public.purchase_cost_import_pending_rows,public.purchase_cost_date_batches_v2,public.purchase_receipt_lines,public.purchase_receipt_line_overrides,
  public.purchase_receipt_correction_events,public.supplier_product_cost_history,public.price_recalc_runs,public.price_recalc_changes in share row exclusive mode;
  if (clock_timestamp() at time zone 'Asia/Seoul')::time >= time '06:00' and (clock_timestamp() at time zone 'Asia/Seoul')::time < time '07:30' then raise exception 'blocked window'; end if;
  counts := public.erp01_preview(c);
@@ -48,6 +50,7 @@ begin
      snapshot := snapshot || jsonb_build_object(k,original);
    end loop;
    select coalesce(jsonb_agg(jsonb_build_object('id',id,'purchase_price',purchase_price,'purchase_price_date',purchase_price_date)), '[]') into original from public.product_catalog where company_id=c;
+   delete from public.erp01_backups where company_id=c and expires_at<=clock_timestamp();
    insert into public.erp01_backups(company_id,payload) values(c,snapshot || jsonb_build_object('products',original,'counts',counts)) returning id into bid;
    for i in reverse cardinality(tables)..1 loop
      execute format('delete from public.%I where company_id=$1',tables[i]) using c;
