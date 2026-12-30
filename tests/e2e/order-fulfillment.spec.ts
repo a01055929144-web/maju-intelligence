@@ -98,6 +98,7 @@ for (const width of [390, 1440]) test(`OPS-32 배송일별 선주문 집계가 �
     const selected = lines.filter(line => line.deliveryDate === deliveryDate);
     return route.fulfill({ json: { items: selected, overview: {
       deliveryDate, confirmedCount: new Set(selected.map(line => line.orderId)).size, needsConfirmationCount: 0,
+      afterCutoffCount: deliveryDate === first ? 1 : 0,
     } } });
   });
 
@@ -110,6 +111,8 @@ for (const width of [390, 1440]) test(`OPS-32 배송일별 선주문 집계가 �
   for (const day of [first, second, first]) {
     await date.fill(day);
     await expect(page.getByText(day === first ? "확인된 주문 2건" : "확인된 주문 1건", { exact: true })).toBeVisible();
+    await expect(page.getByText("오늘 마감 이후 새 주문 1건", { exact: true })).toHaveCount(day === first ? 1 : 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(onion.getByRole("cell", { name: day === first ? "7 망" : "9 망", exact: true })).toBeVisible();
     if (day === first) await expect(potato.getByRole("cell", { name: "1 박스", exact: true })).toBeVisible();
     else await expect(potato).toHaveCount(0);

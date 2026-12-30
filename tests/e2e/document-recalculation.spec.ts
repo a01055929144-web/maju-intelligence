@@ -1,3 +1,4 @@
+import { selectReviewPrices } from "./pricing-review-fixture";
 import {expect,test,type BrowserContext} from "@playwright/test";
 const company="00000000-0000-4000-8000-000000000001",id="10000000-0000-4000-8000-000000000001",productId="20000000-0000-4000-8000-000000000001";
 for(const width of [1440,390])test(`server document recalculation survives fresh browser at ${width}px`,async({browser},info)=>{
@@ -10,6 +11,7 @@ for(const width of [1440,390])test(`server document recalculation survives fresh
   const login=await context.request.post("http://127.0.0.1:3100/api/customer/login",{data:{email:"ci-owner@example.test",password:"ci-owner-layout-password-2026"}});expect(login.ok()).toBeTruthy();
   await context.route("**/api/price-sheets/costs*",async route=>{if(route.request().method()==="POST"){changed=true;return route.fulfill({json:{saved:1}})}return route.fulfill({json:{products:[{id:productId,code:"ERP-1",name:"합성 상품",spec:"1kg",unit:"봉",cost:changed?200:100}],suppliers:[]}})});
   await context.route(/\/api\/price-sheets(?:\?|$)/,route=>route.fulfill({json:state()}));
+  await selectReviewPrices(context, [{ id: productId }]);
   await context.route("**/api/pricing-documents*",async route=>{
    const request=route.request(),url=new URL(request.url()),body=request.method()==="POST"?request.postDataJSON():{};const action=body.action||url.searchParams.get("action")||"list";
    if(action==="list")return route.fulfill({status:failed?503:200,json:failed?{message:"합성 이력 조회 실패. 다시 시도해 주세요."}:{result:{items:[draft()],total:1},manager:true}});
@@ -180,6 +182,9 @@ for (const width of [1440, 390]) test('CX133 saves rounding before applying pric
  await page.getByRole('button',{name:'지금 반영',exact:true}).click();
  await expect(page.getByRole('button',{name:'지금 반영',exact:true})).toBeDisabled();
  expect(commands).toEqual(['defaults','recalculate']);expect(price).toBe(2050);expect(appliedRounding).toBe(50);
+ const applied = page.getByText("판매가에 반영했습니다.", { exact: true }).locator("..").locator("..");
+ await expect(applied.getByRole("button", { name: /단가표 초안 만들기/ })).toBeVisible();
+ await expect(page.getByRole("button", { name: /단가표 초안 만들기/ })).toHaveCount(1);
  await select.selectOption('10');
  await defaults.getByRole('button',{name:'설정 저장 · 판매가 반영 대기',exact:true}).click();
  await expect(page.getByRole('button',{name:'지금 반영',exact:true})).toBeEnabled();

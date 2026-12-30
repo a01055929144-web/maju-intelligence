@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { MobileSalesWorkspace } from "@/components/mobile-sales-workspace";
 import { EmployeeMobileShell } from "@/components/ui/mobile";
-import { getAdminSession, getCustomerOperationalName, getCustomerSession } from "@/lib/auth";
+import { customerHasCapability, getAdminSession, getCustomerOperationalName, getCustomerSession } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { areHoldModulesEnabled, areStructuredFieldRecordsEnabled } from "@/lib/feature-modules";
 import type { MobileNavKey } from "@/lib/mobile/nav-items";
@@ -19,7 +19,8 @@ export async function MobileSalesPage({ fixture = false, initialMode, page }: { 
   const rolePermissions = session.rolePermissionGroup ? session.rolePermissions : undefined;
   if (!mobilePageAllowed(page, rolePermissions)) redirect(rolePermissions?.includes("delivery_app") ? "/mobile/today" : "/mobile/history");
   const canFixLocation = page === "leads" && Boolean(await getAdminSession());
+  const showMergeHistory = page === "leads" && process.env.LEAD_MERGE_REVIEW_ENABLED === "true" && session.role === "owner" && customerHasCapability(session, "manage_customers");
   return <EmployeeMobileShell active={page} canAccessSales rolePermissions={rolePermissions} title={page === "map" ? "지도" : page === "leads" ? "리드" : "기록"}>
-    <MobileSalesWorkspace canFixLocation={canFixLocation} actorName={getCustomerOperationalName(session)} canAccessSales companyName={session.companyName} fieldRecordsEnabled={isFeatureEnabled("FIELD_RECORDS", session.companyId)} holdModulesEnabled={areHoldModulesEnabled(session.companyId)} initialMode={initialMode} kakaoMapAppKey={process.env.NEXT_PUBLIC_KAKAO_MAP_APP_KEY} orderPushScope={orderPushStaffScope(session)} page={page} structuredRecordsEnabled={areStructuredFieldRecordsEnabled(session.companyId)} />
+    <MobileSalesWorkspace showMergeHistory={showMergeHistory} canFixLocation={canFixLocation} actorName={getCustomerOperationalName(session)} canAccessSales companyName={session.companyName} fieldRecordsEnabled={isFeatureEnabled("FIELD_RECORDS", session.companyId)} holdModulesEnabled={areHoldModulesEnabled(session.companyId)} initialMode={initialMode} kakaoMapAppKey={process.env.NEXT_PUBLIC_KAKAO_MAP_APP_KEY} orderPushScope={orderPushStaffScope(session)} page={page} structuredRecordsEnabled={areStructuredFieldRecordsEnabled(session.companyId)} />
   </EmployeeMobileShell>;
 }

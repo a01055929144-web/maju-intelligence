@@ -5,6 +5,7 @@ import { priceSheetsEnabled } from "../../../lib/pricing/feature";
 import { isFeatureEnabled } from "../../../lib/feature-flags";
 import { managePriceSheets, parseBulkCommand, type PricingCommand } from "../../../application/pricing/manage-price-sheets";
 import { runLimited } from "../../../lib/run-limited";
+import { productSoldOutEnabled, readSoldOutProductIds } from "../../../lib/pricing/product-sold-out";
 import { priceSheetRepository } from "../../../lib/pricing/price-sheet-repository";
 export const dynamic = "force-dynamic";
 const pricing = managePriceSheets(priceSheetRepository);
@@ -30,7 +31,13 @@ async function handle(request: NextRequest, write: boolean) {
       if (!command || typeof command !== "object" || !("action" in command) || !["group", "category", "defaults", "item-margin", "assign", "direct", "recalculate", "restore"].includes(String(command.action))) return NextResponse.json({ message: "요청을 확인해 주세요." }, { status: 400 });
       await pricing.execute(scope.companyId, command as PricingCommand);
     }
-    return NextResponse.json(await pricing.read(scope.companyId, { search, page }), { headers: { "Cache-Control": "no-store" } });
+    const state = await pricing.read(scope.companyId, { search, page });
+    if (!write && request.nextUrl.searchParams.get("reviewStock") === "1") {
+      const enabled = productSoldOutEnabled(scope.companyId);
+      const soldOutIds = enabled ? Array.from(await readSoldOutProductIds(scope.companyId, state.items.map(item => item.id))) : [];
+      return NextResponse.json({ ...state, soldOutIds, stockEnabled: enabled }, { headers: { "Cache-Control": "no-store" } });
+    }
+    return NextResponse.json(state, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Pricing P0 request failed", error);
     return NextResponse.json({ message: "가격표 처리에 실패했습니다. 입력값을 확인하고 새로고침 후 다시 시도해 주세요." }, { status: write ? 409 : 500 });

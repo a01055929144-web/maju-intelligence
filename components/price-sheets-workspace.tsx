@@ -52,6 +52,7 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
   const [state, setState] = useState<PriceState | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pricesApplied, setPricesApplied] = useState(false);
   const [message, setMessage] = useState("");
   const [undoable, setUndoable] = useState(false); // CC-30a: 방금 즉시 반영한 변경만 토스트에서 되돌린다(직전 1회)
   const search = "", page = 1; // 판매가 탭은 전체 상품을 한 번에 읽는다(서버 쪽 검색·쪽 나누기는 쓰지 않음)
@@ -112,13 +113,14 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
 
   /** 바꾼 뒤에는 판매가에 바로 반영(다시 계산)까지 한 번에. */
   const run = useCallback(async (commands: Array<PricingCommand | PricingBulkCommand>, done: string, apply = true) => {
-    setBusy(true); setError(""); setMessage(""); setUndoable(false);
+    setBusy(true); setError(""); setMessage(""); setUndoable(false); setPricesApplied(false);
     try {
       let last: PriceState | null = null;
       for (const command of commands) last = await send(command);
       const changed = apply && last ? last.pendingCount : 0; // 반영 전 대기 수 = 이번에 바뀌는 판매가 수
       if (apply && last && last.pendingCount > 0) last = await send({ action: "recalculate" });
       setMessage(changed > 0 ? `${done} 판매가 ${changed}개 바뀜.` : done);
+      setPricesApplied(last?.pendingCount === 0 && (changed > 0 || commands.some(command => command.action === "recalculate")));
       setUndoable(changed > 0);
     } catch (e) { setError(e instanceof Error ? e.message : "다시 시도해 주세요."); }
     finally { setBusy(false); setVersion((v) => v + 1); }
@@ -136,14 +138,18 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
     try { return { cost: 1833, price: calculatePrice(1833, margin, rounding) }; } catch { return null; }
   }, [defaultMargin, defaultRounding]);
 
+  const sheetAction = <PricingSheetFromPrices busy={busy} companyId={companyId} folder={folder} />;
   if (!state) return <div className="space-y-3">{error ? <ErrorState message={error} /> : <LoadingState label="불러오는 중…" />}</div>;
 
   const deferFifty = Number(defaultRounding) === 50 || state.defaultRounding === 50;
   const zeroMargin = state.defaultMargin === 0;
   return <div className="space-y-4" aria-busy={busy}>
     {error && <ErrorState message={error} />}
-    {message && <Notice kind="success">{message}
-      {undoable && state.lastBatch && !state.restored ? <Button className="border-teal-700 text-xs" size="sm" variant="outline" disabled={busy} onClick={() => { if (state.lastBatch) void run([{ action: "restore", batchId: state.lastBatch }], "직전 반영을 되돌렸습니다.", false); }} type="button">되돌리기</Button> : null}</Notice>}
+    {message && <div className="flex flex-wrap items-center gap-2">
+      <Notice kind="success">{message}
+      {undoable && state.lastBatch && !state.restored ? <Button className="border-teal-700 text-xs" size="sm" variant="outline" disabled={busy} onClick={() => { if (state.lastBatch) void run([{ action: "restore", batchId: state.lastBatch }], "직전 반영을 되돌렸습니다.", false); }} type="button">되돌리기</Button> : null}</Notice>
+      {pricesApplied && sheetAction}
+    </div>}
 
     <Tabs ariaLabel="가격 관리 보기" className="flex-nowrap" items={tabItems} onChange={selectView} value={view} variant="chip" />
 
@@ -162,7 +168,7 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
     <section aria-label="회사 기본 마진" className={`rounded-lg border px-3 py-2 ${zeroMargin ? "border-amber-400 bg-amber-50" : "border-slate-200 bg-white"}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm font-bold">기본 마진 {state.defaultMargin}% · {state.defaultRounding}원 올림 <InfoTooltip size="sm" text="모든 상품의 판매가 = 매입가 × (1 + 기본 마진). 단가표·견적서·주문 링크가 이 판매가를 씁니다." /> <Button className="ml-2 text-xs" size="sm" variant="outline" onClick={() => setShowDefault((v) => !v)} type="button">{showDefault ? "닫기" : "바꾸기"}</Button></p>
-      <PricingSheetFromPrices busy={busy} companyId={companyId} folder={folder} />
+      {!pricesApplied && sheetAction}
       </div>
       {zeroMargin ? <p className="mt-1 text-sm font-bold text-amber-900">지금 기본 마진이 0%라 판매가가 매입가와 같습니다. 먼저 기본 마진을 정해 주세요.</p> : null}
       {showDefault || zeroMargin ? <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void run([{ action: "defaults", margin: Number(defaultMargin), rounding: Number(defaultRounding) }], deferFifty ? "설정을 저장했습니다. 변경 대기 건을 확인한 뒤 지금 반영을 눌러 주세요." : `기본 마진 ${defaultMargin}%를 저장하고 판매가에 반영했습니다.`, !deferFifty); }}>
