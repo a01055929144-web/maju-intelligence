@@ -58,18 +58,23 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
         className="mr-2 min-h-[44px] min-w-[44px] text-lg" size="icon" variant="ghost" disabled={busy} onClick={() => void onPreference(line.productId, "isFavorite")} type="button">
         {preferences.get(line.productId)?.isFavorite ? "★" : "☆"}
       </Button>}
-      <strong className="text-slate-950">{line.name}</strong>{line.badge && <Badge className="ml-1">{line.badge}</Badge>}
+{(line.badge || line.promotionId) && <Badge className="ml-1">{line.badge || "행사"}</Badge>}
       {line.documentKind && <Badge className="ml-1">{line.documentKind === "quote" ? "견적서" : "단가표"}</Badge>}
       {pricesVisible && publicSalesPriceDirection(line.salesPriceDirection) && <Badge className="ml-1">
         판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}
       </Badge>}
       {line.productCutoff ? <Badge className="ml-1">{productCutoffLabel(line)}</Badge> : null}
-      {recentOrderDate?.(line) ? <Badge className="ml-1">최근 주문 {recentOrderDate(line)}</Badge> : null}
+      <strong className="text-slate-950">{line.name}</strong>
     </> },
     { key: "company", label: "유통사", width: 110, defaultHidden: true, value: () => companyName },
     ...(promotionInfo ? [{ key: "promotionAvailability", label: "행사 수량", width: 260, sortable: false,
       value: (line: T) => line.promotionId ? "행사" : "", render: promotionInfo }] : []),
     { key: "spec", label: "규격", width: 95, priority: catalogMode || quantityStepperEnabled ? 3 : undefined, value: line => [line.brand, line.spec, line.unit].filter(Boolean).join(" · ") },
+    ...(recentOrderDate ? [{ key: "recentOrder", label: "최근 주문", width: 110, sortable: false, value: (line: T) => recentOrderDate(line) || "",
+      render: (line: T) => {
+        const date = recentOrderDate(line);
+        return date ? <Badge>최근 주문 {date}</Badge> : null;
+      } }] : []),
     { key: "unit", label: "단위", width: 60, defaultHidden: true, value: line => line.unit },
     { key: "taxKind", label: "과세/면세", width: 80, priority: catalogMode || quantityStepperEnabled ? 2 : undefined, value: taxKindLabel },
     { key: "vatBasis", label: "부가세", width: 72, priority: catalogMode || quantityStepperEnabled ? 2 : undefined, value: vatBasisLabel },
@@ -86,6 +91,6 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
       render: (line: T) => <Button className="min-h-8 text-xs" size="inline" variant="link" disabled={busy} onClick={() => void onPreference(line.productId, "isHidden")} type="button">{preferences.get(line.productId)?.isHidden ? "다시 표시" : "품목 숨기기"}</Button>,
     }] : []),
   ];
-  return <CommonDataTable columns={columns} rows={rows} rowKey={line => line.key} settingsKey={settingsKey} fixedCompact
+  return <CommonDataTable columns={columns} rows={[...rows].sort((a, b) => Number(Boolean(b.promotionId)) - Number(Boolean(a.promotionId)))} rowKey={line => line.key} settingsKey={settingsKey} fixedCompact
     selectable={false} numbered={false} totalNote={pricesVisible && marketCount ? `표 합계에서 시가 ${marketCount}줄 제외` : undefined} />;
 }
