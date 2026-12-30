@@ -55,6 +55,10 @@ export function StoreMemberManagementPanel({ companyId, storeAccountId }: { comp
     try {
       const response = await fetch("/api/store/members", { method: "DELETE", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyId, storeAccountId, targetMemberId: member.id }) });
+      if (response.status === 403) {
+        setInviteUrl("");
+        await load();
+      }
       const body = await response.json() as { message?: string };
       if (!response.ok) throw new Error(body.message || "구성원을 내보내지 못했습니다.");
       await load();
@@ -95,7 +99,7 @@ export function StoreMemberManagementPanel({ companyId, storeAccountId }: { comp
     {result?.members.length === 0 && <p className="text-sm text-slate-600">등록된 구성원이 없습니다.{canInvite && " 직원 초대로 시작해 주세요."}</p>}
     <ul className="space-y-2">{result?.members.map(member => <li key={member.id} className="flex min-w-0 flex-col gap-3 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0"><p className="truncate font-medium">{member.name}</p><div className="mt-1 flex flex-wrap gap-2">
-        <Badge>{roleLabel[member.role]}</Badge><Badge>{member.status === "active" ? "사용 중" : "초대 대기"}</Badge>
+        <Badge className="lg:text-sm">{roleLabel[member.role]}</Badge><Badge className="lg:text-sm">{member.status === "active" ? "사용 중" : "초대 대기"}</Badge>
       </div></div>
       {canRemove(member) && <Button size="touch" variant="outline" disabled={busy} onClick={() => void remove(member)}>내보내기</Button>}
     </li>)}</ul>
