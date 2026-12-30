@@ -5,88 +5,59 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 
-type Received = {
-  id: string;
-  category: string;
-  statusLabel: string;
-  dueLabel: string;
-  assignee: string;
-  nextContact: string;
-  allowed: readonly ("accept" | "reject" | "schedule")[];
-};
+import { referralDisplay, type ReferralRow } from "@/domains/partner/referral-display";
+import { useReferrals } from "./use-referrals";
 
-type Decision = { action: "reject" } | { action: "accept" | "schedule"; assignee: string; nextContact: string };
-type Save = (id: string, decision: Decision) => Promise<void>;
-
-function ReceivedCard({ item, save }: { item: Received; save: Save }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+function ReceivedCard({ row, busy, save }: { row: ReferralRow } & Pick<ReturnType<typeof useReferrals>, "save"> & { busy: boolean }) {
   const [confirmReject, setConfirmReject] = useState(false);
-  const accept = item.allowed.includes("accept");
-  const editable = accept || item.allowed.includes("schedule");
+  const state = referralDisplay(row, Date.now());
+  const sent = row.status === "sent";
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function schedule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
-    const data = new FormData(event.currentTarget);
-    const assignee = String(data.get("assignee") || "").trim();
-    const nextContact = String(data.get("nextContact") || "");
-    if (!confirmReject && (!assignee || !nextContact)) {
-      setMessage("담당자와 다음 연락일을 입력해 주세요.");
-      return;
-    }
-    setBusy(true);
-    setMessage("");
-    try {
-      await save(item.id, confirmReject ? { action: "reject" } : { action: accept ? "accept" : "schedule", assignee, nextContact });
-      setConfirmReject(false);
-      setMessage("반영했습니다.");
-    } catch {
-      setMessage("처리하지 못했습니다. 상담 상태를 확인하고 다시 시도해 주세요.");
-    } finally {
-      setBusy(false);
-    }
+    const date = new Date(String(new FormData(event.currentTarget).get("nextContact")) + ":00+09:00");
+    if (Number.isFinite(date.getTime())) void save(row, { action: "schedule", due_at: date.toISOString() });
   }
 
   return <Card className="min-w-0">
     <CardHeader>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle className="break-all">{item.category}</CardTitle>
-        <StatusBadge>{item.statusLabel}</StatusBadge>
+      <CardTitle className="break-all">{row.store_name} · {row.category}</CardTitle>
+      <div className="flex flex-wrap gap-2">
+        <StatusBadge>{state.statusLabel}</StatusBadge>
+        {state.overdue ? <StatusBadge tone="danger">기한 초과</StatusBadge> : null}
       </div>
-      <p className="text-sm">처리 기한 {item.dueLabel}</p>
+      <p className="text-sm">담당 {row.assignee ? "배정됨" : "미배정"} · 다음 연락 {state.dueLabel}</p>
     </CardHeader>
-    <CardContent>
-      <form onSubmit={submit} className="space-y-3">
-        {editable ? <div hidden={confirmReject} className={confirmReject ? "hidden" : "grid gap-3 sm:grid-cols-2"}>
-          <label className="min-w-0 text-sm">담당자
-            <input name="assignee" className="maju-input w-full" defaultValue={item.assignee} disabled={busy || confirmReject} required />
-          </label>
-          <label className="min-w-0 text-sm">다음 연락일
-            <input name="nextContact" className="maju-input w-full min-w-0" type="date" defaultValue={item.nextContact} disabled={busy || confirmReject} required />
-          </label>
-        </div> : null}
-        {confirmReject ? <p>이 상담을 반려할까요?</p> : null}
-        <div key={confirmReject ? "confirm" : "edit"} className="flex flex-wrap gap-2">
-          {confirmReject ? <>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => { setMessage(""); setConfirmReject(false); }}>취소</Button>
-            <Button type="submit" variant="danger" disabled={busy}>반려 확정</Button>
-          </> : <>
-            {editable ? <Button type="submit" disabled={busy}>{accept ? "수락" : "담당·연락일 저장"}</Button> : null}
-            {item.allowed.includes("reject") ? <Button type="button" variant="outline" disabled={busy} onClick={() => { setMessage(""); setConfirmReject(true); }}>반려</Button> : null}
-          </>}
+    {state.active ? <CardContent className="space-y-3">
+      {sent && confirmReject ? <div className="flex flex-wrap items-center gap-2">
+        <p>이 상담을 반려할까요?</p>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmReject(false)}>취소</Button>
+        <Button type="button" variant="danger" disabled={busy} onClick={() => void save(row, { action: "rejected" })}>반려 확정</Button>
+      </div> : <>
+        <div className="flex flex-wrap gap-2">
+          {sent ? <>
+            <Button type="button" disabled={busy} onClick={() => void save(row, { action: "accepted" })}>수락</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmReject(true)}>반려</Button>
+          </> : null}
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void save(row, { action: "assign" })}>내게 배정</Button>
         </div>
-        {busy || message ? <p role="status" className="text-sm">{busy ? "처리 중…" : message}</p> : null}
-      </form>
-    </CardContent>
+        <form onSubmit={schedule} className="flex flex-wrap items-end gap-2">
+          <label className="min-w-0 text-sm">다음 연락 시각(한국 시간)
+            <input name="nextContact" className="maju-input block w-full min-w-0" type="datetime-local" disabled={busy} required />
+          </label>
+          <Button type="submit" variant="outline" disabled={busy}>연락일 저장</Button>
+        </form>
+      </>}
+    </CardContent> : null}
   </Card>;
 }
 
-// 접근할 수 없는 경우 null, 조회 가능한 빈 목록은 [].
-export function ReferralInbox({ items, save }: { items: readonly Received[] | null; save: Save }) {
-  if (!items) return null;
+export function ReferralInbox() {
+  const { rows, pending, notice, save } = useReferrals();
+  if (!rows) return null;
   return <section aria-label="받은 상담함" className="space-y-3">
     <h2 className="text-lg font-bold">받은 상담함</h2>
-    {items.length ? items.map(item => <ReceivedCard key={JSON.stringify([item.id, item.statusLabel, item.assignee, item.nextContact])} item={item} save={save} />) : <p>받은 상담이 없습니다.</p>}
+    {notice && <p role="status">{notice}</p>}
+    {rows.length ? rows.map(row => <ReceivedCard key={row.id + row.updated_at} row={row} busy={pending} save={save} />) : <p>받은 상담이 없습니다.</p>}
   </section>;
 }

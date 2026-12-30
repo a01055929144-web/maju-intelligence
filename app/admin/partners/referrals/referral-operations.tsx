@@ -1,19 +1,21 @@
+"use client";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 
-// 서버가 계산한 기한 상태와 표시용 회사명만 받는다. 점주 정보는 운영함 계약에서 제외한다.
-type ReferralOverview = {
-  id: string;
-  sourceLabel: string;
-  targetLabel: string;
-  consentLabel: string;
-  statusLabel: string;
-  dueLabel: string;
-  overdue: boolean;
-};
+import { referralDisplay } from "@/domains/partner/referral-display";
+import { useReferrals } from "@/components/partner/use-referrals";
 
-export function ReferralOperations({ items }: { items: readonly ReferralOverview[] | null }) {
-  if (!items) return null;
+export function ReferralOperations({ companyLabels }: { companyLabels: ReadonlyMap<string, string> }) {
+  const { rows } = useReferrals();
+  if (!rows) return null;
+  const now = Date.now();
+  const items = rows.map(row => ({
+    id: row.id,
+    sourceLabel: companyLabels.get(row.source_company_id) || "유입사 미확인",
+    targetLabel: companyLabels.get(row.target_company_id) || "대상사 미확인",
+    ...referralDisplay(row, now),
+  }));
   return <section aria-label="상담 운영함" className="space-y-3">
     <h2 className="text-lg font-bold">상담 운영함</h2>
     {items.length ? items.map(item => <Card key={item.id} className="min-w-0">
