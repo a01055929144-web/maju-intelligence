@@ -1,5 +1,7 @@
 "use client";
 
+import { failedStopReasons as reasons } from "@/domains/delivery/driver-day-summary";
+
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KakaoMapMarker } from "@/components/kakao-address-map";
@@ -14,7 +16,7 @@ const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").t
 type Stop = { id: string; leadId: string; order: number; status: string; name: string; address: string; lat?: number; lng?: number };
 type Nearby = { leadId: string; name: string; address: string; distanceM: number; starred: boolean; recent?: boolean; lat: number; lng: number };
 const movedMeters = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.hypot((a.lat - b.lat) * 111_000, (a.lng - b.lng) * 88_000);
-const reasons = [["closed", "문이 닫혀 있음"], ["moved_or_closed", "폐업·이전함"], ["refused", "받지 않음"], ["no_time", "시간이 없어 못 들름"]] as const;
+
 
 export function MobileDriverSalesStops({ enabled, undoEnabled = false }: { enabled: boolean; undoEnabled?: boolean }) {
   const [stops, setStops] = useState<Stop[]>([]);

@@ -77,3 +77,45 @@ for (const width of [1440, 390]) test(`CX-66 dispatch button handles API failure
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath(`CX-66-dispatch-${width}.png`), fullPage: true });
 });
+
+for (const width of [390, 1440]) test(`OPS-32 배송일별 선주문 집계가 주문 품목 합계와 일치한다 ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  const first = "2026-12-01", second = "2026-12-02";
+  const lines = [
+    { ...items[0], deliveryDate: first, requestMemo: "", quantity: 3 },
+    { ...items[1], deliveryDate: first, quantity: 1 },
+    { ...items[0], deliveryDate: first, requestMemo: "", orderId: crypto.randomUUID(), customerName: "합성 둘", quantity: 4 },
+    { ...items[0], deliveryDate: second, requestMemo: "", orderId: crypto.randomUUID(), quantity: 9 },
+  ];
+  const methods: string[] = [];
+  await page.route("**/api/orders/fulfillment*", route => {
+    const request = route.request();
+    methods.push(request.method());
+    const query = new URL(request.url()).searchParams;
+    if (request.method() !== "GET" || query.get("companyId") !== companyId) return route.abort();
+    const deliveryDate = query.get("deliveryDate") || first;
+    const selected = lines.filter(line => line.deliveryDate === deliveryDate);
+    return route.fulfill({ json: { items: selected, overview: {
+      deliveryDate, confirmedCount: new Set(selected.map(line => line.orderId)).size, needsConfirmationCount: 0,
+      afterCutoffCount: deliveryDate === first ? 1 : 0,
+    } } });
+  });
+
+  await page.goto(`/orders/fulfillment?companyId=${companyId}`);
+  await expect(page.getByRole("heading", { name: "출고 준비" })).toBeVisible();
+  await page.getByRole("tab", { name: "선주문 집계", exact: true }).click();
+  const date = page.getByRole("textbox", { name: "배송일", exact: true });
+  const onion = page.getByRole("row").filter({ hasText: "양파 15kg" });
+  const potato = page.getByRole("row").filter({ hasText: "감자 10kg" });
+  for (const day of [first, second, first]) {
+    await date.fill(day);
+    await expect(page.getByText(day === first ? "확인된 주문 2건" : "확인된 주문 1건", { exact: true })).toBeVisible();
+    await expect(page.getByText("오늘 마감 이후 새 주문 1건", { exact: true })).toHaveCount(day === first ? 1 : 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect(onion.getByRole("cell", { name: day === first ? "7 망" : "9 망", exact: true })).toBeVisible();
+    if (day === first) await expect(potato.getByRole("cell", { name: "1 박스", exact: true })).toBeVisible();
+    else await expect(potato).toHaveCount(0);
+  }
+  expect([...new Set(methods)]).toEqual(["GET"]);
+});

@@ -114,7 +114,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onReload, onS
     { key: "industry", label: "업종", value: (row) => row.source.industry, sortable: true, priority: 3 }
   ], []);
   const tabs = useMemo(() => ({
-    info: (row: Row) => <><p className="mb-2 text-sm font-semibold">배송 권역 · {areaLabel(row.source)}</p>{partnerPagesV2 ? <div className="space-y-4"><PartnerProfileForm key={row.id} legacyCustomerSave onSave={async (value) => {
+    info: (row: Row) => <><RecentLedgerLink key={JSON.stringify([companyId, row.id])} companyId={companyId} customerId={row.id} /><p className="mb-2 text-sm font-semibold">배송 권역 · {areaLabel(row.source)}</p>{partnerPagesV2 ? <div className="space-y-4"><PartnerProfileForm key={row.id} legacyCustomerSave onSave={async (value) => {
         const saved = await patchCustomerProfile(companyId, row.source, value);
         setSavedById((current) => ({ ...current, [row.id]: saved }));
       }} value={{
@@ -306,4 +306,26 @@ function RelatedPlaces({ companyId, current }: { companyId: string; current: Pla
       </ul>
     </section>
   );
+}
+
+function RecentLedgerLink({ companyId, customerId }: { companyId: string; customerId: string }) {
+  const [href, setHref] = useState("");
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams({ companyId, customerId });
+    void fetchWithTimeout(`/api/customers/recent-ledger?${params}`, { cache: "no-store" }, 12000)
+      .then(async response => {
+        if (!response.ok) return;
+        const result = await response.json();
+        if (active && result.href?.startsWith("/operations/documents/ledger/print?")) setHref(result.href);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [companyId, customerId]);
+
+  return href ? (
+    <Link className="maju-button-secondary mb-3 inline-flex min-h-11 items-center px-3 text-sm" href={href} prefetch={false}>
+      최근 원장
+    </Link>
+  ) : null;
 }

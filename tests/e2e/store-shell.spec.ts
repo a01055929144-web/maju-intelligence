@@ -231,9 +231,9 @@ for (const width of [1440, 1920, 390]) {
     await expect(page.getByRole("heading", { name: "홈", exact: true })).toBeVisible();
     if (width > 640) await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(0);
     const links = width === 390 ? [
-      ["주문", "합성 주문 문서 · 주문하기"], ["주문 내역", "11,100원"], ["내 매장", "구성원 관리"],
+      ["주문 내역", "11,100원"], ["내 매장", "구성원 관리"],
     ] : [
-      ["주문", "합성 주문 문서 · 주문하기"], ["주문 내역", "11,100원"],
+      ["주문 내역", "11,100원"],
       ["데이터", "매장 원가관리"], ["매장 정보", "구성원 관리"],
     ];
     if (width === 390) {

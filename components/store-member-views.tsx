@@ -1,3 +1,4 @@
+import { periodStatementsEnabled } from "@/lib/partner-ledger-period-statements";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { STORE_VIEWS, storeNavigationGroups, type StoreView } from "@/lib/store-navigation";
@@ -17,6 +18,7 @@ import type { storeHomeOrderSummary } from "@/domains/order/store-home-order-sum
 import { buttonClass } from "@/components/ui/button";
 import { StoreLogoutButton } from "./store-logout-button";
 import { LogoutAllLink } from "./logout-all-link";
+import { StoreOrderAutoOpen } from "./storefront/store-order-auto-open";
 import { OrderStatusBadge } from "./orders/order-status-badge";
 import { storePaymentDueBanner } from "@/domains/order/store-payment-due-banner";
 import type { StoreHistoryPeriod } from "@/domains/order/store-history-period";
@@ -102,26 +104,29 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
             </CardContent>
           </Card>}
           {view === "home" && (documentView ?? home)}
-          {view === "order" && (
-            <Card>
-              <CardHeader><CardTitle>주문하기</CardTitle></CardHeader>
+          {view === "order" && (() => {
+            // 12/31 대표 "바로 주문 페이지만 보이면 되는데": 주문할 곳이 하나면 곧바로 연다. 여러 곳일 때만 고른다.
+            const targets = [
+              ...(account.catalogHref ? [{ href: account.catalogHref.replace("/store#", "/store?view=order#"), label: "전체 상품" }] : []),
+              ...orderDocuments.map(document => ({ href: document.href.replace("/store#", "/store?view=order#"), label: document.title })),
+            ];
+            if (targets.length === 1) return <StoreOrderAutoOpen href={targets[0].href} />;
+            return <Card>
+              <CardHeader><CardTitle>어느 가격으로 주문할까요?</CardTitle></CardHeader>
               <CardContent>
-                {/* CX-145: 받은 단가표가 없어도 전체 상품(catalog) 링크가 있으면 주문할 수 있다. */}
-                {orderDocuments.length || account.catalogHref ? (
-                  <ul className="space-y-2">
-                    {account.catalogHref ? <li>{/* 해시 토큰은 마운트 때만 읽으므로 전체 이동 */}<a className="maju-button-primary flex min-h-11 items-center px-3 text-sm" href={account.catalogHref}>전체 상품으로 주문하기</a></li> : null}
-                    {orderDocuments.map(document => <li key={document.href}><Link className={linkClass} href={document.href.replace("/store#", "/store?view=order#")}>{document.title} · 주문하기</Link></li>)}
-                  </ul>
-                ) : <EmptyState bare message="아직 주문 가능한 단가표가 없습니다." description="담당자에게 단가표나 주문 링크를 요청해 주세요." />}
+                {targets.length ? <ul className="space-y-2">
+                  {targets.map((target, index) => <li key={target.href}>{/* 해시 토큰은 마운트 때만 읽으므로 전체 이동 */}
+                    <a className={index === 0 ? "maju-button-primary flex min-h-11 items-center px-3 text-sm" : linkClass} href={target.href}>{target.label}</a></li>)}
+                </ul> : <EmptyState bare message="아직 주문 가능한 단가표가 없습니다." description="담당자에게 단가표나 주문 링크를 요청해 주세요." />}
               </CardContent>
-            </Card>
-          )}
+            </Card>;
+          })()}
           {view === "history" && (
             <>
             {homeV2 && paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : null}
             {homeV2 && paymentBanner ? <StorePaymentDueStrip account={account.settlementAccount} banner={paymentBanner} /> : null}
             {!homeV2 && (paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : paymentSummary ? <StorePaymentStatusPanel orders={orders} summary={paymentSummary} /> : null)}
-            {homeV2 ? historyError ? <ErrorState bare message="주문 내역을 불러오지 못했습니다." /> : <StoreMemberHistoryV2 companyId={account.companyId}
+            {homeV2 ? historyError ? <ErrorState bare message="주문 내역을 불러오지 못했습니다." /> : <StoreMemberHistoryV2 companyId={account.companyId} allowStatementDownload={historyDetails && account.canManageMembers && periodStatementsEnabled(account.companyId)}
               deliveryPhotosEnabled={deliveryPhotosEnabled} initialFrom={historyFrom} initialPeriod={historyPeriod} initialTo={historyTo}
               orders={orders} overdueOrderIds={overdueOrderIds} reorderHref={orderDocuments[0]?.href.replace("/store#", "/store?view=history#") ?? account.catalogHref?.replace("view=order", "view=history")}
               storeAccountId={account.storeAccountId} today={today} /> :

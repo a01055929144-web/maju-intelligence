@@ -6,11 +6,12 @@ import { storeHistoryDateRange, type StoreHistoryPeriod } from "@/domains/order/
 import { StoreHistoryV2 } from "./storefront/store-history-v2";
 import { StoreOrderDetail } from "./orders/store-order-detail";
 import { StoreChip } from "./ui/store/store-button";
-import { Button } from "./ui/button";
+import { Button, buttonClass } from "./ui/button";
 
 const labels: Array<[StoreHistoryPeriod, string]> = [["month", "이번 달"], ["previous", "지난달"], ["three", "최근 3개월"], ["custom", "직접 선택"]];
 
-export function StoreMemberHistoryV2({ companyId, storeAccountId, orders, deliveryPhotosEnabled, reorderHref, today, initialPeriod = "month", initialFrom = "", initialTo = "", overdueOrderIds = [] }: {
+export function StoreMemberHistoryV2({ allowStatementDownload, companyId, storeAccountId, orders, deliveryPhotosEnabled, reorderHref, today, initialPeriod = "month", initialFrom = "", initialTo = "", overdueOrderIds = [] }: {
+  allowStatementDownload?: boolean;
   companyId: string; storeAccountId: string; orders: StorePortalOrder[]; deliveryPhotosEnabled: boolean; reorderHref?: string;
   today: string; initialPeriod?: StoreHistoryPeriod; initialFrom?: string; initialTo?: string; overdueOrderIds?: string[];
 }) {
@@ -38,6 +39,10 @@ export function StoreMemberHistoryV2({ companyId, storeAccountId, orders, delive
       <label className="text-sm">종료일<input aria-label="주문 내역 종료일" className="maju-input ml-2" onChange={event => setTo(event.target.value)} type="date" value={to} /></label>
       <Button disabled={!storeHistoryDateRange("custom", today, from, to)} onClick={() => navigate("custom", from, to)} type="button" variant="outline">적용</Button>
     </div> : null}
+    {allowStatementDownload && range && <a className={buttonClass({ variant: "outline", size: "touch" })}
+      href={`/api/store/period-statement?${new URLSearchParams({ companyId, storeAccountId, from: range.from, to: range.to })}`} download>
+      전표일 기준 기간 명세서 내려받기 (CSV)
+    </a>}
     {orders.length === 100 ? <p className="text-sm text-slate-600">한 번에 최대 100건을 표시합니다. 더 찾으려면 배송일 기간을 좁혀 주세요.</p> : null}
     <StoreHistoryV2 busy={false} canOrder={Boolean(reorderHref)} orders={mapped} pricesVisible={orders.some(order => order.known_total !== null)}
       onReorder={reorderHref ? () => window.location.assign(reorderHref) : undefined}

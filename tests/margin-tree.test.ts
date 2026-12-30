@@ -1,5 +1,6 @@
+import { calculateItemPrice, needsRecalculation } from "../domains/pricing/price-rules";
 import { describe, expect, it } from "vitest";
-import { buildMarginTree, effectiveMargin, inFolder, rawPathsInFolder } from "../domains/pricing/margin-tree";
+import { buildMarginTree, effectiveMargin, folderMarginRule, folderMarginTarget, inFolder, rawPathsInFolder } from "../domains/pricing/margin-tree";
 import type { PriceItem, PriceState } from "../domains/pricing/price-rules";
 
 const item = (id: string, category: string, extra: Partial<PriceItem> = {}): PriceItem => ({
@@ -52,5 +53,38 @@ describe("margin tree (CC-18)", () => {
     expect(rawPathsInFolder(items, links, "농산 > 채소류", true)).toEqual(["농산 > 채소류", "농산 > 채소류 > conditional".replace("conditional", "잎채소"), "농산 > 채소류 > 조미채소"].sort((a, b) => a.localeCompare(b, "ko")));
     expect(rawPathsInFolder(items, links, "농산 > 채소류", false)).toEqual(["농산 > 채소류"]);
     expect(rawPathsInFolder(items, links, "농산", true).length).toBe(4);
+  });
+});
+
+describe("ERP-30 회사별 폴더 마진 규칙", () => {
+  const a = item("a", "합성");
+  const b = item("b", "합성 > 하위");
+  const group = { id: "g", name: "폴더 합성", margin: 12.5, rounding: 100 };
+  const saved = state([a, b], [group], [a, b].map(row => ({ category: row.category, groupId: group.id })));
+
+  it("상품 목록을 다시 읽은 뒤 회사별 같은 분류에 새 매입가와 신규 상품을 계산한다", () => {
+    const loaded = JSON.parse(JSON.stringify(saved)) as PriceState;
+    const next = { ...a, cost: 2000, appliedCost: 1000, appliedMargin: 12.5, appliedRounding: 100 };
+    expect(folderMarginRule(loaded, ["합성", "합성 > 하위"]).group).toEqual(group);
+    expect(needsRecalculation(next, loaded.groups, loaded.categories)).toBe(true);
+    expect(calculateItemPrice(next, loaded.groups, loaded.categories)).toBe(2300);
+    expect(calculateItemPrice({ ...next, id: "new", category: b.category }, loaded.groups, loaded.categories)).toBe(2300);
+    expect(folderMarginRule(state([a]), [a.category]).group).toBeUndefined();
+    expect(calculateItemPrice(next, [], [], 5, 10)).toBe(2100);
+  });
+
+  it("하위 분류를 빼거나 상품에 그룹을 직접 지정하면 기존 공유 그룹을 덮어쓰지 않는다", () => {
+    expect(folderMarginTarget(saved, [a, b], [a.category], "합성")).toEqual({ name: "폴더 합성 (2)", group: undefined });
+    const paths = [a.category, b.category];
+    expect(folderMarginTarget(saved, [a, b], paths, "합성").group).toEqual(group);
+    expect(folderMarginTarget(saved, [{ ...a, groupId: "g" }], paths, "합성").group).toBeUndefined();
+  });
+
+  it("상품별 마진 0과 직접 단가를 보존하고 분류 연결 일부만 있으면 혼합으로 표시한다", () => {
+    expect(calculateItemPrice({ ...a, itemMargin: 0 }, saved.groups, saved.categories)).toBe(1000);
+    expect(calculateItemPrice({ ...a, directPrice: 1234 }, saved.groups, saved.categories)).toBe(1234);
+    expect(folderMarginRule(saved, [a.category, "합성 > 미연결"]).mixed).toBe(true);
+    const zero = state([], [{ ...group, margin: 0 }], saved.categories);
+    expect(folderMarginRule(zero, [a.category]).group?.margin).toBe(0);
   });
 });

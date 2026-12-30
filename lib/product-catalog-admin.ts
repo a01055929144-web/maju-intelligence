@@ -1,5 +1,5 @@
 import { convertedUnitCost } from "../domains/product/catalog-import";
-import { customerErpCode } from "../domains/product/customer-erp-code";
+import { cleanErpCodeInput, customerErpCode, isAutoProductCode } from "../domains/product/customer-erp-code";
 import { productOrderCutoff } from "../domains/product/order-cutoff";
 import { cleanCategory, suggestCategory } from "../domains/pricing/product-category";
 import { PLACEHOLDER_SUPPLIER } from "../domains/pricing/supplier-name";
@@ -64,7 +64,10 @@ export type SaveProductCatalogInput = Omit<
   | "trackingEnabled"
   | "onHand"
   | "createdAt"
->;
+> & {
+  /** 자동 번호 상품에만: 고객사 ERP 코드를 한 번 등록한다. 이미 ERP 코드가 있으면 무시하지 않고 거절한다. */
+  erpCode?: string;
+};
 
 type Row = Record<string, unknown>;
 const enc = encodeURIComponent;
@@ -365,15 +368,26 @@ export async function updateProductCatalogForAdmin(
     `product_catalog?select=${select}&id=eq.${enc(id)}&company_id=eq.${enc(companyId)}`,
   );
   if (!before[0]) throw new Error("품목을 찾을 수 없습니다.");
+  const codeWrite = await erpCodeWrite(companyId, id, before[0].product_code, input.erpCode);
   const rows = await request<Row[]>(
     `product_catalog?id=eq.${enc(id)}&company_id=eq.${enc(companyId)}&select=${select}`,
-    { method: "PATCH", body: JSON.stringify({ ...write(input), ...cutoff }) },
+    { method: "PATCH", body: JSON.stringify({ ...write(input), ...cutoff, ...codeWrite }) },
   );
   if (!rows[0]) throw new Error("품목을 수정하지 못했습니다.");
   const previous = num(before[0].default_sales_price);
   if (input.salesPrice != null && previous !== input.salesPrice)
     await recordPrice(companyId, id, previous, input.salesPrice, actor);
   return { ...toItem(rows[0]), ...(cutoffEnabled && Object.keys(cutoff).length ? { orderCutoffDaysBefore: input.orderCutoffDaysBefore ?? null, orderCutoffTime: input.orderCutoffTime ?? null } : {}) };
+}
+
+async function erpCodeWrite(companyId: string, id: string, current: unknown, requested: string | undefined) {
+  if (requested === undefined || requested.trim() === customerErpCode(current ? String(current) : null)) return {};
+  if (!isAutoProductCode(current ? String(current) : null)) throw new Error("이미 등록된 ERP 코드는 바꿀 수 없습니다. 매입·단가표 기록이 이 코드로 이어져 있습니다.");
+  const cleaned = cleanErpCodeInput(requested);
+  if ("error" in cleaned) throw new Error(cleaned.error);
+  const taken = await request<Row[]>(`product_catalog?select=id,canonical_name&company_id=eq.${enc(companyId)}&product_code=eq.${enc(cleaned.code)}&id=neq.${enc(id)}&limit=1`);
+  if (taken[0]) throw new Error(`ERP 코드 ${cleaned.code}는 이미 다른 상품(${String(taken[0].canonical_name || "")})이 쓰고 있습니다.`);
+  return { product_code: cleaned.code };
 }
 
 export type ProductCategoryUpdate = { id: string; category: string; expectedCategory: string };

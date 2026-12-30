@@ -8,6 +8,7 @@ import { formatPhoneNumber } from "@/lib/phone";
 
 export type PartnerContactValue = { role: string; name: string; phone: string; email?: string; memo?: string; isPrimary: boolean };
 export type PartnerProfileValue = {
+  supplierAliases?: string;
   displayName: string;
   isActive?: boolean;
   businessNumber?: string;
@@ -65,6 +66,9 @@ export function PartnerProfileForm({ legacyCustomerSave = false, legacySupplierS
       {!schemaReady ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">{legacySupplierSave || legacyCustomerSave ? "기존 기본정보만 저장할 수 있습니다. 여러 연락처와 새 항목은 준비 뒤 열립니다." : "공통 기본정보 저장 준비 전입니다. 현재 등록된 정보만 표시합니다."}</p> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="상호"><input className="maju-input w-full" disabled={!(editable || legacySupplierSave)} onChange={(event) => setForm({ ...form, displayName: event.target.value })} value={form.displayName} /></Field>
+        {legacySupplierSave && form.supplierAliases !== undefined && <Field label="매입 파일 별칭 (한 줄에 하나)">
+          <textarea className="maju-input w-full" disabled={!existingEditable} onChange={event => setForm({ ...form, supplierAliases: event.target.value })} value={form.supplierAliases} />
+        </Field>}
         <Field label="사업자등록번호"><input className="maju-input w-full" disabled={!(editable || legacySupplierSave)} inputMode="numeric" onChange={(event) => setForm({ ...form, businessNumber: event.target.value.replace(/\D/g, "").slice(0, 10) })} value={formatBusinessNumber(form.businessNumber)} /></Field>
         <Field label="대표자"><input className="maju-input w-full" disabled={!existingEditable} onChange={(event) => setForm({ ...form, representativeName: event.target.value })} value={form.representativeName ?? ""} /></Field>
         {schemaReady || legacySupplierSave || legacyCustomerSave || form.taxInvoiceEmail ? <Field label="계산서 받을 이메일"><input className="maju-input w-full" disabled={!(editable || legacySupplierSave || legacyCustomerSave)} onChange={(event) => setForm({ ...form, taxInvoiceEmail: event.target.value })} type="email" value={form.taxInvoiceEmail ?? ""} /></Field> : null}

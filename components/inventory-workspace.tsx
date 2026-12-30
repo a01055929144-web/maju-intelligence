@@ -1,4 +1,5 @@
 "use client";
+import { isSameDayPurchase, stockLabels, type StockLevel } from "@/domains/inventory/availability";
 import { previewStocktake, type CountRow } from "@/domains/inventory/stocktake-import";
 import Link from "next/link";
 import type { InventoryMovement } from "@/lib/inventory";
@@ -8,7 +9,7 @@ import { kstToday } from "@/domains/shared/kst-date";
 import { useCallback, useEffect, useState } from "react";
 import { SearchInput } from "@/components/ui/search-input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { AlertTriangle, Boxes, ClipboardCheck, Link2Off, RefreshCw, Scale } from "lucide-react";
+import { AlertTriangle, BookOpen, Boxes, ClipboardCheck, Link2Off, RefreshCw, Scale } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { TabButton } from "@/components/ui/tab-button";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
@@ -20,10 +21,12 @@ type Item = {
   code?: string;
   name: string;
   baseUnit: string;
+  category?: string | null;
   onHand: number;
   inventoryValue: number;
   averageUnitCost: number | null;
   safetyStock: number;
+  stockLevel?: StockLevel | null;
   trackingEnabled: boolean;
 };
 type Product = { id: string; code?: string; name: string; salesUnit?: string };
@@ -34,6 +37,14 @@ type Conversion = {
   base_quantity: number;
   is_base: boolean;
   is_confirmed: boolean;
+};
+const movementLabels: Record<string, string> = {
+  purchase_in: "매입 입고",
+  sale_out: "매출 출고",
+  sale_return_in: "매출 반품",
+  purchase_return_out: "매입 반품",
+  adjustment: "재고 조정",
+  revision: "전표 수정",
 };
 const money = (n: number) => formatWon(Math.round(n));
 const today = () => kstToday();
@@ -49,7 +60,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   const suffix = companyId ? `&companyId=${encodeURIComponent(companyId)}` : "";
-  const [tab, setTab] = useState<"balances" | "issues" | "conversions" | "stocktake" | "settings">("balances");
+  const [tab, setTab] = useState<"ledger" | "balances" | "issues" | "conversions" | "stocktake" | "settings">("balances");
   const [items, setItems] = useState<Item[]>([]);
   const [filter, setFilter] = useState<"all" | "negative" | "in_stock" | "tracked">("all");
   const [search, setSearch] = useState("");
@@ -144,6 +155,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
           [
             ["balances", "현재고", Boxes],
             ["settings", "품목 설정", Boxes],
+            ["ledger", "재고 수불부", BookOpen],
             ["issues", "미연결", Link2Off],
             ["conversions", "단위 환산", Scale],
             ["stocktake", "재고 실사", ClipboardCheck],
@@ -159,7 +171,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
       {tab === "balances" && (
         <>
           <div className="flex flex-wrap gap-2 rounded-lg border bg-white p-3">
-            <SearchInput className="min-w-[240px] flex-1" onChange={setSearch} placeholder="품목명·품목코드 검색" value={search} />
+            <SearchInput className="min-w-[240px] flex-1" onChange={setSearch} placeholder="품목명·품목코드·구분 검색" value={search} />
             {(
               [
                 ["all", "전체"],
@@ -174,12 +186,19 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
             ))}
           </div>
           <div className="overflow-hidden rounded-lg border bg-white">
-            <CommonDataTable phoneCards="compact"
+            {items.some(item => item.stockLevel === "low" || item.stockLevel === "sold_out") && (
+            <p role="status" className="p-3 text-sm text-amber-800">
+              불러온 품목 중 품절 {items.filter(item => item.stockLevel === "sold_out").length}건 · 재고 적음 {items.filter(item => item.stockLevel === "low").length}건
+            </p>
+          )}
+          <CommonDataTable phoneCards="compact"
               columns={[
                 { key: "name", label: "상품", value: (x: Item) => x.name, sortable: true, searchable: true, render: (x: Item) => <div><Button className="font-semibold text-slate-900" size="inline" variant="link" onClick={() => void openItem(x)} type="button">{x.name}</Button><div className="text-xs text-slate-500">{x.code || "코드 없음"}</div></div> },
                 { key: "onHand", label: "현재고", value: (x: Item) => x.onHand, align: "right", sortable: true, render: (x: Item) => <span className={`tabular-nums ${x.onHand < 0 ? "font-semibold text-rose-600" : "font-semibold"}`}>{x.onHand.toLocaleString()} {x.baseUnit}</span> },
+                { key: "category", label: "구분", value: (x: Item) => x.category || "미구분", sortable: true, searchable: true },
                 { key: "avg", label: "평균원가", value: (x: Item) => x.averageUnitCost ?? null, align: "right", sortable: true, render: (x: Item) => x.averageUnitCost == null ? "—" : money(x.averageUnitCost) },
                 { key: "value", label: "재고금액", value: (x: Item) => x.inventoryValue, align: "right", sortable: true, total: true, render: (x: Item) => money(x.inventoryValue), totalFormat: (total) => money(total) },
+                { key: "availability", label: "재고 상태", value: (x: Item) => x.stockLevel ? stockLabels[x.stockLevel] : "—", sortable: true },
                 { key: "safety", label: "안전재고", value: (x: Item) => x.safetyStock, align: "right", sortable: true, render: (x: Item) => `${x.safetyStock.toLocaleString()} ${x.baseUnit}` }
               ] satisfies CommonTableColumn<Item>[]}
               filename="재고.csv"
@@ -196,6 +215,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
           </div>
         </>
       )}
+      {tab === "ledger" && <InventoryLedger key={companyId} companyId={companyId} />}
       {tab === "issues" && (
         <div className="space-y-2">
           {issues.map((x) => (
@@ -257,20 +277,23 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
                   현재고 {selected.onHand.toLocaleString()} {selected.baseUnit}
                 </p>
               </div>
-              <button onClick={closeItem}>닫기</button>
+              <Button variant="ghost" onClick={closeItem}>닫기</Button>
             </div>
             <div className="mt-5 space-y-2">
+              <p className="text-sm">재고금액 {money(selected.inventoryValue)} · 최근 입출고 이력 (최대 200건)</p>
               {movements.map((m) => (
-                <div key={String(m.id)} className="grid grid-cols-[110px_1fr_auto] gap-3 rounded-lg border p-3 text-sm">
+                <div key={String(m.id)} className="grid grid-cols-2 gap-2 break-words sm:grid-cols-[110px_minmax(0,1fr)_auto] rounded-lg border p-3 text-sm">
                   <span>{String(m.business_date)}</span>
-                  <span>
-                    {m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} onNavigate={() => {
+                  <span className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:row-start-auto">
+                    {movementLabels[m.movement_type] || m.movement_type} · <InventoryMovementSource movement={m} companyId={companyId} onNavigate={() => {
                       window.history.replaceState({
                         ...window.history.state, inventoryMovementReturn: { companyId, item: selected, search, filter },
                       }, "");
                     }} />
                   </span>
-                  <b>{Number(m.quantity_delta).toLocaleString("ko-KR", { signDisplay: "exceptZero" })} {selected.baseUnit}</b>
+                  <div className="text-right"><b>{Number(m.quantity_delta).toLocaleString("ko-KR", { signDisplay: "exceptZero" })} {selected.baseUnit}</b>
+                    {m.value_delta != null && <div>{money(m.value_delta)}</div>}
+                  </div>
                 </div>
               ))}
             </div>
@@ -624,10 +647,77 @@ function TrackingPanel({ companyId }: { companyId: string }) {
         { key: "name", label: "품목명", value: row => row.name },
         { key: "tracking", label: "재고 관리", value: row => row.enabled ? "켜짐" : "꺼짐" },
         { key: "category", label: "구분", value: row => row.category || "미구분" },
-        { key: "purchase", label: "당일 사입", value: row => /당일\s*사입/.test(row.category) ? "당일 사입" : "—" },
+        { key: "purchase", label: "당일 사입", value: row => isSameDayPurchase(row.category) ? "당일 사입" : "—" },
         { key: "code", label: "품목코드", value: row => row.code },
       ]}
     />
     {confirmDialog}
+  </section>;
+}
+
+
+type LedgerRow = Awaited<ReturnType<typeof import("@/lib/inventory").inventoryLedger>>[number];
+
+function InventoryLedger({ companyId }: { companyId: string }) {
+  const [start, setStart] = useState(() => today().slice(0, 8) + "01");
+  const [end, setEnd] = useState(today);
+  const [search, setSearch] = useState("");
+  const [rows, setRows] = useState<LedgerRow[]>([]);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const term = search.trim().toLowerCase();
+  const filtered = rows.filter(row => [row.code, row.name].some(value => value.toLowerCase().includes(term)));
+
+  async function loadLedger() {
+    setLoading(true);
+    setMessage("");
+    setRows([]);
+    try {
+      const params = new URLSearchParams({ mode: "ledger", companyId, start, end });
+      const result = await api<{ rows: LedgerRow[] }>(`/api/inventory?${params}`);
+      setRows(result.rows);
+      if (!result.rows.length) setMessage("종료일까지 입출고 기록이 없습니다.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "수불부를 조회하지 못했습니다.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function download(data: LedgerRow[]) {
+    try {
+      const XLSX = await import("xlsx");
+      const sheet = XLSX.utils.json_to_sheet(data.map(row => ({
+        시작일: start, 종료일: end, 품목코드: row.code, 품목명: row.name, 단위: row.unit,
+        기초: row.opening, 입고: row.received, 출고: row.issued, 기말: row.closing,
+      })));
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, sheet, "재고 수불부");
+      XLSX.writeFile(book, `재고수불부_${start}_${end}.xlsx`);
+    } catch {
+      setMessage("엑셀 파일을 만들지 못했습니다. 다시 시도해 주세요.");
+    }
+  }
+
+  return <section className="space-y-3">
+    <div className="flex flex-wrap items-end gap-2">
+      <label>시작일<input type="date" className="maju-input block" disabled={loading} value={start} onChange={e => { setStart(e.target.value); setRows([]); setMessage(""); }} /></label>
+      <label>종료일<input type="date" className="maju-input block" disabled={loading} value={end} onChange={e => { setEnd(e.target.value); setRows([]); setMessage(""); }} /></label>
+      <Button disabled={loading || !start || !end || start > end} onClick={() => void loadLedger()}>{loading ? "조회 중…" : "수불부 조회"}</Button>
+      <Button variant="outline" disabled={!filtered.length} className="md:hidden" onClick={() => void download(filtered)}>엑셀 저장</Button>
+    </div>
+    <SearchInput value={search} onChange={setSearch} placeholder="수불부 품목명·품목코드 검색" />
+    <p role="status" className="text-sm">{start > end ? "종료일을 시작일 이후로 지정하세요." : message}</p>
+    {rows.length > 0 && <CommonDataTable<LedgerRow> phoneCards="compact" rows={filtered}
+      exportOverride={{ onExport: download }} settingsKey="inventory-ledger" filename="재고수불부.csv" rowKey={row => row.id} selectable={false}
+      columns={[
+        { key: "name", label: "품목명", value: row => row.name },
+        { key: "code", label: "품목코드", value: row => row.code },
+        { key: "unit", label: "단위", value: row => row.unit },
+        { key: "opening", label: "기초", value: row => row.opening, align: "right" },
+        { key: "received", label: "입고", value: row => row.received, align: "right" },
+        { key: "issued", label: "출고", value: row => row.issued, align: "right" },
+        { key: "closing", label: "기말", value: row => row.closing, align: "right" },
+      ]} />}
   </section>;
 }
