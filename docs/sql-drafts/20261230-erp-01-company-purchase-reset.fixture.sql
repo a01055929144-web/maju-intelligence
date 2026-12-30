@@ -37,3 +37,7 @@ create trigger business_documents_guard_trg before delete on business_documents 
 create trigger business_document_lines_guard_trg before delete on business_document_lines for each row execute function guard_reset_test();
 
 create table business_document_events(company_id uuid,document_id uuid references business_documents(id));
+
+alter table product_catalog add unique(company_id,id);
+create table product_unit_conversions(company_id uuid,product_catalog_id uuid,ratio numeric,foreign key(company_id,product_catalog_id) references product_catalog(company_id,id) on delete cascade);
+create table external_reference(company_id uuid,product_id uuid,foreign key(company_id,product_id) references product_catalog(company_id,id) on delete cascade);

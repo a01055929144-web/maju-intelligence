@@ -25,6 +25,14 @@ begin
  insert into product_master_imports(company_id) values(c),(o);
  insert into product_catalog(company_id) values(c),(o);
  insert into product_code_counters(company_id) values(c),(o);
+ insert into product_unit_conversions select company_id,id,12 from product_catalog;
+ insert into external_reference select company_id,id from product_catalog;
+ begin
+   perform reset_company_pre_use_v1(c,'synthetic');
+   raise exception 'missing FK guard';
+ exception when raise_exception then if sqlerrm<>'external reference' then raise; end if; end;
+ if (select count(*) from external_reference)<>2 then raise exception 'foreign damage'; end if;
+ delete from external_reference where company_id=c;
  orig:=erp01_preview(c); other:=erp01_preview(o);
  foreach k in array array['store_order_lines','delivery_event_items','sales_quote_items','customer_price_agreements','inventory_stocktakes','business_document_payment_allocations','tax_invoice_documents'] loop
    execute format('insert into public.%I(company_id) values($1)',k) using c;
@@ -42,6 +50,7 @@ end $$;
 do $$
 declare k text; rows_json jsonb; b public.erp01_backups;
 begin
+ if (select count(*) from product_unit_conversions where ratio=12)<>2 or (select count(*) from external_reference)<>1 then raise exception 'conversion mismatch'; end if;
  select * into strict b from public.erp01_backups;
  if (select digest from proof)<>(select md5(string_agg(to_jsonb(t)::text,',' order by t.id)) from public.business_documents t) then raise exception 'document mismatch'; end if;
  for k in select jsonb_object_keys(b.payload) loop
