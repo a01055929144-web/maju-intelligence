@@ -280,7 +280,8 @@ export function parsePurchaseLines(
   const years = new Set(dates.flatMap(date => date ? [date.slice(0, 4)] : []));
   const fileYear = Array.from(years)[0];
   const uploadYear = Number(uploadDate.slice(0, 4));
-  for (const [index, row] of sheet.rows.entries()) {
+  for (let index = 0; index < sheet.rows.length; index++) {
+    const row = sheet.rows[index];
     const rawName = read(row.cells, "name");
     // 12/29 중앙식자재: ERP가 단가를 414.285처럼 소수 셋째 자리까지 내보냄 → 저장 검사(원 단위 소수 둘째 자리)에서
     // 파일 전체가 "최대 5,000행" 오류로 막혔다. 단가는 원 단위 소수 둘째 자리로 반올림해 읽는다(원문은 rawValues에 그대로).
