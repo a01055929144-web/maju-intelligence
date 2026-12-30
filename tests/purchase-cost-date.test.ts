@@ -342,3 +342,12 @@ it("자동 최저가와 직접 고른 같은 단가의 선택 출처를 구분�
   }
   expect(lines[0].raw).toEqual(original);
 });
+
+it("200개 원본 열 뒤에만 선택 출처 한 칸을 허용한다", () => {
+  const raw = Array.from({ length: 200 }, (_, index) => String(index));
+  const [line] = fixture(1, 1);
+  const [row] = buildPurchaseDateRows([{ ...line, raw }], [2], [], new Map([[2, "automatic"]]));
+  expect(row.rawValues).toEqual([...raw, "maju:priceChoice=automatic"]);
+  expect(validPurchaseDateRows([row])).toBe(true);
+  expect(validPurchaseDateRows([{ ...row, rawValues: [...raw, "extra"] }])).toBe(false);
+});

@@ -67,7 +67,7 @@ export function buildPurchaseDateRows(lines: readonly DatedPurchaseLine[], selec
     priceSelected: chosen.has(line.rowNumber), priceHeld: heldChosen.has(line.rowNumber), lineKey: line.lineKey,
     productName: line.name, spec: line.spec, unit: line.unit, supplierName: line.supplier, erpCode: line.code,
     quantity: line.quantity, unitPrice: line.rawCost, priceIncludesVat: line.vatIncluded, taxType: line.taxType,
-    supplyAmount: line.supplyAmount, vatAmount: line.vatAmount, totalAmount: line.totalAmount, rawValues: chosen.has(line.rowNumber) && priceOrigins.has(line.rowNumber) && line.raw.length < 200 ? [...line.raw, "maju:priceChoice=" + priceOrigins.get(line.rowNumber)] : line.raw }));
+    supplyAmount: line.supplyAmount, vatAmount: line.vatAmount, totalAmount: line.totalAmount, rawValues: chosen.has(line.rowNumber) && priceOrigins.has(line.rowNumber) ? [...line.raw, "maju:priceChoice=" + priceOrigins.get(line.rowNumber)] : line.raw }));
   // Keep a linked return as a structured receipt row, but never let it create or update the current purchase price.
   for (const row of rows) if (typeof row.quantity === "number" && row.quantity < 0) {
     if (row.priceSelected) { row.priceSelected = false; row.priceHeld = true; }
@@ -188,7 +188,9 @@ export function validPurchaseDateRows(value: unknown): value is PurchaseDateRow[
       || !row.productName.trim()
       || (row.taxType !== undefined && !["taxable", "exempt"].includes(row.taxType))
       || ["quantity", "supplyAmount", "vatAmount", "totalAmount"].some(key => row[key] !== undefined && (typeof row[key] !== "number" || !Number.isFinite(row[key]) || Math.abs(row[key]) > 999999999999.99))
-      || !Array.isArray(row.rawValues) || row.rawValues.length > 200 || row.rawValues.some((cell: unknown) => typeof cell !== "string" || cell.length > 10000)) return false;
+      || !Array.isArray(row.rawValues) || row.rawValues.length > 201
+      || (row.rawValues.length === 201 && !["maju:priceChoice=automatic", "maju:priceChoice=customer"].includes(row.rawValues[200]))
+      || row.rawValues.some((cell: unknown) => typeof cell !== "string" || cell.length > 10000)) return false;
     sourceRows.add(row.selectedSourceRowNumber);
     const key = `${row.productId}|${row.priceDate}`;
     const group = groups.get(key) || { selected: 0, held: 0 };
