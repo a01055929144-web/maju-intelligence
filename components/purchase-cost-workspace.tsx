@@ -519,7 +519,7 @@ function CompanyPurchaseWorkspace({ companyId, checklistV2 = false }: PurchaseWo
       setConflictChoices({}); setDroppedChoices(0); setUpdateCurrentPrices(historyOnlyDefaultRef.current); setExcludedImportRows(0); setSaveReview(false);
       const saved = readPurchaseColumns(companyId, nextSheet);
       setMapping(saved ?? suggestPurchaseMapping(nextSheet));
-      setColumnNotice(saved ? "이 회사에서 저장한 열을 적용했습니다. 아래에서 다시 고를 수 있습니다." : "");
+      setColumnNotice(saved ? "이 브라우저에 저장한 회사별 열 연결을 적용했습니다. 아래에서 바꿀 수 있습니다." : "");
       setFileName(file.name);
       setSourceSheetName(workbook.SheetNames[0] || "");
       setSourceHeaders(nextSheet.columns.map(column => column.header));
