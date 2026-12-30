@@ -7,7 +7,7 @@ create table companies(id uuid primary key);
 create table inventory_movements(company_id uuid,product_catalog_id uuid,business_date date,quantity_delta numeric,value_delta numeric);
 create table product_catalog(company_id uuid,id uuid,product_code text,canonical_name text,purchase_product_name text,sales_unit text);
 create table product_unit_conversions(company_id uuid,product_catalog_id uuid,unit_name text,is_base boolean,is_confirmed boolean);
-\ir ../../supabase/migrations/20261230211500_inventory_valuation_draft.sql
+\ir ../../docs/sql-drafts/erp-47-valuation.sql
 do $$
 declare
   c uuid := gen_random_uuid();

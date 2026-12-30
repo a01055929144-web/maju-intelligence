@@ -318,5 +318,10 @@ export async function inventoryLedger(companyId: string, start: string, end: str
 export async function monthValuation(companyId: string, month: string, actor?: string) {
   if (!isIsoDate(month + "-01") || month > kstToday().slice(0, 7)) throw new Error("평가 월을 확인해 주세요.");
   if (actor && month >= kstToday().slice(0, 7)) throw new Error("지난달까지 마감할 수 있습니다.");
-  return rpc("inventory_month_valuation", { p_company: companyId, p_month: month + "-01", p_actor: actor ?? null });
+  try {
+    return await rpc("inventory_month_valuation", { p_company: companyId, p_month: month + "-01", p_actor: actor ?? null });
+  } catch (error) {
+    if (error instanceof Error && /PGRST202|42883/.test(error.message)) return { unavailable: true };
+    throw error;
+  }
 }

@@ -736,6 +736,11 @@ function MonthValuation({ companyId }: { companyId: string }) {
       const data = close ? await api<Valuation>("/api/inventory", {
         method: "POST", body: JSON.stringify({ action: "close-valuation", month, companyId }),
       }) : await api<Valuation>(`/api/inventory?${params}`);
+      if ("unavailable" in data) {
+        setResult(null);
+        setMessage("월말 재고 평가 준비 중입니다.");
+        return;
+      }
       setResult(data);
     } catch (error) {
       setResult(null);
