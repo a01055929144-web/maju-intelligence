@@ -1,3 +1,4 @@
+import { purchaseOrdersEnabled } from "@/lib/purchase-orders-feature";
 import { notFound, redirect } from "next/navigation";
 import { getAdminSession, getCustomerSession, resolvePageCompanyId } from "@/lib/auth";
 import { canManagePriceSheets } from "@/domains/pricing/access";
@@ -17,5 +18,5 @@ export default async function FulfillmentPage({ searchParams }: { searchParams?:
   if (!companyId || !orderFulfillmentEnabled(companyId) || !canView) notFound();
   const preview = Boolean(admin && !customer);
   const canDispatch = Boolean(customer && canManagePriceSheets(customer));
-  return <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="출고 준비" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}><main className="w-full lg:p-4"><OrderFulfillmentWorkspace canDispatch={canDispatch} companyId={companyId} initialDeliveryDate={query?.deliveryDate} preview={preview} /></main></CustomerAppShell>;
+  return <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="출고 준비" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}><main className="w-full lg:p-4"><OrderFulfillmentWorkspace ordersEnabled={canDispatch && purchaseOrdersEnabled(companyId)} canDispatch={canDispatch} companyId={companyId} initialDeliveryDate={query?.deliveryDate} preview={preview} /></main></CustomerAppShell>;
 }

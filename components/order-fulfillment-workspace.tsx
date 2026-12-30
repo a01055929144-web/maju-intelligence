@@ -1,5 +1,6 @@
 "use client";
 
+import { PurchaseOrderEditor } from "./purchase-order-editor";
 import { aggregateFulfillment, aggregateSupplierOrder, numberFulfillmentStops, type FulfillmentLine, type FulfillmentMode } from "@/domains/order/fulfillment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
@@ -19,7 +20,7 @@ export function fulfillmentImageFilename(deliveryDate: string, label: string, su
   return `${deliveryDate}-${label}${supplier ? `-${supplier}` : ""}.png`.replace(/[\\/:*?"<>|]/g, "-");
 }
 
-export function OrderFulfillmentWorkspace({ companyId, initialDeliveryDate = "", canDispatch = true, preview = false }: { companyId: string; initialDeliveryDate?: string; canDispatch?: boolean; preview?: boolean }) {
+export function OrderFulfillmentWorkspace({ ordersEnabled = false, companyId, initialDeliveryDate = "", canDispatch = true, preview = false }: { ordersEnabled?: boolean; companyId: string; initialDeliveryDate?: string; canDispatch?: boolean; preview?: boolean }) {
   const { confirm, confirmDialog } = useConfirm();
   const [deliveryDate, setDeliveryDate] = useState(initialDeliveryDate);
   const [overview, setOverview] = useState<FulfillmentOverview | null>(null);
@@ -29,6 +30,7 @@ export function OrderFulfillmentWorkspace({ companyId, initialDeliveryDate = "",
   const [view, setView] = useState<View>("summary");
   const [supplier, setSupplier] = useState("");
   const [dispatching, setDispatching] = useState(false);
+  const orderRef = useRef<HTMLDivElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
   const requestId = useRef(0);
   const load = useCallback(async () => {
@@ -74,8 +76,9 @@ export function OrderFulfillmentWorkspace({ companyId, initialDeliveryDate = "",
   }
 
   async function saveImage() {
-    if (!paperRef.current) return;
-    try { const { toPng } = await import("html-to-image"); download(await toPng(paperRef.current, { backgroundColor: "#ffffff", pixelRatio: 2 }), fulfillmentImageFilename(deliveryDate, labels[view], view === "supplier" ? supplierName : "")); }
+    const paper = view === "supplier" && orderRef.current ? orderRef.current : paperRef.current;
+    if (!paper) return;
+    try { const { toPng } = await import("html-to-image"); download(await toPng(paper, { backgroundColor: "#ffffff", pixelRatio: 2, ...(paper === orderRef.current ? { width: 700, height: 80 + (paper.textContent?.split("\n").length || 1) * 36, style: { display: "block" } } : {}) }), fulfillmentImageFilename(deliveryDate, labels[view], view === "supplier" ? supplierName : "")); }
     catch { setError("이미지를 만들지 못했습니다. PDF·인쇄를 사용해 주세요."); }
   }
 
@@ -110,7 +113,10 @@ export function OrderFulfillmentWorkspace({ companyId, initialDeliveryDate = "",
     {error ? <ErrorState message={error} onRetry={() => void load()} /> : items === null ? <LoadingState label="출고 준비 자료를 불러오는 중입니다..." /> : !items.length ? <EmptyState message="확인된 주문이 없습니다." description="선택한 배송일에 출고할 확인 완료 주문이 없습니다. 확정된 엑셀도 없습니다." action={<a className="maju-button-secondary min-h-11" href={`/orders?companyId=${encodeURIComponent(companyId)}`}>주문 관리로</a>} /> : view === "summary" ? <div className="space-y-3"><p className="text-sm font-bold text-slate-700">앱 주문 {(items || []).filter((line) => line.source === "app").length.toLocaleString("ko-KR")}줄 · 이카운트 엑셀 {(items || []).filter((line) => line.source === "excel").length.toLocaleString("ko-KR")}줄 <span className="font-normal">· 출고 확정은 앱 주문만 처리합니다.</span></p><div className="grid gap-3 sm:grid-cols-3">{(["inventory", "purchase", "market"] as FulfillmentMode[]).map((mode) => <div className="maju-stat-card" key={mode}><p className="maju-muted-label">{modeLabel[mode]}</p><p className="text-2xl font-black">{summary.filter((row) => row.mode === mode).length.toLocaleString("ko-KR")}품목</p></div>)}</div><CommonDataTable columns={summaryColumns} emptyMessage="집계할 주문이 없습니다." filename={`${deliveryDate}-선주문-집계.csv`} rowKey={(row) => row.key} rows={summary} settingsKey={`fulfillment:${companyId}`} /></div> : <div className="space-y-3">
       <div className="flex flex-wrap justify-between gap-2 print:hidden">{view === "supplier" ? <label className="text-sm font-bold">매입처<select className="maju-input ml-2 h-11" onChange={(event) => setSupplier(event.target.value)} value={supplierName}>{suppliers.map((name) => <option key={name}>{name}</option>)}</select></label> : <span />}
         <div className="flex gap-2"><Button onClick={() => void saveImage()} variant="outline">이미지 저장</Button><Button onClick={() => window.print()}>PDF·인쇄</Button></div></div>
-      <div className="fulfillment-print-paper mx-auto min-h-[260mm] max-w-[210mm] bg-white p-8 text-slate-950 shadow print:min-h-0 print:max-w-none print:p-0 print:shadow-none" data-testid="fulfillment-print-paper" ref={paperRef}>
+      {ordersEnabled && view === "supplier" && supplierLines.length > 0 && <div className="peer has-[[data-order-ready]]:print:block">
+        <PurchaseOrderEditor paper={orderRef} key={JSON.stringify([supplierName, deliveryDate])} supplier={supplierName} date={deliveryDate} source={supplierLines} />
+      </div>}
+      <div className="peer-has-[[data-order-ready]]:print:hidden fulfillment-print-paper mx-auto min-h-[260mm] max-w-[210mm] bg-white p-8 text-slate-950 shadow print:min-h-0 print:max-w-none print:p-0 print:shadow-none" data-testid="fulfillment-print-paper" ref={paperRef}>
         <header className="mb-5 border-b-2 border-slate-900 pb-3"><h2 className="text-2xl font-black">{labels[view]}</h2><p className="mt-1 text-sm">배송일 {deliveryDate}{view === "supplier" ? ` · ${supplierName}` : ""}</p></header>
         {view === "purchase" ? <PrintTable headers={["출처", "매입처", "품목", "규격", "필요 수량", "예상 단가", "실제 단가", "메모"]} rows={summary.filter((row) => row.mode !== "inventory").map((row) => [sourceLabel[row.source], row.supplier, row.productName, row.specification || "-", `${row.quantity} ${row.unit}`, "", "", ""])} /> : null}
         {view === "picking" ? <PrintTable headers={["확인", "출처", "보관 위치", "품목", "규격", "총수량", "처리"]} rows={summary.map((row) => ["□", sourceLabel[row.source], "미등록", row.productName, row.specification || "-", `${row.quantity} ${row.unit}`, modeLabel[row.mode]])} /> : null}
