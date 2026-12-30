@@ -44,9 +44,14 @@ for (const width of [1440, 390]) {
     });
 
     await page.goto("/revenue/pricing/links");
-    await expect(page.getByLabel("문서별")).toBeVisible();
+    const legacy = page.locator("details").filter({ has: page.getByText("매장별 링크 (이전 방식)", { exact: true }) });
+    await legacy.locator("summary").filter({ hasText: "매장별 링크 (이전 방식)" }).click();
+    const documents = legacy.getByRole("combobox", { name: "문서별", exact: true });
+    await expect(documents).toBeVisible();
+    await documents.selectOption({ label: "11월 행사 단가표" });
+    await expect(documents).toHaveValue("11월 행사 단가표");
     await expect(page.getByText("숨겨야 할 이전 버전", { exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "복사", exact: true })).toBeVisible();
+    await expect(legacy.getByRole("button", { name: "복사", exact: true })).toBeVisible();
     await page.getByLabel("제이에스리테일 1호점 링크 동작 더보기").click();
     await expect(page.getByRole("button", { name: "전달 기록" })).toBeVisible();
     await expect(page.getByRole("button", { name: "QR 보기" })).toBeVisible();
