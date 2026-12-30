@@ -5,7 +5,7 @@ import { kstDateKey } from "../domains/shared/kst-date";
 import { isValidKoreanCoordinate } from "../domains/customer/coordinates";
 import { resolveDeliveryAddress } from "../domains/customer/address-line";
 import {
-  buildCustomerBusinessKey,
+  buildCustomerBusinessKey, isSameCustomerPlace,
   hasSubBusinessNumberConflict,
   parseCustomerBusinessIdentity,
   type BusinessEntityType
@@ -4429,21 +4429,32 @@ export async function upsertCustomerMaster(
   const exemptBusinessNumbers = businessNumber ? await getExemptBusinessNumberSet(id) : new Set<string>();
   // 종사업자번호 등 중복 허용 목록에 등록된 사업자번호는 상호명+주소 기준 key를 사용해,
   // 같은 사업자번호를 쓰는 다른 거래처가 하나의 레코드로 병합되지 않도록 합니다.
-  const normalizedKey = buildCustomerBusinessKey(
+  const placeFallbackKey = makeCustomerKey(customerName, input.address || "");
+  let normalizedKey = buildCustomerBusinessKey(
     businessNumber,
     businessIdentity.subBusinessNumber,
     exemptBusinessNumbers,
-    makeCustomerKey(customerName, input.address || "")
+    placeFallbackKey
   );
   // updated_at도 함께 읽어 아래 동시 편집 감지(낙관적 동시성 제어)에 사용합니다. 이 컬럼이 아직
   // 없는 환경(마이그레이션 미적용)에서도 나머지 저장 로직이 깨지지 않도록 실패 시 컬럼 없이 재시도합니다.
-  const existingRows = await supabaseRequest<Array<{ id: string; updated_at?: string | null; delivery_manager?: string | null; assigned_staff_member_id?: string | null }>>(
-    `normalized_customers?select=id,updated_at,delivery_manager,assigned_staff_member_id&company_id=eq.${encodeURIComponent(id)}&normalized_key=eq.${encodeURIComponent(normalizedKey)}&limit=1`
+  type ExistingCustomerKeyRow = { id: string; updated_at?: string | null; delivery_manager?: string | null; assigned_staff_member_id?: string | null; customer_name?: string | null; address?: string | null };
+  const readExistingByKey = (key: string) => supabaseRequest<ExistingCustomerKeyRow[]>(
+    `normalized_customers?select=id,updated_at,delivery_manager,assigned_staff_member_id,customer_name,address&company_id=eq.${encodeURIComponent(id)}&normalized_key=eq.${encodeURIComponent(key)}&limit=1`
   ).catch(() =>
-    supabaseRequest<Array<{ id: string; updated_at?: string | null; delivery_manager?: string | null; assigned_staff_member_id?: string | null }>>(
-      `normalized_customers?select=id,delivery_manager&company_id=eq.${encodeURIComponent(id)}&normalized_key=eq.${encodeURIComponent(normalizedKey)}&limit=1`
+    supabaseRequest<ExistingCustomerKeyRow[]>(
+      `normalized_customers?select=id,delivery_manager,customer_name,address&company_id=eq.${encodeURIComponent(id)}&normalized_key=eq.${encodeURIComponent(key)}&limit=1`
     ).catch(() => [])
   );
+  let existingRows = await readExistingByKey(normalizedKey);
+  let sameBusinessBranch = false;
+  // 12/30 대표: 신규 등록에서 사업자번호 키가 같아도 상호·주소가 다른 곳이면 다른 거래처(종사업장·층·홀/주방)로 저장한다.
+  if (existingRows.length && options.createOnly && normalizedKey !== placeFallbackKey
+    && !isSameCustomerPlace({ customerName, address: input.address }, { customerName: existingRows[0].customer_name || "", address: existingRows[0].address })) {
+    normalizedKey = placeFallbackKey;
+    sameBusinessBranch = true;
+    existingRows = await readExistingByKey(normalizedKey);
+  }
   // CX-145: 신규 등록(createOnly)인데 사업자번호(또는 상호+주소)가 같은 거래처가 이미 있으면, 아래 업데이트가
   // 입력하지 않은 칸(주소·연락처 등)을 빈 값으로 덮어쓰므로 저장하지 않고 "이미 등록된 거래처"로 돌려준다.
   if (existingRows.length && options.createOnly) {
@@ -4455,7 +4466,7 @@ export async function upsertCustomerMaster(
   // 확인을 받습니다. 확인 없이 그대로 저장하면 같은 거래처가 또 하나 생겨 매출·거래내역이 나뉘어
   // 집계되는 문제가 재발하기 때문입니다. options.confirmDuplicate가 true면(사용자가 이미 확인하고
   // "그래도 등록" 을 선택한 경우) 이 검사를 건너뜁니다.
-  if (!existingRows.length && !options.confirmDuplicate) {
+  if (!existingRows.length && !options.confirmDuplicate && !sameBusinessBranch) {
     const possibleDuplicates = await supabaseRequest<Array<{ id: string; customer_name: string; address: string | null }>>(
       `normalized_customers?select=id,customer_name,address&company_id=eq.${encodeURIComponent(id)}&customer_name=ilike.${encodeURIComponent(customerName)}&limit=5`
     ).catch(() => []);
@@ -6129,6 +6140,7 @@ export async function saveAnalysis(
   ]);
 
   const existingByNameLower = new Map<string, Array<{ id: string; customerName: string; address: string; normalizedKey: string }>>();
+  const existingByKey = new Map(existingCustomersForDuplicateCheck.map((row) => [row.normalized_key, row] as const));
   for (const row of existingCustomersForDuplicateCheck) {
     const nameKey = (row.customer_name || "").trim().toLowerCase();
     if (!nameKey) continue;
@@ -6156,17 +6168,22 @@ export async function saveAnalysis(
       const businessIdentity = parsedBusinessIdentity.value;
       // 중복 허용 목록에 등록된 사업자번호(종사업자번호 등)는 상호명+주소 기준 key를 사용해,
       // 같은 사업자번호를 쓰는 다른 거래처가 하나의 레코드로 덮어써지지 않도록 합니다.
-      const normalizedKey = buildCustomerBusinessKey(
+      let normalizedKey = buildCustomerBusinessKey(
         businessRegistrationNumber,
         businessIdentity.subBusinessNumber,
         exemptBusinessNumbers,
         makeNormalizedKey(row)
       );
+      // 12/30 대표: 이미 있는 거래처와 사업자번호 키만 같고 상호·주소가 다르면 덮어쓰지 않고 상호+주소 키로 따로 저장한다.
+      const sameKeyCustomer = existingByKey.get(normalizedKey);
+      const sameBusinessBranch = Boolean(sameKeyCustomer && !isSameCustomerPlace(row, { customerName: sameKeyCustomer.customer_name, address: sameKeyCustomer.address }));
+      if (sameBusinessBranch) normalizedKey = makeNormalizedKey(row);
 
       const nameKey = row.customerName.trim().toLowerCase();
       const existingMatches = existingByNameLower.get(nameKey) || [];
       const isExactUpdate = existingMatches.some((match) => match.normalizedKey === normalizedKey);
-      if (!isExactUpdate && existingMatches.length) {
+      // 같은 사업자번호의 다른 곳(층·홀/주방)은 상호가 같아도 의도한 등록이라 이름 중복 경고로 건너뛰지 않는다.
+      if (!isExactUpdate && existingMatches.length && !sameBusinessBranch) {
         duplicateWarnings.push({
           rowNumber: index + 1,
           customerName: row.customerName,
