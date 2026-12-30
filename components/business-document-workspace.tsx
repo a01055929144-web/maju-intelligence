@@ -42,7 +42,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export function BusinessDocumentWorkspace({ showLedgerPrint = false, showReceivables = false, cancellationEnabled = false, companyId = "", ledgerCompanyId, initialPartner, initialDocument, initialMessage = "", returnEnabled = false }: { showLedgerPrint?: boolean; showReceivables?: boolean; cancellationEnabled?: boolean; companyId?: string; ledgerCompanyId: string; initialPartner?: InitialPartner; initialDocument?: Doc; initialMessage?: string; returnEnabled?: boolean }) {
+export function BusinessDocumentWorkspace({ showStatements = false, showLedgerPrint = false, showReceivables = false, cancellationEnabled = false, companyId = "", ledgerCompanyId, initialPartner, initialDocument, initialMessage = "", returnEnabled = false }: { showStatements?: boolean; showLedgerPrint?: boolean; showReceivables?: boolean; cancellationEnabled?: boolean; companyId?: string; ledgerCompanyId: string; initialPartner?: InitialPartner; initialDocument?: Doc; initialMessage?: string; returnEnabled?: boolean }) {
   const { confirm, confirmDialog } = useConfirm();
   const suffix = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
   const [tab, setTab] = useState<"documents" | "ledger">("documents");
@@ -223,7 +223,7 @@ export function BusinessDocumentWorkspace({ showLedgerPrint = false, showReceiva
         {cancellationEnabled && selected.size ? <div className="flex flex-wrap items-center gap-2 border-b border-teal-300 bg-teal-50 px-3 py-2 text-sm"><b>선택 {selected.size}건</b><button className="maju-button-secondary h-8 text-xs text-rose-700" disabled={busy} onClick={() => void removeDocuments(Array.from(selected))} type="button">선택 삭제</button><button className="ml-auto text-xs font-bold underline" onClick={() => setSelected(new Set())} type="button">선택 해제</button></div> : null}
         <CommonDataTable columns={columns} emptyMessage="조건에 맞는 전표가 없습니다." filename="전표.csv" phoneCards rowKey={(doc) => doc.id} rows={documents} selectable={cancellationEnabled} selection={cancellationEnabled ? { selected, onChange: setSelected } : undefined} settingsKey="business-documents" />
       </div>
-    </> : <LedgerPanel showLedgerPrint={showLedgerPrint} showReceivables={showReceivables} key={ledgerCompanyId} companyId={ledgerCompanyId} options={options} openingDocument={busy} onOpenDocument={openDocument} initialTarget={ledgerTarget} />}
+    </> : <LedgerPanel showStatements={showStatements} showLedgerPrint={showLedgerPrint} showReceivables={showReceivables} key={ledgerCompanyId} companyId={ledgerCompanyId} options={options} openingDocument={busy} onOpenDocument={openDocument} initialTarget={ledgerTarget} />}
     {editor && <DocumentEditor key={`${editor.id}:${editor.status}`} busy={busy} confirmationError={confirmationError?.id === editor.id ? confirmationError.message : undefined} cancellationEnabled={cancellationEnabled} companyId={companyId} doc={editor} options={options} returnEnabled={returnEnabled} onAct={act} onOpenDocument={openDocument} onClose={() => setEditor(null)} onOpenLedger={tab === "documents" ? (target) => {
       setLedgerTarget(target);
       setEditor(null);
@@ -325,7 +325,8 @@ function DocumentEditor({ busy, cancellationEnabled, companyId, confirmationErro
   </div></div>;
 }
 
-function LedgerPanel({ showLedgerPrint, showReceivables, companyId, options, openingDocument, onOpenDocument, initialTarget }: {
+function LedgerPanel({ showStatements, showLedgerPrint, showReceivables, companyId, options, openingDocument, onOpenDocument, initialTarget }: {
+  showStatements: boolean;
   showLedgerPrint: boolean;
   showReceivables: boolean;
   initialTarget?: LedgerTarget;
@@ -494,6 +495,10 @@ function LedgerPanel({ showLedgerPrint, showReceivables, companyId, options, ope
     period={dateFrom + " ~ " + dateTo}
     query={new URLSearchParams({ companyId, dateFrom, dateTo, view: "receivables" }).toString()}
   />}
+  {showStatements && ledger && type === "customer" && !pendingAttempt && <a className="maju-button-secondary" target="_blank" rel="noopener noreferrer"
+    href={`/operations/documents/statements/print?${new URLSearchParams({ companyId, partnerType: type, partnerId, dateFrom, dateTo })}`}>
+    기간 거래명세서 인쇄 / PDF 저장
+  </a>}
   {showLedgerPrint && ledger && !pendingAttempt && <a className="maju-button-secondary" target="_blank" rel="noopener noreferrer"
     href={`/operations/documents/ledger/print?${new URLSearchParams({ companyId, partnerType: type, partnerId, dateFrom, dateTo })}`}>
     거래처 원장 인쇄 / PDF 저장

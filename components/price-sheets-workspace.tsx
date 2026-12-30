@@ -183,7 +183,7 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
         <option value="">기본</option>{catalogs.map((catalog) => <option key={catalog.id} value={catalog.id}>{catalog.name}</option>)}
       </select>
     </label> : null}
-    <PricingSalesPriceTable busy={busy} catalog={catalogPrices ? { prices: catalogPrices } : null} folder={folder} folderTools={folder ? <PricingFolderMargin busy={busy} companyId={companyId} folder={folder} key={`margin-${folder}`} onBusy={setBusy} onError={setError} onMessage={setMessage} send={send} state={state} /> : null} items={allItems ?? state.items} onFolder={setFolder} run={run} state={state} tree={buildMarginTree(splitHidden(allItems ?? state.items).visible, state, folderOrder)} />
+    <PricingSalesPriceTable busy={busy} catalog={catalogPrices ? { prices: catalogPrices } : null} folder={folder} folderTools={folder ? <PricingFolderMargin busy={busy} companyId={companyId} folder={folder} items={allItems ?? state.items} key={`margin-${companyId}-${folder}`} onBusy={setBusy} onError={setError} onMessage={setMessage} send={send} state={state} /> : null} items={allItems ?? state.items} onFolder={setFolder} run={run} state={state} tree={buildMarginTree(splitHidden(allItems ?? state.items).visible, state, folderOrder)} />
     {itemsError ? <p className="text-xs text-slate-500">전체 상품을 읽지 못해 이 페이지({state.items.length}개)만 보여 줍니다.</p> : null}
     </> : null}
     {view === "groups" ? <section aria-label="마진 그룹 직접 관리" className="rounded-lg border border-slate-200 bg-white p-3" data-testid="margin-advanced">

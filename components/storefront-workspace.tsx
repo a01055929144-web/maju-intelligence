@@ -9,7 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { storeViewFrom, type StoreView } from "@/lib/store-navigation";
 import { canOrderForDelivery, DELIVERY_REASON_LABEL, deliveryDayState, deliveryGuide, kstDateTime, monthDayLabel, summarizeOrder, weekdayLabel, type DeliveryPolicy } from "@/domains/order/order-rules";
 import { DateCalendar } from "./ui/date-calendar";
-import { orderCutoffGuidance } from "@/domains/order/order-cutoff-guidance";
+import { nextCartDeliveryDate, orderCutoffGuidance } from "@/domains/order/order-cutoff-guidance";
 import { nextOrderableDate, productCutoffText } from "@/domains/order/product-cutoff-label";
 import type { PromotionAvailability } from "@/domains/order/promotion-availability";
 import { StorefrontPromotionAvailability } from "./storefront-promotion-availability";
@@ -427,7 +427,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       : Object.fromEntries(Array.from(new Set([...Object.keys(next), ...Array.from(sharedSaving.current)])).map(key => [key, sharedSaving.current.has(key) ? old[key] ?? 0 : next[key]?.quantity ?? 0]).filter(([, quantity]) => Number(quantity) > 0)));
     setSharedReady(true);
   }, [token]);
-  const load = useCallback(async (day?: string, historyPage = 1) => {
+  const [dateNotice, setDateNotice] = useState("");
+  const load = useCallback(async (day?: string, historyPage = 1, movedFrom?: string) => {
     if (!token) return;
     const sequence = ++loadSequence.current;
     setLoading(true); setLoadError("");
@@ -438,8 +439,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       let result = await response.json() as Response;
       // A missing/invalid default never makes tomorrow orderable: reload the first server-approved date for its prices.
       const firstAllowed = result.store?.deliveryDays?.filter(item => item.ok).sort((a, b) => a.date.localeCompare(b.date))[0]?.date;
-      if (response.ok && result.mobileOrderPages && !day && firstAllowed &&
+      if (response.ok && (result.mobileOrderPages || result.orderCutoffGuidance) && !day && firstAllowed &&
         !result.store.deliveryDays?.some(item => item.ok && item.date === result.store.selectedDeliveryDate)) {
+        if (result.store.deliveryDays?.some(item => item.date === result.store.selectedDeliveryDate && item.reason === "cutoff")) movedFrom = result.store.selectedDeliveryDate;
         response = await fetch(endpoint, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token, deliveryDate: firstAllowed, historyPage }) });
         result = await response.json() as Response;
@@ -455,6 +457,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       setData(result);
       setMemberAccessChanged(false);
       setDeliveryDate(result.store.selectedDeliveryDate);
+      setDateNotice(movedFrom && movedFrom < result.store.selectedDeliveryDate
+        ? `주문 마감이 지나 배송일을 ${movedFrom}에서 ${result.store.selectedDeliveryDate}로 변경했습니다. 수량과 금액을 다시 확인해 주세요.` : "");
     } catch (error) {
       if (sequence === loadSequence.current) setLoadError(error instanceof Error ? error.message : "매장 정보를 불러오지 못했습니다.");
       throw error;
@@ -640,6 +644,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   }, [category, query, visibleProducts.length]);
   const selected = store?.lines.filter((line) => (cart[line.key] ?? 0) > 0) ?? [];
   const productCutoffBlocked = selected.some(productCutoffPassed);
+  // OPS-31: 가격은 새 배송일 응답으로만 갱신한다. 수정·응답 유실 재시도는 원주문 날짜를 유지한다.
+  const nextCartDay = tab === "order" && checkoutStep !== "complete" && !editing && !busy && !pendingRequests &&
+    cutoff && guidanceNow !== null && store?.deliveryDays && (!cutoff.open || productCutoffBlocked)
+    ? nextCartDeliveryDate(deliveryDate, store.deliveryDays, store.policy, selected, guidanceNow) : null;
+  useEffect(() => {
+    if (!nextCartDay || retryKey.current) return;
+    void load(nextCartDay, 1, deliveryDate).catch(() => undefined);
+  }, [deliveryDate, load, nextCartDay]);
   let summary: ReturnType<typeof summarizeOrder> | null = null;
   try {
     if (store && selected.length) summary = summarizeOrder(selected.map((line) => ({
@@ -935,7 +947,9 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     return state ? <StorefrontPromotionAvailability availability={state} unit={line.unit} busy={busy || loading}
       onRetry={retry ? () => void load(deliveryDate || undefined).catch(() => undefined) : undefined} /> : null;
   };
-  const messagePanel = (message || pendingRequests) && <div role="status" className="mx-4 mt-3 space-y-2 rounded border p-3 text-sm"><p>{message}</p>
+  const messagePanel = (message || pendingRequests || (dateNotice && tab === "order")) && <div role="status" className="mx-4 mt-3 space-y-2 rounded border p-3 text-sm">
+        {dateNotice && tab === "order" && <p>{dateNotice}</p>}
+        {message && <p>{message}</p>}
         {pendingRequests && <><p className="text-amber-800">주문은 저장됐지만 품목 요청사항은 저장하지 못했습니다.</p><Button variant="outline" className="min-h-[44px]" disabled={busy} onClick={() => void retryLineRequests()}>요청사항만 다시 저장</Button></>}
         {memberAccessChanged && <Button variant="outline" className="min-h-[44px]" disabled={busy || loading}
           onClick={() => void load(deliveryDate || undefined).catch(() => undefined)}>로그인 상태 다시 확인</Button>}

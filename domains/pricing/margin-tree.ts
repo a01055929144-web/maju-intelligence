@@ -43,6 +43,31 @@ export function rawPathsInFolder(items: readonly PriceItem[], links: readonly { 
   }).sort((a, b) => a.localeCompare(b, "ko"));
 }
 
+/** 회사에 저장된 분류 연결만 읽는다. 상품 예외와 화면 검색 결과는 규칙을 바꾸지 않는다. */
+export function folderMarginRule(state: PriceState, paths: string[]) {
+  const links = new Map(state.categories.map(link => [link.category, link.groupId]));
+  const ids = new Set(paths.map(path => links.get(path)));
+  const group = ids.size === 1 ? state.groups.find(group => group.id === links.get(paths[0])) : undefined;
+  return { group, mixed: ids.size > 1 };
+}
+
+/** 선택 밖 분류나 개별 지정 상품이 쓰는 그룹을 수정하면 그 상품의 다음 매입가에도 영향을 준다. */
+export function folderMarginTarget(state: PriceState, items: readonly PriceItem[], paths: string[], folder: string) {
+  const selected = new Set(paths);
+  const outside = new Set(state.categories.filter(link => !selected.has(link.category)).map(link => link.groupId));
+  for (const item of items) if (item.groupId) outside.add(item.groupId);
+  const base = `폴더 ${folder}`.slice(0, 80);
+  const names = new Map(state.groups.map(group => [group.name, group]));
+  let name = base;
+  for (let index = 2; ; index++) {
+    const group = names.get(name);
+    if (!group) return { name, group: undefined };
+    if (!outside.has(group.id)) return { name, group };
+    const suffix = ` (${index})`;
+    name = base.slice(0, 80 - suffix.length) + suffix;
+  }
+}
+
 export function buildMarginTree(items: readonly PriceItem[], state: PriceState, folderOrder?: FolderOrder): MarginTreeNode[] {
   const paths = new Set<string>();
   for (const item of items) {

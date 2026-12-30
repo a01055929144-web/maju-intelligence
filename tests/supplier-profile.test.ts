@@ -53,3 +53,14 @@ describe("normalizeProductSupplierProfile", () => {
     expect(normalizeProductSupplierProfile({}).is_active).toBeUndefined();
   });
 });
+
+it("매입 파일 별칭을 정리하고 생략과 전체 해제를 구분한다", () => {
+  const profile = { displayName: "합성매입처", businessNumber: "123-45-67890", paymentTerms: "익월 10일" };
+  expect(normalizeProductSupplierProfile(profile)).not.toHaveProperty("aliases");
+  expect(normalizeProductSupplierProfile({ ...profile, aliases: [] }).aliases).toEqual([]);
+  expect(normalizeProductSupplierProfile({ ...profile, aliases: [" 합성A ", "합성A", "합성B"] })).toMatchObject({
+    aliases: ["합성A", "합성B"], business_number: "1234567890", payment_terms: "익월 10일",
+  });
+  expect(() => normalizeProductSupplierProfile({ ...profile, aliases: ["가\n나"] })).toThrow(/별칭/);
+  expect(() => normalizeProductSupplierProfile({ ...profile, aliases: Array(31).fill("가") })).toThrow(/별칭/);
+});
