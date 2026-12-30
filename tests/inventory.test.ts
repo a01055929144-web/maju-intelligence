@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { supabaseRequest } = vi.hoisted(() => ({ supabaseRequest: vi.fn() }));
 vi.mock("../lib/store", () => ({ supabaseRequest }));
 
-import { createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, searchStocktakeProducts } from "../lib/inventory";
+import { inventoryCatalog, setInventoryTracking, createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, searchStocktakeProducts } from "../lib/inventory";
 
 describe("inventory data access", () => {
   beforeEach(() => supabaseRequest.mockReset());
@@ -157,4 +157,21 @@ describe("inventory data access", () => {
       { method: "DELETE" },
     );
   });
+});
+
+
+it("reads unconfigured items and changes only tracking fields in the scoped company", async () => {
+  const id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+  supabaseRequest.mockReset().mockResolvedValueOnce([{ id, category: "당일 사입" }, { id: "b" }])
+    .mockResolvedValueOnce([{ product_catalog_id: id, tracking_enabled: false }]);
+  const rows = await inventoryCatalog("company-1");
+  expect(rows.map(row => row.enabled)).toEqual([false, true]);
+  expect(rows[0].category).toBe("당일 사입");
+  await setInventoryTracking("company-1", [id, id], true, "테스트");
+  expect(JSON.parse(supabaseRequest.mock.calls[2][1].body)).toEqual([{
+    company_id: "company-1", product_catalog_id: id, tracking_enabled: true,
+    updated_by_name: "테스트", updated_at: expect.any(String),
+  }]);
+  await expect(setInventoryTracking("company-1", [], false, "테스트")).rejects.toThrow();
+  expect(supabaseRequest).toHaveBeenCalledTimes(3);
 });

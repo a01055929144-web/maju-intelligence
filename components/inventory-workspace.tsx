@@ -47,7 +47,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   const suffix = companyId ? `&companyId=${encodeURIComponent(companyId)}` : "";
-  const [tab, setTab] = useState<"balances" | "issues" | "conversions" | "stocktake">("balances");
+  const [tab, setTab] = useState<"balances" | "issues" | "conversions" | "stocktake" | "settings">("balances");
   const [items, setItems] = useState<Item[]>([]);
   const [filter, setFilter] = useState<"all" | "negative" | "in_stock" | "tracked">("all");
   const [search, setSearch] = useState("");
@@ -141,12 +141,13 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
         {(
           [
             ["balances", "현재고", Boxes],
+            ["settings", "품목 설정", Boxes],
             ["issues", "미연결", Link2Off],
             ["conversions", "단위 환산", Scale],
             ["stocktake", "재고 실사", ClipboardCheck],
           ] as const
         ).map(([id, label, Icon]) => (
-          <TabButton key={id} onClick={() => setTab(id)} role="button" selected={tab === id} variant="underline">
+          <TabButton key={id} onClick={() => { setTab(id); setMessage(""); if (id === "balances") void load().catch(e => setMessage(e.message)); }} role="button" selected={tab === id} variant="underline">
             <Icon className="h-4 w-4" />
             {label}
           </TabButton>
@@ -231,6 +232,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
           )}
         </div>
       )}
+      {tab === "settings" && <TrackingPanel key={companyId} companyId={companyId} />}
       {tab === "conversions" && <ConversionPanel companyId={companyId} conversions={conversions} products={products} onData={handleConversionData} reload={() => setTab("balances")} />}
       {tab === "stocktake" && (
         <StocktakePanel
@@ -474,4 +476,80 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
       {confirmDialog}
     </div>
   );
+}
+
+
+type TrackingRow = { id: string; name: string; code: string | null; category: string; enabled: boolean };
+
+function TrackingPanel({ companyId }: { companyId: string }) {
+  const [rows, setRows] = useState<TrackingRow[]>([]);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const [message, setMessage] = useState("품목을 불러오는 중입니다.");
+  const [saving, setSaving] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
+  useEffect(() => {
+    const controller = new AbortController();
+    api<{ products: TrackingRow[] }>(`/api/inventory?mode=settings&companyId=${encodeURIComponent(companyId)}`, { signal: controller.signal })
+      .then(result => {
+        setRows(result.products);
+        setMessage("");
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setMessage(error.message);
+      });
+    return () => controller.abort();
+  }, [companyId]);
+
+  const term = query.trim().toLowerCase();
+  const filtered = rows.filter(row =>
+    (!category || (row.category || "미구분") === category) &&
+    [row.name, row.code].some(value => value?.toLowerCase().includes(term))
+  );
+  async function save(ids: string[], enabled: boolean) {
+    const action = enabled ? "켜기" : "끄기";
+    if (!await confirm({ title: "재고 관리 " + action, body: `선택한 ${ids.length}개 품목에 적용할까요?`, confirmLabel: action })) return;
+    setSaving(true);
+    try {
+      await api("/api/inventory", { method: "POST", body: JSON.stringify({ companyId, action: "tracking", ids, enabled }) });
+      const changed = new Set(ids);
+      setRows(current => current.map(row => changed.has(row.id) ? { ...row, enabled } : row));
+      setMessage(`${ids.length}개 품목의 재고 관리를 ${enabled ? "켰습니다" : "껐습니다"}.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "저장하지 못했습니다.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return <section className="space-y-3">
+    <div className="flex flex-wrap gap-2">
+      <select aria-label="마스터 구분" className="maju-input" value={category} onChange={event => setCategory(event.target.value)}>
+        <option value="">전체 구분</option>
+        {Array.from(new Set(rows.map(row => row.category || "미구분"))).sort().map(name => <option key={name}>{name}</option>)}
+      </select>
+      <SearchInput value={query} onChange={setQuery} placeholder="품목명·품목코드 검색" />
+    </div>
+    <p role="status">{message}</p>
+    <CommonDataTable<TrackingRow>
+      key={JSON.stringify([query, category])}
+      settingsKey="inventory-tracking"
+      filename="재고관리.csv"
+      rows={filtered}
+      rowKey={row => row.id}
+      selectable
+      selectionToolbar={ids => <div className="flex flex-wrap items-center gap-2">
+        {ids.length}개 선택
+        <Button disabled={saving || !ids.length} onClick={() => void save(ids, true)}>재고 관리 켜기</Button>
+        <Button variant="outline" disabled={saving || !ids.length} onClick={() => void save(ids, false)}>재고 관리 끄기</Button>
+      </div>}
+      columns={[
+        { key: "name", label: "품목명", value: row => row.name },
+        { key: "tracking", label: "재고 관리", value: row => row.enabled ? "켜짐" : "꺼짐" },
+        { key: "category", label: "구분", value: row => row.category || "미구분" },
+        { key: "purchase", label: "당일 사입", value: row => /당일\s*사입/.test(row.category) ? "당일 사입" : "—" },
+        { key: "code", label: "품목코드", value: row => row.code },
+      ]}
+    />
+    {confirmDialog}
+  </section>;
 }

@@ -1,3 +1,4 @@
+import { allRows } from "./all-rows";
 import { supabaseRequest } from "./store";
 
 const enc = encodeURIComponent;
@@ -198,4 +199,43 @@ export async function createAndPostStocktake(companyId: string, input: { counted
     await supabaseRequest(`inventory_stocktakes?company_id=eq.${enc(companyId)}&id=eq.${enc(id)}&status=eq.draft`, { method: "DELETE" }).catch(() => null);
     throw error;
   }
+}
+
+
+export async function inventoryCatalog(companyId: string) {
+  const scope = `company_id=eq.${enc(companyId)}`;
+  const [products, settings] = await Promise.all([
+    allRows<ProductRow & { category: string | null }>(
+      path => supabaseRequest(path),
+      `product_catalog?select=id,product_code,canonical_name,purchase_product_name,sales_unit,category&${scope}&order=id`,
+    ),
+    allRows<{ product_catalog_id: string; tracking_enabled: boolean }>(
+      path => supabaseRequest(path),
+      `product_inventory_settings?select=product_catalog_id,tracking_enabled&${scope}&order=product_catalog_id`,
+    ),
+  ]);
+  const tracking = new Map(settings.map(row => [row.product_catalog_id, row.tracking_enabled]));
+  return products.map(row => ({
+    id: row.id,
+    code: row.product_code,
+    name: row.canonical_name || row.purchase_product_name,
+    category: row.category?.trim() || "",
+    enabled: tracking.get(row.id) ?? true,
+  }));
+}
+
+export async function setInventoryTracking(companyId: string, ids: string[], enabled: boolean, actor: string) {
+  if (!Array.isArray(ids) || !ids.length || typeof enabled !== "boolean" ||
+      ids.some(id => typeof id !== "string" || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))) {
+    throw new Error("품목과 재고 관리 여부를 확인해 주세요.");
+  }
+  const updated_at = new Date().toISOString();
+  const rows = Array.from(new Set(ids)).sort().map(product_catalog_id => ({
+    company_id: companyId, product_catalog_id, tracking_enabled: enabled, updated_by_name: actor, updated_at,
+  }));
+  await supabaseRequest("product_inventory_settings?on_conflict=company_id,product_catalog_id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(rows),
+  });
 }
