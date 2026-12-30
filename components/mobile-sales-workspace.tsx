@@ -20,6 +20,7 @@ import { MobileStaffBottomNav } from "@/components/mobile-staff-bottom-nav";
 import { StaffOrderAlerts } from "@/components/staff-order-alerts";
 import { TabButton, tabButtonClass, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { recontactBucket } from "@/domains/lead/follow-up-rule";
+import { LeadMergeCandidates } from "@/components/mobile/lead-merge-candidates";
 import { BottomSheet } from "@/components/ui/mobile/bottom-sheet";
 import { LeadContactChannelsPanel } from "@/components/lead-contact-channels-panel";
 import { LeadStageSelect } from "@/components/lead-stage-select";
@@ -827,6 +828,7 @@ export function MobileSalesWorkspace({ canFixLocation = false, actorName, compan
                 <MobileButton type="button" size="sm" variant={missingOnly ? "primary" : "secondary"} aria-pressed={missingOnly} onClick={() => setMissingOnly(!missingOnly)}>
                   좌표 없음{missingOnly && loadState === "ready" ? ` · ${visibleLeads.length}곳` : ""}
                 </MobileButton>
+                {loadState === "ready" && <LeadMergeCandidates leads={visibleLeads} onOpen={openLead} />}
                 {canFixLocation && <Link className="mobile-muted py-2 text-sm font-semibold underline" href="/admin/operations/unlocated-leads">관리자 위치 수정</Link>}
               </div>}
               {/* 12/26: 목록이 화면 중간에야 보이던 것을 줄인다 — 정렬·지역·업종은 [필터] 안으로. */}
