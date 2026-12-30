@@ -17,7 +17,8 @@ const monthDay = (value: string) => { const [, m, d] = value.slice(0, 10).split(
 const kstDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 const lineText = (line: HistoryLine) => `${line.product_name} ${line.quantity}${line.sales_unit || "개"}`;
 
-export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisible, busy, canOrder, canEdit, onDelivery, onReorder, onEdit, renderDetail }: {
+export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisible, busy, canOrder, canEdit, onDelivery, onReorder, onEdit, detailIncludesLines = false, renderDetail }: {
+  detailIncludesLines?: boolean;
   orders: T[]; pricesVisible: boolean; busy: boolean; canOrder: boolean; canEdit?: (order: T) => boolean;
   onDelivery?: (order: T) => void; onReorder?: (order: T) => void; onEdit?: (order: T) => void; renderDetail: (order: T) => ReactNode;
 }) {
@@ -93,7 +94,7 @@ export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisi
           </div>
         </li>
         {expanded && <li className={`${storeCardClass} min-w-0 rounded-t-none border-t-0 pt-0`}>
-          <ul aria-label="주문 품목 전체" className="space-y-1 break-words text-[15px]">{order.lines.map((line, index) => <li key={index}>{lineText(line)}{line.specification ? <span className="text-slate-500"> · {line.specification}</span> : null}</li>)}</ul>
+          {!detailIncludesLines && <ul aria-label="주문 품목 전체" className="space-y-1 break-words text-[15px]">{order.lines.map((line, index) => <li key={index}>{lineText(line)}{line.specification ? <span className="text-slate-500"> · {line.specification}</span> : null}</li>)}</ul>}
           <div ref={statementTarget} className="mt-2">{renderDetail(order)}</div>
         </li>}
       </Fragment>;
