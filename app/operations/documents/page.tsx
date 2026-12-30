@@ -5,6 +5,7 @@ import { erpImportHistoryKinds, listErpImportHistory } from "@/lib/erp-import/hi
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { taxSummaryEnabled } from "@/lib/partner-ledger-tax-summary";
 import { periodStatementsEnabled } from "@/lib/partner-ledger-period-statements";
+import { purchaseTaxEnabled } from "@/lib/partner-ledger-purchase-tax";
 import { ledgerPrintEnabled } from "@/lib/partner-ledger-print";
 import { receivablesEnabled } from "@/lib/partner-ledger-receivables";
 import { BusinessDocumentWorkspace } from "@/components/business-document-workspace";
@@ -64,6 +65,7 @@ export default async function BusinessDocumentsPage({ searchParams }: { searchPa
     : orderId ? (documentReference.test(orderId) ? "주문에 연결된 매출전표를 열지 못했습니다." : "주문 ID를 확인해 주세요.") : "";
   return <CustomerAppShell active="erp-documents" companyName={customerSession?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} subtitle="매출·매입·반품을 전표 한 곳에서 기록하고 거래처원장으로 이어갑니다." title="전표·거래처원장" userName={customerSession?.name || "관리자"} workspaceRole={customerSession?.workspaceRole}><section className="mx-auto max-w-[1560px] lg:p-4">
     {taxSummaryEnabled(companyId) && <a className="maju-button-secondary mb-3" href={"/operations/documents/tax-summary" + (preview ? "?companyId=" + encodeURIComponent(companyId) : "")}>월별 세금계산서 대상</a>}
+    {purchaseTaxEnabled(companyId) && <a className="maju-button-secondary mb-3" href={"/operations/documents/purchase-tax" + (preview ? "?companyId=" + encodeURIComponent(companyId) : "")}>매입 세금계산서 대조</a>}
     {showHistoryLink && <a className="maju-button-secondary mb-3" href="/operations/documents?erpHistory=1">ERP 파일 실행 이력</a>}
     {params?.view === "home" ? <ErpSummary companyId={companyId} preview={preview} /> :
       <a className="mb-3 inline-block font-semibold text-slate-900 underline" href={`/operations/documents?view=home${preview ? "&companyId=" + encodeURIComponent(companyId) : ""}`}>ERP 요약 홈</a>}
