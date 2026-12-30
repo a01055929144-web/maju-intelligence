@@ -1,3 +1,4 @@
+import { previewStocktake } from "../domains/inventory/stocktake-import";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { supabaseRequest } = vi.hoisted(() => ({ supabaseRequest: vi.fn() }));
@@ -174,4 +175,17 @@ it("reads unconfigured items and changes only tracking fields in the scoped comp
   }]);
   await expect(setInventoryTracking("company-1", [], false, "테스트")).rejects.toThrow();
   expect(supabaseRequest).toHaveBeenCalledTimes(3);
+});
+
+it("keeps zero and decimal counts while holding only ambiguous or invalid stocktake rows", () => {
+  const products = ["001", "B", "C", "D", "E", "F", "F", "G"].map(code => ({ id: code, code, name: code }));
+  const preview = previewStocktake([
+    ["실사 수량", "품목코드"], [0, "001"], [], ["1.125", "B"], [-1, "C"],
+    [1, "D"], [2, "D"], [1, "E"], [2, "F"], [1, "unknown"], ["", "G"],
+  ], products, { E: "0" });
+  expect(preview.filter(row => !row.problem)).toEqual([
+    expect.objectContaining({ line: 2, productId: "001", quantity: 0 }),
+    expect.objectContaining({ line: 4, productId: "B", quantity: 1.125 }),
+  ]);
+  expect(preview.filter(row => row.problem)).toHaveLength(7);
 });
