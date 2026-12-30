@@ -779,7 +779,12 @@ for (const width of [390, 1440]) test(`OPS-43 선택한 과거 주문을 확인�
   await expect(review).toContainText("합성 미림 2");
   expect(page.url()).not.toContain(target);
   await review.getByRole("button", { name: "선택한 품목 다시 담기" }).click();
-  if (width === 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
-  await expect(page.getByLabel("합성 미림 수량", { exact: true })).toHaveValue("2");
+  if (width === 390) {
+    await expect(page.getByRole("button", { name: "합성 미림 1통 담기 (지금 2)", exact: true })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "장바구니" })).toContainText("합성 미림 · 2통");
+  } else {
+    await page.getByRole("button", { name: "격자형", exact: true }).click();
+    await expect(page.getByLabel("합성 미림 수량", { exact: true })).toHaveValue("2");
+  }
   expect(writes).toEqual([]);
 });
