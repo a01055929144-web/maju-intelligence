@@ -1,4 +1,4 @@
-import { isIsoDate } from "@/domains/shared/kst-date";
+import { kstToday, isIsoDate } from "@/domains/shared/kst-date";
 import { conversionPlan, unitKey } from "@/domains/inventory/purchase-conversion";
 import { allRows } from "./all-rows";
 import { supabaseRequest } from "./store";
@@ -312,4 +312,11 @@ export async function inventoryLedger(companyId: string, start: string, end: str
     }
   }
   return rows;
+}
+
+
+export async function monthValuation(companyId: string, month: string, actor?: string) {
+  if (!isIsoDate(month + "-01") || month > kstToday().slice(0, 7)) throw new Error("평가 월을 확인해 주세요.");
+  if (actor && month >= kstToday().slice(0, 7)) throw new Error("지난달까지 마감할 수 있습니다.");
+  return rpc("inventory_month_valuation", { p_company: companyId, p_month: month + "-01", p_actor: actor ?? null });
 }
