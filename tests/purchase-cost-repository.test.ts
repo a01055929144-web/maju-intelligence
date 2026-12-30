@@ -112,3 +112,23 @@ it("숨긴 상품은 매입처 연결이 있을 때만 숨김 표시로 남기�
   expect(result.products.map((row) => [row.id, row.hidden])).toEqual([["linked", true], ["active", undefined]]);
   expect(result.changes).toEqual([]);
 });
+
+it.each([["off", "pilot", false], ["true", "other", false], ["true", "pilot", true]] as const)(
+  "ERP-50 별칭 조회는 ERP-28 회사 설정을 따른다 %s %s", async (flag, company, enabled) => {
+    vi.stubEnv("ERP_SUPPLIER_ALIASES_ENABLED", flag);
+    vi.stubEnv("FEATURE_PROFILE_REFERENCE_COMPANY_ID", "pilot");
+    request.mockImplementation(async (path: string) => {
+      if (path.startsWith("product_catalog?")) return [{ id: productId, canonical_name: "합성 품목", sales_unit: "EA" }];
+      if (path.startsWith("supplier_product_matches?")) return [{ product_catalog_id: productId, supplier_product_id: "link", match_status: "confirmed" }];
+      if (path.startsWith("supplier_products?")) return [{ id: "link", supplier_id: "source", supplier_code: "TEST", raw_unit: "EA" }];
+      if (path.startsWith("product_suppliers?")) {
+        expect(path).toContain("company_id=eq." + company + "&");
+        expect(path.includes(",aliases")).toBe(enabled);
+        return [{ id: "source", name: "합성 본사", ...(enabled && { aliases: ["합성 지점"] }) }];
+      }
+      return [];
+    });
+    const { products } = await purchaseCostRepository.list(company) as { products: Array<{ supplierAliases?: string[] }> };
+    expect(products[0].supplierAliases).toEqual(enabled ? ["합성 지점"] : []);
+  }
+);

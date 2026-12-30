@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizeDriverDay } from "../domains/delivery/driver-day-summary";
+import { countFailedStopsByReason, summarizeDriverDay } from "../domains/delivery/driver-day-summary";
 
 describe("driver day summary", () => {
   it("deduplicates legacy and stop completions and counts actual failed, sales, and photos", () => {
@@ -19,4 +19,14 @@ describe("driver day summary", () => {
     ], new Set(["done"]), 2, new Set(["pending"]));
     expect(summary).toEqual({ completed: 1, failed: 0, photos: 2, sales: 0 });
   });
+});
+
+it("groups only failed visits and never prints unknown codes", () => {
+  const stops = ["closed", "no_time", "closed", null, "unknown"].map((reason_code, index) => ({
+    id: String(index), customer_id: null, status: "not_delivered", stop_type: "sales" as const, reason_code,
+  }));
+  expect(countFailedStopsByReason([])).toEqual([]);
+  const rows = countFailedStopsByReason([...stops, { ...stops[0], status: "completed" }, { ...stops[0], status: "planned" }]);
+  expect(rows).toEqual([{ label: "문이 닫혀 있음", count: 2 }, { label: "기타·사유 없음", count: 2 }, { label: "시간이 없어 못 들름", count: 1 }]);
+  expect(rows.reduce((total, row) => total + row.count, 0)).toBe(summarizeDriverDay(stops, new Set(), 0).failed);
 });

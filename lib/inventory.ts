@@ -1,3 +1,4 @@
+import { stockLevel } from "@/domains/inventory/availability";
 import { isIsoDate } from "@/domains/shared/kst-date";
 import { conversionPlan, unitKey } from "@/domains/inventory/purchase-conversion";
 import { allRows } from "./all-rows";
@@ -17,7 +18,7 @@ type BalanceRow = {
 };
 type InventoryFilter = "all" | "negative" | "in_stock" | "tracked";
 
-function embeddedProduct(row: BalanceRow) {
+function embeddedProduct(row: Pick<BalanceRow, "product_catalog">) {
   return Array.isArray(row.product_catalog) ? row.product_catalog[0] : row.product_catalog;
 }
 
@@ -68,6 +69,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
       baseUnit: baseUnitById.get(balance.product_catalog_id) || product?.sales_unit || "EA", onHand: Number(balance.on_hand_quantity || 0),
       inventoryValue: Number(balance.inventory_value || 0), averageUnitCost: balance.average_unit_cost == null ? null : Number(balance.average_unit_cost),
       negativeCostEstimate: Boolean(balance.negative_cost_estimate), safetyStock: Number(setting?.safety_stock_quantity || 0),
+      stockLevel: stockLevel(Number(balance.on_hand_quantity), Number(setting?.safety_stock_quantity ?? 0), setting?.tracking_enabled ?? true, product?.category),
       trackingEnabled: setting?.tracking_enabled ?? true, updatedAt: balance.updated_at || null,
     };
   });
@@ -263,6 +265,32 @@ export async function setInventoryTracking(companyId: string, ids: string[], ena
   });
 }
 
+
+// 매장 주문 조회용. 잔액 행이 없는 품목은 품절로 추정하지 않는다.
+export async function listOrderStockLevels(companyId: string, productIds: string[]) {
+  const result = new Map<string, { level: NonNullable<ReturnType<typeof stockLevel>>; asOf: string }>();
+  const ids = Array.from(new Set(productIds));
+  for (let offset = 0; offset < ids.length; offset += INVENTORY_PAGE_SIZE) {
+    const batch = ids.slice(offset, offset + INVENTORY_PAGE_SIZE);
+    const scope = `company_id=eq.${enc(companyId)}&product_catalog_id=in.(${batch.map(enc).join(",")})`;
+    const [balances, settings] = await Promise.all([
+      supabaseRequest<Pick<BalanceRow, "product_catalog_id" | "on_hand_quantity" | "updated_at" | "product_catalog">[]>(
+        `inventory_balances?select=product_catalog_id,on_hand_quantity,updated_at,product_catalog!inventory_balances_product_fk!inner(category)&${scope}`,
+      ),
+      supabaseRequest<{ product_catalog_id: string; tracking_enabled: boolean; safety_stock_quantity: number }[]>(
+        `product_inventory_settings?select=product_catalog_id,tracking_enabled,safety_stock_quantity&${scope}`,
+      ),
+    ]);
+    const byId = new Map(settings.map(setting => [setting.product_catalog_id, setting]));
+    for (const balance of balances) {
+      const setting = byId.get(balance.product_catalog_id);
+      const product = embeddedProduct(balance);
+      const level = stockLevel(Number(balance.on_hand_quantity), Number(setting?.safety_stock_quantity ?? 0), setting?.tracking_enabled ?? true, product?.category);
+      if (level && balance.updated_at) result.set(balance.product_catalog_id, { level, asOf: balance.updated_at });
+    }
+  }
+  return result;
+}
 
 type LedgerMovement = {
   id: string;
