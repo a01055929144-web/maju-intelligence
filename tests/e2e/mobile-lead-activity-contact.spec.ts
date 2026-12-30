@@ -23,8 +23,10 @@ for (const width of [390, 1440]) {
       writes.push(payload);
       return route.fulfill({ json: { action: { ...payload, id: "activity-1", createdAt } } });
     });
+    const listReady = page.waitForResponse(response => response.url().includes("/api/leads/permits?"));
     await page.goto("/mobile/leads");
-    await page.locator('#lead-list [aria-label="리드 탭"]').getByRole("button", { name: "진행 중", exact: true }).click();
+    await listReady;
+    await page.locator('#lead-list [aria-label="리드 탭"]').getByRole("button", { name: "전체", exact: true }).click();
     await page.locator("#lead-list").getByText(lead.businessName, { exact: true }).click({ timeout: 11000 });
     const detail = page.getByRole("dialog");
     const memo = "합성 방문 후 견적 안내";
