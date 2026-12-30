@@ -270,8 +270,7 @@ test("반품만 있는 일반 파일은 다음 단계와 저장을 막는다", a
   await selectPurchaseCsv(page, "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세\nRETURN-1,반품 합성 상품,1kg,봉,합성 매입처,2026-11-07,150,-48,0\n");
   await expect(page.getByRole("alert").filter({ hasText: "반품 행만 있어 저장할 정상 매입 행이 없습니다" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ })).toBeDisabled();
-  await page.getByRole("button", { name: /^③ 저장/ }).click();
-    await expect(page.getByText("새 상품의 과세 구분을 골라 주세요.", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^③ 저장/ })).toBeDisabled();
   expect(registration).toEqual({ imports: 0, standards: 0 });
   expect(dateWrites).toHaveLength(0);
 });
@@ -1010,8 +1009,7 @@ test("date rollout blocks direct v1 cost changes without leaving a stale price d
   const { writes, receipts, dateWrites } = await purchaseUpload(page);
   await expect(page.getByText("날짜별 저장을 사용 중입니다.", { exact: false })).toBeVisible();
   await expect(page.getByRole("spinbutton", { name: "합성 상품 변경 후 매입가 수정" })).toHaveCount(0);
-  await page.getByRole("button", { name: /^③ 저장/ }).click();
-    await expect(page.getByText("새 상품의 과세 구분을 골라 주세요.", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^③ 저장/ })).toBeDisabled();
   expect(writes).toHaveLength(0); expect(receipts).toHaveLength(0); expect(dateWrites).toHaveLength(0);
 });
 
@@ -1089,8 +1087,7 @@ for (const width of [1440, 390]) test(`Stage A mixed file preserves all transact
   await expect(nav.getByRole("button", { name: "인상 1", exact: true })).toBeVisible();
   await expect(nav.getByRole("button", { name: "인하 1", exact: true })).toBeVisible();
   // CC-72: 기존 상품과 이름이 비슷한 새 상품(합성 상품 5)은 줄마다 "새 상품 맞음"을 골라야 저장된다.
-  await page.getByRole("button", { name: /^③ 저장/ }).click();
-    await expect(page.getByText("새 상품의 과세 구분을 골라 주세요.", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^③ 저장/ })).toBeDisabled();
   await page.getByRole("button", { name: "새 상품/확인 필요 1개 검토", exact: true }).click();
   await expect(nav.getByRole("button", { name: /^신규/ })).toHaveAttribute("aria-pressed", "true");
   const notDuplicate = page.getByRole("button", { name: "새 상품 맞음" });
