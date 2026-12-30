@@ -13,7 +13,7 @@ const count = (value: number) => value.toLocaleString("ko-KR");
 export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { companyId: string; onClose: () => void; onSaved: (message: string, created: number) => void }) {
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<ErpMasterRow[]>([]);
-  const [plan, setPlan] = useState<ErpMasterPlan | null>(null);
+  const [plan, setPlan] = useState<(ErpMasterPlan & { owners?: { id: string; code: string; name: string }[] }) | null>(null);
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -50,6 +50,15 @@ export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { com
   const codes = new Map(rows.map((row) => [row.code, row]));
   const chosen = Object.values(picks).filter(Boolean);
   const badPick = chosen.find((code, index) => !codes.has(code) || chosen.indexOf(code) !== index);
+  const owners = new Map(plan?.owners?.map(item => [item.code, item]));
+  const source = plan?.review.find(row => owners.has(picks[row.productId]));
+  const target = source && owners.get(picks[source.productId]);
+  const merge = () => run("상품을 합치는 중입니다.", async () => {
+    if (!source || !target) return;
+    await send({ action: "merge", rows, sourceId: source.productId, sourceName: source.name, targetId: target.id, targetName: target.name, code: target.code });
+    setPicks({}); setPlan(null);
+    onSaved(`${source.name}을(를) ${target.name}의 별칭으로 저장했습니다. 나머지를 반영하려면 파일을 다시 선택해 주세요.`, 0);
+  });
   const columns: CommonTableColumn<ErpMasterReview>[] = [
     { key: "name", label: "상품관리 상품", mobileTitle: true, wrap: true, value: (row) => row.unit ? `${row.name} · ${row.unit}` : row.name, searchable: true },
     { key: "reason", label: "확인할 점", wrap: true, value: (row) => row.reason },
@@ -59,8 +68,14 @@ export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { com
         ? <select aria-label={`${row.name} 품목코드`} className="maju-input w-full" disabled={Boolean(busy)} onChange={(event) => change(event.target.value)} value={picks[row.productId] || ""}>
             <option value="">나중에 정하기</option>
             {row.candidates.map((item) => <option key={item.code} value={item.code}>{`${item.code} · ${item.sourceName}`}</option>)}
+            {plan?.owners?.length ? <optgroup label="사용 중인 코드">
+              {plan.owners.map(item => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
+            </optgroup> : null}
           </select>
-        : <><input aria-label={`${row.name} 품목코드 직접 입력`} className="maju-input w-full" disabled={Boolean(busy)} onChange={(event) => change(event.target.value.trim())} placeholder="품목코드 직접 입력" value={picks[row.productId] || ""} />
+        : <><input list={plan?.owners?.length ? `owners-${row.productId}` : undefined} aria-label={`${row.name} 품목코드 직접 입력`} className="maju-input w-full" disabled={Boolean(busy)} onChange={(event) => change(event.target.value.trim())} placeholder="품목코드 직접 입력" value={picks[row.productId] || ""} />
+            {plan?.owners?.length ? <datalist id={`owners-${row.productId}`}>
+              {plan.owners.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
+            </datalist> : null}
             {picks[row.productId] ? <span className="mt-1 block text-xs text-slate-600">{codes.get(picks[row.productId])?.sourceName || "파일에 없는 코드입니다."}</span> : null}</>;
     } },
   ];
@@ -96,10 +111,14 @@ export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { com
             <CommonDataTable<ErpMasterReview> columns={columns} phoneCards rowKey={(row) => row.productId} rows={plan.review} selectable={false} settingsKey="product-master-review" />
           </section> : null}
         </> : null}
+        {source && target && !badPick ? <div role="status" className="space-y-2">
+          <p className="break-all">‘{source.name}’을 숨기고 ‘{target.name}’({target.code})의 별칭으로 남깁니다. 과거 거래는 유지됩니다. 한 건만 즉시 반영되며 업로드 되돌리기로 취소할 수 없습니다.</p>
+          <Button disabled={Boolean(busy)} onClick={() => void merge()} type="button">이 코드로 합치기</Button>
+        </div> : null}
         {badPick ? <Notice kind="error">{codes.has(badPick) ? `품목코드 ${badPick}를 두 상품에 골랐습니다. 하나만 남겨 주세요.` : `품목코드 ${badPick}가 파일에 없습니다.`}</Notice> : null}
         <div className="flex justify-end gap-2">
           <Button disabled={Boolean(busy)} onClick={onClose} type="button" variant="outline">취소</Button>
-          <Button disabled={!plan || Boolean(busy) || Boolean(badPick)} onClick={() => void save()} type="button">확인하고 저장</Button>
+          <Button disabled={!plan || Boolean(source) || Boolean(busy) || Boolean(badPick)} onClick={() => void save()} type="button">확인하고 저장</Button>
         </div>
       </div>
     </Dialog>
