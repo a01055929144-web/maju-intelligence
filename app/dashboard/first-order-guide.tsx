@@ -26,7 +26,9 @@ export function FirstOrderCard({ status }: { status: OrderReadiness }) {
   const needsPrice = status.product && status.order === false && (status.unpricedCount ?? 0) > 0;
   const action = status.order ? orderSteps.find(step => step.key === "order") : next;
   if (!action) return null;
+  const share = action.key === "order" && status.order === false && status.companySalesLink === "ready";
   const href = needsPrice ? "/revenue/pricing/catalog?view=prices"
+    : share ? orderSteps.find(step => step.key === "link")?.href ?? action.href
     : status.order && status.firstOrderId ? `/orders?orderId=${encodeURIComponent(status.firstOrderId)}` : action.href;
   const done = orderSteps.filter(step => status[step.key] === true);
   return (
@@ -39,8 +41,13 @@ export function FirstOrderCard({ status }: { status: OrderReadiness }) {
           </span>
         </div>
         {needsPrice && <p className="text-sm">매입가가 있지만 판매가가 0원인 상품이 {status.unpricedCount}개 있습니다.</p>}
+        {!needsPrice && action.key === "link" && status.companySalesLink === "blocked" && (
+          <p className="text-sm">매장 가입이 꺼져 있습니다. 관리자에게 가입 허용을 요청하세요.</p>
+        )}
         {!needsPrice && action.key === "order" && status.order === false && (
-          <p className="text-sm">주문 준비를 마쳤습니다. 매장에 링크를 공유한 뒤 주문 내역을 확인하세요.</p>
+          <p className="text-sm">{share
+            ? "회사 영업 링크를 매장에 보내세요. 가입과 배송지 확인을 마친 매장이 주문하면 여기서 주문을 열 수 있습니다."
+            : "주문 준비를 마쳤습니다. 매장에 링크를 공유한 뒤 주문 내역을 확인하세요."}</p>
         )}
         {status.order ? <p className="text-sm">첫 주문을 받았습니다.</p> : (
           <ol className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6">
@@ -54,7 +61,7 @@ export function FirstOrderCard({ status }: { status: OrderReadiness }) {
           </ol>
         )}
         <Link className={buttonClass({ size: "touch", className: "w-full sm:w-auto" })} href={href}>
-          {needsPrice ? "판매가 정하기" : status[action.key] === null ? `${action.label} 확인하기` : action.action}
+          {needsPrice ? "판매가 정하기" : share ? "회사 영업 링크 공유하기" : status[action.key] === null ? `${action.label} 확인하기` : action.action}
         </Link>
         {done.length > 0 && (
           <details>
