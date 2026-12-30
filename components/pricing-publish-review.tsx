@@ -89,7 +89,7 @@ export function PricingPublishReview({ content, prices, busy, error, onRows, onC
       </label>}
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy} onClick={onClose} variant="outline" type="button">편집으로 돌아가기</Button>
-        <Button disabled={busy} onClick={onRefresh} variant="outline" type="button">다시 점검</Button>
+        <Button disabled={busy} onClick={() => { setAccepted(false); onRefresh(); }} variant="outline" type="button">다시 점검</Button>
         <Button disabled={busy || blocked || (warning && !accepted)} onClick={onPublish} type="button">점검 후 버전 확정</Button>
       </div>
     </div>

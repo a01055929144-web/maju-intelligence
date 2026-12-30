@@ -419,13 +419,12 @@ export function PricingDocumentsWorkspace({
     await loadList();
     return r.result;
   }
-  // 12/27 대표 "초안을 왜 저장해야 해?": 저장 안 된 변경이 있으면 한 번에 저장 → 그 저장본으로 확정(저장 실패면 확정 안 함).
   async function checkSheet(alwaysOpen = false) {
-    if (!draft || busy || draft.archivedAt) return;
+    if (!draft || busy || !editable) return;
     if (checkBeforePublish) {
       const prices = await fetchDocumentPrices(companyId).catch(() => null);
       if (currentDraft.current !== draft) throw new Error("문서가 변경됐습니다. 다시 점검해 주세요.");
-      if (alwaysOpen || !prices || reviewSheetLines(draft.content.lines, prices).some(row => row.needsReview)) {
+      if (alwaysOpen || !prices || !draft.content.lines.some(line => line.visible) || reviewSheetLines(draft.content.lines, prices).some(row => row.needsReview)) {
         setPublishReview({ id: draft.id, companyId, prices });
         return;
       }
@@ -434,6 +433,7 @@ export function PricingDocumentsWorkspace({
     else await publish();
   }
 
+  // 12/27 대표 "초안을 왜 저장해야 해?": 저장 안 된 변경이 있으면 한 번에 저장 → 그 저장본으로 확정(저장 실패면 확정 안 함).
   async function saveAndPublish() {
     const saved = await save();
     if (saved) await publish(saved);

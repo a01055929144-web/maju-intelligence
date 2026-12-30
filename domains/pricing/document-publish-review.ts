@@ -25,7 +25,7 @@ export function reviewSheetLines(lines: readonly PrintLine[], state: ReviewPrice
     const unchecked = line.visible && (!item || !item.active || !(item.cost > 0));
     const margin = !unchecked && item && !tax && !zero ? marginPercent({ cost: item.cost, price: net }) : null;
     const below = margin !== null && rule !== null && margin + 1e-9 < rule.margin;
-    const suggested = item && rule && item.cost > 0 && !line.promotionId && !tax && !line.priceIncludesTax && item.cost <= 1e12 / (1 + rule.margin / 100)
+    const suggested = item && rule && !unchecked && !line.promotionId && !tax && !line.priceIncludesTax && item.cost <= (1e12 - rule.rounding) / (1 + rule.margin / 100)
       ? calculatePrice(item.cost, rule.margin, rule.rounding) : null;
     return { line, index, zero, tax, soldOut, below, margin, target: rule?.margin, suggested, unchecked,
       needsReview: Boolean(zero || tax || soldOut || below || unchecked) };

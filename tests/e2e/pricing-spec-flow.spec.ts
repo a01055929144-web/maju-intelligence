@@ -1,3 +1,4 @@
+import { useReviewPrices } from "./pricing-review-fixture";
 import { readFileSync } from "node:fs";
 import * as XLSX from "xlsx";
 import { expect, test } from "@playwright/test";
@@ -108,6 +109,7 @@ for (const width of [1440, 390]) for (const kind of ["sheet", "quote"] as const)
   await saveDraft(page);
   await expect(page.getByRole("status")).toContainText("초안을 저장했습니다");
   expect(content?.kind).toBe(kind); expect(content?.recipient).toBe("테스트 매장 01"); expect(content?.lines).toHaveLength(1);
+  await useReviewPrices(page, [product]);
   await page.getByRole("button", { name: "판매가 버전 확정", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("작성·게시만 완료됐으며 리드에게 전달하지 않았습니다");
   expect(writes).toEqual(["save", "publish"]);
@@ -187,6 +189,7 @@ for (const width of [1440, 390]) for (const kind of ["sheet", "quote"] as const)
     await expect(page.getByRole("status").filter({ hasText: "초안을 저장했습니다" })).toBeVisible();
     expect(content.lines.map(line => line.spec)).toEqual(Array(16).fill("18L"));
     expect(oldContent.lines.every(line => line.spec === " ")).toBe(true);
+    await useReviewPrices(page, products);
     await page.getByRole("button", { name: "판매가 버전 확정", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: /버전 2.*확정했습니다/ })).toBeVisible();
     await page.getByRole("button", { name: /버전 2 미리보기/ }).click();
