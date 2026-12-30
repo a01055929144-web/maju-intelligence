@@ -26,6 +26,7 @@ for (const width of [390, 1440]) test(`상품으로 첫 단가표를 작성만 �
   const dialog = page.getByRole("dialog", { name: "단가표에 담을 상품 선택" });
   await expect(dialog.getByLabel(/판매중/)).toBeChecked();
   await expect(dialog.getByLabel("숨김 1개 (확인만)")).not.toBeChecked();
+  await expect(dialog.getByRole("link", { name: "판매가 정하기" })).toHaveCount(0);
   await dialog.getByText("판매가 없는 상품 확인").click();
   await expect(dialog.getByText("합성 나 · 판매가 없음")).toBeVisible();
   await dialog.getByLabel("숨김 1개 (확인만)").check();
@@ -40,6 +41,15 @@ for (const width of [390, 1440]) test(`상품으로 첫 단가표를 작성만 �
   await dialog.getByRole("button", { name: "초안 작성 시작" }).click();
   await expect(page.getByRole("textbox", { name: "문서 제목", exact: true }).first()).toHaveValue("단가표");
   expect(writes).toBe(0);
+  products[0].price = 0;
+  await page.reload();
+  await page.getByRole("button", { name: "상품으로 첫 단가표 만들기" }).click();
+  await expect(dialog.getByRole("status")).toContainText("담을 상품 0개 · 판매가 없음 2개");
+  await expect(dialog.getByText(/판매중인 상품의 판매가가 모두 0원입니다/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "초안 작성 시작" })).toBeDisabled();
+  await expect(dialog.getByRole("link", { name: "판매가 정하기" })).toHaveAttribute("href", /^\/revenue\/pricing\/catalog\?companyId=[^&]+&view=prices$/);
+  expect(writes).toBe(0);
+
   products.forEach(product => { product.active = false; });
   await page.reload();
   await page.getByRole("button", { name: "상품으로 첫 단가표 만들기" }).click();
