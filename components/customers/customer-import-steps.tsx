@@ -65,7 +65,7 @@ export function CustomerImportSteps({ filename, mappingLabel, onFile, busy, read
         <p>필수값 누락 {summary.issueRows.length}행 · 사업자번호 오류 {summary.invalidBusinessNumbers.length}행</p>
         {errors > 0 && <CommonDataTable phoneCards settingsKey="customer-import-errors" columns={columns}
           rowKey={row => String(row.line) + row.problem} rows={issues} />}
-        <p>중복 후보 {summary.repeatRows.length}건 · 같은 사업자번호로 다른 배송지를 등록할 때는 기존 거래처가 바뀌지 않도록 중복 허용 설정을 먼저 확인하세요.</p>
+        <p>파일 내 중복 후보 {summary.repeatRows.length}건 · 기존 거래처와의 중복은 확인하지 않았습니다. 같은 사업자번호로 배송지를 추가할 때는 저장 전에 기존 거래처와 중복 허용 설정을 확인하세요.</p>
         {summary.repeatRows.length > 0 && <CommonDataTable phoneCards settingsKey="customer-import-candidates"
           columns={columns.map(column => column.key === "problem" ? { ...column, label: "중복 기준" } : column)}
           rowKey={row => String(row.line)} rows={summary.repeatRows.map(row => ({

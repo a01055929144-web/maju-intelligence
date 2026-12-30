@@ -17,4 +17,5 @@ it("종사업장 미기재끼리는 배송지를 비교하고 배송지 없는 �
   expect(customerDeliveryKey("0000000000", " ", "합성 가")).toBe(key);
   expect(customerDeliveryKey("0000000000", "", "합성 나")).not.toBe(key);
   expect(customerDeliveryKey("0000000000", "", " ")).toBe("");
+  expect(customerDeliveryKey("", "0001", "합성 가")).toBe("");
 });

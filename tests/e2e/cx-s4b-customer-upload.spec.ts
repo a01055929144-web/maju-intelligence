@@ -21,7 +21,12 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
   test(`거래처 중복 후보는 사업자·종사업장·배송지가 모두 같은 행만 표시 (${viewport.width}px)`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await mockSession(page);
+    await page.route("**/api/business-number-exceptions*", route => route.fulfill({ json: {
+      exceptions: viewport.width === 390 ? [{ businessRegistrationNumber: "0000000000" }] : [],
+    } }));
+    const loaded = page.waitForResponse(response => response.url().includes("/api/business-number-exceptions"));
     await page.goto("/customers/import");
+    await loaded;
     const file = await openUploader(page);
     const rows = [
       "거래처명,종사업장번호,사업자등록번호,대표자명,배송주소",
@@ -36,6 +41,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     await expect(page.getByText(/중복 후보 1건/)).toBeVisible();
     await expect(page.getByText("사업자번호·종사업장번호·배송주소", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/2행과 같은 매장/).first()).toBeVisible();
+    await expect(page.getByText(/기존 거래처와의 중복은 확인하지 않았습니다/)).toBeVisible();
   });
 
   test(`${viewport.width}px 거래처 표준 양식에서 열 선택으로 이어진다`, async ({ page }) => {

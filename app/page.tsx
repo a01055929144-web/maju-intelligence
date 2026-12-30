@@ -4401,8 +4401,8 @@ function summarizeDataQuality(
 
     const customerName = normalizeTextForCompare(getCell(row, fieldMap.customerName));
     const address = normalizeTextForCompare(getCell(row, fieldMap.address));
-    // 중복 허용 목록에 등록된 사업자번호(종사업자번호 등)는 상호명+주소 기준으로 구분합니다.
-    const keyEligibleBusinessNumber = businessNumber && !exemptBusinessNumbers.has(businessNumber) ? businessNumber : "";
+    // 거래처 파일은 예외 등록 여부와 무관하게 세 값을 비교하고 매출 분석은 종전 기준을 유지합니다.
+    const keyEligibleBusinessNumber = uploadType === "customer-master" || !exemptBusinessNumbers.has(businessNumber) ? businessNumber : "";
     const duplicateKey = keyEligibleBusinessNumber && uploadType === "customer-master"
       ? customerDeliveryKey(keyEligibleBusinessNumber, getCell(row, fieldMap.subBusinessNumber), getCell(row, fieldMap.address))
       : keyEligibleBusinessNumber || [customerName, address].filter(Boolean).join("|");
