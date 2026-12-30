@@ -13,6 +13,9 @@ async function access() {
 }
 export async function GET(request: NextRequest) {
   const session = await access(); if (session instanceof NextResponse) return session;
+  // Notification clicks must not open the same date in a different workspace.
+  const expected = request?.headers?.get("X-Fulfillment-Company");
+  if (expected) return new NextResponse(null, { status: expected === session.companyId ? 204 : 403, headers });
   const publicKey = process.env.ORDER_PUSH_VAPID_PUBLIC_KEY;
   if (!publicKey || !process.env.ORDER_PUSH_VAPID_PRIVATE_KEY || !process.env.ORDER_PUSH_VAPID_SUBJECT)
     return NextResponse.json({ message: "주문 알림 준비 중입니다. 관리자에게 문의해 주세요." }, { status: 503, headers });
