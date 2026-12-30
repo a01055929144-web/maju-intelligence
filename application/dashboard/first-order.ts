@@ -1,4 +1,6 @@
 import type { OrderReadiness } from "../../domains/dashboard/first-order";
+import { companySalesLinkEnabled } from "../../lib/pricing/company-sales-link";
+import { publicDocumentSignupEnabled } from "../../lib/pricing/public-document-order-feature";
 import { priceSheetsEnabled } from "../../lib/pricing/feature";
 import { getSupabaseConfig, supabaseRequest } from "../../lib/store/00-core";
 
@@ -66,6 +68,11 @@ export async function readFirstOrderProgress(companyId: string): Promise<OrderRe
     firstOrderId(),
   ]);
   const setup: Omit<OrderReadiness, "order"> = { product, customer, territory, sheet, link };
+  // 회사 영업 링크는 최초 방문 시 기본 게시본으로 연결된다. 홈 조회 중에는 링크를 생성하지 않는다.
+  if (sheet && link === false && firstId === false && companySalesLinkEnabled(companyId)) {
+    setup.link = publicDocumentSignupEnabled(companyId);
+    setup.companySalesLink = setup.link ? "ready" : "blocked";
+  }
   if (product && firstId === false && priceSheetsEnabled()) {
     setup.unpricedCount = await countUnpricedProducts(scope);
   }

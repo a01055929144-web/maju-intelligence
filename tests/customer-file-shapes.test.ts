@@ -1,3 +1,4 @@
+import { purchaseShapes } from "./fixtures/customer-files/purchase-shapes";
 import { describe, expect, it } from "vitest";
 import { parseErpMaster } from "../domains/product/erp-master";
 import { buildPurchaseSheet, parsePurchaseLines, suggestPurchaseMapping } from "../domains/pricing/purchase-import";
@@ -48,4 +49,36 @@ describe("고객사 실제 파일 모양 — 중앙식자재 (12/29)", () => {
     for (const header of ["메모", "비밀번호"]) expect(labels).toContain(header);
     expect(JUNGANG_CUSTOMERS[0]).toContain("메모");
   });
+});
+
+it.each([
+  ["물품명", "입고단가", "거래일자"],
+  ["상품명", "매입단가", "입고일자"],
+  ["품목명", "단가", "매입일자"],
+  ["물품 명", "입고 단가", "구매 일자"],
+])("합성 %s · %s · %s 열 순서가 달라도 원문 구매일을 유지한다", (name, cost, date) => {
+  const sheet = buildPurchaseSheet([["합성 내역"], [date, "물품코드", cost, name], ["2026.10.01", "0007", "150", "합성"]]);
+  const mapping = suggestPurchaseMapping(sheet);
+  expect(mapping).toMatchObject({ purchaseDate: 0, code: 1, cost: 2, name: 3 });
+  expect(parsePurchaseLines(sheet, mapping, "excluded").lines[0]).toMatchObject({
+    rowNumber: 3, purchaseDate: "2026-10-01", code: "0007", cost: 150, name: "합성",
+  });
+});
+
+
+it.each(purchaseShapes.map(matrix => ({ matrix })))("합성 매입 파일 $matrix.0", ({ matrix }) => {
+  const sheet = buildPurchaseSheet(matrix);
+  const mapping = suggestPurchaseMapping(sheet);
+  const result = parsePurchaseLines(sheet, mapping, "excluded", undefined, "2026-12-30");
+  expect(result.lines.map(line => [line.cost, line.purchaseDate])).toEqual([
+    [1200, "2026-10-01"], [1200, matrix === purchaseShapes[2] ? "2026-10-02" : "2026-10-01"],
+  ]);
+  if (matrix === purchaseShapes[0]) expect(result.lines[0]).toMatchObject({ spec: "5kg", unit: "상자", vatAmount: 120 });
+  if (matrix === purchaseShapes[1]) expect(result.lines[0]).toMatchObject({ quantity: -2, vatAmount: -240 });
+  if (matrix === purchaseShapes[2]) {
+    expect(result.issues).toEqual([
+      { rowNumber: 3, reason: "구매일 누락 또는 형식 오류" },
+      { rowNumber: 4, reason: "단가 형식 또는 범위 오류" },
+    ]);
+  }
 });

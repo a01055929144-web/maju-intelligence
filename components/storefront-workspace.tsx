@@ -244,7 +244,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     return () => media.removeEventListener("change", sync);
   }, []);
   const [checkoutStep, setCheckoutStep] = useState<"order" | "cart" | "confirm" | "complete">("order");
-  const [completedOrder, setCompletedOrder] = useState<{ id: string; deliveryDate: string; total: number; merged?: MergeInfo } | null>(null);
+  const [completedOrder, setCompletedOrder] = useState<{ id: string; deliveryDate: string; merged?: MergeInfo } | null>(null);
   const [deliveryOrderId, setDeliveryOrderId] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [firstOrderSheet, setFirstOrderSheet] = useState(false);
@@ -865,7 +865,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
         throw new Error(result.message || "주문을 저장하지 못했습니다.");
       }
       if (data?.mobileOrderPages && !desktop) {
-        setCompletedOrder({ id: result.result?.id ?? "", deliveryDate, total: summary.knownTotal, merged });
+        setCompletedOrder({ id: result.result?.id ?? "", deliveryDate, merged });
         setCheckoutStep("complete");
       } else setTab("history");
       const placedAs = result as { lineRequests?: "saved" | "failed"; result?: { id?: string; revision?: number } };
@@ -907,6 +907,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     </section>;
   }
   if (!store) return <main className="mx-auto max-w-6xl space-y-4 p-5">{portal}{storeLogin && <StoreKakaoLoginPanel access={storeLogin} />}{costAccess && <div id="store-costs"><h2 className="text-lg font-semibold">매장 원가관리</h2><StoreCostPanel access={costAccess} /></div>}{token ? retryLoad : !portal ? <p role="status">주문 링크 또는 담당자에게 받은 매장 전용 주소를 열어 주세요.</p> : null}</main>;
+  const receiptOrder = completedOrder?.id ? data?.orders.find(order => order.id === completedOrder.id) : undefined;
   const mobileOrder = data?.mobileOrderPages === true && !desktop && tab === "order" && !showCatalog;
   const today = kstDateTime(new Date()).date;
   // R32 FO-1: 모바일 주문 페이지에서만 새 첫 주문 화면을 쓴다(플래그 꺼짐·PC는 기존 화면 그대로).
@@ -1407,7 +1408,11 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     {mobileOrder && checkoutStep === "complete" && completedOrder && <StoreOrderReceipt
       title={completedOrder.merged ? "기존 주문에 추가됐습니다" : "주문이 접수됐습니다"}
       deliveryDate={completedOrder.deliveryDate}
-      total={pricesVisible ? won(completedOrder.total) : "주문 금액 비공개"}
+      total={data?.catalogPriceVisible === false || !store.priceAvailable ? "주문 금액 비공개"
+        : !pricesVisible || receiptOrder?.knownTotal == null ? "주문 내역에서 확인"
+        : `${won(receiptOrder.knownTotal)}${receiptOrder.marketPricePending ? " + 시가" : ""}`}
+      account={homeV2 && pricesVisible ? data?.settlementAccount ?? undefined : undefined}
+      onHome={() => { setCompletedOrder(null); setFirstOrderSheet(false); setCheckoutStep("order"); navigateTab("home"); }}
       onHistory={() => { setDeliveryOrderId(completedOrder.id); setTab("history"); }}
       onContinue={() => { setCompletedOrder(null); setFirstOrderSheet(false); setCheckoutStep("order"); }}>
       {completedOrder.merged && <p role="status" data-testid="merge-result">{mergeMessage(completedOrder.merged)}</p>}

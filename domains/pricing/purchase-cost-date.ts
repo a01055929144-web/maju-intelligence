@@ -120,8 +120,27 @@ export function relinkedPriceHolds(lines: readonly DatedPurchaseLine[], relinked
  * ERP 매입 파일은 "[1KG*10EA]"처럼 규격만 있고 단위가 빈 행이 많다. 낱개(EA)로 파는 상품이면 그 단가를 낱개 단가로 본다.
  * KG·BOX처럼 무게나 묶음으로 파는 상품은 포장 단가일 수 있어 추정하지 않는다. 30% 넘는 급변 보류는 화면에서 따로 적용한다.
  */
+// ERP 파일에 단위 열이 없고 규격이 "KG"·"BOX"·"마리"처럼 단위 한 단어뿐이면 그 단위를 매입 단위로 본다(12/30 중앙식자재).
+// "BOX(4KG)"처럼 괄호가 붙은 포장 규격은 상품 마스터도 EA로 팔기 때문에 추정하지 않는다(기존처럼 빈 단위 = 낱개 규칙).
+const SPEC_UNITS = new Set(["ea", "개", "box", "박스", "pack", "팩", "kg", "g", "l", "ml", "통", "봉", "병", "캔", "판", "단", "망", "포", "미", "마리", "set", "롤", "장"]);
+export function effectivePurchaseUnit(unit: string, spec = "") {
+  if (unit.trim()) return unit.trim();
+  const head = spec.trim().match(/^([A-Za-z가-힣]+)$/)?.[1] ?? "";
+  return SPEC_UNITS.has(head.toLocaleLowerCase("ko")) ? head : "";
+}
+
+// 12/30 대표: 매입 줄이 상품 마스터에 연결됐는데 파일에 단위가 없으면 마스터 단위를 그대로 쓴다(매번 단위를 묻지 않는다).
+// 마스터에도 단위가 없으면 단위를 알 수 없으므로 기존처럼 확인한다.
 export function blankUnitIsEach(purchaseUnit: string, salesUnit: string) {
-  return !purchaseUnit.trim() && ["ea", "개"].includes(salesUnit.trim().toLocaleLowerCase("ko"));
+  return !purchaseUnit.trim() && Boolean(salesUnit.trim());
+}
+
+/** 연결된 상품에 과세 구분이 있으면 파일의 세액 추정보다 상품 마스터를 따른다. */
+export function withMasterTaxType<T extends { productId?: string; taxType?: "taxable" | "exempt" }>(lines: readonly T[], masterTax: ReadonlyMap<string, "taxable" | "exempt" | undefined>) {
+  return lines.map(line => {
+    const tax = line.productId ? masterTax.get(line.productId) : undefined;
+    return tax && tax !== line.taxType ? { ...line, taxType: tax } : line;
+  });
 }
 
 export function holdUnitMismatchedPrices(
@@ -132,7 +151,7 @@ export function holdUnitMismatchedPrices(
 ) {
   return rows.map(row => {
     const salesUnit = (salesUnits.get(row.productId) || "").trim().toLocaleLowerCase("ko");
-    const purchaseUnit = row.unit.trim().toLocaleLowerCase("ko");
+    const purchaseUnit = effectivePurchaseUnit(row.unit, row.spec).toLocaleLowerCase("ko");
     const conversionConfirmed = Boolean(row.supplierProductId && confirmedSupplierProducts.has(`${row.productId}|${row.supplierProductId}`))
       || Boolean(purchaseUnit && confirmedProductUnits.has(`${row.productId}|${purchaseUnit}`));
     if (!row.priceSelected || blankUnitIsEach(purchaseUnit, salesUnit) || purchaseUnit && salesUnit && (purchaseUnit === salesUnit || conversionConfirmed)) return row;
