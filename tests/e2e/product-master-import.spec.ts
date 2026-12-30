@@ -19,8 +19,24 @@ for (const width of [1440, 390]) {
       const items: Array<{ id: string; productCode: string; name: string; isActive: boolean; salesUnit: string }> = [];
       await page.route(/\/api\/product-catalog(?:\?.*)?$/, route => route.fulfill({ json: { items } }));
       await page.route("**/api/product-catalog/imports*", route => route.fulfill({ json: { items: [], suppliers: [], imports: [], catalogCount: items.length } }));
+      const restores: string[] = [];
+      const latest = "22222222-2222-4222-8222-222222222222";
+      const upload = { id: latest, file_name: "합성 변경.xlsx", actor_name: "합성 담당자", created_at: "2026-12-30T01:00:00Z",
+        status: "applied", updated_count: 1, created_count: 0, restored_at: null };
       await page.route("**/api/product-catalog/master", async (route) => {
-        const body = route.request().postDataJSON(); calls.push(body);
+        const body = route.request().postDataJSON();
+        if (body.action === "history") {
+          const older = { ...upload, id: "33333333-3333-4333-8333-333333333333", file_name: "합성 이전.xlsx" };
+          const item = body.importId === latest ? upload : older;
+          return route.fulfill({ json: body.importId ? { upload: item, more: false, canRestore: item.id === latest,
+            changes: [{ productId: clear, name: "합성 양파", field: "품목코드", before: "007", after: "009" }] }
+            : { uploads: [upload, older], more: false } });
+        }
+        if (body.action === "restore") {
+          restores.push(body.importId);
+          return route.fulfill({ json: { restoredCodes: 1, deleted: 0, kept: 0 } });
+        }
+        calls.push(body);
         const rows: ErpMasterRow[] = body.rows;
         expect(rows[2].taxType).toBe("exempt");
         const plan = planErpMaster(rows, [
@@ -46,6 +62,22 @@ for (const width of [1440, 390]) {
       await expect(supplierDrawer.getByText("유통사명")).toBeVisible();
       await supplierDrawer.getByRole("button", { name: "닫기" }).click();
       await page.screenshot({ path: info.outputPath(`catalog-before-${width}.png`) });
+      await page.getByRole("button", { name: "변경 이력", exact: true }).first().click();
+      const history = page.getByRole("dialog", { name: "상품 마스터 변경 이력" });
+      await history.getByRole("button", { name: "합성 이전.xlsx 변경 내역" }).click();
+      await expect(history.getByText("가장 최근에 반영한 업로드부터 되돌릴 수 있습니다.")).toBeVisible();
+      await expect(history.getByRole("button", { name: "이 업로드 되돌리기" })).toHaveCount(0);
+      await history.getByRole("button", { name: "업로드 목록" }).click();
+      await history.getByRole("button", { name: "합성 변경.xlsx 변경 내역" }).click();
+      await expect(history.getByText("007", { exact: true }).first()).toBeVisible();
+      await expect(history.getByText("009", { exact: true }).first()).toBeVisible();
+      await history.getByRole("button", { name: "이 업로드 되돌리기" }).click();
+      await history.getByRole("button", { name: "취소", exact: true }).click();
+      expect(restores).toEqual([]);
+      await history.getByRole("button", { name: "이 업로드 되돌리기" }).click();
+      await history.getByRole("button", { name: "업로드 전체 되돌리기" }).click();
+      await expect(history).toHaveCount(0);
+      expect(restores).toEqual([latest]);
       await page.getByRole("button", { name: "전체 상품 업로드" }).first().click();
       await expect(page.getByRole("radio")).toHaveCount(0);
       await expect(page.getByText("유통사명")).toHaveCount(0);
