@@ -20,6 +20,7 @@ import { MobileStaffBottomNav } from "@/components/mobile-staff-bottom-nav";
 import { StaffOrderAlerts } from "@/components/staff-order-alerts";
 import { TabButton, tabButtonClass, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { recontactBucket } from "@/domains/lead/follow-up-rule";
+import { LeadMergeCandidates } from "@/components/mobile/lead-merge-candidates";
 import { BottomSheet } from "@/components/ui/mobile/bottom-sheet";
 import { LeadContactChannelsPanel } from "@/components/lead-contact-channels-panel";
 import { LeadStageSelect } from "@/components/lead-stage-select";
@@ -810,6 +811,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
               </div>}
               <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm max-sm:min-h-11 max-sm:text-[15px]" onChange={(event) => setQuery(event.target.value)} placeholder="상호·주소·업종 검색" value={query} /></div>{bulkMode ? <MobileButton className="shrink-0 text-xs" aria-pressed size="sm" onClick={() => { setBulkMode(false); setBulkSelection([]); setBulkMessage(""); }} type="button">선택 취소</MobileButton> : null}
                 <MobileButton aria-expanded={filtersOpen} aria-label="정렬·지역·업종 필터" className="shrink-0 gap-1 px-2 text-xs max-sm:text-[13px]" size="sm" variant={filtersOpen || scope?.region || scope?.industry || sort === "near" ? "primary" : "secondary"} onClick={() => setFiltersOpen((open) => !open)} type="button"><SlidersHorizontal aria-hidden="true" className="h-4 w-4" />필터</MobileButton></div>
+              {page === "leads" && loadState === "ready" && <LeadMergeCandidates leads={visibleLeads} onOpen={openLead} />}
               {/* 12/26: 목록이 화면 중간에야 보이던 것을 줄인다 — 정렬·지역·업종은 [필터] 안으로. */}
               {filtersOpen ? <div className="mt-2 space-y-2 rounded-lg border border-[var(--mobile-border)] p-2">
                 {/* 12/27: 검색칸이 좁아 글자가 잘렸다 — [일괄 변경]은 자주 안 쓰니 [필터] 안으로. */}
