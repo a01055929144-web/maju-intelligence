@@ -45,4 +45,5 @@ export function LeadMergeCandidates({ leads, onOpen }: {
         </BottomSheet>
       )}
     </>
+  );
 }
