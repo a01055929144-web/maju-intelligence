@@ -56,3 +56,19 @@ it("미설정 판매가가 있으면 다음 행동 하나를 판매가 탭으로
   expect(html).toContain('href="/revenue/pricing/catalog?view=prices"');
   expect(html.match(/<a /g)).toHaveLength(1);
 });
+
+it("회사 영업 링크는 첫 주문 전 공유 화면으로, 접수 뒤 주문 상세로 연결한다", () => {
+  const status = { ...empty, product: true, customer: true, territory: true, sheet: true };
+  const render = (input: OrderReadiness) => renderToStaticMarkup(<FirstOrderCard status={input} />);
+  const blocked = render({ ...status, companySalesLink: "blocked" });
+  expect(blocked).toContain("매장 가입이 꺼져");
+  expect(blocked).not.toContain("링크 공유하기");
+  const ready = render({ ...status, link: true, companySalesLink: "ready" });
+  expect(ready).toContain("5/6 완료");
+  expect(ready).toContain('href="/revenue/pricing/links"');
+  expect(ready).toContain("회사 영업 링크 공유하기");
+  expect(ready.match(/<a /g)).toHaveLength(1);
+  const received = render({ ...status, link: true, companySalesLink: "ready", order: true, firstOrderId: "fixture" });
+  expect(received).toContain('href="/orders?orderId=fixture"');
+  expect(received).not.toContain("링크 공유하기");
+});
