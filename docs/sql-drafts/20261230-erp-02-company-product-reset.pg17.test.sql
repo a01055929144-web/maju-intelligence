@@ -1,10 +1,5 @@
 -- Disposable PG17 after ERP01 fixture and ERP01 up, then ERP02 up.
 begin;
-alter table public.admin_audit_logs add column if not exists created_at timestamptz default clock_timestamp();
-alter table public.product_catalog add column if not exists photo_url text;
-alter table public.product_catalog add unique(company_id,id);
-create table public.supplier_product_matches(company_id uuid,product_catalog_id uuid,foreign key(company_id,product_catalog_id) references public.product_catalog(company_id,id) on delete cascade);
-create table public.product_unit_conversions(company_id uuid,product_catalog_id uuid,foreign key(company_id,product_catalog_id) references public.product_catalog(company_id,id) on delete cascade);
 do $$
 declare c uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); b uuid;
 begin
