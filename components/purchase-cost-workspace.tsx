@@ -344,6 +344,16 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     if (!dropped) return;
     setConflictChoices(kept); setDroppedChoices(count => count + dropped);
   }, [importPreview, conflictChoices]);
+  const selectedPrices = new Set(dateSelectedRows);
+  const priceOrigins = new Map<number, "automatic" | "customer">();
+  for (const group of v2Conflicts) {
+    const choice = conflictChoices[group.key];
+    if (choice && selectedPrices.has(Number(choice))) {
+      priceOrigins.set(Number(choice), automaticChoices[group.key] === choice ? "automatic" : "customer");
+    }
+  }
+  const pendingPrices = historyOnlyDefaultEnabled && !updateCurrentPrices ? 0
+    : Array.from(priceOrigins.values()).filter(origin => origin === "automatic").length;
   const unresolvedConflicts = importPreview?.conflicts.filter(group => !conflictChoices[group.key]).length || 0;
   // 다시 다 고르면(정리 필요가 1개 이상 → 0개) 안내를 지웁니다.
   const previousUnresolved = useRef(0);
@@ -600,8 +610,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       }
       // V2: 아직 고르지 않은 가격 2개는 일단 보류로 계산하고, 확인 목록에서 고르면 chooseConflict가 바꿉니다.
       const choices = checklistV2 || (purchaseDateEnabled && !historyOnlyDefaultEnabled) ? Object.fromEntries(reconciled.conflicts.map(group => [group.key, conflictChoices[group.key] || (purchaseDateEnabled ? linkedPriceChoice(group.candidates)?.rowNumber?.toString() : undefined) || "hold"])) : conflictChoices;
-      if (purchaseDateEnabled && !checklistV2) {
-        setAutomaticChoices(Object.fromEntries(Object.entries(choices).filter(([key]) => !conflictChoices[key])));
+      if (purchaseDateEnabled && (checklistV2 || !historyOnlyDefaultEnabled)) {
+        setAutomaticChoices(current => ({ ...current, ...Object.fromEntries(Object.entries(choices).filter(([key]) => !conflictChoices[key])) }));
         setConflictChoices(choices);
       }
       setV2Step("checklist"); setV2Result(null); setV2Confirmed(0); setV2Conflicts(reconciled.conflicts); setV2Skipped(importPreview.all.filter(line => skipRows.has(line.rowNumber)));
@@ -1102,7 +1112,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       const checkedRows = Array.from(days.values()).flatMap(day => {
         const numbers = day.map(line => line.rowNumber);
         return buildPurchaseDateRows(day, historyOnly ? [] : numbers.filter(n => chosen.has(n)),
-          numbers.filter(n => historyOnly ? latestHeld.has(n) : held.has(n)));
+          numbers.filter(n => historyOnly ? latestHeld.has(n) : held.has(n)), priceOrigins);
       });
       const allRows = historyOnly ? checkedRows : holdFuturePrices(checkedRows, today).map(row => {
         const target = undatedTargets.find(item => item.productId === row.productId && item.date === row.priceDate);
@@ -1498,7 +1508,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
                 const chosen = conflictChoices[group.key] === String(line.rowNumber);
                 const automatic = purchaseDateEnabled && (!conflictChoices[group.key] || automaticChoices[group.key] === conflictChoices[group.key])
                   && linkedPriceChoice(group.candidates)?.rowNumber === line.rowNumber;
-                return <Button aria-pressed={chosen} disabled={line.cost <= 0 || line.quantity === 0} variant={chosen ? "default" : "outline"} className="h-auto min-h-[44px] flex-col items-start whitespace-normal text-left text-xs" key={line.rowNumber} onClick={() => { setAutomaticChoices(current => ({ ...current, [group.key]: "" })); choose(group.key, String(line.rowNumber)); }} type="button">원본 {line.rowNumber}행 · {line.supplier || "매입처 미지정"}<br />수량 {line.quantity ?? "-"} · {money(line.cost)}{automatic && <span className="block font-semibold">최저가 자동 선택 · 확인 전</span>}{chosen && !automatic && <span className="block font-semibold">고객사가 직접 확인</span>}</Button>;
+                return <Button aria-pressed={chosen} disabled={line.cost <= 0 || line.quantity === 0} variant={chosen ? "default" : "outline"} className="h-auto min-h-[44px] flex-col items-start whitespace-normal text-left text-xs" key={line.rowNumber} onClick={() => { setAutomaticChoices(current => ({ ...current, [group.key]: "" })); choose(group.key, String(line.rowNumber)); }} type="button">원본 {line.rowNumber}행 · {line.supplier || "매입처 미지정"}<br />수량 {line.quantity ?? "-"} · {money(line.cost)}{automatic && <span className="block font-semibold">최저가 자동 선택 · 확인 전</span>}{chosen && !automatic && <span className="block font-semibold">고객사가 직접 고름</span>}</Button>;
               })}</div> },
               { key: "hold", label: "이번 반영", exportable: false, value: group => conflictChoices[group.key] === "hold" ? "보류" : "", render: group => <button aria-pressed={conflictChoices[group.key] === "hold"} className={`${conflictChoices[group.key] === "hold" ? "maju-button-primary" : "maju-button-secondary"} min-h-[44px] whitespace-nowrap`} onClick={() => choose(group.key, "hold")} type="button">이번엔 보류</button> }]} /></section>;
   // 함수로 두어 보일 때만 그립니다(행마다 중복 의심을 계산해서 비쌉니다).
@@ -1643,6 +1653,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
           ["되돌리기", "날짜별 저장은 묶음별로 되돌릴 수 있어요. 새로 등록한 상품은 남아요."]
         ]}
         onBack={() => { setV2Step("checklist"); setSaveReview(false); }}
+        pendingPrices={pendingPrices}
         onSave={() => {
           pendingResult.current = { cards: cards.filter(card => card.label !== "영향 문서").map(card => card.value === "확인 중…" ? { ...card, value: "저장 후 확인" } : card), documents: affectedDocuments.length, held: holdCount, newProducts: historyOnly ? 0 : unmatched.length };
           saveNow();
@@ -1843,6 +1854,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         </div> : null}
         {error ? <p aria-live="assertive" className="rounded border border-rose-300 bg-rose-50 p-3 text-rose-700">{error}</p> : null}
         {busy || message ? <p aria-live="polite" className="rounded border border-slate-200 bg-slate-50 p-3 text-slate-700">{busy ? (message || "저장 중…") : message}</p> : null}
+        {pendingPrices > 0 && <span role="status">최저가 확인 전 {pendingPrices}건</span>}
         <Button className="min-h-[44px]" disabled={!catalogReady || busy || blockingUndeferredRows.length > 0 || unitRelinkBlockedRows.length > 0 || dateSaveBlocked || (batchEnabled && !usesDateBatch && priceChangeCount > 100)} onClick={() => void save().catch((cause) => { setBusy(false); setError(`저장 중 화면 오류가 났습니다: ${cause instanceof Error ? cause.message : String(cause)}. 이 문구를 캡처해 담당자에게 보내 주세요. 아무것도 저장되지 않았습니다.`); })}>{retryBatch ? `${retryBatch}번째 묶음부터 다시 저장` : "확인한 날짜로 저장"}</Button>
       </> : null}
     </section> : null}

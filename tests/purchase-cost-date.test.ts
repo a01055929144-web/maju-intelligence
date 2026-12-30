@@ -331,3 +331,14 @@ it("reports both held prices on one day and respects an explicit choice", () => 
   expect(choice.notes).toEqual([]);
   expect(choice.selected).toEqual([3]);
 });
+
+it("자동 최저가와 직접 고른 같은 단가의 선택 출처를 구분한다", () => {
+  const lines = fixture(1, 1);
+  const original = [...lines[0].raw];
+  for (const origin of ["automatic", "customer"] as const) {
+    const [row] = buildPurchaseDateRows(lines, [2], [], new Map([[2, origin]]));
+    expect(row.rawValues).toEqual([...original, "maju:priceChoice=" + origin]);
+    expect(row.priceSelected).toBe(true);
+  }
+  expect(lines[0].raw).toEqual(original);
+});

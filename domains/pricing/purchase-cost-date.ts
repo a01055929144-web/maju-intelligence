@@ -45,7 +45,7 @@ export function purchaseRowHolds(lines: readonly DatedPurchaseLine[], selectedRo
   return { selected: Array.from(selected), held: Array.from(held), notes: lines.filter(line => reasons.has(line.rowNumber)).map(line => `${line.rowNumber}행 ${line.name}: ${reasons.get(line.rowNumber)}`) };
 }
 
-export function buildPurchaseDateRows(lines: readonly DatedPurchaseLine[], selectedRows: readonly number[], heldRows: readonly number[]): PurchaseDateRow[] {
+export function buildPurchaseDateRows(lines: readonly DatedPurchaseLine[], selectedRows: readonly number[], heldRows: readonly number[], priceOrigins: ReadonlyMap<number, "automatic" | "customer"> = new Map()): PurchaseDateRow[] {
   const selected = new Set(selectedRows), held = new Set(heldRows);
   const groups = new Map<string, DatedPurchaseLine[]>();
   for (const line of lines) {
@@ -67,7 +67,7 @@ export function buildPurchaseDateRows(lines: readonly DatedPurchaseLine[], selec
     priceSelected: chosen.has(line.rowNumber), priceHeld: heldChosen.has(line.rowNumber), lineKey: line.lineKey,
     productName: line.name, spec: line.spec, unit: line.unit, supplierName: line.supplier, erpCode: line.code,
     quantity: line.quantity, unitPrice: line.rawCost, priceIncludesVat: line.vatIncluded, taxType: line.taxType,
-    supplyAmount: line.supplyAmount, vatAmount: line.vatAmount, totalAmount: line.totalAmount, rawValues: line.raw }));
+    supplyAmount: line.supplyAmount, vatAmount: line.vatAmount, totalAmount: line.totalAmount, rawValues: chosen.has(line.rowNumber) && priceOrigins.has(line.rowNumber) && line.raw.length < 200 ? [...line.raw, "maju:priceChoice=" + priceOrigins.get(line.rowNumber)] : line.raw }));
   // Keep a linked return as a structured receipt row, but never let it create or update the current purchase price.
   for (const row of rows) if (typeof row.quantity === "number" && row.quantity < 0) {
     if (row.priceSelected) { row.priceSelected = false; row.priceHeld = true; }

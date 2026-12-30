@@ -58,6 +58,7 @@ test("확인 목록만 따라 저장하고 되돌린다 at 1440px", async ({ pag
   await expect(page.getByRole("button", { name: /원본 2행/ })).toContainText("최저가 자동 선택 · 확인 전");
   await page.getByRole("button", { name: /원본 3행/ }).click();
   await expect(automatic).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /원본 3행/ })).toContainText("고객사가 직접 고름");
   await expect(list).toContainText("1개 남음");
   await page.getByRole("group", { name: "저장하려면" }).getByRole("button", { name: "새 상품 · 중복 의심 1건" }).click();
   // 과세 구분을 고르고 기존 상품에 연결
