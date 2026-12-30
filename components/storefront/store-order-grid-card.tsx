@@ -69,7 +69,7 @@ export function StoreOrderGridCard<T extends OrderTableProduct>({ line, quantity
 
         {pricesVisible && publicSalesPriceDirection(line.salesPriceDirection) && <Badge className="ml-1">판매가 {line.salesPriceDirection === "up" ? "상승" : line.salesPriceDirection === "down" ? "하락" : "보합"}</Badge>}
         </div>
-        <strong className="block truncate">{line.name}</strong>
+        <strong className="block break-words truncate">{line.name}</strong>
         <p className="h-5 truncate text-sm text-slate-600">{[line.brand, line.spec, line.unit].filter(Boolean).join(" · ")}</p>
         <div className="h-6 truncate">{recentOrderDate && <Badge className="ml-1">최근 주문 {recentOrderDate}</Badge>}</div>
       </div>
