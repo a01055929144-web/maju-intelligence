@@ -60,3 +60,10 @@ it("redacts provider/device/key errors and disables response caching", async () 
   expect(response.status).toBe(503); expect(await response.text()).not.toContain("synthetic-sensitive-provider-detail");
   expect(response.headers.get("cache-control")).toBe("no-store");
 });
+
+it("only the explicitly selected pilot drains a second queue, after the normal dispatch", async () => {
+  vi.stubEnv("FEATURE_ORDER_WEB_PUSH_COMPANY_IDS", company);
+  vi.stubEnv("ORDER_CUTOFF_PUSH_COMPANY_ID", company);
+  await get("Bearer synthetic-cron-secret");
+  expect(mocks.dispatch.mock.calls).toEqual([[company],[company,true]]);
+});
