@@ -37,6 +37,7 @@ export default async function ProductCatalogPage({ searchParams }: { searchParam
         <ProductCatalogWorkspace
           key={companyId}
           categoriesEnabled={isFeatureEnabled("PRODUCT_CATEGORIES", companyId)}
+          bulkEditEnabled={process.env.FEATURE_ERP_PRODUCT_BULK_COMPANY_IDS?.split(",").some(id => id.trim() === companyId) ?? false}
           canManageCategories={canManageCategories}
           companyId={isAdminPreview ? companyId : ""}
           importAuditV2Enabled={isFeatureEnabled("PRODUCT_IMPORT_AUDIT_V2", companyId)}

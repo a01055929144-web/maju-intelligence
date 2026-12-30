@@ -465,3 +465,20 @@ export async function updateProductCategoriesForAdmin(
   return results;
 }
 
+
+/** Send a single sparse update; never overwrite prices or the unit ratio. */
+export async function patchCatalogField(companyId: string, ids: string[], field: string, value: string) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 50 || new Set(ids).size !== ids.length ||
+      ids.some(id => typeof id !== "string" || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))) {
+    throw new Error("상품을 1~50개 선택해 주세요.");
+  }
+  if (typeof value !== "string" || !value.trim() || value.length > 30 ||
+      (field === "taxType" ? !["taxable", "exempt"].includes(value) : field !== "salesUnit" && field !== "purchaseUnit")) {
+    throw new Error("수정 항목과 값을 확인해 주세요.");
+  }
+  const column = field === "taxType" ? "tax_type" : field === "salesUnit" ? "sales_unit" : "purchase_unit";
+  const rows = await request<{ id: string }[]>(
+    `product_catalog?company_id=eq.${enc(companyId)}&id=in.(${ids.join(",")})&select=id`,
+    { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ [column]: value.trim() }) });
+  return rows.map(row => row.id);
+}

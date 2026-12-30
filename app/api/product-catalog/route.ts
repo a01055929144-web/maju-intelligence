@@ -1,5 +1,6 @@
 import { listSoldOutProductIdsForAdmin, setProductsSoldOut } from "@/lib/pricing/product-sold-out";
 import { NextRequest, NextResponse } from "next/server";
+import { patchCatalogField } from "@/lib/product-catalog-admin";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { canManagePriceSheets } from "@/domains/pricing/access";
 import {
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
 }
 async function payload(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as
-    | ({ action?: string; companyId?: string; id?: string; ids?: string[]; apply?: boolean; soldOut?: boolean; updates?: Array<{ id: string; category: string; expectedCategory: string }> } & Partial<SaveProductCatalogInput>)
+    | ({ field?: string; value?: string; action?: string; companyId?: string; id?: string; ids?: string[]; apply?: boolean; soldOut?: boolean; updates?: Array<{ id: string; category: string; expectedCategory: string }> } & Partial<SaveProductCatalogInput>)
     | null;
   return { body, scope: await getRequestAuthScope(request, body?.companyId) };
 }
@@ -113,6 +114,16 @@ export async function PATCH(request: NextRequest) {
   const { body, scope } = await payload(request),
     error = denied(scope);
   if (error) return error;
+  if (body?.action === "bulk-field") {
+    if (!process.env.FEATURE_ERP_PRODUCT_BULK_COMPANY_IDS?.split(",").some(id => id.trim() === scope.companyId)) return NextResponse.json({ message: "사용할 수 없습니다." }, { status: 404 });
+    if (!canEditCutoff(scope)) return NextResponse.json({ message: "대표·관리자만 상품을 수정할 수 있습니다." }, { status: 403 });
+    try {
+      const savedIds = await patchCatalogField(scope.companyId!, body.ids ?? [], body.field ?? "", body.value ?? "");
+      return NextResponse.json({ savedIds });
+    } catch {
+      return NextResponse.json({ message: "항목과 선택 범위를 확인하고 목록을 다시 조회해 주세요." }, { status: 400 });
+    }
+  }
   if (body?.action === "update-cutoffs") {
     if (!canEditCutoff(scope)) return NextResponse.json({ message: "대표·관리자만 주문 마감을 설정할 수 있습니다." }, { status: 403 });
     try {

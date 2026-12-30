@@ -47,6 +47,7 @@ const units = ["박스", "kg", "g", "개", "단", "봉", "판", "통"];
 const origins = ["국내산", "중국산", "미국산", "호주산", "수입산"];
 export function ProductCatalogAdmin({
   categoriesEnabled = false,
+  bulkEditEnabled = false,
   canManageCategories = false,
   inventoryHistoryEnabled = false,
   companyId = "",
@@ -54,6 +55,7 @@ export function ProductCatalogAdmin({
   settingsKey = "products:current",
 }: {
   categoriesEnabled?: boolean;
+  bulkEditEnabled?: boolean;
   canManageCategories?: boolean;
   inventoryHistoryEnabled?: boolean;
   companyId?: string;
@@ -133,6 +135,9 @@ export function ProductCatalogAdmin({
       setMoveMessage(`${list.length === 1 ? `"${product.name}"` : `${okIds.size}개`}을(를) "${target}"(으)로 옮겼습니다.${failed.length ? ` ${failed.length}개는 옮기지 못했습니다(그 사이 분류가 바뀜).` : ""}${list.length > 50 ? " 한 번에 50개까지라 나머지는 한 번 더 옮겨 주세요." : ""}${recalc.ok ? " 판매가를 다시 계산했습니다." : " 판매가 재계산은 가격 관리에서 다시 해 주세요."}`);
     } catch (e) { setError(e instanceof Error ? e.message : "분류를 바꾸지 못했습니다."); }
   }
+  const [bulkField, setBulkField] = useState("taxType");
+  const [bulkValue, setBulkValue] = useState("");
+  const [bulkSaving, setBulkSaving] = useState(false);
   const pickedItems = items.filter((item) => picked.has(item.id));
   const moveTargets = useMemo(() => Array.from(new Set(items.flatMap((item) => (item.category ? categoryAncestors(item.category) : [])))).sort((a, b) => compareCategoryPath(a, b, folderOrder)), [items, folderOrder]);
   const [moveTarget, setMoveTarget] = useState("");
@@ -142,6 +147,37 @@ export function ProductCatalogAdmin({
     if (!response.ok) throw new Error(result.message || "상품을 처리하지 못했습니다.");
     return result;
   }
+  async function applyBulkField() {
+    const ids = pickedItems.map(item => item.id);
+    if (!ids.length || ids.length > 50 || !bulkValue.trim() || bulkSaving) return;
+    const labels: Record<string, string> = { taxable: "과세", exempt: "면세", yes: "관리", no: "관리 안 함" };
+    const label = bulkField.endsWith("Unit") ? bulkValue.trim() : labels[bulkValue];
+    if (!await confirm({ title: "상품 일괄 수정", body: `선택한 상품 ${ids.length}개의 ${bulkField === "taxType" ? "과세 구분" : bulkField === "tracking" ? "재고관리" : bulkField === "salesUnit" ? "판매 단위" : bulkField === "category" ? "상품 분류" : "매입 단위"} 값을 ‘${label}’로 바꿀까요? 단위 환산 비율은 유지됩니다.`, confirmLabel: "수정 실행" })) return;
+    setBulkSaving(true);
+    setError(""); setMoveMessage("");
+    try {
+      if (bulkField === "category") {
+        await moveProducts(pickedItems, bulkValue);
+        return;
+      }
+      const inventory = bulkField === "tracking";
+      const response = await fetch(inventory ? "/api/inventory" : "/api/product-catalog", {
+        method: inventory ? "POST" : "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(inventory ? { companyId, action: "tracking", ids, enabled: bulkValue === "yes" }
+          : { companyId, action: "bulk-field", ids, field: bulkField, value: bulkValue.trim() }),
+      });
+      const result = await response.json();
+      if (!response.ok || !(inventory ? result?.ok === true : Array.isArray(result?.savedIds) && ids.every(id => result.savedIds.includes(id)))) {
+        throw new Error(result?.message || "일부 상품이 변경됐을 수 있습니다. 목록을 다시 확인해 주세요.");
+      }
+      setPicked(new Set());
+      setBulkValue("");
+      await load();
+      setMoveMessage(`${ids.length}개 상품을 수정했습니다.`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "목록을 다시 확인해 주세요."); }
+    finally { setBulkSaving(false); }
+  }
+
   async function saveCutoffs(ids: string[], days: string, time: string) {
     setError(""); setMoveMessage("");
     try {
@@ -381,6 +417,19 @@ export function ProductCatalogAdmin({
       {pickedItems.length ? <div aria-label="선택한 상품" className="flex flex-wrap items-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-4 py-2 text-sm" role="group">
         <b>{pickedItems.length}개 선택</b>
         {cutoffAvailable && canManageCategories ? <span className="flex flex-wrap items-center gap-2"><select aria-label="분류로 선택" className="maju-input w-40" onChange={(event) => { const target = event.target.value; if (!target) return; setPicked(new Set(items.filter((item) => (target === "미분류" ? !item.category : Boolean(item.category) && isUnder(item.category!, target))).map((item) => item.id))); event.target.value = ""; }} value=""><option value="">분류로 선택</option><option value="미분류">미분류</option>{moveTargets.map((target) => <option key={target} value={target}>{target}</option>)}</select><input aria-label="일괄 주문 마감 며칠 전" className="maju-input w-20" min="0" max="365" placeholder="며칠 전" type="number" value={bulkCutoff.days} onChange={(event) => setBulkCutoff((current) => ({ ...current, days: event.target.value }))} /><input aria-label="일괄 주문 마감 시각" className="maju-input w-28" type="time" value={bulkCutoff.time} onChange={(event) => setBulkCutoff((current) => ({ ...current, time: event.target.value }))} /><button className="maju-button-secondary" onClick={() => void saveCutoffs(pickedItems.slice(0, 50).map((item) => item.id), bulkCutoff.days, bulkCutoff.time)} type="button">주문 마감 일괄 지정{pickedItems.length > 50 ? " (50개씩)" : ""}</button><span className="text-xs text-slate-600">둘 다 비우면 회사 기준</span></span> : null}
+        {bulkEditEnabled && canManageCategories && <div className="flex w-full flex-wrap items-center gap-2">
+          <select className="maju-input max-w-full" aria-label="일괄 수정 항목" value={bulkField} onChange={e => { setBulkField(e.target.value); setBulkValue(""); }}>
+            <option value="taxType">과세 구분</option><option value="salesUnit">판매 단위</option><option value="purchaseUnit">매입 단위</option><option value="category">상품 분류</option><option value="tracking">재고관리 여부</option>
+          </select>
+          {bulkField === "category" ? <select className="maju-input max-w-full" aria-label="일괄 수정 값" value={bulkValue} onChange={e => setBulkValue(e.target.value)}>
+            <option value="">분류 선택</option>{moveTargets.map(path => <option key={path} value={path}>{path}</option>)}
+          </select> : bulkField === "tracking" || bulkField === "taxType" ? <select className="maju-input" aria-label="일괄 수정 값" value={bulkValue} onChange={e => setBulkValue(e.target.value)}>
+            <option value="">값 선택</option>
+            {bulkField === "tracking" ? <><option value="yes">관리</option><option value="no">관리 안 함</option></> : <><option value="taxable">과세</option><option value="exempt">면세</option></>}
+          </select> : <input className="maju-input w-28" aria-label="일괄 수정 값" placeholder="단위 입력" maxLength={30} value={bulkValue} onChange={e => setBulkValue(e.target.value)} />}
+          <Button type="button" disabled={bulkSaving || !bulkValue.trim() || pickedItems.length > 50} onClick={() => void applyBulkField()}>상품 일괄 수정 ({pickedItems.length})</Button>
+          {pickedItems.length > 50 && <p>한 번에 50개까지 선택해 주세요.</p>}
+        </div>}
         {canManageCategories && moveTargets.length ? <span className="flex items-center gap-1">
           <select aria-label="옮길 폴더" className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-2" onChange={(event) => setMoveTarget(event.target.value)} value={moveTarget}>
             <option value="">옮길 폴더 선택</option>{moveTargets.map((path) => <option key={path} value={path}>{"  ".repeat(splitCategory(path).length - 1)}{splitCategory(path).slice(-1)[0]}</option>)}</select>
