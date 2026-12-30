@@ -61,3 +61,17 @@ it("has an empty-state next action and shares the same company/store detail cont
   const html = renderToStaticMarkup(<OrderListDetail audience="company" list={<p>목록</p>} detail={<p>상세</p>} onClose={() => undefined} title="주문 상세" />);
   expect(html).toContain('data-order-audience="company"'); expect(html).toContain('aria-label="주문 상세"');
 });
+
+it("인쇄에서 요청 메모와 수령자 메모·입력을 제외하고 전표를 유지한다", () => {
+  for (const revision of [1, 2]) {
+    const sample = { ...order, request_memo: "SYNTHETIC_CONTACT", document: { ...order.document,
+      receipt: { ...order.document.receipt, revision, memo: "SYNTHETIC_RECEIPT" } } };
+    const html = renderToStaticMarkup(<StoreOrderDetail {...scope} order={sample} />);
+    expect(html).toContain("SYNTHETIC_CONTACT");
+    expect(html).toContain(revision === 2 ? "SYNTHETIC_RECEIPT" : "기존 수령 확인");
+    expect(html).toContain('aria-label="요청 사항" class="print:hidden');
+    expect(html).toContain(revision === 2 ? '<p class="print:hidden rounded-lg' : '<div class="print:hidden">');
+    expect(html).toContain('aria-label="거래명세서"');
+    expect(html).toContain("전표 합계");
+  }
+});
