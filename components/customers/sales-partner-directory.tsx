@@ -1,5 +1,7 @@
 "use client";
 
+import { CUSTOMER_MASTER_FETCH_LIMIT } from "@/lib/store/01-customer-master-select";
+import { hasBusinessNumber, readRelatedPlaces, type Place } from "@/domains/customer/related-customer-places";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -150,6 +152,11 @@ export function SalesPartnerDirectory({ companyId = "", customers, onReload, onS
       .catch(() => { if (active) setFixedItemsEnabled(false); });
     return () => { active = false; };
   }, [companyId]);
+  const placesTab = {
+    id: "same-business", label: "같은 사업자", render: (row: Row) => {
+      return <RelatedPlaces key={JSON.stringify([companyId, row.id, row.source.businessNumber, row.source.subBusinessNumber, row.source.customerName, row.source.address])} companyId={companyId} current={row.source} />;
+    },
+  };
   const fixedTabs = useMemo(() => fixedItemsEnabled
     ? [{ id: "fixed", label: "즐겨찾기 품목(★)", render: (row: Row) => <CustomerFixedItemsTab companyId={companyId} customerId={row.id} key={row.id} /> }] : [], [companyId, fixedItemsEnabled]);
   // 영업 기능(타임라인 · 지도)은 매출처 상세의 추가 탭으로 남긴다.
@@ -166,7 +173,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onReload, onS
     <PartnerDirectory key={JSON.stringify([companyId, outsideOnly, unknownOnly])} selectionToolbar={ids => <div className="flex flex-wrap items-center gap-2 border-b p-3">
       <span className="text-sm">필터 안 선택 {ids.length}곳{ids.length > 300 && " · 300곳까지 선택하세요"}</span>
       <Button className="min-h-11" type="button" disabled={checking || !ids.length || ids.length > 300} onClick={() => void checkSelected(ids)}>{checking ? "조회 중…" : "선택한 거래처 조회"}</Button>
-    </div>} companyId={companyId} extraColumns={extraColumns} extraTabs={partnerPagesV2 ? fixedTabs : [...fixedTabs, ...extraTabs]} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
+    </div>} companyId={companyId} extraColumns={extraColumns} extraTabs={[...fixedTabs, placesTab, ...(partnerPagesV2 ? [] : extraTabs)]} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
 }
 
 export function StoreOwnerInvitationAction({ businessNumber, customerId }: { businessNumber?: string; customerId: string }) {
@@ -261,4 +268,42 @@ async function patchCustomerProfile(companyId: string, source: SalesPartnerSourc
   if (!response.ok) throw new Error(payload.message || "매출처 기본정보를 저장하지 못했습니다.");
   if (!payload.customer) throw new Error("저장된 매출처 정보를 확인하지 못했습니다.");
   return payload.customer;
+}
+
+function RelatedPlaces({ companyId, current }: { companyId: string; current: Place }) {
+  const [places, setPlaces] = useState<Place[] | null>();
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!hasBusinessNumber(current)) return;
+    let active = true;
+    void readRelatedPlaces(current, CUSTOMER_MASTER_FETCH_LIMIT, async offset => {
+      if (!active) throw new Error();
+      const params = new URLSearchParams({ companyId, offset: String(offset) });
+      const response = await fetchWithTimeout(`/api/customers?${params}`, { cache: "no-store" }, 12000);
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (!Array.isArray(data.customers) || typeof data.truncated !== "boolean") throw new Error();
+      return data;
+    }).then(items => { if (active) setPlaces(items); }).catch(() => { if (active) setPlaces(null); });
+    return () => { active = false; };
+  }, [companyId, current, retry]);
+
+  if (!hasBusinessNumber(current)) return <p className="text-sm">사업자번호를 확인해 주세요.</p>;
+  if (places === undefined) return <p role="status">같은 사업자의 거래처를 찾고 있습니다.</p>;
+  if (!places) return <div role="alert">거래처를 불러오지 못했습니다. <Button type="button" size="touch" variant="outline" onClick={() => { setPlaces(undefined); setRetry(value => value + 1); }}>다시 시도</Button></div>;
+    if (!places.length) return <p className="text-sm">조회 가능한 거래처 중 같은 사업자번호로 등록된 다른 거래처가 없습니다.</p>;
+  return (
+    <section aria-label="같은 사업자번호의 다른 거래처" className="min-w-0 space-y-2">
+      <h3 className="text-sm font-semibold">같은 사업자번호의 다른 거래처 · {places.length}곳</h3>
+      <ul className="divide-y">
+        {places.map(place => (
+          <li key={place.id} className="space-y-1 break-words py-3 text-sm">
+            <strong>{place.customerName}</strong>
+            <p>종사업장번호 {place.subBusinessNumber || "미등록"}</p>
+            <p>{place.address || "주소 미등록"}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }

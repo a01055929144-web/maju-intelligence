@@ -354,7 +354,7 @@ type PartnerLedgerRow = {
 
 type PartnerLedgerCursor = Pick<PartnerLedgerRow, "id" | "entry_date" | "created_at">;
 
-async function* partnerLedgerPages<Row extends PartnerLedgerCursor>(select: string, filter: string) {
+export async function* partnerLedgerPages<Row extends PartnerLedgerCursor>(select: string, filter: string) {
   const query = "partner_ledger_entries?select=" + select + "&" + filter + "&order=entry_date,created_at,id&limit=1000";
   let after = "";
   // PostgREST can return fewer rows than requested even when another page exists.

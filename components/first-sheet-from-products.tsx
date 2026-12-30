@@ -80,7 +80,10 @@ export function FirstSheetFromProducts({ companyId, busy, onStart }: Props) {
             <li key={item.id} className="break-words">{item.name} · {item.price > 0 ? "숨김" : "판매가 없음"}</li>)}</ul>
           <p>숨김 상품은 초안에 담기지 않습니다. 판매중으로 바꾼 뒤 담을 수 있습니다.</p>
         </details>}
-        {!activeCount && hiddenItems.length > 0 ? <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+        {selling && activeCount > 0 && !priced.length ? <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+          <p>판매중인 상품의 판매가가 모두 0원입니다. 판매가를 정한 뒤 단가표를 다시 열어 주세요.</p>
+          <a className="inline-flex min-h-11 items-center font-semibold underline" href={`/revenue/pricing/catalog?${new URLSearchParams({ companyId, view: "prices" })}`}>판매가 정하기</a>
+        </div> : !activeCount && hiddenItems.length > 0 ? <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
           <p>모든 상품이 숨김 상태입니다. 상품 마스터에서 자동 전환 대기로 등록된 상품은 매입가를 먼저 올리면 판매중으로 바뀝니다. 해당 상품과 연결된 매입 내역이 양수 수량으로 저장되어야 합니다.</p>
           <p>직접 숨긴 상품은 상품관리에서 판매중으로 바꿔 주세요. 판매가가 있어야 담을 수 있습니다.</p>
           <a className="mr-4 inline-flex min-h-11 items-center font-semibold underline" href={`/revenue/pricing?${new URLSearchParams({ companyId })}`}>매입가 올리기</a>

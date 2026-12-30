@@ -20,7 +20,7 @@ export function LeadMergeCandidates({ leads, onOpen }: {
   }
   const candidates = Array.from(groups.values()).filter(group => group.length > 1);
   return (
-    <div className="mt-2">
+    <>
       <MobileButton type="button" size="sm" variant="secondary" onClick={() => setOpen(true)}>
         합치기 후보 · {candidates.length}그룹
       </MobileButton>
@@ -44,6 +44,5 @@ export function LeadMergeCandidates({ leads, onOpen }: {
           ))}
         </BottomSheet>
       )}
-    </div>
-  );
+    </>
 }

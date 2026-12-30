@@ -76,7 +76,7 @@ const KakaoAddressMap = dynamic(() => import("@/components/kakao-address-map").t
   ssr: false
 });
 
-export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", canAccessSales = true, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, orderPushScope = "", page, structuredRecordsEnabled = false, recontactRulesEnabled = false, photoRequired = false }: { actorName: string; companyId?: string; userId?: string; canAccessSales?: boolean; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route" | "reminder"; kakaoMapAppKey?: string; orderPushScope?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean; recontactRulesEnabled?: boolean; photoRequired?: boolean }) {
+export function MobileSalesWorkspace({ canFixLocation = false, actorName, companyId = "", userId = "", canAccessSales = true, companyName, fieldRecordsEnabled = false, holdModulesEnabled = false, initialMode = "sales", kakaoMapAppKey, orderPushScope = "", page, structuredRecordsEnabled = false, recontactRulesEnabled = false, photoRequired = false }: { canFixLocation?: boolean; actorName: string; companyId?: string; userId?: string; canAccessSales?: boolean; companyName: string; fieldRecordsEnabled?: boolean; holdModulesEnabled?: boolean; initialMode?: MobileLeadType | "route" | "reminder"; kakaoMapAppKey?: string; orderPushScope?: string; page?: "map" | "leads" | "history"; structuredRecordsEnabled?: boolean; recontactRulesEnabled?: boolean; photoRequired?: boolean }) {
   const [leads, setLeads] = useState<PermitLeadItem[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
@@ -84,6 +84,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
   const [query, setQuery] = useState("");
   // 12/26: 리드 화면은 [진행 중]으로 연다(가장 자주 볼 목록).
   const [view, setView] = useState<ViewMode>(page === "leads" && initialMode === "sales" ? "active" : initialMode);
+  const [missingOnly, setMissingOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [mapExplorerRestored, setMapExplorerRestored] = useState(false);
   const [sort, setSort] = useState<MobileLeadSort>("sales");
@@ -414,6 +415,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
       : null;
     const token = query.trim().toLowerCase();
     const filtered = leads.filter((lead) => {
+      if (page === "leads" && missingOnly && Number.isFinite(lead.latitude) && Number.isFinite(lead.longitude)) return false;
       if (page === "leads" && selectedDong && (leadRegionDong(lead) || "동 미확인") !== selectedDong) return false;
       if (taskIds && !taskIds.has(lead.id)) return false;
       // 지도 화면은 신규/영업 레이어 그대로(진행 중 칩이 없다). 목록 화면만 PC와 같은 탭 규칙.
@@ -445,7 +447,7 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
       }
       return b.scoreTotal - a.scoreTotal;
     });
-  }, [selectedDong, areaFilter, favorites.loadedFavoriteIds, leads, location, page, query, sort, view]);
+  }, [missingOnly, selectedDong, areaFilter, favorites.loadedFavoriteIds, leads, location, page, query, sort, view]);
 
   const taskGroups = useMemo(() => buildMobileSalesTaskGroups(leads), [leads]);
 
@@ -810,8 +812,14 @@ export function MobileSalesWorkspace({ actorName, companyId = "", userId = "", c
                 </div>
               </div>}
               <div className="flex items-center gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="리드 검색" className="mobile-input min-h-10 w-full rounded-lg border py-2 pl-9 pr-3 text-sm max-sm:min-h-11 max-sm:text-[15px]" onChange={(event) => setQuery(event.target.value)} placeholder="상호·주소·업종 검색" value={query} /></div>{bulkMode ? <MobileButton className="shrink-0 text-xs" aria-pressed size="sm" onClick={() => { setBulkMode(false); setBulkSelection([]); setBulkMessage(""); }} type="button">선택 취소</MobileButton> : null}
-                <MobileButton aria-expanded={filtersOpen} aria-label="정렬·지역·업종 필터" className="shrink-0 gap-1 px-2 text-xs max-sm:text-[13px]" size="sm" variant={filtersOpen || scope?.region || scope?.industry || sort === "near" ? "primary" : "secondary"} onClick={() => setFiltersOpen((open) => !open)} type="button"><SlidersHorizontal aria-hidden="true" className="h-4 w-4" />필터</MobileButton></div>
-              {page === "leads" && loadState === "ready" && <LeadMergeCandidates leads={visibleLeads} onOpen={openLead} />}
+                <MobileButton aria-expanded={filtersOpen} aria-label="정렬·지역·업종 필터" className="shrink-0 gap-1 px-2 text-xs max-sm:text-[13px]" size="sm" variant={filtersOpen || missingOnly || scope?.region || scope?.industry || sort === "near" ? "primary" : "secondary"} onClick={() => setFiltersOpen((open) => !open)} type="button"><SlidersHorizontal aria-hidden="true" className="h-4 w-4" />필터</MobileButton></div>
+              {page === "leads" && <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <MobileButton type="button" size="sm" variant={missingOnly ? "primary" : "secondary"} aria-pressed={missingOnly} onClick={() => setMissingOnly(!missingOnly)}>
+                  좌표 없음{missingOnly && loadState === "ready" ? ` · ${visibleLeads.length}곳` : ""}
+                </MobileButton>
+                {loadState === "ready" && <LeadMergeCandidates leads={visibleLeads} onOpen={openLead} />}
+                {canFixLocation && <Link className="mobile-muted py-2 text-sm font-semibold underline" href="/admin/operations/unlocated-leads">관리자 위치 수정</Link>}
+              </div>}
               {/* 12/26: 목록이 화면 중간에야 보이던 것을 줄인다 — 정렬·지역·업종은 [필터] 안으로. */}
               {filtersOpen ? <div className="mt-2 space-y-2 rounded-lg border border-[var(--mobile-border)] p-2">
                 {/* 12/27: 검색칸이 좁아 글자가 잘렸다 — [일괄 변경]은 자주 안 쓰니 [필터] 안으로. */}

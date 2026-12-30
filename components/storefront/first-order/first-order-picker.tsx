@@ -15,6 +15,7 @@ export type FirstOrderLine = {
   key: string; name: string; spec: string; unit: string; brand?: string; category?: string;
   taxType: "taxable" | "exempt"; unitPrice: number | null; priceIncludesTax: boolean; isMarketPrice: boolean;
   productCutoff?: ProductCutoffRule;
+  soldOut?: boolean;
   /** 행사·임박·품절 표시(예: "행사 ~12/31"). 있으면 맨 위로 올리고 배지로 보인다. */
   promotionId?: string | null; badge?: string | null;
 };
@@ -75,10 +76,14 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
       {shown.map((line) => {
         const quantity = cart[line.key] ?? 0;
         const badge = preorderBadge(line.productCutoff);
+        const label = line.soldOut ? line.badge?.replace(/^품절(?: · |$)/, "") : line.badge;
         const price = !pricesVisible ? "가격 확인 필요" : line.isMarketPrice ? "시가" : line.unitPrice === null ? "가격 문의" : `${won(storePriceView({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }).inclusive)}원`;
         return <li className={`${storeCardClass} flex items-center gap-3 py-3`} key={line.key}>
           <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-1.5 text-[15px] font-bold">{line.badge && <StatusBadge tone={line.badge.includes("행사") ? "promo" : "warning"}>{line.badge}</StatusBadge>}{line.name}
+            <p className="flex flex-wrap items-center gap-1.5 text-[15px] font-bold">
+              {line.soldOut && <StatusBadge tone="danger">품절</StatusBadge>}
+              {label && <StatusBadge tone={label.includes("행사") ? "promo" : "warning"}>{label}</StatusBadge>}
+              {line.name}
               {badge && <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-xs font-bold text-orange-800">{badge}</span>}
               {line.taxType === "exempt" && <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700">면세</span>}
             </p>
@@ -88,7 +93,7 @@ export function FirstOrderPicker<L extends FirstOrderLine>({ companyName, title,
           <div className="flex items-center gap-1">
             <Button aria-label={`${line.name} 빼기`} className="w-11 text-xl disabled:opacity-40" size="touch" variant="outline" disabled={busy || quantity <= 0} onClick={() => onChange(line, -1)} type="button">−</Button>
             <span aria-label={`${line.name} 수량`} className="w-[30px] text-center text-base font-extrabold">{quantity}</span>
-            <Button aria-label={`${line.name} 더하기`} className="w-11 text-xl disabled:opacity-40" size="touch" disabled={busy || !quantityEnabled} onClick={() => onChange(line, 1)} type="button">+</Button>
+            <Button aria-label={`${line.name} 더하기`} className="w-11 text-xl disabled:opacity-40" size="touch" disabled={busy || !quantityEnabled || line.soldOut} onClick={() => onChange(line, 1)} type="button">+</Button>
           </div>
         </li>;
       })}
