@@ -70,7 +70,7 @@ test("stocktake posts counts entered across product searches, including zero", a
   await page.getByRole("button", { name: "재고 실사", exact: true }).click();
   await expect(page.getByText(first.name)).toBeVisible();
   await page.getByPlaceholder("실사 수량").fill("0");
-  await page.getByPlaceholder("품목명·품목코드·구분 검색").fill("계란");
+  await page.getByPlaceholder("품목명·품목코드 검색", { exact: true }).fill("계란");
   await expect(page.getByText(second.name)).toBeVisible();
   await expect(page.getByText(first.name)).toHaveCount(0);
   await page.getByPlaceholder("실사 수량").fill("7");
