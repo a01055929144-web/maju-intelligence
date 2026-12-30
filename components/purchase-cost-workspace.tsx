@@ -442,6 +442,7 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
     }));
   }, [dateHeldRows, dateSelectedRows, importedLines, receiptDate]);
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const [dateStatusTick, setDateStatusTick] = useState(0);
   const requiresDateContract = importedLines.length > 0 && (fileHasDates || fileHadConflicts || receiptDate !== today);
   const usesDateBatch = importedLines.length > 0 && purchaseDateEnabled;
   useEffect(() => {
@@ -467,8 +468,14 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
       }
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "날짜별 저장 상태를 확인하지 못했습니다."); });
     return () => { active = false; };
-  }, [companyId]);
+  }, [companyId, dateStatusTick]);
   const dateSaveBlocked = requiresDateContract && !purchaseDateEnabled;
+  // 12/31 ERP-54: 날짜가 있는 파일인데 날짜별 저장 상태를 못 받았으면(첫 확인 실패·느린 응답) 한 번 다시 확인한다.
+  const [dateStatusRetried, setDateStatusRetried] = useState(false);
+  useEffect(() => {
+    if (dateSaveBlocked && !dateStatusRetried) { setDateStatusRetried(true); setDateStatusTick(tick => tick + 1); }
+    if (!importedLines.length && dateStatusRetried) setDateStatusRetried(false);
+  }, [dateSaveBlocked, dateStatusRetried, importedLines.length]);
   const priceChangeCount = selected.filter(id => candidates[id] && candidates[id].cost !== unique.find(product => product.id === id)?.cost &&
     !historicalPrice(id)).length;
   const unitConversionHolds = useMemo(() => {
@@ -1769,7 +1776,7 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
         saveDisabled={!catalogReady || busy || dateSaveBlocked || (batchEnabled && !usesDateBatch && priceChangeCount > 100) || (historyOnly && !matchedCount)}
       >
         {batchEnabled && !usesDateBatch && priceChangeCount > 100 ? <p className="text-sm text-rose-700" role="alert">가격 변경 {priceChangeCount}건은 한 번에 저장할 수 있는 100건을 넘습니다. 다시 확인에서 보류를 늘려 주세요.</p> : null}
-        {dateSaveBlocked ? <p className="text-sm text-amber-800" role="status">구매일 기준 저장은 준비 중입니다. 업로드 적용일을 오늘로 두고 날짜 열 없이 올려 주세요.</p> : null}
+        {dateSaveBlocked ? <p className="text-sm text-amber-800" role="status">날짜별 저장 상태를 아직 확인하지 못했습니다. 새로고침(F5) 후 같은 파일을 다시 올려 주세요. 계속되면 좌측 아래 회사 이름이 맞는지 확인해 주세요.</p> : null}
         {historyOnly && matchedCount < importedLines.length ? <p className="text-sm text-amber-800" role="status">상품에 연결되지 않은 {importedLines.length - matchedCount}행은 이력만 저장에서 제외됩니다.</p> : null}
           {batchProgress && <p role="status">{batchProgress}</p>}
         {datePartial ? <p className="text-sm" role="status">{datePartial}</p> : null}
