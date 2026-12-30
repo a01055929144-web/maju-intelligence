@@ -28,7 +28,7 @@ export function StoreMemberHistoryV2({ companyId, storeAccountId, orders, delive
     else { url.searchParams.delete("historyFrom"); url.searchParams.delete("historyTo"); }
     window.location.assign(url.toString());
   };
-  const mapped = shown.map(order => ({ ...order, deliveryDate: order.delivery_date, submittedAt: order.submitted_at,
+  const mapped = shown.map(order => ({ ...order, hasStatement: Boolean(order.document), deliveryDate: order.delivery_date, submittedAt: order.submitted_at,
     knownTotal: order.known_total, marketPricePending: order.has_market_price, lines: order.lines ?? [], overduePayment: overdue.has(order.id) }));
   return <div className="space-y-3">
     <div aria-label="배송일 기간" className="flex flex-wrap gap-2" role="group">{labels.map(([value, label]) => <StoreChip key={value} selected={period === value}
