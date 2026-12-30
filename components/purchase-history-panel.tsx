@@ -167,7 +167,7 @@ export function PurchaseHistoryPanel({ batch, companyId, refreshKey, restore, up
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold">매입 이력</h2>
         <span className="text-xs font-semibold text-slate-500">불러온 기록 기준 {dates}일 · 품목 {(items || []).length}개 · 인상 {up} · 인하 {down}</span>
-        {!uploadsEnabled && restore ? <button className="maju-button-secondary min-h-11" disabled={restore.disabled} onClick={restore.run} type="button">{restore.label}</button> : null}
+        {!uploadsEnabled && restore ? <Button variant="outline" size="touch" disabled={restore.disabled} onClick={restore.run} type="button">{restore.label}</Button> : null}
         {canCorrect ? <button className="maju-button-secondary min-h-11" onClick={() => { setEditing({ action: "add", receiptDate: new Date().toISOString().slice(0, 10), productName: "", supplier: "", spec: "", unit: "", quantity: "", cost: "", revision: 0 }); setReason(""); setProductId(""); }} type="button">매입 줄 직접 추가</button> : null}
         <label className="text-xs">시작일 <input aria-label="매입 시작일" className="maju-input min-h-11" onChange={(event) => setFrom(event.target.value)} type="date" value={from} /></label>
         <label className="text-xs">종료일 <input aria-label="매입 종료일" className="maju-input min-h-11" onChange={(event) => setTo(event.target.value)} type="date" value={to} /></label>
