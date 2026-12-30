@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 describe("ERP-19 purchase document windows", () => {
-  afterEach(() => { vi.unstubAllGlobals(); delete process.env.PURCHASE_DOCUMENTS_COMPANY_IDS; });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.FEATURE_PURCHASE_DOCUMENTS_COMPANY_IDS; });
 
   it("groups upload dates into windows of at most three days", async () => {
     const { purchaseDocumentWindows } = await import("../lib/pricing/purchase-documents");
@@ -20,7 +20,7 @@ describe("ERP-19 purchase document windows", () => {
   it("is off unless the company is on the allowlist", async () => {
     const { purchaseDocumentsEnabled } = await import("../lib/pricing/purchase-documents");
     expect(purchaseDocumentsEnabled("company-1")).toBe(false);
-    process.env.PURCHASE_DOCUMENTS_COMPANY_IDS = "company-2, company-1";
+    process.env.FEATURE_PURCHASE_DOCUMENTS_COMPANY_IDS = "company-2, company-1";
     expect(purchaseDocumentsEnabled("company-1")).toBe(true);
   });
 

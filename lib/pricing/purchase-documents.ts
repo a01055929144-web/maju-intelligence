@@ -2,9 +2,9 @@ import { supabaseRequest } from "../store";
 
 // ERP-19 (12/30): 매입 업로드 → 매입 전표(입고) 자동 확정 → 재고 ↑ · 매입처 미지급 원장.
 // DB RPC post_purchase_receipt_documents(service_role 전용, 한 번에 최대 7일, 같은 기간 재호출 = 재반영).
-// 기능 플래그 PURCHASE_DOCUMENTS_COMPANY_IDS 기본 비어 있음 = 꺼짐.
+// 기능 플래그 FEATURE_PURCHASE_DOCUMENTS_COMPANY_IDS 기본 비어 있음 = 꺼짐.
 export function purchaseDocumentsEnabled(companyId: string) {
-  return (process.env.PURCHASE_DOCUMENTS_COMPANY_IDS || "").split(",").some(id => id.trim() === companyId);
+  return (process.env.FEATURE_PURCHASE_DOCUMENTS_COMPANY_IDS || "").split(",").some(id => id.trim() === companyId);
 }
 
 const DAY = 86_400_000;
