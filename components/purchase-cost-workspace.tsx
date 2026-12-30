@@ -42,6 +42,7 @@ import { fetchAllPriceItems } from "@/lib/pricing/fetch-all-price-items";
 import { buildPurchaseTemplateCsv } from "@/application/pricing/purchase-template";
 import { preparePurchaseImport, matchPurchaseImportLines } from "@/application/pricing/import-purchase-file";
 import { buildChecklist } from "@/application/pricing/purchase-import-checklist";
+import { PurchaseUnitChecks } from "@/components/purchase-import/purchase-unit-checks";
 import { ChecklistPanel, CheckRows, type CheckRow } from "@/components/purchase-import/checklist/checklist-panel";
 import { PurchaseMobileHome } from "@/components/purchase-import/checklist/mobile-home";
 import { ResultStep, SaveSummaryStep, StepHeader } from "@/components/purchase-import/checklist/steps";
@@ -1601,7 +1602,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
           <div className="flex flex-wrap items-center gap-2"><input aria-label="저장 전 일괄 입력할 단위" className="maju-input w-32" list="purchase-unit-options" onChange={event => setImportBulkUnit(event.target.value)} placeholder="EA·BOX·KG" value={importBulkUnit} />{touch("빈 단위 모두 넣기", () => updateImportedUnits(unitBlank.map(line => line.rowNumber), importBulkUnit))}</div>
           <CheckRows rows={unitBlank.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · 확인 필요`, action: <input aria-label={`${line.rowNumber}행 단위`} className="maju-input w-32" defaultValue="" list="purchase-unit-options" onBlur={event => { if (event.target.value.trim()) updateImportedUnits([line.rowNumber], event.target.value); }} placeholder="EA·BOX·KG" /> }))} />
         </> : null}
-        <CheckRows rows={unitMismatch.map(row => ({ key: row.rowNumber, text: `원본 ${row.rowNumber}행 · ${row.name} · 매입 ${row.purchaseUnit} → 판매 ${row.salesUnit} · 상품관리에서 환산을 확인하기 전까지 보류` }))} />
+        <PurchaseUnitChecks companyId={companyId} rows={unitMismatch} />
       </>,
       zero: <><CheckRows rows={zeroRows.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · ${money(line.cost)}` }))} /><p className="text-slate-600">0원은 현재 매입가로 쓸 수 없어요. 바꾸려면 파일의 단가를 고쳐 다시 올려 주세요.</p></>,
       priceJump: <CheckRows rows={priceJumpReviews.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · ${money(line.previous)} → ${money(line.cost)}`, action: touch("맞음 · 반영", () => { setPriceJumpHeldRows(current => current.filter(row => row !== line.rowNumber)); setV2Confirmed(count => count + 1); }) }))} />,
@@ -1785,7 +1786,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       {unitConversionHolds.length ? <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
         <p className="font-semibold">단위 확인 대상 {unitConversionHolds.length}행 · 서버에서 검증된 환산이 없으면 원본 이력만 저장하고 현재 매입가는 보류합니다.</p>
         <p>매입 단위를 입력하거나 상품관리에서 환산을 확인한 뒤 다시 반영해 주세요.</p>
-        <ul>{unitConversionHolds.map(row => <li key={row.rowNumber}>원본 {row.rowNumber}행 · {row.name} · 매입 {row.purchaseUnit} → 판매 {row.salesUnit}</li>)}</ul>
+        <PurchaseUnitChecks companyId={companyId} rows={unitConversionHolds} />
       </div> : null}
       {priceJumpReviews.length ? <section aria-label="급변 매입가 확인" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
         <p className="font-semibold">가격 급변 확인 {priceJumpReviews.length}품목 · 30% 넘으면 기본 보류</p>
