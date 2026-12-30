@@ -29,6 +29,7 @@ export type ProductSupplierSummary = {
   name: string;
   isActive: boolean;
   memo?: string;
+  aliases?: string[];
   paymentTerms?: string;
   productCount: number;
   confirmedCostCount: number;
@@ -93,6 +94,7 @@ type ProductSupplierRow = {
   is_active: boolean;
   memo: string | null;
   name: string;
+  aliases?: string[];
   payment_terms: string | null;
   representative_name: string | null;
   tax_invoice_email: string | null;
@@ -111,10 +113,16 @@ function toSupplierProfile(row: ProductSupplierRow) {
     isActive: row.is_active,
     memo: row.memo || undefined,
     name: row.name,
+    aliases: row.aliases,
     paymentTerms: row.payment_terms || undefined,
     representativeName: row.representative_name || undefined,
     taxInvoiceEmail: row.tax_invoice_email || undefined
   };
+}
+
+function supplierAliasesEnabled(companyId: string) {
+  return !!companyId && process.env.ERP_SUPPLIER_ALIASES_ENABLED === "true"
+    && companyId === process.env.FEATURE_PROFILE_REFERENCE_COMPANY_ID;
 }
 
 export async function saveProductSupplierProfile(
@@ -123,6 +131,16 @@ export async function saveProductSupplierProfile(
   input: ProductSupplierProfileInput
 ) {
   const profile = normalizeProductSupplierProfile(input);
+  if (profile.aliases && !supplierAliasesEnabled(companyId)) throw new Error("매입처 별칭을 사용할 수 없습니다.");
+  if (profile.aliases?.length) {
+    const others = await allRows<{ name: string; aliases: string[] | null }>(
+      `product_suppliers?select=name,aliases&company_id=eq.${enc(companyId)}&id=neq.${enc(supplierId)}&order=id`
+    );
+    const occupied = new Set(others.flatMap(row => [row.name.trim(), ...(row.aliases ?? []).map(alias => alias.trim())]));
+    if (profile.aliases.some(alias => occupied.has(alias))) {
+      throw new Error("다른 매입처에서 사용 중인 상호 또는 별칭입니다.");
+    }
+  }
   if (profile.business_number) {
     const duplicate = await supabaseRequest<Array<{ id: string; name: string }>>(
       `product_suppliers?select=id,name&company_id=eq.${enc(companyId)}`
@@ -136,7 +154,7 @@ export async function saveProductSupplierProfile(
   try {
     const rows = await supabaseRequest<ProductSupplierRow[]>(
       `product_suppliers?company_id=eq.${enc(companyId)}&id=eq.${enc(supplierId)}`
-        + "&select=id,name,is_active,address,address_detail,business_number,business_license_file_url,representative_name,contact_name,contact_phone,contact_email,payment_terms,memo,tax_invoice_email",
+        + "&select=id,name,is_active,address,address_detail,business_number,business_license_file_url,representative_name,contact_name,contact_phone,contact_email,payment_terms,memo,tax_invoice_email" + (supplierAliasesEnabled(companyId) ? ",aliases" : ""),
       {
         body: JSON.stringify(profile),
         headers: { Prefer: "return=representation" },
@@ -158,6 +176,7 @@ export async function listProductSupplierDirectory(companyId: string): Promise<P
     allRows<ProductSupplierRow>(
       "product_suppliers?select=id,name,is_active,address,address_detail,business_number,business_license_file_url,representative_name,"
         + "contact_name,contact_phone,contact_email,payment_terms,memo,tax_invoice_email"
+        + (supplierAliasesEnabled(companyId) ? ",aliases" : "")
         + `&company_id=eq.${enc(companyId)}&order=name,id`
     ),
     allRows<{ id: string; supplier_id: string; raw_name: string; raw_spec: string | null; raw_unit: string | null; latest_cost: number | null; cost_confirmed: boolean; last_seen_date: string | null }>(
