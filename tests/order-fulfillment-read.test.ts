@@ -49,4 +49,39 @@ describe("CX-162 confirmed Excel fulfillment source", () => {
     expect(supabaseRequest.mock.calls[0][0]).toContain("company_id=eq.company-1");
     expect(supabaseRequest.mock.calls[0][0]).toContain("line_memo,memo_tags");
   });
+
+  it("uses the selected day's confirmed course per vehicle for app and Excel stops", async () => {
+    supabaseRequest.mockImplementation(async (path: string) => {
+      if (!path) return [];
+      if (path.startsWith("store_orders?")) return ["a", "c", "d"].map(id => ({
+        id, customer_id: id, delivery_date: path.split("delivery_date=eq.")[1].slice(0, 10),
+        store_order_lines: [{ product_id: "item", product_name: "합성", quantity: 1 }],
+      }));
+      if (path.startsWith("delivery_route_import_batches?")) return [{ id: "batch" }];
+      if (path.startsWith("delivery_route_import_rows?")) return [{
+        id: "row", batch_id: "batch", customer_id: "b", product_name: "합성", quantity: 1,
+      }];
+      if (path.startsWith("normalized_customers?")) return ["a", "b", "c", "d"].map(id => ({
+        id, customer_name: id === "c" ? "a" : id, delivery_vehicle: id === "d" ? "2" : "1",
+        delivery_manager: id === "d" ? "second" : "first",
+      }));
+      if (path.startsWith("route_plan_confirmations?")) {
+        expect(path).toContain("company_id=eq.synthetic");
+        return [
+          { driver_name: "first", customer_ids: path.endsWith("2026-12-01") ? ["b", "a"] : ["a", "b"] },
+          { driver_name: "second", customer_ids: ["d"] },
+        ];
+      }
+      throw new Error("unexpected query");
+    });
+    const { readOrderFulfillment } = await import("@/lib/order-fulfillment-read");
+    const { numberFulfillmentStops } = await import("@/domains/order/fulfillment");
+    async function sheet(date: string) {
+      const rows = await readOrderFulfillment("synthetic", date);
+      return numberFulfillmentStops(rows).map(row => [row.customerId, row.stopNumber]);
+    }
+    expect(await sheet("2026-12-01")).toEqual([["b", 1], ["a", 2], ["c", 3], ["d", 1]]);
+    expect(await sheet("2026-12-02")).toEqual([["a", 1], ["b", 2], ["c", 3], ["d", 1]]);
+    expect(supabaseRequest.mock.calls.map(([path]) => path)).toContainEqual(expect.stringContaining("route_date=eq.2026-12-02"));
+  });
 });

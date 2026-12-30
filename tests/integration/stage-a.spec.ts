@@ -106,6 +106,7 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     await expect(page.getByRole('radio',{name:'현재 매입가 변경',exact:true})).toBeChecked();
     await expect(preview).toContainText('정리 필요 188개');
     const conflicts=page.getByRole('region',{name:'상이 단가 선택',exact:true});
+    const customerRows: number[] = [];
     let chosen=0;
     while(chosen<188) {
       const count=Math.min(100,188-chosen);
@@ -114,7 +115,13 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
       for(let index=0;index<count;index++) {
         const group=groups.nth(index);
         if(chosen<scenario.held) await group.getByRole('button',{name:'이번엔 보류',exact:true}).click();
-        else await group.getByRole('button',{name:/^원본 /}).first().click();
+        else {
+          const pick=group.getByRole('button',{name:/^원본 /}).first();
+          const source=Number((await pick.innerText()).match(/^원본 (\d+)행/)?.[1]);
+          expect(Number.isInteger(source)).toBe(true);
+          customerRows.push(source);
+          await pick.click();
+        }
         chosen++;
       }
       if(chosen<188)await conflicts.getByRole('button',{name:'다음',exact:true}).click();
@@ -167,7 +174,8 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     const latestHeld=saved.items.filter(item=>latestCodes.has(item.code) && !changedIds.has(item.id)).length;
     expect(saved.batch).toMatchObject({id:writes[2].id,status:'completed',row_count:1417,history_only_product_count:latestHeld});
     expect(saved.batch!.recalc_run_id).toBeTruthy();
-    expect(JSON.parse(db('verify-source',undefined,{rows:file.rows,filledUnit:scenario.existing?'':'EA'}))).toMatchObject({verifiedOriginalRows:3417,allRawValuesAndAmountsPreserved:true});
+    expect(new Set(customerRows).size).toBe(188-scenario.held);
+    expect(JSON.parse(db('verify-source',undefined,{rows:file.rows,customerRows,filledUnit:scenario.existing?'':'EA'}))).toMatchObject({verifiedOriginalRows:3417,allRawValuesAndAmountsPreserved:true});
     expect(saved.items).toHaveLength(745);
     expect(new Set(saved.items.map(item=>item.code)).size).toBe(745);
     for(let i=0;i<745;i++) {

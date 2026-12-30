@@ -42,7 +42,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export function BusinessDocumentWorkspace({ cancellationEnabled = false, companyId = "", ledgerCompanyId, initialPartner, initialDocument, initialMessage = "", returnEnabled = false }: { cancellationEnabled?: boolean; companyId?: string; ledgerCompanyId: string; initialPartner?: InitialPartner; initialDocument?: Doc; initialMessage?: string; returnEnabled?: boolean }) {
+export function BusinessDocumentWorkspace({ showLedgerPrint = false, showReceivables = false, cancellationEnabled = false, companyId = "", ledgerCompanyId, initialPartner, initialDocument, initialMessage = "", returnEnabled = false }: { showLedgerPrint?: boolean; showReceivables?: boolean; cancellationEnabled?: boolean; companyId?: string; ledgerCompanyId: string; initialPartner?: InitialPartner; initialDocument?: Doc; initialMessage?: string; returnEnabled?: boolean }) {
   const { confirm, confirmDialog } = useConfirm();
   const suffix = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
   const [tab, setTab] = useState<"documents" | "ledger">("documents");
@@ -223,7 +223,7 @@ export function BusinessDocumentWorkspace({ cancellationEnabled = false, company
         {cancellationEnabled && selected.size ? <div className="flex flex-wrap items-center gap-2 border-b border-teal-300 bg-teal-50 px-3 py-2 text-sm"><b>선택 {selected.size}건</b><button className="maju-button-secondary h-8 text-xs text-rose-700" disabled={busy} onClick={() => void removeDocuments(Array.from(selected))} type="button">선택 삭제</button><button className="ml-auto text-xs font-bold underline" onClick={() => setSelected(new Set())} type="button">선택 해제</button></div> : null}
         <CommonDataTable columns={columns} emptyMessage="조건에 맞는 전표가 없습니다." filename="전표.csv" phoneCards rowKey={(doc) => doc.id} rows={documents} selectable={cancellationEnabled} selection={cancellationEnabled ? { selected, onChange: setSelected } : undefined} settingsKey="business-documents" />
       </div>
-    </> : <LedgerPanel key={ledgerCompanyId} companyId={ledgerCompanyId} options={options} openingDocument={busy} onOpenDocument={openDocument} initialTarget={ledgerTarget} />}
+    </> : <LedgerPanel showLedgerPrint={showLedgerPrint} showReceivables={showReceivables} key={ledgerCompanyId} companyId={ledgerCompanyId} options={options} openingDocument={busy} onOpenDocument={openDocument} initialTarget={ledgerTarget} />}
     {editor && <DocumentEditor key={`${editor.id}:${editor.status}`} busy={busy} confirmationError={confirmationError?.id === editor.id ? confirmationError.message : undefined} cancellationEnabled={cancellationEnabled} companyId={companyId} doc={editor} options={options} returnEnabled={returnEnabled} onAct={act} onOpenDocument={openDocument} onClose={() => setEditor(null)} onOpenLedger={tab === "documents" ? (target) => {
       setLedgerTarget(target);
       setEditor(null);
@@ -325,7 +325,9 @@ function DocumentEditor({ busy, cancellationEnabled, companyId, confirmationErro
   </div></div>;
 }
 
-function LedgerPanel({ companyId, options, openingDocument, onOpenDocument, initialTarget }: {
+function LedgerPanel({ showLedgerPrint, showReceivables, companyId, options, openingDocument, onOpenDocument, initialTarget }: {
+  showLedgerPrint: boolean;
+  showReceivables: boolean;
   initialTarget?: LedgerTarget;
   companyId: string;
   options: Options;
@@ -455,7 +457,18 @@ function LedgerPanel({ companyId, options, openingDocument, onOpenDocument, init
     }
   };
 
-  return <div className="space-y-3">{promptDialog}<div className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 md:grid-cols-6"><select aria-label="원장 거래처 구분" className="maju-input" value={type} onChange={(e) => switchPaymentScope(e.target.value as typeof type, "")}><option value="customer">매출처</option><option value="supplier">매입처</option></select><select aria-label="원장 거래처" className="maju-input md:col-span-2" value={partnerId} onChange={(e) => switchPaymentScope(type, e.target.value)}><option value="">거래처 선택</option>{initialTarget?.type === type && !partners.some((partner) => partner.id === initialTarget.id) && <option value={initialTarget.id}>{initialTarget.name || initialTarget.id}</option>}{partners.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><input aria-label="원장 시작일" className="maju-input" type="date" value={dateFrom} onChange={(e) => { clearLedger(); setDateFrom(e.target.value); }} /><input aria-label="원장 종료일" className="maju-input" type="date" value={dateTo} onChange={(e) => { clearLedger(); setDateTo(e.target.value); }} /><button className="maju-button-primary" onClick={() => void load()}><WalletCards className="h-4 w-4" /> 원장 조회</button></div>{pendingAttempt && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">미완료 {pendingAttempt.partnerType === "customer" ? "입금" : "지급"} {money(pendingAttempt.amount)} · {(pendingAttempt.partnerType === "customer" ? options.customers : options.suppliers).find((partner) => partner.id === pendingAttempt.partnerId)?.name || pendingAttempt.partnerId}. 등록 결과를 확인할 때까지 같은 키로 재시도해 주세요.<button className="ml-3 font-semibold underline" disabled={paymentBusy} onClick={() => void payment()}>같은 키로 재시도</button></div>}{message && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{message}</div>}{ledger && <div className="overflow-hidden rounded-lg border bg-white"><div className="grid grid-cols-3 gap-3 border-b bg-slate-50 p-4 text-sm"><span>기초잔액 <b>{money(ledger.openingBalance)}</b></span><span>기말잔액 <b>{money(ledger.closingBalance)}</b></span><div className="ml-auto flex flex-wrap items-center justify-end gap-2">{type === "customer" && ledger.paymentEnabled && !pendingAttempt && <select aria-label="수납 수단" className="maju-input" value={receiptMethod} onChange={(event) => setReceiptMethod(event.target.value === "card" ? "card" : "bank")}><option value="bank">계좌이체</option><option value="card">카드</option></select>}<button className="font-semibold text-teal-700" disabled={paymentBusy} onClick={() => void payment()}>{pendingAttempt ? (type === "customer" ? "입금 재시도" : "지급 재시도") : (type === "customer" ? "입금 등록" : "지급 등록")}</button></div></div><table className="w-full text-sm"><thead><tr className="text-left text-xs text-slate-500"><th className="px-4 py-3">일자</th><th>구분</th><th>메모</th><th className="text-right">금액</th><th className="px-4 text-right">잔액</th></tr></thead><tbody className="divide-y">{ledger.entries.map((x) => {
+  return <div className="space-y-3">{promptDialog}<div className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 md:grid-cols-6"><select aria-label="원장 거래처 구분" className="maju-input" value={type} onChange={(e) => switchPaymentScope(e.target.value as typeof type, "")}><option value="customer">매출처</option><option value="supplier">매입처</option></select><select aria-label="원장 거래처" className="maju-input md:col-span-2" value={partnerId} onChange={(e) => switchPaymentScope(type, e.target.value)}><option value="">거래처 선택</option>{initialTarget?.type === type && !partners.some((partner) => partner.id === initialTarget.id) && <option value={initialTarget.id}>{initialTarget.name || initialTarget.id}</option>}{partners.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><input aria-label="원장 시작일" className="maju-input" type="date" value={dateFrom} onChange={(e) => { clearLedger(); setDateFrom(e.target.value); }} /><input aria-label="원장 종료일" className="maju-input" type="date" value={dateTo} onChange={(e) => { clearLedger(); setDateTo(e.target.value); }} /><button className="maju-button-primary" onClick={() => void load()}><WalletCards className="h-4 w-4" /> 원장 조회</button></div>
+  {showReceivables && type === "customer" && <Receivables
+    key={dateFrom + ":" + dateTo}
+    customers={options.customers}
+    period={dateFrom + " ~ " + dateTo}
+    query={new URLSearchParams({ companyId, dateFrom, dateTo, view: "receivables" }).toString()}
+  />}
+  {showLedgerPrint && ledger && !pendingAttempt && <a className="maju-button-secondary" target="_blank" rel="noopener noreferrer"
+    href={`/operations/documents/ledger/print?${new URLSearchParams({ companyId, partnerType: type, partnerId, dateFrom, dateTo })}`}>
+    거래처 원장 인쇄 / PDF 저장
+  </a>}
+  {pendingAttempt && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">미완료 {pendingAttempt.partnerType === "customer" ? "입금" : "지급"} {money(pendingAttempt.amount)} · {(pendingAttempt.partnerType === "customer" ? options.customers : options.suppliers).find((partner) => partner.id === pendingAttempt.partnerId)?.name || pendingAttempt.partnerId}. 등록 결과를 확인할 때까지 같은 키로 재시도해 주세요.<button className="ml-3 font-semibold underline" disabled={paymentBusy} onClick={() => void payment()}>같은 키로 재시도</button></div>}{message && <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{message}</div>}{ledger && <div className="overflow-hidden rounded-lg border bg-white"><div className="grid grid-cols-3 gap-3 border-b bg-slate-50 p-4 text-sm"><span>기초잔액 <b>{money(ledger.openingBalance)}</b></span><span>기말잔액 <b>{money(ledger.closingBalance)}</b></span><div className="ml-auto flex flex-wrap items-center justify-end gap-2">{type === "customer" && ledger.paymentEnabled && !pendingAttempt && <select aria-label="수납 수단" className="maju-input" value={receiptMethod} onChange={(event) => setReceiptMethod(event.target.value === "card" ? "card" : "bank")}><option value="bank">계좌이체</option><option value="card">카드</option></select>}<button className="font-semibold text-teal-700" disabled={paymentBusy} onClick={() => void payment()}>{pendingAttempt ? (type === "customer" ? "입금 재시도" : "지급 재시도") : (type === "customer" ? "입금 등록" : "지급 등록")}</button></div></div><table className="w-full text-sm"><thead><tr className="text-left text-xs text-slate-500"><th className="px-4 py-3">일자</th><th>구분</th><th>메모</th><th className="text-right">금액</th><th className="px-4 text-right">잔액</th></tr></thead><tbody className="divide-y">{ledger.entries.map((x) => {
   const documentId = x.source_document_id;
   const directAllocation = x.payment_allocations?.find((allocation) => allocation.document_id === documentId);
   const allocations = x.payment_allocations?.filter((allocation) => allocation.document_id !== documentId) ?? [];
@@ -473,4 +486,36 @@ function LedgerPanel({ companyId, options, openingDocument, onOpenDocument, init
     </span>
   ))}</td><td>{x.memo || "-"}</td><td className="text-right">{money(x.amount)}</td><td className="px-4 text-right font-semibold">{money(x.runningBalance)}</td></tr>;
 })}</tbody></table></div>}</div>;
+}
+type Receivable = { id: string; opening: number; balance: number; last: string | null };
+
+function Receivables({ customers, query, period }: { customers: Options["customers"]; query: string; period: string }) {
+  const [rows, setRows] = useState<Receivable[]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function refresh() {
+    setBusy(true);
+    setRows(undefined);
+    setError("");
+    try {
+      const result = await api<{ rows: Receivable[] }>(`/api/partner-ledger?${query}`);
+      setRows(result.rows);
+    } catch {
+      setError("미수금을 조회하지 못했습니다. 기간과 조회 권한을 확인해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const names = new Map(customers.map(customer => [customer.id, customer.name]));
+  return <section className="space-y-2" aria-label="미수금 현황">
+    <Button type="button" disabled={busy} onClick={() => void refresh()}>{busy ? "조회 중" : "전체 매출처 미수금 조회"}</Button>
+    {error && <p role="alert">{error}</p>}
+    {rows && <p>{period} · 미수 거래처 {rows.length}곳</p>}
+    {rows?.map(row => <div key={row.id} className="grid gap-2 border-b py-2 md:grid-cols-4">
+      <strong className="break-all">{names.get(row.id) || row.id}</strong>
+      <span>기초 잔액 {money(row.opening)}</span>
+      <strong>기말 미수금 {money(row.balance)}</strong>
+      <span>마지막 입금일 {row.last ?? "입금 없음"}</span>
+    </div>)}
+  </section>;
 }

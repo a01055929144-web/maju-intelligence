@@ -116,6 +116,21 @@ describe("store member route feature boundaries", () => {
     expect(mocks.removeProfile).not.toHaveBeenCalled();
   });
 
+  it.each(["staff", "driver"])("denies roster, invitation and removal for %s", async role => {
+    // A driver session alone grants no store membership.
+    mocks.context.mockResolvedValue(role === "driver" ? null : { companyId, memberId: "actor", role, storeAccountId });
+    const path = "/api/store/members";
+    const scope = { companyId, storeAccountId };
+    expect((await listMembers(new NextRequest("https://test/api/store/members?" + new URLSearchParams(scope)))).status).toBe(403);
+    for (const target of ["manager", "staff"]) {
+      expect((await createInvitation(request(path, { ...scope, role: target }))).status).toBe(403);
+    }
+    expect((await removeMember(request(path, { ...scope, targetMemberId: crypto.randomUUID() }))).status).toBe(403);
+    for (const operation of [mocks.list, mocks.listProfile, mocks.create, mocks.createProfile, mocks.remove, mocks.removeProfile]) {
+      expect(operation).not.toHaveBeenCalled();
+    }
+  });
+
   it("does not read the roster for a staff member or a company outside the rollout", async () => {
     mocks.context.mockResolvedValue({ companyId, memberId: "actor", role: "staff", storeAccountId });
     const url = `https://test/api/store/members?companyId=${companyId}&storeAccountId=${storeAccountId}`;

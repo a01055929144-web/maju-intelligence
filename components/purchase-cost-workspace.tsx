@@ -8,6 +8,7 @@ import { formatWon } from "@/domains/shared/money";
 import Link from "next/link";
 import { decodeCsvText } from "@/lib/csv-text";
 import { Button } from "@/components/ui/button";
+import { PurchaseDocumentResult, type DocumentOutcome } from "./purchase-import/purchase-document-result";
 import { Chip } from "@/components/ui/chip";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { confirmAndDeleteProducts } from "@/components/product-delete";
@@ -42,6 +43,7 @@ import { fetchAllPriceItems } from "@/lib/pricing/fetch-all-price-items";
 import { buildPurchaseTemplateCsv } from "@/application/pricing/purchase-template";
 import { preparePurchaseImport, matchPurchaseImportLines } from "@/application/pricing/import-purchase-file";
 import { buildChecklist } from "@/application/pricing/purchase-import-checklist";
+import { PurchaseUnitChecks } from "@/components/purchase-import/purchase-unit-checks";
 import { ChecklistPanel, CheckRows, type CheckRow } from "@/components/purchase-import/checklist/checklist-panel";
 import { PurchaseMobileHome } from "@/components/purchase-import/checklist/mobile-home";
 import { ResultStep, SaveSummaryStep, StepHeader } from "@/components/purchase-import/checklist/steps";
@@ -113,6 +115,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const [saveReview, setSaveReview] = useState(false);
   const [batchProgress, setBatchProgress] = useState("");
   const [retryBatch, setRetryBatch] = useState(0);
+  const [documentsEnabled, setDocumentsEnabled] = useState(false);
+  const [documentResults, setDocumentResults] = useState<DocumentOutcome[]>([]);
   const [purchaseDateEnabled, setPurchaseDateEnabled] = useState(false);
   const [dateBatch, setDateBatch] = useState<PurchaseDateBatch | null>(null);
   const [dateSelectedRows, setDateSelectedRows] = useState<number[]>([]);
@@ -384,12 +388,13 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const usesDateBatch = importedLines.length > 0 && purchaseDateEnabled;
   useEffect(() => {
     let active = true;
+    setDocumentsEnabled(false); setDocumentResults([]);
     setPurchaseDateEnabled(false); setDateBatch(null); setDateUndatedPrices({}); setReplaceUndatedCurrent(false);
     fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId })}`, { cache: "no-store" }).then(async response => {
       if (response.status === 404) return;
       const status = await response.json();
       if (!response.ok) throw new Error(status.message || "날짜별 저장 상태를 확인하지 못했습니다.");
-      if (active) { const historyOnlyOptionEnabled = status.historyOnlyDefaultEnabled === true; setPurchaseDateEnabled(status.enabled === true); setHistoryOnlyDefaultEnabled(historyOnlyOptionEnabled); historyOnlyDefaultRef.current = historyOnlyOptionEnabled; setUpdateCurrentPrices(historyOnlyOptionEnabled); setDateBatch(status.latestBatch || null); setDateUndatedPrices(Object.fromEntries((status.undatedPrices || []).map((item: { productId: string; cost: number }) => [item.productId, item.cost]))); }
+      if (active) { const historyOnlyOptionEnabled = status.historyOnlyDefaultEnabled === true; setDocumentsEnabled(status.purchaseDocumentsEnabled === true); setPurchaseDateEnabled(status.enabled === true); setHistoryOnlyDefaultEnabled(historyOnlyOptionEnabled); historyOnlyDefaultRef.current = historyOnlyOptionEnabled; setUpdateCurrentPrices(historyOnlyOptionEnabled); setDateBatch(status.latestBatch || null); setDateUndatedPrices(Object.fromEntries((status.undatedPrices || []).map((item: { productId: string; cost: number }) => [item.productId, item.cost]))); }
       const pending = pendingDateRequest(companyId);
       if (pending) {
         const checked = await fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId, batchId: pending.id })}`, { cache: "no-store" });
@@ -1129,6 +1134,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       let pending: ReturnType<typeof pendingDateRequest>;
       try { pending = pendingDateRequest(companyId); }
       catch { throw new Error("브라우저의 이전 저장 요청을 확인하지 못했습니다. 중복 저장을 막기 위해 쓰기를 멈췄습니다. 담당자에게 문의해 주세요."); }
+      const outcomes: DocumentOutcome[] = [];
       let lastBatch: PurchaseDateBatch | null = null;
       let recoveryNote = "";
       let recalculated = false;
@@ -1196,6 +1202,11 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
             forgetDateRequest(companyId);
             pending = null;
           }
+        }
+        if (documentsEnabled) {
+          const dates = chunk.map(row => row.priceDate).sort();
+          outcomes.push({ from: dates[0], to: dates[dates.length - 1], summary: result.purchaseDocuments });
+          setDocumentResults([...outcomes]);
         }
         lastBatch = { id: result.batchId, status: "completed", recalcRunId: result.recalcRunId, rowCount: result.rowCount, historyOnlyProductCount: result.historyOnlyProductCount, sourceFileName: header.fileName, receiptDate };
         recalculated ||= !!result.recalcRunId;
@@ -1343,6 +1354,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
         const response = await fetch("/api/price-sheets/costs/date-batches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "restore", companyId, batchId: dateBatchId }) });
         const result = await response.json();
         if (!response.ok || result.status !== "restored" || result.batchId !== dateBatchId) throw new Error(result.message || "날짜별 복구에 실패했습니다.");
+        if (documentsEnabled) setDocumentResults(result.purchaseDocuments ? [{ summary: result.purchaseDocuments }] : []);
         setDateBatch(current => current ? { ...current, status: "restored" } : current); setUndo(null); await load();
         setMessage("직전 날짜별 매입가·판매가와 원본 거래를 함께 복구했습니다. 별도 등록된 상품은 상품관리에서 확인해 주세요."); return;
       }
@@ -1619,7 +1631,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
           <div className="flex flex-wrap items-center gap-2"><input aria-label="저장 전 일괄 입력할 단위" className="maju-input w-32" list="purchase-unit-options" onChange={event => setImportBulkUnit(event.target.value)} placeholder="EA·BOX·KG" value={importBulkUnit} />{touch("빈 단위 모두 넣기", () => updateImportedUnits(unitBlank.map(line => line.rowNumber), importBulkUnit))}</div>
           <CheckRows rows={unitBlank.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · 확인 필요`, action: <input aria-label={`${line.rowNumber}행 단위`} className="maju-input w-32" defaultValue="" list="purchase-unit-options" onBlur={event => { if (event.target.value.trim()) updateImportedUnits([line.rowNumber], event.target.value); }} placeholder="EA·BOX·KG" /> }))} />
         </> : null}
-        <CheckRows rows={unitMismatch.map(row => ({ key: row.rowNumber, text: `원본 ${row.rowNumber}행 · ${row.name} · 매입 ${row.purchaseUnit} → 판매 ${row.salesUnit} · 상품관리에서 환산을 확인하기 전까지 보류` }))} />
+        <PurchaseUnitChecks companyId={companyId} rows={unitMismatch} />
       </>,
       zero: <><CheckRows rows={zeroRows.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · ${money(line.cost)}` }))} /><p className="text-slate-600">0원은 현재 매입가로 쓸 수 없어요. 바꾸려면 파일의 단가를 고쳐 다시 올려 주세요.</p></>,
       priceJump: <CheckRows rows={priceJumpReviews.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · ${money(line.previous)} → ${money(line.cost)}`, action: touch("맞음 · 반영", () => { setPriceJumpHeldRows(current => current.filter(row => row !== line.rowNumber)); setV2Confirmed(count => count + 1); }) }))} />,
@@ -1804,7 +1816,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       {unitConversionHolds.length ? <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
         <p className="font-semibold">단위 확인 대상 {unitConversionHolds.length}행 · 서버에서 검증된 환산이 없으면 원본 이력만 저장하고 현재 매입가는 보류합니다.</p>
         <p>매입 단위를 입력하거나 상품관리에서 환산을 확인한 뒤 다시 반영해 주세요.</p>
-        <ul>{unitConversionHolds.map(row => <li key={row.rowNumber}>원본 {row.rowNumber}행 · {row.name} · 매입 {row.purchaseUnit} → 판매 {row.salesUnit}</li>)}</ul>
+        <PurchaseUnitChecks companyId={companyId} rows={unitConversionHolds} />
       </div> : null}
       {priceJumpReviews.length ? <section aria-label="급변 매입가 확인" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
         <p className="font-semibold">가격 급변 확인 {priceJumpReviews.length}품목 · 30% 넘으면 기본 보류</p>
@@ -1876,6 +1888,8 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   </div>;
   return <>
     {confirmDialog}
+    {documentsEnabled && <PurchaseDocumentResult key={companyId} companyId={companyId} busy={busy} setBusy={setBusy}
+      results={documentResults} onResult={result => setDocumentResults([result])} />}
     {checklistV2 ? <>
       <PurchaseMobileHome batch={dateBatch} companyId={companyId} history={history} />
       <div className="hidden md:block">{v2View || workspace}</div>
