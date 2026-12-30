@@ -8,6 +8,6 @@ export function stopCompletionState(orders: ReadonlyArray<{ status: string }> | 
   return live.every((order) => order.status === "delivered") ? "complete" : "needs_check";
 }
 
-export function markNeedsCheck<T extends { customerId: string }>(events: T[], ordersByCustomer: ReadonlyMap<string, ReadonlyArray<{ status: string }>>) {
-  return events.map((event) => (stopCompletionState(ordersByCustomer.get(event.customerId)) === "needs_check" ? { ...event, orderPending: true as const } : event));
+export function markNeedsCheck<T extends { customerId: string }>(events: T[], ordersByCustomer: ReadonlyMap<string, ReadonlyArray<{ status: string }>> | null) {
+  return events.map((event) => (!ordersByCustomer || stopCompletionState(ordersByCustomer.get(event.customerId)) === "needs_check" ? { ...event, orderPending: true as const } : event));
 }
