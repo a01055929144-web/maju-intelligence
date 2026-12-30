@@ -1593,7 +1593,7 @@ for (const width of [390, 1440]) {
     const tax = page.getByRole("combobox", { name: "1행 과세", exact: true });
     await expect(tax).toBeVisible();
     await page.getByRole("button", { name: /^③ 저장/ }).click();
-    await expect(page.getByText("새 상품의 과세 구분을 골라 주세요.", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "새 상품의 과세 구분을 골라 주세요." }).first()).toBeVisible();
     expect(registration.standards).toBe(0);
     expect(dateWrites).toHaveLength(0);
     await tax.selectOption("taxable");
