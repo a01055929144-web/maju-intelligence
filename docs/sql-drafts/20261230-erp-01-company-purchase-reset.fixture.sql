@@ -14,7 +14,7 @@ create table pricing_items(company_id uuid,id uuid default gen_random_uuid() pri
 create table purchase_cost_import_pending_rows(company_id uuid,id uuid default gen_random_uuid() primary key);
 create table purchase_receipt_line_overrides(company_id uuid,id uuid default gen_random_uuid() primary key);
 create table purchase_receipt_correction_events(company_id uuid,id uuid default gen_random_uuid() primary key);
-create table purchase_receipt_lines(company_id uuid,id uuid default gen_random_uuid() primary key);
+create table purchase_receipt_lines(business_document_id uuid references business_documents(id),company_id uuid,id uuid default gen_random_uuid() primary key);
 create table purchase_cost_date_batches_v2(company_id uuid,id uuid default gen_random_uuid() primary key);
 create table product_price_observations(company_id uuid,id uuid default gen_random_uuid() primary key);
 create table supplier_product_cost_history(company_id uuid,id uuid default gen_random_uuid() primary key);
@@ -35,3 +35,5 @@ create trigger inventory_movements_append_only before delete on inventory_moveme
 create trigger partner_ledger_entries_append_only_trg before delete on partner_ledger_entries for each row execute function guard_reset_test();
 create trigger business_documents_guard_trg before delete on business_documents for each row execute function guard_reset_test();
 create trigger business_document_lines_guard_trg before delete on business_document_lines for each row execute function guard_reset_test();
+
+create table business_document_events(company_id uuid,document_id uuid references business_documents(id));

@@ -29,7 +29,7 @@ export function CompanyPurchaseReset({ id, name }: { id: string; name: string })
     } catch { setMessage("처리 결과를 확인할 수 없습니다. 재실행 전 백업 기록을 확인하세요."); }
     finally { setBusy(false); setTyped(""); }
   }
-  const blocked = counts && Object.entries(counts).some(([key, value]) => value > 0 && ["store_order_lines", "delivery_event_items", "sales_quote_items", "customer_price_agreements", "inventory_stocktakes", "business_document_payment_allocations", "tax_invoice_documents", "other_docs", "other_moves", "other_entries"].includes(key));
+  const blocked = counts && Object.entries(counts).some(([key, value]) => value > 0 && ["business_document_events", "store_order_lines", "delivery_event_items", "sales_quote_items", "customer_price_agreements", "inventory_stocktakes", "business_document_payment_allocations", "tax_invoice_documents", "other_docs", "other_moves", "other_entries"].includes(key));
   return <section className="maju-section-card space-y-3 p-4">
     <Button type="button" disabled={busy} variant="outline" onClick={() => void run(false)}>사용 전 초기화(상품·매입)</Button>
     {counts && <>
