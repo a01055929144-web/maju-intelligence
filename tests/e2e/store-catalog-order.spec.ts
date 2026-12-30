@@ -25,7 +25,12 @@ for (const width of [1920, 1440, 390]) test(`전체 상품 링크: 검색·담�
     if (body.received) return route.fulfill({ json: receivedPage });
     await route.fulfill({ json: body.q === "마늘" ? { ...page2, page: 1 } : body.page === 2 ? page2 : page1 });
   });
+  const preferenceWrites: unknown[] = [];
   await page.route("**/api/storefront", async (route) => {
+    if (route.request().method() === "PATCH") {
+      preferenceWrites.push(route.request().postDataJSON());
+      return route.fulfill({ json: { ok: true } });
+    }
     if (route.request().method() === "PUT") { order = route.request().postDataJSON(); return route.fulfill({ json: { result: { id: "o1", revision: 1 } } }); }
     return route.fulfill({ json: base });
   });
@@ -49,7 +54,17 @@ for (const width of [1920, 1440, 390]) test(`전체 상품 링크: 검색·담�
   await page.getByRole("button", { name: "전체 상품", exact: true }).click();
   await expect(page.getByText("합성 대파", { exact: true })).toBeVisible();
   expect(catalogCalls.at(-1)?.received).toBeUndefined();
-  await expect(page.getByRole("button", { name: /^.+\s즐겨찾기$/ })).toHaveCount(0); // 전체 상품 링크에는 품목 설정이 없다
+  // 전체 상품 링크도 같은 회사의 활성 상품은 설정을 저장할 수 있다. 상단 필터는 제외한다.
+  const itemStars = page.getByRole("button", { name: /^.+\s즐겨찾기$/ });
+  await expect(itemStars).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /^.+\s즐겨찾기$/, pressed: true })).toHaveCount(0);
+  expect(preferenceWrites).toHaveLength(0);
+  const onionStar = page.getByRole("button", { name: /^합성 양파 즐겨찾기(?: 해제)?$/ });
+  await onionStar.click();
+  await expect(onionStar).toHaveAttribute("aria-pressed", "true");
+  expect(preferenceWrites).toEqual([{
+    token: "synthetic-catalog-token", productId: "p1", isFavorite: true, isHidden: false, willNotOrder: false,
+  }]);
   await expect(page.getByText("최근 출고 12-31", { exact: false })).toBeVisible();
 
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
@@ -60,6 +75,7 @@ for (const width of [1920, 1440, 390]) test(`전체 상품 링크: 검색·담�
 
   // 검색으로 목록이 바뀌어도 담은 품목은 유지된다.
   await page.getByLabel("상품 검색").fill("마늘");
+  await expect(page.getByLabel("상품 검색")).toHaveValue("마늘");
   await expect(page.getByText("합성 양파", { exact: true })).toHaveCount(0);
   await expect(page.getByText("확정된 품목 합계 7,000원")).toBeVisible(); // 1,000 + 3,000×2 (시세 품목은 가격 미정)
   await expect(page.getByText("시세 품목 1개는 가격 확정 후")).toBeVisible();
