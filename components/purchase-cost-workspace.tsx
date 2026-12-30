@@ -41,7 +41,8 @@ import { holdZeroPriceRows } from "@/application/pricing/purchase-zero-hold";
 import { countAffectedDocuments, countSalePriceChanges } from "@/application/pricing/purchase-save-impact";
 import { fetchAllPriceItems } from "@/lib/pricing/fetch-all-price-items";
 import { buildPurchaseTemplateCsv } from "@/application/pricing/purchase-template";
-import { preparePurchaseImport, matchPurchaseImportLines } from "@/application/pricing/import-purchase-file";
+import { PurchaseMasterHolds } from "@/components/purchase-master-holds";
+import { preparePurchaseImport, matchPurchaseImportLines, partitionMasterRows } from "@/application/pricing/import-purchase-file";
 import { buildChecklist } from "@/application/pricing/purchase-import-checklist";
 import { PurchaseUnitChecks } from "@/components/purchase-import/purchase-unit-checks";
 import { ChecklistPanel, CheckRows, type CheckRow } from "@/components/purchase-import/checklist/checklist-panel";
@@ -69,7 +70,7 @@ const undatedColumns: CommonTableColumn<UndatedTarget>[] = [
   { key: "date", label: "선택 날짜", value: row => row.date }
 ];
 
-export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { companyId: string; checklistV2?: boolean }) {
+export function PurchaseCostWorkspace({ companyId, masterFirst = false, checklistV2 = false }: { companyId: string; masterFirst?: boolean; checklistV2?: boolean }) {
   const { confirm, confirmDialog } = useConfirm();
   // R33 PU-7: 스위치가 켜진 회사만 쓰는 확인 → 요약 → 결과 단계의 상태
   const [v2Step, setV2Step] = useState<"checklist" | "summary">("checklist");
@@ -87,6 +88,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   const [selected, setSelected] = useState<string[]>([]);
   const [unmatched, setUnmatched] = useState<NewRow[]>([]);
   const [deferredReturnRows, setDeferredReturnRows] = useState<number[]>([]);
+  const [heldSheet, setHeldSheet] = useState<PurchaseSheet | null>(null);
   const [sheet, setSheet] = useState<PurchaseSheet | null>(null);
   const [mapping, setMapping] = useState<PurchaseImportMapping>({});
   const [vatMode, setVatMode] = useState<VatMode>("auto");
@@ -331,7 +333,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     } catch { /* 열 매핑이 아직 덜 되었으면 미리보기 쪽에서 안내한다 */ }
   }, [sheet, mapping, vatMode, shouldExcludeReturn]);
 
-  const importPreview = useMemo(() => {
+  const filePreview = useMemo(() => {
     if (!sheet) return null;
     try {
       return preparePurchaseImport({ sheet, mapping, vatMode, receiptDate, products, skipRows, excludedCodes: savedExcluded, shouldExcludeReturn });
@@ -339,6 +341,49 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       return { lines: [], merged: [], conflicts: [], skipped: [], dateHolds: [], hasDates: false, all: [] as PurchaseImportLine[], savedSkipped: 0, excludedReturnRows: [], error: cause instanceof Error ? cause.message : "파일과 열 연결을 확인해 주세요." };
     }
   }, [sheet, mapping, vatMode, receiptDate, products, skipRows, savedExcluded, shouldExcludeReturn]);
+  const masterHolds = useMemo(() => {
+    if (!masterFirst || !catalogReady || !filePreview) return [];
+    return partitionMasterRows(filePreview.lines, products).held.filter(line => !supplierLinkTargets([line], products).length);
+  }, [masterFirst, catalogReady, filePreview, products]);
+  const importPreview = useMemo(() => {
+    if (!sheet || !filePreview || !masterHolds.length) return filePreview;
+    const skip = new Set(skipRows);
+    for (const line of masterHolds) skip.add(line.rowNumber);
+    return preparePurchaseImport({ sheet, mapping, vatMode, receiptDate, products, skipRows: skip, excludedCodes: savedExcluded, shouldExcludeReturn });
+  }, [sheet, filePreview, masterHolds, mapping, vatMode, receiptDate, products, skipRows, savedExcluded, shouldExcludeReturn]);
+
+  async function registerMaster(line: PurchaseImportLine, unit: string, taxType: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const spec = line.spec.trim().match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
+      const response = await fetch("/api/product-catalog", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId, name: line.name, managementName: line.rawName, purchaseUnit: unit,
+          specValue: spec ? Number(spec[1]) : null, specUnit: spec ? spec[2] : line.spec,
+          salesUnit: unit, taxType, isActive: true, purchasePrice: 0 }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.item?.id) throw new Error(result.message || "마스터 등록에 실패했습니다.");
+      if (line.supplier) {
+        const link = await fetch("/api/price-sheets/links", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ companyId, fileName, links: [{ productId: result.item.id, rawName: line.rawName,
+            spec: line.spec, unit: line.unit, cost: line.cost, supplierName: line.supplier }] }),
+        });
+        if (!link.ok) throw new Error("마스터 등록 완료 · 매입처 연결을 확인해 주세요.");
+      }
+      const fresh = await load({ documents: false });
+      const linked = fresh && partitionMasterRows([line], fresh).matches.get(line.rowNumber);
+      if (!linked || linked.id !== result.item.id || (line.supplier && !linked.supplierProductId))
+        throw new Error("마스터 등록 완료 · 같은 이름과 규격의 상품을 확인해 주세요.");
+      setMessage(`${line.rowNumber}행 · ${line.name} 마스터 연결 완료`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "마스터 등록 결과를 확인해 주세요.");
+      await load({ documents: false }).catch(() => undefined);
+    } finally { setBusy(false); }
+  }
+
   const [droppedChoices, setDroppedChoices] = useState(0);
   useEffect(() => {
     if (!importPreview) return;
@@ -494,6 +539,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
   }
 
   async function readFile(file: File) {
+    if (heldSheet && !(await confirm({ title: "새 파일 올리기", body: "보류 행을 닫고 새 파일을 올릴까요?", confirmLabel: "새 파일 올리기" }))) return;
     setError("");
     setSaveResult(null);
     try {
@@ -508,6 +554,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       if (!nextSheet.rows.length) throw new Error("파일에 품목이 없습니다.");
       if (nextSheet.rows.length > MAX_FILE_ROWS) throw new Error("파일당 최대 30,000행까지 가능합니다.");
       setRetryBatch(0);
+      setHeldSheet(null);
       setSheet(nextSheet);
       setDeferredReturnRows([]);
       setImportUnitPick([]);
@@ -587,7 +634,11 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       if (!sheet) return;
       setConfirmedUnitGroups([]);
       if (!importPreview || importPreview.error) throw new Error(importPreview?.error || "파일을 확인해 주세요.");
-      const { lines, skipped, dateHolds } = importPreview;
+      const { skipped, dateHolds } = importPreview;
+      const holds = masterFirst ? partitionMasterRows(importPreview.lines, catalogProducts).held : [];
+      const heldNumbers = new Set([...masterHolds, ...holds].map(line => line.rowNumber));
+      const lines = heldNumbers.size ? importPreview.lines.filter(line => !heldNumbers.has(line.rowNumber)) : importPreview.lines;
+      if (masterFirst && !lines.length) { setMessage("마스터 등록 필요 · 보류 행을 확인해 주세요."); return; }
       const reconciled = mergePurchaseLinesForCatalog(lines, catalogProducts);
       const unresolved = reconciled.conflicts.filter(group => !conflictChoices[group.key]).length;
       if (!(purchaseDateEnabled && !historyOnlyDefaultEnabled) && !checklistV2 && (!historyOnlyDefaultEnabled || updateCurrentPrices) && unresolved) {
@@ -596,6 +647,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       }
       void saveRememberedCodes();
       const matchedRows = matchPurchaseImportLines(lines, catalogProducts);
+      if (masterFirst) setHeldSheet(heldNumbers.size ? { ...sheet, rows: sheet.rows.filter(row => heldNumbers.has(row.rowNumber)) } : null);
       const productByLine = new Map<string, string>();
       for (const line of lines) {
         const matched = matchedRows.get(line.rowNumber);
@@ -710,6 +762,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
     rows: (NewRow & { sourceRowNumbers?: number[]; transactionUnit?: string })[],
     onMapped?: (rowNumbers: readonly number[], productId: string, supplierProductId: string) => void,
   ) {
+    if (masterFirst) throw new Error("마스터 등록 필요 · 보류 행에서 먼저 등록해 주세요.");
     let createdCount = 0, categorySuggestedCount = 0;
     const groups = new Map<string, typeof rows>();
     for (const row of rows) {
@@ -1732,6 +1785,11 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
       <p className={`text-xl font-black ${saveResult.currentCount ? "text-teal-900" : "text-amber-900"}`} role={saveResult.currentCount ? "status" : "alert"}>현재 매입가 변경 {saveResult.currentCount}품목 / 이력만 {saveResult.historyOnlyCount}품목</p>
       {!saveResult.currentCount ? <div className="mt-3 flex flex-wrap items-center gap-3"><p className="mr-auto text-sm font-semibold text-amber-900">현재 매입가가 바뀐 상품이 없습니다. 저장 방식을 확인해 다시 올려 주세요.</p><Button className="min-h-[44px]" onClick={() => { setSaveResult(null); setMessage(""); fileInput.current?.click(); }} type="button">다시 저장</Button></div> : null}
     </section> : null}
+    {masterFirst && heldSheet && !sheet && <Button type="button" disabled={busy || Boolean(importedLines.length)}
+      onClick={() => { setSheet(heldSheet); setHeldSheet(null); }}>
+      마스터 등록 필요 {heldSheet.rows.length}행 · {importedLines.length ? "매입 저장 후 이어서 처리" : "보류 행 다시 연결"}
+    </Button>}
+    {masterHolds.length > 0 && <PurchaseMasterHolds lines={masterHolds} busy={busy} register={registerMaster} />}
     {sheet ? <section id="purchase-mapping" className="maju-section-card min-w-0 space-y-3 p-3 [&_select]:min-h-[44px]"><PurchaseSheetMapper mapping={mapping} onMapping={next => { setMapping(next); setConflictChoices({}); }} onVatMode={next => { setVatMode(next); setConflictChoices({}); }} sheet={sheet} vatMode={vatMode} /><div className="flex flex-wrap items-center gap-2"><button className="maju-button-primary" disabled={!catalogReady || busy || mapping.name === undefined || mapping.cost === undefined || Boolean(importPreview?.error) || conflictsBlockAlign} onClick={() => void applyFile()} type="button">열 확인하고 상품 연결</button><button className="maju-button-secondary" onClick={() => setSheet(null)} type="button">올리기 취소</button></div></section> : null}
     {importPreview ? <section aria-label="업로드 적용일과 단가 확인" className="maju-section-card min-w-0 space-y-3 p-4">
       <h3 className="font-semibold">적용 날짜·중복 단가 확인</h3>
