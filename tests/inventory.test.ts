@@ -17,6 +17,7 @@ describe("inventory data access", () => {
     expect(path).toContain("limit=101");
     expect(path).toContain("on_hand_quantity=lt.0");
     expect(path).toContain("product_catalog.or=");
+    expect(path).toContain("category.ilike.*" + encodeURIComponent("두부") + "*");
     expect(path).not.toContain("limit=5000");
   });
 

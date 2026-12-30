@@ -1,4 +1,5 @@
 "use client";
+import { SupplierMatchReview } from "@/components/supplier-match-review";
 
 import { formatWon } from "@/domains/shared/money";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
@@ -18,7 +19,7 @@ const businessNumber = (value?: string) => {
   return `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
 };
 
-export function ProductSupplierWorkspace({ companyId = "", data, loadError = "", partnerContactsV2 = false, partnerPagesV2 = false }: { companyId?: string; data: ProductSupplierDirectory; loadError?: string; partnerContactsV2?: boolean; partnerPagesV2?: boolean }) {
+export function ProductSupplierWorkspace({ companyId = "", data, canReviewMatches = false, reviewMatches = false, loadError = "", partnerContactsV2 = false, partnerPagesV2 = false }: { companyId?: string; data: ProductSupplierDirectory; canReviewMatches?: boolean; reviewMatches?: boolean; loadError?: string; partnerContactsV2?: boolean; partnerPagesV2?: boolean }) {
   const [suppliers, setSuppliers] = useState(data.suppliers);
   const uploadHref = companyId ? `/revenue/pricing?companyId=${encodeURIComponent(companyId)}` : "/revenue/pricing"; // 매입처 가격 파일은 매입가 반영에서 올린다(2149)
   const productColumns = useMemo<CommonTableColumn<ProductSupplierDirectory["products"][number]>[]>(() => [
@@ -103,6 +104,7 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
         <Metric label="매입 상품" value={`${data.products.length.toLocaleString()}개`} />
         <Metric label="원가 비교 가능" value={`${data.comparisons.length.toLocaleString()}개 품목`} />
       </div>}
+      {canReviewMatches && !loadError && <SupplierMatchReview initialOpen={reviewMatches} companyId={companyId} products={data.products} suppliers={suppliers} />}
       <PartnerDirectory companyId={companyId} extraTabs={partnerPagesV2 ? [] : extraTabs} loadError={loadError} partnerPagesV2={partnerPagesV2} partnerType="supplier" registerHref={`/partners/register?type=supplier${companyId ? `&companyId=${encodeURIComponent(companyId)}` : ""}`} rows={rows} summary={`매입처 ${suppliers.length.toLocaleString()}곳 · 매입 상품 ${data.products.length.toLocaleString()}개 · 원가 비교 가능 ${data.comparisons.length.toLocaleString()}개`} tabs={tabs} uploadHref={uploadHref} />
     </div>
   );
