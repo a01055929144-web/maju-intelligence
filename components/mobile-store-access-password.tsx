@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 export function MobileStoreAccessPassword({ enabled, stopId }: { enabled: boolean; stopId?: string }) {
@@ -11,13 +11,33 @@ export function MobileStoreAccessPassword({ enabled, stopId }: { enabled: boolea
 function AccessValue({ stopId }: { stopId: string }) {
   const [value, setValue] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const pending = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    function hide() {
+      if (!document.hidden) return;
+      pending.current?.abort();
+      setValue(null);
+    }
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      pending.current?.abort();
+    };
+  }, []);
 
   async function reveal() {
+    if (document.hidden) return;
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
     setMessage("");
     const response = await fetch("/api/mobile/store-access-password", {
+      signal: request.signal,
       body: JSON.stringify({ routeStopId: stopId }), headers: { "Content-Type": "application/json" }, method: "POST",
     }).catch(() => null);
     const body = await response?.json().catch(() => null) as { accessPassword?: string | null; message?: string } | null;
+    if (request.signal.aborted) return;
     if (!response?.ok) { setMessage(body?.message || "출입 정보를 확인하지 못했습니다."); return; }
     setValue(body?.accessPassword || "없음");
   }

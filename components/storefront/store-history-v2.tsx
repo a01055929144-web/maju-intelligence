@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, ShoppingBag, Truck } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatWon } from "@/domains/shared/money";
@@ -10,7 +10,7 @@ import { StoreButton, StoreChip, storeCardClass } from "../ui/store/store-button
 
 type HistoryLine = { product_name: string; quantity: number; sales_unit?: string | null; specification?: string | null };
 export type StoreHistoryOrder = { id: string; status: string; deliveryDate: string | null; submittedAt: string; knownTotal: number | null;
-  marketPricePending: boolean; authorLabel?: string; needsReconfirm?: boolean; overduePayment?: boolean; lines: HistoryLine[] };
+  hasStatement?: boolean; marketPricePending: boolean; authorLabel?: string; needsReconfirm?: boolean; overduePayment?: boolean; lines: HistoryLine[] };
 
 const OPEN = new Set(["submitted", "received", "in_delivery"]);
 const monthDay = (value: string) => { const [, m, d] = value.slice(0, 10).split("-"); return `${Number(m)}.${Number(d)}`; };
@@ -22,6 +22,7 @@ export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisi
   onDelivery?: (order: T) => void; onReorder?: (order: T) => void; onEdit?: (order: T) => void; renderDetail: (order: T) => ReactNode;
 }) {
   const [filter, setFilter] = useState<"all" | "open" | "done">("all");
+  const statementTarget = useRef<HTMLDivElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const openCount = orders.filter(order => OPEN.has(order.status)).length;
   const shown = orders.filter(order => filter === "all" || (filter === "open" ? OPEN.has(order.status) : order.status === "delivered"));
@@ -74,6 +75,17 @@ export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisi
             {onDelivery && <StoreButton className="flex-1 whitespace-nowrap px-3 lg:flex-none" onClick={() => onDelivery(order)} variant="outline">
               <Truck aria-hidden="true" className="h-4 w-4" />배송 현황
             </StoreButton>}
+            {delivered && order.hasStatement && <StoreButton className="min-h-12 px-3" variant="outline" onClick={() => {
+              setOpenId(order.id);
+              requestAnimationFrame(() => {
+                const paper = statementTarget.current?.querySelector<HTMLElement>('[role="region"][aria-label="거래명세서"]');
+                if (paper) {
+                  paper.tabIndex = -1;
+                  paper.focus({ preventScroll: true });
+                  paper.scrollIntoView({ block: "center" });
+                }
+              });
+            }}>거래명세서</StoreButton>}
             {onReorder && <StoreButton className="flex-1 whitespace-nowrap px-3 lg:flex-none" disabled={busy || !canOrder} onClick={() => onReorder(order)} variant={delivered ? "primary" : "outline"}>
               <ShoppingBag aria-hidden="true" className="h-4 w-4" />다시 담기
             </StoreButton>}
@@ -82,7 +94,7 @@ export function StoreHistoryV2<T extends StoreHistoryOrder>({ orders, pricesVisi
         </li>
         {expanded && <li className={`${storeCardClass} min-w-0 rounded-t-none border-t-0 pt-0`}>
           <ul aria-label="주문 품목 전체" className="space-y-1 break-words text-[15px]">{order.lines.map((line, index) => <li key={index}>{lineText(line)}{line.specification ? <span className="text-slate-500"> · {line.specification}</span> : null}</li>)}</ul>
-          <div className="mt-2">{renderDetail(order)}</div>
+          <div ref={statementTarget} className="mt-2">{renderDetail(order)}</div>
         </li>}
       </Fragment>;
     })}</ul>}

@@ -9,7 +9,8 @@ export function LeadActivityHistory({ items, renderItem }: {
   renderItem: (item: PermitLeadActionItem) => ReactNode;
 }) {
   const [memoOnly, setMemoOnly] = useState(false);
-  const visible = memoOnly ? items.filter(item => item.memo?.trim()) : items;
+  const visible = [...items].filter(item => !memoOnly || item.memo?.trim())
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
   return (
     <div className="mt-2 space-y-2">

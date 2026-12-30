@@ -8,11 +8,11 @@
 export const PURCHASE_IMPORT_FIELDS = [
   { key: "name", label: "품목", required: true, aliases: ["품목", "품목명", "물품명", "상품명", "품명", "제품명", "품목명(규격)", "상품명(규격)"] },
   { key: "cost", label: "단가", required: true, aliases: ["단가", "매입가", "매입단가", "입고단가", "단가(원)", "매입단가(원)", "입고단가(원)", "원가", "원가(원)"] },
-  { key: "spec", label: "규격", aliases: ["규격", "상품규격"] },
-  { key: "unit", label: "단위", aliases: ["단위", "원가단위"] },
+  { key: "spec", label: "규격", aliases: ["규격", "상품규격", "규격정보"] },
+  { key: "unit", label: "단위", aliases: ["단위", "원가단위", "입고단위"] },
   { key: "quantity", label: "수량", aliases: ["수량", "입고수량", "매입수량"] },
   { key: "supplyAmount", label: "공급가액", aliases: ["공급가액", "공급가", "공급액"] },
-  { key: "vatAmount", label: "부가세", aliases: ["부가세", "세액", "vat"] },
+  { key: "vatAmount", label: "부가세", aliases: ["부가세", "세액", "부가세액", "vat"] },
   { key: "totalAmount", label: "합계", aliases: ["합계", "합계금액", "총액", "금액"] },
   { key: "code", label: "ERP 코드", aliases: ["erp코드", "기본코드", "상품코드", "물품코드", "품목코드", "코드"] },
   { key: "supplier", label: "매입처", aliases: ["매입처", "유통사", "공급처", "거래처", "거래처명"] },
@@ -140,20 +140,25 @@ const toNumber = (value: string | undefined) => {
   if (value === undefined) return undefined;
   const raw = value.trim();
   if (!raw) return undefined;
-  const n = Number(raw.replace(/[,원\s]/g, ""));
+  const compact = raw.replace(/[,\s]/g, "").replace(/원$/, "");
+  if (!compact) return undefined;
+  const n = Number(compact.replace(/^\(([\d.]+)원?\)$/, "-$1"));
   return Number.isFinite(n) ? n : undefined;
 };
 
 /** ERP 일자-No.("2026/11/01 -1")의 뒤 전표 번호를 떼고 날짜만 남깁니다. */
 const ERP_VOUCHER_SUFFIX = /^(\d{4}\s*[./-]\s*\d{1,2}\s*[./-]\s*\d{1,2})\s*-\s*\d{1,6}$/;
 
-const toPurchaseDate = (value: string | undefined) => {
+const toPurchaseDate = (value: string | undefined, receiptDate?: string) => {
   const trimmed = value?.trim();
   if (!trimmed) return undefined;
   const raw = trimmed.match(ERP_VOUCHER_SUFFIX)?.[1] ?? trimmed;
   if (/^\d{5}(?:\.\d+)?$/.test(raw)) return new Date((Number(raw) - 25569) * 86400000).toISOString().slice(0, 10);
   const monthFirst = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  const normalized = monthFirst
+  const shortDate = raw.match(/^(\d{1,2})\/(\d{1,2})$/);
+  const normalized = shortDate && receiptDate
+    ? receiptDate.slice(0, 4) + "-" + shortDate[1] + "-" + shortDate[2]
+    : monthFirst
     ? `${monthFirst[3]}-${monthFirst[1]}-${monthFirst[2]}`
     : raw.replace(/\s/g, "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3").replace(/[.일]$/, "").replace(/[년월./]/g, "-");
   const match = normalized.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
@@ -265,10 +270,12 @@ export function catalogTaxEvidence(taxType: "taxable" | "exempt") {
 export function parsePurchaseLines(
   sheet: PurchaseSheet, mapping: PurchaseImportMapping, vatMode: VatMode,
   shouldExcludeReturn?: (rowNumber: number) => boolean,
+  receiptDate?: string,
 ) {
   if (mapping.name === undefined || mapping.cost === undefined) throw new Error("필수 열(품목·단가)을 골라 주세요.");
   const lines: PurchaseImportLine[] = [];
   const skipped: number[] = [];
+  const issues: { rowNumber: number; reason: string }[] = [];
   const dateIssues: number[] = [];
   const excludedReturnRows: number[] = [];
   const read = (cells: string[], key: PurchaseImportFieldKey) => (mapping[key] === undefined ? "" : cells[mapping[key]!] || "");
@@ -280,6 +287,7 @@ export function parsePurchaseLines(
     const rawCost = parsedCost === undefined ? undefined : Math.round(parsedCost * 100) / 100;
     if (!rawName || rawCost === undefined || rawCost < 0 || rawCost > 1_000_000_000) {
       skipped.push(row.rowNumber);
+      issues.push({ rowNumber: row.rowNumber, reason: !rawName ? "품목 미입력" : "단가 형식 또는 범위 오류" });
       continue;
     }
     const quantity = toNumber(read(row.cells, "quantity"));
@@ -289,9 +297,10 @@ export function parsePurchaseLines(
     }
     const sourceUnit = read(row.cells, "unit");
     const { name, spec, unit } = splitNameSpec(rawName, read(row.cells, "spec"), sourceUnit);
-    const purchaseDate = toPurchaseDate(read(row.cells, "purchaseDate"));
+    const purchaseDate = toPurchaseDate(read(row.cells, "purchaseDate"), receiptDate);
     if (mapping.purchaseDate !== undefined && !purchaseDate) {
       dateIssues.push(row.rowNumber);
+      issues.push({ rowNumber: row.rowNumber, reason: "구매일 누락 또는 형식 오류" });
       continue;
     }
     const supplyAmount = toNumber(read(row.cells, "supplyAmount"));
@@ -326,7 +335,7 @@ export function parsePurchaseLines(
   // 12/30 대표: 세액이 파일 전체에서 0뿐이면 ERP가 세액을 채우지 않은 것이라 면세 근거가 아니다(라면·용기도 0).
   // 과세 행(세액 > 0)이 하나라도 있는 파일에서만 0을 면세로 본다. 연결된 상품은 상품 마스터의 과세 구분이 먼저다.
   if (!lines.some(line => line.taxType === "taxable")) for (const line of lines) line.taxType = undefined;
-  return { lines, skipped, dateIssues, excludedReturnRows };
+  return { lines, skipped, issues, dateIssues, excludedReturnRows };
 }
 
 export type PurchasePriceConflict = {

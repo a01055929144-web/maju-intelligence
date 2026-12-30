@@ -181,7 +181,7 @@ export function MobileDeliveryProofPanel({
   const [loadProofsError, setLoadProofsError] = useState("");
   const [location, setLocation] = useState<LocationTag | null>(null);
   const [locationStatus, setLocationStatus] = useState<LocationStatus>("idle");
-  const [memo, setMemo] = useState("");
+  const [memoInput, setMemo] = useState("");
   const [manualRecipientPhone, setManualRecipientPhone] = useState("");
   const [messageChannel, setMessageChannel] = useState<MessageChannel>("kakao");
   const [messageResult, setMessageResult] = useState("");
@@ -205,6 +205,8 @@ export function MobileDeliveryProofPanel({
   const [autoSubmit, setAutoSubmit] = useState(false);
   // [부재](quick 모드): 사진 한 장이면 저장 — 품목·수량·원인 입력 없이. 서버는 reasonCode "absent" 를 이미 받는다.
   const [absent, setAbsent] = useState(false);
+  // 부재 표시를 입력값과 분리해 사유 변경 시 직접 쓴 메모만 남긴다.
+  const memo = absent && !memoInput.includes("부재") ? `부재 ${memoInput}`.trim() : memoInput;
   // quick 모드: 카메라로 사진이 들어오면(최신 상태로) 바로 저장한다. 카메라를 닫으면 대기를 푼다.
   useEffect(() => {
     if (!quickComplete || !autoSubmit || !files.length) return;
@@ -560,7 +562,7 @@ export function MobileDeliveryProofPanel({
         if (savedOffline) {
           await refreshOfflineQueue();
           setMessageResult("연결되면 배송 완료를 자동 전송합니다.");
-          setFiles([]); setMemo(""); setSaving(false); setProgressLabel(""); setStatus("saved");
+          setFiles([]); setAbsent(false); setMemo(""); setSaving(false); setProgressLabel(""); setStatus("saved");
           if (nextCustomerId) window.setTimeout(() => router.replace(`/mobile/today?customer=${encodeURIComponent(nextCustomerId)}`), 1800);
           else window.setTimeout(() => router.refresh(), 1800);
           return;
@@ -741,6 +743,7 @@ export function MobileDeliveryProofPanel({
     void loadProofs();
     setRecentStructuredDelivery(null);
     if (structuredRecordsEnabled) {
+      setAbsent(false);
       setDeliveryStatus("arrived");
       setIssueCause("");
       setOccurrenceStage("");
@@ -776,7 +779,7 @@ export function MobileDeliveryProofPanel({
   }, []);
 
   return (
-    <section aria-busy={saving} className={`mobile-card rounded-lg border p-3 ${files.length ? "has-files" : ""}`} id="delivery-proof">
+    <section aria-busy={saving} className={`mobile-card rounded-lg border p-3 ${quickComplete ? "lg:[&_.text-xs]:text-sm" : ""} ${files.length ? "has-files" : ""}`} id="delivery-proof">
       <div className="proof-heading flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="mobile-accent-soft grid h-10 w-10 shrink-0 place-items-center rounded-lg">
@@ -809,7 +812,7 @@ export function MobileDeliveryProofPanel({
         <Plus className="h-4 w-4" />
         {files.length ? `사진 추가 (${files.length}/5)` : "1. 완료 사진 촬영"}
       </label>
-      {quickComplete && files.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{files.map((file, index) => <div className="mobile-card-raised relative rounded-lg border p-2" key={fileKey(file)}><ImageIcon className="mobile-accent h-8 w-8" /><p className="mobile-muted mt-1 truncate pr-7 text-xs font-bold">{file.name}</p><Button variant="ghost" size="touch" aria-label={`사진 ${index + 1} 삭제`} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full" onClick={() => removeFile(index)} type="button"><span className="grid h-7 w-7 place-items-center rounded-full bg-white text-slate-950 ring-1 ring-slate-200"><X className="h-3.5 w-3.5" /></span></Button></div>)}</div>}
+      {quickComplete && files.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{files.map((file, index) => <div className="mobile-card-raised relative rounded-lg border p-2" key={fileKey(file)}><ImageIcon className="mobile-accent h-8 w-8" /><p className="mobile-muted mt-1 truncate pr-7 text-xs font-bold">{file.name}</p><Button variant="ghost" size="touch" disabled={saving} aria-label={`사진 ${index + 1} 삭제`} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full" onClick={() => removeFile(index)} type="button"><span className="grid h-7 w-7 place-items-center rounded-full bg-white text-slate-950 ring-1 ring-slate-200"><X className="h-3.5 w-3.5" /></span></Button></div>)}</div>}
       {!quickComplete && files.length > 0 && <section aria-label="적치 사진 확인" className="mt-3 space-y-2">
         <h3 className="text-[15px] font-semibold">적치 사진 확인</h3>
         <div className="grid grid-cols-2 gap-2">
@@ -843,7 +846,7 @@ export function MobileDeliveryProofPanel({
 
       {driverRunExperienceEnabled ? <DriverItemIssueEditor onChange={(issue) => {
         setItemName(issue.item);
-        setMemo(issue.memo);
+        setAbsent(false); setMemo(issue.memo);
         if (issue.status === "normal") { setDeliveryStatus("arrived"); setIssueCause(""); }
         if (issue.status === "damaged") { setDeliveryStatus("damage"); setIssueCause("파손"); }
         if (issue.status === "missing") { setDeliveryStatus("missing"); setIssueCause("누락"); }
@@ -859,11 +862,10 @@ export function MobileDeliveryProofPanel({
               const on = isAbsent ? !absent : !(deliveryStatus === value && !absent);
               setAbsent(isAbsent && on);
               setDeliveryStatus(on ? value : "arrived");
-              if (isAbsent && on) setMemo((current) => (current.includes("부재") ? current : `부재 ${current}`.trim()));
             }} type="button">{label}</MobileChip>
         ))}
       </div> : null}
-      {quickComplete && absent ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">부재입니다. 사진 한 장만 찍으면 저장됩니다.</p> : null}
+      {quickComplete && absent ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">부재 · 현장 사진을 첨부하고 저장하세요.</p> : null}
       {quickComplete && deliveryStatus !== "arrived" && !absent ? <p className="mt-2 text-xs font-bold text-amber-800" role="status">문제 배송입니다. 아래 3번 상태 · 메시지 칸에서 품목·수량(필요하면 원인)을 적고 저장하세요.</p> : null}
       <details className="mobile-card-raised group mt-3 scroll-mt-24 rounded-lg border" id="delivery-status" open={quickComplete && deliveryStatus !== "arrived" && !absent ? true : undefined}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-black">
@@ -875,9 +877,9 @@ export function MobileDeliveryProofPanel({
           <div className="grid grid-cols-4 gap-2">
             {deliveryStatuses.map((item) => (
               <MobileButton
-                className="text-xs" aria-pressed={deliveryStatus === item.value} variant={deliveryStatus === item.value ? "primary" : "secondary"}
+                className="text-[13px]" aria-pressed={!absent && deliveryStatus === item.value} variant={!absent && deliveryStatus === item.value ? "primary" : "secondary"}
                 key={item.value}
-                onClick={() => setDeliveryStatus(item.value)}
+                onClick={() => { setAbsent(false); setDeliveryStatus(item.value); }}
                 type="button"
               >
                 {item.label}
@@ -918,7 +920,7 @@ export function MobileDeliveryProofPanel({
           if (status === "saved") setStatus("idle");
         }}
         placeholder="점주에게 보낼 메시지를 검토하고 수정하세요."
-        value={memo}
+        value={memoInput}
       />
 
       <div className="mt-3 grid grid-cols-2 gap-2">
