@@ -343,6 +343,14 @@ it("자동 최저가와 직접 고른 같은 단가의 선택 출처를 구분�
   expect(lines[0].raw).toEqual(original);
 });
 
+it("직접 클릭해도 최종 보류한 행은 선택 출처를 붙이지 않고 원본을 그대로 둔다", () => {
+  const lines = fixture(1, 1);
+  const [row] = buildPurchaseDateRows(lines, [], [2], new Map([[2, "customer"]]));
+  expect(row.priceSelected).toBe(false);
+  expect(row.priceHeld).toBe(true);
+  expect(row.rawValues).toEqual(lines[0].raw);
+});
+
 it("200개 원본 열 뒤에만 선택 출처 한 칸을 허용한다", () => {
   const raw = Array.from({ length: 200 }, (_, index) => String(index));
   const [line] = fixture(1, 1);

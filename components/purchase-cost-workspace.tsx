@@ -395,10 +395,12 @@ export function PurchaseCostWorkspace({ companyId, masterFirst = false, checklis
   }, [importPreview, conflictChoices]);
   const selectedPrices = new Set(dateSelectedRows);
   const priceOrigins = new Map<number, "automatic" | "customer">();
+  // 구형 저장 검토에서 빈 단위를 채우면 미리보기 선택 키는 초기화된다.
+  // 저장 출처는 적용 대상으로 남은 원본 행에서 찾고, 보류는 buildPurchaseDateRows에서 제외한다.
   for (const group of v2Conflicts) {
-    const choice = conflictChoices[group.key];
-    if (choice && selectedPrices.has(Number(choice))) {
-      priceOrigins.set(Number(choice), automaticChoices[group.key] === choice ? "automatic" : "customer");
+    const picked = group.candidates.find(line => selectedPrices.has(line.rowNumber));
+    if (picked) {
+      priceOrigins.set(picked.rowNumber, automaticChoices[group.key] === String(picked.rowNumber) ? "automatic" : "customer");
     }
   }
   const pendingPrices = historyOnlyDefaultEnabled && !updateCurrentPrices ? 0
