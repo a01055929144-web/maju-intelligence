@@ -219,8 +219,8 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
         await page.getByRole('searchbox',{name:'품목 검색',exact:true}).fill(saved.items.find(item=>item.code===code(i))!.catalog_code);
         const nameInput=page.getByRole('textbox',{name:`${label} 품목명`,exact:true});
         const row=nameInput.locator(scenario.width===390?'xpath=ancestor::li[1]':'xpath=ancestor::tr[1]');
-        // 고른 줄의 단위가 비어 있으면 EA 상품만 반영한다. 보류한 묶음과 BOX·봉·병 상품은 기존 가격 그대로다.
-        const blankApplies=i>=scenario.held&&units[i%4]==='EA';
+        // 12/30 대표: 고른 줄의 단위가 비어 있으면 연결된 마스터 단위를 쓰므로 반영한다. 보류한 묶음만 기존 가격 그대로다.
+        const blankApplies=i>=scenario.held;
         const cost=restored?(i<scenario.existing?100:0):(i<188?(i<scenario.existing?(blankApplies?chosenCost(i,scenario.existing):100):0):chosenCost(i,scenario.existing));
         if(scenario.width===390)await expect(row).toContainText(`${cost}원`);
         else await expect(row.getByRole('cell',{name:`${cost}원`,exact:true}).first()).toBeVisible();

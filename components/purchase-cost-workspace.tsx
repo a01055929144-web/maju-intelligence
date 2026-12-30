@@ -21,7 +21,7 @@ import { PurchaseSheetMapper } from "@/components/purchase-sheet-mapper";
 import { aliasKey, findDuplicateSuspects, matchByAlias, matchCostImportRow, mergePurchaseLinesForCatalog, supplierLinkTargets, unlinkedSourceTargets, type CostImportRow, type CostProduct, type PurchaseCostCandidate } from "@/domains/pricing/purchase-cost";
 import { buildPurchaseSheet, catalogRegistrationUnits, catalogTaxEvidence, COMMON_UNITS, costExcludingVat, newProductSourceRows, parsePurchaseLines, purchaseCatalogMappingKey, suggestPurchaseMapping, type PurchaseImportLine, type PurchasePriceConflict, type PurchaseImportMapping, type PurchaseSheet, type VatMode } from "@/domains/pricing/purchase-import";
 import { buildCatalogPreview, type CatalogMapping } from "@/domains/product/catalog-import";
-import { MAX_PURCHASE_DATE_BODY_BYTES, blankUnitIsEach, effectivePurchaseUnit, purchaseRowHolds, buildPurchaseDateRows, holdFuturePrices, purchasePriceJump, relinkedPriceHolds, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
+import { MAX_PURCHASE_DATE_BODY_BYTES, blankUnitIsEach, effectivePurchaseUnit, purchaseRowHolds, withMasterTaxType, buildPurchaseDateRows, holdFuturePrices, purchasePriceJump, relinkedPriceHolds, type DatedPurchaseLine } from "@/domains/pricing/purchase-cost-date";
 import { dateRequestDigest, pendingDateRequest, rememberDateRequest, forgetDateRequest } from "@/lib/pricing/purchase-cost-date-client";
 import { MAX_FILE_ROWS, groupPurchaseDays, heldPurchaseDaysNote, oversizedPurchaseDays, purchaseSavePlan } from "@/lib/pricing/purchase-date-chunks";
 import type { PurchaseDateBatch } from "@/lib/pricing/purchase-cost-date";
@@ -1069,6 +1069,7 @@ export function PurchaseCostWorkspace({ companyId, checklistV2 = false }: { comp
           setDateMappedIds(current => current.includes(productId) ? current : [...current, productId]);
           setDatePartial("상품 등록 단계가 진행됐습니다. 날짜별 가격·거래 저장은 아직 완료되지 않았습니다. 같은 파일에서 다시 시도해 주세요.");
         });
+        mappedLines = withMasterTaxType(mappedLines, new Map(products.map(product => [product.id, product.taxType])));
         if (mappedLines.some(line => !line.productId)) throw new Error(`상품 연결 미완료 원본 행: ${mappedLines.filter(line => !line.productId).map(line => line.rowNumber).join(", ")}. 이름으로 추정하지 않습니다. 상품 연결을 확인해 주세요.`);
         relinkHolds = relinkedPriceHolds(mappedLines, relinkedRows, new Map(unique.map(product => [product.id, product.cost])),
           new Set(dateSelectedRows), new Set([...dateHeldRows, ...priceJumpHeldRows]));

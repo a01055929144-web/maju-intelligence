@@ -124,19 +124,20 @@ it("keeps a linked return raw row without promoting its price", () => {
     priceSelected: false, priceHeld: true, rawValues: ["RETURN-1", "반품 상품", "-48", "-14400", "-1440", "-15840"] });
   expect(validPurchaseDateRows([row])).toBe(true);
 });
-it("holds blank and unverified units but accepts confirmed conversion contracts", () => {
+it("follows the master unit for a blank unit, holds unverified units and accepts confirmed conversion contracts", () => {
   const [row] = buildPurchaseDateRows(fixture(1, 1), [2], []);
   const salesUnits = new Map([[row.productId, "BOX"]]);
-  expect(holdUnitMismatchedPrices([{ ...row, unit: "" }], salesUnits)[0]).toMatchObject({ priceSelected: false, priceHeld: true });
+  // 12/30 대표: 마스터 상품에 연결된 줄은 단위가 비어 있으면 마스터 단위를 쓴다.
+  expect(holdUnitMismatchedPrices([{ ...row, unit: "" }], salesUnits)[0]).toMatchObject({ priceSelected: true, priceHeld: false });
   expect(holdUnitMismatchedPrices([row], salesUnits)[0]).toMatchObject({ priceSelected: false, priceHeld: true });
   expect(holdUnitMismatchedPrices([{ ...row, supplierProductId: "supplier" }], salesUnits, new Set([`${row.productId}|supplier`]))[0]).toMatchObject({ priceSelected: true, priceHeld: false });
   expect(holdUnitMismatchedPrices([row], salesUnits, new Set(), new Set([`${row.productId}|봉`]))[0]).toMatchObject({ priceSelected: true, priceHeld: false });
 });
-it("treats a blank unit as each only for products sold by EA", () => {
+it("treats a blank unit as the linked master unit", () => {
   const [row] = buildPurchaseDateRows(fixture(1, 1), [2], []);
   const hold = (salesUnit: string, unit = "") => holdUnitMismatchedPrices([{ ...row, unit }], new Map([[row.productId, salesUnit]]))[0].priceHeld;
   expect([hold("EA"), hold("ea"), hold("개")]).toEqual([false, false, false]);
-  expect([hold("KG"), hold("BOX"), hold(""), hold("EA", "BOX")]).toEqual([true, true, true, true]);
+  expect([hold("KG"), hold("BOX"), hold(""), hold("EA", "BOX")]).toEqual([false, false, true, true]);
 });
 it("requires explicit selection or hold for each of 188 conflicting groups", () => {
   const lines = fixture(376, 188).map((line, index) => ({ ...line, cost: index < 188 ? 150 : 220 }));
@@ -186,14 +187,14 @@ it("holds only the mismatched-unit current price and preserves the receipt in th
   const write = mocks.db.mock.calls.find(([path]) => path.startsWith("rpc/"));
   expect(JSON.parse(write?.[1].body).p_rows[0]).toMatchObject({ selectedSourceRowNumber: 2, unit: "봉", priceSelected: false, priceHeld: true });
 });
-it("holds a blank-unit current price at the API boundary while preserving the receipt", async () => {
+it("keeps a blank-unit current price at the API boundary because the linked master unit applies", async () => {
   vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", companyId);
   mocks.db.mockResolvedValueOnce([{ id: productId(0), sales_unit: "봉" }]).mockResolvedValueOnce({ batchId, recalcRunId: null, status: "completed", rowCount: 1, historyOnlyProductCount: 1 });
   const input = payload();
   const response = await post({ ...input, rows: [{ ...input.rows[0], unit: "" }] });
   expect(response.status).toBe(200);
   const write = mocks.db.mock.calls.find(([path]) => path.startsWith("rpc/"));
-  expect(JSON.parse(write?.[1].body).p_rows[0]).toMatchObject({ unit: "", priceSelected: false, priceHeld: true });
+  expect(JSON.parse(write?.[1].body).p_rows[0]).toMatchObject({ unit: "", priceSelected: true, priceHeld: false });
 });
 it("keeps a different-unit current price when its supplier conversion is confirmed", async () => {
   vi.stubEnv("FEATURE_PURCHASE_COST_DATE_V2_COMPANY_IDS", companyId);

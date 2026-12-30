@@ -279,7 +279,7 @@ test("과세 구분이 비어 있는 미연결 매입을 보류하고 정상 행
   const { dateWrites, registration } = await purchaseUpload(page, { newProducts: true });
   await selectPurchaseCsv(page, [
     "ERP 코드,품목,규격,단위,매입처,구매일,단가,수량,부가세",
-    "ERP-1,합성 상품,1kg,봉,합성 매입처,2026-11-07,100,2,0",
+    "ERP-1,합성 상품,1kg,봉,합성 매입처,2026-11-07,100,2,10",
     "UNKNOWN-1,과세 미확인 합성 품목,1kg,봉,합성 매입처,2026-11-07,120,3,",
   ].join("\n"));
   await page.getByRole("button", { name: /^② 열 확인하고 상품 연결/ }).click();
