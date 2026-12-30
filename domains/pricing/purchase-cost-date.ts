@@ -129,8 +129,17 @@ export function effectivePurchaseUnit(unit: string, spec = "") {
   return SPEC_UNITS.has(head.toLocaleLowerCase("ko")) ? head : "";
 }
 
-export function blankUnitIsEach(purchaseUnit: string, salesUnit: string) {
-  return !purchaseUnit.trim() && ["ea", "개"].includes(salesUnit.trim().toLocaleLowerCase("ko"));
+// 12/30 대표: 매입 줄이 상품 마스터에 연결됐는데 파일에 단위가 없으면 마스터 단위를 그대로 쓴다(매번 단위를 묻지 않는다).
+export function blankUnitIsEach(purchaseUnit: string, _salesUnit: string) {
+  return !purchaseUnit.trim();
+}
+
+/** 연결된 상품에 과세 구분이 있으면 파일의 세액 추정보다 상품 마스터를 따른다. */
+export function withMasterTaxType<T extends { productId?: string; taxType?: "taxable" | "exempt" }>(lines: readonly T[], masterTax: ReadonlyMap<string, "taxable" | "exempt" | undefined>) {
+  return lines.map(line => {
+    const tax = line.productId ? masterTax.get(line.productId) : undefined;
+    return tax && tax !== line.taxType ? { ...line, taxType: tax } : line;
+  });
 }
 
 export function holdUnitMismatchedPrices(

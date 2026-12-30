@@ -21,4 +21,21 @@ describe("ERP 규격의 단위", () => {
     expect(holdUnitMismatchedPrices([row], new Map([["p1", "KG"]]))[0]).toMatchObject({ priceSelected: true, priceHeld: false });
     expect(holdUnitMismatchedPrices([{ ...row, spec: "BOX" }], new Map([["p1", "KG"]]))[0]).toMatchObject({ priceSelected: false, priceHeld: true });
   });
+
+  it("prefers the master tax type over the file VAT guess", async () => {
+    const { withMasterTaxType } = await import("../domains/pricing/purchase-cost-date");
+    const lines = [{ productId: "p1", taxType: "exempt" as const }, { productId: "p2", taxType: undefined }, { productId: undefined, taxType: "exempt" as const }];
+    expect(withMasterTaxType(lines, new Map([["p1", "taxable" as const], ["p2", "exempt" as const]])).map(line => line.taxType)).toEqual(["taxable", "exempt", "exempt"]);
+  });
+
+  it("treats VAT 0 as exempt only when the file has a taxable row", async () => {
+    const { parsePurchaseLines } = await import("../domains/pricing/purchase-import");
+    const columns = ["거래처명", "날짜", "품목명", "규격", "수량", "단가", "금액", "세액"].map((header, index) => ({ index, letter: "ABCDEFGH"[index], header }));
+    const sheetOf = (rows: string[][]) => ({ headerRowNumber: 1, columns, rows: rows.map((cells, i) => ({ rowNumber: i + 2, cells })) });
+    const mapping = { supplier: 0, purchaseDate: 1, name: 2, spec: 3, quantity: 4, cost: 5, supplyAmount: 6, vatAmount: 7 };
+    const zeroOnly = parsePurchaseLines(sheetOf([["합성", "2026.10.01", "합성 라면", "EA", "1", "1000", "1000", "0"], ["합성", "2026.10.01", "합성 봄동", "KG", "1", "3500", "3500", "0"]]), mapping as never, "auto");
+    expect(zeroOnly.lines.map(line => line.taxType)).toEqual([undefined, undefined]);
+    const mixed = parsePurchaseLines(sheetOf([["합성", "2026.10.01", "합성 라면", "EA", "1", "1000", "1000", "100"], ["합성", "2026.10.01", "합성 봄동", "KG", "1", "3500", "3500", "0"]]), mapping as never, "auto");
+    expect(mixed.lines.map(line => line.taxType)).toEqual(["taxable", "exempt"]);
+  });
 });

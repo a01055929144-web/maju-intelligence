@@ -323,6 +323,9 @@ export function parsePurchaseLines(
       vatIncluded
     });
   }
+  // 12/30 대표: 세액이 파일 전체에서 0뿐이면 ERP가 세액을 채우지 않은 것이라 면세 근거가 아니다(라면·용기도 0).
+  // 과세 행(세액 > 0)이 하나라도 있는 파일에서만 0을 면세로 본다. 연결된 상품은 상품 마스터의 과세 구분이 먼저다.
+  if (!lines.some(line => line.taxType === "taxable")) for (const line of lines) line.taxType = undefined;
   return { lines, skipped, dateIssues, excludedReturnRows };
 }
 
