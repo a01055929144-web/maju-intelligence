@@ -12,7 +12,7 @@ type View = "summary" | "purchase" | "picking" | "loading" | "supplier";
 const labels: Record<View, string> = { summary: "선주문 집계", purchase: "사입표", picking: "피킹표", loading: "상차표", supplier: "매입처 발주서" };
 const modeLabel: Record<FulfillmentMode, string> = { inventory: "재고", purchase: "사입", market: "시세" };
 const sourceLabel = { app: "앱 주문", excel: "이카운트 엑셀" } as const;
-type FulfillmentOverview = { deliveryDate: string; confirmedCount: number; needsConfirmationCount: number };
+type FulfillmentOverview = { deliveryDate: string; confirmedCount: number; needsConfirmationCount: number; afterCutoffCount?: number };
 
 function download(dataUrl: string, filename: string) { const anchor = document.createElement("a"); anchor.href = dataUrl; anchor.download = filename; anchor.click(); }
 export function fulfillmentImageFilename(deliveryDate: string, label: string, supplier = "") {
@@ -30,11 +30,14 @@ export function OrderFulfillmentWorkspace({ companyId, initialDeliveryDate = "",
   const [supplier, setSupplier] = useState("");
   const [dispatching, setDispatching] = useState(false);
   const paperRef = useRef<HTMLDivElement>(null);
+  const requestId = useRef(0);
   const load = useCallback(async () => {
-    setError(""); setSuccess(""); setItems(null);
+    const current = ++requestId.current;
+    setError(""); setSuccess(""); setItems(null); setOverview(null);
     const dateQuery = deliveryDate ? `&deliveryDate=${deliveryDate}` : "";
     const response = await fetch(`/api/orders/fulfillment?companyId=${encodeURIComponent(companyId)}${dateQuery}`, { cache: "no-store" });
     const result = await response.json().catch(() => ({})) as { items?: FulfillmentLine[]; message?: string; overview?: FulfillmentOverview };
+    if (current !== requestId.current) return;
     if (!response.ok) { setItems([]); setError(result.message || "출고 준비 자료를 불러오지 못했습니다."); return; }
     if (result.overview) { setOverview(result.overview); if (!deliveryDate) setDeliveryDate(result.overview.deliveryDate); }
     setItems(result.items || []);
@@ -88,11 +91,19 @@ export function OrderFulfillmentWorkspace({ companyId, initialDeliveryDate = "",
 
   return <section className="space-y-4">{confirmDialog}
     <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
-      <div className="flex flex-wrap items-end gap-2"><label className="text-sm font-bold text-slate-700">배송일<input className="maju-input mt-1 block h-11" onChange={(event) => setDeliveryDate(event.target.value)} type="date" value={deliveryDate} /></label>
+      <div className="flex flex-wrap items-end gap-2"><label className="text-sm font-bold text-slate-700">배송일<input className="maju-input mt-1 block h-11" onChange={(event) => { requestId.current += 1; setItems(null); setDeliveryDate(event.target.value); }} type="date" value={deliveryDate} /></label>
         <Button className="min-h-11" onClick={() => void load()} variant="outline">새로고침</Button></div>
       <div className="flex flex-wrap gap-2"><Button disabled={preview || !canDispatch || dispatching || !appOrderIds.length} onClick={() => void dispatchAll()}>{dispatching ? "확정 중..." : "출고 확정"}</Button><a className="maju-button-secondary min-h-11" href={`/orders?companyId=${encodeURIComponent(companyId)}`}>주문 관리로</a></div>
     </div>
-    {overview ? <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 print:hidden"><span>확인된 주문 {overview.confirmedCount.toLocaleString("ko-KR")}건</span><span aria-hidden="true">·</span><span className={overview.needsConfirmationCount ? "text-rose-700" : ""}>확인 필요 {overview.needsConfirmationCount.toLocaleString("ko-KR")}건</span>{overview.needsConfirmationCount ? <a className="font-black text-teal-700 underline" href={`/orders?companyId=${encodeURIComponent(companyId)}`}>주문 관리에서 확인</a> : null}</div> : null}
+    {overview && overview.deliveryDate === deliveryDate ? <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 print:hidden">
+      <span>확인된 주문 {overview.confirmedCount.toLocaleString("ko-KR")}건</span>
+      <span aria-hidden="true">·</span>
+      <span className={overview.needsConfirmationCount ? "text-rose-700" : ""}>확인 필요 {overview.needsConfirmationCount.toLocaleString("ko-KR")}건</span>
+      {overview.afterCutoffCount ? <span role="status" className="rounded-full bg-amber-50 px-3 py-1 text-amber-900">
+        오늘 마감 이후 새 주문 {overview.afterCutoffCount.toLocaleString("ko-KR")}건
+      </span> : null}
+      {overview.needsConfirmationCount ? <a className="font-black text-teal-700 underline" href={`/orders?companyId=${encodeURIComponent(companyId)}`}>주문 관리에서 확인</a> : null}
+    </div> : null}
     <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">출고 확정하면 작성중 전표·원장·재고가 한 번에 반영됩니다. 발주서 자동 발송은 하지 않습니다.{preview ? " 관리자 미리보기에서는 출고를 확정할 수 없습니다." : !canDispatch ? " 현재 계정은 자료 확인과 인쇄만 할 수 있습니다." : ""}</p>
     {success ? <p className="rounded-lg bg-emerald-50 p-3 text-sm font-bold text-emerald-900" role="status">{success}</p> : null}
     <div className="flex gap-2 overflow-x-auto pb-1 print:hidden" role="tablist">{(Object.keys(labels) as View[]).map((key) => <Chip aria-selected={view === key} className="shrink-0" selected={view === key} key={key} onClick={() => setView(key)} role="tab" type="button">{labels[key]}</Chip>)}</div>

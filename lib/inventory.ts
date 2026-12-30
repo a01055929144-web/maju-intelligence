@@ -1,3 +1,5 @@
+import { isIsoDate } from "@/domains/shared/kst-date";
+import { conversionPlan, unitKey } from "@/domains/inventory/purchase-conversion";
 import { allRows } from "./all-rows";
 import { supabaseRequest } from "./store";
 
@@ -7,7 +9,7 @@ const rpc = <T>(name: string, body: Record<string, unknown>) =>
 const INVENTORY_PAGE_SIZE = 100;
 const ISSUE_PAGE_SIZE = 50;
 
-type ProductRow = { id: string; product_code: string | null; canonical_name: string | null; purchase_product_name: string; sales_unit: string | null };
+type ProductRow = { category?: string | null; id: string; product_code: string | null; canonical_name: string | null; purchase_product_name: string; sales_unit: string | null };
 type BalanceRow = {
   product_catalog_id: string; on_hand_quantity: number; inventory_value: number;
   average_unit_cost: number | null; negative_cost_estimate: boolean; updated_at: string;
@@ -33,7 +35,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
     `product_inventory_settings?select=product_catalog_id,tracking_enabled,safety_stock_quantity&company_id=eq.${enc(companyId)}&tracking_enabled=eq.true${input.cursor ? `&product_catalog_id=gt.${enc(input.cursor)}` : ""}&order=product_catalog_id.asc&limit=${INVENTORY_PAGE_SIZE + 1}`,
   ) : null;
   if (trackedSettings && trackedSettings.length === 0) return { items: [], nextCursor: null };
-  const productSelect = "product_catalog!inventory_balances_product_fk!inner(id,product_code,canonical_name,purchase_product_name,sales_unit)";
+  const productSelect = "product_catalog!inventory_balances_product_fk!inner(id,product_code,canonical_name,purchase_product_name,sales_unit,category)";
   const query = [
     `select=product_catalog_id,on_hand_quantity,inventory_value,average_unit_cost,negative_cost_estimate,updated_at,${productSelect}`,
     `company_id=eq.${enc(companyId)}`, "order=product_catalog_id.asc", `limit=${INVENTORY_PAGE_SIZE + 1}`,
@@ -44,7 +46,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
   if (trackedSettings) query.push(`product_catalog_id=in.(${trackedSettings.slice(0, INVENTORY_PAGE_SIZE).map((setting) => enc(setting.product_catalog_id)).join(",")})`);
   if (search) {
     const term = search.replace(/[(),]/g, " ").trim();
-    query.push(`product_catalog.or=(canonical_name.ilike.*${enc(term)}*,purchase_product_name.ilike.*${enc(term)}*,product_code.ilike.*${enc(term)}*)`);
+    query.push(`product_catalog.or=(canonical_name.ilike.*${enc(term)}*,purchase_product_name.ilike.*${enc(term)}*,product_code.ilike.*${enc(term)}*,category.ilike.*${enc(term)}*)`);
   }
   let balances = await supabaseRequest<BalanceRow[]>(`inventory_balances?${query.join("&")}`);
   const hasMore = trackedSettings ? trackedSettings.length > INVENTORY_PAGE_SIZE : balances.length > INVENTORY_PAGE_SIZE;
@@ -61,7 +63,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
   const items = balances.map((balance) => {
     const product = embeddedProduct(balance); const setting = settingById.get(balance.product_catalog_id);
     return {
-      id: balance.product_catalog_id, code: product?.product_code || null,
+      id: balance.product_catalog_id, code: product?.product_code || null, category: product?.category?.trim() || null,
       name: product?.canonical_name || product?.purchase_product_name || "이름 없는 상품",
       baseUnit: baseUnitById.get(balance.product_catalog_id) || product?.sales_unit || "EA", onHand: Number(balance.on_hand_quantity || 0),
       inventoryValue: Number(balance.inventory_value || 0), averageUnitCost: balance.average_unit_cost == null ? null : Number(balance.average_unit_cost),
@@ -139,9 +141,30 @@ export async function listUnitConversions(companyId: string, input: { search?: s
   };
 }
 
-export async function saveUnitConversion(companyId: string, input: { id?: string; productId: string; unitName: string; baseQuantity: number; isBase: boolean; isConfirmed: boolean }, actorName: string) {
+export async function saveUnitConversion(companyId: string, input: { id?: string; productId: string; unitName: string; baseQuantity: number; isBase: boolean; isConfirmed: boolean; masterUnit?: string }, actorName: string) {
   if (!input.productId || !input.unitName.trim() || !Number.isFinite(input.baseQuantity) || input.baseQuantity <= 0) throw new Error("단위와 기본 수량을 확인해 주세요.");
   const body = { company_id: companyId, product_catalog_id: input.productId, unit_name: input.unitName.trim(), base_quantity: input.baseQuantity, is_base: input.isBase, is_confirmed: input.isConfirmed, source: "manual", created_by_name: actorName, updated_at: new Date().toISOString() };
+  if (input.masterUnit !== undefined) {
+    if (typeof input.masterUnit !== "string" || input.isConfirmed !== true || input.isBase !== false || input.id)
+      throw new Error("환산 수량을 확인해 주세요.");
+    const { products, conversions } = await listUnitConversions(companyId, { productId: input.productId });
+    const master = products.find(product => product.id === input.productId)?.salesUnit || "";
+    if (unitKey(master) !== unitKey(input.masterUnit)) throw new Error("상품의 마스터 단위가 변경되었습니다. 새로고침해 주세요.");
+    const { existing, addBase } = conversionPlan(master, input.unitName, input.baseQuantity, conversions);
+    if (existing?.is_confirmed) return;
+    if (existing) {
+      const saved = await supabaseRequest<{ id: string }[]>(
+        `product_unit_conversions?company_id=eq.${enc(companyId)}&product_catalog_id=eq.${enc(input.productId)}&id=eq.${enc(existing.id)}&is_confirmed=eq.false&select=id`,
+        { method: "PATCH", headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ base_quantity: input.baseQuantity, is_confirmed: true, updated_at: body.updated_at }) });
+      if (!saved.length) throw new Error("다른 사용자가 먼저 등록했습니다. 다시 확인해 주세요.");
+      return;
+    }
+    // 첫 환산을 추가하면 재고의 판매 단위 1:1 기본값이 사라지므로 두 행을 함께 저장한다.
+    if (addBase) return supabaseRequest("product_unit_conversions", { method: "POST", body: JSON.stringify([
+      { ...body, unit_name: master.trim(), base_quantity: 1, is_base: true }, body,
+    ]) });
+  }
   if (input.id) return supabaseRequest(`product_unit_conversions?company_id=eq.${enc(companyId)}&id=eq.${enc(input.id)}`, { method: "PATCH", body: JSON.stringify(body) });
   return supabaseRequest("product_unit_conversions", { method: "POST", body: JSON.stringify(body) });
 }
@@ -238,4 +261,55 @@ export async function setInventoryTracking(companyId: string, ids: string[], ena
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify(rows),
   });
+}
+
+
+type LedgerMovement = {
+  id: string;
+  product_catalog_id: string;
+  business_date: string;
+  quantity_delta: number;
+};
+
+export async function inventoryLedger(companyId: string, start: string, end: string) {
+  if (!isIsoDate(start) || !isIsoDate(end) || start > end) throw new Error("수불부 조회 기간을 확인해 주세요.");
+  const scope = `company_id=eq.${enc(companyId)}`;
+  const totals = new Map<string, { opening: number; received: number; issued: number }>();
+  let cursor = "";
+  // 실사와 전표 수정도 원장의 증감 부호대로 합산한다. 수량은 소수 셋째 자리까지 저장된다.
+  for (;;) {
+    const page: LedgerMovement[] = await supabaseRequest(
+      `inventory_movements?select=id,product_catalog_id,business_date,quantity_delta&${scope}&business_date=lte.${end}&order=id.asc&limit=500${cursor}`,
+    );
+    for (const movement of page) {
+      const id = movement.product_catalog_id;
+      const total = totals.get(id) ?? { opening: 0, received: 0, issued: 0 };
+      const delta = Math.round(Number(movement.quantity_delta) * 1000);
+      if (movement.business_date < start) total.opening += delta;
+      else if (delta > 0) total.received += delta;
+      else total.issued -= delta;
+      totals.set(id, total);
+    }
+    if (page.length < 500) break;
+    cursor = `&id=gt.${enc(page[page.length - 1].id)}`;
+  }
+  const ids = Array.from(totals.keys());
+  const rows = [];
+  for (let offset = 0; offset < ids.length; offset += INVENTORY_PAGE_SIZE) {
+    const batch = ids.slice(offset, offset + INVENTORY_PAGE_SIZE).map(enc).join(",");
+    const [products, units] = await Promise.all([
+      supabaseRequest<ProductRow[]>(`product_catalog?select=id,product_code,canonical_name,purchase_product_name,sales_unit&${scope}&id=in.(${batch})&order=id`),
+      listConfirmedInventoryBaseUnits(`${scope}&product_catalog_id=in.(${batch})`),
+    ]);
+    for (const product of products) {
+      const { opening, received, issued } = totals.get(product.id)!;
+      rows.push({
+        id: product.id, code: product.product_code || "", name: product.canonical_name || product.purchase_product_name,
+        unit: units.get(product.id) || product.sales_unit || "EA",
+        opening: opening / 1000, received: received / 1000, issued: issued / 1000,
+        closing: (opening + received - issued) / 1000,
+      });
+    }
+  }
+  return rows;
 }

@@ -1,5 +1,8 @@
 "use client";
 import { MoneyInput } from "@/components/money-input";
+import { PricingPublishReview } from "./pricing-publish-review";
+import { fetchDocumentPrices } from "@/lib/pricing/fetch-all-price-items";
+import { documentPriceEdit, reviewSheetLines, type ReviewPrices } from "@/domains/pricing/document-publish-review";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { decodeCsvText } from "@/lib/csv-text";
 import { Tabs } from "@/components/ui/tabs";
@@ -114,6 +117,7 @@ export function PricingDocumentsWorkspace({
     [preview, setPreview] = useState<DocumentVersion | null>(null),
     [openPublicQr, setOpenPublicQr] = useState(false),
     [fontScale, setFontScale] = useState(1);
+  const [publishReview, setPublishReview] = useState<{ id: string; companyId: string; prices: ReviewPrices | null } | null>(null);
   const currentDraft = useRef(draft);
   currentDraft.current = draft;
   const documentId = draft?.id;
@@ -415,6 +419,20 @@ export function PricingDocumentsWorkspace({
     await loadList();
     return r.result;
   }
+  async function checkSheet(alwaysOpen = false) {
+    if (!draft || busy || !editable) return;
+    if (checkBeforePublish) {
+      const prices = await fetchDocumentPrices(companyId).catch(() => null);
+      if (currentDraft.current !== draft) throw new Error("문서가 변경됐습니다. 다시 점검해 주세요.");
+      if (alwaysOpen || !prices || !draft.content.lines.some(line => line.visible) || reviewSheetLines(draft.content.lines, prices).some(row => row.needsReview)) {
+        setPublishReview({ id: draft.id, companyId, prices });
+        return;
+      }
+    }
+    if (dirty) await saveAndPublish();
+    else await publish();
+  }
+
   // 12/27 대표 "초안을 왜 저장해야 해?": 저장 안 된 변경이 있으면 한 번에 저장 → 그 저장본으로 확정(저장 실패면 확정 안 함).
   async function saveAndPublish() {
     const saved = await save();
@@ -454,6 +472,7 @@ export function PricingDocumentsWorkspace({
       true,
     );
     // 11/4: 확정 후 미리보기 창을 자동으로 띄우지 않습니다(필요할 때 '미리보기·인쇄' 또는 버전 미리보기).
+    setPublishReview(null);
     setVersions(await read<DocumentVersion[]>("versions", { id: target.id }));
     setPublishedLink(r.result);
     setMessage(`버전 ${r.result.version}을 확정했습니다. 아래 '버전 ${r.result.version} 미리보기'에서 인쇄할 수 있습니다.${leadContext ? " 작성·게시만 완료됐으며 리드에게 전달하지 않았습니다." : ""}`);
@@ -693,6 +712,9 @@ export function PricingDocumentsWorkspace({
   const editable = Boolean(
     draft && !draft.archivedAt && !vatLocked && (draft.content.kind === "quote" || manager),
   );
+  const checkBeforePublish = manager && draft?.content.kind === "sheet" && !extension;
+  const publishDisabled = busy || !editable || !draft || (dirty
+    ? !checkBeforePublish && draft.content.lines.some(line => line.taxType === "unknown") : !draft.revision);
   const latestPublished = versions.reduce<DocumentVersion | null>((latest, version) =>
     !latest || version.version > latest.version ? version : latest, null);
   const unpublishedPromotionCount = draft
@@ -792,7 +814,7 @@ export function PricingDocumentsWorkspace({
               right={<>
                 <Button className="max-sm:hidden" disabled={busy} onClick={() => openPreview(false)} type="button" variant="outline">미리보기·인쇄</Button>
                 <Button className="max-sm:hidden" disabled={busy || !editable || draft.content.lines.some((l) => l.taxType === "unknown")} onClick={() => void task(save)} type="button" variant="outline">초안 저장</Button>
-                <Button disabled={busy || !editable || (dirty ? draft.content.lines.some((l) => l.taxType === "unknown") : !draft.revision)} onClick={() => void task(dirty ? saveAndPublish : () => publish())} title={dirty ? "저장 안 된 변경을 저장한 뒤 그 내용으로 버전을 확정합니다" : undefined} type="button">{dirty ? "저장하고 버전 확정" : "판매가 버전 확정"}</Button>
+                <Button disabled={publishDisabled} onClick={() => void task(() => checkSheet())} title={dirty ? "저장 안 된 변경을 저장한 뒤 그 내용으로 버전을 확정합니다" : undefined} type="button">{dirty ? "저장하고 버전 확정" : "판매가 버전 확정"}</Button>
                 {publicSharingAvailable && !leadContext && !draft.archivedAt ? <Button className="max-sm:hidden" disabled={busy || !latestPublished} onClick={() => latestPublished && void task(() => openPublishedPreview(latestPublished, true))} title={latestPublished ? undefined : "판매가 버전을 확정하면 쓸 수 있습니다"} type="button" variant="outline">{latestPublished ? `공개 링크·QR · 버전 ${latestPublished.version}` : "버전 확정 후 링크 공유"}</Button> : null}
                 <DropdownMenu items={[
                   { label: "미리보기·인쇄", mobileOnly: true, disabled: busy, onSelect: () => openPreview(false) },
@@ -851,6 +873,15 @@ export function PricingDocumentsWorkspace({
           </div>
         )}
       </header>
+      {view === "editor" && tab === "documents" && draft && editable && checkBeforePublish && <>
+        <Button type="button" variant="outline" disabled={busy || !draft.content.lines.length} onClick={() => void task(() => checkSheet(true))}>발행 전 점검</Button>
+        {publishReview?.id === draft.id && publishReview.companyId === companyId && <PricingPublishReview
+          key={draft.id} content={draft.content} prices={publishReview.prices} busy={busy} error={error}
+          onRows={rows} onClose={() => { if (!busy) setPublishReview(null); }}
+          onRefresh={() => void task(() => checkSheet(true))}
+          onPublish={() => void task(dirty ? saveAndPublish : () => publish())}
+        />}
+      </>}
       {zeroPriceCount > 0 && <Notice kind="error">
         이 초안에 판매가가 0원인 품목이 {zeroPriceCount}개 있습니다. 확정 전에 품목별 판매가를 확인해 주세요.
       </Notice>}
@@ -1271,7 +1302,7 @@ export function PricingDocumentsWorkspace({
                               disabled={!editable || !!l.promotionId}
                               onCommit={(next) => {
                                 const shown = next ?? 0;
-                                rows(draft.content.lines.map((x, j) => (j === i ? { ...x, price: draft.content.display?.priceIncludesTax && x.taxType === "taxable" ? Math.round(shown / 1.1) : shown } : x)));
+                                rows(draft.content.lines.map((x, j) => j === i ? documentPriceEdit(x, shown, !!draft.content.display?.priceIncludesTax) : x));
                               }}
                               value={documentDisplayPrice(l.price, l.taxType, draft.content.display?.priceIncludesTax || false, l.priceIncludesTax)}
                             />

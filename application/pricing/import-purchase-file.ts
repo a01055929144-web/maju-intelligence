@@ -48,6 +48,16 @@ export function matchPurchaseImportLines(lines: readonly PurchaseImportLine[], p
     matchByAlias(aliasKey(line.rawName, line.spec, line.unit), line.supplier, products) || matchCostImportRow(line, products)]));
 }
 
+export function partitionMasterRows(lines: readonly PurchaseImportLine[], products: readonly PurchaseImportProduct[]) {
+  const matches = matchPurchaseImportLines(lines, products);
+  const held: PurchaseImportLine[] = [];
+  for (const line of lines) {
+    const product = matches.get(line.rowNumber);
+    if (!product || (line.supplier && !product.supplierProductId)) held.push(line);
+  }
+  return { held, matches };
+}
+
 export type PendingPurchasePrice = {
   productId: string; supplierProductId?: string; expectedCost: number; expectedSupplierCost?: number | null;
   cost: number | null; priceDate: string; sourceRows: number[]; reviewReason: string;
@@ -61,7 +71,7 @@ export type PurchaseFileRepository = {
 
 /** Server entry for a verified purchase workbook. Returns pending prices; never applies them. */
 export async function importPurchaseFile(repository: PurchaseFileRepository, input: {
-  companyId: string; kind: "sales" | "purchase"; matrix: readonly unknown[][];
+  companyId: string; masterFirst?: boolean; kind: "sales" | "purchase"; matrix: readonly unknown[][];
   receiptDate: string; today: string; fileName: string; actor: string;
 }) {
   if (input.kind !== "purchase") throw new Error("판매 파일은 매입가 화면에서 가져올 수 없습니다.");
@@ -110,6 +120,7 @@ export async function importPurchaseFile(repository: PurchaseFileRepository, inp
   }
   // Existing company/date/supplier/purchaseLineKey upsert is retry-safe, including partial writes.
   if (rows.length) await repository.saveHistory(input.companyId, rows);
-  return { issues: preview.issues, receiptCount: rows.length, targetDates: Array.from(byDate.keys()).sort(), candidates, reviewRows, returnRows,
+  const masterHolds = reviewRows.map(rowNumber => ({ rowNumber, reason: "마스터 등록 필요" }));
+  return { ...(input.masterFirst ? { masterHolds } : {}), issues: preview.issues, receiptCount: rows.length, targetDates: Array.from(byDate.keys()).sort(), candidates, reviewRows, returnRows,
     skippedCount: preview.skipped.length + preview.dateHolds.length + preview.savedSkipped + summaries.length };
 }

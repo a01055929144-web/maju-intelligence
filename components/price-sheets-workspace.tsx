@@ -12,6 +12,7 @@ import { PricingMarginTemplates } from "./pricing-margin-templates";
 import { PricingFolderMargin } from "./pricing-folder-margin";
 import { PricingSheetFromPrices } from "./pricing-sheet-from-prices";
 import { PricingMarginGroups } from "./pricing-margin-groups";
+import { PricingItemProfit } from "./pricing-item-profit";
 import { PricingSalesPriceTable } from "./pricing-sales-price-table";
 import { PricingCatalogStores } from "./pricing-catalog-stores";
 import { pricingCatalogViewFrom, pricingCatalogViews } from "./pricing-catalog-view";
@@ -42,7 +43,7 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const view = pricingCatalogViewFrom(searchParams.get("view"), marginTemplates);
-  const tabItems = pricingCatalogViews(marginTemplates).map((id) => ({ id, label: id === "prices" ? "판매가" : id === "catalogs" ? "카탈로그" : id === "stores" ? "매장 연결" : "마진 그룹 · 고급" }));
+  const tabItems = pricingCatalogViews(marginTemplates).map((id) => ({ id, label: id === "prices" ? "판매가" : id === "profit" ? "품목 이익률" : id === "catalogs" ? "카탈로그" : id === "stores" ? "매장 연결" : "마진 그룹 · 고급" }));
   const selectView = (next: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("view", pricingCatalogViewFrom(next, marginTemplates));
@@ -60,7 +61,15 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
   // CC-30a: 표 하나에 전체 상품. 바꿀 때마다(version) 다시 읽는다. 못 읽으면 첫 쪽만으로 계속.
   const [allItems, setAllItems] = useState<PriceItem[] | null>(null);
   const [version, setVersion] = useState(0);
-  useEffect(() => { void fetchAllPriceItems(companyId).then(setAllItems).catch(() => setAllItems(null)); }, [companyId, version]);
+  const [itemsError, setItemsError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setAllItems(null);
+    setItemsError(false);
+    void fetchAllPriceItems(companyId).then(items => { if (active) setAllItems(items); })
+      .catch(() => { if (active) setItemsError(true); });
+    return () => { active = false; };
+  }, [companyId, version]);
   const [catalogs, setCatalogs] = useState<CatalogTemplate[]>([]);
   useEffect(() => {
     if (!marginTemplates) { setCatalogs([]); return; }
@@ -138,6 +147,9 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
 
     <Tabs ariaLabel="가격 관리 보기" className="flex-nowrap" items={tabItems} onChange={selectView} value={view} variant="chip" />
 
+    {view === "profit" && (allItems ? <PricingItemProfit key={companyId} companyId={companyId} items={allItems} state={state} />
+      : itemsError ? <ErrorState message="전체 품목을 불러오지 못했습니다. 새로고침해 주세요." />
+      : <LoadingState label="전체 판매가를 읽고 있습니다." />)}
     {view === "catalogs" && marginTemplates ? <PricingMarginTemplates companyId={companyId} state={state} /> : null}
     {view === "stores" && marginTemplates ? <PricingCatalogStores companyId={companyId} /> : null}
     {view === "prices" ? <>
@@ -171,8 +183,8 @@ export function PriceSheetsWorkspace({ companyId, marginTemplates = false }: { c
         <option value="">기본</option>{catalogs.map((catalog) => <option key={catalog.id} value={catalog.id}>{catalog.name}</option>)}
       </select>
     </label> : null}
-    <PricingSalesPriceTable busy={busy} catalog={catalogPrices ? { prices: catalogPrices } : null} folder={folder} folderTools={folder ? <PricingFolderMargin busy={busy} companyId={companyId} folder={folder} key={`margin-${folder}`} onBusy={setBusy} onError={setError} onMessage={setMessage} send={send} state={state} /> : null} items={allItems ?? state.items} onFolder={setFolder} run={run} state={state} tree={buildMarginTree(splitHidden(allItems ?? state.items).visible, state, folderOrder)} />
-    {allItems === null ? <p className="text-xs text-slate-500">전체 상품을 읽지 못해 이 페이지({state.items.length}개)만 보여 줍니다.</p> : null}
+    <PricingSalesPriceTable busy={busy} catalog={catalogPrices ? { prices: catalogPrices } : null} folder={folder} folderTools={folder ? <PricingFolderMargin busy={busy} companyId={companyId} folder={folder} items={allItems ?? state.items} key={`margin-${companyId}-${folder}`} onBusy={setBusy} onError={setError} onMessage={setMessage} send={send} state={state} /> : null} items={allItems ?? state.items} onFolder={setFolder} run={run} state={state} tree={buildMarginTree(splitHidden(allItems ?? state.items).visible, state, folderOrder)} />
+    {itemsError ? <p className="text-xs text-slate-500">전체 상품을 읽지 못해 이 페이지({state.items.length}개)만 보여 줍니다.</p> : null}
     </> : null}
     {view === "groups" ? <section aria-label="마진 그룹 직접 관리" className="rounded-lg border border-slate-200 bg-white p-3" data-testid="margin-advanced">
       <PricingMarginGroups companyId={companyId} state={state} busy={busy} send={send} onBusy={setBusy} onMessage={setMessage} onError={setError} />
