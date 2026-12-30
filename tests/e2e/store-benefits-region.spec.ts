@@ -56,3 +56,28 @@ for (const width of [390, 1440]) test(`매장 혜택 표시 후 상담 재시도
     if (!already) await home("store-ads-on");
   }
 });
+
+for (const width of [390, 1024, 1440]) test(`선택 매장 제휴 혜택 메뉴 ${width}`, async ({ page, idleApp }, info) => {
+  test.setTimeout(300000);
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await page.route(url => url.origin !== idleApp.origin, route => route.abort());
+  const enabled = (process.env.STORE_ADS_COMPANY_IDS ?? "").split(",").map(id => id.trim()).includes(scope.companyId);
+  const more = page.getByRole("button", { name: "더보기", exact: true });
+  const link = page.getByRole("link", { name: "제휴 혜택", exact: true });
+  await page.goto(idleApp.origin + "/store?fixture=s1-single&view=home#synthetic-catalog");
+  await expect(page.getByRole("heading", { name: "홈", exact: true }).first()).toBeVisible({ timeout: 30000 });
+  if (width === 390 && enabled) {
+    await page.getByRole("navigation", { name: "매장 메뉴" }).getByRole("button", { name: "더보기" }).click();
+    await expect(page.getByRole("dialog", { name: "더보기" })).toBeVisible();
+  } else {
+    await expect(more).toHaveCount(0);
+  }
+  if (enabled) {
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", "/store/benefits?" + new URLSearchParams(scope));
+  } else {
+    await expect(link).toHaveCount(0);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await info.attach("benefit-nav-" + width, { body: await page.screenshot(), contentType: "image/png" });
+});
