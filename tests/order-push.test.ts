@@ -10,6 +10,7 @@ vi.mock("web-push", () => ({ sendNotification: m.send }));
 import { GET, POST, DELETE } from "../app/api/customer/order-push/route";
 import { orderPushEnabled, validPushEndpoint } from "../lib/order-push";
 import { dispatchOrderPush } from "../lib/order-push-sender";
+import { dispatchConfiguredOrderPush } from "../lib/order-push-cron";
 
 const company = "00000000-0000-4000-8000-000000000001", user = "20000000-0000-4000-8000-000000000001";
 const staff = { companyId: company, userId: user, companyMemberId: "active-member" };
@@ -143,3 +144,110 @@ it("sends an amount-free order push to staff without the money permission", asyn
   expect(m.send).not.toHaveBeenCalled();
   expect(m.request.mock.calls).toContainEqual([`order_push_subscriptions?company_id=eq.${company}&id=eq.sub`, { method: "DELETE" }]);
 });
+
+function mockCutoff(overrides = {}) {
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2099-01-01T17:00:00+09:00"));
+  mockQueuedDelivery();
+  vi.stubEnv("ORDER_FULFILLMENT","true");
+  vi.stubEnv("ORDER_FULFILLMENT_COMPANY_IDS",company);
+  vi.stubEnv("ORDER_CUTOFF_PUSH_COMPANY_ID",company);
+  const existing = m.request.getMockImplementation()!;
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  m.request.mockImplementation(async (path: string, options?: unknown) => {
+    if (path.startsWith("store_order_settings?")) return [{ cutoff_days_before: 1, cutoff_time: "17:00:00" }];
+    if (path.startsWith("company_profiles?")) return [{ delivery_weekdays: [0,1,2,3,4,5,6] }];
+    if (path === "rpc/claim_order_cutoff_push_v1") return [{
+      id: "summary", company_id: company, user_id: user, subscription_id: "sub", attempts: 1,
+      cutoff_day: today, delivery_date: "2099-01-02", received_count: 2, ...overrides,
+    }];
+    return existing(path, options);
+  });
+}
+
+it("claims the summary only with explicit rollout and never reads individual amounts or lines", async () => {
+  mockCutoff();
+  vi.stubEnv("ORDER_CUTOFF_PUSH_COMPANY_ID", "other");
+  expect(await dispatchOrderPush(company, true)).toEqual({ sent: 0, failed: 0 });
+  expect(m.request).not.toHaveBeenCalled();
+  vi.stubEnv("ORDER_CUTOFF_PUSH_COMPANY_ID", company);
+  vi.stubEnv("ORDER_FULFILLMENT", "false");
+  expect(await dispatchOrderPush(company, true)).toEqual({ sent: 0, failed: 0 });
+  expect(m.request).not.toHaveBeenCalled();
+  vi.stubEnv("ORDER_FULFILLMENT", "true");
+  expect(await dispatchOrderPush(company, true)).toEqual({ sent: 1, failed: 0 });
+  expect(m.request.mock.calls[2][1].body).toBe(JSON.stringify({p_company: company,p_delivery:"2099-01-02"}));
+  expect(JSON.parse(m.send.mock.calls[0][1])).toEqual({
+    title: "오늘 출고 준비 2건", body: "2099-01-02 배송 · 출고 준비에서 확인하세요.",
+    tag: `fulfillment-${company}-2099-01-02`, url: "/orders/fulfillment?deliveryDate=2099-01-02", companyId: company,
+  });
+  expect(m.request.mock.calls.some(([p]) => /^(store_orders|store_order_lines|order_push_deliveries)/.test(p))).toBe(false);
+  expect(m.request.mock.calls.at(-1)[0]).toContain(`order_cutoff_deliveries?company_id=eq.${company}&id=eq.summary&attempts=eq.1`);
+});
+
+it.each([{received_count: 0}, {received_count: 1001}, {cutoff_day: "2000-01-01"}, {user_id: "other"}, {company_id: "other"}])(
+  "withholds an invalid or stale summary %o", async job => {
+    mockCutoff(job);
+    await dispatchOrderPush(company, true);
+    expect(m.send).not.toHaveBeenCalled();
+  });
+
+it("skips summaries for active employees without fulfillment access, retaining their subscription", async () => {
+  mockCutoff();
+  vi.stubEnv("ROLE_PERMISSIONS_ENABLED", "true");
+  m.access.mockResolvedValue({active: true, rolePermissionGroup: "sales", rolePermissions: ["cost_prices"]});
+  await dispatchOrderPush(company, true);
+  expect(m.send).not.toHaveBeenCalled();
+  expect(m.request.mock.calls.some(([, options]) => options?.method === "DELETE")).toBe(false);
+});
+
+it("keeps transient summary failures pending and rejects clicks after a company change", async () => {
+  mockCutoff();
+  m.send.mockRejectedValueOnce({statusCode:429});
+  expect(await dispatchOrderPush(company, true)).toEqual({sent:0,failed:1});
+  expect(m.request.mock.calls.some(([, options]) => options?.method === "PATCH")).toBe(false);
+  const check = (id:string) => GET(new NextRequest("https://synthetic.test/api/customer/order-push", {headers:{"X-Fulfillment-Company":id}}));
+  expect((await check(company)).status).toBe(204);
+  expect((await check("other")).status).toBe(403);
+});
+
+it("does not claim before the company cutoff or re-open a previous Korean day", async () => {
+  mockCutoff();
+  for (const now of ["2099-01-01T16:59:59+09:00","2099-01-02T00:00:00+09:00"]) {
+    vi.mocked(Date.now).mockReturnValue(Date.parse(now));
+    await dispatchOrderPush(company,true);
+  }
+  expect(m.request.mock.calls.some(([p]) => p.startsWith("rpc/"))).toBe(false);
+  expect(m.send).not.toHaveBeenCalled();
+});
+
+it.each([
+  'Supabase request failed: 404 {"code":"PGRST202","message":"Could not find the function public.claim_order_cutoff_push_v1(p_company,p_delivery) in the schema cache"}',
+  'Supabase request failed: 404 {"code":"42883","message":"function public.claim_order_cutoff_push_v1(uuid, date) does not exist"}',
+])("keeps regular scheduled orders intact without the pilot RPC (%#)", async reason => {
+  mockCutoff();
+  const normal = m.request.getMockImplementation()!;
+  const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+  m.request.mockImplementation(async (path: string, options?: unknown) => {
+    if (path === "rpc/claim_order_cutoff_push_v1") throw new Error(reason);
+    return normal(path, options);
+  });
+  expect(await dispatchConfiguredOrderPush()).toEqual({ enabled: true, sent: 1, failed: 0 });
+  expect(m.request.mock.calls.filter(([p]) => p === "rpc/claim_order_cutoff_push_v1")).toHaveLength(1);
+  expect(m.request.mock.calls.some(([p]) => p.startsWith("order_cutoff_deliveries"))).toBe(false);
+  expect(m.send).toHaveBeenCalledOnce();
+  expect(JSON.parse(m.send.mock.calls[0][1]).url).toBe("/orders?orderId=order");
+  expect(info).not.toHaveBeenCalled();
+});
+
+it.each(["permission denied", "42883 function another_dependency() does not exist", "503 service unavailable"])(
+  "preserves a real summary queue failure (%#)", async reason => {
+    mockCutoff();
+    const normal = m.request.getMockImplementation()!;
+    m.request.mockImplementation(async (path: string, options?: unknown) => {
+      if (path === "rpc/claim_order_cutoff_push_v1") throw new Error(reason);
+      return normal(path, options);
+    });
+    await expect(dispatchOrderPush(company, true)).rejects.toThrow(reason);
+    expect(m.send).not.toHaveBeenCalled();
+  },
+);
