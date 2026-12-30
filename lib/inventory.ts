@@ -9,7 +9,7 @@ const rpc = <T>(name: string, body: Record<string, unknown>) =>
 const INVENTORY_PAGE_SIZE = 100;
 const ISSUE_PAGE_SIZE = 50;
 
-type ProductRow = { id: string; product_code: string | null; canonical_name: string | null; purchase_product_name: string; sales_unit: string | null };
+type ProductRow = { category?: string | null; id: string; product_code: string | null; canonical_name: string | null; purchase_product_name: string; sales_unit: string | null };
 type BalanceRow = {
   product_catalog_id: string; on_hand_quantity: number; inventory_value: number;
   average_unit_cost: number | null; negative_cost_estimate: boolean; updated_at: string;
@@ -35,7 +35,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
     `product_inventory_settings?select=product_catalog_id,tracking_enabled,safety_stock_quantity&company_id=eq.${enc(companyId)}&tracking_enabled=eq.true${input.cursor ? `&product_catalog_id=gt.${enc(input.cursor)}` : ""}&order=product_catalog_id.asc&limit=${INVENTORY_PAGE_SIZE + 1}`,
   ) : null;
   if (trackedSettings && trackedSettings.length === 0) return { items: [], nextCursor: null };
-  const productSelect = "product_catalog!inventory_balances_product_fk!inner(id,product_code,canonical_name,purchase_product_name,sales_unit)";
+  const productSelect = "product_catalog!inventory_balances_product_fk!inner(id,product_code,canonical_name,purchase_product_name,sales_unit,category)";
   const query = [
     `select=product_catalog_id,on_hand_quantity,inventory_value,average_unit_cost,negative_cost_estimate,updated_at,${productSelect}`,
     `company_id=eq.${enc(companyId)}`, "order=product_catalog_id.asc", `limit=${INVENTORY_PAGE_SIZE + 1}`,
@@ -46,7 +46,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
   if (trackedSettings) query.push(`product_catalog_id=in.(${trackedSettings.slice(0, INVENTORY_PAGE_SIZE).map((setting) => enc(setting.product_catalog_id)).join(",")})`);
   if (search) {
     const term = search.replace(/[(),]/g, " ").trim();
-    query.push(`product_catalog.or=(canonical_name.ilike.*${enc(term)}*,purchase_product_name.ilike.*${enc(term)}*,product_code.ilike.*${enc(term)}*)`);
+    query.push(`product_catalog.or=(canonical_name.ilike.*${enc(term)}*,purchase_product_name.ilike.*${enc(term)}*,product_code.ilike.*${enc(term)}*,category.ilike.*${enc(term)}*)`);
   }
   let balances = await supabaseRequest<BalanceRow[]>(`inventory_balances?${query.join("&")}`);
   const hasMore = trackedSettings ? trackedSettings.length > INVENTORY_PAGE_SIZE : balances.length > INVENTORY_PAGE_SIZE;
@@ -63,7 +63,7 @@ export async function listInventory(companyId: string, input: { cursor?: string;
   const items = balances.map((balance) => {
     const product = embeddedProduct(balance); const setting = settingById.get(balance.product_catalog_id);
     return {
-      id: balance.product_catalog_id, code: product?.product_code || null,
+      id: balance.product_catalog_id, code: product?.product_code || null, category: product?.category?.trim() || null,
       name: product?.canonical_name || product?.purchase_product_name || "이름 없는 상품",
       baseUnit: baseUnitById.get(balance.product_catalog_id) || product?.sales_unit || "EA", onHand: Number(balance.on_hand_quantity || 0),
       inventoryValue: Number(balance.inventory_value || 0), averageUnitCost: balance.average_unit_cost == null ? null : Number(balance.average_unit_cost),
