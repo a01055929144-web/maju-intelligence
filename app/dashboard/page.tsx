@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import { canViewFirstOrderGuide } from "@/application/dashboard/first-order-access";
 import { FirstOrderGuide } from "./first-order-guide";
 import { NewSignupsCard } from "@/components/store-signup-badge";
@@ -96,7 +97,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       .map((event) => ({ id: event.id, customerId: event.customerId, customerName: event.customerName })).slice(0, 3);
     timing.log("/dashboard");
     return (
-      <CustomerAppShell hideMobileTitle
+      <CustomerAppShell initialSidebar={customerSidebar(customerSession)} hideMobileTitle
         active="dashboard"
         companyName={customerSession?.companyName || homeCompany.name}
         mode={customerSession ? "customer" : "admin-preview"}
@@ -171,7 +172,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   timing.log("/dashboard");
 
   return (
-    <CustomerAppShell
+    <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
       active={initialView === "course" ? "routes-today" : "dashboard"}
       companyName={customerSession?.companyName || company.name}
       fullBleed

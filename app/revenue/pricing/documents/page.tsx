@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -56,7 +57,7 @@ export default async function DocumentsPage({
   const salesLinkUrl = entry.leadContext ? undefined
     : await companySalesLinkUrl(companyId, getStorePublicBaseUrl() ?? `${request.get("x-forwarded-proto") || "https"}://${request.get("host")}`);
   return (
-    <CustomerAppShell headerNav={<PricingTabs active="documents" previewCompanyId={preview ? companyId : undefined} showCatalog={manager} showStorePrices={false} />} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="견적서·단가표" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
+    <CustomerAppShell initialSidebar={customerSidebar(customer)} headerNav={<PricingTabs active="documents" previewCompanyId={preview ? companyId : undefined} showCatalog={manager} showStorePrices={false} />} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="견적서·단가표" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
     <main className="w-full lg:p-4">
       <Suspense fallback={null}>
         <PricingDocumentsWorkspace

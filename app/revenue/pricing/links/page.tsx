@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import { notFound, redirect } from "next/navigation";
 import { getAdminSession, getCustomerSession, resolvePageCompanyId } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -34,7 +35,7 @@ export default async function StoreLinksPage({ searchParams }: {
   const preview = Boolean(admin && !customer);
   const showStorePrices = await companyUsesStorePrices(companyId);
   const salesLink = companySalesLinkEnabled(companyId);
-  return <CustomerAppShell headerNav={<PricingTabs active="links" previewCompanyId={preview ? companyId : undefined} showStorePrices={showStorePrices} />} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="링크" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
+  return <CustomerAppShell initialSidebar={customerSidebar(customer)} headerNav={<PricingTabs active="links" previewCompanyId={preview ? companyId : undefined} showStorePrices={showStorePrices} />} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="링크" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
     <section className="w-full space-y-6">
       {/* 2026-12-14 링크 정리: ① 회사 영업 링크 1개 ② 단가표·견적서마다 링크 1개. 매장은 영업 링크로 가입·로그인해
           정해진 카탈로그와 ★ 즐겨찾기로 주문하므로, 매장별 링크는 이미 보낸 것을 확인·회수할 때만 열어 본다. */}

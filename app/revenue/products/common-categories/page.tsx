@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import { notFound, redirect } from "next/navigation";
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { CommonCategoryMappingWorkspace } from "@/components/common-category-mapping-workspace";
@@ -16,7 +17,7 @@ export default async function CommonCategoriesPage({ searchParams }: { searchPar
   if (!commonCategoryMappingEnabled(companyId)) notFound();
   if (!adminPreview && (!customerSession || !customerHasCapability(customerSession, "manage_sales") || !canManagePriceSheets(customerSession))) notFound();
 
-  return <CustomerAppShell
+  return <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
     active="product-catalog"
     companyName={customerSession?.companyName || "선택 고객사"}
     mode={adminPreview ? "admin-preview" : "customer"}

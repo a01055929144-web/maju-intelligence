@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CustomerAppShell } from "@/components/customer-app-shell";
@@ -34,7 +35,7 @@ export default async function PriceExplanationPage({ searchParams }: { searchPar
     { name: "등급 단가", value: explanation.gradePrice, selected: explanation.current?.source === "grade", detail: explanation.gradePrice ? "서버의 매장 등급·마진 템플릿 결과입니다." : "적용할 등급 단가가 없습니다." },
     { name: "기본 판매가", value: explanation.basePrice, selected: explanation.current?.source === "base", detail: explanation.basePrice ? "가격 관리에 등록된 현재 기본 판매가입니다." : "사용 가능한 기본 판매가가 없습니다." },
   ] : [];
-  return <CustomerAppShell headerNav={<PricingTabs active="catalog" previewCompanyId={companyParam} showStorePrices={showStorePrices} />} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={companyParam} title="단가 근거" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
+  return <CustomerAppShell initialSidebar={customerSidebar(customer)} headerNav={<PricingTabs active="catalog" previewCompanyId={companyParam} showStorePrices={showStorePrices} />} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={companyParam} title="단가 근거" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
     <main className="mx-auto w-full max-w-6xl space-y-6 pb-12">
       <header className="space-y-2"><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold tracking-tight text-slate-950">단가 근거 보기</h1><Link className="text-sm font-semibold text-teal-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600" href={`/revenue/pricing/catalog${companyParam ? `?companyId=${encodeURIComponent(companyParam)}` : ""}`}>카탈로그로 돌아가기</Link></div><p className="max-w-3xl text-sm leading-6 text-slate-600">매장과 상품을 선택하면 서버가 정한 일반 주문 단가의 출처와 우선순위를 그대로 설명합니다. 이 화면에서 가격을 계산하거나 변경하지 않습니다.</p></header>
       <section className="grid gap-4 lg:grid-cols-2" aria-label="조회 대상 선택">
