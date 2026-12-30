@@ -282,7 +282,7 @@ test("CX-145 mobile order tab orders from the catalog link without a document li
   });
   await page.goto("/store?fixture=cx145-catalog-only&view=order");
   await expect(page.getByText("아직 주문 가능한 단가표가 없습니다.")).toHaveCount(0);
-  await page.getByRole("link", { name: "전체 상품으로 주문하기" }).click();
+  // 12/31: 주문할 곳이 전체 상품 하나면 고르는 카드 없이 바로 주문 화면.
   await expect(page).toHaveURL(/\/store\?view=order#synthetic-catalog$/);
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
   await page.getByRole("button", { name: "후결제로 주문 신청", exact: true }).click();
