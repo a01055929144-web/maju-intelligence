@@ -64,10 +64,10 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     const workbook = XLSX.readFile(path!);
     expect(XLSX.utils.sheet_to_json<string[]>(workbook.Sheets["입력 양식"], { header: 1 })[0]).toEqual([
       "거래처명", "사업자등록번호", "대표자명", "배송주소", "연락처",
-      "이메일", "개업일", "지역", "업종", "기존배송거리km",
+      "이메일", "개업일", "지역", "업종", "기존배송거리km", "메모", "출입 비밀번호",
     ]);
 
-    const saved: Array<{ customerName: string }> = [];
+    const saved: Array<{ customerName: string; address: string }> = [];
     await page.route("**/api/analyze", async route => {
       const body = route.request().postDataJSON();
       expect(body.uploadType).toBe("customer-master");
@@ -90,10 +90,11 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     await page.getByRole("button", { name: /^2 열 맞추기/ }).click();
     await page.getByRole("button", { name: "3 검사" }).click();
     await expect(page.getByText(/중복 후보 0건/)).toBeVisible();
+    await expect(page.getByText(/2행과 같은 매장|병합 제안/)).toHaveCount(0);
     await page.getByRole("button", { name: "검사 결과 확인 후 저장 단계로" }).click();
     await page.getByRole("button", { name: "거래처 저장", exact: true }).click();
     await expect(page.getByRole("link", { name: "매출처 보기" })).toBeVisible({ timeout: 20000 });
-    expect(saved).toHaveLength(2);
+    expect(saved.map(row => row.address)).toEqual(["합성 배송지 가", "합성 배송지 나"]);
   });
 }
 
