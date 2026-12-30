@@ -1,6 +1,7 @@
 "use client";
 
 import { conflictingPurchaseRows, linkedPriceChoice } from "@/domains/pricing/purchase-linked-holds";
+import { PurchaseResultMessage } from "./purchase-import/purchase-result-message";
 import { IconActionButton } from "@/components/ui/icon-action-button";
 import { SearchInput } from "@/components/ui/search-input";
 
@@ -1747,7 +1748,7 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
       <input accept=".xls,.xlsx,.csv" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) { setV2Result(null); void readFile(file); } event.target.value = ""; }} ref={fileInput} type="file" />
       {v2Result && !importedLines.length ? null : <StepHeader current={v2Step === "summary" ? 4 : 3} fileName={fileName} title={v2Step === "summary" ? "저장 전 요약" : "확인할 것"} />}
       {error ? <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error} <Button onClick={() => void reloadCatalog()} size="sm" type="button" variant="outline">목록 새로고침</Button></p> : null}
-      {message ? <p className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm" role="status">{message}</p> : null}
+      {message ? <div className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm" role="status"><PurchaseResultMessage message={message} /></div> : null}
       {v2Result && !importedLines.length ? <ResultStep
         cards={saveResult ? v2Result.cards.map(card => card.label === "현재 매입가 바뀜" ? { ...card, value: `${saveResult.currentCount}품목`, note: undefined } : card) : v2Result.cards}
         onClose={() => setV2Result(null)} onNewFile={() => fileInput.current?.click()} onRestore={() => void restore()} restoreDisabled={restoreDisabled} todos={todos}
@@ -1841,7 +1842,7 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
     {error ? <p role="alert" className="rounded border border-rose-300 bg-rose-50 p-3 text-rose-700">{error} <Button className="min-h-[44px]" variant="outline" onClick={() => void reloadCatalog()}>목록 새로고침</Button></p> : null}
     {batchEnabled && !purchaseDateEnabled ? <p className="text-xs text-slate-600">기존 저장 경로는 한 번에 현재가 최대 100품목입니다. 초과하면 일부만 저장하지 않고 멈춥니다.</p> : null}
     {recalcPending || (pricing?.pendingCount ?? 0) > 0 ? <button className="maju-button-secondary" disabled={busy} onClick={() => void retryRecalculation()} type="button">판매가 다시 계산{pricing?.pendingCount ? ` (${pricing.pendingCount}개)` : ""}</button> : null}
-    {message ? <p role="status" className="rounded border border-teal-200 bg-teal-50 p-3">{message}{categoryReviewLink && !busy && message.includes("상품관리 미분류에서 확인") ? <> <Link className="font-bold text-teal-700 underline" href={`/revenue/products?category=unsorted&companyId=${encodeURIComponent(companyId)}`}>미분류 상품 보기</Link></> : null}</p> : null}
+    {message ? <div role="status" className="rounded border border-teal-200 bg-teal-50 p-3"><PurchaseResultMessage message={message} />{categoryReviewLink && !busy && message.includes("상품관리 미분류에서 확인") ? <> <Link className="font-bold text-teal-700 underline" href={`/revenue/products?category=unsorted&companyId=${encodeURIComponent(companyId)}`}>미분류 상품 보기</Link></> : null}</div> : null}
     {saveResult ? <section aria-label="매입가 저장 결과" className={`rounded-lg border p-4 ${saveResult.currentCount ? "border-teal-300 bg-teal-50" : "border-amber-300 bg-amber-50"}`}>
       <p className={`text-xl font-black ${saveResult.currentCount ? "text-teal-900" : "text-amber-900"}`} role={saveResult.currentCount ? "status" : "alert"}>현재 매입가 변경 {saveResult.currentCount}품목 / 이력만 {saveResult.historyOnlyCount}품목</p>
       {!saveResult.currentCount ? <div className="mt-3 flex flex-wrap items-center gap-3"><p className="mr-auto text-sm font-semibold text-amber-900">현재 매입가가 바뀐 상품이 없습니다. 저장 방식을 확인해 다시 올려 주세요.</p><Button className="min-h-[44px]" onClick={() => { setSaveResult(null); setMessage(""); fileInput.current?.click(); }} type="button">다시 저장</Button></div> : null}
