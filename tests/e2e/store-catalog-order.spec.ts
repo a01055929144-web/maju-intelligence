@@ -49,7 +49,7 @@ for (const width of [1920, 1440, 390]) test(`전체 상품 링크: 검색·담�
   await page.getByRole("button", { name: "전체 상품", exact: true }).click();
   await expect(page.getByText("합성 대파", { exact: true })).toBeVisible();
   expect(catalogCalls.at(-1)?.received).toBeUndefined();
-  await expect(page.getByRole("button", { name: "즐겨찾기" })).toHaveCount(0); // 전체 상품 링크에는 품목 설정이 없다
+  await expect(page.getByRole("button", { name: /^.+\s즐겨찾기$/ })).toHaveCount(0); // 전체 상품 링크에는 품목 설정이 없다
   await expect(page.getByText("최근 출고 12-31", { exact: false })).toBeVisible();
 
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
