@@ -18,6 +18,7 @@ let failReportSave = false;
 let duplicateImportCustomer = false;
 const originalEnv = { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY, atomic: process.env.CUSTOMER_IMPORT_ATOMIC_RPC_ENABLED };
 let rpcFailures = 0;
+let existingBranch: { customer_name: string; address: string } | null = null;
 
 function json(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
@@ -58,6 +59,12 @@ beforeAll(() => {
       return failNormalizedSave ? new Response("save failed", { status: 500 }) : json([{ id: "customer-1", customer_name: "테스트 거래처", address: "서울" }], 201);
     }
     if (method === "POST" && path === "ai_reports") return failReportSave ? new Response("report failed", { status: 500 }) : json([{ id: "report-1" }], 201);
+    if (existingBranch && method === "GET" && path.startsWith("normalized_customers?select=id,customer_name,address,normalized_key")) {
+      return json([{ id: "branch-1", ...existingBranch, normalized_key: "1234567890" }]);
+    }
+    if (existingBranch && method === "GET" && path.startsWith("normalized_customers?select=id,updated_at")) {
+      return json(path.includes("normalized_key=eq.1234567890&") ? [{ id: "branch-1", updated_at: null, delivery_manager: null, assigned_staff_member_id: null, ...existingBranch }] : []);
+    }
     if (method === "GET" && path.startsWith("normalized_customers?select=id,customer_name,address,normalized_key")) {
       return json(duplicateImportCustomer ? [{ id: "existing-1", customer_name: "테스트 거래처", address: "부산", normalized_key: "different" }] : []);
     }
@@ -75,6 +82,7 @@ beforeEach(() => {
   failReportSave = false;
   duplicateImportCustomer = false;
   rpcFailures = 0;
+  existingBranch = null;
   process.env.CUSTOMER_IMPORT_ATOMIC_RPC_ENABLED = "false";
 });
 
@@ -208,6 +216,41 @@ describe("customer import history status", () => {
     expect(batch.map(row => row.business_registration_number)).toEqual(["0000000000", "0000000000"]);
     expect(new Set(batch.map(row => row.normalized_key)).size).toBe(2);
     expect(importStatuses()).toEqual(["processing", "completed"]);
+  });
+
+  // 12/30 대표: 같은 사업자번호로 층·홀/주방·계산서 분리 거래처를 쓴다. 이미 있는 거래처를 덮어쓰지 않는다.
+  it("12/30: 같은 사업자번호·다른 주소 거래처를 업로드하면 기존 거래처를 덮어쓰지 않고 새로 저장한다", async () => {
+    existingBranch = { customer_name: "합성 식당", address: "합성시 1층" };
+    const rows = [{ companyName: "합성", customerName: "합성 식당", region: "합성", address: "합성시 2층", industry: "합성", monthlyRevenue: 0, lastOrderDays: 0, visitCount: 0, deliveryKm: 0 }];
+    const result = await saveAnalysis(rows, "합성", {
+      companyId: "company-1", uploadType: "customer-master",
+      rawRows: [{ 사업자등록번호: "1234567890" }],
+      columnMapping: { businessRegistrationNumber: "사업자등록번호" },
+    });
+    expect(result.persisted).toBe(true);
+    const batch = calls.find(call => call.method === "POST" && call.path.startsWith("normalized_customers?"))?.body as Array<{ normalized_key: string }>;
+    expect(batch).toHaveLength(1);
+    expect(batch[0].normalized_key).not.toBe("1234567890");
+  });
+
+  it("12/30: 같은 사업자번호·같은 상호·같은 주소면 기존 거래처를 갱신한다", async () => {
+    existingBranch = { customer_name: "합성 식당", address: "합성시 1층" };
+    const rows = [{ companyName: "합성", customerName: "합성 식당", region: "합성", address: "합성시 1층", industry: "합성", monthlyRevenue: 0, lastOrderDays: 0, visitCount: 0, deliveryKm: 0 }];
+    await saveAnalysis(rows, "합성", {
+      companyId: "company-1", uploadType: "customer-master",
+      rawRows: [{ 사업자등록번호: "1234567890" }],
+      columnMapping: { businessRegistrationNumber: "사업자등록번호" },
+    });
+    const batch = calls.find(call => call.method === "POST" && call.path.startsWith("normalized_customers?"))?.body as Array<{ normalized_key: string }>;
+    expect(batch[0].normalized_key).toBe("1234567890");
+  });
+
+  it("12/30: 신규 등록에서 같은 사업자번호의 다른 곳(홀/주방)은 새 거래처로 저장한다", async () => {
+    existingBranch = { customer_name: "합성 반점", address: "합성시 105" };
+    const result = await upsertCustomerMaster({ customerName: "합성 반점(주방)", address: "합성시 105", businessNumber: "1234567890" }, "company-1", {}, { createOnly: true });
+    expect(result).toMatchObject({ persisted: true });
+    const save = calls.find((call) => call.method === "POST" && call.path.startsWith("normalized_customers?"));
+    expect((save?.body as Array<Record<string, unknown>>)[0].normalized_key).not.toBe("1234567890");
   });
 
   it("moves a successful Excel import from processing to completed", async () => {
