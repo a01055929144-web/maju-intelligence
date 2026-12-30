@@ -1,5 +1,6 @@
 "use client";
 
+import { relatedCustomerPlaces } from "@/domains/customer/related-customer-places";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -150,6 +151,26 @@ export function SalesPartnerDirectory({ companyId = "", customers, onReload, onS
       .catch(() => { if (active) setFixedItemsEnabled(false); });
     return () => { active = false; };
   }, [companyId]);
+  const placesTab = {
+    id: "same-business", label: "같은 사업자", render: (row: Row) => {
+      const places = relatedCustomerPlaces(row.source, customers.map(item => (item.id && savedById[item.id]) || item));
+      if (!places.length) return <p className="text-sm">불러온 거래처 중 같은 사업자번호로 등록된 다른 거래처가 없습니다.</p>;
+      return (
+        <section aria-label="같은 사업자번호의 다른 거래처" className="min-w-0 space-y-2">
+          <h3 className="text-sm font-semibold">같은 사업자번호의 다른 거래처 · {places.length}곳</h3>
+          <ul className="divide-y">
+            {places.map(place => (
+              <li key={place.id} className="space-y-1 break-words py-3 text-sm">
+                <strong>{place.customerName}</strong>
+                <p>종사업장번호 {place.subBusinessNumber || "미등록"}</p>
+                <p>{place.address || "주소 미등록"}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    },
+  };
   const fixedTabs = useMemo(() => fixedItemsEnabled
     ? [{ id: "fixed", label: "즐겨찾기 품목(★)", render: (row: Row) => <CustomerFixedItemsTab companyId={companyId} customerId={row.id} key={row.id} /> }] : [], [companyId, fixedItemsEnabled]);
   // 영업 기능(타임라인 · 지도)은 매출처 상세의 추가 탭으로 남긴다.
@@ -166,7 +187,7 @@ export function SalesPartnerDirectory({ companyId = "", customers, onReload, onS
     <PartnerDirectory key={JSON.stringify([companyId, outsideOnly, unknownOnly])} selectionToolbar={ids => <div className="flex flex-wrap items-center gap-2 border-b p-3">
       <span className="text-sm">필터 안 선택 {ids.length}곳{ids.length > 300 && " · 300곳까지 선택하세요"}</span>
       <Button className="min-h-11" type="button" disabled={checking || !ids.length || ids.length > 300} onClick={() => void checkSelected(ids)}>{checking ? "조회 중…" : "선택한 거래처 조회"}</Button>
-    </div>} companyId={companyId} extraColumns={extraColumns} extraTabs={partnerPagesV2 ? fixedTabs : [...fixedTabs, ...extraTabs]} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
+    </div>} companyId={companyId} extraColumns={extraColumns} extraTabs={[...fixedTabs, placesTab, ...(partnerPagesV2 ? [] : extraTabs)]} onSelect={onSelect} partnerPagesV2={partnerPagesV2} partnerType="customer" registerHref={query("/partners/register?type=customer")} rows={rows} selectedId={selectedId} summary={`매출처 ${rows.length.toLocaleString()}곳 · 이번 달 거래 ${traded.toLocaleString()}곳 · 미수 ${balancesAvailable ? `${receivables.toLocaleString()}곳` : "-"}`} tabs={tabs} uploadHref={query("/")} /></>;
 }
 
 export function StoreOwnerInvitationAction({ businessNumber, customerId }: { businessNumber?: string; customerId: string }) {
