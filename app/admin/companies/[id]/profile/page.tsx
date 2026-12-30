@@ -1,3 +1,5 @@
+import { CompanyPurchaseReset } from "@/components/company-purchase-reset";
+import { supabaseRequest } from "@/lib/store/00-core";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { redirect } from "next/navigation";
@@ -9,6 +11,15 @@ export default async function AdminCompanyProfilePage({ params }: { params: Prom
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
   const { id } = await params;
+  let resetName = "";
+  if (session.userId && session.role === "super_admin" && session.appRole === "maju_super_admin" && !session.mustChangePassword &&
+    /^[0-9a-f-]{36}$/i.test(id) && process.env.FEATURE_COMPANY_DATA_RESET_COMPANY_IDS?.split(",").some(value => value.trim() === id)) {
+    try {
+      const companies = await supabaseRequest<{ name: string }[]>(`companies?id=eq.${id}&select=name`, { cache: "no-store" });
+      const counts = await supabaseRequest<{ lines: number }>("rpc/erp01_preview", { method: "POST", body: JSON.stringify({ c: id }), cache: "no-store" });
+      if (Number.isSafeInteger(counts?.lines)) resetName = companies[0]?.name ?? "";
+    } catch { /* SQL 적용 전에는 숨깁니다. */ }
+  }
   return (
     <main className="min-h-screen maju-app-bg">
       <AdminPageHeader active="companies" badge="회사 정보" session={session} subtitle="고객사 정보를 한 곳에서 관리합니다. 잠금 항목과 관리자 메모도 여기서 바꿉니다." title="고객사 회사 정보" />
@@ -17,6 +28,7 @@ export default async function AdminCompanyProfilePage({ params }: { params: Prom
           <ArrowLeft className="h-4 w-4" /> 고객사 관리로
         </Link>
         <CompanyProfileForm companyId={id} />
+        {resetName && <CompanyPurchaseReset key={id} id={id} name={resetName} />}
       </section>
     </main>
   );
