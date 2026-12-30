@@ -1,4 +1,5 @@
 "use client";
+import { previewStocktake, type CountRow } from "@/domains/inventory/stocktake-import";
 import Link from "next/link";
 import type { InventoryMovement } from "@/lib/inventory";
 import { formatWon } from "@/domains/shared/money";
@@ -428,9 +429,44 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
     }, 250);
     return () => window.clearTimeout(timer);
   }, [companyId, search]);
+  const [sheet, setSheet] = useState<CountRow[]>([]);
+  const [reading, setReading] = useState(false);
+  const imported = new Map<string, number>();
+  for (const row of sheet) {
+    if (row.productId && row.quantity !== undefined) imported.set(row.productId, row.quantity);
+  }
+  const held = sheet.length - imported.size;
+  const readSheet = async (file: File) => {
+    setReading(true);
+    setSheet([]);
+    setError("");
+    try {
+      const XLSX = await import("xlsx");
+      const book = XLSX.read(await file.arrayBuffer(), { sheets: 0, cellFormula: true, cellNF: true });
+      const first = book.Sheets[book.SheetNames[0]];
+      if (!first?.["!ref"]) throw new Error("첫 시트에 실사 내역을 넣어 주세요.");
+      const data = XLSX.utils.sheet_to_json<unknown[]>(first, { header: 1, range: 0, blankrows: true });
+      data.forEach((row, index) => {
+        for (let col = 0; col < row.length; col++) {
+          const cell = first[XLSX.utils.encode_cell({ r: index, c: col })];
+          if (cell?.f || cell?.t === "e") row[col] = "수식 또는 오류 셀";
+          else if (cell?.t === "n" && cell.z && /^0+$/.test(cell.z)) row[col] = cell.w ?? cell.v;
+        }
+      });
+      const { products } = await api<{ products: TrackingRow[] }>(`/api/inventory?mode=settings&companyId=${encodeURIComponent(companyId)}`);
+      const preview = previewStocktake(data, products, counts);
+      if (!preview.length) throw new Error("입력된 실사 행이 없습니다.");
+      setSheet(preview);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "파일을 읽지 못했습니다.");
+    } finally {
+      setReading(false);
+    }
+  };
   const lines = Object.entries(counts)
     .filter(([, quantity]) => quantity !== "")
     .map(([productId, quantity]) => ({ productId, countedQuantity: Number(quantity) }));
+  imported.forEach((countedQuantity, productId) => lines.push({ productId, countedQuantity }));
   const post = async () => {
     if (lines.some((line) => !isStocktakeQuantity(line.countedQuantity))) {
       setError(STOCKTAKE_QUANTITY_ERROR);
@@ -439,7 +475,7 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
     setError("");
     if (
       !(await confirm({
-        body: `상품 ${lines.length}개의 실사를 게시할까요? 게시 후 수정할 수 없습니다.`,
+        body: `상품 ${lines.length}개의 실사를 게시할까요? 엑셀 보류 ${held}건은 제외됩니다. 게시 후 수정할 수 없습니다.`,
         confirmLabel: "게시",
         title: "재고 실사 게시",
       }))
@@ -467,26 +503,51 @@ function StocktakePanel({ companyId, items, onDone }: { companyId: string; items
   };
   return (
     <div className="space-y-3 rounded-lg border bg-white p-4">
+      <label className="block text-sm">
+        실사 엑셀 업로드 · 첫 시트 첫 줄에 품목코드와 실사수량을 입력하세요.
+        <input className="maju-input w-full" type="file" accept=".xlsx,.xls" disabled={reading || busy}
+          onChange={event => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void readSheet(file);
+          }} />
+      </label>
+      {reading && <p role="status">품목코드와 수량을 확인하고 있습니다.</p>}
+      {sheet.length > 0 && <>
+        <div className="flex flex-wrap items-center gap-2">
+          <span role="status">엑셀 반영 예정 {imported.size}건 · 보류 {held}건</span>
+          <Button variant="outline" disabled={busy} onClick={() => setSheet([])}>엑셀 제외</Button>
+        </div>
+        <CommonDataTable<CountRow> rows={sheet} rowKey={row => String(row.line)} selectable={false}
+          settingsKey="inventory-stocktake-preview" filename="실사검토.csv" phoneCards="compact"
+          columns={[
+            { key: "line", label: "행", value: row => row.line },
+            { key: "code", label: "품목코드", value: row => row.code || "—" },
+            { key: "name", label: "품목명", value: row => row.name || "—" },
+            { key: "quantity", label: "실사수량", value: row => row.quantity ?? "—" },
+            { key: "status", label: "처리", value: row => row.problem || "게시 예정", wrap: true },
+          ]} />
+      </>}
       <div className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
         <SearchInput onChange={setSearch} placeholder="품목명·품목코드 검색" value={search} />
         <input className="maju-input" placeholder="실사 사유 (필수)" value={reason} onChange={(e) => setReason(e.target.value)} />
-        <button className="maju-button-primary" disabled={busy || !reason.trim() || !lines.length} onClick={() => void post()}>
+        <button className="maju-button-primary" disabled={reading || busy || !reason.trim() || !lines.length} onClick={() => void post()}>
           {busy ? "게시 중…" : "실사 게시"}
         </button>
       </div>
       {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
-      <p className="text-xs text-slate-500">입출고 이력이 없는 상품도 검색해 첫 실사를 시작할 수 있습니다. 검색 결과는 최대 50건입니다. 입력한 실사 수량 {lines.length}건은 검색을 변경해도 유지됩니다.</p>
+      <p className="text-xs text-slate-500">입출고 이력이 없는 상품도 검색해 첫 실사를 시작할 수 있습니다. 검색 결과는 최대 50건입니다. 게시할 실사 수량 {lines.length}건은 검색을 변경해도 유지됩니다.</p>
       <div className="divide-y">
         {products.map((x) => (
-          <div key={x.id} className="grid grid-cols-[1fr_140px_140px] items-center gap-3 py-3 text-sm">
+          <div key={x.id} className="grid gap-3 py-3 text-sm md:grid-cols-[1fr_140px_140px] md:items-center">
             <div>
               <b>{x.name}</b>
               <div className="text-slate-400">
                 {x.code || "코드 없음"} · 시스템 {x.onHand} {x.baseUnit}
               </div>
             </div>
-            <input className="maju-input" type="number" min="0" step="0.001" placeholder="실사 수량" value={counts[x.id] ?? ""} onChange={(e) => setCounts({ ...counts, [x.id]: e.target.value })} />
-            <span className="text-right">차이 {counts[x.id] == null || counts[x.id] === "" ? "—" : (Number(counts[x.id]) - x.onHand).toLocaleString()}</span>
+            <input className="maju-input" type="number" min="0" step="0.001" placeholder="실사 수량" disabled={reading || busy || imported.has(x.id)} value={imported.get(x.id) ?? counts[x.id] ?? ""} onChange={(e) => setCounts({ ...counts, [x.id]: e.target.value })} />
+            <span className="text-right">차이 {!imported.has(x.id) && !counts[x.id] ? "—" : (Number(imported.get(x.id) ?? counts[x.id]) - x.onHand).toLocaleString()}</span>
           </div>
         ))}
       </div>
