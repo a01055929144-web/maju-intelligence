@@ -1,3 +1,4 @@
+import { purchaseMasterFirst } from "@/lib/pricing/purchase-master-first";
 import { notFound, redirect } from "next/navigation";
 import { getAdminSession, getCustomerSession, resolvePageCompanyId } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -15,6 +16,6 @@ export default async function PricingPage({ searchParams }: { searchParams?: Pro
   if (!companyId || !isFeatureEnabled("PRICING", companyId) || (customer && !canManagePriceSheets(customer))) notFound();
   const preview = Boolean(admin && !customer);
   return <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="매입가 업로드" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
-    <section className="w-full space-y-4 lg:p-4"><PurchaseCostWorkspace checklistV2={isFeatureEnabled("PURCHASE_IMPORT_CHECKLIST_V2", companyId)} companyId={companyId} /></section>
+    <section className="w-full space-y-4 lg:p-4"><PurchaseCostWorkspace masterFirst={purchaseMasterFirst(companyId)} checklistV2={isFeatureEnabled("PURCHASE_IMPORT_CHECKLIST_V2", companyId)} companyId={companyId} /></section>
   </CustomerAppShell>;
 }

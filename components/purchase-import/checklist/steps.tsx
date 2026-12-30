@@ -12,12 +12,13 @@ export function StepHeader({ current, fileName, title }: { current: 3 | 4; fileN
   </div>;
 }
 
-export function SaveSummaryStep({ cards, mode, notes, children, saveDisabled, busy, onBack, onSave }: {
+export function SaveSummaryStep({ cards, mode, notes, children, pendingPrices = 0, saveDisabled, busy, onBack, onSave }: {
   cards: SummaryCard[];
   /** 저장 방식을 고를 수 있는 회사에서만 */
   mode?: { historyOnly: boolean; onChange: (historyOnly: boolean) => void };
   notes: Array<[string, string]>;
   children?: ReactNode;
+  pendingPrices?: number;
   saveDisabled: boolean;
   busy: boolean;
   onBack: () => void;
@@ -33,6 +34,7 @@ export function SaveSummaryStep({ cards, mode, notes, children, saveDisabled, bu
     {children}
     <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-4">
       <Button disabled={busy} onClick={onBack} type="button" variant="outline">다시 확인</Button>
+      {pendingPrices > 0 && <span role="status">최저가 확인 전 {pendingPrices}건</span>}
       <Button disabled={saveDisabled} onClick={onSave} type="button">{busy ? "저장 중…" : "저장하기"}</Button>
     </div>
   </section>;

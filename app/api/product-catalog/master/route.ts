@@ -3,6 +3,7 @@ import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { canManagePriceSheets } from "@/domains/pricing/access";
 import { MAX_ERP_MASTER_ROWS, type ErpMasterRow } from "@/domains/product/erp-master";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { readMasterHistory } from "@/lib/product-master-history";
 import { applyProductMaster, previewProductMaster, ProductMasterError, restoreProductMaster } from "@/lib/product-master-import";
 
 export const dynamic = "force-dynamic";
@@ -29,13 +30,21 @@ function readPicks(value: unknown): Record<string, string> | null {
 
 /** ERP 품목등록 파일로 품목코드를 맞춘다. preview는 읽기만, apply·restore만 저장한다. */
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => null) as { action?: string; companyId?: string; fileName?: string; rows?: unknown; picks?: unknown; expected?: { matched?: unknown; create?: unknown }; importId?: string } | null;
+  const body = await request.json().catch(() => null) as { action?: string; page?: number; companyId?: string; fileName?: string; rows?: unknown; picks?: unknown; expected?: { matched?: unknown; create?: unknown }; importId?: string } | null;
   const scope = await getRequestAuthScope(request, body?.companyId);
   if (!scope.ok || !scope.companyId) return fail("로그인이 필요합니다.", 401);
   if (!isFeatureEnabled("PRICING", scope.companyId) || !isFeatureEnabled("PRODUCT_MASTER_IMPORT", scope.companyId)) return fail("사용할 수 없는 기능입니다.", 404);
   if (!scopeHasCapability(scope, "manage_sales") || scope.customerSession && !canManagePriceSheets(scope.customerSession)) return fail("대표·관리자 권한이 필요합니다.", 403);
   const actor = scope.customerSession?.name || scope.adminSession?.name || "운영자";
   try {
+    if (body?.action === "history") {
+      const page = body.page ?? 0;
+      if (!Number.isSafeInteger(page) || page < 0 || page > 100000 || (body.importId !== undefined &&
+        (typeof body.importId !== "string" || !uuid.test(body.importId)))) return fail("조회할 반영 내역을 확인해 주세요.", 400);
+      const history = await readMasterHistory(scope.companyId, body.importId, page);
+      if (!history) return fail("반영 내역을 찾을 수 없습니다.", 404);
+      return NextResponse.json(history, { headers: { "Cache-Control": "no-store" } });
+    }
     if (body?.action === "restore") {
       if (!uuid.test(body.importId || "")) return fail("되돌릴 반영을 확인해 주세요.", 400);
       return NextResponse.json(await restoreProductMaster(scope.companyId, body.importId!));
@@ -47,6 +56,7 @@ export async function POST(request: NextRequest) {
     if (body?.action !== "apply" || !fileName || fileName.length > 255 || !Number.isSafeInteger(matched) || !Number.isSafeInteger(create)) return fail("저장할 내용을 확인해 주세요.", 400);
     return NextResponse.json(await applyProductMaster({ companyId: scope.companyId, fileName, actor, rows, picks, expected: { matched, create } }));
   } catch (error) {
+    if (body?.action === "history") return fail("변경 이력을 불러오지 못했습니다. 다시 시도해 주세요.", 500);
     const message = error instanceof Error ? error.message : "";
     if (error instanceof ProductMasterError || message.includes("를 쓸 수 없습니다")) return fail(message, 409);
     if (message.includes("product_master_restore_not_latest")) return fail("가장 최근 반영만 되돌릴 수 있습니다.", 409);

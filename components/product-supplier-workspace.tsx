@@ -1,4 +1,5 @@
 "use client";
+import { SupplierMatchReview } from "@/components/supplier-match-review";
 
 import { formatWon } from "@/domains/shared/money";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
@@ -18,7 +19,7 @@ const businessNumber = (value?: string) => {
   return `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
 };
 
-export function ProductSupplierWorkspace({ companyId = "", data, loadError = "", partnerContactsV2 = false, partnerPagesV2 = false }: { companyId?: string; data: ProductSupplierDirectory; loadError?: string; partnerContactsV2?: boolean; partnerPagesV2?: boolean }) {
+export function ProductSupplierWorkspace({ companyId = "", data, canReviewMatches = false, reviewMatches = false, loadError = "", partnerContactsV2 = false, partnerPagesV2 = false }: { companyId?: string; data: ProductSupplierDirectory; canReviewMatches?: boolean; reviewMatches?: boolean; loadError?: string; partnerContactsV2?: boolean; partnerPagesV2?: boolean }) {
   const [suppliers, setSuppliers] = useState(data.suppliers);
   const uploadHref = companyId ? `/revenue/pricing?companyId=${encodeURIComponent(companyId)}` : "/revenue/pricing"; // 매입처 가격 파일은 매입가 반영에서 올린다(2149)
   const productColumns = useMemo<CommonTableColumn<ProductSupplierDirectory["products"][number]>[]>(() => [
@@ -50,6 +51,7 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
       <div className="space-y-4"><PartnerProfileForm key={row.id} legacySupplierSave onSave={async (value) => {
         const contact = value.contacts?.[0];
         const saved = await patchSupplierProfile(companyId, row.id, {
+          aliases: value.supplierAliases?.split(/\r?\n/).map(name => name.trim()).filter(Boolean),
           address: value.address,
           addressDetail: value.addressDetail,
           businessNumber: value.businessNumber,
@@ -65,6 +67,7 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
         });
         setSuppliers((current) => current.map((item) => item.id === saved.id ? { ...item, ...saved } : item));
       }} value={{
+        supplierAliases: row.supplier.aliases?.join("\n"),
         address: row.supplier.address,
         addressDetail: row.supplier.addressDetail,
         displayName: row.displayName,
@@ -101,6 +104,7 @@ export function ProductSupplierWorkspace({ companyId = "", data, loadError = "",
         <Metric label="매입 상품" value={`${data.products.length.toLocaleString()}개`} />
         <Metric label="원가 비교 가능" value={`${data.comparisons.length.toLocaleString()}개 품목`} />
       </div>}
+      {canReviewMatches && !loadError && <SupplierMatchReview initialOpen={reviewMatches} companyId={companyId} products={data.products} suppliers={suppliers} />}
       <PartnerDirectory companyId={companyId} extraTabs={partnerPagesV2 ? [] : extraTabs} loadError={loadError} partnerPagesV2={partnerPagesV2} partnerType="supplier" registerHref={`/partners/register?type=supplier${companyId ? `&companyId=${encodeURIComponent(companyId)}` : ""}`} rows={rows} summary={`매입처 ${suppliers.length.toLocaleString()}곳 · 매입 상품 ${data.products.length.toLocaleString()}개 · 원가 비교 가능 ${data.comparisons.length.toLocaleString()}개`} tabs={tabs} uploadHref={uploadHref} />
     </div>
   );
@@ -221,6 +225,7 @@ function SupplierProfileCard({
   supplier: ProductSupplierSummary;
 }) {
   const [form, setForm] = useState({
+    aliases: supplier.aliases?.join("\n"),
     businessNumber: businessNumber(supplier.businessNumber),
     contactEmail: supplier.contactEmail || "",
     contactName: supplier.contactName || "",
@@ -242,7 +247,7 @@ function SupplierProfileCard({
     setSaving(true);
     setMessage("");
     try {
-      onSaved(await patchSupplierProfile(companyId, supplier.id, form));
+      onSaved(await patchSupplierProfile(companyId, supplier.id, { ...form, aliases: form.aliases?.split(/\r?\n/).map(name => name.trim()).filter(Boolean) }));
       setMessage("저장했습니다.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "매입처 기본정보를 저장하지 못했습니다.");
@@ -265,6 +270,9 @@ function SupplierProfileCard({
           </button>
         </div>
         <div className="grid gap-4 border-t border-slate-100 p-4 md:grid-cols-2 xl:grid-cols-3">
+          {form.aliases !== undefined && <ProfileField label="매입 파일 별칭" hint="한 줄에 하나">
+            <textarea className="maju-input w-full" disabled={saving} onChange={event => update("aliases", event.target.value)} value={form.aliases} />
+          </ProfileField>}
           <ProfileField label="사업자등록번호" hint="숫자 10자리">
             <input
               className="maju-input w-full"

@@ -1,3 +1,4 @@
+import { periodStatementsEnabled } from "@/lib/partner-ledger-period-statements";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { STORE_VIEWS, storeNavigationGroups, type StoreView } from "@/lib/store-navigation";
@@ -121,7 +122,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
             {homeV2 && paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : null}
             {homeV2 && paymentBanner ? <StorePaymentDueStrip account={account.settlementAccount} banner={paymentBanner} /> : null}
             {!homeV2 && (paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : paymentSummary ? <StorePaymentStatusPanel orders={orders} summary={paymentSummary} /> : null)}
-            {homeV2 ? historyError ? <ErrorState bare message="주문 내역을 불러오지 못했습니다." /> : <StoreMemberHistoryV2 companyId={account.companyId}
+            {homeV2 ? historyError ? <ErrorState bare message="주문 내역을 불러오지 못했습니다." /> : <StoreMemberHistoryV2 companyId={account.companyId} allowStatementDownload={historyDetails && account.canManageMembers && periodStatementsEnabled(account.companyId)}
               deliveryPhotosEnabled={deliveryPhotosEnabled} initialFrom={historyFrom} initialPeriod={historyPeriod} initialTo={historyTo}
               orders={orders} overdueOrderIds={overdueOrderIds} reorderHref={orderDocuments[0]?.href.replace("/store#", "/store?view=history#") ?? account.catalogHref?.replace("view=order", "view=history")}
               storeAccountId={account.storeAccountId} today={today} /> :

@@ -10,7 +10,7 @@ import { listProductSupplierDirectory } from "../lib/product-suppliers";
 const COUNT = 1_250;
 const tables: Record<string, Record<string, unknown>[]> = {
   product_catalog: Array.from({ length: COUNT }, (_, i) => ({ id: `p${i}`, canonical_name: `상품${i}`, purchase_product_name: `상품${i}`, is_active: true, purchase_price: i === 1 ? 0 : 12_000 })),
-  supplier_product_matches: Array.from({ length: COUNT }, (_, i) => ({ product_catalog_id: `p${i}`, supplier_product_id: `s${i}`, purchase_to_sales_ratio: 1, conversion_confirmed: true })),
+  supplier_product_matches: Array.from({ length: COUNT }, (_, i) => ({ match_status: "confirmed", product_catalog_id: `p${i}`, supplier_product_id: `s${i}`, purchase_to_sales_ratio: 1, conversion_confirmed: true })),
   supplier_products: Array.from({ length: COUNT }, (_, i) => ({ id: `s${i}`, supplier_id: i === 2 ? "none" : "v1", raw_name: `상품${i}`, latest_cost: 6_000, cost_confirmed: true })),
   product_suppliers: [{ id: "v1", name: "합성농산", is_active: true }, { id: "none", name: "기본 매입처", is_active: true }],
 };

@@ -87,13 +87,16 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     expect((await page.request.post(`/api/price-sheets?companyId=${company}`,{data:{action:'defaults',margin:20,rounding:10}})).status()).toBe(200);
     expect((await page.request.post(`/api/price-sheets?companyId=${company}`,{data:{action:'recalculate'}})).status()).toBe(200);
     const initial=state();
+    const finalPicks = new Set<number>();
     const writes: Array<{id:string;action:string;digest:string;rows:number}>=[];
     let standalonePricingWrites=0;
     page.on('request',req=>{
       if(req.method()!=='POST')return;
       const path=new URL(req.url()).pathname;
       if(path==='/api/price-sheets/costs/date-batches') {
-        const body=req.postDataJSON(); writes.push({id:body.batchId,action:body.action,digest:createHash('sha256').update(req.postData()!).digest('hex'),rows:body.rows?.length||0});
+        const body=req.postDataJSON();
+        for (const row of body.rows ?? []) if (row.priceSelected) finalPicks.add(row.selectedSourceRowNumber);
+        writes.push({id:body.batchId,action:body.action,digest:createHash('sha256').update(req.postData()!).digest('hex'),rows:body.rows?.length||0});
       }
       if(path==='/api/price-sheets')standalonePricingWrites++;
     });
@@ -106,6 +109,7 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     await expect(page.getByRole('radio',{name:'현재 매입가 변경',exact:true})).toBeChecked();
     await expect(preview).toContainText('정리 필요 188개');
     const conflicts=page.getByRole('region',{name:'상이 단가 선택',exact:true});
+    const customerRows: number[] = [];
     let chosen=0;
     while(chosen<188) {
       const count=Math.min(100,188-chosen);
@@ -114,7 +118,13 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
       for(let index=0;index<count;index++) {
         const group=groups.nth(index);
         if(chosen<scenario.held) await group.getByRole('button',{name:'이번엔 보류',exact:true}).click();
-        else await group.getByRole('button',{name:/^원본 /}).first().click();
+        else {
+          const pick=group.getByRole('button',{name:/^원본 /}).first();
+          const source=Number((await pick.innerText()).match(/^원본 (\d+)행/)?.[1]);
+          expect(Number.isInteger(source)).toBe(true);
+          customerRows.push(source);
+          await pick.click();
+        }
         chosen++;
       }
       if(chosen<188)await conflicts.getByRole('button',{name:'다음',exact:true}).click();
@@ -167,7 +177,12 @@ for (const scenario of [{width:1280,existing:741,held:0},{width:390,existing:741
     const latestHeld=saved.items.filter(item=>latestCodes.has(item.code) && !changedIds.has(item.id)).length;
     expect(saved.batch).toMatchObject({id:writes[2].id,status:'completed',row_count:1417,history_only_product_count:latestHeld});
     expect(saved.batch!.recalc_run_id).toBeTruthy();
-    expect(JSON.parse(db('verify-source',undefined,{rows:file.rows,filledUnit:scenario.existing?'':'EA'}))).toMatchObject({verifiedOriginalRows:3417,allRawValuesAndAmountsPreserved:true});
+    expect(new Set(customerRows).size).toBe(188-scenario.held);
+    // 화면에서 직접 골라도 보류·연결 검증 뒤 최종 현재가에 쓰이지 않은 행에는 출처가 붙지 않는다.
+    // 메타데이터 자체를 기대값으로 쓰지 않고 실제 클릭과 저장 요청의 선택 여부를 교차 검증한다.
+    const confirmedRows = customerRows.filter(row => finalPicks.has(row));
+    expect(confirmedRows.length).toBeGreaterThan(0);
+    expect(JSON.parse(db('verify-source',undefined,{rows:file.rows,customerRows:confirmedRows,filledUnit:scenario.existing?'':'EA'}))).toMatchObject({verifiedOriginalRows:3417,allRawValuesAndAmountsPreserved:true});
     expect(saved.items).toHaveLength(745);
     expect(new Set(saved.items.map(item=>item.code)).size).toBe(745);
     for(let i=0;i<745;i++) {
