@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { parseErpMaster, type ErpMasterPlan, type ErpMasterReview, type ErpMasterRow } from "../domains/product/erp-master";
 import { CommonDataTable, type CommonTableColumn } from "./common-data-table";
 import { Button } from "./ui/button";
@@ -50,6 +50,7 @@ export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { com
   const codes = new Map(rows.map((row) => [row.code, row]));
   const chosen = Object.values(picks).filter(Boolean);
   const badPick = chosen.find((code, index) => !codes.has(code) || chosen.indexOf(code) !== index);
+  const usedCodesId = useId();
   const owners = new Map(plan?.owners?.map(item => [item.code, item]));
   const source = plan?.review.find(row => owners.has(picks[row.productId]));
   const target = source && owners.get(picks[source.productId]);
@@ -72,10 +73,7 @@ export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { com
               {plan.owners.map(item => <option key={item.code} value={item.code}>{item.code} · {item.name}</option>)}
             </optgroup> : null}
           </select>
-        : <><input list={plan?.owners?.length ? `owners-${row.productId}` : undefined} aria-label={`${row.name} 품목코드 직접 입력`} className="maju-input w-full" disabled={Boolean(busy)} onChange={(event) => change(event.target.value.trim())} placeholder="품목코드 직접 입력" value={picks[row.productId] || ""} />
-            {plan?.owners?.length ? <datalist id={`owners-${row.productId}`}>
-              {plan.owners.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
-            </datalist> : null}
+        : <><input list={plan?.owners?.length ? usedCodesId : undefined} aria-label={`${row.name} 품목코드 직접 입력`} className="maju-input w-full" disabled={Boolean(busy)} onChange={(event) => change(event.target.value.trim())} placeholder="품목코드 직접 입력" value={picks[row.productId] || ""} />
             {picks[row.productId] ? <span className="mt-1 block text-xs text-slate-600">{codes.get(picks[row.productId])?.sourceName || "파일에 없는 코드입니다."}</span> : null}</>;
     } },
   ];
@@ -108,6 +106,9 @@ export function ProductMasterImportDialog({ companyId, onClose, onSaved }: { com
             </div>
             <p className="text-slate-600">매입처 상품을 연결하면 저장 전에 파일을 다시 대조합니다. 품목코드는 아래에서 직접 선택할 수 있습니다.</p>
             <p className="text-slate-600">고르지 않은 상품과 그 후보 코드는 이번에 바꾸지 않습니다.</p>
+            {plan?.owners?.length ? <datalist id={usedCodesId}>
+              {plan.owners.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
+            </datalist> : null}
             <CommonDataTable<ErpMasterReview> columns={columns} phoneCards rowKey={(row) => row.productId} rows={plan.review} selectable={false} settingsKey="product-master-review" />
           </section> : null}
         </> : null}
