@@ -67,3 +67,29 @@ describe("purchase cost import", () => {
     ])).rejects.toThrow("1개 저장됨 · 1개 미저장");
   });
 });
+
+describe("ERP-50 매입 중복 후보 표시 순서", () => {
+  const line = { name: "합성양배추", code: "S-7", supplier: "합성 별칭", unit: "봉", spec: "", cost: 10 };
+  const exact = { ...products[0], name: line.name, supplierName: "합성 본사", supplierCode: "X" };
+  const similar = { ...products[1], name: "합성양배추농장", supplierName: "합성 본사", supplierCode: "s-7" };
+
+  it("두 번째 연결의 별칭도 제한 전에 대조하며 자동 연결하지 않는다", () => {
+    const catalog = [exact, { ...similar, supplierCode: "X" }, { ...similar, supplierAliases: ["㈜합성별칭"] }];
+    expect(findDuplicateSuspects(line, catalog, 1)[0]).toMatchObject({ productId: "b", reason: expect.stringContaining("코드 일치") });
+    expect(findDuplicateSuspects(line, catalog).map(item => item.productId)).toEqual(["b", "a"]);
+    expect(matchCostImportRow(line, catalog)).toBeNull();
+  });
+
+  it("다른 매입처 코드, 공백 코드, 숨김과 이름이 무관한 상품은 우선하지 않는다", () => {
+    expect(findDuplicateSuspects(line, [exact, similar])[0].productId).toBe("a");
+    expect(findDuplicateSuspects({ ...line, code: " " }, [exact, { ...similar, code: "" }])[0].productId).toBe("a");
+    expect(findDuplicateSuspects(line, [exact, { ...similar, code: "S-7", hidden: true },
+      { ...similar, id: "c", code: "S-7", name: "모의생수" }]).map(item => item.productId)).toEqual(["a"]);
+  });
+
+  it("같은 상품 코드 후보끼리는 이름 유사도 순이며 동점은 자동 연결하지 않는다", () => {
+    const catalog = [{ ...similar, code: line.code }, { ...exact, code: line.code }];
+    expect(findDuplicateSuspects(line, catalog).map(item => item.productId)).toEqual(["a", "b"]);
+    expect(matchCostImportRow({ ...line, supplier: "" }, catalog)).toBeNull();
+  });
+});
