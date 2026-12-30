@@ -539,7 +539,7 @@ export function PurchaseCostWorkspace({ companyId, masterFirst = false, checklis
   }
 
   async function readFile(file: File) {
-    if (heldSheet && !window.confirm("보류 행을 닫고 새 파일을 올릴까요?")) return;
+    if (heldSheet && !(await confirm({ title: "새 파일 올리기", body: "보류 행을 닫고 새 파일을 올릴까요?", confirmLabel: "새 파일 올리기" }))) return;
     setError("");
     setSaveResult(null);
     try {
