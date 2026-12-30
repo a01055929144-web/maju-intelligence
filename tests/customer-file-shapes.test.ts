@@ -1,3 +1,4 @@
+import { purchaseShapes } from "./fixtures/customer-files/purchase-shapes";
 import { describe, expect, it } from "vitest";
 import { parseErpMaster } from "../domains/product/erp-master";
 import { buildPurchaseSheet, parsePurchaseLines, suggestPurchaseMapping } from "../domains/pricing/purchase-import";
@@ -62,4 +63,22 @@ it.each([
   expect(parsePurchaseLines(sheet, mapping, "excluded").lines[0]).toMatchObject({
     rowNumber: 3, purchaseDate: "2026-10-01", code: "0007", cost: 150, name: "합성",
   });
+});
+
+
+it.each(purchaseShapes.map(matrix => ({ matrix })))("합성 매입 파일 $matrix.0", ({ matrix }) => {
+  const sheet = buildPurchaseSheet(matrix);
+  const mapping = suggestPurchaseMapping(sheet);
+  const result = parsePurchaseLines(sheet, mapping, "excluded", undefined, "2026-12-30");
+  expect(result.lines.map(line => [line.cost, line.purchaseDate])).toEqual([
+    [1200, "2026-10-01"], [1200, matrix === purchaseShapes[2] ? "2026-10-02" : "2026-10-01"],
+  ]);
+  if (matrix === purchaseShapes[0]) expect(result.lines[0]).toMatchObject({ spec: "5kg", unit: "상자", vatAmount: 120 });
+  if (matrix === purchaseShapes[1]) expect(result.lines[0]).toMatchObject({ quantity: -2, vatAmount: -240 });
+  if (matrix === purchaseShapes[2]) {
+    expect(result.issues).toEqual([
+      { rowNumber: 3, reason: "구매일 누락 또는 형식 오류" },
+      { rowNumber: 4, reason: "단가 형식 또는 범위 오류" },
+    ]);
+  }
 });
