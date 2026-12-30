@@ -1119,7 +1119,8 @@ export function PurchaseCostWorkspace({ companyId, masterFirst = false, checklis
       }
       // Registration is a separate stage. Publish each confirmed mapping immediately so retries
       // never infer catalog IDs from names or recreate successfully registered products.
-      if (mappedLines.some(line => !line.productId)) {
+      const needsRegistration = mappedLines.some(line => !line.productId);
+      if (needsRegistration) {
         const pendingBySource = new Map<string, NewRow & { sourceRowNumbers: number[]; transactionUnit: string }>();
         for (const line of mappedLines.filter(line => !line.productId).sort((a, b) => (a.purchaseDate || "").localeCompare(b.purchaseDate || ""))) {
           const editedRow = unmatched.find(row => (row.code ? row.code === line.code
@@ -1145,11 +1146,14 @@ export function PurchaseCostWorkspace({ companyId, masterFirst = false, checklis
           setDateMappedIds(current => current.includes(productId) ? current : [...current, productId]);
           setDatePartial("상품 등록 단계가 진행됐습니다. 날짜별 가격·거래 저장은 아직 완료되지 않았습니다. 같은 파일에서 다시 시도해 주세요.");
         });
-        mappedLines = withMasterTaxType(mappedLines, new Map(products.map(product => [product.id, product.taxType])));
         if (mappedLines.some(line => !line.productId)) throw new Error(`상품 연결 미완료 원본 행: ${mappedLines.filter(line => !line.productId).map(line => line.rowNumber).join(", ")}. 이름으로 추정하지 않습니다. 상품 연결을 확인해 주세요.`);
         relinkHolds = relinkedPriceHolds(mappedLines, relinkedRows, new Map(unique.map(product => [product.id, product.cost])),
           new Set(dateSelectedRows), new Set([...dateHeldRows, ...priceJumpHeldRows]));
         if (relinkHolds.length) setPriceJumpHeldRows(current => Array.from(new Set([...current, ...relinkHolds])));
+      }
+      // 세액이 전부 0이면 기존 상품만 있는 파일도 마스터 과세 구분을 사용한다.
+      if (needsRegistration || mappedLines.some(line => !line.taxType)) {
+        mappedLines = withMasterTaxType(mappedLines, new Map(products.map(product => [product.id, product.taxType])));
       }
       const excludedRows = mappedLines.filter(line => line.productId && candidates[line.productId] && !selected.includes(line.productId));
       const excluded = new Set(excludedRows.map(line => line.rowNumber));
