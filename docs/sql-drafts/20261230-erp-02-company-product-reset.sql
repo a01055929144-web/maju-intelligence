@@ -20,6 +20,7 @@ $$;
 create function public.erp02_reset(c uuid, actor uuid, company_name text, allowed_company uuid, restore_id uuid default null)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,pg_temp set lock_timeout='2s' as $$
 declare
+ dep record; linked boolean;
  counts jsonb; snapshot jsonb; bid uuid;
 begin
  if c is null or allowed_company is distinct from c or actor is null or current_setting('transaction_isolation') <> 'read committed' then raise exception 'scope denied'; end if;
@@ -31,11 +32,23 @@ begin
  public.purchase_receipt_lines, public.purchase_receipt_line_overrides, public.purchase_receipt_correction_events,
  public.supplier_product_cost_history, public.price_recalc_runs, public.price_recalc_changes in share row exclusive mode;
  if (clock_timestamp() at time zone 'Asia/Seoul')::time >= time '06:00' and (clock_timestamp() at time zone 'Asia/Seoul')::time < time '07:30' then raise exception 'blocked window'; end if;
- -- Never let an unrelated CASCADE or SET NULL silently modify other records.
- if exists(select from pg_constraint where contype='f' and confrelid in ('public.product_catalog'::regclass,'public.supplier_product_matches'::regclass,'public.product_unit_conversions'::regclass)
-   and conrelid not in ('public.supplier_product_matches'::regclass,'public.product_unit_conversions'::regclass) and confdeltype in ('c','n','d')) then
-   raise exception 'unreviewed dependencies';
- end if;
+ -- Check actual referencing rows, including composite keys, before any cascade.
+ for dep in
+   select f.conrelid::regclass as child, f.confrelid::regclass as parent_table,
+          string_agg(format('x.%I = y.%I',a.attname,b.attname),' and ' order by k.pos) as predicate
+   from pg_constraint f
+   cross join lateral unnest(f.conkey,f.confkey) with ordinality k(src,dst,pos)
+   join pg_attribute a on a.attrelid=f.conrelid and a.attnum=k.src
+   join pg_attribute b on b.attrelid=f.confrelid and b.attnum=k.dst
+   where f.contype='f' and f.confrelid in ('public.product_catalog'::regclass,'public.supplier_product_matches'::regclass,'public.product_unit_conversions'::regclass)
+     and f.conrelid not in ('public.supplier_product_matches'::regclass,'public.product_unit_conversions'::regclass)
+     and f.confdeltype in ('c','n','d')
+   group by f.oid,f.conrelid,f.confrelid order by f.conrelid,f.oid
+ loop
+   execute format('lock table %s in share mode',dep.child);
+   execute format('select exists(select from %s x join %s y on %s where y.company_id=$1)',dep.child,dep.parent_table,dep.predicate) into linked using c;
+   if linked then raise exception 'unreviewed dependencies'; end if;
+ end loop;
  counts := public.erp02_preview(c);
  if exists(select from jsonb_each_text(public.erp01_preview(c)) where value::bigint>0)
  or not exists(select from public.admin_audit_logs where company_id=c and target_type='purchase' and action='company_data_reset'

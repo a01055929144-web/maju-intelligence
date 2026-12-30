@@ -14,6 +14,13 @@ begin
    raise exception 'missing guard';
  exception when raise_exception then if sqlerrm<>'purchase reset required' then raise; end if; end;
  perform public.erp01_reset(c,a,'synthetic',c);
+ insert into public.synthetic_reference values(c,p);
+ begin
+   perform public.erp02_reset(c,a,'synthetic',c);
+   raise exception 'missing dependency guard';
+ exception when raise_exception then if sqlerrm<>'unreviewed dependencies' then raise; end if; end;
+ if not exists(select from public.synthetic_reference where company_id=c) then raise exception 'cascade'; end if;
+ delete from public.synthetic_reference where company_id=c;
  b:=(public.erp02_reset(c,a,'synthetic',c)->>'backupId')::uuid;
  if exists(select from public.product_catalog where company_id=c) then raise exception 'not cleared'; end if;
  perform public.erp02_reset(c,a,'synthetic',c,b);
