@@ -1,7 +1,7 @@
-export type PricingCatalogView = "prices" | "catalogs" | "stores" | "groups";
+export type PricingCatalogView = "prices" | "profit" | "catalogs" | "stores" | "groups";
 
-const allViews: PricingCatalogView[] = ["prices", "catalogs", "stores", "groups"];
-const basicViews: PricingCatalogView[] = ["prices", "groups"];
+const allViews: PricingCatalogView[] = ["prices", "profit", "catalogs", "stores", "groups"];
+const basicViews: PricingCatalogView[] = ["prices", "profit", "groups"];
 
 export function pricingCatalogViews(marginTemplates: boolean): PricingCatalogView[] {
   return marginTemplates ? allViews : basicViews;
