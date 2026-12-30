@@ -1,5 +1,5 @@
 -- ERP-19 매입 업로드 → 매입 전표(입고) 자동 생성 — 운영 DB 적용 초안 (2026-12-30)
--- 적용 전: 대표 명시 승인 문구 필요. PG17 테스트: 20261230-erp-19-purchase-receipt-documents.pg17.test.sql
+-- 운영 적용 완료 2026-12-30 17:5x KST (대표 승인, 기록 docs/work-orders/db-approval/erp-19-purchase-receipt-documents.md). PG17 테스트: 20261230-erp-19-purchase-receipt-documents.pg17.test.sql
 -- 되돌리기: 20261230-erp-19-purchase-receipt-documents.down.sql
 --
 -- 무엇을 바꾸나
