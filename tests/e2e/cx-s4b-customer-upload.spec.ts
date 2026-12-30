@@ -18,6 +18,26 @@ async function openUploader(page: import("@playwright/test").Page) {
 }
 
 for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
+  test(`거래처 중복 후보는 사업자·종사업장·배송지가 모두 같은 행만 표시 (${viewport.width}px)`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await mockSession(page);
+    await page.goto("/customers/import");
+    const file = await openUploader(page);
+    const rows = [
+      "거래처명,종사업장번호,사업자등록번호,대표자명,배송주소",
+      "합성 가,0001,0000000000,합성 대표,합성 1층",
+      "합성 나,0001,0000000000,합성 대표,합성 2층",
+      "합성 다,0002,0000000000,합성 대표,합성 1층",
+      "합성 라,0001,0000000000,합성 대표,합성 1층"
+    ];
+    await file.setInputFiles({ name: "합성.csv", mimeType: "text/csv", buffer: Buffer.from(rows.join("\n"), "utf8") });
+    await page.getByRole("button", { name: /^2 열 맞추기/ }).click();
+    await page.getByRole("button", { name: "3 검사" }).click();
+    await expect(page.getByText(/중복 후보 1건/)).toBeVisible();
+    await expect(page.getByText("사업자번호·종사업장번호·배송주소", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/2행과 같은 매장/).first()).toBeVisible();
+  });
+
   test(`${viewport.width}px 거래처 표준 양식에서 열 선택으로 이어진다`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await mockSession(page);
@@ -63,7 +83,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     await expect(page.getByText("4/4 필수 매핑", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: /^2 열 맞추기/ }).click();
     await page.getByRole("button", { name: "3 검사" }).click();
-    await expect(page.getByText(/중복 후보 1건/)).toBeVisible();
+    await expect(page.getByText(/중복 후보 0건/)).toBeVisible();
     await page.getByRole("button", { name: "검사 결과 확인 후 저장 단계로" }).click();
     await page.getByRole("button", { name: "거래처 저장", exact: true }).click();
     await expect(page.getByRole("link", { name: "매출처 보기" })).toBeVisible({ timeout: 20000 });
