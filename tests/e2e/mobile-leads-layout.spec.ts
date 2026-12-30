@@ -72,3 +72,39 @@ test("모바일 리드 화면은 진행 중으로 열리고 첫 카드가 위쪽
   await expect(list.getByLabel("지역", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
+
+for (const width of [390, 1440]) test(`전체 목록 검색은 1만 건 중 현재 쪽만 조회하고 필터 변경 시 첫 쪽으로 돌아간다 ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
+  const calls: string[] = [];
+  await page.route(/\/api\/leads\/permits\?/, route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (!params.has("pageSize")) return route.fulfill({ json: { leads: [], salesAreas: [], salesRegionsConfigured: true } });
+    const current = Number(params.get("page"));
+    const size = Number(params.get("pageSize"));
+    expect(size).toBe(50);
+    const total = params.has("q") ? 1 : params.has("workflow") ? 51 : 10000;
+    calls.push([current, params.get("workflow"), params.get("q")].join(":"));
+    const offset = (current - 1) * size;
+    const leads = Array.from({ length: Math.min(size, total - offset) }, (_, i) => lead(offset + i + 1));
+    return route.fulfill({ json: { total, leads } });
+  });
+  await page.route(/\/api\/leads\/favorites\?/, route => route.fulfill({ json: { favorites: [] } }));
+  await page.goto("/mobile/leads?fixture=m2");
+  await page.getByRole("button", { name: "전체 목록 검색" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("1쪽 · 총 10,000곳")).toBeVisible();
+  expect(calls).toEqual(["1::"]);
+  const next = sheet.getByRole("button", { name: "다음", exact: true });
+  await next.click();
+  await expect(sheet.getByRole("button", { name: /^합성 매장 51\D/ })).toBeVisible();
+  await sheet.getByLabel("영업 단계").selectOption("active");
+  await expect(sheet.getByText("1쪽 · 총 51곳")).toBeVisible();
+  await next.click();
+  await expect(sheet.getByText("2쪽 · 총 51곳")).toBeVisible();
+  await expect(next).toBeDisabled();
+  await sheet.getByLabel("전체 리드 상호 또는 전화 검색").fill("합성");
+  await expect(sheet.getByText("1쪽 · 총 1곳")).toBeVisible();
+  expect(calls).toEqual(["1::", "2::", "1:active:", "2:active:", "1:active:합성"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
