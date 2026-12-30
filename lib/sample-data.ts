@@ -37,6 +37,7 @@ export type UploadTemplateType = "customer-master" | "sales-analysis";
 export const customerMasterFields = [
   { key: "customerName", label: "거래처/매장 상호명", aliases: ["거래처명", "매장명", "상호", "고객명", "업체명", "customer", "name"], required: true },
   { key: "businessRegistrationNumber", label: "사업자등록번호", aliases: ["사업자등록번호", "사업자번호", "사업자", "bizno", "registration"], required: true, description: "예: 123-45-67890 (10자리, 하이픈 자동 입력)" },
+  { key: "subBusinessNumber", label: "종사업장번호", aliases: ["종사업장번호", "종사업자번호", "종사업장일련번호"], required: false, description: "종사업장 번호가 있으면 앞자리 0을 포함한 숫자 4자리를 연결합니다." },
   { key: "representativeName", label: "대표자명", aliases: ["대표자", "대표자명", "대표", "owner", "ceo"], required: true },
   { key: "openingDate", label: "개업일", aliases: ["개업일", "개업년월일", "open date", "opening"], required: false, description: "예: 2024-01-01 (연도-월-일)" },
   { key: "address", label: "배송주소", aliases: ["주소", "배송주소", "소재지", "address"], required: true },

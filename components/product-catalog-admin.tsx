@@ -19,6 +19,7 @@ import {
   type ProductCatalogAdminItem,
   type ProductTaxType,
 } from "@/lib/product-catalog-admin";
+import { masterQualityIssues } from "@/domains/product/master-quality";
 import { productCatalogMargin } from "@/lib/product-catalog-presentation";
 import { ProductInventoryHistoryDialog } from "@/components/product-inventory-history-dialog";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,7 @@ const blank: ProductCatalogAdminItem = {
 const money = (v?: number) =>
   v == null ? "-" : formatWon(Math.round(v));
 const margin = productCatalogMargin;
-type View = "all" | "recent" | "negative" | "no-price" | "no-code" | "duplicate-code" | "no-photo" | "promo" | "soon" | "no-promo";
+type View = "quality" | "all" | "recent" | "negative" | "no-price" | "no-code" | "duplicate-code" | "no-photo" | "promo" | "soon" | "no-promo";
 type SideTab = "category" | "supplier" | "maju-category";
 const units = ["박스", "kg", "g", "개", "단", "봉", "판", "통"];
 const origins = ["국내산", "중국산", "미국산", "호주산", "수입산"];
@@ -224,10 +225,9 @@ export function ProductCatalogAdmin({
   useEffect(() => {
     void load();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const quality = useMemo(() => masterQualityIssues(items), [items]);
   const shown = useMemo(
     () => {
-      const codeCounts = new Map<string, number>();
-      for (const item of items) if (item.productCode) codeCounts.set(item.productCode, (codeCounts.get(item.productCode) || 0) + 1);
       const recentCutoff = Date.now() - 7 * 86400000;
       return items.filter((i) => {
         const spec = `${i.specValue || ""}${i.specUnit || ""} ${i.salesSpec || ""}`.toLowerCase();
@@ -246,7 +246,8 @@ export function ProductCatalogAdmin({
           (view === "negative" && (margin(i) ?? 0) < 0) ||
           (view === "no-price" && i.salesPrice == null) ||
           (view === "no-code" && !i.productCode) ||
-          (view === "duplicate-code" && Boolean(i.productCode && (codeCounts.get(i.productCode) || 0) > 1)) ||
+          (view === "quality" && quality.has(i.id)) ||
+          (view === "duplicate-code" && quality.get(i.id)?.includes("코드 중복")) ||
           (view === "no-photo" && !i.photoUrl) ||
           (view === "promo" && i.promotion?.badge === "행사") ||
           (view === "soon" && i.promotion?.badge === "임박") ||
@@ -262,7 +263,7 @@ export function ProductCatalogAdmin({
             (mapped === "mapped") === i.linkedSupplierCount > 0);
       });
     },
-    [items, search, mobileSearch, tax, active, mapped, view, sideFilter, sideTab],
+    [items, quality, search, mobileSearch, tax, active, mapped, view, sideFilter, sideTab],
   );
   const sideItems = useMemo(() => {
     const counts = new Map<string, number>();
@@ -291,7 +292,7 @@ export function ProductCatalogAdmin({
     ...(canManageCategories ? [{ key: "dragHandle", label: "이동", width: 52, sortable: false, value: () => "", render: (i: ProductCatalogAdminItem) =>
       <span aria-label={`${i.name} 폴더로 끌어 옮기기`} className="cursor-grab select-none px-2 text-slate-400" draggable onDragEnd={() => setDragProduct(null)} onDragStart={(event) => { setDragProduct(i); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", i.id); }} role="img" title="폴더로 끌어 옮기기">⋮⋮</span> }] : []),
     { key: "code", priority: 3, label: "ERP 코드", width: 90, value: (i) => i.productCode || "-" },
-    { key: "name", label: "상품명 / 관리명", width: 150, value: (i) => `${i.name} ${i.managementName || ""} ${i.category || "미분류"}`, render: (i) => <button className="text-left font-bold hover:text-teal-700" onClick={() => setEditing(i)} type="button">{i.name}<span className="block text-xs font-normal text-slate-500">{i.managementName || "-"}</span><span className="block max-w-[180px] truncate text-xs font-normal text-teal-700" title={i.category || "미분류"}>{(i.category || "미분류").replaceAll(" > ", " › ")}</span></button> },
+    { key: "name", label: "상품명 / 관리명", width: 150, value: (i) => `${i.name} ${i.managementName || ""} ${i.category || "미분류"}`, render: (i) => <button className="text-left font-bold hover:text-teal-700" onClick={() => setEditing(i)} type="button">{i.name}<span className="block text-xs font-normal text-slate-500">{i.managementName || "-"}</span>{view === "quality" && <span className="block text-xs font-bold text-amber-800">{quality.get(i.id)?.join(" · ")} · 바로 고치기</span>}<span className="block max-w-[180px] truncate text-xs font-normal text-teal-700" title={i.category || "미분류"}>{(i.category || "미분류").replaceAll(" > ", " › ")}</span></button> },
     { key: "spec", priority: 3, label: "규격", width: 75, value: (i) => i.spec || "-" },
     { key: "unit", priority: 3, label: "단위", width: 60, value: (i) => i.salesUnit || i.unit },
     ...(cutoffAvailable && canManageCategories ? [{ key: "orderCutoff", label: "주문 마감", width: 240, sortable: false, value: (i: ProductCatalogAdminItem) => i.orderCutoffDaysBefore == null ? "회사 기준" : `${i.orderCutoffDaysBefore}일 전 ${i.orderCutoffTime}`, render: (i: ProductCatalogAdminItem) => {
@@ -313,11 +314,11 @@ export function ProductCatalogAdmin({
     { key: "tax", label: "과세", defaultHidden: true, width: 80, value: (i) => i.taxType === "taxable" ? "과세" : i.taxType === "exempt" ? "면세" : "미정" },
     { key: "storage", label: "보관", defaultHidden: true, width: 80, value: () => "미설정" },
     { key: "brand", label: "브랜드", defaultHidden: true, width: 120, value: (i) => i.brand || "-" },
-    { key: "edit", label: "수정", defaultHidden: true, sortable: false, width: 60, value: () => "", render: (i) => <Button aria-label={`${i.name} 편집`} size="icon" variant="outline" onClick={() => setEditing(i)} type="button"><Edit3 className="h-4 w-4" /></Button> },
+    { key: "edit", label: "수정", defaultHidden: view !== "quality", sortable: false, width: 60, value: () => "", render: (i) => <Button aria-label={`${i.name} 편집`} size="icon" variant="outline" onClick={() => setEditing(i)} type="button"><Edit3 className="h-4 w-4" /></Button> },
     { key: "promoNow", priority: 2, label: "행사 상태", width: 120, value: (i) => (i.promotion ? `${i.promotion.badge} ~${i.promotion.endsOn}` : ""), render: (i) => (i.promotion ? <a className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${i.promotion.badge === "임박" ? "bg-orange-100 text-orange-800" : "bg-teal-100 text-teal-800"}`} href={`/revenue/pricing/promotions?productId=${i.id}`} title={`${i.promotion.badge}가 ${money(i.promotion.price)} · ${i.promotion.startsOn} ~ ${i.promotion.endsOn}`}>{i.promotion.badge} ~{i.promotion.endsOn.slice(5).replace("-", "/")}</a> : <span className="text-slate-400">-</span>) },
     { key: "promoPrice", label: "행사가", align: "right", defaultHidden: true, width: 90, value: (i) => i.promotion?.price, render: (i) => (i.promotion ? money(i.promotion.price) : "-") },
     { key: "promo", label: "행사·임박", defaultHidden: true, sortable: false, width: 120, value: () => "", render: (i) => <span className="flex gap-2 text-sm font-bold text-teal-800 underline"><a href={`/revenue/pricing/promotions?new=${encodeURIComponent("행사")}&productId=${i.id}`}>행사 걸기</a><a href={`/revenue/pricing/promotions?new=${encodeURIComponent("임박")}&productId=${i.id}`}>임박 등록</a></span> },
-  ], [canManageCategories, companyId, cutoffAvailable, cutoffDrafts, inventoryHistoryEnabled, soldOutAvailable]);
+  ], [quality, view, canManageCategories, companyId, cutoffAvailable, cutoffDrafts, inventoryHistoryEnabled, soldOutAvailable]);
   const detailedFilterCount = Object.values(search).filter(Boolean).length
     + Number(view !== "all")
     + Number(tax !== "all")
@@ -328,7 +329,17 @@ export function ProductCatalogAdmin({
       {([['code','ERP 코드'],['name','상품명'],['spec','규격'],['unit','단위'],['barcode','바코드']] as const).map(([key, label]) => <SearchInput aria-label={`${label} 검색`} className="w-full" key={key} onChange={(value) => setSearch((current) => ({ ...current, [key]: value }))} placeholder={`${label} 검색`} value={search[key]} />)}
     </div>
     <div className="mt-3 flex flex-wrap gap-2">
-      {([['all','전체'],['recent','방금 추가'],['negative','역마진'],['no-price','판매가 없음'],['no-code','ERP 코드 없음'],['duplicate-code','ERP 코드 중복'],['no-photo','사진 없음'],['promo','행사 중'],['soon','임박'],['no-promo','행사 없음']] as Array<[View,string]>).map(([key, label]) => <Chip selected={view === key} key={key} onClick={() => setView(key)} type="button">{label}</Chip>)}
+      {([['all','전체'],['quality',`마스터 품질 점검 (${quality.size})`],['recent','방금 추가'],['negative','역마진'],['no-price','판매가 없음'],['no-code','ERP 코드 없음'],['duplicate-code','ERP 코드 중복'],['no-photo','사진 없음'],['promo','행사 중'],['soon','임박'],['no-promo','행사 없음']] as Array<[View,string]>).map(([key, label]) => <Chip selected={view === key} key={key} onClick={() => {
+        setView(key);
+        if (key === "quality") {
+          setSearch({ code: "", name: "", spec: "", unit: "", barcode: "" });
+          setMobileSearch("");
+          setSideFilter("");
+          setTax("all");
+          setActive("all");
+          setMapped("all");
+        }
+      }} type="button">{label}</Chip>)}
       <Filter value={tax} onChange={(v) => setTax(v as typeof tax)} options={[["all", "전체 과세"], ["taxable", "과세"], ["exempt", "면세"]]} />
       <Filter value={active} onChange={(v) => setActive(v as typeof active)} options={[["all", "전체 상태"], ["active", "판매중"], ["inactive", "판매중지·숨김"]]} />
       <Filter value={mapped} onChange={(v) => setMapped(v as typeof mapped)} options={[["all", "전체 매핑"], ["mapped", "공급 연결"], ["unmapped", "미연결"]]} />

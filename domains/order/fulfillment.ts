@@ -1,7 +1,7 @@
 export type FulfillmentMode = "inventory" | "purchase" | "market";
 export type FulfillmentSource = "app" | "excel";
 export type FulfillmentSourceLine = {
-  orderId: string; customerName: string; deliveryDate: string; territory: string; vehicle: string; requestMemo: string;
+  customerId?: string; routePosition?: number; orderId: string; customerName: string; deliveryDate: string; territory: string; vehicle: string; requestMemo: string;
   productId: string; productName: string; specification: string; unit: string; quantity: number; marketPrice: boolean;
   source?: FulfillmentSource; trackingEnabled?: boolean; supplierNames: string[]; storageLocation?: string;
 };
@@ -33,10 +33,14 @@ export function numberFulfillmentStops(lines: FulfillmentLine[]) {
   let customer = "";
   let stopNumber = 0;
   return [...lines]
-    .sort((a, b) => `${a.vehicle}|${a.customerName}`.localeCompare(`${b.vehicle}|${b.customerName}`, "ko"))
+    .sort((a, b) => a.vehicle.localeCompare(b.vehicle, "ko")
+      || (a.routePosition ?? Number.MAX_SAFE_INTEGER) - (b.routePosition ?? Number.MAX_SAFE_INTEGER)
+      || a.customerName.localeCompare(b.customerName, "ko")
+      || (a.customerId || "").localeCompare(b.customerId || ""))
     .map((line) => {
       if (line.vehicle !== vehicle) { vehicle = line.vehicle; customer = ""; stopNumber = 0; }
-      if (line.customerName !== customer) { customer = line.customerName; stopNumber += 1; }
+      const key = line.customerId || line.customerName;
+      if (key !== customer) { customer = key; stopNumber += 1; }
       return { ...line, stopNumber };
     });
 }

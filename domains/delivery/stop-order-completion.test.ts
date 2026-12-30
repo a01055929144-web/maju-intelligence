@@ -19,4 +19,18 @@ describe("stop order completion", () => {
     const orders = new Map([["a", [{ status: "delivered" }]], ["b", [{ status: "submitted" }]]]);
     expect(markNeedsCheck(events, orders)).toEqual([{ customerId: "a" }, { customerId: "b", orderPending: true }, { customerId: "c" }]);
   });
+  it("조회 실패와 주문 없음은 다르다. 조회 복구 뒤에만 메모 기준을 적용한다", () => {
+    const notes = [{ customerId: "a" }, { customerId: "b" }];
+    expect(markNeedsCheck(notes, null)).toEqual(notes.map(note => ({ ...note, orderPending: true })));
+    expect(markNeedsCheck(notes, new Map())).toEqual(notes);
+  });
+
+  it("접수·출고 확정·배송 중인 주문은 완료 증빙과 섞여도 완료가 아니다", () => {
+    const notes = [{ customerId: "a" }];
+    for (const status of ["submitted", "received", "in_delivery"]) {
+      const orders = new Map([["a", [{ status: "delivered" }, { status }]]]);
+      expect(markNeedsCheck(notes, orders)).toEqual([{ customerId: "a", orderPending: true }]);
+    }
+    expect(markNeedsCheck(notes, new Map([["a", [{ status: "delivered" }, { status: "cancelled" }]]]))).toEqual(notes);
+  });
 });

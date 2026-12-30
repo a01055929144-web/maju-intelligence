@@ -55,6 +55,7 @@ CI 전체 초록 → Ready for review → 병합 (병합은 작성자가 함)
 
 ## "다음 진행해"를 받았을 때 (Claude Code · Codex 총괄방 공통)
 
+> **12/30 R15 ERP 로드맵(마스터 우선·재고·정산 병렬)**: [2026-12-30-r15-erp-roadmap.md](2026-12-30-r15-erp-roadmap.md).
 > **12/30 R14부터 Codex 총괄방은 2개(운영 OPS · ERP)다.** 작업방 배정·파일 소유·배포 담당은 [R14 총괄방 2개](2026-12-30-r14-two-control-rooms.md)가 우선한다. 현황판: [OPS](board/2026-12-30-R14-ops.md) · [ERP](board/2026-12-30-R14-erp.md).
 
 > 11/26 R19부터: 대기열·작업방 분배는 [R19 Codex](2026-11-26-R19-codex.md), 현황판은 [board/2026-11-26-R19.md](board/2026-11-26-R19.md), Claude 한도 시 인계는 [handoff](../handoff/2026-11-26-claude-to-codex-takeover.md).

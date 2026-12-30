@@ -59,7 +59,7 @@ export async function getDeliveryCompletionEvents(
       return true;
     });
 
-    // 같은 날 주문이 있는 거래처는 주문이 배송 완료일 때만 완료(지도 체크와 주문 상태를 맞춘다). 조회 실패 시 메모 기준 그대로.
+    // 같은 날 주문이 있는 거래처는 주문이 배송 완료일 때만 완료(지도 체크와 주문 상태를 맞춘다). 조회 실패 시 주문 없음으로 오인하지 않는다.
     const ordersByCustomer = await readOrderStatusesByCustomer(companyId, options.date || toKstDateKey(new Date().toISOString()), Array.from(new Set(filtered.map((row) => row.customer_id))));
     return markNeedsCheck(filtered.map((row, index) => {
       const stop = stopByCustomerId.get(row.customer_id);
@@ -90,7 +90,8 @@ async function readOrderStatusesByCustomer(companyId: string, deliveryDate: stri
     );
     for (const order of orders) byCustomer.set(order.customer_id, [...(byCustomer.get(order.customer_id) || []), { status: order.status }]);
   } catch {
-    // 주문 조회 실패는 기존처럼 메모 기준으로 둔다.
+    // 주문을 확인하지 못하면 메모는 보여 주되 배송 완료로 집계하지 않는다.
+    return null;
   }
   return byCustomer;
 }

@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { canManagePriceSheets } from "@/domains/pricing/access";
 import { erpImportHistoryKinds, listErpImportHistory } from "@/lib/erp-import/history";
 import { CustomerAppShell } from "@/components/customer-app-shell";
+import { ledgerPrintEnabled } from "@/lib/partner-ledger-print";
+import { receivablesEnabled } from "@/lib/partner-ledger-receivables";
 import { BusinessDocumentWorkspace } from "@/components/business-document-workspace";
 import { customerHasCapability, getAdminSession, getCustomerSession, resolvePageCompanyId } from "@/lib/auth";
 import { getBusinessDocument } from "@/lib/business-documents";
@@ -63,6 +65,6 @@ export default async function BusinessDocumentsPage({ searchParams }: { searchPa
     {preview && <input name="companyId" type="hidden" value={companyId} />}
     <label className="text-sm font-semibold">매장 주문 ID<input className="maju-input mt-1 block w-72 max-w-full" defaultValue={orderId} name="orderId" required /></label>
     <button className="maju-button-secondary" type="submit">연결 매출전표 열기</button>
-  </form><BusinessDocumentWorkspace key={documentId || orderId} initialDocument={linkedDocument ?? undefined} initialMessage={lookupMessage} cancellationEnabled={businessDocumentCancellationEnabled(companyId)} companyId={preview ? companyId : ""} ledgerCompanyId={companyId} initialPartner={partnerType && partnerId ? { id: partnerId, type: partnerType } : undefined} returnEnabled={erpOrderDocumentsEnabled(companyId)} /></section></CustomerAppShell>;
+  </form><BusinessDocumentWorkspace showLedgerPrint={ledgerPrintEnabled(companyId)} showReceivables={receivablesEnabled(companyId)} key={documentId || orderId} initialDocument={linkedDocument ?? undefined} initialMessage={lookupMessage} cancellationEnabled={businessDocumentCancellationEnabled(companyId)} companyId={preview ? companyId : ""} ledgerCompanyId={companyId} initialPartner={partnerType && partnerId ? { id: partnerId, type: partnerType } : undefined} returnEnabled={erpOrderDocumentsEnabled(companyId)} /></section></CustomerAppShell>;
 }
 
