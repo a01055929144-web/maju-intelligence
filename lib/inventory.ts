@@ -1,3 +1,4 @@
+import { conversionPlan, unitKey } from "@/domains/inventory/purchase-conversion";
 import { allRows } from "./all-rows";
 import { supabaseRequest } from "./store";
 
@@ -139,9 +140,30 @@ export async function listUnitConversions(companyId: string, input: { search?: s
   };
 }
 
-export async function saveUnitConversion(companyId: string, input: { id?: string; productId: string; unitName: string; baseQuantity: number; isBase: boolean; isConfirmed: boolean }, actorName: string) {
+export async function saveUnitConversion(companyId: string, input: { id?: string; productId: string; unitName: string; baseQuantity: number; isBase: boolean; isConfirmed: boolean; masterUnit?: string }, actorName: string) {
   if (!input.productId || !input.unitName.trim() || !Number.isFinite(input.baseQuantity) || input.baseQuantity <= 0) throw new Error("단위와 기본 수량을 확인해 주세요.");
   const body = { company_id: companyId, product_catalog_id: input.productId, unit_name: input.unitName.trim(), base_quantity: input.baseQuantity, is_base: input.isBase, is_confirmed: input.isConfirmed, source: "manual", created_by_name: actorName, updated_at: new Date().toISOString() };
+  if (input.masterUnit !== undefined) {
+    if (typeof input.masterUnit !== "string" || input.isConfirmed !== true || input.isBase !== false || input.id)
+      throw new Error("환산 수량을 확인해 주세요.");
+    const { products, conversions } = await listUnitConversions(companyId, { productId: input.productId });
+    const master = products.find(product => product.id === input.productId)?.salesUnit || "";
+    if (unitKey(master) !== unitKey(input.masterUnit)) throw new Error("상품의 마스터 단위가 변경되었습니다. 새로고침해 주세요.");
+    const { existing, addBase } = conversionPlan(master, input.unitName, input.baseQuantity, conversions);
+    if (existing?.is_confirmed) return;
+    if (existing) {
+      const saved = await supabaseRequest<{ id: string }[]>(
+        `product_unit_conversions?company_id=eq.${enc(companyId)}&product_catalog_id=eq.${enc(input.productId)}&id=eq.${enc(existing.id)}&is_confirmed=eq.false&select=id`,
+        { method: "PATCH", headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ base_quantity: input.baseQuantity, is_confirmed: true, updated_at: body.updated_at }) });
+      if (!saved.length) throw new Error("다른 사용자가 먼저 등록했습니다. 다시 확인해 주세요.");
+      return;
+    }
+    // 첫 환산을 추가하면 재고의 판매 단위 1:1 기본값이 사라지므로 두 행을 함께 저장한다.
+    if (addBase) return supabaseRequest("product_unit_conversions", { method: "POST", body: JSON.stringify([
+      { ...body, unit_name: master.trim(), base_quantity: 1, is_base: true }, body,
+    ]) });
+  }
   if (input.id) return supabaseRequest(`product_unit_conversions?company_id=eq.${enc(companyId)}&id=eq.${enc(input.id)}`, { method: "PATCH", body: JSON.stringify(body) });
   return supabaseRequest("product_unit_conversions", { method: "POST", body: JSON.stringify(body) });
 }
