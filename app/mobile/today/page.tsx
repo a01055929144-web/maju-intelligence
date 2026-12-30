@@ -22,7 +22,7 @@ import { getCustomerAssignmentKeys, getCustomerOperationalName, getCustomerSessi
 import { areStructuredFieldRecordsEnabled } from "@/lib/feature-modules";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { usableStoredPoint } from "@/domains/customer/coordinates";
-import { summarizeDriverDay, type DriverDaySummaryStop } from "@/domains/delivery/driver-day-summary";
+import { countFailedStopsByReason, summarizeDriverDay, type DriverDaySummaryStop } from "@/domains/delivery/driver-day-summary";
 import { getCompanySettings, getCustomerMapSummaries, getDeliveryCompletionEvents, getTodayRoutePlan, supabaseRequest } from "@/lib/store";
 import { isStoreAccessPasswordReadEnabled } from "@/lib/store/07-store-access-password-feature";
 import { normalizeWorkspaceRole, workspaceRoleLabels } from "@/lib/workspace";
@@ -148,7 +148,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   const mobileShellV2 = fixtureShell ?? (ciFixture || isFeatureEnabled("MOBILE_SHELL_V2", session.companyId));
   const stopCardDetailsEnabled = runExperienceEnabled || ciFixture;
   const routeStops = (receiptWorkflowEnabled || runExperienceEnabled) && session.companyMemberId ? await supabaseRequest<DriverDaySummaryStop[]>(
-    `delivery_route_stops?select=id,customer_id,status,stop_type&company_id=eq.${encodeURIComponent(session.companyId)}&driver_member_id=eq.${encodeURIComponent(session.companyMemberId)}&route_date=eq.${deliveryDate}&order=stop_order.asc`,
+    `delivery_route_stops?select=id,customer_id,status,stop_type,reason_code&company_id=eq.${encodeURIComponent(session.companyId)}&driver_member_id=eq.${encodeURIComponent(session.companyMemberId)}&route_date=eq.${deliveryDate}&order=stop_order.asc`,
   ).catch(() => []) : [];
   const routeStopByCustomer = new Map(routeStops.filter(stop => stop.stop_type === "delivery" && ["planned", "arrived"].includes(stop.status) && stop.customer_id).map(stop => [stop.customer_id!, stop.id]));
   if (ciFixture) routeStopByCustomer.set("10000000-0000-4000-8000-000000000001", "50000000-0000-4000-8000-000000000001");
@@ -156,6 +156,7 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
   const stopPhotos = runExperienceEnabled && stopIds.length ? await supabaseRequest<Array<{ id: string }>>(
     `delivery_route_stop_photos?select=id&company_id=eq.${encodeURIComponent(session.companyId)}&stop_id=in.(${stopIds.map(encodeURIComponent).join(",")})&limit=1000`,
   ).catch(() => []) : [];
+  const failedReasons = runExperienceEnabled ? countFailedStopsByReason(routeStops) : [];
   const daySummary = summarizeDriverDay(routeStops, completedCustomerIds, stopPhotos.length, needsCheckCustomerIds);
 
   return (
@@ -177,6 +178,16 @@ export default async function MobileTodayPage({ searchParams }: { searchParams?:
           {staffOrderScope ? <StaffOrderAlerts scope={staffOrderScope} /> : null}
           {mobileShellV2 ? null : <MobileDriverSalesStops enabled={isFeatureEnabled("DRIVER_SALES_STOPS", session.companyId)} undoEnabled={runExperienceEnabled} />}
           {runExperienceEnabled && !mobileShellV2 ? <MobileDriverRunExtras {...daySummary} /> : null}
+          {failedReasons.length > 0 ? (
+            <section aria-label="미완료 사유" className="mobile-card p-3">
+              <h2 className="text-[15px] font-bold">미완료 사유 {daySummary.failed}건</h2>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {failedReasons.map(({ label, count }) => (
+                  <li key={label}><Badge>{label} {count}건</Badge></li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <div className={mobileShellV2 ? "hidden" : "flex items-center justify-between gap-2"}>
             <div className="min-w-0"><p className="truncate text-sm font-bold">{driverName}</p><p className="truncate text-xs font-semibold text-slate-500">{session.companyName}</p></div>
             <Badge className="whitespace-nowrap bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-100">{roleLabel}</Badge>
