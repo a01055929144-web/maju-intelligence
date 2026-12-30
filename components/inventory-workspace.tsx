@@ -8,7 +8,7 @@ import { kstToday } from "@/domains/shared/kst-date";
 import { useCallback, useEffect, useState } from "react";
 import { SearchInput } from "@/components/ui/search-input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { AlertTriangle, Boxes, ClipboardCheck, Link2Off, RefreshCw, Scale } from "lucide-react";
+import { AlertTriangle, BookOpen, Boxes, ClipboardCheck, Link2Off, RefreshCw, Scale } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { TabButton } from "@/components/ui/tab-button";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
@@ -49,7 +49,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
   const suffix = companyId ? `&companyId=${encodeURIComponent(companyId)}` : "";
-  const [tab, setTab] = useState<"balances" | "issues" | "conversions" | "stocktake" | "settings">("balances");
+  const [tab, setTab] = useState<"ledger" | "balances" | "issues" | "conversions" | "stocktake" | "settings">("balances");
   const [items, setItems] = useState<Item[]>([]);
   const [filter, setFilter] = useState<"all" | "negative" | "in_stock" | "tracked">("all");
   const [search, setSearch] = useState("");
@@ -144,6 +144,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
           [
             ["balances", "현재고", Boxes],
             ["settings", "품목 설정", Boxes],
+            ["ledger", "재고 수불부", BookOpen],
             ["issues", "미연결", Link2Off],
             ["conversions", "단위 환산", Scale],
             ["stocktake", "재고 실사", ClipboardCheck],
@@ -196,6 +197,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
           </div>
         </>
       )}
+      {tab === "ledger" && <InventoryLedger key={companyId} companyId={companyId} />}
       {tab === "issues" && (
         <div className="space-y-2">
           {issues.map((x) => (
@@ -629,5 +631,72 @@ function TrackingPanel({ companyId }: { companyId: string }) {
       ]}
     />
     {confirmDialog}
+  </section>;
+}
+
+
+type LedgerRow = Awaited<ReturnType<typeof import("@/lib/inventory").inventoryLedger>>[number];
+
+function InventoryLedger({ companyId }: { companyId: string }) {
+  const [start, setStart] = useState(() => today().slice(0, 8) + "01");
+  const [end, setEnd] = useState(today);
+  const [search, setSearch] = useState("");
+  const [rows, setRows] = useState<LedgerRow[]>([]);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const term = search.trim().toLowerCase();
+  const filtered = rows.filter(row => [row.code, row.name].some(value => value.toLowerCase().includes(term)));
+
+  async function loadLedger() {
+    setLoading(true);
+    setMessage("");
+    setRows([]);
+    try {
+      const params = new URLSearchParams({ mode: "ledger", companyId, start, end });
+      const result = await api<{ rows: LedgerRow[] }>(`/api/inventory?${params}`);
+      setRows(result.rows);
+      if (!result.rows.length) setMessage("종료일까지 입출고 기록이 없습니다.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "수불부를 조회하지 못했습니다.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function download(data: LedgerRow[]) {
+    try {
+      const XLSX = await import("xlsx");
+      const sheet = XLSX.utils.json_to_sheet(data.map(row => ({
+        시작일: start, 종료일: end, 품목코드: row.code, 품목명: row.name, 단위: row.unit,
+        기초: row.opening, 입고: row.received, 출고: row.issued, 기말: row.closing,
+      })));
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, sheet, "재고 수불부");
+      XLSX.writeFile(book, `재고수불부_${start}_${end}.xlsx`);
+    } catch {
+      setMessage("엑셀 파일을 만들지 못했습니다. 다시 시도해 주세요.");
+    }
+  }
+
+  return <section className="space-y-3">
+    <div className="flex flex-wrap items-end gap-2">
+      <label>시작일<input type="date" className="maju-input block" disabled={loading} value={start} onChange={e => { setStart(e.target.value); setRows([]); setMessage(""); }} /></label>
+      <label>종료일<input type="date" className="maju-input block" disabled={loading} value={end} onChange={e => { setEnd(e.target.value); setRows([]); setMessage(""); }} /></label>
+      <Button disabled={loading || !start || !end || start > end} onClick={() => void loadLedger()}>{loading ? "조회 중…" : "수불부 조회"}</Button>
+      <Button variant="outline" disabled={!filtered.length} className="md:hidden" onClick={() => void download(filtered)}>엑셀 저장</Button>
+    </div>
+    <SearchInput value={search} onChange={setSearch} placeholder="수불부 품목명·품목코드 검색" />
+    <p role="status" className="text-sm">{start > end ? "종료일을 시작일 이후로 지정하세요." : message}</p>
+    {rows.length > 0 && <CommonDataTable<LedgerRow> phoneCards="compact" rows={filtered}
+      exportOverride={{ onExport: download }} settingsKey="inventory-ledger" filename="재고수불부.csv" rowKey={row => row.id} selectable={false}
+      columns={[
+        { key: "name", label: "품목명", value: row => row.name },
+        { key: "code", label: "품목코드", value: row => row.code },
+        { key: "unit", label: "단위", value: row => row.unit },
+        { key: "opening", label: "기초", value: row => row.opening, align: "right" },
+        { key: "received", label: "입고", value: row => row.received, align: "right" },
+        { key: "issued", label: "출고", value: row => row.issued, align: "right" },
+        { key: "closing", label: "기말", value: row => row.closing, align: "right" },
+      ]} />}
   </section>;
 }
