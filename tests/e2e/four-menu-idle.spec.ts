@@ -180,7 +180,8 @@ for (const width of [390, 1440]) test(`직원 리드·주문과 매장 홈·주�
   await expect(home).toBeVisible({ timeout: 60000 });
   await idle("매장 홈");
   await nav.getByRole("link", { name: "주문", exact: true }).click();
-  await expect(page.getByText("합성 주문 문서 · 주문하기").first()).toBeVisible({ timeout: 30000 });
+  // 12/31: 주문할 단가표가 하나면 바로 주문 화면으로 간다.
+  await expect(page).toHaveURL(/view=order#synthetic-s1-order$/, { timeout: 30000 });
   await idle("매장 주문");
   await nav.getByRole("link", { name: "홈", exact: true }).click();
   await expect(home).toBeVisible();
