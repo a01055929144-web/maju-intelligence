@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type Ref } from "react";
 import { kstDateKey } from "@/domains/shared/kst-date";
 import type { FulfillmentLine } from "@/domains/order/fulfillment";
+import { useConfirm } from "./ui/confirm-dialog";
 import { Button } from "./ui/button";
 
 type Row = { name: string; supplierProductId: string; quantity: string; unitPrice: string; unit: string };
@@ -13,6 +14,7 @@ type Loaded = {
 };
 
 export function PurchaseOrderEditor({ paper, supplier, date, source }: { paper: Ref<HTMLDivElement>; supplier: string; date: string; source: FulfillmentLine[] }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [rows, setRows] = useState<Row[]>([]);
   const [header, setHeader] = useState(() => ({ id: crypto.randomUUID() as string, revision: 0, status: "draft", orderDate: kstDateKey(new Date()) }));
   const [message, setMessage] = useState("");
@@ -63,7 +65,7 @@ export function PurchaseOrderEditor({ paper, supplier, date, source }: { paper: 
   async function save(action: "save" | "confirm") {
     const invalid = rows.findIndex(row => !(Number(row.quantity) > 0) || !row.unitPrice.trim() || !(Number(row.unitPrice) >= 0));
     if (invalid >= 0) return setMessage((invalid + 1) + "행 수량과 단가를 확인하세요.");
-    if (action === "confirm" && !window.confirm(supplier + " 발주를 확정할까요? 확정 후에는 수정할 수 없습니다.")) return;
+    if (action === "confirm" && !(await confirm({ body: supplier + " 발주를 확정할까요? 확정 후에는 수정할 수 없습니다.", confirmLabel: "발주 확정", tone: "default" }))) return;
     setBusy(true);
     setMessage("");
     try {
@@ -76,6 +78,7 @@ export function PurchaseOrderEditor({ paper, supplier, date, source }: { paper: 
     finally { setBusy(false); }
   }
   return <section className="space-y-3 rounded-lg border bg-white p-3" aria-label="발주서 편집">
+    {confirmDialog}
     {rows.length > 0 && <div ref={paper} data-order-ready="true" className="hidden whitespace-pre-wrap bg-white p-4 text-slate-950 print:block">{summary}</div>}
     <div className="space-y-3 print:hidden">
     <h3 className="font-bold">{supplier} · {locked ? "확정 발주서" : "발주서 작성"}</h3>
