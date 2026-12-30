@@ -5,14 +5,11 @@ import type { ReferralRow } from "@/domains/partner/referral-display";
 
 type Action = { action: "accepted" | "rejected" | "assign" } | { action: "schedule"; due_at: string };
 
-export function useReferrals() {
+function useList(url: string, revision: number) {
   const [rows, setRows] = useState<ReferralRow[] | null>(null);
-  const [revision, setRevision] = useState(0);
-  const [notice, setNotice] = useState("");
-  const [pending, setPending] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/partner-referrals", { cache: "no-store", signal: controller.signal })
+    fetch(url, { cache: "no-store", signal: controller.signal })
       .then(async response => {
         if (!response.ok) return null;
         const data = await response.json();
@@ -28,7 +25,19 @@ export function useReferrals() {
       .then(result => { if (!controller.signal.aborted) setRows(result); })
       .catch(() => { if (!controller.signal.aborted) setRows(null); });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, url]);
+  return { rows, setRows };
+}
+
+export function useOperationsList(companyId: string) {
+  return useList(`/api/partner-referrals?companyId=${encodeURIComponent(companyId)}`, 0).rows;
+}
+
+export function useReferrals() {
+  const [revision, setRevision] = useState(0);
+  const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState(false);
+  const { rows, setRows } = useList("/api/partner-referrals", revision);
 
   async function save(row: ReferralRow, decision: Action) {
     if (pending) return;

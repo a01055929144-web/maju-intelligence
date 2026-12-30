@@ -4,13 +4,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 import { referralDisplay } from "@/domains/partner/referral-display";
-import { useReferrals } from "@/components/partner/use-referrals";
+import { useOperationsList } from "@/components/partner/use-referrals";
 
-export function ReferralOperations({ companyLabels }: { companyLabels: ReadonlyMap<string, string> }) {
-  const { rows } = useReferrals();
+type Props = { companyId: string; companyLabels: ReadonlyMap<string, string> };
+
+export function ReferralOperations(props: Props) {
+  if (!props.companyId) return null;
+  return <CompanyOperations key={props.companyId} {...props} />;
+}
+
+function CompanyOperations({ companyId, companyLabels }: Props) {
+  const rows = useOperationsList(companyId);
   if (!rows) return null;
   const now = Date.now();
-  const items = rows.map(row => ({
+  const items = rows.filter(row => row.target_company_id === companyId).map(row => ({
     id: row.id,
     sourceLabel: companyLabels.get(row.source_company_id) || "유입사 미확인",
     targetLabel: companyLabels.get(row.target_company_id) || "대상사 미확인",
