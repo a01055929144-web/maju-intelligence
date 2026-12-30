@@ -8,13 +8,13 @@ export type PurchaseImportProduct = CostProduct & { priceDate?: string };
 
 /** Shared preview only: manual selection, registration and price writes remain explicit UI commands. */
 export function preparePurchaseImport(input: {
-  sheet: PurchaseSheet; fileName?: string; mapping?: PurchaseImportMapping; vatMode: VatMode; receiptDate: string;
+  sheet: PurchaseSheet; today?: string; mapping?: PurchaseImportMapping; vatMode: VatMode; receiptDate: string;
   products: readonly PurchaseImportProduct[]; skipRows?: ReadonlySet<number>; excludedCodes?: ExcludedCode[];
   shouldExcludeReturn?: (rowNumber: number) => boolean;
 }) {
   const { sheet, vatMode, receiptDate, products, skipRows = new Set<number>(), excludedCodes = [] } = input;
   const mapping = input.mapping ?? suggestPurchaseMapping(sheet);
-  const parsed = parsePurchaseLines(sheet, mapping, vatMode, input.shouldExcludeReturn, input.fileName);
+  const parsed = parsePurchaseLines(sheet, mapping, vatMode, input.shouldExcludeReturn, input.today);
   const { excludedReturnRows } = parsed;
   if (!parsed.lines.length && !parsed.issues.length && !excludedReturnRows.length) throw new Error("적용할 품목·단가가 없습니다. 파일과 필수 열을 확인해 주세요.");
   const invalidDates = new Set(parsed.dateIssues);
@@ -71,9 +71,9 @@ export async function importPurchaseFile(repository: PurchaseFileRepository, inp
   if (sheet.rows.length > 5000) throw new Error("최대 5,000행까지 가능합니다.");
   const { products, excludedCodes } = await repository.load(input.companyId);
   const mapping = suggestPurchaseMapping(sheet);
-  const parsed = parsePurchaseLines(sheet, mapping, "auto", undefined, input.fileName);
+  const parsed = parsePurchaseLines(sheet, mapping, "auto", undefined, input.today);
   const summaries = flagSummaryLines(parsed.lines);
-  const preview = preparePurchaseImport({ sheet, fileName: input.fileName, mapping, vatMode: "auto", receiptDate: input.receiptDate, products,
+  const preview = preparePurchaseImport({ sheet, today: input.today, mapping, vatMode: "auto", receiptDate: input.receiptDate, products,
     excludedCodes, skipRows: new Set(summaries) });
   if (preview.error) throw new Error(preview.error);
   const matches = matchPurchaseImportLines(preview.lines, products);
