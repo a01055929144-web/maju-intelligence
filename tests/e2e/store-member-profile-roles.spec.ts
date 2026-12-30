@@ -73,3 +73,37 @@ for (const width of [390, 1440]) test(`점주 권한 회수 후 이전 초대 �
   await expect(page.getByRole("button", { name: /초대|내보내기|공유/ })).toHaveCount(0);
   expect(writes).toBe(1);
 });
+
+for (const method of ["POST", "DELETE"]) for (const width of [390, 1440]) test(`점장 권한으로 바뀐 뒤 ${method === "POST" ? "초대" : "내보내기"}가 거절되면 관리 버튼을 숨긴다 ${width}`, async ({ page }, testInfo) => {
+  const message = method === "POST" ? "점주만 구성원을 초대할 수 있습니다." : "점주만 구성원을 내보낼 수 있습니다.";
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  const scope = new URLSearchParams({ companyId: randomUUID(), storeAccountId: randomUUID() });
+  let role = "owner";
+  const writes: string[] = [];
+  await page.route("**/api/store/members**", route => {
+    const request = route.request();
+    if (request.method() !== "GET") {
+      writes.push(request.method());
+      return route.fulfill({ status: 403, json: { message } });
+    }
+    return route.fulfill({ json: { actorMemberId: "actor", actorRole: role, profileMode: true,
+      members: [{ id: "staff", name: "합성 직원", role: "staff", status: "active", joinedAt: null }] } });
+  });
+  await page.goto("/store/members?" + scope);
+  await expect(page.getByRole("button", { name: "내보내기" })).toBeVisible();
+  role = "manager";
+  if (method === "POST") {
+    await page.getByLabel("이름 (구분용)").fill("합성 초대");
+    await page.getByRole("button", { name: "초대 링크 만들기" }).click();
+  } else {
+    await page.getByRole("button", { name: "내보내기" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "내보내기" }).click();
+  }
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(message);
+  await expect(page.getByText("점주만 구성원을 초대하거나 내보낼 수 있습니다.")).toBeVisible();
+  await expect(page.getByText("합성 직원", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /초대|내보내기|복사|보내기/ })).toHaveCount(0);
+  expect(writes).toEqual([method]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await testInfo.attach(method + "-denied-" + width, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+});

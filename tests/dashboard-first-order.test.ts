@@ -3,7 +3,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { firstOrderProgress, orderSteps } from "../domains/dashboard/first-order";
 import { GET } from "../app/api/dashboard/first-order/route";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), db: vi.fn(), feature: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), db: vi.fn(), feature: vi.fn(), sales: vi.fn(), signup: vi.fn() }));
+vi.mock("@/lib/pricing/company-sales-link", () => ({ companySalesLinkEnabled: mocks.sales }));
+vi.mock("@/lib/pricing/public-document-order-feature", () => ({ publicDocumentSignupEnabled: mocks.signup }));
 vi.mock("@/lib/auth", () => ({
   getRequestAuthScope: mocks.auth,
   shouldScopeCustomerData: (s: { scoped?: boolean }) => Boolean(s.scoped),
@@ -128,4 +130,28 @@ it("회사 판매중 상품 중 매입가가 있고 판매가가 0원인 건수�
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   }
+});
+
+it("회사 영업 링크는 게시 단가표와 가입 허용이 있어야 준비되고 주문 접수와는 구분한다", async () => {
+  mocks.auth.mockResolvedValue({ ok: true, customerSession: owner, companyId: owner.companyId });
+  mocks.feature.mockReturnValue(true);
+  mocks.sales.mockReturnValue(true);
+  mocks.signup.mockReturnValue(true);
+  let published = false;
+  mocks.db.mockImplementation((path: string) => {
+    if (path.startsWith("store_orders?") || path.startsWith("storefront_links?")) return [];
+    if (!published && path.startsWith("pricing_document_versions?")) return [];
+    return [{ company_id: owner.companyId }];
+  });
+  expect((await (await read()).json()).link).toBe(false);
+  published = true;
+  mocks.signup.mockReturnValue(false);
+  expect(await (await read()).json()).toMatchObject({ link: false, companySalesLink: "blocked" });
+  mocks.signup.mockReturnValue(true);
+  const ready = await (await read()).json();
+  expect(ready).toMatchObject({ link: true, companySalesLink: "ready", order: false });
+  expect(firstOrderProgress(ready).completed).toBe(5);
+  expect(mocks.sales).toHaveBeenCalledWith(owner.companyId);
+  expect(mocks.signup).toHaveBeenCalledWith(owner.companyId);
+  expect(mocks.db.mock.calls.every(([, init]) => init.method === "GET")).toBe(true);
 });

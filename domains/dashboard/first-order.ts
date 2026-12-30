@@ -7,7 +7,7 @@ export const orderSteps = [
   { key: "order", label: "첫 주문", href: "/orders", action: "주문 내역 확인하기" },
 ] as const;
 
-export type OrderReadiness = Record<typeof orderSteps[number]["key"], boolean | null> & { firstOrderId?: string; unpricedCount?: number | null };
+export type OrderReadiness = Record<typeof orderSteps[number]["key"], boolean | null> & { companySalesLink?: "ready" | "blocked"; firstOrderId?: string; unpricedCount?: number | null };
 
 export function firstOrderProgress(status: OrderReadiness) {
   const completed = orderSteps.filter(step => status[step.key] === true).length;

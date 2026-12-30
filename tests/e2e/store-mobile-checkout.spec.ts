@@ -108,7 +108,7 @@ test("fixed board keeps two branch orders separate and restores a failed save", 
   await page.screenshot({ path: info.outputPath("fixed-board-branch-a-retained-1440.png"), fullPage: true });
 });
 
-test("fixed board product reaches synthetic order completion within three minutes at 390px", async ({ page }, info) => {
+for (const published of [true, false]) test(`fixed board product reaches synthetic order completion within three minutes at 390px (account ${published})`, async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2099-01-04T09:00:00+09:00"));
   const token = "synthetic-fixed-board-checkout";
@@ -126,6 +126,7 @@ test("fixed board product reaches synthetic order completion within three minute
     expect(route.request().method()).toBe("POST");
     return route.fulfill({ json: {
       mobileOrderPages: true, mobileShellV2: true, fixedOrderBoardEnabled: true, quantityStepperEnabled: true,
+      homeV2: true, settlementAccount: published ? { bank: "합성 은행", number: "TEST-ACCOUNT", holder: "합성 유통" } : null,
       store: { source: "document", title: "합성 고정 발주판", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 배송지",
         version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true,
         nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05", notice: "", marketPriceNotice: "",
@@ -134,7 +135,7 @@ test("fixed board product reaches synthetic order completion within three minute
         lines: [{ key: `${productId}:`, productId, promotionId: null, name: "합성 양파", category: "농산", brand: "", spec: "1kg", unit: "봉", badge: "",
           taxType: "exempt", unitPrice: 1000, priceIncludesTax: false, isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null }] },
       preferences: [{ productId, sortOrder: 0, isFavorite: false, isHidden: false }],
-      orders: [], historyPage: 1, historyHasMore: false,
+      orders: submitted && published ? [{ id: "SYNTHETIC-FIXED-ORDER", deliveryDate: "2099-01-05", status: "submitted", knownTotal: 2300, marketPricePending: true, revision: 1, lines: [] }] : [], historyPage: 1, historyHasMore: false,
     } });
   });
   await page.goto(`/store?view=order#${token}`);
@@ -149,6 +150,17 @@ test("fixed board product reaches synthetic order completion within three minute
   await expect(page.getByRole("region", { name: "접수 완료" })).toContainText("주문이 접수됐습니다");
   // 12/28: 긴 주문번호는 접수 화면에 보이지 않는다.
   await expect(page.getByRole("region", { name: "접수 완료" })).not.toContainText("SYNTHETIC-FIXED-ORDER");
+  const receipt = page.getByRole("region", { name: "접수 완료" });
+  if (published) {
+    await expect(receipt).toContainText("2,300원 + 시가");
+    await expect(receipt.getByLabel("입금 계좌")).toContainText("TEST-ACCOUNT");
+  } else {
+    await expect(receipt).toContainText("주문 내역에서 확인");
+    await expect(receipt.getByLabel("입금 계좌")).toHaveCount(0);
+  }
+  await receipt.getByRole("button", { name: "매장 홈으로" }).click();
+  await expect(page).toHaveURL(/view=home/);
+  await expect(receipt).toHaveCount(0);
   expect(submitted).toBe(1);
   const elapsedMs = Math.round(performance.now() - started);
   expect(elapsedMs).toBeLessThan(180_000);
