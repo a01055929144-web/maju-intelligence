@@ -16,7 +16,14 @@ export function useReferrals() {
       .then(async response => {
         if (!response.ok) return null;
         const data = await response.json();
-        return data.enabled === true && Array.isArray(data.referrals) ? data.referrals : null;
+        if (data.enabled !== true || !Array.isArray(data.referrals)) return null;
+        // 화면에서 쓰지 않는 지역 등은 상태에 보관하지 않는다.
+        return data.referrals.map((row: ReferralRow) => ({
+          id: row.id, store_name: row.store_name, category: row.category, status: row.status,
+          source_company_id: row.source_company_id, target_company_id: row.target_company_id,
+          consent_at: row.consent_at, due_at: row.due_at, updated_at: row.updated_at,
+          assignee: row.assignee, relationship_ended_at: row.relationship_ended_at, refused_at: row.refused_at,
+        }));
       })
       .then(result => { if (!controller.signal.aborted) setRows(result); })
       .catch(() => { if (!controller.signal.aborted) setRows(null); });

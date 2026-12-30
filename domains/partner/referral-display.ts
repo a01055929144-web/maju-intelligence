@@ -5,9 +5,10 @@ export type ReferralRow = {
   source_company_id: string;
   target_company_id: string;
   category: string;
-  region: string;
   consent_at: string;
   status: string;
+  refused_at: string | null;
+  relationship_ended_at: string | null;
   due_at: string | null;
   assignee: string | null;
   updated_at: string;
@@ -24,7 +25,7 @@ const clock = new Intl.DateTimeFormat("ko-KR", {
 
 export function referralDisplay(row: ReferralRow, now: number) {
   const due = row.due_at ? Date.parse(row.due_at) : NaN;
-  const active = ["sent", "accepted", "contacted", "quoted"].includes(row.status);
+  const active = !row.refused_at && !row.relationship_ended_at && ["first_trade", "sent", "accepted", "contacted", "quoted"].includes(row.status);
   return {
     statusLabel: labels.get(row.status) ?? "상태 확인 필요",
     dueLabel: Number.isFinite(due) ? clock.format(due) : "미정",
