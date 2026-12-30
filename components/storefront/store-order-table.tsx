@@ -70,7 +70,11 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
     ...(promotionInfo ? [{ key: "promotionAvailability", label: "행사 수량", width: 260, sortable: false,
       value: (line: T) => line.promotionId ? "행사" : "", render: promotionInfo }] : []),
     { key: "spec", label: "규격", width: 95, priority: catalogMode || quantityStepperEnabled ? 3 : undefined, value: line => [line.brand, line.spec, line.unit].filter(Boolean).join(" · ") },
-    ...(recentOrderDate ? [{ key: "recentOrder", label: "최근 주문", width: 110, sortable: false, value: (line: T) => recentOrderDate(line) || "" }] : []),
+    ...(recentOrderDate ? [{ key: "recentOrder", label: "최근 주문", width: 110, sortable: false, value: (line: T) => recentOrderDate(line) || "",
+      render: (line: T) => {
+        const date = recentOrderDate(line);
+        return date ? <Badge>최근 주문 {date}</Badge> : null;
+      } }] : []),
     { key: "unit", label: "단위", width: 60, defaultHidden: true, value: line => line.unit },
     { key: "taxKind", label: "과세/면세", width: 80, priority: catalogMode || quantityStepperEnabled ? 2 : undefined, value: taxKindLabel },
     { key: "vatBasis", label: "부가세", width: 72, priority: catalogMode || quantityStepperEnabled ? 2 : undefined, value: vatBasisLabel },
