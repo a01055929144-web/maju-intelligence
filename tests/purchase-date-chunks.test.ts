@@ -93,7 +93,10 @@ describe("purchase date save boundaries", () => {
       expect(reopened.completed).toEqual([id]);
       expect(reopened.pendingId).toBe(secondId);
       expect((await purchaseSavePlan({ ...header, companyId: "other" }, rows, "synthetic")).completed).toEqual([]);
-      await expect(purchaseSavePlan(header, rows.slice(1), "synthetic")).rejects.toThrow("처음 저장");
+      // 12/31: 입력이 바뀐 낡은 진행 기록은 막지 않고 버린 뒤 처음부터 저장한다.
+      const changed = await purchaseSavePlan(header, rows.slice(1), "synthetic");
+      expect(changed.completed).toEqual([]);
+      expect(changed.pendingId).toBeUndefined();
       retry.finish();
       expect(storage.size).toBe(0);
     } finally { vi.unstubAllGlobals(); }

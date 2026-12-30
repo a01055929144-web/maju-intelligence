@@ -396,11 +396,13 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
   const [droppedChoices, setDroppedChoices] = useState(0);
   useEffect(() => {
     if (!importPreview) return;
-    const kept = keepValidConflictChoices(conflictChoices, importPreview.conflicts);
+    // 12/31: 최저가 자동 선택은 상품 연결 뒤 묶음(v2Conflicts) 기준이라, 미리보기 묶음만 보면 자동 선택이 지워졌다.
+    const v2Keys = new Set(v2Conflicts.map(group => group.key));
+    const kept = keepValidConflictChoices(conflictChoices, [...v2Conflicts, ...importPreview.conflicts.filter(group => !v2Keys.has(group.key))]);
     const dropped = Object.keys(conflictChoices).length - Object.keys(kept).length;
     if (!dropped) return;
     setConflictChoices(kept); setDroppedChoices(count => count + dropped);
-  }, [importPreview, conflictChoices]);
+  }, [importPreview, conflictChoices, v2Conflicts]);
   const selectedPrices = new Set(dateSelectedRows);
   const priceOrigins = new Map<number, "automatic" | "customer">();
   // 구형 저장 검토에서 빈 단위를 채우면 미리보기 선택 키는 초기화된다.
@@ -1265,7 +1267,13 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
             result = { ...batch, batchId: batch.id };
           }
         }
-        const id: string = checkId || crypto.randomUUID();
+        // 12/31: 다른 입력으로 보내다 만 요청이 서버에 없으면(낡은 기록) 버리고 새 요청으로 보낸다. 같은 입력의 재시도는 같은 번호를 그대로 쓴다.
+        let staleId = false;
+        if (!result && !confirmed && !inFlight && pending && checkId === pending.id && pending.digest !== digest) {
+          const again = await fetch(`/api/price-sheets/costs/date-batches?${new URLSearchParams({ companyId, batchId: pending.id })}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+          if (again && again.batch === null) { forgetDateRequest(companyId); pending = null; staleId = true; }
+        }
+        const id: string = (!staleId && checkId) || crypto.randomUUID();
         if (!result) {
           if (pending && multiple && (pending.digest !== digest || pending.id !== id)) throw new Error("앞선 요청과 묶음이 다릅니다. 처음 선택한 파일과 가격 설정을 확인해 주세요.");
           const body = JSON.stringify({ ...payload, batchId: id });
@@ -1710,7 +1718,7 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
     const touch = (label: string, onClick: () => void) => <Button onClick={onClick} size="sm" type="button" variant="outline">{label}</Button>;
     const bodies = {
       summaryRows: <><CheckRows rows={v2Skipped.map(line => ({ key: line.rowNumber, text: `원본 ${line.rowNumber}행 · ${line.rawName} · ${money(line.cost)}` }))} /><p className="text-slate-600">다시 넣으려면 이번 업로드를 취소하고 파일을 다시 올려 ‘제외’를 풀어 주세요.</p></>,
-      priceConflict: <>{v2Conflicts.some(group => !conflictChoices[group.key]) ? touch("남은 것 모두 이번엔 보류", () => { for (const group of v2Conflicts) if (!conflictChoices[group.key]) chooseConflict(group, "hold"); }) : null}{conflictTable(v2Conflicts, (key, choice) => { const group = v2Conflicts.find(item => item.key === key); if (group) chooseConflict(group, choice); })}</>,
+      priceConflict: <>{v2Conflicts.some(group => !conflictChoices[group.key]) ? <>{touch("남은 것 모두 최저가로", () => { for (const group of v2Conflicts) if (!conflictChoices[group.key]) { const pick = linkedPriceChoice(group.candidates); chooseConflict(group, pick ? String(pick.rowNumber) : "hold"); } })}{touch("남은 것 모두 이번엔 보류", () => { for (const group of v2Conflicts) if (!conflictChoices[group.key]) chooseConflict(group, "hold"); })}</> : null}{conflictTable(v2Conflicts, (key, choice) => { const group = v2Conflicts.find(item => item.key === key); if (group) chooseConflict(group, choice); })}</>,
       newProduct: unmatched.length ? newProductEditor() : null,
       unit: <>
         {unitRelinkBlockedRows.length ? <CheckRows rows={unitRelinkBlockedRows.map(row => ({ key: row, text: `원본 ${row}행 · 단위를 바꿔 상품 연결이 달라졌어요`, action: touch("상품 다시 고르기", () => relinkRow(row)) }))} /> : null}
