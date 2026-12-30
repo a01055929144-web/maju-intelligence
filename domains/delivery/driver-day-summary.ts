@@ -7,7 +7,7 @@ export type DriverDaySummaryStop = {
 
 export type DriverDaySummary = { completed: number; failed: number; photos: number; sales: number };
 
-export function summarizeDriverDay(stops: readonly DriverDaySummaryStop[], legacyCompletedCustomerIds: ReadonlySet<string>, photos: number): DriverDaySummary {
+export function summarizeDriverDay(stops: readonly DriverDaySummaryStop[], legacyCompletedCustomerIds: ReadonlySet<string>, photos: number, needsCheckCustomerIds?: ReadonlySet<string>): DriverDaySummary {
   const completedCustomers = new Set(legacyCompletedCustomerIds);
   let failed = 0;
   let sales = 0;
@@ -20,5 +20,6 @@ export function summarizeDriverDay(stops: readonly DriverDaySummaryStop[], legac
     if (stop.status === "not_delivered") failed += 1;
     if (stop.customer_id && ["completed", "partial", "problem"].includes(stop.status)) completedCustomers.add(stop.customer_id);
   }
+  needsCheckCustomerIds?.forEach((id) => completedCustomers.delete(id));
   return { completed: completedCustomers.size, failed, photos: Math.max(0, photos), sales };
 }
