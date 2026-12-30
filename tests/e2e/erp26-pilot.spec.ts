@@ -1,13 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { publishFirstSheet, receiveFirstOrder } from "./ops-05-steps";
-
 import { uploadThreeMonths } from "./purchase-three-months-steps";
 
 for (const width of [390, 1440]) test(`ERP-26 동일 마스터 3개월 매입부터 첫 주문 출고까지 ${width}`, async ({ page, baseURL, browser }, info) => {
   if (!baseURL || new URL(baseURL).hostname !== "127.0.0.1") throw Error("CI local only");
   page.setDefaultNavigationTimeout(110_000);
   page.setDefaultTimeout(45_000);
-  const master = await uploadThreeMonths(page, width);
+  const master = await test.step("등록된 합성 마스터의 매입 이력과 최신가", () => uploadThreeMonths(page, width));
   test.setTimeout(540_000);
   expect(master).toMatchObject({ code: "ERP-1", cost: 124.13, priceDate: "2026-12-01" });
   const id = master.id;
@@ -15,10 +14,12 @@ for (const width of [390, 1440]) test(`ERP-26 동일 마스터 3개월 매입부
   const writes: unknown[] = [];
   const reads: number[] = [];
   await page.route("**/api/dashboard/first-order?*", route => {
-    reads.push(price);
+
     return route.fulfill({ json: { product: true, customer: true, territory: true, sheet: false, link: false, order: false, unpricedCount: price === 0 ? 1 : 0 } });
   });
+  await page.route("**/api/price-sheets/folder-order?*", route => route.fulfill({ json: { folders: [] } }));
   await page.route("**/api/price-sheets?*", route => {
+    if (route.request().method() === "GET") reads.push(price);
     if (route.request().method() === "POST") {
       const command = route.request().postDataJSON();
       writes.push(command);
@@ -36,9 +37,10 @@ for (const width of [390, 1440]) test(`ERP-26 동일 마스터 3개월 매입부
   await input.blur();
   await page.getByRole("dialog").getByRole("button", { name: "고정", exact: true }).click();
   await expect.poll(() => writes).toEqual([{ action: "direct", productId: id, price: 140 }]);
-  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.goto("/revenue/pricing/catalog?view=prices", { waitUntil: "domcontentloaded" });
   await expect(input).toHaveValue("140");
-  expect(reads.at(-1)).toBe(price);
+  expect(reads.at(-1)).toBe(140);
+  await page.unroute("**/api/price-sheets?*");
   const { product, published } = await publishFirstSheet(page, width, {
     id, name: master.name, displayName: master.name, active: true, brand: "",
     spec: master.spec, unit: master.unit, price, taxType: "exempt",

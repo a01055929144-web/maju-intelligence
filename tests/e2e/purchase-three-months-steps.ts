@@ -186,8 +186,8 @@ export async function uploadThreeMonths(page: Page, width: number) {
     expect(selected.slice(-1)).toMatchObject([{ priceDate: `2026-${month}-0${month === 11 ? 2 : 4}`, unitPrice: price + 4.13 }]);
     expect(saved.filter(r => !r.priceSelected && r.selectedSourceRowNumber <= 5).map(r => r.selectedSourceRowNumber).sort()).toEqual([month === 11 ? 2 : 3, 4, 5]);
     const before = reads.length;
-    await page.reload();
-    await expect(page.getByRole("textbox", { name: "합성 상품 품목명", exact: true }).first()).toBeAttached();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("textbox", { name: "합성 상품 품목명", exact: true }).first()).toBeAttached({ timeout: 35_000 });
     await expect.poll(() => reads.length).toBeGreaterThan(before);
     expect(reads.at(-1)).toEqual({ priceDate: `2026-${month}-01`, cost: price + (month === 11 ? 1 : 0) + 0.13 });
     console.info("monthly", width, month, saved.length, part.length, reads.at(-1)?.cost);

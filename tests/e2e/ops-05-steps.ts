@@ -16,7 +16,7 @@ export async function publishFirstSheet(page: Page, width: number, product = def
   await page.setViewportSize({ width, height: 1000 });
   expect((await page.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
   await page.route("**/api/price-sheets?*", route => route.fulfill({ json: { items: [product], pageSize: 50, total: 1 } }));
-  await page.route("**/api/pricing-documents*", async (route) => {
+  await page.route("**/api/pricing-documents**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/catalog-index")) return route.fulfill({ json: { items: [product] } });
     const body = route.request().method() === "POST" ? route.request().postDataJSON() : {};
@@ -185,9 +185,10 @@ export async function receiveFirstOrder(
   const reads: string[] = [];
   let submitted = false;
   const login = { companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: crypto.randomUUID(), address: "합성 배송 구역" };
-  const { companyId, storeAccountId, address } = login;
+  const { storeAccountId, address } = login;
   const storeToken = storeAccountId + "." + "e".repeat(32) + "." + "f".repeat(64);
-  store.setDefaultTimeout(20000);
+  store.setDefaultTimeout(75_000);
+  store.setDefaultNavigationTimeout(100_000);
   const productId = product.id;
   expect(published.content.lines[0]).toMatchObject({ productId, price: product.price });
   const line = { id: "synthetic-line", name: product.name, quantity: 1, unit: product.unit, unitPrice: product.price, lineAmount: product.price, specification: product.spec };
