@@ -137,7 +137,7 @@ it("treats a blank unit as the linked master unit", () => {
   const [row] = buildPurchaseDateRows(fixture(1, 1), [2], []);
   const hold = (salesUnit: string, unit = "") => holdUnitMismatchedPrices([{ ...row, unit }], new Map([[row.productId, salesUnit]]))[0].priceHeld;
   expect([hold("EA"), hold("ea"), hold("개")]).toEqual([false, false, false]);
-  expect([hold("KG"), hold("BOX"), hold(""), hold("EA", "BOX")]).toEqual([false, false, false, true]);
+  expect([hold("KG"), hold("BOX"), hold(""), hold("EA", "BOX")]).toEqual([false, false, true, true]);
 });
 it("requires explicit selection or hold for each of 188 conflicting groups", () => {
   const lines = fixture(376, 188).map((line, index) => ({ ...line, cost: index < 188 ? 150 : 220 }));

@@ -130,8 +130,9 @@ export function effectivePurchaseUnit(unit: string, spec = "") {
 }
 
 // 12/30 대표: 매입 줄이 상품 마스터에 연결됐는데 파일에 단위가 없으면 마스터 단위를 그대로 쓴다(매번 단위를 묻지 않는다).
-export function blankUnitIsEach(purchaseUnit: string, _salesUnit: string) {
-  return !purchaseUnit.trim();
+// 마스터에도 단위가 없으면 단위를 알 수 없으므로 기존처럼 확인한다.
+export function blankUnitIsEach(purchaseUnit: string, salesUnit: string) {
+  return !purchaseUnit.trim() && Boolean(salesUnit.trim());
 }
 
 /** 연결된 상품에 과세 구분이 있으면 파일의 세액 추정보다 상품 마스터를 따른다. */
