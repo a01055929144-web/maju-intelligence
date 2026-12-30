@@ -278,7 +278,7 @@ export function parsePurchaseLines(
   const read = (cells: string[], key: PurchaseImportFieldKey) => (mapping[key] === undefined ? "" : cells[mapping[key]!] || "");
   const dates = sheet.rows.map(row => toPurchaseDate(read(row.cells, "purchaseDate")));
   const years = new Set(dates.flatMap(date => date ? [date.slice(0, 4)] : []));
-  const [fileYear] = years;
+  const fileYear = Array.from(years)[0];
   const uploadYear = Number(uploadDate.slice(0, 4));
   for (const [index, row] of sheet.rows.entries()) {
     const rawName = read(row.cells, "name");
