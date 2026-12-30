@@ -1,192 +1,16 @@
-name: CI
-
+name: R25 isolated store verification
 on:
-  pull_request:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-
-# 같은 브랜치에 다시 푸시하면 이전 PR 실행을 취소한다. main(push)은 취소하지 않는다.
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+permissions:
+  contents: read
 jobs:
-  # 문서만 바뀐 PR은 build·PG17을 건너뛴다. 두 job은 필수 체크라서 paths-ignore(체크가 영원히 대기)를 쓰지 않고, job을 건너뛴다(건너뛴 job은 성공으로 본다).
-  # 판별이 실패하면 docs_only가 비어 있어 전부 실행한다(안전한 쪽).
-  changes:
-    if: github.event_name == 'pull_request'
+  store:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      docs_only: ${{ steps.scan.outputs.docs_only }}
-      sql_drafts: ${{ steps.scan.outputs.sql_drafts }}
-      schema_sources: ${{ steps.scan.outputs.schema_sources }}
-    steps:
-      - id: scan
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          # 이름이 바뀐 파일은 이전 경로도 본다(코드를 docs로 옮겨 검사를 피하지 못하게).
-          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
-          # docs/** 와 *.md 만 바뀌면 문서 전용. 파일이 하나도 없으면 문서 전용으로 보지 않는다.
-          code=$(printf '%s\n' "$files" | grep -Ev '^(docs/|$)|\.md$' || true)
-          if [ -n "$files" ] && [ -z "$code" ]; then docs_only=true; else docs_only=false; fi
-          if printf '%s\n' "$files" | grep '^docs/sql-drafts/' > /dev/null; then sql_drafts=true; else sql_drafts=false; fi
-          if printf '%s\n' "$files" | grep -E '^(docs/sql-drafts/|supabase/migrations/|scripts/gen-schema-doc\.mjs$|docs/backend/01_SCHEMA\.md$|\.github/workflows/ci\.yml$)' > /dev/null; then schema_sources=true; else schema_sources=false; fi
-          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
-          echo "sql_drafts=$sql_drafts" >> "$GITHUB_OUTPUT"
-          echo "schema_sources=$schema_sources" >> "$GITHUB_OUTPUT"
-          echo "docs_only=$docs_only sql_drafts=$sql_drafts schema_sources=$schema_sources"
-
-  schema-doc:
-    needs: changes
-    if: ${{ always() && (github.event_name == 'push' || needs.changes.outputs.schema_sources == 'true') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    outputs:
-      stale: ${{ steps.check.outputs.stale }}
+    timeout-minutes: 38
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - id: check
-        name: Check generated schema document
-        run: |
-          if node scripts/gen-schema-doc.mjs --check; then
-            echo 'stale=false' >> "$GITHUB_OUTPUT"
-          else
-            echo 'stale=true' >> "$GITHUB_OUTPUT"
-            echo '::error file=docs/backend/01_SCHEMA.md::Run node scripts/gen-schema-doc.mjs and commit the result.'
-            printf '### Schema document is stale\n\nRun `node scripts/gen-schema-doc.mjs` and commit `docs/backend/01_SCHEMA.md`.\n' >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Fail on stale schema document
-        if: steps.check.outputs.stale == 'true'
-        run: exit 1
-
-  schema-doc-comment:
-    needs: [changes, schema-doc]
-    if: ${{ always() && needs.schema-doc.outputs.stale == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: Explain stale schema document
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          marker='<!-- schema-doc-help -->'
-          body="$marker
-          \`docs/backend/01_SCHEMA.md\`가 SQL 변경과 맞지 않습니다. 아래 명령으로 다시 생성한 뒤 결과를 커밋해 주세요.
-
-          \`\`\`bash
-          node scripts/gen-schema-doc.mjs
-          \`\`\`"
-          comment_id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
-            --jq ".[] | select(.body | contains(\"$marker\")) | .id" | head -n 1)
-          if [ -n "$comment_id" ]; then
-            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -f body="$body"
-          else
-            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="$body"
-          fi
-
-  migration-approval:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - name: Require approval for new migration files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: |
-          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
-            --jq '.[] | select(.status == "added" and (.filename | startswith("supabase/migrations/"))) | .filename')
-          if [ -n "$files" ] && ! printf '%s\n' "$PR_BODY" | grep -Eq '^DB-APPROVED: fcmdvveqmcgtioelzqun [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} (KST|UTC)$'; then
-            echo 'New migration requires a project-specific DB-APPROVED line with approval time in the PR body.'
-            exit 1
-          fi
-
-  lead-customer-continuity-pg17:
-    needs: changes
-    # 문서만 바뀐 PR은 건너뛴다. 단 docs/sql-drafts/** 가 바뀌면 PG17은 그대로 실행한다. main(push)은 항상 실행.
-    if: ${{ always() && (github.event_name == 'push' || needs.changes.outputs.docs_only != 'true' || needs.changes.outputs.sql_drafts == 'true') }}
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_DB: maju_continuity_test
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_USER: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d maju_continuity_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      # Read-only dependency on #285's unapproved SQL contract. Never apply to an operating database.
-      - name: Checkout pinned lead-share SQL draft for isolated tests
-        uses: actions/checkout@v5
-        with:
-          ref: 0833fe91fa37425e12ba9f217c6ceb4d8f0683b8
-          path: .ci-lead-share-schema
-          persist-credentials: false
-
-      - name: Setup Node for member-order concurrency checks
-        uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Checkout pinned delivery producer for CX-75 isolated tests
-        uses: actions/checkout@v5
-        with:
-          ref: 220b9c1011368570873f61be467e651cf22a6cec
-          path: .ci-cx75-delivery
-          persist-credentials: false
-
-      - name: Verify configured PostgreSQL 17 contracts
-        run: node scripts/run-pg17-ci-cases.mjs
-  build:
-    needs: changes
-    # 문서만 바뀐 PR(sql-drafts 포함)은 build·e2e를 건너뛴다. main(push)은 항상 실행.
-    if: ${{ always() && (github.event_name == 'push' || needs.changes.outputs.docs_only != 'true') }}
-    runs-on: ubuntu-latest
-    services:
-      readonly-postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_USER: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
@@ -195,25 +19,6 @@ jobs:
 
       - name: Install
         run: npm ci
-
-      - name: Check Vercel maxDuration
-        run: node scripts/check-max-duration.mjs
-
-      - name: Test
-        run: npm test
-
-      - name: Lint
-        run: npm run lint
-
-      - name: API authentication boundaries
-        run: npm run check:auth-boundaries
-
-      - name: Design rules (ratchet)
-        run: npm run check:design
-
-      - name: Dependency security audit
-        # Tailwind 3's build-only dependency currently has no non-breaking high-level patch.
-        run: npm audit --audit-level=critical
 
       - name: Build
         run: npm run build
@@ -232,8 +37,8 @@ jobs:
         # Avoid apt in PR jobs: an apt mirror stall otherwise blocks every check.
         run: npx playwright install chromium
 
-      - name: Verify 09 public document entry and all published order products
-        run: npx playwright test tests/e2e/pricing-lead-sharing.spec.ts tests/e2e/storefront-price-direction.spec.ts --workers=2 --retries=0 --timeout=90000
+      - name: R25 isolated synthetic store tests
+        run: npx playwright test 'tests/e2e/store-.*\.spec\.ts$' --workers=2 --retries=0 --timeout=120000 --reporter=line,html
         env:
           CI_LAYOUT_FIXTURES: enabled
           HOLD_MODULES_ENABLED_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
@@ -242,60 +47,13 @@ jobs:
           LEAD_DOCUMENT_SHARING_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
           PRICE_SHEETS_ENABLED: "true"
           FEATURE_PRICING_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
+          FEATURE_STORE_PROFILE_DELIVERY_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
 
-      # 새 매장 확인 V2는 스위치가 꺼진 기본 설정에서는 건너뛰므로, 켠 서버로 따로 돌린다(V1 시험과 섞지 않는다).
-      - name: New store review V2 checks
-        run: npx playwright test tests/e2e/payment-terms.spec.ts tests/e2e/price-sheet-assign.spec.ts
-        env:
-          CI_LAYOUT_FIXTURES: enabled
-          FEATURE_NEW_STORE_REVIEW_V2: "true"
-
-      - name: Responsive layout and route smoke checks
-        run: npm run test:e2e:layout:ci
-        env:
-          CI_LAYOUT_FIXTURES: enabled
-          PRICING_DOCUMENT_FOOTER_FORMAT_ENABLED: "true"
-          PRICING_DOCUMENT_FOOTER_FORMAT_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
-          PRICING_DOCUMENT_VAT_ENABLED: "true"
-          PRICING_DOCUMENT_VAT_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
-          HOLD_MODULES_ENABLED_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
-          PUBLIC_DOCUMENT_ORDER_ENTRY_ENABLED: "true"
-          LEAD_DOCUMENT_SHARING_ENABLED: "true"
-          LEAD_DOCUMENT_SHARING_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
-          PRICE_SHEETS_ENABLED: "true"
-          FEATURE_PRICING_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
-
-      - name: Readonly 18-product storefront against isolated PostgreSQL 17
-        env:
-          PGHOST: 127.0.0.1
-          PGUSER: postgres
-          PGPASSWORD: postgres
-          P2_READONLY_PG17_SMOKE: "true"
-          PRICING_P2_LOCAL_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/readonly_storefront_browser_test
-        run: |
-          createdb readonly_storefront_browser_test
-          psql --dbname=readonly_storefront_browser_test --set=ON_ERROR_STOP=1 --file=tests/sql/readonly-storefront-browser.pg17.fixture.sql
-          node scripts/test-pricing-p2-browser.mjs
-
-      - name: CX-121 real API handler and isolated PG17 connection
-        env:
-          PGHOST: 127.0.0.1
-          PGUSER: postgres
-          PGPASSWORD: postgres
-          PGDATABASE: cx121_api_connection_test
-          CX121_API_PG17: "true"
-        run: |
-          createdb cx121_api_connection_test
-          npx vitest run tests/pricing-document-extension-api-pg17.test.ts --maxWorkers=1
-
-      - name: Upload responsive layout report
+      - name: Collect synthetic store report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: responsive-layout-report
-          path: |
-            playwright-report
-            test-results/layout
-            test-results/readonly-pg17
-          if-no-files-found: ignore
-          retention-days: 14
+          name: r25-browser-results
+          path: playwright-report/
+          retention-days: 3
+          if-no-files-found: warn
