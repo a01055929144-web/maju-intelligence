@@ -126,6 +126,7 @@ test("fixed board product reaches synthetic order completion within three minute
     expect(route.request().method()).toBe("POST");
     return route.fulfill({ json: {
       mobileOrderPages: true, mobileShellV2: true, fixedOrderBoardEnabled: true, quantityStepperEnabled: true,
+      homeV2: true, settlementAccount: { bank: "합성 은행", number: "TEST-ACCOUNT", holder: "합성 유통" },
       store: { source: "document", title: "합성 고정 발주판", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 배송지",
         version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true,
         nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05", notice: "", marketPriceNotice: "",
@@ -149,6 +150,12 @@ test("fixed board product reaches synthetic order completion within three minute
   await expect(page.getByRole("region", { name: "접수 완료" })).toContainText("주문이 접수됐습니다");
   // 12/28: 긴 주문번호는 접수 화면에 보이지 않는다.
   await expect(page.getByRole("region", { name: "접수 완료" })).not.toContainText("SYNTHETIC-FIXED-ORDER");
+  const receipt = page.getByRole("region", { name: "접수 완료" });
+  await expect(receipt).toContainText("주문 내역에서 확인");
+  await expect(receipt.getByLabel("입금 계좌")).toContainText("TEST-ACCOUNT");
+  await receipt.getByRole("button", { name: "매장 홈으로" }).click();
+  await expect(page).toHaveURL(/view=home/);
+  await expect(receipt).toHaveCount(0);
   expect(submitted).toBe(1);
   const elapsedMs = Math.round(performance.now() - started);
   expect(elapsedMs).toBeLessThan(180_000);
@@ -409,6 +416,7 @@ test("CX-153 mobile order moves through cart, confirmation, and receipt", async 
   await page.getByRole("button", { name: "주문 접수" }).click();
   await expect(page.getByRole("region", { name: "접수 완료" })).not.toContainText("CX153-ORDER-1");
   await expect(page.getByRole("region", { name: "접수 완료" })).toContainText("12,000원");
+  await expect(page.getByRole("region", { name: "접수 완료" }).getByLabel("입금 계좌")).toHaveCount(0);
   await page.getByRole("button", { name: "배송 현황 보기" }).click();
   await expect(page.getByRole("region", { name: "배송 확인" })).toContainText("CX153-ORDER-1");
   await expect(page.locator('li[aria-current="step"]')).toHaveText("접수됨");
