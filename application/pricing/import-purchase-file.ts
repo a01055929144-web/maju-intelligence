@@ -8,15 +8,15 @@ export type PurchaseImportProduct = CostProduct & { priceDate?: string };
 
 /** Shared preview only: manual selection, registration and price writes remain explicit UI commands. */
 export function preparePurchaseImport(input: {
-  sheet: PurchaseSheet; mapping?: PurchaseImportMapping; vatMode: VatMode; receiptDate: string;
+  sheet: PurchaseSheet; fileName?: string; mapping?: PurchaseImportMapping; vatMode: VatMode; receiptDate: string;
   products: readonly PurchaseImportProduct[]; skipRows?: ReadonlySet<number>; excludedCodes?: ExcludedCode[];
   shouldExcludeReturn?: (rowNumber: number) => boolean;
 }) {
   const { sheet, vatMode, receiptDate, products, skipRows = new Set<number>(), excludedCodes = [] } = input;
   const mapping = input.mapping ?? suggestPurchaseMapping(sheet);
-  const parsed = parsePurchaseLines(sheet, mapping, vatMode, input.shouldExcludeReturn, receiptDate);
+  const parsed = parsePurchaseLines(sheet, mapping, vatMode, input.shouldExcludeReturn, input.fileName);
   const { excludedReturnRows } = parsed;
-  if (!parsed.lines.length && !parsed.dateIssues.length && !excludedReturnRows.length) throw new Error("적용할 품목·단가가 없습니다. 파일과 필수 열을 확인해 주세요.");
+  if (!parsed.lines.length && !parsed.issues.length && !excludedReturnRows.length) throw new Error("적용할 품목·단가가 없습니다. 파일과 필수 열을 확인해 주세요.");
   const invalidDates = new Set(parsed.dateIssues);
   const dateHolds = sheet.rows.filter(row => invalidDates.has(row.rowNumber))
     .map(row => ({ rowNumber: row.rowNumber, name: row.cells[mapping.name!] || "품목 미입력" }));
@@ -28,6 +28,7 @@ export function preparePurchaseImport(input: {
   if (!kept.length) return {
     lines: [], merged: [], conflicts: [], skipped: parsed.skipped, issues: parsed.issues, dateHolds, hasDates, all, savedSkipped, excludedReturnRows,
     error: !parsed.lines.length && dateHolds.length ? "저장할 수 있는 구매일이 없습니다. 보류 행의 날짜를 수정해 주세요."
+      : !parsed.lines.length && parsed.skipped.length ? "보류 행의 품목과 단가를 확인해 주세요."
       : !parsed.lines.length && excludedReturnRows.length
       ? "반품 행만 있어 저장할 정상 매입 행이 없습니다."
       : "모든 줄이 제외되었습니다. 제외를 풀거나 다른 파일을 올려 주세요.",
@@ -70,9 +71,9 @@ export async function importPurchaseFile(repository: PurchaseFileRepository, inp
   if (sheet.rows.length > 5000) throw new Error("최대 5,000행까지 가능합니다.");
   const { products, excludedCodes } = await repository.load(input.companyId);
   const mapping = suggestPurchaseMapping(sheet);
-  const parsed = parsePurchaseLines(sheet, mapping, "auto", undefined, input.receiptDate);
+  const parsed = parsePurchaseLines(sheet, mapping, "auto", undefined, input.fileName);
   const summaries = flagSummaryLines(parsed.lines);
-  const preview = preparePurchaseImport({ sheet, mapping, vatMode: "auto", receiptDate: input.receiptDate, products,
+  const preview = preparePurchaseImport({ sheet, fileName: input.fileName, mapping, vatMode: "auto", receiptDate: input.receiptDate, products,
     excludedCodes, skipRows: new Set(summaries) });
   if (preview.error) throw new Error(preview.error);
   const matches = matchPurchaseImportLines(preview.lines, products);
@@ -109,6 +110,6 @@ export async function importPurchaseFile(repository: PurchaseFileRepository, inp
   }
   // Existing company/date/supplier/purchaseLineKey upsert is retry-safe, including partial writes.
   if (rows.length) await repository.saveHistory(input.companyId, rows);
-  return { receiptCount: rows.length, targetDates: Array.from(byDate.keys()).sort(), candidates, reviewRows, returnRows,
+  return { issues: preview.issues, receiptCount: rows.length, targetDates: Array.from(byDate.keys()).sort(), candidates, reviewRows, returnRows,
     skippedCount: preview.skipped.length + preview.dateHolds.length + preview.savedSkipped + summaries.length };
 }
