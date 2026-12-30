@@ -61,6 +61,7 @@ export default async function BusinessDocumentsPage({ searchParams }: { searchPa
   const lookupMessage = linkedDocument ? "" : documentId ? "전표를 열지 못했습니다."
     : orderId ? (documentReference.test(orderId) ? "주문에 연결된 매출전표를 열지 못했습니다." : "주문 ID를 확인해 주세요.") : "";
   return <CustomerAppShell active="erp-documents" companyName={customerSession?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} subtitle="매출·매입·반품을 전표 한 곳에서 기록하고 거래처원장으로 이어갑니다." title="전표·거래처원장" userName={customerSession?.name || "관리자"} workspaceRole={customerSession?.workspaceRole}><section className="mx-auto max-w-[1560px] lg:p-4">
+    {receivablesEnabled(companyId) && process.env.ERP_COLLECTIONS_ENABLED === "true" && <a className="maju-button-secondary mb-3" href={"/operations/documents/collections" + (preview ? "?companyId=" + encodeURIComponent(companyId) : "")}>미수 관리</a>}
     {showHistoryLink && <a className="maju-button-secondary mb-3" href="/operations/documents?erpHistory=1">ERP 파일 실행 이력</a>}
     <form action="/operations/documents" className="mb-4 flex flex-wrap items-end gap-2" method="get">
     {preview && <input name="companyId" type="hidden" value={companyId} />}
