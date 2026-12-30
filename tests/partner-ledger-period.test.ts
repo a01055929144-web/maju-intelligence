@@ -35,6 +35,25 @@ describe("partner ledger date range", () => {
   });
 
   it.each([
+    ["company-1", "true", "false", true, false],
+    ["company-1", "false", "true", false, true],
+    ["company-2", "true", "true", false, false],
+    ["company-1", undefined, undefined, false, false],
+  ] as const)("입금과 지급 전표 선택 범위 %s %s %s", async (reference, receipt, payment, customerEnabled, supplierEnabled) => {
+    vi.stubEnv("FEATURE_PROFILE_REFERENCE_COMPANY_ID", reference);
+    vi.stubEnv("ERP_RECEIPT_ENABLED", receipt);
+    vi.stubEnv("ERP_SUPPLIER_PAYMENT_ENABLED", payment);
+    try {
+      const customer = await GET(request());
+      expect((await customer.json()).documentPaymentEnabled).toBe(customerEnabled);
+      const supplier = await GET(new NextRequest(request().url.replace("partnerType=customer", "partnerType=supplier")));
+      expect((await supplier.json()).documentPaymentEnabled).toBe(supplierEnabled);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each([
     "&dateFrom=2026-12-04&dateTo=2026-12-03",
     "&dateFrom=2026-02-30&dateTo=2026-03-01",
     "&dateFrom=0000-01-01",
