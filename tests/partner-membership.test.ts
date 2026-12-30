@@ -1,0 +1,25 @@
+import { expect, test, vi } from "vitest";
+import { activePartner, membershipRegion, type Membership } from "../domains/partner/membership";
+import { isFeatureEnabled } from "../lib/feature-flags";
+
+test("지역과 분야가 같은 참여사만 충돌하고 광고는 전국 한 곳이다", () => {
+  const item: Membership = { id: "a", company_id: "sample", region: "가상시", category: "general", status: "active" };
+  expect(activePartner([item], "general", " 가상시 ")).toBe(item);
+  expect(activePartner([item], "meat", "가상시")).toBeUndefined();
+  expect(activePartner([item], "general", "합성군")).toBeUndefined();
+  expect(activePartner([{ ...item, status: "paused" }], "general", "가상시")).toBeUndefined();
+  expect(activePartner([{ ...item, status: "ended" }], "general", "가상시")).toBeUndefined();
+  expect(activePartner([{ ...item, category: "ads", region: "*" }], "ads", "합성군")?.id).toBe("a");
+  expect(() => membershipRegion("oil", "*")).toThrow();
+});
+
+test("회사 허용 목록이 없으면 전역 설정만으로 열리지 않는다", () => {
+  try {
+    vi.stubEnv("FEATURE_PARTNER_NETWORK", "true");
+    vi.stubEnv("FEATURE_PARTNER_NETWORK_COMPANY_IDS", "");
+    expect(isFeatureEnabled("PARTNER_NETWORK", "sample")).toBe(false);
+    vi.stubEnv("FEATURE_PARTNER_NETWORK_COMPANY_IDS", "sample");
+    expect(isFeatureEnabled("PARTNER_NETWORK", "sample")).toBe(true);
+    expect(isFeatureEnabled("PARTNER_NETWORK", "other")).toBe(false);
+  } finally { vi.unstubAllEnvs(); }
+});
