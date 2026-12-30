@@ -69,8 +69,8 @@ export function StoreOrderTable<T extends OrderTableProduct>({ rows, companyName
     { key: "company", label: "유통사", width: 110, defaultHidden: true, value: () => companyName },
     ...(promotionInfo ? [{ key: "promotionAvailability", label: "행사 수량", width: 260, sortable: false,
       value: (line: T) => line.promotionId ? "행사" : "", render: promotionInfo }] : []),
-    { key: "spec", label: "규격", width: 95, priority: catalogMode || quantityStepperEnabled ? 3 : undefined, value: line => [line.brand, line.spec, line.unit].filter(Boolean).join(" · ") },
-    ...(recentOrderDate ? [{ key: "recentOrder", label: "최근 주문", width: 110, sortable: false, value: (line: T) => recentOrderDate(line) || "",
+    { key: "spec", label: "규격", width: 95, value: line => [line.brand, line.spec, line.unit].filter(Boolean).join(" · ") },
+    ...(recentOrderDate ? [{ key: "recentOrder", label: "최근 주문", width: 110, priority: 3 as const, sortable: false, value: (line: T) => recentOrderDate(line) || "",
       render: (line: T) => {
         const date = recentOrderDate(line);
         return date ? <Badge>최근 주문 {date}</Badge> : null;
