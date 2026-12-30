@@ -1,3 +1,4 @@
+import { groupSupplierMatches, masterChoiceName, type SupplierMasterChoice, type SupplierMatch } from "../domains/purchasing/supplier-match";
 import { allRows as readAllRows } from "./all-rows";
 import { supabaseRequest } from "./store";
 import {
@@ -48,6 +49,8 @@ export type ProductSupplierProduct = {
   lastSeenDate?: string;
   matchedCatalogId?: string;
   matchedCatalogName?: string;
+  match?: { id: string; status: "auto" | "confirmed"; updatedAt: string };
+  candidates?: Array<{ id: string; name: string; matchId: string; updatedAt: string }>;
 };
 
 export type ProductSupplierCostHistory = {
@@ -160,11 +163,11 @@ export async function listProductSupplierDirectory(companyId: string): Promise<P
     allRows<{ id: string; supplier_id: string; raw_name: string; raw_spec: string | null; raw_unit: string | null; latest_cost: number | null; cost_confirmed: boolean; last_seen_date: string | null }>(
       `supplier_products?select=id,supplier_id,raw_name,raw_spec,raw_unit,latest_cost,cost_confirmed,last_seen_date&company_id=eq.${enc(companyId)}&order=updated_at.desc,id`
     ),
-    allRows<{ supplier_product_id: string; product_catalog_id: string }>(
-      `supplier_product_matches?select=supplier_product_id,product_catalog_id&company_id=eq.${enc(companyId)}&match_status=in.(auto,confirmed)&order=id`
+    allRows<SupplierMatch>(
+      `supplier_product_matches?select=id,supplier_product_id,product_catalog_id,match_status,candidate_rank,updated_at&company_id=eq.${enc(companyId)}&match_status=in.(auto,confirmed,candidate)&order=id`
     ),
-    allRows<{ id: string; canonical_name: string | null; purchase_product_name: string }>(
-      `product_catalog?select=id,canonical_name,purchase_product_name&company_id=eq.${enc(companyId)}&order=id`
+    allRows<SupplierMasterChoice & { is_active: boolean }>(
+      `product_catalog?select=id,canonical_name,purchase_product_name,product_code,sales_unit,spec_value,spec_unit,is_active&company_id=eq.${enc(companyId)}&order=id`
     ),
     allRows<{ id: string; supplier_product_id: string; price_date: string; purchase_price: number }>(
       `supplier_product_cost_history?select=id,supplier_product_id,price_date,purchase_price&company_id=eq.${enc(companyId)}&order=price_date.desc,created_at.desc,id`
@@ -177,7 +180,8 @@ export async function listProductSupplierDirectory(companyId: string): Promise<P
   const supplierNames = new Map(supplierRows.map((row) => [row.id, row.name]));
   const productById = new Map(productRows.map((row) => [row.id, row]));
   const catalogNames = new Map(catalogRows.map((row) => [row.id, row.canonical_name || row.purchase_product_name]));
-  const matchByProduct = new Map(matchRows.map((row) => [row.supplier_product_id, row.product_catalog_id]));
+  const catalog = new Map(catalogRows.map(row => [row.id, row]));
+  const matchByProduct = groupSupplierMatches(matchRows);
   const latestImportBySupplier = new Map<string, string>();
   for (const row of importRows) {
     if (!latestImportBySupplier.has(row.supplier_id)) {
@@ -186,7 +190,15 @@ export async function listProductSupplierDirectory(companyId: string): Promise<P
   }
 
   const products = productRows.map((row) => {
-    const catalogId = matchByProduct.get(row.id);
+    const group = matchByProduct.get(row.id);
+    const active = group?.active;
+    const catalogId = active?.product_catalog_id;
+    const candidates = group?.candidates.flatMap(candidate => {
+      const master = catalog.get(candidate.product_catalog_id);
+      if (!master?.is_active) return [];
+      return [{ id: master.id, name: masterChoiceName(master),
+        matchId: candidate.id, updatedAt: candidate.updated_at }];
+    });
     return {
       id: row.id,
       supplierId: row.supplier_id,
@@ -196,6 +208,8 @@ export async function listProductSupplierDirectory(companyId: string): Promise<P
       latestCost: row.latest_cost == null ? undefined : Number(row.latest_cost),
       costConfirmed: row.cost_confirmed,
       lastSeenDate: row.last_seen_date || undefined,
+      match: active ? { id: active.id, status: active.match_status as "auto" | "confirmed", updatedAt: active.updated_at } : undefined,
+      candidates,
       matchedCatalogId: catalogId,
       matchedCatalogName: catalogId ? catalogNames.get(catalogId) : undefined
     } satisfies ProductSupplierProduct;
