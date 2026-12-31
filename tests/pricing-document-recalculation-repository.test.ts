@@ -141,7 +141,7 @@ describe("server document status read model",()=>{
    const url=new URL(String(input));
    if(url.pathname.endsWith("/pricing_documents"))return new Response(JSON.stringify([{id:doc}]),{status:200});
    if(url.pathname.endsWith("/pricing_document_versions"))return new Response(JSON.stringify([100,1].map((size,index)=>({id:`70000000-0000-4000-8000-${String(index+1).padStart(12,"0")}`,document_id:doc,version:index+1,revision:index+1,content:{lines:ids.slice(index*100,index*100+size).map(promotionId=>({promotionId}))},published_at:"2026-11-05T00:00:00Z"}))),{status:200});
-   if(url.pathname.endsWith("/pricing_promotions")){const selected=(url.searchParams.get("id")||"").slice(4,-1).split(",");return new Response(JSON.stringify(selected.map(id=>({id,stock:1,starts_on:"2026-01-01",ends_on:"2026-12-31"}))),{status:200});}
+   if(url.pathname.endsWith("/pricing_promotions")){const selected=(url.searchParams.get("id")||"").slice(4,-1).split(",");return new Response(JSON.stringify(selected.map(id=>({id,stock:1,starts_on:"2026-01-01",ends_on:"2099-12-31"}))),{status:200});}
    throw Error("Unexpected document read");
   });
   const versions=await pricingDocumentsRepository.request<Array<{unavailablePromotions:string[]}>>(scope,"versions",{id:doc});
