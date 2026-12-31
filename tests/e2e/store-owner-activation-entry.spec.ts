@@ -77,6 +77,16 @@ for (const width of [1440, 1024, 390]) {
     await expect(history).toBeVisible();
     await expect(history).toHaveAttribute("href", "/customers/data");
     await expect(invite).toHaveCount(0);
+    await upload.click();
+    await expect(page).toHaveURL("/customers/import");
+    await expect(page.getByRole("heading", { name: "거래처 표준 업로드", exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(listPath);
+    await expect(list).toBeVisible();
+    await expect(invite).toHaveCount(0);
+    await history.click();
+    await expect(page).toHaveURL("/customers/data");
+    await expect(page.getByRole("heading", { name: "등록 작업", exact: true })).toBeVisible();
     await context.close();
   });
 }
