@@ -8,7 +8,9 @@ export function customerMenuFeatures(session: CustomerSession) {
     pricing: isFeatureEnabled("PRICING", session.companyId),
     storeOrdering: isFeatureEnabled("STORE_ORDERING", session.companyId),
     orderFulfillment: orderFulfillmentEnabled(session.companyId),
-    orderLiveUpdates: isFeatureEnabled("ORDER_LIVE_UPDATES", session.companyId)
+    orderLiveUpdates: isFeatureEnabled("ORDER_LIVE_UPDATES", session.companyId),
+    // 12/31: 제휴 상담을 받는 회사(광고대행 등)는 영업 링크·단가표가 없어도 받은 상담함에 들어갈 수 있어야 한다.
+    partnerReferrals: isFeatureEnabled("PARTNER_NETWORK", session.companyId)
   };
 }
 
