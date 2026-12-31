@@ -1,0 +1,34 @@
+name: D4 manual settlement PG17
+on:
+  pull_request:
+    paths:
+      - "docs/sql-drafts/20261231-d4-attributed-trades*.sql"
+      - "tests/sql/d4-attributed-trades.pg17.test.sql"
+      - ".github/workflows/d4-attributed-trades-pg17.yml"
+permissions:
+  contents: read
+jobs:
+  pg17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: d3_partner_synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: d3_partner_synthetic
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v5
+      - run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/d4-attributed-trades.pg17.test.sql
