@@ -16,7 +16,7 @@ const columns: CommonTableColumn<CompanySalesRow>[] = [
 // 정렬·검색 후에도 표시된 행의 회사로 이동한다. 키보드 탭은 회사마다 한 번만 멈춘다.
 const linkedColumns = columns.map(column => ({
   ...column,
-  render: (row: CompanySalesRow) => <Link href={`/admin/companies/${encodeURIComponent(row.companyId)}?tab=sales`}
+  render: (row: CompanySalesRow) => <Link href={`/admin/companies/${encodeURIComponent(row.companyId)}/profile`}
     className={column.mobileTitle ? "block font-semibold text-teal-800 underline" : "block"}
     prefetch={false} tabIndex={column.mobileTitle ? 0 : -1}>{column.value(row)}</Link>,
 }));
