@@ -16,7 +16,7 @@ export default async function AdminMarketDataPage({ searchParams }: { searchPara
   const [prices, events] = await Promise.all([readKamisPrices(category), readTourEvents()]);
 
   return <main className="min-h-screen maju-app-bg">
-    <AdminPageHeader active="system" badge="공공 자료" session={session} title="시장·행사 참고 정보" subtitle="공식 자료의 조사일과 출처를 확인합니다. 주문 가격에는 자동 반영되지 않습니다." />
+    <AdminPageHeader active="system" session={session} title="시장·행사 참고 정보" subtitle="공식 자료의 조사일과 출처를 확인합니다. 주문 가격에는 자동 반영되지 않습니다." />
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-6">
       <Card><CardHeader><CardTitle>시장 참고 가격 · KAMIS</CardTitle></CardHeader><CardContent className="space-y-3">
         <form method="get"><label className="flex flex-wrap items-center gap-2 text-sm">품목 부류

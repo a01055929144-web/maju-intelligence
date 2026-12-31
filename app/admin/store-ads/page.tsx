@@ -43,7 +43,7 @@ export default async function StoreAdsPage() {
   }
   const choices = Object.fromEntries(Array.from(areas, ([key, values]) => [key, Array.from(values).sort()]));
   return <main className="min-h-screen maju-app-bg">
-    <AdminPageHeader active="stores" badge="관리자" session={session} title="제휴 혜택" subtitle="허용된 회사의 매장에만 표시됩니다." />
+    <AdminPageHeader active="partners" session={session} title="제휴 혜택" subtitle="허용된 회사의 매장에만 표시됩니다." />
     <div className="mx-auto max-w-7xl space-y-5 p-4 text-[15px]">
       {!companies.length && <p role="status">매장 표시가 꺼져 있습니다. 허용된 회사가 없습니다.</p>}
       <div className="flex flex-wrap gap-2">

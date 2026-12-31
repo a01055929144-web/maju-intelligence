@@ -224,7 +224,7 @@ export default async function AdminSystemPage({
 
   return (
     <main className="min-h-screen maju-app-bg">
-      <AdminPageHeader active="system" badge="System Check" session={session} subtitle="DB 용량, 인증, 환경변수와 운영 증적을 확인합니다" title="시스템 점검" />
+      <AdminPageHeader active="system" session={session} subtitle="DB 용량, 인증, 환경변수와 운영 증적을 확인합니다" title="시스템 점검" />
 
       <section className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-4">
         <Card id="feature-flags">

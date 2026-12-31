@@ -27,7 +27,7 @@ export default async function AdminCompaniesPage({
 
   return (
     <main className="min-h-screen maju-app-bg">
-      <AdminPageHeader active="companies" badge="Company Control" session={session} subtitle="회사별 로그인 계정과 거래처 데이터를 분리해서 운영합니다" title="고객사 관리" />
+      <AdminPageHeader active="companies" session={session} subtitle="회사별 로그인 계정과 거래처 데이터를 분리해서 운영합니다" title="유통사 관리" />
 
       <section className="mx-auto max-w-7xl space-y-5 px-4 py-4 sm:px-4">
         <div className="flex justify-end">
