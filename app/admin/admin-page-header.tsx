@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import type { AdminSession } from "@/lib/auth";
 
-type AdminNavKey = "accounts" | "billing" | "companies" | "inquiries" | "map" | "overview" | "owners" | "partners" | "stores" | "system" | "unlocated" | "uploads";
+type AdminNavKey = "accounts" | "billing" | "companies" | "map" | "overview" | "owners" | "partners" | "inquiries" | "regions" | "stores" | "system" | "unlocated" | "uploads";
 
 type AdminPageHeaderProps = {
   readonly active: AdminNavKey;

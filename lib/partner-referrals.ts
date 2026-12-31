@@ -33,7 +33,9 @@ export async function requestReferral(body: Record<string, unknown>) {
   if (!!code === !!slug) return unavailable();
   const source = slug ? await companyIdBySalesSlug(slug) : companySalesLinkId(code);
   if (!source || !enabled(source) || source === input.targetCompanyId) return unavailable();
-  const secret = process.env.PARTNER_STORE_KEY_SECRET;
+  // 전용 값이 없으면 이미 운영에 있는 매장 문의 비밀값을 씁니다. 입력 앞에 "partner-store:"를 붙여 용도를 분리합니다.
+  // 주의: 이 값을 바꾸면 같은 매장이 다른 키가 되어 연락 거부 차단이 이어지지 않습니다.
+  const secret = process.env.PARTNER_STORE_KEY_SECRET || process.env.STORE_INQUIRY_RATE_LIMIT_SECRET;
   if (!secret || secret.length < 32) return unavailable();
   const phone = storeInquiryPhone(body.phone);
   const created = await rpc<string | null>("request_partner_referral", {

@@ -18,7 +18,7 @@ export default async function InquiriesPage({ searchParams }: { searchParams: Pr
     <nav aria-label="상담문의" className="flex flex-wrap gap-4 text-sm">
       <Link href="/admin/inquiries" aria-current={referrals ? undefined : "page"}>매장 문의</Link>
       {href ? <Link className="underline" aria-current={referrals ? "page" : undefined} href="/admin/inquiries?tab=referrals">상담 전달</Link> : <span>상담 전달 꺼짐</span>}
-      <span>귀속 정산 꺼짐</span>
+
     </nav>
     {rows === undefined ? <ErrorState message="목록을 불러오지 못했습니다." />
       : rows === null ? <EmptyState message="조회 기능이 꺼져 있습니다." />

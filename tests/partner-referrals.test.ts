@@ -105,3 +105,13 @@ it("시도와 시군구를 함께 요구하고 동명 구의 시도를 유지한
     expect(referralRequest({ ...input, region: region.replace(" ", "  ") })?.region).toBe(region);
   }
 });
+
+it("falls back to the existing store inquiry secret when the dedicated one is absent", async () => {
+  vi.stubEnv("PARTNER_STORE_KEY_SECRET", "");
+  vi.stubEnv("STORE_INQUIRY_RATE_LIMIT_SECRET", "synthetic".repeat(5));
+  db.mockResolvedValueOnce(input.membershipId);
+  expect((await requestReferral(input)).status).toBe(202);
+  expect(JSON.parse(db.mock.calls[0][1].body).p_store_key).toMatch(/^[0-9a-f]{64}$/);
+  vi.stubEnv("STORE_INQUIRY_RATE_LIMIT_SECRET", "");
+  expect((await requestReferral(input)).status).toBe(404);
+});

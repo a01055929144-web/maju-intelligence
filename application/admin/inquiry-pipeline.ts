@@ -48,14 +48,21 @@ export async function listAdminReferrals() {
   const rows = await supabaseRequest<ReferralRow[]>(
     `partner_referrals?select=id,source_company_id,target_company_id,status,due_at,consent_at,refused_at,relationship_ended_at&target_company_id=in.(${ids.join(",")})&order=due_at.asc,id.asc&limit=100`
   );
+  const trades = rows.filter(row => row.status === "first_trade" && ids.includes(row.target_company_id)
+    && isFeatureEnabled("PARTNER_NETWORK", row.source_company_id));
+  const evidence = trades.length ? await supabaseRequest<{ referral_id: string; company_id: string; status: string }[]>(
+    `attributed_trades?select=referral_id,company_id,status&referral_id=in.(${trades.map(row => row.id).join(",")})&order=id&limit=1001`
+  ).catch(() => null) : [];
   const now = Date.now();
   return rows.filter(row => ids.includes(row.target_company_id) && isFeatureEnabled("PARTNER_NETWORK", row.source_company_id)).map(row => {
     const display = referralDisplay(row, now);
+    const statuses = evidence?.filter(item => item.referral_id === row.id && item.company_id === row.target_company_id)
+      .map(item => ({ approved: "승인", pending: "대기", excluded: "제외" }[item.status] ?? "확인 필요"));
     return {
       id: row.id, target: row.target_company_id, status: display.statusLabel,
       deadline: display.dueLabel, overdue: display.overdue,
       trade: row.status === "first_trade" ? "첫 거래" : "확인 전",
-      settlement: "꺼짐"
+      settlement: row.status !== "first_trade" ? "대상 전" : !evidence ? "조회 불가" : evidence.length > 1000 ? "범위 초과" : Array.from(new Set(statuses)).join(" · ") || "0건"
     };
   });
 }

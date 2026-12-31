@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusBadge } from "@/components/ui/status-badge";
 import Link from "next/link";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import type { listAdminStoreInquiries } from "@/application/admin/inquiry-pipeline";
@@ -21,7 +22,7 @@ export function InquiryTable({ rows }: { rows: Row[] }) {
 type Referral = NonNullable<Awaited<ReturnType<typeof import("@/application/admin/inquiry-pipeline").listAdminReferrals>>>[number];
 const stages: CommonTableColumn<Referral>[] = [
   { key: "status", label: "상담 전달", value: row => row.status, render: row => <Link className="underline" href={`/admin/partners/referrals?companyId=${encodeURIComponent(row.target)}`}>{row.status}</Link> },
-  { key: "deadline", label: "처리 기한", value: row => row.deadline, render: row => row.overdue ? <strong className="text-red-700">기한 초과 · {row.deadline}</strong> : row.deadline },
+  { key: "deadline", label: "처리 기한", value: row => row.deadline, render: row => row.overdue ? <StatusBadge tone="danger">기한 초과 · {row.deadline}</StatusBadge> : row.deadline },
   { key: "trade", label: "첫 거래", value: row => row.trade },
   { key: "settlement", label: "귀속 정산", value: row => row.settlement }
 ];
