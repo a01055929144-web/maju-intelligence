@@ -2,37 +2,60 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Building2, CreditCard, FileSpreadsheet, Home, MapPinned, MapPinOff, Palette, ServerCog, ShieldCheck, Store } from "lucide-react";
+import { Building2, CreditCard, FileSpreadsheet, Gift, Handshake, Home, MapPinned, MapPinOff, Palette, ServerCog, ShieldCheck, Store, Users } from "lucide-react";
 import { AppSidebar, type AppSidebarGroup } from "@/components/app-sidebar";
 import type { AdminSession } from "@/lib/auth";
 import { AdminLogoutButton } from "@/app/admin/logout-button";
 import { resolveDisplayName } from "@/lib/display-name";
 
+// 12/31 관리자 리뉴얼 1단계(docs/design/2026-12-31-admin-renewal.md): 매장 · 고객사 · 마주 · 설정 4묶음.
 const adminNavigation: AppSidebarGroup[] = [
+  { label: "홈", items: [{ active: "overview", href: "/admin", icon: Home, label: "관리자 홈" }] },
   {
-    label: "관리",
+    label: "매장",
     items: [
-      { active: "overview", href: "/admin", icon: Home, label: "관리자 홈" },
-      { active: "companies", href: "/admin/companies", icon: Building2, label: "고객사 관리" },
       { active: "stores", href: "/admin/stores", icon: Store, label: "매장 관리" },
-      { active: "map", href: "/admin/map", icon: MapPinned, label: "지도·현황" },
-      { active: "system", href: "/admin/operations/unlocated-leads", icon: MapPinOff, label: "위치 못 찾은 리드" },
+      { active: "owners", href: "/admin/owners", icon: Users, label: "점주 관리" }
+    ]
+  },
+  {
+    label: "고객사",
+    items: [
+      { active: "companies", href: "/admin/companies", icon: Building2, label: "유통사 관리" },
+      { active: "partners", href: "/admin/partners", icon: Handshake, label: "제휴업체" },
+      { active: "storeAds", href: "/admin/store-ads", icon: Gift, label: "제휴 혜택" }
+    ]
+  },
+  {
+    label: "마주",
+    items: [
+      { active: "map", href: "/admin/map", icon: MapPinned, label: "영업" },
+      { active: "regions", href: "/admin/regions", icon: Building2, label: "영업지역" }
+    ]
+  },
+  {
+    label: "설정",
+    items: [
+      { active: "accounts", href: "/admin/accounts", icon: ShieldCheck, label: "계정 관리" },
       { active: "billing", href: "/admin/billing", icon: CreditCard, label: "결제 관리" },
       { active: "uploads", href: "/admin/uploads", icon: FileSpreadsheet, label: "가져오기 이력" },
-      { active: "storeAds", href: "/admin/store-ads", icon: Store, label: "제휴 혜택" },
-      { active: "accounts", href: "/admin/accounts", icon: ShieldCheck, label: "계정 관리" },
+      { active: "unlocated", href: "/admin/operations/unlocated-leads", icon: MapPinOff, label: "위치 못 찾은 리드" },
       { active: "system", href: "/admin/system", icon: ServerCog, label: "시스템 점검" },
       { active: "design", href: "/admin/design", icon: Palette, label: "디자인 규칙" }
     ]
   }
 ];
 
+const superAdminOnly = new Set(["storeAds", "partners"]);
+
 export function AdminAppShell({ adminMapEnabled, adminStoresEnabled, children, session }: { readonly adminMapEnabled: boolean; readonly adminStoresEnabled: boolean; readonly children: ReactNode; readonly session: AdminSession }) {
   const pathname = usePathname();
   if (pathname === "/admin/login") return children;
+  const superAdmin = session.role === "super_admin" && Boolean(session.userId);
   const navigation = adminNavigation.map((group) => ({ ...group, items: group.items.filter((item) =>
-    (item.active !== "storeAds" || (session.role === "super_admin" && Boolean(session.userId))) &&
-    (adminMapEnabled || item.active !== "map") && (adminStoresEnabled || item.active !== "stores")) }));
+    (!superAdminOnly.has(item.active) || superAdmin) &&
+    (adminMapEnabled || item.active !== "map") && (adminStoresEnabled || (item.active !== "stores" && item.active !== "owners"))) }))
+    .filter((group) => group.items.length > 0);
   const displayName = resolveDisplayName({ loginId: session.loginId, name: session.name });
 
   return (

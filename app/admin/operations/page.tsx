@@ -23,7 +23,7 @@ export default async function AdminOperationsPage({ searchParams }: { searchPara
 
   return (
     <main className="min-h-screen maju-app-bg">
-      <AdminPageHeader active="system" badge="Stage F · 기본 OFF" session={session} subtitle="회사별 적재·품목·링크·주문의 명시적 원천 오류만 확인합니다" title="운영 오류 큐" />
+      <AdminPageHeader active="system" badge="기본 꺼짐" session={session} subtitle="회사별 적재·품목·링크·주문의 명시적 원천 오류만 확인합니다" title="운영 오류 큐" />
       <section className="mx-auto max-w-7xl space-y-5 px-4 py-6">
         {!enabled ? (
           <Notice title="운영 오류 큐가 꺼져 있습니다." description="ADMIN_STAGE_F_QUEUE_ENABLED=true인 비운영 검증 환경에서만 조회할 수 있습니다." />

@@ -35,7 +35,7 @@ export default async function AdminMapPage({ searchParams }: { searchParams: Pro
   if (!enabled) {
     return (
       <main className="min-h-screen maju-app-bg">
-        <AdminPageHeader active="map" badge="Admin Map" session={session} subtitle="회사별 집계만 표시하는 관리자 전용 현황판입니다" title="지도·현황" />
+        <AdminPageHeader active="map" session={session} subtitle="회사별 집계만 표시하는 관리자 전용 현황판입니다" title="영업 현황" />
         <section className="mx-auto max-w-7xl px-4 py-6">
           <Card className="border-teal-200 bg-white shadow-none">
             <CardContent className="flex flex-col items-start gap-3 p-6 sm:flex-row sm:items-center">
@@ -82,7 +82,7 @@ export default async function AdminMapPage({ searchParams }: { searchParams: Pro
 
   return (
     <main className="min-h-screen maju-app-bg">
-      <AdminPageHeader active="map" badge="Admin Map" session={session} subtitle="개별 매장 위치 없이 회사별 구 단위 집계만 확인합니다" title="지도·현황" />
+      <AdminPageHeader active="map" session={session} subtitle="개별 매장 위치 없이 회사별 구 단위 집계만 확인합니다" title="영업 현황" />
       <section className="mx-auto max-w-7xl space-y-4 px-4 py-4">
         <form className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4" method="get">
           <FilterSelect label="고객사 구분" name="businessType" value={businessType}><option value="">전체 구분</option>{businessTypes.map((item) => <option key={item} value={item}>{item}</option>)}</FilterSelect>

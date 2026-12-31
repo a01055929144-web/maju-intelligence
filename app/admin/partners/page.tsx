@@ -6,6 +6,7 @@ import { supabaseRequest } from "@/lib/store";
 import { kstDateKey } from "@/domains/shared/kst-date";
 import { categories, membershipRegion, type Category, type Membership } from "@/domains/partner/membership";
 import { Button } from "@/components/ui/button";
+import { AdminPageHeader } from "../admin-page-header";
 
 const path = "/admin/partners";
 const allowed = (id: string) => isFeatureEnabled("PARTNER_NETWORK", id);
@@ -59,8 +60,9 @@ export default async function Partners({ searchParams }: { searchParams: Promise
     const companies = await supabaseRequest<{ id: string; name: string }[]>(`companies?select=id,name&id=in.(${ids.join(",")})&order=name`);
     const names = new Map(companies.map(c => [c.id, c.name]));
     const result = (await searchParams).result;
-    return <main className="mx-auto max-w-5xl space-y-4 p-4">
-      <h1 className="text-xl font-bold">제휴 참여 관리</h1>
+    return <main className="min-h-screen maju-app-bg">
+      <AdminPageHeader active="partners" session={session} subtitle="시도 시군구 × 분야마다 참여사 1곳, 광고대행은 전국 1곳입니다" title="제휴업체" />
+      <section className="mx-auto max-w-5xl space-y-4 p-4">
       {result && <p role="alert">{result === "conflict" ? "이미 참여 중인 지역과 분야입니다. 기존 참여사를 먼저 중지하세요." : "시도·시군구와 현재 참여 상태를 확인하세요."}</p>}
       <form action={change} className="flex flex-wrap items-end gap-2">
         <label>참여사<select className="maju-input block" name="company" required>{companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
@@ -82,6 +84,7 @@ export default async function Partners({ searchParams }: { searchParams: Promise
         const row = rows.find(item => item.id === entry.membership_id);
         return row && <p key={index}>{new Date(entry.changed_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} · {names.get(row.company_id)} · {row.region} · {categories[row.category]} · {entry.previous_status ? states[entry.previous_status] : "신규"} → {states[entry.status]}</p>;
       })}
+      </section>
     </main>;
   } catch (error) {
     if (missing(error)) return null;

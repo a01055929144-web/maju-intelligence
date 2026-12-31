@@ -1,5 +1,8 @@
 create role service_role bypassrls;
 create table ad_store_benefits(id uuid primary key, enabled boolean, unit_fee_krw integer not null);
+create table companies(id uuid primary key);
+create table partner_referrals(id uuid primary key);
+create table admin_audit_logs(id uuid primary key default gen_random_uuid(), action text not null, target_type text, target_id uuid, metadata jsonb not null default '{}', created_at timestamptz not null default now());
 create role anon;
 create role authenticated;
 \ir ../../docs/sql-drafts/20261231-d5.sql
@@ -10,6 +13,9 @@ declare
   ids uuid[] := array[a,b];
 begin
   assert current_setting('server_version_num')::int / 10000 = 17;
+  insert into companies values (a),(b);
+  insert into partner_referrals values (a),(b);
+  assert (select count(*) from admin_audit_logs where metadata->>'file'='20261231-d5.sql')=1;
   assert stage_store_payments(a,true,ids,ids)=0;
   create table attributed_trades(store_key text, company_id uuid, referral_id uuid,
     evidence_id uuid, occurred_at timestamptz, collected_amount bigint);

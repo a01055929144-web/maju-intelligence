@@ -31,19 +31,16 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
   })));
 
   return <main className="min-h-screen maju-app-bg">
-    <AdminPageHeader active="stores" badge="CX-145" session={session} subtitle="유통사별 연결을 넘어 같은 실제 매장을 한 곳에서 확인합니다" title="매장 관리" />
+    {params.view === "members"
+      ? <AdminPageHeader active="owners" session={session} subtitle="매장 점주·구성원의 카카오 연결과 최근 로그인을 확인합니다" title="점주 관리" />
+      : <AdminPageHeader active="stores" session={session} subtitle="유통사별 연결을 넘어 같은 실제 매장을 한 곳에서 확인합니다" title="매장 관리" />}
     <section className="mx-auto max-w-7xl space-y-4 px-4 py-4">
-      <nav aria-label="매장 관리 보기" className="flex flex-wrap gap-2">
-        <Link aria-current={!params.view ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-black ${!params.view ? "bg-slate-950 text-white" : "border border-slate-300 bg-white text-slate-800"}`} href="/admin/stores">매장 목록</Link>
-        <Link aria-current={params.view === "members" ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-black ${params.view === "members" ? "bg-slate-950 text-white" : "border border-slate-300 bg-white text-slate-800"}`} href="/admin/stores?view=members">점주·구성원 관리</Link>
-      </nav>
       <div className="grid gap-3 sm:grid-cols-3">
         <Summary label="전체 매장" value={stores?.length || 0} />
         <Summary label="중복 의심" value={stores?.filter((store) => store.duplicateSuspected).length || 0} tone="warn" />
         <Summary label="유통사 연결" value={stores?.reduce((sum, store) => sum + store.connections.length, 0) || 0} />
       </div>
-      <form className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_auto_auto]" method="get">
-        {params.view === "members" ? <input name="view" type="hidden" value="members" /> : null}
+      <form action={params.view === "members" ? "/admin/owners" : "/admin/stores"} className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_auto_auto]" method="get">
         <input aria-label="매장 검색" className="h-11 min-w-0 rounded-lg border border-slate-300 px-3 text-sm" defaultValue={params.q} name="q" placeholder="매장명, 사업자번호, 주소, 유통사 검색" />
         <label className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-bold"><input defaultChecked={params.duplicate === "1"} name="duplicate" type="checkbox" value="1" />중복 의심만</label>
         <Button type="submit">조회</Button>
