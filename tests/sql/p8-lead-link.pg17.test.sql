@@ -40,7 +40,7 @@ declare
   company uuid; customer uuid; ids uuid[]; request text; accepted int:=0; session_name text;
 begin
   select company_id,id into strict company,customer from normalized_customers where customer_name='합성상회';
-  select array_agg(id order by id) into ids from business_permit_leads where company_id=company;
+  select array_agg(id order by id) into ids from business_permit_leads where company_id=company and business_number='1234567890';
   request:=format('select count(*) from resolve_lead_link_review_batch_v1(%L,%L,%L::uuid[],%L::uuid[],null,''합성'')',
     company,customer,ids[1:2],array[ids[3],ids[2],ids[1]]);
   foreach session_name in array array['p8a','p8b'] loop
