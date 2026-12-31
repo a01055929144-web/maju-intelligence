@@ -2390,7 +2390,7 @@ export function PermitLeadsView({ detailMode = "drawer", initialLeadId, onOpenQu
             </button>
           </div>
           {/* 12/28 대표 "문의한 내용은 어디서 보나": PC 리드 화면 맨 위에도 매장 문의(없으면 안 보임). */}
-          <div className="scroll-mt-4" id="store-inquiries"><StoreInquiryList /></div>
+          <div className="scroll-mt-4" id="store-inquiries"><StoreInquiryList badgeOnly /></div>
           <LeadLinkReviewPanel />
           {openDateFilterMode === "custom" ? (
             <div className="flex flex-wrap items-center gap-2">

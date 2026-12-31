@@ -167,7 +167,21 @@ export function maskInquiryPhone(value: string) {
   return value.length >= 8 ? `${value.slice(0, 3)}-****-${value.slice(-4)}` : "번호 확인 필요";
 }
 
-export async function listStoreInquiries(companyId: string) {
+export async function inquiryHistory(companyId: string, id: string) {
+  if (!storeInquiryEnabled(companyId) || !uuid.test(id)) throw new StoreInquiryError("문의를 찾을 수 없습니다.", 404);
+  const [row] = await supabaseRequest<{ created_at: string }[]>(
+    `store_inquiries?select=created_at&company_id=eq.${encodeURIComponent(companyId)}&id=eq.${encodeURIComponent(id)}&limit=1`
+  );
+  if (!row) throw new StoreInquiryError("문의를 찾을 수 없습니다.", 404);
+  const changes = await supabaseRequest<{ created_at: string; metadata: { actorName?: string; afterStatus?: string } }[]>(
+    `admin_audit_logs?select=created_at,metadata&company_id=eq.${encodeURIComponent(companyId)}&target_type=eq.store_inquiry&target_id=eq.${encodeURIComponent(id)}&action=eq.store_inquiry_status_changed&metadata->>changed=eq.true&order=created_at.asc,id.asc`
+  );
+  return [{ at: row.created_at, actor: "매장", status: "new" }, ...changes.map(event => ({
+    at: event.created_at, actor: event.metadata.actorName || "담당자", status: event.metadata.afterStatus,
+  })).filter(event => event.status === "contacted" || event.status === "closed")];
+}
+
+export async function listStoreInquiries(companyId: string, inbox = false) {
   if (!storeInquiryEnabled(companyId)) throw new StoreInquiryError("준비 중인 기능입니다.", 404);
   const rows = await supabaseRequest<InquiryRow[]>(
     `store_inquiries?select=id,store_name,phone,preferred_time,interest,source_code,status,consent_at,created_at&company_id=eq.${encodeURIComponent(companyId)}&order=created_at.desc&limit=100`
@@ -181,7 +195,7 @@ export async function listStoreInquiries(companyId: string) {
     const leadId = match.kind === "matched" ? match.candidateIds[0] : null;
     return { ...row, leadId, leadName: leadId ? names.get(leadId) ?? null : null,
       // 12/28 대표: 직원(manage_sales) 목록에는 번호를 그대로 보여 준다 — 버튼 없이 바로 연락.
-      phone: rawPhone, phoneMasked: maskInquiryPhone(rawPhone), sourceStaffName: null };
+      phone: inbox ? undefined : rawPhone, phoneMasked: maskInquiryPhone(rawPhone), sourceStaffName: null };
   });
 }
 
