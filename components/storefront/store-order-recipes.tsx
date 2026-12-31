@@ -14,7 +14,7 @@ import { SearchInput } from "../ui/search-input";
 import { StoreChip } from "../ui/store/store-button";
 import { storeOrderQuantityRule } from "./store-order-grid-card";
 
-// 12/21 스티치 store-order-v2 레시피 탭: 카드 [1배 담기] [배수·재료 조정], 연필 = 레시피 고치기.
+// 주문 탭에서는 한 번에 담고 편집을 눌러야 배수 조정과 원본 편집을 보여 준다.
 // 장바구니에 담을 때 배수·재료별 수량은 이번 주문에만 들어가고 레시피 원본은 바뀌지 않는다.
 
 export type RecipeProduct = { productId: string; name: string; spec: string; unit: string; unitPrice: number | null };
@@ -49,6 +49,7 @@ export function StoreRecipeSection({ recipes, products, pricesVisible, busy, onA
   recipes: StoreOrderRecipe[]; products: RecipeProduct[]; pricesVisible: boolean; busy: boolean;
   onAdd: (lines: Array<{ productId: string; quantity: number }>) => void; onEdit: (recipeName: string | null) => void;
 }) {
+  const [editing, setEditing] = useState(false);
   const [category, setCategory] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState<StoreOrderRecipe | null>(null);
   const byId = new Map(products.map(product => [product.productId, product]));
@@ -57,6 +58,21 @@ export function StoreRecipeSection({ recipes, products, pricesVisible, busy, onA
   if (!recipes.length) return <EmptyState message="아직 만든 레시피가 없습니다." description="김치찌개 세트처럼 메뉴 한 번 만들 때 쓰는 재료를 묶어 두면, 1배·2배로 한 번에 담을 수 있습니다."
     action={<Button onClick={() => onEdit(null)} type="button"><Plus aria-hidden="true" className="h-4 w-4" />레시피 만들기</Button>} />;
   return <section aria-label="레시피" className="space-y-3">
+    <div className="flex items-center justify-between gap-2">
+      <p className="text-sm text-slate-600">{editing ? "수량을 조정하거나 레시피를 고치세요." : "한 번 누르면 1배 분량을 담아요."}</p>
+      <Button aria-expanded={editing} disabled={busy} onClick={() => setEditing(!editing)} size="touch" type="button" variant="link">{editing ? "완료" : "편집"}</Button>
+    </div>
+    {!editing ? <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{recipes.map(recipe => {
+      const usable = recipe.items.filter(item => byId.has(item.productId));
+      const total = pricesVisible ? recipeTotal(recipe, byId) : null;
+      return <li className="min-w-0" key={recipe.name}>
+        <Button aria-label={recipe.name + " 담기"} className="h-auto w-full justify-between gap-2 whitespace-normal py-2 text-left" disabled={busy || !usable.length}
+          onClick={() => onAdd(recipeOrderLines({ ...recipe, items: usable }, 1))} size="touch" type="button" variant="outline">
+          <span className="min-w-0 break-words">{recipe.name}<span className="block text-sm font-normal">{usable.length}/{recipe.items.length}품목{total !== null && " · " + formatWon(total)}</span></span>
+          <span className="shrink-0">{usable.length ? "담기" : "담기 불가"}</span>
+        </Button>
+      </li>;
+    })}</ul> : <>
     <div className="flex items-center gap-2 overflow-x-auto pb-1 text-sm md:flex-wrap md:overflow-visible">
       <StoreChip selected={category === null} onClick={() => setCategory(null)}>전체 {recipes.length}</StoreChip>
       {categories.map(name => <StoreChip key={name} selected={category === name} onClick={() => setCategory(name)}>{name}</StoreChip>)}
@@ -84,6 +100,7 @@ export function StoreRecipeSection({ recipes, products, pricesVisible, busy, onA
         </div>
       </li>;
     })}</ul>
+    </>}
     {adjusting && <RecipeAddDialog byId={byId} onAdd={lines => { onAdd(lines); setAdjusting(null); }} onClose={() => setAdjusting(null)} recipe={adjusting} />}
   </section>;
 }
