@@ -54,7 +54,7 @@ begin
     exception when others then assert sqlerrm like '%lead_link_review_not_found%'; end;
     perform dblink_disconnect(session_name);
   end loop;
-  assert accepted=1;
+  assert accepted=1, format('accepted %s, ids %s, groups %s',accepted,ids,(select jsonb_agg(r) from list_lead_link_reviews_v1(company) r));
 end $$;
 -- Observe the committed concurrent requests from a fresh statement snapshot.
 do $$
