@@ -115,3 +115,13 @@ it("falls back to the existing store inquiry secret when the dedicated one is ab
   vi.stubEnv("STORE_INQUIRY_RATE_LIMIT_SECRET", "");
   expect((await requestReferral(input)).status).toBe(404);
 });
+
+it("finds the recipient from the membership number when the public QR has no company id", async () => {
+  db.mockResolvedValueOnce([{ company_id: target }]).mockResolvedValueOnce(input.membershipId);
+  const { targetCompanyId: _omit, ...publicInput } = input;
+  expect((await requestReferral(publicInput)).status).toBe(202);
+  expect(db.mock.calls[0][0]).toContain("partner_memberships?select=company_id&id=eq." + input.membershipId);
+  expect(JSON.parse(db.mock.calls[1][1].body)).toMatchObject({ p_target: target, p_source: source });
+  db.mockResolvedValueOnce([]);
+  expect((await requestReferral(publicInput)).status).toBe(404);
+});

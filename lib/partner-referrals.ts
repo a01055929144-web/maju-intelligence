@@ -27,24 +27,27 @@ async function rpc<T>(name: string, params: object) {
 export async function requestReferral(body: Record<string, unknown>) {
   const input = referralRequest(body);
   if (!input) return NextResponse.json({ message: "대상과 연락 동의를 확인해 주세요." }, { status: 400 });
-  if (!enabled(input.targetCompanyId)) return unavailable();
+  // 공개 QR은 회사 id를 모른다: 없으면 참여 번호로 대상사를 찾는다. 주어진 경우 일치 여부는 DB 함수가 다시 확인한다.
+  const target = input.targetCompanyId ?? (await supabaseRequest<{ company_id: string }[]>(
+    `partner_memberships?select=company_id&id=eq.${encodeURIComponent(input.membershipId)}&status=eq.active&limit=1`))[0]?.company_id;
+  if (!target || !enabled(target)) return unavailable();
   const code = typeof body.companyCode === "string" ? body.companyCode.trim() : "";
   const slug = normalizeCompanySalesSlug(body.slug);
   if (!!code === !!slug) return unavailable();
   const source = slug ? await companyIdBySalesSlug(slug) : companySalesLinkId(code);
-  if (!source || !enabled(source) || source === input.targetCompanyId) return unavailable();
+  if (!source || !enabled(source) || source === target) return unavailable();
   // 전용 값이 없으면 이미 운영에 있는 매장 문의 비밀값을 씁니다. 입력 앞에 "partner-store:"를 붙여 용도를 분리합니다.
   // 주의: 이 값을 바꾸면 같은 매장이 다른 키가 되어 연락 거부 차단이 이어지지 않습니다.
   const secret = process.env.PARTNER_STORE_KEY_SECRET || process.env.STORE_INQUIRY_RATE_LIMIT_SECRET;
   if (!secret || secret.length < 32) return unavailable();
   const phone = storeInquiryPhone(body.phone);
   const created = await rpc<string | null>("request_partner_referral", {
-    p_source: source, p_target: input.targetCompanyId, p_membership: input.membershipId,
+    p_source: source, p_target: target, p_membership: input.membershipId,
     p_region: input.region, p_store_name: input.storeName,
     p_store_key: createHmac("sha256", secret).update("partner-store:" + phone).digest("hex"),
     p_phone: phone, p_consent: true, p_policy: partnerConsentVersion, p_key: input.idempotencyKey,
   });
-  if (created) await notifyStoreInquiryStaff(input.targetCompanyId, created, "partner").catch(() => undefined);
+  if (created) await notifyStoreInquiryStaff(target, created, "partner").catch(() => undefined);
   // A public QR must not disclose previous requests or refusals.
   return NextResponse.json({ ok: true }, { status: 202 });
 }

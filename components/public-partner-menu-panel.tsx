@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Gift } from "lucide-react";
-import { publicCategories, type PublicPartnerMenu } from "@/domains/partner/public-menu";
+import { publicCategories, type PublicPartnerMenu, type PublicPartnerOption } from "@/domains/partner/public-menu";
+import { partnerConsentVersion } from "@/domains/partner/referral";
 import { Button } from "./ui/button";
 
-/** 시군구는 이 화면에서만 선택한다. 연락 동의와 대상 회사 전달은 별도 절차다. */
-export function PublicPartnerMenuPanel({ menu, contact }: { menu: PublicPartnerMenu[]; contact: boolean }) {
+/** 시군구는 이 화면에서만 선택한다. 상담 요청은 점주가 고른 참여사 1곳에, 동의한 경우에만 전달한다(D3). */
+export function PublicPartnerMenuPanel({ menu, companyCode }: { menu: PublicPartnerMenu[]; companyCode: string }) {
   const [region, setRegion] = useState("");
   const selected = menu.find(entry => entry.region === region);
   return <section aria-label="지역 제휴 혜택" className="my-4 space-y-3 rounded-lg border border-slate-200 bg-white p-4 print:hidden">
@@ -19,11 +20,51 @@ export function PublicPartnerMenuPanel({ menu, contact }: { menu: PublicPartnerM
       </select>
     </label>
     {selected ? <ul className="grid gap-2 sm:grid-cols-2" aria-label="선택 지역 혜택">
-      {selected.categories.map(category => <li key={category} className="rounded-md border border-slate-200 p-3">
-        <strong className="text-[15px]">{category === "ads" ? "광고" : publicCategories[category] + " 혜택"}</strong>
-        <p className="text-[13px] text-slate-600">{category === "ads" ? "전국 제휴 광고" : selected.region + " 참여 분야"}</p>
+      {(selected.options ?? []).map(option => <li key={option.membershipId} className="rounded-md border border-slate-200 p-3">
+        <PartnerOption option={option} region={selected.region} companyCode={companyCode} />
       </li>)}
-    </ul> : contact && <Button type="button" size="touch" variant="outline" className="w-full"
-      onClick={() => document.getElementById("qr-store-contact")?.scrollIntoView({ block: "center" })}>상담 요청</Button>}
+    </ul> : null}
   </section>;
+}
+
+function label(option: PublicPartnerOption) {
+  return option.category === "ads" ? "광고" : publicCategories[option.category];
+}
+
+function PartnerOption({ option, region, companyCode }: { option: PublicPartnerOption; region: string; companyCode: string }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [key] = useState(() => crypto.randomUUID());
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const data = new FormData(event.currentTarget);
+    if (data.get("consent") !== "on") return setMessage("연락처 전달에 동의해 주세요.");
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/public/partner-referrals", {
+        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+        body: JSON.stringify({ companyCode, membershipId: option.membershipId, region, idempotencyKey: key,
+          storeName: String(data.get("storeName") ?? ""), phone: String(data.get("phone") ?? ""),
+          consent: true, consentPolicyVersion: partnerConsentVersion }),
+      });
+      if (response.status === 202) { setMessage(`${option.partner}에 전달했습니다. 담당자가 연락드립니다.`); setOpen(false); return; }
+      setMessage(response.status === 404 ? "지금은 상담을 받을 수 없습니다. 잠시 뒤 다시 시도해 주세요." : "매장 이름과 휴대폰 번호를 확인해 주세요.");
+    } catch { setMessage("전달하지 못했습니다. 잠시 뒤 다시 시도해 주세요."); }
+    finally { setBusy(false); }
+  }
+  return <div className="space-y-2">
+    <strong className="block text-[15px]">{label(option)} · {option.partner}</strong>
+    <p className="text-[13px] text-slate-600">{option.category === "ads" ? "전국 제휴 광고" : region + " 참여 업체"}</p>
+    {!open ? <Button type="button" size="touch" variant="outline" className="w-full" disabled={!companyCode}
+      onClick={() => setOpen(true)}>상담 요청</Button> : <form className="space-y-2" onSubmit={send}>
+      <label className="block text-[13px]">매장 이름<input className="maju-input block w-full" name="storeName" maxLength={80} required /></label>
+      <label className="block text-[13px]">휴대폰 번호<input className="maju-input block w-full" name="phone" inputMode="tel" autoComplete="tel" required /></label>
+      <label className="flex min-h-11 items-start gap-2 text-[13px]"><input className="mt-1" name="consent" type="checkbox" />
+        <span>{option.partner}({label(option)})에 매장 이름과 휴대폰 번호를 상담 목적으로 전달하는 데 동의합니다.</span></label>
+      <Button type="submit" size="touch" className="w-full" disabled={busy}>{busy ? "전달 중" : "동의하고 상담 요청"}</Button>
+    </form>}
+    {message ? <p role="status" className="text-[13px]">{message}</p> : null}
+  </div>;
 }
