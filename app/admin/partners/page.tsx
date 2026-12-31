@@ -6,6 +6,7 @@ import { supabaseRequest } from "@/lib/store";
 import { kstDateKey } from "@/domains/shared/kst-date";
 import { categories, membershipRegion, type Category, type Membership } from "@/domains/partner/membership";
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import { AdminPageHeader } from "../admin-page-header";
 
 const path = "/admin/partners";
@@ -63,6 +64,7 @@ export default async function Partners({ searchParams }: { searchParams: Promise
     return <main className="min-h-screen maju-app-bg">
       <AdminPageHeader active="partners" session={session} subtitle="시도 시군구 × 분야마다 참여사 1곳, 광고대행은 전국 1곳입니다" title="제휴업체" />
       <section className="mx-auto max-w-5xl space-y-4 p-4">
+      <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline" href="/admin/partners/referrals">상담 운영함 보기</Link>
       {result && <p role="alert">{result === "conflict" ? "이미 참여 중인 지역과 분야입니다. 기존 참여사를 먼저 중지하세요." : "시도·시군구와 현재 참여 상태를 확인하세요."}</p>}
       <form action={change} className="flex flex-wrap items-end gap-2">
         <label>참여사<select className="maju-input block" name="company" required>{companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
