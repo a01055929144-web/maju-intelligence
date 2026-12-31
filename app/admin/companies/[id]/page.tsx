@@ -33,18 +33,19 @@ async function detail(company: ManagedCompanyAccount, tab: string) {
   switch (tab) {
     case "sales": {
       const result = await getCompanySalesSummary(id);
+      if (!result) return null;
       if (result.status !== "ok") return result.status === "off" ? off : unavailable;
       const row = result.rows.find(item => item.companyId === id);
       if (!row) return <p>영업 기록이 없습니다.</p>;
       return entries([
         `누적 리드 ${row.leadCount}건`, `이번 주 연락 ${row.contactCount}건`,
-        `이번 주 신규 연결 ${row.newStoreCount}건`, `이번 주 첫 주문 ${row.firstOrderCount}건`,
+        `이번 주 신규 연결 ${row.newStoreCount}건`, `이번 주 첫 주문 ${row.firstOrderCount === null ? "주문 기능 꺼짐" : row.firstOrderCount + "건"}`,
         `최근 사용일 ${row.lastUsedOn ?? "기록 없음"}`,
       ], "");
     }
     case "regions": {
       const board = await getRegionBoard(id);
-      if (!board) return <p>조회 권한이 없습니다.</p>;
+      if (!board) return null;
       const rows = board.companies.filter(row => row.companyId === id);
       const areas = new Set(rows.map(row => row.area));
       return <>
@@ -108,6 +109,7 @@ export default async function CompanyDetailPage({ params, searchParams }: {
   const company = payload.companies.find(row => row.id === id);
   if (!company) notFound();
   const content = await detail(company, tab).catch(() => unavailable);
+  if (content === null) redirect("/admin/login");
   return <main className="maju-app-bg min-h-screen">
     <AdminPageHeader active="companies" session={session} title={company.name} subtitle="고객사 상세" />
     <section className="mx-auto max-w-7xl space-y-4 px-4 py-4">

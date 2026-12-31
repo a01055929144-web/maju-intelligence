@@ -11,7 +11,7 @@ import { KOREAN_PROVINCES } from "@/lib/korean-administrative-areas";
 type Board = ReturnType<typeof regionBoard>;
 const companyColumns: CommonTableColumn<Board["companies"][number]>[] = [
   { key: "company", label: "고객사", mobileTitle: true, searchable: true, wrap: true, value: row => row.company,
-    render: row => <Link className="font-semibold text-teal-800 underline" href={`/admin/companies/${encodeURIComponent(row.companyId)}/profile`}>{row.company}</Link> },
+    render: row => <Link className="font-semibold text-teal-800 underline" href={`/admin/companies/${encodeURIComponent(row.companyId)}?tab=regions`}>{row.company}</Link> },
   { key: "area", label: "영업 지역", searchable: true, wrap: true, value: row => row.area },
   { key: "count", label: "같은 지역 고객사", width: 152, value: row => row.count,
     render: row => row.count > 1 ? <StatusBadge tone="warning">겹침 · {row.count}곳</StatusBadge> : row.count ? "1곳" : "확인 필요" },
