@@ -26,7 +26,7 @@ export function RegisterBenefit({ groups }: { groups: Region[] }) {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "register", benefit: {
         region_group_id: field("group"), title: field("title"), partner_label: field("partner"),
-        starts_at: start.toISOString(), ends_at: end.toISOString(), unit_fee_krw: Number(field("fee")),
+        starts_at: start.toISOString(), ends_at: end.toISOString(), unit_fee_krw: 0,
       } } satisfies AdCommand),
       });
       if (!response.ok) throw new Error("관리자 요청 실패");
@@ -48,7 +48,6 @@ export function RegisterBenefit({ groups }: { groups: Region[] }) {
       <label>혜택 이름<input className={input} required name="title" maxLength={80} /></label>
       <label>시작일<input className={input} name="start" type="date" required /></label>
       <label>종료일(당일 포함)<input className={input} name="end" type="date" required /></label>
-      <label>상담 한 건당 금액(원)<input className={input} type="number" name="fee" min={0} max={2147483647} step={1} required /></label>
       <Button type="submit" disabled={busy || !groups.length}>승인 대기로 등록</Button>
     </form>
     <p role="status">{notice}</p>

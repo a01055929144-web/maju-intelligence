@@ -50,7 +50,7 @@ export async function changeStoreAds(input: unknown) {
   if (c.action === "create" || c.action === "register") {
     const group = c.action === "create";
     await supabaseRequest(group ? groups : offers, { method: "POST",
-      body: JSON.stringify(c.action === "create" ? targetFields(c.group) : { region_group_id: c.benefit.region_group_id, title: c.benefit.title.trim(), partner_label: c.benefit.partner_label.trim(), starts_at: c.benefit.starts_at, ends_at: c.benefit.ends_at, unit_fee_krw: c.benefit.unit_fee_krw, enabled: false }) });
+      body: JSON.stringify(c.action === "create" ? targetFields(c.group) : { region_group_id: c.benefit.region_group_id, title: c.benefit.title.trim(), partner_label: c.benefit.partner_label.trim(), starts_at: c.benefit.starts_at, ends_at: c.benefit.ends_at, unit_fee_krw: 0, enabled: false }) });
     return 201;
   }
   const filter = "?id=eq." + c.id;
