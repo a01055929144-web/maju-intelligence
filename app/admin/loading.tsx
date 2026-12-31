@@ -7,8 +7,7 @@ export default function AdminLoading() {
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-5">
           <LoaderCircle className="h-5 w-5 animate-spin text-teal-700" />
           <div>
-            <p className="font-semibold text-slate-950">관리자 화면을 불러오는 중입니다</p>
-            <p className="mt-1 text-sm text-slate-500">운영 데이터와 시스템 상태를 확인하고 있습니다.</p>
+            <p className="font-semibold text-slate-950">관리자 화면 불러오는 중</p>
           </div>
         </div>
       </div>

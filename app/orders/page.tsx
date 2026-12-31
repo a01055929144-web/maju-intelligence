@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import { notFound, redirect } from "next/navigation";
 import { customerHasCapability, getAdminSession, getCustomerSession, resolvePageCompanyId } from "@/lib/auth";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -29,12 +30,12 @@ export default async function OrdersPage({ searchParams }: {
   if (!companyId || !(isFeatureEnabled("PRICING", companyId) && isFeatureEnabled("STORE_ORDERING", companyId))) notFound();
   if (!canView) {
     if (!customer || !orderPushStaffScope(customer)) notFound();
-    return <CustomerAppShell active="revenue" companyName={customer.companyName} title="주문 관리" workspaceRole={customer.workspaceRole}>
+    return <CustomerAppShell initialSidebar={customerSidebar(customer)} active="revenue" companyName={customer.companyName} title="주문 관리" workspaceRole={customer.workspaceRole}>
       <p role="status" className="maju-section-card p-4">주문 관리 권한이 없습니다.</p>
     </CustomerAppShell>;
   }
   const preview = Boolean(admin && !customer);
-  return <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="주문 관리" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
+  return <CustomerAppShell initialSidebar={customerSidebar(customer)} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="주문 관리" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
     <main className="w-full lg:p-4">
       {/* 서버와 같은 권한 계산을 쓴다. 조회 전용 계정과 MAJU 관리자 미리보기는 확인할 수 없다. */}
       <OrderInboxWorkspace canConfirm={canConfirm} canManageSales={customer ? customerHasCapability(customer, "manage_sales") : Boolean(admin)} companyId={companyId}

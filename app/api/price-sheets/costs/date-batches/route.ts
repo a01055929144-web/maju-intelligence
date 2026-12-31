@@ -1,3 +1,4 @@
+import { purchaseUploads, purchaseUploadDocuments } from "../../../../../lib/pricing/purchase-upload-history";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope } from "@/lib/auth";
 import { canManagePriceSheets } from "@/domains/pricing/access";
@@ -25,6 +26,16 @@ export async function GET(request: NextRequest) {
   const checked = await scope(request, request.nextUrl.searchParams.get("companyId") || undefined);
   if (checked.error) return checked.error;
   try {
+    if (request.nextUrl.searchParams.get("uploads") === "1") {
+      const company = checked.auth!.companyId!;
+      const id = request.nextUrl.searchParams.get("batchId");
+      const page = Number(request.nextUrl.searchParams.get("page") ?? 0);
+      if ((id !== null && !validId(id)) || !Number.isSafeInteger(page) || page < 0 || page > 100000)
+        return NextResponse.json({ message: "조회할 업로드를 확인해 주세요." }, { status: 400 });
+      const history = id ? await purchaseUploadDocuments(company, id) : await purchaseUploads(company, page);
+      if (!history) return NextResponse.json({ message: "완료된 업로드가 없습니다. 이력을 새로고침해 주세요." }, { status: 404 });
+      return NextResponse.json({ enabled: true, ...history }, { headers: { "Cache-Control": "no-store" } });
+    }
     if (request.nextUrl.searchParams.get("recovery") === "pending") {
       if (!purchaseImportRecoveryEnabled(checked.auth!.companyId!)) return NextResponse.json({ enabled: false, rows: [] });
       return NextResponse.json({ enabled: true, rows: await listPendingPurchaseImportRows(checked.auth!.companyId!) }, { headers: { "Cache-Control": "no-store" } });

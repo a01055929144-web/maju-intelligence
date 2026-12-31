@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import { formatNumber, formatWon } from "@/domains/shared/money";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -68,7 +69,7 @@ export default async function InsightsPage({ searchParams }: { searchParams?: Pr
   };
 
   return (
-    <CustomerAppShell
+    <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
       active="sales-performance"
       companyName={customerSession?.companyName || company.name}
       mode={preview ? "admin-preview" : "customer"}

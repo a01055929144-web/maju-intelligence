@@ -670,7 +670,7 @@ export function LeadListPanel({
             </>
           ) : loadState === "loading" || loadState === "idle" ? (
             <div className="grid h-full min-h-[180px] place-items-center px-4">
-              <LoadingState bare description="지도와 목록을 같은 기준으로 준비하고 있습니다." label="리드를 불러오는 중입니다." />
+              <LoadingState bare label="리드 불러오는 중" />
             </div>
           ) : loadState === "error" ? (
             <div className="grid h-full min-h-[180px] place-items-center px-4">

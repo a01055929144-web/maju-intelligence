@@ -442,6 +442,7 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
     }));
   }, [dateHeldRows, dateSelectedRows, importedLines, receiptDate]);
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const [dateStatusTick, setDateStatusTick] = useState(0);
   const requiresDateContract = importedLines.length > 0 && (fileHasDates || fileHadConflicts || receiptDate !== today);
   const usesDateBatch = importedLines.length > 0 && purchaseDateEnabled;
   useEffect(() => {
@@ -467,8 +468,14 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
       }
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "날짜별 저장 상태를 확인하지 못했습니다."); });
     return () => { active = false; };
-  }, [companyId]);
+  }, [companyId, dateStatusTick]);
   const dateSaveBlocked = requiresDateContract && !purchaseDateEnabled;
+  // 12/31 ERP-54: 날짜가 있는 파일인데 날짜별 저장 상태를 못 받았으면(첫 확인 실패·느린 응답) 한 번 다시 확인한다.
+  const [dateStatusRetried, setDateStatusRetried] = useState(false);
+  useEffect(() => {
+    if (dateSaveBlocked && !dateStatusRetried) { setDateStatusRetried(true); setDateStatusTick(tick => tick + 1); }
+    if (!importedLines.length && dateStatusRetried) setDateStatusRetried(false);
+  }, [dateSaveBlocked, dateStatusRetried, importedLines.length]);
   const priceChangeCount = selected.filter(id => candidates[id] && candidates[id].cost !== unique.find(product => product.id === id)?.cost &&
     !historicalPrice(id)).length;
   const unitConversionHolds = useMemo(() => {
@@ -1451,7 +1458,7 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
         const result = await response.json();
         if (!response.ok || result.status !== "restored" || result.batchId !== dateBatchId) throw new Error(result.message || "날짜별 복구에 실패했습니다.");
         if (documentsEnabled) setDocumentResults(result.purchaseDocuments ? [{ summary: result.purchaseDocuments }] : []);
-        setDateBatch(current => current ? { ...current, status: "restored" } : current); setUndo(null); await load();
+        setDateBatch(current => current ? { ...current, status: "restored" } : current); setHistoryKey(value => value + 1); setUndo(null); await load();
         setMessage("직전 날짜별 매입가·판매가와 원본 거래를 함께 복구했습니다. 별도 등록된 상품은 상품관리에서 확인해 주세요."); return;
       }
       if (atomicBatchId) {
@@ -1769,7 +1776,7 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
         saveDisabled={!catalogReady || busy || dateSaveBlocked || (batchEnabled && !usesDateBatch && priceChangeCount > 100) || (historyOnly && !matchedCount)}
       >
         {batchEnabled && !usesDateBatch && priceChangeCount > 100 ? <p className="text-sm text-rose-700" role="alert">가격 변경 {priceChangeCount}건은 한 번에 저장할 수 있는 100건을 넘습니다. 다시 확인에서 보류를 늘려 주세요.</p> : null}
-        {dateSaveBlocked ? <p className="text-sm text-amber-800" role="status">구매일 기준 저장은 준비 중입니다. 업로드 적용일을 오늘로 두고 날짜 열 없이 올려 주세요.</p> : null}
+        {dateSaveBlocked ? <p className="text-sm text-amber-800" role="status">날짜별 저장 상태를 아직 확인하지 못했습니다. 새로고침(F5) 후 같은 파일을 다시 올려 주세요. 계속되면 좌측 아래 회사 이름이 맞는지 확인해 주세요.</p> : null}
         {historyOnly && matchedCount < importedLines.length ? <p className="text-sm text-amber-800" role="status">상품에 연결되지 않은 {importedLines.length - matchedCount}행은 이력만 저장에서 제외됩니다.</p> : null}
           {batchProgress && <p role="status">{batchProgress}</p>}
         {datePartial ? <p className="text-sm" role="status">{datePartial}</p> : null}
@@ -1986,7 +1993,7 @@ function CompanyPurchaseWorkspace({ companyId, masterFirst = false, checklistV2 
       <Button disabled={busy || !productPick.size} onClick={() => void deletePickedProducts()} title={productPick.size ? undefined : "표에서 지울 상품을 먼저 선택해 주세요"} type="button" variant="danger">{productPick.size ? `선택 ${productPick.size}개 삭제` : "상품 선택 후 삭제"}</Button>
       {productPick.size ? <Button onClick={() => setProductPick(new Set())} size="inline" type="button" variant="link">선택 해제</Button> : null}
     </div> : null}
-    {tab === "매입 이력" ? <PurchaseHistoryPanel batch={dateBatch ? { fileName: dateBatch.sourceFileName, receiptDate: dateBatch.receiptDate, rowCount: dateBatch.rowCount, status: dateBatch.status } : undefined} companyId={companyId} refreshKey={historyKey} restore={{ disabled: restoreDisabled, label: restoreLabel, run: () => void restore() }} /> : tab === "신규" && unmatched.length ? newProductEditor() : <CommonDataTable selectable={canPickProducts} selection={canPickProducts ? { selected: productPick, onChange: setProductPick } : undefined} columns={columns} emptyMessage={tab === "신규" ? "이번 업로드에서 새로 연결할 상품이 없습니다. 엑셀을 올려 확인해 주세요." : "상품이 없습니다. 엑셀을 올리거나 상품관리에서 상품을 등록해 주세요."} exportAllColumns filename="매입가_변경후보.csv" pageSizeMode="order" phoneCards rowKey={(row) => row.id} rows={displayed} settingsKey={`purchase-cost:v3:${companyId}`} />}
+    {tab === "매입 이력" ? <PurchaseHistoryPanel uploadsEnabled={purchaseDateEnabled} latestId={dateBatch?.id} pending={recoveryEnabled ? pendingRecoveryRows : undefined} batch={dateBatch ? { fileName: dateBatch.sourceFileName, receiptDate: dateBatch.receiptDate, rowCount: dateBatch.rowCount, status: dateBatch.status } : undefined} companyId={companyId} refreshKey={historyKey} restore={{ disabled: restoreDisabled, label: restoreLabel, run: () => void restore() }} /> : tab === "신규" && unmatched.length ? newProductEditor() : <CommonDataTable selectable={canPickProducts} selection={canPickProducts ? { selected: productPick, onChange: setProductPick } : undefined} columns={columns} emptyMessage={tab === "신규" ? "이번 업로드에서 새로 연결할 상품이 없습니다. 엑셀을 올려 확인해 주세요." : "상품이 없습니다. 엑셀을 올리거나 상품관리에서 상품을 등록해 주세요."} exportAllColumns filename="매입가_변경후보.csv" pageSizeMode="order" phoneCards rowKey={(row) => row.id} rows={displayed} settingsKey={`purchase-cost:v3:${companyId}`} />}
     <div className="flex flex-wrap items-center gap-3 text-sm"><span>상품 {displayed.length}개 · 현재 합 {money(displayed.reduce((sum, row) => sum + row.cost, 0))} · 변경 후 합 {money(displayed.reduce((sum, row) => sum + (candidates[row.id]?.cost ?? row.cost), 0))}</span>{tab !== "매입 이력" ? <button className="maju-button-secondary" disabled={restoreDisabled} onClick={() => void restore()} type="button">{restoreLabel}</button> : null}<Link className="text-teal-700 underline" href="/revenue/pricing/margins">마진 그룹 설정</Link></div>
     {purchaseDateEnabled ? <p>날짜별 저장을 사용 중입니다. 직접 원가 수정과 이전 방식 복구는 차단됩니다. 적용일이 있는 파일로 저장하고 날짜별 저장 복구를 이용해 주세요.</p> : null}
     <p className="text-sm text-slate-600">직접 정한 판매가는 그대로 두고, 마진으로 계산하는 상품만 판매가를 다시 계산합니다. 저장 전 후보는 새로고침하면 사라집니다. {batchEnabled ? "원자적으로 저장한 직전 매입가·판매가는 새로고침 뒤에도 함께 되돌릴 수 있습니다." : "매입가 되돌리기는 저장한 화면에서만 가능하며, 새로고침 뒤에는 매입 이력에서 정정해 주세요."}</p>

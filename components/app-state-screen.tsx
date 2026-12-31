@@ -3,12 +3,13 @@ import { AlertTriangle, Loader2, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type AppStateScreenProps = {
-  description: string;
   heading: string;
   headingRef?: Ref<HTMLHeadingElement>;
   onRetry?: () => void;
-  tone: "loading" | "error" | "forbidden";
-};
+} & (
+  | { tone: "loading"; description?: never }
+  | { tone: "error" | "forbidden"; description: string }
+);
 
 const stateIcon = {
   loading: Loader2,
@@ -24,7 +25,7 @@ export function AppStateScreen({ description, heading, headingRef, onRetry, tone
     <main
       aria-busy={isLoading || undefined}
       aria-labelledby="app-state-heading"
-      aria-describedby="app-state-description"
+      aria-describedby={isLoading ? undefined : "app-state-description"}
       className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10"
     >
       <section
@@ -44,9 +45,9 @@ export function AppStateScreen({ description, heading, headingRef, onRetry, tone
         >
           {heading}
         </h1>
-        <p className="mt-2 text-sm font-semibold leading-6 text-slate-500" id="app-state-description">
+        {!isLoading && <p className="mt-2 text-sm font-semibold leading-6 text-slate-500" id="app-state-description">
           {description}
-        </p>
+        </p>}
         {onRetry ? (
           <Button className="mt-5 min-h-11 w-full" onClick={onRetry} type="button">
             다시 시도

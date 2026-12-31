@@ -58,9 +58,9 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return b as T;
 }
 
-export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
+export function InventoryWorkspace({ companyId = "", valuationEnabled = false }: { companyId?: string; valuationEnabled?: boolean }) {
   const suffix = companyId ? `&companyId=${encodeURIComponent(companyId)}` : "";
-  const [tab, setTab] = useState<"ledger" | "balances" | "issues" | "conversions" | "stocktake" | "settings">("balances");
+  const [tab, setTab] = useState<"valuation" | "ledger" | "balances" | "issues" | "conversions" | "stocktake" | "settings">("balances");
   const [items, setItems] = useState<Item[]>([]);
   const [filter, setFilter] = useState<"all" | "negative" | "in_stock" | "tracked">("all");
   const [search, setSearch] = useState("");
@@ -155,12 +155,13 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
           [
             ["balances", "현재고", Boxes],
             ["settings", "품목 설정", Boxes],
+            ["valuation", "월말 재고 평가", BookOpen],
             ["ledger", "재고 수불부", BookOpen],
             ["issues", "미연결", Link2Off],
             ["conversions", "단위 환산", Scale],
             ["stocktake", "재고 실사", ClipboardCheck],
           ] as const
-        ).map(([id, label, Icon]) => (
+        ).filter(([id]) => id !== "valuation" || valuationEnabled).map(([id, label, Icon]) => (
           <TabButton key={id} onClick={() => { setTab(id); setMessage(""); if (id === "balances") void load().catch(e => setMessage(e.message)); }} role="button" selected={tab === id} variant="underline">
             <Icon className="h-4 w-4" />
             {label}
@@ -215,6 +216,7 @@ export function InventoryWorkspace({ companyId = "" }: { companyId?: string }) {
           </div>
         </>
       )}
+      {tab === "valuation" && valuationEnabled && <MonthValuation key={companyId} companyId={companyId} />}
       {tab === "ledger" && <InventoryLedger key={companyId} companyId={companyId} />}
       {tab === "issues" && (
         <div className="space-y-2">
@@ -719,5 +721,64 @@ function InventoryLedger({ companyId }: { companyId: string }) {
         { key: "issued", label: "출고", value: row => row.issued, align: "right" },
         { key: "closing", label: "기말", value: row => row.closing, align: "right" },
       ]} />}
+  </section>;
+}
+
+
+type ValuationItem = { id: string; name: string; code: string; unit: string; quantity: number; average: number | null; amount: number };
+type Valuation = { items: ValuationItem[]; closedAt: string | null; closedBy: string | null };
+
+function MonthValuation({ companyId }: { companyId: string }) {
+  const [month, setMonth] = useState(today().slice(0, 7));
+  const [result, setResult] = useState<Valuation | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const { confirm, confirmDialog } = useConfirm();
+
+  async function readMonth(close: boolean) {
+    if (close && !await confirm({ title: "월말 재고 평가 마감", body: `${month} 원장을 다시 집계해 평가액을 고정합니다. 이후 전표 변경은 이 평가에 반영되지 않습니다. 마감할까요?`, confirmLabel: "마감" })) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const params = new URLSearchParams({ mode: "valuation", month, companyId });
+      const data = close ? await api<Valuation>("/api/inventory", {
+        method: "POST", body: JSON.stringify({ action: "close-valuation", month, companyId }),
+      }) : await api<Valuation>(`/api/inventory?${params}`);
+      if ("unavailable" in data) {
+        setResult(null);
+        setMessage("월말 재고 평가 준비 중입니다.");
+        return;
+      }
+      setResult(data);
+    } catch (error) {
+      setResult(null);
+      setMessage(error instanceof Error ? error.message : "월말 평가를 불러오지 못했습니다.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="space-y-3">
+    <div className="flex flex-wrap items-center gap-2">
+      <input className="maju-input" aria-label="평가 월" type="month" max={today().slice(0, 7)} disabled={busy} value={month}
+        onChange={event => { setMonth(event.target.value); setResult(null); setMessage(""); }} />
+      <Button disabled={busy || !month} onClick={() => void readMonth(false)}>평가 조회</Button>
+      {result && !result.closedAt && month < today().slice(0, 7) &&
+        <Button variant="outline" disabled={busy} onClick={() => void readMonth(true)}>월 마감</Button>}
+    </div>
+    <p role="status">{busy ? "평가 중…" : message}</p>
+    {result && <>
+      <p>{result.closedAt ? `마감 완료 · ${result.closedBy} · ${new Date(result.closedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}` : "마감 전"} · {result.items.length}품목 · 평가액 {money(result.items.reduce((sum, row) => sum + row.amount, 0))}</p>
+      <CommonDataTable<ValuationItem> phoneCards="compact" rows={result.items} settingsKey="inventory-valuation" filename={`월말재고_${month}.csv`} rowKey={row => row.id} selectable={false}
+        columns={[
+          { key: "name", label: "품목명", value: row => row.name },
+          { key: "code", label: "코드", value: row => row.code },
+          { key: "quantity", label: "월말 수량", value: row => row.quantity, align: "right" },
+          { key: "unit", label: "단위", value: row => row.unit },
+          { key: "average", label: "평균 단가(원)", value: row => row.average ?? "—", align: "right" },
+          { key: "amount", label: "금액(원)", value: row => row.amount, align: "right" },
+        ]} />
+    </>}
+    {confirmDialog}
   </section>;
 }

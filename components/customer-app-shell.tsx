@@ -16,6 +16,7 @@ import { clearCurrentOrderPushSubscription } from "@/lib/order-push-client";
 import { StaffOrderPushNotice } from "@/components/staff-order-alerts";
 
 type CustomerAppShellProps = {
+  readonly initialSidebar?: Pick<ShellMe, "features" | "rolePermissions" | "role"> | null;
   readonly active: CustomerWorkspaceKey;
   readonly children: ReactNode;
   readonly companyName: string;
@@ -39,13 +40,13 @@ type CustomerAppShellProps = {
 type ShellMe = { rolePermissions?: RolePermissionKey[]; companyName?: string; displayName?: string; features: { companyMobileV1?: boolean; pricing: boolean; storeOrdering: boolean; orderLiveUpdates?: boolean; orderFulfillment?: boolean; orderPushStaff?: boolean }; role?: string; scope: string };
 let shellMeMemory: ShellMe | null = null;
 
-export function CustomerAppShell({ active, children, companyName, fullBleed = false, headerNav, hideMobileTitle = false, hidePageTitle = false, mode = "customer", previewCompanyId, rightAction, showHoldModules = false, subtitle, title, userName, workspaceRole }: CustomerAppShellProps) {
-  const cached = mode === "customer" ? shellMeMemory : null;
+export function CustomerAppShell({ initialSidebar, active, children, companyName, fullBleed = false, headerNav, hideMobileTitle = false, hidePageTitle = false, mode = "customer", previewCompanyId, rightAction, showHoldModules = false, subtitle, title, userName, workspaceRole }: CustomerAppShellProps) {
+  const cached = mode === "customer" && !initialSidebar ? shellMeMemory : null;
   const [mobileAlertsOpen, setMobileAlertsOpen] = useState(false);
-  const [resolvedWorkspaceRole, setResolvedWorkspaceRole] = useState(cached?.role || workspaceRole);
-  const [features, setFeatures] = useState(cached?.features || { pricing: false, storeOrdering: false });
+  const [resolvedWorkspaceRole, setResolvedWorkspaceRole] = useState(initialSidebar?.role || workspaceRole || cached?.role);
+  const [features, setFeatures] = useState(initialSidebar?.features || cached?.features || { pricing: false, storeOrdering: false });
   const [sidebarScope, setSidebarScope] = useState(cached?.scope || "");
-  const [rolePermissions, setRolePermissions] = useState<RolePermissionKey[] | undefined>(cached?.rolePermissions);
+  const [rolePermissions, setRolePermissions] = useState<RolePermissionKey[] | undefined>(initialSidebar ? initialSidebar.rolePermissions : cached?.rolePermissions);
   const [liveCompanyName, setLiveCompanyName] = useState(cached?.companyName || companyName);
   const [liveUserName, setLiveUserName] = useState(cached?.displayName || resolveDisplayName({ name: userName }));
   const normalizedRole = normalizeWorkspaceRole(resolvedWorkspaceRole);

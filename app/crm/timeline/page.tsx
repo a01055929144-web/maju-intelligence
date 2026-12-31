@@ -569,15 +569,11 @@ export default function CrmTimelinePage() {
   const [noteMessage, setNoteMessage] = useState("");
   const [isAttachmentSaving, setIsAttachmentSaving] = useState(false);
   const [attachmentMessage, setAttachmentMessage] = useState("");
-  const [workspaceSection] = useState<"partners" | "list" | "ledger" | "history" | "products" | "transactions">(() => {
-    // CX-145 C1: 기본 화면은 매입처와 같은 공용 거래처 틀(partners). 예전 목록·원장·기록 화면은 section=list 등으로 그대로 열린다.
-    if (typeof window === "undefined") return "partners";
-    const requested = new URLSearchParams(window.location.search).get("section");
-    return requested === "list" || requested === "ledger" || requested === "history" || requested === "products" || requested === "transactions" ? requested : "partners";
-  });
-  // CC-73: 주소의 section을 처음 그릴 때 읽기 때문에 서버가 그린 모양과 달라지는 새 섹션(partners)은 브라우저가 붙은 뒤에만 그린다(하이드레이션 불일치 방지).
+  // 서버와 첫 브라우저 렌더는 같은 탭으로 시작해야 숨김 클래스가 일치한다.
   const [clientReady, setClientReady] = useState(false);
   useEffect(() => { setClientReady(true); }, []);
+  const requested = clientReady ? new URLSearchParams(window.location.search).get("section") : null;
+  const workspaceSection = requested === "list" || requested === "ledger" || requested === "history" || requested === "products" || requested === "transactions" ? requested : "partners";
   const [detailTab, setDetailTab] = useState<CustomerDetailTab>(() => (workspaceSection === "history" ? "history" : "ledger"));
   const addressInputRef = useRef<HTMLInputElement | null>(null);
   const businessNumberInputRef = useRef<HTMLInputElement | null>(null);
@@ -1712,7 +1708,7 @@ export default function CrmTimelinePage() {
                 );
               })}
               {!filteredCustomers.length ? customerSource === "loading" ? (
-                <LoadingState className="m-4" description="거래처 원장과 거래 상태를 확인하고 있습니다." label="거래처를 불러오는 중입니다" />
+                <LoadingState className="m-4" label="거래처 불러오는 중" />
               ) : customerSource === "error" ? (
                 <ErrorState className="m-4" description="실제로 거래처가 없는 것이 아니라 API 오류일 수 있습니다." message="거래처 원장을 불러오지 못했습니다." onRetry={loadCustomers} />
               ) : (
