@@ -13,8 +13,8 @@ export async function publicPartnerMenu(source: string, documentId: string, toda
     const filter = "partner_memberships?select=company_id,category,region,status,starts_on,ends_on" +
       `&status=eq.active&starts_on=lte.${today}&or=(ends_on.is.null,ends_on.gte.${today})`;
     const issuer = await supabaseRequest<PublicMembership[]>(filter + "&company_id=eq." + encodeURIComponent(source));
-    const regions = [...new Set(issuer.filter(row => row.company_id === source && row.category !== "ads" &&
-      /^[가-힣]+[시군구]$/.test(row.region)).map(row => row.region))];
+    const regions = Array.from(new Set(issuer.filter(row => row.company_id === source && row.category !== "ads" &&
+      /^[가-힣]+[시군구]$/.test(row.region)).map(row => row.region)));
     if (!regions.length) return null;
     const candidates = await supabaseRequest<PublicMembership[]>(
       filter + "&company_id=neq." + encodeURIComponent(source) +

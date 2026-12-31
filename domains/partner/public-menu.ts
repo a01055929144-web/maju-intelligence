@@ -17,7 +17,7 @@ export function partnerMenu(rows: PublicMembership[], source: string, today: str
   const visible = current.filter(row => row.company_id !== source && !issuer.some(item => item.region === row.region && item.category === row.category) &&
     (row.category === "ads" ? row.region === "*" : regions.has(row.region)));
   const ads = visible.some(row => row.category === "ads");
-  const byRegion = [...regions].map(region => ({
+  const byRegion = Array.from(regions).map(region => ({
     region, categories: (Object.keys(publicCategories) as PublicCategory[]).filter(category =>
       category === "ads" ? ads : visible.some(row => row.region === region && row.category === category)),
   })).filter(entry => entry.categories.length);
