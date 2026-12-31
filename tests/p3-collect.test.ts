@@ -1,0 +1,24 @@
+import { expect, it, vi } from "vitest";
+import { collectReceipts } from "../lib/partner-receipt-collection";
+const mock = vi.hoisted(() => ({ admin: vi.fn(), rpc: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/auth", () => ({ getAdminSession: mock.admin }));
+vi.mock("@/lib/store", () => ({ supabaseRequest: mock.rpc }));
+it("금액 OFF·타사·일반 관리자 차단, 원천 부재와 0건 및 실패 구분", async () => {
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  vi.stubEnv("FEATURE_PROFILE_REFERENCE_COMPANY_ID", id);
+  vi.stubEnv("FEATURE_PARTNER_NETWORK_COMPANY_IDS", id);
+  vi.stubEnv("FEATURE_PARTNER_COLLECTION", "true");
+  vi.stubEnv("FEATURE_PARTNER_COLLECTION_COMPANY_IDS", "");
+  mock.admin.mockResolvedValue({ role: "super_admin", userId: id });
+  expect(await collectReceipts(id)).toBe("off");
+  vi.stubEnv("FEATURE_PARTNER_COLLECTION_COMPANY_IDS", id);
+  expect(await collectReceipts("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")).toBe("off");
+  mock.admin.mockResolvedValueOnce({ role: "admin", userId: id });
+  expect(await collectReceipts(id)).toBe("off");
+  expect(mock.rpc).not.toHaveBeenCalled();
+  mock.rpc.mockResolvedValueOnce(null).mockResolvedValueOnce(0).mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(2);
+  for (const expected of ["off","0","error","2"]) expect(await collectReceipts(id)).toBe(expected);
+  expect(mock.rpc).toHaveBeenCalledWith("rpc/collect_partner_receipts_v1", { method: "POST", body: JSON.stringify({ p_company: id }) });
+  vi.unstubAllEnvs();
+});
