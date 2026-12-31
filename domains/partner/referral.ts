@@ -5,11 +5,11 @@ const actions = ["accepted", "rejected", "assign", "schedule", "contacted", "quo
 
 export function referralRequest(body: Record<string, unknown>) {
   const { membershipId, targetCompanyId, idempotencyKey, consent, consentPolicyVersion } = body;
-  const region = typeof body.region === "string" ? body.region.trim() : "";
+  const region = typeof body.region === "string" ? body.region.trim().replace(/\s+/g, " ") : "";
   const storeName = typeof body.storeName === "string" ? body.storeName.trim() : "";
   if (consent !== true || consentPolicyVersion !== partnerConsentVersion ||
       !isId(membershipId) || !isId(targetCompanyId) || !isId(idempotencyKey) ||
-      !/^[가-힣]+[시군구]$/.test(region) || !storeName || storeName.length > 80) return null;
+      !/^[가-힣]+(특별시|광역시|특별자치시|도|특별자치도) [가-힣]+[시군구]$/.test(region) || !storeName || storeName.length > 80) return null;
   return { membershipId, targetCompanyId, idempotencyKey, region, storeName };
 }
 
