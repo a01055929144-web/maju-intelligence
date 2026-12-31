@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { PromoClaims } from "./promo-claims";
 import { Button } from "@/components/ui/button";
 import { formatWon } from "@/domains/shared/money";
 import { settlementReport, settlementScope } from "@/lib/partner-settlement";
@@ -47,5 +48,6 @@ export async function SettlementPanel({ from, to }: { from?: string; to?: string
           </form>}
         </article>)}
       </>}
+    {await PromoClaims()}
   </section>;
 }

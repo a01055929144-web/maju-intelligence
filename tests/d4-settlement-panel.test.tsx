@@ -55,3 +55,25 @@ it("검증된 수금과 반품만 조회해 승인 순액을 계산하고 후보
   mock.read.mockResolvedValueOnce([{ ...receipt, occurred_at: receipt.occurred_on }]);
   expect((await settlementReport("2025-12-01", "2025-12-31")).state).toBe("error");
 });
+
+it("지급 대기는 비용 상한과 부담이 모두 있어야 승인할 수 있고 지급 표시는 청구하지 않는다", async () => {
+  const { claimDecision, PromoClaims } = await import("../app/admin/partners/settlement/promo-claims");
+  const form = new FormData();
+  expect(claimDecision(form)).toBeNull();
+  form.set("cap", "0");
+  expect(claimDecision(form)).toBeNull();
+  form.set("bearer", "split");
+  expect(claimDecision(form)).toEqual({ cost_cap_won: 0, cost_bearer: "split" });
+  form.set("cap", "-1");
+  expect(claimDecision(form)).toBeNull();
+  vi.stubEnv("FEATURE_PROFILE_REFERENCE_COMPANY_ID", company);
+  vi.stubEnv("FEATURE_PARTNER_NETWORK_COMPANY_IDS", company);
+  vi.stubEnv("FEATURE_PARTNER_SETTLEMENT_COMPANY_IDS", company);
+  mock.admin.mockResolvedValue({ role: "super_admin", userId: company });
+  mock.read.mockResolvedValueOnce([{ id: company, status: "pending", cost_cap_won: null, cost_bearer: null }]);
+  const html = renderToStaticMarkup(await PromoClaims());
+  expect(html).toContain("지급 대기");
+  expect(html).toContain("지급 승인");
+  expect(html).not.toContain("지급 완료 표시");
+  expect(mock.read).toHaveBeenCalledWith(expect.stringContaining("company_id=eq." + company));
+});
