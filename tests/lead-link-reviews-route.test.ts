@@ -58,3 +58,17 @@ it("returns conflict without pretending the review was resolved", async () => {
   expect(response.status).toBe(409);
   await expect(response.json()).resolves.toMatchObject({ message: expect.stringContaining("다른 거래처") });
 });
+
+it("선택한 리드와 전체 후보를 한 번에 전달하고 중복과 혼입을 거절한다", async () => {
+  const second = "40000000-0000-4000-8000-000000000002";
+  const candidateIds = [leadId, second];
+  const submit = (leadIds: string[]) => POST(new NextRequest("http://localhost/api/leads/link-reviews", {
+    method: "POST", body: JSON.stringify({ customerId, leadIds, candidateIds }),
+  }));
+  expect((await submit([])).status).toBe(400);
+  expect((await submit([leadId, leadId])).status).toBe(400);
+  expect((await submit([customerId])).status).toBe(400);
+  expect((await submit(candidateIds)).status).toBe(200);
+  expect(mocks.resolve).toHaveBeenCalledTimes(1);
+  expect(mocks.resolve).toHaveBeenCalledWith(companyId, candidateIds, customerId, expect.any(Object), candidateIds);
+});

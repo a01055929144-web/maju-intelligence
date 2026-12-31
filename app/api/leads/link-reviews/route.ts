@@ -27,8 +27,15 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const auth = await authorize(request);
   if ("response" in auth) return auth.response;
-  const body = await request.json().catch(() => null) as { leadId?: string; customerId?: string } | null;
-  if (!body?.leadId || !body.customerId || !UUID.test(body.leadId) || !UUID.test(body.customerId)) {
+  const body = await request.json().catch(() => null) as { leadId?: string; customerId?: string; leadIds?: string[]; candidateIds?: string[] } | null;
+  const batch = body?.leadIds !== undefined || body?.candidateIds !== undefined;
+  const selected = body?.leadIds;
+  const candidates = body?.candidateIds;
+  const validIds = (ids: unknown): ids is string[] => Array.isArray(ids) && ids.length > 0 && ids.length <= 200
+    && ids.every(id => typeof id === "string" && UUID.test(id)) && new Set(ids.map(id => id.toLowerCase())).size === ids.length;
+  if (!body || typeof body.customerId !== "string" || !UUID.test(body.customerId)
+    || (batch ? body.leadId !== undefined || !validIds(selected) || !validIds(candidates)
+      || selected.some(id => !candidates.includes(id)) : typeof body.leadId !== "string" || !UUID.test(body.leadId))) {
     return NextResponse.json({ message: "연결할 리드와 거래처를 확인해 주세요." }, { status: 400 });
   }
   try {
@@ -36,7 +43,11 @@ export async function POST(request: NextRequest) {
       name: auth.scope.customerSession?.name || auth.scope.adminSession?.name || "관리자",
       userId: auth.scope.customerSession?.userId || auth.scope.adminSession?.userId,
     };
-    await resolveLeadLinkReview(auth.scope.companyId, body.leadId, body.customerId, actor);
+    if (batch && selected && candidates) {
+      await resolveLeadLinkReview(auth.scope.companyId, selected, body.customerId, actor, candidates);
+    } else {
+      await resolveLeadLinkReview(auth.scope.companyId, body.leadId!, body.customerId, actor);
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof LeadLinkReviewError) return NextResponse.json({ message: error.message }, { status: error.status });

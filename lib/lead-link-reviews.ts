@@ -30,16 +30,16 @@ export async function listLeadLinkReviews(companyId: string): Promise<LeadLinkRe
   });
 }
 
-export async function resolveLeadLinkReview(companyId: string, leadId: string, customerId: string, actor: { userId?: string; name: string }) {
+export async function resolveLeadLinkReview(companyId: string, leadId: string | string[], customerId: string, actor: { userId?: string; name: string }, candidateIds?: string[]) {
   try {
-    return await supabaseRequest<Array<{ lead_id: string; customer_id: string; review_type: string }>>("rpc/resolve_lead_link_review_v1", {
+    return await supabaseRequest<Array<{ lead_id: string; customer_id: string; review_type: string }>>(Array.isArray(leadId) ? "rpc/resolve_lead_link_review_batch_v1" : "rpc/resolve_lead_link_review_v1", {
       method: "POST",
       body: JSON.stringify({
         p_actor_name: actor.name,
         p_actor_user: actor.userId || null,
         p_company: companyId,
         p_customer: customerId,
-        p_lead: leadId,
+        ...(Array.isArray(leadId) ? { p_leads: leadId, p_candidates: candidateIds } : { p_lead: leadId }),
       }),
     });
   } catch (error) {
