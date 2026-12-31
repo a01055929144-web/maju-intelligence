@@ -9,8 +9,10 @@ import { Button } from "./ui/button";
 /** 시군구는 이 화면에서만 선택한다. 상담 요청은 점주가 고른 참여사 1곳에, 동의한 경우에만 전달한다(D3). */
 export function PublicPartnerMenuPanel({ menu, companyCode, fixedRegion }: { menu: PublicPartnerMenu[]; companyCode: string; fixedRegion?: string }) {
   const [region, setRegion] = useState("");
+
   const selected = menu.find(entry => entry.region === (fixedRegion ?? region));
-  return <section aria-label="지역 제휴 혜택" className="my-4 space-y-3 rounded-lg border border-slate-200 bg-white p-4 print:hidden">
+  return <section id="partner-benefits" aria-label="지역 제휴 혜택" className="my-4 scroll-mt-4 space-y-3 rounded-lg border border-slate-200 bg-white p-4 print:hidden">
+
     <h2 className="flex items-center gap-2 font-bold"><Gift aria-hidden className="size-5" />제휴 혜택</h2>
     {!fixedRegion && <label className="block text-[15px]">매장이 있는 시도와 시군구
       <select className="mt-1 min-h-12 w-full rounded-md border border-slate-300 bg-white px-3"
@@ -67,4 +69,16 @@ function PartnerOption({ option, region, companyCode }: { option: PublicPartnerO
     </form>}
     {message ? <p role="status" className="text-[13px]">{message}</p> : null}
   </div>;
+}
+
+/** 단가표 위쪽 한 줄: 제휴 혜택이 표 아래에 있어 안 보이던 문제(12/31 대표). 누르면 혜택 칸으로 내려간다. */
+export function PublicPartnerMenuTeaser({ menu }: { menu: PublicPartnerMenu[] }) {
+  const partners = new Set(menu.flatMap(entry => (entry.options ?? []).map(option => option.membershipId))).size;
+  if (!partners) return null;
+  return <Button type="button" size="touch" variant="outline" className="w-full justify-start gap-2 border-teal-200 bg-teal-50 text-left text-teal-900 print:hidden"
+    onClick={() => document.getElementById("partner-benefits")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+    <Gift aria-hidden className="size-5 shrink-0" />
+    <span className="min-w-0 flex-1">우리 지역 제휴 혜택 {partners}곳 · 다른 분야 업체 상담 받기</span>
+    <span aria-hidden>↓</span>
+  </Button>;
 }

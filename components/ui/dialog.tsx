@@ -21,7 +21,8 @@ export function trapTabTarget<T>(focusables: readonly T[], active: T | null, shi
   return null;
 }
 
-const SIZE_CLASS = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-3xl" } as const;
+// xl: 표·고르기 두 칸이 나란히 들어가는 작업 창(예: 행사·임박 담기). 12/31.
+const SIZE_CLASS = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-3xl", xl: "max-w-6xl" } as const;
 
 type Props = {
   readonly children: ReactNode;

@@ -1,6 +1,6 @@
 "use client";
 import type { PublicPartnerMenu } from "@/domains/partner/public-menu";
-import { PublicPartnerMenuPanel } from "./public-partner-menu-panel";
+import { PublicPartnerMenuPanel, PublicPartnerMenuTeaser } from "./public-partner-menu-panel";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ORDER_FOOTER_KEYS, type PublicOrderFooter } from "@/domains/pricing/document-order-footer";
@@ -206,6 +206,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       <p>기간이 지나 이 단가표로는 주문할 수 없습니다. 발행 회사 담당자에게 새 단가표를 요청해 주세요.</p>
       {member && <Link className="maju-button-primary inline-flex min-h-[44px] items-center" href="/store?view=home">받은 단가표로 돌아가기</Link>}
     </section>}
+    {safeDocument && !safeDocument.expired && !embedded && tableVisible && menu.length > 0 && <PublicPartnerMenuTeaser menu={menu} />}
     {safeDocument && shopping && <nav aria-label="공개 문서 보기" className="flex flex-wrap gap-2 print:hidden">
       {([["table", `단가표 품목 ${safeDocument.lines.length}`], ["catalog", member ? "전체 상품" : "전체 상품 · 가입 후"], ["image", "문서 이미지"]] as const).map(([id, label]) =>
         <Button key={id} type="button" variant={view === id ? "default" : "outline"} aria-pressed={view === id}

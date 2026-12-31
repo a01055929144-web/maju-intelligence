@@ -54,7 +54,7 @@ function PolicyFields({ value, onChange, inherit = false, weekdaysNote }: {
       <select aria-label="마감일" className="mt-1 w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold" value={value.cutoff_days_before ?? ""}
         onChange={(event) => onChange({ ...value, cutoff_days_before: numberOrNull(event.target.value) })}>
         {inherit && <option value="">상위 설정 사용</option>}
-        <option value="0">배송 당일</option><option value="1">배송 1일 앞</option><option value="2">2일 전</option>
+        <option value="0">배송 당일</option><option value="1">배송 전날</option><option value="2">배송 2일 전</option>
       </select>
     </label>
     <label className="text-xs font-black text-slate-600">마감 시각
