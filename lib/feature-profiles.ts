@@ -22,6 +22,7 @@ export const FEATURE_GROUP_LABELS: Record<FeatureSwitchGroup, string> = {
 
 // 검토된 분류다. 새 *_COMPANY_IDS 스위치를 만들면 여기에 넣어야 테스트(tests/feature-profiles.test.ts)가 통과한다.
 export const FEATURE_SWITCH_GROUPS = {
+  FEATURE_COMPANY_DATA_RESET: "excluded",
   BUSINESS_DOCUMENT_CANCELLATION: "money",
   CUSTOMER_MANUAL_COORDINATE_ENABLED: "sales",
   DOCUMENT_SHARE_BRANDING: "pricing",
@@ -147,6 +148,7 @@ export const FEATURE_SWITCH_GROUPS = {
   FEATURE_STORE_RELATION_HOME: "store",
   FEATURE_STORE_SETTLEMENT_ACCOUNT: "money",
   STORE_ADS: "money",
+  STORE_OWNER_ALERT: "excluded", // RPC 승인 후 명시적으로 허용한 회사에서만 사용
   FEATURE_STORE_SHARED_CART: "store",
   FEATURE_STORE_SIGNUP_LEAD_V2: "sales",
   FEATURE_STORE_SIGNUP_LINK: "store",

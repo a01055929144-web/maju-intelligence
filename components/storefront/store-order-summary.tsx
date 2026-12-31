@@ -1,4 +1,4 @@
-import { Button } from "../ui/button";
+import { TabButton, tabSegmentGroupClass } from "../ui/tab-button";
 import { useState } from "react";
 import { formatWon } from "@/domains/shared/money";
 
@@ -34,11 +34,12 @@ export function StoreOrderSummary({ orders, page, hasMore, pricesVisible }: { pr
   const top = Array.from(quantities.values()).sort((a, b) => b.quantity - a.quantity)[0];
 
   return <section aria-label="발주 요약" className="space-y-3">
-    <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
-      {periods.map((label, index) => <Button variant="ghost" key={label} type="button" aria-pressed={period === index} onClick={() => setPeriod(index)}
-        className="min-h-11 rounded-md text-sm font-semibold text-slate-600 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm">{label}</Button>)}
+    <div className={tabSegmentGroupClass}>
+      {periods.map((label, index) => <TabButton variant="segment" role="button" key={label} selected={period === index} onClick={() => setPeriod(index)}>
+        {label}
+      </TabButton>)}
     </div>
-    <p className="text-xs text-slate-600">접수일 기준 · 취소 제외 · {page === 1 && hasMore === false ? "전체 내역" : "현재 페이지 일부 내역만 집계"}</p>
+    <p className="text-[13px] text-slate-600">접수일 기준 · 취소 제외 · {page === 1 && hasMore === false ? "전체 내역" : "현재 페이지 일부 내역만 집계"}</p>
     {selected.length ? <div className="grid gap-3 md:grid-cols-2">
       <div className="rounded-lg bg-teal-50 p-4 text-teal-950">
         <h3 className="text-sm font-semibold">{periods[period]} {pricesVisible ? "발주액" : "발주 건수"}</h3>

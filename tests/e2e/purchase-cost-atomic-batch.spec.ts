@@ -762,7 +762,8 @@ for (const width of [390, 1440]) {
       } else {
         await expect.poll(() => dateWrites.length, { timeout: 60_000 }).toBe(3);
       }
-      const summary = page.getByText("묶음별 저장:", { exact: false }).first();
+      // 12/31: 저장 결과는 요약 목록으로 나뉘어 보인다 — 결과 상자 전체에서 확인한다.
+      const summary = page.getByRole("status").filter({ hasText: "묶음별 저장:" }).first();
       await expect(summary).toContainText(days.map(n => n + "행").join(" + "), { timeout: 60_000 });
       await expect(summary).toContainText("되돌리기");
       const committed = dateWrites.filter((_, i) => size !== 7600 || i !== 1);

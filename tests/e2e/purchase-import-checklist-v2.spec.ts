@@ -159,6 +159,17 @@ for (const manual of [true, false]) {
     const expectedCost = manual ? 120 : 110;
     expect(saved.find(row => row.cost === expectedCost)?.rawValues.at(-1)).toBe(manual ? "maju:priceChoice=customer" : "maju:priceChoice=automatic");
     expect(saved.filter(row => row.priceSelected).map(row => row.cost).sort()).toEqual([expectedCost, 150]);
+    if (!manual) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(page.getByRole("region", { name: "PC 안내" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "최근 저장" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "① 엑셀 올리기" })).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await shot(page, "automatic-after-save-390");
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(result).toBeVisible();
+      expect(writes).toHaveLength(1);
+    }
     await result.getByRole("button", { name: "이번 저장 되돌리기" }).click();
     await page.getByRole("dialog", { name: "직전 변경 되돌리기", exact: true }).getByRole("button", { name: "되돌리기", exact: true }).click();
     await expect(result.getByRole("button", { name: "이번 저장 되돌리기" })).toBeDisabled();

@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowRight, BarChart3, Building2, CalendarDays, CheckCircle2, ClipboardList, HeartPulse, MapPin, Route, ShieldAlert, Target, TrendingUp } from "lucide-react";
@@ -28,7 +29,7 @@ export default async function ReportDetailPage({
   const canViewCompanyReport = Boolean(adminSession) || customerHasCapability(customerSession, "view_company_operations");
   if (!canViewCompanyReport) {
     return (
-      <CustomerAppShell
+      <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
         active="report"
         companyName={customerSession?.companyName || "고객사"}
         subtitle="회사 전체 분석은 대표 또는 관리자 권한이 필요합니다."
@@ -124,7 +125,7 @@ export default async function ReportDetailPage({
   const isAdminPreview = Boolean(adminSession && !customerSession);
 
   return (
-    <CustomerAppShell
+    <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
       active="report"
       companyName={customerSession?.companyName || "선택 고객사"}
       mode={isAdminPreview ? "admin-preview" : "customer"}

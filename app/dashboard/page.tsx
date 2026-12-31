@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import { canViewFirstOrderGuide } from "@/application/dashboard/first-order-access";
 import { FirstOrderGuide } from "./first-order-guide";
 import { NewSignupsCard } from "@/components/store-signup-badge";
@@ -79,26 +80,26 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     const manager = !customerSession || canManagePriceSheets(customerSession);
     const includeDocuments = priceSheetsEnabled() && isFeatureEnabled("PRICING", companyId);
     const includeLinks = includeDocuments && storeOrderingEnabled() && isFeatureEnabled("STORE_ORDERING", companyId);
-    const [homeCompany, homeLeads, ledger, homeRoutePlan, todayTasks, homeProfile, deliveryEvents, purchaseUploadMissing] = await timing.measure("db_home_parallel_total", () => Promise.all([
-      getCompanySettings(companyId, customerSession?.companyName || "선택 고객사"),
-      listPermitLeadsForHomeSummary(companyId),
-      listSalesContactLedgerForHome(companyId),
-      getTodayRoutePlan(companyId, { assignmentKeys }),
-      loadTodayTaskCounts({ actor, companyId, includeDocuments, includeLinks, manager }),
-      getCompanyProfile(companyId).catch(() => null),
-      companyMobileV1 ? getDeliveryCompletionEvents(companyId, { hours: 24 }) : Promise.resolve([]),
-      manager ? isPurchaseUploadMissing(companyId) : Promise.resolve(false)
+    const [homeCompanyName, homeLeads, ledger, homeRoutePlan, todayTasks, homeProfile, deliveryEvents, purchaseUploadMissing] = await timing.measure("db_home_parallel_total", () => Promise.all([
+      customerSession?.companyName ? Promise.resolve(customerSession.companyName) : timing.measure("db_home_company", async () => (await getCompanySettings(companyId, "선택 고객사")).name),
+      timing.measure("db_home_leads", () => listPermitLeadsForHomeSummary(companyId)),
+      timing.measure("db_home_ledger", () => listSalesContactLedgerForHome(companyId)),
+      timing.measure("db_home_route", () => getTodayRoutePlan(companyId, { assignmentKeys })),
+      timing.measure("db_home_tasks", () => loadTodayTaskCounts({ actor, companyId, includeDocuments, includeLinks, manager })),
+      timing.measure("db_home_profile", () => getCompanyProfile(companyId).catch(() => null)),
+      companyMobileV1 ? timing.measure("db_home_events", () => getDeliveryCompletionEvents(companyId, { hours: 24 })) : Promise.resolve([]),
+      manager ? timing.measure("db_home_purchase", () => isPurchaseUploadMissing(companyId)) : Promise.resolve(false)
     ]));
     const summary = buildSalesHomeSummary(homeLeads, ledger);
     const today = new Intl.DateTimeFormat("sv-SE", { day: "2-digit", month: "2-digit", timeZone: "Asia/Seoul", year: "numeric" }).format(new Date());
     const recontactCount = new Set(ledger.filter((item) => item.followUpAt?.slice(0, 10) && item.followUpAt.slice(0, 10) <= today).map((item) => item.leadId)).size;
     const locationReviews = deliveryEvents.filter((event) => event.memoSnippet === "위치 확인 필요")
       .map((event) => ({ id: event.id, customerId: event.customerId, customerName: event.customerName })).slice(0, 3);
-    timing.log("/dashboard");
+    timing.log("/dashboard", "ok", "home");
     return (
-      <CustomerAppShell hideMobileTitle
+      <CustomerAppShell initialSidebar={customerSidebar(customerSession)} hideMobileTitle
         active="dashboard"
-        companyName={customerSession?.companyName || homeCompany.name}
+        companyName={homeCompanyName}
         mode={customerSession ? "customer" : "admin-preview"}
         previewCompanyId={customerSession ? undefined : companyId}
         showHoldModules={showHoldModules}
@@ -168,10 +169,10 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       <Link className="maju-button-secondary h-8 shrink-0 px-2.5 text-xs shadow-none" href={`/leads?type=keyword&tab=active${companyQuery}`}>진행 중 리드</Link>
     </>
   ) : undefined;
-  timing.log("/dashboard");
+  timing.log("/dashboard", "ok", initialView);
 
   return (
-    <CustomerAppShell
+    <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
       active={initialView === "course" ? "routes-today" : "dashboard"}
       companyName={customerSession?.companyName || company.name}
       fullBleed

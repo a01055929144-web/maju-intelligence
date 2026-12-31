@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BellRing, CalendarClock, CheckCircle2, FileText, History, Search, Smartphone } from "lucide-react";
@@ -90,7 +91,7 @@ export default async function SalesContactsPage({
   const scoped = (path: string) => companyId ? `${path}${path.includes("?") ? "&" : "?"}companyId=${encodeURIComponent(companyId)}` : path;
 
   return (
-    <CustomerAppShell
+    <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
       active="sales-contacts"
       companyName={customerSession?.companyName || "선택 고객사"}
       mode={isAdminPreview ? "admin-preview" : "customer"}
