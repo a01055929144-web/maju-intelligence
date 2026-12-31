@@ -260,3 +260,29 @@ export async function notifyStoreInquiryStaff(companyId: string, inquiryId: stri
     }));
   }));
 }
+
+export async function listAdminStoreInquiries() {
+  const ids = (process.env.FEATURE_STORE_INQUIRY_COMPANY_IDS || "").split(",").map(id => id.trim()).filter(id => uuid.test(id));
+  if (!ids.length) return null;
+  const rows = await supabaseRequest<Array<{
+    id: string; company_id: string; store_name: string; phone: string; interest: string | null;
+    status: "new" | InquiryStatus; created_at: string;
+  }>>("store_inquiries?select=id,company_id,store_name,phone,interest,status,created_at&order=created_at.desc,id.desc&limit=100");
+  if (!rows.length) return [];
+  const companies = await supabaseRequest<Array<{ id: string; name: string }>>(
+    "companies?select=id,name&id=in.(" + Array.from(new Set(rows.map(row => row.company_id))).join(",") + ")"
+  );
+  const names = new Map(companies.map(company => [company.id, company.name]));
+  const today = Date.now();
+  const day = (time: number) => Math.floor((time + 9 * 3600000) / 86400000);
+  const labels = { new: "신규", contacted: "연락함", closed: "종료" };
+  return rows.map(row => ({
+    id: row.id,
+    company: names.get(row.company_id) ?? "유통사 확인 필요",
+    store: row.store_name,
+    phone: maskInquiryPhone(row.phone),
+    interest: row.interest || "—",
+    status: labels[row.status],
+    elapsed: Math.max(0, day(today) - day(Date.parse(row.created_at)))
+  }));
+}
