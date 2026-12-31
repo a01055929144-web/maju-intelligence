@@ -33,9 +33,9 @@ export function StoreFixedBoardOrderList({ items, disabled = false, onOrderChang
     onOrderChange(next);
     setAnnouncement(`${items.find(item => item.productId === sourceId)?.name || "품목"} 순서를 ${next.indexOf(sourceId) + 1}번째로 옮겼습니다.`);
   };
-  return <section aria-label="고정 발주판 품목 순서">
+  return <section aria-label="주문판 품목 순서">
     <p className="text-sm text-slate-600" id={hintId}>PC에서는 끌어서, 키보드 화살표나 모바일 위·아래 버튼으로 순서를 바꾸세요.</p>
-    {!items.length ? <p className="mt-2 text-sm text-slate-600">발주판에 품목을 추가하면 순서를 바꿀 수 있습니다.</p> :
+    {!items.length ? <p className="mt-2 text-sm text-slate-600">주문판에 품목을 추가하면 순서를 바꿀 수 있습니다.</p> :
       <ol className="mt-2 space-y-2">{items.map((item, index) => <li className="flex min-w-0 items-center gap-2 rounded border p-2" draggable={!disabled} key={item.productId}
         onDragEnd={() => { dragId.current = null; }}
         onDragOver={event => { if (!disabled) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; } }}
@@ -53,7 +53,7 @@ export function StoreFixedBoardOrderList({ items, disabled = false, onOrderChang
           onClick={() => move(item.productId, items[index - 1].productId)} type="button"><ChevronUp className="h-4 w-4" /></Button>
         <Button aria-label={`${item.name} 아래로`} className="grid min-w-11 shrink-0 place-items-center" size="touch" variant="outline" disabled={disabled || index === items.length - 1}
           onClick={() => move(item.productId, items[index + 1].productId)} type="button"><ChevronDown className="h-4 w-4" /></Button>
-        {onRemove && <button aria-label={`${item.name} 발주판에서 빼기`} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded border text-rose-700" disabled={disabled}
+        {onRemove && <button aria-label={`${item.name} 주문판에서 빼기`} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded border text-rose-700" disabled={disabled}
           onClick={() => onRemove(item.productId)} type="button"><X className="h-4 w-4" /></button>}
       </li>)}</ol>}
     <p aria-live="polite" className="sr-only" role="status">{announcement}</p>

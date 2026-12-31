@@ -1,5 +1,7 @@
--- D3 draft only. D1 partner_memberships first. No backfill or seed.
+-- 관제탑 검토(12/31): D1 적용 완료 뒤 적용. 운영 롤백 시험 후 대표 승인. No backfill or seed.
 begin;
+set local lock_timeout = '3s';
+set local statement_timeout = '30s';
 create table public.partner_referrals (
   id uuid primary key default gen_random_uuid(),
   store_key text not null check (store_key ~ '^[0-9a-f]{64}$'),
@@ -108,4 +110,6 @@ revoke all on function public.request_partner_referral(uuid,uuid,uuid,text,text,
   public.update_partner_referral(uuid,uuid,uuid,timestamptz,text,timestamptz,text) from public,anon,authenticated;
 grant execute on function public.request_partner_referral(uuid,uuid,uuid,text,text,text,text,boolean,text,uuid),
   public.update_partner_referral(uuid,uuid,uuid,timestamptz,text,timestamptz,text) to service_role;
+insert into public.admin_audit_logs (action, target_type, target_id, metadata)
+values ('db_migration_applied', 'table', null, jsonb_build_object('file', '20261231-d3-partner-referrals.sql', 'tables', jsonb_build_array('partner_referrals'), 'functions', jsonb_build_array('request_partner_referral','update_partner_referral')));
 commit;

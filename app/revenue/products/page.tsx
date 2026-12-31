@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import { notFound, redirect } from "next/navigation";
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { ProductCatalogWorkspace } from "@/components/product-catalog-workspace";
@@ -23,7 +24,7 @@ export default async function ProductCatalogPage({ searchParams }: { searchParam
   const initialTab = params?.tab === "categories" && canManageCategories ? "categories" : "catalog";
 
   return (
-    <CustomerAppShell
+    <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
       active="product-catalog"
       companyName={customerSession?.companyName || "선택 고객사"}
       mode={isAdminPreview ? "admin-preview" : "customer"}

@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, Banknote, BarChart3, CalendarDays, FileSpreadsheet, ReceiptText, Store, TrendingUp, UploadCloud } from "lucide-react";
@@ -92,7 +93,7 @@ export default async function RevenueTransactionsPage({
   ].sort((left, right) => Number(left.ready) - Number(right.ready));
 
   return (
-    <CustomerAppShell
+    <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
       active="revenue-ledger"
       companyName={customerSession?.companyName || "선택 고객사"}
       mode={isAdminPreview ? "admin-preview" : "customer"}

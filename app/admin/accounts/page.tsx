@@ -15,7 +15,7 @@ export default async function AdminAccountsPage() {
   if (accountLoginV2Enabled()) {
     return (
       <main className="min-h-screen maju-app-bg">
-        <AdminPageHeader active="accounts" badge="WO-21 · 기본 OFF" session={session} subtitle="아이디, 임시 비밀번호, 잠금과 세션을 한 곳에서 관리합니다" title="계정 관리" />
+        <AdminPageHeader active="accounts" badge="기본 꺼짐" session={session} subtitle="아이디, 임시 비밀번호, 잠금과 세션을 한 곳에서 관리합니다" title="계정 관리" />
         <section className="mx-auto max-w-6xl px-4 py-8">
           <ManagedAccountsPanel initialAccounts={await listManagedLoginAccounts()} />
         </section>
@@ -27,7 +27,7 @@ export default async function AdminAccountsPage() {
 
   return (
     <main className="min-h-screen maju-app-bg">
-      <AdminPageHeader active="accounts" badge="Account Control" session={session} subtitle="관리자 계정, 기본 고객사 계정, 회사별 계정의 역할을 분리해서 점검합니다" title="계정 관리" />
+      <AdminPageHeader active="accounts" session={session} subtitle="관리자 계정, 기본 고객사 계정, 회사별 계정의 역할을 분리해서 점검합니다" title="계정 관리" />
 
       <section className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-4">
         <Card className="border-slate-200 bg-slate-950 text-white shadow-none">

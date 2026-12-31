@@ -3,24 +3,26 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft, Store } from "lucide-react";
+import { ChevronLeft, Gift, MoreHorizontal, Store } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { storeNavigationGroups, storeViewFrom } from "@/lib/store-navigation";
-import { BottomNav, MobileShell } from "@/components/ui/mobile";
+import { BottomNav, BottomSheet, MobileShell } from "@/components/ui/mobile";
 import { StoreLogoutButton } from "@/components/store-logout-button";
 import { LogoutAllLink } from "@/components/logout-all-link";
 import { MajuInstallButton } from "@/components/maju-install-button";
 
 /** 매장 공통 틀: PC 사이드바와, 허용된 회사의 휴대폰 상단·하단 탭. */
-export function StoreAppShell({ children, mobile, mobileShellV2 = false, signedIn = false, stores = [], selectedStore }: {
+export function StoreAppShell({ children, benefitsHref, mobile, mobileShellV2 = false, signedIn = false, stores = [], selectedStore }: {
   children: ReactNode;
   /** 매장 로그인 상태면 사이드바 맨 아래에 로그아웃(ST-1). */
   signedIn?: boolean;
+  benefitsHref?: string;
   stores?: Array<{ key: string; name: string; href: string }>;
   selectedStore?: string;
   mobile?: { storeName: string };
   mobileShellV2?: boolean;
 }) {
+  const [moreOpen, setMoreOpen] = useState(false);
   const pathname = usePathname();
   const params = useSearchParams();
   // 화면 안 버튼(주문하기 등)이 탭을 바꾸면 store:tab 이벤트로 강조만 따라간다. 주소의 ?view=가 바뀌면 그쪽이 우선.
@@ -62,6 +64,8 @@ export function StoreAppShell({ children, mobile, mobileShellV2 = false, signedI
   }] : [];
   // activate·members 같은 하위 화면은 틀 없이 그대로.
   if (pathname !== "/store") return <>{children}</>;
+  const benefitItem = benefitsHref && signedIn ? { active: "benefits", label: "제휴 혜택", href: benefitsHref, icon: Gift } : null;
+  const sidebarGroups = benefitItem ? [...groups, { label: "제휴", items: [benefitItem] }] : groups;
   const mobileItems = groups[0].items.filter(item => item.active !== "data").map(item => {
     const Icon = item.icon;
     return {
@@ -71,18 +75,26 @@ export function StoreAppShell({ children, mobile, mobileShellV2 = false, signedI
       label: item.active === "info" ? "내 매장" : item.label,
     };
   });
+  const bottomNav = <BottomNav ariaLabel="매장 메뉴" items={mobileItems} center={benefitItem ? {
+    label: "더보기", icon: <MoreHorizontal aria-hidden className="h-5 w-5" />, onClick: () => setMoreOpen(true),
+  } : undefined} />;
   const title = active === "data" ? "원가관리" : mobileItems.find(item => item.active)?.label ?? "홈";
   const homeHref = mobileItems[0].href;
   const content = <>{(active === "home" || active === "info") && <MajuInstallButton target="store" className="mx-4 mt-3" />}{children}</>;
   return (
     <div className="maju-app-bg min-h-screen text-slate-950">
+      {mobile && benefitItem && moreOpen && <BottomSheet title="더보기" height="small" onClose={() => setMoreOpen(false)}>
+        <Link className="flex min-h-12 items-center gap-2 text-sm font-semibold" href={benefitItem.href}>
+          <Gift aria-hidden className="h-5 w-5" />{benefitItem.label}
+        </Link>
+      </BottomSheet>}
       <div className="flex min-h-screen flex-col lg:flex-row">
         <div className="max-sm:hidden lg:contents">
-          <AppSidebar active={active} brand="MAJU" context="매장" groups={[...storeGroup, ...groups]} homeHref={groups[0].items[0].href} storageScope="store" variant="customer"
+          <AppSidebar active={active} brand="MAJU" context="매장" groups={[...storeGroup, ...sidebarGroups]} homeHref={groups[0].items[0].href} storageScope="store" variant="customer"
             renderFooter={signedIn ? (collapsed) => <div className={collapsed ? "flex shrink-0 justify-center" : "flex shrink-0 flex-col items-start gap-2"}><StoreLogoutButton compact={collapsed} sidebar />{collapsed ? null : <LogoutAllLink className="text-white/60 hover:text-white" to="/store" />}</div> : undefined} />
         </div>
         <div className={`flex min-w-0 flex-1 flex-col ${mobileShellV2 ? "sm:[&>div>header]:hidden" : ""}`}>
-          {mobile && mobileShellV2 ? <MobileShell backHref={active === "home" ? undefined : homeHref} bottom={<div className="fixed inset-x-0 bottom-0 z-40 sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>} title={<span className="block min-w-0"><span className="block truncate">{title}</span><span className="block truncate text-xs font-normal text-slate-600">{mobile.storeName}</span></span>}>
+          {mobile && mobileShellV2 ? <MobileShell backHref={active === "home" ? undefined : homeHref} bottom={<div className="fixed inset-x-0 bottom-0 z-40 sm:hidden">{bottomNav}</div>} title={<span className="block min-w-0"><span className="block truncate">{title}</span><span className="block truncate text-xs font-normal text-slate-600">{mobile.storeName}</span></span>}>
             {/* 12/28 대표 "아래 메뉴 고정·버튼 이동이 안 됨": 메뉴를 화면 아래에 고정하고, 안쪽 고정 바(주문 담기 등)는 이 높이만큼 위에 띄운다. */}
             <div className="w-full pb-[calc(4.5rem+env(safe-area-inset-bottom))] [--store-bottom-nav:calc(4.5rem+env(safe-area-inset-bottom))] max-sm:[&>main>header]:hidden max-sm:[&>main>nav]:hidden sm:pb-0 sm:[--store-bottom-nav:0px]">{content}</div>
           </MobileShell> : <>
@@ -91,7 +103,7 @@ export function StoreAppShell({ children, mobile, mobileShellV2 = false, signedI
             <div className="min-w-0"><h1 className="truncate text-lg font-bold">{title}</h1><p className="truncate text-xs text-slate-600">{mobile.storeName}</p></div>
           </header>}
           <div className={`w-full ${mobile ? "pb-20 sm:pb-0" : ""}`}>{content}</div>
-          {mobile && <div className="fixed inset-x-0 bottom-0 z-30 sm:hidden"><BottomNav ariaLabel="매장 메뉴" items={mobileItems} /></div>}
+          {mobile && <div className="fixed inset-x-0 bottom-0 z-30 sm:hidden">{bottomNav}</div>}
           </>}
         </div>
       </div>

@@ -9,12 +9,14 @@ create role authenticated;
 create role service_role bypassrls;
 create table public.companies(id uuid primary key);
 create table public.company_members(company_id uuid,user_id uuid,status text);
+create table public.admin_audit_logs(id uuid primary key default gen_random_uuid(), action text not null, target_type text, target_id uuid, metadata jsonb not null default '{}', created_at timestamptz not null default now());
 -- D1 #2784 minimal contract; also checked against the full D1 draft locally.
 create table public.partner_memberships (
   id uuid primary key, company_id uuid, category text, region text, status text,
   starts_on date, ends_on date, created_by text, actor text
 );
 \ir ../../docs/sql-drafts/20261231-d3-partner-referrals.sql
+do $$ begin assert (select count(*) from public.admin_audit_logs where action='db_migration_applied' and metadata->>'file'='20261231-d3-partner-referrals.sql')=1; end $$;
 do $$
 declare
   src uuid:=gen_random_uuid(); dst uuid:=gen_random_uuid(); other uuid:=gen_random_uuid();
