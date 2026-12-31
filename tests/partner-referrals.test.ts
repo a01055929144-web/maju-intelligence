@@ -62,12 +62,15 @@ it("derives the QR company server-side and notifies only the selected recipient 
   expect(notify).toHaveBeenCalledWith(target, input.membershipId, "partner");
 });
 
-it("scopes the inbox to the recipient and omits contact and store key", async () => {
-  db.mockResolvedValueOnce([{source_company_id: source, target_company_id: target}, {source_company_id: target, target_company_id: source}]);
+it("scopes the inbox to the recipient, omits the store key and shows the contact only after acceptance", async () => {
+  db.mockResolvedValueOnce([
+    {source_company_id: source, target_company_id: target, status: "sent", contact_phone: "01000000000"},
+    {source_company_id: source, target_company_id: target, status: "accepted", contact_phone: "01000000001"},
+    {source_company_id: target, target_company_id: source, status: "accepted", contact_phone: "01000000002"}]);
   const json = await (await referralInbox(await scope(request))).json();
-  expect(json.referrals).toEqual([{source_company_id: source, target_company_id: target}]);
+  expect(json.referrals.map((row: { contact_phone: string | null }) => row.contact_phone)).toEqual([null, "01000000001"]);
   expect(db.mock.calls[0][0]).toContain("target_company_id=eq." + target);
-  expect(db.mock.calls[0][0]).not.toMatch(/phone|store_key|\*/);
+  expect(db.mock.calls[0][0]).not.toMatch(/store_key|\*/);
 });
 
 it("never trusts a supplied company or actor and preserves the full timestamp for optimistic updates", async () => {

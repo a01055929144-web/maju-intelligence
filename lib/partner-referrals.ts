@@ -66,12 +66,15 @@ export async function referralInbox(scope: Awaited<ReturnType<typeof getRequestA
     const updated = await rpc<boolean>("update_partner_referral", { ...action, p_company: company, p_actor: actor });
     return NextResponse.json({ ok: updated }, { status: updated ? 200 : 409 });
   }
-  const columns = "id,store_name,source_company_id,target_company_id,category,region,consent_at,status,due_at,assignee,updated_at,relationship_ended_at,end_reason,refused_at";
-  const referrals = await supabaseRequest<Array<{source_company_id: string; target_company_id: string}>>(
+  const columns = "id,store_name,contact_phone,source_company_id,target_company_id,category,region,consent_at,status,due_at,assignee,updated_at,relationship_ended_at,end_reason,refused_at";
+  const referrals = await supabaseRequest<Array<{source_company_id: string; target_company_id: string; status: string; contact_phone: string | null}>>(
     `partner_referrals?select=${columns}&target_company_id=eq.${company}&order=due_at.asc,id.asc&limit=100`
   );
+  // 연락처는 대상사가 '수락'한 뒤에만 보여 준다(접수 단계에서 전화번호를 퍼뜨리지 않음).
+  const open = new Set(["accepted", "contacted", "quoted", "first_trade"]);
   return NextResponse.json({ enabled: true, referrals: referrals.filter(row =>
-    row.target_company_id === company && enabled(row.source_company_id)) }, { headers: { "Cache-Control": "no-store" } });
+    row.target_company_id === company && enabled(row.source_company_id))
+    .map(row => ({ ...row, contact_phone: open.has(row.status) ? row.contact_phone : null })) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function referralResponse(run: () => Promise<NextResponse>) {

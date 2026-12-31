@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import type { ReferralRow } from "@/domains/partner/referral-display";
 
-type Action = { action: "accepted" | "rejected" | "assign" } | { action: "schedule"; due_at: string };
+type Action = { action: "accepted" | "rejected" | "assign" | "contacted" | "quoted" | "first_trade" | "refuse" }
+  | { action: "schedule"; due_at: string } | { action: "closed"; end_reason: "store_closed" | "contract_ended" | "manual" };
 
 function useList(url: string, revision: number) {
   const [rows, setRows] = useState<ReferralRow[] | null>(null);
