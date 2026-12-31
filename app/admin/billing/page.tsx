@@ -20,7 +20,7 @@ export default async function AdminBillingPage() {
 
   return (
     <div className="min-h-screen bg-slate-50/60">
-      <AdminPageHeader active="billing" badge="결제 관리" session={session} subtitle="고객사별 월 이용료와 자동결제 상태" title="결제 관리" />
+      <AdminPageHeader active="billing" session={session} subtitle="고객사별 월 이용료와 자동결제 상태" title="결제 관리" />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-4">
         <AdminBillingWorkspace initialSubscriptions={billable} loadError={result.loadError} />
         {exempt.length ? (

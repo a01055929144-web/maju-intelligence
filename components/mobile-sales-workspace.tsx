@@ -21,6 +21,7 @@ import { StaffOrderAlerts } from "@/components/staff-order-alerts";
 import { TabButton, tabButtonClass, tabSegmentGroupClass } from "@/components/ui/tab-button";
 import { recontactBucket } from "@/domains/lead/follow-up-rule";
 import { LeadMergeHistory } from "@/components/mobile/lead-merge-history";
+import { PagedLeadSearch } from "@/components/mobile/paged-lead-search";
 import { LeadMergeCandidates } from "@/components/mobile/lead-merge-candidates";
 import { BottomSheet } from "@/components/ui/mobile/bottom-sheet";
 import { LeadContactChannelsPanel } from "@/components/lead-contact-channels-panel";
@@ -829,6 +830,7 @@ export function MobileSalesWorkspace({ showMergeHistory = false, canFixLocation 
                 <MobileButton type="button" size="sm" variant={missingOnly ? "primary" : "secondary"} aria-pressed={missingOnly} onClick={() => setMissingOnly(!missingOnly)}>
                   좌표 없음{missingOnly && loadState === "ready" ? ` · ${visibleLeads.length}곳` : ""}
                 </MobileButton>
+                {scope && <PagedLeadSearch key={JSON.stringify([companyId, scope.region, scope.industry])} scope={scope} initialQuery={query} onOpen={openLead} />}
                 {loadState === "ready" && <LeadMergeCandidates leads={visibleLeads} onOpen={openLead} />}
                 {showMergeHistory && <LeadMergeHistory key={companyId} />}
                 {canFixLocation && <Link className="mobile-muted py-2 text-sm font-semibold underline" href="/admin/operations/unlocated-leads">관리자 위치 수정</Link>}
