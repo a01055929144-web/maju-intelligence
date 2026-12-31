@@ -1712,7 +1712,7 @@ export default function CrmTimelinePage() {
                 );
               })}
               {!filteredCustomers.length ? customerSource === "loading" ? (
-                <LoadingState className="m-4" description="거래처 원장과 거래 상태를 확인하고 있습니다." label="거래처를 불러오는 중입니다" />
+                <LoadingState className="m-4" label="거래처 불러오는 중" />
               ) : customerSource === "error" ? (
                 <ErrorState className="m-4" description="실제로 거래처가 없는 것이 아니라 API 오류일 수 있습니다." message="거래처 원장을 불러오지 못했습니다." onRetry={loadCustomers} />
               ) : (

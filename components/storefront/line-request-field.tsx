@@ -10,9 +10,9 @@ export function LineRequestField({ name, value, disabled, onChange, recent = [] 
   const toggle = (tag: string) => onChange(composeLineRequest(tags.includes(tag) ? tags.filter((item) => item !== tag) : [...tags, tag], other));
   return (
     <details className="mt-1" open={value ? true : undefined}>
-      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-teal-700">{value ? `요청: ${value}` : "＋ 품목 요청사항"}</summary>
+      <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-semibold text-teal-700">{value ? `요청: ${value}` : "＋ 품목 요청사항"}</summary>
       {recent.length ? <div aria-label={`${name} 최근 요청`} className="mt-1 flex flex-wrap items-center gap-2" role="group">
-        <span className="text-xs font-semibold text-slate-600">최근</span>
+        <span className="text-[13px] font-semibold text-slate-600">최근</span>
         {recent.map((memo) => <Chip disabled={disabled} key={memo} onClick={() => onChange(memo === value ? "" : memo.slice(0, 50))} selected={memo === value}>{memo}</Chip>)}
       </div> : null}
       <div aria-label={`${name} 품목 요청사항`} className="mt-2 flex flex-wrap gap-2" role="group">

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isStocktakeQuantity, STOCKTAKE_QUANTITY_ERROR } from "@/domains/inventory/stocktake-quantity";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
-import { inventoryLedger, inventoryCatalog, setInventoryTracking, createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, saveUnitConversion, searchStocktakeProducts } from "@/lib/inventory";
+import { monthValuation, inventoryLedger, inventoryCatalog, setInventoryTracking, createAndPostStocktake, listInventory, listInventoryIssues, listInventoryMovements, listUnitConversions, saveUnitConversion, searchStocktakeProducts } from "@/lib/inventory";
 export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const scope = await getRequestAuthScope(request, request.nextUrl.searchParams.get("companyId") || undefined); if (!scope.ok) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
@@ -10,6 +10,10 @@ export async function GET(request: NextRequest) {
   const productId = request.nextUrl.searchParams.get("productId") || undefined;
   const search = request.nextUrl.searchParams.get("search") || undefined;
   try {
+    if (mode === "valuation") {
+      if (process.env.INVENTORY_VALUATION_ENABLED !== "true") return NextResponse.json({ message: "월말 평가 준비 중입니다." }, { status: 404 });
+      return NextResponse.json(await monthValuation(scope.companyId!, request.nextUrl.searchParams.get("month") || ""));
+    }
     if (mode === "ledger") {
       const start = request.nextUrl.searchParams.get("start") || "";
       const end = request.nextUrl.searchParams.get("end") || "";
@@ -29,12 +33,16 @@ export async function GET(request: NextRequest) {
   } catch (e) { return NextResponse.json({ message: e instanceof Error ? e.message : "재고를 불러오지 못했습니다." }, { status: 500 }); }
 }
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => null) as (({ action: "tracking"; ids: string[]; enabled: boolean } | { action: "conversion"; masterUnit?: string; id?: string; productId: string; unitName: string; baseQuantity: number; isBase: boolean; isConfirmed: boolean } | { action: "stocktake"; countedOn: string; reason: string; lines: Array<{ productId: string; countedQuantity: number }> }) & { companyId?: string }) | null;
+  const body = await request.json().catch(() => null) as (({ action: "close-valuation"; month: string } | { action: "tracking"; ids: string[]; enabled: boolean } | { action: "conversion"; masterUnit?: string; id?: string; productId: string; unitName: string; baseQuantity: number; isBase: boolean; isConfirmed: boolean } | { action: "stocktake"; countedOn: string; reason: string; lines: Array<{ productId: string; countedQuantity: number }> }) & { companyId?: string }) | null;
   const scope = await getRequestAuthScope(request, body?.companyId); if (!scope.ok) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   if (!scopeHasCapability(scope, "manage_sales")) return NextResponse.json({ message: "재고를 관리할 권한이 없습니다." }, { status: 403 });
   if (!body) return NextResponse.json({ message: "입력값을 확인해 주세요." }, { status: 400 });
   const actor = scope.customerSession?.name || scope.adminSession?.name || "운영자";
   try {
+    if (body.action === "close-valuation") {
+      if (process.env.INVENTORY_VALUATION_ENABLED !== "true") return NextResponse.json({ message: "월말 평가 준비 중입니다." }, { status: 404 });
+      return NextResponse.json(await monthValuation(scope.companyId!, body.month, actor));
+    }
     if (body.action === "tracking") {
       await setInventoryTracking(scope.companyId!, body.ids, body.enabled, actor);
       return NextResponse.json({ ok: true });
