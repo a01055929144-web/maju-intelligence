@@ -7,7 +7,7 @@ const content: DocumentContent = { kind: "sheet", title: "합성 연락 단가�
   display: { columns: 1, promoLayout: "table", info: [], productWidth: 65, priceIncludesTax: false },
   lines: [lineFromCatalog({ id: "00000000-0000-4000-8000-0000000000b1", name: "합성 양파", displayName: "합성 양파", brand: "", spec: "10kg", unit: "망", price: 12000, taxType: "exempt" })] };
 const document = publicDocumentOutput({ id: "synthetic-version", documentId: "synthetic-document", version: 1, revision: 1, publishedAt: "2099-01-01T00:00:00Z", content, unavailablePromotions: [] });
-for (const width of [390, 1440]) test(`QR 발급사 단가표 다음에 지역 확인 후에만 제휴 분야 표시 ${width}`, async ({ page }) => {
+for (const width of [390, 1024, 1440]) test(`QR 발급사 단가표 다음에 지역 확인 후에만 제휴 분야 표시 ${width}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const writes: string[] = [];
   await page.route("**/api/**", async route => {
@@ -19,7 +19,7 @@ for (const width of [390, 1440]) test(`QR 발급사 단가표 다음에 지역 �
     }
     const token = req.postDataJSON().token;
     return route.fulfill({ json: { document, expiresAt: "2099-12-31T00:00:00Z", storeInquiry: { companyCode },
-      ...(token === "fixture-on" ? { partnerMenu: [{ region: "합성시", categories: ["meat", "ads"] }] } : {}) } });
+      ...(token === "fixture-on" ? { partnerMenu: [{ region: "서울특별시 중구", categories: ["meat", "ads"] }] } : {}) } });
   });
   const menu = page.getByRole("region", { name: "지역 제휴 혜택" });
   const product = page.getByText("합성 양파", { exact: true }).filter({ visible: true }).first();
@@ -34,7 +34,7 @@ for (const width of [390, 1440]) test(`QR 발급사 단가표 다음에 지역 �
   expect((await product.boundingBox())!.y).toBeLessThan((await menu.boundingBox())!.y);
   await expect(menu.getByRole("button", { name: "상담 요청" })).toBeVisible();
   await expect(menu.getByRole("listitem")).toHaveCount(0);
-  await menu.getByRole("combobox").selectOption({ label: "합성시" });
+  await menu.getByRole("combobox").selectOption({ label: "서울특별시 중구" });
   await expect(menu.getByRole("listitem")).toHaveCount(2);
   await expect(menu.getByText("축산 혜택")).toBeVisible();
   await expect(menu.getByText("광고", { exact: true })).toBeVisible();

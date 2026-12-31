@@ -8,10 +8,15 @@ export type PublicMembership = {
   company_id: string; category: string; region: string; status: string; starts_on: string; ends_on: string | null;
 };
 
+/** D1에 저장된 정규화 키만 허용한다. 동명 구는 시도까지 일치해야 한다. */
+export function isPartnerRegion(region: string) {
+  return /^[가-힣]+(특별시|광역시|특별자치시|도|특별자치도) [가-힣]+[시군구]$/.test(region);
+}
+
 export function partnerMenu(rows: PublicMembership[], source: string, today: string): PublicPartnerMenu[] | null {
   const current = rows.filter(row => row.status === "active" && row.starts_on <= today &&
     (!row.ends_on || row.ends_on >= today) && Object.hasOwn(publicCategories, row.category));
-  const issuer = current.filter(row => row.company_id === source && row.category !== "ads" && /^[가-힣]+[시군구]$/.test(row.region));
+  const issuer = current.filter(row => row.company_id === source && row.category !== "ads" && isPartnerRegion(row.region));
   if (!issuer.length) return null;
   const regions = new Set(issuer.map(row => row.region));
   const visible = current.filter(row => row.company_id !== source && !issuer.some(item => item.region === row.region && item.category === row.category) &&

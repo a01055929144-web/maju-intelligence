@@ -11,7 +11,7 @@ export function PublicPartnerMenuPanel({ menu, contact }: { menu: PublicPartnerM
   const selected = menu.find(entry => entry.region === region);
   return <section aria-label="지역 제휴 혜택" className="my-4 space-y-3 rounded-lg border border-slate-200 bg-white p-4 print:hidden">
     <h2 className="flex items-center gap-2 font-bold"><Gift aria-hidden className="size-5" />제휴 혜택</h2>
-    <label className="block text-[15px]">매장이 있는 시군구
+    <label className="block text-[15px]">매장이 있는 시도와 시군구
       <select className="mt-1 min-h-12 w-full rounded-md border border-slate-300 bg-white px-3"
         value={region} onChange={event => setRegion(event.target.value)}>
         <option value="">지역을 선택해 주세요</option>

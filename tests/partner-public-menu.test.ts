@@ -11,7 +11,7 @@ vi.mock("../lib/pricing/company-links", () => ({ defaultSalesSheetId: async () =
 
 const day = "2026-12-31";
 const issuer: PublicMembership = {
-  company_id: "source", category: "general", region: "합성시", status: "active", starts_on: day, ends_on: null,
+  company_id: "source", category: "general", region: "서울특별시 중구", status: "active", starts_on: day, ends_on: null,
 };
 const other = { ...issuer, company_id: "other", category: "meat" };
 beforeEach(() => {
@@ -33,16 +33,16 @@ it("표가 없거나 발급사가 참여하지 않으면 숨긴다", async () =>
 });
 
 it("선택 지역 타 분야와 전국 광고만 공개하고 회사 키와 비용은 제외한다", async () => {
-  db.mockResolvedValueOnce([issuer, { ...issuer, region: "가상군", category: "meat" }]).mockResolvedValueOnce([
+  db.mockResolvedValueOnce([issuer, { ...issuer, region: "경기도 가상군", category: "meat" }]).mockResolvedValueOnce([
     { ...other, ends_on: day, note: "internal", plan_amount_won: 123 },
     { ...other, category: "general" }, { ...other, category: "ads", region: "*" },
     { ...other, category: "oil", company_id: "off" }, { ...other, category: "liquor", status: "paused" },
     { ...other, category: "seafood", starts_on: "2027-01-01" },
     { ...other, category: "oil", ends_on: "2026-12-30" },
-    { ...other, category: "liquor", region: "타군" }, { ...other, category: "oil", company_id: "source" },
+    { ...other, category: "liquor", region: "부산광역시 중구" }, { ...other, category: "oil", company_id: "source" },
   ]);
   expect(await publicPartnerMenu("source", "sheet", day)).toEqual([
-    { region: "합성시", categories: ["meat", "ads"] }, { region: "가상군", categories: ["ads"] },
+    { region: "서울특별시 중구", categories: ["meat", "ads"] }, { region: "경기도 가상군", categories: ["ads"] },
   ]);
   expect(db.mock.calls.map(call => call.length)).toEqual([1, 1]);
   expect(db.mock.calls[0][0]).toContain("company_id=eq.source");
@@ -61,4 +61,13 @@ it("QR은 비로그인 발급사 문서로 먼저 이동하고 임의 회사 쿼
   expect(response.status).toBe(302);
   expect(response.headers.get("location")).toBe("https://example.invalid/pricing-document#synthetic-sheet");
   expect(db).not.toHaveBeenCalled();
+});
+
+it("시도 없는 발급 지역은 전국 광고도 조회하지 않고 같은 이름의 타 시도 구를 구분한다", async () => {
+  db.mockResolvedValueOnce([{ ...issuer, region: "중구" }]);
+  expect(await publicPartnerMenu("source", "sheet", day)).toBeNull();
+  expect(db).toHaveBeenCalledTimes(1);
+  db.mockResolvedValueOnce([issuer]).mockResolvedValueOnce([{ ...other, region: "부산광역시 중구" }]);
+  expect(await publicPartnerMenu("source", "sheet", day)).toBeNull();
+  expect(db.mock.calls[2][0]).toContain("region=in.(" + encodeURIComponent(issuer.region) + ",*)");
 });

@@ -1,5 +1,5 @@
 import "server-only";
-import { partnerMenu, type PublicMembership } from "../../domains/partner/public-menu";
+import { isPartnerRegion, partnerMenu, type PublicMembership } from "../../domains/partner/public-menu";
 import { type CompanyFeature, isFeatureEnabled } from "../feature-flags";
 import { supabaseRequest } from "../store";
 
@@ -10,7 +10,7 @@ export async function readPublicMenu(source: string, documentId: string, today: 
     `&status=eq.active&starts_on=lte.${today}&or=(ends_on.is.null,ends_on.gte.${today})`;
   const issuer = await supabaseRequest<PublicMembership[]>(filter + "&company_id=eq." + encodeURIComponent(source));
   const regions = Array.from(new Set(issuer.filter(row => row.company_id === source && row.category !== "ads" &&
-    /^[가-힣]+[시군구]$/.test(row.region)).map(row => row.region)));
+    isPartnerRegion(row.region)).map(row => row.region)));
   if (!regions.length) return null;
   const candidates = await supabaseRequest<PublicMembership[]>(
     filter + "&company_id=neq." + encodeURIComponent(source) +
