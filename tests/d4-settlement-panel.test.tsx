@@ -1,0 +1,34 @@
+import { expect, it, vi, afterEach } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { SettlementPanel } from "../app/admin/partners/settlement/settlement-panel";
+import { settlementReport } from "../lib/partner-settlement";
+
+const mock = vi.hoisted(() => ({ read: vi.fn(), admin: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/store", () => ({ supabaseRequest: mock.read }));
+vi.mock("@/lib/auth", () => ({ getAdminSession: mock.admin }));
+const company = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const period = { from: "2026-12-01", to: "2026-12-31" };
+afterEach(() => { vi.unstubAllEnvs(); vi.resetAllMocks(); });
+it("비활성·권한 없음·표 없음·오류·빈 달을 구분하고 기간 폼은 제휴 탭으로만 보낸다", async () => {
+  vi.stubEnv("FEATURE_PROFILE_REFERENCE_COMPANY_ID", company);
+  vi.stubEnv("FEATURE_PARTNER_NETWORK_COMPANY_IDS", company);
+  vi.stubEnv("FEATURE_PARTNER_SETTLEMENT_COMPANY_IDS", "");
+  mock.admin.mockResolvedValue({role:"super_admin",userId:company});
+  expect((await settlementReport()).state).toBe("off");
+  vi.stubEnv("FEATURE_PARTNER_SETTLEMENT_COMPANY_IDS", company);
+  mock.admin.mockResolvedValueOnce({role:"admin",userId:company});
+  expect((await settlementReport()).state).toBe("off");
+  expect(mock.read).not.toHaveBeenCalled();
+  mock.read.mockRejectedValueOnce(new Error("PGRST205")).mockRejectedValueOnce(new Error("timeout")).mockResolvedValue([]);
+  expect((await settlementReport()).state).toBe("off");
+  expect((await settlementReport()).state).toBe("error");
+  const html = renderToStaticMarkup(await SettlementPanel(period));
+  expect(html).toContain("정산 후보가 없습니다");
+  expect(html).toContain('action="/admin/partners"');
+  expect(html).toContain('name="tab" value="settlement"');
+  expect(html).toContain(period.from);
+  expect(html).toContain(period.to);
+  expect(html).not.toContain("/admin/store-ads");
+});
