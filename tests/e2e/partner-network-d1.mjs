@@ -1,28 +1,30 @@
-/** D6-01: node tests/e2e/partner-network-d1.cjs (isolated @electric-sql/pglite 0.3.14) */
-const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const { chromium } = require("@playwright/test");
-const { PGlite } = require("@electric-sql/pglite");
-const { renderToStaticMarkup } = require("react-dom/server");
-const React = require("react");
-const ts = require("typescript");
+/** D6-01: node tests/e2e/partner-network-d1.mjs (isolated @electric-sql/pglite 0.3.14) */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import playwright from "@playwright/test";
+import * as memoryPg from "@electric-sql/pglite";
+import * as serverRenderer from "react-dom/server";
+import React from "react";
+import jsxRuntime from "react/jsx-runtime";
+import ts from "typescript";
 
 function load(file, dependencies = {}, env = {}) {
-  const module = { exports: {} };
+  const exports = {};
   const code = ts.transpileModule(readFileSync(file, "utf8"), {
     fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   const resolve = name => {
-    if (["react", "react/jsx-runtime"].includes(name)) return require(name);
+    if (name === "react") return React;
+    if (name === "react/jsx-runtime") return jsxRuntime;
     if (!Object.hasOwn(dependencies, name)) throw Error("Unexpected dependency: " + name);
     return dependencies[name];
   };
-  Function("require", "exports", "process", code)(resolve, module.exports, { env });
-  return module.exports;
+  Function("require", "exports", "process", code)(resolve, exports, { env });
+  return exports;
 }
 
 async function run(browser, width) {
-  const db = new PGlite();
+  const db = new memoryPg.PGlite();
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   try {
     const sql = readFileSync("docs/sql-drafts/20261231-d1-partner-memberships.sql", "utf8");
@@ -70,7 +72,7 @@ async function run(browser, width) {
         submit.push(child.props.action);
         return React.cloneElement(child, { action: undefined });
       });
-      await page.setContent(renderToStaticMarkup(React.cloneElement(tree, {}, children)));
+      await page.setContent(serverRenderer.renderToStaticMarkup(React.cloneElement(tree, {}, children)));
     }
     async function click(form, action, expected) {
       const index = await form.evaluate(el => Array.from(document.forms).indexOf(el));
@@ -119,7 +121,7 @@ async function run(browser, width) {
   } finally { await page.close(); await db.close(); }
 }
 (async () => {
-  const browser = await chromium.launch({executablePath:process.env.D6_CHROME});
+  const browser = await playwright.chromium.launch({executablePath:process.env.D6_CHROME});
   try { for (const width of [390,1440]) await run(browser,width); }
   finally { await browser.close(); }
 })().catch(e=>{console.error(e.name, e.code, String(e.message).slice(0,85));process.exitCode=1});

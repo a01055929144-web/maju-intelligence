@@ -31,6 +31,6 @@ main c97f2574f의 D1 병합 56cc65674 기준. 01 격리 화면 390·1440 각 통
 
 ### D6-01 병합본 격리 실행
 
-Node 24에서 설치된 Playwright Chromium과 격리 의존성 @electric-sql/pglite 0.3.14로 node tests/e2e/partner-network-d1.cjs 실행. 시스템 Chromium은 D6_CHROME으로 지정 가능. 매 폭 새 메모리 DB와 새 브라우저 문서를 사용한다. 실제 관리자 페이지 SSR·폼 제출값·서버 액션·회사별 기능 판정·실제 초안의 메모리 제약과 감사 트리거를 연결했다. 인증은 합성 관리자, Next 리다이렉트 및 저장소 전송은 로컬 어댑터다. Next 로그인·서버 액션 전송·운영 RLS는 검증하지 않는다.
+Node 24에서 설치된 Playwright Chromium과 격리 의존성 @electric-sql/pglite 0.3.14로 node tests/e2e/partner-network-d1.mjs 실행. 시스템 Chromium은 D6_CHROME으로 지정 가능. 매 폭 새 메모리 DB와 새 브라우저 문서를 사용한다. 실제 관리자 페이지 SSR·폼 제출값·서버 액션·회사별 기능 판정·실제 초안의 메모리 제약과 감사 트리거를 연결했다. 인증은 합성 관리자, Next 리다이렉트 및 저장소 전송은 로컬 어댑터다. Next 로그인·서버 액션 전송·운영 RLS는 검증하지 않는다.
 
 시도 누락 → 입력 오류, 공백 정규화 A 등록 → 같은 구·분야 B 충돌과 A 유지 → 다른 시도 동명 구 B 허용 → A 중지 → 첫 지역 B 등록. 활성 2건과 감사 4건, 화면 이력 4줄, 가로 넘침 0 확인. 두 폭 캡처는 test-results/partner-d1-{390,1440}.png에만 보관한다.
