@@ -1,0 +1,50 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { publicPartnerMenu } from "../lib/partner/public-menu";
+import type { PublicMembership } from "../domains/partner/public-menu";
+
+const db = vi.hoisted(() => vi.fn());
+const enabled = vi.hoisted(() => vi.fn());
+vi.mock("server-only", () => ({}));
+vi.mock("../lib/store", () => ({ supabaseRequest: db }));
+vi.mock("../lib/feature-flags", () => ({ companyFeatures: ["PARTNER_NETWORK"], isFeatureEnabled: enabled }));
+vi.mock("../lib/pricing/company-links", () => ({ defaultSalesSheetId: async () => "sheet" }));
+
+const day = "2026-12-31";
+const issuer: PublicMembership = {
+  company_id: "source", category: "general", region: "합성시", status: "active", starts_on: day, ends_on: null,
+};
+const other = { ...issuer, company_id: "other", category: "meat" };
+beforeEach(() => {
+  db.mockReset();
+  enabled.mockReset().mockImplementation((_key, company) => company !== "off");
+});
+
+it("기본 꺼짐과 다른 문서는 참여 정보를 조회하지 않는다", async () => {
+  expect(await publicPartnerMenu("off", "sheet", day)).toBeNull();
+  expect(await publicPartnerMenu("source", "quote", day)).toBeNull();
+  expect(db).not.toHaveBeenCalled();
+});
+
+it("표가 없거나 발급사가 참여하지 않으면 숨긴다", async () => {
+  db.mockRejectedValueOnce(new Error("missing")).mockResolvedValueOnce([]);
+  expect(await publicPartnerMenu("source", "sheet", day)).toBeNull();
+  expect(await publicPartnerMenu("source", "sheet", day)).toBeNull();
+  expect(db).toHaveBeenCalledTimes(2);
+});
+
+it("선택 지역 타 분야와 전국 광고만 공개하고 회사 키와 비용은 제외한다", async () => {
+  db.mockResolvedValueOnce([issuer, { ...issuer, region: "가상군", category: "meat" }]).mockResolvedValueOnce([
+    { ...other, ends_on: day, note: "internal", plan_amount_won: 123 },
+    { ...other, category: "general" }, { ...other, category: "ads", region: "*" },
+    { ...other, category: "oil", company_id: "off" }, { ...other, category: "liquor", status: "paused" },
+    { ...other, category: "seafood", starts_on: "2027-01-01" },
+    { ...other, category: "oil", ends_on: "2026-12-30" },
+    { ...other, category: "liquor", region: "타군" }, { ...other, category: "oil", company_id: "source" },
+  ]);
+  expect(await publicPartnerMenu("source", "sheet", day)).toEqual([
+    { region: "합성시", categories: ["meat", "ads"] }, { region: "가상군", categories: ["ads"] },
+  ]);
+  expect(db.mock.calls.map(call => call.length)).toEqual([1, 1]);
+  expect(db.mock.calls[0][0]).toContain("company_id=eq.source");
+  expect(db.mock.calls[1][0]).toContain("company_id=neq.source");
+});
