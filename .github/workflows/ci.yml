@@ -24,6 +24,8 @@ jobs:
         run: npm run build
         env:
           CI_LAYOUT_FIXTURES: enabled
+          STORE_LINK_DETAIL_ENABLED: 'true'
+          STORE_LINK_DETAIL_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
           HOLD_MODULES_ENABLED_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
           PUBLIC_DOCUMENT_ORDER_ENTRY_ENABLED: "true"
           LEAD_DOCUMENT_SHARING_ENABLED: "true"
@@ -38,9 +40,11 @@ jobs:
         run: npx playwright install chromium
 
       - name: R25 isolated synthetic store tests
-        run: npx playwright test tests/e2e/r25-proof-2790.spec.ts --workers=2 --retries=0 --reporter=line
+        run: npx playwright test tests/e2e/r25-proof-2790.spec.ts tests/e2e/r25-proof-2786.spec.ts --workers=2 --retries=0 --reporter=line
         env:
           CI_LAYOUT_FIXTURES: enabled
+          STORE_LINK_DETAIL_ENABLED: 'true'
+          STORE_LINK_DETAIL_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
           HOLD_MODULES_ENABLED_COMPANY_IDS: 00000000-0000-4000-8000-000000000001
           PUBLIC_DOCUMENT_ORDER_ENTRY_ENABLED: "true"
           LEAD_DOCUMENT_SHARING_ENABLED: "true"
