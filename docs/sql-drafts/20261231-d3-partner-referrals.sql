@@ -9,7 +9,7 @@ create table public.partner_referrals (
   target_company_id uuid not null references public.companies(id),
   membership_id uuid not null references public.partner_memberships(id),
   category text not null,
-  region text not null,
+  region text not null check (region ~ '^[가-힣]+(특별시|광역시|특별자치시|도|특별자치도) [가-힣]+[시군구]$'),
   consent_at timestamptz not null default now(),
   consent_policy_version text not null check (consent_policy_version = 'partner-v1'),
   status text not null default 'sent'
@@ -47,7 +47,7 @@ declare
   created uuid;
 begin
   if p_consent is not true or p_policy is distinct from 'partner-v1' or p_source=p_target
-    or p_region !~ '^[가-힣]+[시군구]$' or p_region is null then return null; end if;
+    or p_region !~ '^[가-힣]+(특별시|광역시|특별자치시|도|특별자치도) [가-힣]+[시군구]$' or p_region is null then return null; end if;
 
   select * into chosen from public.partner_memberships
   where id=p_membership and company_id=p_target and status='active'

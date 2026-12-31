@@ -18,7 +18,7 @@ vi.mock("@/lib/pricing/company-sales-link", () => ({ companyIdBySalesSlug: async
 vi.mock("@/lib/store-inquiries", () => ({ notifyStoreInquiryStaff: notify, storeInquiryPhone: () => "fixture" }));
 
 const input = { slug: "fixture", membershipId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", targetCompanyId: target,
-  region: "합성시", consent: true, consentPolicyVersion: "partner-v1", storeName: "합성 매장",
+  region: "서울특별시 중구", consent: true, consentPolicyVersion: "partner-v1", storeName: "합성 매장",
   idempotencyKey: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" };
 const request = {} as NextRequest;
 beforeEach(() => {
@@ -97,4 +97,11 @@ it("rejects a cross-site or unbounded public submission before resolving any rec
     expect((await POST(req)).status).toBe(expected);
   }
   expect(db).not.toHaveBeenCalled();
+});
+
+it("시도와 시군구를 함께 요구하고 동명 구의 시도를 유지한다", () => {
+  for (const region of ["강남구", "중구", "*", "서울 강남구"]) expect(referralRequest({ ...input, region })).toBeNull();
+  for (const region of ["서울특별시 중구", "부산광역시 중구", "경기도 평택시"]) {
+    expect(referralRequest({ ...input, region: region.replace(" ", "  ") })?.region).toBe(region);
+  }
 });

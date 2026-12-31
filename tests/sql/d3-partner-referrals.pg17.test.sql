@@ -25,8 +25,8 @@ begin
   insert into companies values (src),(dst),(other);
   insert into company_members values (dst,staff,'active');
   insert into partner_memberships(id,company_id,category,region,status,starts_on,created_by,actor) values
-    (gen_random_uuid(),src,'general','합성시','active',today,'fixture','fixture'),
-    (chosen,dst,'oil','합성시','active',today,'fixture','fixture'),
+    (gen_random_uuid(),src,'general','서울특별시 중구','active',today,'fixture','fixture'),
+    (chosen,dst,'oil','서울특별시 중구','active',today,'fixture','fixture'),
     (ad,dst,'ads','*','active',today,'fixture','fixture');
   assert (select relrowsecurity from pg_class where oid='partner_referrals'::regclass);
   assert not has_table_privilege('authenticated','partner_referrals','select');
@@ -35,18 +35,20 @@ begin
   assert not has_function_privilege('anon','request_partner_referral(uuid,uuid,uuid,text,text,text,text,boolean,text,uuid)','execute');
   assert not has_function_privilege('authenticated','update_partner_referral(uuid,uuid,uuid,timestamptz,text,timestamptz,text)','execute');
   assert has_function_privilege('service_role','request_partner_referral(uuid,uuid,uuid,text,text,text,text,boolean,text,uuid)','execute');
-  assert request_partner_referral(src,dst,chosen,'합성시',shop,'합성','fixture',false,'partner-v1',token) is null;
-  assert request_partner_referral(src,dst,chosen,'혼합시',shop,'합성','fixture',true,'partner-v1',token) is null;
-  assert request_partner_referral(src,other,chosen,'합성시',shop,'합성','fixture',true,'partner-v1',token) is null;
-  assert request_partner_referral(src,dst,chosen,'합성시',shop,'합성','fixture',true,'old',token) is null;
+  assert request_partner_referral(src,dst,chosen,'서울특별시 중구',shop,'합성','fixture',false,'partner-v1',token) is null;
+  assert request_partner_referral(src,dst,chosen,'부산광역시 중구',shop,'합성','fixture',true,'partner-v1',token) is null;
+  assert request_partner_referral(src,other,chosen,'서울특별시 중구',shop,'합성','fixture',true,'partner-v1',token) is null;
+  assert request_partner_referral(src,dst,chosen,'서울특별시 중구',shop,'합성','fixture',true,'old',token) is null;
   update partner_memberships set status='paused' where id=chosen;
-  assert request_partner_referral(src,dst,chosen,'합성시',shop,'합성','fixture',true,'partner-v1',token) is null;
+  assert request_partner_referral(src,dst,chosen,'서울특별시 중구',shop,'합성','fixture',true,'partner-v1',token) is null;
   update partner_memberships set status='active' where id=chosen;
   assert not exists(select from partner_referrals);
-  ref:=request_partner_referral(src,dst,chosen,'합성시',shop,'합성','fixture',true,'partner-v1',token);
+  assert request_partner_referral(src,dst,chosen,'중구',shop,'합성','fixture',true,'partner-v1',gen_random_uuid()) is null;
+  assert request_partner_referral(src,dst,chosen,'부산광역시 중구',shop,'합성','fixture',true,'partner-v1',gen_random_uuid()) is null;
+  ref:=request_partner_referral(src,dst,chosen,'서울특별시 중구',shop,'합성','fixture',true,'partner-v1',token);
   assert ref is not null;
-  assert request_partner_referral(src,dst,chosen,'합성시',shop,'합성','fixture',true,'partner-v1',token) is null;
-  assert request_partner_referral(src,dst,ad,'합성시',shop,'합성','fixture',true,'partner-v1',gen_random_uuid()) is null;
+  assert request_partner_referral(src,dst,chosen,'서울특별시 중구',shop,'합성','fixture',true,'partner-v1',token) is null;
+  assert request_partner_referral(src,dst,ad,'서울특별시 중구',shop,'합성','fixture',true,'partner-v1',gen_random_uuid()) is null;
   assert (select count(*)=1 from partner_referrals);
   select updated_at into stamp from partner_referrals where id=ref;
   assert not update_partner_referral(other,ref,staff,stamp,'accepted',null,null);
@@ -60,11 +62,11 @@ begin
   assert update_partner_referral(dst,ref,staff,(select updated_at from partner_referrals where id=ref),'quoted',null,null);
   assert update_partner_referral(dst,ref,staff,(select updated_at from partner_referrals where id=ref),'first_trade',null,null);
   assert update_partner_referral(dst,ref,staff,(select updated_at from partner_referrals where id=ref),'closed',null,'contract_ended');
-  assert request_partner_referral(src,dst,chosen,'합성시',shop,'합성','fixture',true,'partner-v1',token) is null;
-  ref:=request_partner_referral(src,dst,ad,'합성시',shop,'합성','fixture',true,'partner-v1',gen_random_uuid());
+  assert request_partner_referral(src,dst,chosen,'서울특별시 중구',shop,'합성','fixture',true,'partner-v1',token) is null;
+  ref:=request_partner_referral(src,dst,ad,'서울특별시 중구',shop,'합성','fixture',true,'partner-v1',gen_random_uuid());
   assert ref is not null;
   assert update_partner_referral(dst,ref,staff,(select updated_at from partner_referrals where id=ref),'refuse',null,null);
-  assert request_partner_referral(src,dst,chosen,'합성시',shop,'합성','fixture',true,'partner-v1',gen_random_uuid()) is null;
+  assert request_partner_referral(src,dst,chosen,'서울특별시 중구',shop,'합성','fixture',true,'partner-v1',gen_random_uuid()) is null;
   assert (select count(*)=2 and count(contact_phone)=0 and count(refused_at)=1 from partner_referrals);
 end $$;
 -- Test-only cleanup in an isolated database for the empty-table down.
