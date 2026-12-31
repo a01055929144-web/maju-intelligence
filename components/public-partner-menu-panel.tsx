@@ -73,10 +73,10 @@ function PartnerOption({ option, region, companyCode }: { option: PublicPartnerO
 export function PublicPartnerMenuTeaser({ menu }: { menu: PublicPartnerMenu[] }) {
   const partners = new Set(menu.flatMap(entry => (entry.options ?? []).map(option => option.membershipId))).size;
   if (!partners) return null;
-  return <button type="button" className="flex min-h-12 w-full items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-4 text-left text-[15px] font-semibold text-teal-900 print:hidden"
+  return <Button type="button" size="touch" variant="outline" className="w-full justify-start gap-2 border-teal-200 bg-teal-50 text-left text-teal-900 print:hidden"
     onClick={() => document.getElementById("partner-benefits")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
     <Gift aria-hidden className="size-5 shrink-0" />
     <span className="min-w-0 flex-1">우리 지역 제휴 혜택 {partners}곳 · 다른 분야 업체 상담 받기</span>
     <span aria-hidden>↓</span>
-  </button>;
+  </Button>;
 }
