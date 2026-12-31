@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { listAdminStoreInquiries } from "@/lib/store-inquiries";
+import { listAdminStoreInquiries } from "@/application/admin/inquiry-pipeline";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
@@ -12,7 +12,7 @@ it("꺼짐·빈 목록·오류를 구분하고 두 회사의 전화 원문을 �
     vi.stubEnv("FEATURE_STORE_INQUIRY_COMPANY_IDS", "");
     expect(await listAdminStoreInquiries()).toBeNull();
     expect(request).not.toHaveBeenCalled();
-    vi.stubEnv("FEATURE_STORE_INQUIRY_COMPANY_IDS", "00000000-0000-4000-8000-000000000001");
+    vi.stubEnv("FEATURE_STORE_INQUIRY_COMPANY_IDS", "00000000-0000-4000-8000-000000000001,00000000-0000-4000-8000-000000000002");
     request.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("fixture"));
     expect(await listAdminStoreInquiries()).toEqual([]);
     await expect(listAdminStoreInquiries()).rejects.toThrow("fixture");
