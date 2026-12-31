@@ -7,18 +7,18 @@ import { partnerConsentVersion } from "@/domains/partner/referral";
 import { Button } from "./ui/button";
 
 /** 시군구는 이 화면에서만 선택한다. 상담 요청은 점주가 고른 참여사 1곳에, 동의한 경우에만 전달한다(D3). */
-export function PublicPartnerMenuPanel({ menu, companyCode }: { menu: PublicPartnerMenu[]; companyCode: string }) {
+export function PublicPartnerMenuPanel({ menu, companyCode, fixedRegion }: { menu: PublicPartnerMenu[]; companyCode: string; fixedRegion?: string }) {
   const [region, setRegion] = useState("");
-  const selected = menu.find(entry => entry.region === region);
+  const selected = menu.find(entry => entry.region === (fixedRegion ?? region));
   return <section aria-label="지역 제휴 혜택" className="my-4 space-y-3 rounded-lg border border-slate-200 bg-white p-4 print:hidden">
     <h2 className="flex items-center gap-2 font-bold"><Gift aria-hidden className="size-5" />제휴 혜택</h2>
-    <label className="block text-[15px]">매장이 있는 시도와 시군구
+    {!fixedRegion && <label className="block text-[15px]">매장이 있는 시도와 시군구
       <select className="mt-1 min-h-12 w-full rounded-md border border-slate-300 bg-white px-3"
         value={region} onChange={event => setRegion(event.target.value)}>
         <option value="">지역을 선택해 주세요</option>
         {menu.map(entry => <option key={entry.region} value={entry.region}>{entry.region}</option>)}
       </select>
-    </label>
+    </label>}
     {selected ? <ul className="grid gap-2 sm:grid-cols-2" aria-label="선택 지역 혜택">
       {(selected.options ?? []).map(option => <li key={option.membershipId} className="rounded-md border border-slate-200 p-3">
         <PartnerOption option={option} region={selected.region} companyCode={companyCode} />
