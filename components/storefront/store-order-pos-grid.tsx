@@ -42,7 +42,7 @@ function LineBadge({ line }: { line: PosLine }) {
 function RecentOrderButton({ name, recent, quantity, busy, onApply, compact = false }: {
   name: string; recent: StoreRecentOrder; quantity: number; busy: boolean; onApply: (value: number) => void; compact?: boolean;
 }) {
-  if (!recent) return <span className="text-xs text-slate-500" data-testid="store-recent-order-badge">처음 주문</span>;
+  if (!recent) return <span className="text-xs text-slate-500" data-testid="store-recent-order-badge" aria-hidden="true" />;
   const applied = quantity === recent.quantity;
   const label = compact ? recent.label.replace(/^최근 /, "") : recent.label;
   return <Button aria-label={`${name} ${recent.label} 수량 넣기`} aria-pressed={applied} data-testid="store-recent-order-badge" disabled={busy} size="inline" variant="outline"
@@ -58,23 +58,25 @@ export function StoreOrderPosTile<T extends PosLine>({ line, quantity, busy, pri
   const picked = quantity > 0;
   const detail = [line.spec, line.unit].filter(Boolean).join(" · ");
   // 칸 전체가 "1개 담기" 버튼(뒤에 깔림)이고, 그 위의 ★·최근 주문·[−]만 따로 누른다(버튼 안에 버튼을 넣지 않기 위해).
-  return <li className={`relative min-h-36 min-w-0 rounded-lg border transition last:mb-[calc(3rem+env(safe-area-inset-bottom))] md:last:mb-0 ${picked ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600/30" : "border-slate-200 bg-white hover:border-teal-600"} ${line.soldOut ? "opacity-60" : ""}`} data-testid="store-pos-tile">
+  return <li className={`relative flex flex-col min-h-36 min-w-0 rounded-lg border transition ${line.promotionId ? "order-first" : ""} ${picked ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600/30" : "border-slate-200 bg-white hover:border-teal-600"} ${line.soldOut ? "opacity-60" : ""}`} data-testid="store-pos-tile">
     <Button aria-label={`${line.name} 1${line.unit || "개"} 담기${picked ? ` (지금 ${quantity})` : ""}`} className="absolute inset-0 h-full w-full rounded-lg bg-transparent hover:bg-transparent active:bg-teal-600/5"
       disabled={busy || line.soldOut} onClick={() => onAdd(line)} size="inline" type="button" variant="ghost" />
-    <div className={`pointer-events-none relative flex h-full flex-col items-start gap-1 p-3 ${picked ? "pb-16" : ""}`}>
-      <LineBadge line={line} />
-      <span className="line-clamp-2 break-words pr-10 text-[15px] font-semibold leading-snug">{line.name}</span>
-      {detail && <span className="w-full break-words text-[13px] text-slate-600">{detail}</span>}
-      <span className="pointer-events-auto"><RecentOrderButton busy={busy || Boolean(line.soldOut)} name={line.name} quantity={quantity} recent={recent} onApply={value => onSet(line, value)} /></span>
+    <div className="pointer-events-none relative flex flex-1 flex-col items-start gap-1 px-3 pt-3">
+      <div className="h-6 w-full truncate pr-9"><LineBadge line={line} /></div>
+      <span className="w-full truncate text-[15px] font-semibold leading-snug">{line.name}</span>
+      <span className="h-5 w-full truncate text-[13px] text-slate-600">{detail}</span>
+      <span className="pointer-events-auto flex h-11 max-w-full items-center"><RecentOrderButton busy={busy || Boolean(line.soldOut)} name={line.name} quantity={quantity} recent={recent} onApply={value => onSet(line, value)} /></span>
       {note && <span className="text-xs text-amber-800">{note}</span>}
       {line.soldOut && <span className="text-xs font-semibold text-rose-700">품절</span>}
-      {showPrice && <span className="mt-auto whitespace-nowrap pt-1 font-bold tabular-nums">{priceText(line, pricesVisible)}</span>}
     </div>
     <FavoriteButton busy={busy} className="absolute right-1 top-1" favorite={favorite} name={line.name} onClick={() => onFavorite(line)} />
-    {picked && <div className="absolute bottom-2 right-2 flex items-center gap-1">
+    <div className="pointer-events-none relative flex min-h-11 flex-wrap items-center justify-between gap-1 m-2">
+      {showPrice && <span className="break-all text-sm font-bold tabular-nums">{priceText(line, pricesVisible)}</span>}
+      {picked && <div className="pointer-events-auto ml-auto flex items-center gap-1">
       <QuantityStepButton aria-label={`${line.name} 하나 빼기`} className="h-11 rounded-md bg-white" disabled={busy} onStep={() => onRemoveOne(line)} repeatEnabled={stepperEnabled} variant="outline">−</QuantityStepButton>
       <span aria-live="polite" className="grid h-11 min-w-11 place-items-center rounded-md bg-teal-700 px-2 text-base font-bold tabular-nums text-white" data-testid="store-pos-quantity">{quantity}</span>
-    </div>}
+      </div>}
+    </div>
   </li>;
 }
 
@@ -119,7 +121,7 @@ export function StoreOrderBoard<T extends PosLine>({ lines, quantities, busy, pr
     <div className="flex flex-wrap items-center gap-2 border-b bg-slate-50 px-3 py-2">
       <p className="min-w-0 flex-1 text-sm text-slate-600">숫자만 넣고 Enter를 누르면 다음 품목으로 넘어갑니다 · 0.5처럼 소수도 됩니다 · 최근 주문을 누르면 그 수량이 들어갑니다.</p>
     </div>
-    <ol className={showPrice ? "" : "lg:grid lg:grid-cols-2 lg:gap-x-4 lg:px-2 2xl:grid-cols-3"}>{lines.map((line, index) => {
+    <ol className={showPrice ? "" : "lg:grid lg:grid-cols-2 lg:gap-x-4 lg:px-2 2xl:grid-cols-3"}>{[...lines].sort((a, b) => Number(Boolean(b.promotionId)) - Number(Boolean(a.promotionId))).map((line, index) => {
       const favorite = isFavorite(line);
       const quantity = quantities[line.key] ?? 0;
       const lineBusy = busy || Boolean(line.soldOut);
