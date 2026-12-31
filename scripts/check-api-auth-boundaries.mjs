@@ -7,6 +7,7 @@ const apiRoot = path.join(process.cwd(), "app", "api");
 // a provider/webhook secret, or intentionally expose only non-sensitive readiness data.
 // Adding an entry here is an explicit security decision and should include a short reason.
 const publicRoutes = new Map([
+  ["public/partner-referrals/route.ts", "QR-only consent POST: bounded same-origin JSON, both companies allowlisted, active D1 scope, transaction deduplication and refusal gate; no read capability"],
   ["pricing-documents/order-intent/route.ts", "default-OFF bounded same-origin POST; verified issuer/version and tenant allowlist; optional opaque cart keys resolve only against that version, cart writes require 07-verified single-store membership; no browser customer/store IDs or order writes"],
   ["pricing-document-acceptance/route.ts", "default-OFF purpose-signed delivered-document token, tenant allowlist, verified send/version/lead and S2 request guard; optional staff or 07 store-member session"],
   ["pricing-documents/public/route.ts", "default-OFF purpose-signed lead document link, same-origin bounded POST, tenant allowlist and S2 request guard; sales whitelist only"],
