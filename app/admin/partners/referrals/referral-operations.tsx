@@ -25,6 +25,13 @@ function CompanyOperations({ companyId, companyLabels }: Props) {
   }));
   return <section aria-label="상담 운영함" className="space-y-3">
     <h2 className="text-lg font-bold">상담 운영함</h2>
+    <label className="block text-sm">대상사
+      <select className="maju-input block w-full" value={companyId} onChange={event => {
+        window.location.assign("/admin/partners/referrals?companyId=" + encodeURIComponent(event.target.value));
+      }}>
+        {Array.from(companyLabels, ([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
     {items.length ? items.map(item => <Card key={item.id} className="min-w-0">
       <CardHeader>
         <CardTitle className="break-all">{item.sourceLabel} → {item.targetLabel}</CardTitle>
