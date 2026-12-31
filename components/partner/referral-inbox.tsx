@@ -6,10 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 import { referralDisplay, type ReferralRow } from "@/domains/partner/referral-display";
+import { publicCategories } from "@/domains/partner/public-menu";
 import { useReferrals } from "./use-referrals";
 
 function ReceivedCard({ row, busy, save }: { row: ReferralRow } & Pick<ReturnType<typeof useReferrals>, "save"> & { busy: boolean }) {
   const [confirmReject, setConfirmReject] = useState(false);
+  const [confirmRefuse, setConfirmRefuse] = useState(false);
   const state = referralDisplay(row, Date.now());
   const sent = row.status === "sent";
 
@@ -21,12 +23,14 @@ function ReceivedCard({ row, busy, save }: { row: ReferralRow } & Pick<ReturnTyp
 
   return <Card className="min-w-0">
     <CardHeader>
-      <CardTitle className="break-all">{row.store_name} · {row.category}</CardTitle>
+      <CardTitle className="break-all">{row.store_name} · {publicCategories[row.category as keyof typeof publicCategories] ?? row.category}</CardTitle>
       <div className="flex flex-wrap gap-2">
         <StatusBadge>{state.statusLabel}</StatusBadge>
         {state.overdue ? <StatusBadge tone="danger">기한 초과</StatusBadge> : null}
       </div>
       <p className="text-sm">담당 {row.assignee ? "배정됨" : "미배정"} · 다음 연락 {state.dueLabel}</p>
+      {row.contact_phone ? <a className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline" href={`tel:${row.contact_phone}`}>연락처 {row.contact_phone}</a>
+        : sent ? <p className="text-sm text-slate-600">수락하면 연락처가 보입니다.</p> : null}
     </CardHeader>
     {state.active ? <CardContent className="space-y-3">
       {sent && confirmReject ? <div className="flex flex-wrap items-center gap-2">
@@ -39,8 +43,18 @@ function ReceivedCard({ row, busy, save }: { row: ReferralRow } & Pick<ReturnTyp
             <Button type="button" disabled={busy} onClick={() => void save(row, { action: "accepted" })}>수락</Button>
             <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmReject(true)}>반려</Button>
           </> : null}
+          {row.status === "accepted" ? <Button type="button" disabled={busy} onClick={() => void save(row, { action: "contacted" })}>연락 완료</Button> : null}
+          {row.status === "contacted" ? <Button type="button" disabled={busy} onClick={() => void save(row, { action: "quoted" })}>견적 전달</Button> : null}
+          {row.status === "contacted" || row.status === "quoted" ? <Button type="button" disabled={busy} onClick={() => void save(row, { action: "first_trade" })}>첫 거래</Button> : null}
           <Button type="button" variant="outline" disabled={busy} onClick={() => void save(row, { action: "assign" })}>내게 배정</Button>
+          {!sent ? <Button type="button" variant="outline" disabled={busy} onClick={() => void save(row, { action: "closed", end_reason: "manual" })}>종료</Button> : null}
+          {!sent ? <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmRefuse(true)}>연락 거부</Button> : null}
         </div>
+        {confirmRefuse ? <div className="flex flex-wrap items-center gap-2">
+          <p>매장이 연락을 거부했나요? 이 매장은 다시 상담이 들어오지 않습니다.</p>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmRefuse(false)}>취소</Button>
+          <Button type="button" variant="danger" disabled={busy} onClick={() => void save(row, { action: "refuse" })}>거부 확정</Button>
+        </div> : null}
         <form onSubmit={schedule} className="flex flex-wrap items-end gap-2">
           <label className="min-w-0 text-sm">다음 연락 시각(한국 시간)
             <input name="nextContact" className="maju-input block w-full min-w-0" type="datetime-local" disabled={busy} required />

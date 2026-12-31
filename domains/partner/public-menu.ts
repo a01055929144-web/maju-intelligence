@@ -1,10 +1,13 @@
-/** 공개 문서에는 다른 회사의 식별자·내부 메모·비용을 내보내지 않는다. */
+/** 공개 문서에는 다른 회사의 식별자(회사 id)·내부 메모·비용을 내보내지 않는다.
+ *  상담 요청(D3)에는 참여 번호(membershipId)와 동의 화면에 보일 참여사 이름만 준다(12/31 관제탑). */
 export const publicCategories = {
   general: "종합식자재", meat: "축산", seafood: "수산", liquor: "주류", oil: "식용유", ads: "광고",
 } as const;
 export type PublicCategory = keyof typeof publicCategories;
-export type PublicPartnerMenu = { region: string; categories: PublicCategory[] };
+export type PublicPartnerOption = { category: PublicCategory; membershipId: string; partner: string };
+export type PublicPartnerMenu = { region: string; categories: PublicCategory[]; options: PublicPartnerOption[] };
 export type PublicMembership = {
+  id?: string; companies?: { name?: string | null } | null;
   company_id: string; category: string; region: string; status: string; starts_on: string; ends_on: string | null;
 };
 
@@ -22,9 +25,14 @@ export function partnerMenu(rows: PublicMembership[], source: string, today: str
   const visible = current.filter(row => row.company_id !== source && !issuer.some(item => item.region === row.region && item.category === row.category) &&
     (row.category === "ads" ? row.region === "*" : regions.has(row.region)));
   const ads = visible.some(row => row.category === "ads");
-  const byRegion = Array.from(regions).map(region => ({
-    region, categories: (Object.keys(publicCategories) as PublicCategory[]).filter(category =>
-      category === "ads" ? ads : visible.some(row => row.region === region && row.category === category)),
-  })).filter(entry => entry.categories.length);
+  const option = (row: PublicMembership | undefined) => row?.id
+    ? [{ category: row.category as PublicCategory, membershipId: row.id, partner: row.companies?.name?.trim() || publicCategories[row.category as PublicCategory] + " 제휴사" }] : [];
+  const byRegion = Array.from(regions).map(region => {
+    const categories = (Object.keys(publicCategories) as PublicCategory[]).filter(category =>
+      category === "ads" ? ads : visible.some(row => row.region === region && row.category === category));
+    const options = categories.flatMap(category => option(visible.find(row => row.category === category &&
+      (category === "ads" ? row.region === "*" : row.region === region))));
+    return { region, categories, options };
+  }).filter(entry => entry.categories.length);
   return byRegion.length ? byRegion : null;
 }
