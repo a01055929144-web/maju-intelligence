@@ -101,7 +101,7 @@ export function PricingPromotionBasket({ audienceEnabled = false, companyId, kin
         {([["thisWeek", "이번 주"], ["nextWeek", "다음 주"], ["thisMonth", "이번 달"]] as const).map(([key, label]) =>
           <Chip  key={key} onClick={() => setRange(quickRange(today, key))} type="button">{label}</Chip>)}
       </div>
-      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(380px,460px)_minmax(0,1fr)] [&_aside_td:nth-child(3)]:whitespace-normal [&_aside_th:nth-child(3)]:w-24">
+      <div className="grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(360px,440px)_minmax(0,1fr)] [&_aside_td:nth-child(3)]:whitespace-normal [&_aside_th:nth-child(3)]:w-24">
         <PricingProductPicker added={new Set(lines.map((l) => l.id))} busy={busy} companyId={companyId} loadPrices={loadPrices} manager onAdd={add}
           onAddPromotion={() => undefined} onAddPromotions={() => undefined} onOpenLibrary={() => undefined} onRefreshPromotions={() => undefined} promotions={NO_PROMOTIONS} />
         <div className="min-w-0 space-y-2">

@@ -257,7 +257,7 @@ export async function readPublicDocument(token: string, requester: string, view?
   const partnerMenu = row.lead_id === null && !row.send_id && !output.expired
     ? await publicPartnerMenu(row.company_id, row.document_id, koreaDay()) : null;
   return { document: { ...output, ...logo }, expiresAt: row.expires_at,
-    ...(partnerMenu ? { partnerMenu } : {}),
+    ...(partnerMenu ? { partnerMenu, partnerCode: companySalesLinkCode(row.company_id) } : {}),
     ...(row.lead_id === null && documentShareBrandingEnabled(row.company_id) ? { brandingAvailable: true } : {}), ...(orderFooter ? { orderFooter } : {}),
     ...(row.lead_id === null && storeInquiryEnabled(row.company_id) ? { storeInquiry: { companyCode: companySalesLinkCode(row.company_id) } } : {}),
     ...(row.lead_id === null ? { inquiry: await readPublicInquiry(row.company_id),

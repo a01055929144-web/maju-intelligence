@@ -22,12 +22,19 @@ describe("CX-145 P1-3 막힘 사유별 제목·다음 행동", () => {
 });
 
 describe("CX-145 P1-3 고객사 화면 주문 불가 사유", () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.scope.mockResolvedValue({ ok: true, companyId: company }); mocks.access.mockResolvedValue(true); });
+  beforeEach(() => { vi.clearAllMocks(); mocks.db.mockReset(); mocks.scope.mockResolvedValue({ ok: true, companyId: company }); mocks.access.mockResolvedValue(true); });
   it("주소 확인이 켜진 회사: 주소 없음이면 사유와 안내", async () => {
     mocks.verify.mockReturnValue(true); mocks.eligibility.mockResolvedValue({ eligible: false, reason: "address_unknown" });
     const status = await readStoreOrderStatus(company, customer);
     expect(status).toMatchObject({ orderable: false, reason: "address_unknown", headline: "배송지 주소가 없습니다" });
     expect(status.message).toContain("주소");
+  });
+  it("매장 앱에 연결 전인 거래처는 주소 없음이 아니라 '매장 앱 연결 전'으로 알리고 빠진 항목을 나열하지 않는다", async () => {
+    mocks.verify.mockReturnValue(true); mocks.eligibility.mockResolvedValue({ eligible: false, reason: "address_unknown" });
+    mocks.db.mockImplementation(async (path: string) => path.startsWith("store_accounts?") ? [] : []);
+    const status = await readStoreOrderStatus(company, customer);
+    expect(status).toMatchObject({ orderable: false, headline: "매장 앱 연결 전" });
+    expect(status.deliveryInfo.missing).toEqual([]);
   });
   it("주소 확인이 켜진 회사: 가능하면 주문 가능", async () => {
     mocks.verify.mockReturnValue(true); mocks.eligibility.mockResolvedValue({ eligible: true, reason: "eligible", weekdays: [1] });
@@ -35,9 +42,9 @@ describe("CX-145 P1-3 고객사 화면 주문 불가 사유", () => {
   });
   it("주소 확인이 꺼진 회사: 거래처·권역·회사 기본 요일이 모두 없으면 요일 미설정, 회사 기본이 있으면 가능", async () => {
     mocks.verify.mockReturnValue(false);
-    mocks.db.mockImplementation(async (path: string) => path.startsWith("normalized_customers?") ? [{ delivery_territory_id: null }] : []);
+    mocks.db.mockImplementation(async (path: string) => path.startsWith("store_accounts?") ? [{ id: "acc" }] : path.startsWith("normalized_customers?") ? [{ delivery_territory_id: null }] : []);
     expect(await readStoreOrderStatus(company, customer)).toMatchObject({ orderable: false, reason: "weekdays_unconfigured", headline: "고객사 설정이 필요합니다" });
-    mocks.db.mockImplementation(async (path: string) => path.startsWith("normalized_customers?") ? [{ delivery_territory_id: null }] : path.startsWith("company_profiles?") ? [{ delivery_weekdays: [1, 2, 3] }] : []);
+    mocks.db.mockImplementation(async (path: string) => path.startsWith("store_accounts?") ? [{ id: "acc" }] : path.startsWith("normalized_customers?") ? [{ delivery_territory_id: null }] : path.startsWith("company_profiles?") ? [{ delivery_weekdays: [1, 2, 3] }] : []);
     expect(await readStoreOrderStatus(company, customer)).toMatchObject({ orderable: true });
   });
   it("라우트: 세션 없음 401, 담당 아님 403, 잘못된 id 400", async () => {

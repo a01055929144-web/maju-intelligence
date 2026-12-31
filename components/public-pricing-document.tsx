@@ -1,6 +1,6 @@
 "use client";
 import type { PublicPartnerMenu } from "@/domains/partner/public-menu";
-import { PublicPartnerMenuPanel } from "./public-partner-menu-panel";
+import { PublicPartnerMenuPanel, PublicPartnerMenuTeaser } from "./public-partner-menu-panel";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ORDER_FOOTER_KEYS, type PublicOrderFooter } from "@/domains/pricing/document-order-footer";
@@ -31,6 +31,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
   const [orderFooter, setOrderFooter] = useState<PublicOrderFooter | null>(null);
   const [inquiry, setInquiry] = useState<Inquiry | null>(null);
   const [menu, setMenu] = useState<PublicPartnerMenu[]>([]);
+  const [partnerCode, setPartnerCode] = useState("");
   const [inquiryCode, setInquiryCode] = useState("");
   const [orderGuidanceAvailable, setOrderGuidanceAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -83,13 +84,13 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
   }, [acceptance, draftStorageKey, member, orderEntry, orderBusy, quantities, shopping]);
   const load = useCallback(async () => {
     const current = ++sequence.current;
-    setMenu([]); setDocument(null); setOrderFooter(null); setInquiry(null); setOrderGuidanceAvailable(false); setAcceptance(null); setOrderEntry(null); setOrderMessage(""); setQuantities({}); setQuery(""); setView("table"); setBusy(true); setMessage("문서를 확인하고 있습니다.");
+    setMenu([]); setPartnerCode(""); setDocument(null); setOrderFooter(null); setInquiry(null); setOrderGuidanceAvailable(false); setAcceptance(null); setOrderEntry(null); setOrderMessage(""); setQuantities({}); setQuery(""); setView("table"); setBusy(true); setMessage("문서를 확인하고 있습니다.");
     try {
       const token = embeddedToken ?? window.location.hash.slice(1);
       if (!token || token.length > 200) throw new Error("공유 링크를 확인해 주세요. 담당자에게 새 링크를 요청해 주세요.");
       const response = await fetch("/api/pricing-documents/public", { method: "POST", cache: "no-store",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
-      const result = await response.json() as { document?: PublicDocumentOutput; expiresAt?: string; message?: string; acceptanceAvailable?: boolean; orderEntry?: OrderEntry; inquiry?: Inquiry; partnerMenu?: PublicPartnerMenu[]; storeInquiry?: { companyCode?: unknown }; orderFooter?: PublicOrderFooter; orderGuidanceAvailable?: boolean };
+      const result = await response.json() as { document?: PublicDocumentOutput; expiresAt?: string; message?: string; acceptanceAvailable?: boolean; orderEntry?: OrderEntry; inquiry?: Inquiry; partnerMenu?: PublicPartnerMenu[]; partnerCode?: unknown; storeInquiry?: { companyCode?: unknown }; orderFooter?: PublicOrderFooter; orderGuidanceAvailable?: boolean };
       if (!response.ok || !result.document) throw new Error(result.message || "문서를 확인하지 못했습니다. 다시 시도해 주세요.");
       if (!result.expiresAt || !Number.isFinite(Date.parse(result.expiresAt))) throw new Error("링크 유효기간을 확인하지 못했습니다. 다시 시도해 주세요.");
       if (sequence.current === current && result.orderEntry?.shopping && result.orderEntry.cartScope) {
@@ -106,6 +107,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
         setOrderGuidanceAvailable(result.orderGuidanceAvailable === true);
         setOrderFooter(result.orderFooter ?? null);
         setMenu(result.partnerMenu ?? []);
+        setPartnerCode(typeof result.partnerCode === "string" && /^co-[0-9a-f]{32}$/.test(result.partnerCode) ? result.partnerCode : "");
         setInquiryCode(typeof result.storeInquiry?.companyCode === "string" && /^co-[0-9a-f]{32}$/.test(result.storeInquiry.companyCode) ? result.storeInquiry.companyCode : "");
         const contact = result.inquiry;
         setInquiry(contact?.status === "available" && typeof contact.phone === "string" &&
@@ -204,6 +206,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       <p>기간이 지나 이 단가표로는 주문할 수 없습니다. 발행 회사 담당자에게 새 단가표를 요청해 주세요.</p>
       {member && <Link className="maju-button-primary inline-flex min-h-[44px] items-center" href="/store?view=home">받은 단가표로 돌아가기</Link>}
     </section>}
+    {safeDocument && !safeDocument.expired && !embedded && tableVisible && menu.length > 0 && <PublicPartnerMenuTeaser menu={menu} />}
     {safeDocument && shopping && <nav aria-label="공개 문서 보기" className="flex flex-wrap gap-2 print:hidden">
       {([["table", `단가표 품목 ${safeDocument.lines.length}`], ["catalog", member ? "전체 상품" : "전체 상품 · 가입 후"], ["image", "문서 이미지"]] as const).map(([id, label]) =>
         <Button key={id} type="button" variant={view === id ? "default" : "outline"} aria-pressed={view === id}
@@ -290,7 +293,7 @@ export function PublicPricingDocument({ embedded }: { embedded?: { token: string
       </>}
     </section>}
     {safeDocument && !safeDocument.expired && !embedded && tableVisible && menu.length > 0 &&
-      <PublicPartnerMenuPanel menu={menu} contact={Boolean(inquiryCode || inquiry?.status === "available")} />}
+      <PublicPartnerMenuPanel menu={menu} companyCode={partnerCode} />}
     {safeDocument && !safeDocument.expired && acceptance?.available && !embedded && <SharedPricingAcceptance key={`${acceptance.token}:${expiresAt}`} token={acceptance.token} kind={safeDocument.kind} />}
     {safeDocument && <p className="text-xs text-slate-500 print:hidden">문서를 여는 것만으로는 수락이나 주문이 접수되지 않습니다.</p>}
   </Container>;

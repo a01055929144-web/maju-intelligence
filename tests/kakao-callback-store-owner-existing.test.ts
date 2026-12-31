@@ -123,6 +123,16 @@ describe("CX-145 P1-2 단가표 '이 단가로 주문 시작' 카카오 로그�
     expect(location(await call())).toBe("https://store.example.test/pricing-document?continueOrder=1#doc-token");
   });
 
+  it("다른 고객사 매장만 있는 점주가 새 고객사 단가표로 가입하면 그 회사 매장 여부로 판단해 가입을 이어 간다", async () => {
+    m.existing.mockResolvedValue(owner);
+    m.member.mockImplementation(async (_user: string, companyId?: string) => companyId === undefined);
+    m.proof.mockResolvedValue({ token: "t".repeat(43), stage: "kakao", returnTo: "/pricing-document#doc-token" });
+    m.prepared.mockResolvedValue({ companyId: company, storeAccountId: storeAccount, publicOnboarding: true });
+    const response = await call();
+    expect(m.member).toHaveBeenCalledWith(owner, company);
+    expect(location(response)).not.toContain("continueOrder=1");
+  });
+
   it("[회귀 방지] 기존 점주 + 다른 매장 거래처 초대(증명이 맞고 publicOnboarding 아님) → 건너뛰지 않고 새 매장 개통까지 진행", async () => {
     m.existing.mockResolvedValue(owner); m.member.mockResolvedValue(true); m.createUser.mockResolvedValue(owner);
     m.proof.mockResolvedValue({ token: "t".repeat(43), stage: "kakao", termsAcceptedAt: "2026-11-26T00:00:00Z" });
