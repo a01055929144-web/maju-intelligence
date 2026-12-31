@@ -61,10 +61,10 @@ export default async function Partners({ searchParams }: { searchParams: Promise
     const result = (await searchParams).result;
     return <main className="mx-auto max-w-5xl space-y-4 p-4">
       <h1 className="text-xl font-bold">제휴 참여 관리</h1>
-      {result && <p role="alert">{result === "conflict" ? "이미 참여 중인 지역과 분야입니다. 기존 참여사를 먼저 중지하세요." : "시군구와 현재 참여 상태를 확인하세요."}</p>}
+      {result && <p role="alert">{result === "conflict" ? "이미 참여 중인 지역과 분야입니다. 기존 참여사를 먼저 중지하세요." : "시도·시군구와 현재 참여 상태를 확인하세요."}</p>}
       <form action={change} className="flex flex-wrap items-end gap-2">
         <label>참여사<select className="maju-input block" name="company" required>{companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        <label>시군구<input className="maju-input block" name="region" placeholder="예: 서울특별시 강남구 · 광고대행은 전국" /></label>
+        <label>시도 시군구<input className="maju-input block" name="region" placeholder="예: 서울특별시 강남구 · 광고대행은 전국" /></label>
         <label>분야<select className="maju-input block" name="category">{Object.entries(categories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
         <Button type="submit" name="action" value="add">참여 추가</Button>
       </form>

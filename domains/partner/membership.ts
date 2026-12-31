@@ -14,6 +14,13 @@ export function membershipRegion(category: Category, value: string) {
   return region;
 }
 
+export function regionFromAddress(address: string) {
+  const [province, district] = address.trim().split(/\s+/);
+  if (!province || !district) return null;
+  try { return membershipRegion("general", province + " " + district); }
+  catch { return null; }
+}
+
 export function activePartner(rows: Membership[], category: Category, region: string) {
   const target = membershipRegion(category, region);
   return rows.find(row => row.status === "active" && row.category === category && row.region === target);

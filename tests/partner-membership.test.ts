@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { activePartner, membershipRegion, type Membership } from "../domains/partner/membership";
+import { regionFromAddress, activePartner, membershipRegion, type Membership } from "../domains/partner/membership";
 import { isFeatureEnabled } from "../lib/feature-flags";
 
 test("지역과 분야가 같은 참여사만 충돌하고 광고는 전국 한 곳이다", () => {
@@ -29,4 +29,10 @@ test("지역은 시도와 시군구를 함께 쓴다(같은 이름 구 구분)",
   expect(membershipRegion("general", "경기도 평택시")).toBe("경기도 평택시");
   expect(() => membershipRegion("general", "중구")).toThrow();
   expect(membershipRegion("ads", "아무거나")).toBe("*");
+});
+
+test("주소 앞의 시도와 시군구를 함께 사용한다", () => {
+  expect(regionFromAddress("서울특별시  중구 합성로")).toBe("서울특별시 중구");
+  expect(regionFromAddress("부산광역시 중구 합성길")).toBe("부산광역시 중구");
+  expect(regionFromAddress("중구 합성로")).toBeNull();
 });
