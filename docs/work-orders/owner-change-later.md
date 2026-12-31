@@ -54,4 +54,4 @@ AGENTS.md 0-0-2에 따라 개발을 멈추지 않으려고 임시로 넣은 항�
 
 - `STORE_INQUIRY_RATE_LIMIT_SECRET` (12/27 17:4x, 관제탑 생성) — 공개 단가표 [연락 받기] 휴대폰·기기 해시(중복·도배 막기)용. **Vercel 운영(Production)** 환경 변수만, sensitive. 값은 기록하지 않음. 바꾸면 그 전 문의의 30분·24시간 제한 계산만 초기화되고 저장된 문의는 그대로.
 
-- `PARTNER_STORE_KEY_SECRET` (12/31, D3 상담 전달 매장 키 HMAC, production, 32자 이상 임의값, 대표 직접 입력)
+- `PARTNER_STORE_KEY_SECRET` (12/31, D3 상담 전달 매장 키 HMAC, 선택 — 없으면 `STORE_INQUIRY_RATE_LIMIT_SECRET` 사용. 바꾸면 매장 키가 달라져 연락 거부 차단이 끊김)
