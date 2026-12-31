@@ -48,3 +48,17 @@ it("선택 지역 타 분야와 전국 광고만 공개하고 회사 키와 비�
   expect(db.mock.calls[0][0]).toContain("company_id=eq.source");
   expect(db.mock.calls[1][0]).toContain("company_id=neq.source");
 });
+vi.mock("../lib/pricing/company-sales-link", () => ({
+  companyIdBySalesSlug: async (slug: string) => slug === "synthetic-issuer" ? "source" : null,
+  resolveCompanySalesLink: async (company: string) => company === "source" ? "/pricing-document#synthetic-sheet" : null,
+}));
+
+it("QR은 비로그인 발급사 문서로 먼저 이동하고 임의 회사 쿼리를 받지 않는다", async () => {
+  const { GET } = await import("../app/c/[slug]/route");
+  const response = await GET(new Request("https://example.invalid/c/synthetic-issuer?companyId=other"), {
+    params: Promise.resolve({ slug: "synthetic-issuer" }),
+  });
+  expect(response.status).toBe(302);
+  expect(response.headers.get("location")).toBe("https://example.invalid/pricing-document#synthetic-sheet");
+  expect(db).not.toHaveBeenCalled();
+});
