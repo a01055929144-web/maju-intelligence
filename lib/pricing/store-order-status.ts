@@ -40,6 +40,13 @@ export async function readStoreOrderStatus(companyId: string, customerId: string
       : null,
     missing: info?.missing ?? [], passwordSet: info?.hasProfile && info.required.receiveMethod ? info.hasAccessPassword : null,
   };
+  // 12/31 대표 "주소가 있는데 왜 '배송지 주소가 없습니다'?": 매장 앱에 아직 연결되지 않은 거래처는 매장 쪽 배송지(기본·상세 주소)가
+  // 있을 수 없다. 주소 문제처럼 보이지 않게 '매장 연결 전'으로 따로 알린다(배송지는 연결 뒤 점주가 확인).
+  if (info && !info.storeAccountId) {
+    return { orderable: false, reason: "store_not_connected", headline: "매장 앱 연결 전",
+      message: "이 거래처는 아직 매장 앱에 연결되지 않았습니다. 영업 링크(QR)로 점주가 카카오 가입하면 연결되고, 그때 배송지를 한 번 확인하면 주문할 수 있습니다. 위 거래처 주소는 그대로 둡니다.",
+      deliveryInfo: { ...deliveryInfo, missing: [] } };
+  }
   if (reason === "eligible" && verificationEnabled && deliveryInfo.missing.length) {
     return { orderable: false, reason: "delivery_info_missing", headline: "배송 정보 입력이 필요합니다",
       message: "매장에서 빠진 배송 정보를 입력한 뒤 주문해 주세요.", deliveryInfo };

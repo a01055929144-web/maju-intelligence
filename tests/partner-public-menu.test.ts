@@ -41,9 +41,11 @@ it("선택 지역 타 분야와 전국 광고만 공개하고 회사 키와 비�
     { ...other, category: "oil", ends_on: "2026-12-30" },
     { ...other, category: "liquor", region: "부산광역시 중구" }, { ...other, category: "oil", company_id: "source" },
   ]);
-  expect(await publicPartnerMenu("source", "sheet", day)).toEqual([
+  const menu = await publicPartnerMenu("source", "sheet", day);
+  expect(menu?.map(({ region, categories }) => ({ region, categories }))).toEqual([
     { region: "서울특별시 중구", categories: ["meat", "ads"] }, { region: "경기도 가상군", categories: ["ads"] },
   ]);
+  expect(JSON.stringify(menu)).not.toMatch(/other|internal|123/);
   expect(db.mock.calls.map(call => call.length)).toEqual([1, 1]);
   expect(db.mock.calls[0][0]).toContain("company_id=eq.source");
   expect(db.mock.calls[1][0]).toContain("company_id=neq.source");
@@ -70,4 +72,16 @@ it("시도 없는 발급 지역은 전국 광고도 조회하지 않고 같은 �
   db.mockResolvedValueOnce([issuer]).mockResolvedValueOnce([{ ...other, region: "부산광역시 중구" }]);
   expect(await publicPartnerMenu("source", "sheet", day)).toBeNull();
   expect(db.mock.calls[2][0]).toContain("region=in.(" + encodeURIComponent(issuer.region) + ",*)");
+});
+
+it("상담 요청용 참여 번호와 참여사 이름만 주고 회사 id는 주지 않는다", async () => {
+  db.mockResolvedValueOnce([issuer]).mockResolvedValueOnce([
+    { ...other, id: "m-meat", companies: { name: "합성 축산" } }, { ...other, id: "m-ads", category: "ads", region: "*", companies: null },
+  ]);
+  const [entry] = (await publicPartnerMenu("source", "sheet", day)) ?? [];
+  expect(entry.options).toEqual([
+    { category: "meat", membershipId: "m-meat", partner: "합성 축산" },
+    { category: "ads", membershipId: "m-ads", partner: "광고 제휴사" },
+  ]);
+  expect(JSON.stringify(entry)).not.toContain("other");
 });
