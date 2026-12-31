@@ -3,7 +3,7 @@ create table public.partner_memberships (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies(id),
   category text not null check (category in ('general','seafood','meat','liquor','oil','ads')),
-  region text not null check (case when category='ads' then region='*' else region ~ '^[가-힣]+[시군구]$' end),
+  region text not null check (case when category='ads' then region='*' else region ~ '^[가-힣]+(특별시|광역시|특별자치시|도|특별자치도) [가-힣]+[시군구]$' end),
   status text not null default 'active' check (status in ('active','paused','ended')),
   starts_on date not null default (now() at time zone 'Asia/Seoul')::date,
   ends_on date check (ends_on >= starts_on),

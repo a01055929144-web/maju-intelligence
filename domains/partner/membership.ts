@@ -8,8 +8,9 @@ export type Membership = {
 
 export function membershipRegion(category: Category, value: string) {
   if (category === "ads") return "*";
-  const region = value.trim();
-  if (!/^[가-힣]+[시군구]$/.test(region)) throw new Error("시·군·구를 확인해 주세요.");
+  // 같은 이름 구가 여러 시에 있어(중구·서구·동구…) 시도까지 붙인다: "서울특별시 강남구", "경기도 평택시".
+  const region = value.trim().replace(/\s+/g, " ");
+  if (!/^[가-힣]+(특별시|광역시|특별자치시|도|특별자치도) [가-힣]+[시군구]$/.test(region)) throw new Error("시도와 시군구를 함께 적어 주세요(예: 서울특별시 강남구).");
   return region;
 }
 
