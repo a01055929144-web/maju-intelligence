@@ -1,4 +1,5 @@
 import "server-only";
+import { companyFeatures, hasFeatureRollout } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
 import { maskInquiryPhone } from "@/lib/store-inquiries";
 
@@ -29,4 +30,10 @@ export async function listAdminStoreInquiries() {
     status: labels[row.status],
     elapsed: Math.max(0, day(today) - day(Date.parse(row.created_at)))
   }));
+}
+
+// D3 운영함에서 대상 회사별 권한을 다시 확인한다. 문의와 전달은 연결 ID가 없어 추정 매칭하지 않는다.
+export function referralOperationsHref() {
+  const feature = companyFeatures.find(key => key === "PARTNER_NETWORK");
+  return feature && hasFeatureRollout(feature) ? "/admin/partners/referrals" : null;
 }

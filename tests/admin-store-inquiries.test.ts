@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { listAdminStoreInquiries } from "@/application/admin/inquiry-pipeline";
+import { listAdminStoreInquiries, referralOperationsHref } from "@/application/admin/inquiry-pipeline";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
@@ -27,5 +27,18 @@ it("꺼짐·빈 목록·오류를 구분하고 두 회사의 전화 원문을 �
     expect(JSON.stringify(rows)).not.toContain(phone);
   } finally {
     vi.unstubAllEnvs();
+  }
+});
+
+it("D3 배포 범위가 있어야 기존 운영함을 연결한다", async () => {
+  const flags = await import("@/lib/feature-flags");
+  const rollout = vi.spyOn(flags, "hasFeatureRollout");
+  try {
+    rollout.mockReturnValue(false);
+    expect(referralOperationsHref()).toBeNull();
+    rollout.mockReturnValue(true);
+    expect(referralOperationsHref()).toBe("/admin/partners/referrals");
+  } finally {
+    rollout.mockRestore();
   }
 });
