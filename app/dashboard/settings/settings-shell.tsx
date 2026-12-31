@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -32,7 +33,7 @@ export async function SettingsShell({ activePath, children, routeTabLabel = "권
   const canSeeStorePriceVisibility = (showStorePriceVisibility ?? isStorePriceVisibilityEnabled(session.companyId)) &&
     customerHasCapability(session, "manage_company");
   return (
-    <CustomerAppShell active={workspaceActive} companyName={session.companyName} rightAction={<Link className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50" href="/map"><ArrowLeft className="h-4 w-4" />지도</Link>} showHoldModules={showHoldModules} subtitle={subtitle} title={title} userName={getCustomerOperationalName(session)} workspaceRole={session.workspaceRole}>
+    <CustomerAppShell initialSidebar={customerSidebar(session)} active={workspaceActive} companyName={session.companyName} rightAction={<Link className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50" href="/map"><ArrowLeft className="h-4 w-4" />지도</Link>} showHoldModules={showHoldModules} subtitle={subtitle} title={title} userName={getCustomerOperationalName(session)} workspaceRole={session.workspaceRole}>
       <section className="mx-auto w-full min-w-0 max-w-[1560px] lg:p-4">
         <nav aria-label="회사 설정 페이지" className="maju-toolbar-scroll mb-4 flex items-center gap-1 overflow-x-auto border-b border-slate-200">
           {SETTINGS_TABS.filter(([href]) => href !== "/dashboard/settings/store-price-visibility" ?

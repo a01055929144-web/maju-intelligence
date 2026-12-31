@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import { notFound, redirect } from "next/navigation";
 import { CustomerAppShell } from "@/components/customer-app-shell";
 import { PartnerRegistrationForm } from "@/components/partners/partner-registration-form";
@@ -12,5 +13,5 @@ export default async function PartnerRegisterPage({ searchParams }: { searchPara
   const capability = partnerType === "supplier" ? "manage_sales" : "manage_customers";
   if (!companyId || !isFeatureEnabled("PARTNER_REGISTRATION", companyId) || (customer && !customerHasCapability(customer, capability))) notFound();
   const preview = Boolean(admin && !customer);
-  return <CustomerAppShell active={partnerType === "supplier" ? "suppliers" : "customers"} companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="거래처 등록" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}><main className="mx-auto w-full max-w-4xl lg:p-4"><PartnerRegistrationForm companyId={preview ? companyId : ""} partnerType={partnerType} /></main></CustomerAppShell>;
+  return <CustomerAppShell initialSidebar={customerSidebar(customer)} active={partnerType === "supplier" ? "suppliers" : "customers"} companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="거래처 등록" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}><main className="mx-auto w-full max-w-4xl lg:p-4"><PartnerRegistrationForm companyId={preview ? companyId : ""} partnerType={partnerType} /></main></CustomerAppShell>;
 }

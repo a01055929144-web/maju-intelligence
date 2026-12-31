@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, Banknote, CircleDollarSign, FileText, Percent, ReceiptText, Route, Search, TrendingUp } from "lucide-react";
@@ -96,7 +97,7 @@ export default async function RevenuePipelinePage({ searchParams }: { searchPara
   ];
 
   return (
-    <CustomerAppShell
+    <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
       active="revenue"
       companyName={customerSession?.companyName || "선택 고객사"}
       mode={isAdminPreview ? "admin-preview" : "customer"}
