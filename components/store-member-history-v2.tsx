@@ -44,7 +44,7 @@ export function StoreMemberHistoryV2({ allowStatementDownload, companyId, storeA
       전표일 기준 기간 명세서 내려받기 (CSV)
     </a>}
     {orders.length === 100 ? <p className="text-sm text-slate-600">한 번에 최대 100건을 표시합니다. 더 찾으려면 배송일 기간을 좁혀 주세요.</p> : null}
-    <StoreHistoryV2 busy={false} canOrder={Boolean(reorderHref)} orders={mapped} pricesVisible={orders.some(order => order.known_total !== null)}
+    <StoreHistoryV2 detailIncludesLines busy={false} canOrder={Boolean(reorderHref)} orders={mapped} pricesVisible={orders.some(order => order.known_total !== null)}
       onReorder={reorderHref ? () => window.location.assign(reorderHref) : undefined}
       renderDetail={order => <StoreOrderDetail companyId={companyId} deliveryPhotosEnabled={deliveryPhotosEnabled}
         order={order as StorePortalOrder} storeAccountId={storeAccountId} />} />
