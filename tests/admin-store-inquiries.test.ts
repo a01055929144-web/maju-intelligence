@@ -19,7 +19,7 @@ it("꺼짐·빈 목록·오류를 구분하고 두 회사의 전화 원문을 �
     const phone = "0".repeat(11);
     const companies = ["a", "b"].map(id => ({ id, name: "합성" + id }));
     request.mockResolvedValueOnce(companies.map(({ id }) => ({
-      id, company_id: id, phone, status: "new", created_at: new Date().toISOString()
+      id, company_id: id, phone, interest: phone, store_name: phone, status: "new", created_at: new Date().toISOString()
     }))).mockResolvedValueOnce(companies);
     const rows = await listAdminStoreInquiries();
     expect(rows?.map(row => row.company)).toEqual(["합성a", "합성b"]);

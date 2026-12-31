@@ -273,15 +273,16 @@ export async function listAdminStoreInquiries() {
     "companies?select=id,name&id=in.(" + Array.from(new Set(rows.map(row => row.company_id))).join(",") + ")"
   );
   const names = new Map(companies.map(company => [company.id, company.name]));
+  const redact = (value: string) => value.replace(/(?:\d[ .()-]*){8,}/g, "번호 가림");
   const today = Date.now();
   const day = (time: number) => Math.floor((time + 9 * 3600000) / 86400000);
   const labels = { new: "신규", contacted: "연락함", closed: "종료" };
   return rows.map(row => ({
     id: row.id,
     company: names.get(row.company_id) ?? "유통사 확인 필요",
-    store: row.store_name,
+    store: redact(row.store_name),
     phone: maskInquiryPhone(row.phone),
-    interest: row.interest || "—",
+    interest: redact(row.interest || "—"),
     status: labels[row.status],
     elapsed: Math.max(0, day(today) - day(Date.parse(row.created_at)))
   }));
