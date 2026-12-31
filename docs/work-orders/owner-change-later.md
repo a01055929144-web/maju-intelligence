@@ -53,3 +53,5 @@ AGENTS.md 0-0-2에 따라 개발을 멈추지 않으려고 임시로 넣은 항�
 - `GOV_SYNC_CRON_SECRET` (11/16 21:1x, 대표 등록 대기) — 공공데이터 15분 정기 수집용. **GitHub 저장소 Actions 비밀값**과 **Vercel 운영(Production) 환경 변수**에 같은 값. 값은 기록하지 않음. 바꾸려면 두 곳을 같이 바꾸고 재배포.
 
 - `STORE_INQUIRY_RATE_LIMIT_SECRET` (12/27 17:4x, 관제탑 생성) — 공개 단가표 [연락 받기] 휴대폰·기기 해시(중복·도배 막기)용. **Vercel 운영(Production)** 환경 변수만, sensitive. 값은 기록하지 않음. 바꾸면 그 전 문의의 30분·24시간 제한 계산만 초기화되고 저장된 문의는 그대로.
+
+- `PARTNER_STORE_KEY_SECRET` (12/31, D3 상담 전달 매장 키 HMAC, production, 32자 이상 임의값, 대표 직접 입력)
