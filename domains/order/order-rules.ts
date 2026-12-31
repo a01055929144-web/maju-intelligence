@@ -114,6 +114,12 @@ function clockLabel(time: string) {
   return `${part} ${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")}`;
 }
 
+/** 매장을 모를 때(공개 단가표 등) 쓰는 마감 규칙 문장. 매장 화면의 배송 안내와 같은 말(전날·밤 11:59)을 쓴다. 12/31. */
+export function cutoffRuleLabel(cutoffDaysBefore: number, cutoffTime: string) {
+  const day = cutoffDaysBefore === 0 ? "배송 당일" : cutoffDaysBefore === 1 ? "배송 전날" : `배송 ${cutoffDaysBefore}일 전`;
+  return `${day} ${clockLabel(cutoffTime)}까지 주문`;
+}
+
 /** 실제 주문 가능 범위 안의 배송일·마감을 안내한다. 서버 기준 한국 시간. */
 export function deliveryGuide(policy: DeliveryPolicy, now = new Date()) {
   if (!policy.weekdays.length) return { next: null as string | null, text: "배송 요일이 설정되지 않았습니다." };

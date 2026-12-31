@@ -2,6 +2,7 @@ import { getAdminSession } from "@/lib/auth";
 import { companyFeatures, hasFeatureRollout, isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
 import { ReferralOperations } from "./referral-operations";
+import { AdminPageHeader } from "../../admin-page-header";
 
 export default async function OperationsPage({ searchParams }: { searchParams: Promise<{ companyId?: string }> }) {
   const session = await getAdminSession();
@@ -23,7 +24,8 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
   const labels = new Map(companies.map(company => [company.id, company.name]));
   const companyId = requested ?? companies[0]?.id;
   if (!companyId || !labels.has(companyId)) return null;
-  return <main className="mx-auto max-w-5xl px-4 py-4">
-    <ReferralOperations companyId={companyId} companyLabels={labels} />
+  return <main className="min-h-screen maju-app-bg">
+    <AdminPageHeader active="partners" session={session} title="상담 운영함" subtitle="QR에서 들어온 제휴 상담의 전달·처리 상태와 기한을 봅니다" />
+    <div className="mx-auto max-w-5xl px-4 py-4"><ReferralOperations companyId={companyId} companyLabels={labels} /></div>
   </main>;
 }

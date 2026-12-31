@@ -12,6 +12,8 @@ export type ReferralRow = {
   due_at: string | null;
   assignee: string | null;
   updated_at: string;
+  /** 수락한 뒤에만 서버가 내려 준다(그 전에는 null). */
+  contact_phone?: string | null;
 };
 
 const labels = new Map(Object.entries({

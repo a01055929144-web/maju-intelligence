@@ -8,9 +8,10 @@ export function referralRequest(body: Record<string, unknown>) {
   const region = typeof body.region === "string" ? body.region.trim().replace(/\s+/g, " ") : "";
   const storeName = typeof body.storeName === "string" ? body.storeName.trim() : "";
   if (consent !== true || consentPolicyVersion !== partnerConsentVersion ||
-      !isId(membershipId) || !isId(targetCompanyId) || !isId(idempotencyKey) ||
+      !isId(membershipId) || (targetCompanyId !== undefined && !isId(targetCompanyId)) || !isId(idempotencyKey) ||
       !/^[가-힣]+(특별시|광역시|특별자치시|도|특별자치도) [가-힣]+[시군구]$/.test(region) || !storeName || storeName.length > 80) return null;
-  return { membershipId, targetCompanyId, idempotencyKey, region, storeName };
+  // 공개 QR은 회사 id를 모른다: 대상사는 서버가 참여 번호로 찾는다(targetCompanyId는 있으면 대조만).
+  return { membershipId, targetCompanyId: targetCompanyId as string | undefined, idempotencyKey, region, storeName };
 }
 
 export function referralAction(body: Record<string, unknown>) {

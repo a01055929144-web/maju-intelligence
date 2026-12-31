@@ -51,8 +51,9 @@ export function SalesLinkSheetPicker({ companyId, documents, defaultDocumentId, 
         try { await post(companyId, { action: "set-default", documentId: pick }); setMessage("영업 링크에서 보여 줄 단가표를 바꿨습니다."); onChanged?.(); }
         catch (error) { setMessage(error instanceof Error ? error.message : "처리하지 못했습니다."); }
         finally { setBusy(false); }
-      }} type="button" variant="outline">지정</Button>
+      }} type="button" variant="outline">{pick === defaultDocumentId && defaultPinned ? "지정됨" : "지정"}</Button>
     </div>
+    {documents.length === 1 ? <p className="text-xs text-slate-500">게시한 단가표가 하나라 이 단가표가 보입니다. 다른 단가표를 게시하면 여기서 바꿀 수 있습니다.</p> : null}
     {!defaultPinned ? <p className="text-xs text-slate-500">지정하지 않아 가장 최근 게시한 단가표를 보여 줍니다.</p> : null}
     {message ? <p className="text-sm font-semibold text-slate-800" role="status">{message}</p> : null}
   </div>;
