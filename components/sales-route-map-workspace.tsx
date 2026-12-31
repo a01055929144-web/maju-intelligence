@@ -1405,7 +1405,7 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   const [linkedChoice, setLinkedChoice] = useState("");
   const linkedLeads = useMemo(() => {
     const groups = new Map<string | undefined, PermitLeadItem[]>();
-    for (const lead of new Map(linkedRows.map(row => [row.id, row])).values()) {
+    for (const lead of Array.from(new Map(linkedRows.map(row => [row.id, row])).values())) {
       if (!lead.matchedCustomerId) continue;
       const group = groups.get(lead.matchedCustomerId) ?? [];
       group.push(lead);
@@ -2550,12 +2550,6 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                   routeDialog.current?.showModal();
                 }}>이 동 리드만 담기</Button>
               ) : null}
-              {linkedChoice && <LinkedLeadDialog ariaLabel="연결 리드 선택" title="연결 리드 선택" onClose={() => setLinkedChoice("")}>
-                {linkedLeads.get(linkedChoice)?.map((lead, index) => <Button key={lead.id} type="button" variant="outline" className="w-full" onClick={() => {
-                  setLinkedChoice("");
-                  setDetailLeadId(lead.id);
-                }}>{index + 1}. {lead.businessName}</Button>)}
-              </LinkedLeadDialog>}
               <dialog ref={routeDialog} aria-label="지도 리드 동선" className="m-auto max-h-[85dvh] w-[min(94vw,640px)] overflow-auto rounded-lg p-3 backdrop:bg-black/40"
                 onClose={() => setRouteSelection(null)}>
                 <Button type="button" size="touch" variant="outline" className="ml-auto block" onClick={() => routeDialog.current?.close()}>닫기</Button>
@@ -3007,6 +3001,12 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                     </div>
                   </div>
                 ) : null}
+              {linkedChoice && linkedChoice === previewStore?.id &&  <LinkedLeadDialog ariaLabel="연결 리드 선택" title="연결 리드 선택" onClose={() => setLinkedChoice("")}>
+                {linkedLeads.get(linkedChoice)?.map((lead, index) => <Button key={lead.id} type="button" variant="outline" className="w-full" onClick={() => {
+                  setLinkedChoice("");
+                  setDetailLeadId(lead.id);
+                }}>{index + 1}. {lead.businessName}</Button>)}
+              </LinkedLeadDialog>}
                 {previewStore ? (
                   <StoreQuickCard
                     onOpenLinkedLead={linkedLeads.has(previewStore.id) ? () => {
