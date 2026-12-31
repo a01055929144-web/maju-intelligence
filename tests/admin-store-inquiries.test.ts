@@ -42,3 +42,22 @@ it("D3 배포 범위가 있어야 기존 운영함을 연결한다", async () =>
     rollout.mockRestore();
   }
 });
+it("D3 기한 초과와 첫 거래를 표시하고 D4는 조회하지 않는다", async () => {
+  const flags = await import("@/lib/feature-flags");
+  vi.spyOn(flags, "hasFeatureRollout").mockReturnValue(true);
+  vi.spyOn(flags, "isFeatureEnabled").mockReturnValue(true);
+  try {
+    request.mockClear();
+    const id = "00000000-0000-4000-8000-000000000002";
+    request.mockResolvedValueOnce([{ company_id: id }]).mockResolvedValueOnce([{
+      id: "fixture", target_company_id: id, source_company_id: "fixture-source",
+      consent_at: "2020-01-01T00:00:00Z", due_at: "2020-01-02T00:00:00Z", status: "first_trade"
+    }]);
+    const { listAdminReferrals } = await import("@/application/admin/inquiry-pipeline");
+    expect(await listAdminReferrals()).toMatchObject([{ overdue: true, trade: "첫 거래", settlement: "꺼짐" }]);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1][0]).not.toContain("phone");
+  } finally {
+    vi.restoreAllMocks();
+  }
+});

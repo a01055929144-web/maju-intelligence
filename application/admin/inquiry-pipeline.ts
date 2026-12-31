@@ -1,5 +1,6 @@
 import "server-only";
-import { companyFeatures, hasFeatureRollout } from "@/lib/feature-flags";
+import { referralDisplay, type ReferralRow } from "@/domains/partner/referral-display";
+import { companyFeatures, hasFeatureRollout, isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
 import { maskInquiryPhone } from "@/lib/store-inquiries";
 
@@ -36,4 +37,25 @@ export async function listAdminStoreInquiries() {
 export function referralOperationsHref() {
   const feature = companyFeatures.find(key => key === "PARTNER_NETWORK");
   return feature && hasFeatureRollout(feature) ? "/admin/partners/referrals" : null;
+}
+
+export async function listAdminReferrals() {
+  if (!referralOperationsHref()) return null;
+  const memberships = await supabaseRequest<{ company_id: string }[]>("partner_memberships?select=company_id");
+  const ids = Array.from(new Set(memberships.map(row => row.company_id)
+    .filter(id => /^[a-f0-9-]{36}$/i.test(id) && isFeatureEnabled("PARTNER_NETWORK", id))));
+  if (!ids.length) return null;
+  const rows = await supabaseRequest<ReferralRow[]>(
+    `partner_referrals?select=id,source_company_id,target_company_id,status,due_at,consent_at,refused_at,relationship_ended_at&target_company_id=in.(${ids.join(",")})&order=due_at.asc,id.asc&limit=100`
+  );
+  const now = Date.now();
+  return rows.filter(row => ids.includes(row.target_company_id) && isFeatureEnabled("PARTNER_NETWORK", row.source_company_id)).map(row => {
+    const display = referralDisplay(row, now);
+    return {
+      id: row.id, target: row.target_company_id, status: display.statusLabel,
+      deadline: display.dueLabel, overdue: display.overdue,
+      trade: row.status === "first_trade" ? "첫 거래" : "확인 전",
+      settlement: "꺼짐"
+    };
+  });
 }

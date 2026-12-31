@@ -17,3 +17,15 @@ const columns: CommonTableColumn<Row>[] = [
 export function InquiryTable({ rows }: { rows: Row[] }) {
   return <CommonDataTable columns={columns} rows={rows} rowKey={row => row.id} selectable={false} phoneCards settingsKey="admin-inquiries" filename="상담문의.csv" />;
 }
+
+type Referral = NonNullable<Awaited<ReturnType<typeof import("@/application/admin/inquiry-pipeline").listAdminReferrals>>>[number];
+const stages: CommonTableColumn<Referral>[] = [
+  { key: "status", label: "상담 전달", value: row => row.status, render: row => <Link className="underline" href={`/admin/partners/referrals?companyId=${encodeURIComponent(row.target)}`}>{row.status}</Link> },
+  { key: "deadline", label: "처리 기한", value: row => row.deadline, render: row => row.overdue ? <strong className="text-red-700">기한 초과 · {row.deadline}</strong> : row.deadline },
+  { key: "trade", label: "첫 거래", value: row => row.trade },
+  { key: "settlement", label: "귀속 정산", value: row => row.settlement }
+];
+
+export function ReferralTable({ rows }: { rows: Referral[] }) {
+  return <CommonDataTable columns={stages} rows={rows} rowKey={row => row.id} selectable={false} phoneCards settingsKey="admin-referrals" filename="상담전달.csv" />;
+}
