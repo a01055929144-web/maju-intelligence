@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
-import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
+import { NextResponse } from "next/server";
+import { type getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import { companyFeatures, isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
 import { companySalesLinkId, normalizeCompanySalesSlug } from "@/domains/pricing/company-sales-link";
@@ -31,7 +31,7 @@ export async function requestReferral(body: Record<string, unknown>) {
   const code = typeof body.companyCode === "string" ? body.companyCode.trim() : "";
   const slug = normalizeCompanySalesSlug(body.slug);
   if (!!code === !!slug) return unavailable();
-  const source = code ? companySalesLinkId(code) : await companyIdBySalesSlug(slug!);
+  const source = slug ? await companyIdBySalesSlug(slug) : companySalesLinkId(code);
   if (!source || !enabled(source) || source === input.targetCompanyId) return unavailable();
   const secret = process.env.PARTNER_STORE_KEY_SECRET;
   if (!secret || secret.length < 32) return unavailable();
@@ -47,8 +47,7 @@ export async function requestReferral(body: Record<string, unknown>) {
   return NextResponse.json({ ok: true }, { status: 202 });
 }
 
-export async function referralInbox(request: NextRequest, edit?: Record<string, unknown>) {
-  const scope = await getRequestAuthScope(request);
+export async function referralInbox(scope: Awaited<ReturnType<typeof getRequestAuthScope>>, edit?: Record<string, unknown>) {
   if (!scope.ok || !scopeHasCapability(scope, "manage_sales")) return unavailable();
   const company = scope.companyId;
   if (!isId(company) || !enabled(company)) return unavailable();

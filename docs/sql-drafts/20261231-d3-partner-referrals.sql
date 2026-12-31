@@ -59,6 +59,11 @@ begin
       and starts_on<=today and (ends_on is null or ends_on>=today) for share;
   if not found then return null; end if;
 
+  -- Limit repeated public requests without disclosing accepted or refused contacts.
+  perform pg_advisory_xact_lock(hashtextextended('partner:' || p_store_key, 0));
+  if (select count(*) from public.partner_referrals
+      where store_key=p_store_key and consent_at>=now()-interval '1 day')>=12 then return null; end if;
+
   insert into public.partner_referrals (store_key,store_name,contact_phone,source_company_id,
     target_company_id,membership_id,category,region,consent_policy_version,idempotency_key)
   values (p_store_key,p_store_name,p_phone,p_source,p_target,p_membership,chosen.category,p_region,p_policy,p_key)

@@ -64,7 +64,7 @@ it("derives the QR company server-side and notifies only the selected recipient 
 
 it("scopes the inbox to the recipient and omits contact and store key", async () => {
   db.mockResolvedValueOnce([{source_company_id: source, target_company_id: target}, {source_company_id: target, target_company_id: source}]);
-  const json = await (await referralInbox(request)).json();
+  const json = await (await referralInbox(await scope(request))).json();
   expect(json.referrals).toEqual([{source_company_id: source, target_company_id: target}]);
   expect(db.mock.calls[0][0]).toContain("target_company_id=eq." + target);
   expect(db.mock.calls[0][0]).not.toMatch(/phone|store_key|\*/);
@@ -75,9 +75,26 @@ it("never trusts a supplied company or actor and preserves the full timestamp fo
   expect(referralAction({ ...change, action: "schedule" })).toBeNull();
   expect(referralAction({ ...change, action: "closed" })).toBeNull();
   db.mockResolvedValueOnce(false);
-  expect((await referralInbox(request, { ...change, companyId: source, actor: source })).status).toBe(409);
+  expect((await referralInbox(await scope(request), { ...change, companyId: source, actor: source })).status).toBe(409);
   expect(JSON.parse(db.mock.calls[0][1].body)).toMatchObject({ p_company: target, p_actor: target, p_version: change.updated_at });
   scope.mockResolvedValue({ ok: true, role: "admin", companyId: target, adminSession: { role: "super_admin" } });
-  expect((await referralInbox(request, change)).status).toBe(404);
+  expect((await referralInbox(await scope(request), change)).status).toBe(404);
   expect(db).toHaveBeenCalledTimes(1);
+});
+
+
+it("rejects a cross-site or unbounded public submission before resolving any recipient", async () => {
+  const { POST } = await import("@/app/api/public/partner-referrals/route");
+  const { NextRequest } = await import("next/server");
+  for (const [headers, expected] of [
+    [{ origin: "https://other.invalid" }, 403],
+    [{ "content-length": "4097" }, 413],
+    [{ "content-length": "1" }, 400],
+  ] as const) {
+    const req = new NextRequest("https://synthetic.invalid/api/public/partner-referrals", {
+      method: "POST", body: "{}", headers: { "content-type": "application/json", ...headers },
+    });
+    expect((await POST(req)).status).toBe(expected);
+  }
+  expect(db).not.toHaveBeenCalled();
 });
