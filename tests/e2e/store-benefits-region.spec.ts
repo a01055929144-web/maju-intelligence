@@ -151,10 +151,19 @@ for (const width of [390, 1440]) test(`매장 혜택 표시 후 상담 재시도
   for (const already of [false, true]) {
     await strip.getByRole("link", { name: /제휴 혜택 / }).click();
     await expect(page).toHaveURL(/\/store\/benefits\?/);
-    const posted = page.waitForResponse(r => new URL(r.url()).pathname === api && r.request().method() === "POST" && r.request().postDataJSON().kind === "consultation");
-    await page.getByRole("button", { name: "상담 신청", exact: true }).click();
-    await page.getByRole("button", { name: "신청 확인", exact: true }).click();
-    const result = await posted;
+    // 서버 HTML이 먼저 보일 수 있다. 확인 단계까지만 재시도하고 실제 전송은 진입마다 한 번만 한다.
+    const confirm = page.getByRole("button", { name: "신청 확인", exact: true });
+    await expect(async () => {
+      if (!await confirm.isVisible()) {
+        await page.getByRole("button", { name: "상담 신청", exact: true }).click({ timeout: 3000 });
+      }
+      await expect(confirm).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 30000 });
+    const [result] = await Promise.all([
+      page.waitForResponse(r => new URL(r.url()).pathname === api && r.request().method() === "POST" &&
+        r.request().postDataJSON().kind === "consultation", { timeout: 30000 }),
+      confirm.click({ timeout: 5000 }),
+    ]);
     expect(result.status()).toBe(200);
     expect((await result.json()).already).toBe(already);
     await expect(page.getByText(already ? /이미 신청함/ : /신청 완료/).first()).toBeVisible();
