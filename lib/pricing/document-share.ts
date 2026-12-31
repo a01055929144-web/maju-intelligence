@@ -4,6 +4,7 @@ import { companySalesLinkCode } from "../../domains/pricing/company-sales-link";
 import { createHash, randomUUID } from "crypto";
 import type { DocumentScope } from "../../application/pricing/documents";
 import { DocumentSendError, type DocumentSendInput, type DocumentSendResult } from "../../domains/pricing/document-send";
+import { publicPartnerMenu } from "../partner/public-menu";
 import { parseDocument, isId, koreaDay, visibleDocumentLines, withLivePromotions, type DocumentContent, type DocumentVersion } from "../../domains/pricing/document";
 import { documentOrderExpiry, publicDocumentLinkExpiry, publicDocumentOutput, brandedDocumentSharePreview, type PrepareDocumentShare, type PreparedDocumentShare, type DocumentShareImage } from "../../domains/pricing/document-share";
 import { supabaseRequest } from "../store";
@@ -253,7 +254,10 @@ export async function readPublicDocument(token: string, requester: string, view?
   })();
   const orderFooter = row.lead_id === null ? await readPublicDocumentOrderFooter(row.company_id) : undefined;
   const logo = row.lead_id === null ? await import("../company-profile-store").then((m) => m.companyLogoField(row.company_id)).catch(() => ({})) : {};
+  const partnerMenu = row.lead_id === null && !row.send_id && !output.expired
+    ? await publicPartnerMenu(row.company_id, row.document_id, koreaDay()) : null;
   return { document: { ...output, ...logo }, expiresAt: row.expires_at,
+    ...(partnerMenu ? { partnerMenu } : {}),
     ...(row.lead_id === null && documentShareBrandingEnabled(row.company_id) ? { brandingAvailable: true } : {}), ...(orderFooter ? { orderFooter } : {}),
     ...(row.lead_id === null && storeInquiryEnabled(row.company_id) ? { storeInquiry: { companyCode: companySalesLinkCode(row.company_id) } } : {}),
     ...(row.lead_id === null ? { inquiry: await readPublicInquiry(row.company_id),

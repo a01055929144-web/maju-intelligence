@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, CheckCircle2, ClipboardEdit, Download, Search, Sparkles, X } from "lucide-react";
@@ -86,7 +87,7 @@ export default async function SalesAssistantPage({ searchParams }: { searchParam
   ];
 
   return (
-    <CustomerAppShell
+    <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
       active="assistant"
       companyName={customerSession?.companyName || "선택 고객사"}
       mode={isAdminPreview ? "admin-preview" : "customer"}

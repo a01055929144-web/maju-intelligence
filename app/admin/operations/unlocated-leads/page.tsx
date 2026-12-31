@@ -9,7 +9,7 @@ export default async function MissingLocationsPage() {
 
   return (
     <main className="min-h-screen maju-app-bg">
-      <AdminPageHeader active="system" badge="관리자" session={session} title="위치 못 찾은 리드" subtitle="회사를 선택해 주소를 확인하세요." />
+      <AdminPageHeader active="unlocated" session={session} title="위치 못 찾은 리드" subtitle="회사를 선택해 주소를 확인하세요." />
       <MissingLocations />
     </main>
   );

@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, Target, Users } from "lucide-react";
@@ -30,7 +31,7 @@ export default async function SalesPerformancePage({ searchParams }: { searchPar
     : "/dashboard/settings#sales-policy";
 
   return (
-    <CustomerAppShell
+    <CustomerAppShell initialSidebar={customerSidebar(customerSession)}
       active="sales-performance"
       companyName={customerSession?.companyName || "선택 고객사"}
       mode={isAdminPreview ? "admin-preview" : "customer"}

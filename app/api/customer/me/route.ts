@@ -1,10 +1,9 @@
+import { orderPushStaffScope } from "@/lib/order-push";
+import { customerMenuFeatures } from "@/lib/customer-sidebar";
 import { NextResponse } from "next/server";
 import { getCustomerSession, upgradeLegacyCustomerSession } from "@/lib/auth";
 import { getWorkspaceCapabilities, workspaceRoleLabels, workspaceTypeLabels } from "@/lib/workspace";
-import { isFeatureEnabled } from "@/lib/feature-flags";
-import { orderFulfillmentEnabled } from "@/lib/order-fulfillment-feature";
 import { getCompanySettings } from "@/lib/store";
-import { orderPushStaffScope } from "@/lib/order-push";
 
 export async function GET(request: Request) {
   let session = await getCustomerSession();
@@ -31,13 +30,6 @@ export async function GET(request: Request) {
       workspaceTypeLabel: workspaceTypeLabels[workspaceType]
     },
     capabilities: getWorkspaceCapabilities(workspaceRole),
-    features: {
-      companyMobileV1: isFeatureEnabled("COMPANY_MOBILE_V1", session.companyId),
-      pricing: isFeatureEnabled("PRICING", session.companyId),
-      storeOrdering: isFeatureEnabled("STORE_ORDERING", session.companyId),
-      orderFulfillment: orderFulfillmentEnabled(session.companyId),
-      orderPushStaff: Boolean(orderPushStaffScope(session)),
-      orderLiveUpdates: isFeatureEnabled("ORDER_LIVE_UPDATES", session.companyId)
-    }
+    features: { ...customerMenuFeatures(session), orderPushStaff: Boolean(orderPushStaffScope(session)) }
   });
 }

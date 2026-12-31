@@ -43,6 +43,11 @@ async function pointer(company: string) {
 }
 
 /** 지정한 기본 단가표, 없으면 가장 최근 게시한 sheet. */
+export async function defaultSalesSheetId(company: string) {
+  const [docs, pinned] = await Promise.all([sheets(company), pointer(company)]);
+  return (docs.find(doc => doc.id === pinned) ?? docs[0])?.id ?? null;
+}
+
 export async function companyLinkOverview(company: string) {
   const [docs, links, pinned] = await Promise.all([sheets(company), listActivePublicLinks(company), pointer(company)]);
   const defaultDoc = docs.find(d => d.id === pinned) ?? docs[0] ?? null;

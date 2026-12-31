@@ -13,6 +13,7 @@ vi.mock("../lib/admin-store-directory", () => ({ getAdminStoreDirectory: mocks.d
 vi.mock("../lib/feature-flags", () => ({ hasFeatureRollout: mocks.feature }));
 
 import AdminStoresPage from "../app/admin/stores/page";
+import AdminOwnersPage from "../app/admin/owners/page";
 
 describe("admin store page states", () => {
   beforeEach(() => {
@@ -56,10 +57,19 @@ describe("admin store page states", () => {
   it("lists owners and members with kakao and last-login status", async () => {
     mocks.directory.mockResolvedValue([store]);
     const html = renderToStaticMarkup(await AdminStoresPage({ searchParams: Promise.resolve({ view: "members" }) }));
-    expect(html).toContain("점주·구성원 관리");
+    expect(html).toContain("점주 관리");
     expect(html).toContain("카카오");
     expect(html).toContain("최근 로그인");
     expect(html).toContain("연결 해제·강제 연결");
+  });
+
+  it("opens the owner list from its own menu address and keeps search on that address", async () => {
+    mocks.directory.mockResolvedValue([store]);
+    const html = renderToStaticMarkup(await AdminOwnersPage({ searchParams: Promise.resolve({ q: "합성" }) }));
+    expect(html).toContain("점주 관리");
+    expect(html).toContain("합성 점주");
+    expect(html).toContain('action="/admin/owners"');
+    expect(html).not.toContain("매장 목록으로");
   });
 });
 

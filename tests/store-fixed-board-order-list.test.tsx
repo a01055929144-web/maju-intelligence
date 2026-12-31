@@ -15,7 +15,7 @@ it("offers a drag handle, keyboard guidance, remove action, and 44px directional
   expect(html).toContain('aria-label="합성 양파 순서 이동"');
   expect(html).toContain('aria-label="합성 양파 아래로"');
   expect(html).toContain('aria-label="합성 대파 위로"');
-  expect(html).toContain('aria-label="합성 양파 발주판에서 빼기"');
+  expect(html).toContain('aria-label="합성 양파 주문판에서 빼기"');
   expect(html).toContain("min-h-11 min-w-11");
   expect(html).toContain("키보드 화살표");
 });
