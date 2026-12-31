@@ -28,6 +28,11 @@ export function applyFeatureProfileSnapshot(snapshot: FeatureProfileSnapshot, en
   return Object.keys(changes).length;
 }
 
+/** 기능 묶음으로 펼치기 전, 운영 환경에 직접 넣은 값. 승인 범위가 '대표 회사만'인 작업(정기 발송 등)이 묶음 상속으로 넓어지지 않게 쓴다. */
+export function baselineCompanyIds(key: string, env: NodeJS.ProcessEnv = process.env) {
+  return (baseline && key in baseline ? baseline[key] : env[key]) ?? "";
+}
+
 export async function refreshFeatureProfiles() {
   if (process.env.FEATURE_PROFILES_DB === "off") return 0; // 읽기 전용 시험 서버 등
   lastRefreshAt = Date.now();
