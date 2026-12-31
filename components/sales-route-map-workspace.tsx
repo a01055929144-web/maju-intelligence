@@ -96,6 +96,7 @@ export { getLeadConfidence, permitGradeToneClassName };
 export type { StoreRow };
 import { StoreEdit, StoreHistoryItem, StoreAttachment, FuelPriceByType, resolveDisplayIndustry, withPermitLeadCompanyQuery } from "@/components/map/map-place-helpers";
 import { Chip } from "@/components/ui/chip";
+import { Dialog as LinkedLeadDialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { formatViewportBoundsParam, padViewportBounds, scopeMapList, shouldRefetchViewport, type MapListPosition, type ViewportBounds } from "@/domains/route/map-viewport";
 import { LEAD_FAVORITE_MARKER_COLOR } from "@/components/lead-favorite-button";
@@ -1401,7 +1402,17 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
   );
   const allLeadsPartial = allLeadsResultTotal > allLeadsForMap.length;
   const [linkedRows, setLinkedRows] = useState<PermitLeadItem[]>([]);
-  const linkedLeads = useMemo(() => new Map(linkedRows.map(lead => [lead.matchedCustomerId, lead] as const)), [linkedRows]);
+  const [linkedChoice, setLinkedChoice] = useState("");
+  const linkedLeads = useMemo(() => {
+    const groups = new Map<string | undefined, PermitLeadItem[]>();
+    for (const lead of new Map(linkedRows.map(row => [row.id, row])).values()) {
+      if (!lead.matchedCustomerId) continue;
+      const group = groups.get(lead.matchedCustomerId) ?? [];
+      group.push(lead);
+      groups.set(lead.matchedCustomerId, group);
+    }
+    return groups;
+  }, [linkedRows]);
   const detailLead = useMemo(
     () => (detailLeadId ? [...(leadRadiusResult?.leads || []), ...allLeadsForMap, ...allLeadsForSearch, ...linkedRows].find((lead) => lead.id === detailLeadId) || null : null),
     [detailLeadId, leadRadiusResult, allLeadsForMap, allLeadsForSearch, linkedRows]
@@ -2539,6 +2550,12 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                   routeDialog.current?.showModal();
                 }}>이 동 리드만 담기</Button>
               ) : null}
+              {linkedChoice && <LinkedLeadDialog ariaLabel="연결 리드 선택" title="연결 리드 선택" onClose={() => setLinkedChoice("")}>
+                {linkedLeads.get(linkedChoice)?.map((lead, index) => <Button key={lead.id} type="button" variant="outline" className="w-full" onClick={() => {
+                  setLinkedChoice("");
+                  setDetailLeadId(lead.id);
+                }}>{index + 1}. {lead.businessName}</Button>)}
+              </LinkedLeadDialog>}
               <dialog ref={routeDialog} aria-label="지도 리드 동선" className="m-auto max-h-[85dvh] w-[min(94vw,640px)] overflow-auto rounded-lg p-3 backdrop:bg-black/40"
                 onClose={() => setRouteSelection(null)}>
                 <Button type="button" size="touch" variant="outline" className="ml-auto block" onClick={() => routeDialog.current?.close()}>닫기</Button>
@@ -2992,7 +3009,11 @@ export function SalesRouteMapWorkspace({ canManageStaff = false, churnRiskCompan
                 ) : null}
                 {previewStore ? (
                   <StoreQuickCard
-                    onOpenLinkedLead={linkedLeads.has(previewStore.id) ? () => setDetailLeadId(linkedLeads.get(previewStore.id)!.id) : undefined}
+                    onOpenLinkedLead={linkedLeads.has(previewStore.id) ? () => {
+                      const matches = linkedLeads.get(previewStore.id)!;
+                      if (matches.length === 1) setDetailLeadId(matches[0].id);
+                      else setLinkedChoice(previewStore.id);
+                    } : undefined}
                     driverOptions={activeStaffNames}
                     onShowOnMap={hiddenOnMapHandler(previewStore)}
                     headerOffsetPx={mapHeaderHeightPx}

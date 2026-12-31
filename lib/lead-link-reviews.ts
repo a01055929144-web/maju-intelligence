@@ -6,6 +6,7 @@ export type LeadLinkReview = {
   customerName: string;
   storeAccountId: string | null;
   blockedReason: string | null;
+  eligibleLeadIds?: string[];
   candidates: Array<{ id: string; name: string; address: string; status: string; latitude: number | null; longitude: number | null }>;
 };
 
@@ -24,7 +25,7 @@ function rpcMessage(error: unknown) {
 }
 
 export async function listLeadLinkReviews(companyId: string): Promise<LeadLinkReview[]> {
-  return supabaseRequest<LeadLinkReview[]>("rpc/list_lead_link_reviews_v1", {
+  return supabaseRequest<LeadLinkReview[]>("rpc/list_lead_link_reviews_v2", {
     method: "POST",
     body: JSON.stringify({ p_company: companyId }),
   });
