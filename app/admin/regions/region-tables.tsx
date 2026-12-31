@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { fields, type regionBoard } from "@/application/admin/region-board";
+import type { fields, regionBoard } from "@/application/admin/region-board";
 import { categories } from "@/domains/partner/membership";
 import { KOREAN_PROVINCES } from "@/lib/korean-administrative-areas";
 
@@ -18,7 +18,7 @@ const companyColumns: CommonTableColumn<Board["companies"][number]>[] = [
 ];
 
 type Slot = Board["slots"][number];
-function coverageColumns(state: "on" | "off" | "error") {
+function coverageColumns(fields: Fields, state: "on" | "off" | "error") {
   if (state !== "on") return companyColumns;
   return [...companyColumns, ...fields.map((field): CommonTableColumn<Board["companies"][number]> => ({
     key: field, label: categories[field], wrap: true, searchable: true,
@@ -27,7 +27,8 @@ function coverageColumns(state: "on" | "off" | "error") {
   }))];
 }
 
-const slotColumns: CommonTableColumn<Slot>[] = [
+type Fields = typeof fields;
+const slotColumns = (fields: Fields): CommonTableColumn<Slot>[] => [
   { key: "area", label: "시군구", mobileTitle: true, searchable: true, wrap: true, value: row => row.area },
   ...fields.map((field): CommonTableColumn<Slot> => ({
     key: field, label: categories[field], wrap: true, searchable: true,
@@ -36,7 +37,8 @@ const slotColumns: CommonTableColumn<Slot>[] = [
   })),
 ];
 
-export function RegionTables({ board, loadFailed, partnerState }: {
+export function RegionTables({ board, fields, loadFailed, partnerState }: {
+  fields: Fields;
   board: Board; loadFailed: boolean; partnerState: "on" | "off" | "error";
 }) {
   const [province, setProvince] = useState("");
@@ -59,7 +61,7 @@ export function RegionTables({ board, loadFailed, partnerState }: {
         <input type="checkbox" checked={onlyVacant} onChange={event => setOnlyVacant(event.target.checked)} />
         영업 중인데 제휴 빈 지역
       </label>}
-      <CommonDataTable columns={coverageColumns(partnerState)} rows={companies} rowKey={row => row.key} phoneCards selectable={false}
+      <CommonDataTable columns={coverageColumns(fields, partnerState)} rows={companies} rowKey={row => row.key} phoneCards selectable={false}
         settingsKey="admin-assigned-regions" filename="고객사별 영업 지역.csv"
         error={loadFailed ? "고객사 영업 지역을 불러오지 못했습니다." : null} emptyMessage="이 조건에 등록된 영업 지역이 없습니다." />
     </section>
@@ -69,7 +71,7 @@ export function RegionTables({ board, loadFailed, partnerState }: {
         : partnerState === "error" ? <p role="alert">제휴 현황을 불러오지 못했습니다.</p>
         : <>
           <p className="text-sm">광고 · 전국 · {board.advertising || "빈자리"}</p>
-          <CommonDataTable columns={slotColumns} rows={slots} rowKey={row => row.area} phoneCards selectable={false}
+          <CommonDataTable columns={slotColumns(fields)} rows={slots} rowKey={row => row.area} phoneCards selectable={false}
             settingsKey="admin-partner-regions" filename="제휴 분야별 빈자리.csv" emptyMessage="이 조건에 등록된 시군구가 없습니다." />
         </>}
     </section>
