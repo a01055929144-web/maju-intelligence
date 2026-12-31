@@ -32,3 +32,26 @@ it("비활성·권한 없음·표 없음·오류·빈 달을 구분하고 기간
   expect(html).toContain(period.to);
   expect(html).not.toContain("/admin/store-ads");
 });
+
+it("검증된 수금과 반품만 조회해 승인 순액을 계산하고 후보를 새로 쓰지 않는다", async () => {
+  for (const key of ["FEATURE_PROFILE_REFERENCE_COMPANY_ID", "FEATURE_PARTNER_NETWORK_COMPANY_IDS", "FEATURE_PARTNER_SETTLEMENT_COMPANY_IDS"]) {
+    vi.stubEnv(key, company);
+  }
+  mock.admin.mockResolvedValue({ role: "super_admin", userId: company });
+  const receipt = {
+    id: "one", company_id: company, referral_id: "r", store_key: "synthetic",
+    referral: { id: "r", target_company_id: company, store_key: "synthetic", relationship_ended_at: null },
+    occurred_on: "2025-12-01", occurred_at: "2025-11-30T15:00:00Z", evidence_kind: "receipt",
+    evidence_id: "allocation", supply_amount: 10000, collected_amount: 8000, refund_amount: 0, status: "approved",
+  };
+  mock.read.mockResolvedValue([receipt,
+    { ...receipt, id: "two", evidence_id: "return", evidence_kind: "return", collected_amount: 0, refund_amount: 1000 },
+    { ...receipt, id: "three", evidence_id: "pending", status: "pending" },
+  ]);
+  const report = await settlementReport("2025-12-01", "2025-12-31");
+  expect(report).toMatchObject({ state: "ok", total: 7000, fee: 140 });
+  expect(mock.read).toHaveBeenCalledTimes(1);
+  expect(mock.read).toHaveBeenCalledWith(expect.stringContaining("company_id=eq." + company + "&referral.target_company_id=eq." + company + "&period_month=eq.2025-12-01"));
+  mock.read.mockResolvedValueOnce([{ ...receipt, occurred_at: receipt.occurred_on }]);
+  expect((await settlementReport("2025-12-01", "2025-12-31")).state).toBe("error");
+});
