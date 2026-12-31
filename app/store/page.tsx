@@ -1,3 +1,4 @@
+import { storePartnersEnabled } from "@/lib/partner/store-menu";
 import { storeAdsEnabled } from "@/lib/store/07-store-benefits";
 import { cookies } from "next/headers";
 import { StoreAppShell } from "@/components/store-app-shell";
@@ -291,7 +292,7 @@ export default async function StorePage({ searchParams }: {
       </> : firstOrder ? <div className="hidden md:block">{home}</div> : home}
     </>}
   /> : null;
-  const benefitsHref = selected && storeAdsEnabled(selected.companyId)
+  const benefitsHref = selected && (storeAdsEnabled(selected.companyId) || storePartnersEnabled(selected.companyId))
     ? "/store/benefits?" + new URLSearchParams({ companyId: selected.companyId, storeAccountId: selected.storeAccountId })
     : undefined;
   return <><meta name="referrer" content="no-referrer" /><PublicStoreTestBanner /><StoreAppShell benefitsHref={benefitsHref} signedIn={memberAccounts.length > 0} stores={stores} selectedStore={selected && memberAccounts.length > 1 ? keyOf(selected) : undefined}

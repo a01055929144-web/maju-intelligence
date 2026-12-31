@@ -29,7 +29,7 @@ const adminNavigation: AppSidebarGroup[] = [
   {
     label: "마주",
     items: [
-      { active: "map", href: "/admin/map", icon: MapPinned, label: "영업" },
+      { active: "map", href: "/admin/sales", icon: MapPinned, label: "영업" },
       { active: "regions", href: "/admin/regions", icon: Building2, label: "영업지역" }
     ]
   },
