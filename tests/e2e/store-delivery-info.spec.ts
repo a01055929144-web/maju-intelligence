@@ -63,7 +63,7 @@ for (const width of [1440, 390]) {
     await expect(card).toContainText("상세 주소");
     await page.getByRole("button", { name: "합성 품목 수량 늘리기", exact: true }).click();
     const quantity = page.getByLabel("합성 품목 수량", { exact: true });
-    await expect(quantity).toHaveText("1");
+    await expect(quantity).toHaveValue("1");
     await expect(page.getByRole("button", { name: "후결제로 주문 신청", exact: true })).toBeDisabled();
     await expect(page.getByTestId("submit-disabled-reason")).toContainText("배송 정보를 먼저 입력해 주세요");
     await page.getByRole("button", { name: "배송 정보 먼저 입력" }).click();
@@ -76,7 +76,7 @@ for (const width of [1440, 390]) {
     expect(state.saved[0]).toMatchObject({ addressDetail: "2층" });
     await expect(page.getByRole("region", { name: "배송 정보 입력 안내" })).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: "배송 정보 입력" })).toHaveCount(0);
-    await expect(quantity).toHaveText("1");
+    await expect(quantity).toHaveValue("1");
     await expect(page.getByRole("button", { name: "후결제로 주문 신청", exact: true })).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
