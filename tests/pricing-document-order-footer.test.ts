@@ -39,7 +39,7 @@ it("is OFF without an explicit company and rejects before reading", async () => 
 });
 it("shows the actual company cutoff without inventing common delivery weekdays", async () => {
   const rows = await readDocumentOrderFooter(scope);
-  expect(rows.map(row => row.value)).toEqual(["배송 1일 앞 23:59 (권역·매장별 예외)", "권역·매장별 확인"]);
+  expect(rows.map(row => row.value)).toEqual(["배송 전날 밤 11:59까지 주문 (지역·매장마다 다를 수 있음)", "지역·매장마다 다름(가입 후 매장 화면에서 확인)"]);
   expect(mocks.request).toHaveBeenCalledTimes(1);
 });
 it("inherits territory then company independently, preserving explicit zero and midnight", async () => {
@@ -66,7 +66,7 @@ it("rejects a foreign or missing customer and never returns names or addresses",
 });
 it("keeps the same absent-row default as ordering and fails closed on errors", async () => {
   companyRule = [];
-  expect((await readDocumentOrderFooter(scope))[0].value).toBe("배송 1일 앞 22:00 (권역·매장별 예외)");
+  expect((await readDocumentOrderFooter(scope))[0].value).toBe("배송 전날 밤 10:00까지 주문 (지역·매장마다 다를 수 있음)");
   mocks.request.mockRejectedValue(new Error("synthetic read failure"));
   await expect(readDocumentOrderFooter(scope)).rejects.toThrow("synthetic read failure");
 });

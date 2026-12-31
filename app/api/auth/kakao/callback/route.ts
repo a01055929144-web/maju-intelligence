@@ -111,7 +111,9 @@ export async function GET(request: NextRequest) {
       // 거래처 초대(증명이 맞고 publicOnboarding이 아님)는 기존 점주(다른 매장 점주 포함)도 아래 개통까지 그대로 진행한다.
       const skipActivation = !proofMatches || Boolean(activation?.publicOnboarding);
       const existingOwnerId = skipActivation ? await resolveStoreAuthUserId(String(kakaoUser.id)) : null;
-      if (existingOwnerId && await hasAllowedStorePortalMembership(existingOwnerId)) {
+      // 12/31 대표 "카카오 가입이 안 됨": 다른 고객사 매장 점주가 새 고객사 단가표로 가입하면, 그 회사 매장이 없는데도
+      // '이미 가입한 점주'로 보고 단가표로 돌려보내 가입이 끝나지 않았다. 개통 증명이 있으면 그 회사 매장이 있을 때만 건너뛴다.
+      if (existingOwnerId && await hasAllowedStorePortalMembership(existingOwnerId, proofMatches ? activation?.companyId : undefined)) {
         if (!(await setStoreSession(existingOwnerId))) return redirectStore(returnBase, "store_login_unavailable");
         return NextResponse.redirect(new URL(proofMatches && proof?.returnTo ? proof.returnTo.replace("/pricing-document#", "/pricing-document?continueOrder=1#") : "/store", returnBase));
       }
