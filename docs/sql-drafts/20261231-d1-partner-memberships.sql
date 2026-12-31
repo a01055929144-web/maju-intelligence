@@ -1,4 +1,7 @@
+-- 관제탑 검토 완료(12/31 10:4x 운영 롤백 시험 통과: 강남·평택 등록, 같은 지역·분야 중복 거절, 시도 없는 '중구' 거절). 대표 승인 후 적용.
 begin;
+set local lock_timeout = '3s';
+set local statement_timeout = '30s';
 create table public.partner_memberships (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies(id),
@@ -38,4 +41,6 @@ alter table public.partner_membership_audit enable row level security;
 revoke all on public.partner_memberships,public.partner_membership_audit from public,anon,authenticated;
 grant select,insert,update on public.partner_memberships to service_role;
 grant select,insert on public.partner_membership_audit to service_role;
+insert into public.admin_audit_logs (action, target_type, target_id, metadata)
+values ('db_migration_applied', 'table', null, jsonb_build_object('file', '20261231-d1-partner-memberships.sql', 'tables', jsonb_build_array('partner_memberships','partner_membership_audit')));
 commit;
