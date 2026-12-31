@@ -55,6 +55,12 @@ begin
     perform dblink_disconnect(session_name);
   end loop;
   assert accepted=1;
+end $$;
+-- Observe the committed concurrent requests from a fresh statement snapshot.
+do $$
+declare company uuid; customer uuid;
+begin
+  select company_id,id into strict company,customer from normalized_customers where customer_name='합성상회';
   assert (select count(*) from business_permit_leads where company_id=company and matched_customer_id=customer)=2;
   assert (select count(*) from lead_actions where company_id=company and void_reason='연결 안 함')=1;
   assert (select count(*) from lead_actions where company_id=company and action_type='customer_link')=2;
