@@ -59,7 +59,7 @@ export function StoreRecipeSection({ recipes, products, pricesVisible, busy, onA
     action={<Button onClick={() => onEdit(null)} type="button"><Plus aria-hidden="true" className="h-4 w-4" />레시피 만들기</Button>} />;
   return <section aria-label="레시피" className="space-y-3">
     <div className="flex items-center justify-between gap-2">
-      <p className="text-sm text-slate-600">한 번 누르면 1배 분량을 담아요.</p>
+      <p className="text-sm text-slate-600">{editing ? "수량을 조정하거나 레시피를 고치세요." : "한 번 누르면 1배 분량을 담아요."}</p>
       <Button aria-expanded={editing} disabled={busy} onClick={() => setEditing(!editing)} size="touch" type="button" variant="link">{editing ? "완료" : "편집"}</Button>
     </div>
     {!editing ? <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{recipes.map(recipe => {

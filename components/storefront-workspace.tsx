@@ -251,7 +251,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const [deliverySheet, setDeliverySheet] = useState(false);
   const tableView = desktop && orderView === "table";
   // 12/21 대표: 주문판(숫자만 입력)은 새 매장 화면(STORE_HOME_V2)에서만.
-  const boardView = desktop && (homeV2 || data?.fixedOrderBoardEnabled) && orderView === "board";
+  const boardView = desktop && homeV2 && orderView === "board";
   // 스티치 store-order-v2: "단가 보기" 끄면 격자·주문판에서 단가를 숨기고 주문판을 3단으로. 이 기기에만 기억한다.
   const [showUnitPrice, setShowUnitPriceState] = useState(true);
   useEffect(() => { try { if (window.localStorage.getItem("maju.store.showUnitPrice") === "0") setShowUnitPriceState(false); } catch { /* 저장 불가 브라우저는 기본값 */ } }, []);
@@ -614,7 +614,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const recipeProducts = Array.from(new Map([...(store?.lines ?? [])].sort((a, b) => Number(!a.promotionId) - Number(!b.promotionId)).map(line => [line.productId,
     { productId: line.productId, name: line.name, spec: line.spec, unit: line.unit,
       unitPrice: line.isMarketPrice || line.unitPrice === null ? null : storeLineInclusive({ unitPrice: line.unitPrice, taxType: line.taxType, priceIncludesTax: line.priceIncludesTax }, 1) }])).values());
-  const categoryProducts = (store?.lines.filter((line) => {
+  const visibleProducts = (store?.lines.filter((line) => {
     const preference = preferences.get(line.productId);
     const matchesView = productView === "recent" ? false : productView === "complete" ? true : productView === "hidden" ? preference?.isHidden === true :
       productView === "favorites" ? preference?.isFavorite === true && !preference.isHidden :
@@ -635,7 +635,6 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
     const order = sortBy === "price" ? a.unitPrice! - b.unitPrice! : a.name.localeCompare(b.name, "ko");
     return ascending ? order : -order;
   });
-  const visibleProducts = categoryProducts;
   useEffect(() => {
     if (query && category !== "전체" && visibleProducts.length === 0) setCategory("전체");
   }, [category, query, visibleProducts.length]);
@@ -735,11 +734,14 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   }
   // 레시피와 묶음은 기존 수량에 더한다. 같은 품목의 일반 줄을 행사 줄보다 먼저 사용한다.
   function addOrderLines(lines: Array<{ productId: string; quantity: number }>, source: string) {
+    if (busy) return;
     let added = 0;
     for (const item of lines) {
       const line = store?.lines.find(candidate => candidate.productId === item.productId && !candidate.promotionId) ?? store?.lines.find(candidate => candidate.productId === item.productId);
-      if (!line || line.soldOut || productCutoffPassed(line) || (cart[line.key] ?? 0) >= maxQuantity(line)) continue;
-      setQuantity(line, Math.round(((cart[line.key] ?? 0) + item.quantity) * 1000) / 1000);
+      if (!line || line.soldOut || productCutoffPassed(line)) continue;
+      const next = Math.round(((cart[line.key] ?? 0) + item.quantity) * 1000) / 1000;
+      if (next > maxQuantity(line)) continue;
+      setQuantity(line, next);
       added += 1;
     }
     setOrderAddToast(added ? `${source} ${added}품목을 장바구니에 담았습니다.` : "");
@@ -1260,8 +1262,8 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
             onClick={() => { setProductView(view); if (view === "frequent") setCategory("전체"); }}>{view === "all" ? "전체" : view === "favorites" ? "즐겨찾기" : view === "frequent" ? "자주 주문한 품목" : view === "recent" ? "최근 주문" : "숨긴 품목"}</StoreChip>)}
       </div>}
       {recipeView ? <StoreRecipeSection busy={busy || recipeSaving} onAdd={lines => addOrderLines(lines, "레시피 재료")} onEdit={focus => setRecipeEditor({ focus })} pricesVisible={pricesVisible}
-        products={recipeProducts} recipes={recipes} /> : mineView ?
-      <StoreBundleSection bundles={bundles} busy={busy || bundleSaving} onEdit={() => setBundleEditor(bundles.length ? "edit" : "new")}
+        products={recipeProducts} recipes={recipes} /> : mineView ? <StoreBundleSection
+        bundles={bundles} busy={busy || bundleSaving} onEdit={() => setBundleEditor(bundles.length ? "edit" : "new")}
         onAdd={ids => addOrderLines(ids.map(productId => ({ productId, quantity: 1 })), "내 묶음")} /> : productView === "recent" ? <section aria-label="최근 주문 다시 담기" className="space-y-2">
         {recentOrders.length ? recentOrders.map((order) => <div className="flex min-h-16 items-center justify-between gap-3 rounded border p-3" key={order.id}>
           <span className="min-w-0 text-sm"><strong className="block">{order.deliveryDate ? `${monthDayLabel(order.deliveryDate)} 배송` : "배송일 확인 대기"}</strong>{order.lines.length}품목</span>
@@ -1280,7 +1282,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
           aria-label={ascending ? "내림차순으로 변경" : "오름차순으로 변경"}>{ascending ? "오름차순 ↑" : "내림차순 ↓"}</Button>
         {homeV2 && pricesVisible && <Button aria-pressed={showUnitPrice} className="ml-auto hidden shrink-0 md:inline-flex" onClick={() => setShowUnitPrice(!showUnitPrice)} type="button" variant="outline">
           {showUnitPrice ? <Eye aria-hidden="true" className="h-4 w-4" /> : <EyeOff aria-hidden="true" className="h-4 w-4" />}단가 보기 {showUnitPrice ? "켬" : "끔"}</Button>}
-        {data?.fixedOrderBoardEnabled && !catalogMode && !desktop && <TabButton role="button" selected={orderView === "board"}
+        {data?.fixedOrderBoardEnabled && !catalogMode && !desktop && <TabButton className="shrink-0 whitespace-nowrap" role="button" selected={orderView === "board"}
           onClick={() => setOrderView(orderView === "board" ? "grid" : "board")} variant="segment">주문판</TabButton>}
         {homeV2 ? <div role="group" aria-label="품목 배열" className={`${pricesVisible ? "" : "ml-auto "}hidden shrink-0 md:flex ${tabSegmentGroupClass}`}>
           {/* 12/21 대표: 버튼 글자가 두 줄로 꺾이지 않게 아이콘 + 짧은 이름, 줄바꿈 금지. */}
