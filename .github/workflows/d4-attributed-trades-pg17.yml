@@ -2,6 +2,8 @@ name: D4 manual settlement PG17
 on:
   pull_request:
     paths:
+      - "tests/sql/d3-partner-referrals.pg17.test.sql"
+      - "docs/sql-drafts/20261231-d3-partner-referrals*.sql"
       - "docs/sql-drafts/20261231-d4-attributed-trades*.sql"
       - "tests/sql/d4-attributed-trades.pg17.test.sql"
       - ".github/workflows/d4-attributed-trades-pg17.yml"
