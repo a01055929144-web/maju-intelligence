@@ -135,7 +135,11 @@ describe("server document status read model",()=>{
   expect(vi.mocked(fetch).mock.calls.map(call=>String(call[0])).join(" ")).not.toContain(scope.actor);
   await expect(pricingDocumentsRepository.request(scope,"versions",{id:foreign})).rejects.toThrow("Document not found");
  });
- it("keeps more than 100 promotion states available across version history",async()=>{
+ it("keeps more than 100 promotion states available across version history",async({onTestFinished})=>{
+  // 페이지 분할 시험의 합성 프로모션 유효기간 안으로 시계를 고정한다.
+  vi.useFakeTimers({toFake:["Date"]});
+  onTestFinished(()=>{vi.useRealTimers()});
+  vi.setSystemTime(new Date("2026-11-06T12:00:00+09:00"));
   const ids=Array.from({length:101},(_,index)=>`60000000-0000-4000-8000-${String(index+1).padStart(12,"0")}`);
   vi.mocked(fetch).mockImplementation(async(input)=>{
    const url=new URL(String(input));
