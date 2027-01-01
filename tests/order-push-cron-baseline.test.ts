@@ -22,3 +22,12 @@ it("기능 묶음 상속으로 펼쳐진 회사가 있어도 정기 발송은 �
   expect(m.dispatch).toHaveBeenCalledWith(pilot);
   expect(m.dispatch).not.toHaveBeenCalledWith(inherited);
 });
+
+it("기능 묶음을 펼친 모듈과 정기 발송 모듈이 서로 다른 사본이어도(Next.js 묶음 분리) 기준선 1곳을 본다", async () => {
+  vi.stubEnv("FEATURE_ORDER_WEB_PUSH_COMPANY_IDS", pilot);
+  applyFeatureProfileSnapshot({ reference: pilot, groups: { [inherited]: ["store"] } });
+  vi.resetModules(); // route 묶음: 새 모듈 사본(모듈 변수는 비어 있음)
+  const fresh = await import("../lib/order-push-cron");
+  await expect(fresh.dispatchConfiguredOrderPush()).resolves.toMatchObject({ enabled: true });
+  expect(m.dispatch).toHaveBeenCalledWith(pilot);
+});

@@ -6,7 +6,11 @@ import { expandFeatureProfiles, type FeatureProfileSnapshot, type FeatureSwitchG
  * 처음 본 환경값을 기준선으로 두고 매번 기준선에서 다시 계산하므로, 묶음을 끄면 그 회사 ID도 빠진다.
  * 표가 아직 없거나(승인 전) 읽기에 실패하면 기준선 그대로 둔다.
  */
-let baseline: Record<string, string | undefined> | null = null;
+// 1/1: Next.js는 instrumentation과 각 route를 따로 묶어 이 모듈이 여러 벌 생긴다. 모듈 변수에 두면
+// route 쪽 사본은 기준선이 비어 '펼친 값'을 기준선으로 착각한다(정기 발송 503 재발 원인). 기준선은 env 객체별로 전역에 둔다.
+type Baseline = Record<string, string | undefined>;
+const store = globalThis as { __majuFeatureBaselines?: WeakMap<object, Baseline> };
+const baselines = store.__majuFeatureBaselines ??= new WeakMap<object, Baseline>();
 let lastSnapshot: FeatureProfileSnapshot = {};
 
 type Row = { company_id: string; groups: FeatureSwitchGroup[] | null; is_reference: boolean };
@@ -20,7 +24,8 @@ export async function readFeatureProfileSnapshot(): Promise<FeatureProfileSnapsh
 }
 
 export function applyFeatureProfileSnapshot(snapshot: FeatureProfileSnapshot, env: NodeJS.ProcessEnv = process.env) {
-  if (!baseline) baseline = Object.fromEntries(Object.entries(env).filter(([key]) => key.endsWith("_COMPANY_IDS")));
+  let baseline = baselines.get(env);
+  if (!baseline) { baseline = Object.fromEntries(Object.entries(env).filter(([key]) => key.endsWith("_COMPANY_IDS"))); baselines.set(env, baseline); }
   const changes = expandFeatureProfiles({ ...env, ...baseline }, snapshot);
   for (const [key, value] of Object.entries(baseline)) env[key] = changes[key] ?? value;
   for (const [key, value] of Object.entries(changes)) if (!(key in baseline)) env[key] = value;
@@ -30,6 +35,7 @@ export function applyFeatureProfileSnapshot(snapshot: FeatureProfileSnapshot, en
 
 /** 기능 묶음으로 펼치기 전, 운영 환경에 직접 넣은 값. 승인 범위가 '대표 회사만'인 작업(정기 발송 등)이 묶음 상속으로 넓어지지 않게 쓴다. */
 export function baselineCompanyIds(key: string, env: NodeJS.ProcessEnv = process.env) {
+  const baseline = baselines.get(env);
   return (baseline && key in baseline ? baseline[key] : env[key]) ?? "";
 }
 
