@@ -813,3 +813,23 @@ for (const width of [390, 1440]) test(`S13 같은 이름 매장을 유통사로 
   await picker.click();
   await expect(page.getByRole("link", { name: /합성 나 유통/ })).toHaveAttribute("aria-current", "true");
 });
+
+for (const width of [390, 1440]) test(`S16 주문 품목 탭 전환과 격자 복귀 ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.route("**/api/storefront", route => route.fulfill({ json: {
+    ...storefront, homeV2: true, mobileOrderPages: true, firstOrderV2Enabled: true,
+    recipesEnabled: true, bundlesEnabled: true, store: { ...storefront.store, canOrder: true }
+  } }));
+  await page.goto("/store?view=order#synthetic-order-tabs");
+  const tabs = page.getByRole("tablist", { name: "주문 품목 고르기" });
+  await expect(tabs.getByRole("tab")).toHaveCount(3);
+  for (const label of ["레시피", "내 묶음", "카테고리"]) {
+    const tab = tabs.getByRole("tab", { name: label, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.getByRole("tab", { selected: true })).toHaveCount(1);
+  }
+  await expect(page.getByText(storefront.store.lines[0].name, { exact: true }).first()).toBeVisible();
+  expect(await tabs.evaluate(el => new Set(Array.from(el.children, child => child.getBoundingClientRect().top)).size)).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+});
