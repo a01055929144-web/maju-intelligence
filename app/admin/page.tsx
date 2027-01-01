@@ -1,6 +1,9 @@
+import { AdminToday } from "./admin-today";
+import { getAdminOwnerRequests } from "@/lib/admin-owner-requests";
+import { listAdminStoreInquiries } from "@/application/admin/inquiry-pipeline";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Activity, AlertTriangle, ArrowRight, CheckCircle2, Database, FileSpreadsheet, Inbox, MapPinned, MessageSquareText, Settings, ShieldCheck, Target, Users } from "lucide-react";
+import { Activity, ArrowRight, CheckCircle2, Database, FileSpreadsheet, Inbox, MapPinned, MessageSquareText, Settings, ShieldCheck, Target, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -16,7 +19,22 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   if (!session) redirect("/admin/login");
 
   const excludePilot = (await searchParams)?.excludePilot === "1";
-  const dashboard = await getAdminDashboardPayload({ excludePilot });
+  const privileged = session.role === "super_admin" && Boolean(session.userId);
+  const [dashboard, owners, inquiries] = await Promise.all([
+    getAdminDashboardPayload({ excludePilot }).catch(() => null),
+    getAdminOwnerRequests().catch(() => ({ status: "error" } as const)),
+    privileged ? listAdminStoreInquiries().then(rows => rows === null ? "off" as const :
+      rows.filter(row => row.status === "신규").length).catch(() => "error" as const) : undefined,
+  ]);
+  const unavailable = dashboard ? "off" as const : "error" as const;
+  const metrics = dashboard?.source === "supabase" ? dashboard.operations : null;
+  const today = <AdminToday owners={owners} inquiries={inquiries}
+    inactive={metrics?.inactiveCompanies7d ?? unavailable}
+    failures={privileged ? metrics?.syncFailures ?? unavailable : undefined} />;
+  if (!dashboard) return <main className="min-h-screen maju-app-bg">
+    <AdminPageHeader active="overview" session={session} title="관리자 홈" subtitle="오늘 처리할 항목을 확인하세요." />
+    <section className="mx-auto max-w-7xl p-4">{today}</section>
+  </main>;
   const overview = [
     ["사용 중 고객사", `${dashboard.operations.activeCompanies}곳`, Database],
     ["이번 주 활동 직원", `${dashboard.operations.activeStaffThisWeek}명`, Users],
@@ -53,70 +71,12 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
       value: process.env.ADMIN_STAGE_F_QUEUE_ENABLED === "true" ? "조회 가능" : "기본 OFF"
     }
   ];
-  const uploadIssues = dashboard.uploadHistory.filter(
-    (item) => item.status === "failed" || item.qualityScore < 80 || item.duplicateCount > 0 || !item.reportId
-  );
-  const activeJobs = dashboard.jobs.filter((job) => job.status !== "completed");
-  const actionItemCount = dashboard.operations.syncFailures + dashboard.operations.inactiveCompanies7d + uploadIssues.length + activeJobs.length;
-  const operations = [
-    {
-      count: dashboard.operations.syncFailures,
-      description: dashboard.operations.syncFailures ? "최근 7일 데이터 수집 실패를 시스템 점검에서 확인하세요." : "최근 7일 데이터 수집 실패가 없습니다.",
-      href: "/admin/system#database-checks",
-      label: "수집 실패",
-      tone: dashboard.operations.syncFailures ? "warning" : "normal"
-    },
-    {
-      count: dashboard.operations.inactiveCompanies7d,
-      description: dashboard.operations.inactiveCompanies7d ? "7일 동안 직원 로그인이 없었던 고객사를 확인하세요." : "모든 사용 중 고객사에 최근 활동이 있습니다.",
-      href: "/admin/companies",
-      label: "7일 미사용 고객사",
-      tone: dashboard.operations.inactiveCompanies7d ? "warning" : "normal"
-    },
-    {
-      count: uploadIssues.length + activeJobs.length,
-      description: uploadIssues.length || activeJobs.length ? "실패·품질 저하 또는 진행 중인 업로드를 확인하세요." : "보완이 필요한 업로드가 없습니다.",
-      href: "/admin/uploads",
-      label: "업로드 점검",
-      tone: uploadIssues.length || activeJobs.length ? "info" : "normal"
-    }
-  ] as const;
-
   return (
     <main className="min-h-screen maju-app-bg">
       <AdminPageHeader active="overview" session={session} subtitle="고객사 사용과 운영 이상을 한곳에서 확인합니다" title="관리자 홈" />
 
       <section className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-4">
-        <Card className="overflow-hidden border-slate-200 shadow-none">
-          <CardHeader className="border-b border-slate-200 bg-slate-50/70 pb-4">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.14em] text-primary">오늘의 운영 큐</p>
-                <CardTitle className="mt-1 text-xl">이상 상태부터 처리하세요</CardTitle>
-              </div>
-              <Badge className={actionItemCount ? "w-fit bg-amber-100 text-amber-800" : "w-fit bg-emerald-100 text-emerald-800"}>
-                {actionItemCount ? `${actionItemCount}건 확인 필요` : "운영 정상"}
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="grid gap-0 p-0 lg:grid-cols-3">
-            {operations.map((item) => (
-              <Link key={item.label} className="group flex min-h-32 items-start gap-3 border-b border-slate-200 p-4 last:border-b-0 hover:bg-slate-50 lg:border-b-0 lg:border-r lg:last:border-r-0" href={item.href}>
-                <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${item.tone === "warning" ? "bg-amber-100 text-amber-800" : item.tone === "info" ? "bg-teal-100 text-teal-800" : "bg-emerald-100 text-emerald-800"}`}>
-                  {item.tone === "warning" ? <AlertTriangle className="h-4 w-4" /> : item.tone === "normal" ? <CheckCircle2 className="h-4 w-4" /> : <Activity className="h-4 w-4" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="font-black text-slate-950">{item.label}</span>
-                    <span className="text-lg font-black text-slate-950">{item.count}건</span>
-                  </span>
-                  <span className="mt-2 block text-sm font-medium leading-5 text-muted-foreground">{item.description}</span>
-                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-black text-primary">바로 확인 <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" /></span>
-                </span>
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
+        {today}
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <p className="font-bold text-slate-600" role="status">본사(내부) 계정은 지표에서 제외했습니다.{excludePilot ? " 파일럿도 제외한 숫자입니다." : " 파일럿은 포함한 숫자입니다."}</p>
