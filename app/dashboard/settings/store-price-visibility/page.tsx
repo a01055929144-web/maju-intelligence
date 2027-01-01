@@ -1,3 +1,4 @@
+import { readSignupPrice } from "@/lib/admin-signup-price";
 import { notFound, redirect } from "next/navigation";
 import { StorePriceVisibilityPanel } from "@/components/store-price-visibility-panel";
 import { customerHasCapability, getCustomerSession } from "@/lib/auth";
@@ -29,8 +30,9 @@ export default async function StorePriceVisibilityPage({ searchParams }: { searc
   const session = await getCustomerSession();
   if (!session) redirect("/dashboard/login");
   if (!isStorePriceVisibilityEnabled(session.companyId)) notFound();
+  const immediate = await readSignupPrice(session.companyId).catch(() => null);
   return <SettingsShell activePath="/dashboard/settings/store-price-visibility" session={session}
-    showHoldModules={areHoldModulesEnabled(session.companyId)} subtitle="고객사가 직접 확인한 매장에만 가격을 공개합니다." title="새 매장 외식업 확인">
-    <StorePriceVisibilityPanel canManage={customerHasCapability(session, "manage_company")} />
+    showHoldModules={areHoldModulesEnabled(session.companyId)} subtitle="매장의 가격 공개 확인 상태를 관리합니다." title="새 매장 외식업 확인">
+    <StorePriceVisibilityPanel immediate={immediate} canManage={customerHasCapability(session, "manage_company")} />
   </SettingsShell>;
 }
