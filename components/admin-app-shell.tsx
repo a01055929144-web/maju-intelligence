@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Building2, CreditCard, FileSpreadsheet, Gift, Handshake, Home, MapPinned, MapPinOff, Palette, ServerCog, ShieldCheck, Store, Users } from "lucide-react";
+import { Building2, CreditCard, FileSpreadsheet, Handshake, Home, MapPinned, MapPinOff, Palette, ServerCog, ShieldCheck, Store, Users } from "lucide-react";
 import { AppSidebar, type AppSidebarGroup } from "@/components/app-sidebar";
 import type { AdminSession } from "@/lib/auth";
 import { AdminLogoutButton } from "@/app/admin/logout-button";
@@ -22,8 +22,7 @@ const adminNavigation: AppSidebarGroup[] = [
     label: "고객사",
     items: [
       { active: "companies", href: "/admin/companies", icon: Building2, label: "유통사 관리" },
-      { active: "partners", href: "/admin/partners", icon: Handshake, label: "제휴업체" },
-      { active: "storeAds", href: "/admin/store-ads", icon: Gift, label: "제휴 혜택" }
+      { active: "partners", href: "/admin/partners", icon: Handshake, label: "제휴업체" }
     ]
   },
   {
@@ -47,7 +46,7 @@ const adminNavigation: AppSidebarGroup[] = [
   }
 ];
 
-const superAdminOnly = new Set(["storeAds", "partners", "inquiries"]);
+const superAdminOnly = new Set(["partners", "inquiries", "system", "design"]);
 
 export function AdminAppShell({ adminMapEnabled, adminStoresEnabled, children, session }: { readonly adminMapEnabled: boolean; readonly adminStoresEnabled: boolean; readonly children: ReactNode; readonly session: AdminSession }) {
   const pathname = usePathname();

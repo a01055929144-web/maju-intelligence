@@ -6,5 +6,6 @@ import { DesignSample } from "./design-sample";
 export default async function AdminDesignPage() {
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
+  if (session.role !== "super_admin" || !session.userId) redirect("/admin/login");
   return <DesignSample />;
 }
