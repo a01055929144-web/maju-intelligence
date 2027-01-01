@@ -156,14 +156,17 @@ const orderNavigationGroup: CustomerNavigationGroup = {
 };
 // 12/1 대표: 주문 관리에서 들어가는 출고 준비가 메뉴에 없음. 출고 준비 기능이 켜진 회사에서만, 페이지 권한(가격 관리자·영업·기사, 대표 12/2 "PC 화면은 일단 다 열기")과 같게 보여 줍니다.
 const partnerReferralItem: CustomerNavigationItem = { active: "sales-contacts", description: "QR 제휴 혜택으로 들어온 매장 상담", href: "/partners/referrals", icon: MessageSquareText, label: "받은 상담", workspaceRoles: ["owner", "manager", "sales"] };
+const storeInquiryItem: CustomerNavigationItem = { active: "sales-contacts", description: "QR·단가표에서 들어온 매장 문의와 처리 이력", href: "/partners/inquiries", icon: MessageSquareText, label: "매장 문의", workspaceRoles: ["owner", "manager", "sales"] };
 const fulfillmentNavigationItem: CustomerNavigationItem = { active: "revenue", description: "배송일별 품목 합계·출처별 인쇄", href: "/orders/fulfillment", icon: Truck, label: "출고 준비", workspaceRoles: ["owner", "manager", "sales", "driver"] };
 
-export function getCustomerNavigationGroups(includeHoldModules = false, workspaceRole?: string, pricingEnabled = false, storeOrderingEnabled = false, newOrderCount?: number | "unavailable", orderFulfillmentEnabled = false, rolePermissions?: readonly RolePermissionKey[], newInquiryCount?: number, partnerReferralsEnabled = false) {
+export function getCustomerNavigationGroups(includeHoldModules = false, workspaceRole?: string, pricingEnabled = false, storeOrderingEnabled = false, newOrderCount?: number | "unavailable", orderFulfillmentEnabled = false, rolePermissions?: readonly RolePermissionKey[], newInquiryCount?: number, partnerReferralsEnabled = false, storeInquiriesEnabled = false) {
   const [today, sales, routes] = customerNavigationGroups;
   // 12/28: 연락 전 매장 문의가 있으면 [리드]에 배지(문의 목록은 리드 화면 맨 위).
-  const salesItems = partnerReferralsEnabled ? [...sales.items, partnerReferralItem] : sales.items;
-  const groups = [today, { ...sales, items: newInquiryCount && newInquiryCount > 0 ? salesItems.map(item => item.href === "/leads"
-    ? { ...item, badge: `문의 ${newInquiryCount > 99 ? "99+" : newInquiryCount}` } : item) : salesItems }];
+  const inquiryBadge = newInquiryCount && newInquiryCount > 0 ? (newInquiryCount > 99 ? "99+" : String(newInquiryCount)) : undefined;
+  const salesItems = [...sales.items, ...(storeInquiriesEnabled ? [{ ...storeInquiryItem, badge: inquiryBadge }] : []), ...(partnerReferralsEnabled ? [partnerReferralItem] : [])];
+  // 메뉴가 없는 화면(기능 OFF인데 숫자가 오는 경우)은 예전처럼 [리드]에 배지.
+  const groups = [today, { ...sales, items: !storeInquiriesEnabled && inquiryBadge ? salesItems.map(item => item.href === "/leads"
+    ? { ...item, badge: `문의 ${inquiryBadge}` } : item) : salesItems }];
   if (pricingEnabled) groups.push(pricingNavigationGroup);
   if (pricingEnabled && storeOrderingEnabled) groups.push({ ...orderNavigationGroup,
     items: orderNavigationGroup.items.map(item => item.href !== "/orders" ? item : { ...item,
