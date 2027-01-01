@@ -116,7 +116,15 @@ for (const width of [390, 1440]) test(`관리자 제휴 혜택 메뉴에서 승�
     const root = "/admin/store-ads";
     const menu = page.locator('a[href="/admin/partners"]');
     async function openBenefits() {
-      if (width === 390 && !(await menu.isVisible())) await page.getByRole("button", { name: "메뉴 열기" }).click();
+      if (width === 390) {
+        // 콜드 시작에서 서버가 표시한 메뉴가 수화된 뒤에만 화면을 이동한다.
+        await expect(async () => {
+          if (!(await menu.isVisible())) {
+            await page.getByRole("button", { name: "메뉴 열기", exact: true }).click({ timeout: 3000 });
+          }
+          await expect(menu).toBeVisible({ timeout: 2000 });
+        }).toPass({ timeout: 45000, intervals: [500, 1000] });
+      }
       await expect(menu).toHaveCount(1);
       await menu.click();
       await page.getByRole("link", {name:"혜택", exact:true}).click();
