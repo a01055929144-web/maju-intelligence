@@ -35,6 +35,13 @@ import { storeHistoryDateRange, type StoreHistoryPeriod } from "@/domains/order/
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+async function priceVisible(selected: StorePortalAccount) {
+  const selectedCustomerId = catalogPriceVisibilityEnabled(selected.companyId) ? await (await import("@/lib/store")).supabaseRequest<Array<{ customer_id: string }>>(
+    `store_accounts?select=customer_id&company_id=eq.${encodeURIComponent(selected.companyId)}&id=eq.${encodeURIComponent(selected.storeAccountId)}&status=eq.active&business_status=in.(active,registration_pending)&limit=1`,
+  ).then(rows => rows[0]?.customer_id ?? "").catch(() => "") : "";
+  return readStoreCatalogPriceVisible(selected.companyId, selectedCustomerId);
+}
+
 export default async function StorePage({ searchParams }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
@@ -122,11 +129,7 @@ export default async function StorePage({ searchParams }: {
   const cookie = (await cookies()).get("maju_store_choice")?.value;
   const preferred = scoped ? `${companyId}:${storeAccountId}` : cookie;
   const selected = memberAccounts.find(account => keyOf(account) === preferred) ??
-    (memberAccounts.length === 1 || !scoped && !params.document ? memberAccounts[0] : undefined);
-  const selectedCustomerId = selected && catalogPriceVisibilityEnabled(selected.companyId) ? await (await import("@/lib/store")).supabaseRequest<Array<{ customer_id: string }>>(
-    `store_accounts?select=customer_id&company_id=eq.${encodeURIComponent(selected.companyId)}&id=eq.${encodeURIComponent(selected.storeAccountId)}&status=eq.active&business_status=in.(active,registration_pending)&limit=1`,
-  ).then(rows => rows[0]?.customer_id ?? "").catch(() => "") : "";
-  const catalogPriceVisible = selected ? await readStoreCatalogPriceVisible(selected.companyId, selectedCustomerId) : true;
+    (memberAccounts.length === 1 || (!scoped && !params.document) ? memberAccounts[0] : undefined);
   const view = storeViewFrom(typeof params.view === "string" ? params.view : scoped && costAccess && "companyId" in costAccess ? "data" : undefined);
   const unifiedMobileShell = Boolean(selected && (fixture || isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", selected.companyId)));
   const mobileShellV2 = Boolean(selected && isFeatureEnabled("MOBILE_SHELL_V2", selected.companyId));
@@ -155,9 +158,22 @@ export default async function StorePage({ searchParams }: {
   const historyDetails = fixture === "s6-history" || fixture === "s23-payment" || paymentEnabled || Boolean(selected && isFeatureEnabled("STORE_ORDER_HISTORY", selected.companyId));
   const homeSummaryEnabled = Boolean(selected && view === "home" && !params.document &&
     ((fixture === "x8-order" || fixture === "x8-empty") || isFeatureEnabled("STORE_ORDER_HISTORY", selected.companyId)));
+  const requestedDocument = view === "home" && typeof params.document === "string" ? params.document : null;
+  const receivedDocuments = Boolean(selected && view === "home" && !requestedDocument &&
+    (fixture === "s4-documents" || isFeatureEnabled("STORE_RECEIVED_DOCUMENTS_HOME", selected.companyId) || relationHomeEnabled(selected.companyId)));
+  const orderHref = selected?.documents.find(document => document.canOrder && document.href.startsWith("/store#"))?.href;
+  const scheduleHref = orderHref ?? selected?.catalogHref;
+  // 같은 요청의 주문 마감과 첫 주문 안내에서만 공유한다. 다른 매장·요청으로 넘기지 않는다.
+  const scheduleToken = scheduleHref?.split("#")[1];
+  const schedule = (receivedDocuments || homeSummaryEnabled) && scheduleToken &&
+    fixture !== "s4-documents" && fixture !== "x8-order" && fixture !== "x8-empty"
+    ? import("@/lib/pricing/storefront").then(m => m.readStorefront(scheduleToken)).catch(() => null)
+    : undefined;
+  const visible = selected ? priceVisible(selected).catch(() => false) : true;
   let orders: StorePortalOrder[] = [], historyError = false;
   let paymentSummary: Awaited<ReturnType<typeof readStorePaymentStatus>> = null, paymentError = false;
-  if ((view === "history" || homeSummaryEnabled || (view === "home" && homeV2 && paymentEnabled)) && selected) {
+  const loadHistory = view === "history" || homeSummaryEnabled || (view === "home" && homeV2 && paymentEnabled);
+  if (loadHistory && selected) {
     if (fixture === "x8-order") orders = [{ id: "synthetic-tomorrow", delivery_date: fixtureTomorrow, status: "submitted", known_total: 23100,
       submitted_at: new Date().toISOString(), has_market_price: false, lines: [
         { id: "x8-line-1", product_name: "합성 양파", specification: "10kg", sales_unit: "박스", quantity: 1, unit_price: 11000, total_amount: 11000 },
@@ -198,6 +214,7 @@ export default async function StorePage({ searchParams }: {
       }
     }
   }
+  const catalogPriceVisible = await visible;
   if (!catalogPriceVisible) {
     orders = orders.map(order => ({ ...order, known_total: null,
       lines: order.lines?.map(line => ({ ...line, unit_price: null, total_amount: null })),
@@ -210,7 +227,6 @@ export default async function StorePage({ searchParams }: {
     const [path, token] = href.split("#");
     return `${path === "/pricing-document" ? "shared" : "issued"}-${token?.split(".")[0] ?? ""}`;
   };
-  const requestedDocument = view === "home" && typeof params.document === "string" ? params.document : null;
   const openedDocument = requestedDocument && selected?.documents.find(document => documentKey(document.href) === requestedDocument);
   // CX-141: 로그인한 매장의 활동 기록(플래그를 켠 회사만, 실패해도 화면은 그대로). 홈 열기 = 마지막 접속.
   const relation = (selected as StorePortalAccount | undefined)?.relation;
@@ -223,19 +239,14 @@ export default async function StorePage({ searchParams }: {
       : <StorefrontWorkspace key={requestedDocument} previewToken={openedDocument.href.split("#")[1]} />
       : <ErrorState message="받은 문서를 사용할 수 없습니다." description="선택한 매장과 링크의 열람기간을 확인해 주세요." />}
   </div> : null;
-  const receivedDocuments = Boolean(selected && view === "home" && !requestedDocument &&
-    (fixture === "s4-documents" || isFeatureEnabled("STORE_RECEIVED_DOCUMENTS_HOME", selected.companyId) || relationHomeEnabled(selected.companyId)));
   const currentDate = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
   const latestPriceSheet = selected?.documents.find(document => document.kind === "sheet" && document.validUntil >= currentDate);
-  const orderHref = selected?.documents.find(document => document.canOrder && document.href.startsWith("/store#"))?.href;
-  const scheduleHref = orderHref ?? selected?.catalogHref;
   let cutoff: string | undefined, cutoffRemaining: string | undefined;
   if (receivedDocuments && fixture === "s4-documents") cutoff = "2099-01-01 22:00";
   else if (homeSummaryEnabled && (fixture === "x8-order" || fixture === "x8-empty")) cutoffRemaining = "5시간";
-  else if ((receivedDocuments || homeSummaryEnabled) && scheduleHref) {
+  else if (schedule) {
     try {
-      const { readStorefront } = await import("@/lib/pricing/storefront");
-      const storefront = await readStorefront(scheduleHref.split("#")[1]);
+      const storefront = await schedule;
       if (storefront?.canOrder && storefront.nextDeliveryDate) {
         const day = new Date(`${storefront.nextDeliveryDate}T00:00:00Z`);
         day.setUTCDate(day.getUTCDate() - storefront.policy.cutoffDaysBefore);
@@ -251,7 +262,9 @@ export default async function StorePage({ searchParams }: {
   const firstOrder = !selected || view !== "home" || requestedDocument ? null
     : fixture === "fo3-address" || fixture === "fo3-order" ? { stage: fixture === "fo3-address" ? "address" as const : "order" as const, companyName: "합성 유통", confirmed: false, phone: "0200000000", cutoffLine: "오늘 밤 11시까지 주문하면 내일 도착", catalogHref: null,
       document: fixture === "fo3-order" ? { title: "합성 단가표", itemCount: 24, validUntil: "2099-12-31", canOrder: true, orderHref: "/store?view=order#synthetic-fo3" } : null }
-    : isFeatureEnabled("FIRST_ORDER_V2", selected.companyId) ? await readFirstOrderHome(selected, today) : null;
+    : isFeatureEnabled("FIRST_ORDER_V2", selected.companyId) ? await readFirstOrderHome(selected, today, {
+        orders: loadHistory && !historyError && !fixture ? orders : undefined, schedule,
+      }) : null;
   // 12/28 대표 "주문하기로 넘어가면 한 번 더 들어가는 게 이상": 주문되는 단가표는 문서 화면을 거치지 않고 바로 주문(분류 칩 있는 주문 화면)으로.
   const orderOrDocumentHref = (document: { href: string; canOrder?: boolean }) =>
     document.canOrder ? document.href.replace("/store#", "/store?view=order#") : documentHref(document);
