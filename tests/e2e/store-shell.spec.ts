@@ -90,12 +90,12 @@ for (const width of [1440, 1920, 390]) test(`CX-153 shared store shell at ${widt
   await expect(nav).toBeVisible();
   if (width === 390) {
     await expect(nav.getByRole("link")).toHaveCount(4);
-    await expect(page.getByRole("heading", { name: "홈", exact: true })).toBeVisible();
-    await expect(page.getByText("합성 가 매장", { exact: true }).first()).toBeVisible();
+    await expect(page.locator("header:visible").getByText("합성 가 매장", { exact: true })).toBeVisible();
+    await expect(page.locator("header:visible").getByRole("button", { name: /매장 고르기/ })).toHaveCount(0);
     await nav.getByRole("link", { name: "내 매장", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "내 매장", exact: true })).toBeVisible();
+    await expect(page.locator("header:visible").getByText("합성 가 매장", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "원가관리", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "원가관리", exact: true })).toBeVisible();
+    await expect(page.locator("header:visible").getByText("합성 가 매장", { exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "내 매장", exact: true })).toHaveAttribute("aria-current", "page");
   } else {
     await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(0);
@@ -228,7 +228,7 @@ for (const width of [1440, 1920, 390]) {
     await page.screenshot({ path: info.outputPath(`S-1-before-${width}.png`) });
     await page.goto("/store?fixture=s1-single");
     const nav = page.getByRole("navigation", { name: width === 390 ? "매장 메뉴" : "주요 작업공간" });
-    await expect(page.getByRole("heading", { name: "홈", exact: true })).toBeVisible();
+    await expect(page.locator("header:visible").getByText("합성 가 매장", { exact: true })).toBeVisible();
     if (width > 640) await expect(page.getByRole("heading", { name: "MAJU 매장", exact: true })).toHaveCount(0);
     const links = width === 390 ? [
       ["주문 내역", "11,100원"], ["내 매장", "구성원 관리"],
@@ -238,11 +238,12 @@ for (const width of [1440, 1920, 390]) {
     ];
     if (width === 390) {
       await expect(nav.getByRole("link")).toHaveCount(4);
-      await expect(page.getByText("합성 가 매장", { exact: true }).first()).toBeVisible();
+      await expect(page.locator("header:visible").getByText("합성 가 매장", { exact: true })).toBeVisible();
     }
     for (const [label, evidence] of links) {
       await nav.getByRole("link", { name: label, exact: true }).click();
-      await expect(page.getByRole("heading", { name: label, exact: true })).toBeVisible();
+      await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page.locator("header:visible").getByText("합성 가 매장", { exact: true })).toBeVisible();
       if (label === "주문 내역") {
         const orderItem = page.getByRole("listitem").filter({ has: page.locator('[data-order-status="submitted"]') });
         await expect(orderItem.locator('[data-order-status="submitted"]')).toHaveText("접수됨");
@@ -255,20 +256,30 @@ for (const width of [1440, 1920, 390]) {
     }
     if (width === 390) {
       await page.getByRole("link", { name: "원가관리", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "원가관리", exact: true })).toBeVisible();
+      await expect(page.locator("header:visible").getByText("합성 가 매장", { exact: true })).toBeVisible();
       await expect(nav.getByRole("link", { name: "내 매장", exact: true })).toHaveAttribute("aria-current", "page");
     }
     await nav.getByRole("link", { name: "홈", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "홈", exact: true })).toBeVisible();
+    await expect(page.locator("header:visible").getByText("합성 가 매장", { exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath(`S-1-home-${width}.png`) });
   });
 
-  test(`S-1 multi-store member selects and remembers an allowed account at ${width}px`, async ({ page }) => {
+  test(`S-1 multi-store member selects and remembers an allowed account at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/store?fixture=s1-multi&view=history");
-    const picker = page.getByRole("region", { name: "매장 고르기" });
+    const header = page.locator("header:visible");
+    const picker = header.getByRole("button", { name: "매장 고르기: 합성 가 매장" });
+    await expect(page.getByRole("region", { name: "매장 고르기" })).toHaveCount(0);
     await expect(picker).toBeVisible();
-    await picker.getByRole("link", { name: "합성 나 매장" }).click();
+    expect((await picker.boundingBox())!.x).toBeLessThan(width / 2);
+    await page.screenshot({ path: info.outputPath(`store-first-${width}.png`) });
+    await picker.click();
+    await expect(page.locator('a[aria-current="true"] svg.lucide-check')).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`store-picker-${width}.png`) });
+    await expect(page.getByRole("link", { name: /합성 가 매장.*합성 가 유통/ })).toHaveAttribute("aria-current", "true");
+    await page.getByRole("link", { name: /합성 나 매장.*합성 나 유통/ }).click();
+    await expect(header.getByRole("button", { name: "매장 고르기: 합성 나 매장" })).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`store-second-${width}.png`) });
     let orderItem = page.getByRole("listitem").filter({ has: page.locator('[data-order-status="submitted"]') });
     await expect(orderItem.locator('[data-order-status="submitted"]')).toHaveText("접수됨");
     await expect(orderItem).toContainText("22,200원");
@@ -279,7 +290,7 @@ for (const width of [1440, 1920, 390]) {
     await expect(orderItem.locator('[data-order-status="submitted"]')).toHaveText("접수됨");
     await expect(orderItem).toContainText("22,200원");
     await page.goto("/store?fixture=s1-multi&view=history&companyId=00000000-0000-4000-8000-000000000001&storeAccountId=20000000-0000-4000-8000-000000000099");
-    await expect(picker).toBeVisible();
+    await expect(header.getByRole("button", { name: "매장 고르기: 매장 선택" })).toBeVisible();
     await expect(page.getByText("22,200원", { exact: false })).toHaveCount(0);
   });
 }
@@ -787,4 +798,18 @@ for (const width of [390, 1440]) test(`OPS-43 선택한 과거 주문을 확인�
     await expect(page.getByLabel("합성 미림 수량", { exact: true })).toHaveValue("2");
   }
   expect(writes).toEqual([]);
+});
+
+for (const width of [390, 1440]) test(`S13 같은 이름 매장을 유통사로 구분 ${width}`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto("/store?fixture=s1-multi&view=history&sameName=1");
+  const picker = page.locator("header:visible").getByRole("button", { name: /매장 고르기:/ });
+  await picker.click();
+  const second = page.getByRole("link", { name: /합성 가 매장.*합성 나 유통/ });
+  await expect(second).toBeVisible();
+  await page.screenshot({ path: info.outputPath(`same-name-${width}.png`) });
+  await second.click();
+  await expect(page.getByRole("listitem").filter({ has: page.locator('[data-order-status="submitted"]') })).toContainText("22,200원");
+  await picker.click();
+  await expect(page.getByRole("link", { name: /합성 나 유통/ })).toHaveAttribute("aria-current", "true");
 });
