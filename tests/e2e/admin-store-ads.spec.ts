@@ -164,7 +164,7 @@ for (const width of [390, 1440]) test(`관리자 제휴 혜택 메뉴에서 승�
     const line = page.locator(width === 390 ? "li" : "tbody tr").filter({ hasText: "합성 제휴사" });
     await expect(line).toHaveCount(1);
     await expect(page.getByText("합성 지점", { exact: true })).toBeVisible();
-    await expect(line.getByText("700", { exact: true })).toBeVisible();
+    await expect(line.getByText("700", { exact: true })).toHaveCount(0);
     await expect(line.getByText(/^1,?400$/)).toBeVisible();
     await expect(page.getByText("건당 금액(원)", { exact: true })).toHaveCount(0);
     await capture("settlement");
