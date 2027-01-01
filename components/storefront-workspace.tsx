@@ -943,7 +943,13 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
   const mobileOrder = data?.mobileOrderPages === true && !desktop && tab === "order" && !showCatalog;
   const today = kstDateTime(new Date()).date;
   // R32 FO-1: 모바일 주문 페이지에서만 새 첫 주문 화면을 쓴다(플래그 꺼짐·PC는 기존 화면 그대로).
-  const firstOrderV2 = mobileOrder && data?.firstOrderV2Enabled === true && checkoutStep === "order" && !catalogMode;
+  const pickerPage = mobileOrder && data?.firstOrderV2Enabled === true && checkoutStep === "order" && !catalogMode;
+  const firstOrderV2 = pickerPage && !mineView && !recipeView;
+  const sourceTabs = (bundlesEnabled || recipesEnabled) && !catalogMode && <div role="tablist" aria-label="주문 품목 고르기" className="flex min-w-0 flex-nowrap overflow-x-auto whitespace-nowrap border-b [&>button]:min-h-11 [&>button]:shrink-0">
+        <TabButton aria-selected={orderSource === "category"} role="tab" selected={orderSource === "category"} onClick={() => setOrderSource("category")}>카테고리</TabButton>
+        {recipesEnabled && <TabButton aria-selected={orderSource === "recipe"} role="tab" selected={orderSource === "recipe"} onClick={() => { setOrderSource("recipe"); setProductView("all"); }}>레시피{recipes.length ? ` ${recipes.length}` : ""}</TabButton>}
+        {bundlesEnabled && <TabButton aria-selected={orderSource === "mine"} role="tab" selected={orderSource === "mine"} onClick={() => { setOrderSource("mine"); setProductView("all"); }}>내 묶음{bundles.length ? ` ${bundles.length}` : ""}</TabButton>}
+      </div>;
   const fixedBoardCard = visibleFixedBoardItems.length > 0 && <section aria-label="고정 품목" className="space-y-3 rounded border border-teal-200 bg-teal-50 p-3">
           <div><h2 className="font-semibold">고정 품목</h2><p className="text-sm text-slate-600">이 매장에 지정된 품목입니다. 기본 수량은 담기 전까지 장바구니에 반영되지 않습니다.</p></div>
           <ol className="space-y-1 text-sm">{visibleFixedBoardItems.slice(0, 5).map(({ line, defaultQuantity }) => <li className="flex justify-between gap-3" key={line.productId}>
@@ -1219,6 +1225,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       <SourceToggle onChange={setSource} source={source} />
       <StorefrontCatalogPanel deliveryDate={deliveryDate || undefined} initial={catalog} token={token} />
     </section>}
+    {pickerPage && sourceTabs}
     {firstOrderV2 && priceListExpired(store.validUntil, today) && <div className="px-5 pt-5"><ExpiredPriceCard title={store.title} validUntil={store.validUntil} onOrder={catalog ? () => setSource("all") : undefined} /></div>}
     {firstOrderV2 && !firstOrderSheet && <div className="px-5 pt-3 empty:hidden"><OfflineCard /></div>}
     {firstOrderV2 && <FirstOrderPicker companyName={store.companyName} title={store.title} phone={store.companyPhone} lines={store.lines.filter(line => !preferences.get(line.productId)?.isHidden || (cart[line.key] ?? 0) > 0)} cart={cart}
@@ -1267,11 +1274,7 @@ function StorefrontSession({ token, costAccess, storeLogin, portal, preview = fa
       {catalogMode ? <SearchInput aria-label="상품 검색" className="w-full min-h-[44px] md:min-h-[40px] [&_input]:text-[15px]" onChange={searchCatalog}
         placeholder="품목명 검색" value={catalogQuery} /> :
       <SearchInput aria-label="상품 검색" className="w-full min-h-[44px] md:min-h-[40px] [&_input]:text-[15px]" onChange={setDocumentQuery} placeholder="품목명 또는 규격 검색" value={documentQuery} />}
-      {(bundlesEnabled || recipesEnabled) && !catalogMode && <div role="tablist" aria-label="주문 품목 고르기" className="flex border-b">
-        <TabButton aria-selected={orderSource === "category"} role="tab" selected={orderSource === "category"} onClick={() => setOrderSource("category")}>카테고리</TabButton>
-        {recipesEnabled && <TabButton aria-selected={orderSource === "recipe"} role="tab" selected={orderSource === "recipe"} onClick={() => { setOrderSource("recipe"); setProductView("all"); }}>레시피{recipes.length ? ` ${recipes.length}` : ""}</TabButton>}
-        {bundlesEnabled && <TabButton aria-selected={orderSource === "mine"} role="tab" selected={orderSource === "mine"} onClick={() => { setOrderSource("mine"); setProductView("all"); }}>내 묶음{bundles.length ? ` ${bundles.length}` : ""}</TabButton>}
-      </div>}
+      {!pickerPage && sourceTabs}
       {!mineView && !recipeView && <div role="group" aria-label="품목 보기" className="flex gap-2 overflow-x-auto pb-1 text-sm md:flex-wrap md:overflow-visible md:pb-0">
         {(catalogMode ? ["all", "favorites", "frequent", "recent"] as const : ["all", "favorites", "frequent", "recent", "hidden"] as const).map((view) =>
           <StoreChip key={view} selected={productView === view} className="md:hidden"
