@@ -1,3 +1,5 @@
+import { canSetSignupPrice, readSignupPrice } from "@/lib/admin-signup-price";
+import { SignupPrice } from "./signup-price";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { fields, getRegionBoard } from "@/application/admin/region-board";
@@ -102,19 +104,24 @@ export default async function CompanyDetailPage({ params, searchParams }: {
   if (!session) redirect("/admin/login");
   const { id } = await params;
   const requested = (await searchParams).tab;
-  const tab = typeof requested === "string" && Object.hasOwn(tabs, requested) ? requested : "info";
+  const admin = canSetSignupPrice(session);
+  if (requested === "settings" && !admin) notFound();
+  const visibleTabs = admin ? { ...tabs, settings: "설정" } : tabs;
+  const tab = typeof requested === "string" && Object.hasOwn(visibleTabs, requested) ? requested : "info";
   const payload = await getManagedCompanyAccounts().catch(() => null);
   if (!payload) return unavailable;
   if (payload.source === "empty") return off;
   const company = payload.companies.find(row => row.id === id);
   if (!company) notFound();
-  const content = await detail(company, tab).catch(() => unavailable);
+  const content = tab === "settings" && admin
+    ? await readSignupPrice(company.id).then(initial => <SignupPrice key={company.id + initial} companyId={company.id} initial={initial} />).catch(() => unavailable)
+    : await detail(company, tab).catch(() => unavailable);
   if (content === null) redirect("/admin/login");
   return <main className="maju-app-bg min-h-screen">
     <AdminPageHeader active="companies" session={session} title={company.name} subtitle="고객사 상세" />
     <section className="mx-auto max-w-7xl space-y-4 px-4 py-4">
       <nav aria-label="고객사 상세" className="flex flex-wrap gap-2">
-        {Object.entries(tabs).map(([key, label]) =>
+        {Object.entries(visibleTabs).map(([key, label]) =>
           <Link key={key} aria-current={tab === key ? "page" : undefined} className={buttonClass({ variant: tab === key ? "default" : "outline", size: "touch" })}
             href={`/admin/companies/${encodeURIComponent(id)}?tab=${key}`}>{label}</Link>)}
       </nav>

@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import type { StorePriceVisibilityItem } from "@/lib/store/07-store-price-visibility";
 
-export function StorePriceVisibilityPanel({ canManage, initialStores }: {
+export function StorePriceVisibilityPanel({ canManage, initialStores, immediate = false }: {
+  immediate?: boolean | null;
   canManage: boolean; initialStores?: StorePriceVisibilityItem[];
 }) {
   const [stores, setStores] = useState<StorePriceVisibilityItem[]>(initialStores || []);
@@ -36,9 +37,11 @@ export function StorePriceVisibilityPanel({ canManage, initialStores }: {
 
   const pending = stores.filter(item => item.status === "pending" && item.businessStatus !== "registration_pending").length;
   return <section aria-labelledby="store-price-title" className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    {immediate === true && <p role="alert" className="mb-3 rounded-lg bg-amber-50 p-3 font-bold text-amber-900">가입 즉시 공개 중 — 확인 없이 가격이 보입니다</p>}
+    {immediate === null && <p role="alert">가격 공개 설정을 확인하지 못했습니다.</p>}
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div><h2 className="text-lg font-black text-slate-950" id="store-price-title">새 매장 외식업 확인</h2>
-        <p className="mt-1 text-sm text-slate-600">고객사가 직접 확인한 매장에만 가격을 공개합니다. 참고 표시는 자동 승인 조건이 아닙니다.</p></div>
+        <p className="mt-1 text-sm text-slate-600">{immediate === false ? "고객사가 직접 확인한 매장에만 가격을 공개합니다. " : ""}참고 표시는 자동 승인 조건이 아닙니다.</p></div>
       <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-900">확인 전 {pending}곳</span>
     </div>
     {!canManage ? <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm font-bold text-amber-900" role="status">점주 또는 관리자만 외식업 확인과 취소를 할 수 있습니다.</p> : null}
