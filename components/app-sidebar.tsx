@@ -143,10 +143,17 @@ export function AppSidebar({ active, brand, context, groups, mobileTitle, mobile
                 {mobileTitle || mobileWorkspace ? <>
                   <Link aria-label={`${brand} 홈`} className="-ml-1 grid h-11 w-11 shrink-0 place-items-center lg:hidden" href={scopedHref(homeHref)}><MajuLogoMark tone={admin ? "admin" : "default"} /></Link>
                   <div className="min-w-0 lg:hidden">
-                  {mobileTitle && <h1 className="truncate text-lg font-bold leading-6 text-white">{mobileTitle}</h1>}
-                  {mobileWorkspace ? <Link href="/workspaces" aria-label={context + " · 회사 전환"} className="flex min-h-11 min-w-0 items-center gap-1 text-sm font-semibold">
-                    <span className="truncate">{context}</span><ChevronDown aria-hidden className="size-4 shrink-0" />
-                  </Link> : context ? <p className="truncate text-xs font-medium text-white/60">{context}</p> : null}
+                  {mobileWorkspace ? (
+                    <Link href="/workspaces" aria-label={context + " · 회사 전환"} className="flex min-h-11 min-w-0 flex-col justify-center">
+                      {mobileTitle && <h1 className="truncate text-lg font-bold leading-6 text-white">{mobileTitle}</h1>}
+                      <span className="flex min-w-0 items-center gap-1 text-sm font-semibold leading-5">
+                        <span className="truncate">{context}</span><ChevronDown aria-hidden className="size-4 shrink-0" />
+                      </span>
+                    </Link>
+                  ) : <>
+                    <h1 className="truncate text-lg font-bold leading-6 text-white">{mobileTitle}</h1>
+                    {context && <p className="truncate text-xs font-medium text-white/60">{context}</p>}
+                  </>}
                 </div>
                 </> : null}
               </div>
