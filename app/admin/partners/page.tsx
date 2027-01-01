@@ -1,3 +1,5 @@
+import { buttonClass } from "@/components/ui/button";
+import { BenefitPanel } from "../store-ads/panels";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/auth";
@@ -47,12 +49,33 @@ async function change(form: FormData) {
   redirect(path);
 }
 
-export default async function Partners({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
+export default async function Partners({ searchParams }: { searchParams: Promise<{ result?: string; tab?: string; action?: string; from?: string | string[]; to?: string | string[]; companyId?: string | string[]; outcome?: string | string[] }> }) {
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
-  if (session.role !== "super_admin" || !session.userId) return null;
+  if (session.role !== "super_admin" || !session.userId) redirect("/admin/login");
+  const params = await searchParams;
+  const { tab, action } = params;
+  const query = new URLSearchParams({ tab: "settlement" });
+  for (const key of ["from", "to", "companyId", "outcome"] as const) {
+    const value = params[key];
+    if (typeof value === "string") query.set(key, value);
+  }
+  const links = [["members", "참여사"], ["benefits", "혜택"], ["approvals", "승인"], ["settlement", "정산"]] as const;
+  const active = links.find(([key]) => key === tab)?.[0] ?? "members";
+  const tabs = <nav aria-label="제휴업체 메뉴" className="grid grid-cols-4 gap-2">
+    {links.map(([key, label]) => <Link key={key} aria-current={active === key ? "page" : undefined}
+      className={buttonClass({ variant: active === key ? "default" : "outline", size: "touch" })}
+      href={key === "settlement" ? path + "?" + query : path + "?tab=" + key}>{label}</Link>)}
+  </nav>;
+  function frame(content: React.ReactNode) {
+    return <main className="min-h-screen maju-app-bg">
+      <AdminPageHeader active="partners" session={session!} title="제휴업체" subtitle="참여 지역과 혜택을 관리합니다." />
+      <div className="mx-auto max-w-7xl space-y-5 p-4 text-[15px]">{tabs}{content}</div>
+    </main>;
+  }
+  if (active !== "members") return frame(<BenefitPanel tab={active} action={action} settlement={active === "settlement" ? Object.fromEntries(query) : undefined} />);
   const ids = Array.from(new Set((process.env.FEATURE_PARTNER_NETWORK_COMPANY_IDS || "").split(",").map(id => id.trim()).filter(id => /^[a-f0-9-]{36}$/i.test(id) && allowed(id))));
-  if (!ids.length) return null;
+  if (!ids.length) return frame(<p role="status">참여사 기능이 꺼져 있습니다.</p>);
   const scope = "company_id=in.(" + ids.join(",") + ")";
   type History = { membership_id: string; previous_status: Membership["status"] | null; status: Membership["status"]; changed_at: string };
   try {
@@ -65,6 +88,7 @@ export default async function Partners({ searchParams }: { searchParams: Promise
       <AdminPageHeader active="partners" session={session} subtitle="시도 시군구 × 분야마다 참여사 1곳, 광고대행은 전국 1곳입니다" title="제휴업체" />
       <section className="mx-auto max-w-5xl space-y-4 p-4">
       <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline" href="/admin/partners/referrals">상담 운영함 보기</Link>
+      {tabs}
       {result && <p role="alert">{result === "conflict" ? "이미 참여 중인 지역과 분야입니다. 기존 참여사를 먼저 중지하세요." : "시도·시군구와 현재 참여 상태를 확인하세요."}</p>}
       <form action={change} className="flex flex-wrap items-end gap-2">
         <label>참여사<select className="maju-input block" name="company" required>{companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
@@ -89,7 +113,6 @@ export default async function Partners({ searchParams }: { searchParams: Promise
       </section>
     </main>;
   } catch (error) {
-    if (missing(error)) return null;
-    return <p>제휴 참여 목록을 불러오지 못했습니다.</p>;
+    return frame(<p role="alert">{missing(error) ? "참여사 기능이 준비되지 않았습니다." : "제휴 참여 목록을 불러오지 못했습니다."}</p>);
   }
 }
