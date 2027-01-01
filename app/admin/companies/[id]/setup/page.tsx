@@ -69,7 +69,7 @@ export default async function AdminCompanySetupPage({ params }: { params: Promis
 
   return (
     <main className="min-h-screen maju-app-bg">
-      <AdminPageHeader active="companies" badge="Assisted Setup" session={session} subtitle={`${company.name} 초기 설정을 순서대로 확인합니다`} title="고객사 초기 설정" />
+      <AdminPageHeader active="companies" session={session} subtitle={`${company.name} 초기 설정을 순서대로 확인합니다`} title="고객사 초기 설정" />
       <section className="mx-auto max-w-5xl space-y-5 px-4 py-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link

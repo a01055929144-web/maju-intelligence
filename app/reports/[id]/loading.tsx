@@ -7,8 +7,7 @@ export default function ReportLoading() {
         <div className="mx-auto flex max-w-[1560px] items-center gap-3 px-4 py-5">
           <LoaderCircle className="h-5 w-5 animate-spin text-teal-700" />
           <div className="min-w-0">
-            <p className="font-black text-slate-950">AI 리포트를 불러오는 중입니다</p>
-            <p className="mt-1 truncate text-sm font-semibold text-slate-500">저장된 분석 결과와 우선 작업을 확인하고 있습니다.</p>
+            <p className="font-black text-slate-950">AI 리포트 불러오는 중</p>
           </div>
         </div>
       </div>

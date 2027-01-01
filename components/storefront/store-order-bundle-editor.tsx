@@ -16,6 +16,24 @@ type DraftBundle = StoreOrderBundle & { key: string };
 let draftSeq = 0;
 const draftKey = () => `draft-${++draftSeq}`;
 
+export function StoreBundleSection({ bundles, busy, onAdd, onEdit }: {
+  bundles: StoreOrderBundle[]; busy: boolean; onAdd: (ids: string[]) => void; onEdit: () => void;
+}) {
+  return <section aria-label="내 묶음" className="space-y-2">
+    <div className="flex items-center justify-between gap-2">
+      <p className="text-sm text-slate-600">{bundles.length ? "한 번 누르면 각 품목을 하나씩 담아요." : "내 묶음이 없습니다."}</p>
+      <Button disabled={busy} onClick={onEdit} size="touch" type="button" variant="link">편집</Button>
+    </div>
+    <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{bundles.map(bundle => <li className="min-w-0" key={bundle.name}>
+      <Button aria-label={bundle.name + " 담기"} className="h-auto w-full justify-between gap-2 whitespace-normal py-2 text-left" disabled={busy || !bundle.productIds.length}
+        onClick={() => onAdd(bundle.productIds)} size="touch" type="button" variant="outline">
+        <span className="min-w-0 break-words">{bundle.name}<span className="block text-sm font-normal">{bundle.productIds.length}품목</span></span>
+        <span className="shrink-0">담기</span>
+      </Button>
+    </li>)}</ul>
+  </section>;
+}
+
 export function StoreOrderBundleEditor({ bundles, products, startWithNew, busy, onClose, onSave }: {
   bundles: StoreOrderBundle[]; products: EditorProduct[]; startWithNew: boolean; busy: boolean;
   onClose: () => void; onSave: (bundles: StoreOrderBundle[]) => Promise<boolean>;

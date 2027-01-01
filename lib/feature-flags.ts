@@ -2,7 +2,7 @@ import { priceSheetsEnabled } from "./pricing/feature";
 import { storeOrderingEnabled } from "./pricing/store-order-feature";
 
 export const companyFeatures = [
-  "PRICING", "STORE_ORDERING", "ORDER_LIVE_UPDATES", "ACCOUNT_LOGIN_V2", "DISTRIBUTOR_SALES", "MARGIN_TEMPLATES", "PROMOTION_AUDIENCE", "STORE_GRADES", "STORE_CATALOG_LINK", "COMPANY_LINK_UNIFY", "STORE_RELATION_HOME", "ADMIN_STORE_CONNECTION", "STORE_SIGNUP_LINK", "STORE_PHONE_LINK", "STORE_RECEIVED_ORDER_HOME", "STORE_MOBILE_ORDER_PAGES", "STORE_ONE_ORDER_PER_DAY", "ORDER_LINE_REQUESTS",
+  "PARTNER_NETWORK", "PRICING", "STORE_ORDERING", "ORDER_LIVE_UPDATES", "ACCOUNT_LOGIN_V2", "DISTRIBUTOR_SALES", "MARGIN_TEMPLATES", "PROMOTION_AUDIENCE", "STORE_GRADES", "STORE_CATALOG_LINK", "COMPANY_LINK_UNIFY", "STORE_RELATION_HOME", "ADMIN_STORE_CONNECTION", "STORE_SIGNUP_LINK", "STORE_PHONE_LINK", "STORE_RECEIVED_ORDER_HOME", "STORE_MOBILE_ORDER_PAGES", "STORE_ONE_ORDER_PER_DAY", "ORDER_LINE_REQUESTS",
   "COMPANY_SALES_LINK",
   "COMPANY_LOGO",
   "COMPANY_DOCUMENTS",
@@ -39,7 +39,7 @@ export function isFeatureEnabled(feature: CompanyFeature, companyId?: string | n
   const legacy = legacyGlobalFlags[feature];
   const globalEnabled = process.env[`FEATURE_${feature}`] === "true" || (legacy && process.env[legacy] === "true");
   if (feature === "ACCOUNT_LOGIN_V2") return Boolean(globalEnabled); // Company is unknown before login.
-  if (globalEnabled) return true;
+  if (globalEnabled && feature !== "PARTNER_NETWORK") return true;
   return !!companyId && (process.env[`FEATURE_${feature}_COMPANY_IDS`] || "")
     .split(",").some((id) => id.trim() === companyId);
 }

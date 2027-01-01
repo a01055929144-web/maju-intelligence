@@ -1,3 +1,4 @@
+import { customerSidebar } from "@/lib/customer-sidebar";
 import { purchaseMasterFirst } from "@/lib/pricing/purchase-master-first";
 import { notFound, redirect } from "next/navigation";
 import { getAdminSession, getCustomerSession, resolvePageCompanyId } from "@/lib/auth";
@@ -15,7 +16,7 @@ export default async function PricingPage({ searchParams }: { searchParams?: Pro
   const companyId = resolvePageCompanyId(customer, admin, (await searchParams)?.companyId);
   if (!companyId || !isFeatureEnabled("PRICING", companyId) || (customer && !canManagePriceSheets(customer))) notFound();
   const preview = Boolean(admin && !customer);
-  return <CustomerAppShell active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="매입가 업로드" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
+  return <CustomerAppShell initialSidebar={customerSidebar(customer)} active="revenue" companyName={customer?.companyName || "선택 고객사"} mode={preview ? "admin-preview" : "customer"} previewCompanyId={preview ? companyId : undefined} title="매입가 업로드" userName={customer?.name || admin?.name} workspaceRole={customer?.workspaceRole}>
     <section className="w-full space-y-4 lg:p-4"><PurchaseCostWorkspace masterFirst={purchaseMasterFirst(companyId)} checklistV2={isFeatureEnabled("PURCHASE_IMPORT_CHECKLIST_V2", companyId)} companyId={companyId} /></section>
   </CustomerAppShell>;
 }

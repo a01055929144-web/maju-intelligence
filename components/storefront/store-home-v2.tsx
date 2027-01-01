@@ -68,7 +68,7 @@ export function StoreHomeV2(props: StoreHomeV2Props) {
   const primaryFavorites = props.favoritesCount > 0;
   const step = openOrder ? storeHomeStepIndex(openOrder.status) : -1;
   return <section aria-label="매장 홈" className="space-y-3 p-3 text-[15px] md:mx-4 md:my-4 md:p-4" data-testid="store-home-v2">
-    <p className={`rounded-lg border px-4 py-3 text-sm font-semibold ${stripTone}`} data-testid="store-home-delivery-strip" role="status">{stripText}</p>
+    <p className={`rounded-lg border px-4 py-3 text-[15px] font-semibold ${stripTone}`} data-testid="store-home-delivery-strip" role="status">{stripText}</p>
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 space-y-3">
         <StoreBenefitSlot placement={props.benefitPlacement} />
@@ -95,13 +95,13 @@ export function StoreHomeV2(props: StoreHomeV2Props) {
             <StatusBadge tone={storeOrderStatusBadgeTone(openOrder.status)}>
               {storeOrderStatusLabel(openOrder.status)}</StatusBadge>
           </div>
-          <ul className="space-y-1 text-sm">{openOrder.lineNames.map((name, index) => <li className="break-words" key={`${index}:${name}`}>{name}</li>)}</ul>
+          <ul className="space-y-1 text-[15px]">{openOrder.lineNames.map((name, index) => <li className="break-words" key={`${index}:${name}`}>{name}</li>)}</ul>
           {openOrder.moreCount > 0 ? <p className="text-[13px] text-slate-600">외 {openOrder.moreCount}개</p> : null}
-          {openOrder.total ? <p className="flex items-baseline justify-between border-t pt-2 text-sm">합계 <strong className="text-lg">{openOrder.total}</strong></p> : null}
+          {openOrder.total ? <p className="flex items-baseline justify-between border-t pt-2 text-[15px]">합계 <strong className="text-lg">{openOrder.total}</strong></p> : null}
           {step >= 0 ? <ol aria-label="주문 진행" className="grid grid-cols-4 gap-1 text-center text-[13px]">{STORE_HOME_STEPS.map((item, index) =>
             <li key={item.key}><span aria-hidden="true" className={`mb-1 block h-1.5 rounded-full ${index <= step ? "bg-teal-700" : "bg-slate-200"}`} />
               <span className={index === step ? "font-semibold text-teal-700" : "text-slate-600"}>{item.label}</span></li>)}</ol> : null}
-          {openOrder.progressText ? <p className="text-sm text-slate-700">{openOrder.progressText}</p> : null}
+          {openOrder.progressText ? <p className="text-[15px] text-slate-700">{openOrder.progressText}</p> : null}
           <StoreButton className="w-full sm:w-auto" onClick={props.onHistory} variant="outline">주문 내역 보기</StoreButton>
         </section> : null}
       </div>
@@ -111,7 +111,7 @@ export function StoreHomeV2(props: StoreHomeV2Props) {
           <p className="font-semibold">가격 변동 {props.changedPricesCount}품목</p>
           <StoreButton onClick={props.onPriceChanges} variant="outline">변동 품목 보기</StoreButton>
         </section> : null}
-        <section className="space-y-1 rounded-lg border bg-white p-4 text-sm" aria-label="배송지">
+        <section className="space-y-1 rounded-lg border bg-white p-4 text-[15px]" aria-label="배송지">
           <div className="flex items-center justify-between gap-2"><h2 className="font-semibold">배송지</h2>
             <StoreButton onClick={props.onInfo} variant="outline">매장 정보</StoreButton></div>
           <p className="break-words">{props.deliveryAddress || "등록된 주소가 없습니다. 거래처 담당자에게 확인해 주세요."}</p>

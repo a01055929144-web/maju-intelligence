@@ -29,6 +29,8 @@ const dependencies: Record<string, unknown> = {
   "@/components/storefront-workspace": { StorefrontWorkspace: () => null },
   "@/components/public-store-test-banner": { PublicStoreTestBanner: () => null },
   "@/components/store-address-management-panel": { StoreAddressManagementPanel: () => null },
+  "@/lib/partner/store-menu": { storePartnersEnabled: () => false },
+  "@/lib/store/07-store-benefits": { storeAdsEnabled: () => false },
   "@/lib/store/07-store-address-management": { isStoreAddressCompanyEnabled: () => false },
   "@/lib/store/07-store-portal": { listStorePortalAccounts: async () => null },
   "@/lib/store/07-store-payment-status": { isStorePaymentStatusEnabled: () => false, readStorePaymentStatus: async () => null },

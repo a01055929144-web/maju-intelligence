@@ -74,14 +74,19 @@ export async function purchaseSavePlan(header: Header, rows: PurchaseDateRow[], 
   const completed: string[] = [];
   let pendingId: string | undefined;
   if (saved) {
-    const value = JSON.parse(saved);
-    if (value.signature !== signature || !Array.isArray(value.ids) || value.ids.length > batches.length
-      || value.ids.some((id: unknown) => !validId(id))
-      || (value.pendingId !== undefined && (!validId(value.pendingId) || value.ids.length === batches.length))) {
-      throw new Error("이 파일에 저장한 묶음이 있습니다. 처음 저장할 때와 같은 입력과 가격 선택으로 다시 시도해 주세요.");
+    let value: { signature?: unknown; ids?: unknown; pendingId?: unknown } | null = null;
+    try { value = JSON.parse(saved); } catch { value = null; }
+    const usable = value && value.signature === signature && Array.isArray(value.ids) && value.ids.length <= batches.length
+      && value.ids.every((id: unknown) => validId(id))
+      && (value.pendingId === undefined || (validId(value.pendingId) && value.ids.length < batches.length));
+    if (usable) {
+      completed.push(...(value!.ids as string[]));
+      pendingId = value!.pendingId as string | undefined;
+    } else {
+      // 12/31: 입력이나 가격 선택이 바뀐 낡은 진행 기록은 버리고 처음부터 저장한다.
+      // 같은 날짜의 매입은 서버가 새 묶음으로 바꿔 넣으므로 중복 저장되지 않는다.
+      localStorage.removeItem(key);
     }
-    completed.push(...value.ids);
-    pendingId = value.pendingId;
   }
   return {
     batches, digests, completed, held,

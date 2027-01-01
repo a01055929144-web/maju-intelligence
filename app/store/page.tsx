@@ -1,3 +1,5 @@
+import { storePartnersEnabled } from "@/lib/partner/store-menu";
+import { storeAdsEnabled } from "@/lib/store/07-store-benefits";
 import { cookies } from "next/headers";
 import { StoreAppShell } from "@/components/store-app-shell";
 import Link from "next/link";
@@ -12,7 +14,7 @@ import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
 import { StorefrontWorkspace } from "@/components/storefront-workspace";
 import type { StoreCostAccess } from "@/components/store-cost-panel";
-import { hasFeatureRollout, isFeatureEnabled } from "@/lib/feature-flags";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getStoreMemberContext } from "@/lib/store/07-store-member-context";
 import { canAccessStoreCosts } from "@/domains/organization/store-cost-access";
 import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
@@ -52,9 +54,8 @@ export default async function StorePage({ searchParams }: {
         }
       } catch { costAccess = { message: "매장 권한을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요." }; }
     }
-  } else if (hasFeatureRollout("STORE_COSTS") && !companyId) {
-    costAccess = { message: "원가관리는 구성원 전용 매장 주소에서 이용할 수 있습니다. 점주에게 주소를 확인해 주세요." };
   }
+  // 12/31 대표(R30 S-11): 로그인 전 화면에는 원가관리 안내를 두지 않는다(추후 기능). 로그인 후 '데이터' 메뉴에서만.
   // Synthetic UI-only fixtures: no session, database, or operating feature switch.
   if (isCiLayoutFixturesEnabled() && /^store-cost-(owner|manager|staff)$/.test(String(params.fixture))) {
     costAccess = { companyId: "00000000-0000-4000-8000-000000000001",
@@ -290,7 +291,10 @@ export default async function StorePage({ searchParams }: {
       </> : firstOrder ? <div className="hidden md:block">{home}</div> : home}
     </>}
   /> : null;
-  return <><meta name="referrer" content="no-referrer" /><PublicStoreTestBanner /><StoreAppShell signedIn={memberAccounts.length > 0} stores={stores} selectedStore={selected && memberAccounts.length > 1 ? keyOf(selected) : undefined}
+  const benefitsHref = selected && (storeAdsEnabled(selected.companyId) || storePartnersEnabled(selected.companyId))
+    ? "/store/benefits?" + new URLSearchParams({ companyId: selected.companyId, storeAccountId: selected.storeAccountId })
+    : undefined;
+  return <><meta name="referrer" content="no-referrer" /><PublicStoreTestBanner /><StoreAppShell benefitsHref={benefitsHref} signedIn={memberAccounts.length > 0} stores={stores} selectedStore={selected && memberAccounts.length > 1 ? keyOf(selected) : undefined}
     mobile={selected && (unifiedMobileShell || mobileShellV2) ? { storeName: selected.customerName } : undefined} mobileShellV2={mobileShellV2}>
     {!memberView && addressAccess && <div className="mx-auto max-w-6xl px-5 pt-5"><a className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-teal-700 bg-white px-4 font-medium text-teal-800 sm:w-auto" href="#store-address-management">배송지 주소 확인·수정</a></div>}
     <StorefrontWorkspace key={costAccess && "companyId" in costAccess ? `${costAccess.companyId}:${costAccess.storeAccountId}` : "public"} costAccess={costAccess} storeLogin={storeLogin} memberView={memberView} portal={<StorePortal accounts={accounts} fixture={directFixture} error={portalError} loginEnabled={directFixture ? true : storeMemberSessionEnabled()} view={view} />} />

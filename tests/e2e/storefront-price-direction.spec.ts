@@ -796,3 +796,58 @@ for (const width of [390, 1440]) test(`OPS-41 replace only the selected sold-out
   expect(writes).toBe(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
+
+
+for (const width of [390, 1440]) test(`OPS-48 a long cart scrolls independently and restores the order list at ${width}px`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await page.clock.setFixedTime(new Date("2099-01-05T00:00:00Z"));
+  const lines = Array.from({ length: 24 }, (_, i) => ({
+    key: "demo-" + i + ":", productId: "demo-" + i, promotionId: null, name: "합성 장바구니 품목 " + (i + 1),
+    category: "합성", brand: "", spec: "합성 규격", unit: "팩", badge: "", taxType: "exempt", unitPrice: 1000, priceIncludesTax: false,
+    isMarketPrice: false, remaining: null, maximumQuantity: null, recentDispatchPrice: null, recentDispatchDate: null,
+  }));
+  const token = "synthetic-ops48";
+  const cart = Object.fromEntries(lines.map(line => [line.key, 1]));
+  await page.addInitScript(({ token, cart }) => localStorage.setItem("maju:store-cart:" + token, JSON.stringify(cart)), { token, cart });
+  let writes = 0;
+  await page.route("**/api/storefront/catalog", r => r.fulfill({ json: { lines: [], hasMore: false } }));
+  await page.route("**/api/storefront", r => {
+    if (r.request().method() !== "POST") { writes++; return r.abort(); }
+    return r.fulfill({ json: {
+      mobileOrderPages: true, mobileShellV2: true,
+      store: { source: "document", title: "합성 고정 발주판", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 배송지",
+        version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true,
+        nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05", notice: "", marketPriceNotice: "",
+        deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] },
+        policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 0, cutoffTime: "23:59", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 }, lines },
+      orders: [], preferences: [], historyPage: 1, historyHasMore: false,
+    } });
+  });
+  await page.goto("/store?view=order#" + token);
+  const phone = width === 390;
+  const open = page.getByRole("button", { name: "장바구니", exact: true });
+  if (phone) await open.click();
+  const cartView = page.getByRole(phone ? "dialog" : "complementary", { name: "장바구니", exact: true });
+  const last = cartView.getByText(/합성 장바구니 품목 24 ·/).first();
+  await expect(cartView).toContainText("24,000원");
+  if (phone) {
+    const footer = cartView.getByTestId("cart-sticky-footer");
+    await expect(footer).toBeInViewport();
+    const y = await page.evaluate(() => scrollY);
+    await expect(last).not.toBeInViewport();
+    await cartView.hover();
+    await page.mouse.wheel(0, 4500);
+    await expect(last).toBeInViewport();
+    await expect(footer).toBeInViewport();
+    expect((await last.boundingBox())!.y + (await last.boundingBox())!.height).toBeLessThanOrEqual((await footer.boundingBox())!.y + 1);
+    expect(await page.evaluate(() => scrollY)).toBe(y);
+    await page.keyboard.press("Escape");
+    await expect(cartView).toBeHidden();
+    await expect(page.locator("body")).not.toHaveCSS("overflow", "hidden");
+    await open.click();
+    await expect(cartView).toContainText("24,000원");
+  } else await last.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("ops48-" + width + ".png") });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  expect(writes).toBe(0);
+});

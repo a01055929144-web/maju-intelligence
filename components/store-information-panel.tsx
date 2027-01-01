@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { ErrorState, LoadingState } from "./ui/state";
 import { Notice } from "./ui/notice";
 import { StoreDeliveryInfoSheet } from "./store-delivery-info-sheet";
+import { StoreOwnerAlertSettings } from "./store-owner-alert-settings";
 import { StoreAutoOrderSettings } from "./store-auto-order-settings";
 
 type Information = { businessRegistrationNumber: string; canEdit: boolean; phone: string; representativeName: string; storeName: string;
@@ -82,7 +83,7 @@ export function StoreInformationPanel({ autoOrderEnabled = false, canManageAddre
     {!editing && <section aria-label="내 매장 정보" className={storeCardClass}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="break-words text-lg font-bold">{information.storeName}</h2>
+          <h2 className="break-words text-lg font-bold text-slate-900">{information.storeName}</h2>
           <p className="mt-1 flex items-center gap-1 text-[13px] font-semibold text-teal-700">
             <BadgeCheck aria-hidden="true" className="h-4 w-4 shrink-0" />{information.canEdit ? "점주" : canManageAddress || canManageMembers ? "기본 정보 조회 전용" : "조회 전용"}
           </p>
@@ -159,6 +160,7 @@ export function StoreInformationPanel({ autoOrderEnabled = false, canManageAddre
     <Card><CardHeader><CardTitle>매장 연결</CardTitle></CardHeader><CardContent>
       <p role="status" className="text-[13px] text-slate-600">연결 해제·이용 종료는 안전한 처리 절차 승인 후 제공됩니다. 지금은 담당자에게 요청해 주세요.</p>
     </CardContent></Card>
+    {information?.canEdit && <StoreOwnerAlertSettings key={query} query={query} />}
     <StoreAutoOrderSettings enabled={autoOrderEnabled} />
   </div>;
 }

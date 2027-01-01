@@ -32,6 +32,7 @@ for (const width of [1440, 390]) test(`받은 단가표가 배송일에 0건이�
   await expect(page.getByRole("button", { name: "받은 단가표", exact: true })).toBeVisible();
   expect(calls.some((call) => call.received === true)).toBe(true);
   expect(calls.at(-1)?.received).toBeUndefined();
+  if (width === 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
   await page.getByRole("button", { name: "후결제로 주문 신청" }).click();
   await expect(page.getByText("주문을 받았습니다")).toBeVisible();

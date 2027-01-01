@@ -50,6 +50,12 @@ async function expectSupplierOrder(page: Page, store: { customerName: string; de
   expect(writes).toBe(0);
 }
 
+async function openOrderBoard(page: Page) {
+  const toggle = page.getByRole("button", { name: "주문판", exact: true });
+  await expect(toggle).toBeVisible();
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
+}
+
 test("fixed board keeps two branch orders separate and restores a failed save", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const ids = ["synthetic-onion", "synthetic-carrot", "synthetic-potato"];
@@ -83,15 +89,17 @@ test("fixed board keeps two branch orders separate and restores a failed save", 
     orders[0] = input.productIds;
     return route.fulfill({ json: { productIds: input.productIds } });
   });
-  const board = page.getByRole("region", { name: "고정 발주판 품목 순서", exact: true });
+  const board = page.getByRole("region", { name: "주문판 품목 순서", exact: true });
   const rows = board.getByRole("listitem").locator("strong");
   await page.goto(`/store?view=order#${branchTokens[0]}`);
+  await openOrderBoard(page);
   await expect(rows).toHaveText(["1. 합성 양파", "2. 합성 당근", "3. 합성 감자"]);
   await board.getByRole("button", { name: "합성 양파 아래로", exact: true }).click();
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0]).toEqual({ token: branchTokens[0], productIds: [ids[1], ids[0], ids[2]] });
   await expect(rows).toHaveText(["1. 합성 당근", "2. 합성 양파", "3. 합성 감자"]);
   await page.goto(`/store?view=order#${branchTokens[1]}`);
+  await openOrderBoard(page);
   await expect(rows).toHaveText(["1. 합성 감자", "2. 합성 양파", "3. 합성 당근"]);
   await board.getByRole("button", { name: "합성 감자 아래로", exact: true }).click();
   await expect(page.getByText("합성 발주판 저장 실패", { exact: true })).toBeVisible();
@@ -100,6 +108,7 @@ test("fixed board keeps two branch orders separate and restores a failed save", 
   expect(saves[1]).toEqual({ token: branchTokens[1], productIds: [ids[0], ids[2], ids[1]] });
   await page.screenshot({ path: info.outputPath("fixed-board-branch-b-restored-390.png"), fullPage: true });
   await page.goto(`/store?view=order#${branchTokens[0]}`);
+  await openOrderBoard(page);
   await expect(rows).toHaveText(["1. 합성 당근", "2. 합성 양파", "3. 합성 감자"]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(rows).toHaveText(["1. 합성 당근", "2. 합성 양파", "3. 합성 감자"]);
@@ -127,7 +136,7 @@ for (const published of [true, false]) test(`fixed board product reaches synthet
     return route.fulfill({ json: {
       mobileOrderPages: true, mobileShellV2: true, fixedOrderBoardEnabled: true, quantityStepperEnabled: true,
       homeV2: true, settlementAccount: published ? { bank: "합성 은행", number: "TEST-ACCOUNT", holder: "합성 유통" } : null,
-      store: { source: "document", title: "합성 고정 발주판", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 배송지",
+      store: { source: "document", title: "합성 주문판", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 배송지",
         version: 1, validUntil: "2099-12-31", priceAvailable: true, canOrder: true,
         nextDeliveryDate: "2099-01-05", selectedDeliveryDate: "2099-01-05", notice: "", marketPriceNotice: "",
         deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] },
@@ -139,7 +148,8 @@ for (const published of [true, false]) test(`fixed board product reaches synthet
     } });
   });
   await page.goto(`/store?view=order#${token}`);
-  await expect(page.getByRole("region", { name: "고정 발주판 품목 순서" })).toContainText("합성 양파");
+  await openOrderBoard(page);
+  await expect(page.getByRole("region", { name: "주문판 품목 순서" })).toContainText("합성 양파");
   await page.getByRole("button", { name: "합성 양파 수량 늘리기" }).click();
   await expect(page.getByTestId("order-dock-summary")).toContainText("1품목 · 합계 1,000원");
   await page.getByRole("button", { name: "장바구니", exact: true }).click();

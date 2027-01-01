@@ -42,9 +42,9 @@ export class RequestTiming {
     return this.finish().map(({ durationMs, name }) => `${name};dur=${durationMs}`).join(", ");
   }
 
-  log(route: string, status: "ok" | "redirect" = "ok") {
+  log(route: string, status: "ok" | "redirect" = "ok", screen?: "home" | "map" | "leads" | "course" | "history" | "customers") {
     const timings = Object.fromEntries(this.finish().map(({ durationMs, name }) => [name, durationMs]));
-    console.info("[performance]", JSON.stringify({ route, status, timings }));
+    console.info("[performance]", JSON.stringify({ route, screen, status, timings }));
   }
 }
 

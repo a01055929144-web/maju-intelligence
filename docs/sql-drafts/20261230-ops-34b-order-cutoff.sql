@@ -1,5 +1,8 @@
+-- OPS-34b: 관제탑 검토 완료(12/31 02시 운영 롤백 시험 통과: 표 2개·함수 생성 + 중앙식자재로 함수 1회 실행 → 되돌림). 대표 승인 후 적용.
 -- OPS-34b: review only. Separate service queue, no placeholder order or trigger.
 begin;
+set local lock_timeout = '3s';
+set local statement_timeout = '30s';
 create table public.order_cutoff_summaries (
   company_id uuid not null references public.companies(id) on delete cascade,
   delivery_date date not null,
@@ -78,4 +81,6 @@ begin
 end $$;
 revoke all on function public.claim_order_cutoff_push_v1(uuid,date) from public,anon,authenticated;
 grant execute on function public.claim_order_cutoff_push_v1(uuid,date) to service_role;
+insert into public.admin_audit_logs (action, target_type, target_id, metadata)
+values ('db_migration_applied', 'function', null, jsonb_build_object('file', '20261230-ops-34b-order-cutoff.sql', 'tables', jsonb_build_array('order_cutoff_summaries','order_cutoff_deliveries'), 'function', 'claim_order_cutoff_push_v1(uuid,date)'));
 commit;

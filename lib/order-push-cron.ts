@@ -2,6 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { dispatchOrderPush } from "./order-push-sender";
 import { orderPushEnabled } from "./order-push";
+import { baselineCompanyIds } from "./feature-profiles-runtime";
 
 /** Best-effort post-response wake-up. The scheduled drain remains the retry path. */
 export function scheduleOrderPushAfterResponse(companyId: string) {
@@ -16,7 +17,9 @@ export function scheduleOrderPushAfterResponse(companyId: string) {
 
 /** Bounded pilot drain: one existing claim (at most 20 deliveries), no caller-selected company. */
 export async function dispatchConfiguredOrderPush() {
-  const companies = Array.from(new Set((process.env.FEATURE_ORDER_WEB_PUSH_COMPANY_IDS || "").split(",").map(id => id.trim()).filter(Boolean)));
+  // 12/31: 중앙이 제이에스 기능 묶음을 상속하면서 펼친 값이 2곳이 되어 아래 1곳 검사에서 503이 났다.
+  // 정기 발송 승인 범위는 운영에 직접 넣은 값(기준선)으로 판단한다.
+  const companies = Array.from(new Set(baselineCompanyIds("FEATURE_ORDER_WEB_PUSH_COMPANY_IDS").split(",").map(id => id.trim()).filter(Boolean)));
   if (!companies.length) return { enabled: false, sent: 0, failed: 0 };
   // R26 authorizes the representative company only. Do not expand a scheduled sender silently.
   if (companies.length !== 1 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(companies[0]))

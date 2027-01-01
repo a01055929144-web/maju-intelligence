@@ -286,7 +286,7 @@ export default function CustomerDataManagementPage() {
           </div>
           <div>
             {!uploadsLoaded ? (
-              <LoadingState className="min-h-40" description="처리 결과를 확인하고 있으니 잠시만 기다려주세요." label="업로드 이력을 불러오는 중입니다" />
+              <LoadingState className="min-h-40" label="업로드 이력 불러오는 중" />
             ) : loadError ? (
               <ErrorState className="m-4" description="이 화면에서 바로 다시 확인할 수 있습니다." message="업로드 이력을 불러오지 못했습니다." onRetry={() => setReloadToken((value) => value + 1)} />
             ) : uploads.length === 0 ? (
