@@ -67,7 +67,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
         <section aria-label={items[current].label} className="space-y-4">
           {view === "home" && (documentView ?? <>
             {(account.catalogHref || homeOrder || orderDocuments.length > 0) && <Card data-testid="store-home-order-card">
-              <CardHeader><CardTitle>주문하기</CardTitle></CardHeader>
+              <CardHeader><CardTitle>주문하기</CardTitle><p className="break-words text-sm text-slate-600">{account.customerName}</p></CardHeader>
               <CardContent><Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={account.catalogHref || homeOrder?.href || menu[STORE_VIEWS.indexOf("order")]}>주문하기</Link></CardContent>
             </Card>}
             <StoreHomeBenefits account={account} />
