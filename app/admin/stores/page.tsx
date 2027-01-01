@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AlertTriangle, Building2, History, Store, Users } from "lucide-react";
 import { AdminPageHeader } from "../admin-page-header";
-import { AdminStoreDirectoryTable, AdminStoreMemberDirectoryTable } from "@/components/admin-store-directory-tables";
+import { getAdminOwnerRequests } from "@/lib/admin-owner-requests";
+import { OwnerSignupHistory, AdminStoreDirectoryTable, AdminStoreMemberDirectoryTable } from "@/components/admin-store-directory-tables";
 import { AdminStoreStatusControl } from "@/components/admin-store-status-control";
 import { StoreActivityList } from "@/components/store-activity-list";
 import { AdminStoreConnectionActions } from "@/components/admin-store-connection-actions";
@@ -19,7 +20,10 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
   if (!session) redirect("/admin/login");
   if (!hasFeatureRollout("ADMIN_STORE_MANAGEMENT")) redirect("/admin");
   const params = await searchParams;
-  const stores = await getAdminStoreDirectory().catch(() => null);
+  const [stores, requests] = await Promise.all([
+    getAdminStoreDirectory().catch(() => null),
+    params.view === "members" ? getAdminOwnerRequests() : null,
+  ]);
   const query = (params.q || "").trim().toLowerCase();
   const filtered = (stores || []).filter((store) => (!params.duplicate || store.duplicateSuspected)
     && (!query || [store.storeName, store.businessNumber, store.address, ...store.connections.flatMap((item) => [item.companyName, item.customerName]), ...store.members.map((item) => item.name)]
@@ -40,6 +44,14 @@ export default async function AdminStoresPage({ searchParams }: { searchParams: 
         <Summary label="중복 의심" value={stores?.filter((store) => store.duplicateSuspected).length || 0} tone="warn" />
         <Summary label="유통사 연결" value={stores?.reduce((sum, store) => sum + store.connections.length, 0) || 0} />
       </div>
+      {requests && <Card>
+        <CardHeader><CardTitle>공개 등록 요청 이력 · 최근 50건</CardTitle></CardHeader>
+        <CardContent>
+          <p className="mb-3 text-sm text-slate-600">승인 대기 건수는 확인할 수 없습니다.</p>
+          {requests.status === "ready" ? <OwnerSignupHistory rows={requests.rows} /> :
+            <p role="status">{requests.status === "off" ? "점주 관리가 꺼져 있습니다." : "등록 요청을 불러오지 못했습니다."}</p>}
+        </CardContent>
+      </Card>}
       <form action={params.view === "members" ? "/admin/owners" : "/admin/stores"} className="grid gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_auto_auto]" method="get">
         <input aria-label="매장 검색" className="h-11 min-w-0 rounded-lg border border-slate-300 px-3 text-sm" defaultValue={params.q} name="q" placeholder="매장명, 사업자번호, 주소, 유통사 검색" />
         <label className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-bold"><input defaultChecked={params.duplicate === "1"} name="duplicate" type="checkbox" value="1" />중복 의심만</label>
