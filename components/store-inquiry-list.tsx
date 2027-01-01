@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { CrmInbox, CrmTimeline } from "@/components/crm";
+import { CrmSubjectPanel } from "@/components/crm/subject-panel";
+import type { CrmItem } from "@/domains/crm";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, Copy, MessageCircleQuestion, Phone } from "lucide-react";
 import { MobileButton, mobileButtonClass } from "./ui/mobile";
@@ -41,10 +44,20 @@ function InquiryHistory({ id }: { id: string }) {
   }
   return <div className="min-w-0 text-sm">
     <MobileButton type="button" size="sm" variant="secondary" onClick={() => void read()}>처리 이력</MobileButton>
-    {events && <ol>{events.map((event, i) => <li key={i}>{when(event.at)} · {event.actor} · {STATUS[event.status].label}</li>)}</ol>}
+    {events && <CrmTimeline events={events.map((event, index) => ({
+      id: String(index), at: event.at, actor: event.actor, kind: STATUS[event.status].label, memo: null,
+    }))} />}
 
     {error && <p role="alert">{error}</p>}
   </div>;
+}
+
+function toItem(row: Inquiry): CrmItem {
+  return {
+    kind: "store-inquiry", id: row.id, title: "매장 문의", counterparty: row.store_name,
+    stage: { group: row.status === "new" ? "new" : row.status === "contacted" ? "in_progress" : "done", label: STATUS[row.status].label },
+    contactVisible: Boolean(row.phone), dueAt: null,
+  };
 }
 
 export function StoreInquiryList({ inbox = false, badgeOnly = false }: { inbox?: boolean; badgeOnly?: boolean }) {
@@ -81,18 +94,8 @@ export function StoreInquiryList({ inbox = false, badgeOnly = false }: { inbox?:
     finally { setBusyId(""); }
   };
 
-  const fresh = open.filter((row) => row.status === "new").length;
-  return <section aria-label="매장 문의" className="mobile-card order-0 rounded-lg border p-3">
-    <div className="flex items-center justify-between gap-2">
-      <p className="flex items-center gap-1.5 text-sm font-semibold"><MessageCircleQuestion aria-hidden="true" className="h-4 w-4 text-teal-700" />매장 문의</p>
-      {fresh ? <StatusBadge tone="warning">새 문의 {fresh}</StatusBadge> : null}
-    </div>
-    {inbox && <div className="flex flex-wrap gap-2">
-      {(["new", "contacted", "closed"] as const).map(key => <MobileButton key={key} type="button" size="sm" disabled={Boolean(busyId)} aria-pressed={key === tab} variant={key === tab ? "primary" : "secondary"} onClick={() => setTab(key)}>{STATUS[key].label} {rows.filter(item => item.status === key).length}</MobileButton>)}
-    </div>}
-    {!visible.length && <p role="status">해당 상태의 문의가 없습니다.</p>}
-    <ul className="mt-2 space-y-2">
-      {visible.map((row) => <li className="rounded-lg border p-2 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:px-3" key={row.id}>
+  function card(row: Inquiry) {
+    return <div className="min-w-0 space-y-2">
         <div className="flex min-w-0 flex-1 items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{row.store_name}</p>
@@ -103,7 +106,7 @@ export function StoreInquiryList({ inbox = false, badgeOnly = false }: { inbox?:
                 <Phone aria-hidden="true" className="h-4 w-4" />{formatPhone(row.phone)}</a>
               <MobileButton aria-label={`${row.store_name} 번호 복사`} className="w-auto px-3" onClick={() => void navigator.clipboard?.writeText(row.phone ?? "").then(() => setMessage("번호를 복사했습니다."), () => undefined)} size="sm" type="button" variant="secondary"><Copy aria-hidden="true" className="h-4 w-4" /></MobileButton>
             </p> : row.phoneMasked ? <p className="mobile-muted text-xs">{row.phoneMasked}</p> : null}
-            {inbox && <InquiryHistory id={row.id} key={row.status} />}
+
             {row.interest ? <p className="mt-0.5 break-words text-xs text-slate-700">{row.interest}</p> : null}
             {/* CC-F11: 같은 회사 리드 하나와 맞으면(전화·상호) 그 리드로 바로 간다 — 넣고 온 매장인지·이력을 보고 전화. */}
             {row.leadId ? <Link className="mt-1 inline-flex min-h-11 items-center gap-0.5 text-xs font-semibold text-teal-700 underline" href={`/leads/${encodeURIComponent(row.leadId)}?type=permit`}>
@@ -117,8 +120,38 @@ export function StoreInquiryList({ inbox = false, badgeOnly = false }: { inbox?:
           {row.status !== "closed" && <><MobileButton className="sm:w-auto sm:px-4" disabled={busyId === row.id || row.status === "contacted"} onClick={() => void mark(row, "contacted")} size="sm" type="button" variant="secondary">연락함</MobileButton>
           <MobileButton className="sm:w-auto sm:px-4" disabled={busyId === row.id} onClick={() => void mark(row, "closed")} size="sm" type="button" variant="secondary">{inbox ? "끝남" : "끝냄"}</MobileButton></>}
         </div>
-      </li>)}
-    </ul>
+
+      {inbox && <>
+        <InquiryHistory id={row.id} key={row.status} />
+        <CrmSubjectPanel item={toItem(row)} createLead={row.leadId ? undefined : async () => {
+          const response = await fetch("/api/leads/permits", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rows: [{ businessName: row.store_name, phone: row.phone || "", address: "", industry: "" }] }),
+          });
+          if (!response.ok) throw new Error();
+          const result = await response.json();
+          return result.inserted === 1 ? "리드를 등록했습니다. 후보를 확인해 주세요." : "등록 결과를 리드 목록에서 확인해 주세요.";
+        }} />
+      </>}
+    </div>;
+  }
+
+  const fresh = open.filter((row) => row.status === "new").length;
+  return <section aria-label="매장 문의" className="mobile-card order-0 rounded-lg border p-3">
+    <div className="flex items-center justify-between gap-2">
+      <p className="flex items-center gap-1.5 text-sm font-semibold"><MessageCircleQuestion aria-hidden="true" className="h-4 w-4 text-teal-700" />매장 문의</p>
+      {fresh ? <StatusBadge tone="warning">새 문의 {fresh}</StatusBadge> : null}
+    </div>
+    {inbox && <div className="flex flex-wrap gap-2">
+      {(["new", "contacted", "closed"] as const).map(key => <MobileButton key={key} type="button" size="sm" disabled={Boolean(busyId)} aria-pressed={key === tab} variant={key === tab ? "primary" : "secondary"} onClick={() => setTab(key)}>{STATUS[key].label} {rows.filter(item => item.status === key).length}</MobileButton>)}
+    </div>}
+    {!visible.length && <p role="status">해당 상태의 문의가 없습니다.</p>}
+    {inbox ? <CrmInbox items={visible.map(toItem)}>{id => {
+      const row = visible.find(item => item.id === id);
+      return row ? card(row) : null;
+    }}</CrmInbox> : <ul className="mt-2 space-y-2">
+      {visible.map(row => <li key={row.id} className="rounded-lg border p-2">{card(row)}</li>)}
+    </ul>}
     {message ? <p aria-live="polite" className={`mt-2 text-xs font-semibold ${message === "번호를 복사했습니다." ? "text-slate-600" : "text-rose-700"}`} role={message === "번호를 복사했습니다." ? "status" : "alert"}>{message}</p> : null}
   </section>;
 }
