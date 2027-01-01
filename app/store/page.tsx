@@ -108,7 +108,8 @@ export default async function StorePage({ searchParams }: {
     companyId: fixture === "cx149-received-home" ? "00000000-0000-4000-8000-0000000000e1" : "00000000-0000-4000-8000-000000000001",
     storeAccountId: `20000000-0000-4000-8000-00000000000${index + 1}`,
     ...(fixture === "s4-documents" || fixture === "cx145-catalog-only" || fixture === "cx149-received-home" ? { businessType: "농산", companyName: "합성 유통", catalogHref: "/store?view=order#synthetic-catalog" } : {}),
-    customerName: index === 0 ? "합성 가 매장" : "합성 나 매장",
+    ...(fixture === "s1-multi" ? { companyName: index ? "합성 나 유통" : "합성 가 유통" } : {}),
+    customerName: index === 0 || (fixture === "s1-multi" && params.sameName === "1") ? "합성 가 매장" : "합성 나 매장",
     settlementAccount: { bank: "합성은행", number: "123-456-7890", holder: "합성 유통" },
     hasCostAccess: index === 0, canManageMembers: index === 0,
     canManageAddress: fixture === "fo3-address",
@@ -128,7 +129,7 @@ export default async function StorePage({ searchParams }: {
   const cookie = (await cookies()).get("maju_store_choice")?.value;
   const preferred = scoped ? `${companyId}:${storeAccountId}` : cookie;
   const selected = memberAccounts.find(account => keyOf(account) === preferred) ??
-    (memberAccounts.length === 1 ? memberAccounts[0] : undefined);
+    (memberAccounts.length === 1 || (!scoped && !params.document) ? memberAccounts[0] : undefined);
   const view = storeViewFrom(typeof params.view === "string" ? params.view : scoped && costAccess && "companyId" in costAccess ? "data" : undefined);
   const unifiedMobileShell = Boolean(selected && (fixture || isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", selected.companyId)));
   const mobileShellV2 = Boolean(selected && isFeatureEnabled("MOBILE_SHELL_V2", selected.companyId));
@@ -143,9 +144,10 @@ export default async function StorePage({ searchParams }: {
       next.set("storeAccountId", account.storeAccountId);
     }
     if (fixture) next.set("fixture", fixture);
+    if (fixture === "s1-multi" && params.sameName === "1") next.set("sameName", "1");
     return `/store?${next}`;
   };
-  const stores = memberAccounts.map(account => ({ key: keyOf(account), name: account.customerName, href: storeHref(view, account) }));
+  const stores = memberAccounts.map(account => ({ key: keyOf(account), name: account.customerName, company: account.companyName, href: storeHref(view, account) }));
   const paymentEnabled = Boolean(selected && isStorePaymentStatusEnabled(selected.companyId));
   const homeV2 = Boolean(selected && (fixture === "s23-payment" || isFeatureEnabled("STORE_HOME_V2", selected.companyId)));
   const today = fixture === "s23-payment" ? "2099-01-21" : new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
