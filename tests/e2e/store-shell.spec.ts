@@ -829,7 +829,14 @@ for (const width of [390, 1440]) test(`S16 주문 품목 탭 전환과 격자 �
     await expect(tab).toHaveAttribute("aria-selected", "true");
     await expect(tabs.getByRole("tab", { selected: true })).toHaveCount(1);
   }
-  await expect(page.getByText(storefront.store.lines[0].name, { exact: true }).first()).toBeVisible();
+  const product = storefront.store.lines[0].name;
+  if (width === 390) {
+    const picker = page.getByRole("region", { name: "첫 주문 품목 고르기" });
+    await expect(picker.getByRole("button", { name: product + " 더하기", exact: true })).toBeVisible();
+    await expect(picker.getByRole("listitem").filter({ hasText: product })).toHaveCount(1);
+  } else {
+    await expect(page.getByText(product, { exact: true }).first()).toBeVisible();
+  }
   expect(await tabs.evaluate(el => new Set(Array.from(el.children, child => child.getBoundingClientRect().top)).size)).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });
