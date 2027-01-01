@@ -43,7 +43,6 @@ export function Approvals({ offers, groups }: { offers: Offer[]; groups: Region[
       { key: "partner", label: "제휴사", value: o => o.partner_label },
       { key: "group", label: "지역 묶음", value: o => names.get(o.region_group_id) },
       { key: "period", label: "기간", value: o => day.format(new Date(o.starts_at)) + " ~ " + day.format(new Date(Date.parse(o.ends_at) - 1)) },
-      { key: "fee", label: "상담당 금액(원)", value: o => o.unit_fee_krw, align: "right" },
       { key: "state", label: "승인 상태", value: o => o.enabled ? "승인" : o.approved_at ? "꺼짐" : "승인 대기" },
       { key: "change", label: "관리", value: () => "", exportable: false, render: o =>
         o.approved_at && !o.enabled ? null : <Button variant="outline" disabled={busy} onClick={() => void change(o)}>

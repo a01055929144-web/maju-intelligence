@@ -3,15 +3,7 @@ import { storeTab } from "./store-tab";
 
 // U1(관제탑 11/30): 상품 목록·장바구니 가격은 "오늘"이 아니라 선택한 배송일 기준이어야 한다.
 // 행사(6,500원)는 2099-01-05까지, 배송일 2099-01-06 주문은 정가 7,150원으로 접수된다 → 화면도 7,150원.
-const store = {
-  source: "catalog", title: "전체 상품", companyName: "합성 유통", customerName: "합성 매장", deliveryAddress: "합성 주소", version: 0,
-  validUntil: "2099-12-31", priceAvailable: true, canOrder: true, deliveryEligibility: { eligible: true, reason: "eligible", weekdays: [0, 1, 2, 3, 4, 5, 6] },
-  nextDeliveryDate: "2099-01-06", selectedDeliveryDate: "2099-01-06", notice: "", marketPriceNotice: "",
-  policy: { weekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [], cutoffDaysBefore: 1, cutoffTime: "22:00", minimumAmount: 0, minimumPolicy: "notice", deliveryFee: 0 }, lines: [],
-};
-const egg = (price: number, promo: boolean) => ({ productId: "egg", name: "합성 왕란", category: "합성분류", brand: "", spec: "30구", unit: "판", isMarket: false, taxType: "exempt", price,
-  todayBasePrice: null, lastDispatch: null, ...(promo ? { badge: "행사", endsOn: "2099-01-05" } : {}) });
-
+import { store, egg } from "./signup-catalog";
 for (const width of [1440, 1024, 390]) test(`상품 목록·장바구니 가격은 선택한 배송일 기준 (${width}px)`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const calls: Array<{ deliveryDate?: string; productIds?: string[] }> = [];

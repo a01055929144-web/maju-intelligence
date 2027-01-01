@@ -14,7 +14,6 @@ export function SettlementRows({ rows, contacts }: { rows: Metric[]; contacts: C
       { key: "impression", label: "노출", value: r => r.impression, align: "right" },
       { key: "click", label: "누름", value: r => r.click, align: "right" },
       { key: "consultation", label: "상담 수", value: r => r.consultation, align: "right", total: true },
-      { key: "fee", label: "건당 금액(원)", value: r => r.unit_fee_krw, align: "right" },
       { key: "amount", label: "정산액(원)", value: r => r.amount, align: "right", total: true },
     ]} />
     <h3 className="text-base font-semibold">상담 목록</h3>
