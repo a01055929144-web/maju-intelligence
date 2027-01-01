@@ -1,6 +1,6 @@
 -- Draft only. Apply only after D1, D3, D4 and D5 approval.
 begin;
-set local lock_timeout='3s';
+set local lock_timeout = '5s';
 set local statement_timeout='30s';
 create view public.partner_settlement_review with (security_invoker=true) as
   select 'trade'::text kind,id,company_id,status,null::bigint cost_cap_won,null::text cost_bearer,null::text actor,null::text reason
