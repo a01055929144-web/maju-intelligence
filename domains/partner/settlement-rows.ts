@@ -17,11 +17,16 @@ export function settlementPeriod(from?: string, to?: string, today = kstToday())
 
 export function settlementRows(entries: SettlementEntry[], company: string, period: NonNullable<ReturnType<typeof settlementPeriod>>, today = kstToday()) {
   const groups = new Map<string, SettlementEntry[]>();
+  // DB의 회사별 증빙 유일 범위는 의뢰 그룹을 가로지른다.
+  const seen = new Set<string>();
   for (const item of entries) {
     if (item.company_id !== company || item.referral.target_company_id !== company || item.referral_id !== item.referral.id
       || item.store_key !== item.referral.store_key || !item.occurred_at || !/[T].*(Z|[+-]\d\d:\d\d)$/.test(item.occurred_at)
       || new Date(Date.parse(item.occurred_at) + 32400000).toISOString().slice(0, 10) !== item.occurred_on) throw new Error("귀속 확인 필요");
     if (item.occurred_on < period.start || item.occurred_on > period.end || item.occurred_on > today) continue;
+    const key = item.evidence_kind + ":" + item.evidence_id;
+    if (seen.has(key)) throw new Error("중복 증빙 확인 필요");
+    seen.add(key);
     const group = groups.get(item.referral_id) ?? [];
     group.push(item);
     groups.set(item.referral_id, group);
