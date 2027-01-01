@@ -1,6 +1,6 @@
 -- Draft only. Requires D3 and D4. No historical timestamp backfill.
 begin;
-set local lock_timeout = '3s';
+set local lock_timeout = '5s';
 set local statement_timeout = '30s';
 alter table public.partner_referrals add column first_trade_at timestamptz;
 create function public.p3_stamp_first_trade() returns trigger language plpgsql set search_path=pg_catalog as $$
