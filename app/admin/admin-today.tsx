@@ -15,7 +15,7 @@ export function AdminToday({ inquiries, owners, inactive, failures }: Props) {
     { label: "새 상담", href: "/admin/inquiries", count: inquiries, unit: "건", hint: "최근 100건 중 신규" },
     { label: "점주 요청", href: "/admin/owners", count: owners.status === "ready" ? owners.pendingCount : owners.status, unit: "건", hint: "점주 등록 요청" },
     { label: "7일 미사용 고객사", href: "/admin/companies", count: inactive, unit: "곳", hint: "직원 로그인 기준" },
-    { label: "수집 실패", href: "/admin/system#database-usage", count: failures, unit: "건", hint: "오류와 장기 실행" },
+    { label: "수집 실패", href: "/admin/system#database-checks", count: failures, unit: "건", hint: "오류와 장기 실행" },
   ];
   return <Card>
     <CardHeader><CardTitle>오늘 처리할 것</CardTitle></CardHeader>

@@ -4,7 +4,7 @@ import { AdminToday } from "../app/admin/admin-today";
 
 it("최고 관리자 네 진입점과 실제 0건을 구분한다", () => {
   const html = renderToStaticMarkup(<AdminToday inquiries={0} owners={{ status: "ready", pendingCount: null }} inactive={2} failures={0} />);
-  for (const path of ["/admin/inquiries", "/admin/owners", "/admin/companies", "/admin/system#database-usage"]) {
+  for (const path of ["/admin/inquiries", "/admin/owners", "/admin/companies", "/admin/system#database-checks"]) {
     expect(html).toContain('href="' + path + '"');
   }
   expect(html.match(/>0건</g)).toHaveLength(2);
