@@ -29,6 +29,19 @@ begin
   update partner_referrals set status='closed',relationship_ended_at=first_at+interval '2 milliseconds',
     contact_phone=null,end_reason='manual' where id=ref;
 end $$;
+select set_config('request.headers','{"x-p3-actor":"synthetic"}',false);
+do $$
+declare co uuid; original uuid;
+begin
+  select target_company_id into strict co from partner_referrals;
+  select allocation_id into strict original from verified_partner_receipt_allocations e join partner_referrals r on r.id=e.referral_id
+    where e.company_id=co and e.store_key=r.store_key and e.received_at>r.first_trade_at and e.received_at<r.relationship_ended_at
+      and e.is_normal and e.exact_time;
+  update verified_partner_receipt_allocations set is_normal=false where allocation_id=original;
+  assert collect_partner_receipts_v1(co)=0, '타사·타매장·종료 경계·시각 미확정 제외';
+  assert not exists(select from attributed_trades);
+  update verified_partner_receipt_allocations set is_normal=true where allocation_id=original;
+end $$;
 create extension if not exists dblink;
 do $$
 declare company uuid; session_name text; inserted int:=0; n int;
@@ -37,6 +50,7 @@ begin
   assert collect_partner_receipts_v1(gen_random_uuid())=0;
   foreach session_name in array array['p3a','p3b'] loop
     perform dblink_connect(session_name,'dbname=d3_partner_synthetic user=postgres');
+    perform dblink_exec(session_name,'set request.headers = ''{"x-p3-actor":"synthetic"}''');
     perform dblink_send_query(session_name,format('select collect_partner_receipts_v1(%L)',company));
   end loop;
   foreach session_name in array array['p3a','p3b'] loop
@@ -47,7 +61,15 @@ begin
   assert inserted=1;
 end $$;
 do $$ begin
+  assert not exists (
+    select 1 from attributed_trades t join partner_referrals r on t.referral_id=r.id
+    join verified_partner_receipt_allocations e on t.evidence_id=e.allocation_id
+    where e.company_id<>r.target_company_id or e.store_key<>r.store_key
+      or e.received_at<=r.first_trade_at or e.received_at>=r.relationship_ended_at
+  ), '다른 회사·매장·종료 이후 수금 0건';
   assert (select count(*)=1 and sum(collected_amount)=7000 and bool_and(status='pending') from attributed_trades);
+  assert (select count(*)=1 from admin_audit_logs where action='partner_receipts_collected'
+    and metadata->>'actor'='synthetic' and metadata->>'before'='0' and metadata->>'after'='1' and metadata ? 'reason');
   assert collect_partner_receipts_v1((select target_company_id from partner_referrals))=0;
 end $$;
 \ir ../../docs/sql-drafts/20261231-p3-collect.down.sql

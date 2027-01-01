@@ -19,6 +19,6 @@ it("금액 OFF·타사·일반 관리자 차단, 원천 부재와 0건 및 실�
   expect(mock.rpc).not.toHaveBeenCalled();
   mock.rpc.mockResolvedValueOnce(null).mockResolvedValueOnce(0).mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(2);
   for (const expected of ["off","0","error","2"]) expect(await collectReceipts(id)).toBe(expected);
-  expect(mock.rpc).toHaveBeenCalledWith("rpc/collect_partner_receipts_v1", { method: "POST", body: JSON.stringify({ p_company: id }) });
+  expect(mock.rpc).toHaveBeenCalledWith("rpc/collect_partner_receipts_v1", { method: "POST", headers: { "x-p3-actor": id }, body: JSON.stringify({ p_company: id }) });
   vi.unstubAllEnvs();
 });

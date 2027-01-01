@@ -4,18 +4,23 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { supabaseRequest } from "@/lib/store";
 import { isId } from "@/domains/pricing/document";
 
-export async function collectionAllowed(company: string) {
+async function collectionActor(company: string) {
   const admin = await getAdminSession();
   return admin?.role === "super_admin" && !!admin.userId && isId(company)
     && company === process.env.FEATURE_PROFILE_REFERENCE_COMPANY_ID
-    && isFeatureEnabled("PARTNER_NETWORK", company) && isFeatureEnabled("PARTNER_COLLECTION", company);
+    && isFeatureEnabled("PARTNER_NETWORK", company) && isFeatureEnabled("PARTNER_COLLECTION", company) ? admin.userId : null;
+}
+
+export async function collectionAllowed(company: string) {
+  return !!await collectionActor(company);
 }
 
 export async function collectReceipts(company: string) {
-  if (!await collectionAllowed(company)) return "off";
+  const actor = await collectionActor(company);
+  if (!actor) return "off";
   try {
     const count = await supabaseRequest<number | null>("rpc/collect_partner_receipts_v1", {
-      method: "POST", body: JSON.stringify({ p_company: company }),
+      method: "POST", headers: { "x-p3-actor": actor }, body: JSON.stringify({ p_company: company }),
     });
     if (count === null) return "off";
     return Number.isSafeInteger(count) && count >= 0 ? String(count) : "error";
