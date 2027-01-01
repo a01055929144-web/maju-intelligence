@@ -85,10 +85,11 @@ export function StoreAppShell({ children, benefitsHref, mobile, mobileShellV2 = 
     </Button>
   ) : <span className={collapsed ? "sr-only" : "block max-w-full truncate text-sm"}>{currentStore?.name}</span>;
   const actions = signedIn && currentStore && <div className="ml-auto flex shrink-0">
+    {mobile && <div className="max-w-32 self-center truncate sm:hidden">{switcher(false)}</div>}
     <Link href={groups[0].items.find(item => item.active === "info")!.href.split("#")[0] + "#store-alerts"} aria-label="알림 설정" className="grid size-11 place-items-center"><Bell aria-hidden className="size-5" /></Link>
     <Link href={groups[0].items.find(item => item.active === "order")!.href} aria-label="장바구니" className="grid size-11 place-items-center"><ShoppingCart aria-hidden className="size-5" /></Link>
   </div>;
-  const content = <>{mobile && currentStore && <div className="min-w-0 px-4 sm:hidden">{switcher(false)}</div>}{(active === "home" || active === "info") && <MajuInstallButton target="store" className="mx-4 mt-3" />}{children}</>;
+  const content = <>{(active === "home" || active === "info") && <MajuInstallButton target="store" className="mx-4 mt-3" />}{children}</>;
   return (
     <div className="maju-app-bg min-h-screen text-slate-950">
       {choosing && <BottomSheet title="매장 고르기" height="small" onClose={() => setChoosing(false)}>
@@ -106,7 +107,7 @@ export function StoreAppShell({ children, benefitsHref, mobile, mobileShellV2 = 
         </div>
         <div className={`flex min-w-0 flex-1 flex-col ${mobileShellV2 ? "sm:[&>div>header]:hidden" : ""}`}>
           {signedIn && currentStore && <header className={`sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b bg-white px-4 ${mobile ? "max-sm:hidden" : ""}`}>
-            <h1 className="shrink-0 text-lg font-bold">{title}</h1>
+            <h1 className="shrink-0 text-lg font-bold">{groups[0].items.find(item => item.active === active)?.label ?? title}</h1>
             <div className="min-w-0 lg:hidden">{switcher(false)}</div>{actions}
           </header>}
           {mobile && mobileShellV2 ? <MobileShell action={actions} backHref={active === "home" ? undefined : homeHref} bottom={<div className="fixed inset-x-0 bottom-0 z-40 sm:hidden">{bottomNav}</div>} title={<span className="block min-w-0"><span className="block truncate">{title}</span></span>}>
