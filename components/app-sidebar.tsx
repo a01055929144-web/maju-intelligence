@@ -137,11 +137,11 @@ export function AppSidebar({ active, brand, context, groups, mobileTitle, mobile
           ) : (
             <div className="flex w-full items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-3">
-                <Link className={`${mobileTitle || mobileWorkspace ? "hidden lg:flex" : "flex"} min-w-0 items-center gap-3`} href={scopedHref(homeHref)}>
+                <Link className={`${mobileTitle ? "hidden lg:flex" : "flex"} min-w-0 items-center gap-3`} href={scopedHref(homeHref)}>
                   <MajuLogo caption={context || undefined} onDark tone={admin ? "admin" : "default"} wordmark={brand} />
                 </Link>
                 {mobileTitle || mobileWorkspace ? <>
-                  <Link aria-label={`${brand} 홈`} className="-ml-1 grid h-11 w-11 shrink-0 place-items-center lg:hidden" href={scopedHref(homeHref)}><MajuLogoMark tone={admin ? "admin" : "default"} /></Link>
+                  {mobileTitle && <Link aria-label={`${brand} 홈`} className="-ml-1 grid h-11 w-11 shrink-0 place-items-center lg:hidden" href={scopedHref(homeHref)}><MajuLogoMark tone={admin ? "admin" : "default"} /></Link>}
                   <div className="min-w-0 lg:hidden">
                   {mobileWorkspace ? (
                     <Link href="/workspaces" aria-label={mobileWorkspace + " · 회사 전환"} className="flex min-h-11 min-w-0 flex-col justify-center">
