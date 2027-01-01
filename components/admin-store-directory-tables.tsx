@@ -50,3 +50,15 @@ export function AdminStoreMemberDirectoryTable({ rows }: { rows: AdminStoreMembe
   ];
   return <CommonDataTable columns={columns} emptyMessage="등록된 점주·구성원이 없습니다." filename="관리자-점주-구성원-목록.csv" phoneCards rowKey={row => row.id} rows={rows} selectable={false} settingsKey="admin-store-members" />;
 }
+
+type SignupRow = import("@/lib/admin-owner-requests").OwnerSignupRow;
+
+export function OwnerSignupHistory({ rows }: { rows: SignupRow[] }) {
+  const columns: CommonTableColumn<SignupRow>[] = [
+    { key: "store", label: "매장", value: row => row.store },
+    { key: "prepared", label: "요청 시각", value: row => row.prepared },
+    { key: "status", label: "가입 링크 상태", value: row => row.status },
+    { key: "event", label: "사용·취소·만료 시각", value: row => row.event || "—" },
+  ];
+  return <CommonDataTable columns={columns} emptyMessage="공개 등록 요청이 없습니다." filename="공개-등록-이력.csv" phoneCards rowKey={row => row.id} rows={rows} selectable={false} settingsKey="admin-owner-signups" />;
+}

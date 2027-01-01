@@ -31,6 +31,7 @@ import { orderQuantityStepperEnabled } from "@/lib/order-quantity-stepper-featur
 import { readStoreRouteProgress } from "@/application/delivery/store-route-progress-read";
 import { hasOrderQuantityPrecision } from "@/domains/order/quantity-step";
 import { storeFixedOrderBoardEnabled } from "@/lib/store/07-store-fixed-board-feature";
+import { reviewKey, validateOutsideSheet } from "@/lib/pricing/store-catalog-order-validation";
 import { readStoreCatalogPriceVisible } from "@/lib/pricing/catalog-price-visibility-feature";
 import { scheduleOrderPushAfterResponse } from "@/lib/order-push-cron";
 import { getStoreSettlementAccount } from "@/lib/store/07-store-settlement-account";
@@ -539,6 +540,33 @@ export async function PUT(request: NextRequest) {
           message: `품절된 품목이 있습니다: ${names.join(", ")}${blocked.length > names.length ? " 외" : ""}. 빼거나 수량을 줄인 뒤 다시 주문해 주세요.` },
           { status: 409, headers: { "Cache-Control": "no-store" } });
       }
+    }
+    // S-2: 명시적인 검토 요청은 저장·알림·공유 장바구니 삭제 전에 종료한다.
+    if (body.action === "reviewOutsideSheet") {
+      const noStore = { "Cache-Control": "no-store" };
+      if (catalog || !isFeatureEnabled("STORE_CATALOG_LINK", store.companyId)) return unavailable();
+      const lines = body.lines as Record<string, unknown>[];
+      const outside = lines.filter(line => !store.lines.some(item => item.productId === line.productId));
+      if (!outside.length || outside.some(line => line.promotionId != null)) {
+        return NextResponse.json({ code: "reconfirm", message: "단가표와 행사 조건을 다시 확인해 주세요." }, { status: 409, headers: noStore });
+      }
+      const review = await validateOutsideSheet(store, String(body.deliveryDate), outside.map(line => ({
+        productId: String(line.productId), quantity: Number(line.quantity),
+      })));
+      if (review.status === "off") return unavailable();
+      if (review.status === "validated") {
+        const key = reviewKey(store, String(body.deliveryDate), String(body.idempotencyKey), review);
+        if (!key) return unavailable();
+        const changed = body.reviewKey != null && body.reviewKey !== key;
+        return NextResponse.json({
+          code: changed ? "reconfirm" : "review_only", reviewKey: key,
+          ...(changed ? { message: "가격 또는 세금이 변경되었습니다. 다시 확인해 주세요." } : {}),
+          lines: review.lines.map(({ catalogPriceSource: _source, ...line }) => line),
+          subtotal: review.total, tax: review.tax,
+        }, { status: changed ? 409 : 200, headers: noStore });
+      }
+      const message = { market: "시가 주문을 이용해 주세요.", inquiry: "가격 문의", invalid: "품목과 수량을 확인해 주세요.", reconfirm: "단가표를 다시 확인해 주세요." };
+      return NextResponse.json({ code: review.status, message: message[review.status] }, { status: 409, headers: noStore });
     }
     const payload = {
           p_token_hash: verified.hash,
