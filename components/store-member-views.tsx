@@ -63,7 +63,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
   return (
     <main className="w-full space-y-4 px-4 py-4 pb-24 sm:px-5 sm:pb-4 lg:px-6 lg:py-5 xl:px-8" data-testid="store-member-workspace">
 
-      {stores.length > 1 && (
+      {!account && stores.length > 1 && (
         <section aria-label="매장 고르기" className={account ? "space-y-2 sm:hidden" : "space-y-2"}>
           <h2 className="font-semibold">매장 고르기</h2>
           <div className="flex flex-wrap gap-2">
@@ -73,10 +73,6 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
       )}
       {account && (
         <section aria-label={items[current].label} className="space-y-4">
-          <header className={unifiedMobileShell ? "hidden sm:block" : undefined}>
-            <p className="text-sm text-slate-600">{account.customerName}</p>
-            <h2 className="text-xl font-semibold">{items[current].label}</h2>
-          </header>
           {view === "home" && homeV2 && paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : null}
           {view === "home" && paymentBanner ? <StorePaymentDueStrip account={account.settlementAccount} banner={paymentBanner} /> : null}
           {/* 12/28: 주문 행동이 맨 위. */}
