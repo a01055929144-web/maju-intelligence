@@ -68,13 +68,14 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
           {view === "home" && (documentView ?? <>
             {(account.catalogHref || homeOrder || orderDocuments.length > 0) && <Card data-testid="store-home-order-card">
               <CardHeader><CardTitle>주문하기</CardTitle></CardHeader>
-              <CardContent><Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={account.catalogHref?.replace("/store#", "/store?view=order#") || homeOrder?.href || menu[STORE_VIEWS.indexOf("order")]}>주문하기</Link></CardContent>
+              <CardContent><Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={account.catalogHref || homeOrder?.href || menu[STORE_VIEWS.indexOf("order")]}>주문하기</Link></CardContent>
             </Card>}
             <StoreHomeBenefits account={account} />
             {homeOrder && <Card>
               <CardHeader><CardTitle>최근 주문</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {historyError ? <ErrorState bare message="최근 주문을 불러오지 못했습니다." /> : null}
+                {!historyError && !orders.length && <p>최근 주문이 없습니다.</p>}
                 {orders.length > 0 && <Link className={linkClass} href={menu[STORE_VIEWS.indexOf("history")]}>{orders[0].delivery_date ?? "배송일 미정"} · 주문 내역 보기</Link>}
                 {homeOrder?.cutoffRemaining && <p>마감까지 {homeOrder.cutoffRemaining}</p>}
               </CardContent>

@@ -9,7 +9,7 @@ import { StoreMemberViews } from "@/components/store-member-views";
 import { STORE_VIEWS, storeViewFrom } from "@/lib/store-navigation";
 import { storeMemberSessionEnabled } from "@/lib/auth";
 import type { StoreKakaoLogin } from "@/components/store-kakao-entry";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
 import { StorefrontWorkspace } from "@/components/storefront-workspace";
@@ -132,10 +132,6 @@ export default async function StorePage({ searchParams }: {
   const view = storeViewFrom(typeof params.view === "string" ? params.view : scoped && costAccess && "companyId" in costAccess ? "data" : undefined);
   const unifiedMobileShell = Boolean(selected && (fixture || isFeatureEnabled("STORE_MOBILE_ORDER_PAGES", selected.companyId)));
   const mobileShellV2 = Boolean(selected && isFeatureEnabled("MOBILE_SHELL_V2", selected.companyId));
-  // CX-149: 플래그를 켠 회사의 매장 홈은 "받은 단가표 품목 목록 + 담기"로 바로 연다(하단 카드·문서 2열 화면 대신).
-  // 주문 화면(전체 상품 링크 토큰)은 해시에 있어 서버가 보지 못하므로 catalogHref로 이동한다. 가격은 주문 화면이 self_order_price_v2로만 받는다.
-  if (selected && typeof params.view !== "string" && view === "home" && !params.document && selected.catalogHref && isFeatureEnabled("STORE_RECEIVED_ORDER_HOME", selected.companyId))
-    redirect(selected.catalogHref.replace("view=order", "view=order&received=1"));
   const storeHref = (nextView: string, account?: typeof selected) => {
     const next = new URLSearchParams({ view: nextView });
     if (account && memberAccounts.length > 1) {
@@ -268,7 +264,7 @@ export default async function StorePage({ searchParams }: {
   const home = selected ? <StorePortal accounts={[selected]} loginEnabled memberView documentHref={orderOrDocumentHref} firstOrder={firstOrder}
     hideSingleDocumentOnMobile={false} /> : null;
   const ReceivedDocuments = receivedDocuments ? (await import("@/components/store-received-documents")).StoreReceivedDocuments : null;
-  const PriceSearch = selected && view === "home" && !requestedDocument &&
+  const PriceSearch = selected && relation?.confirmed !== false && view === "home" && !requestedDocument &&
     (fixture === "cx63-price-search" || isFeatureEnabled("STORE_PRICE_SEARCH", selected.companyId))
     ? (await import("@/components/store-price-search")).StorePriceSearch : null;
   const memberView = memberAccounts.length ? <StoreMemberViews
