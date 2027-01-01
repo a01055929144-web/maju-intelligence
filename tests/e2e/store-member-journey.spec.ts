@@ -314,6 +314,12 @@ test("CX-149 mobile home lists received-price-sheet items and orders one", async
       orders: saved.length ? [order] : [], preferences: [], historyPage: 1, historyHasMore: false } });
   });
   await page.goto("/store?fixture=cx149-received-home");
+  await expect(page).toHaveURL(/\/store\?fixture=cx149-received-home$/);
+  await expect(page.getByTestId("store-latest-price-sheet")).toHaveCount(0);
+  const homeOrder = page.getByTestId("store-home-order-card").getByRole("link", { name: "주문하기", exact: true });
+  await expect(homeOrder).toHaveAttribute("href", "/store?view=order#synthetic-catalog");
+  // S14 홈은 자동 이동하지 않는다. 받은 품목 전용 URL의 CX-149 계약은 별도로 유지한다.
+  await page.goto("/store?view=order&received=1#synthetic-catalog");
   await expect(page).toHaveURL(/\/store\?view=order&received=1#synthetic-catalog$/);
   await expect(page.getByRole("heading", { name: "받은 단가표", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /· 주문하기$|^이번 달.*주문하기$/ })).toHaveCount(0);
