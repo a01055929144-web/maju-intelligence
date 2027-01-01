@@ -27,7 +27,8 @@ export async function getAdminOwnerRequests() {
   if (!hasFeatureRollout("ADMIN_STORE_MANAGEMENT")) return { status: "off" } as const;
   try {
     if (process.env.CI_ADMIN_STORE_FIXTURES === "enabled" && process.env.VERCEL_ENV !== "production") {
-      return { status: "ready", pendingCount: null, rows: [] } as const;
+      const rows: OwnerSignupRow[] = [];
+      return { status: "ready", pendingCount: null, rows } as const;
     }
     const rows = await supabaseRequest<Activation[]>(
       "store_owner_activation_requests?public_idempotency_key=not.is.null&select=id,store_name,prepared_at,consumed_at,cancelled_at,expires_at&order=prepared_at.desc,id.desc&limit=50"
