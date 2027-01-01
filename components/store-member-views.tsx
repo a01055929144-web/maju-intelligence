@@ -68,7 +68,10 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
           {view === "home" && (documentView ?? <>
             {(account.catalogHref || homeOrder || orderDocuments.length > 0) && <Card data-testid="store-home-order-card">
               <CardHeader><CardTitle>주문하기</CardTitle><p className="break-words text-sm text-slate-600">{account.customerName}</p></CardHeader>
-              <CardContent><Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={account.catalogHref || homeOrder?.href || menu[STORE_VIEWS.indexOf("order")]}>주문하기</Link></CardContent>
+              <CardContent><Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={account.catalogHref || homeOrder?.href || menu[STORE_VIEWS.indexOf("order")]}>{homeOrder?.summary && !account.catalogHref ? "이어서 담기" : "주문하기"}</Link></CardContent>
+              {homeOrder && !homeOrder.error && <CardContent>{homeOrder.summary
+                ? `내일 배송 주문 ${homeOrder.summary.itemCount}품목${homeOrder.summary.knownTotal === null ? "" : ` 합계 ${formatWon(homeOrder.summary.knownTotal)}${homeOrder.summary.hasMarketPrice ? " + 시가" : ""}`}${homeOrder.cutoffRemaining ? ` · 마감 ${homeOrder.cutoffRemaining}` : ""}`
+                : "아직 주문 없음"}</CardContent>}
             </Card>}
             <StoreHomeBenefits account={account} />
             {homeOrder && <Card>
@@ -77,7 +80,7 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
                 {historyError ? <ErrorState bare message="최근 주문을 불러오지 못했습니다." /> : null}
                 {!historyError && !orders.length && <p>최근 주문이 없습니다.</p>}
                 {orders.length > 0 && <Link className={linkClass} href={menu[STORE_VIEWS.indexOf("history")]}>{orders[0].delivery_date ?? "배송일 미정"} · 주문 내역 보기</Link>}
-                {homeOrder?.cutoffRemaining && <p>마감까지 {homeOrder.cutoffRemaining}</p>}
+                {!homeOrder.summary && homeOrder.cutoffRemaining && <p>마감까지 {homeOrder.cutoffRemaining}</p>}
               </CardContent>
             </Card>}
           {view === "home" && homeV2 && paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : null}
