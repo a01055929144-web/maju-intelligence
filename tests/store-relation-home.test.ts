@@ -22,12 +22,14 @@ const k1 = "00000000-0000-4000-8000-000000000003", k2 = "00000000-0000-4000-8000
 const doc = "10000000-0000-4000-8000-000000000001", sentVersion = "20000000-0000-4000-8000-000000000001";
 const sheet = (title: string) => ({ kind: "sheet", title, validUntil: "2099-01-01", showPrice: true, lines: [{ visible: true }, { visible: true }] });
 
+let signupState = {};
 let confirmed: boolean | Record<string, boolean>, existingCatalog: Record<string, { id: string; token_nonce: string; token_hash: string }>;
 let members: Array<{ company_id: string; store_account_id: string; customer: string }>;
 const rpcCalls = () => mocks.db.mock.calls.filter(call => String(call[0]).startsWith("rpc/"));
 
 beforeEach(() => {
   vi.clearAllMocks(); vi.stubEnv("STORE_LINK_SECRET", "synthetic-store-link-secret-over-32-characters");
+  signupState = {};
   confirmed = true; existingCatalog = {}; members = [{ company_id: c1, store_account_id: a1, customer: k1 }];
   mocks.session.mockResolvedValue({ authUserId: "verified-user" });
   mocks.active.mockResolvedValue(true); mocks.allowed.mockReturnValue(true);
@@ -35,7 +37,7 @@ beforeEach(() => {
   mocks.overview.mockResolvedValue({ links: [{ isDefault: true, documentId: doc, expiresAt: "2099-01-01T00:00:00Z", viewerPath: "/pricing-document#default-token" }] });
   mocks.db.mockImplementation(async (path: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : {};
-    if (path.startsWith("store_account_members?")) return members.map(m => ({ company_id: m.company_id, store_account_id: m.store_account_id, role: "owner", store_accounts: { customer_id: m.customer } }));
+    if (path.startsWith("store_account_members?")) return members.map(m => ({ company_id: m.company_id, store_account_id: m.store_account_id, role: "owner", store_accounts: { customer_id: m.customer, ...signupState } }));
     if (path.startsWith("normalized_customers?")) return [{ customer_name: "합성 매장" }];
     if (path.startsWith("companies?")) return [{ business_type: "외식업", name: "합성 유통" }];
     if (path.startsWith("storefront_links?") && path.includes("source=eq.catalog")) {
@@ -58,6 +60,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("CX-141 relation home", () => {
+  it.each([
+    ["ON", true], ["OFF", false], ["다른 회사", false], ["가격 차단", false],
+  ] as const)("카카오 가입 직후 %s: 상태 대신 RPC 판정을 따른다", async (_, decision) => {
+    signupState = { business_status: "registration_pending", price_visibility_status: "pending" };
+    confirmed = decision;
+    const [account] = (await listStorePortalAccounts())!;
+    expect(account.relation?.confirmed).toBe(decision);
+    expect(mocks.db).toHaveBeenCalledWith("rpc/store_price_visible_v1", expect.objectContaining({
+      body: JSON.stringify({ p_company: c1, p_store_account: a1 }),
+    }));
+  });
+
   it("a confirmed store with zero links gets its catalog link, received documents and an orderable entry from login alone", async () => {
     const [account] = (await listStorePortalAccounts())!;
     const issued = rpcCalls().filter(call => String(call[0]).startsWith("rpc/issue_catalog_storefront_links_v1"));
