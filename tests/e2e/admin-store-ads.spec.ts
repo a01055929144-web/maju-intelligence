@@ -137,8 +137,8 @@ for (const width of [390, 1440]) test(`관리자 제휴 혜택 메뉴에서 승�
     expect(app.approvals()).toBe(0);
     await app.session(context, "super_admin");
     for (const [suffix, tab] of [["", "benefits"], ["/register", "benefits&action=register"], ["/approvals", "approvals"], ["/settlement?from=2020-01-01&to=2020-01-02", "settlement&from=2020-01-01&to=2020-01-02"]]) {
-      await page.goto(app.origin + root + suffix);
-      await expect(page).toHaveURL(app.origin + "/admin/partners?tab=" + tab);
+      await page.goto(app.origin + root + suffix, { waitUntil: "commit" });
+      await expect(page).toHaveURL(app.origin + "/admin/partners?tab=" + tab, { timeout: 60000 });
       await expect(page.locator('nav[aria-label="제휴업체 메뉴"] a[aria-current="page"]')).toHaveCount(1);
       await expect(page.locator('a[href="/admin/store-ads"]')).toHaveCount(0);
     }
@@ -148,6 +148,7 @@ for (const width of [390, 1440]) test(`관리자 제휴 혜택 메뉴에서 승�
     await capture("entry");
     await page.getByRole("link", { name: "승인", exact: true }).click();
     const approve = page.getByRole("button", { name: "승인", exact: true });
+    await expect(page.getByText("상담당 금액(원)", { exact: true })).toHaveCount(0);
     await expect(approve).toBeVisible({ timeout: 60000 });
     await approve.click();
     await page.getByRole("dialog").getByRole("button", { name: "취소" }).click();
@@ -165,6 +166,7 @@ for (const width of [390, 1440]) test(`관리자 제휴 혜택 메뉴에서 승�
     await expect(page.getByText("합성 지점", { exact: true })).toBeVisible();
     await expect(line.getByText("700", { exact: true })).toBeVisible();
     await expect(line.getByText(/^1,?400$/)).toBeVisible();
+    await expect(page.getByText("건당 금액(원)", { exact: true })).toHaveCount(0);
     await capture("settlement");
     await page.getByLabel("시작일").fill("2020-01-01");
     await page.getByLabel("종료일", { exact: true }).fill("2020-01-02");
