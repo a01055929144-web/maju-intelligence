@@ -1,3 +1,7 @@
+import Link from "next/link";
+import { buttonClass } from "@/components/ui/button";
+import { Settlement } from "../store-ads/settlement";
+import { SettlementPanel } from "./settlement/settlement-panel";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/auth";
@@ -47,12 +51,26 @@ async function change(form: FormData) {
   redirect(path);
 }
 
-export default async function Partners({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
+export default async function Partners({ searchParams }: { searchParams: Promise<{ result?: string; tab?: string; from?: string; to?: string }> }) {
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
   if (session.role !== "super_admin" || !session.userId) return null;
+  const { tab, from, to } = await searchParams;
+  const settlement = tab === "settlement";
+  const tabs = <nav aria-label="제휴업체 메뉴" className="flex flex-wrap gap-2">
+    <Link aria-current={!settlement ? "page" : undefined} className={buttonClass({ variant: settlement ? "outline" : "default", size: "touch" })} href={path}>참여사</Link>
+    <Link aria-current={settlement ? "page" : undefined} className={buttonClass({ variant: settlement ? "default" : "outline", size: "touch" })} href={path + "?tab=settlement"}>정산</Link>
+  </nav>;
+  if (settlement) return <main className="min-h-screen maju-app-bg">
+    <AdminPageHeader active="partners" session={session} title="제휴업체" subtitle="제휴 정산과 광고 상담 내역을 확인하세요." />
+    <div className="mx-auto max-w-7xl space-y-5 p-4 text-[15px]">
+      {tabs}
+      <SettlementPanel from={from} to={to} />
+      <Settlement from={from} to={to} />
+    </div>
+  </main>;
   const ids = Array.from(new Set((process.env.FEATURE_PARTNER_NETWORK_COMPANY_IDS || "").split(",").map(id => id.trim()).filter(id => /^[a-f0-9-]{36}$/i.test(id) && allowed(id))));
-  if (!ids.length) return null;
+  if (!ids.length) return <main><AdminPageHeader active="partners" session={session} title="제휴업체" subtitle="참여사 관리" /><div className="mx-auto max-w-7xl space-y-4 p-4">{tabs}<p role="status">참여사 기능이 꺼져 있습니다.</p></div></main>;
   const scope = "company_id=in.(" + ids.join(",") + ")";
   type History = { membership_id: string; previous_status: Membership["status"] | null; status: Membership["status"]; changed_at: string };
   try {
@@ -65,6 +83,7 @@ export default async function Partners({ searchParams }: { searchParams: Promise
       <AdminPageHeader active="partners" session={session} subtitle="시도 시군구 × 분야마다 참여사 1곳, 광고대행은 전국 1곳입니다" title="제휴업체" />
       <section className="mx-auto max-w-5xl space-y-4 p-4">
       <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline" href="/admin/partners/referrals">상담 운영함 보기</Link>
+      {tabs}
       {result && <p role="alert">{result === "conflict" ? "이미 참여 중인 지역과 분야입니다. 기존 참여사를 먼저 중지하세요." : "시도·시군구와 현재 참여 상태를 확인하세요."}</p>}
       <form action={change} className="flex flex-wrap items-end gap-2">
         <label>참여사<select className="maju-input block" name="company" required>{companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
