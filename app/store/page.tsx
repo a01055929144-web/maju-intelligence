@@ -102,7 +102,7 @@ export default async function StorePage({ searchParams }: {
     storeAccountId: `20000000-0000-4000-8000-00000000000${index + 1}`,
     ...(fixture === "s4-documents" || fixture === "cx145-catalog-only" || fixture === "cx149-received-home" ? { businessType: "농산", companyName: "합성 유통", catalogHref: "/store?view=order#synthetic-catalog" } : {}),
     ...(fixture === "s1-multi" ? { companyName: index ? "합성 나 유통" : "합성 가 유통" } : {}),
-    customerName: index === 0 ? "합성 가 매장" : "합성 나 매장",
+    customerName: index === 0 || (fixture === "s1-multi" && params.sameName === "1") ? "합성 가 매장" : "합성 나 매장",
     settlementAccount: { bank: "합성은행", number: "123-456-7890", holder: "합성 유통" },
     hasCostAccess: index === 0, canManageMembers: index === 0,
     canManageAddress: fixture === "fo3-address",
@@ -141,6 +141,7 @@ export default async function StorePage({ searchParams }: {
       next.set("storeAccountId", account.storeAccountId);
     }
     if (fixture) next.set("fixture", fixture);
+    if (fixture === "s1-multi" && params.sameName === "1") next.set("sameName", "1");
     return `/store?${next}`;
   };
   const stores = memberAccounts.map(account => ({ key: keyOf(account), name: account.customerName, company: account.companyName, href: storeHref(view, account) }));

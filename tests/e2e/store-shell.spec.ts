@@ -264,7 +264,7 @@ for (const width of [1440, 1920, 390]) {
     await page.screenshot({ path: info.outputPath(`S-1-home-${width}.png`) });
   });
 
-  test(`S-1 multi-store member selects and remembers an allowed account at ${width}px`, async ({ page }) => {
+  test(`S-1 multi-store member selects and remembers an allowed account at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/store?fixture=s1-multi&view=history");
     const header = page.locator("header:visible");
@@ -272,10 +272,14 @@ for (const width of [1440, 1920, 390]) {
     await expect(page.getByRole("region", { name: "매장 고르기" })).toHaveCount(0);
     await expect(picker).toBeVisible();
     expect((await picker.boundingBox())!.x).toBeLessThan(width / 2);
+    await page.screenshot({ path: info.outputPath(`store-first-${width}.png`) });
     await picker.click();
+    await expect(page.locator('a[aria-current="true"] svg.lucide-check')).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`store-picker-${width}.png`) });
     await expect(page.getByRole("link", { name: /합성 가 매장.*합성 가 유통/ })).toHaveAttribute("aria-current", "true");
     await page.getByRole("link", { name: /합성 나 매장.*합성 나 유통/ }).click();
     await expect(header.getByRole("button", { name: "매장 고르기: 합성 나 매장" })).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`store-second-${width}.png`) });
     let orderItem = page.getByRole("listitem").filter({ has: page.locator('[data-order-status="submitted"]') });
     await expect(orderItem.locator('[data-order-status="submitted"]')).toHaveText("접수됨");
     await expect(orderItem).toContainText("22,200원");
@@ -794,4 +798,18 @@ for (const width of [390, 1440]) test(`OPS-43 선택한 과거 주문을 확인�
     await expect(page.getByLabel("합성 미림 수량", { exact: true })).toHaveValue("2");
   }
   expect(writes).toEqual([]);
+});
+
+for (const width of [390, 1440]) test(`S13 같은 이름 매장을 유통사로 구분 ${width}`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto("/store?fixture=s1-multi&view=history&sameName=1");
+  const picker = page.locator("header:visible").getByRole("button", { name: /매장 고르기:/ });
+  await picker.click();
+  const second = page.getByRole("link", { name: /합성 가 매장.*합성 나 유통/ });
+  await expect(second).toBeVisible();
+  await page.screenshot({ path: info.outputPath(`same-name-${width}.png`) });
+  await second.click();
+  await expect(page.getByRole("listitem").filter({ has: page.locator('[data-order-status="submitted"]') })).toContainText("22,200원");
+  await picker.click();
+  await expect(page.getByRole("link", { name: /합성 나 유통/ })).toHaveAttribute("aria-current", "true");
 });
