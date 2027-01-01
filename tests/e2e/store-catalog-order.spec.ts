@@ -35,7 +35,9 @@ for (const width of [1920, 1440, 390]) test(`전체 상품 링크: 검색·담�
     return route.fulfill({ json: base });
   });
   await page.goto("/store#synthetic-catalog-token");
-  await storeTab(page, "주문").click();
+  const orderTab = storeTab(page, "주문");
+  if (width > 640) await expect(orderTab).toHaveAttribute("href", /#synthetic-catalog-token$/);
+  await orderTab.click();
   if (width >= 1440) await page.getByRole("button", { name: "격자형", exact: true }).click();
 
   // 기본은 받은 단가표: 받은 품목만, 행사 배지·기한이 같이 보인다.
