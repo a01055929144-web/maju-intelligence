@@ -35,7 +35,7 @@ export function StoreOwnerAlertSettings({ query }: { query: string }) {
   }
 
   if (!draft) return status === "error" ? <Notice kind="error">알림 설정을 불러오지 못했습니다.</Notice> : null;
-  return <section aria-label="점주 알림 설정" className={storeCardClass}>
+  return <section id="store-alerts" aria-label="점주 알림 설정" className={`scroll-mt-20 ${storeCardClass}`}>
     <h3 className="font-bold">점주 알림 설정</h3>
     {(Object.keys(labels) as (keyof Preferences)[]).map(key =>
       <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-sm" key={key}>

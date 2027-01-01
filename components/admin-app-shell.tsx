@@ -30,7 +30,8 @@ const adminNavigation: AppSidebarGroup[] = [
     label: "마주",
     items: [
       { active: "map", href: "/admin/sales", icon: MapPinned, label: "영업" },
-      { active: "regions", href: "/admin/regions", icon: Building2, label: "영업지역" }
+      { active: "regions", href: "/admin/regions", icon: Building2, label: "영업지역" },
+      { active: "inquiries", href: "/admin/inquiries", icon: Handshake, label: "상담문의" }
     ]
   },
   {
@@ -46,7 +47,7 @@ const adminNavigation: AppSidebarGroup[] = [
   }
 ];
 
-const superAdminOnly = new Set(["storeAds", "partners"]);
+const superAdminOnly = new Set(["storeAds", "partners", "inquiries"]);
 
 export function AdminAppShell({ adminMapEnabled, adminStoresEnabled, children, session }: { readonly adminMapEnabled: boolean; readonly adminStoresEnabled: boolean; readonly children: ReactNode; readonly session: AdminSession }) {
   const pathname = usePathname();
