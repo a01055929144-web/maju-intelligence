@@ -64,10 +64,10 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
     <main className="w-full space-y-4 px-4 py-4 pb-24 sm:px-5 sm:pb-4 lg:px-6 lg:py-5 xl:px-8" data-testid="store-member-workspace">
 
       {!account && stores.length > 1 && (
-        <section aria-label="매장 고르기" className={account ? "space-y-2 sm:hidden" : "space-y-2"}>
+        <section aria-label="매장 고르기" className="space-y-2">
           <h2 className="font-semibold">매장 고르기</h2>
           <div className="flex flex-wrap gap-2">
-            {stores.map(store => <Link aria-current={account && store.key === `${account.companyId}:${account.storeAccountId}` ? "true" : undefined} className={linkClass} key={store.key} href={store.href}>{store.name}</Link>)}
+            {stores.map(store => <Link className={linkClass} key={store.key} href={store.href}>{store.name}</Link>)}
           </div>
         </section>
       )}
