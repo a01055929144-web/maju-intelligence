@@ -43,15 +43,20 @@ const dependencies: Record<string, unknown> = {
   "@/application/storefront/first-order-home": { readFirstOrderHome: async () => null },
   "@/domains/organization/store-cost-access": accessRules,
 };
-const compiled = ts.transpileModule(readFileSync("app/store/page.tsx", "utf8"), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 }
-}).outputText;
-const exports: Record<string, (input: { searchParams: Promise<unknown> }) => Promise<React.ReactElement>> = {};
-new Function("require", "exports", compiled)((name: string) => {
-  if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`);
-  return dependencies[name];
-}, exports);
-const StorePage = exports.default;
+type Page = (input: { searchParams: Promise<unknown> }) => Promise<React.ReactElement>;
+function load<T>(file: string, deps: Record<string, unknown>): T {
+  const compiled = ts.transpileModule(readFileSync(file, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 }
+  }).outputText;
+  const output = {};
+  new Function("require", "exports", compiled)((name: string) => {
+    const key = name.replace(/^\.\.\/\.\.\//, "@/");
+    if (!(key in deps)) throw new Error(`Unexpected dependency: ${name}`);
+    return deps[key];
+  }, output);
+  return output as T;
+}
+const StorePage = load<{ default: Page }>("app/store/page.tsx", dependencies).default;
 const companyId = "00000000-0000-4000-8000-000000000001";
 const storeAccountId = "20000000-0000-4000-8000-000000000001";
 async function workspace(params = { companyId, storeAccountId }) {
@@ -88,5 +93,72 @@ describe("store cost UI permission props", () => {
     expect(await access()).toEqual({ message: expect.stringContaining("로그인") });
     mocks.member.mockRejectedValueOnce(new Error("unavailable"));
     expect(await access()).toEqual({ message: expect.stringContaining("다시 시도") });
+  });
+});
+
+// 같은 서버 페이지 실행기에 합성 홈 의존성만 주입한다. 실제 첫 주문 판정을 거친다.
+describe("매장 홈 서버 조회", () => {
+  const orders = vi.fn(), address = vi.fn(), storefront = vi.fn();
+  const account = { companyId, storeAccountId, customerName: "합성 매장", documents: [
+    { href: "/store#synthetic", canOrder: true, kind: "sheet", title: "합성 문서", validUntil: "2099-12-31" },
+  ], catalogHref: "/store#fallback" };
+  const deps = { ...dependencies,
+    "@/lib/store/07-store-portal": { listStorePortalAccounts: async () => [account], listStorePortalOrders: orders },
+    "@/lib/store/07-store-address-management": { getStoreAddress: address, isStoreAddressCompanyEnabled: () => false },
+    "@/lib/pricing/storefront": { readStorefront: storefront },
+    "@/lib/pricing/catalog-price-visibility-feature": { catalogPriceVisibilityEnabled: () => false, readStoreCatalogPriceVisible: async () => false },
+    "next/navigation": { redirect: () => { throw new Error("redirect"); } },
+  };
+  Object.assign(deps, { "@/domains/order/first-order-rules": load("domains/order/first-order-rules.ts", deps) });
+  Object.assign(deps, { "@/application/storefront/first-order-home": load("application/storefront/first-order-home.ts", deps) });
+  const render = load<{ default: Page }>("app/store/page.tsx", deps).default;
+  const home = () => render({ searchParams: Promise.resolve({}) });
+  async function memberProps(page: ReturnType<Page>) {
+    const shell = React.Children.toArray((await page).props.children).find(node => React.isValidElement(node) && "stores" in (node.props as object)) as React.ReactElement;
+    const workspace = React.Children.toArray(shell.props.children).find(node => React.isValidElement(node) && "memberView" in (node.props as object)) as React.ReactElement;
+    return workspace.props.memberView.props;
+  }
+
+  beforeEach(() => {
+    mocks.feature.mockImplementation((key: string) => ["STORE_ORDER_HISTORY", "FIRST_ORDER_V2"].includes(key));
+    orders.mockResolvedValue([]);
+    address.mockResolvedValue({ address: "합성" });
+    storefront.mockResolvedValue({ canOrder: false });
+  });
+  it("첫 주문 전에는 주문 조회 대기 중에 마감을 읽고 같은 링크와 빈 내역을 한 번만 읽는다", async () => {
+    let finish!: () => void;
+    const gate = new Promise<void>(resolve => { finish = resolve; });
+    orders.mockImplementationOnce(async () => { await gate; return []; });
+    const page = home();
+    try {
+      await vi.waitFor(() => expect(storefront).toHaveBeenCalledWith("synthetic"));
+      expect(orders).toHaveBeenCalledTimes(1);
+    } finally { finish(); }
+    const member = await memberProps(page);
+    expect(member.home.props.children[0].props.children.props.firstOrder.stage).toBe("order");
+    expect(storefront).toHaveBeenCalledTimes(1);
+    expect(orders).toHaveBeenCalledTimes(1);
+    expect(address).toHaveBeenCalledTimes(1);
+  });
+  it("마감 조회가 실패해도 첫 주문과 내역은 유지하고 요청을 반복하지 않는다", async () => {
+    storefront.mockRejectedValueOnce(new Error("synthetic"));
+    const member = await memberProps(home());
+    expect(member.orders).toEqual([]);
+    expect(member.historyError).toBe(false);
+    expect(member.home.props.children[0].props.children.props.firstOrder.stage).toBe("order");
+    expect(storefront).toHaveBeenCalledTimes(1);
+  });
+  it("재주문은 주소를 읽지 않고 비공개 금액을 계속 가린다", async () => {
+    orders.mockResolvedValue([{ known_total: 100, lines: [{ unit_price: 50, total_amount: 100 }] }]);
+    const member = await memberProps(home());
+    expect(member.orders).toEqual([{ known_total: null, lines: [{ unit_price: null, total_amount: null }] }]);
+    expect(address).not.toHaveBeenCalled();
+    expect(orders).toHaveBeenCalledTimes(1);
+  });
+  it("주문 화면으로 바로 이동할 때는 주문 내역과 마감을 읽지 않는다", async () => {
+    mocks.feature.mockReturnValue(true);
+    await expect(home()).rejects.toThrow("redirect");
+    expect(orders).not.toHaveBeenCalled();
+    expect(storefront).not.toHaveBeenCalled();
   });
 });
