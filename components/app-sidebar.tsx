@@ -29,6 +29,7 @@ type AppSidebarProps = {
   readonly context: string;
   /** 2026-12-15 휴대폰 고정값: 고객사 휴대폰 머리줄(검은 줄)에 로고 대신 화면 제목. 높이는 그대로(머리 영역 ≤72px). */
   readonly mobileTitle?: string;
+  readonly mobileWorkspace?: boolean;
   readonly groups: readonly AppSidebarGroup[];
   readonly homeHref: string;
   readonly mobileCompactHeader?: boolean;
@@ -44,9 +45,19 @@ type AppSidebarProps = {
 const sidebarMemory: { collapsed?: boolean; closedGroups: Record<string, string[]> } = { closedGroups: {} };
 const COLLAPSED_KEY = "maju:sidebar-collapsed:v1";
 
-export function AppSidebar({ active, brand, context, groups, mobileTitle, homeHref, mobileCompactHeader = false, mobileHeaderAction, previewCompanyId, renderFooter, storageScope, variant }: AppSidebarProps) {
+export function AppSidebar({ active, brand, context, groups, mobileTitle, mobileWorkspace, homeHref, mobileCompactHeader = false, mobileHeaderAction, previewCompanyId, renderFooter, storageScope, variant }: AppSidebarProps) {
   const groupStorageKey = storageScope ? `maju:sidebar-groups:v1:${variant}:${storageScope}` : "";
-  const [collapsed, setCollapsedState] = useState(() => sidebarMemory.collapsed ?? false);
+  const [savedCollapse, setCollapsedState] = useState(() => sidebarMemory.collapsed ?? false);
+  const [desktop, setDesktop] = useState(false);
+  const collapsed = savedCollapse && (!mobileWorkspace || desktop);
+  useEffect(() => {
+    if (!mobileWorkspace || !savedCollapse || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setDesktop(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, [mobileWorkspace, savedCollapse]);
   const [closedGroups, setClosedGroups] = useState<string[]>(() => sidebarMemory.closedGroups[groupStorageKey || variant] || []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentSearch, setCurrentSearch] = useState("");
@@ -126,12 +137,17 @@ export function AppSidebar({ active, brand, context, groups, mobileTitle, homeHr
           ) : (
             <div className="flex w-full items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-3">
-                <Link className={`${mobileTitle ? "hidden lg:flex" : "flex"} min-w-0 items-center gap-3`} href={scopedHref(homeHref)}>
+                <Link className={`${mobileTitle || mobileWorkspace ? "hidden lg:flex" : "flex"} min-w-0 items-center gap-3`} href={scopedHref(homeHref)}>
                   <MajuLogo caption={context || undefined} onDark tone={admin ? "admin" : "default"} wordmark={brand} />
                 </Link>
-                {mobileTitle ? <>
+                {mobileTitle || mobileWorkspace ? <>
                   <Link aria-label={`${brand} 홈`} className="-ml-1 grid h-11 w-11 shrink-0 place-items-center lg:hidden" href={scopedHref(homeHref)}><MajuLogoMark tone={admin ? "admin" : "default"} /></Link>
-                  <div className="min-w-0 lg:hidden"><h1 className="truncate text-lg font-bold leading-6 text-white">{mobileTitle}</h1>{context ? <p className="truncate text-xs font-medium text-white/60">{context}</p> : null}</div>
+                  <div className="min-w-0 lg:hidden">
+                  {mobileTitle && <h1 className="truncate text-lg font-bold leading-6 text-white">{mobileTitle}</h1>}
+                  {mobileWorkspace ? <Link href="/workspaces" aria-label={context + " · 회사 전환"} className="flex min-h-11 min-w-0 items-center gap-1 text-sm font-semibold">
+                    <span className="truncate">{context}</span><ChevronDown aria-hidden className="size-4 shrink-0" />
+                  </Link> : context ? <p className="truncate text-xs font-medium text-white/60">{context}</p> : null}
+                </div>
                 </> : null}
               </div>
               <button aria-label="사이드바 접기" className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white lg:inline-flex" onClick={() => setCollapsed(true)} type="button">
