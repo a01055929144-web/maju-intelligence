@@ -6,7 +6,6 @@ export type LeadLinkReview = {
   customerName: string;
   storeAccountId: string | null;
   blockedReason: string | null;
-  eligibleLeadIds?: string[];
   candidates: Array<{ id: string; name: string; address: string; status: string; latitude: number | null; longitude: number | null }>;
 };
 
@@ -25,22 +24,22 @@ function rpcMessage(error: unknown) {
 }
 
 export async function listLeadLinkReviews(companyId: string): Promise<LeadLinkReview[]> {
-  return supabaseRequest<LeadLinkReview[]>("rpc/list_lead_link_reviews_v2", {
+  return supabaseRequest<LeadLinkReview[]>("rpc/list_lead_link_reviews_v1", {
     method: "POST",
     body: JSON.stringify({ p_company: companyId }),
   });
 }
 
-export async function resolveLeadLinkReview(companyId: string, leadId: string | string[], customerId: string, actor: { userId?: string; name: string }, candidateIds?: string[]) {
+export async function resolveLeadLinkReview(companyId: string, leadId: string, customerId: string, actor: { userId?: string; name: string }) {
   try {
-    return await supabaseRequest<Array<{ lead_id: string; customer_id: string; review_type: string }>>(Array.isArray(leadId) ? "rpc/resolve_lead_link_review_batch_v1" : "rpc/resolve_lead_link_review_v1", {
+    return await supabaseRequest<Array<{ lead_id: string; customer_id: string; review_type: string }>>("rpc/resolve_lead_link_review_v1", {
       method: "POST",
       body: JSON.stringify({
         p_actor_name: actor.name,
         p_actor_user: actor.userId || null,
         p_company: companyId,
         p_customer: customerId,
-        ...(Array.isArray(leadId) ? { p_leads: leadId, p_candidates: candidateIds } : { p_lead: leadId }),
+        p_lead: leadId,
       }),
     });
   } catch (error) {
@@ -48,6 +47,50 @@ export async function resolveLeadLinkReview(companyId: string, leadId: string | 
     if (message.includes("lead_link_review_conflict")) throw new LeadLinkReviewError("이미 다른 거래처에 연결된 리드입니다.", 409);
     if (message.includes("lead_link_review_ambiguous_customer")) throw new LeadLinkReviewError("동명 거래처가 있어 안전하게 연결할 수 없습니다.", 409);
     if (message.includes("lead_link_review_not_found")) throw new LeadLinkReviewError("이미 처리되었거나 확인할 수 없는 연결 후보입니다.", 404);
+    throw error;
+  }
+}
+
+
+export async function readLeadCustomerLinks(companyId: string, filter: { leadId: string } | { customerId: string }) {
+  const leadId = "leadId" in filter ? filter.leadId : null;
+  const customerId = "customerId" in filter ? filter.customerId : null;
+  try {
+    return await supabaseRequest<{lead_id:string;customer_id:string}[]>("rpc/read_lead_customer_links_v2", {
+      method: "POST", body: JSON.stringify({ p_company: companyId, p_lead: leadId, p_customer: customerId }),
+    });
+  } catch (error) {
+    if (!rpcMessage(error).includes("PGRST202")) throw error;
+    const where = leadId ? "id=eq." + encodeURIComponent(leadId) : "matched_customer_id=eq." + encodeURIComponent(customerId!);
+    return supabaseRequest<{lead_id:string;customer_id:string}[]>(
+      "business_permit_leads?select=lead_id:id,customer_id:matched_customer_id&company_id=eq." + encodeURIComponent(companyId)
+      + "&merged_into_lead_id=is.null&matched_customer_id=not.is.null&" + where + "&order=id");
+  }
+}
+
+export async function leadCustomerChoices(companyId: string, leadId: string) {
+  try {
+    return await supabaseRequest<{customer_id:string;customer_name:string;linked:boolean}[]>("rpc/lead_customer_candidates_v2", {
+      method:"POST", body:JSON.stringify({p_company:companyId,p_lead:leadId}),
+    });
+  } catch (error) {
+    if (rpcMessage(error).includes("PGRST202")) return null;
+    throw error;
+  }
+}
+
+export async function linkLeadCustomers(companyId: string, leadId: string, customerIds: string[], actor: { userId?: string; name: string }) {
+  try {
+    return await supabaseRequest<number>("rpc/link_lead_customers_v2", {
+      method:"POST", body:JSON.stringify({p_company:companyId,p_lead:leadId,p_customers:customerIds,
+        p_actor_user:actor.userId || null,p_actor_name:actor.name}),
+    });
+  } catch (error) {
+    const message = rpcMessage(error);
+    if (message.includes("PGRST202")) throw new LeadLinkReviewError("복수 연결이 준비되지 않았습니다.",404);
+    if (/lead_link_review_conflict|lead_link_review_not_found|23505/.test(message)) {
+      throw new LeadLinkReviewError("같은 회사와 사업자번호의 거래처인지 다시 확인하세요.",409);
+    }
     throw error;
   }
 }
