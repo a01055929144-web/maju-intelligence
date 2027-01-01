@@ -40,6 +40,9 @@ async function detail(company: ManagedCompanyAccount, tab: string) {
       const row = result.rows.find(item => item.companyId === id);
       if (!row) return <p>영업 기록이 없습니다.</p>;
       return entries([
+        `활성 매장 수 ${row.activeStoreCount}곳`,
+        `누적 주문 수 ${row.orderCount === "off" ? "꺼짐" : row.orderCount === "error" ? "조회 실패" : row.orderCount + "건"}`,
+        `문의 처리율 ${row.inquiryRate}`, `상담 처리율 ${row.consultationRate}`,
         `누적 리드 ${row.leadCount}건`, `이번 주 연락 ${row.contactCount}건`,
         `이번 주 신규 연결 ${row.newStoreCount}건`, `이번 주 첫 주문 ${row.firstOrderCount === null ? "주문 기능 꺼짐" : row.firstOrderCount + "건"}`,
         `최근 사용일 ${row.lastUsedOn ?? "기록 없음"}`,
