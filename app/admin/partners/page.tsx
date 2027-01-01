@@ -59,7 +59,7 @@ export default async function Partners({ searchParams }: { searchParams: Promise
   const tabs = <nav aria-label="제휴업체 메뉴" className="grid grid-cols-4 gap-2">
     {links.map(([key, label]) => <Link key={key} aria-current={active === key ? "page" : undefined}
       className={buttonClass({ variant: active === key ? "default" : "outline", size: "touch" })}
-      href={key === "members" ? path : path + "?tab=" + key}>{label}</Link>)}
+      href={path + "?tab=" + key}>{label}</Link>)}
   </nav>;
   function frame(content: React.ReactNode) {
     return <main className="min-h-screen maju-app-bg">
