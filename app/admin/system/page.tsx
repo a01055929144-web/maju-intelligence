@@ -51,6 +51,7 @@ export default async function AdminSystemPage({
 }) {
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
+  if (session.role !== "super_admin" || !session.userId) redirect("/admin/login");
 
   const params = await searchParams;
   const showFeatureFlags = singleParam(params.featureFlags) === "1";
