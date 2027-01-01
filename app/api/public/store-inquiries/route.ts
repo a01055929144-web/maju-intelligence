@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import {
-  createStoreInquiry, getStoreInquiryPhone, listStoreInquiries, notifyStoreInquiryStaff,
+  createStoreInquiry, getStoreInquiryPhone, inquiryHistory, listStoreInquiries, notifyStoreInquiryStaff,
   StoreInquiryError, updateStoreInquiryStatus,
 } from "@/lib/store-inquiries";
 
@@ -31,6 +31,8 @@ export async function GET(request: NextRequest) {
   if (!scope.ok || !scope.companyId) return NextResponse.json({ message: "로그인이 필요합니다." }, { status: 401 });
   if (!scopeHasCapability(scope, "manage_sales")) return NextResponse.json({ message: "권한이 없습니다." }, { status: 403 });
   try {
+    const historyId = request.nextUrl.searchParams.get("history");
+    if (historyId) return NextResponse.json({ history: await inquiryHistory(scope.companyId, historyId) }, { headers: { "Cache-Control": "no-store" } });
     const inquiryId = request.nextUrl.searchParams.get("id");
     if (inquiryId) return NextResponse.json({ phone: await getStoreInquiryPhone(scope.companyId, inquiryId) });
     // 12/28 대표 "PC 왼쪽 메뉴에 배지가 없음": 메뉴 배지용 — 연락 전(new) 문의 수만.

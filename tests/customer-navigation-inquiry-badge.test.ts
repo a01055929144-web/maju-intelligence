@@ -23,3 +23,16 @@ describe("partner referral inbox menu", () => {
     expect(sales.items.some(item => item.href === "/partners/referrals")).toBe(true);
   });
 });
+
+describe("store inquiry menu (P-7)", () => {
+  const sales = (count?: number, on = true) => getCustomerNavigationGroups(false, "owner", false, false, undefined, false, undefined, count, false, on)[1];
+  it("shows 매장 문의 with the new count and moves the badge off 리드", () => {
+    const items = sales(4).items;
+    expect(items.find(item => item.href === "/partners/inquiries")).toMatchObject({ label: "매장 문의", badge: "4" });
+    expect(items.find(item => item.href === "/leads")?.badge).toBeUndefined();
+  });
+  it("shows the menu without a badge at 0 and hides it when the feature is off", () => {
+    expect(sales(0).items.find(item => item.href === "/partners/inquiries")?.badge).toBeUndefined();
+    expect(sales(2, false).items.some(item => item.href === "/partners/inquiries")).toBe(false);
+  });
+});
