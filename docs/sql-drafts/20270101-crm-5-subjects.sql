@@ -1,6 +1,6 @@
 -- CRM-5 draft only. No backfill. Requires D3 and the existing sales tables.
 begin;
-set local lock_timeout='3s';
+set local lock_timeout = '5s';
 set local statement_timeout='30s';
 
 create table public.crm_notes(
