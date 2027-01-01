@@ -3,7 +3,7 @@ import { manualSettlement, type TradeEvidence } from "@/domains/partner/manual-s
 
 export type SettlementEntry = TradeEvidence & {
   id: string; occurred_on: string;
-  referral: { id: string; target_company_id: string; store_key: string; relationship_ended_at: string | null };
+  referral: { store_name?: string; category?: string; id: string; target_company_id: string; store_key: string; relationship_ended_at: string | null };
 };
 
 export function settlementPeriod(from?: string, to?: string, today = kstToday()) {
@@ -29,6 +29,6 @@ export function settlementRows(entries: SettlementEntry[], company: string, peri
   return Array.from(groups.values()).flatMap(group => {
     const { candidates } = manualSettlement(group[0].referral, group, period.month, today);
     return group.filter(row => candidates.includes(row) || row.status === "excluded")
-      .map(row => ({ id: row.id, day: row.occurred_on, status: row.status, amount: Number(row.collected_amount) - Number(row.refund_amount) }));
+      .map(row => ({ id: row.id, store: row.referral.store_name, category: row.referral.category, day: row.occurred_on, status: row.status, amount: Number(row.collected_amount) - Number(row.refund_amount) }));
   });
 }
