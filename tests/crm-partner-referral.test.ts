@@ -12,11 +12,11 @@ const map = (change: Partial<ReferralRow>) => partnerReferralCrm({ ...row, ...ch
 
 describe("제휴 상담 → CRM", () => {
   it.each([
-    ["sent", "new"], ["accepted", "active"], ["contacted", "active"], ["quoted", "active"],
+    ["sent", "new"], ["accepted", "in_progress"], ["contacted", "in_progress"], ["quoted", "in_progress"],
     ["first_trade", "done"], ["closed", "done"], ["rejected", "done"],
-  ])("%s 단계와 연락 기한", (status, stage) => {
+  ])("%s 단계와 연락 기한", (status, group) => {
     const item = map({ status })?.item;
-    expect(item).toMatchObject({ stage, dueAt: stage === "done" ? null : row.due_at, overdue: stage !== "done" });
+    expect(item).toMatchObject({ kind: "referral", stage: { group }, dueAt: group === "done" ? null : row.due_at });
     expect(item?.contactVisible).toBe(false);
   });
 
@@ -29,9 +29,9 @@ describe("제휴 상담 → CRM", () => {
 
   it("상담 접수와 연락 기한을 구별하고 같은 시각의 최초 상태는 한 번만 보인다", () => {
     const summary = partnerReferralCrm(row, "recipient", Date.parse(row.due_at!));
-    expect(summary?.item).toMatchObject({ title: "광고 제휴 상담", statusLabel: "보냄", overdue: false });
-    expect(summary?.events).toEqual([{ at: row.consent_at, actor: "매장", kind: "상담 요청" }]);
-    expect(map({ due_at: null })?.item.overdue).toBe(false);
+    expect(summary?.item).toMatchObject({ title: "광고 제휴 상담", counterparty: row.store_name, stage: { group: "new", label: "보냄" }, dueAt: row.due_at });
+    expect(summary?.events).toEqual([{ id: "fixture:request", at: row.consent_at, actor: "매장", kind: "상담 요청", memo: null }]);
+    expect(map({ due_at: null })?.item.dueAt).toBeNull();
   });
 
   it("수락 후 서버가 허용한 경우에만 공개 여부를 주고 식별자·연락 원문을 복제하지 않는다", () => {
@@ -40,16 +40,20 @@ describe("제휴 상담 → CRM", () => {
     const result = map({ ...privateRow, status: "accepted", updated_at: "2027-01-01T01:00:00Z" });
     expect(result?.item.contactVisible).toBe(true);
     expect(JSON.stringify(result)).not.toMatch(/private-|synthetic-secret|issuer|recipient/);
-    expect(result?.events[1]).toEqual({ at: "2027-01-01T01:00:00Z", actor: "기록 없음", kind: "최근 변경 · 수락" });
+    expect(result?.events[0]).toEqual({ id: "fixture:change", memo: null, at: "2027-01-01T01:00:00Z", actor: "기록 없음", kind: "최근 변경 · 수락" });
   });
 
   it("첫 거래 뒤에도 종료와 거부는 구별하고 같은 시각의 종료·거부를 이중 기록하지 않는다", () => {
     const end = "2027-01-02T02:00:00Z";
     const closed = { status: "closed", relationship_ended_at: end, updated_at: "2027-01-02T02:00:01Z" };
-    expect(map(closed)?.events[1].kind).toBe("종료");
+    expect(map(closed)?.events[0].kind).toBe("종료");
     const refused = map({ ...closed, refused_at: end, contact_phone: "synthetic-secret" });
-    expect(refused?.item).toMatchObject({ stage: "done", statusLabel: "연락 거부", contactVisible: false, overdue: false });
-    expect(refused?.events).toEqual([{ at: row.consent_at, actor: "매장", kind: "상담 요청" },
-      { at: end, actor: "기록 없음", kind: "연락 거부" }]);
+    expect(refused?.item).toMatchObject({ stage: { group: "done", label: "연락 거부" }, contactVisible: false, dueAt: null });
+    expect(refused?.events).toEqual([
+      { id: "fixture:change", at: end, actor: "기록 없음", kind: "연락 거부", memo: null },
+      { id: "fixture:request", at: row.consent_at, actor: "매장", kind: "상담 요청", memo: null },
+    ]);
+    const sameTime = map({ ...closed, relationship_ended_at: row.consent_at });
+    expect(sameTime?.events.map(e => e.id)).toEqual(["fixture:change", "fixture:request"]);
   });
 });
