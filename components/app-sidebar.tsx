@@ -29,7 +29,7 @@ type AppSidebarProps = {
   readonly context: string;
   /** 2026-12-15 휴대폰 고정값: 고객사 휴대폰 머리줄(검은 줄)에 로고 대신 화면 제목. 높이는 그대로(머리 영역 ≤72px). */
   readonly mobileTitle?: string;
-  readonly mobileWorkspace?: boolean;
+  readonly mobileWorkspace?: string;
   readonly groups: readonly AppSidebarGroup[];
   readonly homeHref: string;
   readonly mobileCompactHeader?: boolean;
@@ -144,10 +144,10 @@ export function AppSidebar({ active, brand, context, groups, mobileTitle, mobile
                   <Link aria-label={`${brand} 홈`} className="-ml-1 grid h-11 w-11 shrink-0 place-items-center lg:hidden" href={scopedHref(homeHref)}><MajuLogoMark tone={admin ? "admin" : "default"} /></Link>
                   <div className="min-w-0 lg:hidden">
                   {mobileWorkspace ? (
-                    <Link href="/workspaces" aria-label={context + " · 회사 전환"} className="flex min-h-11 min-w-0 flex-col justify-center">
+                    <Link href="/workspaces" aria-label={mobileWorkspace + " · 회사 전환"} className="flex min-h-11 min-w-0 flex-col justify-center">
                       {mobileTitle && <h1 className="truncate text-lg font-bold leading-6 text-white">{mobileTitle}</h1>}
                       <span className="flex min-w-0 items-center gap-1 text-sm font-semibold leading-5">
-                        <span className="truncate">{context}</span><ChevronDown aria-hidden className="size-4 shrink-0" />
+                        <span className="truncate">{mobileWorkspace}</span><ChevronDown aria-hidden className="size-4 shrink-0" />
                       </span>
                     </Link>
                   ) : <>
