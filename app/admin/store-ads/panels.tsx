@@ -59,9 +59,9 @@ async function Register() {
     </div>;
 }
 
-export async function BenefitPanel({tab, action, from, to}: {tab:string; action?:string; from?:string; to?:string}) {
+export async function BenefitPanel({ tab, action, settlement }: { tab: string; action?: string; settlement?: { from?: string; to?: string; companyId?: string; outcome?: string } }) {
   try {
-    if(tab==="settlement") return await Settlement({from,to});
+    if (tab === "settlement") return await Settlement(settlement ?? {});
     if(tab==="approvals") return await Review();
     return action==="register" ? await Register() : await Benefits();
   } catch {

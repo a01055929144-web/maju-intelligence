@@ -49,17 +49,23 @@ async function change(form: FormData) {
   redirect(path);
 }
 
-export default async function Partners({ searchParams }: { searchParams: Promise<{ result?: string; tab?: string; action?: string; from?: string; to?: string }> }) {
+export default async function Partners({ searchParams }: { searchParams: Promise<{ result?: string; tab?: string; action?: string; from?: string | string[]; to?: string | string[]; companyId?: string | string[]; outcome?: string | string[] }> }) {
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
   if (session.role !== "super_admin" || !session.userId) redirect("/admin/login");
-  const { tab, action, from, to } = await searchParams;
+  const params = await searchParams;
+  const { tab, action } = params;
+  const query = new URLSearchParams({ tab: "settlement" });
+  for (const key of ["from", "to", "companyId", "outcome"] as const) {
+    const value = params[key];
+    if (typeof value === "string") query.set(key, value);
+  }
   const links = [["members", "참여사"], ["benefits", "혜택"], ["approvals", "승인"], ["settlement", "정산"]] as const;
   const active = links.find(([key]) => key === tab)?.[0] ?? "members";
   const tabs = <nav aria-label="제휴업체 메뉴" className="grid grid-cols-4 gap-2">
     {links.map(([key, label]) => <Link key={key} aria-current={active === key ? "page" : undefined}
       className={buttonClass({ variant: active === key ? "default" : "outline", size: "touch" })}
-      href={path + "?tab=" + key}>{label}</Link>)}
+      href={key === "settlement" ? path + "?" + query : path + "?tab=" + key}>{label}</Link>)}
   </nav>;
   function frame(content: React.ReactNode) {
     return <main className="min-h-screen maju-app-bg">
@@ -67,7 +73,7 @@ export default async function Partners({ searchParams }: { searchParams: Promise
       <div className="mx-auto max-w-7xl space-y-5 p-4 text-[15px]">{tabs}{content}</div>
     </main>;
   }
-  if (active !== "members") return frame(<BenefitPanel tab={active} action={action} from={from} to={to} />);
+  if (active !== "members") return frame(<BenefitPanel tab={active} action={action} settlement={active === "settlement" ? Object.fromEntries(query) : undefined} />);
   const ids = Array.from(new Set((process.env.FEATURE_PARTNER_NETWORK_COMPANY_IDS || "").split(",").map(id => id.trim()).filter(id => /^[a-f0-9-]{36}$/i.test(id) && allowed(id))));
   if (!ids.length) return frame(<p role="status">참여사 기능이 꺼져 있습니다.</p>);
   const scope = "company_id=in.(" + ids.join(",") + ")";

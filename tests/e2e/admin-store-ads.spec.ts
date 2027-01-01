@@ -136,7 +136,7 @@ for (const width of [390, 1440]) test(`관리자 제휴 혜택 메뉴에서 승�
     expect(denied.status()).toBe(403);
     expect(app.approvals()).toBe(0);
     await app.session(context, "super_admin");
-    for (const [suffix, tab] of [["", "benefits"], ["/register", "benefits&action=register"], ["/approvals", "approvals"], ["/settlement?from=2020-01-01&to=2020-01-02", "settlement&from=2020-01-01&to=2020-01-02"]]) {
+    for (const [suffix, tab] of [["", "benefits"], ["/register", "benefits&action=register"], ["/approvals", "approvals"], ["/settlement?from=2020-01-01&to=2020-01-02&companyId=synthetic&outcome=pending", "settlement&from=2020-01-01&to=2020-01-02&companyId=synthetic&outcome=pending"]]) {
       await page.goto(app.origin + root + suffix, { waitUntil: "commit" });
       await expect(page).toHaveURL(app.origin + "/admin/partners?tab=" + tab, { timeout: 60000 });
       await expect(page.locator('nav[aria-label="제휴업체 메뉴"] a[aria-current="page"]')).toHaveCount(1);
@@ -168,10 +168,12 @@ for (const width of [390, 1440]) test(`관리자 제휴 혜택 메뉴에서 승�
     await expect(line.getByText(/^1,?400$/)).toBeVisible();
     await expect(page.getByText("건당 금액(원)", { exact: true })).toHaveCount(0);
     await capture("settlement");
+    await page.goto(app.origin + root + "/settlement?companyId=synthetic&outcome=pending");
+    await expect(page).toHaveURL(app.origin + "/admin/partners?tab=settlement&companyId=synthetic&outcome=pending", { timeout: 60000 });
     await page.getByLabel("시작일").fill("2020-01-01");
     await page.getByLabel("종료일", { exact: true }).fill("2020-01-02");
     await page.getByRole("button", { name: "기간 조회" }).click();
-    await expect(page).toHaveURL(/\/admin\/partners\?tab=settlement&from=2020-01-01&to=2020-01-02/);
+    await expect(page).toHaveURL(/\/admin\/partners\?tab=settlement&from=2020-01-01&to=2020-01-02&companyId=synthetic&outcome=pending$/);
     await expect(page.getByText("기간 내 상담이 없습니다.")).toBeVisible();
     await expect(page.getByText("합성 매장")).toHaveCount(0);
   } finally {

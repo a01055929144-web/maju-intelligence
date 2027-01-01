@@ -7,7 +7,7 @@ import { SettlementRows } from "./settlement-rows";
 type Profile = { id: string; store_name: string };
 type Owner = { store_profile_id: string; app_users: { phone: string | null } | null };
 
-export async function Settlement({ from, to }: { from?: string; to?: string }) {
+export async function Settlement({ from, to, companyId, outcome }: { from?: string; to?: string; companyId?: string; outcome?: string }) {
   const session = await requireAdminSession();
   if (session?.role !== "super_admin" || !session.userId) return null;
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
@@ -36,6 +36,8 @@ export async function Settlement({ from, to }: { from?: string; to?: string }) {
       <input type="hidden" name="tab" value="settlement" />
       <label>시작일<input className="block min-h-11 rounded-md border border-slate-300 px-3" type="date" name="from" defaultValue={start} required /></label>
       <label>종료일<input className="block min-h-11 rounded-md border border-slate-300 px-3" type="date" name="to" defaultValue={end} required /></label>
+      {companyId !== undefined && <input type="hidden" name="companyId" value={companyId} />}
+      {outcome !== undefined && <input type="hidden" name="outcome" value={outcome} />}
       <Button type="submit" variant="outline">기간 조회</Button>
     </form>
     {typeof report === "number" ? <p role="alert">시작일부터 93일 이내로 선택해 주세요.</p> :
