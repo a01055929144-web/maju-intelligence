@@ -13,6 +13,7 @@ import { StoreOrderHistory } from "./store-order-history";
 import { StorePaymentStatusPanel } from "./store-payment-status-panel";
 import type { readStorePaymentStatus } from "@/lib/store/07-store-payment-status";
 import { EmptyState, ErrorState } from "./ui/state";
+import { StoreHomeBenefits } from "./store/store-home-benefits";
 import { StoreSettlementAccountCard } from "./store-settlement-account-card";
 import type { storeHomeOrderSummary } from "@/domains/order/store-home-order-summary";
 import { buttonClass } from "@/components/ui/button";
@@ -29,7 +30,7 @@ const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyl
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const linkClass = buttonClass({ variant: "outline", size: "touch" });
 
-export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, latestPriceSheet, paymentSummary, paymentError, home, menu, orders, homeV2 = false, infoV2 = false, unifiedMobileShell = false, view, today, historyPeriod = "month", historyFrom = "", historyTo = "" }: {
+export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, paymentSummary, paymentError, home, menu, orders, homeV2 = false, infoV2 = false, unifiedMobileShell = false, view, today, historyPeriod = "month", historyFrom = "", historyTo = "" }: {
   account?: StorePortalAccount;
   autoOrderEnabled?: boolean;
   /** 12/21 스티치 store-info: 새 매장 화면(STORE_HOME_V2) 회사는 PC 2단 — 왼쪽 매장 정보, 오른쪽 계정·홈 화면 설치. */
@@ -39,7 +40,6 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
   historyError: boolean;
   historyDetails: boolean;
   homeOrder?: { error: boolean; href: string; cutoffRemaining?: string; summary: ReturnType<typeof storeHomeOrderSummary> };
-  latestPriceSheet?: { href: string; orderHref?: string; title: string; validUntil: string };
   paymentSummary?: Awaited<ReturnType<typeof readStorePaymentStatus>>;
   paymentError?: boolean;
   homeV2?: boolean;
@@ -65,33 +65,25 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
 
       {account && (
         <section aria-label={items[current].label} className="space-y-4">
+          {view === "home" && (documentView ?? <>
+            {(account.catalogHref || homeOrder || orderDocuments.length > 0) && <Card data-testid="store-home-order-card">
+              <CardHeader><CardTitle>주문하기</CardTitle></CardHeader>
+              <CardContent><Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={account.catalogHref?.replace("/store#", "/store?view=order#") || homeOrder?.href || menu[STORE_VIEWS.indexOf("order")]}>주문하기</Link></CardContent>
+            </Card>}
+            <StoreHomeBenefits account={account} />
+            {homeOrder && <Card>
+              <CardHeader><CardTitle>최근 주문</CardTitle></CardHeader>
+              <CardContent className="space-y-2">
+                {historyError ? <ErrorState bare message="최근 주문을 불러오지 못했습니다." /> : null}
+                {orders.length > 0 && <Link className={linkClass} href={menu[STORE_VIEWS.indexOf("history")]}>{orders[0].delivery_date ?? "배송일 미정"} · 주문 내역 보기</Link>}
+                {homeOrder?.cutoffRemaining && <p>마감까지 {homeOrder.cutoffRemaining}</p>}
+              </CardContent>
+            </Card>}
           {view === "home" && homeV2 && paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : null}
           {view === "home" && paymentBanner ? <StorePaymentDueStrip account={account.settlementAccount} banner={paymentBanner} /> : null}
-          {/* 12/28: 주문 행동이 맨 위. */}
-          {view === "home" && homeOrder && <Card data-testid="store-home-order-card">
-            <CardHeader><CardTitle>{homeOrder.error ? "주문 현황을 불러오지 못했습니다." : homeOrder.summary
-              ? `내일 배송 주문 ${homeOrder.summary.itemCount}품목${homeOrder.summary.knownTotal === null ? "" : ` 합계 ${formatWon(homeOrder.summary.knownTotal)}${homeOrder.summary.hasMarketPrice ? " + 시가" : ""}`}${homeOrder.cutoffRemaining ? ` · 마감 ${homeOrder.cutoffRemaining}` : ""}`
-              : "아직 주문 없음"}</CardTitle></CardHeader>
-            <CardContent>{homeOrder.error
-              ? <a className={linkClass} href="/store">다시 시도</a>
-              : <Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={homeOrder.href}>{homeOrder.summary ? "이어서 담기" : "주문하기"}</Link>}
-            </CardContent>
-          </Card>}
-          {view === "home" && latestPriceSheet && <Card data-testid="store-latest-price-sheet">
-            <CardHeader><CardTitle>최신 유효 단가표</CardTitle></CardHeader>
-            <CardContent className="flex flex-wrap items-end justify-between gap-3">
-              <div className="space-y-1">
-                <p className="text-sm text-slate-600">{account.customerName}</p>
-                <p className="font-semibold">{latestPriceSheet.title}</p>
-                <p className="text-sm text-slate-600">유효기간 {latestPriceSheet.validUntil}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                {latestPriceSheet.orderHref ? <Link className="maju-button-primary inline-flex min-h-11 items-center px-4" href={latestPriceSheet.orderHref}>주문하기</Link> : null}
-                <Link className={linkClass} href={latestPriceSheet.href}>단가표 열기</Link>
-              </div>
-            </CardContent>
-          </Card>}
-          {view === "home" && (documentView ?? home)}
+            {!paymentBanner && <StoreSettlementAccountCard account={account.settlementAccount} compact />}
+            {home}
+          </>)}
           {view === "order" && (() => {
             // 12/31 대표 "바로 주문 페이지만 보이면 되는데": 주문할 곳이 하나면 곧바로 연다. 여러 곳일 때만 고른다.
             const targets = [

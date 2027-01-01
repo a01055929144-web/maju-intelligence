@@ -25,7 +25,6 @@ import { listStorePortalAccounts, listStorePortalOrders, type StorePortalAccount
 import { isStorePaymentStatusEnabled, readStorePaymentStatus } from "@/lib/store/07-store-payment-status";
 import { StorePortal } from "@/components/store-portal";
 import { readFirstOrderHome } from "@/application/storefront/first-order-home";
-import { StoreRelationPreview } from "@/components/store-relation-preview";
 import { recordStoreActivity, relationHomeEnabled } from "@/lib/store/07-store-activity";
 import { orderCutoffGuidance } from "@/domains/order/order-cutoff-guidance";
 import { storeHomeOrderSummary } from "@/domains/order/store-home-order-summary";
@@ -239,8 +238,6 @@ export default async function StorePage({ searchParams }: {
       : <StorefrontWorkspace key={requestedDocument} previewToken={openedDocument.href.split("#")[1]} />
       : <ErrorState message="받은 문서를 사용할 수 없습니다." description="선택한 매장과 링크의 열람기간을 확인해 주세요." />}
   </div> : null;
-  const currentDate = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
-  const latestPriceSheet = selected?.documents.find(document => document.kind === "sheet" && document.validUntil >= currentDate);
   let cutoff: string | undefined, cutoffRemaining: string | undefined;
   if (receivedDocuments && fixture === "s4-documents") cutoff = "2099-01-01 22:00";
   else if (homeSummaryEnabled && (fixture === "x8-order" || fixture === "x8-empty")) cutoffRemaining = "5시간";
@@ -268,9 +265,8 @@ export default async function StorePage({ searchParams }: {
   // 12/28 대표 "주문하기로 넘어가면 한 번 더 들어가는 게 이상": 주문되는 단가표는 문서 화면을 거치지 않고 바로 주문(분류 칩 있는 주문 화면)으로.
   const orderOrDocumentHref = (document: { href: string; canOrder?: boolean }) =>
     document.canOrder ? document.href.replace("/store#", "/store?view=order#") : documentHref(document);
-  const latestOrderable = latestPriceSheet && selected?.documents.some(document => document.href === latestPriceSheet.href && document.canOrder);
   const home = selected ? <StorePortal accounts={[selected]} loginEnabled memberView documentHref={orderOrDocumentHref} firstOrder={firstOrder}
-    hideSingleDocumentOnMobile={Boolean(latestPriceSheet && !firstOrder)} /> : null;
+    hideSingleDocumentOnMobile={false} /> : null;
   const ReceivedDocuments = receivedDocuments ? (await import("@/components/store-received-documents")).StoreReceivedDocuments : null;
   const PriceSearch = selected && view === "home" && !requestedDocument &&
     (fixture === "cx63-price-search" || isFeatureEnabled("STORE_PRICE_SEARCH", selected.companyId))
@@ -282,14 +278,11 @@ export default async function StorePage({ searchParams }: {
     deliveryPhotosEnabled={fixture === "s6-history" || Boolean(selected && isFeatureEnabled("DELIVERY_ORDER_PHOTOS", selected.companyId))}
     menu={STORE_VIEWS.map(value => storeHref(value, selected))}
     orders={orders} historyError={historyError} historyDetails={historyDetails} paymentSummary={paymentSummary} paymentError={paymentError} documentView={documentView}
-    latestPriceSheet={latestPriceSheet && !firstOrder ? { href: documentHref(latestPriceSheet), orderHref: latestOrderable ? latestPriceSheet.href.replace("/store#", "/store?view=order#") : undefined, title: latestPriceSheet.title, validUntil: latestPriceSheet.validUntil } : undefined}
     homeOrder={homeSummaryEnabled && scheduleHref && !firstOrder ? { error: historyError, href: scheduleHref.replace("/store#", "/store?view=order#"), cutoffRemaining,
       summary: storeHomeOrderSummary(orders, fixtureTomorrow) } : undefined}
     unifiedMobileShell={unifiedMobileShell} home={<>
       {/* 12/28: 첫 주문 전에는 [첫 주문 보내기] 체크리스트를 맨 위에 — 단가 목록 끝까지 내려야 보이던 문제 */}
       {firstOrder && <div className="md:hidden">{home}</div>}
-      {/* 12/28: 받은 단가표로 주문할 수 있으면 "확인 전 미리보기" 목록은 홈에서 뺀다(같은 품목이 두 번 보이고 안내가 서로 달랐다). */}
-      {selected && relation && !relation.confirmed && !selected.documents.some(document => document.canOrder) && <StoreRelationPreview companyName={(selected as StorePortalAccount).companyName} products={relation.products ?? []} />}
       {/* 12/28: 휴대폰 홈은 주문·단가표·입금만 — 품목 단가 목록은 PC 홈과 [주문] 화면에서. */}
       {selected && PriceSearch && <div className="hidden md:block"><PriceSearch companyId={selected.companyId} storeAccountId={selected.storeAccountId}
         documents={selected.documents.map(document => ({ key: documentKey(document.href), title: document.title, kind: document.kind }))} /></div>}
