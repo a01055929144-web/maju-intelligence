@@ -1,4 +1,5 @@
 import { leads as historyLeads } from "./fixtures/leads-navigation-idle";
+import { authenticate, createTenantApp, tenantA } from "./fixtures/tenant-isolation";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 type AuthKind = "admin" | "customer";
@@ -802,3 +803,63 @@ for (const width of [390, 1440]) test(`기록에서 필터 밖 방문처 안내 
     await expect(page.getByRole("dialog", { name: "합성 방문처 컨택 기록", exact: true })).toBeVisible();
     await expect.poll(() => opened).toEqual(["/api/leads/permits/synthetic-history/actions"]);
 });
+
+for (const multiCompanyAccount of [true, false]) {
+  test(`P-5 주문함 회사명에서 한 번에 회사 선택 · 390 · ${multiCompanyAccount ? "다회사" : "단일 회사"}`, async ({ browser }) => {
+    test.setTimeout(600000);
+    const app = await createTenantApp({ multiCompanyAccount });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      await expect.poll(async () => {
+        if (app.processHandle.exitCode !== null) throw new Error("격리 앱 기동 실패");
+        return fetch(app.origin + "/store", { signal: AbortSignal.timeout(10000) }).then(async response => {
+          await response.arrayBuffer();
+          return response.status;
+        }).catch(() => 0);
+      }, { timeout: 180000, intervals: [1000, 2000] }).toBe(200);
+      await authenticate(context, app.origin, tenantA);
+      const page = await context.newPage();
+      // 격리 개발 서버의 최초 컴파일을 클릭 응답 시간과 분리한다.
+      for (const path of ["/api/customer/me", "/workspaces", "/orders"]) {
+        const response = await context.request.get(app.origin + path, { timeout: 180000, maxRedirects: 0 });
+        // Next는 스트리밍이 시작되면 200 문서에서 이동한다. 최종 목적지는 아래 실제 클릭으로 확인한다.
+        expect(response.ok() || (response.status() === 307 && path === "/workspaces" &&
+          !multiCompanyAccount && response.headers().location === "/dashboard")).toBe(true);
+        await response.dispose();
+      }
+      const sessionReady = page.waitForResponse(response => response.url() === app.origin + "/api/customer/me" && response.ok(), { timeout: 150000 });
+      await Promise.all([
+        page.goto(app.origin + "/orders", { waitUntil: "domcontentloaded", timeout: 150000 }),
+        sessionReady,
+      ]);
+      await expect(page.getByRole("heading", { name: "주문 관리", exact: true })).toBeVisible({ timeout: 60000 });
+      // 주문함 초기 필터가 URL에 반영된 뒤 사용자 클릭을 시작한다.
+      await expect(page).toHaveURL(url => url.pathname === "/orders" && url.searchParams.has("period"), { timeout: 60000 });
+      const company = page.locator('aside a[href="/workspaces"]:visible');
+      await expect(company).toHaveCount(1);
+      await expect(company).toContainText("TENANT_A_company");
+      await expect(company).toBeVisible();
+      if (!multiCompanyAccount) {
+        const dashboard = await context.request.get(app.origin + "/dashboard", { timeout: 180000, maxRedirects: 0 });
+        expect(dashboard.ok()).toBe(true);
+        await dashboard.dispose();
+      }
+      await company.click({ noWaitAfter: true });
+      await page.waitForURL(app.origin + (multiCompanyAccount ? "/workspaces" : "/dashboard"), { waitUntil: "commit", timeout: 180000 });
+      if (multiCompanyAccount) {
+        await expect(page).toHaveURL(app.origin + "/workspaces", { timeout: 90000 });
+        await expect(page.getByRole("heading", { name: "회사 선택", exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: / 나가기$/ })).toHaveCount(2);
+        await expect(page.getByText("TENANT_B_company", { exact: true }).first()).toBeVisible();
+      } else {
+        await expect(page).toHaveURL(app.origin + "/dashboard", { timeout: 90000 });
+        await expect(page.getByRole("heading", { name: "회사 선택", exact: true })).toHaveCount(0);
+        await expect(page.getByText("TENANT_B_company", { exact: true })).toHaveCount(0);
+        await expect(page.locator('aside a[href="/workspaces"]:visible')).toContainText("TENANT_A_company", { timeout: 60000 });
+      }
+    } finally {
+      await context.close();
+      await app.close();
+    }
+  });
+}
