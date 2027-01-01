@@ -37,26 +37,7 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
   const products = await supabaseRequest<Product[]>(`product_catalog?select=id,canonical_name,purchase_product_name,sales_product_name,category,brand_name,sales_spec,sales_unit,order_pricing_mode,purchase_price_date,tax_type&${filter}${catalogCategoryFilter(category)}&order=category,canonical_name,id&limit=${PAGE + 1}&offset=${(page - 1) * PAGE}`);
   const hasMore = products.length > PAGE;
   const shown = products.slice(0, PAGE);
-  const ids = shown.map(p => p.id).join(",");
-  const agreements = priceSearch && ids ? await supabaseRequest<Array<{ product_catalog_id: string; sales_unit: string; unit_price: number }>>(
-    `customer_price_agreements?company_id=eq.${company}&customer_id=eq.${customer}&product_catalog_id=in.(${ids})&status=eq.active` +
-    `&effective_from=lte.${priceDay}&or=(effective_until.is.null,effective_until.gte.${priceDay})` +
-    "&select=product_catalog_id,sales_unit,unit_price&order=effective_from.desc,id.desc",
-  ) : [];
-  const prices = await Promise.all(shown.map(async p => {
-    const contract = p.order_pricing_mode !== "market" && agreements.find(row => row.product_catalog_id === p.id && row.sales_unit === p.sales_unit);
-    if (contract) return { price: priceOrNull(contract.unit_price), includesTax: false };
-    try {
-      // CX-148b: 주문 저장과 같은 가격 함수(받은 단가표 → 카탈로그 → 기본가). 화면 가격과 주문 가격이 갈라지지 않게 여기서 따로 계산하지 않는다.
-      const priced = await supabaseRequest<Array<{ price: number | null; includes_tax: boolean | null }>>("rpc/self_order_price_v2", {
-        method: "POST", body: JSON.stringify({ p_company: company, p_customer: customer, p_product: p.id, p_date: priceDay, p_include_promise: true }),
-      });
-      return { price: priceOrNull(priced[0]?.price), includesTax: priced[0]?.includes_tax === true };
-    } catch (error) {
-      if (priceSearch) throw error;
-      return { price: null, includesTax: false };
-    }
-  }));
+  const prices = await catalogPrices(company, customer, priceDay, shown, priceSearch);
   const recentIds = shown.filter((p, index) => p.order_pricing_mode === "market" || (priceSearch && prices[index].price === null)).map(p => p.id);
   const recent = recentIds.length ? await supabaseRequest<Recent[]>("rpc/store_recent_dispatch_prices", { method: "POST", body: JSON.stringify({ p_company: company, p_customer: customer, p_products: recentIds }) }) : [];
   const recentBy = new Map(recent.map((r) => [r.product_id, r]));
@@ -66,14 +47,45 @@ export async function readStorefrontCatalogPage(store: { companyId: string; cust
     const price = prices[index].price;
     const last = recentBy.get(p.id);
     return {
-      productId: p.id, name: (p.sales_product_name || p.canonical_name || p.purchase_product_name || "").trim(), category: p.category?.trim() || "미분류", brand: p.brand_name ?? "", spec: p.sales_spec ?? "", unit: p.sales_unit ?? "", isMarket, taxType: p.tax_type === "exempt" ? "exempt" as const : "taxable" as const,
+      productId: p.id, name: (p.sales_product_name || p.canonical_name || p.purchase_product_name || "").trim(), category: p.category?.trim() || "미분류", brand: p.brand_name ?? "", spec: p.sales_spec ?? "", unit: p.sales_unit ?? "", isMarket, taxType: (prices[index].taxType ?? p.tax_type) === "exempt" ? "exempt" as const : "taxable" as const,
       price: isMarket ? null : price,
       ...(soldOut.has(p.id) ? { soldOut: true } : {}),
       ...(receivedBy.get(p.id)?.badge ? { badge: receivedBy.get(p.id)!.badge, ...(receivedBy.get(p.id)!.ends_on ? { endsOn: receivedBy.get(p.id)!.ends_on! } : {}) } : {}),
-      ...(!isMarket && prices[index].includesTax && p.tax_type === "taxable" ? { priceIncludesTax: true } : {}),
+      ...(!isMarket && prices[index].includesTax && (prices[index].taxType ?? p.tax_type) === "taxable" ? { priceIncludesTax: true } : {}),
       todayBasePrice: isMarket ? todayBaseOnly(p.purchase_price_date, today, price) : null,
       lastDispatch: last ? { price: last.unit_price, date: last.document_date } : null,
     };
   });
   return { lines, page, hasMore, marketPriceNotice: store.marketPriceNotice, ...(categoryRows ? { categories: Array.from(categoryCounts.entries()) } : {}) };
+}
+
+
+export async function catalogPrices(company: string, customer: string, priceDay: string, shown: Pick<Product, "id" | "sales_unit" | "order_pricing_mode">[], priceSearch: boolean) {
+  const ids = shown.map(product => product.id).join(",");
+  const agreements = priceSearch && ids ? await supabaseRequest<Array<{ product_catalog_id: string; sales_unit: string; unit_price: number; tax_type: string; price_includes_tax: boolean }>>(
+    `customer_price_agreements?company_id=eq.${company}&customer_id=eq.${customer}&product_catalog_id=in.(${ids})&status=eq.active` +
+    `&effective_from=lte.${priceDay}&or=(effective_until.is.null,effective_until.gte.${priceDay})` +
+    "&select=product_catalog_id,sales_unit,unit_price,tax_type,price_includes_tax&order=effective_from.desc,id.desc",
+  ) : [];
+  return Promise.all(shown.map(async p => {
+    const contract = p.order_pricing_mode !== "market" && agreements.find(row => row.product_catalog_id === p.id && row.sales_unit === p.sales_unit);
+    if (contract) return {
+      price: priceOrNull(contract.unit_price), includesTax: contract.price_includes_tax === true,
+      source: "agreement", taxType: contract.tax_type,
+    };
+    try {
+      // CX-148b: 주문 저장과 같은 가격 함수(받은 단가표 → 카탈로그 → 기본가). 화면 가격과 주문 가격이 갈라지지 않게 여기서 따로 계산하지 않는다.
+      const priced = await supabaseRequest<Array<{ price: number | null; includes_tax: boolean | null; source?: string; tax_type?: string }>>("rpc/self_order_price_v2", {
+        method: "POST", body: JSON.stringify({ p_company: company, p_customer: customer, p_product: p.id, p_date: priceDay, p_include_promise: true }),
+      });
+      const row = priced[0];
+      return {
+        price: priceOrNull(row?.price), includesTax: row?.includes_tax === true,
+        source: row?.source, taxType: row?.tax_type,
+      };
+    } catch (error) {
+      if (priceSearch) throw error;
+      return { price: null, includesTax: false, source: undefined, taxType: undefined };
+    }
+  }));
 }
