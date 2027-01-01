@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { StoreMemberViews } from "@/components/store-member-views";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/components/store/store-home-benefits", () => ({ StoreHomeBenefits: () => <p>우리 지역 제휴 혜택</p> }));
 
 const account = {
   companyId: "00000000-0000-4000-8000-000000000001",
@@ -14,24 +15,27 @@ const account = {
   documents: [],
 };
 
-const render = (latestPriceSheet?: { href: string; title: string; validUntil: string }) => renderToStaticMarkup(
-  <StoreMemberViews account={account} historyDetails={false} historyError={false} home={<p>홈</p>}
-    latestPriceSheet={latestPriceSheet} menu={["/store", "/store", "/store", "/store", "/store"]}
+const render = (catalogHref?: string) => renderToStaticMarkup(
+  <StoreMemberViews account={{ ...account, catalogHref }} historyDetails={false} historyError={false} home={<p>홈</p>}
+    homeOrder={{ href: "/store?view=order#issued-synthetic", error: false, summary: null }}
+    menu={["/store", "/store?view=order", "/store", "/store", "/store"]}
     orders={[]} stores={[]} today="2026-12-21" view="home" />,
 );
 
-describe("store home latest price sheet", () => {
-  it("shows the selected store, valid date, and scoped document link", () => {
-    const html = render({ href: "/store?view=home&document=issued-synthetic", title: "합성 최신 단가표", validUntil: "2099-12-31" });
-
-    expect(html).toContain("최신 유효 단가표");
+describe("S14 매장 홈", () => {
+  it("선택 매장의 전체 상품으로 바로 가고 제휴와 최근 주문이 뒤따른다", () => {
+    const html = render("/store?view=order#synthetic-catalog");
     expect(html).toContain("합성 선택 매장");
-    expect(html).toContain("합성 최신 단가표");
-    expect(html).toContain("유효기간 2099-12-31");
-    expect(html).toContain("/store?view=home&amp;document=issued-synthetic");
+    expect(html).toContain('href="/store?view=order#synthetic-catalog"');
+    expect(html).not.toContain("issued-synthetic");
+    expect(html).not.toContain("최신 유효 단가표");
+    expect(html.indexOf("주문하기")).toBeGreaterThanOrEqual(0);
+    expect(html.indexOf("우리 지역 제휴 혜택")).toBeGreaterThan(html.indexOf("주문하기"));
+    expect(html.indexOf("최근 주문")).toBeGreaterThan(html.indexOf("우리 지역 제휴 혜택"));
   });
-
-  it("does not invent a card when no valid sheet exists", () => {
-    expect(render()).not.toContain("최신 유효 단가표");
+  it("전체 상품이 없으면 기존 주문 링크를 보존한다", () => {
+    const html = render();
+    expect(html).not.toContain("최신 유효 단가표");
+    expect(html).toContain('href="/store?view=order#issued-synthetic"');
   });
 });
