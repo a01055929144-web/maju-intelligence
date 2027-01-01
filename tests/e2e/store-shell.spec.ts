@@ -91,7 +91,7 @@ for (const width of [1440, 1920, 390]) test(`CX-153 shared store shell at ${widt
   if (width === 390) {
     await expect(nav.getByRole("link")).toHaveCount(4);
     await expect(page.getByRole("heading", { name: "홈", exact: true })).toBeVisible();
-    await expect(page.getByText("합성 가 매장", { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(page.locator("header:visible").getByText("합성 가 매장", { exact: true })).toBeVisible();
     await nav.getByRole("link", { name: "내 매장", exact: true }).click();
     await expect(page.getByRole("heading", { name: "내 매장", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "원가관리", exact: true }).click();
@@ -238,7 +238,7 @@ for (const width of [1440, 1920, 390]) {
     ];
     if (width === 390) {
       await expect(nav.getByRole("link")).toHaveCount(4);
-      await expect(page.getByText("합성 가 매장", { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(page.locator("header:visible").getByText("합성 가 매장", { exact: true })).toBeVisible();
     }
     for (const [label, evidence] of links) {
       await nav.getByRole("link", { name: label, exact: true }).click();
