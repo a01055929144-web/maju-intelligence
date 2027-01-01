@@ -29,7 +29,7 @@ const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyl
 const dateTime = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" });
 const linkClass = buttonClass({ variant: "outline", size: "touch" });
 
-export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, latestPriceSheet, paymentSummary, paymentError, home, menu, orders, stores, homeV2 = false, infoV2 = false, unifiedMobileShell = false, view, today, historyPeriod = "month", historyFrom = "", historyTo = "" }: {
+export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPhotosEnabled = false, documentView, historyDetails, historyError, homeOrder, latestPriceSheet, paymentSummary, paymentError, home, menu, orders, homeV2 = false, infoV2 = false, unifiedMobileShell = false, view, today, historyPeriod = "month", historyFrom = "", historyTo = "" }: {
   account?: StorePortalAccount;
   autoOrderEnabled?: boolean;
   /** 12/21 스티치 store-info: 새 매장 화면(STORE_HOME_V2) 회사는 PC 2단 — 왼쪽 매장 정보, 오른쪽 계정·홈 화면 설치. */
@@ -63,14 +63,6 @@ export function StoreMemberViews({ account, autoOrderEnabled = false, deliveryPh
   return (
     <main className="w-full space-y-4 px-4 py-4 pb-24 sm:px-5 sm:pb-4 lg:px-6 lg:py-5 xl:px-8" data-testid="store-member-workspace">
 
-      {!account && stores.length > 1 && (
-        <section aria-label="매장 고르기" className="space-y-2">
-          <h2 className="font-semibold">매장 고르기</h2>
-          <div className="flex flex-wrap gap-2">
-            {stores.map(store => <Link className={linkClass} key={store.key} href={store.href}>{store.name}</Link>)}
-          </div>
-        </section>
-      )}
       {account && (
         <section aria-label={items[current].label} className="space-y-4">
           {view === "home" && homeV2 && paymentError ? <ErrorState bare message="결제 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." /> : null}
