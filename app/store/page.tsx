@@ -14,7 +14,7 @@ import { priceSheetsEnabled } from "@/lib/pricing/feature";
 import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
 import { StorefrontWorkspace } from "@/components/storefront-workspace";
 import type { StoreCostAccess } from "@/components/store-cost-panel";
-import { hasFeatureRollout, isFeatureEnabled } from "@/lib/feature-flags";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import { getStoreMemberContext } from "@/lib/store/07-store-member-context";
 import { canAccessStoreCosts } from "@/domains/organization/store-cost-access";
 import { isCiLayoutFixturesEnabled } from "@/lib/ci-layout-fixtures";
@@ -54,9 +54,8 @@ export default async function StorePage({ searchParams }: {
         }
       } catch { costAccess = { message: "매장 권한을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요." }; }
     }
-  } else if (hasFeatureRollout("STORE_COSTS") && !companyId) {
-    costAccess = { message: "원가관리는 구성원 전용 매장 주소에서 이용할 수 있습니다. 점주에게 주소를 확인해 주세요." };
   }
+  // 12/31 대표(R30 S-11): 로그인 전 화면에는 원가관리 안내를 두지 않는다(추후 기능). 로그인 후 '데이터' 메뉴에서만.
   // Synthetic UI-only fixtures: no session, database, or operating feature switch.
   if (isCiLayoutFixturesEnabled() && /^store-cost-(owner|manager|staff)$/.test(String(params.fixture))) {
     costAccess = { companyId: "00000000-0000-4000-8000-000000000001",

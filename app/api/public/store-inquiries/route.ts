@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
       const rows = await listStoreInquiries(scope.companyId);
       return NextResponse.json({ count: rows.filter((row) => row.status === "new").length }, { headers: { "Cache-Control": "no-store" } });
     }
-    return NextResponse.json({ inquiries: request.nextUrl.searchParams.get("view") === "inbox" ? await listStoreInquiries(scope.companyId, true) : await listStoreInquiries(scope.companyId) });
+    return NextResponse.json({ inquiries: await listStoreInquiries(scope.companyId) });
   } catch (error) {
     if (error instanceof StoreInquiryError) return NextResponse.json({ message: error.message }, { status: error.status });
     return NextResponse.json({ message: "문의 목록을 불러오지 못했습니다." }, { status: 500 });

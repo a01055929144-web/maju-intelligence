@@ -181,7 +181,7 @@ export async function inquiryHistory(companyId: string, id: string) {
   })).filter(event => event.status === "contacted" || event.status === "closed")];
 }
 
-export async function listStoreInquiries(companyId: string, inbox = false) {
+export async function listStoreInquiries(companyId: string) {
   if (!storeInquiryEnabled(companyId)) throw new StoreInquiryError("준비 중인 기능입니다.", 404);
   const rows = await supabaseRequest<InquiryRow[]>(
     `store_inquiries?select=id,store_name,phone,preferred_time,interest,source_code,status,consent_at,created_at&company_id=eq.${encodeURIComponent(companyId)}&order=created_at.desc&limit=100`
@@ -195,7 +195,7 @@ export async function listStoreInquiries(companyId: string, inbox = false) {
     const leadId = match.kind === "matched" ? match.candidateIds[0] : null;
     return { ...row, leadId, leadName: leadId ? names.get(leadId) ?? null : null,
       // 12/28 대표: 직원(manage_sales) 목록에는 번호를 그대로 보여 준다 — 버튼 없이 바로 연락.
-      phone: inbox ? undefined : rawPhone, phoneMasked: maskInquiryPhone(rawPhone), sourceStaffName: null };
+      phone: rawPhone, phoneMasked: maskInquiryPhone(rawPhone), sourceStaffName: null };
   });
 }
 
