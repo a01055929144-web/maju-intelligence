@@ -1,3 +1,12 @@
+\set ON_ERROR_STOP on
+-- Standalone only: D3 fixture creates its own tables and roles.
+-- Stage A's shared database is not an empty D3 fixture.
+do $$ begin
+  if current_database()<>'d3_partner_synthetic' or current_setting('server_version_num')::int/10000<>17
+    or to_regclass('public.companies') is not null then
+    raise exception 'empty isolated PostgreSQL 17 fixture required';
+  end if;
+end $$;
 \ir d3-partner-referrals.pg17.test.sql
 \ir ../../docs/sql-drafts/20261231-d3-partner-referrals.sql
 \ir ../../docs/sql-drafts/20261231-d4-attributed-trades.sql
@@ -49,7 +58,7 @@ begin
   select target_company_id into strict company from partner_referrals;
   assert collect_partner_receipts_v1(gen_random_uuid())=0;
   foreach session_name in array array['p3a','p3b'] loop
-    perform dblink_connect(session_name,'dbname=d3_partner_synthetic user=postgres');
+    perform dblink_connect(session_name,format('host=127.0.0.1 port=%s dbname=d3_partner_synthetic user=postgres',current_setting('port')));
     perform dblink_exec(session_name,'set request.headers = ''{"x-p3-actor":"synthetic"}''');
     perform dblink_send_query(session_name,format('select collect_partner_receipts_v1(%L)',company));
   end loop;
