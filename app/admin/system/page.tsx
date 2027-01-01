@@ -50,7 +50,7 @@ export default async function AdminSystemPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await getAdminSession();
-  if (!session) redirect("/admin/login");
+  if (!session || session.role !== "super_admin" || !session.userId) redirect("/admin/login");
 
   const params = await searchParams;
   const showFeatureFlags = singleParam(params.featureFlags) === "1";

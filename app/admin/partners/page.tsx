@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
-import { Settlement } from "../store-ads/settlement";
-import { SettlementPanel } from "./settlement/settlement-panel";
+import { BenefitPanel } from "../store-ads/panels";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/auth";
@@ -51,26 +49,27 @@ async function change(form: FormData) {
   redirect(path);
 }
 
-export default async function Partners({ searchParams }: { searchParams: Promise<{ result?: string; tab?: string; from?: string; to?: string }> }) {
+export default async function Partners({ searchParams }: { searchParams: Promise<{ result?: string; tab?: string; action?: string; from?: string; to?: string }> }) {
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
-  if (session.role !== "super_admin" || !session.userId) return null;
-  const { tab, from, to } = await searchParams;
-  const settlement = tab === "settlement";
-  const tabs = <nav aria-label="제휴업체 메뉴" className="flex flex-wrap gap-2">
-    <Link aria-current={!settlement ? "page" : undefined} className={buttonClass({ variant: settlement ? "outline" : "default", size: "touch" })} href={path}>참여사</Link>
-    <Link aria-current={settlement ? "page" : undefined} className={buttonClass({ variant: settlement ? "default" : "outline", size: "touch" })} href={path + "?tab=settlement"}>정산</Link>
+  if (session.role !== "super_admin" || !session.userId) redirect("/admin/login");
+  const { tab, action, from, to } = await searchParams;
+  const links = [["members", "참여사"], ["benefits", "혜택"], ["approvals", "승인"], ["settlement", "정산"]] as const;
+  const active = links.find(([key]) => key === tab)?.[0] ?? "members";
+  const tabs = <nav aria-label="제휴업체 메뉴" className="grid grid-cols-4 gap-2">
+    {links.map(([key, label]) => <Link key={key} aria-current={active === key ? "page" : undefined}
+      className={buttonClass({ variant: active === key ? "default" : "outline", size: "touch" })}
+      href={key === "members" ? path : path + "?tab=" + key}>{label}</Link>)}
   </nav>;
-  if (settlement) return <main className="min-h-screen maju-app-bg">
-    <AdminPageHeader active="partners" session={session} title="제휴업체" subtitle="제휴 정산과 광고 상담 내역을 확인하세요." />
-    <div className="mx-auto max-w-7xl space-y-5 p-4 text-[15px]">
-      {tabs}
-      <SettlementPanel from={from} to={to} />
-      <Settlement from={from} to={to} />
-    </div>
-  </main>;
+  function frame(content: React.ReactNode) {
+    return <main className="min-h-screen maju-app-bg">
+      <AdminPageHeader active="partners" session={session!} title="제휴업체" subtitle="참여 지역과 혜택을 관리합니다." />
+      <div className="mx-auto max-w-7xl space-y-5 p-4 text-[15px]">{tabs}{content}</div>
+    </main>;
+  }
+  if (active !== "members") return frame(<BenefitPanel tab={active} action={action} from={from} to={to} />);
   const ids = Array.from(new Set((process.env.FEATURE_PARTNER_NETWORK_COMPANY_IDS || "").split(",").map(id => id.trim()).filter(id => /^[a-f0-9-]{36}$/i.test(id) && allowed(id))));
-  if (!ids.length) return <main><AdminPageHeader active="partners" session={session} title="제휴업체" subtitle="참여사 관리" /><div className="mx-auto max-w-7xl space-y-4 p-4">{tabs}<p role="status">참여사 기능이 꺼져 있습니다.</p></div></main>;
+  if (!ids.length) return frame(<p role="status">참여사 기능이 꺼져 있습니다.</p>);
   const scope = "company_id=in.(" + ids.join(",") + ")";
   type History = { membership_id: string; previous_status: Membership["status"] | null; status: Membership["status"]; changed_at: string };
   try {
@@ -108,7 +107,6 @@ export default async function Partners({ searchParams }: { searchParams: Promise
       </section>
     </main>;
   } catch (error) {
-    if (missing(error)) return null;
-    return <p>제휴 참여 목록을 불러오지 못했습니다.</p>;
+    return frame(<p role="alert">{missing(error) ? "참여사 기능이 준비되지 않았습니다." : "제휴 참여 목록을 불러오지 못했습니다."}</p>);
   }
 }
