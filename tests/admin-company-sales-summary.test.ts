@@ -12,7 +12,7 @@ vi.mock("@/lib/store/00-core", () => ({ supabaseRequest: fake.read, isProduction
 
 const now = new Date("2026-12-31T03:00:00.000Z");
 const companies = ["a", "b", "c"].map((id, i) => ({
-  id, name: "합성 " + id, leads: [{ count: 2 * i }], contacts: [{ count: i }], stores: [{ count: i }],
+  id, name: "합성 " + id, leads: [{ count: 2 * i }], contacts: [{ count: i }], stores: [{ count: i }], activeStores: [{ count: i + 2 }],
   members: i ? [{ app_users: { last_login_at: "2026-12-30T16:00:00Z" } }] : [],
 }));
 
@@ -23,6 +23,7 @@ beforeEach(() => {
   fake.configured.mockReturnValue(true);
   fake.read.mockImplementation((path: string) => {
     const query = new URLSearchParams(path.split("?")[1]);
+    if (path.includes("total:store_orders")) return Promise.resolve(companies.map(c => ({id:c.id, total:[{count:c.id==="c" ? 7 : 0}]})));
     if (path.startsWith("companies?")) return Promise.resolve(companies.filter(c => !query.has("id") || query.get("id") === "eq." + c.id));
     if (path.startsWith("normalized_customers?")) {
       return Promise.resolve(query.get("company_id") === "in.(a,c)" || query.get("company_id") === "in.(c)" ? [{ company_id: "c" }] : []);
@@ -45,7 +46,7 @@ it("세 회사의 0건, 주문 꺼짐, 첫 주문과 최근 로그인 날짜를 
   expect(all?.rows).toHaveLength(3);
   expect(all?.rows[0]).toMatchObject({ leadCount: 0, contactCount: 0, newStoreCount: 0, firstOrderCount: 0, lastUsedOn: null });
   expect(all?.rows[1].firstOrderCount).toBeNull();
-  expect(all?.rows[2]).toEqual({ companyId: "c", companyName: "합성 c", leadCount: 4, contactCount: 2, newStoreCount: 2, firstOrderCount: 1, lastUsedOn: "2026-12-31" });
+  expect(all?.rows[2]).toMatchObject({ companyId: "c", companyName: "합성 c", leadCount: 4, contactCount: 2, newStoreCount: 2, firstOrderCount: 1, lastUsedOn: "2026-12-31" });
   fake.read.mockClear();
   const detail = await getCompanySalesSummary("c", now);
   expect(detail?.rows).toEqual([all?.rows[2]]);
@@ -84,4 +85,33 @@ it("한국 월요일 자정에 이번 주를 바꾸고 회사 식별자의 추�
 it("주문 조회만 중단된 경우에도 성공한 0건으로 표시하지 않는다", async () => {
   fake.read.mockResolvedValueOnce(companies).mockRejectedValueOnce(new Error("synthetic orders"));
   expect(await getCompanySalesSummary(undefined, now)).toMatchObject({ status: "error", rows: [] });
+});
+
+
+it("운영자에게 문의·상담 통계를 노출하지 않는다", async () => {
+  const result = await getCompanySalesSummary("c", now);
+  expect(result?.rows[0]).toMatchObject({ inquiryRate: "권한 없음", consultationRate: "권한 없음" });
+  expect(fake.read.mock.calls.some(([path]) => /store_inquiries|partner_referrals/.test(path))).toBe(false);
+});
+
+it("문의만 실패하면 매장과 주문은 유지하고 빈 상담은 대상 없음으로 구분한다", async () => {
+  fake.admin.mockResolvedValue({ role: "super_admin", userId: "fixture" });
+  vi.stubEnv("FEATURE_STORE_INQUIRY_COMPANY_IDS", "c");
+  const read = fake.read.getMockImplementation()!;
+  try {
+    fake.read.mockImplementation((path: string) => {
+      if (path.includes("store_inquiries")) return Promise.reject(new Error("synthetic"));
+      if (path.startsWith("partner_memberships?")) return Promise.resolve([{ company_id: "c" }]);
+      if (path.startsWith("partner_referrals?")) return Promise.resolve([]);
+      return read(path);
+    });
+    expect((await getCompanySalesSummary("c", now))?.rows[0]).toMatchObject({
+      activeStoreCount: 4, orderCount: 7, inquiryRate: "조회 실패", consultationRate: "대상 없음",
+    });
+    expect((await getCompanySalesSummary("b", now))?.rows[0]).toMatchObject({
+      orderCount: "off", inquiryRate: "꺼짐", consultationRate: "꺼짐",
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

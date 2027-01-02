@@ -34,6 +34,9 @@ async function startAdmin() {
   const event = { benefit_id: benefit.id, company_id: randomUUID(), store_profile_id: randomUUID(),
     occurred_at: new Date(now).toISOString(), kind: "consultation", event_key: randomUUID() };
   const second = { ...event, store_profile_id: randomUUID(), event_key: randomUUID() };
+  const member = { id: randomUUID(), company_id: event.company_id, companies: { name: "합성 참여사" },
+    status: "active", category: "meat", region: "가상시", starts_on: "2020-01-01", ends_on: null };
+  const writes: Record<string, unknown>[] = [];
   let approvals = 0;
   const db = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -51,10 +54,19 @@ async function startAdmin() {
         return res.end(JSON.stringify([{ id: benefit.id }]));
       }
     }
+    if (table === "ad_store_benefits" && (req.method === "POST" || (req.method === "PATCH" &&
+        q.get("partner_membership_id") === "is.null" && q.get("id") === "eq." + benefit.id && q.get("region_group_id") === "eq." + group.id))) {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      writes.push(JSON.parse(body));
+      res.end(JSON.stringify([{ id: benefit.id }]));
+      return;
+    }
     if (req.method !== "GET") { res.writeHead(403).end(); return; }
     const inPeriod = event.occurred_at >= (q.get("occurred_at") ?? "").slice(4) &&
       event.occurred_at < (q.getAll("occurred_at")[1] ?? "").slice(3);
     const rows = {
+      partner_memberships: [member, { ...member, id: randomUUID(), company_id: randomUUID(), companies: { name: "범위 밖" } }],
       ad_region_groups: [group], ad_store_benefits: [benefit],
       ad_store_events: benefit.enabled && q.get("offset") === "0" && inPeriod ? [event, second] : [],
       store_profiles: [{ id: event.store_profile_id, store_name: "합성 매장" }, { id: second.store_profile_id, store_name: "합성 지점" }], store_profile_members: [],
@@ -63,7 +75,7 @@ async function startAdmin() {
   });
   const actor = randomUUID();
   const secret = randomBytes(32).toString("hex");
-  const env: NodeJS.ProcessEnv = { NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1", ADMIN_SESSION_SECRET: secret,
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1", ADMIN_SESSION_SECRET: secret, FEATURE_PARTNER_NETWORK_COMPANY_IDS: event.company_id,
     SUPABASE_URL: await listen(db), SUPABASE_SERVICE_ROLE_KEY: randomUUID() };
   for (const name of ["PATH", "Path", "SystemRoot", "WINDIR", "TEMP", "TMP", "HOME", "USERPROFILE"])
     if (process.env[name]) env[name] = process.env[name];
@@ -92,7 +104,7 @@ async function startAdmin() {
       });
     });
     return {
-      origin, close, approvals: () => approvals,
+      origin, close, approvals: () => approvals, writes, member,
       async session(context: BrowserContext, role: "super_admin" | "operator") {
         const payload = Buffer.from(JSON.stringify({ role, userId: actor, name: "TEST", email: "test@example.invalid",
           appRole: role === "super_admin" ? "maju_super_admin" : "maju_operator" })).toString("base64url");
@@ -115,7 +127,7 @@ for (const width of [390, 1440]) test(`관리자 제휴 혜택 메뉴에서 승�
     await page.route("**/*", route => new URL(route.request().url()).origin === app.origin ? route.continue() : route.abort());
     const root = "/admin/store-ads";
     const menu = page.locator('a[href="/admin/partners"]');
-    async function openBenefits() {
+    const openBenefits = async () => {
       if (width === 390) {
         // 콜드 시작에서 서버가 표시한 메뉴가 수화된 뒤에만 화면을 이동한다.
         await expect(async () => {
@@ -129,11 +141,11 @@ for (const width of [390, 1440]) test(`관리자 제휴 혜택 메뉴에서 승�
       await menu.click();
       await page.getByRole("link", {name:"혜택", exact:true}).click();
       await expect(page.getByRole("heading", { name: "제휴업체", exact: true })).toBeVisible();
-    }
-    async function capture(name: string) {
+    };
+    const capture = async (name: string) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await testInfo.attach(name + "-" + width, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
-    }
+    };
     await app.session(context, "operator");
     for (const path of [root, root + "/approvals", root + "/settlement", root + "/register"]) {
       await page.goto(app.origin + path, { waitUntil: "commit" });
@@ -184,6 +196,47 @@ for (const width of [390, 1440]) test(`관리자 제휴 혜택 메뉴에서 승�
     await expect(page).toHaveURL(/\/admin\/partners\?tab=settlement&from=2020-01-01&to=2020-01-02&companyId=synthetic&outcome=pending$/);
     await expect(page.getByText("기간 내 상담이 없습니다.")).toBeVisible();
     await expect(page.getByText("합성 매장")).toHaveCount(0);
+  } finally {
+    await context.close();
+    await app.close();
+  }
+});
+
+for (const width of [390, 1440]) test(`참여사 혜택 등록과 미연결 혜택 연결 ${width}px`, async ({ browser }, testInfo) => {
+  test.setTimeout(240000);
+  const app = await startAdmin();
+  const context = await browser.newContext({ baseURL: app.origin, viewport: { width, height: width === 390 ? 844 : 900 } });
+  try {
+    const page = await context.newPage();
+    await page.route("**/*", route => new URL(route.request().url()).origin === app.origin ? route.continue() : route.abort());
+    const capture = async (name: string) => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await testInfo.attach(name + "-" + width, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+    };
+    await app.session(context, "super_admin");
+    await page.goto(app.origin + "/admin/partners?tab=benefits&action=register", {timeout: 180000});
+    const participant = page.getByRole("combobox", {name: "참여사", exact: true});
+    await expect(participant.locator("option")).toHaveCount(2, { timeout: 60000 });
+    await participant.selectOption({ label: "합성 참여사 · 축산 · 가상시" });
+    await expect(page.getByText("분야 축산 · 지역 가상시")).toBeVisible();
+    await page.getByRole("combobox", {name: "지역 묶음", exact: true}).selectOption({label: "테스트 묶음"});
+    await page.getByLabel("혜택 이름").fill("합성 혜택 신규");
+    await page.getByLabel("혜택 조건").fill("합성 조건");
+    await page.getByLabel("시작일").fill("2030-01-01");
+    await page.getByLabel("종료일").fill("2030-01-01");
+    await capture("participant");
+    await page.getByRole("button", {name:"승인 대기로 등록"}).click();
+    await expect(page.getByText("등록했습니다. 승인 전에는 노출되지 않습니다.")).toBeVisible({timeout:60000});
+    expect(app.writes).toEqual([expect.objectContaining({ partner_membership_id: app.member.id,
+      partner_label:"합성 참여사", condition_text:"합성 조건", unit_fee_krw:0, enabled:false,
+      starts_at:"2029-12-31T15:00:00.000Z", ends_at:"2030-01-01T15:00:00.000Z" })]);
+    await page.getByRole("combobox", { name: "기존 혜택", exact: true }).selectOption({index:1});
+    await participant.selectOption({label:"합성 참여사 · 축산 · 가상시"});
+    await page.getByLabel("혜택 조건").fill("합성 연결 조건");
+    await capture("unlinked");
+    await page.getByRole("button", { name: "기존 혜택 연결" }).click();
+    await expect(page.getByText("기존 혜택을 참여사에 연결했습니다.")).toBeVisible({timeout:60000});
+    expect(app.writes[1]).toEqual({partner_membership_id:app.member.id, partner_label:"합성 참여사", condition_text:"합성 연결 조건"});
   } finally {
     await context.close();
     await app.close();

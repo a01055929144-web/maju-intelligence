@@ -31,3 +31,9 @@ export async function dispatchConfiguredOrderPush() {
   const summary = await dispatchOrderPush(companies[0], true);
   return { enabled: true, sent: orders.sent + summary.sent, failed: orders.failed + summary.failed };
 }
+
+/** 로그에 남겨도 되는 내부 코드만 통과(예: order_push_pilot_company_configuration). */
+export function orderPushErrorCode(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  return /^[a-z][a-z0-9_]{2,80}$/.test(message) ? message : error instanceof Error ? `unclassified_${error.name}`.slice(0, 60) : "unclassified";
+}
