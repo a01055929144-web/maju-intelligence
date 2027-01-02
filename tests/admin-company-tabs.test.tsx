@@ -12,7 +12,7 @@ vi.mock("@/lib/store/00-core", () => ({ supabaseRequest: fake.read, isProduction
 
 const now = new Date("2026-12-31T03:00:00.000Z");
 const companies = ["a", "b", "c"].map((id, i) => ({
-  id, name: "합성 " + id, leads: [{ count: 2 * i }], contacts: [{ count: i }], stores: [{ count: i }],
+  id, name: "합성 " + id, leads: [{ count: 2 * i }], contacts: [{ count: i }], stores: [{ count: i }], activeStores: [{ count: i + 2 }],
   members: i ? [{ app_users: { last_login_at: "2026-12-30T16:00:00Z" } }] : [],
 }));
 
@@ -23,6 +23,7 @@ beforeEach(() => {
   fake.configured.mockReturnValue(true);
   fake.read.mockImplementation((path: string) => {
     const query = new URLSearchParams(path.split("?")[1]);
+    if (path.includes("total:store_orders")) return Promise.resolve(companies.map(c => ({id:c.id, total:[{count:c.id==="c" ? 7 : 0}]})));
     if (path.startsWith("companies?")) return Promise.resolve(companies.filter(c => !query.has("id") || query.get("id") === "eq." + c.id));
     if (path.startsWith("normalized_customers?")) {
       return Promise.resolve(query.get("company_id") === "in.(a,c)" || query.get("company_id") === "in.(c)" ? [{ company_id: "c" }] : []);
@@ -93,6 +94,41 @@ it("전체에서 계산한 지역 중복 수와 회사 상세가 같고 다른 �
 vi.mock("@/lib/store/12-subscriptions",()=>({}));
 vi.mock("@/lib/admin-store-directory",()=>({}));
 vi.mock("@/lib/store-inquiries",()=>({}));
-vi.mock("@/lib/store-inquiry-feature",()=>({}));
+
 vi.mock("@/lib/pricing/document-share-feature",()=>({}));
 vi.mock("@/lib/pricing/company-links",()=>({}));
+
+
+it("합성 회사의 매장·주문·문의·상담은 비교표와 영업 상세에서 일치한다", async () => {
+  fake.admin.mockResolvedValue({ role: "super_admin", userId: "fixture" });
+  vi.stubEnv("FEATURE_STORE_INQUIRY_COMPANY_IDS", "a,c");
+  const read = fake.read.getMockImplementation()!;
+  try {
+    fake.read.mockImplementation((path: string) => {
+      if (path.includes("total:store_inquiries")) return Promise.resolve([
+        { id:"a", total:[{ count:2 }], handled:[{ count:0 }] },
+        { id:"c", total:[{ count:3 }], handled:[{ count:2 }] },
+      ]);
+      if (path.startsWith("partner_memberships?")) return Promise.resolve([{ company_id: "c" }]);
+      if (path.startsWith("partner_referrals?")) return Promise.resolve([
+        ...["sent","accepted","contacted","first_trade"].map(status => ({ target_company_id:"c", source_company_id:"a", status })),
+        { target_company_id:"c", source_company_id:"b", status:"quoted" },
+        { target_company_id:"b", source_company_id:"a", status:"closed" },
+      ]);
+      return read(path);
+    });
+    const all = await getCompanySalesSummary(undefined, now);
+    const single = await getCompanySalesSummary("c", now);
+    const row = all!.rows.find(r => r.companyId === "c")!;
+    expect(single!.rows).toEqual([row]);
+    expect(all!.rows[0].inquiryRate).toBe("0% (0/2)");
+    expect(row).toMatchObject({ activeStoreCount:4, orderCount:7, inquiryRate:"66.7% (2/3)", consultationRate:"50% (2/4)" });
+    const html = await render("sales");
+    for(const label of ["활성 매장 수 4곳","누적 주문 수 7건",row.inquiryRate,row.consultationRate]) expect(html).toContain(label);
+    const paths = fake.read.mock.calls.map(([path]) => decodeURIComponent(path));
+    expect(paths.some(path => path.includes("target_company_id=in.(c)") && path.includes("consent_at=lte."+now.toISOString()))).toBe(true);
+    expect(paths.every(path => !/phone|address|memo|store_name/.test(path))).toBe(true);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

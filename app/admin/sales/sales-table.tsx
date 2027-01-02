@@ -6,6 +6,10 @@ import type { CompanySalesRow } from "@/application/admin/company-sales-summary"
 
 const columns: CommonTableColumn<CompanySalesRow>[] = [
   { key: "company", label: "고객사", mobileTitle: true, searchable: true, weight: 2, wrap: true, value: row => row.companyName },
+  { key: "activeStores", label: "활성 매장 수", align: "right", value: row => row.activeStoreCount },
+  { key: "orderCount", label: "누적 주문 수", align: "right", value: row => row.orderCount === "off" ? "꺼짐" : row.orderCount === "error" ? "조회 실패" : row.orderCount },
+  { key: "inquiryRate", label: "문의 처리율", align: "right", value: row => row.inquiryRate },
+  { key: "consultationRate", label: "상담 처리율", align: "right", value: row => row.consultationRate },
   { key: "leads", label: "리드 수", align: "right", value: row => row.leadCount },
   { key: "contacts", label: "이번 주 연락", align: "right", value: row => row.contactCount },
   { key: "stores", label: "새 매장 연결", align: "right", value: row => row.newStoreCount },

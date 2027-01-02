@@ -1,3 +1,4 @@
+import { benefitMembers, unlinkedBenefits } from "./benefit-members";
 import { supabaseRequest } from "@/lib/store";
 import { extractLeadAdministrativeAreas } from "@/domains/lead/lead-policy";
 import { AdGroups } from "./groups";
@@ -55,7 +56,7 @@ async function Review() {
 async function Register() {
   const groups = await supabaseRequest<Region[]>("ad_region_groups?select=id,name,districts,all_dongs,dong_pairs,company_ids&order=created_at.desc,id");
   return <div className="mx-auto max-w-7xl space-y-5 p-4 text-[15px]">
-      <RegisterBenefit groups={groups} />
+      <RegisterBenefit groups={groups} members={await benefitMembers(groups)} unlinked={await unlinkedBenefits()} />
     </div>;
 }
 
