@@ -4,7 +4,7 @@ const companyId = "00000000-0000-4000-8000-000000000001";
 const address = { address: "서울 합성구 합성로 1", buildingName: "합성빌딩" };
 const product = { productId: "p1", name: "합성 양파", category: "채소", spec: "1kg", unit: "망", brand: "", price: 1500, taxType: "exempt", isMarket: false, todayBasePrice: null, lastDispatch: null };
 
-for (const width of [390, 1440]) test("합성 카카오 가입부터 동일 주문 출고 준비 " + width, async ({ page, browser }) => {
+for (const width of [390, 1440]) test("합성 카카오 가입부터 동일 주문 매출전표와 출고 준비 " + width, async ({ page, browser }) => {
   test.setTimeout(120_000);
   const viewport = { width, height: 900 };
   await page.setViewportSize(viewport);
@@ -74,6 +74,7 @@ for (const width of [390, 1440]) test("합성 카카오 가입부터 동일 주�
     expect((await owner.request.post("/api/customer/login", { data: { email: "ci-owner@example.test", password: "ci-owner-layout-password-2026" } })).ok()).toBeTruthy();
     const line = { name: product.name, spec: product.spec, unit: product.unit, quantity, unitPrice: product.price, supply: 1500, tax: 0, total: 1500, marketPrice: false, promotion: false };
     let confirmedId: string | undefined;
+    const sale = { orderId: id, number: "SALE-" + width, status: "confirmed" };
     await owner.route("**/api/orders*", route => {
       if (route.request().method() === "POST") {
         const body = route.request().postDataJSON();
@@ -81,9 +82,12 @@ for (const width of [390, 1440]) test("합성 카카오 가입부터 동일 주�
         confirmedId = body.orderId;
         return route.fulfill({ json: { order: { status: "confirmed", revision: 2 } } });
       }
-      const status = confirmedId ? "confirmed" : "submitted";
+      const status = confirmedId ? "received" : "submitted";
+      const orderDocument = confirmedId === sale.orderId
+        ? { status: sale.status, number: sale.number }
+        : undefined;
       return route.fulfill({ json: { items: [{
-      id, customerName: storeName, deliveryDate, status, knownTotal: line.total, hasMarketPrice: false,
+        id, customerName: storeName, deliveryDate, status, orderDocument, knownTotal: line.total, hasMarketPrice: false,
       submittedAt: "2027-01-01T00:00:00Z", updatedAt: "2027-01-01T00:00:00Z", revision: 1, lines: [line],
     }], statusCounts: { [status]: 1 }, hasMore: false } });
     });
@@ -91,6 +95,12 @@ for (const width of [390, 1440]) test("합성 카카오 가입부터 동일 주�
     await expect(owner.getByText(storeName, { exact: true }).first()).toBeVisible();
     await owner.getByRole("button", { name: "확인", exact: true }).first().click();
     await expect.poll(() => confirmedId).toBe(id);
+    // 주문 확인 뒤 목록을 다시 읽어 확정 매출전표의 주문 연결을 검사한다.
+    await owner.goto("/orders?companyId=" + companyId + "&orderId=" + id);
+    const name = storeName + " 주문 상세";
+    const detail = owner.getByRole("dialog", { name }).or(owner.getByRole("region", { name }));
+    await expect(detail.getByText("확정 · " + sale.number, { exact: true })).toBeVisible();
+    await expect(detail.getByRole("link", { name: "연결 매출전표 보기" })).toHaveAttribute("href", "/operations/documents?orderId=" + id);
     await owner.route("**/api/orders/fulfillment*", route => {
       expect(route.request().method()).toBe("GET");
       return route.fulfill({ json: { items: [{
