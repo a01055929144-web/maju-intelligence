@@ -9,6 +9,7 @@ import { TabButton, tabSegmentGroupClass } from "./ui/tab-button";
 import { ClipboardList } from "lucide-react";
 import { SearchInput } from "./ui/search-input";
 import { ErrorState, LoadingState } from "./ui/state";
+import { isPastDelivery, kstOrderDay } from "@/domains/order/past-delivery";
 import { STORE_ORDER_STATUSES, canConfirmStoreOrder, storeOrderStatusLabel } from "../domains/order/store-order-status";
 import { StoreNotificationSettings } from "./store-notification-settings";
 import { OrderDeliveryPhotos } from "./order-delivery-photos";
@@ -59,9 +60,9 @@ const PERIODS = ["today", "tomorrow", "week", "last7", "month", "custom"] as con
 type Period = typeof PERIODS[number];
 type DateBasis = "delivery" | "submitted";
 const dateValue = (date: Date) => date.toISOString().slice(0, 10);
-const kstToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+
 function rangeFor(period: Period) {
-  const today = new Date(`${kstToday()}T00:00:00Z`);
+  const today = new Date(`${kstOrderDay()}T00:00:00Z`);
   const from = new Date(today), to = new Date(today);
   if (period === "tomorrow") { from.setDate(from.getDate() + 1); to.setDate(to.getDate() + 1); }
   else if (period === "week") { const mondayOffset = (today.getUTCDay() + 6) % 7; from.setUTCDate(from.getUTCDate() - mondayOffset); to.setUTCDate(from.getUTCDate() + 6); }
@@ -365,13 +366,13 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
     setNotice(`주문서 ${rows.length}장(주문당 1장, A4 세로)을 인쇄 창으로 보냈습니다.`);
   }
 
-  const todayKst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+  const todayKst = kstOrderDay();
   const overdue = (orders ?? []).filter((row) => (row.status === "received" || row.status === "in_delivery") && row.deliveryDate !== null && row.deliveryDate < todayKst).length;
 
   const amountsVisible = !orders?.length || orders.every(order => typeof order.knownTotal === "number" && Number.isFinite(order.knownTotal));
   const columns: CommonTableColumn<Order>[] = [
     ...(listExportEnabled ? [{ key: "id", label: "주문 ID", defaultHidden: true, value: (row: Order) => row.id }] : []),
-    { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}><OrderStatusBadge status={row.status} />{row.needsReconfirm && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900" data-testid="reconfirm-badge">재확인 필요</span>}{row.deliveryStatus ? <span className="mt-1 block text-xs text-slate-600">{row.deliveryStatus.confirmedVehicle ? `${row.deliveryStatus.confirmedVehicle} · ` : ""}{kst(row.deliveryStatus.completedAt)} · 사진 있음</span> : null}</span> },
+    { key: "status", label: "상태", sortable: true, value: (row) => storeOrderStatusLabel(row.status), render: (row) => <span className={row.justConfirmed ? "font-bold text-slate-500" : ""}><OrderStatusBadge status={row.status} />{isPastDelivery(row, todayKst) && <span className="ml-1 inline-block rounded bg-rose-100 px-2 py-1 text-xs font-bold text-rose-900">배송일 지남</span>}{row.needsReconfirm && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900" data-testid="reconfirm-badge">재확인 필요</span>}{row.deliveryStatus ? <span className="mt-1 block text-xs text-slate-600">{row.deliveryStatus.confirmedVehicle ? `${row.deliveryStatus.confirmedVehicle} · ` : ""}{kst(row.deliveryStatus.completedAt)} · 사진 있음</span> : null}</span> },
     { key: "deliveryDate", label: "배송일", sortable: true, value: (row) => row.deliveryDate ?? "", render: (row) => row.deliveryDate ?? "배송일 확인 대기" },
     { key: "customer", label: "매장", mobileTitle: true, sortable: true, value: (row) => row.customerName, render: (row) => <button aria-label={row.customerName} className={`min-h-11 text-left font-semibold text-teal-800 underline-offset-2 hover:underline ${row.justConfirmed ? "opacity-60" : ""}`} onClick={() => void openOrderDetail(row)} type="button"><span>{row.customerName}</span><span aria-hidden="true" className="mt-0.5 block text-xs font-medium text-slate-600">상세 보기 · {row.lines.length}개 품목</span>{row.storeAccountId ? <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800">거래처 확인 필요</span> : null}</button> },
     { key: "total", label: "금액", align: "right", sortable: true, value: (row) => row.knownTotal ?? "",
@@ -548,8 +549,8 @@ function OrderInboxContent({ canConfirm, canManageSales = false, companyId, init
       <label className="text-sm font-semibold text-slate-700">종료일<input aria-label="종료일" className="maju-input mt-1 block h-11" onChange={(event) => { setTo(event.target.value); setPage(1); }} type="date" value={to} /></label></div> : null}
     <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); setStoreName(query.trim()); setPage(1); }} role="search">
       <div aria-label="주문 상태" className="flex max-w-full gap-2 overflow-x-auto pb-1 max-sm:[&>button]:text-[15px]" role="tablist">
-        {["all", ...STORE_ORDER_STATUSES].map((key) => <Button aria-selected={status === key} className="min-h-11 shrink-0" key={key} onClick={() => { setStatus(key); setPage(1); }} role="tab" size="sm" variant={status === key ? "default" : "outline"}>
-          {key === "all" ? "전체" : `${key === "submitted" ? "새 주문" : storeOrderStatusLabel(key)} ${statusCounts[key] || 0}`}
+        {["all", "overdue", ...STORE_ORDER_STATUSES].map((key) => <Button aria-selected={status === key} className="min-h-11 shrink-0" key={key} onClick={() => { setStatus(key); setPage(1); }} role="tab" size="sm" variant={status === key ? "default" : "outline"}>
+          {key === "all" ? "전체" : key === "overdue" ? "배송일 지남" : `${key === "submitted" ? "새 주문" : storeOrderStatusLabel(key)} ${statusCounts[key] || 0}`}
         </Button>)}
       </div>
       <div className="flex w-full items-end gap-2 sm:w-auto sm:min-w-0 sm:flex-1">
