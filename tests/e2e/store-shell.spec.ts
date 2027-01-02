@@ -492,15 +492,30 @@ for (const width of [1440, 390]) {
   });
 }
 
+async function openHomeCatalog(page: import("@playwright/test").Page) {
+  await expect(page.getByTestId("store-latest-price-sheet")).toHaveCount(0);
+  const order = page.getByTestId("store-home-order-card").getByRole("link", { name: "주문하기", exact: true });
+  await expect(order).toHaveAttribute("href", "/store?view=order#synthetic-catalog");
+  await page.route("**/api/storefront", route => route.fulfill({ json: {
+    ...storefront, store: { ...storefront.store, source: "catalog", canOrder: true, lines: [] },
+  } }));
+  await page.route("**/api/storefront/catalog", route => route.fulfill({ json: { page: 1, hasMore: false, marketPriceNotice: "", lines: [
+    { productId: "synthetic-product", name: "합성 미림", category: "합성", brand: "", spec: "18L", unit: "통", isMarket: false, taxType: "exempt", price: 1000, todayBasePrice: null, lastDispatch: null, badge: "", endsOn: null },
+  ] } }));
+  await order.click();
+  await expect(page).toHaveURL(/\/store\?view=order#synthetic-catalog$/);
+  const search = page.locator('input[aria-label="상품 검색"]:visible');
+  await search.fill("미림");
+  await expect(search).toHaveValue("미림");
+  await expect(page.getByText("합성 미림", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText("1,000원", { exact: true }).filter({ visible: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
+}
+
 test("S-4 desktop opens received documents with industry filters and expiry", async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/store?fixture=s4-documents");
-  const latest = page.getByTestId("store-latest-price-sheet");
-  await expect(latest).toContainText("합성 가 매장");
-  await expect(latest).toContainText("합성 농산 단가표");
-  await expect(latest).toContainText("유효기간");
-  await expect(latest).not.toContainText("합성 기간 지난 단가표");
-  await expect(latest.getByRole("link", { name: "단가표 열기" })).toHaveAttribute("href", /document=issued-synthetic-s4-valid/);
+  await expect(page.getByTestId("store-latest-price-sheet")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "받은 단가표", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "합성 농산 단가표", exact: true })).toBeVisible();
   await expect(page.getByText(/8개 품목/)).toBeVisible();
@@ -518,17 +533,19 @@ test("S-4 desktop opens received documents with industry filters and expiry", as
   await expect(page.getByRole("heading", { name: "합성 기간 지난 단가표", exact: true })).toBeVisible();
 });
 
+for (const width of [1440, 1024]) test(`S14 홈 전체 상품 검색과 단가 ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto("/store?fixture=s4-documents");
+  await openHomeCatalog(page);
+});
+
 test("S-4 leaves the mobile member home available", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/store?fixture=s4-documents");
-  const latest = page.getByTestId("store-latest-price-sheet");
-  await expect(latest).toContainText("합성 가 매장");
-  await expect(latest).toContainText("합성 농산 단가표");
-  await expect(latest).toContainText("유효기간");
-  await expect(latest).not.toContainText("합성 기간 지난 단가표");
-  await expect(latest.getByRole("link", { name: "단가표 열기" })).toHaveAttribute("href", /document=issued-synthetic-s4-valid/);
+  await expect(page.getByTestId("store-latest-price-sheet")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /^받은 단가표/ }).first()).toBeVisible();
   await expect(page.getByText(/1일 후 만료 · .*부터 끝납니다/).first()).toBeVisible();
+  await openHomeCatalog(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 3)).toBe(false);
 });
 

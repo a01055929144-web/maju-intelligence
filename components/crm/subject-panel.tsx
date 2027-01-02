@@ -15,7 +15,7 @@ type Subject = {
 const reasons = { owner: "점주 일치", phone: "전화 일치", business: "사업자 일치", district_name: "지역·상호 유사" };
 const targets = { lead: "leadId", customer: "customerId", store: "storeAccountId" };
 
-export function CrmSubjectPanel({ item, createLead }: { item: CrmItem; createLead?: () => Promise<string> }) {
+export function CrmSubjectPanel({ item, createLead }: { item: CrmItem; createLead?: (industry: string, address: string) => Promise<string> }) {
   const url = "/api/crm/subjects/" + item.kind + "/" + encodeURIComponent(item.id);
   const [data, setData] = useState<Subject | null>(null);
   const [revision, setRevision] = useState(0);
@@ -23,6 +23,9 @@ export function CrmSubjectPanel({ item, createLead }: { item: CrmItem; createLea
   const [pending, setPending] = useState(false);
   const [selected, setSelected] = useState<Candidate | null>(null);
   const [confirmCreate, setConfirmCreate] = useState(false);
+  const [industry, setIndustry] = useState("");
+  const [address, setAddress] = useState("");
+  const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,6 +55,27 @@ export function CrmSubjectPanel({ item, createLead }: { item: CrmItem; createLea
     finally { setPending(false); }
   }
 
+  async function register() {
+    if (!createLead || pending || submitted || !item.counterparty.trim() || !industry.trim() || !address.trim()) return;
+    setPending(true);
+    try {
+      const response = await fetch(url, { cache: "no-store" });
+      const latest = await response.json();
+      if (response.status === 404 && latest.enabled === false) { setData(null); setMessage(""); return; }
+      if (!response.ok || latest.enabled !== true || !Array.isArray(latest.candidates)) throw new Error();
+      if (latest.link || latest.candidates.length) {
+        setData(latest);
+        setSelected(null);
+        setMessage("연결 정보가 변경됐습니다. 등록 전에 후보를 확인해 주세요.");
+        return;
+      }
+      setSubmitted(true);
+      setMessage(await createLead(industry.trim(), address.trim()));
+      setRevision(n => n + 1);
+    } catch { setMessage("등록 결과를 확인하지 못했습니다. 리드 목록을 먼저 확인해 주세요."); }
+    finally { setPending(false); }
+  }
+
   if (!data && !message) return null;
   return <div className="space-y-2 break-words">
     {message && <p role="status">{message}</p>}
@@ -69,16 +93,16 @@ export function CrmSubjectPanel({ item, createLead }: { item: CrmItem; createLea
         <MobileButton type="button" disabled={!selected || pending} onClick={() => selected && void save("PUT", {
           [targets[selected.kind]]: selected.id, method: "suggested_confirmed", consent: true,
         })}>선택한 대상에 연결</MobileButton>
-      </> : createLead && <>
-        <p>일치하는 후보가 없습니다.</p>
-        {confirmCreate && <p>중복을 확인한 뒤 새 리드를 등록합니다. 자동으로 연결하지 않습니다.</p>}
-        <MobileButton type="button" disabled={pending} onClick={async () => {
-          if (!confirmCreate) { setConfirmCreate(true); return; }
-          setPending(true);
-          try { setMessage(await createLead()); setConfirmCreate(false); setRevision(n => n + 1); }
-          catch { setMessage("리드 등록 결과를 확인할 수 없습니다. 리드 목록을 확인해 주세요."); }
-          finally { setPending(false); }
-        }}>{confirmCreate ? "등록 확인" : "리드로 만들기"}</MobileButton>
+      </> : createLead && !submitted && <>
+        <p>일치하는 후보가 없습니다. 등록 후에도 직접 연결해야 합니다.</p>
+        {!confirmCreate ? <MobileButton type="button" disabled={pending} onClick={() => setConfirmCreate(true)}>리드로 만들기</MobileButton>
+          : <form className="space-y-2" onSubmit={event => { event.preventDefault(); void register(); }}>
+            <p className="break-all">매장명 · {item.counterparty}</p>
+            <label className="block">업종<input className="maju-input block w-full" required disabled={pending} value={industry} onChange={event => setIndustry(event.target.value)} /></label>
+            <label className="block">매장 주소<input className="maju-input block w-full" required disabled={pending} value={address} onChange={event => setAddress(event.target.value)} /></label>
+            <MobileButton type="submit" disabled={pending || !item.counterparty.trim() || !industry.trim() || !address.trim()}>등록 확인</MobileButton>
+            <MobileButton type="button" variant="secondary" disabled={pending} onClick={() => setConfirmCreate(false)}>취소</MobileButton>
+          </form>}
       </>}
       <CrmNoteForm busy={pending} onSave={body => save("POST", { body })} />
       <CrmTimeline events={data.notes.map(note => ({ id: note.id, at: note.createdAt, actor: "담당자 미제공", kind: "메모", memo: note.body }))} />

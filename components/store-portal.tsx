@@ -26,14 +26,14 @@ export function StorePortal({ accounts, error = false, fixture, loginEnabled, vi
       <div className="bg-teal-700 px-5 py-6 text-white">
         <h1 className="text-sm font-semibold text-teal-100">MAJU 매장</h1>
         <p className="mt-2 text-2xl font-bold leading-8">거래하는 유통사에<br />휴대폰으로 바로 주문</p>
-        <p className="mt-2 text-sm text-teal-50">받은 견적서·단가표를 확인하고 주문과 원가관리를 이어가세요.</p>
+        <p className="mt-2 text-sm text-teal-50">받은 견적서·단가표를 확인하고 주문하세요.</p>
       </div>
       <ol className="grid gap-3 p-5 text-sm">
         {[["1", "유통사가 보낸 단가표 링크를 열어요", "문자·카카오톡으로 받은 링크"], ["2", "카카오로 로그인해요", "등록된 휴대폰 번호면 바로 연결"], ["3", "자주 쓰는 품목은 ★로 담아 주문", "다음부터는 즐겨찾기에서 바로"]].map(([step, title, sub]) =>
           <li className="flex items-start gap-3" key={step}><span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-teal-50 text-sm font-bold text-teal-800">{step}</span>
             <span><span className="block font-semibold text-slate-900">{title}</span><span className="block text-xs text-slate-500">{sub}</span></span></li>)}
       </ol>
-    </section> : memberView ? null : <div><h1 className="text-xl font-semibold sm:hidden">MAJU 매장</h1><p className="text-sm text-slate-600">받은 견적서·단가표를 확인하고 주문과 원가관리를 이어가세요.</p></div>}
+    </section> : memberView ? null : <div><h1 className="text-xl font-semibold sm:hidden">MAJU 매장</h1><p className="text-sm text-slate-600">받은 견적서·단가표를 확인하고 주문하세요.</p></div>}
     {industries.length ? <div aria-label="연결 유통사 업종" className="flex flex-wrap gap-2">{industries.map((industry) => <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-700" key={industry}>{industry}</span>)}</div> : null}
     </>}
     {error ? <Card><CardContent className="space-y-2 pt-4"><p role="alert">매장 정보를 불러오지 못했습니다.</p><Link className="inline-flex min-h-[44px] items-center underline" href="/store">다시 시도</Link></CardContent></Card> : accounts === null ? (storeNoLinkV2 ? <NoLinkCard loginHref={loginEnabled ? "/api/auth/kakao/start?storePortal=1" : undefined} /> : <Card><CardHeader><CardTitle>카카오로 시작</CardTitle></CardHeader><CardContent className="space-y-3">
@@ -47,9 +47,9 @@ export function StorePortal({ accounts, error = false, fixture, loginEnabled, vi
       if (firstOrder && view === "home") return <StoreHomeChecklist key={`${account.companyId}:${account.storeAccountId}`} home={firstOrder} customerName={account.customerName} canManageAddress={account.canManageAddress}
         addressHref={memberView ? `/store?view=info&${scope}#store-address-management` : `/store?${scope}#store-address-management`} />;
       return <Card key={`${account.companyId}:${account.storeAccountId}`}><CardHeader><CardTitle>{account.customerName}</CardTitle></CardHeader><CardContent className="space-y-4">
-        <StoreSettlementAccountCard account={account.settlementAccount} />
+        {!memberView && <StoreSettlementAccountCard account={account.settlementAccount} />}
         <div className="flex flex-wrap gap-2">
-          {account.hasCostAccess && <Link className={buttonClass({ size: "touch" })} href={memberView ? `/store?view=data&${scope}` : `/store?${scope}`}>원가관리</Link>}
+          {memberView && account.hasCostAccess && <Link className={buttonClass({ size: "touch" })} href={`/store?view=data&${scope}`}>원가관리</Link>}
           {account.canManageAddress && <Link className={buttonClass({ variant: "outline", size: "touch" })} href={memberView ? `/store?view=info&${scope}#store-address-management` : `/store?${scope}#store-address-management`}>배송지 주소</Link>}
           {account.canManageMembers && <Link className={buttonClass({ variant: "outline", size: "touch" })} href={`/store/members?${scope}`}>구성원</Link>}
         </div>

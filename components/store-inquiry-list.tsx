@@ -123,13 +123,18 @@ export function StoreInquiryList({ inbox = false, badgeOnly = false }: { inbox?:
 
       {inbox && <>
         <InquiryHistory id={row.id} key={row.status} />
-        <CrmSubjectPanel item={toItem(row)} createLead={row.leadId ? undefined : async () => {
+        <CrmSubjectPanel item={toItem(row)} createLead={row.leadId ? undefined : async (industry, address) => {
           const response = await fetch("/api/leads/permits", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ rows: [{ businessName: row.store_name, phone: row.phone || "", address: "", industry: "" }] }),
+            body: JSON.stringify({ rows: [{
+              businessName: row.store_name.trim(), phone: row.phone || "", address, industry,
+              sourceRecordKey: "store-inquiry:" + row.id,
+            }] }),
           });
           if (!response.ok) throw new Error();
           const result = await response.json();
+          if (result.duplicates) return "중복으로 분류되었습니다. 거래처와 기존 리드를 확인해 주세요.";
+          if (result.updated === 1) return "기존 리드를 갱신했습니다. 연결 후보를 확인해 주세요.";
           return result.inserted === 1 ? "리드를 등록했습니다. 후보를 확인해 주세요." : "등록 결과를 리드 목록에서 확인해 주세요.";
         }} />
       </>}
