@@ -7,7 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { defineConfig, test as base } from "@playwright/test";
 
-const company = "00000000-0000-4000-8000-000000000001";
+export const company = "00000000-0000-4000-8000-000000000001";
 export const leads = Array.from({ length: 2000 }, (_, index) => ({
   id: `30000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
   businessName: `합성리드 ${String(index + 1).padStart(4, "0")}`,
@@ -64,6 +64,7 @@ async function startApp() {
     ADMIN_SESSION_SECRET: randomBytes(32).toString("hex"),
     PRICE_SHEETS_ENABLED: "true", STORE_ORDERING_ENABLED: "true",
     STORE_LINK_SECRET: randomBytes(32).toString("hex"), STORE_PUBLIC_BASE_URL: origin,
+    FEATURE_PARTNER_NETWORK_COMPANY_IDS: company,
     FEATURE_PRICING_COMPANY_IDS: company, FEATURE_STORE_ORDERING_COMPANY_IDS: company,
   });
   const script = `const http=require('node:http');const app=require('next')({dev:true,hostname:'127.0.0.1',port:${port}});app.prepare().then(()=>http.createServer(app.getRequestHandler()).listen(${port},'127.0.0.1')).catch(()=>process.exit(1));`;
