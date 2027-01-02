@@ -23,7 +23,7 @@ export async function CompanySalesLinkSection({ companyId, previewCompanyId }: {
   const needsReview = await signupReviewReady(companyId);
   const customer = !previewCompanyId && referralsEnabled(companyId) ? await getCustomerSession() : null;
   return <>
-    {customer?.companyId === companyId && customerHasCapability(customer, "manage_sales") ? <ReferralInbox key={companyId} /> : null}
+    {customer?.companyId === companyId && customerHasCapability(customer, "manage_sales") ? <ReferralInbox key={companyId} companyId={companyId} /> : null}
     <CompanySalesLinkCard blocked={blocked} qr={await QRCode.toDataURL(url, { errorCorrectionLevel: "M", margin: 4, width: 512 })}
     base={linkBase} companyId={companyId} flyerUrl={flyerUrl} slug={slug ?? ""} previewCompanyId={previewCompanyId}
     sheetPicker={overview ? { documents: overview.documents, defaultDocumentId: overview.defaultDocumentId, defaultPinned: overview.defaultPinned } : undefined}

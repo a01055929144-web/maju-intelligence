@@ -12,6 +12,6 @@ export default async function PartnerReferralsPage() {
   if (!referralsEnabled(customer.companyId) || !customerHasCapability(customer, "manage_sales")) notFound();
   return <CustomerAppShell initialSidebar={customerSidebar(customer)} active="sales-contacts" companyName={customer.companyName}
     mode="customer" title="받은 상담" userName={customer.name} workspaceRole={customer.workspaceRole}>
-    <main className="mx-auto w-full max-w-4xl px-4 py-4"><ReferralInbox key={customer.companyId} /></main>
+    <main className="mx-auto w-full max-w-4xl px-4 py-4"><ReferralInbox key={customer.companyId} companyId={customer.companyId} /></main>
   </CustomerAppShell>;
 }

@@ -16,7 +16,7 @@ describe("제휴 상담 → CRM", () => {
     ["first_trade", "done"], ["closed", "done"], ["rejected", "done"],
   ])("%s 단계와 연락 기한", (status, group) => {
     const item = map({ status })?.item;
-    expect(item).toMatchObject({ kind: "referral", stage: { group }, dueAt: group === "done" ? null : row.due_at });
+    expect(item).toMatchObject({ kind: "partner-referral", stage: { group }, dueAt: group === "done" ? null : row.due_at });
     expect(item?.contactVisible).toBe(false);
   });
 

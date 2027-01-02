@@ -18,7 +18,7 @@ export function partnerReferralCrm(row: ReferralRow, companyId: string, now: num
   const label = row.refused_at ? "연락 거부" : row.relationship_ended_at ? "종료"
     : status === "sent" ? "보냄" : display.statusLabel;
   const item = {
-    kind: "referral" as const, id: row.id, title: publicCategories[row.category as PublicCategory] + " 제휴 상담",
+    kind: "partner-referral" as const, id: row.id, title: publicCategories[row.category as PublicCategory] + " 제휴 상담",
     counterparty: row.store_name, stage: { group, label },
     contactVisible: !ended && status !== "sent" && status !== "rejected" && Boolean(row.contact_phone?.trim()),
     dueAt: group === "done" ? null : row.due_at,
