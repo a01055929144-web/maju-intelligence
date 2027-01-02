@@ -36,3 +36,25 @@ export function partnerMenu(rows: PublicMembership[], source: string, today: str
   }).filter(entry => entry.categories.length);
   return byRegion.length ? byRegion : null;
 }
+
+/** S15c 공개 조회가 승인·지역·기간을 확인한 행. 홈에는 허용된 참여 번호와 일치하는 카드만 보낸다. */
+export type PublicBenefitRow = {
+  id: string;
+  partner_membership_id: string;
+  title: string;
+  condition_text: string | null;
+  starts_at: string;
+  ends_at: string;
+};
+
+export function partnerBenefits(entry: PublicPartnerMenu, rows: PublicBenefitRow[]) {
+  const partners = new Map(entry.options.map(option => [option.membershipId, option]));
+  return rows.flatMap(row => {
+    const option = partners.get(row.partner_membership_id);
+    if (!option || !row.title.trim()) return [];
+    return [{
+      id: row.id, option, title: row.title.trim(), condition: row.condition_text?.trim() || null,
+      startsAt: row.starts_at, endsAt: row.ends_at,
+    }];
+  });
+}

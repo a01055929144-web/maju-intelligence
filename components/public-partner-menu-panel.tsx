@@ -34,6 +34,14 @@ function label(option: PublicPartnerOption) {
 }
 
 function PartnerOption({ option, region, companyCode }: { option: PublicPartnerOption; region: string; companyCode: string }) {
+  return <div className="space-y-2">
+    <strong className="block text-[15px]">{label(option)} · {option.partner}</strong>
+    <p className="text-[13px] text-slate-600">{option.category === "ads" ? "전국 제휴 광고" : region + " 참여 업체"}</p>
+    <PartnerConsultation option={option} region={region} companyCode={companyCode} compact />
+  </div>;
+}
+
+export function PartnerConsultation({ option, region, companyCode, compact = false }: { option: PublicPartnerOption; region: string; companyCode: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -57,15 +65,13 @@ function PartnerOption({ option, region, companyCode }: { option: PublicPartnerO
     finally { setBusy(false); }
   }
   return <div className="space-y-2">
-    <strong className="block text-[15px]">{label(option)} · {option.partner}</strong>
-    <p className="text-[13px] text-slate-600">{option.category === "ads" ? "전국 제휴 광고" : region + " 참여 업체"}</p>
-    {!open ? <Button type="button" size="touch" variant="outline" className="w-full" disabled={!companyCode}
-      onClick={() => setOpen(true)}>상담 요청</Button> : <form className="space-y-2" onSubmit={send}>
+    {!open ? <Button type="button" size={compact ? "touch" : "lg"} variant={compact ? "outline" : "default"} className="w-full" disabled={!companyCode}
+      onClick={() => setOpen(true)}>{compact ? "상담 요청" : "상담 신청"}</Button> : <form className="space-y-2" onSubmit={send}>
       <label className="block text-[13px]">매장 이름<input className="maju-input block w-full" name="storeName" maxLength={80} required /></label>
       <label className="block text-[13px]">휴대폰 번호<input className="maju-input block w-full" name="phone" inputMode="tel" autoComplete="tel" required /></label>
       <label className="flex min-h-11 items-start gap-2 text-[13px]"><input className="mt-1" name="consent" type="checkbox" />
         <span>{option.partner}({label(option)})에 매장 이름과 휴대폰 번호를 상담 목적으로 전달하는 데 동의합니다.</span></label>
-      <Button type="submit" size="touch" className="w-full" disabled={busy}>{busy ? "전달 중" : "동의하고 상담 요청"}</Button>
+      <Button type="submit" size={compact ? "touch" : "lg"} className="w-full" disabled={busy}>{busy ? "전달 중" : "동의하고 상담 요청"}</Button>
     </form>}
     {message ? <p role="status" className="text-[13px]">{message}</p> : null}
   </div>;
