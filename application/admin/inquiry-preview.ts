@@ -1,8 +1,9 @@
+import type { CrmStage } from "@/domains/crm";
 import type { listAdminStoreInquiries } from "./inquiry-pipeline";
 
 type Inquiry = NonNullable<Awaited<ReturnType<typeof listAdminStoreInquiries>>>[number];
 
-function stageOf(status: string) {
+function stageOf(status: string): CrmStage["group"] {
   switch (status) {
     case "신규": return "new";
     case "연락함": return "in_progress";

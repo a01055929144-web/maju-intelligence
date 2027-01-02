@@ -1,3 +1,4 @@
+import { adminInquiryPreview } from "@/application/admin/inquiry-preview";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/auth";
@@ -24,6 +25,6 @@ export default async function InquiriesPage({ searchParams }: { searchParams: Pr
       : rows === null ? <EmptyState message="조회 기능이 꺼져 있습니다." />
       : rows.length === 0 ? <EmptyState message="조회된 내역이 없습니다." />
       : "target" in rows[0] ? <ReferralTable rows={rows as NonNullable<Awaited<ReturnType<typeof listAdminReferrals>>>} />
-      : <InquiryTable rows={rows as NonNullable<Awaited<ReturnType<typeof listAdminStoreInquiries>>>} />}
+      : <InquiryTable rows={(rows as NonNullable<Awaited<ReturnType<typeof listAdminStoreInquiries>>>).map(adminInquiryPreview)} />}
   </div>;
 }
