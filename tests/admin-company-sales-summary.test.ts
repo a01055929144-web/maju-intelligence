@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { getCompanySalesSummary } from "@/application/admin/company-sales-summary";
+import { getCompanySalesSummary, getCompanyTrends } from "@/application/admin/company-sales-summary";
 
 const fake = vi.hoisted(() => ({
   admin: vi.fn(), enabled: vi.fn(), read: vi.fn(), configured: vi.fn(),
@@ -114,4 +114,23 @@ it("문의만 실패하면 매장과 주문은 유지하고 빈 상담은 대상
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+it("checks company isolation, KST rollover, idle cutoff and zero versus failure", async () => {
+  const now = new Date("2027-01-31T15:00:00Z");
+  fake.admin.mockResolvedValueOnce(null);
+  expect(await getCompanyTrends("a", now)).toBeNull();
+  const original = fake.read.getMockImplementation()!;
+  fake.read.mockImplementation((path: string) => {
+    if (!path.includes("added:")) return original(path);
+    if (!path.includes("&id=eq.a&")) return Promise.reject(new Error("failed"));
+    const zero = [{ count: 0 }];
+    return Promise.resolve([{ id: "a", added: zero, recent: [], prev: zero, cur: zero }]);
+  });
+  const result = await getCompanyTrends(undefined, now);
+  expect(result?.rows[0]).toMatchObject({ companyId: "a", added: 0, monthlyOrders: [0, 0], dormant: true });
+  expect(result?.rows[1]).toMatchObject({ companyId: "b", error: true });
+  const path = decodeURIComponent(fake.read.mock.calls.find(([p]) => p.includes("added:"))![0]);
+  expect(path).toContain("cur.submitted_at=gte.2027-02-01T00:00:00+09:00");
+  expect(path).toContain("recent.app_users.last_login_at=gt.2027-01-17T15:00:00.000Z");
 });
