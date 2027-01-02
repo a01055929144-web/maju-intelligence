@@ -3,9 +3,21 @@
 import { StatusBadge } from "@/components/ui/status-badge";
 import Link from "next/link";
 import { CommonDataTable, type CommonTableColumn } from "@/components/common-data-table";
-import type { listAdminStoreInquiries } from "@/application/admin/inquiry-pipeline";
+import { useState } from "react";
+import { CrmSummary, CrmDetail } from "@/components/crm";
+import type { CrmItem } from "@/domains/crm";
+import { Dialog } from "@/components/ui/dialog";
+import { MobileButton } from "@/components/ui/mobile";
+import type { adminInquiryPreview } from "@/application/admin/inquiry-preview";
 
-type Row = NonNullable<Awaited<ReturnType<typeof listAdminStoreInquiries>>>[number];
+type Row = ReturnType<typeof adminInquiryPreview>;
+function toItem(row: Row): CrmItem {
+  return {
+    id: row.id, kind: "store-inquiry", title: "매장 문의", counterparty: row.store,
+    stage: { group: row.stage, label: row.status }, contactVisible: false, dueAt: null,
+  };
+}
+
 const columns: CommonTableColumn<Row>[] = [
   { key: "company", label: "유통사", value: row => row.company, render: row => <Link className="underline" href={`/admin/companies/${encodeURIComponent(row.companyId)}?tab=inquiries`}>{row.company}</Link>, searchable: true },
   { key: "store", label: "매장명", value: row => row.store, searchable: true },
@@ -16,7 +28,23 @@ const columns: CommonTableColumn<Row>[] = [
 ];
 
 export function InquiryTable({ rows }: { rows: Row[] }) {
-  return <CommonDataTable columns={columns} rows={rows} rowKey={row => row.id} selectable={false} phoneCards settingsKey="admin-inquiries" filename="상담문의.csv" />;
+  const [selected, setSelected] = useState("");
+  const row = rows.find(item => item.id === selected);
+  const detail: CommonTableColumn<Row> = {
+    key: "detail", label: "상세", value: () => "", exportable: false,
+    render: item => <MobileButton type="button" variant="secondary" aria-label={item.store + " 상세"} onClick={() => setSelected(item.id)}>상세</MobileButton>,
+  };
+  return <section className="min-w-0 space-y-3" aria-label="매장 문의 목록">
+    <CrmSummary items={rows.map(toItem)} />
+    <CommonDataTable columns={[...columns, detail]} rows={rows} rowKey={item => item.id} selectable={false} phoneCards settingsKey="admin-inquiries" filename="상담문의.csv" />
+    {row && <Dialog ariaLabel="문의 상세" onClose={() => setSelected("")}>
+      <CrmDetail item={toItem(row)}>
+        <p className="break-all">{row.company} · {row.elapsed ? row.elapsed + "일 경과" : "오늘 접수"}</p>
+        <p>전화 {row.phone}</p>
+        <p className="break-all">관심 항목 · {row.interest}</p>
+      </CrmDetail>
+    </Dialog>}
+  </section>;
 }
 
 type Referral = NonNullable<Awaited<ReturnType<typeof import("@/application/admin/inquiry-pipeline").listAdminReferrals>>>[number];
