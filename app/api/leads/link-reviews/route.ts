@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestAuthScope, scopeHasCapability } from "@/lib/auth";
 import {
-  readLeadCustomerLinks, leadCustomerChoices, linkLeadCustomers, leadLinkReviewsEnabled, LeadLinkReviewError, listLeadLinkReviews, resolveLeadLinkReview,
+  linkedBusinessNames, readLeadCustomerLinks, leadCustomerChoices, linkLeadCustomers, leadLinkReviewsEnabled, LeadLinkReviewError, listLeadLinkReviews, resolveLeadLinkReview,
 } from "@/lib/lead-link-reviews";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -26,6 +26,10 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ message: "조회 대상을 하나만 선택하세요." }, { status: 400 });
       }
       const company = auth.scope.companyId;
+      if (params.get("names") === "1") {
+        const names = await linkedBusinessNames(company, leadId ? { leadId } : { customerId: customerId! });
+        return NextResponse.json({ names }, { headers: { "Cache-Control": "private, no-store" } });
+      }
       const links = await readLeadCustomerLinks(company, leadId ? { leadId } : { customerId: customerId! });
       const customers = leadId ? await leadCustomerChoices(company, leadId) : null;
       return NextResponse.json({ links, customers }, { headers: { "Cache-Control": "private, no-store" } });

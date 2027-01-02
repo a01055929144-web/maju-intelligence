@@ -1,4 +1,5 @@
 "use client";
+import { LinkedBusinessList } from "@/components/linked-business-list";
 
 import { useCallback, useEffect, useState } from "react";
 import { Store } from "lucide-react";
@@ -26,7 +27,8 @@ export function LeadStoreSignupPanel({ leadId }: { leadId: string }) {
     setSignup(payload?.signup ?? null);
   }, [leadId]);
   useEffect(() => { setSignup(null); setMessage(""); void load(); }, [load]);
-  if (!signup) return null;
+  const linked = <LinkedBusinessList leadId={leadId} />;
+  if (!signup) return linked;
 
   const pending = signup.fields.filter((field) => field.state === "fill" || field.state === "differs");
   const apply = async (keys: string[]) => {
@@ -41,7 +43,7 @@ export function LeadStoreSignupPanel({ leadId }: { leadId: string }) {
     finally { setBusy(false); }
   };
 
-  return <section aria-label="카카오 가입 매장" className="space-y-2 rounded-lg border border-teal-200 bg-teal-50/50 p-3">
+  return <>{linked}<section aria-label="카카오 가입 매장" className="space-y-2 rounded-lg border border-teal-200 bg-teal-50/50 p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="flex min-w-0 items-center gap-1.5 text-sm font-black text-slate-950"><Store aria-hidden="true" className="h-4 w-4 text-teal-700" />카카오 가입 매장{signup.storeName ? ` · ${signup.storeName}` : ""}</p>
       <StatusBadge tone={signup.ordering ? "success" : "warning"}>{signup.ordering ? `주문 중 · 첫 주문 ${dateText(signup.firstOrderAt)}` : "첫 주문 전"}</StatusBadge>
@@ -59,5 +61,5 @@ export function LeadStoreSignupPanel({ leadId }: { leadId: string }) {
       {busy ? "반영 중…" : `리드에 반영 (${pending.map((field) => field.label).join(", ")})`}
     </Button> : null}
     {message ? <p aria-live="polite" className="text-xs font-bold text-teal-800" role="status">{message}</p> : null}
-  </section>;
+  </section></>;
 }

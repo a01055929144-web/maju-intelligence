@@ -94,3 +94,22 @@ export async function linkLeadCustomers(companyId: string, leadId: string, custo
     throw error;
   }
 }
+
+/** 권한 검사를 마친 회사의 확정 연결만 역방향으로 조회한다. */
+export async function linkedBusinessNames(companyId: string, filter: { leadId: string } | { customerId: string }) {
+  const links = await readLeadCustomerLinks(companyId, filter);
+  const fromLead = "leadId" in filter;
+  const ids = Array.from(new Set(links.filter(link => fromLead ? link.lead_id === filter.leadId : link.customer_id === filter.customerId)
+    .map(link => fromLead ? link.customer_id : link.lead_id)));
+  if (!ids.length) return [];
+  const source = fromLead ? "normalized_customers?select=id,name:customer_name&duplicate_of=is.null" : "business_permit_leads?select=id,name:business_name&merged_into_lead_id=is.null";
+  const names = new Map<string, string>();
+  for (let offset = 0; offset < ids.length; offset += 50) {
+    const group = ids.slice(offset, offset + 50);
+    const rows = await supabaseRequest<{ id: string; name: string | null }[]>(
+      source + "&company_id=eq." + encodeURIComponent(companyId) + "&id=in.(" + group.map(encodeURIComponent).join(",") + ")"
+    );
+    for (const row of rows) if (group.includes(row.id)) names.set(row.id, row.name?.trim() || "이름 미등록");
+  }
+  return Array.from(names.values());
+}
