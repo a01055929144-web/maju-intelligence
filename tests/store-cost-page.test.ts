@@ -155,10 +155,13 @@ describe("매장 홈 서버 조회", () => {
     expect(address).not.toHaveBeenCalled();
     expect(orders).toHaveBeenCalledTimes(1);
   });
-  it("주문 화면으로 바로 이동할 때는 주문 내역과 마감을 읽지 않는다", async () => {
-    mocks.feature.mockReturnValue(true);
-    await expect(home()).rejects.toThrow("redirect");
-    expect(orders).not.toHaveBeenCalled();
-    expect(storefront).not.toHaveBeenCalled();
+  it("받은 단가표 자동 이동 설정이 있어도 홈에서 주문과 마감을 조회한다", async () => {
+    mocks.feature.mockImplementation((key: string) => ["STORE_RECEIVED_ORDER_HOME", "STORE_ORDER_HISTORY"].includes(key));
+    const member = await memberProps(home());
+    expect(member.account.catalogHref).toBe("/store#fallback");
+    expect(member.homeOrder.href).toBe("/store?view=order#synthetic");
+    expect(orders).toHaveBeenCalledTimes(1);
+    expect(storefront).toHaveBeenCalledTimes(1);
+    expect(storefront).toHaveBeenCalledWith("synthetic");
   });
 });
