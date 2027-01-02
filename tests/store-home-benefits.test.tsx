@@ -39,9 +39,24 @@ function row(id: string, membership: string) {
     starts_at: "2027-01-01T15:00:00Z", ends_at: "2027-01-05T09:00:00Z" };
 }
 
+const advertisers = [
+  { id: "food", company_id: "synthetic-meat-company" },
+  { id: "national", company_id: "synthetic-ad-company" },
+];
+
+function benefits(rows: ReturnType<typeof row>[]) {
+  fake.db.mockResolvedValueOnce(advertisers);
+  fake.db.mockImplementation((url: string, options: { body: string }) => {
+    expect(url).toBe("rpc/list_partner_benefits_v1");
+    const { p_company, p_region } = JSON.parse(options.body);
+    return rows.filter(item => p_region === issuer.region &&
+      advertisers.some(member => member.company_id === p_company && member.id === item.partner_membership_id));
+  });
+}
+
 function menu() {
   const option = (id: string, category: string, region = issuer.region) =>
-    ({ ...issuer, id, category, region, company_id: id, companies: { name: "합성 " + id } });
+    ({ ...issuer, id, category, region, company_id: advertisers.find(member => member.id === id)?.company_id ?? id, companies: { name: "합성 " + id } });
   fake.db.mockResolvedValueOnce([{ store_profiles: { base_address: issuer.region + " 합성동" } }])
     .mockResolvedValueOnce([issuer])
     .mockResolvedValueOnce([option("food", "meat"), option("national", "ads", "*"), option("other", "oil", "부산광역시 중구"),
@@ -56,28 +71,31 @@ it("주소를 못 읽거나 혜택이 없으면 지역·참여사·제목·빈 �
   fake.db.mockResolvedValueOnce([]);
   expect(await home()).toBe("");
   menu();
-  fake.db.mockResolvedValueOnce([row("제외", "other"), { ...row("빈 제목", "food"), title: " " }]);
+  benefits([row("제외", "other"), { ...row("빈 제목", "food"), title: " " }]);
   expect(await home()).toBe("");
 });
 
 it("S15c 미설치는 꺼짐이고 일반 오류는 경고로 구분한다", async () => {
   menu();
-  fake.db.mockRejectedValueOnce(new Error("PGRST202 list_partner_benefits_v1"));
+  fake.db.mockResolvedValueOnce([advertisers[0]]).mockRejectedValueOnce(new Error("PGRST202 list_partner_benefits_v1"));
   expect(await home()).toBe("");
   menu();
-  fake.db.mockRejectedValueOnce(new Error("synthetic"));
+  fake.db.mockResolvedValueOnce([advertisers[0]]).mockRejectedValueOnce(new Error("synthetic"));
   const html = await home();
   expect(html).toContain('role="alert"');
   expect(html).not.toContain("synthetic");
 });
 
-it("서버 회사와 주소 시군구만 전달하고 다른 분야와 전국 광고의 허용 혜택만 남긴다", async () => {
+it("발행사 대신 허용 참여사 회사와 매장 시군구로 조회해 지역 혜택과 전국 광고를 보여 준다", async () => {
   menu();
-  fake.db.mockResolvedValueOnce(["food", "national", "other", "same", "hidden", "ended"].map(id => row(id, id)));
+  benefits(["food", "national", "other", "same", "hidden", "ended"].map(id => row(id, id)));
   const html = await home();
-  expect(fake.db).toHaveBeenLastCalledWith("rpc/list_partner_benefits_v1", {
-    method: "POST", body: JSON.stringify({ p_company: account.companyId, p_region: issuer.region }),
-  });
+  const calls = fake.db.mock.calls.filter(([url]) => url === "rpc/list_partner_benefits_v1");
+  expect(calls.map(([, options]) => JSON.parse(options.body))).toEqual(
+    advertisers.map(member => ({ p_company: member.company_id, p_region: issuer.region }))
+  );
+  expect(html).not.toContain("synthetic-meat-company");
+  expect(html).not.toContain("synthetic-ad-company");
   expect(fake.member).toHaveBeenCalledWith(account);
   expect(html).toContain("축산 · 합성 food");
   expect(html).toContain("전국 광고 · 합성 national");
@@ -89,14 +107,27 @@ it("서버 회사와 주소 시군구만 전달하고 다른 분야와 전국 �
   expect(html).not.toMatch(/합성 (other|same|hidden|ended)|혜택 (other|same|hidden|ended)|합성동|<select|storeAccountId|customer_id/);
 });
 
+it("한 회사의 두 참여 번호는 한 번만 조회하고 메뉴 밖 혜택은 제외한다", async () => {
+  menu();
+  const owner = advertisers[0].company_id;
+  fake.db.mockResolvedValueOnce(advertisers.map(({ id }) => ({ id, company_id: owner })))
+    .mockResolvedValueOnce([row("지역", "food"), row("광고", "national"), row("금지", "other")]);
+  const html = await home();
+  expect(fake.db).toHaveBeenNthCalledWith(4, "partner_memberships?select=id,company_id&id=in.(food,national)");
+  expect(fake.db).toHaveBeenCalledTimes(5);
+  expect(html).toContain("합성 혜택 지역");
+  expect(html).toContain("합성 혜택 광고");
+  expect(html).not.toContain("합성 혜택 금지");
+});
+
 it("같은 참여사의 여러 혜택을 유지하되 0건인 전국 광고와 불필요한 조건은 숨긴다", async () => {
   menu();
-  fake.db.mockResolvedValueOnce([{ ...row("단독", "food"), condition_text: null }]);
+  benefits([{ ...row("단독", "food"), condition_text: null }]);
   const one = await home();
   expect(one.match(/상담 신청/g)).toHaveLength(1);
   expect(one).not.toMatch(/합성 national|다음 혜택|첫 이용 시/);
   menu();
-  fake.db.mockResolvedValueOnce(["가", "나", "다"].map(id => row(id, "food")));
+  benefits(["가", "나", "다"].map(id => row(id, "food")));
   const three = await home();
   expect(three.match(/상담 신청/g)).toHaveLength(3);
   expect(three).toContain("다음 혜택");
