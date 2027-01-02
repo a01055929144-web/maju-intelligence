@@ -1,4 +1,5 @@
-import { planErpMaster, type ErpMasterProduct, type ErpMasterRow } from "../domains/product/erp-master";
+import { customerErpCode } from "../domains/product/customer-erp-code";
+import { planErpMaster, type ErpMasterPlan, type ErpMasterProduct, type ErpMasterRow } from "../domains/product/erp-master";
 import { PLACEHOLDER_SUPPLIER, resolveExistingSupplierName } from "../domains/pricing/supplier-name";
 import { allRows } from "./all-rows";
 import { supabaseRequest as db } from "./store";
@@ -7,12 +8,24 @@ const enc = encodeURIComponent;
 type Row = Record<string, unknown>;
 export class ProductMasterError extends Error {}
 
+async function mergedSources(companyId: string) {
+  if (!process.env.FEATURE_PRODUCT_MASTER_MERGE_COMPANY_IDS?.split(",").some(id => id.trim() === companyId)) return null;
+  try {
+    const ids = await db<string[]>("rpc/merge_product_master_v1", { method: "POST", body: JSON.stringify({ p_company: companyId }) });
+    return new Set(ids);
+  } catch (error) {
+    if (error instanceof Error && /PGRST202|42883/.test(error.message)) return null;
+    throw error;
+  }
+}
+
 async function loadProducts(companyId: string) {
   const read = (path: string) => allRows<Row>((next) => db<Row[]>(next), `${path}&company_id=eq.${enc(companyId)}`);
-  const [products, matches, sources, suppliers] = await Promise.all([
+  const [products, matches, sources, merged, suppliers] = await Promise.all([
     read("product_catalog?select=id,product_code,canonical_name,purchase_product_name,sales_unit,purchase_unit,tax_type,is_active,default_supplier_id&order=id"),
     read("supplier_product_matches?select=product_catalog_id,supplier_product_id&match_status=in.(auto,confirmed)&order=id"),
     read("supplier_products?select=id,supplier_id,raw_name,raw_spec&order=id"),
+    mergedSources(companyId),
     read("product_suppliers?select=id,name&order=id"),
   ]);
   const names = new Map(suppliers.map((row) => [String(row.id), String(row.name)]));
@@ -27,7 +40,9 @@ async function loadProducts(companyId: string) {
   }
   return {
     supplierNames: Array.from(names.values()),
-    products: products.map((row): ErpMasterProduct => ({
+    // 일반 숨김 상품의 재매칭은 유지하고 합친 원본만 제외한다.
+    mergeEnabled: merged !== null,
+    products: products.filter(row => !merged?.has(String(row.id))).map((row): ErpMasterProduct => ({
       id: String(row.id), code: String(row.product_code || ""), name: String(row.canonical_name || row.purchase_product_name || ""),
       managementName: String(row.purchase_product_name || ""), unit: String(row.sales_unit || row.purchase_unit || ""),
       taxType: row.tax_type === "taxable" || row.tax_type === "exempt" ? row.tax_type : undefined,
@@ -37,9 +52,28 @@ async function loadProducts(companyId: string) {
   };
 }
 
-export async function previewProductMaster(companyId: string, rows: readonly ErpMasterRow[], picks: Record<string, string> = {}) {
-  const { products } = await loadProducts(companyId);
-  return planErpMaster(rows, products, picks);
+export async function previewProductMaster(companyId: string, rows: readonly ErpMasterRow[], picks: Record<string, string> = {}): Promise<ErpMasterPlan & { owners?: { id: string; code: string; name: string }[] }> {
+  const { products, mergeEnabled } = await loadProducts(companyId);
+  const plan = planErpMaster(rows, products, picks);
+  if (!mergeEnabled) return plan;
+  const counts = new Map<string, number>();
+  for (const { code } of products) counts.set(code.trim(), (counts.get(code.trim()) || 0) + 1);
+  const uploaded = new Set(rows.map(row => row.code));
+  const owners = products.filter(product => !product.hidden && customerErpCode(product.code) &&
+    uploaded.has(product.code.trim()) && counts.get(product.code.trim()) === 1)
+    .map(product => ({ id: product.id, name: product.name, code: product.code.trim() }));
+  return { ...plan, owners };
+}
+
+export async function mergeProductMaster(companyId: string, rows: readonly ErpMasterRow[], sourceId: string, sourceName: string, targetId: string, targetName: string, code: string) {
+  const plan = await previewProductMaster(companyId, rows);
+  if (!plan.owners || !plan.review.some(row => row.productId === sourceId && row.name === sourceName)
+    || !plan.owners.some(item => item.id === targetId && item.code === code && item.name === targetName)) {
+    throw new ProductMasterError("상품과 사용 중인 코드를 다시 확인해 주세요.");
+  }
+  await db("rpc/merge_product_master_v1", { method: "POST", body: JSON.stringify({
+    p_company: companyId, p_source: sourceId, p_target: targetId, p_code: code, p_old_name: sourceName, p_target_name: targetName,
+  }) });
 }
 
 /** 저장 직전에 다시 맞춰 보고, 미리보기와 개수가 다르면 저장하지 않는다. DB 함수가 한 번에 모두 반영하거나 모두 취소한다. */
