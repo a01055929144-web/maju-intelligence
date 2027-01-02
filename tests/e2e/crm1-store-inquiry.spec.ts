@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectCrmInbox, expectCrmTimeline } from "./fixtures/crm-frame-parity";
 
 for (const width of [390, 1440]) test(`CRM1 문의 후보를 다시 확인하고 명시적으로만 연결 ${width}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
@@ -24,9 +25,9 @@ for (const width of [390, 1440]) test(`CRM1 문의 후보를 다시 확인하고
       notes: note ? [{ id: "memo", body: note, createdAt: item.created_at }] : [] } });
   });
   await page.goto("/partners/inquiries");
-  await page.getByRole("button", { name: /합성 매장/ }).click();
+  const detail = await expectCrmInbox(page, item.store_name);
   await page.getByRole("button", { name: "처리 이력" }).click();
-  await expect(page.getByText(/합성 담당/)).toBeVisible();
+  await expectCrmTimeline(detail, "합성 담당", "새 문의");
   await page.getByRole("button", { name: "리드로 만들기" }).click();
   const confirm = page.getByRole("button", { name: "등록 확인" });
   await expect(confirm).toBeDisabled();
