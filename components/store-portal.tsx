@@ -49,9 +49,9 @@ export function StorePortal({ accounts, error = false, fixture, loginEnabled, vi
       return <Card key={`${account.companyId}:${account.storeAccountId}`}><CardHeader><CardTitle>{account.customerName}</CardTitle></CardHeader><CardContent className="space-y-4">
         {!memberView && <StoreSettlementAccountCard account={account.settlementAccount} />}
         <div className="flex flex-wrap gap-2">
-          {memberView && account.hasCostAccess && <Link className={buttonClass({ size: "touch" })} href={`/store?view=data&${scope}`}>원가관리</Link>}
           {account.canManageAddress && <Link className={buttonClass({ variant: "outline", size: "touch" })} href={memberView ? `/store?view=info&${scope}#store-address-management` : `/store?${scope}#store-address-management`}>배송지 주소</Link>}
           {account.canManageMembers && <Link className={buttonClass({ variant: "outline", size: "touch" })} href={`/store/members?${scope}`}>구성원</Link>}
+          {memberView && account.hasCostAccess && <Link className={buttonClass({ variant: "outline", size: "touch" })} href={`/store?view=data&${scope}#store-costs`}>원가관리</Link>}
         </div>
         {/* 12/28 대표 "문서라는 말 대신 그냥 주문, 이번 달 단가표가 왜 2개": 같은 단가표(종류·이름·기한)는 하나만, 주문되는 쪽을 남긴다. */}
         <div className={hideSingleDocumentOnMobile && uniqueDocuments(account.documents).length <= 1 ? "max-sm:hidden" : undefined}><h2 className="font-semibold">{account.documents.some(document => document.kind === "quote") ? "받은 단가표·견적서" : "받은 단가표"}</h2>
