@@ -9,6 +9,7 @@ import { storeOrderingEnabled } from "@/lib/pricing/store-order-feature";
 import { erpOrderDocumentsEnabled, orderReceiptDraftEnabled } from "@/lib/erp-order-documents-feature";
 import { readConfirmedOrderSaleDocuments, readOrderSaleDocuments, receiveStoreOrderWithSaleDocument, syncStoreOrderSaleDocument } from "@/lib/pricing/store-order-sale-document";
 import { supabaseRequest } from "@/lib/store";
+import { kstOrderDay, pastDeliveryFilter } from "@/domains/order/past-delivery";
 import { STORE_ORDER_STATUSES, isStoreOrderStatus } from "../../../domains/order/store-order-status";
 import { markNewOrderNotificationProcessed } from "@/lib/store/07-company-notifications";
 import { orderListExportEnabled } from "@/lib/order-list-export-feature";
@@ -64,7 +65,7 @@ function nextDate(value: string) {
 }
 function kstDate(offsetDays = 0) {
   const shifted = new Date(Date.now() + offsetDays * 86_400_000);
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(shifted);
+  return kstOrderDay(shifted);
 }
 
 function isMissingSelectedColumnError(error: unknown, columns: string[]) {
@@ -167,7 +168,7 @@ export async function GET(request: NextRequest) {
   const storeQuery = orderId ? "" : (params.get("q") || "").trim();
   const dateFilter = orderId ? "" : orderDateFilter(params);
   const dateField = params.get("dateField") === "delivery" ? "delivery" : "submitted";
-  if (status !== "all" && !isStoreOrderStatus(status))
+  if (status !== "all" && status !== "overdue" && !isStoreOrderStatus(status))
     return NextResponse.json({ message: "주문 상태를 다시 선택해 주세요." }, { status: 400 });
   if (dateFilter === null) return NextResponse.json({ message: "조회 기간을 다시 선택해 주세요." }, { status: 400 });
   if (storeQuery && (storeQuery.length < 2 || storeQuery.length > 50 || /[%*,()]/.test(storeQuery)))
@@ -185,7 +186,7 @@ export async function GET(request: NextRequest) {
     const pageSize = orderId ? 1 : orderListExportEnabled(scope) ? EXPORT_PAGE_SIZE : LEGACY_PAGE_SIZE;
     const orderScope = orderId ? `company_id=eq.${company}&id=eq.${orderId}` : `company_id=eq.${company}${dateFilter}${customerFilter}`;
     const [orders, statusRows] = await Promise.all([
-      readOrders(`store_orders?${orderScope}${status === "all" ? "" : `&status=eq.${status}`}` +
+      readOrders(`store_orders?${orderScope}${status === "all" ? "" : status === "overdue" ? `&${pastDeliveryFilter(kstDate())}` : `&status=eq.${status}`}` +
         `&order=${dateField === "delivery" ? "delivery_date" : "submitted_at"}.desc,id.desc&limit=${orderId ? 1 : pageSize + 1}&offset=${orderId ? 0 : (page - 1) * pageSize}`, lineRequestsEnabled),
       orderId ? Promise.resolve([]) : supabaseRequest<Array<{ status: string }>>(`store_orders?${orderScope}&select=status&limit=5000`),
     ]);

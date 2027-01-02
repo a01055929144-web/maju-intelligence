@@ -10,6 +10,7 @@ import { test as offTest } from "./fixtures/leads-navigation-idle";
 
 const api = "/api/store/benefits";
 const scope = { companyId: "00000000-0000-4000-8000-000000000001", storeAccountId: "20000000-0000-4000-8000-000000000001" };
+const partnerId = randomUUID();
 const item = { id: "30000000-0000-4000-8000-000000000001", title: "합성 혜택", partnerLabel: "합성 제휴" };
 
 // 테스트별 임시 Next 앱에서만 인증과 DB 경계를 합성한다. 운영 라우트·혜택 필터·상담 중복 처리는 원본 그대로 실행한다.
@@ -26,7 +27,7 @@ const test = base.extend<object, { adsApp: string }>({
     const origin = "http://127.0.0.1:" + address.port;
     await new Promise<void>(resolve => listener.close(() => resolve()));
     const env: Record<string, string> = { NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1",
-      STORE_PUBLIC_BASE_URL: origin, PRICE_SHEETS_ENABLED: "true", STORE_ORDERING_ENABLED: "true", CI_LAYOUT_FIXTURES: "enabled", STORE_ADS_COMPANY_IDS: scope.companyId, STORE_LINK_SECRET: randomUUID() };
+      STORE_PUBLIC_BASE_URL: origin, PRICE_SHEETS_ENABLED: "true", STORE_ORDERING_ENABLED: "true", CI_LAYOUT_FIXTURES: "enabled", FEATURE_PARTNER_NETWORK_COMPANY_IDS: [scope.companyId, partnerId].join(","), STORE_ADS_COMPANY_IDS: scope.companyId, STORE_LINK_SECRET: randomUUID() };
     for (const key of ["PATH", "Path", "SystemRoot", "WINDIR", "TEMP", "TMP", "HOME", "USERPROFILE"])
       if (process.env[key]) env[key] = process.env[key]!;
     try {
@@ -47,6 +48,20 @@ const test = base.extend<object, { adsApp: string }>({
         export async function supabaseRequest(path, options = {}) {
           const session = (await cookies()).get("synthetic-placement")?.value;
           const fixture = session?.replace(/-([0-9]+)$/, "");
+          if (path.startsWith("partner_memberships?select=id,company_id&id=")) return [{ id: "partner", company_id: "${partnerId}" }];
+          if (path.startsWith("partner_memberships?")) {
+            const issuer = path.includes("company_id=eq.");
+            return [{ id: issuer ? "issuer" : "partner", company_id: issuer ? "${scope.companyId}" : "${partnerId}",
+              category: issuer ? "general" : "meat", region: "합성도 가상시", status: "active", starts_on: "2020-01-01", ends_on: null }];
+          }
+          if (path === "rpc/list_partner_benefits_v1") {
+            const { p_company, p_region } = JSON.parse(options.body);
+            if (p_company !== "${partnerId}" || p_region !== "합성도 가상시") throw Error("합성 혜택 범위 불일치");
+            return Array.from({ length: Number((await cookies()).get("synthetic-cards")?.value ?? 0) }, (_, i) => ({
+              id: "card-" + i, partner_membership_id: "partner", title: "합성 카드 " + i, condition_text: "합성 조건",
+              starts_at: "2026-01-01T00:00:00Z", ends_at: "2099-01-01T00:00:00Z"
+            }));
+          }
           if (path.startsWith("store_accounts?")) return [{ store_profile_id: "fixture", store_profiles: {
             base_address: "합성도 가상시", administrative_dong: "합성동" } }];
           if (path.startsWith("ad_store_benefits?")) {
@@ -194,4 +209,39 @@ for (const width of [390, 1024, 1440]) test(`선택 매장 제휴 혜택 메뉴 
   await expect(more).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await info.attach("benefit-off-" + width, { body: await page.screenshot(), contentType: "image/png" });
+});
+
+for (const width of [390, 1440]) test(`S17 홈 제휴 카드 0·1·3건 ${width}`, async ({ page, adsApp }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width, height: 900 });
+  const region = page.getByRole("region", { name: "우리 지역 제휴 혜택" });
+  const order = page.getByTestId("store-home-order-card");
+  const recent = page.getByText("최근 주문", { exact: true });
+  for (const count of [3, 1, 0]) {
+    await page.context().addCookies([{ name: "synthetic-cards", value: String(count), url: adsApp }]);
+    await page.goto(adsApp + "/store?fixture=x8-order&view=home");
+    await expect(order).toBeVisible();
+    await expect(recent).toBeVisible();
+    await expect(region).toHaveCount(count ? 1 : 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (!count) continue;
+    const cards = region.getByRole("listitem");
+    await expect(cards).toHaveCount(count);
+    expect((await order.boundingBox())!.y).toBeLessThan((await region.boundingBox())!.y);
+    expect((await region.boundingBox())!.y).toBeLessThan((await recent.boundingBox())!.y);
+    const next = region.getByRole("button", { name: "다음 혜택" });
+    await expect(cards.first()).toBeInViewport({ ratio: 0.95 });
+    if (count === 3 && width === 390) {
+      await expect(cards.last()).not.toBeInViewport();
+      await next.click();
+      await expect(cards.nth(1)).toBeInViewport({ ratio: 0.95 });
+      await next.click();
+      await expect(cards.last()).toBeInViewport({ ratio: 0.95 });
+      await region.getByRole("button", { name: "이전 혜택" }).click();
+      await expect(cards.nth(1)).toBeInViewport({ ratio: 0.95 });
+    } else {
+      await expect(next).toBeHidden();
+      await expect(cards.last()).toBeInViewport({ ratio: 0.95 });
+    }
+  }
 });
