@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCustomerSession, setCustomerSession } from "@/lib/auth";
+import { customerHasCapability, getCustomerSession, setCustomerSession } from "@/lib/auth";
 import { getCustomerWorkspaces, leaveCustomerWorkspace } from "@/lib/store";
 import { normalizeWorkspaceRole } from "@/lib/workspace";
 import { workspaceRoleLabels, workspaceTypeLabels } from "@/lib/workspace";
+import { opensReferralHome } from "@/lib/partner/referral-home";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const session = await getCustomerSession();
   if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
@@ -12,7 +13,12 @@ export async function GET() {
 
   const workspaces = await getCustomerWorkspaces({ email: session.email, userId: session.userId });
 
+  const showReceivedReferrals = request.nextUrl.searchParams.get("entry") === "login"
+    && workspaces.length === 1 && workspaces[0].companyId === session.companyId
+    && customerHasCapability(session, "manage_sales") && await opensReferralHome(session.companyId);
+
   return NextResponse.json({
+    ...(showReceivedReferrals ? { showReceivedReferrals } : {}),
     currentCompanyId: session.companyId,
     workspaces: workspaces.map((workspace) => ({
       ...workspace,
