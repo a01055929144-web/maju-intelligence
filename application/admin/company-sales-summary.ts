@@ -162,3 +162,36 @@ export async function getCompanySalesSummary(companyId?: string, now = new Date(
     return { status: "error", asOf, rows } as const;
   }
 }
+
+export async function getCompanyTrends(companyId?: string, now = new Date()) {
+  const summary = await getCompanySalesSummary(companyId, now);
+  if (!summary || summary.status !== "ok") return summary;
+  const month = new Date(kstDateKey(now) + "T00:00:00Z");
+  month.setUTCDate(1);
+  const boundary = () => encodeURIComponent(kstDateKey(month).slice(0, 7) + "-01T00:00:00+09:00");
+  const current = boundary();
+  month.setUTCMonth(month.getUTCMonth() - 1);
+  const prior = boundary();
+  const end = encodeURIComponent(now.toISOString());
+  const idle = encodeURIComponent(new Date(now.getTime() - 14 * 86400000).toISOString());
+  const rows = await Promise.all(summary.rows.map(async row => {
+    const enabled = typeof row.orderCount === "number";
+    const orders = enabled ? ",cur:store_orders(count),prev:store_orders(count)" +
+      `&cur.status=${valid}&cur.submitted_at=gte.${current}&cur.submitted_at=lte.${end}` +
+      `&prev.status=${valid}&prev.submitted_at=gte.${prior}&prev.submitted_at=lt.${current}` : "";
+    try {
+      const [data] = await read<{ id: string; added: Counts; recent: unknown[]; cur: Counts; prev: Counts }>(
+        "companies?select=id,added:store_accounts(count),recent:company_members(app_users!inner())" +
+        orders + `&company_kind=neq.internal&id=eq.${encodeURIComponent(row.companyId)}` +
+        `&added.status=eq.active&added.created_at=gte.${current}&added.created_at=lte.${end}` +
+        `&recent.status=eq.active&recent.app_users.last_login_at=gt.${idle}&recent.app_users.last_login_at=lte.${end}&recent.limit=1`
+      );
+      if (data.id !== row.companyId) throw new Error("scope");
+      return { companyId: row.companyId, added: data.added[0].count, dormant: data.recent.length === 0,
+        monthlyOrders: enabled ? [data.prev[0].count, data.cur[0].count] : row.orderCount };
+    } catch {
+      return { companyId: row.companyId, error: true };
+    }
+  }));
+  return { status: "ok", asOf: summary.asOf, rows } as const;
+}
