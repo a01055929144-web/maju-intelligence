@@ -2,14 +2,17 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CrmInbox, CrmTimeline } from "@/components/crm";
+import { CrmSubjectPanel } from "@/components/crm/subject-panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 import { referralDisplay, type ReferralRow } from "@/domains/partner/referral-display";
-import { publicCategories } from "@/domains/partner/public-menu";
+import { partnerReferralCrm } from "@/application/crm/partner-referral";
 import { useReferrals } from "./use-referrals";
 
-function ReceivedCard({ row, busy, save }: { row: ReferralRow } & Pick<ReturnType<typeof useReferrals>, "save"> & { busy: boolean }) {
+type Referral = NonNullable<ReturnType<typeof partnerReferralCrm>>;
+
+function ReferralActions({ row, item, busy, save }: { row: ReferralRow; item: Referral["item"] } & Pick<ReturnType<typeof useReferrals>, "save"> & { busy: boolean }) {
   const [confirmReject, setConfirmReject] = useState(false);
   const [confirmRefuse, setConfirmRefuse] = useState(false);
   const state = referralDisplay(row, Date.now());
@@ -21,18 +24,12 @@ function ReceivedCard({ row, busy, save }: { row: ReferralRow } & Pick<ReturnTyp
     if (Number.isFinite(date.getTime())) void save(row, { action: "schedule", due_at: date.toISOString() });
   }
 
-  return <Card className="min-w-0">
-    <CardHeader>
-      <CardTitle className="break-all">{row.store_name} · {publicCategories[row.category as keyof typeof publicCategories] ?? row.category}</CardTitle>
-      <div className="flex flex-wrap gap-2">
-        <StatusBadge>{state.statusLabel}</StatusBadge>
-        {state.overdue ? <StatusBadge tone="danger">기한 초과</StatusBadge> : null}
-      </div>
-      <p className="text-sm">담당 {row.assignee ? "배정됨" : "미배정"} · 다음 연락 {state.dueLabel}</p>
-      {row.contact_phone ? <a className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline" href={`tel:${row.contact_phone}`}>연락처 {row.contact_phone}</a>
-        : sent ? <p className="text-sm text-slate-600">수락하면 연락처가 보입니다.</p> : null}
-    </CardHeader>
-    {state.active ? <CardContent className="space-y-3">
+  return <div className="min-w-0 space-y-3">
+    {item.dueAt && state.overdue ? <StatusBadge tone="danger">기한 초과</StatusBadge> : null}
+    <p className="text-sm">담당 {row.assignee ? "배정됨" : "미배정"}{item.stage.group !== "done" && ` · 다음 연락 ${state.dueLabel}`}</p>
+    {item.contactVisible && row.contact_phone ? <a className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-800 underline" href={`tel:${row.contact_phone}`}>연락처 {row.contact_phone}</a>
+      : item.stage.group === "new" ? <p className="text-sm text-slate-600">수락하면 연락처가 보입니다.</p> : null}
+    {state.active ? <div className="space-y-3">
       {sent && confirmReject ? <div className="flex flex-wrap items-center gap-2">
         <p>이 상담을 반려할까요?</p>
         <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmReject(false)}>취소</Button>
@@ -62,16 +59,31 @@ function ReceivedCard({ row, busy, save }: { row: ReferralRow } & Pick<ReturnTyp
           <Button type="submit" variant="outline" disabled={busy}>연락일 저장</Button>
         </form>
       </>}
-    </CardContent> : null}
-  </Card>;
+    </div> : null}
+  </div>;
 }
 
-export function ReferralInbox() {
-  const { rows, pending, notice, save } = useReferrals();
+export function ReferralInbox({ companyId }: { companyId: string }) {
+  const { rows, pending, notice, save } = useReferrals(companyId);
   if (!rows) return null;
+  const now = Date.now();
+  const entries = new Map<string, { row: ReferralRow } & Referral>();
+  for (const row of rows) {
+    const referral = partnerReferralCrm(row, companyId, now);
+    if (referral) entries.set(row.id, { row, ...referral });
+  }
   return <section aria-label="받은 상담함" className="space-y-3">
     <h2 className="text-lg font-bold">받은 상담함</h2>
     {notice && <p role="status">{notice}</p>}
-    {rows.length ? rows.map(row => <ReceivedCard key={row.id + row.updated_at} row={row} busy={pending} save={save} />) : <p>받은 상담이 없습니다.</p>}
+    {entries.size ? <CrmInbox items={Array.from(entries.values(), entry => entry.item)}>{id => {
+      const entry = entries.get(id);
+      if (!entry) return null;
+      const { row, item, events } = entry;
+      return <>
+        <ReferralActions key={row.updated_at} row={row} item={item} busy={pending} save={save} />
+        <CrmTimeline events={events} />
+        <CrmSubjectPanel item={item} />
+      </>;
+    }}</CrmInbox> : <p>받은 상담이 없습니다.</p>}
   </section>;
 }
