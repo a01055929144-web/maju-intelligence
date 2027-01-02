@@ -51,6 +51,22 @@ describe("order inbox API", () => {
     throw new Error(`unexpected ${path}`);
   };
 
+  it("배송일 지남은 타회사 지정 없이 세션 회사와 한국 자정 기준을 페이지 조회 전에 적용한다", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2027-01-01T15:00:00Z"));
+      mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
+      const response = await GET(new NextRequest("http://localhost/api/orders?status=overdue"));
+      expect(response.status).toBe(200);
+      expect(mocks.supabase.mock.calls.some(([path]) =>
+        path.startsWith(`store_orders?company_id=eq.${companyId}&`) &&
+        path.includes("status=in.(submitted,received,in_delivery)&delivery_date=lt.2027-01-02&order=")
+      )).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("lists this company's recent orders from stored snapshots without recalculating amounts", async () => {
     mocks.supabase.mockImplementation(async (path: string) => routeFor(path));
     const response = await GET(new NextRequest("http://localhost/api/orders"));

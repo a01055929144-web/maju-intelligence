@@ -1,3 +1,4 @@
+import { countPastDeliveryOrders } from "@/application/admin/past-delivery-orders";
 import { AdminToday } from "./admin-today";
 import { getAdminOwnerRequests } from "@/lib/admin-owner-requests";
 import { listAdminStoreInquiries } from "@/application/admin/inquiry-pipeline";
@@ -20,7 +21,8 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
 
   const excludePilot = (await searchParams)?.excludePilot === "1";
   const privileged = session.role === "super_admin" && Boolean(session.userId);
-  const [dashboard, owners, inquiries] = await Promise.all([
+  const [overdue, dashboard, owners, inquiries] = await Promise.all([
+    privileged ? countPastDeliveryOrders(excludePilot).catch(() => "error" as const) : undefined,
     getAdminDashboardPayload({ excludePilot }).catch(() => null),
     getAdminOwnerRequests().catch(() => ({ status: "error" } as const)),
     privileged ? listAdminStoreInquiries().then(rows => rows === null ? "off" as const :
@@ -28,7 +30,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   ]);
   const unavailable = dashboard ? "off" as const : "error" as const;
   const metrics = dashboard?.source === "supabase" ? dashboard.operations : null;
-  const today = <AdminToday owners={owners} inquiries={inquiries}
+  const today = <AdminToday overdue={overdue} owners={owners} inquiries={inquiries}
     inactive={metrics?.inactiveCompanies7d ?? unavailable}
     failures={privileged ? metrics?.syncFailures ?? unavailable : undefined} />;
   if (!dashboard) return <main className="min-h-screen maju-app-bg">
