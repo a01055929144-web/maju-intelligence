@@ -13,10 +13,11 @@ import { CORE_HOME_HREF } from "@/lib/feature-modules";
 import { MajuLogo } from "@/components/brand/maju-logo";
 
 async function resolvePostLoginPath() {
-  const response = await fetchWithTimeout("/api/customer/workspaces").catch(() => null);
+  const response = await fetchWithTimeout("/api/customer/workspaces?entry=login").catch(() => null);
   if (!response?.ok) return CORE_HOME_HREF;
-  const data = (await response.json().catch(() => null)) as { workspaces?: unknown[] } | null;
-  return data?.workspaces && data.workspaces.length > 1 ? "/workspaces" : CORE_HOME_HREF;
+  const data = (await response.json().catch(() => null)) as { workspaces?: unknown[]; showReceivedReferrals?: boolean } | null;
+  if (data?.workspaces && data.workspaces.length > 1) return "/workspaces";
+  return data?.showReceivedReferrals === true ? "/partners/referrals" : CORE_HOME_HREF;
 }
 
 export function CustomerLoginForm({ accountLoginEnabled }: { accountLoginEnabled: boolean }) {
