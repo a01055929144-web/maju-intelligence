@@ -23,3 +23,14 @@ it("원문과 표시 필드에 섞인 전화번호를 관리자에게 전달하�
 it("정의되지 않은 단계를 완료로 추정하지 않는다", () => {
   expect(() => adminInquiryPreview({ ...row, status: "미정" })).toThrow("문의 단계를 확인할 수 없습니다.");
 });
+
+it("회사명·매장명·관심 항목의 구분자가 섞인 번호와 가리지 않은 연락처를 제외한다", () => {
+  const formatted = ["0".repeat(3), "0".repeat(4), "0".repeat(4)].join("-");
+  const view = adminInquiryPreview({ ...row, company: "합성 " + formatted, store: formatted.replaceAll("-", " "),
+    interest: "배송 " + formatted.replaceAll("-", "."), phone: formatted });
+  expect(view.company).toBe("합성 번호 가림");
+  expect(view.store).toBe("번호 가림");
+  expect(view.interest).toBe("배송 번호 가림");
+  expect(view.phone).toBe("번호 가림");
+  expect(view).not.toHaveProperty("contactVisible", true);
+});
